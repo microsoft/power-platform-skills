@@ -67,6 +67,20 @@ function environment({ tables = {}, solutions = [], publishers = [], fail = {}, 
     const scripted = fail[name] && fail[name](args, counts[name]);
     if (scripted) throw scripted;
   };
+  // The session's transport view, stood in for: the call's recorder - the third argument of createColumns, which the session takes off before the
+  // SDK sees the call - is bound, and a scripted change-set failure (the SDK's error: the `$batch` url, the multipart body as its cause) completes
+  // its one write as that answer, with the outer Content-Type the service gives a multipart answer, as the plugin's own HTTP client tells the
+  // dispatch's receipt of it (send-hooks.js told): one answer, with its account of one send, none in doubt. A call that hands no recorder is left
+  // as it is.
+  const answerChangeSet = (tap, err) => {
+    const bind = tap && tap[Symbol.for('power-platform-skills.model-apps.write-recorder')];
+    const done = typeof bind === 'function' ? bind() : null;
+    const outer = /^\s*--(\S+)/.exec(String(err.cause));
+    const headers = outer ? { 'content-type': `multipart/mixed; boundary=${outer[1]}` } : {};
+    const answer = { status: err.statusCode, headers, body: err.cause };
+    const heard = { count: 1, last: { kind: 'answer', answer, res: { headers, body: err.cause }, history: { sends: 1, earlierAmbiguous: false } } };
+    if (done && /\/\$batch$/.test(String(err.url))) done(true)('res', answer, heard);
+  };
   const tableOf = (logical) => state.tables[String(logical).toLowerCase()];
   const addColumn = (logical, o) => {
     const t = tableOf(logical);
@@ -86,7 +100,7 @@ function environment({ tables = {}, solutions = [], publishers = [], fail = {}, 
     },
     updateTable: async (l, o) => { call('updateTable', [l, o]); return {}; },
     createColumn: async (l, o) => { call('createColumn', [l, o]); return addColumn(l, o); },
-    createColumns: async (l, list) => { call('createColumns', [l, list]); return list.map((o) => addColumn(l, o)); },
+    createColumns: async (l, list, tap) => { try { call('createColumns', [l, list]); } catch (err) { answerChangeSet(tap, err); throw err; } return list.map((o) => addColumn(l, o)); },
     updateColumn: async (l, c, o) => {
       call('updateColumn', [l, c, o]);
       const t = tableOf(l);
@@ -104,6 +118,7 @@ function environment({ tables = {}, solutions = [], publishers = [], fail = {}, 
     insertStatusValue: async (...args) => { call('insertStatusValue', args); return 100000000 + counts.insertStatusValue; },
     createAlternateKey: async (...args) => { call('createAlternateKey', args); return {}; },
     setColumnVisualization: async (...args) => { call('setColumnVisualization', args); return {}; },
+    withTransport() { return this; }, // no transport to read: the sample-data phase seeds through it as it is
     seedRecordGraph: async (groups, opts) => {
       call('seedRecordGraph', [groups, opts]);
       const g = groups[0];
@@ -280,7 +295,7 @@ async function dataModelVectors(ep, seams) {
   out.lagPersisted = await dataModelRun(ep, lagAlways, ticketSpec(), { inlineColumns: false }, seams);
   // The same through the change set (the columns in one request).
   const lagBatch = environment({
-    fail: { createColumns: () => Object.assign(serviceError(400, '0x80040216', 'An unexpected error occurred.'), { cause: '--batchresponse_1\r\nContent-Type: multipart/mixed; boundary=changesetresponse_1\r\n\r\n--changesetresponse_1\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nHTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\n\r\n{"error":{"code":"0x80040216","message":"An unexpected error occurred."}}\r\n--changesetresponse_1--\r\n--batchresponse_1--' }) },
+    fail: { createColumns: () => Object.assign(serviceError(400, '0x80040216', 'An unexpected error occurred.'), { url: 'https://contoso.crm.dynamics.com/api/data/v9.2/$batch', cause: '--batchresponse_1\r\nContent-Type: multipart/mixed; boundary=changesetresponse_1\r\n\r\n--changesetresponse_1\r\nContent-Type: application/http\r\nContent-Transfer-Encoding: binary\r\nContent-ID: 1\r\n\r\nHTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\n\r\n{"error":{"code":"0x80040216","message":"An unexpected error occurred."}}\r\n--changesetresponse_1--\r\n--batchresponse_1--' }) },
   });
   out.lagBatch = await dataModelRun(ep, lagBatch, ticketSpec(), {}, seams);
   return out;
@@ -304,6 +319,7 @@ async function sampleVectors(ep, seams) {
   const spec = twoTables();
   spec.sampleData.contoso_customer.push({ contoso_tier: 'Basic' });
   const dataModel = { entities: { contoso_customer: { logicalName: 'contoso_customer', entitySetName: 'contoso_customers' }, contoso_ticket: { logicalName: 'contoso_ticket', entitySetName: 'contoso_tickets' } }, statusReasonValues: {} };
+  // A second customer row with no name and no alternate key: a re-run could not find it, so the phase refuses it before it sends anything.
   await run('keyless', spec, dataModel);
   const keyed = twoTables();
   keyed.entities[0].alternateKeys = [{ schemaName: 'contoso_NameKey', displayName: 'Name', columns: ['contoso_name'] }];

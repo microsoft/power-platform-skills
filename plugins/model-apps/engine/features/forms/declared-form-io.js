@@ -6,6 +6,7 @@
 const { takePorts } = require('../../support/required-ports.js');
 const { hydrateDeclaredForm } = require('./form-layout-reconcile.js');
 const { hasMoreOf } = require('../../support/query-completeness.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const FORM = 'form';
 const PORTS = { 'store.readManagedFormFile': null };
@@ -17,8 +18,8 @@ const PORTS = { 'store.readManagedFormFile': null };
  * the form, or null when the SDK gives no form; a read that fails throws, so the caller reports it as unread, never as a pass.
  */
 async function readLiveForm(sdk, formId) {
-  await sdk.fetchArtifact(FORM, formId, { overwrite: true });
-  const form = await sdk.getArtifact(FORM, formId);
+  await familiesOf(sdk).session.fetchArtifact(FORM, formId, { overwrite: true });
+  const form = await familiesOf(sdk).session.getArtifact(FORM, formId);
   return form && Array.isArray(form.tabs) ? form : null;
 }
 
@@ -39,7 +40,7 @@ function createDeclaredFormIo(ports) {
    *     publisher's own unmanaged script, declared `external`), all or none; and
    *   - the downloaded spec still validates with it (`validate`, the download's own validator): a declaration naming a table, column
    *     or sub-grid child the download did not carry would make the whole spec unwritable, so that one form is left out instead.
-   * Every other group — unread, stale, not valid here, or still pending or unusable in the store — is answered in `stale` with its
+   * Every other group - unread, stale, not valid here, or still pending or unusable in the store - is answered in `stale` with its
    * reason, never silently dropped. Answers { restored: [key], stale: [{ key, reason }], libraries?: [{ name, forms: [key] }] }
    * (`libraries` only when one was downloaded); a store file that cannot be used throws. `publisher` is the download's
    * { prefix, resolved } (readModelApp); without it no library is downloaded.
@@ -129,8 +130,8 @@ function eventOf(form, library) {
  *     a build creates a missing web resource under the spec's publisher, and a name under another prefix stops that build.
  * The read, as the platform answers it:
  *   GET /webresourceset?$select=webresourceid,name,displayname,webresourcetype,content,ismanaged&$filter=name eq 'contoso_/scripts/item.js'&$top=2
- *   { "value": [ { "webresourceid": "…", "name": "contoso_/scripts/item.js", "displayname": "Item script", "webresourcetype": 3,
- *                  "content": "dmFyIEl0ZW0g…", "ismanaged": false } ] }
+ *   { "value": [ { "webresourceid": "...", "name": "contoso_/scripts/item.js", "displayname": "Item script", "webresourcetype": 3,
+ *                  "content": "dmFyIEl0ZW0g...", "ismanaged": false } ] }
  * `reads` caches each name's answer for the run, so two forms naming one library read it once.
  */
 async function libraryEntry(sdk, publisher, name, reads) {
@@ -147,7 +148,7 @@ async function readLibrary(sdk, publisher, name) {
   if (!String(name).toLowerCase().startsWith(`${prefix}_`)) return { why: `its name does not carry this publisher's prefix '${prefix}_'` };
   let rows;
   try {
-    rows = await sdk.queryRecords('webresource', {
+    rows = await familiesOf(sdk).records.queryRecords('webresource', {
       select: ['webresourceid', 'name', 'displayname', 'webresourcetype', 'content', 'ismanaged'],
       filter: `name eq '${String(name).replace(/'/g, "''")}'`,
       top: 2,

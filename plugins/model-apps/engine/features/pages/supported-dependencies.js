@@ -13,7 +13,7 @@
 // version the runtime ships. Adjusting to runtime-exact versions requires
 // upstream cooperation from the genux platform team.
 //
-// When the upstream version list lands, update only this file — the
+// When the upstream version list lands, update only this file - the
 // reference doc and the generator both read from here.
 
 const RUNTIME_DEPENDENCIES = {
@@ -30,7 +30,7 @@ const RUNTIME_DEPENDENCIES = {
   '@fluentui/react-components': {
     version: '^9.54.0',
     confidence: 'compatible',
-    notes: 'Fluent UI V9 — APIs used by samples (DataGrid, Card, makeStyles+tokens, Field, Dropdown) stable since 9.40.',
+    notes: 'Fluent UI V9 \u2014 APIs used by samples (DataGrid, Card, makeStyles+tokens, Field, Dropdown) stable since 9.40.',
   },
   '@fluentui/react-icons': {
     version: '2.0.326',
@@ -40,12 +40,12 @@ const RUNTIME_DEPENDENCIES = {
   '@fluentui/react-datepicker-compat': {
     version: '^0.4.50',
     confidence: 'compatible',
-    notes: 'V9 compat package — used only when the page calls for a DatePicker.',
+    notes: 'V9 compat package \u2014 used only when the page calls for a DatePicker.',
   },
   '@fluentui/react-timepicker-compat': {
     version: '^0.2.40',
     confidence: 'compatible',
-    notes: 'V9 compat package — used only when the page calls for a TimePicker.',
+    notes: 'V9 compat package \u2014 used only when the page calls for a TimePicker.',
   },
   'd3': {
     version: '^7.8.5',

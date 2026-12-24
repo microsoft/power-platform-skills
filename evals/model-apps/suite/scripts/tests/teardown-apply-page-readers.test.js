@@ -516,8 +516,9 @@ const isSavedLayers = (req) => req.method === 'GET' && req.url.includes('/uxagen
 const CANDIDATES = (count) => `could not check which of the ${count} page(s) in '${APP}_pagemanifest' still exist`;
 const NOT_DELETED = '— no page is deleted; re-run the teardown. Candidates:';
 const BROKEN = `page-ownership.created.${'f'.repeat(64)}.json`;
-// A url as a failure says it: the filter's spaces as spaces.
-const spoken = (url) => url.replace(/%20/g, ' ');
+// A url as a failure says it: without its query (a diagnostic quotes the request it failed on, never its filter), the path's spaces as spaces.
+const { urlWithoutQuery } = require('../../../../../plugins/model-apps/engine/contract/token-shapes.js');
+const spoken = (url) => urlWithoutQuery(url).replace(/%20/g, ' ');
 const parserWords = (() => { try { JSON.parse('{ not json'); } catch (error) { return error.message; } return null; })();
 
 describe('reads that fail while the page step resolves: the engine route ends refused, before anything is deleted', () => {

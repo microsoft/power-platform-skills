@@ -384,7 +384,7 @@ function validateSolutionVersion(spec, errors) {
   }
 }
 
-// `profile` says where the spec lives: 'portable' (the default — a file that moves between
+// `profile` says where the spec lives: 'portable' (the default - a file that moves between
 // environments) refuses a secret default outright; 'environment' (an environment-bound workspace)
 // accepts one only as a Key Vault reference.
 function validateConfiguration(spec, { profile = 'portable' } = {}) {
@@ -401,7 +401,7 @@ function validateConfiguration(spec, { profile = 'portable' } = {}) {
   const { isPluginVersion, compareVersions } = appSpec();
   const floor = spec.minimumPluginVersion;
   if (!isPluginVersion(floor) || compareVersions(floor, CONFIGURATION_MIN_VERSION) < 0) {
-    warnings.push(`set minimumPluginVersion to '${CONFIGURATION_MIN_VERSION}' or newer when using environmentVariables, connectionReferences, customApis, duplicateDetectionRules or solution.version — older plugins ignore these fields`);
+    warnings.push(`set minimumPluginVersion to '${CONFIGURATION_MIN_VERSION}' or newer when using environmentVariables, connectionReferences, customApis, duplicateDetectionRules or solution.version \u2014 older plugins ignore these fields`);
   }
   return { errors, warnings };
 }

@@ -20,7 +20,7 @@
 //   case-collision   'src/app.tsx' beside 'src/App.tsx', or 'SRC/x' beside 'src/y'
 //                    the same file on a case-insensitive file system (Windows, macOS by default) but two names here.
 // Case is folded both ways, with toLowerCase and with toUpperCase (never the locale forms, so every host folds alike), and two names
-// collide when either fold makes them equal. That refuses a little more than any one file system would ('straße' beside 'STRASSE'),
+// collide when either fold makes them equal. That refuses a little more than any one file system would ('stra\u00dfe' beside 'STRASSE'),
 // which is the safe side for a check whose job is to keep two names from becoming one file.
 //
 // confinePortableName: may this name be written as a file on any host? It is the LEXICAL half of today's file-name policy,
@@ -31,19 +31,19 @@
 //   backslash    'a\\b'
 //   traversal    a '..' segment (a lone '.' segment and a repeated '/' are allowed, and are normalized away before names are compared)
 //   unportable   a segment Windows cannot store or can read as another file: a reserved character (< > : " | ? * or a control
-//                character U+0000–U+001F; ':' writes an NTFS alternate stream), a trailing dot or space, a device name with any
-//                extension (CON, PRN, AUX, NUL, COM0–9, LPT0–9, and COM/LPT with a superscript ¹ ² ³), or an 8.3 short-name form ('~1')
-//                — https://learn.microsoft.com/windows/win32/fileio/naming-a-file#naming-conventions
+//                character U+0000-U+001F; ':' writes an NTFS alternate stream), a trailing dot or space, a device name with any
+//                extension (CON, PRN, AUX, NUL, COM0-9, LPT0-9, and COM/LPT with a superscript \u00b9 \u00b2 \u00b3), or an 8.3 short-name form ('~1')
+//                - https://learn.microsoft.com/windows/win32/fileio/naming-a-file#naming-conventions
 //   not-a-file   a name whose last segment is empty or '.', so it names a folder ('a/', '.', 'a/.'); today's policy refuses these only
 //                through its '.tsx' rule
 //   collision    a name equal to one already in the set once both are path.posix-normalized, NFC-normalized and lower-cased: a
-//                case-insensitive file system stores 'Page.tsx' and 'page.tsx', or a precomposed and a decomposed 'é', as one file.
+//                case-insensitive file system stores 'Page.tsx' and 'page.tsx', or a precomposed and a decomposed '\u00e9', as one file.
 // Up to here the answer is pageFileProblems's, name for name. The set check then adds the two conflicts a real folder raises between
 // names whose whole identities differ, which today's lexical check does not see (its host half finds them on disk):
 //   file-folder        the name is, under that identity, a folder another name in the set is in, or one of its folders is another
 //                      name in the set: 'a.tsx' beside 'a.tsx/b.tsx'. One of the two writes must fail.
 //   folder-collision   one of its folders has the identity of the folder at the same depth of another name, spelled differently:
-//                      'SUPPORT/two.tsx' beside 'support/one.tsx', or a decomposed 'é/' beside a precomposed one. A
+//                      'SUPPORT/two.tsx' beside 'support/one.tsx', or a decomposed '\u00e9/' beside a precomposed one. A
 //                      case-insensitive disk puts both in one folder under the first spelling, so the second name is not where its
 //                      writer thinks; details.other is the other folder's spelling.
 // Folders are compared after the same path.posix normalization, so 'a//b/x' and './a/b/y' are in one folder 'a/b', with no conflict.
@@ -123,7 +123,7 @@ function dirnamePath(p) {
   if (p === '') return '.';
   const rooted = p[0] === '/';
   // The answer ends at the '/' just before the last segment, and only that one '/' is dropped: path.posix does not collapse the
-  // separators before it ('a//b' → 'a/', '///a' → '//'). A first character is never that '/': a name at the root is '/', and
+  // separators before it ('a//b' -> 'a/', '///a' -> '//'). A first character is never that '/': a name at the root is '/', and
   // '//a' is '//'.
   let end = -1;
   let inSegment = false;
@@ -177,7 +177,7 @@ function problemOf(name) {
   return null;
 }
 
-// Every folder a name is in, then the name: 'a/b/c' → ['a', 'a/b', 'a/b/c'].
+// Every folder a name is in, then the name: 'a/b/c' -> ['a', 'a/b', 'a/b/c'].
 function prefixesOf(name) {
   const segments = name.split('/');
   return segments.map((_, i) => segments.slice(0, i + 1).join('/'));
@@ -255,7 +255,7 @@ function ownNames(names) {
   return own;
 }
 
-// The folders a normalized name is in, outermost first: 'a/b/c.tsx' → ['a', 'a/b'].
+// The folders a normalized name is in, outermost first: 'a/b/c.tsx' -> ['a', 'a/b'].
 function foldersOf(normal) {
   const segments = normal.split('/');
   return segments.slice(0, -1).map((_, i) => segments.slice(0, i + 1).join('/'));

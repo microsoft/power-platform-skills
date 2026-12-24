@@ -1,27 +1,27 @@
 'use strict';
-// The `http` port: ONE attempt at one request, and nothing more. The engine's transport layer owns every policy above it —
-// retries, throttling, pacing, the send-once rule for writes — so a host that retried, followed a redirect or answered an auth
+// The `http` port: ONE attempt at one request, and nothing more. The engine's transport layer owns every policy above it -
+// retries, throttling, pacing, the send-once rule for writes - so a host that retried, followed a redirect or answered an auth
 // challenge by itself would make those decisions twice, and could send a write the engine believes it sent once.
 //
 // send({ method, url, headers, body?, audience, deadlineMs, idleMs?, maxResponseBytes, cancel, freshCredential? }) resolves exactly one of
 //   { kind: 'not-sent', cause }
 //       Nothing left the host: the URL was refused, the call was cancelled or past its deadline before dispatch, there was no
-//       credential. A host NEVER answers this once a dispatch was possible — after that, it does not know.
+//       credential. A host NEVER answers this once a dispatch was possible - after that, it does not know.
 //   { kind: 'no-answer', cause, phase, status?, headers? }
 //       The request may have been dispatched, and no complete answer came back. `phase` says how far it got: 'before-headers'
 //       (nothing of the answer was read: no status, no header) or 'during-body' (the status line was read, and is given here;
 //       the headers are given too when they could be represented whole; the body did not complete). A partial body is never
 //       handed back. This is NEVER by itself grounds to send a write again: it may have been applied.
-//       A header block too large to represent — more names than MAX_ANSWER_HEADERS, more values of one name than
+//       A header block too large to represent - more names than MAX_ANSWER_HEADERS, more values of one name than
 //       MAX_ANSWER_HEADER_VALUES (or the wider limits the host answers under: answerLimits), or more lines than the host's
-//       parser could read without dropping some — is reported as
+//       parser could read without dropping some - is reported as
 //       { kind: 'no-answer', cause: 'too-large', phase: 'during-body', status } with NO `headers`: never a partial set made
 //       from the lines that fitted, which would let a dropped header (an ETag, a Retry-After) read as absent.
 //   { kind: 'reply', status, headers, body }
 //       A complete answer: `headers` maps each lower-cased name to the list of its values, kept SEPARATE as they arrived (a
 //       repeated header is several entries, never one joined string); `body` is the exact bytes as a Uint8Array (zero length
 //       is an empty body, which is not an absent one). Only the engine decodes JSON, text or multipart.
-// The `cause` of the first two is from the closed list HTTP_CAUSES — never free text. A deadline that expires is 'timeout'; the
+// The `cause` of the first two is from the closed list HTTP_CAUSES - never free text. A deadline that expires is 'timeout'; the
 // owner cancelling is 'cancelled'; 'other' is never retryable.
 //
 // What the host must do inside that one attempt, because only it can:
@@ -32,7 +32,7 @@
 //       - the timer starts when the attempt is given its connection (a new one, whose connect and handshake then count as
 //         waiting, or one reused or handed over from a queue); time waiting for a connection, or for the signer, is bounded by
 //         the deadline alone;
-//       - progress resets it: answer bytes arriving, and request bytes handed to the connection — a body large enough to fill
+//       - progress resets it: answer bytes arriving, and request bytes handed to the connection - a body large enough to fill
 //         the connection's buffers goes in pieces, each one progress. Bytes the operating system has taken but not yet sent are
 //         not observable, so a peer that stops reading is inactive once those buffers are full. On a connection several
 //         attempts share, only this attempt's bytes count;
@@ -47,7 +47,7 @@
 //     handed over, and the connection, which its peer can no longer read a next request on, is closed, never reused;
 //   - cancellation interrupts the socket and the body read, not only the promise that waits for them;
 //   - `maxResponseBytes` is enforced while the body is read, before it is buffered (over it: no-answer 'too-large'), and the
-//     separate values of a repeated header are collected as they are read — a client that has already buffered the body or
+//     separate values of a repeated header are collected as they are read - a client that has already buffered the body or
 //     merged the headers cannot give either afterwards;
 //   - the URL is resolved with a conformant URL parser, and an origin not allow-listed for `audience` is refused (on every
 //     continuation link too: each one is a send of its own);
@@ -55,11 +55,11 @@
 //     forbiddenHeaders below), and so is a framing or authority header: the host derives Content-Length, Host and the
 //     framing from the bytes and the URL it checked (FRAMING_REQUEST_HEADERS);
 //   - what the host checked is what it sends: it takes one owned snapshot of the call (takeSendCall) before its first
-//     suspension, and a change the caller makes afterwards — to a body byte, a header list, a field — reaches nothing;
+//     suspension, and a change the caller makes afterwards - to a body byte, a header list, a field - reaches nothing;
 //   - no redirect is followed, no auth challenge is answered by sending again, and nothing is sent twice.
 //
-// `credentials` says who signs (see credentials.js): 'host' — the host signs every send for the binding the invocation pinned,
-// and JavaScript never sees a signing credential; 'engine' — the engine reads tokens from its `tokens` port and the request
+// `credentials` says who signs (see credentials.js): 'host' - the host signs every send for the binding the invocation pinned,
+// and JavaScript never sees a signing credential; 'engine' - the engine reads tokens from its `tokens` port and the request
 // carries them. `freshCredential: true` exists only in the 'host' shape: the engine's retry policy sets it on a new attempt after
 // a 401, for the same audience and the same pinned binding, and the host never sets it for itself.
 
@@ -69,7 +69,7 @@ const {
   PORT_PROBLEMS, problem, attempt, portObject, takeMethod, declared, ownData, ownArray, readableBytes, isText, nonEmptyText, total,
   readMember, taking, takingPort, checkUnique,
 } = require('./shape.js');
-const { CREDENTIAL_SHAPES, takeTokens } = require('./credentials.js');
+const { CREDENTIAL_SHAPES, takeTokens, takeAttestation } = require('./credentials.js');
 const { takeCancel } = require('./cancel.js');
 
 /**
@@ -124,18 +124,18 @@ const { takeCancel } = require('./cancel.js');
  *   `cause` is never one of NOT_SENT_ONLY_CAUSES; a header block too large to represent is 'too-large' 'during-body' with the
  *   status read and no `headers`
  * @typedef {{ kind: 'reply', status: number, headers: Record<string, string[]>, body: Uint8Array }} HttpReply
- *   `status` 100–599; header names lower-cased, each with 1 to 1024 values (HOSTED_ANSWER_LIMITS; a host may declare wider
+ *   `status` 100-599; header names lower-cased, each with 1 to 1024 values (HOSTED_ANSWER_LIMITS; a host may declare wider
  *   ones to the code that takes its outcomes: answerLimits)
  * @typedef {HttpNotSent | HttpNoAnswer | HttpReply} HttpOutcome
  * @typedef {'timeout' | 'reset' | 'tls' | 'dns-temporary' | 'dns-permanent' | 'too-large' | 'cancelled' | 'refused-url'
- *   | 'no-credential' | 'other'} HttpCause
+ *   | 'no-credential' | 'binding-mismatch' | 'other'} HttpCause
  */
 
 const HTTP_CAUSES = Object.freeze([
-  'timeout', 'reset', 'tls', 'dns-temporary', 'dns-permanent', 'too-large', 'cancelled', 'refused-url', 'no-credential', 'other',
+  'timeout', 'reset', 'tls', 'dns-temporary', 'dns-permanent', 'too-large', 'cancelled', 'refused-url', 'no-credential', 'binding-mismatch', 'other',
 ]);
-// The causes that can only be known before anything was dispatched, so they are only ever a not-sent.
-const NOT_SENT_ONLY_CAUSES = Object.freeze(['refused-url', 'no-credential']);
+// The causes that can only be known before anything was dispatched, so only ever a not-sent ('binding-mismatch': http-signed.js).
+const NOT_SENT_ONLY_CAUSES = Object.freeze(['refused-url', 'no-credential', 'binding-mismatch']);
 const HTTP_PHASES = Object.freeze(['before-headers', 'during-body']);
 const HTTP_OUTCOME_KINDS = Object.freeze(['not-sent', 'no-answer', 'reply']);
 
@@ -150,7 +150,7 @@ const FORBIDDEN_REQUEST_HEADERS = Object.freeze(['proxy-authorization', 'cookie'
 
 // Framing, authority and hop-by-hop request headers: the host derives them from the bytes and the URL it checked (Content-Length
 // from the body it copied, Host from the allow-listed origin), and a caller's value for one could make the bytes on the wire
-// differ from the bytes checked — a Content-Length shorter than the body, a Transfer-Encoding that reframes it, a Host naming
+// differ from the bytes checked - a Content-Length shorter than the body, a Transfer-Encoding that reframes it, a Host naming
 // another origin than the one allow-listed. They are refused in both credential shapes, as FORBIDDEN_HEADER.
 // See https://www.rfc-editor.org/rfc/rfc9110#section-7.2, #section-8.6 and https://www.rfc-editor.org/rfc/rfc9112#section-6
 const FRAMING_REQUEST_HEADERS = Object.freeze([
@@ -160,7 +160,7 @@ const FRAMING_REQUEST_HEADERS = Object.freeze([
 // This implementation's own limits on a call (not the protocol's): how many header names a request may carry, how many values
 // one name may repeat, how long a URL may be, and, in an answer, how many values one header may repeat. A call past one is
 // refused as not-sent 'other', an answer past one breaks the contract. A host may check calls under wider request limits
-// (requestLimits) — the command line's Node host sends what its older socket sent, which had none — never narrower ones.
+// (requestLimits) - the command line's Node host sends what its older socket sent, which had none - never narrower ones.
 const MAX_REQUEST_HEADERS = 64;
 const MAX_REQUEST_HEADER_VALUES = 64;
 const MAX_ANSWER_HEADER_VALUES = 1024;
@@ -175,6 +175,8 @@ const HEADER_VALUE = /^[^\r\n\0]*$/;
 const METHOD = /^[A-Z]+$/;
 // In the engine-signing shape the one authorization header the engine's token adapter sets: a bearer token.
 const BEARER = /^Bearer [A-Za-z0-9\-._~+/]+=*$/;
+// Method-override headers: a GET naming another method in one is that method to some services, so no read ever carries one.
+const METHOD_OVERRIDE_HEADERS = Object.freeze(['x-http-method', 'x-http-method-override', 'x-method-override']);
 
 /**
  * Take an `http` port: `send` read once and bound, the declared credential shape, and in the 'engine' shape the tokens port
@@ -189,9 +191,10 @@ function takeHttp(port) {
     const shape = declared(port, 'credentials', 'http', problems, CREDENTIAL_SHAPES);
     const audiences = takeAudiences(port, problems);
     const idleTimeout = takeIdleTimeout(port, problems);
-    const tokens = readMember(port, 'tokens', 'http', problems);
+    // The host-signing shape has no token port: `tokens` is never READ, its presence (`in`: own or inherited, no getter) refused.
+    const tokens = shape === 'host' ? presence(port, 'tokens', problems) : readMember(port, 'tokens', 'http', problems);
     if (tokens.unreadable || audiences === null || idleTimeout === null) return null;
-    // The host-signing shape has no token port at all: no signing credential is ever handed to JavaScript.
+    const issuance = takeIssuanceMember(port, shape, problems);
     if (shape === 'host' && tokens.present) problems.push(problem(PORT_PROBLEMS.BAD_VALUE, 'http.tokens'));
     if (shape === 'engine') {
       if (!tokens.present) problems.push(problem(PORT_PROBLEMS.MISSING, 'http.tokens'));
@@ -201,9 +204,13 @@ function takeHttp(port) {
         return Object.freeze({ credentials: shape, audiences, idleTimeout, tokens: taken.port, send });
       }
     }
-    return Object.freeze({ credentials: shape, audiences, idleTimeout, send });
+    return Object.freeze({ credentials: shape, audiences, ...(issuance ? { issuance } : {}), idleTimeout, send });
   });
 }
+
+const presence = (port, key, problems) => { const read = attempt(() => key in port); if (!read.ok) problems.push(problem(PORT_PROBLEMS.UNREADABLE, `http.${key}`)); return read.ok ? { present: read.value === true } : { unreadable: true }; };
+// HOST-SIGNED READS: a port's own `issuance` DESCRIPTOR, read once; any is taken by http-signed.js (its header), loaded only then.
+const takeIssuanceMember = (port, shape, problems) => { const read = attempt(() => Object.getOwnPropertyDescriptor(port, 'issuance')); return read.ok && read.value === undefined ? null : require('./http-signed.js').takePortIssuance(read, shape, problems); };
 
 // Whether the host honours the advisory `idleMs`: a boolean when declared, false when absent, null when unreadable.
 function takeIdleTimeout(port, problems) {
@@ -282,12 +289,12 @@ function checkSendCall(call, options) {
 /**
  * Check the call and take an owned snapshot of it in the same, single read: the method, the URL text, the audience, the
  * deadline, the limit, `freshCredential`, the header lists copied (names lower-cased), the cancel port's two methods captured
- * once (see cancel.js takeCancel), and the body bytes COPIED — so a caller that changes a body byte, a header list or a field
+ * once (see cancel.js takeCancel), and the body bytes COPIED - so a caller that changes a body byte, a header list or a field
  * after the call was made, while the host is still waiting on its signer, changes nothing the host sends.
  *
  * The body is copied only after `reserve(length)` answers true: a host with a byte budget reserves before it copies (and a body
- * the budget cannot hold is answered `{ ok: false, tooLarge: true }` without being copied). If the copy then fails — the body's
- * buffer was detached or shrunk after it was judged readable — `release(length)` gives the reservation back and the answer is a
+ * the budget cannot hold is answered `{ ok: false, tooLarge: true }` without being copied). If the copy then fails - the body's
+ * buffer was detached or shrunk after it was judged readable - `release(length)` gives the reservation back and the answer is a
  * `call.body` problem. Neither option is the caller's. Beyond a wrong trusted option (a TypeError), this never throws.
  * @param {unknown} call any value
  * @param {{ credentials: 'host' | 'engine', requestLimits?: object, reserve?: (length: number) => boolean,
@@ -412,7 +419,7 @@ function readRequestHeaders(value, credentials, problems, limits) {
 const MAX_ANSWER_HEADERS = 256;
 
 // The limits an answer is judged by: how many header names, how many values of one name, and the status range. A hosting host's
-// answers are judged by HOSTED_ANSWER_LIMITS — the bounds above, and the status classes RFC 9110 defines (1xx to 5xx; see
+// answers are judged by HOSTED_ANSWER_LIMITS - the bounds above, and the status classes RFC 9110 defines (1xx to 5xx; see
 // https://www.rfc-editor.org/rfc/rfc9110#section-15). A host that answers under wider limits says so to the code that takes its
 // outcomes, which judges them by the same ones: the command line's Node host reads every answer Node's own parser accepts, as
 // its older socket did (any three-digit status, 000 to 999, and a header block as large as Node lets through), so a reply that
@@ -447,6 +454,9 @@ function answerLimits(limits) {
 
 // The limits a call is checked by: HOSTED_REQUEST_LIMITS, the bounds above, unless the host checks under wider ones.
 const HOSTED_REQUEST_LIMITS = Object.freeze({ maxHeaders: MAX_REQUEST_HEADERS, maxHeaderValues: MAX_REQUEST_HEADER_VALUES, maxUrlLength: MAX_URL_LENGTH });
+// This file's header rules for a bound read's pairs (http-signed.js takeBoundRead), handed in so that module never requires this one;
+// none of its names repeats: no read either hosted operation sends repeats a field, so a repeat is refused, never joined or dropped.
+const BOUND_READ_RULES = Object.freeze({ name: HEADER_NAME_ANY_CASE, value: HEADER_VALUE, limits: HOSTED_REQUEST_LIMITS, forbidden: Object.freeze([...FORBIDDEN_REQUEST_HEADERS, ...FRAMING_REQUEST_HEADERS, 'authorization', ...METHOD_OVERRIDE_HEADERS]), repeatable: Object.freeze([]) });
 
 /**
  * Request limits, checked: HOSTED_REQUEST_LIMITS when absent, else a frozen copy of whole numbers, each no narrower than the
@@ -484,17 +494,19 @@ function readAnswerHeaders(value, at, problems, limits) {
 }
 
 /**
- * Take what a host's `send` resolved with. Total in `value`: any value in, the problems and, with none, an owned copy — the
+ * Take what a host's `send` resolved with. Total in `value`: any value in, the problems and, with none, an owned copy - the
  * body bytes copied, the headers a frozen null-prototype map of frozen lists.
  * @param {unknown} value
  * @param {object} [limits] the answer limits the host answers under (answerLimits; HOSTED_ANSWER_LIMITS when absent)
+ * @param {{ attestation?: boolean }} [options] TRUSTED: `attestation: true` for a bound read's outcome, whose answers are attested (http-signed.js)
  * @returns {Readonly<{ problems: ReadonlyArray<{ code: string, at: string }>, value: Readonly<HttpOutcome> | null }>}
  */
-function takeHttpOutcome(value, limits) {
+function takeHttpOutcome(value, limits, options = undefined) {
   const bounds = answerLimits(limits);
+  const attested = options === undefined ? false : require('./http-signed.js').attestedOption(options);
   const isStatus = (status) => Number.isInteger(status) && status >= bounds.minStatus && status <= bounds.maxStatus;
   return taking('outcome', (problems) => {
-    const fields = ownData(value, 'outcome', problems, { allowed: ['kind', 'cause', 'phase', 'status', 'headers', 'body'], required: ['kind'] });
+    const fields = ownData(value, 'outcome', problems, { allowed: ['kind', 'cause', 'phase', 'status', 'headers', 'body', ...(attested ? ['attestation'] : [])], required: ['kind'] });
     if (!fields || !('kind' in fields)) return null;
     const { kind } = fields;
     if (!HTTP_OUTCOME_KINDS.includes(kind)) {
@@ -503,8 +515,9 @@ function takeHttpOutcome(value, limits) {
     }
     const present = (key) => key in fields;
     const refuse = (keys) => { for (const key of keys) if (present(key)) problems.push(problem(PORT_PROBLEMS.UNKNOWN_PROPERTY, `outcome.${key}`)); };
+    const attestation = present('attestation') ? { attestation: takeAttestation(fields.attestation, 'outcome.attestation').value } : {};
     if (kind === 'not-sent') {
-      refuse(['phase', 'status', 'headers', 'body']);
+      refuse(['phase', 'status', 'headers', 'body', 'attestation']);
       if (!present('cause')) problems.push(problem(PORT_PROBLEMS.MISSING, 'outcome.cause'));
       else if (!HTTP_CAUSES.includes(fields.cause)) problems.push(problem(PORT_PROBLEMS.BAD_VALUE, 'outcome.cause'));
       return Object.freeze({ kind, cause: fields.cause });
@@ -522,7 +535,7 @@ function takeHttpOutcome(value, limits) {
       const out = { kind, cause: fields.cause, phase: fields.phase };
       if (present('status')) out.status = fields.status;
       if (headers !== undefined) out.headers = headers;
-      return Object.freeze(out);
+      return Object.freeze({ ...out, ...attestation });
     }
     refuse(['cause', 'phase']);
     for (const key of ['status', 'headers', 'body']) if (!present(key)) problems.push(problem(PORT_PROBLEMS.MISSING, `outcome.${key}`));
@@ -531,7 +544,7 @@ function takeHttpOutcome(value, limits) {
     const bodyOk = present('body') && readableBytes(fields.body);
     if (present('body') && !bodyOk) problems.push(problem(PORT_PROBLEMS.BAD_VALUE, 'outcome.body'));
     if (problems.length) return null;
-    return Object.freeze({ kind, status: fields.status, headers, body: ownedCopy(fields.body) });
+    return Object.freeze({ kind, status: fields.status, headers, body: ownedCopy(fields.body), ...attestation });
   });
 }
 
@@ -583,5 +596,5 @@ module.exports = {
   MAX_REQUEST_HEADERS, MAX_REQUEST_HEADER_VALUES, MAX_ANSWER_HEADERS, MAX_ANSWER_HEADER_VALUES, MAX_URL_LENGTH, HOSTED_ANSWER_LIMITS, answerLimits,
   HOSTED_REQUEST_LIMITS, requestLimits,
   checkHttp, takeHttp, checkSendCall, takeSendCall, checkHttpOutcome, takeHttpOutcome, forbiddenHeaders, readSingletonHeader,
-  allowedTarget,
+  allowedTarget, METHOD_OVERRIDE_HEADERS, BOUND_READ_RULES, takeBoundRead: (image, expected) => require('./http-signed.js').takeBoundRead(image, expected, BOUND_READ_RULES), takeBoundOutcome: (raw, issuance, limits) => require('./http-signed.js').takeBoundOutcome(raw, issuance, answerLimits(limits), { takeHttpOutcome, HTTP_CAUSES, NOT_SENT_ONLY_CAUSES, HTTP_PHASES }),
 };

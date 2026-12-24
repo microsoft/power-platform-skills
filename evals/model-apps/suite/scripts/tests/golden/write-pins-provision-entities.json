@@ -9,7 +9,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "solution failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "stderr": "solution failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution'): Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
     "files": {},
     "requests": []
   },
@@ -185,7 +185,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "solution failed: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: The user is not a member of the organization.\n",
+    "stderr": "solution failed: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution'): The user is not a member of the organization.\n",
     "files": {},
     "requests": [
       {
@@ -278,7 +278,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "solution failed: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: Resource not found for the segment.\n",
+    "stderr": "solution failed: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution'): Resource not found for the segment.\n",
     "files": {},
     "requests": [
       {
@@ -306,7 +306,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "data-model failed: HTTP 501 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: fake-config-org does not model POST /EntityDefinitions: the path\n",
+    "stderr": "⚠ the answer to the create of table new_customer was uncertain (HTTP 501 (0x80040265)), and GET /EntityDefinitions(LogicalName='new_customer') still reads as missing after 3 reads a second apart, so the build stops here and does not send the create again in this run\ndata-model failed: the answer to the create of table new_customer was uncertain (HTTP 501 (0x80040265)), and GET /EntityDefinitions(LogicalName='new_customer') still reads as missing after 3 reads a second apart, so the build stops here and does not send the create again in this run\n",
     "files": {},
     "requests": [
       {
@@ -436,6 +436,45 @@
           "odata-version": "4.0"
         },
         "body": "{\"@odata.type\":\"Microsoft.Dynamics.CRM.EntityMetadata\",\"SchemaName\":\"new_customer\",\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customer\",\"LanguageCode\":1033}]},\"DisplayCollectionName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customers\",\"LanguageCode\":1033}]},\"OwnershipType\":\"UserOwned\",\"IsActivity\":false,\"HasActivities\":false,\"HasNotes\":false,\"Attributes\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.StringAttributeMetadata\",\"AttributeType\":\"String\",\"AttributeTypeName\":{\"Value\":\"StringType\"},\"SchemaName\":\"new_name\",\"RequiredLevel\":{\"Value\":\"None\",\"CanBeChanged\":true,\"ManagedPropertyLogicalName\":\"canmodifyrequirementlevelsettings\"},\"MaxLength\":100,\"FormatName\":{\"Value\":\"Text\"},\"DisplayName\":{\"@odata.type\":\"Microsoft.Dynamics.CRM.Label\",\"LocalizedLabels\":[{\"@odata.type\":\"Microsoft.Dynamics.CRM.LocalizedLabel\",\"Label\":\"Customer Name\",\"LanguageCode\":1033}]},\"IsPrimaryName\":true}]}"
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')?$select=LogicalName,EntitySetName,SchemaName,MetadataId",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')?$select=LogicalName,EntitySetName,SchemaName,MetadataId",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
+      },
+      {
+        "via": "client",
+        "method": "GET",
+        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_customer')?$select=LogicalName,EntitySetName,SchemaName,MetadataId",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-token-0123456789abcdef",
+          "consistency": "Strong",
+          "odata-maxversion": "4.0",
+          "odata-version": "4.0"
+        },
+        "body": null
       }
     ]
   },

@@ -3,7 +3,7 @@
 // Pre-dispatch gate for /genpage: are the page files a plan names safe to hand to parallel workers?
 //
 // The rule itself lives in host/page-file-targets.js (shared with /app-builder and the evals). This
-// wrapper exists so the orchestrator — an AI following SKILL.md — gets a yes/no answer it cannot talk
+// wrapper exists so the orchestrator - an AI following SKILL.md - gets a yes/no answer it cannot talk
 // itself past: a traversal, an absolute path or two case-colliding names are easy to spot by eye, but
 // a directory junction that points outside the working directory is not.
 //
@@ -12,8 +12,8 @@
 // The working directory defaults to the plan file's own directory, which is where /genpage writes it.
 //
 // Output (one JSON line) and exit code:
-//   0  {"ok":true,"workingDir":…,"files":[…],"problems":[]}
-//   3  {"ok":false,…,"problems":[{"file","code","message"}]}   — halt and re-plan
+//   0  {"ok":true,"workingDir":...,"files":[...],"problems":[]}
+//   3  {"ok":false,...,"problems":[{"file","code","message"}]}   - halt and re-plan
 //   1  usage error, or the plan has no readable ## Pages table, or more than one with a File column
 
 const fs = require('node:fs');
@@ -32,12 +32,12 @@ function checkPageFiles({ planPath, workingDir }) {
   }
   const { tables, unreadable } = pagesTables(plan);
   if (unreadable) {
-    return { exit: 1, result: { ok: false, error: `${abs} has table rows in a Pages section that are not its File table's rows (rows ahead of its header, a second delimiter row, a table with no File column beside it, or two File columns), so which files they name cannot be read — re-plan with the one table` } };
+    return { exit: 1, result: { ok: false, error: `${abs} has table rows in a Pages section that are not its File table's rows (rows ahead of its header, a second delimiter row, a table with no File column beside it, or two File columns), so which files they name cannot be read \u2014 re-plan with the one table` } };
   }
   // Refused, not read by the first: a Pages table quoted in the requirements (fenced or not) decided the
   // files checked here while the workers wrote the real table's (host/page-file-targets.js).
   if (tables.length > 1) {
-    return { exit: 1, result: { ok: false, error: `${abs} has ${tables.length} Pages tables with a File column, so which one the pages come from is ambiguous (a table quoted in the requirements counts too) — re-plan with exactly one` } };
+    return { exit: 1, result: { ok: false, error: `${abs} has ${tables.length} Pages tables with a File column, so which one the pages come from is ambiguous (a table quoted in the requirements counts too) \u2014 re-plan with exactly one` } };
   }
   const files = tables.length ? tables[0] : null;
   if (!files) return { exit: 1, result: { ok: false, error: `${abs} has no ## Pages table with a File column` } };

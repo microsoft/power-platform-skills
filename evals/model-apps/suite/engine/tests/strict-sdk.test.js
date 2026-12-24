@@ -64,6 +64,9 @@ test('the core is refused before evaluation when its bytes differ from cds-maker
     const tampered = path.join(dir, 'core.cjs');
     fs.writeFileSync(tampered, `${fs.readFileSync(CORE, 'utf8')}\n;`);
     assert.throws(() => readVerifiedCore({ core: tampered }), /does not match cds-maker-sdk\.provenance\.json/);
+    // The core is byte-exact (-text): its line endings converted is a different file, not the pinned one.
+    fs.writeFileSync(tampered, fs.readFileSync(CORE, 'utf8').replace(/\n/g, '\r\n'));
+    assert.throws(() => readVerifiedCore({ core: tampered }), /does not match cds-maker-sdk\.provenance\.json/);
     assert.strictEqual(typeof readVerifiedCore(), 'string');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -78,17 +81,18 @@ test('the real SDK core loads in its realm under the documented bootstrap; what 
   assert.deepStrictEqual(realm.newGlobals(), [], 'something created a global');
   // Reads of names the realm does not have are the core probing a bare host (and finding nothing); `installed` reads are of
   // the bootstrap and of `Function`. A change here is a change in what the vendored core needs from a host: look before re-pinning.
+  // The core probes `window` and `self` and finds neither (the SDK's hosting steps make those probes optional); nothing reaches
+  // `crypto` at load since its UUIDs come from the host's Web Crypto at first use.
   assert.deepStrictEqual(coreTouches(loadEvents), [
     'clock Date.now',
     'installed Function',
-    'installed crypto',
     'installed process',
-    'installed window',
     'read Buffer',
     'read __core-js_shared__',
     'read define',
     'read global',
     'read self',
+    'read window',
   ]);
 });
 

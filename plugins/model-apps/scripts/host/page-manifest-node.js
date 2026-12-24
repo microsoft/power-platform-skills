@@ -6,8 +6,8 @@
 // call still sees it used.
 const engine = require('../../engine/features/pages/page-manifest-write.js');
 
-// Windows can refuse a rename while another process briefly holds the destination — Defender, the search indexer and OneDrive all open a
-// just-written file — and reports it as EPERM/EACCES/EBUSY. MEASURED: with `package.json` open in another program without
+// Windows can refuse a rename while another process briefly holds the destination - Defender, the search indexer and OneDrive all open a
+// just-written file - and reports it as EPERM/EACCES/EBUSY. MEASURED: with `package.json` open in another program without
 // delete-sharing, the rename failed with EPERM where an in-place write would have succeeded. A SHORT bounded retry absorbs the transient
 // scanner case (graceful-fs retries renames on win32 for the same reason); a lock that outlasts it is reported as what it almost
 // certainly is, so the user knows what to do.
@@ -30,15 +30,15 @@ function pageManifestHost({ fs, path, crypto }) {
     }
   };
 
-  // The temp name is unique per call, and `wx` fails rather than reuse a name someone else created — in which case that file is NOT ours
+  // The temp name is unique per call, and `wx` fails rather than reuse a name someone else created - in which case that file is NOT ours
   // to delete. `resolved` is the destination the writer checked; `st` the lstat answer of the file replaced, whose permission bits the
-  // fresh file takes — read here, after the write, inside the failure answer below — or null for a new file (the process default).
+  // fresh file takes - read here, after the write, inside the failure answer below - or null for a new file (the process default).
   const replace = (realDir, filePath, resolved, content, st) => {
     const tmp = path.join(realDir, `.${path.basename(filePath)}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`);
     let createdTmp = false;
     try {
       // Owned from the moment the exclusive open succeeds, not when the write returns: a write that fails after the open (ENOSPC, EDQUOT,
-      // EIO) leaves the file behind, and fs.writeFileSync closes it without removing it — so waiting for the write stranded a temp file on
+      // EIO) leaves the file behind, and fs.writeFileSync closes it without removing it - so waiting for the write stranded a temp file on
       // every failed run.
       const fd = fs.openSync(tmp, 'wx');
       createdTmp = true;
@@ -51,7 +51,7 @@ function pageManifestHost({ fs, path, crypto }) {
       }
       const locked = process.platform === 'win32' && RENAME_LOCK_CODES.has(err.code);
       const e = new Error(locked
-        ? `failed to write ${filePath}: it could not be replaced (${err.code}) — another program may have it open. Close it and retry.`
+        ? `failed to write ${filePath}: it could not be replaced (${err.code}) \u2014 another program may have it open. Close it and retry.`
         : `failed to write ${filePath}: ${err.message}`);
       e.code = 'IO_ERROR';
       throw e;

@@ -55,10 +55,13 @@ function engineHostOver(socket, { trace = [], makerSdk } = {}) {
     ...realRoot,
     createBuildHost: (given, ...rest) => {
       const made = realRoot.createBuildHost(given, ...rest);
+      // The input reaches the real root as the command made it - with the write permission a stock apply put on it (engine/transport/
+      // write-outcome.js permitWrites) - unless a test watches the SDKs the bases make: that watch is a part of the write path the command
+      // did not choose, so the root is then handed the input without it, as any other composition's root is.
       return Object.freeze({ make: async (input) => {
         log.roots.push(input);
         trace.push('root');
-        const built = await made.make(input);
+        const built = await made.make(madeBases ? withoutPermission(input) : input);
         log.built.push(built);
         const own = Object.getOwnPropertyDescriptors(built);
         own.settle = { ...own.settle, value: (outcome, ...rest) => { log.ends.push(outcome); log.order.push('settle'); return built.settle(outcome, ...rest); } };
@@ -78,6 +81,13 @@ function engineHostOver(socket, { trace = [], makerSdk } = {}) {
 // The production bases part (host/build-root-bases.js makeBuildBases) loaded over `makerSdk` (a host/maker-sdk.js-shaped module): bound at
 // the host's maker port (host/node/maker-ports.js), which is where the part makes its SDKs and workspace stores — an override of
 // host/maker-sdk.js on the part itself would bind a module the part never requires, and the real SDK would run unseen.
+// The engine input without its write permission (the one member the fixture removes; everything else is the command's).
+function withoutPermission(input) {
+  const { WRITE_PERMISSION } = require('../../../../../../plugins/model-apps/engine/transport/write-outcome.js');
+  const { [WRITE_PERMISSION]: _dropped, ...rest } = input;
+  return Object.freeze(rest);
+}
+
 function basesOver(makerSdk) {
   const { nodeMakerPorts } = require('../../../../../../plugins/model-apps/scripts/host/node/maker-ports.js');
   const port = { nodeMakerPorts: () => nodeMakerPorts(() => makerSdk) };

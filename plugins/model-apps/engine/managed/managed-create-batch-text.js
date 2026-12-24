@@ -161,7 +161,7 @@ function flatJson(text) {
 // JSON.parse while their text carries two:
 //   {"customapi\u0069d":"<other>","customapiid":"<guid>"}                      a key spelled twice
 //   {"CustomAPIRequestParameters":[{"customapirequestparameterid":"<other>","uniquename":"p","customapirequestparameterid":"<guid>"}]}
-//   {"CustomAPIRequestParameters":[{…<other>…}],"CustomAPIRequestParameters":[{…<guid>…}]}   a navigation property twice
+//   {"CustomAPIRequestParameters":[{...<other>...}],"CustomAPIRequestParameters":[{...<guid>...}]}   a navigation property twice
 // Called only on text JSON.parse accepted, so the text is well-formed: a string token runs to the first quote that no
 // backslash escapes, and JSON.parse decodes that token exactly as it decoded the member name.
 // See: https://www.rfc-editor.org/rfc/rfc8259#section-4 (names SHOULD be unique; parsers differ when they are not)

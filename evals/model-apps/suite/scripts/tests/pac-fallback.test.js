@@ -10,6 +10,7 @@ const { spawnSync } = require('node:child_process');
 const { runPac, pacPayload, pacBudgetMs, pacErrorText, isPacHeaderLine, stopClaim, PAC_BANNER, PAC_READ_TIMEOUT_MS, PAC_IMPORT_TIMEOUT_MS } = require('../../../../../plugins/model-apps/scripts/host/pac-fallback.js');
 const { spawnResultTree } = require('../../../../../plugins/model-apps/scripts/host/process-runner.js');
 const { clockStartedWith } = require('./helpers/started-clock.js');
+const { SHAPED_JWT, SHAPED_OPAQUE, SHAPED_KEY, SHAPED_SECRETS } = require('./helpers/synthetic-token.js');
 
 const LABEL = 'pac model genpage list-connector-operations';
 
@@ -216,6 +217,40 @@ test('what pac says is passed through the caller\'s redaction before it reaches 
   // The value straddles the cut (2000 characters): redacting first removes it whole; cutting first would leave its first half.
   const straddling = await runPac(['x'], { label: LABEL, redact, ...spawnReturning({ status: 1, stdout: '', stderr: `${'x'.repeat(1990)}s3cr3t-value${'y'.repeat(50)}` }) });
   assert.ok(!straddling.message.includes('s3cr3t'), straddling.message);
+});
+
+test('the caller\'s redaction reads pac\'s ORIGINAL text, before shapes and queries are taken out: a known secret that is a signed URL is still found whole', async () => {
+  // A settings value the caller knows (solution-settings-node.js passes such a redaction): taking its query out first would leave its path, which the caller can no longer find.
+  const secret = 'https://contoso.blob.core.windows.net/c/p.zip?sv=2024&sig=abc';
+  const redact = (text) => text.split(secret).join('<redacted>');
+  const failed = await runPac(['x'], { label: LABEL, redact, ...spawnReturning({ status: 1, stdout: '', stderr: `Error: could not read ${secret} today` }) });
+  assert.strictEqual(failed.message, `\`${LABEL}\` failed (exit 1): Error: could not read <redacted> today`);
+  for (const code of ['EARGUMENT', 'ENOENT']) {
+    const launch = await runPac(['x'], { label: LABEL, redact, ...spawnReturning({ status: null, stdout: '', stderr: '', error: Object.assign(new Error(`cannot pass ${secret} to pac.cmd`), { code }) }) });
+    assert.match(launch.message, /cannot pass <redacted> to pac\.cmd/, code);
+    assert.ok(!launch.message.includes('contoso.blob'), launch.message);
+  }
+});
+
+test('a pac failure carries no token in any spelling — one pac obtained itself, known only by its shape — and the URLs in its text carry no query string, with no redaction given by the caller', async () => {
+  const said = `Error: the service at https://contoso.blob.core.windows.net/p/solution.zip?sv=2024&sig=synthetic refused Bearer ${SHAPED_OPAQUE}; the token was ${SHAPED_JWT}; AccountKey=${SHAPED_KEY};`;
+  const failed = await runPac(['x'], { label: LABEL, ...spawnReturning({ status: 1, stdout: '', stderr: said }) });
+  assert.strictEqual(failed.message, `\`${LABEL}\` failed (exit 1): Error: the service at https://contoso.blob.core.windows.net/p/solution.zip refused Bearer <token>; the token was <token>; AccountKey=<token>;`);
+  const launch = await runPac(['x'], { label: LABEL, ...spawnReturning({ status: null, stdout: '', stderr: '', error: Object.assign(new Error(`spawn pac ENOENT ${SHAPED_JWT} at https://contoso.example/a?b=c`), { code: 'ENOENT' }) }) });
+  assert.match(launch.message, /could not run: spawn pac ENOENT <token> at https:\/\/contoso\.example\/a\. Ensure/);
+  for (const message of [failed.message, launch.message]) for (const secret of SHAPED_SECRETS) assert.ok(!message.includes(secret), message);
+});
+
+test('a JWT that pac prints across the point where its text is cut is taken out whole — in a failure (cut at 2000) and in a line pacPayload quotes (cut at 200)', async () => {
+  const [header, payload] = SHAPED_JWT.split('.');
+  const failed = await runPac(['x'], { label: LABEL, ...spawnReturning({ status: 1, stdout: '', stderr: `${'x'.repeat(1960)} ${SHAPED_JWT} ${'y'.repeat(50)}` }) });
+  assert.ok(failed.message.includes(' <token> '), failed.message.slice(-120));
+  assert.throws(() => pacPayload(`Warning: ${'x'.repeat(150)} ${SHAPED_JWT} done\n{"a":1}`, LABEL), (error) => {
+    assert.ok(error.message.includes(' <token> '), error.message);
+    return true;
+  });
+  for (const text of [failed.message]) for (const part of [header, payload]) assert.ok(!text.includes(part), text.slice(-200));
+  assert.throws(() => pacPayload(`Warning: ${'x'.repeat(150)} ${SHAPED_JWT}`, LABEL), (error) => !error.message.includes(header) && !error.message.includes(payload));
 });
 
 // --- pac's header, which a failure does not carry --------------------------------------------------------------------------------

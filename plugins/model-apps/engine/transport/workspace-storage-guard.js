@@ -1,7 +1,7 @@
 'use strict';
 // A workspace storage the SDK works through that can be CLOSED.
 //
-// The SDK keeps its workspace — the copy of every artifact it fetched, here the source of every page read — through a storage object
+// The SDK keeps its workspace - the copy of every artifact it fetched, here the source of every page read - through a storage object
 // (vendor `WorkspaceStorage`: readText, writeTextAtomic, deleteFile, deleteByPrefix, and optionally ensureContainer and exists), and a
 // folder made for one run is removed when the run ends. Removing it is not enough while the SDK is still working: a write that was
 // already under way finishes, one that comes after goes through `mkdir -p` and puts the folder back with the page's source in it,
@@ -12,7 +12,7 @@
 // imports `fs`), so closing it is closing the workspace.
 //
 //   const guard = guardWorkspaceStorage(createNodeWorkspaceStorage(dir), () => new Error('closed'));
-//   createMakerSdk({ workspaceStorage: guard.storage, … });
+//   createMakerSdk({ workspaceStorage: guard.storage, ... });
 //   guard.close();                    // from now on every call rejects
 //   guard.busy;                       // true while a call that began before close() has not settled
 //   await guard.settled();            // resolves once those have settled (it never rejects)

@@ -34,6 +34,7 @@
 //   POST /AddSolutionComponent  { ComponentId, ComponentType, SolutionUniqueName }
 //   POST /PublishXml            { ParameterXml: "<importexportxml><entities><entity>x</entity></entities>…" }
 const { randomUUID } = require('node:crypto');
+const { declareRoutes } = require('./fake-routes.js');
 
 const GUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -57,6 +58,9 @@ const KINDS = {
 };
 
 // The solution component type of each row type: Saved Query, System Form, Saved Query Visualization.
+// The first resources this fake answers (helpers/fake-routes.js): any other reaches the unhandled throw in `dispatch`, whatever a
+// pattern below would match.
+const ROUTES = declareRoutes({ served: ['EntityDefinitions', 'savedqueries', 'systemforms', 'savedqueryvisualizations', 'solutions', 'solutioncomponents', 'AddSolutionComponent', 'PublishXml'] });
 const COMPONENT_KIND = { 26: 'savedqueries', 60: 'systemforms', 59: 'savedqueryvisualizations' };
 
 function createFakeDataverse({ entities = {}, solution = { uniqueName: 'ContosoSD' }, pageSize, failSolutionComponentReads = false, heldTables = {}, failTableIdReads = false, failUnpublishedReads = false, publishBumpsVersion = false } = {}) {
@@ -262,7 +266,8 @@ function createFakeDataverse({ entities = {}, solution = { uniqueName: 'ContosoS
       if (status) return reply(status, { error: { code: '0x80040E14', message: `simulated ${status}` } });
     }
     let response = null;
-    if (method === 'GET') response = get(path, u.searchParams);
+    if (!ROUTES.admits(path.pathname)) response = null;
+    else if (method === 'GET') response = get(path, u.searchParams);
     else if (method === 'POST') response = post(path, body, headers);
     else if (method === 'PATCH') {
       const m = new RegExp(`^/(savedqueries|systemforms|savedqueryvisualizations)\\((${GUID})\\)$`, 'i').exec(path.pathname);
@@ -348,4 +353,4 @@ function createFakeDataverse({ entities = {}, solution = { uniqueName: 'ContosoS
   };
 }
 
-module.exports = { createFakeDataverse };
+module.exports = { createFakeDataverse, ROUTES };

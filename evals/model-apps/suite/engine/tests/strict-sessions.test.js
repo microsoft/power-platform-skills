@@ -260,7 +260,7 @@ const sentLines = (api) => api.sent.map((r) => `${r.method} ${r.url}`);
 for (const profile of ['local', 'hosting']) {
   test(`${profile}: app.read's session opens, reads through the facade, refuses a tunnel and a non-read GET unsent, and closes to nothing`, async () => {
     // Hosting does not offer the operation yet; its session is proved here all the same, for the day it does.
-    assert.strictEqual(PROFILES[profile].operations['app.read'], profile === 'local' ? 'on' : 'off');
+    assert.strictEqual(PROFILES[profile].operations['app.read'], profile === 'local' ? 'on' : 'later');
     const { purposes, declaration } = appReadUnder(profile);
     const { outer, engine, api, made } = compose(profile, purposes);
     expectTheRead(api);

@@ -1,9 +1,9 @@
 'use strict';
 
-// The build's ONE way to owe and to make an app publication — the port features use (`ctx.publication`).
+// The build's ONE way to owe and to make an app publication - the port features use (`ctx.publication`).
 //
 // Features never publish the app themselves. They `queue` what they leave owed (a page placed as a draft, a view's
-// table). Every app publish of the build — its own existing ones and the final flush — goes through `publishApp`
+// table). Every app publish of the build - its own existing ones and the final flush - goes through `publishApp`
 // (the publish phase, which publishes the app itself, reports its answer instead: see noteAppPublication below),
 // which calls `appWrite.publish`: the build's own app writers (sdk-build.js appWriters), which
 // publish through the SAME SDK instance as every other write of the app. So one publish pays everything queued for the
@@ -40,9 +40,9 @@
 //                      ({ type, id, shipped, publish: { kind, error? } }); a throw is a failure too.
 // The answer is typed: a debt is paid only by publish.kind 'submitted' | 'verified' | 'unverifiable' (PublishXml was
 // accepted; 'unverifiable' only means its read-back was not possible, as publishTargets in sdk-build.js reads it).
-// 'failed' — which the SDK answers BY VALUE, never as a throw; a 403 PublishXml comes back as
+// 'failed' - which the SDK answers BY VALUE, never as a throw; a 403 PublishXml comes back as
 //   { publish: { kind: 'failed', error: { code: 'CONNECTION_ERROR', statusCode: 403 } } }
-// — and any other answer keep the target owed and report it in flush().failed, so a requested feature's publication
+// - and any other answer keep the target owed and report it in flush().failed, so a requested feature's publication
 // never reads as done when it was not.
 // A kind with no scope is never silently dropped: it stays owed and `unsettled` reports it (PUBLICATION_SCOPE_UNBRIDGED).
 
@@ -99,7 +99,7 @@ function createAppPublication({ appWrite, client, scopes = {} } = {}) {
   }
 
   // What one app publish answered, whichever path made it (see the file header). outcome: { error } for a throw, else
-  // { answer } — the SDK's PublishResult, or undefined. Answers { accepted: true } or { accepted: false, code }: whether the
+  // { answer } - the SDK's PublishResult, or undefined. Answers { accepted: true } or { accepted: false, code }: whether the
   // answer confirms the publish, not what the server holds (`published: false` is also the app definition's draft flag, which
   // tests/sdk-opt-ins.test.js allows in apps.js only).
   // Published pays what was owed for the app and proves an exact obligation again; anything else leaves both as they
@@ -157,7 +157,7 @@ function createAppPublication({ appWrite, client, scopes = {} } = {}) {
 
   const port = {
     appWrite,
-    // target: { kind: 'app'|'table'|…, id, reason, artifact? }.
+    // target: { kind: 'app'|'table'|..., id, reason, artifact? }.
     queue(target) {
       if (!target || !target.kind || !target.id) throw policyError('PUBLICATION_TARGET_INVALID', 'a queued publication needs a kind and an id');
       const scope = target.kind === 'app' ? null : scopeOf(target.kind);
@@ -187,7 +187,7 @@ function createAppPublication({ appWrite, client, scopes = {} } = {}) {
     },
     // Record what an exact-mode push proved (PushResult.appMainForms). Called for EVERY push of an app that asked for
     // exact membership; the last answer stands. A push that published the proven layer settles the app's publication.
-    // The third argument is the app's name, or { name, mainFormsByTable } — the list the published-layer proof compares
+    // The third argument is the app's name, or { name, mainFormsByTable } - the list the published-layer proof compares
     // with after a later publish; without it a later publish cannot settle the obligation.
     recordExact(appId, pushed, nameOrOptions = appId) {
       const options = nameOrOptions && typeof nameOrOptions === 'object' ? nameOrOptions : { name: nameOrOptions };
@@ -209,7 +209,7 @@ function createAppPublication({ appWrite, client, scopes = {} } = {}) {
     holdsExact: (appId) => exact.has(guidKey(appId)),
     publishApp,
     // For an app publish the build made outside publishApp (its publish phase's own target list): every attempt is
-    // reported here, a throw as { error } and an answer — whatever it was, or undefined — as { answer }, so a publish
+    // reported here, a throw as { error } and an answer - whatever it was, or undefined - as { answer }, so a publish
     // made elsewhere is judged by the same rule. There is deliberately no way to note an app published without its answer.
     noteAppPublication,
     // What makes the build nonzero: exact obligations not yet proven published, and owed targets nothing can publish.

@@ -7,7 +7,7 @@
 // promote-intent-pages.js, giving the AI orchestration an executable yes/no gate before it decides
 // whether to run the inline fallback.
 
-// The gate itself — the stamp, the check and every message — is engine/features/pages/worker-output.js; this entry parses the flags,
+// The gate itself - the stamp, the check and every message - is engine/features/pages/worker-output.js; this entry parses the flags,
 // prints the result and sets the exit code, and composes the gate's Node ports (scripts/host/worker-output-node.js) at the call.
 const fs = require('node:fs');
 const path = require('node:path');

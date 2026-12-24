@@ -9,9 +9,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { dataFixOpVectors } = require('../../engine/tests/helpers/data-fix-op-vectors.js');
 const { dataFixPortVectors } = require('../../engine/tests/helpers/data-fix-port-vectors.js');
+// "Through the engine" here is the command line's engine (helpers/command-line-engine.js): it is the command line that these vectors
+// hold to the runner call for call, the thrown error itself included. (In the hosted realm below the engine is the public entry's,
+// and is held to the same vectors run through that entry on Node.)
+const { createCommandLineEngine } = require('../../engine/tests/helpers/command-line-engine.js');
 
 test('data fix through the engine: the runner\'s steps, files and port calls, call for call', async () => {
-  const viaOp = await dataFixOpVectors();
+  const viaOp = await dataFixOpVectors({ createEngine: createCommandLineEngine });
   const direct = await dataFixPortVectors(require('../../../../../plugins/model-apps/engine/data/fix-runner.js'));
   assert.deepEqual(viaOp.steps, direct);
   assert.ok(direct.steps.some((s) => s.step === 'revert' && s.ok), 'the vectors reach a revert that ran');
@@ -22,6 +26,11 @@ test('data fix through the engine: the runner\'s steps, files and port calls, ca
   }
   assert.match(viaOp.refusals['no withSession on the environment port'].message, /environment/);
   assert.match(viaOp.refusals['no now on the journal port'].message, /journal/);
+  // A host that embeds the engine (the public entry) is not handed what the runner threw; it is handed each of the runner's codes.
+  const embedded = await dataFixOpVectors();
+  const codes = (steps) => steps.filter((s) => s.error && /^DATA_FIX_/.test(String(s.error.code))).map((s) => [s.step, s.error.code]);
+  assert.deepEqual(codes(embedded.steps.steps), codes(direct.steps));
+  assert.ok(codes(direct.steps).some(([step, code]) => step === 'apply while the lease is held' && code === 'DATA_FIX_BUSY'));
 });
 
 test('data fix through the engine: the same in a hosted realm (bare V8) as on Node', async () => {

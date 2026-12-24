@@ -31,7 +31,7 @@ const { shareKeyProof, isHolder } = policy;
 // The facts a theme read is judged by, read off the host's URL exactly as this module always read them: one `new URL(url)` of
 // the URL global at the read, then its `origin`, `pathname` and `searchParams.get` of `$select` and `$filter`, in that order
 // and on that URL. No other field is read: a host URL whose `href` throws or whose `search` answers '' must not change what is
-// judged or how many pages are read (app-theme-reads.test.js, "Node: the guard reads only …"). Null where the URL does not parse.
+// judged or how many pages are read (app-theme-reads.test.js, "Node: the guard reads only ..."). Null where the URL does not parse.
 function themeUrlSplit(url) {
   let parsed;
   try { parsed = new URL(url); } catch { return null; }
@@ -41,7 +41,7 @@ function themeUrlSplit(url) {
 const guardAppThemeReads = policy.guardThemeReadsOverSplit({ themeUrl: { split: themeUrlSplit } });
 
 // The theme run state (engine/features/app/app-theme.js createAppThemeRun) of a build or a verify over the command line,
-// kept for as long as that SDK lives — the lifetime this state has always had, when it was held in module WeakMaps keyed on
+// kept for as long as that SDK lives - the lifetime this state has always had, when it was held in module WeakMaps keyed on
 // the SDK (and the key proof on the SDK's client). It has to outlive one attempt: build-model-app.js retries a whole build
 // with the same provision SDK, and a fresh run on the retry would forget the theme it left unknown (and set it again), re-read
 // the setting row key (and halt the retry if that read now fails) and re-read memberships already proven. The build's own

@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 
+// Asked before this command loads any module of its own (lib/pcf-entry.js says why): was the output guard's module loaded already?
+const GUARD_LOADED_BEFORE_ENTRY = require('./lib/pcf-entry.js').guardLoadedBeforeEntry();
 const { parseArgs, validateFlags } = require('./host/dataverse-auth.js');
 const { booleanFlagError } = require('./lib/pcf-cli-flags.js');
 const { makeWritesBlocking } = require('./host/output-redaction.js');
@@ -12,19 +14,22 @@ const {
   dependentsOf,
 } = require('./lib/pcf-dataverse.js');
 const { errorText } = require('./lib/pcf-error-text.js');
+const { resultJson, withoutCredentials, installLastStep } = require('./lib/pcf-report.js');
 
 const USAGE = `Usage:
-  node scripts/pcf-inventory.js --env <url> [--control <name>] [--include-managed] [--where-used] [--workspace <dir>]
+  node scripts/pcf-inventory.js --env <url> [--control <name>] [--include-managed] [--where-used]`;
 
---workspace is accepted and ignored: pcf writes no SDK metadata cache and creates no .maker-workspace folder.`;
-
-// `workspace` stays accepted so that an existing call keeps working, and does nothing: pcf opens no SDK workspace (lib/pcf-dataverse.js).
+// `workspace` is deliberately left out of USAGE (and the skills and docs) but stays accepted with its value, so that a call written for
+// the released version keeps working. The value is ignored: pcf opens no SDK workspace (lib/pcf-dataverse.js). It is still a
+// value-taking flag, so giving it none stays the usage error it always was.
 const KNOWN = ['env', 'control', 'include-managed', 'where-used', 'workspace'];
 const NEED_VALUE = ['env', 'control', 'workspace'];
 
+// A usage message can quote what the caller typed (a control's name, a flag's value), so it passes the same reading as every other
+// text the command prints.
 function usageError(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`${USAGE}\n${message}\n`);
+  process.stderr.write(withoutCredentials(`${USAGE}\n${message}`) + '\n');
   process.exit(1);
 }
 
@@ -117,24 +122,28 @@ function missingControlMessage(controlName) {
   return `No PCF custom control named '${controlName}' was found. Registered controls use the prefixed form '${expected}' (for example, <publisherPrefix>_<namespace>.<constructor>), not just the manifest namespace and constructor.`;
 }
 
+// Everything this command prints is what Dataverse answered — a control's row, the reason a read failed — so the result is printed as
+// its reporting copy (resultJson, lib/pcf-report.js): a member whose name is a credential's is withheld whole, and each other string
+// is read by the shared shape grammar, after the output guard. What stood there reads `<redacted>` after its name. The same reading
+// is given to what goes to stderr (withoutCredentials).
 function writeResult(ok, payload) {
   // A listing of an org's controls can be megabytes, and the process exits right after printing it: blocking writes put the whole
   // text in the pipe first (on Linux and macOS a pipe's writes are queued, and process.exit does not wait for them — host/output-redaction.js).
   makeWritesBlocking(process.stdout, process.stderr);
   if (ok) {
-    process.stdout.write(JSON.stringify(payload) + '\n');
+    process.stdout.write(resultJson(payload) + '\n');
     process.exit(0);
   }
   if (payload instanceof Error) {
-    const errorPayload = { ok: false, error: payload.message || String(payload) };
-    process.stdout.write(JSON.stringify(errorPayload) + '\n');
+    const errorPayload = { ok: false, error: withoutCredentials(payload.message || String(payload)) };
+    process.stdout.write(resultJson(errorPayload) + '\n');
     process.stderr.write(errorPayload.error + '\n');
   } else if (payload !== null && typeof payload === 'object') {
-    process.stdout.write(JSON.stringify(payload) + '\n');
-    if (typeof payload.error === 'string' && payload.error.trim()) process.stderr.write(payload.error.trim() + '\n');
+    process.stdout.write(resultJson(payload) + '\n');
+    if (typeof payload.error === 'string' && payload.error.trim()) process.stderr.write(withoutCredentials(payload.error.trim()) + '\n');
     else process.stderr.write('Operation failed with an unstructured error; see stdout JSON\n');
   } else {
-    process.stderr.write(String(payload) + '\n');
+    process.stderr.write(withoutCredentials(String(payload)) + '\n');
   }
   process.exit(1);
 }
@@ -144,6 +153,9 @@ function errorMessage(err) {
 }
 
 if (require.main === module) {
+  // Before anything is written: the last step reads every text this process writes to stdout and stderr, after everything else
+  // has (lib/pcf-report.js) — the value after `AccountKey=`, `SharedAccessKey=` and a query's `sig=` is withheld there.
+  installLastStep({ guardLoadedBeforeEntry: GUARD_LOADED_BEFORE_ENTRY });
   main().catch((err) => writeResult(false, err));
 }
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 'use strict';
-// Layer 4 — scripted live smoke eval: build a canonical throwaway app, assert key server-side
+// Layer 4 - scripted live smoke eval: build a canonical throwaway app, assert key server-side
 // outcomes (default-view enrichment + sitemap icons + app exists), then tear down. The deterministic
 // pieces (buildSmokeSpec / runSmokeAssertions) are unit-tested; the live run is gated on --env.
 //
-// Usage (LIVE — writes + deletes a throwaway app; run only against a scratch env):
+// Usage (LIVE - writes + deletes a throwaway app; run only against a scratch env):
 //   node scripts/smoke-eval.js --env <orgUrl> [--prefix smk]
 // It shells out to the tested build-model-app.js / dataverse-request.js / teardown-model-app.js.
 
@@ -23,14 +23,14 @@ const SVG_SQUARE = 'PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdC
 // A canonical smoke spec exercising the shipped features: an entity with columns (so default views
 // enrich), raster + SVG web resources, and two subareas that pin BOTH directions of the entity
 // `vectorIcon` contract (see appDef in host/sdk-build.js):
-//   1. a PLATFORM REF (`/WebResources/<name>.svg`) — emitted verbatim, so a custom nav glyph and the
+//   1. a PLATFORM REF (`/WebResources/<name>.svg`) - emitted verbatim, so a custom nav glyph and the
 //      download->build round-trip survive. This is the shape a real app carries.
-//   2. a BARE Fluent TOKEN ("Grid") — deliberately DROPPED on an entity subarea, because that shape
+//   2. a BARE Fluent TOKEN ("Grid") - deliberately DROPPED on an entity subarea, because that shape
 //      breaks the modern app-designer property pane. Kept as a live NEGATIVE CONTROL so the drop is
 //      proven against the org rather than trusted from a code comment; validateAppSpec warns about
 //      it by design (warnings are non-blocking), which the unit tests assert is intentional.
 // The bare token used to sit on the ONLY subarea while the assertion demanded VectorIcon="Grid" in
-// the deployed sitemap — an outcome the builder can never produce, so the live smoke could only fail.
+// the deployed sitemap - an outcome the builder can never produce, so the live smoke could only fail.
 function buildSmokeSpec(prefix = 'smk') {
   const ent = `new_${prefix}order`;
   const icon = `new_${prefix}icon.png`;
@@ -82,7 +82,7 @@ function buildSmokeSpec(prefix = 'smk') {
 // it exists to check: when appDef stops emitting a value, a derived "must be present" assertion
 // silently becomes "must be absent" and still passes. Keeping the expectation independent is what
 // makes a live FAIL possible. The offline suite (scripts/tests/smoke-eval.test.js) carries the other
-// half of the guarantee — that buildSmokeSpec and appDef still AGREE with this contract — so an
+// half of the guarantee - that buildSmokeSpec and appDef still AGREE with this contract - so an
 // unsatisfiable assertion is caught before anyone spends a live run on it.
 async function runSmokeAssertions(spec, appId, read) {
   const ent = spec.entities[0].schemaName.toLowerCase();
@@ -126,14 +126,14 @@ const escapeRe = (v) => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // The OPEN TAG of the <SubArea> whose title is `title`, or '' when there is none. The sitemap nests
 // the label as a child, e.g.:
-//   <SubArea Id="sub_0_0_0" Entity="new_torder" … Icon="x.png" VectorIcon="/WebResources/y.svg">
+//   <SubArea Id="sub_0_0_0" Entity="new_torder" ... Icon="x.png" VectorIcon="/WebResources/y.svg">
 //     <Titles><Title LCID="1033" Title="Orders" /></Titles>
 //   </SubArea>
 // Located by the SPEC's authored title rather than the builder's generated `Id`, so the eval does not
 // take its bearings from the component under test. The lookahead stops the lazy scan at the next
 // <SubArea>, so a title can never be matched against a LATER subarea's tag. Only the open tag is
-// returned: attribute checks must not be satisfiable by the nested <Title Title="…"> attribute, nor
-// by the parent <Area Icon="…"> (the smoke spec deliberately reuses one icon across area + subareas,
+// returned: attribute checks must not be satisfiable by the nested <Title Title="..."> attribute, nor
+// by the parent <Area Icon="..."> (the smoke spec deliberately reuses one icon across area + subareas,
 // so a document-wide scan would let <Area> alone satisfy every subarea icon assertion).
 function subAreaTag(xml, title) {
   const re = new RegExp(`<SubArea\\b[^>]*>(?:(?!<SubArea\\b)[\\s\\S])*?<Title\\b[^>]*\\bTitle="${escapeRe(title)}"`, 'i');
@@ -169,7 +169,7 @@ function dvGet(env, apiPath) {
 async function main(env, prefix) {
   // This run forwards each step's output (spawnSync, which leaves this process's event loop idle meanwhile) and ends in the
   // caller's `process.exit`: a write a pipe could not take at once would wait for a loop turn that never comes. So every write
-  // is blocking from the start (host/output-redaction.js makeWritesBlocking) — a maintainer's run, read to its end.
+  // is blocking from the start (host/output-redaction.js makeWritesBlocking) - a maintainer's run, read to its end.
   makeWritesBlocking(process.stdout, process.stderr);
   const spec = buildSmokeSpec(prefix);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-eval-'));
@@ -182,14 +182,14 @@ async function main(env, prefix) {
   let teardownFailed = false;
 
   try {
-    process.stdout.write(`\n▶ smoke build (${spec.app.name}) — writes to ${env}\n`);
+    process.stdout.write(`\n\u25b6 smoke build (${spec.app.name}) \u2014 writes to ${env}\n`);
     const build = runNode([pluginScript('build-model-app.js'), '--env', env, '--spec', '@' + specPath, '--workspace', ws, '--apply']);
     process.stderr.write(build.stderr || '');
     if (build.status !== 0) {
       buildFailed = true;
       exitCode = build.status || 1;
       if (build.stdout) process.stdout.write(build.stdout);
-      process.stderr.write(`\n✗ smoke build failed with exit code ${exitCode}; skipping assertions and running teardown for any partial artifacts.\n`);
+      process.stderr.write(`\n\u2717 smoke build failed with exit code ${exitCode}; skipping assertions and running teardown for any partial artifacts.\n`);
     } else {
       let appId = null;
       try { appId = JSON.parse(build.stdout).created.app; } catch { /* assertions report missing appId */ }
@@ -216,7 +216,7 @@ async function main(env, prefix) {
         },
       };
 
-      process.stdout.write('\n▶ smoke assertions\n');
+      process.stdout.write('\n\u25b6 smoke assertions\n');
       results = await runSmokeAssertions(spec, appId, read);
       for (const r of results) process.stdout.write(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? `  (${r.detail})` : ''}\n`);
 
@@ -226,7 +226,7 @@ async function main(env, prefix) {
   } finally {
     // Even a failed build can leave a partially-created solution/app; always run the spec-scoped
     // teardown before deleting the local temp workspace so live smoke probes do not linger.
-    process.stdout.write('\n▶ teardown\n');
+    process.stdout.write('\n\u25b6 teardown\n');
     const teardown = runNode([pluginScript('teardown-model-app.js'), '--env', env, '--spec', '@' + specPath, '--workspace', ws, '--apply', '--allow-destructive']);
     process.stdout.write(teardown.stdout || '');
     process.stderr.write(teardown.stderr || '');
@@ -236,7 +236,7 @@ async function main(env, prefix) {
       // artifact identities instead of deleting the only recovery breadcrumbs.
       exitCode = teardown.status || 1;
       teardownFailed = true;
-      process.stderr.write(`\n✗ smoke teardown failed with exit code ${exitCode}; preserving local workspace for recovery: ${dir}\n`);
+      process.stderr.write(`\n\u2717 smoke teardown failed with exit code ${exitCode}; preserving local workspace for recovery: ${dir}\n`);
     } else {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -264,7 +264,7 @@ if (require.main === module) {
   const env = valueAfter('--env');
   const prefix = args.indexOf('--prefix') > -1 ? valueAfter('--prefix') : 'smk';
   if (!env || !prefix) {
-    process.stderr.write('Usage: node scripts/smoke-eval.js --env <orgUrl> [--prefix smk]  (LIVE — builds + deletes a throwaway app)\n');
+    process.stderr.write('Usage: node scripts/smoke-eval.js --env <orgUrl> [--prefix smk]  (LIVE \u2014 builds + deletes a throwaway app)\n');
     process.exit(2);
   }
   main(env, prefix).then((code) => process.exit(code));

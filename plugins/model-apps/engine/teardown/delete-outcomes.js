@@ -1,16 +1,16 @@
 'use strict';
-// What a teardown delete means, for a step whose deletes are CONDITIONAL — a handler marked `guarded: true` (host/sdk-teardown.js
+// What a teardown delete means, for a step whose deletes are CONDITIONAL - a handler marked `guarded: true` (host/sdk-teardown.js
 // KIND_HANDLERS): it reads a row, then deletes it only if the row is still what it read (an If-Match on the version the read returned)
 // and still this tooling's own. Every answer such a delete gets is one of five classes, each said in its own words:
 //
 //   deleted      the delete's answer is a receipt for THIS row (an exact correlated 204, a removed id)
-//   absent       the row is gone, and the authoritative read of that exact row (the handler's confirmAbsent) answered exactly true —
+//   absent       the row is gone, and the authoritative read of that exact row (the handler's confirmAbsent) answered exactly true -
 //                never a bare "not found" from a delete, a projection, a child, a related row, a batch part or a resolver, and never a
 //                read that throws, answers false or cannot be made. An answer with no receipt plus proven absence is ABSENT, not
 //                deleted: proof that a row is gone is no proof this request removed it, so it never settles what only an acknowledged
 //                deletion settles (a page's pending create).
 //   foreign      kept on purpose: the row is not this tooling's (managed, no marker, made by another identity, used by another app),
-//                said so by a positively identified refusal — never read out of a 5xx's or a transport failure's text. Not a survivor:
+//                said so by a positively identified refusal - never read out of a 5xx's or a transport failure's text. Not a survivor:
 //                nothing waits for it, and a later delete of its table may still remove it with the table, as today.
 //   protected    an OWNED row kept because it changed: edited after the read (HTTP 412), last modified by another identity, or no
 //                longer in the command bar that was read
@@ -20,14 +20,14 @@
 //                lands here: the classification is total, and fails closed.
 //
 // THE STOP RULE. A protected or unresolved owned row is a SURVIVOR, and the teardown ENDS at the step that met it: no later item of
-// that step and no later step runs — no other delete, no parent, table, choice or solution delete, no evidence clean-up (the page
+// that step and no later step runs - no other delete, no parent, table, choice or solution delete, no evidence clean-up (the page
 // manifest, the pending-create records, the tombstone's settling). The run is incomplete (nonzero exit), names the kept row and its
 // cause, keeps the tombstone and the page evidence, and refuses --clear-workspace. Nothing about a survivor is persisted: a re-run
-// reads live state again — a row already gone is absent only on a confirming read, a row still changed is refused again, and the run
+// reads live state again - a row already gone is absent only on a confirming read, a row still changed is refused again, and the run
 // stops there again. The rule holds by construction, not at each call site: the runner performs every send, read, publish and
 // evidence write through one run guard (engine/teardown/run-guard.js), which records the survivor first and then refuses everything,
-// and whose plan check makes every guarded child come before every table that would remove it with it, and — once any kind is
-// guarded — the evidence clean-up come after the last step, so it runs only in a run that met no survivor. Any failure of a guarded
+// and whose plan check makes every guarded child come before every table that would remove it with it, and - once any kind is
+// guarded - the evidence clean-up come after the last step, so it runs only in a run that met no survivor. Any failure of a guarded
 // step is a stop too (stepFailedError): rows it has not attempted are owned rows whose fate is unknown.
 //
 // AT MOST ONCE. An id is sent at most one delete per run, by guarded and unguarded handlers alike (the guard's map): a second
@@ -44,12 +44,12 @@
 // version to send refuses with `ARTIFACT_DELETE_NO_ETAG`; a command bar delete its transport cannot send as one guarded change set
 // refuses with `ARTIFACT_DELETE_UNVERIFIABLE`, one whose copy names another table with `COMMAND_TABLE_MISMATCH`, and one whose row
 // left the bar with `COMMAND_ROW_NOT_IN_BAR`. A security role delete first reads the role's marker, creator and modifier, and
-// refuses in words — an InvalidArgumentError (code INVALID_ARGUMENT, no HTTP status: the SDK's own refusal before any request) for
+// refuses in words - an InvalidArgumentError (code INVALID_ARGUMENT, no HTTP status: the SDK's own refusal before any request) for
 // the first three, a ConnectionError for the last two:
 //   "Role '<id>' was not created by the SDK (it lacks the SDK marker or is managed); refusing to delete it."
-//   "Role '<id>' carries the SDK marker but was created by another identity; refusing to delete it. Run as …"
-//   "Role '<id>' carries the SDK marker but was last modified by another identity; refusing to delete it. Check …"
-//   "the read answered no version token, so the delete could not be made conditional, so whether role '<id>' is the SDK's own is unknown; …"
+//   "Role '<id>' carries the SDK marker but was created by another identity; refusing to delete it. Run as ..."
+//   "Role '<id>' carries the SDK marker but was last modified by another identity; refusing to delete it. Check ..."
+//   "the read answered no version token, so the delete could not be made conditional, so whether role '<id>' is the SDK's own is unknown; ..."
 //   "<why>, so whether role '<id>' is the SDK's own is unknown; nothing was deleted"
 // Those words are read only for a handler that says its refusals are worded so (`trustWords`). A word that would make a row foreign
 // or protected counts only on the SDK's own refusal (INVALID_ARGUMENT with no status); a 403 or a 500 whose text happens to quote
@@ -118,7 +118,7 @@ function causeOf(err, status, notFound, trustWords) {
 }
 
 // The class of a guarded delete's error: always one of the classes above. `status` is the HTTP status the error carries (0 for none),
-// `notFound` whether it reads as "not found" — both judged by the caller, which owns those readings. A "not found" is ABSENT only when
+// `notFound` whether it reads as "not found" - both judged by the caller, which owns those readings. A "not found" is ABSENT only when
 // `confirmAbsent` (the handler's read of the authoritative layer, for this exact row) answers true; a read that throws or answers
 // anything else proves nothing. Never throws: an error it cannot read is `ambiguous`, and a failing proof is unresolved.
 async function classifyRefusedDelete(err, { status = 0, notFound = false, confirmAbsent = null, trustWords = false } = {}) {
@@ -150,17 +150,17 @@ const textOf = (err) => { try { return String((err && err.message) || err); } ca
 // One guarded step's deletes, item by item, every answer classed, ending at the first survivor. `hooks` (host/sdk-teardown.js deleteStep
 // builds them from the handler):
 //   del(item)            sends the conditional delete
-//   receipt(answer, item) 'deleted' only when the delete's answer proves it FOR THIS ROW; anything else is no receipt — the SDK's role
+//   receipt(answer, item) 'deleted' only when the delete's answer proves it FOR THIS ROW; anything else is no receipt - the SDK's role
 //                        delete, for one, answers void after a re-send's 404 too
 //   confirmAbsent(item)  the authoritative read of this exact row: true only when it is proven gone
 //   statusOf(err), notFoundOf(err), trustWords   the caller's readings of an error (classifyRefusedDelete)
-//   ownReading(err)      for a 4xx answer no class reads: 'referenced' when the handler reads it so today — never 'undeletable' (a
+//   ownReading(err)      for a 4xx answer no class reads: 'referenced' when the handler reads it so today - never 'undeletable' (a
 //                        system row is a positive finding no guarded answer's words make)
 //   sharedUse(err, item) for a 400 no class or ownReading reads: true (or a promise of exactly true) only when the handler proves
-//                        another app still uses this row — the row is then foreign, cause 'shared', and the step goes on
+//                        another app still uses this row - the row is then foreign, cause 'shared', and the step goes on
 //   handled, keyOf(id)   the run's Map of ids already sent a delete, and the run's key of an id (engine/teardown/run-guard.js): such
 //                        an id is not sent one again
-//   stop(entries)        called with the survivor's entry the moment one is met — before anything else the step does
+//   stop(entries)        called with the survivor's entry the moment one is met - before anything else the step does
 //   afterDelete(item, 'deleted'|'absent')  the evidence this verdict settles, awaited before the next item is sent, so a later
 //                        survivor in the step finds it already settled; its failure is the step's (the run stops: stepFailedError)
 //   passOn(err)          true for a refusal the RUN settles itself (a table's last active Main form, which the table's delete removes):
@@ -169,7 +169,7 @@ const textOf = (err) => { try { return String((err && err.message) || err); } ca
 // the delete depends on could not be made) is unresolved too. Neither the error nor the items are ever written to.
 // Returns { deletedIds, absentIds, skipped, skippedIds, handledIds, notAttemptedIds, answeredAbsentIds? }: `skipped` entries { id, reason, cause?, detail? },
 // `handledIds` the ids already handled earlier in the run, `notAttemptedIds` the items after a survivor, which the step never sent, and
-// `answeredAbsentIds` (only when there are any) the absent ids whose delete ANSWERED — sent and not refused, then proven gone — which
+// `answeredAbsentIds` (only when there are any) the absent ids whose delete ANSWERED - sent and not refused, then proven gone - which
 // the step reports as gone after its delete, not as a row it found nothing of.
 async function guardedDeleteStep(items, hooks) {
   const out = { deletedIds: [], absentIds: [], skipped: [], skippedIds: [], handledIds: [], notAttemptedIds: [] };
@@ -219,12 +219,12 @@ async function attempt(item, hooks, read) {
     const status = Number(read(hooks.statusOf, err)) || 0;
     const verdict = await classifyRefusedDelete(err, { status, notFound: read(hooks.notFoundOf, err) === true, confirmAbsent, trustWords: hooks.trustWords === true });
     // A 4xx answer none of the classes reads may still be one the handler reads as today (a page another component references): its
-    // own reason, never a survivor's. A 5xx or a transport failure is never read so — its text proves nothing — and no answer's words
+    // own reason, never a survivor's. A 5xx or a transport failure is never read so - its text proves nothing - and no answer's words
     // make a row "undeletable" here: "failed to verify whether system-managed" is no finding that it is.
     const own = verdict.cause === 'ambiguous' && status >= 400 && status < 500 ? read(hooks.ownReading, err) : null;
     if (own === 'referenced') return { list: 'skipped', entry: { id: item.id, reason: own } };
     // A 400 the handler proves is another app's use of the row (the guarded dashboard's keptShared: the service's in-use code, and a
-    // dependency read naming apps only) is KEPT-SHARED — foreign, as a role another app uses: not a survivor, so the step goes on. The hook
+    // dependency read naming apps only) is KEPT-SHARED - foreign, as a role another app uses: not a survivor, so the step goes on. The hook
     // answers false at once for every other error, so only that refusal ever waits on a read; a read that fails or proves less is no proof.
     const shared = verdict.cause === 'ambiguous' && status === 400 ? read(hooks.sharedUse, err, item) : null;
     if (shared && (await proves(() => shared))) return { list: 'skipped', entry: { id: item.id, reason: CAUSES.shared.outcome, cause: 'shared' } };
@@ -239,7 +239,7 @@ async function attempt(item, hooks, read) {
 // The rows a guarded step's find answered, or null when the answer is not a complete, well-formed listing to its leaves: an Array of
 // rows, or { items: [rows], kept?: [kept rows], candidates?: [rows], skipReason?: string } (the shape KIND_HANDLERS resolvers answer),
 // each row an object with a non-empty string id, each kept row one with a non-empty string reason too. `{}`, null, a missing or
-// non-array `items`, `complete: false`, a `readError`, and one malformed member anywhere (`kept: [{}]`, `[null]`) is no listing — and
+// non-array `items`, `complete: false`, a `readError`, and one malformed member anywhere (`kept: [{}]`, `[null]`) is no listing - and
 // an answer that is no listing is never read as "nothing there" (resolveUnprovenError).
 const isRow = (row) => !!row && typeof row === 'object' && idKey(row.id) !== null;
 const isKeptRow = (row) => isRow(row) && typeof row.reason === 'string' && row.reason.trim() !== '';
@@ -257,10 +257,10 @@ function guardedListing(resolved) {
 //   { caller, createdBy, modifiedBy }   identity ids (null when unreadable); compared case-insensitively
 //   { marker, managed, usedByOtherApp } booleans, null (or missing) when unreadable
 //   { version }                          the ETag the read returned (engine/contract/row-version.js: `*`, a number or none is not one)
-// A role proven not this tooling's — managed, without the marker, created by another identity, or still used by another app — is
+// A role proven not this tooling's - managed, without the marker, created by another identity, or still used by another app - is
 // FOREIGN by design: kept, explained, and it blocks nothing. An owned role (marker, unmanaged, created by the caller) last modified by
-// another identity is PROTECTED. Anything unread is UNRESOLVED — never a deletion candidate. Only a role the caller created and last
-// modified, unused, with a concrete version, may be deleted — and a 412 on that delete is protected (changed after the read), never a
+// another identity is PROTECTED. Anything unread is UNRESOLVED - never a deletion candidate. Only a role the caller created and last
+// modified, unused, with a concrete version, may be deleted - and a 412 on that delete is protected (changed after the read), never a
 // re-read and a retry. The name + business-unit match and the "no other app uses it" read (host/sdk-teardown.js
 // KIND_HANDLERS.role.resolve) stay the way a role is found: this decides what may happen to one that was found.
 function roleDeleteVerdict(evidence) {
@@ -285,21 +285,21 @@ const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 // One evidence rule for a role step on both teardown routes (host/sdk-teardown.js KIND_HANDLERS.role: the guarded listing below, and the
 // unguarded resolve today's bundle takes), so the two cannot disagree on what licenses a delete. The bundled SDK answers a page that
-// names an `@odata.nextLink` as an array with a non-enumerable `hasMore: true` (support/query-completeness.js) — an empty one too, so
+// names an `@odata.nextLink` as an array with a non-enumerable `hasMore: true` (support/query-completeness.js) - an empty one too, so
 // by its length alone an empty association page with a next link read as "no app uses this role", when only that next page can say.
 // An answer with no report (a hand-made SDK) is judged by its rows alone, as query-completeness.js documents.
 //   roleInventoryProblem(rows)  why the role inventory (read to its end: paginate, no top) is not every matching role, else null. A
 //                               scan that is not complete stops the whole run (readRoleInventory, below): nothing further is deleted, and a
 //                               role it did not reach is neither judged nor known absent.
-//   roleUseOf(apps)             'used' — an app is named, which is enough to keep the role whatever else the answer says; 'unused' —
-//                               none, on a complete answer; 'unknown' — none on an answer that says more exist, or not a list of rows
+//   roleUseOf(apps)             'used' - an app is named, which is enough to keep the role whatever else the answer says; 'unused' -
+//                               none, on a complete answer; 'unknown' - none on an answer that says more exist, or not a list of rows
 //                               each naming an app by its GUID (`[{}]`, `[null]`), which proves nothing.
 function roleInventoryProblem(rows) {
   if (!Array.isArray(rows)) return 'the role query answered no list of roles';
   return hasMoreOf(rows) === true ? 'the role query said more roles exist than it answered, so the roles it did not reach are unknown' : null;
 }
 // A role inventory that was not read whole is no evidence for any role, on either route: not "no role there" (which the unguarded route
-// once made of it, deleting the next persona's role on), and not this step alone — the next persona's role may be the one the unread
+// once made of it, deleting the next persona's role on), and not this step alone - the next persona's role may be the one the unread
 // part names. So the error stops the whole run (host/sdk-teardown.js runTeardownSteps reads `stopsTeardown`): nothing further is deleted.
 // A teardown is not transactional, so a role an earlier step deleted stays deleted; the promise is about what comes after.
 function inventoryUnread(message) {
@@ -309,7 +309,7 @@ function inventoryUnread(message) {
   return e;
 }
 // Reads a role inventory (`read` answers the SDK's paged query) and answers its rows only when they are every matching role: a read that
-// throws — on any page, the SDK's pager throws for the whole query — and an answer that is not a list, or says more roles exist, all end
+// throws - on any page, the SDK's pager throws for the whole query - and an answer that is not a list, or says more roles exist, all end
 // in the same whole-run stop. Both role routes take their inventory through it (host/sdk-teardown.js KIND_HANDLERS.role.resolve).
 async function readRoleInventory(read) {
   let rows;
@@ -324,12 +324,12 @@ function roleUseOf(apps) {
   return hasMoreOf(apps) === true ? 'unknown' : 'unused';
 }
 
-// The role inventory of a complete scan, settled by id — the one selection both role routes make (the guarded listing below, and the
-// unguarded resolve in host/sdk-teardown.js KIND_HANDLERS.role). Every row is read whole FIRST — an object with a GUID `roleid`, a boolean
-// `ismanaged` and a `description` that is a string or null (a role with no description answers null: read, and no marker) — and one
+// The role inventory of a complete scan, settled by id - the one selection both role routes make (the guarded listing below, and the
+// unguarded resolve in host/sdk-teardown.js KIND_HANDLERS.role). Every row is read whole FIRST - an object with a GUID `roleid`, a boolean
+// `ismanaged` and a `description` that is a string or null (a role with no description answers null: read, and no marker) - and one
 // that is not throws before any role is judged: a malformed row stops both routes alike. The rows are then grouped by id (a GUID, so
-// case-insensitive), because a paged scan can answer one role twice, and what each answer says of it — managed, unmarked or owned
-// (unmanaged and marked) — must agree: a role answered owned on one page and managed or unmarked on another is `conflicting`, kept and
+// case-insensitive), because a paged scan can answer one role twice, and what each answer says of it - managed, unmarked or owned
+// (unmanaged and marked) - must agree: a role answered owned on one page and managed or unmarked on another is `conflicting`, kept and
 // never also a candidate (a page edited between reads is no licence to delete). Answers { owned, foreign, conflicting }: `owned` the ids
 // to read associations for, once each; `foreign` [{ id, cause: 'managed' | 'no-marker' }]; `conflicting` [{ id, reason }] for the ids
 // whose answers disagree, the reason naming what each read said, in the order read (never an ownership no read showed). Each id as the
@@ -358,8 +358,8 @@ function settleRoleRows(rows, marker) {
   }
   return { owned, foreign, conflicting };
 }
-// Why a role whose answers disagree is kept — the unguarded route's kept line (host/sdk-teardown.js KIND_HANDLERS.role), the guarded one's
-// error — from what the reads said, in order: "managed, then unmanaged without this tooling's marker". A later reading drops the words
+// Why a role whose answers disagree is kept - the unguarded route's kept line (host/sdk-teardown.js KIND_HANDLERS.role), the guarded one's
+// error - from what the reads said, in order: "managed, then unmanaged without this tooling's marker". A later reading drops the words
 // an earlier one already said (unmanaged, the marker) so the list reads as a sentence.
 const READING_WORDS = { owned: 'unmanaged with this tooling\'s marker', 'no-marker': 'unmanaged without this tooling\'s marker', managed: 'managed' };
 function roleEvidenceConflict(readings) {
@@ -369,10 +369,10 @@ function roleEvidenceConflict(readings) {
 
 // A guarded role step's listing (host/sdk-teardown.js KIND_HANDLERS.role.resolve), from the answer of its (name, business unit) query:
 // { items, kept }. The rows are settled by id first (settleRoleRows): a malformed row throws, and a role whose answers disagree makes the
-// step unresolved (it throws, so nothing further is deleted and the run stops on it) — never kept AND listed. A managed role, one without the
+// step unresolved (it throws, so nothing further is deleted and the run stops on it) - never kept AND listed. A managed role, one without the
 // marker, and one another app still uses are FOREIGN by design: kept, each with its reason, blocking nothing. `appsUsing(id)` reads the
 // app modules associated with a role, once per settled owned role; an answer that proves no use either way (roleUseOf 'unknown') throws
-// too, as does an inventory that is not complete (roleInventoryProblem). Only an unmanaged, marked, unused role is a candidate — whose
+// too, as does an inventory that is not complete (roleInventoryProblem). Only an unmanaged, marked, unused role is a candidate - whose
 // delete then reads creator, modifier and version (roleDeleteVerdict).
 async function guardedRoleListing({ rows, name, marker, appsUsing }) {
   const problem = roleInventoryProblem(rows);
@@ -392,9 +392,9 @@ async function guardedRoleListing({ rows, name, marker, appsUsing }) {
 
 const OUTCOME_ORDER = ['foreign', 'protected', 'unresolved'];
 
-// The step's report of its refused rows, one part per cause, foreign first: "1 kept — protected: …", "1 not deleted — not this
-// tooling's: …" (a foreign row is not promised to survive: its table's delete may still remove it). A row another app still uses is this
-// tooling's own, so it is not said as "not this tooling's": "1 kept — another app still uses it".
+// The step's report of its refused rows, one part per cause, foreign first: "1 kept - protected: ...", "1 not deleted - not this
+// tooling's: ..." (a foreign row is not promised to survive: its table's delete may still remove it). A row another app still uses is this
+// tooling's own, so it is not said as "not this tooling's": "1 kept - another app still uses it".
 function refusalParts(skipped) {
   const counts = new Map();
   for (const s of skipped || []) {
@@ -402,8 +402,8 @@ function refusalParts(skipped) {
     counts.set(s.cause, (counts.get(s.cause) || 0) + 1);
   }
   const words = (cause, n) => {
-    if (cause === 'shared') return `${n} kept — another app still uses ${n > 1 ? 'them' : 'it'}`;
-    return CAUSES[cause].outcome === 'foreign' ? `${n} not deleted — not this tooling's: ${CAUSES[cause].words}` : `${n} kept — ${CAUSES[cause].outcome}: ${CAUSES[cause].words}`;
+    if (cause === 'shared') return `${n} kept \u2014 another app still uses ${n > 1 ? 'them' : 'it'}`;
+    return CAUSES[cause].outcome === 'foreign' ? `${n} not deleted \u2014 not this tooling's: ${CAUSES[cause].words}` : `${n} kept \u2014 ${CAUSES[cause].outcome}: ${CAUSES[cause].words}`;
   };
   return [...counts]
     .sort((a, b) => OUTCOME_ORDER.indexOf(CAUSES[a[0]].outcome) - OUTCOME_ORDER.indexOf(CAUSES[b[0]].outcome))
@@ -414,43 +414,43 @@ const rowName = (s) => (s.id === null || s.id === undefined ? 'a row it could no
 
 // The error a step that met a survivor ends the run on, or null when it met none. By the time the step (host/sdk-teardown.js
 // runTeardownSteps) throws it, the survivor is already in the run guard (`hooks.stop` above, before any bookkeeping) and the guard
-// has latched, so no later effect runs; the runner reports every later step not attempted (the stop rule above). `keptRows` is the summary's class — 'unresolved' when any kept row is, else 'protected' — `survivorRows` the kept rows,
+// has latched, so no later effect runs; the runner reports every later step not attempted (the stop rule above). `keptRows` is the summary's class - 'unresolved' when any kept row is, else 'protected' - `survivorRows` the kept rows,
 // each { step, id, outcome, cause }, and `label` the step's line. `parts` (the step's other report parts) defaults to the refused rows
 // alone.
 function keptRowsError(step, deleted, skipped, parts = refusalParts(skipped)) {
   const survivors = (skipped || []).filter(isSurvivor);
   if (!survivors.length) return null;
-  const why = survivors.map((s) => `${rowName(s)} — ${s.reason}: ${(CAUSES[s.cause] || CAUSES.ambiguous).words}${s.detail ? ` (answer: ${s.detail})` : ''}`).join('; ');
-  const err = new Error(`kept a row this teardown owns (${why}); the teardown stops here — nothing after this step runs (no parent, table, choice or solution delete, no evidence clean-up), and a re-run reads ${survivors.length > 1 ? 'these rows' : 'the row'} again`);
+  const why = survivors.map((s) => `${rowName(s)} \u2014 ${s.reason}: ${(CAUSES[s.cause] || CAUSES.ambiguous).words}${s.detail ? ` (answer: ${s.detail})` : ''}`).join('; ');
+  const err = new Error(`kept a row this teardown owns (${why}); the teardown stops here \u2014 nothing after this step runs (no parent, table, choice or solution delete, no evidence clean-up), and a re-run reads ${survivors.length > 1 ? 'these rows' : 'the row'} again`);
   err.keptRows = survivors.some((s) => s.reason === 'unresolved') ? 'unresolved' : 'protected';
   err.survivorRows = survivors.map((s) => ({ step: step.label, id: s.id === undefined ? null : s.id, outcome: s.reason, cause: s.cause }));
   err.label = `${step.label} (${[`${deleted} deleted`, ...parts].join(', ')})`;
   return err;
 }
 
-// A guarded step whose find failed, or answered no complete listing: its rows' fate is unknown, so it is a survivor too — the run stops
+// A guarded step whose find failed, or answered no complete listing: its rows' fate is unknown, so it is a survivor too - the run stops
 // at it, as at a kept row.
 function resolveUnprovenError(step, cause) {
-  const err = new Error(`kept what this step would delete: the read that finds its rows ${cause ? `failed (${textOf(cause)})` : 'answered no complete listing'}, so whether any is still there is unknown; the teardown stops here — nothing after this step runs, and a re-run reads them again`);
+  const err = new Error(`kept what this step would delete: the read that finds its rows ${cause ? `failed (${textOf(cause)})` : 'answered no complete listing'}, so whether any is still there is unknown; the teardown stops here \u2014 nothing after this step runs, and a re-run reads them again`);
   err.keptRows = 'unresolved';
   err.survivorRows = [{ step: step.label, id: null, outcome: 'unresolved', cause: 'resolve-unproven' }];
-  err.label = `${step.label} (kept — unresolved: ${CAUSES['resolve-unproven'].words})`;
+  err.label = `${step.label} (kept \u2014 unresolved: ${CAUSES['resolve-unproven'].words})`;
   return err;
 }
 
-// A guarded step that failed — a send, read or evidence write that threw, not a verdict — before every row of it was settled: its rows'
+// A guarded step that failed - a send, read or evidence write that threw, not a verdict - before every row of it was settled: its rows'
 // fate is unknown, so it is a survivor too and the run stops at it (the guard records it before anything else runs).
 function stepFailedError(step, cause) {
-  const err = new Error(`kept what this step had not settled: it failed (${textOf(cause)}), so whether its rows are still there is unknown; the teardown stops here — nothing after this step runs, and a re-run reads them again`);
+  const err = new Error(`kept what this step had not settled: it failed (${textOf(cause)}), so whether its rows are still there is unknown; the teardown stops here \u2014 nothing after this step runs, and a re-run reads them again`);
   err.keptRows = 'unresolved';
   err.survivorRows = [{ step: step.label, id: null, outcome: 'unresolved', cause: 'step-failed' }];
-  err.label = `${step.label} (kept — unresolved: ${CAUSES['step-failed'].words})`;
+  err.label = `${step.label} (kept \u2014 unresolved: ${CAUSES['step-failed'].words})`;
   return err;
 }
 
 // The line of each step after the one a survivor stopped the run at: never queried, so the environment says nothing about it.
 function stoppedLabel(label, stoppedAt) {
-  return `${label} (not attempted — the teardown stopped at ${stoppedAt}, which kept a row this teardown owns as protected or unresolved)`;
+  return `${label} (not attempted \u2014 the teardown stopped at ${stoppedAt}, which kept a row this teardown owns as protected or unresolved)`;
 }
 
 // Why --clear-workspace is refused after a run a survivor stopped: the tombstone and the page evidence are what a re-run needs.

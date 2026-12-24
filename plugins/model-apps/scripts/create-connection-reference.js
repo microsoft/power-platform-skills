@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Creates — or finds and keeps — a Dataverse connection reference: the environment-portable binding a generative page's
+// Creates - or finds and keeps - a Dataverse connection reference: the environment-portable binding a generative page's
 // config.json connectorBindings[].logicalName resolves at run time. The runtime looks the reference up by logical name
 // to reach the environment's own connection, so the page travels between environments and the connection stays local.
 // See: https://learn.microsoft.com/power-apps/maker/data-platform/create-connection-reference
@@ -30,19 +30,19 @@
 // <envUrl> is the environment's https origin, e.g. https://contoso.crm.dynamics.com
 // <connectorId> is the API id, e.g. /providers/Microsoft.PowerApps/apis/shared_sharepointonline
 //
-// Without --connection-id the binding is left as it is — never sent as null: an ALM import fills the target
+// Without --connection-id the binding is left as it is - never sent as null: an ALM import fills the target
 // environment's connection through deployment settings (ConnectionReferences[].ConnectionId), and an explicit null
 // would clear it.
 //
 // Output: { "ok": true, "connectionReferenceId": "...", "logicalName": "..." } on stdout, exit 0.
 // Any failure: exit 1, nothing on stdout, one message on stderr. A refusal by the server keeps the established text
-//   Create connection reference <logicalName> failed: HTTP <status> — <the server's error message>
+//   Create connection reference <logicalName> failed: HTTP <status> - <the server's error message>
 // (only Dataverse's own error.message is quoted, never the SDK's wording around it, which can carry a request URL).
 // A write whose answer was lost says so, names the row id the create was sent with, and asks for the environment to be
 // checked before the command is run again.
 
 const { parseArgs, validateFlags, emitResult, ensureOk, requireDataverseOrigin } = require('./host/dataverse-auth.js');
-// What the run's Node side calls — the throwaway SDK workspace, the default client's factories and the configuration helper — is
+// What the run's Node side calls - the throwaway SDK workspace, the default client's factories and the configuration helper - is
 // destructured here, when the entry is required, as the script always did: an export replaced afterwards is not the one a run uses, and
 // each is called bare (scripts/tests/fixtures/write-scripts-captures.json). The engine loads at the point of use.
 const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
@@ -107,7 +107,7 @@ function commandClient(env) {
 
 function usageError(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`✗ ${message}\n${USAGE}\n`);
+  process.stderr.write(`\u2717 ${message}\n${USAGE}\n`);
   process.exit(1);
 }
 

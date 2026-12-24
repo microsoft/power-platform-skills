@@ -13,12 +13,12 @@ function outranks(err, idx, chosen, chosenIndex, firstInOrder) {
   return firstInOrder && idx < chosenIndex;
 }
 
-// Bounded-concurrency map — parallelize independent ops without flooding Dataverse (which
+// Bounded-concurrency map - parallelize independent ops without flooding Dataverse (which
 // raises SQL-deadlock risk). Preserves input order in the result.
 //
 // On the first failure, no further item is STARTED, and the failure is reported only after every
 // item already in flight has settled. Rejecting at once (a plain Promise.all over the workers) left
-// the other workers running — still writing — after the phase had already failed. The build's
+// the other workers running - still writing - after the phase had already failed. The build's
 // transient retry then re-ran the phase while one of those writes was still pending; its discovery
 // found no row yet and created the same view a second time under a new id, which the next fetch
 // then refused as an ambiguous match. Only the first error is rethrown; a later in-flight failure is
@@ -27,13 +27,13 @@ function outranks(err, idx, chosen, chosenIndex, firstInOrder) {
 // `firstInOrder` picks WHICH failure is reported when several in-flight items fail: the one of the
 // lowest-indexed item rather than the first to settle. Items start in index order, so every item below
 // a failed one has already started, and once they have drained the reported error is the one a
-// sequential loop over the same items would have met first — independent of response timing. Read-only
+// sequential loop over the same items would have met first - independent of response timing. Read-only
 // fan-outs whose report must not depend on which request answered first (verify, download) opt in; the
 // build's write fan-outs keep the first failure in time, which is the one that stopped the phase.
 //
-// A FINAL failure outranks both rules: a write whose outcome may stand unknown to the workspace (push-facts.js neverResend — an
-// answer lost, a save the workspace did not record) must never be sent again, so when an in-flight sibling of it fails too — a
-// first-in-time timeout, say, which runs the attempt again — the final one is reported, and the attempt ends never-retry naming
+// A FINAL failure outranks both rules: a write whose outcome may stand unknown to the workspace (push-facts.js neverResend - an
+// answer lost, a save the workspace did not record) must never be sent again, so when an in-flight sibling of it fails too - a
+// first-in-time timeout, say, which runs the attempt again - the final one is reported, and the attempt ends never-retry naming
 // that write. Only an SDK that answers typed outcomes marks a failure final, and the check runs only when a SECOND failure meets a
 // first, so a fan-out of the vendored bundle reports exactly the failure it always did.
 async function mapLimit(items, limit, fn, { firstInOrder = false } = {}) {

@@ -1,12 +1,12 @@
 'use strict';
-// THE PUSH RESULT IN THE SHAPE THE PLUGIN READS — the one place a newer SDK's typed push outcome is turned back into the result
+// THE PUSH RESULT IN THE SHAPE THE PLUGIN READS - the one place a newer SDK's typed push outcome is turned back into the result
 // the plugin's callers were written against.
 //
 // The vendored SDK answers `pushArtifact`, `pushPrepared`, each `pushAll` item and each deferred `enrichDefaultViews` result with
 //   { type, id, saved, shipped, publish, publishScope?, error?, warnings?, refreshed?, adoptedExisting?, appMainForms? }
 // where `saved` is the single commit flag. A newer SDK drops `saved` for a discriminated `outcome`, e.g.
-//   { type, id, outcome: 'saved', local: { kind: 'recorded' }, followUp: { kind: 'complete' }, publish, … }
-//   { type, id, outcome: 'unknown', error, knownEffects: [ … ], primary: 'unknown', local, publish }
+//   { type, id, outcome: 'saved', local: { kind: 'recorded' }, followUp: { kind: 'complete' }, publish, ... }
+//   { type, id, outcome: 'unknown', error, knownEffects: [ ... ], primary: 'unknown', local, publish }
 //   { type, id, outcome: 'notAttempted', reason: 'batchPreparationFailed', error }          (a pushAll item only)
 // and an outcome is NOT one-to-one with `saved`: "saved" with a lost local record, "unknown" after a lost answer, and "partial"
 // after a later row refused each need an answer of their own, and that answer differs by entry point. A single push may THROW
@@ -19,42 +19,42 @@
 // and the facade does not call it at all, so a push settles on exactly the job it did before. In the typed mode a legacy-shaped
 // result is NOT accepted: it is not what that SDK makes, and `{ saved: true }` is not evidence of anything.
 //
-// The rules, row by row as the code below applies them (`legacy` = the shape above; R/N/– = local recorded/notRecorded/notAttempted):
-//   saved · R                      saved:true. A follow-up step that failed or whose answer was lost keeps the save and warns —
+// The rules, row by row as the code below applies them (`legacy` = the shape above; R/N/- = local recorded/notRecorded/notAttempted):
+//   saved - R                      saved:true. A follow-up step that failed or whose answer was lost keeps the save and warns -
 //                                  never a throw, which a caller would answer by sending the committed create again. A publish
 //                                  whose answer was lost stays `publish: { kind: 'unknown' }`, shipped:false, and warns that
 //                                  whether the published version changed is not known: it is never reported as failed (which
 //                                  would assert the old version is live) nor as shipped.
-//   saved/adopted/unchanged · N    FINAL. The server holds the artifact; the workspace does not say so. single: throws
+//   saved/adopted/unchanged - N    FINAL. The server holds the artifact; the workspace does not say so. single: throws
 //                                  PUSH_SAVED_NOT_RECORDED; item: saved:false with it, and a warning naming the id. Either way the
 //                                  error is `transient:false` and its facts say `resend: 'never'`, so no reading of the legacy
-//                                  fields — saved:false, an error, no adoptedExisting — is a reason to push it again.
-//   adopted · R                    saved:false, adoptedExisting:true, no error: an interrupted create's row, proven and kept.
-//   unchanged · R                  saved:true; the facts say `unchanged`, so it is never evidence that this push created a row.
+//                                  fields - saved:false, an error, no adoptedExisting - is a reason to push it again.
+//   adopted - R                    saved:false, adoptedExisting:true, no error: an interrupted create's row, proven and kept.
+//   unchanged - R                  saved:true; the facts say `unchanged`, so it is never evidence that this push created a row.
 //   refused/failed/partial         by the error's CODE: one of the four the vendored SDK reported by value (BY_VALUE_CODES) is
 //                                  saved:false with the error; any other is thrown by a single push and saved:false in a batch.
 //                                  A partial whose local recording failed (N) keeps the remote error's code, made `transient:false`.
 //   unknown                        never saved:true and never sent again: PUSH_OUTCOME_UNKNOWN (`transient:false`, the SDK's error
-//                                  as its cause) — a 408, 429 or 5xx after a write would otherwise be read as a service blip and
+//                                  as its cause) - a 408, 429 or 5xx after a write would otherwise be read as a service blip and
 //                                  the whole build run again. single: thrown; item: saved:false with it.
 //   notAttempted                   item: saved:false with the SDK's PUSH_NOT_ATTEMPTED error. single: refused (a batch-only outcome).
 //   anything else                  COMPAT_UNKNOWN_PUSH_RESULT (`transient:false`). A single push throws it; a batch item or an
-//                                  enrichment result becomes a saved:false row carrying it, so the other items' receipts — saves
-//                                  the server acknowledged — are kept. A result is read as plain data and checked against the
+//                                  enrichment result becomes a saved:false row carrying it, so the other items' receipts - saves
+//                                  the server acknowledged - are kept. A result is read as plain data and checked against the
 //                                  closed schema of its outcome (push-result-reading.js), not by its tag: a "saved" with no
 //                                  follow-up, with a field it does not declare (`saved:false`, `error`), or with a getter, is not
 //                                  a save this file can vouch for.
 //
 // The four by-value codes, and one change made knowingly. The vendored SDK threw a refusal its PREPARATION raised and returned by
 // value only what its write raised. The newer SDK's `pushArtifact` (and only it) catches a preparation refusal and returns it as a
-// zero-write `refused` result, which says nothing of the phase it came from — so it is read by its code like any other. The real
+// zero-write `refused` result, which says nothing of the phase it came from - so it is read by its code like any other. The real
 // case is a VERSION_CONFLICT: a view or app fetched clean and published in the session, the server's version moved since, pushed
-// without an edit — the newer SDK refuses it before sending anything, where the vendored one sent the write and returned the
+// without an edit - the newer SDK refuses it before sending anything, where the vendored one sent the write and returned the
 // server's refusal of it; both reach the caller as the same by-value `saved:false` row, the newer one having sent no write. A
 // preparation refusal the vendored SDK threw (its published-token check) is a by-value row here too. Not every path is changed:
 // `preparePush` still throws its preparation refusals, and a push refused at admission still rejects, so a caller that reaches
-// those sees a throw as before. Nor do the callers read a row and a throw alike — the build halts a version-conflict row for good
-// where a throw unwinds before that check, a declared reconcile reads the row as refused and the throw as unknown — which is why
+// those sees a throw as before. Nor do the callers read a row and a throw alike - the build halts a version-conflict row for good
+// where a throw unwinds before that check, a declared reconcile reads the row as refused and the throw as unknown - which is why
 // each caller's reading is settled where that caller is switched to the newer SDK, not assumed here.
 //
 // What the legacy fields cannot say rides beside them, non-enumerable (so JSON, a spread and a deep-equal of the legacy fields see
@@ -82,9 +82,17 @@ const {
 } = require('./push-result-reading.js');
 
 // The refusals the host's own client makes of a write before it hands it to the transport, so they never leave the process:
-// GATE_SCOPE_REFUSED, the compat facade's refusal of a call whose gate scope has closed (transport/sdk-facade.js gateRefusal), and
+// GATE_SCOPE_REFUSED, the compat facade's refusal of a call whose gate scope has closed (transport/dataverse-shim.js gateRefusal), and
 // APP_HEADER_NOT_PLAIN_TEXT, the app header guard's refusal of a text that is not plain (engine/transport/app-header-writes.js).
 const REFUSED_BEFORE_SEND = new Set(['GATE_SCOPE_REFUSED', 'APP_HEADER_NOT_PLAIN_TEXT']);
+
+// NOT CLIENT_VERB_MISSING, the engine's refusal of a request whose required HTTP verb the host's client lacks (transport/request-port.js
+// verbRefusal). It is made before the request leaves, but it says only that the ENGINE sent nothing for that one request, not that
+// the push sent nothing: a transport view above the engine (a `withTransport` wrap) can send the request on its own and re-throw the
+// refusal, a client's own method can reject with a copy of it or with the very object after sending, and an app push makes two
+// POSTs. The SDK's `unknown` result names no dispatch that would tell these apart, so a push that ends in it is PUSH_OUTCOME_UNKNOWN,
+// with the refusal as its cause (outcomeUnknown below).
+const { dispatchVerb, declinable } = require('./request-port.js'); // the send-once transport's verbs decline as the worded transport's do
 
 // The newer SDK, by the one export that only it has (see WHICH SDK above).
 const answersTypedOutcomes = (core) => (isObject(core) || typeof core === 'function') && typeof core.WorkspaceManifestNotRecordedError === 'function';
@@ -116,10 +124,17 @@ function sendsWritesOnce(client, typed) {
   if (typed !== true || !client || typeof client !== 'object') return client;
   const marking = {};
   // Looked up on each read, as the facade's wordedClient reads a verb, so a verb the host's client gains or drops later is seen as it is.
+  // Each verb is declinable (transport/request-port.js dispatchVerb): called with the refusal of a required verb's dispatch, its own
+  // read of the client's verb declines too - read where it always was, before a write's options are marked, which can fail first.
   for (const verb of ['get', ...WRITE_VERBS]) {
     const at = verb === 'delete' ? 0 : 1;
-    const send = verb === 'get' ? (...args) => client.get(...args)
-      : (url, ...given) => client[verb](url, ...Object.assign([...given], { [at]: markWriteOnce(given[at]) }));
+    const marked = (url, given) => [url, ...Object.assign([...given], { [at]: markWriteOnce(given[at]) })];
+    const send = verb === 'get'
+      ? declinable((...args) => client.get(...args), (decline, ...args) => dispatchVerb(client, 'get', () => args, decline))
+      : declinable(
+        (url, ...given) => client[verb](url, ...Object.assign([...given], { [at]: markWriteOnce(given[at]) })),
+        (decline, url, ...given) => dispatchVerb(client, verb, () => marked(url, given), decline),
+      );
     Object.defineProperty(marking, verb, { get: () => (typeof client[verb] === 'function' ? send : undefined), enumerable: true });
   }
   return marking;
@@ -204,7 +219,7 @@ function createPushResultAdapter(core, { typed = answersTypedOutcomes(core) } = 
   const said = (warnings, message) => message && warnings.some((w) => message.includes(w) || w.includes(message));
 
   // A save whose follow-up step failed or went unanswered, or whose publish went unanswered: the save stands, and each is a
-  // warning — unless the SDK already worded it as one (it builds such an error from its warnings).
+  // warning - unless the SDK already worded it as one (it builds such an error from its warnings).
   function savedWarnings(result) {
     const own = result.warnings || [];
     const added = [];
@@ -215,7 +230,7 @@ function createPushResultAdapter(core, { typed = answersTypedOutcomes(core) } = 
     }
     if (result.publish.kind === 'unknown') {
       const message = messageOf(result.publish.error);
-      added.push(`${result.type} ${result.id} was saved, but its publish went unanswered${message ? ` (${message})` : ''}: whether the published version changed is not known — read its published state before relying on it`);
+      added.push(`${result.type} ${result.id} was saved, but its publish went unanswered${message ? ` (${message})` : ''}: whether the published version changed is not known \u2014 read its published state before relying on it`);
     }
     return added;
   }
@@ -229,7 +244,9 @@ function createPushResultAdapter(core, { typed = answersTypedOutcomes(core) } = 
   // itself instead: it is as final (`transient:false`, never run again), and the maker reads the refusal, which says what to change,
   // rather than a lost answer that never happened. The compat facade's GATE_SCOPE_REFUSED keeps the gate run's marker, which the
   // configuration classifier (host/configuration-artifacts.js classifyFailure) reads to call it `nothing` ONLY when no mutation of its
-  // scope was handed off, and `unknown` otherwise (an unmarked one included) — so it claims nothing the SDK's `unknown` did not.
+  // scope was handed off, and `unknown` otherwise (an unmarked one included) - so it claims nothing the SDK's `unknown` did not.
+  // The engine's CLIENT_VERB_MISSING is not among them (see REFUSED_BEFORE_SEND): it is the cause of the PUSH_OUTCOME_UNKNOWN, and a
+  // write the push made before it stays named by the push facts (`knownEffects`), as on every result.
   function outcomeUnknown(result) {
     if (typeof core.SdkError === 'function' && result.error instanceof core.SdkError && REFUSED_BEFORE_SEND.has(codeOf(result.error))) return withFacts(result.error, result, { final: true });
     const error = sdkError('PUSH_OUTCOME_UNKNOWN', `push ${result.type} ${result.id}: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the ${result.type} and reconcile it before the next push.`);
@@ -342,7 +359,7 @@ function createPushResultAdapter(core, { typed = answersTypedOutcomes(core) } = 
   }
 
   // A deferred enrichment record ({ updated, results, pendingPublish }) read into an owned copy: `results` slot by slot (the raw
-  // list kept as `raw`), the other fields by the schema. A record that is not one says why as `problem` — and still hands over
+  // list kept as `raw`), the other fields by the schema. A record that is not one says why as `problem` - and still hands over
   // the slots of any results list it could read, so the saves among them are not lost with it.
   function readRecord(value) {
     let raw;
@@ -384,8 +401,8 @@ function createPushResultAdapter(core, { typed = answersTypedOutcomes(core) } = 
 
   /**
    * An `enrichDefaultViews` answer, read by the call that made it: with `{ publish: false }` the deferred record, mapped; otherwise
-   * the publishing form `{ updated }`, as an owned copy. A record that is neither is refused, carrying any results it did hold —
-   * raw as `partialResults`, mapped as `legacyResults` — so a save the server acknowledged is never lost with it.
+   * the publishing form `{ updated }`, as an owned copy. A record that is neither is refused, carrying any results it did hold -
+   * raw as `partialResults`, mapped as `legacyResults` - so a save the server acknowledged is never lost with it.
    */
   function enrichment(answer, args = []) {
     const options = args[2];
@@ -414,8 +431,8 @@ function createPushResultAdapter(core, { typed = answersTypedOutcomes(core) } = 
     return undefined;
   }
 
-  // `thrown` carrying the mapped receipt. The SDK's own error is never written to: one this file did not make — and one that
-  // would not take the receipt — is carried by a new error with the same code and message, `cause` the error beneath it (the
+  // `thrown` carrying the mapped receipt. The SDK's own error is never written to: one this file did not make - and one that
+  // would not take the receipt - is carried by a new error with the same code and message, `cause` the error beneath it (the
   // retry policy and the receipt readers both walk the cause chain, so neither reads it differently).
   function withReceipt(thrown, record, sdkOwn) {
     if (typeof core.withPartialEnrichment !== 'function') return thrown;
@@ -438,7 +455,7 @@ function createPushResultAdapter(core, { typed = answersTypedOutcomes(core) } = 
 
   /**
    * An error `enrichDefaultViews` threw: its partial-enrichment receipt mapped and carried again, and the stop read by the result
-   * it came from — a lost answer is PUSH_OUTCOME_UNKNOWN, a save the workspace did not record is PUSH_SAVED_NOT_RECORDED, both
+   * it came from - a lost answer is PUSH_OUTCOME_UNKNOWN, a save the workspace did not record is PUSH_SAVED_NOT_RECORDED, both
    * final; any other stop is the SDK's error, wrapped with its result's facts. A receipt that is not a record is refused, its
    * results carried as a refused record's are.
    */
@@ -467,8 +484,8 @@ function createPushResultAdapter(core, { typed = answersTypedOutcomes(core) } = 
   }
 
   /**
-   * An error a batch threw. WORKSPACE_MANIFEST_NOT_RECORDED is answered with a NEW error this file owns — the SDK's own is never
-   * written to, and a frozen one could not be — of the same class, code and fields where the bundle exports the class, carrying
+   * An error a batch threw. WORKSPACE_MANIFEST_NOT_RECORDED is answered with a NEW error this file owns - the SDK's own is never
+   * written to, and a frozen one could not be - of the same class, code and fields where the bundle exports the class, carrying
    * the SDK's error as its `cause`, the batch's `partialResults` as the SDK made them and their legacy rows (non-enumerable) as
    * `legacyResults`, read slot by slot so one malformed item never takes the others' receipts. It is `transient:false`: the batch
    * wrote, so running it again would send its saves twice.

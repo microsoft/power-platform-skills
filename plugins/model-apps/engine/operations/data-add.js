@@ -1,5 +1,5 @@
 'use strict';
-// data.add — the build's sample-data phase as an engine operation: insert the spec's sample rows, table by table, parents first. It WRITES
+// data.add - the build's sample-data phase as an engine operation: insert the spec's sample rows, table by table, parents first. It WRITES
 // rows in the maker's environment. What an insert sends, when it is proved, and why an insert whose answer is lost is never sent again
 // (SAMPLE_DATA_OUTCOME_UNKNOWN) is said in engine/transport/insert-outcome.js; the phase itself (engine/build/writer/sample-data.js) runs
 // unchanged: the operation only hands it its ports.
@@ -10,17 +10,18 @@
 //
 // Its I/O is the environment port, each method pinned once by the engine before run() (bindings.js pinPorts): a host that lacks one is
 // refused CAPABILITY_UNAVAILABLE, naming it, before any row is read or any request is sent.
-//   sampleRows()      — the spec's sample rows, `{ <table>: [row, …] }`, the host's own object; undefined or null: none, even when the
+//   sampleRows()      - the spec's sample rows, `{ <table>: [row, ...] }`, the host's own object; undefined or null: none, even when the
 //                     request's spec still carries some (the host's answer decides). Not snapshotted: the host keeps them unchanged
 //                     until the operation settles;
-//   withSampleRun(work) — runs `work({ origin, sdk, provision, dataModel, seeded, records, runner })` over the host's connection to the
+//   withSampleRun(work) - runs `work({ origin, sdk, provision, dataModel, seeded, records, runner })` over the host's connection to the
 //                     environment: the Maker SDK the rows are inserted with, the reads of the provisioning library, the data model the
 //                     build's data-model phase answered (or the empty one when it did not run), `seeded` the keyless inserts this
 //                     invocation already proved (a Map, or null), `records` the host's object each table's new ids are written into, and
-//                     an optional `runner` (the build's own, so its steps keep the build's numbering) — without one the operation makes
+//                     an optional `runner` (the build's own, so its steps keep the build's numbering) - without one the operation makes
 //                     its own over emit();
-//   emit(event)       — a step's progress, `{ phase, status, label, n, total }`, as the build's runner emits it;
-//   line(text)        — a warning line (a group with no idempotency key), as the build writes it to stderr.
+//   emit(event)       - a step's progress, `{ phase, status, label, n, total }`, as the build's runner emits it;
+//   line(text)        - a warning line, as the build writes it to stderr. Nothing writes one today: a group whose rows have no key a
+//                     re-run could match is refused before any group is sent, not warned about.
 
 const { R } = require('../contract/result-schema.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');

@@ -300,7 +300,7 @@ test('#5 warns when an auto-numbered-primary table has sampleData but no single-
   s.sampleData = { new_offer: [{ new_amount: 100 }, { new_amount: 200 }] };
   const r = lintAppSpec(s);
   assert.ok(
-    r.warnings.some((w) => /new_offer/.test(w) && /auto-numbered/.test(w) && /DUPLICATE/.test(w) && /alternateKeys/.test(w)),
+    r.warnings.some((w) => /new_offer/.test(w) && /auto-numbered/.test(w) && /the build refuses them before anything is written/.test(w) && /alternate key on a text column/.test(w)),
     JSON.stringify(r.warnings)
   );
 });

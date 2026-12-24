@@ -80,3 +80,73 @@ test('each read gives the same outcome and trace through the read-only facade as
   assert.deepEqual(await coldRead(viaFacade), await coldRead(completed));
   assert.deepEqual(await themedRead(viaFacade), await themedRead(completed));
 });
+
+// The facade binds each member where the SDK places it (engine/support/sdk-families.js, whose PLACEMENT places each): when
+// the SDK carries its own map of families, from the family the member is placed in, as own data - never a getter's answer, an inherited
+// value, another family that happens to hold the name, or the member by name; a member its family does not hold is refused when the facade
+// is made. An SDK with no map of its own (none, or one behind a getter) is read by name, as the stand-ins always were.
+const { READ_ONLY_SURFACE_INCOMPLETE } = require('../../../../../plugins/model-apps/engine/transport/read-only-session.js');
+const PLACED_ARGS = ['appmodule', { select: ['appmoduleid'], top: 1 }];
+// A completed stand-in whose own map places each surface member in its family, `records` given by the case.
+const placedIn = (records, extra = {}) => (sdk) => ({ value: {
+  session: { fetchArtifact: sdk.fetchArtifact, fetchArtifactList: sdk.fetchArtifactList, fetchEntityMetadata: sdk.fetchEntityMetadata, ...extra },
+  solutions: { getSolution: sdk.getSolution },
+  records,
+} });
+const openPlaced = (marker, options = {}) => {
+  const sdk = completed({ dataverse: {}, queryRecords: async () => [{ appmoduleid: 'by name' }] });
+  if (marker) Object.defineProperty(sdk, FAMILIES_MARK, marker(sdk));
+  return { sdk, ...readOnlyFacade(sdk, { makeError, ...options }) };
+};
+const FAMILIES_MARK = Symbol.for('power-platform-skills.model-apps.sdk-families');
+
+test('the facade binds each member from the family the SDK places it in, as own data only; an SDK with no map of its own is read by name', async () => {
+  const placed = async () => [{ appmoduleid: 'placed' }];
+  const read = async (marker) => (await openPlaced(marker).facade.queryRecords(...PLACED_ARGS))[0].appmoduleid;
+  assert.equal(await read(placedIn({ queryRecords: placed })), 'placed');
+  assert.equal(await read(null), 'by name', 'no families');
+  let asked = 0;
+  assert.equal(await read(() => ({ get: () => { asked += 1; return { records: { queryRecords: placed } }; } })), 'by name', 'families behind a getter are not read');
+  const refused = { code: READ_ONLY_SURFACE_INCOMPLETE };
+  assert.throws(() => openPlaced(placedIn({ get queryRecords() { asked += 1; return placed; } })), refused, 'a getter in a family is not read, and the member by name is no fallback');
+  assert.throws(() => openPlaced((sdk) => {
+    const { value } = placedIn(undefined)(sdk);
+    return { value: Object.assign(Object.create({ records: { queryRecords: placed } }), { session: value.session, solutions: value.solutions }) };
+  }), refused, 'an inherited family is not read');
+  assert.equal(asked, 0);
+});
+
+test('the facade reads each member\'s descriptor once, and calls the very function that read gave, on its owner', async () => {
+  let reads = 0;
+  const receivers = [];
+  const first = async function first() { receivers.push(this); return [{ appmoduleid: 'first' }]; };
+  const second = async function second() { receivers.push(this); return [{ appmoduleid: 'second' }]; };
+  const records = new Proxy({ queryRecords: first }, {
+    getOwnPropertyDescriptor(t, key) {
+      if (key !== 'queryRecords') return Reflect.getOwnPropertyDescriptor(t, key);
+      reads += 1;
+      return { value: reads === 1 ? first : second, writable: true, enumerable: true, configurable: true };
+    },
+  });
+  const { facade } = openPlaced(placedIn(records));
+  assert.equal(reads, 1, 'read once when the facade is made');
+  assert.equal((await facade.queryRecords(...PLACED_ARGS))[0].appmoduleid, 'first');
+  assert.deepEqual(receivers, [records], 'on the family that holds it');
+  // With logical calls, each call's own SDK is read again, once.
+  reads = 0;
+  receivers.length = 0;
+  const { sdk, facade: perCall } = openPlaced(placedIn(records), { calls: { open: () => ({ sdk, end() {} }) } });
+  assert.equal(reads, 1);
+  reads = 0;
+  assert.equal((await perCall.queryRecords(...PLACED_ARGS))[0].appmoduleid, 'first', 'the call\'s own read');
+  assert.equal(reads, 1, 'one read for the call');
+  assert.deepEqual(receivers, [records]);
+});
+
+test('the facade binds a member from its declared family only: never from another family that holds the name, nor by name when its family lacks it', async () => {
+  const placed = async () => [{ appmoduleid: 'records' }];
+  const elsewhere = async () => [{ appmoduleid: 'session' }];
+  const { facade } = openPlaced(placedIn({ queryRecords: placed }, { queryRecords: elsewhere }));
+  assert.equal((await facade.queryRecords(...PLACED_ARGS))[0].appmoduleid, 'records', 'the family PLACEMENT names');
+  assert.throws(() => openPlaced(placedIn({})), { code: READ_ONLY_SURFACE_INCOMPLETE }, 'its family lacks it: refused, though the SDK has one by name');
+});

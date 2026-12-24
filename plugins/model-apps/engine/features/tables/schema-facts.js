@@ -1,11 +1,11 @@
 'use strict';
-// Data-model provisioning fact extractor — the DATA-stage analogue of wire-facts.js. wire-facts
+// Data-model provisioning fact extractor - the DATA-stage analogue of wire-facts.js. wire-facts
 // normalizes the SERIALIZED wire payloads for forms/views/charts/sitemap (wire-facts.js:34-99);
 // schema-facts normalizes the data model the engine PROVISIONS (createGlobalOptionSet / createTable /
-// createColumn / createRelationship — entity-provision.js:167-291) into stable, comparable facts the
+// createColumn / createRelationship - entity-provision.js:167-291) into stable, comparable facts the
 // offline eval harness diffs per build. Pure (no I/O, no SDK): it derives everything deterministically
 // from the App Spec, reusing the SAME naming/value rules the engine uses, so a fact equals what WOULD
-// be provisioned — not a naive spec echo. See docs/app-builder-design.md §13.2, §14.
+// be provisioned - not a naive spec echo. See docs/app-builder-design.md section 13.2, section 14.
 const { normalizeChoiceOptions } = require('./schema-feature-contract.js');
 const { columnTypeMap, choiceValueMap, relationshipSchemaName, manyToManySchemaName, quickCreateEnabledFor, labelText, lookupLabelFor } = require('../../contract/app-spec.js');
 
@@ -13,7 +13,7 @@ const lc = (s) => String(s || '').toLowerCase();
 const byKey = (k) => (a, b) => (a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0);
 
 // A column the engine actually creates. Every App Spec type maps to a Dataverse attribute EXCEPT
-// `Lookup` (columnTypeMap('Lookup').dv === null — lookups come from relationships[], not columns).
+// `Lookup` (columnTypeMap('Lookup').dv === null - lookups come from relationships[], not columns).
 // `Customer` maps to dv:'lookup' and IS buildable (createCustomerColumn). This is the exact set
 // entity-provision.js builds (entity-provision.js:212) and planFor plans (sdk-build.js:250).
 function isBuildableColumn(c) {
@@ -28,7 +28,7 @@ function isBuildableColumn(c) {
 // either language resolves), which means several keys can share one value. An eval fact must carry
 // ONE label per value, so collapse to the FIRST alias seen.
 //
-// That resolves to the lowest-LCID label — but NOT because of V8's integer-key ordering, which does
+// That resolves to the lowest-LCID label - but NOT because of V8's integer-key ordering, which does
 // not apply here: this map is keyed by label STRINGS, so it enumerates in INSERTION order. The
 // ascending-LCID property comes from `labelAliases`, which emits a localized label's values in LCID
 // order (that is where the integer-key rule applies), combined with `choiceValueMap` being
@@ -54,7 +54,7 @@ function tableFacts(spec, e) {
     logicalName: lc(e.schemaName),
     displayName: labelText(e.displayName, spec && spec.languageCode) || '',
     hasNotes: e.hasNotes === true,
-    // Whether the build enables "Allow quick create" (IsQuickCreateEnabled) on this table — the EXACT
+    // Whether the build enables "Allow quick create" (IsQuickCreateEnabled) on this table - the EXACT
     // engine rule (explicit entities[].quickCreate OR an authored QuickCreate form), so the eval grades
     // provisioned intent, not a naive spec echo. See entity-provision.js updateTable step.
     quickCreate: quickCreateEnabledFor(spec, e),
@@ -84,7 +84,7 @@ function relationshipFacts(spec) {
 }
 
 // The full normalized data-model fact set (stable order, lowercased identities). Deep-equal two of
-// these to prove two builds provision the SAME data model — the DATA-stage eval oracle.
+// these to prove two builds provision the SAME data model - the DATA-stage eval oracle.
 function schemaFacts(spec) {
   const s = spec || {};
   return {

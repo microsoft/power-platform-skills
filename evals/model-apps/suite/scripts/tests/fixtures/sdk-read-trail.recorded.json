@@ -1,0 +1,568 @@
+{
+  "description": "The read slice of helpers/sdk-read-slice.js as the facade's own members answered it. Recorded through the façade before callers moved; SDK core bundle SHA-256 ffb551beb36d153c137d141fad90e2043f1f220c961adedd3a54c9f9f941e413. Recorded with record-sdk-read-trail.js. History: never re-recorded.",
+  "reads": [
+    {
+      "read": "session.getManifest",
+      "sent": [],
+      "outcome": {
+        "ok": "33d614e2f53c59258ac6b673d4f0f3331c52d5a7dc05a953863719d3ced3802c"
+      }
+    },
+    {
+      "read": "session.listArtifacts",
+      "sent": [],
+      "outcome": {
+        "ok": "3147490fc81bfff45b731b2f98dc65891062f7260376cc95f03842e71565d8da"
+      }
+    },
+    {
+      "read": "session.listArtifacts",
+      "sent": [],
+      "outcome": {
+        "ok": "3147490fc81bfff45b731b2f98dc65891062f7260376cc95f03842e71565d8da"
+      }
+    },
+    {
+      "read": "session.getArtifact",
+      "sent": [],
+      "outcome": {
+        "ok": "56b00367ed13606078852f772eb170fa44f25ff87ba51faf110f09410eaf8c66"
+      }
+    },
+    {
+      "read": "session.queryTree",
+      "sent": [],
+      "outcome": {
+        "ok": "72c7acb1dbc4f5ccea4d2a7a6ebec55801ec87731d889e2ebf38444101e4be13"
+      }
+    },
+    {
+      "read": "session.findElements",
+      "sent": [],
+      "outcome": {
+        "ok": "ff34c7a40f1a9637a5861bcd586e2e0cd1490a6039089fa39fae757f28157f05"
+      }
+    },
+    {
+      "read": "session.getDirtyArtifacts",
+      "sent": [],
+      "outcome": {
+        "ok": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      }
+    },
+    {
+      "read": "session.diffArtifact",
+      "sent": [],
+      "outcome": {
+        "ok": "69793085105feefe0f8adeb4522545afdf1fdcf053b3e2009c919244f2d7f993"
+      }
+    },
+    {
+      "read": "session.fetchArtifact",
+      "sent": [
+        "GET /savedqueries(#1)?$select=savedqueryid -> 200",
+        "GET /savedqueries(#1)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault -> 200"
+      ],
+      "outcome": {
+        "ok": "2d1a2ed43d373fe356f1f4c500d762b98e876c531c2c2039f911e976c88b1236"
+      }
+    },
+    {
+      "read": "session.fetchArtifactList",
+      "sent": [
+        "GET /savedqueries?$select=savedqueryid,name,returnedtypecode,querytype,isdefault&$filter=returnedtypecode eq 'mapoc_item' -> 200"
+      ],
+      "outcome": {
+        "ok": "e151b69ed606b3aaba549bbc51593a4c774cbd1ad85b3dd8779e5cdefa0a1136"
+      }
+    },
+    {
+      "read": "session.fetchEntityMetadata",
+      "sent": [
+        "GET /EntityDefinitions(LogicalName='mapoc_item')?$select=LogicalName,SchemaName,DisplayName,Description,EntitySetName,IsCustomEntity,PrimaryNameAttribute,PrimaryIdAttribute,PrimaryImageAttribute&$expand=Attributes($select=LogicalName,DisplayName,Description,AttributeType,AttributeTypeName,IsCustomAttribute,IsValidForUpdate,IsValidForRead,AttributeOf,IsSecured) {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName,MaxLength {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName,Targets {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencedAttribute {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=TrueOption,FalseOption) {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName {\"consistency\":\"Strong\"} -> 200"
+      ],
+      "outcome": {
+        "ok": "df7de91cc12080a39c5b6fc45e1f520a0a4ddc31c1206d3f11207d4cda7d9dcf"
+      }
+    },
+    {
+      "read": "session.getEntityMetadata",
+      "sent": [],
+      "outcome": {
+        "ok": "df7de91cc12080a39c5b6fc45e1f520a0a4ddc31c1206d3f11207d4cda7d9dcf"
+      }
+    },
+    {
+      "read": "session.getFieldMetadata",
+      "sent": [],
+      "outcome": {
+        "ok": "22a3f47a566a320d815c39c92680e36e40bbcb6cfcb0544f2da5416c591a00bc"
+      }
+    },
+    {
+      "read": "session.fetchSolution",
+      "sent": [
+        "GET /EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='connectionreference')?$select=ObjectTypeCode {\"consistency\":\"Strong\"} -> 404",
+        "GET /EntityDefinitions(LogicalName='customapi')?$select=ObjectTypeCode {\"consistency\":\"Strong\"} -> 404",
+        "GET /EntityDefinitions(LogicalName='customapirequestparameter')?$select=ObjectTypeCode {\"consistency\":\"Strong\"} -> 404",
+        "GET /EntityDefinitions(LogicalName='customapiresponseproperty')?$select=ObjectTypeCode {\"consistency\":\"Strong\"} -> 404",
+        "GET /solutioncomponents?$select=objectid,componenttype,rootcomponentbehavior&$filter=_solutionid_value eq #9 and (componenttype eq 1 or componenttype eq 26 or componenttype eq 29 or componenttype eq 59 or componenttype eq 60 or componenttype eq 80 or componenttype eq 380 or componenttype eq 381 or componenttype eq 70 or componenttype eq 4414 or componenttype eq 4416 or componenttype eq 44 or componenttype eq 45 or componenttype eq 10200) -> 200",
+        "GET /EntityDefinitions(#10)?$select=LogicalName,IsManaged {\"consistency\":\"Strong\"} -> 200",
+        "GET /savedqueries?$select=savedqueryid,ismanaged&$filter=returnedtypecode eq 'mapoc_item' -> 200",
+        "GET /workflows?$select=workflowid,ismanaged&$filter=primaryentity eq 'mapoc_item' and category eq 2 and type eq 1 -> 200",
+        "GET /savedqueryvisualizations?$select=savedqueryvisualizationid,ismanaged&$filter=primaryentitytypecode eq 'mapoc_item' -> 200",
+        "GET /systemforms?$select=formid,ismanaged&$filter=objecttypecode eq 'mapoc_item' -> 200",
+        "GET /savedqueries(#2)?$select=savedqueryid -> 200",
+        "GET /savedqueries(#2)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault -> 200",
+        "GET /savedqueries(#3)?$select=savedqueryid -> 200",
+        "GET /savedqueries(#3)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault -> 200",
+        "GET /savedqueries(#4)?$select=savedqueryid -> 200",
+        "GET /savedqueries(#4)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault -> 200",
+        "GET /savedqueries(#5)?$select=savedqueryid -> 200",
+        "GET /savedqueries(#5)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault -> 200",
+        "GET /savedqueries(#6)?$select=savedqueryid -> 200",
+        "GET /savedqueries(#6)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault -> 200",
+        "GET /savedqueries(#7)?$select=savedqueryid -> 200",
+        "GET /savedqueries(#7)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault -> 200",
+        "GET /systemforms(#8)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=type -> 200",
+        "GET /systemforms(#8)?$select=formid -> 200",
+        "GET /systemforms(#8)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber -> 200",
+        "GET /systemforms(#8)?$select=formid -> 200"
+      ],
+      "outcome": {
+        "ok": "bf315c243c34a09abc1a34d096bbc92345b0414166fc9fd20b2f8ff72a679669"
+      }
+    },
+    {
+      "read": "session.getFormSecurityRoles",
+      "sent": [
+        "GET /systemforms(#11)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type -> 404"
+      ],
+      "outcome": {
+        "error": {
+          "name": "D",
+          "code": "CONNECTION_ERROR",
+          "message": "HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(#11)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid%2Cformxml%2Ctype: systemforms With Id = #11 Does Not Exist"
+        }
+      }
+    },
+    {
+      "read": "session.previewPush",
+      "sent": [
+        "GET /savedqueries(#1)?$select=savedqueryid -> 200",
+        "GET /msdyn_componentlayers?$select=msdyn_order,msdyn_solutionname,msdyn_publishername,msdyn_overwritetime&$filter=(msdyn_componentid eq '#1' and msdyn_solutioncomponentname eq 'SavedQuery') -> undefined",
+        "GET /solutions?$select=solutionid,ismanaged&$filter=uniquename eq 'MapocReads' -> 200",
+        "GET /solutioncomponents?$select=objectid&$filter=_solutionid_value eq #9 and (objectid eq #1) -> 200"
+      ],
+      "outcome": {
+        "ok": "92ef886ade2dbb3d54441701832902380fc432e84a8e381f7d6fb16b575ae134"
+      }
+    },
+    {
+      "read": "session.previewPushAll",
+      "sent": [
+        "GET /solutions?$select=solutionid,ismanaged&$filter=uniquename eq 'MapocReads' -> 200"
+      ],
+      "outcome": {
+        "ok": "44942300b34abe6902c98d54fa4ed6cd8bda49f36b608c56256723c8cceeb558"
+      }
+    },
+    {
+      "read": "session.generateGenPageRuntimeTypes",
+      "sent": [
+        "GET /EntityDefinitions(LogicalName='mapoc_item')?$select=LogicalName,SchemaName,DisplayName,Description,EntitySetName,IsCustomEntity,PrimaryNameAttribute,PrimaryIdAttribute,PrimaryImageAttribute&$expand=Attributes($select=LogicalName,DisplayName,Description,AttributeType,AttributeTypeName,IsCustomAttribute,IsValidForUpdate,IsValidForRead,AttributeOf,IsSecured) {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName,MaxLength {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata?$select=LogicalName,Targets {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencedAttribute {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=TrueOption,FalseOption) {\"consistency\":\"Strong\"} -> 200",
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName {\"consistency\":\"Strong\"} -> 200"
+      ],
+      "outcome": {
+        "ok": "13377a24a6c8348505f63cd27744f91c918e7e7275fb0aa0e0f9691a44f93435"
+      }
+    },
+    {
+      "read": "schema.getColumnVisualization",
+      "sent": [
+        "GET /controlconfigurations?$select=name,uniquename,metadatajson&$expand=Attribute($select=name,logicalname)&$filter=entitylogicalname eq 'mapoc_item' and Attribute/logicalname eq 'mapoc_code' -> undefined"
+      ],
+      "outcome": {
+        "error": {
+          "name": "D",
+          "code": "CONNECTION_ERROR",
+          "message": "HTTP 501 from https://contoso.crm.dynamics.com/api/data/v9.0/controlconfigurations?$select=name%2Cuniquename%2Cmetadatajson&$expand=Attribute(%24select%3Dname%2Clogicalname)&$filter=entitylogicalname%20eq%20'mapoc_item'%20and%20Attribute%2Flogicalname%20eq%20'mapoc_code': fake-lifecycle-org does not model GET /controlconfigurations?$select=name,uniquename,metadatajson&$expand=Attribute($select=name,logicalname)&$filter=entitylogicalname eq 'mapoc_item' and Attribute/logicalname eq 'mapoc_code': GET /controlconfigurations: no table has the entity set controlconfigurations"
+        }
+      }
+    },
+    {
+      "read": "records.queryRecords",
+      "sent": [
+        "GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName {\"consistency\":\"Strong\"} -> 200",
+        "GET /savedqueries?$select=savedqueryid,name&$filter=returnedtypecode eq 'mapoc_item' -> 200"
+      ],
+      "outcome": {
+        "ok": "e991bb1ca5106753c25fdb842c7587dad791b6dd9911e1533f69af49419e7922"
+      }
+    },
+    {
+      "read": "records.queryRecords",
+      "sent": [
+        "GET /mapoc_items?$select=mapoc_name&$top=5 -> 200"
+      ],
+      "outcome": {
+        "ok": "c940ffa9a42f5250f452b86cd8b48c852dc0733c470275668fbb648d8d139032"
+      }
+    },
+    {
+      "read": "records.getRecord",
+      "sent": [
+        "GET /savedqueries(#1)?$select=name -> 200"
+      ],
+      "outcome": {
+        "ok": "7236640a58388dc69663e1eb6afeb93c78c09f50bd329dae6948943389543d29"
+      }
+    },
+    {
+      "read": "records.getRecord",
+      "sent": [
+        "GET /savedqueries(#11)?$select=name -> 404"
+      ],
+      "outcome": {
+        "error": {
+          "name": "D",
+          "code": "CONNECTION_ERROR",
+          "message": "HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(#11)?$select=name: savedquery With Id = #11 Does Not Exist"
+        }
+      }
+    },
+    {
+      "read": "records.planDataFix",
+      "sent": [
+        "GET /EntityDefinitions(LogicalName='mapoc_item')?$select=EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute,IsOptimisticConcurrencyEnabled {\"consistency\":\"Strong\"} -> undefined"
+      ],
+      "outcome": {
+        "error": {
+          "name": "Pt",
+          "code": "DATA_FIX_READ_FAILED",
+          "message": "Reading the table metadata for the data fix failed: HTTP 501."
+        }
+      }
+    },
+    {
+      "read": "security.getEntityPrivileges",
+      "sent": [
+        "GET /EntityDefinitions(LogicalName='mapoc_item')?$select=LogicalName,Privileges {\"consistency\":\"Strong\"} -> 200"
+      ],
+      "outcome": {
+        "ok": "966e121113a22a049b26dd527bf603ae649f8120edbd1fe8baaa33152141020e"
+      }
+    },
+    {
+      "read": "webResources.getWebResource",
+      "sent": [
+        "GET /webresourceset(#11)?$select=name,displayname,webresourcetype,content,description -> 404"
+      ],
+      "outcome": {
+        "error": {
+          "name": "D",
+          "code": "CONNECTION_ERROR",
+          "message": "HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset(#11)?$select=name%2Cdisplayname%2Cwebresourcetype%2Ccontent%2Cdescription: webresource With Id = #11 Does Not Exist"
+        }
+      }
+    },
+    {
+      "read": "appSettings.getAppSettings",
+      "sent": [
+        "GET /appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appsettingid,value,_settingdefinitionid_value&$filter=_parentappmoduleid_value eq #11 -> 200"
+      ],
+      "outcome": {
+        "ok": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      }
+    },
+    {
+      "read": "appSettings.getAppTheme",
+      "sent": [
+        "GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,name&$filter=appmoduleid eq #11 -> 200"
+      ],
+      "outcome": {
+        "error": {
+          "name": "C",
+          "code": "APP_NOT_FOUND",
+          "message": "App '#11' was not found (checked the unpublished-aware projection, which includes drafts)."
+        }
+      }
+    },
+    {
+      "read": "appSettings.retrieveSetting",
+      "sent": [
+        "GET /RetrieveSetting(SettingName='msdyn_AppCopilotEnabled') -> 404"
+      ],
+      "outcome": {
+        "error": {
+          "name": "D",
+          "code": "CONNECTION_ERROR",
+          "message": "HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='msdyn_AppCopilotEnabled'): settingdefinition With Name = msdyn_AppCopilotEnabled Does Not Exist"
+        }
+      }
+    },
+    {
+      "read": "appSettings.getAiReadiness",
+      "sent": [
+        "GET /RetrieveSetting(SettingName='FormFillBarUXEnabled') -> 404"
+      ],
+      "outcome": {
+        "error": {
+          "name": "D",
+          "code": "CONNECTION_ERROR",
+          "message": "HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveSetting(SettingName='FormFillBarUXEnabled'): settingdefinition With Name = FormFillBarUXEnabled Does Not Exist"
+        }
+      }
+    },
+    {
+      "read": "solutions.getSolution",
+      "sent": [
+        "GET /solutions?$select=solutionid,uniquename,friendlyname,version,ismanaged&$expand=publisherid($select=publisherid,uniquename,customizationprefix,customizationoptionvalueprefix)&$filter=uniquename eq 'MapocReads' -> 200"
+      ],
+      "outcome": {
+        "ok": "a5b7e3a33fed4af8ed4bbf18288149c15d4341efcba25aebe7eed8564c17a85d"
+      }
+    },
+    {
+      "read": "solutions.getSolution",
+      "sent": [
+        "GET /solutions?$select=solutionid,uniquename,friendlyname,version,ismanaged&$expand=publisherid($select=publisherid,uniquename,customizationprefix,customizationoptionvalueprefix)&$filter=uniquename eq 'MapocMissing' -> 200"
+      ],
+      "outcome": {
+        "error": {
+          "name": "w",
+          "code": "INVALID_ARGUMENT",
+          "message": "No solution found for 'MapocMissing'."
+        }
+      }
+    },
+    {
+      "read": "solutions.exportSolution",
+      "sent": [
+        "POST /ExportSolution {\"content-type\":\"application/json; charset=utf-8\",\"mscrm.solutionuniquename\":\"MapocReads\"} {\"SolutionName\":\"MapocReads\",\"Managed\":false} -> undefined"
+      ],
+      "outcome": {
+        "error": {
+          "name": "D",
+          "code": "CONNECTION_ERROR",
+          "message": "HTTP 501 from https://contoso.crm.dynamics.com/api/data/v9.0/ExportSolution: fake-lifecycle-org does not model POST /ExportSolution: POST /ExportSolution: no table has the entity set ExportSolution"
+        }
+      }
+    },
+    {
+      "read": "solutions.getDeploymentSettingsTemplate",
+      "sent": [],
+      "outcome": {
+        "error": {
+          "name": "w",
+          "code": "INVALID_ARGUMENT",
+          "message": "getDeploymentSettingsTemplate: 'base64' must be the solution package — a non-empty base64 string, e.g. exportSolution's result (it was \"\")"
+        }
+      }
+    },
+    {
+      "read": "discovery.findTables",
+      "sent": [
+        "GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity {\"consistency\":\"Strong\"} -> 200"
+      ],
+      "outcome": {
+        "ok": "42067b0a16efee835c38551e06dea51a52ad9413a6de6dd9099c311ee1406e28"
+      }
+    },
+    {
+      "read": "discovery.findColumns",
+      "sent": [
+        "GET /EntityDefinitions(LogicalName='mapoc_item')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute {\"consistency\":\"Strong\"} -> 200"
+      ],
+      "outcome": {
+        "ok": "14776d1da331180100546220101adee8eaffed79480d211f7fc3f84a063239c1"
+      }
+    },
+    {
+      "read": "discovery.getEnvironmentLanguages",
+      "sent": [
+        "GET /organizations?$select=languagecode -> 200",
+        "GET /RetrieveProvisionedLanguages() -> 200",
+        "GET /RetrieveAvailableLanguages() -> 200"
+      ],
+      "outcome": {
+        "ok": "b74921fd085f54922279a167d2be077fbac8e420d0be58d966cf815690b92847"
+      }
+    },
+    {
+      "read": "discovery.getSearchSettings",
+      "sent": [
+        "GET /organizations?$select=isexternalsearchindexenabled,quickfindrecordlimitenabled,usequickfindviewforgridsearch -> undefined"
+      ],
+      "outcome": {
+        "error": {
+          "name": "D",
+          "code": "CONNECTION_ERROR",
+          "message": "HTTP 501 from https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=isexternalsearchindexenabled%2Cquickfindrecordlimitenabled%2Cusequickfindviewforgridsearch: fake-lifecycle-org does not model GET /organizations?$select=isexternalsearchindexenabled,quickfindrecordlimitenabled,usequickfindviewforgridsearch: organization has no column isexternalsearchindexenabled ($select on /organizations)"
+        }
+      }
+    },
+    {
+      "read": "discovery.resolveArtifact",
+      "sent": [],
+      "outcome": {
+        "ok": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      }
+    },
+    {
+      "read": "discovery.findArtifact",
+      "sent": [
+        "GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'mapoc_item' and name eq 'Mapoc items'&$top=2 -> 200"
+      ],
+      "outcome": {
+        "ok": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+      }
+    },
+    {
+      "read": "connectivity.listConnections",
+      "sent": [
+        "GET /RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default' -> undefined"
+      ],
+      "outcome": {
+        "error": {
+          "name": "D",
+          "code": "CONNECTION_ERROR",
+          "message": "HTTP 501 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default': fake-lifecycle-org does not model GET /RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default': GET /RetrieveCurrentOrganization(AccessType=@p1): no table has the entity set RetrieveCurrentOrganization"
+        }
+      }
+    },
+    {
+      "read": "connectivity.listConnectorOperations",
+      "sent": [
+        "GET /RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default' -> undefined"
+      ],
+      "outcome": {
+        "error": {
+          "name": "D",
+          "code": "CONNECTION_ERROR",
+          "message": "HTTP 501 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default': fake-lifecycle-org does not model GET /RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default': GET /RetrieveCurrentOrganization(AccessType=@p1): no table has the entity set RetrieveCurrentOrganization"
+        }
+      }
+    },
+    {
+      "read": "connectivity.getConnectorOperationSchema",
+      "sent": [
+        "GET /RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default' -> undefined"
+      ],
+      "outcome": {
+        "error": {
+          "name": "D",
+          "code": "CONNECTION_ERROR",
+          "message": "HTTP 501 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default': fake-lifecycle-org does not model GET /RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default': GET /RetrieveCurrentOrganization(AccessType=@p1): no table has the entity set RetrieveCurrentOrganization"
+        }
+      }
+    },
+    {
+      "read": "connectivity.listConnectorTables",
+      "sent": [
+        "GET /RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default' -> undefined"
+      ],
+      "outcome": {
+        "error": {
+          "name": "D",
+          "code": "CONNECTION_ERROR",
+          "message": "HTTP 501 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default': fake-lifecycle-org does not model GET /RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default': GET /RetrieveCurrentOrganization(AccessType=@p1): no table has the entity set RetrieveCurrentOrganization"
+        }
+      }
+    },
+    {
+      "read": "connectivity.getConnectorTableSchema",
+      "sent": [
+        "GET /RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default' -> undefined"
+      ],
+      "outcome": {
+        "error": {
+          "name": "D",
+          "code": "CONNECTION_ERROR",
+          "message": "HTTP 501 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default': fake-lifecycle-org does not model GET /RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default': GET /RetrieveCurrentOrganization(AccessType=@p1): no table has the entity set RetrieveCurrentOrganization"
+        }
+      }
+    },
+    {
+      "read": "inspection.inspectArtifact",
+      "sent": [
+        "GET /systemforms(#11)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled,iscustomizable,componentstate,versionnumber -> 404"
+      ],
+      "outcome": {
+        "ok": "5535b27c9a0202b1eafe30b3eef799e3ae898ccd278e064be39ab7c301a657be"
+      }
+    },
+    {
+      "read": "inspection.inspectArtifact",
+      "sent": [
+        "GET /EntityDefinitions(LogicalName='mapoc_item')?$select=MetadataId {\"consistency\":\"Strong\"} -> 200",
+        "GET /appactions?$expand=OnClickEventJavaScriptWebResourceId($select=name,webresourceid),IconWebResourceId($select=name,webresourceid)&$filter=_contextentity_value eq #10 -> 200"
+      ],
+      "outcome": {
+        "ok": "0e82e27bb83f9e3e2bfcd2c14282a0372a8a7b81b8ab230c74b095fc0c996b56"
+      }
+    },
+    {
+      "read": "promotion.planPromotion",
+      "sent": [],
+      "outcome": {
+        "error": {
+          "name": "ut",
+          "code": "PROMOTION_CODEC_REQUIRED",
+          "message": "A host codec with callable inflateRaw and sha256 is required."
+        }
+      }
+    },
+    {
+      "read": "records.queryRecords (provision)",
+      "sent": [
+        "GET /EntityDefinitions(LogicalName='solution')?$select=EntitySetName {\"consistency\":\"Strong\"} -> 200",
+        "GET /solutions?$select=uniquename&$filter=uniquename eq 'MapocReads' -> 200"
+      ],
+      "outcome": {
+        "ok": "cba8c5a7357c09c96e87ad46b98d0abc1758646fae5af461cc47daf26cb3e3fb"
+      }
+    },
+    {
+      "read": "discovery.findTables (provision)",
+      "sent": [
+        "GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity {\"consistency\":\"Strong\"} -> 200"
+      ],
+      "outcome": {
+        "ok": "42067b0a16efee835c38551e06dea51a52ad9413a6de6dd9099c311ee1406e28"
+      }
+    }
+  ],
+  "unexpected": [
+    "GET /msdyn_componentlayers?$select=msdyn_order,msdyn_solutionname,msdyn_publishername,msdyn_overwritetime&$filter=(msdyn_componentid eq '33333333-0000-4000-8000-000000000002' and msdyn_solutioncomponentname eq 'SavedQuery'): GET /msdyn_componentlayers: no table has the entity set msdyn_componentlayers",
+    "GET /controlconfigurations?$select=name,uniquename,metadatajson&$expand=Attribute($select=name,logicalname)&$filter=entitylogicalname eq 'mapoc_item' and Attribute/logicalname eq 'mapoc_code': GET /controlconfigurations: no table has the entity set controlconfigurations",
+    "GET /EntityDefinitions(LogicalName='mapoc_item')?$select=EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute,IsOptimisticConcurrencyEnabled: fake-lifecycle-metadata: EntityMetadata has no property IsOptimisticConcurrencyEnabled ($select on EntityDefinitions(LogicalName='mapoc_item'))",
+    "POST /ExportSolution: POST /ExportSolution: no table has the entity set ExportSolution",
+    "GET /organizations?$select=isexternalsearchindexenabled,quickfindrecordlimitenabled,usequickfindviewforgridsearch: organization has no column isexternalsearchindexenabled ($select on /organizations)",
+    "GET /RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default': GET /RetrieveCurrentOrganization(AccessType=@p1): no table has the entity set RetrieveCurrentOrganization",
+    "GET /RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default': GET /RetrieveCurrentOrganization(AccessType=@p1): no table has the entity set RetrieveCurrentOrganization",
+    "GET /RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default': GET /RetrieveCurrentOrganization(AccessType=@p1): no table has the entity set RetrieveCurrentOrganization",
+    "GET /RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default': GET /RetrieveCurrentOrganization(AccessType=@p1): no table has the entity set RetrieveCurrentOrganization",
+    "GET /RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default': GET /RetrieveCurrentOrganization(AccessType=@p1): no table has the entity set RetrieveCurrentOrganization"
+  ]
+}

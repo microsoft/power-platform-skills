@@ -2,19 +2,19 @@
 // PURE: what privileges a persona's security role MUST hold, and whether a deployed role holds them.
 //
 // WHY this exists. `verifySpec`'s role check proved only that a role ROW exists carrying the SDK
-// ownership marker. It never looked at the role's privileges — so a role created with the wrong
+// ownership marker. It never looked at the role's privileges - so a role created with the wrong
 // access, or one whose privilege write silently failed after the row was created, verified clean.
 // That is a metadata read, which is why it is cheap enough to run on every verify.
 //// SUBSET, not equality. We assert the role holds AT LEAST every declared privilege at AT LEAST the
-// declared depth. Extra privileges are never a finding, and that is deliberate — three legitimate
+// declared depth. Extra privileges are never a finding, and that is deliberate - three legitimate
 // sources add privileges the spec does not literally list:
 //   1. `appAccess` injects `appmodule` read (see personaRoleSpecFor).
 //   2. Several jobs unioned together escalate a shared entity+access to the MAX declared scope.
 //   3. Distinct entities can share ONE Dataverse privilege, and a role holds one depth per
-//      privilege — so the SDK raises that privilege to the highest scope any of them asked for.
+//      privilege - so the SDK raises that privilege to the highest scope any of them asked for.
 // An equality check would fail on all three while telling us nothing true.
 //
-// Dataverse reference — privilege depth (`Depth` on ReplacePrivilegesRole, `RolePrivilegeDepth`):
+// Dataverse reference - privilege depth (`Depth` on ReplacePrivilegesRole, `RolePrivilegeDepth`):
 // Basic (user) < Local (business unit) < Deep (parent/child) < Global (organization).
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/security-model
 'use strict';
@@ -28,7 +28,7 @@ const DEPTH_RANK = { basic: 1, local: 2, deep: 3, global: 4 };
 // KEYS ARE LOWERCASE because the lookup lowercases (`ACCESS_TYPE[d.access.toLowerCase()]`). The
 // camelCase `appendTo` spelling the App Spec uses therefore has to appear here as `appendto`; keying
 // it `appendTo` made the lookup return undefined and reported every declared appendTo privilege as
-// "'<entity>' exposes no 'appendTo' privilege" — a false failure on a correctly granted role, which
+// "'<entity>' exposes no 'appendTo' privilege" - a false failure on a correctly granted role, which
 // is the cry-wolf outcome this whole check exists to avoid.
 const ACCESS_TYPE = { read: 'Read', create: 'Create', write: 'Write', delete: 'Delete', append: 'Append', appendto: 'AppendTo', assign: 'Assign', share: 'Share' };
 
@@ -37,13 +37,13 @@ const rankOf = (depth) => DEPTH_RANK[String(depth == null ? '' : depth).trim().t
 // `roleprivileges.privilegedepthmask` -> the depth NAME the comparison speaks in.
 //
 // The column is a BITMASK, not an enum: 1 Basic, 2 Local, 4 Deep, 8 Global. A single value can
-// therefore carry SEVERAL bits — 3 (Basic|Local), 7 (Basic|Local|Deep), 15 (all four) are all legal
-// — because privilege depth is CUMULATIVE: a role granted Global can also do everything Basic
+// therefore carry SEVERAL bits - 3 (Basic|Local), 7 (Basic|Local|Deep), 15 (all four) are all legal
+// - because privilege depth is CUMULATIVE: a role granted Global can also do everything Basic
 // allows. The effective depth is therefore the HIGHEST bit set, never an exact match.
 //
 // An exact-match lookup (`{1:'Basic',2:'Local',4:'Deep',8:'Global'}[mask]`) mapped every combined
 // value to '', which ranks 0, which made `compareRolePrivileges` report a CORRECTLY configured role
-// as missing or too shallow — the cry-wolf failure this check exists to avoid.
+// as missing or too shallow - the cry-wolf failure this check exists to avoid.
 //
 // Fail closed on 0, a negative, a non-number, or a value carrying only bits we do not recognise:
 // an undecodable mask is not evidence of a grant.
@@ -73,7 +73,7 @@ function declaredPrivileges(persona) {
         if (!access) continue;
         const key = `${entity}|${access.toLowerCase()}`;
         const prev = byKey.get(key);
-        // Max scope wins — the same rule the builder applies when unioning jobs into one role.
+        // Max scope wins - the same rule the builder applies when unioning jobs into one role.
         if (!prev || rankOf(SCOPE_DEPTH[scope]) > rankOf(SCOPE_DEPTH[prev.scope])) byKey.set(key, { entity, access, scope });
       }
     }
@@ -81,18 +81,18 @@ function declaredPrivileges(persona) {
   for (const j of (persona && persona.jobs) || []) addAll(j && j.privileges);
   addAll(persona && persona.additionalPrivileges);
   // Mirrors personaRoleSpecFor: unless the persona opts out, the build grants appmodule read so the
-  // app actually opens for them. Verifying it matters — without it the role exists but the app does not.
+  // app actually opens for them. Verifying it matters - without it the role exists but the app does not.
   if (!persona || persona.appAccess !== false) addAll([{ entity: 'appmodule', access: ['read'], scope: 'organization' }]);
   return [...byKey.values()];
 }
 
 // Compare declared privileges against what the role actually holds.
-//   `entityPrivileges`: Map<entityLogical, [{ Name, PrivilegeId, PrivilegeType }]> — from
+//   `entityPrivileges`: Map<entityLogical, [{ Name, PrivilegeId, PrivilegeType }]> - from
 //                       EntityDefinitions(LogicalName='x')?$select=Privileges, the SAME source the
 //                       SDK resolves against when it writes.
 //   `actualByPrivilegeId`: Map<privilegeId(lowercased), depthName>
 // Returns { ok, missing:[{ entity, access, scope, reason, privilegeName? }] }.
-// An entity whose metadata could not be read is reported as a finding, never skipped — a read
+// An entity whose metadata could not be read is reported as a finding, never skipped - a read
 // failure must not read as "nothing missing" (fail closed).
 function compareRolePrivileges(declared, entityPrivileges, actualByPrivilegeId) {
   const missing = [];
@@ -121,12 +121,12 @@ function compareRolePrivileges(declared, entityPrivileges, actualByPrivilegeId) 
   return { ok: missing.length === 0, missing };
 }
 
-// The privilege set a role holds after the SDK writes `requests` into it — EXACTLY, not as a subset: what the explicit managed
+// The privilege set a role holds after the SDK writes `requests` into it - EXACTLY, not as a subset: what the explicit managed
 // download proves before it writes a persona read from a role (engine/features/app/persona-restore.js), because a build REPLACES a persona
 // role's privileges with this set (ReplacePrivilegesRole), so a persona that compiles to anything else changes the role.
-//   `requests`: [{ entity, access: [...], scope? }] — a PersonaRoleSpec's job privileges and additionalPrivileges, flattened
+//   `requests`: [{ entity, access: [...], scope? }] - a PersonaRoleSpec's job privileges and additionalPrivileges, flattened
 //               as the SDK flattens them (createPersonaRole).
-//   `entityPrivileges`: Map<entityLogical, [{ name, privilegeId, privilegeType, scopes }]> — the SDK's own
+//   `entityPrivileges`: Map<entityLogical, [{ name, privilegeId, privilegeType, scopes }]> - the SDK's own
 //               `getEntityPrivileges` answer, whose `scopes` lists the App Spec scopes the privilege's CanBe* flags allow.
 // Returns Map<privilegeId(lowercased, unbraced), { name, depth }> with `depth` the Dataverse depth name.
 //

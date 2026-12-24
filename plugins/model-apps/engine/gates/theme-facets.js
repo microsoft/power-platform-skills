@@ -6,8 +6,8 @@
 // answers and failures are judged, what its view reads and what its seal records of it.
 //
 // Its scope is decided at the send, by the ticket: a client whose connection judges theme reads (`decisions({ themeReads
-// })`) counts each write in the scope its ticket was issued in — once, when the fence first hands it to the socket, so a
-// write refused before it left counts nowhere — judges each GET's answer for that scope (the pages after the first are
+// })`) counts each write in the scope its ticket was issued in - once, when the fence first hands it to the socket, so a
+// write refused before it left counts nowhere - judges each GET's answer for that scope (the pages after the first are
 // read through a view of it, each admitted, fenced and refused once the scope closed or its attempt is over), and notes
 // the first logical read that failed as the scope's failed read (`judgeFailure`, noteFailedRead), never cleared. A theme
 // scope opened beneath another one is that one (its state), as a nested scope of the ambient guard is. Read as `child.themeRead`.
@@ -17,7 +17,7 @@ const { createThemeReadState, judgeNotedThemeAnswer, partsOfFacts, themeReadOf, 
 
 const defaultError = (code, message) => Object.assign(new Error(message), { code });
 
-// What a theme scope's function reads of its state: the counters, the app and the definitions its reads placed — never
+// What a theme scope's function reads of its state: the counters, the app and the definitions its reads placed - never
 // the state itself, which only the run's admission and judgement change.
 function themeReader(state) {
   const definitions = Object.freeze({ get: (name) => state.definitions.get(name), has: (name) => state.definitions.has(name) });
@@ -76,7 +76,7 @@ function createThemeFacets({ owner, admissions, connections, track, currentAttem
   }
 
   // A GET a view of `lineage` refused itself (its scope closed, its attempt over, another scope's ticket on its options): it never
-  // reached the client, so judgeFailure never hears of it, yet it was a logical read that failed — with nothing sent. It is placed
+  // reached the client, so judgeFailure never hears of it, yet it was a logical read that failed - with nothing sent. It is placed
   // with the URL reader of the run's Dataverse client (judgeUrls), as the client would read it; a URL that reader cannot read is
   // no placed read here, as it would be none at the client.
   function refusedAtView(lineage, method, url) {
@@ -119,7 +119,7 @@ function createThemeFacets({ owner, admissions, connections, track, currentAttem
     /** Whether `lineage` is in a theme read scope: its latch keeps every failed read of it (gates/session-fault.js). */
     owns: (lineage) => stateOf(lineage) !== undefined,
     /**
-     * A write under a theme scope is counted there at its first handoff — the first moment it may have left — and once (its
+     * A write under a theme scope is counted there at its first handoff - the first moment it may have left - and once (its
      * re-sends are the same write), whichever of the run's clients sent it: the scope's views carry every client of the run,
      * so a write by one that does not judge theme reads (a write root's command-state client, say) is still a write the
      * scope made, and a count of 0 must mean nothing was written. A write refused before this point (the token, a screen,

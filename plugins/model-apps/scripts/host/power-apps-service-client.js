@@ -1,6 +1,6 @@
 'use strict';
-// The HttpClient the bundled SDK's connection and connector reads are given as `powerAppsServiceClient` (MakerSdkOptions): its logic —
-// the host allowlist, the GET-only rule and the scrubbing of the token — is engine/transport/power-apps-service-client.js (bound for
+// The HttpClient the bundled SDK's connection and connector reads are given as `powerAppsServiceClient` (MakerSdkOptions): its logic -
+// the host allowlist, the GET-only rule and the scrubbing of the token - is engine/transport/power-apps-service-client.js (bound for
 // engine/transport/), whose header says what it refuses and why. This is its Node binding: the Azure CLI token for the Power Apps service,
 // makeRequest as the transport, and Node's WHATWG URL parser as the `url` port, so a caller keeps the one-argument factory it had.
 //

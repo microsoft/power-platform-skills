@@ -15,9 +15,22 @@
 //   displacing the first). An ordinary publish has no workspace and never comes here.
 
 const { dashboardKey } = require('../gates/publication-answers.js');
+const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const DASHBOARD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const METHODS = Object.freeze({ permit: Object.freeze(['fetchArtifact', 'publishArtifact']), receipt: Object.freeze(['pushArtifact']) });
+// Each method as the forked child offers and answers it, by static name: fetchArtifact is a read, taken from the child's session family
+// (support/sdk-families.js) where the SDK places it; publishArtifact and pushArtifact are writes, by name on the child as before.
+const OFFERS = Object.freeze({
+  fetchArtifact: (ws) => typeof familiesOf(ws).session.fetchArtifact === 'function',
+  publishArtifact: (ws) => typeof ws.publishArtifact === 'function',
+  pushArtifact: (ws) => typeof ws.pushArtifact === 'function',
+});
+const CALLS = Object.freeze({
+  fetchArtifact: (ws, row) => familiesOf(ws).session.fetchArtifact('dashboard', row),
+  publishArtifact: (ws, row) => ws.publishArtifact('dashboard', row),
+  pushArtifact: (ws, row) => ws.pushArtifact('dashboard', row),
+});
 // A receipt's row as the dispatch read it: only a frozen descriptor's own data property (a Proxy's too) reads the same twice.
 const rootOf = (d) => { const p = d !== null && typeof d === 'object' && Object.isFrozen(d) ? Object.getOwnPropertyDescriptor(d, 'rootId') : undefined; return p && typeof p.value === 'string' ? dashboardKey(p.value) : null; };
 
@@ -37,14 +50,14 @@ function createDeclaredDashboard({ forkOf, closed, live, active, ingress, refuse
     if (stop) throw stop;
     let ws = null;
     try { ws = typeof forkOf === 'function' ? forkOf(child, entry.workspace) : null; } catch { ws = null; }
-    if (ws === null || typeof ws !== 'object' || METHODS[name].some((m) => typeof ws[m] !== 'function')) throw notComposed(`the selected workspace has no ${METHODS[name].join(' or ')} over this scope`);
+    if (ws === null || typeof ws !== 'object' || METHODS[name].some((m) => !OFFERS[m](ws))) throw notComposed(`the selected workspace has no ${METHODS[name].join(' or ')} over this scope`);
     busy = true;
     const end = () => { open = false; busy = false; };
     const method = (m) => (...given) => {
       const why = check(entry, () => open);
       if (why) return Promise.reject(why);
       if (given.length !== 2 || given[0] !== 'dashboard' || dashboardKey(given[1]) !== row) return Promise.reject(refused(`${m} is for the dashboard row this work was opened for, as ('dashboard', id)`));
-      try { return ws[m]('dashboard', row); } catch (error) { return Promise.reject(error); }
+      try { return CALLS[m](ws, row); } catch (error) { return Promise.reject(error); }
     };
     const facet = Object.freeze(Object.fromEntries(METHODS[name].map((m) => [m, method(m)])));
     let out;

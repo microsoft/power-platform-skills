@@ -131,11 +131,11 @@ function invalid(where, why) {
 const JWT = /\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/;
 
 // The ORIGINAL declaration an attempt was planned from: the maker's authored input, which no hash can restore, so the
-// store keeps it — with the attempt before anything is sent, then as the committed group's `originalDeclaration`. It is
+// store keeps it - with the attempt before anything is sent, then as the committed group's `originalDeclaration`. It is
 // kept apart from `consumerState`, which holds what the feature derived and proved (a flow's applied state and backing
 // identity, a rule's node history): the two are never merged or substituted for each other.
-// Unlike consumer state it is authored text — names, descriptions, labels, a web resource or iframe URL, which may well
-// name the environment's own dynamics.com host — so it is kept exactly as written (nothing is ever rewritten), and only
+// Unlike consumer state it is authored text - names, descriptions, labels, a web resource or iframe URL, which may well
+// name the environment's own dynamics.com host - so it is kept exactly as written (nothing is ever rewritten), and only
 // what can carry a credential or a copy of service content is refused:
 //   - a JWT anywhere in a string or a key;
 //   - a URL whose authority holds userinfo, by the URL syntax (urlWithUserinfo): an `@` that can start a host anywhere
@@ -156,7 +156,7 @@ const JWT = /\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/;
 //   - anything that is not plain JSON data: undefined, a function, a symbol key, a Date or other object that is not a
 //     plain object or array, an accessor, a non-enumerable property (a hidden `toJSON` among them), extra properties
 //     on an array, a non-finite number, a sparse array; a top level that is not a plain object; nesting deeper than
-//     32; and more than DECLARATION_MAX_BYTES (1 MiB) of canonical JSON — a safety bound, so one declaration cannot take
+//     32; and more than DECLARATION_MAX_BYTES (1 MiB) of canonical JSON - a safety bound, so one declaration cannot take
 //     a large share of the store (MAX_BYTES).
 // The bound is sized from each family's largest declaration, with every name, label and description at its longest and
 // written in three-byte UTF-8 text (sizes in canonical JSON; the margin is DECLARATION_MAX_BYTES over the size):
@@ -193,7 +193,7 @@ const isPlain = (v) => isObj(v) && (Object.getPrototypeOf(v) === Object.prototyp
 // scheme to the first `/`, `?` or `#` (a backslash too, for a special scheme; it is not a stop here, which refuses more,
 // never less), and the LAST `@` in it ends the userinfo. Whitespace is no stop: a parser percent-encodes a space or a
 // no-break space in userinfo and keeps it (`new URL('https://fixture secret@contoso.com/').username` is
-// `fixture%20secret`), so `scheme:// … @host` is userinfo however the part before the `@` is spelled.
+// `fixture%20secret`), so `scheme:// ... @host` is userinfo however the part before the `@` is spelled.
 // See: https://url.spec.whatwg.org/#authority-state
 // In free text that also makes the end of a bare link ambiguous: `Visit https://contoso.com or write to
 // sales@contoso.com` IS a URL with a user name to a parser handed the whole string. Rather than guess where the author
@@ -425,7 +425,7 @@ function addScope(list, s) { if (s && !list.some((x) => scopeKey(x) === scopeKey
 
 /**
  * The one classification of a persisted group, used by the build's initializer and by the settlement wrapper alike.
- * Input: one unit of the store — { family, key, group, attempt, effects, invalid } (see `units` of a snapshot).
+ * Input: one unit of the store - { family, key, group, attempt, effects, invalid } (see `units` of a snapshot).
  * Result: { kind, targets: { scopes, ids }, token? } where `kind` is
  *   'corrupt'   the group failed validation: its overlap is withheld for this invocation;
  *   'uncertain' a publication or workflow effect may have been sent (dispatching/unconfirmed): withheld until a fresh

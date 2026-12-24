@@ -5,7 +5,7 @@
 //
 // WHY this is a script and not a prose step: /app-builder Phase 1.5 dispatches N headless workers
 // and any subset of them can fail. If the orchestrator flips each page's `source` as that page
-// comes back, a partial failure leaves `app-spec.json` half-promoted — some pages claim a `.tsx`
+// comes back, a partial failure leaves `app-spec.json` half-promoted - some pages claim a `.tsx`
 // that was never written, or a page that WAS written is still `intent`. Phase 2 then validates
 // under the `deploy` profile and fails, but the spec on disk is already corrupted and the user has
 // no clean state to retry from. So promotion is all-or-nothing and performed here: every page is
@@ -52,7 +52,7 @@ function main() {
   });
   if (flagError) {
     makeWritesBlocking(process.stdout, process.stderr);
-    process.stderr.write(`✗ ${flagError}\n${USAGE}\n`);
+    process.stderr.write(`\u2717 ${flagError}\n${USAGE}\n`);
     process.exit(1);
   }
   const specArg = flags.spec || positional[0];
@@ -65,7 +65,7 @@ function main() {
   const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
   const absWorkingDir = path.resolve(workingDir);
   // Read the raw text so the rewrite preserves the author's formatting for everything we do not
-  // touch — migrateAppSpec is only used to reason about the CURRENT shape, never to rewrite it.
+  // touch - migrateAppSpec is only used to reason about the CURRENT shape, never to rewrite it.
   // A missing/garbled spec is a normal operator error, not a crash: report it as a fail-closed
   // result so the skill sees the same exit-3 contract as a validation failure.
   let raw;

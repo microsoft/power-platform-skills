@@ -1,7 +1,7 @@
 'use strict';
 // The managed settlements a run host without the Node library bindings hands the writer's parts (engine/ports/writer.js
 // WRITER_DEFAULTS: managedContract, formSettlement, workflowSettlement), all made over ONE managed feature contract and ONE workflow
-// effect kit, both made from the run's own ports — so the contract's halt-once memory and confirmation table, and the effect
+// effect kit, both made from the run's own ports - so the contract's halt-once memory and confirmation table, and the effect
 // context's gate, are this run host's, never another's and never a second of its own.
 //
 //   createRunSettlements({ clock, entropy, url, hash, redact }) -> { managedContract, formSettlement, workflowSettlement,
@@ -12,12 +12,12 @@
 //     hash      { sha256Hex(data) }    the effect kit's body hashes and the answer rules'
 //     redact    (text) -> text         the host's output redaction, which the declaration check words its refusals through
 //   No async context is taken: a send observer's create receipts and the run host's workflow effect each get the one
-//   run-scope-gates.js NO_AMBIENT_SLOT, whose `read` answers nothing and whose `run` refuses (RUN_SCOPE_MISSING) — so a run
+//   run-scope-gates.js NO_AMBIENT_SLOT, whose `read` answers nothing and whose `run` refuses (RUN_SCOPE_MISSING) - so a run
 //   carries its receipt and its effect on the requests it sends, and no observer or run host can read another's.
 //     effectGates { createRunWorkflowEffectGate({ store }) }: the store gate of this run host's ONE kit, for its transport
 //               (engine/transport/run-transport.js `effectGates`), which then screens the run's workflow writes with this kit and
 //               makes none of its own
-//     made()    { contract, workflowEffectContext } once the contract is made (a settlement member's first call), else null —
+//     made()    { contract, workflowEffectContext } once the contract is made (a settlement member's first call), else null -
 //               also while only a gate has made the kit and the effect context: the instances themselves, for a proof that counts them
 //
 // Lazy, as every default is: nothing is made when this is called. Its ports are taken here, once (engine/support/required-ports.js
@@ -42,7 +42,7 @@ const ruleModule = require('../features/process-flows/rule-settlement.js');
 const bpfModule = require('../features/process-flows/bpf-settlement.js');
 const { decodeUtf8, UTF8_MODES } = require('../support/utf8.js');
 const { uuidV4FromBytes } = require('../ports/entropy.js');
-const { PORT_MISSING, takePorts } = require('../support/required-ports.js');
+const { portMissing, takePorts } = require('../support/required-ports.js');
 const { createCancelController } = require('../ports/cancel.js');
 const { NO_AMBIENT_SLOT } = require('../context/run-scope-gates.js');
 
@@ -66,7 +66,7 @@ function createRunSettlements(host) {
       newToken,
       // The text of a body as a run transport's own kit read it (engine/transport/run-transport.js, before it took this one): a text
       // as it came, no body as no text, a view of bytes from any realm (a hosted run's buffers are not this realm's Uint8Array) as
-      // its text, and any other value refused by the decoder (SUPPORT_NOT_BYTES) — the client only ever hands a text or bytes.
+      // its text, and any other value refused by the decoder (SUPPORT_NOT_BYTES) - the client only ever hands a text or bytes.
       decodeText: (raw) => (typeof raw === 'string' ? raw : raw === null || raw === undefined ? '' : bytesText(raw) || ''),
       pathnameOf: (text) => { const facts = url.parse(String(text), PATH_BASE); return facts ? facts.pathname : null; },
     });
@@ -81,9 +81,10 @@ function createRunSettlements(host) {
       // The one refusing slot for every observer (the contract asks once per createAttemptSendObserver), as the Node host hands
       // (host/managed-feature-contract.js receiptStore).
       receiptStore: () => NO_AMBIENT_SLOT,
-      defaultTransport() { throw Object.assign(new Error('a run host hands every send observer its own transport'), { code: PORT_MISSING }); },
+      // The one refusal shape of a missing port (support/required-ports.js portMissing): the observer was handed no transport.
+      defaultTransport() { throw portMissing('a run host hands every send observer its own transport', ['sendObserver.transport'], { port: 'sendObserver', member: 'transport' }); },
       // The clock port's sleep as the port declares it (engine/ports/clock.js: `sleep(ms, { cancel })`). Nothing cancels a settle
-      // wait — the Node host's timer could not be cleared either — so each takes a signal of its own that is never cancelled
+      // wait - the Node host's timer could not be cleared either - so each takes a signal of its own that is never cancelled
       // (engine/build/writer/pages-shared-scan.js). It answers undefined, as the Node host's wait does, not the clock's outcome.
       sleep: (ms) => Promise.resolve(clock.sleep(ms, { cancel: createCancelController().signal })).then(() => undefined),
       newToken,

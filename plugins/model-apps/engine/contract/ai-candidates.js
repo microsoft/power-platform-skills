@@ -1,6 +1,6 @@
 'use strict';
 // Pure helper: select which entities from an App Spec should have AI summaries generated.
-// No Dataverse / network access — operates entirely on the spec object.
+// No Dataverse / network access - operates entirely on the spec object.
 
 const D365_OWNED = new Set(['incident', 'lead', 'opportunity']);
 
@@ -21,7 +21,7 @@ function selectSummaryTables(spec) {
   const defaultOff = summaries.default === 'off';
 
   // Build a case-insensitive lookup for override entries.
-  // Map from lowercased key → { enabled, ... }
+  // Map from lowercased key -> { enabled, ... }
   const overrideMap = new Map();
   for (const [key, val] of Object.entries(tableOverrides)) {
     overrideMap.set(key.toLowerCase(), val);
@@ -33,7 +33,7 @@ function selectSummaryTables(spec) {
     const schema = entity.schemaName;
     const schemaLc = schema.toLowerCase();
 
-    // D365-owned — never included regardless of overrides.
+    // D365-owned - never included regardless of overrides.
     if (D365_OWNED.has(schemaLc)) continue;
 
     const override = overrideMap.get(schemaLc);

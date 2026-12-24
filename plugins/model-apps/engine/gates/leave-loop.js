@@ -4,11 +4,11 @@
 // what they answer is read here once, CLOSED and BOUNDED, into one of four tagged decisions the run made:
 //   pass                        { tag: 'pass', hit }: leave as it is (`hit`: the names the screen says are held, a list)
 //   trim                        { tag: 'trim', cut }: leave the gate's own trim of the request (publish-trim.js), cut of
-//                               exactly the names `cut` lists — read back from the screen's request, never taken from it
-//   withhold(reason, kind)      { tag: 'withhold', kind: 'allCut' | 'indivisible', reason }: answered locally, unsent —
+//                               exactly the names `cut` lists - read back from the screen's request, never taken from it
+//   withhold(reason, kind)      { tag: 'withhold', kind: 'allCut' | 'indivisible', reason }: answered locally, unsent -
 //                               `allCut` everything it publishes is held (the 204 of a publish of nothing), `indivisible`
 //                               it cannot be cut down (a publish of everything, a change set, an unreadable one: a 409)
-//   refuse(reason)              { tag: 'refuse', reason }: a wiring fault — the gate throws, nothing sent
+//   refuse(reason)              { tag: 'refuse', reason }: a wiring fault - the gate throws, nothing sent
 // Every local answer the client is given (the 204 of an all-cut publish, the 409s of a withheld publish, a pinned create
 // and a refused receipt) is generated HERE from the decision, in the shapes host/publication-barrier.js and
 // host/managed-feature-contract.js answer with, byte for byte: no envelope a screen or a caller supplied is ever delivered,
@@ -25,13 +25,13 @@
 // `then` anywhere on it, an extra field or a reflection that throws refuses it. Lists are arrays with only their indices
 // and length. Bounded: at most MAX_KEYS keys, MAX_HIT names in a hit list (each at most MAX_NAME characters), a message of
 // at most MAX_MESSAGE characters. A Proxy cannot be told apart from the object it stands for: its traps run here (host
-// code), and what they answer is read once and checked as any other answer — detection is not promised.
+// code), and what they answer is read once and checked as any other answer - detection is not promised.
 //
-// The loop: prepare → join → revalidate. A pass is prepared synchronously (the pins, the screens, the gate's trim); the
+// The loop: prepare -> join -> revalidate. A pass is prepared synchronously (the pins, the screens, the gate's trim); the
 // marks it starts are joined (they may suspend); then the request goes through the fence again. Within a pass, the gate
 // revalidates on the count of the barrier's changes it keeps itself (publishScreen().watch tells each; read before the pins
-// and again at each exit) —
-// never by asking a screen again — and a pass whose count moved, a pass or a stop alike, is recomputed before anything
+// and again at each exit) -
+// never by asking a screen again - and a pass whose count moved, a pass or a stop alike, is recomputed before anything
 // sticky is set or a caller told (a pin placed meanwhile beats onRefused; a released hold tells no onWithheld). A request
 // that has not settled in MAX_ROUNDS passes is refused (NON_CONVERGENT), nothing handed off.
 
@@ -56,7 +56,7 @@ const NON_CONVERGENT = `the publication barrier did not settle: its holds or pin
 // A pass is never decided while the barrier is half changed: told 'changing', not yet 'changed' (barrier-changes.js).
 const UNSETTLED = 'the publication barrier was changing its holds or pins while it was decided, and nothing was sent';
 // Whether the run's barrier is half changed (`changes`, gate-run.js): told so, or its own cell says so. The cell is read
-// too because a tell can come too late — a run bound during a change hears only its end, and an earlier watcher's callback
+// too because a tell can come too late - a run bound during a change hears only its end, and an earlier watcher's callback
 // runs before this run is told. Fail closed: a cell that answers anything but `false`, or throws, is a change under way.
 function unsettled(changes) {
   if (changes.open) return true;
@@ -75,8 +75,8 @@ const plainProto = (v) => {
   return proto === null || Reflect.getPrototypeOf(proto) === null;
 };
 
-// `v`'s own data properties, read once into a null-prototype record — every key a string of `keys` (any string, when
-// null) — or null. Never throws: a reflection that throws (a revoked Proxy, a trap) refuses.
+// `v`'s own data properties, read once into a null-prototype record - every key a string of `keys` (any string, when
+// null) - or null. Never throws: a reflection that throws (a revoked Proxy, a trap) refuses.
 function closedRecord(v, keys = null) {
   if (v === null || typeof v !== 'object') return null;
   try {
@@ -118,10 +118,10 @@ function closedList(v, max, ok) {
 
 // A request the screen answered in place of `shown` (the gate's frozen copy it was handed), read closed for the trim check
 // (publish-trim.js trimCut compares it with the gate's own trim): only the shown request's own keys; its body text bounded
-// BEFORE anything parses it — at most the shown body's length plus MAX_BODY (a trim re-serialises the payload, which can
+// BEFORE anything parses it - at most the shown body's length plus MAX_BODY (a trim re-serialises the payload, which can
 // lengthen a number such as 1e5; a body of bytes is at least as long as its text), and never past the fixed limit
 // publish-trim.js TRIM_BODY_LIMIT, which the shown body must be within too; its headers values or lists of values,
-// copied into a null-prototype record of the shown request's header names only — an own `__proto__` (or any other name)
+// copied into a null-prototype record of the shown request's header names only - an own `__proto__` (or any other name)
 // is refused, never dropped by a plain object's setter.
 function closedRequest(v, shown) {
   const shownLength = typeof shown.body === 'string' ? shown.body.length : ArrayBuffer.isView(shown.body) ? shown.body.byteLength : -1;
@@ -145,15 +145,15 @@ function closedRequest(v, shown) {
 
 // The reasons the barrier withholds a publish with (host/publication-barrier.js screenPublish), a closed list: each is the
 // reason for one kind of request (publish-request.js kindOf; 'unread' a PublishXml whose targets the gate cannot read),
-// its one slot a list of names — a table key, or `dashboard <id>` — joined by ', ', e.g.
-//   a publish of every table was not sent: the publish of account, dashboard 0f1e2d3c-… is withheld in this run
+// its one slot a list of names - a table key, or `dashboard <id>` - joined by ', ', e.g.
+//   a publish of every table was not sent: the publish of account, dashboard 0f1e2d3c-... is withheld in this run
 const WITHHELD = Object.freeze([
   ['all', (names) => `a publish of every table was not sent: the publish of ${names} is withheld in this run`],
   ['batch', (names) => `a batch that publishes ${names} was not sent: the publish of those tables is withheld in this run`],
   ['unread', (names) => `a publish request that could not be read was not sent: the publish of ${names} is withheld in this run`],
 ]);
 // A name of the slot, in the shapes the barrier keys a scope by (publication-answers.js tableKey, dashboardKey): a table's
-// logical name (lowercase letters, digits, underscores) or a dashboard's lowercase id — not any text a screen writes.
+// logical name (lowercase letters, digits, underscores) or a dashboard's lowercase id - not any text a screen writes.
 const NAME = /^(?:dashboard [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z0-9_]{1,128})$/;
 
 // `message` as the gate's own instance of the WITHHELD reason for `kind`, or null: the text around the slot exactly the
@@ -174,11 +174,11 @@ function withheldReason(message, kind) {
 // The reasons a create pin refuses a write with (host/publication-barrier.js screenPinnedWrite, screenPinnedBatch,
 // refusePin), a closed list of templates, each slot of one fixed shape:
 //   <what> at <pin id> was not sent: the create of that row is pinned to the draft this build made
-// `what` a PIN_WRITE template — {m} the request's own method, {c} a collection's logical name — or, only for a $batch POST,
+// `what` a PIN_WRITE template - {m} the request's own method, {c} a collection's logical name - or, only for a $batch POST,
 // a CHANGE_SET template or a PIN_WRITE one followed by ', in a change set' ({m} then a part's method, one of WRITE_METHODS).
 // {p}, a change set's reading problem, is never taken from the screen: it must be the gate's own reading of its own copy
 // of the request (engine/codec/batch.js readBatchRequest), and that reading is what is rendered. The caller is answered
-// the gate's rendering of the template it matched, from those checked slots — no other text a screen wrote reaches it.
+// the gate's rendering of the template it matched, from those checked slots - no other text a screen wrote reaches it.
 const PIN_TAIL = ' was not sent: the create of that row is pinned to the draft this build made';
 const PIN_ID = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/;
 const IN_SET = ', in a change set';
@@ -264,7 +264,7 @@ function pinMessage(message, out) {
 // withheldAnswer), read closed: exactly its status, its one JSON content type and a body of exactly that error with
 // `code`; answers its message, or null.
 //   { statusCode: 409, headers: { 'content-type': 'application/json; charset=utf-8' },
-//     body: '{"error":{"code":"publication-withheld","message":"a publish of every table was not sent: …"}}' }
+//     body: '{"error":{"code":"publication-withheld","message":"a publish of every table was not sent: ..."}}' }
 function errorMessageOf(v, code) {
   const r = closedRecord(v, ['statusCode', 'headers', 'body']);
   if (!r || r.statusCode !== 409 || typeof r.body !== 'string' || r.body.length > MAX_BODY) return null;
@@ -320,8 +320,8 @@ function createDecisions() {
   const refuse = (reason) => make({ tag: 'refuse', reason });
 
   // The 204 of a publish of nothing, decided by the gate only on the barrier's evidence for THIS request (barrier-changes.js
-  // createCutRecord): exactly { answer, cut, of }, `of` the very copy it was shown, and `cut` — the names the barrier withheld,
-  // read closed and keyed as the barrier keys them — exactly the whole target set the gate reads from that copy (`targets`),
+  // createCutRecord): exactly { answer, cut, of }, `of` the very copy it was shown, and `cut` - the names the barrier withheld,
+  // read closed and keyed as the barrier keys them - exactly the whole target set the gate reads from that copy (`targets`),
   // no more and no fewer. That envelope is ordinary data a screen wrapping the barrier's can write whole, so it is not enough:
   // the barrier's own record of the cut it decided for that copy (`issued()`, the port member the gate kept at the binding)
   // must say the same. A bare 204, evidence minted for another request or never recorded, a subset or a superset is no
@@ -380,7 +380,7 @@ function createDecisions() {
 
   /**
    * A create-pin screen's answer `v` for `out` read closed: the gate's own 409 for the pin's refusal, or null when it is
-   * not one — not the pin's 409 shape, a reason not of the pin's closed list for this request, or an answer read before.
+   * not one - not the pin's 409 shape, a reason not of the pin's closed list for this request, or an answer read before.
    */
   function pinAnswerOf(v, out) {
     if (!fresh(v)) return null;
@@ -397,7 +397,7 @@ function createDecisions() {
 
 /**
  * Join the marks one pass prepared (mark-join.js), up to the first that awaits: that one is joined, and the marks after it
- * are not started — they were prepared on the gate's state before the wait, and the next pass prepares them again on the
+ * are not started - they were prepared on the gate's state before the wait, and the next pass prepares them again on the
  * state as it is then (a hold placed meanwhile withholds the request, a window ended meanwhile is owed nothing). Answers
  * undefined when every mark answered at once, otherwise a promise that settles with the one that awaited. Whether one
  * awaited is the join's own single read of its answer (mark-join.js untilSuspended), never a second read here.

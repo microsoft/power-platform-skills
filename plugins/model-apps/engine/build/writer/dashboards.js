@@ -28,13 +28,13 @@ const TILE_CLASS_ID = {
 };
 
 // Map a dashboard tile (App Spec) to the SDK's AddDashboardTileOptions. chart/list tiles resolve
-// the underlying view (savedqueryid) — and the chart its visualization id — from what the build
+// the underlying view (savedqueryid) - and the chart its visualization id - from what the build
 // already created; the target entity is derived from the referenced view. iframe/webresource tiles
 // carry a url / web-resource name.
 //
 // Views AND charts are keyed `entity|name`, and a tile resolves both on its OWN target entity. A chart
 // keyed by name alone let two same-named charts on different tables collide, so a tile took whichever
-// was built last — one table's view with another table's chart, which the platform accepts and
+// was built last - one table's view with another table's chart, which the platform accepts and
 // publishes (live-measured). Validation guarantees the named chart exists on the tile's table.
 function dashboardTileOpts(spec, tile, result) {
   const viewEntity = (name) => { const v = (spec.views || []).find((x) => x.name === name); return v && v.entity.toLowerCase(); };
@@ -54,13 +54,13 @@ function dashboardTileOpts(spec, tile, result) {
 }
 
 // Map a resolved dashboard tile (dashboardTileOpts output) to a canonical DashboardComponent for
-// addElement('dashboard', id, '/components', …). The adapter mints the cell/control ids and lays the
+// addElement('dashboard', id, '/components', ...). The adapter mints the cell/control ids and lays the
 // tiles out in the first section: a grid two columns wide, filled in tile order from left to right,
 // where a tile too wide for what is left of a row starts the next one and a `colspan` wider than the
 // grid is narrowed to it (measured on the bundled SDK; `dashboard-roundtrip.test.js` pins it). The
-// caller supplies the classId (chart/list share the grid control id — ChartGridMode disambiguates),
+// caller supplies the classId (chart/list share the grid control id - ChartGridMode disambiguates),
 // the `<parameters>` map, and the size. Param keys match the Dataverse control XML; note that a chart
-// tile keys its visualization as `VisualizationId`, NOT `ChartId` — see the comment on that line,
+// tile keys its visualization as `VisualizationId`, NOT `ChartId` - see the comment on that line,
 // and `lcid-real-bundle.test.js`, which pushes this exact payload through the real bundle.
 //
 // A tile's height is its rowspan, in rows of the dashboard grid, and the app draws a one-row tile as
@@ -321,22 +321,22 @@ async function dashboardsPhase(callInputs, attemptState) {
       // The record's outcome for this name comes before the pin, the older record, a name lookup and the create: a hold, or the id it keeps.
       const recorded = plainPub.outcomeFor(dash);
       if (recorded && recorded.hold) { await runner.run('dashboards', `dashboard "${dash.name}"`, async () => { throw recorded.hold; }); continue; }
-      if (recorded) { runner.skip('dashboards', `dashboard "${dash.name}" (exists — the one this build created)`); result.created.dashboards[dash.name] = recorded.use; continue; }
+      if (recorded) { runner.skip('dashboards', `dashboard "${dash.name}" (exists \u2014 the one this build created)`); result.created.dashboards[dash.name] = recorded.use; continue; }
       // AB#6726727: a DOWNLOADED dashboard is bound by the id it was read from before anything is tried
-      // by name. Renamed in the designer since, its spec name finds nothing — and the name path below
+      // by name. Renamed in the designer since, its spec name finds nothing - and the name path below
       // would then create a second dashboard under the old name and point the nav entry at that.
       const pinned = dash.dashboardId ? await findPinnedDashboard(provision, dash.dashboardId) : null;
       if (pinned) {
         if (dashboardNameKey(pinned.name) !== dashboardNameKey(dash.name) && typeof opts.warn === 'function') {
-          opts.warn(`dashboard "${dash.name}": the dashboard this spec was downloaded from (${pinned.id}) is now named '${pinned.name}'. It is reused under that name — a build does not rename an existing dashboard — so set the spec's name to '${pinned.name}' to match.`);
+          opts.warn(`dashboard "${dash.name}": the dashboard this spec was downloaded from (${pinned.id}) is now named '${pinned.name}'. It is reused under that name \u2014 a build does not rename an existing dashboard \u2014 so set the spec's name to '${pinned.name}' to match.`);
         }
-        runner.skip('dashboards', `dashboard "${dash.name}" (exists — reuse by its dashboardId; tile edits aren't applied on rebuild, recreate to change)`);
+        runner.skip('dashboards', `dashboard "${dash.name}" (exists \u2014 reuse by its dashboardId; tile edits aren't applied on rebuild, recreate to change)`);
         result.created.dashboards[dash.name] = pinned.id;
         continue;
       }
       // Recover the id an interrupted build recorded BEFORE searching by name: a dashboard left outside the solution is visible even before
       // publish, but a name lookup alone can reuse it without adding it to the solution (recoverRecordedDashboard).
-      // With nothing recorded for the name this costs nothing — no request.
+      // With nothing recorded for the name this costs nothing - no request.
       const recordedIds = (creations.idsOf(dash.name) || []).filter((id) => !plainPub.claimed(id));
       if (recordedIds.length) {
         const recovered = await recoverRecordedDashboard(provision, { dash, ids: recordedIds, sol, runner, creations, guard: (present) => plainPub.older(dash, recordedIds, present) });
@@ -345,16 +345,16 @@ async function dashboardsPhase(callInputs, attemptState) {
           continue;
         }
       }
-      // Additive discover-reconcile (design §14): a dashboard is global (identity = name), so a rebuild
+      // Additive discover-reconcile (design section 14): a dashboard is global (identity = name), so a rebuild
       // or retry must REUSE the existing one instead of createArtifact-ing a duplicate every run (the old
-      // behavior). Discovery is `resolveArtifact('dashboard', { name })` — findArtifact does NOT support
+      // behavior). Discovery is `resolveArtifact('dashboard', { name })` - findArtifact does NOT support
       // the dashboard kind (only view/chart/form/app), but the vendored bundle's resolveArtifact does (it
       // is what the teardown engine uses to find dashboards, sdk-teardown.js). Like charts, dashboard TILE
-      // EDITS are not reapplied on a rebuild — recreate the dashboard to change it. Never removes tiles.
+      // EDITS are not reapplied on a rebuild - recreate the dashboard to change it. Never removes tiles.
       const existing = (await findDashboardsByName(provision, dash.name)).filter((d) => !plainPub.claimed(d.id));
       let existingId = existing[0] && existing[0].id;
-      // A name lookup can return several dashboards — names are not unique, and the lookup ignores
-      // case, most accents and trailing spaces — and reusing the first one returned bound this app to
+      // A name lookup can return several dashboards - names are not unique, and the lookup ignores
+      // case, most accents and trailing spaces - and reusing the first one returned bound this app to
       // an arbitrary one, possibly another app's. The app's own is the one its solution holds; when
       // that does not single one out, halt with the names to fix rather than guess.
       if (existing.length > 1) {
@@ -378,11 +378,11 @@ async function dashboardsPhase(callInputs, attemptState) {
         }
       } else if (existing.length === 1 && typeof opts.warn === 'function') {
         // A LONE match is reused without that proof. A downloaded app's dashboard may never have joined
-        // the solution the download recovered — the one holding the APP; a dashboard made in Maker outside
-        // it stays in Default — and refusing or duplicating it would break that rebuild. It is not ADDED to
+        // the solution the download recovered - the one holding the APP; a dashboard made in Maker outside
+        // it stays in Default - and refusing or duplicating it would break that rebuild. It is not ADDED to
         // the solution either (only a dashboard the build creates is), so teardown, which deletes solution
         // members only, keeps it. But a lone match outside the solution may be another app's namesake, and
-        // this app is then bound to it with nothing to tell — so the build says so. A read that fails
+        // this app is then bound to it with nothing to tell - so the build says so. A read that fails
         // proves nothing either way and is no reason to fail the step: the reuse is today's behaviour.
         let members = null;
         try {
@@ -395,14 +395,14 @@ async function dashboardsPhase(callInputs, attemptState) {
         }
       }
       if (existingId) {
-        runner.skip('dashboards', `dashboard "${dash.name}" (exists — reuse; tile edits aren't applied on rebuild, recreate to change)`);
+        runner.skip('dashboards', `dashboard "${dash.name}" (exists \u2014 reuse; tile edits aren't applied on rebuild, recreate to change)`);
         result.created.dashboards[dash.name] = existingId;
         continue;
       }
       await runner.run('dashboards', `dashboard "${dash.name}" (${(dash.tiles || []).length} tile(s))`, async () => {
         const art = await provision.createArtifact('dashboard', { name: dash.name, ...(dash.description ? { description: dash.description } : {}) });
         // for..of, not forEach: addElement is async, and a forEach callback would fire the adds
-        // without awaiting them — the push below could then race an unfinished tile insert.
+        // without awaiting them - the push below could then race an unfinished tile insert.
         const tiles = dash.tiles || [];
         for (let ti = 0; ti < tiles.length; ti++) {
           await provision.addElement('dashboard', art.id, '/components', dashboardComponent(dashboardTileOpts(spec, tiles[ti], result), ti));

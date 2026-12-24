@@ -1,5 +1,5 @@
 'use strict';
-// connectionReference.create's rules and its run: create — or find and keep — one Dataverse connection reference through the maker SDK
+// connectionReference.create's rules and its run: create - or find and keep - one Dataverse connection reference through the maker SDK
 // and the configuration helper the App Spec build writes `connectionReferences` through, then settle what the helper answered into one
 // message for the maker. Moved from scripts/create-connection-reference.js unchanged in order and wording; the command line's contract
 // (what it sends, prints and exits with) is described at the head of that script and pinned by
@@ -60,7 +60,7 @@ function noting(client, seen) {
 }
 
 // One message for the maker from the helper's result for this one reference: { ok: true, connectionReferenceId, logicalName }, or
-// { ok: false, message, outcome } — the text the command line prints, and what the run left, as the engine's error outcome says it:
+// { ok: false, message, outcome } - the text the command line prints, and what the run left, as the engine's error outcome says it:
 // 'nothing' when no write was sent or the server refused the one sent, 'unknown' when a write's answer was lost or could not be read
 // back, 'partial' when a refusal came after a write the helper saved or after the reference was added to its solution (the add stays).
 function settle(plan, result, logicalName, seen, refusalText) {

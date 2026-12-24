@@ -14,11 +14,11 @@ const { placementOf, resolvePlacement, columnSequence, neighbourOf, tokenLabel, 
 // or { unverified } when the answer is ambiguous, unreadable or empty: never an unconstrained target.
 // A DECLARED spec view (views[].reconcile "declared") with a managed binding or a viewId pin is identified as the top-level view check
 // identifies it (viewIdentity), never by its name: the build embeds the id it holds for that (table, name), which is the LAST
-// declaration of that name (sdk-build.js records created views by table and name, so a later twin overwrites an earlier one) — so
+// declaration of that name (sdk-build.js records created views by table and name, so a later twin overwrites an earlier one) - so
 // that declaration's identity is the one asked. One unsettled, or contradicted by its pin, leaves the host out as unverified; a
 // bound or pinned row is read by its id alone and must be a public view (querytype 0) of the child table, its name not compared,
 // so a view a maker renamed is still the view and a namesake made beside it is never taken in its place. A view with neither a
-// binding nor a pin keeps the name read below — except one of several declared views sharing its name (#845), whose identity the
+// binding nor a pin keeps the name read below - except one of several declared views sharing its name (#845), whose identity the
 // group's proof gives (`viewIdentity` may answer a promise): the row at its observed stable id, read the same way, or none, and
 // then the host is left out as unverified. A row a distinct-row witness found is never compared: it is no declaration's own.
 async function resolveSubgridView(spec, sg, child, read, viewIdentity) {
@@ -76,11 +76,11 @@ async function boundSubgridView(read, child, label, who) {
 }
 // Whether each sub-grid that declares where it goes (`tab` / `column` / `after` / `before`) is where the spec
 // puts it on the DEPLOYED form: in the form-column of its anchor and DIRECTLY beside it (or beside the grid
-// anchored there ahead of it — see neighbourOf), or in the tab (and column) it names. The build converges these,
-// so a grid still elsewhere means the fix was not applied — the same reason every other placement is verified,
+// anchored there ahead of it - see neighbourOf), or in the tab (and column) it names. The build converges these,
+// so a grid still elsewhere means the fix was not applied - the same reason every other placement is verified,
 // and the reason this is judged against what the form really holds rather than against the build's report.
-// `match` says where the layout's tabs and sections are on the deployed form: { tab(specIndex) → deployed index,
-// section(name) → { ti, ci, si } }, each undefined when absent. A grid with no placement is not checked.
+// `match` says where the layout's tabs and sections are on the deployed form: { tab(specIndex) -> deployed index,
+// section(name) -> { ti, ci, si } }, each undefined when absent. A grid with no placement is not checked.
 function subgridPlacementChecks(spec, f, deployed, match) {
   const placed = [];
   for (const sg of f.subgrids || []) {
@@ -112,7 +112,7 @@ function subgridPlacementChecks(spec, f, deployed, match) {
     // A form holds one grid per relationship, and the spec gate refuses an entry that places a grid a second time. A
     // spec that reaches verify without the gate must not PASS such an entry: the grid sits where the first one puts it,
     // so the later entry's placement was never what the build honoured.
-    if (judged.has(p.key)) { fail(`the sub-grid for ${p.rel} is listed more than once, and a form holds one grid per relationship — only the first entry's placement is checked`); continue; }
+    if (judged.has(p.key)) { fail(`the sub-grid for ${p.rel} is listed more than once, and a form holds one grid per relationship \u2014 only the first entry's placement is checked`); continue; }
     judged.add(p.key);
     if (!resolved.ok) { fail('its placement does not resolve against the layout this spec declares'); continue; }
     const at = findGridSection(deployed, p.rel);
@@ -159,12 +159,12 @@ function subgridPlacementChecks(spec, f, deployed, match) {
       else if (resolved.columnIndex !== undefined && at.ci !== resolved.columnIndex) problems.push(`the grid is in form-column ${at.ci + 1} of tab '${tabName(ti)}', but the spec places it in form-column ${resolved.columnIndex + 1}`);
     }
     // What to do about a grid that is not where the spec puts it depends on whether a build will move it: it moves the
-    // section it owns (a `section_grid_*` host) and leaves a grid a maker put in a section of their own. A full build —
+    // section it owns (a `section_grid_*` host) and leaves a grid a maker put in a section of their own. A full build -
     // `--changed-only` skips a spec that has not changed, which a form an older build left never reaches the fix by.
     const advice = at.engine
       ? `run ${FULL_BUILD} to move it`
-      : 'it sits in a section a build did not create, so a build leaves it there — move that section in the maker, or delete it to let a build place a grid of its own';
-    out.push({ name, ok: problems.length === 0, detail: problems.length ? `deployed where the spec does not place it — ${problems.join('; ')} — ${advice}` : '' });
+      : 'it sits in a section a build did not create, so a build leaves it there \u2014 move that section in the maker, or delete it to let a build place a grid of its own';
+    out.push({ name, ok: problems.length === 0, detail: problems.length ? `deployed where the spec does not place it \u2014 ${problems.join('; ')} \u2014 ${advice}` : '' });
   }
   return out;
 }

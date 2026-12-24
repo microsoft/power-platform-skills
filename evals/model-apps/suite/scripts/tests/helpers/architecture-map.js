@@ -21,7 +21,7 @@ const { KEPT_PATHS } = require('./released-paths.js');
 const { writeGenerated } = require('./write-generated.js');
 
 const DOC = path.join(arch.PLUGIN_ROOT, 'docs', 'architecture', 'current-structure.md');
-const SDK = 'scripts/vendor/cds-maker-sdk.v2.core.cjs';
+const SDK = 'scripts/vendor/cds-maker-sdk.core.cjs';
 
 const TELEMETRY = 'scripts/lib/telemetry/';
 // A file kept at a path a released version told makers to run or read (released-paths.js) is a re-export with no logic, so it is
@@ -235,7 +235,7 @@ function renderStructure(m) {
   }
   p('## The vendored SDK boundary');
   p();
-  p('`scripts/vendor/cds-maker-sdk.v2.core.cjs` is the headless maker SDK\'s hosted core, which requires no module, and');
+  p('`scripts/vendor/cds-maker-sdk.core.cjs` is the headless maker SDK\'s hosted core, which requires no module, and');
   p('`scripts/vendor/cds-maker-sdk.node.cjs` its Node adapters (the file-system workspace store and the compiler loader; see');
   p('`scripts/vendor/cds-maker-sdk.provenance.json`). Both are reached only through `scripts/host/sdk-bundle.js`, which gives them the call shape of the retired SDK');
   p('the scripts still use (`engine/transport/sdk-facade.js`). The adapters require Node\'s `fs`, so every module that reaches the SDK');

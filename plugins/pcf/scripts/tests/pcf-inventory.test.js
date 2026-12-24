@@ -5,8 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
 const { loadCli } = require('./helpers/cli-harness.js');
+const { assertWorkspaceFlagIsIgnored, assertMissingWorkspaceValueIsRefused } = require('./helpers/workspace-flag-probe.js');
 
 const scriptPath = path.join(__dirname, '..', 'pcf-inventory.js');
 const workspaceDirs = [];
@@ -62,21 +62,25 @@ test('pcf-inventory excludes managed and first-party controls by default, and --
   assert.deepEqual(calls.find((call) => call[0] === 'listCustomControls')[2], { includeManaged: true });
 });
 
-// --workspace once named the folder for the SDK's metadata cache. pcf opens no SDK workspace any more, so the flag is accepted (an
-// existing call must not break) and ignored. Run as a real process over the real SDK (helpers/fake-org-client-preload.js answers its
-// reads), so nothing between the flag and the disk is stubbed: the call succeeds, and neither the named folder nor `.maker-workspace`
-// in the working folder exists afterwards.
-test('pcf-inventory accepts --workspace and writes nothing', () => {
-  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pcf-inventory-cwd-'));
-  workspaceDirs.push(cwd);
-  const workspace = path.join(cwd, 'ws');
-  const ran = spawnSync(process.execPath, [
-    '--require', path.join(__dirname, 'helpers', 'fake-org-client-preload.js'),
-    scriptPath, '--env', 'https://contoso.crm.dynamics.com', '--workspace', workspace,
-  ], { cwd, encoding: 'utf8', env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_PCF_OPTOUT: '1' }, timeout: 60000 });
-  assert.equal(ran.status, 0, ran.stderr);
-  assert.deepEqual(JSON.parse(ran.stdout).controls.map((row) => row.name), ['new_Contoso.StarRating']);
-  assert.deepEqual(fs.readdirSync(cwd), [], 'no --workspace folder and no .maker-workspace');
+// --workspace once named the folder for the SDK's metadata cache. pcf opens no SDK workspace any more, so the flag is left out of the
+// usage text but is still accepted, with its value, and ignored: a call written for the released version must not break. Each way of
+// passing it (see helpers/workspace-flag-probe.js) exits and prints as the same call without it, and writes nothing.
+test('pcf-inventory answers a call with --workspace <dir> as the call without it, wherever and however it is passed', () => {
+  // `--include-managed` after the environment pair makes start, middle and end three different argument lists.
+  const without = assertWorkspaceFlagIsIgnored(scriptPath, '--workspace', ['--env', 'https://contoso.crm.dynamics.com', '--include-managed']);
+  assert.equal(without.status, 0, without.stderr);
+  assert.deepEqual(JSON.parse(without.stdout).controls.map((row) => row.name), ['new_Contoso.StarRating']);
+});
+
+test('pcf-inventory still refuses --workspace with no value, as released', () => {
+  assertMissingWorkspaceValueIsRefused(scriptPath, '--workspace', ['--env', 'https://contoso.crm.dynamics.com']);
+});
+
+test('pcf-inventory usage text does not show --workspace', async () => {
+  const cli = await run([]);
+  assert.equal(cli.exitCode, 1);
+  assert.match(cli.stderrText(), /^Usage:\n {2}node scripts\/pcf-inventory\.js --env <url>/);
+  assert.doesNotMatch(cli.stderrText(), /workspace/);
 });
 
 test('pcf-inventory reports where-used read failures as unknown and emits the shared caveat once', async () => {

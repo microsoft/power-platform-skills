@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
-const SDK_CORE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+const SDK_CORE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
 const { createPushResultAdapter } = require('../../../../../plugins/model-apps/engine/transport/push-result.js');
 const { ConnectionError } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const { retryPolicyFor, RETRY } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');

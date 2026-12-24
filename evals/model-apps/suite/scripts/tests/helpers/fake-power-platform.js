@@ -22,7 +22,12 @@
 // filter — with the live service's error, so a mistake in what the SDK sends fails a test instead of passing it. Every request carries the
 // token of its audience, and the fake checks it: a Dataverse request must carry the Dataverse token and a Power Apps one the Power Apps
 // token, so a token that goes to the wrong host fails the run.
+const { declareRoutes } = require('./fake-routes.js');
+
 const ORG = 'https://contoso.crm.dynamics.com';
+// The first Dataverse resources this platform answers (helpers/fake-routes.js), checked before any route pattern below: the ones the
+// header lists, and the `connectionreferences` collection `dataverseCollection` reads. Any other answers the live 404.
+const ROUTES = declareRoutes({ served: ['RetrieveCurrentOrganization', 'ExportSolution', 'StageSolution', 'stagesolutionuploads', 'ImportSolution', 'importjobs', 'connectionreferences'] });
 const ENVIRONMENT_ID = '11111111-1111-4111-8111-111111111111';
 const DATAVERSE_TOKEN = 'dataverse-test-token';
 const POWER_APPS_TOKEN = 'power-apps-test-token';
@@ -141,6 +146,7 @@ function createCloud(config = {}) {
 
   function dataverse(method, u, body) {
     const route = u.pathname.replace(/^\/api\/data\/v9\.\d+\//, '');
+    if (!ROUTES.admits(route)) return json(404, { error: { code: '0x80060888', message: `Resource not found for the segment '${route}'.` } });
     if (method === 'GET' && route.startsWith('RetrieveCurrentOrganization(')) {
       return json(200, { Detail: { EnvironmentId: environmentId, OrganizationId: '22222222-2222-4222-8222-222222222222' } });
     }
@@ -268,7 +274,7 @@ function createCloud(config = {}) {
   // What a script's `dataverseRequest(env, 'GET', 'connectionreferences?…')` reads: the Web API collection, through the same fake — or, with `referencesAnswer`, the answer
   // a test gives instead (a 500, say), as `dataverseRequest` returns one: { status, data }.
   function dataverseCollection(apiPath) {
-    if (/^connectionreferences\?/.test(apiPath)) return config.referencesAnswer || { status: 200, data: { value: config.references || [] } };
+    if (ROUTES.admits(apiPath) && /^connectionreferences\?/.test(apiPath)) return config.referencesAnswer || { status: 200, data: { value: config.references || [] } };
     return { status: 404, data: { error: { message: `the fake org answers no ${apiPath}` } } };
   }
 
@@ -301,4 +307,5 @@ module.exports = {
   ENVIRONMENT_ID,
   DATAVERSE_TOKEN,
   POWER_APPS_TOKEN,
+  ROUTES,
 };

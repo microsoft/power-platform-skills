@@ -2,8 +2,7 @@
   "description": "The folder build managed-create-resumed starts in, from its route-oracle recording; helpers/old-workspaces.js.",
   "source": {
     "recording": "evals/model-apps/engine/recordings/route-oracle/build/managed-create-resumed.jsonl",
-    "sha": "a73ed287dc592de94481d792b6f67c9f0f4bea22",
-    "takenAt": "a0e20087dd908f181d5ca1a4296217b5ff39be83"
+    "workspaceSha256": "a6f1fabb59ba698a641050c324dac2b6005aa0f124d344f8f2d194fb043c4973"
   },
   "cwd": "<run>/app",
   "files": [

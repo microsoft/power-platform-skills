@@ -34,8 +34,8 @@ const UNCERTAIN = new Set(['dispatching', 'unconfirmed']);
 const CONFIRMED = new Set(['confirmed']);
 const PUBLICATION_UNCONFIRMED = 'managed-publication-unconfirmed';
 // The labels a stored dispatch puts on its table's block, both starting with the group's own name, e.g.
-//   managed view "contoso_item/Declared Items" (its publish may have been sent and is not yet confirmed; it settles when …)
-//   managed view "contoso_item/Declared Items", managed form "contoso_item/main" (its publish may have been sent and a fresh read did not prove it ended; …)
+//   managed view "contoso_item/Declared Items" (its publish may have been sent and is not yet confirmed; it settles when ...)
+//   managed view "contoso_item/Declared Items", managed form "contoso_item/main" (its publish may have been sent and a fresh read did not prove it ended; ...)
 // (managed-bindings.js openManagedContext, managed-feature-contract.js confirmUncertainPublication). Only those are replaced
 // by this module's words; every other label of the table is said as before.
 const DISPATCH_LABEL = '(its publish may have been sent';

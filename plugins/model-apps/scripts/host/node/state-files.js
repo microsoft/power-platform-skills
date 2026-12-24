@@ -6,16 +6,16 @@
 // WHY A FORWARDER, NOT THE `records` PORT. The engine's `records` port (engine/ports/records.js, with its Node adapter in records.js
 // beside this file) is the target, but no caller is switched to it yet: switching a record family needs its own parity, mixed-writer
 // and killed-write proofs on every platform (docs/architecture/guardrails.md, "Nothing is switched"). Until then the state modules keep
-// today's behaviour exactly, so each member here is the one Node call the module made before it was split — same arguments, same
+// today's behaviour exactly, so each member here is the one Node call the module made before it was split - same arguments, same
 // order, same thrown errors (an `ENOENT` still arrives as an error with that `code`, and the callers still branch on it).
 //
 // Every member reaches `fs` (and the helpers) through the module object AT CALL TIME, never a reference taken at load: tests replace
-// `fs.renameSync`, `fs.readFileSync`, … with `t.mock.method(fs, …)` to simulate a sharing violation or a torn write, and a forwarder
+// `fs.renameSync`, `fs.readFileSync`, ... with `t.mock.method(fs, ...)` to simulate a sharing violation or a torn write, and a forwarder
 // that captured the function at load would bypass them. The helpers are required lazily for the same reason, and because
 // apply-snapshot-store.js is itself bound through these ports, so a load-time require would be a cycle.
 //
 // A CALLER'S OWN `fs` (page-turn-store.js and build-journal.js accept one, for tests) replaces `node:fs` for EVERY member that touches
-// a file, and is taken whenever it is given at all — `null` included, which then fails as the modules failed before the split
+// a file, and is taken whenever it is given at all - `null` included, which then fails as the modules failed before the split
 // (`Cannot read properties of null`), instead of quietly falling back to the real disk. One operation never inspects one store and
 // writes another: a member whose Node helper cannot take a caller's `fs` (the atomic write, which renames through `node:fs`; the
 // app-source resolver) refuses, rather than reaching the real disk for that one step.

@@ -23,17 +23,17 @@
 // Why a batch: each CLI is a process of its own, and a process that signs in pays for it again (measured at about 3.6 s per process).
 // The engine this script makes holds one token cache for the whole batch (engine/tokens.js, host/node/engine-node-tokens.js): each token is
 // read once per signed-in identity and environment, read again when it is about to expire or the service refuses it, and the signed-in
-// account is looked at again at the start of every operation — as a process per operation would. The operations that reach the
+// account is looked at again at the start of every operation - as a process per operation would. The operations that reach the
 // environment through it are spec.render --view doc --env, app.verify and app.plan's live plan.
 //
-// Exit status: 0 when every envelope is ok, 1 otherwise (and 2 for a command line this script cannot read). The status is set through
-// process.exitCode, never process.exit: an operation must not be able to end the batch it is part of, and the output is written whole.
-// The legacy implementation behind app.plan, and app.verify's environment port, print their own progress lines on stderr.
+// Exit status: 0 when every envelope is ok, 1 otherwise (an app.plan whose validation refused the plan too, as build-model-app.js),
+// 2 for a command line it cannot read; set through process.exitCode, never process.exit: an operation must not end the batch it is
+// part of, and the output is written whole. app.plan's legacy implementation and app.verify's environment port print progress on stderr.
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs, validateFlags, readJsonArg, readLanguageCodeFlag } = require('./host/dataverse-auth.js');
-const { createNodeEngine, NATIVE_COMMANDS, loadImplementationsOf } = require('./host/engine-node-host.js');
+const { createNodeEngine, NATIVE_COMMANDS, loadImplementationsOf, checkOperationsOf } = require('./host/engine-node-host.js');
 
 // The flags each operation reads. Anything else is refused before the operation runs (validateFlags), as the CLIs refuse it.
 const COMMON = ['spec', 'input'];
@@ -55,7 +55,7 @@ class UsageError extends Error {}
 
 const readFileArg = (value) => path.resolve(value.startsWith('@') ? value.slice(1) : value);
 
-/** One command line (`[op, ...flags]`) → the engine request it stands for. Throws UsageError for a line it cannot read. */
+/** One command line (`[op, ...flags]`) -> the engine request it stands for. Throws UsageError for a line it cannot read. */
 function requestFor(line) {
   const [op, ...argv] = line;
   if (op === 'configuration.recover') return require('./host/configuration-recover-request.js').recoverRequest(argv, { parseArgs, validateFlags, UsageError });
@@ -127,15 +127,15 @@ async function main(argv = process.argv.slice(2)) {
   } else {
     throw new UsageError('Usage: node modelapps.js --describe | <operation-id> [flags] | --batch @<requests.json>');
   }
-  if (argv[0] === '--batch') loadImplementationsOf(lines.map((line) => line[0])); const envelopes = await runLines(lines, { engine: engineFor(), onWarning: (message) => process.stderr.write(`WARNING: ${message}\n`) });
-  // The cause of an error (the implementation's own Error) is not enumerable, so it never reaches this JSON; the code and message do.
-  for (const envelope of envelopes) process.stdout.write(JSON.stringify(envelope) + '\n');
-  if (envelopes.some((e) => !e.ok)) process.exitCode = 1;
+  (argv[0] === '--batch' ? loadImplementationsOf : checkOperationsOf)(lines.map((line) => line[0])); /* the operations named, loaded before a flag is read: one that cannot be loaded is the answer */ const envelopes = await runLines(lines, { engine: engineFor(), onWarning: (message) => process.stderr.write(`WARNING: ${require('./host/output-redaction.js').composedText(message)}\n`) });
+  // The cause of an error (the implementation's own Error) is not enumerable, so it never reaches this JSON; the code and message do, as composedJson prints a result.
+  for (const envelope of envelopes) process.stdout.write(require('./host/output-redaction.js').composedJson(envelope) + '\n');
+  if (envelopes.some((e) => !e.ok || (e.op === 'app.plan' && e.result !== null && typeof e.result === 'object' && e.result.ok === false))) process.exitCode = 1;
 }
 
 if (require.main === module) {
   main().catch((err) => {
-    process.stderr.write(`✗ ${err && err.message}\n`);
+    process.stderr.write(`\u2717 ${require('./host/output-redaction.js').composedText(err && err.message)}\n`);
     process.exitCode = err instanceof UsageError ? 2 : 1;
   });
 }

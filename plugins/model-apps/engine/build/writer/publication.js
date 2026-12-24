@@ -11,7 +11,7 @@ const { requestClientOf } = require('../../transport/dataverse-requests.js'); //
 
 // Publish `entityTargets` (one artifact per table, `[type, id]`) and then the app, in ONE PublishXml
 // envelope when the SDK offers `publishArtifacts`. MEASURED by the SDK: a PublishXml costs ~2-2.5 s
-// even with nothing pending and parallel ones queue on the server — four one-table publishes took
+// even with nothing pending and parallel ones queue on the server - four one-table publishes took
 // 10-19 s, one envelope 3.6-3.8 s, and folding the app into it saved ~2 s more.
 //
 // A failed envelope fails every target with the shared error and may already have published some
@@ -21,24 +21,24 @@ const { requestClientOf } = require('../../transport/dataverse-requests.js'); //
 //
 // `keepGoing` is for the halt path (settleOwedPublishes): there a target whose own publish THROWS is
 // reported and the others are still published, because nothing else will publish them. The publish
-// phase keeps the old behaviour — a thrown publish halts it — so a build reports that as it always did.
+// phase keeps the old behaviour - a thrown publish halts it - so a build reports that as it always did.
 //
 // A target is `[type, id]` plus an optional third element that names what the publish is FOR: the app's own
-// label, or — for a table — the names of what its one publish ships. The publish phase fills it with the saved
+// label, or - for a table - the names of what its one publish ships. The publish phase fills it with the saved
 // views and forms whose publishes were deferred onto the table (`publishReconciled`), its enriched default views,
 // and the views, forms and charts this run created there and a chart whose description it wrote (`noteSaved`); the
 // owed record a halted build hands to settleOwedPublishes carries only what was deferred. One artifact stands for
 // its whole table in the envelope, so a
-// bare `form <guid>` would name the table's untouched Main form in a "publish … FAILED" or "could not be
+// bare `form <guid>` would name the table's untouched Main form in a "publish ... FAILED" or "could not be
 // CONFIRMED" line, and say nothing about the view that is actually not live.
 //
 // Returns `{ appPublished, failed }`. `appPublished`: whether the app's own publish went through (a failed one, or no
-// app target, is false). The ai-features re-confirmation reads it — an override saved in the app's unpublished layer is
+// app target, is false). The ai-features re-confirmation reads it - an override saved in the app's unpublished layer is
 // in force once the app is published, and the publish phase is what does that. `failed`: `{ target, error }` for each
 // TABLE target whose last publish the SDK refused by value (`publish.kind === 'failed'`, after the retry below), so its
 // saved changes are not live. This function only reports one (a warning); publishReconciledTables, which must not let
 // the app be published ahead of such a table, halts on it. `publishedTargets`: each TABLE target (the same array) whose last
-// publish answered with positive proof that it was sent and succeeded (`proves` below, after the retry) — what publishReconciledTables
+// publish answered with positive proof that it was sent and succeeded (`proves` below, after the retry) - what publishReconciledTables
 // tells the commandStates observer was published; a caller that does not read it sees nothing new. `answers`: each target (the same
 // array) -> the answer its last publish gave (the envelope's, or its retry's), which createTablePublication reads for the table the
 // publish named (publishScope).
@@ -56,7 +56,7 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
       return report(await provision.publishArtifact(type, id), label);
     } catch (e) {
       const why = checked ? serviceAnswerText(publishFailureFacts(e)) : (e && e.message) || e;
-      if (typeof warn === 'function') warn(`publish ${label} FAILED: ${why} — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared`);
+      if (typeof warn === 'function') warn(`publish ${label} FAILED: ${why} \u2014 the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared`);
       return undefined;
     }
   };
@@ -137,7 +137,7 @@ function targetLabel([type, id, label]) {
 //   { name: 'ConnectionError', code: 'CONNECTION_ERROR', statusCode: 503, url: 'https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml',
 //     message: 'HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml: <the service's text>',
 //     cause: { error: { code: '0x80040220', message: '<the service's text>' } } }
-// and a transport that got no answer as { code: 'CONNECTION_ERROR', statusCode: 0, message: 'Transport failure reaching …: <text>' }.
+// and a transport that got no answer as { code: 'CONNECTION_ERROR', statusCode: 0, message: 'Transport failure reaching ...: <text>' }.
 // Only the status (an HTTP status, 100-599), the Dataverse code and the error's own code are taken, and serviceAnswerText checks each again
 // (a 0x code, an upper-case system code); no message is, since every one of them can carry the service's text.
 function publishFailureFacts(error) {
@@ -243,8 +243,8 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
 }
 
 // The halt for tables whose publish was refused before the app was written. `failed` is publishTargets' `{ target, error }` per table. The message names the saved artifacts, which are the maker's (a
-// view called "SQL Timeout Reader"), and the service's answer to each. What decides whether a run again can help is each refusal's own structure — its status, its type, whether it says it must not be run
-// again — never the names: it is run again for a 429 or a 503 (the build re-runs a throttled publish as it did before this publish moved ahead of the app), and NEVER when any one table's refusal is final,
+// view called "SQL Timeout Reader"), and the service's answer to each. What decides whether a run again can help is each refusal's own structure - its status, its type, whether it says it must not be run
+// again - never the names: it is run again for a 429 or a 503 (the build re-runs a throttled publish as it did before this publish moved ahead of the app), and NEVER when any one table's refusal is final,
 // since the run would stop at that table again. The words that may decide are the answers' own (`retryText`, cut of the url each carries), never the names. The runner wraps this halt once more
 // (makeRunner); the policy, the status and the words are read through that wrapper. `checked` (a build with commandStates): the message
 // says each refusal by its checked facts (publishFailureFacts), never the service's text; the cause, the policy, the status and the words
@@ -256,13 +256,13 @@ function reconciledPublishHalt(failed, { checked = false } = {}) {
   const final = errors.some((error) => retryPolicyFor(error) === RETRY.NEVER);
   const status = errors.map((error) => error && (error.statusCode || error.status)).find(isTransientStatus);
   const words = errors.map((error) => (error && typeof error === 'object' ? judgeFailure(error).text : '')).filter(Boolean).join('; ');
-  return new BuildHalt(`publish ${names} FAILED before the app was written: ${detail} — the build stopped there, because the app's publish would leave the labels saved on these tables unpublished for good. The changes are saved; re-run the build once the cause is cleared.`, {
+  return new BuildHalt(`publish ${names} FAILED before the app was written: ${detail} \u2014 the build stopped there, because the app's publish would leave the labels saved on these tables unpublished for good. The changes are saved; re-run the build once the cause is cleared.`, {
     phase: 'app-shell', code: 'reconciled-publish-failed', recoverable: true, cause: errors[0], retry: final ? RETRY.NEVER : RETRY.SERVICE, retryText: words, ...(status ? { statusCode: status } : {}),
   });
 }
 
-// The publishes a build still OWED when it stopped: the tables whose saved views and forms — the default
-// views its deferred enrichment (4b) saved, and the existing views and forms its reconcile paths pushed —
+// The publishes a build still OWED when it stopped: the tables whose saved views and forms - the default
+// views its deferred enrichment (4b) saved, and the existing views and forms its reconcile paths pushed -
 // no completed publish phase (8) covered. `runSdkBuild` attaches them
 // to the halt (`owedPublishes`) instead of publishing them there, because only its caller knows
 // whether the halt is final: the CLI retries a transient one (a 429, a customization lock) at once,
@@ -274,7 +274,7 @@ function reconciledPublishHalt(failed, { checked = false } = {}) {
 // publishTargets). Before the publish was batched, the enrichment and every reconcile published each table
 // as it went, so a build that stopped in a later phase left those tables live (live-verified, before and
 // after the batching). Without this they would wait, saved but unpublished, for the full re-run that
-// recovers from the halt — which saves them again and owes their publish again — and nothing makes an
+// recovers from the halt - which saves them again and owes their publish again - and nothing makes an
 // operator start one.
 // Best-effort and per target: the halt is what the operator must see, so a failure is a warning, never a
 // throw, and a target that cannot be published does not keep the others back.
@@ -288,7 +288,7 @@ function reconciledPublishHalt(failed, { checked = false } = {}) {
 // What this publishes is what the build DEFERRED, so the warning for a publish that failed names that. It is not all that is saved and
 // not live: a table's publish ships everything saved on the table, so one that failed leaves every form, view and chart there not
 // live; and what the build CREATED (a first build creates all of it) defers no publish and is owed none here. So after the publishes
-// `tables` (the spec's: specTables) are read for what they hold saved and not published, and the warning says what that is — or that it
+// `tables` (the spec's: specTables) are read for what they hold saved and not published, and the warning says what that is - or that it
 // could not be read, and which tables to publish. It is read AFTER the publishes, so what they made live is not claimed, and only for
 // forms, views and charts (table-publish.js): a column or command saved and not published is not covered, and the line says so. Without
 // `tables`, as the CLI passes none for a dry run or a build with no publish phase, nothing is read.
@@ -303,7 +303,7 @@ async function settleOwedPublishes(provision, owed, warn, { tables, checked = fa
       const settle = createTablePublication({ observer: null, provision, runner: makeRunner({ emit: () => undefined, total: 0 }), concurrency: 1, warn: say, checked });
       await settle.sdk(targets, null, { keepGoing: true });
     } catch (e) {
-      say(`publishing the views and forms it had already saved FAILED: ${checked ? serviceAnswerText(publishFailureFacts(e)) : (e && e.message) || e} — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared`);
+      say(`publishing the views and forms it had already saved FAILED: ${checked ? serviceAnswerText(publishFailureFacts(e)) : (e && e.message) || e} \u2014 the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared`);
     }
   }
   // An SDK with no raw client to read with is a test double: the real one always has it, so there is nothing to say about its absence.
@@ -319,7 +319,7 @@ async function settleOwedPublishes(provision, owed, warn, { tables, checked = fa
 
 // Fold the targets one halted attempt still owes (`err.owedPublishes`) into `byTarget`, keyed by `type:id`, for the
 // CLI to settle once no retry follows. A later attempt can stop before a step an earlier one owed from, so the
-// names an attempt recorded for a target are UNIONED with what the earlier ones recorded — "last attempt wins"
+// names an attempt recorded for a target are UNIONED with what the earlier ones recorded - "last attempt wins"
 // would drop the names of whatever only the earlier attempt reached, and a failed settle would name too little.
 function collectOwedPublishes(byTarget, owed) {
   for (const target of Array.isArray(owed) ? owed : []) {

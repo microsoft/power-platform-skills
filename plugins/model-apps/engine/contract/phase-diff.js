@@ -1,12 +1,12 @@
 'use strict';
-// Spec-diff → changed build phases (#3, "track the diff so a small edit doesn't re-run everything").
+// Spec-diff -> changed build phases (#3, "track the diff so a small edit doesn't re-run everything").
 //
 // PURE + I/O-free. Given the CURRENT spec and the spec that was LAST APPLIED to the env (persisted by
 // build-model-app.js after a successful --apply as <workspace>/last-applied.json), it reports which
-// build phases' inputs actually changed. Today this is ADVISORY — surfaced in the dry-run so the
+// build phases' inputs actually changed. Today this is ADVISORY - surfaced in the dry-run so the
 // author/agent can SEE that "only pages changed" instead of re-reading 85 steps. It does NOT yet gate
 // --apply: running ONLY the changed phases safely requires each phase to self-hydrate its cross-phase
-// dependencies (e.g. the pages phase currently HALTS unless app-shell ran in the same invocation —
+// dependencies (e.g. the pages phase currently HALTS unless app-shell ran in the same invocation -
 // sdk-build.js "pages-requires-app"), which needs a per-phase audit + live validation. That execution
 // step is tracked in docs/app-builder-capabilities.md; this module is its correct, testable foundation.
 //
@@ -14,7 +14,7 @@
 // file does NOT report a false change. Any real value change in a phase's slice marks it changed. When
 // no prior snapshot exists (first build, or a spec authored elsewhere), every phase is "changed".
 
-// The slice of the spec each phase consumes. `publish` is intentionally absent — it always runs (it's
+// The slice of the spec each phase consumes. `publish` is intentionally absent - it always runs (it's
 // the final flush) and has no author-owned input to diff. Order matches the engine's PHASES pipeline.
 const PHASE_SLICES = {
   solution: (s) => s.solution,
@@ -36,7 +36,7 @@ const PHASE_SLICES = {
   charts: (s) => s.charts,
   forms: (s) => s.forms,
   // business-rules / business-process-flows were MISSING here, which made a spec whose only change
-  // was a rule or a flow diff as "nothing changed" — so `--changed-only` classified a real edit as a
+  // was a rule or a flow diff as "nothing changed" - so `--changed-only` classified a real edit as a
   // no-op and did nothing at all. Both phases are additive discover-reconcile (see classifyAdditive),
   // so their edits force a full build and record debt rather than a silent skip.
   'business-rules': (s) => s.businessRules,
@@ -50,10 +50,10 @@ const PHASE_SLICES = {
   'ai-features': (s) => s.ai,
   // security consumes personas[] AND roleGrants[]. Both must be here: with only `personas`, a spec
   // whose ONLY change was adding a roleGrant diffed as "nothing changed", so `--changed-only`
-  // reported "deployed app already matches the spec" and never called AddPrivilegesRole — the table
+  // reported "deployed app already matches the spec" and never called AddPrivilegesRole - the table
   // deployed and the role still had no access to it, which is the exact bug roleGrants[] fixes.
   // Neither has a safe partial-apply path yet, so a change here forces a FULL build via
-  // FULL_BUILD_PHASES in classify-changes.js — never a silent changed-only no-op.
+  // FULL_BUILD_PHASES in classify-changes.js - never a silent changed-only no-op.
   security: (s) => ({ personas: s.personas, roleGrants: s.roleGrants }),
 };
 
@@ -89,7 +89,7 @@ function diffPhases(current, lastApplied) {
 
 // A one-line human summary for the dry-run. `changed` is diffPhases(...) output.
 function summarizeDiff(changed) {
-  if (!changed.length) return 'No spec changes since the last apply — a re-run would be a full no-op (every phase reuses what exists).';
+  if (!changed.length) return 'No spec changes since the last apply \u2014 a re-run would be a full no-op (every phase reuses what exists).';
   if (changed.includes('data-model')) {
     return `Changed since last apply: ${changed.join(', ')}. The data model changed, so a FULL build is recommended (downstream views/charts/forms/app may reference changed columns).`;
   }

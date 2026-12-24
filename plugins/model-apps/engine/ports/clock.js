@@ -1,9 +1,9 @@
 'use strict';
 // The `clock` port. The engine reads no clock of its own: every time it does arithmetic on is this port's.
-//   now() → epoch milliseconds, a finite number, SYNCHRONOUS (the engine computes with time inside synchronous callbacks, so a
+//   now() -> epoch milliseconds, a finite number, SYNCHRONOUS (the engine computes with time inside synchronous callbacks, so a
 //           promise here would be a value it cannot use). The http port's `deadlineMs` is in this same domain.
-//   sleep(ms, { cancel }) → a promise of { kind: 'elapsed' } once `ms` have passed, or { kind: 'cancelled' } as soon as `cancel`
-//           (the cancel port) is cancelled — already-cancelled included. Cancelling ends the wait itself (the timer is cleared),
+//   sleep(ms, { cancel }) -> a promise of { kind: 'elapsed' } once `ms` have passed, or { kind: 'cancelled' } as soon as `cancel`
+//           (the cancel port) is cancelled - already-cancelled included. Cancelling ends the wait itself (the timer is cleared),
 //           not only the promise that waits on it. A sleep never rejects for a cancellation.
 
 //

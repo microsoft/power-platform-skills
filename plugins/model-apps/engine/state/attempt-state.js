@@ -4,7 +4,7 @@
 //
 // A member read from an option or an earlier phase (createdTables, retryFreshRead, entitySetFor, orderSpec, and what a phase writes for
 // a later one) is set by the step that runs that statement, at that point of the build; the rest are made in the prologue of
-// runSdkBuildPhases, before the first step — including the closures and plain values that used to be declared between phases (see the
+// runSdkBuildPhases, before the first step - including the closures and plain values that used to be declared between phases (see the
 // call of createAttemptState there). A member marked "the caller's" is, when the caller passes it, the very object it handed the
 // attempt before; every other member is new for this call.
 /**

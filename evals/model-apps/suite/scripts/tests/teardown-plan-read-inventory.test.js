@@ -55,7 +55,7 @@ const TABLE_SETS = Object.freeze({
   sitemap: 'sitemaps',
   webresource: 'webresourceset',
 });
-// The targets each member of the preview's SDK facade requests inside the SDK (scripts/vendor/cds-maker-sdk.v2.core.cjs). A member
+// The targets each member of the preview's SDK facade requests inside the SDK (scripts/vendor/cds-maker-sdk.core.cjs). A member
 // the facade exposes and this table does not name fails the test, so a widened facade is a decision about its reads.
 const SDK_MEMBERS = Object.freeze({
   // queryRecords(table, …): the table's metadata, then its entity set (TABLE_SETS), with continuation links when it pages.
@@ -86,8 +86,8 @@ const WRITE_METHODS = new Set(['post', 'patch', 'put', 'delete', 'postRaw', 'pat
 // other call of a sink's name, on any receiver, must resolve as a send does. An entry the walk no longer meets fails, as a stale
 // FORWARDS one does.
 const NOT_SENDS = Object.freeze({
-  'contract/app-spec.js validateAppSpec viewTables.get': 'the Map entitiesByName builds (a view name -> its tables)',
-  'contract/app-spec.js validateAppSpec chartTables.get': 'the Map entitiesByName builds (a chart name -> its tables)',
+  'contract/app-spec.js validateSpecWith viewTables.get': 'the Map entitiesByName builds (a view name -> its tables)',
+  'contract/app-spec.js validateSpecWith chartTables.get': 'the Map entitiesByName builds (a chart name -> its tables)',
   'contract/app-spec.js validateFormFieldOptions entityByLower.get': 'its parameter: the Map validateAppSpec builds (a lower-cased table name -> the table)',
   'contract/app-spec.js validateFormLayoutKeys seen.get': 'a parameter of checkUniqueName: one of the Maps this function builds (seenTabNames among them)',
   'contract/view-reconcile.js compileConditions refs.get': 'its `refs` option: the Map its caller builds (an alias or name -> the joined table)',
@@ -509,7 +509,7 @@ test('the facade\'s members are the ones whose SDK reads are listed, and the SDK
   assert.ok(surface, 'the preview has a facade');
   const members = [...surface.members, ...(surface.dataverse ? ['dataverse'] : [])];
   for (const member of members) assert.ok(SDK_MEMBERS[member], `${member}: the facade exposes it, and its SDK reads are not listed here`);
-  const sdk = fs.readFileSync(path.join(PLUGIN, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs'), 'utf8');
+  const sdk = fs.readFileSync(path.join(PLUGIN, 'scripts', 'vendor', 'cds-maker-sdk.core.cjs'), 'utf8');
   assert.ok(sdk.includes(`"/appmodules/${UNPUBLISHED_MULTIPLE}"`), 'the SDK reads an app\'s saved layer through RetrieveUnpublishedMultiple');
   assert.ok(sdk.includes('EntitySetName'), 'the SDK reads a table\'s entity set from its metadata');
 });

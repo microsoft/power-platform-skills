@@ -22,7 +22,7 @@ const { provisionDataModel, isVisualizationUnsupported } = require('../../../../
 const { verifySpec } = require('../../../../../plugins/model-apps/scripts/host/verify-spec.js');
 
 const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
-const BUNDLE_TEXT = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs');
+const BUNDLE_TEXT = path.resolve(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.core.cjs');
 
 function specWith(columns) {
   return {

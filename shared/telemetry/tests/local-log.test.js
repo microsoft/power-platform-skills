@@ -1139,6 +1139,41 @@ test("stray clean-up removes only this code's own temporary control files", (t) 
   for (const name of foreign) assert.ok(left.includes(name), `${name} is not this code's and is kept`);
 });
 
+test("stray clean-up stops at the sweep's deadline and finishes on later sweeps", (t) => {
+  const root = mkTmp(t);
+  const sessionsRoot = pluginLogDir(root, "power-pages");
+  makeSession(root, "power-pages", "s-0", 0);
+  const strays = Array.from({ length: 6 }, (_, i) => `${PRUNE_STATE_FILE}.${String(i).repeat(16)}.tmp`);
+  const longAgo = new Date(Date.now() - PRUNE_STALE_LOCK_MS - 60 * 1000);
+  for (const name of strays) {
+    fs.writeFileSync(path.join(sessionsRoot, name), "x");
+    fs.utimesSync(path.join(sessionsRoot, name), longAgo, longAgo);
+  }
+  // The sweep's clock is driven by the test, not by real time: it stands still until
+  // the first check of a stray, and each stray's first check costs 40 ms, as on a slow
+  // share. With a 100 ms budget the strays checked start at 0, 40 and 80 ms; the
+  // fourth would start at 120 ms, past the deadline, so exactly three are handled.
+  let clock = 0;
+  t.mock.method(performance, "now", () => clock);
+  const checked = new Set();
+  const realLstat = fs.lstatSync;
+  t.mock.method(fs, "lstatSync", (p, ...rest) => {
+    const name = path.basename(String(p));
+    if (strays.includes(name) && !checked.has(name)) {
+      checked.add(name);
+      clock += 40;
+    }
+    return realLstat(p, ...rest);
+  });
+  pruneOldSessions(root, "power-pages", Date.now(), { _timeBudgetMs: 100 });
+  t.mock.restoreAll();
+  const left = () => fs.readdirSync(sessionsRoot).filter((name) => strays.includes(name));
+  assert.equal(checked.size, 3, "strays are started only before the deadline");
+  assert.equal(left().length, 3, "each stray started is removed; the rest wait for a later sweep");
+  pruneOldSessions(root, "power-pages", Date.now(), { _timeBudgetMs: Number.MAX_SAFE_INTEGER });
+  assert.deepEqual(left(), [], "a sweep with budget left removes the rest");
+});
+
 test("a failed exclusive create never removes a temporary file this sweep did not create", (t) => {
   const root = mkTmp(t);
   const sessionsRoot = pluginLogDir(root, "power-pages");

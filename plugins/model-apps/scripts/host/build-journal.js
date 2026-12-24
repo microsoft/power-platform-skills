@@ -12,7 +12,7 @@ const warn = (text) => process.stderr.write(text);
 // reads is a change of its own, with its own proof.
 const nodeJournal = createBuildJournal({ ...nodePorts(), warn });
 
-// `deps.fs` (tests): a caller's own fs. Read as before the split — any value that is not truthy is "none" — and, when given, the
+// `deps.fs` (tests): a caller's own fs. Read as before the split - any value that is not truthy is "none" - and, when given, the
 // journal's EVERY file call goes to it (its folder check, its appends, its status), never one step to it and the next to the real disk.
 function openJournal(dir, meta = {}, deps = {}) {
   if (!deps.fs) return nodeJournal.openJournal(dir, meta);

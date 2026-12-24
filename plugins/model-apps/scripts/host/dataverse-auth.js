@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 // Shared helpers for talking to the Dataverse Web API from model-apps scripts.
-// Uses Azure CLI (`az account get-access-token`) for auth — same MSAL cache that pac CLI uses.
+// Uses Azure CLI (`az account get-access-token`) for auth - same MSAL cache that pac CLI uses.
 // All operation scripts (provision-entities.js, provision-solution.js, etc.) import from this module.
 
 // Shared with the App Spec + CLI so the provisioned-language probe and the validator cannot disagree
@@ -12,16 +12,16 @@ const { nearestName } = require('../../engine/contract/nearest-name.js');
 const { execFileAsync, runSync, endCall } = require('./process-runner.js');
 const { azTimeoutMs, azTimeoutAdvice, cliFailureKind } = require('./cli-failure.js');
 // Every access token read from the Azure CLI below is noted, so that nothing the process writes can carry it (host/output-redaction.js). That module requires nothing of the plugin but the token list (engine/support/token-scrub.js, which requires nothing), so it can be required here at the top, which
-// host/sdk-http-client.js — it requires this file — cannot be.
+// host/sdk-http-client.js - it requires this file - cannot be.
 const outputRedaction = require('./output-redaction.js');
 // What `dataverseRequest` hands back when it fails is scrubbed of the tokens it sent by the same scrubber the plugin's Dataverse HttpClient uses. It is a module of
 // its own (it requires only the list of what is taken out of a token), so this file can require it at the top without requiring host/sdk-http-client.js, which
 // requires this one.
 const { scrub, scrubAnswer, MIN_SCRUBBED_TOKEN_LENGTH } = require('../../engine/support/token-scrub.js');
-const { mayResend } = require('../../engine/transport/answer-evidence.js');
+const { mayResend, rawPostCapture, RAW_REQUEST } = require('../../engine/transport/answer-evidence.js');
 
 // The environment origin and the Web API URL checks (host/dataverse-origin.js): every token below is requested only for such an origin, and every request URL is built with them.
-const { dataverseOrigin, requireDataverseOrigin, webApiUrl } = require('./dataverse-origin.js');
+const { dataverseOrigin, requireDataverseOrigin, webApiUrl, webApiRest } = require('./dataverse-origin.js');
 const navigationLanguage = () => require('../../engine/read/navigation-language.js'); // loaded at the first organization-language read
 
 /**
@@ -35,7 +35,7 @@ const navigationLanguage = () => require('../../engine/read/navigation-language.
  * @returns {string|null}
  */
 const authTokenMemo = new Map();
-// Why the last token read for an origin failed — 'timeout' | 'missing' | 'failed' (cli-failure.js) —
+// Why the last token read for an origin failed - 'timeout' | 'missing' | 'failed' (cli-failure.js) -
 // so the caller that then throws can say which, instead of "run az login" for a slow Azure CLI.
 const tokenFailures = new Map();
 const noteTokenFailure = (resource, error) => tokenFailures.set(resource, cliFailureKind(error) || 'failed');
@@ -47,15 +47,15 @@ function getAuthToken(envUrl, opts = {}) {
 }
 
 // The token this process has ALREADY read for the environment (the memo getAuthToken fills), or null. It never starts the Azure CLI:
-// for work that must not cost the user a CLI start of seconds — usage telemetry after a script's real work is done
-// (lib/telemetry/skill-completed.js) — and for which "no token yet" simply means "do without".
+// for work that must not cost the user a CLI start of seconds - usage telemetry after a script's real work is done
+// (lib/telemetry/skill-completed.js) - and for which "no token yet" simply means "do without".
 function peekAuthToken(envUrl) {
   const resource = dataverseOrigin(envUrl);
   return resource && authTokenMemo.has(resource) ? authTokenMemo.get(resource) : null;
 }
 
-// The Azure CLI read behind every token this plugin uses — a Dataverse environment's (getAuthToken, above) and the Power Apps
-// service's (getPowerAppsToken, below) — so both share one memo, one failure record and one budget. `resource` is the `--resource` of
+// The Azure CLI read behind every token this plugin uses - a Dataverse environment's (getAuthToken, above) and the Power Apps
+// service's (getPowerAppsToken, below) - so both share one memo, one failure record and one budget. `resource` is the `--resource` of
 // `az account get-access-token`; the callers decide which resources are allowed (a Dataverse origin is checked by dataverseOrigin, the
 // Power Apps one is a constant), so nothing here accepts a caller's text as a resource. A TREE call (process-runner.js runSync `tree`):
 // a timeout ends az's whole process tree before the read returns (getAuthTokenAsync, below, says why that matters).
@@ -92,7 +92,7 @@ function readAzToken(resource, opts = {}) {
 // the process ends. The child is started as a TREE call (process-runner.js execFileAsync `tree`), so a cancel
 // and the timeout both end the whole PROCESS TREE before the read settles: on Windows `az` is a batch shim run
 // under cmd.exe, and Node's own signal or timeout reaches only that wrapper, leaving `az`'s Python process
-// running after this one exits — which is why the signal is NOT handed to the child's start. A cancelled read
+// running after this one exits - which is why the signal is NOT handed to the child's start. A cancelled read
 // resolves null WITHOUT noting a failure and without keeping what the CLI answered: nothing was wrong with the
 // Azure CLI, a remembered 'failed' would be reported later as if it were, and an answer that comes after the
 // cancel is one the caller has stopped waiting for.
@@ -160,7 +160,7 @@ function tokenFailureKind(envUrl) {
 
 /**
  * The message to throw when no token could be had for `envUrl`: a slow or missing Azure CLI said as
- * such, and anything else as `fallback` — the sign-in advice each caller already gives.
+ * such, and anything else as `fallback` - the sign-in advice each caller already gives.
  */
 function tokenFailureMessage(envUrl, fallback) {
   const origin = dataverseOrigin(envUrl) || String(envUrl);
@@ -170,13 +170,13 @@ function tokenFailureMessage(envUrl, fallback) {
   return fallback;
 }
 
-// The audience of the Power Apps service — the Business Application Platform API that names an environment's runtime endpoint, and the
+// The audience of the Power Apps service - the Business Application Platform API that names an environment's runtime endpoint, and the
 // classic Power Apps API behind it, which lists connections and serves a connector's definition. It is not a Dataverse origin, so it
 // cannot go through getAuthToken (which refuses anything but one); it is a fixed constant here so no caller's text is ever a `--resource`.
 // Only host/power-apps-service-client.js uses the token, and sends it only to the hosts it allows.
 const POWER_APPS_RESOURCE = 'https://service.powerapps.com/';
 
-/** The Azure CLI token for the Power Apps service, or null — `az` missing, slow or signed out. Same memo and `opts` as getAuthToken. */
+/** The Azure CLI token for the Power Apps service, or null - `az` missing, slow or signed out. Same memo and `opts` as getAuthToken. */
 function getPowerAppsToken(opts = {}) {
   return readAzToken(POWER_APPS_RESOURCE, opts);
 }
@@ -186,7 +186,7 @@ function getPowerAppsTokenAsync(opts = {}) {
   return readAzTokenAsync(POWER_APPS_RESOURCE, opts);
 }
 
-/** Why the last Power Apps token read failed — 'timeout' | 'missing' | 'failed' — or null when it did not (or none was made). */
+/** Why the last Power Apps token read failed - 'timeout' | 'missing' | 'failed' - or null when it did not (or none was made). */
 function powerAppsTokenFailureKind() {
   return tokenFailures.get(POWER_APPS_RESOURCE) || null;
 }
@@ -200,7 +200,7 @@ function powerAppsTokenFailureMessage() {
 }
 
 /**
- * Reads the Azure CLI identity that will supply the Dataverse token. Best-effort and never throws —
+ * Reads the Azure CLI identity that will supply the Dataverse token. Best-effort and never throws -
  * it exists to make a failure explicable, so it must not become a failure of its own.
  * @returns {{user: string, tenantId: string}|null}
  */
@@ -219,7 +219,7 @@ function azIdentity(deps = {}) {
 }
 
 /**
- * AB#6686427 — prove, before any real work, that the ambient Azure CLI context can actually talk to
+ * AB#6686427 - prove, before any real work, that the ambient Azure CLI context can actually talk to
  * the requested org.
  *
  * The skill flow selects a PAC profile, but every script here authenticates through the
@@ -229,17 +229,17 @@ function azIdentity(deps = {}) {
  * security roles and PAC profiles instead of at `az account show`.
  *
  * `WhoAmI` is the probe because it is the cheapest authenticated call and needs no privilege beyond
- * being a valid user of the org — so a 401 here is about IDENTITY, not about what that identity may
+ * being a valid user of the org - so a 401 here is about IDENTITY, not about what that identity may
  * do. That distinction is the whole value: a 403 or a 5xx is deliberately NOT blamed on the tenant,
  * because misattributing those would send the user down exactly the wrong path, which is the bug
  * this fixes, mirrored.
  *
  * `deps.transport` is the caller's socket (`{ request }`, host/node-transport.js), handed to the WhoAmI request.
  * Dependencies are injected for tests. Returns `{ ok: true, identity }` or `{ ok: false, error }`
- * and never throws — it is a diagnostic.
+ * and never throws - it is a diagnostic.
  *
  * `deps.identityOnSuccess: false` drops `identity` from a SUCCESSFUL result. Reading it costs an
- * `az account show` — a cold Azure CLI start, seconds on Windows — and build and download paid that on
+ * `az account show` - a cold Azure CLI start, seconds on Windows - and build and download paid that on
  * every run for a value they then discarded. A 401 still reads it: naming the rejected identity is the
  * whole point of that message.
  * WhoAmI: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/whoami
@@ -282,7 +282,7 @@ async function preflightAuth(envUrl, deps = {}) {
     return {
       ok: false,
       error: tokenFailureMessage(origin, `no Azure CLI access token could be obtained for ${origin}. This is a sign-in problem, not a `
-        + `permissions one — run \`az login\` (add \`--tenant <id>\` if this org lives in another tenant), then retry.`),
+        + `permissions one \u2014 run \`az login\` (add \`--tenant <id>\` if this org lives in another tenant), then retry.`),
     };
   }
 
@@ -292,10 +292,10 @@ async function preflightAuth(envUrl, deps = {}) {
     // Conditional Access / CAE claims challenge from a plain wrong-identity rejection.
     // The token acquired above is HANDED OVER rather than re-fetched: `dataverseRequest` would
     // otherwise shell out to `az account get-access-token` a second time for the same origin, and
-    // that call cold-starts the Azure CLI runtime — seconds, on the path a user is waiting on.
+    // that call cold-starts the Azure CLI runtime - seconds, on the path a user is waiting on.
     res = await request(origin, 'GET', 'WhoAmI', null, { includeHeaders: true, token, ...(deps.transport || {}) });
   } catch (e) {
-    // A transport failure says nothing about identity, so it must not be reported as one — and must
+    // A transport failure says nothing about identity, so it must not be reported as one - and must
     // not BLOCK. See the `inconclusive` contract below.
     return { ok: false, inconclusive: true, error: `the identity check could not reach ${origin}: ${(e && e.message) || e}` };
   }
@@ -310,15 +310,15 @@ async function preflightAuth(envUrl, deps = {}) {
   if (status === 401) {
     // A 401 is NOT proof of tenant divergence. Conditional Access and Continuous Access Evaluation
     // return 401 with `WWW-Authenticate: ... error="insufficient_claims"`, and a revoked token or a
-    // disabled user land here too — none of which `az login --tenant` fixes. Naming tenant divergence
+    // disabled user land here too - none of which `az login --tenant` fixes. Naming tenant divergence
     // as a certainty would be the same misattribution this bug is about, pointed somewhere new.
     // See: https://learn.microsoft.com/en-us/entra/identity-platform/claims-challenge
     const authenticate = String((res.headers && (res.headers['www-authenticate'] || res.headers['WWW-Authenticate'])) || '');
     if (/insufficient_claims|claims=/i.test(authenticate)) {
       return {
         ok: false,
-        error: `Dataverse returned a CLAIMS CHALLENGE for ${origin} (401 with \`${authenticate.slice(0, 160)}\`). This is a `
-          + 'Conditional Access / CAE requirement, not a wrong-tenant problem — re-authenticate so the requested claims '
+        error: `Dataverse returned a CLAIMS CHALLENGE for ${origin} (401 with \`${outputRedaction.composedText(authenticate).slice(0, 160)}\`). This is a `
+          + 'Conditional Access / CAE requirement, not a wrong-tenant problem \u2014 re-authenticate so the requested claims '
           + 'are satisfied (for example an interactive `az login`); switching tenant will not help.',
       };
     }
@@ -330,7 +330,7 @@ async function preflightAuth(envUrl, deps = {}) {
       ok: false,
       error: `Dataverse rejected the Azure CLI token for ${origin} (WhoAmI returned 401). ${whoText} `
         + 'The most likely cause is that these scripts authenticate through the ACTIVE Azure CLI account rather than '
-        + `the selected PAC profile, so \`pac org who\` can succeed while this fails — run \`az login --tenant <the `
+        + `the selected PAC profile, so \`pac org who\` can succeed while this fails \u2014 run \`az login --tenant <the `
         + `tenant that owns ${origin}>\` and retry. A revoked token or a disabled account would also land here.`,
     };
   }
@@ -338,7 +338,7 @@ async function preflightAuth(envUrl, deps = {}) {
   // INCONCLUSIVE, never blocking. This probe goes through `dataverseRequest`, which retries fewer
   // statuses and fewer times than the `createAzHttpClient` the real work uses (that one also retries
   // 504 and backs off longer). So a transient 429/5xx the caller's own client would ride out can fail
-  // HERE — and turning that into a hard stop would make a diagnostic the reason a previously working
+  // HERE - and turning that into a hard stop would make a diagnostic the reason a previously working
   // download fails. Report it, do not block: only a definitive verdict (bad URL, no token, or a 401)
   // is worth refusing to start over. The server's own message is preserved because a 403 usually
   // explains itself (IP firewall, licensing, missing role) and discarding it hides the real cause.
@@ -346,8 +346,8 @@ async function preflightAuth(envUrl, deps = {}) {
   return {
     ok: false,
     inconclusive: true,
-    error: `the identity check against ${envUrl} returned HTTP ${status}${serverMsg ? ` — ${serverMsg}` : ''}, which is not an `
-      + 'authentication failure — proceeding anyway; if the run then fails, investigate that response rather than the Azure CLI tenant.',
+    error: `the identity check against ${envUrl} returned HTTP ${status}${serverMsg ? ` \u2014 ${serverMsg}` : ''}, which is not an `
+      + 'authentication failure \u2014 proceeding anyway; if the run then fails, investigate that response rather than the Azure CLI tenant.',
   };
 }
 
@@ -365,21 +365,21 @@ async function preflightAuth(envUrl, deps = {}) {
  * @returns {Promise<{statusCode: number, body: string|Buffer, headers?: object} | {error: string, code?: string, incompleteResponse?: boolean, statusCode?: number}>}
  */
 function makeRequest({ url, method = 'GET', headers = {}, body = null, includeHeaders = false, timeout = 60000, binary = false }) {
+  const capture = rawPostCapture(headers); // a raw POST's attempt alone: a private mark on its headers (host/raw-post-send.js)
   return new Promise((resolve) => {
     const https = require('https');
     const http = require('http');
     const u = new URL(url);
     const mod = u.protocol === 'https:' ? https : http;
-    // Set once the status line and headers arrive. Every failure after that point is reported as an
-    // incomplete RESPONSE, not as a request that never reached the server: the server answered, so a
-    // POST may already have been applied and must not be replayed blindly (see dataverseRequest and
-    // sdk-http-client). That includes a timeout or a socket error that fires while the body is still
-    // streaming — they are delivered on the request, not the response, but the answer had arrived.
+    // Set once the status line and headers arrive. Every failure after that point is reported as an incomplete RESPONSE, not as a request that never reached
+    // the server: the server answered, so a POST may already have been applied and must not be replayed blindly (see dataverseRequest and sdk-http-client).
+    // That includes a timeout or a socket error that fires while the body is still streaming - they are delivered on the request, not the response, but the
+    // answer had arrived.
     let answeredStatus = null;
-    // `code` is Node's own code for a failure of the request itself — `ECONNRESET`, `ETIMEDOUT`, `EAI_AGAIN`, `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, `ERR_TLS_CERT_ALTNAME_INVALID` — and is reported beside the message
+    // `code` is Node's own code for a failure of the request itself - `ECONNRESET`, `ETIMEDOUT`, `EAI_AGAIN`, `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, `ERR_TLS_CERT_ALTNAME_INVALID` - and is reported beside the message
     // only when Node gave one (`req.on('error')` below). The message cannot say what the failure was: a certificate that does not verify quotes the host and the certificate's names, and a name can spell anything
     // (`DNS:ECONNRESET.example.com` is a valid one), so a caller that decides whether the request is worth sending again (host/sdk-http-client.js, isTransientTransportFailure) reads the code. The failures this function words
-    // itself — a timeout, a response cut off — have none, and are read by their words.
+    // itself - a timeout, a response cut off - have none, and are read by their words.
     // See https://nodejs.org/api/errors.html#common-system-errors and https://nodejs.org/api/tls.html#x509-certificate-error-codes
     const fail = (error, code) => resolve({
       error,
@@ -402,14 +402,12 @@ function makeRequest({ url, method = 'GET', headers = {}, body = null, includeHe
         res.on('end', () => {
           const bytes = Buffer.concat(chunks);
           const result = { statusCode: res.statusCode, body: binary ? bytes : bytes.toString('utf8') };
-          if (includeHeaders) result.headers = res.headers;
+          if (capture) capture.finish(result, res, includeHeaders, http); else if (includeHeaders) result.headers = res.headers;
           resolve(result);
         });
-        // A response cut off after its headers (the connection reset or closed mid-body) emits
-        // 'aborted' / 'error' / 'close' but never 'end', and the socket timeout cannot fire on a
-        // closed socket — so without these the promise never settled. A bounded fan-out that waits
-        // for its in-flight writes before reporting a failure (mapLimit) then waited forever.
-        // Resolving `{ error }` is the same contract as a request-level failure; a later call is a no-op.
+        // A response cut off after its headers (the connection reset or closed mid-body) emits 'aborted' / 'error' / 'close' but never 'end', and the socket
+        // timeout cannot fire on a closed socket - so without these the promise never settled. A bounded fan-out that waits for its in-flight writes before
+        // reporting a failure (mapLimit) then waited forever. Resolving `{ error }` is the same contract as a request-level failure; a later call is a no-op.
         res.on('aborted', () => fail('Response aborted before it completed'));
         res.on('error', (e) => fail(`Response failed before it completed: ${e.message}`));
         res.on('close', () => {
@@ -417,6 +415,7 @@ function makeRequest({ url, method = 'GET', headers = {}, body = null, includeHe
         });
       }
     );
+    if (capture) capture.open(req, http);
     req.on('error', (e) => fail(e.message, e.code));
     req.on('timeout', () => {
       req.destroy();
@@ -427,10 +426,9 @@ function makeRequest({ url, method = 'GET', headers = {}, body = null, includeHe
   });
 }
 
-// The methods Node's request client sends a body for with no framing at all — neither Content-Length nor Transfer-Encoding: the
-// bytes follow the head as they are (`useChunkedEncodingByDefault` is false for them in lib/_http_client.js;
-// https://github.com/nodejs/node/blob/main/lib/_http_client.js). The Node http adapter (scripts/host/node-transport.js) frames
-// every body by its length.
+// The methods Node's request client sends a body for with no framing at all - neither Content-Length nor Transfer-Encoding: the bytes follow the head as they
+// are (`useChunkedEncodingByDefault` is false for them in lib/_http_client.js; https://github.com/nodejs/node/blob/main/lib/_http_client.js). The Node http
+// adapter (scripts/host/node-transport.js) frames every body by its length.
 const SENT_UNFRAMED = new Set(['GET', 'HEAD', 'DELETE', 'OPTIONS', 'TRACE', 'CONNECT']);
 // The methods the adapter takes (engine/ports/http.js METHOD), where Node's request client sends any HTTP token.
 const PORT_METHOD = /^[A-Z]+$/;
@@ -450,19 +448,18 @@ function socketForBody(method, body, chosen) {
 
 /**
  * Makes a Dataverse Web API request with built-in auth, retry, and JSON handling.
- * Retries up to 2 times: refreshes token on 401, backs off on 429/500/502/503.
+ * Retries up to 2 times: refreshes token on 401, backs off on 429/500/502/503 - but a raw POST, as host/raw-post-send.js rules.
  * @param {string} envUrl - Dataverse environment URL (no trailing slash needed)
  * @param {string} method - GET, POST, PATCH, DELETE
  * @param {string} apiPath - Path after /api/data/v9.2/ (e.g. "EntityDefinitions")
- * @param {object|string|null} [body=null] - Request body (object → JSON.stringify)
+ * @param {object|string|null} [body=null] - Request body (object -> JSON.stringify)
  * @param {object} [opts={}]
  * @param {boolean} [opts.includeHeaders=false] - Include response headers in result
  * @param {object} [opts.extraHeaders={}] - Extra request headers (e.g. Prefer)
  * @param {number} [opts.timeout=60000]
- * @param {boolean} [opts.refreshOn401=true] - On a 401, replace the token (`getAuthToken(.., { fresh: true })` is a
- *   SYNCHRONOUS Azure CLI call: seconds on a cold Windows process, with the whole event loop — every other probe's
- *   timers included — frozen) and send again. `false` hands the 401 back as it is, for a caller that is running
- *   other work alongside and will decide where to retry (check-auth's early WhoAmI).
+ * @param {boolean} [opts.refreshOn401=true] - On a 401, replace the token (`getAuthToken(.., { fresh: true })` is a SYNCHRONOUS Azure CLI
+ *   call: seconds on a cold Windows process, with the whole event loop - every other probe's timers included - frozen) and send again.
+ *   `false` hands the 401 back as it is, for a caller that is running other work alongside and will decide where to retry (check-auth's early WhoAmI).
  * @returns {Promise<{status: number, data: any, headers?: object}>}
  */
 async function dataverseRequest(envUrl, method, apiPath, body = null, opts = {}) {
@@ -471,35 +468,33 @@ async function dataverseRequest(envUrl, method, apiPath, body = null, opts = {})
   const cleanUrl = requireDataverseOrigin(envUrl);
   const url = webApiUrl(cleanUrl, apiPath);
   const bodyStr = body == null ? null : typeof body === 'string' ? body : JSON.stringify(body);
-  const { includeHeaders = false, extraHeaders = {}, timeout = 60000, token: presetToken = null, refreshOn401 = true } = opts;
+  const { includeHeaders = false, extraHeaders = {}, timeout = 60000, token: presetToken = null, refreshOn401 = true, once = false } = opts;
   // Test seams, matching `preflightAuth`'s injection style. Without them the token-reuse behaviour
   // below could only be exercised against a live Azure CLI and a real org.
   const acquireToken = opts.getToken || getAuthToken;
   const send = opts.request || makeRequest;
 
-  // `token` lets a caller that has ALREADY acquired one hand it over instead of paying for a second
-  // `az account get-access-token`, which cold-starts the Azure CLI's Python runtime (seconds, not
-  // milliseconds, on Windows). `preflightAuth` is the case that matters: it deliberately fetches a
-  // token first so it can tell "not signed in" apart from "signed in but rejected" — two genuinely
-  // different diagnoses — and would otherwise fetch the very same token twice in a row.
-  // The 401 refresh path below still re-acquires from the CLI, because a preset token that has just
-  // been rejected is exactly the thing that must not be retried.
+  // `token` lets a caller that has ALREADY acquired one hand it over instead of paying for a second `az account get-access-token`, which cold-starts the Azure
+  // CLI's Python runtime (seconds, not milliseconds, on Windows). `preflightAuth` is the case that matters: it deliberately fetches a token first so it can
+  // tell "not signed in" apart from "signed in but rejected" - two genuinely different diagnoses - and would otherwise fetch the very same token twice in a
+  // row. The 401 refresh path below still re-acquires from the CLI, because a preset token that has just been rejected is exactly the thing that must not be
+  // retried.
   let token = presetToken || acquireToken(cleanUrl, { fresh: false });
   if (!token) {
     throw new Error(tokenFailureMessage(cleanUrl, `Failed to get Azure CLI token for ${cleanUrl}. Run 'az login' first.`));
   }
 
-  // What this call hands back or throws is what its callers print when it fails — `ensureOk` quotes `data.error.message`, and list-connections.js prints the failure of its connection-references read — and
+  // What this call hands back or throws is what its callers print when it fails - `ensureOk` quotes `data.error.message`, and list-connections.js prints the failure of its connection-references read - and
   // an authorization layer, or a gateway, that rejects a token may repeat it in the answer: whole, or one part of it, in the body or in a header. The text of a transport failure can repeat the request it was
   // sending, too. So every token this call sent (the one a 401 replaced as well: a service may repeat either) is taken out of an answer that is NOT a success, and out of that text, by the scrubber the
-  // plugin's Dataverse HttpClient uses — the one scrubber, in engine/support/token-scrub.js. A success is
+  // plugin's Dataverse HttpClient uses - the one scrubber, in engine/support/token-scrub.js. A success is
   // the caller's data and is returned exactly as it came, whatever it holds. A value shorter than MIN_SCRUBBED_TOKEN_LENGTH is no access token and is never taken out (a test's stand-in token is one).
   const tokensSent = new Set();
   const scrubText = (text) => [...tokensSent].reduce((out, sent) => scrub(out, sent), String(text));
   const scrubValue = (value) => [...tokensSent].reduce((out, sent) => scrubAnswer(out, sent), value);
 
-  const maxRetries = 2;
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+  const maxRetries = once === true ? 0 : 2; // opts.once (dataverse.read's): one attempt, as every retry is gated on it
+  const nextOptions = () => {
     if (token.length >= MIN_SCRUBBED_TOKEN_LENGTH) tokensSent.add(token);
     outputRedaction.noteToken(token);
     const headers = {
@@ -510,15 +505,21 @@ async function dataverseRequest(envUrl, method, apiPath, body = null, opts = {})
       ...extraHeaders,
     };
     if (bodyStr) headers['Content-Type'] = 'application/json; charset=utf-8';
+    return { url, method, headers, body: bodyStr, includeHeaders, timeout };
+  };
 
-    const res = await send({ url, method, headers, body: bodyStr, includeHeaders, timeout });
+  // A POST but the root AddSolutionComponent action, as sent, follows the raw request's send rule (host/raw-post-send.js, loaded for it alone); all else runs the loop below.
+  const rest = typeof method === 'string' && /^post$/i.test(method) ? webApiRest(url) : undefined;
+  if (rest !== undefined && !RAW_REQUEST.isExempt(rest)) return require('./raw-post-send.js').sendRawPost({ rest, send, nextOptions, attempts: maxRetries + 1, refreshOn401, includeHeaders,
+    scrubText, scrubValue, freshToken: () => (token = acquireToken(cleanUrl, { fresh: true })), refreshFailed: () => tokenFailureMessage(cleanUrl, "Token refresh failed. Run 'az login' again.") });
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const res = await send(nextOptions());
 
     if (res.error) {
-      // The server answered and the body was then cut off (makeRequest's incompleteResponse). A POST
-      // creates or runs something, so it may already have been applied; re-sending it can create a
-      // second row. Report the uncertain outcome instead — reads and idempotent methods still retry.
+      // The server answered and the body was then cut off (makeRequest's incompleteResponse). A POST that reaches this loop (the root
+      // AddSolutionComponent action) may already have been applied, so it is reported, not re-sent; reads and idempotent methods still retry.
       if (res.incompleteResponse && String(method).toUpperCase() === 'POST') {
-        throw new Error(`Request failed: ${scrubText(res.error)} — the server had already answered ${res.statusCode}, so this POST may have been applied; it was not re-sent. Check the result before running it again.`);
+        throw new Error(`Request failed: ${scrubText(res.error)} \u2014 the server had already answered ${res.statusCode}, so this POST may have been applied; it was not re-sent. Check the result before running it again.`);
       }
       // Not re-sent: a failure the port decided alone once the request may have been sent (engine/transport/answer-evidence.js).
       if (attempt < maxRetries && mayResend(res)) continue;
@@ -553,10 +554,10 @@ async function dataverseRequest(envUrl, method, apiPath, body = null, opts = {})
  * Throws if the response is not 2xx. Returns the response untouched on success.
  * Pulls Dataverse's structured error message out of `data.error.message` when present.
  *
- * AB#6686424 — a surviving 401 names the identity whose token was refused. Both auth paths already
+ * AB#6686424 - a surviving 401 names the identity whose token was refused. Both auth paths already
  * retry a 401 once, and that retry is NOT the gap: measured, `az account get-access-token` serves
  * from the MSAL cache, so an immediate re-call returns a byte-identical token. A retry therefore
- * cannot fix a token rejected for WHO it belongs to — only one that expired in a narrow window. The
+ * cannot fix a token rejected for WHO it belongs to - only one that expired in a narrow window. The
  * reporter's own workaround was `az login`, i.e. AB#6686427's cause. So what a terminal 401 needs is
  * not another attempt but an explanation, or the reader goes looking at Dataverse security roles.
  *
@@ -566,9 +567,8 @@ async function dataverseRequest(envUrl, method, apiPath, body = null, opts = {})
  */
 function ensureOk(res, context, deps = {}) {
   if (res.status >= 200 && res.status < 300) return res;
-  // A 401 from Dataverse frequently carries NO body at all, so `data` is null and interpolating it
-  // yields the literal "HTTP 401 — null". Found by live verification; the unit fixtures all supplied
-  // a message, so nothing caught it.
+  // A 401 from Dataverse frequently carries NO body at all, so `data` is null and interpolating it yields the literal "HTTP 401 - null". Found by live
+  // verification; the unit fixtures all supplied a message, so nothing caught it.
   const raw = res?.data?.error?.message || (typeof res.data === 'string' ? res.data : (res.data == null ? null : JSON.stringify(res.data)));
   const msg = raw || '(no response body)';
   if (res.status === 401) {
@@ -579,12 +579,12 @@ function ensureOk(res, context, deps = {}) {
       ? `The token was issued to '${id.user}' in tenant ${id.tenantId}.`
       : 'The active Azure CLI identity could not be read.';
     throw new Error(
-      `${context} failed: HTTP 401 — ${msg}. ${whoText} These scripts authenticate through the ACTIVE `
+      `${context} failed: HTTP 401 \u2014 ${msg}. ${whoText} These scripts authenticate through the ACTIVE `
       + 'Azure CLI account, not the selected PAC profile, so this is an identity problem rather than a '
-      + 'Dataverse privilege issue — run `az login --tenant <the tenant that owns this org>` and retry.'
+      + 'Dataverse privilege issue \u2014 run `az login --tenant <the tenant that owns this org>` and retry.'
     );
   }
-  throw new Error(`${context} failed: HTTP ${res.status} — ${msg}`);
+  throw new Error(`${context} failed: HTTP ${res.status} \u2014 ${msg}`);
 }
 
 /**
@@ -615,7 +615,7 @@ function requiredLevel(level = 'None') {
  * The set of LCIDs this organization actually has provisioned.
  *
  * `RetrieveProvisionedLanguages` is an unbound OData *function*, so it is not something the maker SDK
- * models — this is the sanctioned `dataverseRequest` hatch (see the "Dataverse Access From Scripts"
+ * models - this is the sanctioned `dataverseRequest` hatch (see the "Dataverse Access From Scripts"
  * policy), the same class of read as `WhoAmI`.
  * See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/retrieveprovisionedlanguages
  *
@@ -632,10 +632,10 @@ async function readProvisionedLanguages(envUrl, request = dataverseRequest) {
   try {
     const res = await request(envUrl, 'GET', 'RetrieveProvisionedLanguages');
     // `dataverseRequest` has TWO failure surfaces and both must land on null:
-    //   * an HTTP response, including 4xx/5xx, is RESOLVED as { status, data } — it does not throw.
+    //   * an HTTP response, including 4xx/5xx, is RESOLVED as { status, data } - it does not throw.
     //     Without this status gate an error envelope would parse as "zero languages provisioned",
     //     indistinguishable from a real empty list, and would reject every otherwise-valid LCID.
-    //   * token acquisition, transport, and retry exhaustion THROW — handled by the catch below,
+    //   * token acquisition, transport, and retry exhaustion THROW - handled by the catch below,
     //     which is why that catch is load-bearing rather than defensive padding.
     if (!res || res.status < 200 || res.status >= 300) return null;
     // Live-verified shape:
@@ -652,7 +652,7 @@ async function readProvisionedLanguages(envUrl, request = dataverseRequest) {
     // ALL-OR-NOTHING on purpose. `checkProvisioned` treats any non-empty list as COMPLETE and
     // authoritative (entity-provision.js), so silently dropping the elements we could not parse would
     // hand it a SHORTER list and make it reject languages the organization may well have. A payload
-    // we do not fully understand is "unknown" — null — not "here is the subset I liked".
+    // we do not fully understand is "unknown" - null - not "here is the subset I liked".
     const lcids = [];
     for (const raw of list) {
       const lcid = normalizeLanguageCode(raw);
@@ -660,7 +660,7 @@ async function readProvisionedLanguages(envUrl, request = dataverseRequest) {
       lcids.push(lcid);
     }
     // An org always has at least its base language, so an empty array is a payload we did not
-    // understand too — "unknown", not "zero languages provisioned" (which would reject every LCID).
+    // understand too - "unknown", not "zero languages provisioned" (which would reject every LCID).
     return lcids.length ? lcids : null;
   } catch {
     return null;
@@ -671,7 +671,7 @@ async function readProvisionedLanguages(envUrl, request = dataverseRequest) {
  * The organization's base language (LCID), read at transport level.
  *
  * Needed *before* the maker SDK exists: `MakerSdkOptions.languageCode` is a construction-time
- * option, but the SDK's own `queryRecords` is the usual way to read `organization.languagecode` —
+ * option, but the SDK's own `queryRecords` is the usual way to read `organization.languagecode` -
  * a chicken-and-egg the transport hatch resolves. Same class of read as `WhoAmI`.
  *
  * Fail-soft, for the same reason as {@link readProvisionedLanguages}: a caller that cannot learn the
@@ -729,7 +729,7 @@ function parseArgs(argv) {
  *
  * WHY this is shared rather than per-CLI: parseArgs accepts ANY `--name`, and an unrecognised flag
  * both (a) disappears silently and (b) swallows the following token. On a phase-selecting build
- * that combination is dangerous rather than merely untidy — measured on build-model-app.js,
+ * that combination is dangerous rather than merely untidy - measured on build-model-app.js,
  * `--stage ui` plans 3 steps while the one-letter typo `--stagee ui` plans all 9 and still exits 0,
  * so a caller who believed they had scoped an apply to the UI phases gets a full data-model apply
  * against a live environment with no diagnostic. Every CLI in this directory had that hole; only
@@ -740,7 +740,7 @@ function parseArgs(argv) {
  * @param {Iterable<string>} contract.known      every flag this CLI accepts, without the leading --
  * @param {Iterable<string>} contract.needValue  the subset that must carry a value
  * @param {Object<string,string>} [contract.hints]  per-flag text appended to a missing-value error,
- *        for flags whose accepted values are a closed set worth naming ("one of: design, plan, …").
+ *        for flags whose accepted values are a closed set worth naming ("one of: design, plan, ...").
  *        A generic "requires a value" is correct but strictly less useful than one that says what
  *        the value may be, and that detail should not be lost when a CLI adopts this helper.
  * @returns {string|null}
@@ -782,10 +782,10 @@ function validateFlags(argv, { known, needValue = [], hints = {} } = {}) {
   const { flags } = parseArgs(argv);
   for (const name of needValueSet) {
     const v = flags[name];
-    if (v === undefined) continue; // absent is fine — whether it is REQUIRED is the caller's call
+    if (v === undefined) continue; // absent is fine - whether it is REQUIRED is the caller's call
     if (v === true || (typeof v === 'string' && !v.trim())) {
       const hint = hints[name];
-      return `--${name} requires a value${hint ? ` — ${hint}` : ''}`;
+      return `--${name} requires a value${hint ? ` \u2014 ${hint}` : ''}`;
     }
   }
   return null;
@@ -795,7 +795,7 @@ function validateFlags(argv, { known, needValue = [], hints = {} } = {}) {
  * Read a flag that has both kebab-case and camelCase spellings, rejecting a conflicting pair.
  *
  * `flags[kebab] ?? flags[camel]` silently prefers one and discards the other, which is the wrong
- * answer when the two disagree — the user passed both and believes one is in effect, so guessing
+ * answer when the two disagree - the user passed both and believes one is in effect, so guessing
  * either way produces a build they did not ask for with no indication why.
  *
  * Comparison is on the TRIMMED string. Surrounding whitespace in a shell argument is never
@@ -803,8 +803,8 @@ function validateFlags(argv, { known, needValue = [], hints = {} } = {}) {
  * treating it as a conflict would reject a pair the user got right.
  *
  * Value-domain equivalence is deliberately NOT collapsed: `1031` and `01031` stay a conflict even
- * though both normalize to the same LCID downstream. This helper is domain-agnostic — it has no way
- * to know whether a caller's flag is a number, a name, or an id where `007` differs from `7` — and
+ * though both normalize to the same LCID downstream. This helper is domain-agnostic - it has no way
+ * to know whether a caller's flag is a number, a name, or an id where `007` differs from `7` - and
  * the two outcomes are not symmetric. A false conflict is a loud error the user fixes in seconds; a
  * wrong guess is a silent, wrong build. So it errs toward the loud one.
  */
@@ -813,7 +813,7 @@ function readAliasedFlag(flags, kebab, camel) {
   const b = flags[camel];
   const same = (x, y) => String(x).trim() === String(y).trim();
   if (a !== undefined && b !== undefined && !same(a, b)) {
-    throw new Error(`--${kebab} '${a}' and --${camel} '${b}' disagree — pass only one`);
+    throw new Error(`--${kebab} '${a}' and --${camel} '${b}' disagree \u2014 pass only one`);
   }
   return a !== undefined ? a : b;
 }
@@ -846,59 +846,59 @@ function readJsonArg(raw) {
 /**
  * `JSON.stringify` with every character above U+007E written as a `\uXXXX` escape: the same document to any JSON
  * parser, but bytes a console code page cannot garble. Windows PowerShell 5.1 decodes a child's stdout with the OEM
- * code page, so a raw U+2014 em dash reaches the reader as "ΓÇö" (UTF-8 bytes E2 80 94 read as code page 437).
+ * code page, so a raw U+2014 em dash reaches the reader as "\u0393\u00c7\u00f6" (UTF-8 bytes E2 80 94 read as code page 437).
  * Each UTF-16 unit is escaped on its own, which is how JSON writes a character outside the BMP too
- * (https://www.rfc-editor.org/rfc/rfc8259#section-7: a surrogate pair of two escapes).
+ * (https://www.rfc-editor.org/rfc/rfc8259#section-7: a surrogate pair of two escapes). `replacer` is JSON.stringify's.
  */
-function asciiJson(value) {
-  return JSON.stringify(value).replace(/[^\x00-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+function asciiJson(value, replacer) {
+  return JSON.stringify(value, replacer).replace(/[^\x00-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 }
 
 /**
  * Writes a result to stdout and exits.
- *   ok=true → JSON payload to stdout, exit 0
- *   ok=false + Error → message to stderr, exit 1
- *   ok=false + object → JSON payload to stdout (caller can parse partial-failure
+ *   ok=true -> JSON payload to stdout, exit 0
+ *   ok=false + Error -> message to stderr, exit 1
+ *   ok=false + object -> JSON payload to stdout (caller can parse partial-failure
  *                       details like `errors: [...]`), short note to stderr, exit 1
- *   ok=false + string → string to stderr, exit 1
+ *   ok=false + string -> string to stderr, exit 1
  * `options.ascii` writes the stdout JSON through `asciiJson`, for a script whose output an agent reads off a console.
  * `options.failureExitCode` (an integer above 1) is the exit status of a failure instead of 1, for a script whose caller must tell one kind of refusal from the rest.
  * (stderr is for people and is never escaped.)
- * Every text it writes has the access tokens the process obtained taken out (host/output-redaction.js). The streams are guarded the moment the first token is obtained, so this is the same guard once more; the result is
- * the one thing every script prints, and it is clean where a caller has replaced `process.stdout.write` (a host that runs a script in its own process, a test that captures it) and so replaced the guard too.
+ * Every text it writes is printed as the tool prints a text it composed (host/output-redaction.js composedJson, composedText: no token the process obtained, no token SHAPE, no query
+ * on a URL in a diagnostic), also where a caller has replaced `process.stdout.write` (a host that runs a script in its own process, a test that captures it) and so replaced the guard too.
  * Both streams are made blocking before the first write (makeWritesBlocking): the process exits right after the writes, and on Linux and macOS a pipe's writes are otherwise queued, so `process.exit` cut a large
  * result short. It still never returns: the exit follows the writes at once.
  */
 function emitResult(ok, payload, options = {}) {
-  const toJson = options && options.ascii ? asciiJson : JSON.stringify;
-  const redact = outputRedaction.redactOutput;
+  const toJson = (value) => outputRedaction.composedJson(value, options && options.ascii ? asciiJson : JSON.stringify);
+  const errorText = outputRedaction.composedText;
   outputRedaction.makeWritesBlocking(process.stdout, process.stderr);
   if (ok) {
-    process.stdout.write(redact(toJson(payload)) + '\n');
+    process.stdout.write(toJson(payload) + '\n');
     process.exit(0);
   }
   if (payload instanceof Error) {
-    process.stderr.write(redact(payload.message) + '\n');
+    process.stderr.write(errorText(payload.message) + '\n');
   } else if (payload !== null && typeof payload === 'object') {
     // Structured failure. Emit the payload to stdout so callers can parse it, and exit 1 so shells
     // still treat it as a failure.
-    process.stdout.write(redact(toJson(payload)) + '\n');
+    process.stdout.write(toJson(payload) + '\n');
     if (Array.isArray(payload.errors)) {
       // A genuine PARTIAL failure (bulk insert with some rows rejected): the count is the useful
       // summary and the detail is per-row on stdout.
       process.stderr.write(`Operation completed with ${payload.errors.length} error(s); see stdout JSON\n`);
     } else if (typeof payload.error === 'string' && payload.error.trim()) {
-      // A single, already-explained failure — an auth preflight rejection, an unresolvable app id.
+      // A single, already-explained failure - an auth preflight rejection, an unresolvable app id.
       // These carry a message written specifically to tell the operator what to DO, so print IT.
       // The old branch printed "completed with unknown error(s)" for every one of them, burying the
       // diagnostic under boilerplate that is both less informative and actively misleading: nothing
       // "completed", and the error is not unknown.
-      process.stderr.write(redact(payload.error.trim()) + '\n');
+      process.stderr.write(errorText(payload.error.trim()) + '\n');
     } else {
       process.stderr.write('Operation failed with an unstructured error; see stdout JSON\n');
     }
   } else {
-    process.stderr.write(redact(String(payload)) + '\n');
+    process.stderr.write(errorText(String(payload)) + '\n');
   }
   process.exit(options && Number.isInteger(options.failureExitCode) && options.failureExitCode > 1 ? options.failureExitCode : 1);
 }

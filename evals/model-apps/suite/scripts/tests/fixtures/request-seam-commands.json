@@ -208,25 +208,59 @@
   ]
  },
  "build, a web resource name with a \"#\"": {
-  "requests": 13,
-  "writes": 3,
-  "exit": 1,
+  "requests": 47,
+  "writes": 17,
+  "exit": 0,
   "reads": [
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<id>)?$select=LogicalName%2CEntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName",
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId%2CEntitySetName",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName",
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='webresource')?$select=EntitySetName",
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id>%20and%20componenttype%20eq%201",
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(<id>)?$select=appmoduleid",
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<id>",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid&$filter=uniquename%20eq%20%27contoso_oraclebuild%27&$top=1",
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid&$filter=uniquename%20eq%20%27contoso_oraclebuild%27&$top=1",
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appsettingid%2Cvalue&$filter=_parentappmoduleid_value%20eq%20<id>%20and%20_settingdefinitionid_value%20eq%20<id>",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/publishers?$select=publisherid&$filter=customizationprefix%20eq%20%27contoso%27&$top=1",
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/roles?$select=roleid%2C_parentrootroleid_value&$filter=_roletemplateid_value%20eq%20<id>",
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20%27contoso_project%27%20and%20querytype%20eq%200%20and%20statecode%20eq%200",
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode%20eq%20%27contoso_project%27",
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/settingdefinitions?$select=settingdefinitionid%2Cuniquename%2Cdisplayname&$filter=uniquename%20eq%20%27HeaderAndNavigationRefresh%27",
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps?$select=sitemapid&$filter=sitemapnameunique%20eq%20%27contoso_oraclebuild%27&$top=1",
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutioncomponents?$select=objectid%2Ccomponenttype%2Crootcomponentbehavior&$filter=_solutionid_value%20eq%20<id>%20and%20(componenttype%20eq%2026%20or%20componenttype%20eq%2059%20or%20componenttype%20eq%2060%20or%20componenttype%20eq%2061%20or%20componenttype%20eq%2062%20or%20componenttype%20eq%2080%20or%20componenttype%20eq%2020%20or%20componenttype%20eq%2029%20or%20componenttype%20eq%201)",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20%27ContosoOracleBuild%27&$top=1",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20%27ContosoOracleBuild%27&$top=1",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset?$select=webresourceid,name,webresourcetype&$filter=name%20eq%20%27contoso_sales"
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20%27ContosoOracleBuild%27&$top=1",
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/systemforms?$select=formid&$filter=objecttypecode%20eq%20%27contoso_project%27%20and%20type%20eq%202%20and%20formactivationstate%20eq%201",
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset(<id>)?$select=content",
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset(<id>)?$select=content",
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset?$select=webresourceid&$filter=name%20eq%20%27contoso_oraclebuild_icon%27&$top=1",
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset?$select=webresourceid,name,webresourcetype&$filter=name%20eq%20%27contoso_sales%23east.js%27"
   ],
   "writeLines": [
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/publishers",
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/solutions",
-   "POST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions"
+   "POST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.0/appmodules",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps?$select=sitemapid",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(<id>)/appmoduleroles_association/$ref",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.0/appsettings",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ]
  },
  "build, a web resource name with a line break": {
@@ -263,7 +297,7 @@
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset(<id>)?$select=content",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset(<id>)?$select=content",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset?$select=webresourceid&$filter=name%20eq%20%27contoso_oraclebuild_icon%27&$top=1",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset?$select=webresourceid,name,webresourcetype&$filter=name%20eq%20%27contoso_saleseast.js%27"
+   "GET https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset?$select=webresourceid,name,webresourcetype&$filter=name%20eq%20%27contoso_sales%0Aeast.js%27"
   ],
   "writeLines": [
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/publishers",

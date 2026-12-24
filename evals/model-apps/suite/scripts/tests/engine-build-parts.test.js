@@ -21,7 +21,7 @@ sdkHttp.createAzHttpClient = (...args) => { ambient.sessions += 1; return AMBIEN
 const { engineBuildParts } = require('../../../../../plugins/model-apps/scripts/host/engine-build-parts.js');
 const { createBuildHost } = require('../../../../../plugins/model-apps/scripts/host/build-root.js');
 const { engineBuildHost } = require('../../../../../plugins/model-apps/scripts/host/engine-build-host.js');
-const { makeBuildBases } = require('../../../../../plugins/model-apps/scripts/host/build-root-bases.js');
+const { makeApplyBases } = require('../../../../../plugins/model-apps/scripts/host/build-root-bases.js');
 const { makers: PRODUCTION_MAKERS } = require('../../../../../plugins/model-apps/engine/build/lease-makers.js');
 const { FAMILIES } = require('../../../../../plugins/model-apps/scripts/host/build-root-leases.js');
 const { makeThrottleBudget } = require('../../../../../plugins/model-apps/engine/transport/throttle-budget.js');
@@ -91,7 +91,7 @@ test('engineBuildParts lists the six parts and a production root composes over t
   try {
     const parts = engineBuildParts(ENV, { host: { agents: { https: server.agent } } });
     assert.deepEqual(Object.keys(parts).sort(), ['bases', 'connections', 'makers', 'readers', 'terminal', 'writeRoot']);
-    assert.equal(parts.bases, makeBuildBases, 'the bases are the host\'s own, made over the root\'s one Dataverse session');
+    assert.equal(parts.bases, makeApplyBases, 'the bases are the host\'s own apply bases, made over the root\'s one Dataverse session');
     assert.equal(parts.makers, PRODUCTION_MAKERS, 'the six production makers, none stood in');
     assert.deepEqual(Object.keys(parts.makers).sort(), [...FAMILIES].sort());
     // A stand-in for one family (here the publication maker's function in the plain slot) is refused before anything is made.

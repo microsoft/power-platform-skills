@@ -9,7 +9,9 @@ const target = require.resolve(path.join(__dirname, '..', '..', 'lib', 'pcf-data
 const real = require(target);
 
 const FORM_ID = '22222222-2222-4222-8222-222222222222';
-const FORMXML = '<form><tabs><tab><columns><column><sections><section><rows><row><cell id="{c1}"><control id="name" datafieldname="name" classid="{4273EDBD-AC1D-40D3-9FB2-095C621B552D}" /></cell></row></rows></section></sections></column></columns></tab></tabs></form>';
+const DEFAULT_FORMXML = '<form><tabs><tab><columns><column><sections><section><rows><row><cell id="{c1}"><control id="name" datafieldname="name" classid="{4273EDBD-AC1D-40D3-9FB2-095C621B552D}" /></cell></row></rows></section></sections></column></columns></tab></tabs></form>';
+// A test that needs the form to carry the control passes its FormXML here; it is read per process, so each spawned script sees its own.
+const FORMXML = process.env.PCF_FAKE_ORG_FORMXML || DEFAULT_FORMXML;
 
 function answer(url) {
   const text = decodeURIComponent(String(url));

@@ -6,9 +6,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { setTimeout: delay } = require('node:timers/promises');
 const { buildNonSpaCreationEvent, recordNonSpaCreation } = require('../lib/non-spa-creation-telemetry');
 const { parseArgs } = require('../emit-non-spa-creation-telemetry');
+const { ackEnv, removeAfterDispatchers, waitForDispatchers } = require('./power-pages-telemetry-dispatchers');
 
 const CORRELATION = '11111111-1111-4111-8111-111111111111';
 const SECOND = '22222222-2222-4222-8222-222222222222';
@@ -23,7 +23,14 @@ const finish = (eventName = 'non_spa_creation_success', correlationId = CORRELAT
 
 function fixture(t, cfg = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'non-spa-creation-telemetry-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
+  // Beside the root, not in it, so the tests see only what telemetry wrote. A test that
+  // starts the real detached dispatcher passes ackEnv(acks) to the process it starts.
+  const acks = `${root}.dispatchers`;
+  fs.mkdirSync(acks);
+  t.after(() => {
+    // A timeout fails the test and leaves the folder in place rather than racing it.
+    removeAfterDispatchers(acks, [root, acks]);
+  });
   const configDir = path.join(root, 'config');
   const cacheRoot = path.join(root, 'cache');
   const catalogPath = path.join(cacheRoot, SHA, 'templates', 'manifest.json');
@@ -52,7 +59,7 @@ function fixture(t, cfg = {}) {
     fireAndForget: (event, options) => emitted.push({ event, options }),
   };
   const stateDir = (id = CORRELATION) => path.join(configDir, 'telemetry', 'power-pages', 'non-spa-creations', id);
-  return { root, configDir, cacheRoot, catalogPath, template, ikeyPath, emitted, env, deps,
+  return { root, acks, configDir, cacheRoot, catalogPath, template, ikeyPath, emitted, env, deps,
     contextReads: () => contextReads, stateDir };
 }
 
@@ -280,10 +287,11 @@ Module._load=function(name,...rest){
   return name==='./template-catalog'?{...value,getDefaultCacheRoot:()=>${JSON.stringify(f.cacheRoot)}}:value;
 };`);
   const env = {
-    ...process.env, ...f.env, POWER_PLATFORM_SKILLS_TELEMETRY_POWER_PAGES_OPTOUT: '',
+    ...process.env, ...f.env, ...ackEnv(f.acks), POWER_PLATFORM_SKILLS_TELEMETRY_POWER_PAGES_OPTOUT: '',
     POWER_PLATFORM_SKILLS_FAKE_HTTPS: path.join(f.root, 'probe.json'),
   };
-  async function run(fields) {
+  let dispatchers = 0;
+  function run(fields) {
     const args = Object.entries(fields).flatMap(([key, value]) => [`--${key}`, value]);
     const probe = env.POWER_PLATFORM_SKILLS_FAKE_HTTPS;
     fs.rmSync(probe, { force: true });
@@ -293,17 +301,21 @@ Module._load=function(name,...rest){
     assert.equal(result.status, 0, result.stderr);
     const output = JSON.parse(result.stdout);
     assert.equal(output.ok, true);
-    const deadline = Date.now() + 5000;
-    while (!fs.existsSync(probe) && Date.now() < deadline) await delay(25);
+    // The probe file can exist before it is complete; this run's dispatcher has
+    // exited once every recorded dispatcher has, and then it is.
+    assert.equal(waitForDispatchers(f.acks), ++dispatchers);
     assert.ok(fs.existsSync(probe), 'Detached dispatcher should finish writing the isolated probe.');
     const body = JSON.parse(JSON.parse(fs.readFileSync(probe, 'utf8')).body);
     assert.equal(body.data.correlationId, output.correlationId);
     return output;
   }
-  const selected = await run(select());
-  const completed = await run(finish('non_spa_creation_success', selected.correlationId));
+  const selected = run(select());
+  const completed = run(finish('non_spa_creation_success', selected.correlationId));
   assert.equal(completed.correlationId, selected.correlationId);
-  const log = path.join(f.configDir, 'telemetry', 'power-pages', 'sessions', 'test-session', 'events.jsonl');
+  const sessionsDir = path.join(f.configDir, 'telemetry', 'power-pages', 'sessions');
+  // Both dispatchers have exited, so the mirror is complete.
+  assert.equal(waitForDispatchers(f.acks, { sessionsDir }), 2);
+  const log = path.join(sessionsDir, 'test-session', 'events.jsonl');
   const records = fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
   assert.deepEqual(records.map((record) => record.data.eventName), ['template_used', 'non_spa_creation_success']);
 });

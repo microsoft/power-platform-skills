@@ -1,4 +1,5 @@
 'use strict';
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // The private workspace of an engine-route activation reclaim (engine/build/managed-lifecycle.js `reclaim`).
 //
@@ -10,7 +11,7 @@
 // clean-up could remove a maker's own edit.
 //
 // So each operation here makes ONE fresh SDK over fresh, bounded in-memory storage, runs the real SDK's own recipe (its fetch and
-// decode, or its create and prepared push — never a second compiler), hands back a detached plain-JSON copy of the one answer, and
+// decode, or its create and prepared push - never a second compiler), hands back a detached plain-JSON copy of the one answer, and
 // disposes the SDK before it settles. Nothing is kept: no SDK, storage, prepared push or writer leaves here, and a process that dies
 // mid-operation leaves nothing behind. The SDK is handed only what the caller hands this: the client (build-root-leases.js hands
 // one sending Dataverse GETs only, over the attempt lease's fenced session), the build's origin and its authoring language. It gets
@@ -63,8 +64,8 @@ function reclaimWorkspaceOver(client, env, language, { createMakerSdk, createMem
     async readBody(family, id) {
       const { kind } = recipeOf(family);
       return within(async (sdk) => {
-        await sdk.fetchArtifact(kind, id, { overwrite: true });
-        return await sdk.getArtifact(kind, id);
+        await familiesOf(sdk).session.fetchArtifact(kind, id, { overwrite: true });
+        return await familiesOf(sdk).session.getArtifact(kind, id);
       });
     },
     // The SDK's own projection of the record its prepared push would send for `draft` laid out at `id` (nothing is pushed).

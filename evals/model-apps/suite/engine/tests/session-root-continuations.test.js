@@ -221,10 +221,19 @@ test('a declared chain the operation leaves holding a page fails the run, even w
   host.assertDone();
 });
 
-// laterPages (managed/later-pages.js) stops at its page limit with a link it was handed unread, and says so: through a chain it calls
+// A whole list read as its callers read one (managed/later-pages.js): the first page read and folded here, the rest by foldPages.
+async function readAll(reader, path, label, fold) {
+  const { foldPages, foldPage } = require('../../../../../plugins/model-apps/engine/managed/later-pages.js');
+  let res = await reader.get(path);
+  const link = foldPage(res.body, fold);
+  res = undefined;
+  return foldPages(reader, path, link, label, fold);
+}
+
+// foldPages (managed/later-pages.js) stops at its page limit with a link it was handed unread, and says so: through a chain it calls
 // `release()`, so the run keeps the rows it read. The same stop without the release is the unfinished chain above.
 test('a pager that stops at its page limit and releases its chain keeps its rows; the same stop unreleased fails the run', async () => {
-  const { laterPages, MAX_PAGES } = require('../../../../../plugins/model-apps/engine/managed/later-pages.js');
+  const { MAX_PAGES } = require('../../../../../plugins/model-apps/engine/managed/later-pages.js');
   for (const released of [true, false]) {
     const host = createMemoryHost({ credentials: 'engine' });
     for (let n = 1; n <= MAX_PAGES; n += 1) expectPage(host, n, MAX_PAGES + 5);
@@ -232,9 +241,9 @@ test('a pager that stops at its page limit and releases its chain keeps its rows
     const outcome = await root.run(declare(), async ({ app }) => {
       const chain = app.dataverse.chain();
       const reader = released ? chain : { apiUrl: chain.apiUrl, get: chain.get, getAbsolute: chain.getAbsolute };
-      const first = await reader.get(`/${SET}`);
-      const later = await laterPages(reader, `/${SET}`, first.body, 'apps');
-      return { count: first.body.value.length + later.rows.length, incomplete: later.incomplete };
+      let count = 0;
+      const incomplete = await readAll(reader, `/${SET}`, 'apps', () => { count += 1; });
+      return { count, incomplete };
     });
     assert.deepEqual(sent(host), Array.from({ length: MAX_PAGES }, (_, i) => pageUrl(i + 1)), 'the first page and every later one up to the limit');
     if (released) {
@@ -252,14 +261,12 @@ test('a pager that stops at its page limit and releases its chain keeps its rows
 // The first page's own URL counts as read: a page that links back to it is a repeat, caught before it is sent — a chain would
 // refuse the link as one no page issued and fault the session.
 test('a page that links back to the first page is not followed: nothing more is sent, and the session is not faulted', async () => {
-  const { laterPages } = require('../../../../../plugins/model-apps/engine/managed/later-pages.js');
   const host = createMemoryHost({ credentials: 'engine' });
   expectPage(host, 1, 3, { link: pageUrl(1) });
   const { root } = rootOver(host);
   const outcome = await root.run(declare(), async ({ app }) => {
     const chain = app.dataverse.chain();
-    const first = await chain.get(`/${SET}`);
-    return (await laterPages(chain, `/${SET}`, first.body, 'apps')).incomplete;
+    return readAll(chain, `/${SET}`, 'apps', () => {});
   });
   assert.equal(outcome.status, 'ok', outcome.error && `${outcome.error.code}: ${outcome.error.message}`);
   assert.equal(outcome.value, 'apps: repeated @odata.nextLink');
@@ -268,12 +275,11 @@ test('a page that links back to the first page is not followed: nothing more is 
   host.assertDone();
 });
 
-// A link of the same collection that the session's read policy would refuse: laterPages asks the chain's pure check (refusalOf) first,
+// A link of the same collection that the session's read policy would refuse: foldPages asks the chain's pure check (refusalOf) first,
 // so the read keeps page one's rows and says it is incomplete; nothing more is sent and the session is not faulted. Each shape the
 // pager's own checks let through and the policy refuses: an option no read sends, an encoded option name, a repeated option, a
 // character no read's URL carries.
 test('a link the session\'s read policy would refuse is not followed: page one\'s rows are kept, the session is not faulted', async () => {
-  const { laterPages } = require('../../../../../plugins/model-apps/engine/managed/later-pages.js');
   const links = {
     '$count': `${pageUrl(1)}&$count=true&$skiptoken=2`,
     '$skip': `${pageUrl(1)}&$skip=1`,
@@ -287,9 +293,9 @@ test('a link the session\'s read policy would refuse is not followed: page one\'
     const { root } = rootOver(host);
     const outcome = await root.run(declare(), async ({ app }) => {
       const chain = app.dataverse.chain();
-      const first = await chain.get(`/${SET}`);
-      const later = await laterPages(chain, `/${SET}`, first.body, 'apps');
-      return { rows: first.body.value.length + later.rows.length, incomplete: later.incomplete };
+      let rows = 0;
+      const incomplete = await readAll(chain, `/${SET}`, 'apps', () => { rows += 1; });
+      return { rows, incomplete };
     });
     assert.equal(outcome.status, 'ok', `${shape}: ${outcome.error && `${outcome.error.code}: ${outcome.error.message}`}`);
     assert.equal(outcome.value.rows, 1, shape);

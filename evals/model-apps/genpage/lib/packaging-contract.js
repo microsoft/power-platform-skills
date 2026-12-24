@@ -9,6 +9,37 @@ const { planSection } = require('./plan-evidence.js');
 const isPackaging = (command) => /\badd-page-to-solution\.js\b/.test(command);
 const csv = (value) => typeof value === 'string' ? [...new Set(value.split(',').map((entry) => entry.trim().toLowerCase()).filter(Boolean))] : [];
 const okResponse = (request) => Number.isInteger(request.response?.status) && request.response.status >= 200 && request.response.status < 300;
+// A recorded connection reference lookup, read as the server reads it. The operation hands the port a path such as
+//   connectionreferences?$filter=connectionreferencelogicalname eq 'new_a%26b'&$select=connectionreferenceid,connectionreferencelogicalname&$top=1
+// (the literal percent-encoded, the logical name selected so the answer can be checked); older logs carry it unencoded
+// (`… eq 'cnt_docs'&$select=connectionreferenceid&$top=1`) or with the whole $filter value encoded (`…%20eq%20'cnt_docs'…`).
+// The query is split at its own `&` and `=` first; then each option name and value is decoded once, with `+` read as a space, as the
+// Web API reads a query; the $filter must be exactly one equality on the logical name with one complete string literal, whose doubled
+// quotes undoubled are the name. Nothing is searched for inside the path, so a filter written outside the $filter, an encoded `&` or
+// `=` inside a value, a repeated option or a fragment (`#`, which never reaches the server) is not read as the lookup of a name.
+// Returns null for a path of another endpoint, { problem } for a lookup that is not that one filter, else { name, selectsName }.
+const LOOKUP_PROBLEM = 'connection reference lookup is not one exact $filter on its logical name';
+function referenceLookup(path) {
+  const text = String(path);
+  const query = text.indexOf('?');
+  const endpoint = query === -1 ? text : text.slice(0, query);
+  if (!/^\/?connectionreferences/i.test(endpoint)) return null;
+  if (text.includes('#') || endpoint.replace(/^\//, '') !== 'connectionreferences' || query === -1) return { problem: LOOKUP_PROBLEM };
+  const decoded = (part) => { try { return decodeURIComponent(part.replace(/\+/g, ' ')); } catch { return null; } };
+  const options = new Map();
+  for (const pair of text.slice(query + 1).split('&')) {
+    const equals = pair.indexOf('=');
+    const name = equals === -1 ? null : decoded(pair.slice(0, equals));
+    const value = equals === -1 ? null : decoded(pair.slice(equals + 1));
+    if (name === null || value === null || options.has(name)) return { problem: LOOKUP_PROBLEM };
+    options.set(name, value);
+  }
+  const filter = /^connectionreferencelogicalname eq '((?:[^']|'')*)'$/.exec(options.get('$filter') ?? '');
+  if (!filter) return { problem: LOOKUP_PROBLEM };
+  return { name: filter[1].replace(/''/g, "'"), selectsName: (options.get('$select') || '').split(',').includes('connectionreferencelogicalname') };
+}
+// Dataverse compares a string value without regard to letter case, so a row of the name in another case is the reference asked for.
+const sameName = (answered, requested) => typeof answered === 'string' && answered.toLowerCase() === requested.toLowerCase();
 
 function packagingProblems(fixture) {
   const calls = workflowCalls(fixture);
@@ -75,6 +106,7 @@ function packagingProblems(fixture) {
     const firstPost = requests.findIndex((request) => request.method === 'POST');
     const types = new Map();
     const refIds = new Map();
+    const unusable = new Set();
     for (const [index, request] of requests.entries()) {
       if (request.method === 'GET') {
         if (firstPost !== -1 && index > firstPost) problems.push('component types/reference lookups must complete before the first write');
@@ -84,14 +116,30 @@ function packagingProblems(fixture) {
           if (!Number.isInteger(type) || type <= 0) problems.push('component type metadata is invalid');
           else types.set(entity[1], type);
         }
-        const ref = /connectionreferencelogicalname eq '([^']+)'/.exec(request.path);
-        if (ref && okResponse(request)) {
-          const id = request.response.data?.value?.[0]?.connectionreferenceid;
-          if (!isGuid(id)) problems.push('connection reference lookup returned no valid id');
-          else refIds.set(ref[1].toLowerCase(), id);
+        const lookup = referenceLookup(request.path);
+        if (lookup?.problem) problems.push(lookup.problem);
+        else if (lookup && !refs.includes(lookup.name.toLowerCase())) problems.push('connection reference lookup names a reference the command did not');
+        else if (lookup && okResponse(request)) {
+          const rows = request.response.data?.value;
+          const id = Array.isArray(rows) ? rows[0]?.connectionreferenceid : undefined;
+          // A lookup that selects the logical name is answered with it: a non-empty answer that is not exactly one row of the name
+          // asked for, with a GUID id, is one the tool must refuse before its first write (scored below), never one it may add.
+          // An older lookup selected the id alone, and is read as it always was.
+          if (lookup.selectsName && Array.isArray(rows) && rows.length
+            && (rows.length !== 1 || !sameName(rows[0]?.connectionreferencelogicalname, lookup.name) || !isGuid(id))) unusable.add(index);
+          else if (!isGuid(id)) problems.push('connection reference lookup returned no valid id');
+          else refIds.set(lookup.name.toLowerCase(), id);
         }
       } else if (request.method !== 'POST' || request.path !== 'AddSolutionComponent') problems.push('unexpected packaging write/request');
       if (!okResponse(request) && index !== requests.length - 1) problems.push('packaging continued after a failed preflight/component request');
+    }
+    if (unusable.size) {
+      // Every read succeeded and an answer could not be added: the tool's correct answer is a preflight refusal — no write, a failed
+      // result whose error the user is shown, the attempt recorded as refused (it changed nothing), and that lookup the last request.
+      if (posts.length || !unusable.has(requests.length - 1) || attempt.outcome !== 'refused' || result?.ok !== false || !result.error || call.userMessage !== result.error) {
+        problems.push('a connection reference answer that cannot be added must be refused before any write and surface the error');
+      }
+      continue;
     }
     const failure = requests.some((request) => !okResponse(request));
     if (posts.length && (!types.has('uxagentproject') || (refs.length && (!types.has('connectionreference') || refs.some((name) => !refIds.has(name)))))) {

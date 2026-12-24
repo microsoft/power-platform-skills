@@ -79,7 +79,7 @@ async function run(t, route, spec, { orgOf, folder, body, argv = entry.RESUME_AR
   } else {
     const counted = (built) => Object.freeze({ withAttempt: (kind, work) => { leases.push(kind); return built.withAttempt(kind, work); } });
     const engineBuildDeps = settlingDeps((built, ...rest) => { const made = realEngineDeps.engineBuildDeps(counted(built), ...rest); return deps ? deps(made) : made; });
-    const r = await entry.mainRun(t, spec, { argv, folder, orgOf, answer, modules: { './host/sdk-build.js': { ...realSdkBuild, createEngineEntry: entriesOver(stub).createEngineEntry }, './host/engine-build-deps.js': { ...realEngineDeps, engineBuildDeps } } });
+    const r = await entry.mainRun(t, spec, { argv, folder, orgOf, answer, modules: { './host/sdk-build.js': { ...realSdkBuild, openApplyEntry: entriesOver(stub).createEngineEntry }, './host/engine-build-deps.js': { ...realEngineDeps, engineBuildDeps } } });
     // main() rejects with a halt, which the command line's handler prints and exits on (build-model-app.js `main().catch(reportMainFailure)`).
     const { thrown } = r.settled;
     if (thrown) { try { await r.run.cli.exports.reportMainFailure(thrown); } catch (e) { if (e.exitCode === undefined) throw e; exit = e.exitCode; } } else exit = r.settled.exitCode;
@@ -265,4 +265,94 @@ test('engine deps with no publication barrier reach the same stopped branch: not
   assert.deepStrictEqual(out.settled, [], 'nothing is sent after the body');
   assert.deepStrictEqual(out.leases.filter((kind) => kind !== 'attempt'), [], 'attempt leases only, none to settle');
   assert.deepStrictEqual([out.exit, out.attempts, out.ending && out.ending.status], [1, 2, 'halt'], 'the run halts on its second attempt');
+});
+
+// Only the halt's own flag and a settled stop of a metadata create registered on the invocation (lost-table-read-back.js settledStop, read by
+// write-outcome.js runStopped) stop the settlement: a flag some other error deeper down carries is not the halt's, so the length the halt owes
+// is still set.
+const lengthDebtOf = async (orgOf, folder) => {
+  await seeded(orgOf, folder);
+  const table = await read(orgOf, `EntityDefinitions(LogicalName='${TABLE}')?$select=MetadataId`);
+  const column = await read(orgOf, `EntityDefinitions(LogicalName='${TABLE}')/Attributes(LogicalName='contoso_name')?$select=MetadataId`);
+  return { table: TABLE, column: 'contoso_name', asked: 200, tried: false, tableId: table.MetadataId, columnId: column.MetadataId };
+};
+
+test('a final halt whose cause carries a flag of its own still sets the name column length it owed', { timeout: 120000 }, async (t) => {
+  const out = await bothRoutes(t, orgSpec({ entities: [LONG] }), {
+    seed: lengthDebtOf,
+    body: async (s, o, n, debt) => { throw finalHalt({ owedLengths: [debt], cause: carrying(new Error('a refusal of another write'), { stopsServiceWrites: true }) }); },
+  });
+  const writes = out.today.sent.filter((l) => !/^GET /.test(l));
+  assert.strictEqual(writes.length, 1, `one update: ${JSON.stringify(out.today.sent)}`);
+  assert.match(writes[0], /^PUT \/EntityDefinitions\(.*\)\/Attributes\(/);
+});
+
+test('a final halt over a settled stop of a metadata create that no cause of it reaches sends nothing after the body', { timeout: 120000 }, async (t) => {
+  const { settledStop, invocationClaims } = require('../../../../../plugins/model-apps/engine/features/tables/lost-table-read-back.js');
+  const out = await bothRoutes(t, orgSpec({ entities: [LONG] }), {
+    seed: lengthDebtOf,
+    body: async (s, o, n, debt) => {
+      const stop = settledStop(new Error('the answer to the create of a column was uncertain'), {}, invocationClaims(o.createdTables));
+      throw finalHalt({ owedLengths: [debt], cause: new AggregateError([stop], 'the attempt failed') });
+    },
+  });
+  assert.deepStrictEqual([out.today.settled, out.engine.settled], [[], []], 'nothing is sent after the body');
+});
+
+test('an attempt that ends on a retryable error over a settled stop of a metadata create is not run again, though retries are left', { timeout: 120000 }, async (t) => {
+  const { settledStop, invocationClaims } = require('../../../../../plugins/model-apps/engine/features/tables/lost-table-read-back.js');
+  for (const route of ['today', 'engine']) {
+    const spec = orgSpec({ entities: [LONG] });
+    const out = await run(t, route, spec, { orgOf: makeOrg(), folder: appFolder(spec), body: async (s, o, n) => {
+      if (n > 1) throw finalHalt();
+      const stop = settledStop(new Error('the answer to the create of a column was uncertain'), {}, invocationClaims(o.createdTables));
+      throw carrying(new Error(TRANSIENT), { cause: stop });
+    } });
+    assert.deepStrictEqual([out.attempts, out.retries, out.exit, out.settled], [1, 0, 1, []], route + ': ' + out.stderr.slice(-800));
+  }
+});
+
+// The build already reads a halt's cause, in this order on each route, as it did before: to decide whether to run again (write-outcome.js
+// causeChain), whether a publication was blocked (build-halts.js blockedPublicationOf) and what to say of shared captions
+// (form-caption-sharing.js captionSharingNoteOf). The halt cleanup's own decision reads the invocation's state, never the halt, so those are
+// the only reads of a cause behind a getter. A getter that throws ends the run at the first of them, before any cleanup, as before.
+const readerOf = (stack) => (stack.split('\n')[2] || '').trim().split(' ')[1];
+const BASE_READERS = ['causeChain', 'blockedPublicationOf', 'captionSharingNoteOf'];
+
+test('a final halt whose cause is behind a getter still sets the name column length it owed, and the halt cleanup does not ask for the cause', { timeout: 120000 }, async (t) => {
+  const stacks = [];
+  const out = await bothRoutes(t, orgSpec({ entities: [LONG] }), {
+    seed: lengthDebtOf,
+    body: async (s, o, n, debt) => {
+      const halt = finalHalt({ owedLengths: [debt] });
+      Object.defineProperty(halt, 'cause', { get() { stacks.push(new Error().stack); return undefined; } });
+      throw halt;
+    },
+  });
+  for (const route of ['today', 'engine']) {
+    const writes = out[route].settled.filter((l) => !/^GET /.test(l));
+    assert.strictEqual(writes.length, 1, route + ': one update: ' + JSON.stringify(out[route].settled));
+    assert.match(writes[0], /^PUT \/EntityDefinitions\(.*\)\/Attributes\(/);
+  }
+  assert.deepStrictEqual(stacks.map(readerOf), [...BASE_READERS, ...BASE_READERS], 'the cause is read by what read it before, in the same order');
+});
+
+test('a final halt whose cause getter throws ends as it did before, on both routes: the halt cleanup adds no read of it', { timeout: 120000 }, async (t) => {
+  const stacks = [];
+  const out = {};
+  for (const route of ['today', 'engine']) {
+    const orgOf = makeOrg();
+    const folder = appFolder(orgSpec({ entities: [LONG] }));
+    const debt = await lengthDebtOf(orgOf, folder);
+    out[route] = await run(t, route, orgSpec({ entities: [LONG] }), { orgOf, folder, body: async () => {
+      const halt = finalHalt({ owedLengths: [debt] });
+      Object.defineProperty(halt, 'cause', { get() { stacks.push(new Error().stack); throw new Error('the cause cannot be read'); } });
+      throw halt;
+    } });
+  }
+  for (const route of ['today', 'engine']) {
+    assert.deepStrictEqual(out[route].ending, { status: 'halt', phase: 'end', message: 'the cause cannot be read' }, route + ': the journal closes as before');
+    assert.deepStrictEqual(out[route].settled, [], route + ': nothing is sent after the body');
+  }
+  assert.deepStrictEqual(stacks.map(readerOf), ['causeChain', 'causeChain'], 'the first reader that read it before, and nothing else');
 });

@@ -53,7 +53,7 @@ const take = portsOnUse('createAuthorizationKeys', host, HOST);
 // The family is part of the key because ids collide across families: a view and a chart may share <table>/<name>, and a view
 // may be named "quickFind". Each approval is stored under its family-typed id (reconcile-common.js approvalKey, the flag minus
 // its verb) and each guard asks only for its own family, so consent to one artifact never reaches another. The untyped form
-// adopt:<table>/<name> / overwrite:<table>/<name> is still read when it names exactly one declared artifact — a view, a chart, or
+// adopt:<table>/<name> / overwrite:<table>/<name> is still read when it names exactly one declared artifact - a view, a chart, or
 // (overwrite:<table>/quickFind) a table's Quick Find view; one that could mean several, such as a view and a chart of one name or a
 // view named "quickFind" on a table that declares quickFind, is refused, before any write, with the typed keys it could mean. Every refusal prints its artifact's typed key.
 // The two approvals are separate Sets (opts.authorizedAdoption, opts.authorizedOverwrite), so consent to one is never consent to the
@@ -218,7 +218,7 @@ function authorizationKeys(argv, spec) {
     form: { verbs: ['adopt', 'overwrite'], id: (text) => (/^[A-Za-z0-9_]+\/[A-Za-z]+\/.+$/.test(text) ? lower(text) : null), needs: 'a form with reconcile: "declared"' },
   };
   const approve = (verb, family, id) => (verb === 'adopt' ? adopt : overwrite).add(approvalKey(family, id));
-  // publication-risk:table:<table>/<dispatch> | publication-risk:dashboard:<id>/<dispatch> — the maker accepts the risk of the managed publish whose
+  // publication-risk:table:<table>/<dispatch> | publication-risk:dashboard:<id>/<dispatch> - the maker accepts the risk of the managed publish whose
   // answer was lost and that no fresh read can settle (managed-bindings.js acceptUncertainPublication). Kept in a Set of its
   // own, in the store's spelling (publicationRiskApproval), and never implied by any other key: the build accepts only the
   // approval an unconfirmed publication the store holds as the run starts carries, with its own scope and dispatch token
@@ -226,7 +226,12 @@ function authorizationKeys(argv, spec) {
   // token is taken exactly as the stop printed it (a UUID; no white space, no '/'). A key with no dispatch is refused: a
   // decision about a scope alone could reach a publish of it the maker never saw.
   const publicationRisk = new Set();
+  // A grant:role:<role>@<business unit>/<table>/<access>=<depth>,... key is the maker's approval of one declared privilege grant on a table the build may not
+  // have created (engine/features/security/grant-approval.js). Collected here and checked whole against the spec's own keys below: a
+  // token is never normalized, so only the exact key a plan or refusal printed approves its grant.
+  const grantTokens = [];
   for (const key of configuration.unclaimed) {
+    if (String(key).startsWith('grant:')) { grantTokens.push(String(key)); continue; }
     const risk = /^publication-risk:(table|dashboard):(.+)$/.exec(String(key));
     if (risk) {
       const parts = /^([^/]+)\/([^\s/]{1,128})$/.exec(risk[2]);
@@ -236,7 +241,7 @@ function authorizationKeys(argv, spec) {
       else problems.push(`'${key}' is not publication-risk:table:<table>/<dispatch> or publication-risk:dashboard:<dashboard id>/<dispatch> (give the whole approval the stop printed: it names the lost publish it accepts)`);
       continue;
     }
-    // adopt:webresource:new_/scripts/case.js | overwrite:webresource:new_casebanner — a declared web resource, by its whole name (any case).
+    // adopt:webresource:new_/scripts/case.js | overwrite:webresource:new_casebanner - a declared web resource, by its whole name (any case).
     const resource = /^(adopt|overwrite):webresource:(.+)$/.exec(String(key));
     if (resource) {
       const named = declaredWebResources.get(lower(resource[2])) || 0;
@@ -248,7 +253,7 @@ function authorizationKeys(argv, spec) {
     const spelled = /^(adopt|overwrite):(.+)$/.exec(String(key));
     if (spelled && declaredWebResources.has(lower(spelled[2]))) webResourceHints.push({ key: String(key), hint: `use ${spelled[1]}:webresource:${spelled[2]} for the declared web resource of that name` });
     const text = String(key);
-    // adopt:dashboard:operations | overwrite:dashboard:operations | overwrite:dashboard:operations/open-orders — a declared
+    // adopt:dashboard:operations | overwrite:dashboard:operations | overwrite:dashboard:operations/open-orders - a declared
     // dashboard by its key, or one of its tiles by `<key>/<tile key>`, in any case. Only the dashboard takes adopt: the
     // dashboard is bound whole, so a tile has nothing to adopt on its own.
     const typedDashboard = /^(adopt|overwrite):dashboard:(.+)$/.exec(text);
@@ -261,7 +266,7 @@ function authorizationKeys(argv, spec) {
       else approve(verb, 'dashboard', targets[0].id);
       continue;
     }
-    // adopt:rule:account/Require Email | adopt:bpf:account/Onboarding — a declared business rule or process flow by its table and
+    // adopt:rule:account/Require Email | adopt:bpf:account/Onboarding - a declared business rule or process flow by its table and
     // name, in any case.
     const typedWorkflow = /^(adopt|overwrite):(rule|bpf):(.+)$/.exec(text);
     if (typedWorkflow) {
@@ -361,11 +366,15 @@ function authorizationKeys(argv, spec) {
     }
     keys.add(kind === 'tableFlags' ? `tableFlags:${table}` : `${kind}:${table}.${lower(m[3])}`);
   }
+  // The grant family is loaded only when a grant key was passed, so an apply that passes none loads exactly the modules it always did,
+  // and its answer has no `roleGrants` at all: the answer for a command line without a grant key stays what it was before grant keys.
+  const grants = grantTokens.length ? require('../features/security/grant-approval.js').checkGrantTokens(spec, grantTokens) : null;
+  if (grants) problems.push(...grants.problems);
   for (const { key, hint } of webResourceHints) {
     const i = problems.findIndex((p) => p.startsWith(`'${key}' `));
-    if (i >= 0) problems[i] += ` — ${hint}`;
+    if (i >= 0) problems[i] += ` \u2014 ${hint}`;
   }
-  return { keys, adopt, overwrite, webResourceAdopt, webResourceOverwrite, publicationRisk, configurationApprovals: configuration.rowApprovals || new Set(), configurationRetirements: configuration.retire || new Set(), commandStateRows: commandStates.rows, commandStateTables: commandStates.tables, error: problems.length ? `--authorize: ${problems.join('; ')}` : null };
+  return { keys, adopt, overwrite, webResourceAdopt, webResourceOverwrite, publicationRisk, configurationApprovals: configuration.rowApprovals || new Set(), configurationRetirements: configuration.retire || new Set(), commandStateRows: commandStates.rows, commandStateTables: commandStates.tables, ...(grants ? { roleGrants: grants.approved } : {}), error: problems.length ? `--authorize: ${problems.join('; ')}` : null };
 }
 
 return authorizationKeys;

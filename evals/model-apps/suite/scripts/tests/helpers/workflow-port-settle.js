@@ -11,6 +11,7 @@ const { openManagedBindings } = require('../../../../../../plugins/model-apps/sc
 const { createPublicationBarrier } = require('../../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
 const { createIntentCatalog } = require('../../../../../../plugins/model-apps/engine/contract/creates-catalog.js');
 const { BuildHalt } = require('../../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+const { familiesThrough, ownFamilies, FAMILIES } = require('./sdk-views.js');
 const { RETRY } = require('../../../../../../plugins/model-apps/scripts/host/retry-policy.js');
 const { settleDeclaredRule } = require('../../../../../../plugins/model-apps/scripts/host/rule-settlement.js');
 const { settleDeclaredBpf } = require('../../../../../../plugins/model-apps/scripts/host/bpf-settlement.js');
@@ -61,7 +62,10 @@ async function settleOver(w, lease, as, { bind = true, port = portOf(w), runFeat
   w.built.latchBindingGroups(Object.freeze({ store }));
   if (bind) assert.equal(port.bindStore(), true, 'the latched store is bound');
   const read = [];
-  const sdk = new Proxy(lease.provisionSdk, { get: (t, key) => { const v = Reflect.get(t, key); if (typeof v !== 'function') return v; read.push(String(key)); return v.bind(t); } });
+  const sdk = new Proxy(lease.provisionSdk, ownFamilies({ get: (t, key) => {
+    if (key === FAMILIES) return familiesThrough(t, (name, member) => { read.push(name); return member; }); // a member read where the SDK places it
+    const v = Reflect.get(t, key); if (typeof v !== 'function') return v; read.push(String(key)); return v.bind(t);
+  } }));
   const sent = [];
   const rejected = [];
   // Each member the port's child has is noted as it is sent through; one it lacks stays absent, so the driver sees the child as made.

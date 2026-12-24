@@ -299,7 +299,7 @@ test('a table found after its create was answered "already exists" has its decla
   }
 });
 
-test('a table found after its create keeps every rule of a table the first lookup found: no consent, no repair; unreadable columns, the old path', async () => {
+test('a table found after its create keeps every rule of a table the first lookup found: no consent, no repair; unreadable columns stop', async () => {
   // A one-way change without its consent is refused before any column is sent, as for a table the first lookup found.
   const refused = foundAfterCreate({ dates: { value: [dateRow('new_due', 'UserLocal')] } });
   const err = await halted(run(refused, specOf([{ schemaName: 'new_due', type: 'DateTime', dateTimeBehavior: 'DateOnly' }, { schemaName: 'new_note', type: 'Text' }]), { dateBehaviorPreflight: true }));
@@ -310,11 +310,11 @@ test('a table found after its create keeps every rule of a table the first looku
   await run(consented, specOf([{ schemaName: 'new_due', type: 'DateTime', dateTimeBehavior: 'DateOnly' }, { schemaName: 'new_note', type: 'Text' }]),
     { dateBehaviorPreflight: true, authorizedDestructive: ['dateTimeBehavior:new_ticket.new_due'] });
   assert.deepEqual(writesOf(consented), ['updateColumn new_due', 'createColumn new_note']);
-  // Columns that cannot be read leave the build where it was: every declared column looks new, and the preflight stops on the column with
-  // no behaviour before anything is sent.
+  // Columns that cannot be read stop the build before any column of the table is sent, rather than every declared column being taken for
+  // new.
   const unread = foundAfterCreate({ readBack: dateRow('new_due', 'UserLocal'), columnsRead: () => ({ status: 503, body: {} }) });
   const err2 = await halted(run(unread, specOf(DUE_AND_NOTE), { dateBehaviorPreflight: true }));
-  assert.equal(err2.code, 'DATETIME_BEHAVIOR_MISSING');
+  assert.match(err2.message, /could not read the existing columns of table new_ticket \(GET .*?\/Attributes\?\$select=LogicalName,RequiredLevel: HTTP 503\)/);
   assert.deepEqual(writesOf(unread), []);
 });
 
@@ -394,24 +394,23 @@ test('the required update of an existing column never carries isSecured', async 
   assert.ok(sent.every((o) => !('isSecured' in o)), JSON.stringify(sent));
 });
 
-// The table exists, its columns could not be read, and the create of each declared column is answered "already exists" — the column
-// is there, created without what the spec declares on it.
+// The table exists, the read of its columns does not list the declared column (a read that lags), and the create of each declared column
+// is answered "already exists" — the column is there, created without what the spec declares on it.
 const exists = () => Object.assign(new Error('Attribute already exists.'), { statusCode: 400, cause: { error: { code: '0x80047013', message: 'Attribute already exists.' } } });
-function unreadColumnsServer(over = {}) {
-  const base = metadataServer({ tables: { new_ticket: ['new_ticketid', 'new_name'] }, ...over });
-  return (p) => (/\/Attributes\?\$select=LogicalName,RequiredLevel$/.test(p) ? { status: 500, body: {} } : base(p));
+function unlistedColumnsServer(over = {}) {
+  return metadataServer({ tables: { new_ticket: ['new_ticketid', 'new_name'] }, ...over });
 }
 const alreadyThere = (m) => { m.sdk.createColumn = async (l, o) => { m.calls.push(['createColumn', l, o]); throw exists(); }; return m; };
 
 test('a declared secured column whose create is skipped as existing is secured, whether or not the security read answers', async () => {
   for (const secured of [{ value: [{ LogicalName: 'new_salary', IsSecured: false }] }, () => ({ status: 503, body: {} })]) {
-    const m = alreadyThere(mockSdk({ dataverseGet: unreadColumnsServer({ secured }) }));
+    const m = alreadyThere(mockSdk({ dataverseGet: unlistedColumnsServer({ secured }) }));
     await run(m, specOf([{ schemaName: 'new_salary', type: 'Money', isSecured: true }]));
     assert.deepEqual(updates(m).map((c) => c.slice(1)), [['new_ticket', 'new_salary', { isSecured: true }]]);
     assert.equal(securityGets(m).length, 1);
   }
   // Already secured: read, nothing written.
-  const same = alreadyThere(mockSdk({ dataverseGet: unreadColumnsServer({ secured: { value: [{ LogicalName: 'new_salary', IsSecured: true }] } }) }));
+  const same = alreadyThere(mockSdk({ dataverseGet: unlistedColumnsServer({ secured: { value: [{ LogicalName: 'new_salary', IsSecured: true }] } }) }));
   await run(same, specOf([{ schemaName: 'new_salary', type: 'Money', isSecured: true }]));
   assert.deepEqual(updates(same), []);
   // Also on a table this build did not find: a create skipped as existing is the same column the spec declares.
@@ -427,10 +426,10 @@ test('an explicit isSecured: false that cannot be read halts, on a column found 
   assert.match(err.message, /new_ticket\.new_salary/);
   assert.deepEqual(updates(found), []);
 
-  const skipped = alreadyThere(mockSdk({ dataverseGet: unreadColumnsServer({ secured: () => ({ status: 403, body: {} }) }) }));
+  const skipped = alreadyThere(mockSdk({ dataverseGet: unlistedColumnsServer({ secured: () => ({ status: 403, body: {} }) }) }));
   assert.equal((await halted(run(skipped, specOf([{ schemaName: 'new_salary', type: 'Money', isSecured: false }])))).code, 'COLUMN_SECURITY_UNREAD');
 
-  const omitted = alreadyThere(mockSdk({ dataverseGet: unreadColumnsServer({ secured: () => assert.fail('read') }) }));
+  const omitted = alreadyThere(mockSdk({ dataverseGet: unlistedColumnsServer({ secured: () => assert.fail('read') }) }));
   await run(omitted, specOf([{ schemaName: 'new_salary', type: 'Money' }]));
   assert.deepEqual([securityGets(omitted).length, updates(omitted)], [0, []]);
 });
@@ -442,12 +441,12 @@ test('an explicit behaviour that cannot be read halts; one on a column skipped a
   assert.match(err.message, /new_ticket\.new_due/);
   assert.deepEqual(updates(unread), []);
 
-  const skipped = alreadyThere(mockSdk({ dataverseGet: unreadColumnsServer({ dates: { value: [dateRow('new_due', 'UserLocal')] }, readBack: dateRow('new_due', 'UserLocal') }) }));
+  const skipped = alreadyThere(mockSdk({ dataverseGet: unlistedColumnsServer({ dates: { value: [dateRow('new_due', 'UserLocal')] }, readBack: dateRow('new_due', 'UserLocal') }) }));
   const repaired = await halted(run(skipped, specOf([{ schemaName: 'new_due', type: 'DateTime', dateTimeBehavior: 'DateOnly' }])));
   assert.equal(repaired.code, 'DESTRUCTIVE_NOT_AUTHORIZED');
   assert.equal(dateGets(skipped).length, 1);
 
-  const omitted = alreadyThere(mockSdk({ dataverseGet: unreadColumnsServer({ dates: () => assert.fail('read') }) }));
+  const omitted = alreadyThere(mockSdk({ dataverseGet: unlistedColumnsServer({ dates: () => assert.fail('read') }) }));
   await run(omitted, specOf([{ schemaName: 'new_due', type: 'DateTime' }]));
   assert.deepEqual([dateGets(omitted).length, updates(omitted)], [0, []]);
 });

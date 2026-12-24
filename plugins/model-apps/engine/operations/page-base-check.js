@@ -1,10 +1,10 @@
 'use strict';
-// page.baseCheck — how a local page file stands against the page deployed and the base marker beside it (features/pages/base-check.js):
+// page.baseCheck - how a local page file stands against the page deployed and the base marker beside it (features/pages/base-check.js):
 // { comparison: { marker, deployed, local }, deployedSha256, localSha256, contentSame, lines?, deployedText?, deployedCopyPath?,
 // downloadError? }. Read-only: it is handed the read and path methods of the files port only, so it cannot write; the deployed copy
 // for review (`deployedText` at `deployedCopyPath`) is written by its caller (scripts/genpage-base.js check). Its ports:
-//   files        resolve, join, dirname, basename, lstat, readText — the local file and its marker;
-//   environment  pageRead(pageId) — the deployed page's text; the command line binds its page backend's `read`.
+//   files        resolve, join, dirname, basename, lstat, readText - the local file and its marker;
+//   environment  pageRead(pageId) - the deployed page's text; the command line binds its page backend's `read`.
 // A host that binds neither, or one without one of those methods, is refused CAPABILITY_UNAVAILABLE naming the port before any read.
 // A local file that is not a plain readable file is INVALID_INPUT naming `file`, and nothing else is read. A deployed page that cannot be
 // read is not a failure: the comparison is made without it and `downloadError` says why (the caller reports it, with the comparison).

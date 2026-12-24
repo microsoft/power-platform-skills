@@ -62,12 +62,13 @@ const SALARY = {
 
 // ------------------------------------------------------------------------------------------------ a secured column the build could not see
 
-test('REAL BUNDLE: a declared secured column whose columns read failed and whose create is answered "already exists" is secured', async () => {
+test('REAL BUNDLE: a declared secured column the columns read did not list and whose create is answered "already exists" is secured', async () => {
   for (const securityRead of [ok({ value: [{ LogicalName: 'new_salary', IsSecured: false }] }), { status: 500, headers: {}, body: {} }]) {
     let put = null;
     const r = realSdk((verb, p, body) => {
       if (verb === 'GET' && /^\/EntityDefinitions\(LogicalName='new_ticket'\)\?\$select=LogicalName,EntitySetName/.test(p)) return TABLE;
-      if (verb === 'GET' && p.endsWith('/Attributes?$select=LogicalName,RequiredLevel')) return { status: 500, headers: {}, body: {} };
+      // A read that lags: the column is not listed yet. (A read of the columns that fails stops the build before any column is sent.)
+      if (verb === 'GET' && p.endsWith('/Attributes?$select=LogicalName,RequiredLevel')) return ok({ value: [{ LogicalName: 'new_name', RequiredLevel: { Value: 'None' } }] });
       if (verb === 'GET' && p.endsWith('/Attributes?$select=LogicalName,IsSecured')) return securityRead;
       if (verb === 'GET' && /\/Attributes\((?:LogicalName='new_salary'|77777777-[0-9-]+)\)/.test(p)) return ok({ ...SALARY, IsSecured: put ? put.IsSecured : false });
       if (verb === 'POST' && /\/Attributes$/.test(p)) return { status: 400, headers: {}, body: { error: { code: '0x80047013', message: 'Attribute new_salary already exists.' } } };

@@ -181,9 +181,8 @@ test('dashboard-declared-unacknowledged-rerun recorded over a create that was ne
   fs.writeFileSync(preload, kit.UNCOMMITTED_CHAIN);
   const name = 'dashboard-declared-unacknowledged-rerun';
   const committed = path.join(kit.ORACLE, 'build', `${name}.jsonl`);
-  const sha = kit.linesOf(path.join(kit.ORACLE, 'build'), name)[0].source.sha;
   const out = path.join(work, 'out');
-  const run = runner(['--operation', 'build', '--only', name, '--source-sha', sha, '--out-dir', out, '--preload', preload], { work });
+  const run = runner(['--operation', 'build', '--only', name, '--out-dir', out, '--preload', preload], { work });
   // The recorder accepts it (nothing it checks is broken: the run halts either way), so what fails is the comparison with the
   // committed recording — the probe's answer is the first line that differs.
   assert.equal(run.status, 0, run.out);
@@ -198,18 +197,18 @@ test('dashboard-declared-unacknowledged-rerun recorded over a create that was ne
 
 // A column change set answered with the platform's own multipart success bytes but without the envelope's Content-Type (the header
 // removed from the response, nothing else). Since SDK commit 4e3a1001250e the SDK cannot read a boundary it was not told and reports the
-// write as unknown (SCHEMA_WRITE_UNKNOWN); the bundle before it took that same answer as a success. So the build must do exactly what
-// it did then: up to three reads of the table's columns a second apart, adopt each column a read shows, and create one by one only
-// the columns still not shown — never a column a read showed. Each row's state is made by the preload below: a column renamed in the
-// change set's body (same length, so its Content-Length still holds) is one the fake service never got; a column hidden from, or a
-// status put on, the n-th read of the table's columns is a read that lags or fails. The counts are those of the released bundle
-// (physical requests and writes, the change set once; an individual create of a new column answers 204, of an existing one 400),
-// judged on the physical sends and on what the run wrote to its workspace, not only on its exit code.
+// write as unknown (SCHEMA_WRITE_UNKNOWN); the bundle before it took that same answer as a success. An answer that cannot be read is
+// not proof of what the change set did, and a missing column in a read-back is not proof that its create did not run. So each column
+// is read by its key, right away and at most twice more a second apart: found as declared, every one, the run goes on as a success
+// does and prints what it prints; otherwise the build stops, and no column of the change set is sent on its own. Each row's state is
+// made by the preload below: a column renamed in the change set's body (same length, so its Content-Length still holds) is one the
+// fake service never got; a column hidden from (404), or a status put on, its own n-th read is a read that lags or fails. Judged on
+// the physical sends and on what the run wrote to its workspace, not only on its exit code.
 const unknownBatchPreload = (state) => `'use strict';
 const https = require('node:https');
 const { unapplied = [], reads = [] } = ${JSON.stringify(state)};
 const request = https.request;
-let read = 0;
+const read = {};
 https.request = function productRequest(target, options, ...rest) {
   const req = request.call(this, target, options, ...rest);
   const url = String(target);
@@ -236,9 +235,12 @@ https.request = function productRequest(target, options, ...rest) {
     };
     return req;
   }
-  if (!/\\/Attributes\\?\\$select=MetadataId,LogicalName$/.test(url) || !reads.length) return req;
-  const plan = reads[Math.min(read, reads.length - 1)];
-  read += 1;
+  const keyed = /\\/Attributes\\(LogicalName='([^']+)'\\)\\?\\$select=MetadataId,LogicalName,SchemaName,AttributeTypeName(?:,SourceType)?$/.exec(url);
+  if (!keyed || !reads.length) return req;
+  const column = keyed[1];
+  read[column] = (read[column] || 0) + 1;
+  const step = reads[Math.min(read[column] - 1, reads.length - 1)];
+  const plan = step.status ? step : (step.hide && step.hide.includes(column) ? { status: 404 } : {});
   const emit = req.emit;
   req.emit = function (event, res, ...more) {
     if (event === 'response' && res) {
@@ -249,8 +251,7 @@ https.request = function productRequest(target, options, ...rest) {
         if (what === 'data') { pieces.push(Buffer.from(args[0])); return true; }
         if (what === 'end') {
           let body = Buffer.concat(pieces).toString('utf8');
-          if (plan.status) body = JSON.stringify({ error: { code: '0x80040220', message: 'the read of the columns failed (HTTP ' + plan.status + ')' } });
-          else if (plan.hide) { const list = JSON.parse(body); list.value = list.value.filter((a) => !plan.hide.includes(a.LogicalName)); body = JSON.stringify(list); }
+          if (plan.status) body = JSON.stringify({ error: { code: '0x80040220', message: 'the read of the column failed (HTTP ' + plan.status + ')' } });
           resEmit.call(this, 'data', Buffer.from(body, 'utf8'));
         }
         return resEmit.call(this, what, ...args);
@@ -263,49 +264,67 @@ https.request = function productRequest(target, options, ...rest) {
 `;
 const BUDGET = 'contoso_budget';
 const DUE = 'contoso_due';
+// A set read back short stops, and none of its columns is counted as created: `ok` counts the steps before it.
 const UNKNOWN_BATCH_ROWS = [
-  { what: 'both applied, the first read shows both', state: {}, requests: 19, writes: 5, reads: 1, posted: [], ok: 5, skip: 0 },
-  { what: 'neither applied', state: { unapplied: [BUDGET, DUE] }, requests: 23, writes: 7, reads: 3, posted: [BUDGET, DUE], ok: 5, skip: 0 },
-  { what: 'only budget applied', state: { unapplied: [DUE] }, requests: 22, writes: 6, reads: 3, posted: [DUE], ok: 5, skip: 0 },
-  { what: 'both applied, only budget on the first read', state: { reads: [{ hide: [DUE] }, {}] }, requests: 20, writes: 5, reads: 2, posted: [], ok: 5, skip: 0 },
-  { what: 'both applied, only budget on every read', state: { reads: [{ hide: [DUE] }] }, requests: 22, writes: 6, reads: 3, posted: [DUE], ok: 4, skip: 1 },
-  { what: 'both applied, the first read 404, then both', state: { reads: [{ status: 404 }, {}] }, requests: 20, writes: 5, reads: 2, posted: [], ok: 5, skip: 0 },
-  { what: 'both applied, the first read 403, then both', state: { reads: [{ status: 403 }, {}] }, requests: 20, writes: 5, reads: 2, posted: [], ok: 5, skip: 0 },
-  { what: 'both applied, every read 403', state: { reads: [{ status: 403 }] }, requests: 23, writes: 7, reads: 3, posted: [BUDGET, DUE], ok: 3, skip: 2 },
+  { what: 'both applied, the first read shows both', state: {}, requests: 22, writes: 5, reads: 2, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
+  { what: 'neither applied', state: { unapplied: [BUDGET, DUE] }, requests: 21, writes: 4, reads: 6, casts: 0, halts: true, ok: 2, skip: 0, error: 1 },
+  { what: 'only budget applied', state: { unapplied: [DUE] }, requests: 20, writes: 4, reads: 4, casts: 1, halts: true, ok: 2, skip: 0, error: 1 },
+  { what: 'both applied, due not found on its first read', state: { reads: [{ hide: [DUE] }, {}] }, requests: 23, writes: 5, reads: 3, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
+  { what: 'both applied, due not found on any read', state: { reads: [{ hide: [DUE] }] }, requests: 20, writes: 4, reads: 4, casts: 1, halts: true, ok: 2, skip: 0, error: 1 },
+  { what: 'both applied, the first read of each 404, then found', state: { reads: [{ status: 404 }, {}] }, requests: 24, writes: 5, reads: 4, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
+  { what: 'both applied, the first read 403', state: { reads: [{ status: 403 }, {}] }, requests: 16, writes: 4, reads: 1, casts: 0, halts: true, ok: 2, skip: 0, error: 1 },
 ];
+const DATA_SCENARIOS = path.join(__dirname, 'fixtures', 'route-oracle', 'data', 'scenarios.js');
 for (const row of UNKNOWN_BATCH_ROWS) {
-  test(`data/stage-cold, a column change set whose success answer lost its Content-Type — ${row.what}: confirmed as the released bundle confirmed a success`, { skip }, (t) => {
+  test(`data/stage-cold, a column change set whose success answer lost its Content-Type — ${row.what}: each column read by its key, ${row.halts ? 'the build stops and sends no column on its own' : 'confirmed as a success'}`, { skip }, (t) => {
     const work = tempDir(t, 'fault-batch-type');
     const preload = path.join(work, 'fault.js');
     fs.writeFileSync(preload, unknownBatchPreload(row.state));
     const name = 'stage-cold';
-    const sha = kit.linesOf(path.join(kit.ORACLE, 'data'), name)[0].source.sha;
     const out = path.join(work, 'out');
-    const run = runner(['--operation', 'data', '--only', name, '--source-sha', sha, '--out-dir', out, '--preload', preload], { work });
+    // A run that stops is recorded against the facts of the stop (no sample rows sent), through a wrapper as for the id collision below.
+    let runnerPath;
+    if (row.halts) {
+      runnerPath = path.join(work, 'stops.js');
+      fs.writeFileSync(runnerPath, [
+        "'use strict';",
+        `const scenario = require(${JSON.stringify(DATA_SCENARIOS)}).scenarios[${JSON.stringify(name)}];`,
+        `scenario.facts = [{ kind: 'end', status: 1 }, { kind: 'sends', op: scenario.facts.find((f) => f.kind === 'sends').op, count: 0 }];`,
+        `process.argv[1] = ${JSON.stringify(path.join(__dirname, 'record-route-oracle.js'))};`,
+        "require('node:module').runMain();",
+      ].join('\n'));
+    }
+    const run = runner(['--operation', 'data', '--only', name, '--out-dir', out, '--preload', preload], { work, runnerPath });
     assert.equal(run.status, 0, run.out);
     const lines = kit.linesOf(path.join(out, 'data'), name);
-    assert.deepEqual(lines.filter((l) => l.ev === 'end').map((l) => l.status), [0], 'the run ends 0');
+    assert.deepEqual(lines.filter((l) => l.ev === 'end').map((l) => l.status), [row.halts ? 1 : 0], `the run ends ${row.halts ? 1 : 0}`);
     const sends = lines.filter((l) => l.ev === 'send');
     const ops = sends.map((l) => l.op);
     const batch = ops.findIndex((op) => /^POST \S*\/\$batch$/.test(op));
     assert.ok(batch > 0, 'the columns went out in one change set');
-    const isRead = (op) => /^GET \S*\/EntityDefinitions\([^)]+\)\/Attributes\?\$select=MetadataId,LogicalName$/.test(op);
-    assert.ok(ops.slice(batch + 1, batch + 1 + row.reads).every(isRead), 'the change set is followed by the reads of the table\'s columns, nothing between');
-    assert.equal(ops.filter(isRead).length, row.reads, 'as many reads as the released confirmation makes');
-    const posted = sends.filter((l) => /^POST \S*\/Attributes$/.test(l.op)).map((l) => JSON.parse(l.body.text).SchemaName);
-    assert.deepEqual(posted, row.posted, 'only the columns no read showed are created one by one');
+    assert.equal(ops.filter((op) => /^POST \S*\/\$batch$/.test(op)).length, 1, 'once');
+    const isRead = (op) => /^GET \S*\/EntityDefinitions\([^)]+\)\/Attributes\(LogicalName='[^']+'\)\?\$select=MetadataId,LogicalName,SchemaName,AttributeTypeName,SourceType$/.test(op);
+    // A whole number or date column's kind is stated by its typed cast, read right after the column's keyed read.
+    const isCast = (op) => /^GET \S*\/EntityDefinitions\([^)]+\)\/Attributes\(LogicalName='[^']+'\)\/Microsoft\.Dynamics\.CRM\.(Integer|DateTime)AttributeMetadata\?\$select=MetadataId(,\w+)+$/.test(op);
+    assert.ok(ops.slice(batch + 1, batch + 1 + row.reads + row.casts).every((op) => isRead(op) || isCast(op)), 'the change set is followed by the keyed reads of its columns, nothing between');
+    assert.equal(ops.filter(isRead).length, row.reads, 'keyed reads');
+    assert.equal(ops.filter(isCast).length, row.casts, 'cast reads');
+    assert.ok(!ops.some((op) => /^GET \S*\/Attributes\?\$select=MetadataId,LogicalName$/.test(op)), 'the column list is not read');
+    assert.deepEqual(sends.filter((l) => /^POST \S*\/Attributes$/.test(l.op)).map((l) => JSON.parse(l.body.text).SchemaName), [], 'no column is created on its own');
     assert.equal(ops.length, row.requests, 'physical requests');
     assert.equal(ops.filter((op) => !/^GET /.test(op)).length, row.writes, 'physical writes');
-    if (!row.posted.length) {
+    const printed = (l) => (l.ev === 'stdout' || l.ev === 'stderr' ? [`${l.ev} ${l.text}`] : []);
+    if (!row.halts) {
       // Confirmed in full, the run says what the run whose answer was read says, on stdout and stderr: no warning a success does not give.
-      const printed = (l) => (l.ev === 'stdout' || l.ev === 'stderr' ? [`${l.ev} ${l.text}`] : []);
       assert.deepEqual(lines.flatMap(printed), kit.linesOf(path.join(kit.ORACLE, 'data'), name).flatMap(printed), 'printed as the committed run printed');
+    } else {
+      assert.match(lines.flatMap(printed).join(''), /stops here and does not create those columns again in this run|does not send the create again in this run/, 'and the stop says it does not create them again');
     }
     const file = (suffix) => lines.find((l) => l.ev === 'file' && l.path.endsWith(suffix)).text;
     const runEnd = file('/.maker-workspace/build-log.jsonl').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((e) => e.event === 'run-end');
     const status = JSON.parse(file('/.maker-workspace/build-status.json'));
     for (const [where, counts] of [['build-log.jsonl', runEnd], ['build-status.json', status]]) {
-      assert.deepEqual({ ok: counts.ok, skip: counts.skip, error: counts.error }, { ok: row.ok, skip: row.skip, error: 0 }, `${where}: created / skipped as released`);
+      assert.deepEqual({ ok: counts.ok, skip: counts.skip, error: counts.error }, { ok: row.ok, skip: row.skip, error: row.error }, `${where}: created / skipped / failed`);
     }
   });
 }
@@ -330,9 +349,8 @@ for (const name of ['interrupted-rerun-unsent', 'interrupted-rerun-applied']) {
       `process.argv[1] = ${JSON.stringify(path.join(__dirname, 'record-route-oracle.js'))};`,
       "require('node:module').runMain();",
     ].join('\n'));
-    const sha = kit.linesOf(path.join(kit.ORACLE, 'build'), name)[0].source.sha;
     const out = path.join(work, 'out');
-    const run = runner(['--operation', 'build', '--only', name, '--source-sha', sha, '--out-dir', out], { work, runnerPath: wrapper });
+    const run = runner(['--operation', 'build', '--only', name, '--out-dir', out], { work, runnerPath: wrapper });
     assert.equal(run.status, 0, run.out);
     const lines = kit.linesOf(path.join(out, 'build'), name);
     assert.equal(lines.find((l) => l.ev === 'end').status, 1);
