@@ -42,19 +42,25 @@ function fixture(t) {
 }
 
 function runHook(mode, payload, context, extraEnv = {}) {
+  const env = {
+    ...process.env,
+    POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir,
+    POWER_PLATFORM_SKILLS_IKEY_JSON: context.ikeyPath,
+    // Positive tests keep the local mirror but can never contact OneCollector.
+    POWER_PLATFORM_SKILLS_TELEMETRY_MOBILE_APP_OPTOUT: '1',
+  };
+  if (Object.prototype.hasOwnProperty.call(extraEnv, 'PATH')) {
+    for (const key of Object.keys(env)) {
+      if (key.toUpperCase() === 'PATH') delete env[key];
+    }
+  }
+  Object.assign(env, extraEnv);
   return spawnSync(process.execPath, [path.join(HOOKS, 'run-telemetry.js'), mode], {
     cwd: context.projectRoot,
     input: JSON.stringify(payload),
     encoding: 'utf8',
     timeout: 10_000,
-    env: {
-      ...process.env,
-      POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir,
-      POWER_PLATFORM_SKILLS_IKEY_JSON: context.ikeyPath,
-      // Positive tests keep the local mirror but can never contact OneCollector.
-      POWER_PLATFORM_SKILLS_TELEMETRY_MOBILE_APP_OPTOUT: '1',
-      ...extraEnv,
-    },
+    env,
   });
 }
 
@@ -511,6 +517,7 @@ test('prompt hook builds the Power Apps normal-event envelope without real netwo
     session_id: 'session-1',
     prompt: '/mobile-app:deploy',
   }, context, {
+    PATH: '',
     POWER_PLATFORM_SKILLS_FAKE_HTTPS: probePath,
     // The fake probe is the only positive transmission test. It clears the CI
     // backstop in this child while the dispatcher remains unable to reach a URL.
@@ -572,6 +579,184 @@ test('prompt hook builds the Power Apps normal-event envelope without real netwo
   ]) {
     assert.equal(Object.prototype.hasOwnProperty.call(dimensions, forbidden), false);
   }
+});
+
+test('prompt hook includes project environment and tenant GUIDs without PII or display names', (t) => {
+  const context = fixture(t);
+  const environmentId = '11111111-1111-4111-8111-111111111111';
+  const tenantId = '22222222-2222-4222-8222-222222222222';
+  fs.writeFileSync(
+    path.join(context.projectRoot, 'power.config.json'),
+    JSON.stringify({ environmentId }),
+  );
+  fs.writeFileSync(
+    path.join(context.projectRoot, '.resolved-environment.json'),
+    JSON.stringify({
+      environmentId,
+      tenantId,
+      environmentUrl: 'https://private-customer.crm.dynamics.com',
+      displayName: 'PRIVATE CUSTOMER DISPLAY NAME',
+    }),
+  );
+  const probePath = path.join(context.root, 'probe-project.json');
+  const result = runHook('prompt', {
+    cwd: context.projectRoot,
+    session_id: 'session-1',
+    prompt: '/mobile-app:deploy',
+  }, context, {
+    PATH: '',
+    POWER_PLATFORM_SKILLS_FAKE_HTTPS: probePath,
+    POWER_PLATFORM_SKILLS_TELEMETRY_MOBILE_APP_OPTOUT: '',
+  });
+
+  assert.equal(result.status, 0);
+  const probe = waitForJson(probePath);
+  assert.ok(probe);
+  const envelope = JSON.parse(probe.body);
+  assert.equal(envelope.data.tenantId, tenantId);
+  assert.equal(envelope.data.environmentId, environmentId);
+  const dimensions = JSON.parse(envelope.data.customDimensions);
+  assert.equal(dimensions.tenantId, tenantId);
+  assert.equal(dimensions.eventInfo.environmentId, environmentId);
+  assert.equal(dimensions.eventInfo.aadObjectId, undefined);
+  assert.doesNotMatch(probe.body, /PRIVATE|private-customer\.crm/);
+});
+
+function writeFakePacExecutable(fakeBin, pacOutput) {
+  fs.mkdirSync(fakeBin, { recursive: true });
+  if (process.platform === 'win32') {
+    const csc = [
+      'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe',
+      'C:\\Windows\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe',
+    ].find((candidate) => fs.existsSync(candidate));
+    if (!csc) return false;
+    const lines = pacOutput
+      .split('\n')
+      .map((line) => `    Console.WriteLine(${JSON.stringify(line)});`)
+      .join('\r\n');
+    const source = `using System;\r\nclass PacStub {\r\n  static int Main() {\r\n${lines}\r\n    return 0;\r\n  }\r\n}\r\n`;
+    const csPath = path.join(fakeBin, 'pac.cs');
+    const exePath = path.join(fakeBin, 'pac.exe');
+    fs.writeFileSync(csPath, source);
+    const compiled = spawnSync(csc, ['/nologo', '/t:exe', `/out:${exePath}`, csPath], {
+      encoding: 'utf8',
+    });
+    assert.equal(compiled.status, 0, compiled.stderr || compiled.stdout);
+    return true;
+  }
+  const pacPath = path.join(fakeBin, 'pac');
+  fs.writeFileSync(pacPath, `#!/bin/sh\ncat <<'EOF'\n${pacOutput}\nEOF\n`, { mode: 0o755 });
+  return true;
+}
+
+test('dispatcher falls back to PAC tenant and org GUIDs while dropping Entra user objectId', (t) => {
+  const context = fixture(t);
+  fs.writeFileSync(path.join(context.projectRoot, 'app.json'), JSON.stringify({
+    expo: { extra: { telemetry: { cluster: 'eu' } } },
+  }));
+  const pacTenant = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const pacOrg = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const userObjectId = '33333333-3333-4333-8333-333333333333';
+  const fakeBin = path.join(context.root, 'fake-bin');
+  const pacOutput = [
+    `Tenant Id:          ${pacTenant}`,
+    `Organization Id:    ${pacOrg}`,
+    `Entra ID Object Id: ${userObjectId}`,
+    'User:               private.user@contoso.com',
+    'Cloud:              Public',
+  ].join('\n');
+  if (!writeFakePacExecutable(fakeBin, pacOutput)) {
+    t.skip('csc.exe unavailable to build native pac.exe test stub on Windows');
+    return;
+  }
+  const probePath = path.join(context.root, 'probe-pac.json');
+  const result = runHook('prompt', {
+    cwd: context.projectRoot,
+    session_id: 'session-1',
+    prompt: '/mobile-app:create-mobile-app',
+  }, context, {
+    PATH: `${fakeBin}${path.delimiter}${process.env.PATH || ''}`,
+    POWER_PLATFORM_SKILLS_IKEY_JSON: path.join(PLUGIN_ROOT, 'scripts/lib/telemetry/ikey.json'),
+    POWER_PLATFORM_SKILLS_FAKE_HTTPS: probePath,
+    POWER_PLATFORM_SKILLS_TELEMETRY_MOBILE_APP_OPTOUT: '',
+  });
+
+  assert.equal(result.status, 0);
+  const probe = waitForJson(probePath);
+  assert.ok(probe);
+  const envelope = JSON.parse(probe.body);
+  assert.equal(envelope.data.tenantId, pacTenant);
+  const dimensions = JSON.parse(envelope.data.customDimensions);
+  assert.equal(dimensions.tenantId, pacTenant);
+  assert.equal(dimensions.orgId, pacOrg);
+  assert.equal(dimensions.eventInfo.aadObjectId, undefined);
+  assert.equal(envelope.data.cloud, undefined);
+  assert.equal(dimensions.cloud, undefined);
+  assert.doesNotMatch(probe.body, /33333333|private\.user@contoso\.com/);
+  const cache = fs.readFileSync(path.join(context.configDir, 'telemetry/mobile-app/pac-auth-cache.json'), 'utf8');
+  assert.doesNotMatch(cache, /33333333|private\.user@contoso\.com/);
+  assert.equal(JSON.parse(cache).cloud.toLowerCase(), 'public');
+});
+
+test('a saved public cluster excludes sovereign PAC IDs on fresh lookup, cache hit and replay', (t) => {
+  const context = fixture(t);
+  const tenantId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const orgId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const fakeBin = path.join(context.root, 'fake-bin');
+  if (!writeFakePacExecutable(fakeBin, `Cloud: UsGov\nTenant Id: ${tenantId}\nOrganization Id: ${orgId}`)) {
+    t.skip('csc.exe unavailable to build native pac.exe test stub on Windows');
+    return;
+  }
+  const ikeyPath = path.join(PLUGIN_ROOT, 'scripts/lib/telemetry/ikey.json');
+  const { regions } = JSON.parse(fs.readFileSync(ikeyPath, 'utf8'));
+  const send = (cluster, sessionId, pacAvailable, replay = false) => {
+    fs.writeFileSync(path.join(context.projectRoot, 'app.json'), JSON.stringify({
+      expo: { extra: { telemetry: { cluster } } },
+    }));
+    const probePath = path.join(context.root, `${sessionId}.json`);
+    const record = {
+      time: '2026-09-07T01:00:00.000Z',
+      data: { pluginName: 'mobile-app', skillName: 'deploy', eventName: 'skill_started', sessionId },
+    };
+    const result = spawnSync(process.execPath, [path.join(PLUGIN_ROOT, 'scripts/lib/mobile-telemetry-dispatcher.js')], {
+      input: JSON.stringify(replay ? { data: { pluginName: 'mobile-app' }, replay: [record] } : record),
+      encoding: 'utf8',
+      timeout: 10000,
+      env: {
+        ...process.env,
+        PATH: pacAvailable ? `${fakeBin}${path.delimiter}${process.env.PATH || ''}` : '',
+        POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir,
+        POWER_PLATFORM_SKILLS_PROJECT_ROOT: context.projectRoot,
+        POWER_PLATFORM_SKILLS_IKEY_JSON: ikeyPath,
+        POWER_PLATFORM_SKILLS_FAKE_HTTPS: probePath,
+        POWER_PLATFORM_SKILLS_TELEMETRY_MOBILE_APP_OPTOUT: '',
+      },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const probe = JSON.parse(fs.readFileSync(probePath, 'utf8'));
+    assert.equal(probe.url, regions[cluster].collector_url);
+    const { data } = JSON.parse(probe.body);
+    assert.equal(data.event_Name, 'skill_started');
+    const dimensions = JSON.parse(data.customDimensions);
+    assert.equal(data.tenantId, dimensions.tenantId);
+    if (!replay) {
+      const local = JSON.parse(fs.readFileSync(logPath(context, sessionId), 'utf8')).data;
+      assert.equal(local.tenantId, dimensions.tenantId);
+      assert.equal(local.orgId, dimensions.orgId);
+    }
+    return [dimensions.tenantId, dimensions.orgId];
+  };
+  assert.deepEqual(send('us', 'fresh-public', true), [undefined, undefined]);
+  assert.deepEqual(send('gov', 'matching', true), [tenantId, orgId]);
+  assert.deepEqual(send('gov', 'matching-cache', false), [tenantId, orgId]);
+  assert.deepEqual(send('us', 'cached-public', false), [undefined, undefined]);
+  assert.deepEqual(send('eu', 'replay-public', false, true), [undefined, undefined]);
+
+  // Older cache entries have no cloud and cannot authorize attribution.
+  fs.writeFileSync(path.join(context.configDir, 'telemetry/mobile-app/pac-auth-cache.json'), JSON.stringify({
+    tenantId, orgId, expiresAt: Date.now() + 60_000,
+  }));
+  assert.deepEqual(send('us', 'legacy-cache', false), [undefined, undefined]);
 });
 
 test('environment opt-out keeps the local mirror and suppresses transmission', (t) => {

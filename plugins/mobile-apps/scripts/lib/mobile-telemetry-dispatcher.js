@@ -11,7 +11,7 @@ const { FIELD_TYPES, pick } = require('./telemetry/lib/events');
 const { appendLocal, pluginLogDir } = require('./telemetry/lib/local-log');
 const { findAppInstanceId, readTelemetryCluster } = require('./app-identity');
 const { lifecycle } = require('./mobile-lifecycle');
-const { readProjectTelemetryContext } = require('./mobile-telemetry-context');
+const { readTelemetryOrganizationContext } = require('./mobile-telemetry-context');
 const { resolveClusterEnvironment } = require('./telemetry/region/region-resolver');
 const { loadResolver } = require('./telemetry/lib/resolver-loader');
 const {
@@ -32,6 +32,7 @@ const RESERVED_META_FIELDS = new Set(['eventName', 'eventType', 'severity']);
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SOURCES = new Set(['prompt', 'pretool', 'checkpoint']);
 const ID_FIELDS = ['appInstanceId', 'runId', 'spanId', 'parentSpanId'];
+const ORGANIZATION_ID_FIELDS = ['orgId', 'tenantId', 'environmentId'];
 const AGENT_NAMES = new Set([
   'GitHub Copilot',
   'Copilot CLI',
@@ -98,6 +99,12 @@ async function flushPriorEvents(projectRoot, environment, env = process.env) {
   });
 }
 
+function readEnvPath(env) {
+  if (Object.prototype.hasOwnProperty.call(env, 'PATH')) return env.PATH || '';
+  const key = Object.keys(env).find((name) => name.toUpperCase() === 'PATH');
+  return key ? env[key] || '' : '';
+}
+
 function fireAndForget(event, opts = {}) {
   const env = opts.env || process.env;
   const pluginName = event && event.data && event.data.pluginName;
@@ -115,7 +122,7 @@ function fireAndForget(event, opts = {}) {
       env: {
         // Telemetry children receive only operational values. In particular,
         // credentials from the invoking agent process are never inherited.
-        PATH: env.PATH || '',
+        PATH: readEnvPath(env),
         SystemRoot: env.SystemRoot || '',
         HOME: env.HOME || '',
         USERPROFILE: env.USERPROFILE || '',
@@ -144,6 +151,13 @@ function readIkeyConfig(env) {
   } catch {
     return { cfg: null, configPath };
   }
+}
+
+function readRejectedOrganizationFields(record) {
+  if (!Array.isArray(record?.rejectedOrganizationFields)) return new Set();
+  return new Set(
+    record.rejectedOrganizationFields.filter((name) => ORGANIZATION_ID_FIELDS.includes(name)),
+  );
 }
 
 function sanitizeData(data, options = {}) {
@@ -243,26 +257,65 @@ function sanitizeData(data, options = {}) {
       eventInfo.timingStatus = source.timingStatus;
     }
     if (source.timingStatus !== 'measured') delete filtered.durationMs;
+  }
 
-    // GUID shape alone cannot prove organization attribution. Recheck the local
-    // span/ancestor verification before logging and again when replaying to wire.
-    const verified = options.projectRoot && options.configDir
-      ? readProjectTelemetryContext(options.projectRoot, {
+  // Never trust arbitrary or forged organization IDs from stdin. Resolve trusted
+  // organizational GUIDs (tenantId, environmentId, orgId) from the verified span,
+  // resolved project environment, or signed-in PAC auth (never user object IDs).
+  const organizationContext = options.organizationContext ||
+    ((options.projectRoot || options.includePacAuth)
+      ? readTelemetryOrganizationContext(options.projectRoot || '', {
         configDir: options.configDir,
         lifecycle,
         runId: eventInfo.runId,
         spanId: eventInfo.spanId,
+        includePacAuth: Boolean(options.includePacAuth),
+        cluster: options.cluster,
+        readPacAuth: options.readPacAuth,
       })
-      : {};
-    for (const name of ['orgId', 'tenantId']) {
-      if (typeof data[name] === 'string' && verified[name] &&
-          data[name].toLowerCase() === verified[name].toLowerCase()) {
-        filtered[name] = verified[name].toLowerCase();
-      }
+      : {});
+  const previouslyRejected = options.rejectedOrganizationFields instanceof Set
+    ? options.rejectedOrganizationFields
+    : new Set(Array.isArray(options.rejectedOrganizationFields) ? options.rejectedOrganizationFields : []);
+  const rejectedOut = options.rejectedFieldsOut instanceof Set ? options.rejectedFieldsOut : null;
+  for (const name of ['orgId', 'tenantId']) {
+    const trusted = organizationContext[name];
+    const supplied = data[name] !== undefined;
+    if (
+      trusted &&
+      typeof data[name] === 'string' &&
+      data[name].toLowerCase() === trusted.toLowerCase()
+    ) {
+      filtered[name] = trusted.toLowerCase();
+    } else if (supplied) {
+      if (rejectedOut) rejectedOut.add(name);
+    } else if (
+      trusted &&
+      options.enrichOrganizationContext &&
+      !previouslyRejected.has(name)
+    ) {
+      filtered[name] = trusted.toLowerCase();
     }
-    if (typeof source.environmentId === 'string' && verified.environmentId &&
-        source.environmentId.toLowerCase() === verified.environmentId.toLowerCase()) {
-      eventInfo.environmentId = verified.environmentId.toLowerCase();
+  }
+  {
+    const trustedEnv = organizationContext.environmentId
+      ? organizationContext.environmentId.toLowerCase()
+      : '';
+    const supplied = source.environmentId !== undefined;
+    if (
+      trustedEnv &&
+      typeof source.environmentId === 'string' &&
+      source.environmentId.toLowerCase() === trustedEnv
+    ) {
+      eventInfo.environmentId = trustedEnv;
+    } else if (supplied) {
+      if (rejectedOut) rejectedOut.add('environmentId');
+    } else if (
+      trustedEnv &&
+      options.enrichOrganizationContext &&
+      !previouslyRejected.has('environmentId')
+    ) {
+      eventInfo.environmentId = trustedEnv;
     }
   }
 
@@ -346,23 +399,37 @@ async function dispatch(raw, env) {
   const replaying = Array.isArray(event.replay);
   if (replaying && event.data?.pluginName !== 'mobile-app') return;
   const configDir = env.POWER_PLATFORM_SKILLS_CONFIG_DIR || DEFAULT_LOCAL_DIR;
+  const optedOut = isTransmissionOptedOut(configDir, replaying ? 'mobile-app' : event.data?.pluginName, env);
   const context = {
     configDir,
     projectRoot: env.POWER_PLATFORM_SKILLS_PROJECT_ROOT || '',
+    // Skip PAC CLI shellouts when opted out of transmission so local-only runs
+    // and CI stay fast while still reading local project/span metadata.
+    includePacAuth: !optedOut,
+    enrichOrganizationContext: true,
   };
-  const data = replaying ? { pluginName: 'mobile-app' } : sanitizeData(event.data, context);
+  const rejectedFields = new Set();
+  const data = replaying
+    ? { pluginName: 'mobile-app' }
+    : sanitizeData(event.data, { ...context, rejectedFieldsOut: rejectedFields });
   if (!data.pluginName) return;
   const time = typeof event.time === 'string' && Number.isFinite(Date.parse(event.time))
     ? new Date(event.time).toISOString()
     : new Date().toISOString();
+  const localRecord = { time, name: cfg.event_stream_name, data };
+  if (rejectedFields.size) {
+    localRecord.rejectedOrganizationFields = [...rejectedFields];
+  }
   if (!replaying) {
-    appendLocal({ time, name: cfg.event_stream_name, data }, { configDir });
+    appendLocal(localRecord, { configDir });
   }
   if (isTransmissionOptedOut(configDir, data.pluginName, env)) return;
 
-  let records = Array.isArray(event.replay) ? event.replay : [{ data, time }];
+  let records = Array.isArray(event.replay) ? event.replay : [localRecord];
+  let isReplayBatch = replaying;
   let iKey = '';
   let collectorUrl = '';
+  let destinationCluster = '';
   const resolver = loadResolver(path.dirname(configPath));
   if (resolver && typeof resolver.resolve === 'function') {
     try {
@@ -371,7 +438,10 @@ async function dispatch(raw, env) {
         const batch = await prepareTelemetryBatch(env.POWER_PLATFORM_SKILLS_PROJECT_ROOT || '', env);
         cluster = batch.cluster;
         if (!cluster) return;
-        if (!Array.isArray(event.replay) && batch.replay.length) records = batch.replay;
+        if (!Array.isArray(event.replay) && batch.replay.length) {
+          records = batch.replay;
+          isReplayBatch = true;
+        }
       }
       const resolved = await resolver.resolve({
         event,
@@ -382,6 +452,7 @@ async function dispatch(raw, env) {
       });
       iKey = resolved && resolved.iKey || '';
       collectorUrl = resolved && resolved.collectorUrl || '';
+      destinationCluster = resolved?.region || '';
     } catch {
       // A resolver failure leaves the event in the local mirror.
     }
@@ -391,8 +462,20 @@ async function dispatch(raw, env) {
   }
   if (!iKey || iKey === PLACEHOLDER_IKEY || !collectorUrl) return;
 
+  const wireContext = {
+    ...context,
+    // Check PAC against the selected destination, not a later read of app.json.
+    cluster: destinationCluster,
+    // Replayed records may predate environment resolution, so backfill missing
+    // org GUIDs once on replay; preserve rejected-field provenance so a forged
+    // ID stripped in pass 1 is never resurrected during automatic or explicit replay.
+    enrichOrganizationContext: isReplayBatch,
+  };
   records = records.flatMap((record) => {
-    const filtered = sanitizeData(record.data, context);
+    const filtered = sanitizeData(record.data, {
+      ...wireContext,
+      rejectedOrganizationFields: readRejectedOrganizationFields(record),
+    });
     return filtered.pluginName &&
       typeof record.time === 'string' &&
       Number.isFinite(Date.parse(record.time))
