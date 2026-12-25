@@ -1,9 +1,10 @@
 ---
 name: deploy
 description: Builds and deploys a Power Apps code app to Power Platform. Use when deploying changes, redeploying an existing app, or pushing updates.
-user-invocable: true
 allowed-tools: Read, Edit, Write, Grep, Glob, Bash
-model: sonnet
+metadata:
+  user-invocable: "true"
+  model: "sonnet"
 ---
 
 **📋 Shared Instructions: [shared-instructions.md](../../shared/shared-instructions.md)** - Cross-cutting concerns.

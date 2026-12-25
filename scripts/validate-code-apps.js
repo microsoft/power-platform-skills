@@ -13,6 +13,7 @@ const SKILLS = [
   'add-sharepoint', 'add-teams', 'add-workiq', 'create-code-app',
   'deploy', 'list-connections', 'report-issue',
 ];
+const SPEC_FIELDS = new Set(['name', 'description', 'license', 'compatibility', 'metadata', 'allowed-tools']);
 
 function readPackageFile(file) {
   const relative = path.relative(fs.realpathSync(PLUGIN), fs.realpathSync(file));
@@ -20,6 +21,54 @@ function readPackageFile(file) {
     `${file} must remain inside the plugin`);
   assert.ok(fs.lstatSync(file).isFile(), `${file} must be a regular file`);
   return fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+}
+
+function parseYamlString(name, key, raw) {
+  if (raw.startsWith('"')) {
+    assert.match(raw, /^"(?:[^"\\]|\\.)*"$/, `${name} metadata.${key} must be one double-quoted string`);
+    return JSON.parse(raw);
+  }
+  if (raw.startsWith("'")) {
+    assert.match(raw, /^'(?:[^']|'')*'$/, `${name} metadata.${key} must be one single-quoted string`);
+    return raw.slice(1, -1).replaceAll("''", "'");
+  }
+  // Plain YAML scalars such as booleans, null, and numbers are not strings; quote values YAML would coerce.
+  assert.doesNotMatch(raw, /^(?:true|false|null|~|-?\d+(?:\.\d+)?)$/i, `${name} metadata.${key} must be a string`);
+  assert.ok(raw !== '' && !/^[{\[&*!|>'"%@`#]/.test(raw), `${name} metadata.${key} must be a string scalar`);
+  return raw;
+}
+
+// Parse the small YAML subset used by SKILL.md frontmatter: top-level scalars, folded descriptions,
+// and the standard string-to-string metadata mapping. Top-level fields outside the Agent Skills spec
+// are rejected so a portable plugin never ships a skill that strict clients refuse to load.
+function parseSkillFrontmatter(name, frontmatter) {
+  const topLevel = new Map();
+  const metadata = new Map();
+  let current = null;
+  for (const line of frontmatter.split('\n')) {
+    if (line.startsWith(' ')) {
+      if (current === 'metadata') {
+        const entry = /^  ([A-Za-z][A-Za-z0-9-]*): (.+)$/.exec(line);
+        assert.ok(entry, `${name} metadata must be a mapping of string keys to string values`);
+        assert.ok(!metadata.has(entry[1]), `${name} metadata repeats ${entry[1]}`);
+        metadata.set(entry[1], parseYamlString(name, entry[1], entry[2]));
+      } else {
+        assert.ok(current === 'description' && /^[>|][+-]?$/.test(topLevel.get('description') || ''),
+          `${name} has unexpected indented frontmatter content`);
+      }
+      continue;
+    }
+    if (line === '') continue;
+    const field = /^([A-Za-z][A-Za-z0-9-]*):(?: (.*))?$/.exec(line);
+    assert.ok(field, `${name} has malformed frontmatter line '${line}'`);
+    const [, key, value = ''] = field;
+    assert.ok(SPEC_FIELDS.has(key), `${name} contains non-spec frontmatter field '${key}'`);
+    assert.ok(!topLevel.has(key), `${name} repeats frontmatter field '${key}'`);
+    topLevel.set(key, value);
+    current = key;
+    if (key === 'metadata') assert.equal(value, '', `${name} metadata must be a string mapping`);
+  }
+  return { topLevel, metadata };
 }
 
 function validate() {
@@ -40,14 +89,19 @@ function validate() {
     const text = readPackageFile(file);
     const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(text);
     assert.ok(frontmatter, `${name} must have YAML frontmatter`);
-    assert.match(frontmatter[1], new RegExp(`^name: ${name}$`, 'm'), `${name} must match its directory`);
-    assert.match(frontmatter[1], /^description: \S/m, `${name} must have a description`);
-    const tools = /^allowed-tools: (.+)$/m.exec(frontmatter[1]);
+    const { topLevel, metadata } = parseSkillFrontmatter(name, frontmatter[1]);
+    assert.equal(topLevel.get('name'), name, `${name} must match its directory`);
+    assert.ok(topLevel.get('description'), `${name} must have a description`);
+    const tools = topLevel.get('allowed-tools');
     assert.ok(tools, `${name} must retain its tool declaration`);
-    assert.ok(tools[1].split(',').every((tool) => /^[A-Za-z][A-Za-z0-9]*$/.test(tool.trim())),
+    assert.ok(tools.split(',').every((tool) => /^[A-Za-z][A-Za-z0-9]*$/.test(tool.trim())),
       `${name} must use the existing comma-separated tool format`);
-    assert.match(frontmatter[1], /^user-invocable: true$/m, `${name} must remain user-invocable`);
-    assert.match(frontmatter[1], /^model: (sonnet|opus|haiku)$/m, `${name} must retain its model declaration`);
+    assert.equal(metadata.get('user-invocable'), 'true', `${name} must remain user-invocable through metadata`);
+    assert.match(metadata.get('model') || '', /^(sonnet|opus|haiku)$/, `${name} must retain its model declaration through metadata`);
+    if (name === 'report-issue') {
+      assert.equal(metadata.get('argument-hint'), '[optional: brief description of the bug]',
+        `${name} must retain its argument hint through metadata`);
+    }
   }
 
   const agent = 'code-app-architect';
