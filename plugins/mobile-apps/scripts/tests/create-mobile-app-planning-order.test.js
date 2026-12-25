@@ -1,10 +1,13 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 const { createSkillPhaseA, createSkillPhaseB, createSkillWorkflow } = require('./helpers/create-skill');
+const { shellBlocks } = require('./helpers/markdown-shell-blocks');
 
 const pluginRoot = path.resolve(__dirname, '..', '..');
 const createSkill = createSkillWorkflow();
@@ -135,27 +138,29 @@ test('screens are planned, built, and previewed before any architecture or data-
   assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'steps must appear in run order');
   assert.doesNotMatch(createSkill, /### Step 2c|### Step 2d/);
 
-  // Nothing before the preview gate touches Dataverse, connectors, or native wrappers, and SKILL.md
-  // holds nothing else: Phase B is only read once the preview is approved.
+  // Nothing before the preview gate touches Dataverse or Power Platform connectors, and SKILL.md
+  // holds nothing else: Phase B is only read once the preview is approved. Local /add-native
+  // wrappers ARE allowed in Phase A (Step 6.2) so scanning the Step 8 QR code exercises real
+  // device capabilities on the phone right away.
   const phaseA = createSkillPhaseA();
-  for (const outside of ['Invoke skill: /add-', 'create-dataverse-snapshot.js', 'detect-publisher-prefix.js',
-    'mobile-app:architecture-planner']) {
+  for (const outside of ['Invoke skill: /add-dataverse', 'Invoke skill: /add-connector',
+    'Invoke skill: /add-datasource', 'Invoke skill: /add-sharepoint', 'Invoke skill: /add-sample-data',
+    'create-dataverse-snapshot.js', 'detect-publisher-prefix.js', 'mobile-app:architecture-planner']) {
     assert.ok(!phaseA.includes(outside), `Phase A must not reach ${outside}`);
   }
-  // Sign-in is the one exception. Power Apps Mobile Preview shows "Missing auth client ID" instead
-  // of the app until auth.config.json has one, so the registration is chosen at the preview gate:
-  // after the browser preview is live, and before the QR code that opens the app on a phone.
-  const signIn = phaseA.indexOf('#### 8.0 — Sign-in for the phone');
-  assert.ok(phaseA.indexOf('phone --stage live') < signIn, 'the browser preview does not wait for sign-in');
-  assert.ok(signIn < phaseA.indexOf('discover-app-registrations.js'));
-  assert.ok(phaseA.indexOf('auth.config.json` using `Edit`') < phaseA.indexOf('phone --qr-image'));
+  assert.match(phaseA, /Invoke skill: \/add-native/, 'Phase A wires approved /add-native capabilities for live phone QR preview');
+  // Phase A stays completely free of Entra ID sign-in prompts: sample-data previews run in
+  // Power Apps Mobile Preview's no-auth mode (no appId, databaseReferences, or connectionReferences
+  // yet), so Step 8.1 draws the QR code immediately unless Step 3.5 fell back to --localhost.
+  assert.ok(!phaseA.includes('discover-app-registrations.js'), 'Phase A must not block phone QR preview on Entra registration discovery');
+  assert.ok(phaseA.indexOf('phone --stage live') < phaseA.indexOf('phone --qr-image'));
   assert.match(section(phaseA, '#### 8.1 — The preview gate', '**On `Change screens`,**'),
-    /skip it when Step 3\.5 fell back to `--localhost`, or when 8\.0 left `msal\.clientId` empty/);
-  // Step 11 re-checks the chosen registration once connectors are approved, instead of asking again.
-  const recheck = section(createSkill, '### Step 11 — Auth config', '### Step 12 —');
-  assert.match(recheck, /--client-id '<msal\.clientId>' --include-connectors/);
-  assert.match(recheck, /\*\*No client ID\*\* \(the user skipped at Step 8\.0\): read \[`auth-config\.md`\]/);
-  assert.doesNotMatch(recheck, /Telemetry checkpoint/, 'the checkpoint fires once, where sign-in is set up');
+    /skip it only when Step 3\.5 fell back to `--localhost`/);
+  // Step 11 runs auth-config.md once, with full knowledge of the approved connectors.
+  const authStep = section(createSkill, '### Step 11 — Auth config', '### Step 12 —');
+  assert.match(authStep, /configure_native_authentication/);
+  assert.match(authStep, /discover-app-registrations\.js/);
+  assert.match(authStep, /--include-connectors/);
   assert.doesNotMatch(phaseA, /^### Step (?:9|1[0-7])\b/m, 'Phase B steps belong in references/make-it-real.md');
   assert.match(phaseA, /On `Looks good - continue`[\s\S]*\*\*Continue with Phase B:\*\* read \[`references\/make-it-real\.md`\]\(make-it-real\.md\) in full now/);
 
@@ -188,8 +193,8 @@ test('screens are planned, built, and previewed before any architecture or data-
   assert.match(previewGate, /app-docs\.js" --working-dir '<working_dir>' phone --qr-image "\$METRO_QR" --qr-url "<lan-url>"\n/);
   assert.ok(previewGate.indexOf('phone --qr-image') < previewGate.indexOf('**Question header:** `Preview`'),
     'the code is up before the user is asked to judge the app');
-  // Phase A device actions are sample stand-ins on a phone too; the gate must not claim otherwise.
-  assert.match(previewGate, /Device features such as the camera return sample results on both/);
+  // Phase A wires approved /add-native capabilities for real on the phone, with web stand-ins in the browser.
+  assert.match(previewGate, /\/add-native`? capabilities run natively on your phone right away/);
 
   // Only the data layer is rewired once real sources exist, and the gate proves nothing stayed fake.
   const wiring = section(createSkill, '### Step 14 — Connect real data', '### Step 15 —');
@@ -240,6 +245,23 @@ test('the first screen reaches the phone while the rest are still building', () 
   const live = phaseA.indexOf('phone --stage live');
   assert.ok(live > phaseA.indexOf('#### 6.3') && live < phaseA.indexOf('#### 6.4'));
   assert.ok(phaseA.indexOf('#### 6.4') < phaseA.indexOf('### Step 7 —'));
+});
+
+test('the preview waits for a scheduled Home, not a kept Home with no builder', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'preview-home-wait-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const [block] = shellBlocks(section(createSkillPhaseA(), '#### 6.3', '#### 6.4'));
+  const wait = block.slice(block.indexOf('\n') + 1, block.indexOf('node "${PLUGIN_ROOT}/scripts/check-web-preview.js"'))
+    .replaceAll('<entry>', 'home');
+  const home = 'app/(app)/home.tsx';
+  fs.mkdirSync(path.join(dir, '.tmp/built'), { recursive: true });
+  for (const scheduled of [false, true]) {
+    fs.writeFileSync(path.join(dir, '.tmp/scaffold.json'), JSON.stringify({ entry: { file: home }, placeholders: scheduled ? [home] : [] }));
+    if (scheduled) fs.writeFileSync(path.join(dir, '.tmp/built/home.done'), 'DONE\n');
+    const result = spawnSync('bash', ['-c', `sleep() { exit 53; }\n${wait}`], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), scheduled ? 'DONE' : '');
+  }
 });
 
 test('SKILL.md stays small enough to keep Phase A fast', () => {
@@ -408,7 +430,7 @@ test('screen completeness repair belongs to graph planning before approval', () 
   // Create drafts its own graph: the completeness checks run before its gate, in the reference
   // the orchestrator follows, and the renderer enforces the mechanical ones.
   const guide = fs.readFileSync(path.join(pluginRoot, 'skills', 'create-mobile-app', 'references', 'screen-graph.md'), 'utf8');
-  assert.match(guide.slice(guide.indexOf('## Before the gate')), /Every brief feature[\s\S]*list and a detail[\s\S]*`opens` target exists/);
+  assert.match(guide.slice(guide.indexOf('## Before the gate')), /Every brief feature[\s\S]*clear workflow path[\s\S]*`opens` target exists/);
 });
 
 test('missing screen graph context returns to approval instead of retrying specs', () => {

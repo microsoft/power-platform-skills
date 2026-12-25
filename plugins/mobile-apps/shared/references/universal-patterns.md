@@ -5,7 +5,12 @@
 
 Image examples in this reference use `Image` from `expo-image`, so `source` and `contentFit` are intentional Expo APIs rather than Tamagui Image props.
 
-All motion examples follow [installed-version, reduced-motion and interruption rules](mobile-gesture-recipes.md#motion-and-interruption); app policy overrides decorative effects.
+Match [the installed styling version](tamagui-versioned-authoring.md) before
+using these patterns. V2 samples keep their legacy spelling for old apps; v3
+apps use bare tokens/flat conditions or supported Tailwind classes without
+changing the approved design values. All motion examples follow
+[installed-version, reduced-motion and interruption rules](mobile-gesture-recipes.md#motion-and-interruption);
+app policy overrides decorative effects.
 
 ---
 

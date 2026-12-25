@@ -122,6 +122,16 @@ test('only screens first prepares the template for the sample-data preview', () 
   assert.ok(prepare(dataModelFirst).every((line) => !line.includes('--screens-first')));
 });
 
+test('all data-model-first screen skeletons give builders Tailwind layout and text primitives', () => {
+  const section = dataModelFirst.slice(dataModelFirst.indexOf('#### 10.8b'), dataModelFirst.indexOf('#### 10.8c'));
+  const skeletons = [...section.matchAll(/```tsx\n([\s\S]*?)\n```/g)];
+  assert.ok(skeletons.length > 0);
+  for (const [, source] of skeletons) {
+    assert.match(source, /import \{ Text, View \} from '@tamagui\/tailwind'/);
+    assert.doesNotMatch(source, /import \{[^}]*[XY]Stack[^}]*\} from 'tamagui'/);
+  }
+});
+
 test('each build order spawns its own planner', () => {
   assert.match(makeItReal, /Spawn agent: mobile-app:architecture-planner/);
   assert.doesNotMatch(`${screensFirst}\n${makeItReal}`, /native-app-planner/);

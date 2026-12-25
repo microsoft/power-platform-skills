@@ -213,6 +213,7 @@ test('template preparation is delegated to the deterministic script', () => {
   assert.match(step, /JSON_STRING_OF_WORKING_DIR/);
   assert.match(step, /JSON_STRING_OF_DISPLAY_NAME/);
   assert.match(step, /JSON_STRING_OF_SLUG/);
+  assert.match(step, /prepareMobileTemplate\(\{[^}]*requireTailwind: true/);
   assert.doesNotMatch(step, /--display-name "<displayName>"/);
   assert.match(step, /must not create, reset, delete, or\s+write anything under `src\/generated\/`/);
   assert.doesNotMatch(step, /rm\s+-rf[\s\S]*src\/generated/);

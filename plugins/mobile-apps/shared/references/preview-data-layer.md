@@ -180,12 +180,12 @@ export function capturePhoto(): Promise<DeviceResult<CapturedPhoto>> {
 // DEVICE ACTION END
 ```
 
-Preview implementations return a representative success, so the user can walk the whole flow in the browser: a placeholder image, a fixed coordinate, a sample barcode value.
-They never touch a device API.
+When `/add-native` has already wired a capability during Phase A (Step 6.2), write the block with `// DEVICE ACTION START - native <capability> <name>` calling the `src/native/` wrapper on native platforms and falling back to `previewDeviceResult(...)` on `Platform.OS === 'web'` when a browser lacks the native API.
+Use `// DEVICE ACTION START - preview <name>` only when a device action is intentionally kept on sample data (for example, deferred or not installed in the current host).
 
-A capability that renders its own view (today only the barcode scanner, `src/native/barcodeScanner.tsx`) is a component, not a function.
-In the preview the screen shows a clearly labelled placeholder with a **Use sample code** button that calls a `scanBarcode()` device action.
-At wiring time that one screen is rebuilt to embed the real `src/native/barcodeScanner.tsx` view; it is the only native import a screen may make, and `check-data-layer.js` allows exactly that module.
+Capabilities that render their own native view (`src/native/barcodeScanner.tsx`, `src/native/pdfViewer.ts`, `src/native/penInput.ts`) are components, not only functions.
+Once `/add-native` creates that wrapper, the screen that needs it can embed the real native view on iOS/Android with a browser preview fallback on web; `check-data-layer.js` allows those exact native view modules.
+If a view capability was deferred during preview, show a clearly labelled placeholder with a **Use sample** button backed by a device action until it is wired.
 
 A source of scheduled notifications is a hook, not a function: the screen that loads the source keeps the device's schedule in step with what it shows, rather than triggering an action.
 Its contract line names the hook, the owner screen, each group, and what produces a notification and when:

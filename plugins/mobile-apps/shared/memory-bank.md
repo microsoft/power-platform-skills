@@ -98,7 +98,8 @@ associationsCount:     # number of mobileofflineprofileitemassociation rows
 
 | Aspect | Status |
 |---|---|
-| Tamagui config | Tamagui 2 with default `@tamagui/config/v5` (no brand tokens) |
+| Tamagui config | _<installed v2/v3 family, actual config and approved brand overrides>_ |
+| Tailwind support | _<installed/aligned or unavailable; preserve existing app syntax>_ |
 | Brand tokens | _<none, or list>_ |
 | Theme variants | light, dark |
 | `PortalProvider` | wired in template |
