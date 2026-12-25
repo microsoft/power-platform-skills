@@ -384,7 +384,7 @@ Uploads a file or image to a record column. Accepts a standard browser `File` ob
 - `fileDisplayName` — optional friendly name shown in Dataverse; defaults to `file.name`
 - Returns a result object with `success`, `data`, and `error` fields; for uploads, `data` is empty
 
-The browser `File` signature above is not a native URI-upload recipe. Native forms use the installed host's FilePicker/ImagePicker contract in [native-controls.md](../../../shared/references/native-controls.md); do not construct browser `File`/`Blob` objects or HTML buttons in a native screen.
+The browser `File` signature above is not a native URI-upload recipe. Native forms use the installed host's FilePicker/ImagePicker contract in [native-controls.md](../../add-native/references/native-controls.md); do not construct browser `File`/`Blob` objects or HTML buttons in a native screen.
 
 ### `downloadFile(id, columnName)`
 
