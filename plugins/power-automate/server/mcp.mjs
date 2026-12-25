@@ -1073,12 +1073,13 @@ function partitionValidation(results) {
     info: results.filter((r) => r.severity === "info")
   };
 }
-function findIntroducedValidation(before, after) {
+function findIntroducedValidation(before, after, connectorReferences) {
+  const opts = connectorReferences ? { connectorReferences } : void 0;
   const key = (r) => `${r.rule}\0${r.path ?? ""}`;
   const remaining = /* @__PURE__ */ new Map();
-  for (const r of validateDefinition(before))
+  for (const r of validateDefinition(before, void 0, opts))
     remaining.set(key(r), (remaining.get(key(r)) ?? 0) + 1);
-  const introduced = validateDefinition(after).filter((r) => {
+  const introduced = validateDefinition(after, void 0, opts).filter((r) => {
     const left = remaining.get(key(r)) ?? 0;
     if (left > 0) {
       remaining.set(key(r), left - 1);
@@ -1133,20 +1134,53 @@ function collectPlaceholders(value, path7, out, depth = 0) {
     }
   }
 }
-function isDataverseHost(hostValue) {
-  const host = asRecord(hostValue);
-  const apiId = typeof host.apiId === "string" ? host.apiId : "";
-  if (apiId)
-    return /\/shared_commondataservice(forapps)?$/i.test(apiId);
-  const connection = typeof host.connectionName === "string" ? host.connectionName : "";
-  return /^shared_commondataservice(forapps)?(_\d+)?$/i.test(connection);
+function logicalNameOfReference(ref) {
+  const r = asRecord(ref);
+  const ln = r.connectionReferenceLogicalName ?? asRecord(r.connection).connectionReferenceLogicalName;
+  return typeof ln === "string" && ln ? ln : void 0;
 }
-function isDataverseRowTrigger(host) {
+function connectorOfReference(ref) {
+  const api = asRecord(ref.api);
+  for (const candidate of [ref.id, ref.apiId, api.name, api.id, ref.connectorId, ref.apiName]) {
+    const connector = lastSegment(candidate);
+    if (/^shared_/i.test(connector))
+      return connector;
+  }
+  return "";
+}
+function connectorOfHost(hostValue, connectionReferences) {
+  const host = asRecord(hostValue);
+  const apiId = lastSegment(host.apiId);
+  if (apiId)
+    return apiId;
+  for (const key of [host.connectionName, host.connectionReferenceName]) {
+    if (typeof key !== "string" || !key)
+      continue;
+    if (connectionReferences) {
+      const entry = key in connectionReferences ? [key, connectionReferences[key]] : Object.entries(connectionReferences).find(([, r]) => logicalNameOfReference(r) === key);
+      if (entry) {
+        const [refKey, ref] = entry;
+        const connector = ref && typeof ref === "object" ? connectorOfReference(ref) : "";
+        if (connector)
+          return connector;
+        const byRefKey = SHARED_CONNECTOR_KEY.exec(refKey);
+        if (byRefKey)
+          return byRefKey[1];
+      }
+    }
+    const direct = SHARED_CONNECTOR_KEY.exec(key);
+    if (direct)
+      return direct[1];
+  }
+  return "";
+}
+function isDataverseHost(hostValue, connectionReferences) {
+  return /^shared_commondataservice(forapps)?$/i.test(connectorOfHost(hostValue, connectionReferences));
+}
+function isDataverseRowTrigger(host, connectionReferences) {
   if (host.operationId !== "SubscribeWebhookTrigger")
     return false;
-  const apiId = typeof host.apiId === "string" ? host.apiId : void 0;
-  const connection = apiId ?? (typeof host.connectionName === "string" ? host.connectionName : "");
-  return connection.toLowerCase().endsWith(DATAVERSE_CONNECTOR);
+  return connectorOfHost(host, connectionReferences).toLowerCase() === DATAVERSE_CONNECTOR;
 }
 function validateDataverseRowTrigger(name3, triggerType, inputs, errors) {
   if (triggerType === "OpenApiConnection" || triggerType === "OpenApiConnectionNotification") {
@@ -1326,6 +1360,7 @@ function approvalDecisionWarnings(actions) {
 }
 function validateDefinition(definition, connectionReferences, opts) {
   const errors = [];
+  const connectorRefs = connectionReferences ?? opts?.connectorReferences;
   const params = definition.parameters;
   if (!params || !("$authentication" in params)) {
     errors.push({
@@ -1426,7 +1461,7 @@ function validateDefinition(definition, connectionReferences, opts) {
     }
     collectPlaceholders(triggerInputs, `triggers.${tName}.inputs`, triggerPlaceholders);
     const triggerHost = triggerInputs?.host;
-    if (triggerInputs && triggerHost && isDataverseRowTrigger(triggerHost)) {
+    if (triggerInputs && triggerHost && isDataverseRowTrigger(triggerHost, connectorRefs)) {
       validateDataverseRowTrigger(tName, triggerType, triggerInputs, errors);
     }
     if (triggerHost) {
@@ -1466,7 +1501,7 @@ function validateDefinition(definition, connectionReferences, opts) {
           if (connName in connectionReferences) {
             refKey = connName;
           } else {
-            refKey = Object.keys(connectionReferences).find((k) => connectionReferences[k].connectionReferenceLogicalName === connName);
+            refKey = Object.keys(connectionReferences).find((k) => logicalNameOfReference(connectionReferences[k]) === connName);
           }
           if (refKey) {
             const source = connectionReferences[refKey].source;
@@ -1549,7 +1584,7 @@ function validateDefinition(definition, connectionReferences, opts) {
       const actionParams = inputs?.parameters;
       if (actionParams) {
         const isConnectorAction = CONNECTOR_TYPE.test(String(action.type ?? ""));
-        const isDataverseAction = isConnectorAction && isDataverseHost(inputs?.host);
+        const isDataverseAction = isConnectorAction && isDataverseHost(inputs?.host, connectorRefs);
         for (const [paramKey, paramValue] of Object.entries(actionParams)) {
           if (paramKey.includes("@odata.bind") && !(isDataverseAction && DATAVERSE_LOOKUP_BIND_KEY.test(paramKey))) {
             errors.push({
@@ -1604,7 +1639,7 @@ function validateDefinition(definition, connectionReferences, opts) {
           });
         }
         if (connRefName && !connName) {
-          const found = Object.values(connectionReferences).some((ref) => ref.connectionReferenceLogicalName === connRefName);
+          const found = Object.values(connectionReferences).some((ref) => logicalNameOfReference(ref) === connRefName);
           if (!found) {
             errors.push({
               rule: "unresolved-connection",
@@ -1833,7 +1868,7 @@ function validateDefinition(definition, connectionReferences, opts) {
   }
   return errors;
 }
-var CONNECTOR_TYPE, MAX_PLACEHOLDER_FINDINGS, PLACEHOLDER_PATTERNS, CONNECTION_PLACEHOLDER, REQUEST_KIND_GUIDE, RESPONSE_KINDS, DECLARED_INPUT_KINDS, MISPLACED_TRIGGER_INPUT_KEYS, SHAPING_ACTION_TYPES, FREE_FORM_LEAF, RECIPIENT_KEY, EXAMPLE_ADDRESS, MAX_RECIPIENT_FINDINGS, escapeRegExp, asRecord, DATAVERSE_CONNECTOR, DATAVERSE_REQUIRED_FIELDS, DATAVERSE_LOOKUP_BIND_KEY;
+var CONNECTOR_TYPE, MAX_PLACEHOLDER_FINDINGS, PLACEHOLDER_PATTERNS, CONNECTION_PLACEHOLDER, REQUEST_KIND_GUIDE, RESPONSE_KINDS, DECLARED_INPUT_KINDS, MISPLACED_TRIGGER_INPUT_KEYS, SHAPING_ACTION_TYPES, FREE_FORM_LEAF, RECIPIENT_KEY, EXAMPLE_ADDRESS, MAX_RECIPIENT_FINDINGS, escapeRegExp, asRecord, DATAVERSE_CONNECTOR, DATAVERSE_REQUIRED_FIELDS, DATAVERSE_LOOKUP_BIND_KEY, lastSegment, SHARED_CONNECTOR_KEY;
 var init_flow_definition = __esm({
   "packages/core/dist/validation/flow-definition.js"() {
     "use strict";
@@ -1857,11 +1892,13 @@ var init_flow_definition = __esm({
     DATAVERSE_CONNECTOR = "shared_commondataserviceforapps";
     DATAVERSE_REQUIRED_FIELDS = ["message", "entityname", "scope"];
     DATAVERSE_LOOKUP_BIND_KEY = /^item\/[A-Za-z0-9_]+@odata\.bind$/;
+    lastSegment = (value) => typeof value === "string" ? value.slice(value.lastIndexOf("/") + 1) : "";
+    SHARED_CONNECTOR_KEY = /^(shared_[a-z0-9]+?)(?:_\d+)?$/i;
   }
 });
 
 // packages/core/dist/auth/clear-cache-files.js
-import * as fs from "node:fs";
+import * as fs2 from "node:fs";
 import * as path from "node:path";
 function isMissing(error51) {
   return error51 instanceof Error && "code" in error51 && error51.code === "ENOENT";
@@ -1869,7 +1906,7 @@ function isMissing(error51) {
 function clearCacheFiles(directory, include) {
   let filenames;
   try {
-    filenames = fs.readdirSync(directory);
+    filenames = fs2.readdirSync(directory);
   } catch (error51) {
     if (isMissing(error51))
       return 0;
@@ -1883,7 +1920,7 @@ function clearCacheFiles(directory, include) {
       continue;
     const file2 = path.join(directory, filename);
     try {
-      fs.unlinkSync(file2);
+      fs2.unlinkSync(file2);
       removed++;
     } catch (error51) {
       if (isMissing(error51))
@@ -1974,7 +2011,7 @@ var init_auth_operation_queue = __esm({
 });
 
 // packages/core/dist/auth/msal-disk-cache.js
-import * as fs3 from "node:fs";
+import * as fs4 from "node:fs";
 import * as path3 from "node:path";
 import * as os2 from "node:os";
 function defaultMsalCacheDir() {
@@ -2007,8 +2044,8 @@ function createMsalDiskCachePlugin(opts) {
       if (disabled)
         return;
       try {
-        if (fs3.existsSync(cacheFile)) {
-          const data = fs3.readFileSync(cacheFile, { encoding: "utf-8" });
+        if (fs4.existsSync(cacheFile)) {
+          const data = fs4.readFileSync(cacheFile, { encoding: "utf-8" });
           if (data.trim().length > 0) {
             ctx.tokenCache.deserialize(data);
           }
@@ -2022,11 +2059,11 @@ function createMsalDiskCachePlugin(opts) {
       if (!ctx.cacheHasChanged)
         return;
       try {
-        fs3.mkdirSync(cacheDir, { recursive: true });
+        fs4.mkdirSync(cacheDir, { recursive: true });
         const serialized = ctx.tokenCache.serialize();
         const tmp = `${cacheFile}.tmp`;
-        fs3.writeFileSync(tmp, serialized, { encoding: "utf-8", mode: 384 });
-        fs3.renameSync(tmp, cacheFile);
+        fs4.writeFileSync(tmp, serialized, { encoding: "utf-8", mode: 384 });
+        fs4.renameSync(tmp, cacheFile);
       } catch {
       }
     }
@@ -2041,9 +2078,9 @@ function readPreferredAccount(opts) {
   const cacheDir = opts?.cacheDir ?? defaultMsalCacheDir();
   try {
     const file2 = path3.join(cacheDir, PREFERRED_ACCOUNT_FILE);
-    if (!fs3.existsSync(file2))
+    if (!fs4.existsSync(file2))
       return null;
-    const parsed = JSON.parse(fs3.readFileSync(file2, { encoding: "utf-8" }));
+    const parsed = JSON.parse(fs4.readFileSync(file2, { encoding: "utf-8" }));
     const username = typeof parsed.username === "string" ? parsed.username.trim() : "";
     return username.length > 0 ? username : null;
   } catch {
@@ -2055,17 +2092,17 @@ function writePreferredAccount(username, opts) {
   const file2 = path3.join(cacheDir, PREFERRED_ACCOUNT_FILE);
   try {
     if (username === null || username.trim().length === 0) {
-      if (fs3.existsSync(file2))
-        fs3.unlinkSync(file2);
+      if (fs4.existsSync(file2))
+        fs4.unlinkSync(file2);
       return true;
     }
-    fs3.mkdirSync(cacheDir, { recursive: true });
+    fs4.mkdirSync(cacheDir, { recursive: true });
     const tmp = `${file2}.tmp`;
-    fs3.writeFileSync(tmp, JSON.stringify({ username: username.trim() }, null, 2), {
+    fs4.writeFileSync(tmp, JSON.stringify({ username: username.trim() }, null, 2), {
       encoding: "utf-8",
       mode: 384
     });
-    fs3.renameSync(tmp, file2);
+    fs4.renameSync(tmp, file2);
     return true;
   } catch {
     return false;
@@ -2075,17 +2112,17 @@ function readCachedMsalIdentities(opts) {
   const cacheDir = opts?.cacheDir ?? defaultMsalCacheDir();
   const out = [];
   try {
-    if (!fs3.existsSync(cacheDir))
+    if (!fs4.existsSync(cacheDir))
       return out;
     const only = opts?.identity ? `${safeIdentity(opts.identity)}.json` : null;
-    for (const f of fs3.readdirSync(cacheDir)) {
+    for (const f of fs4.readdirSync(cacheDir)) {
       if (!isTokenCacheFile(f))
         continue;
       if (only && f !== only)
         continue;
       const full = path3.join(cacheDir, f);
       try {
-        const parsed = JSON.parse(fs3.readFileSync(full, { encoding: "utf-8" }));
+        const parsed = JSON.parse(fs4.readFileSync(full, { encoding: "utf-8" }));
         const accounts = Object.values(parsed.Account ?? {});
         if (accounts.length === 0) {
           out.push({ cacheFile: full });
@@ -23074,12 +23111,12 @@ var require_dist2 = __commonJS({
         throw new Error(`Unknown format "${name3}"`);
       return f;
     };
-    function addFormats2(ajv, list, fs7, exportName) {
+    function addFormats2(ajv, list, fs8, exportName) {
       var _a3;
       var _b;
       (_a3 = (_b = ajv.opts.code).formats) !== null && _a3 !== void 0 ? _a3 : _b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
       for (const f of list)
-        ajv.addFormat(f, fs7[f]);
+        ajv.addFormat(f, fs8[f]);
     }
     module.exports = exports = formatsPlugin;
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -49928,11 +49965,11 @@ var require_dist = /* @__PURE__ */ __commonJSMin((exports, module) => {
     if (!f) throw new Error(`Unknown format "${name3}"`);
     return f;
   };
-  function addFormats2(ajv, list, fs7, exportName) {
+  function addFormats2(ajv, list, fs8, exportName) {
     var _a3;
     var _b;
     (_a3 = (_b = ajv.opts.code).formats) !== null && _a3 !== void 0 || (_b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`);
-    for (const f of list) ajv.addFormat(f, fs7[f]);
+    for (const f of list) ajv.addFormat(f, fs8[f]);
   }
   module.exports = exports = formatsPlugin;
   Object.defineProperty(exports, "__esModule", { value: true });
@@ -50857,7 +50894,7 @@ var StdioServerTransport = class {
 };
 
 // packages/core/dist/version.js
-var FLOWAGENT_VERSION = "3.2.16";
+var FLOWAGENT_VERSION = "3.2.18";
 async function buildId() {
   try {
     const [{ createHash: createHash6 }, { readFile }, { fileURLToPath: fileURLToPath2 }] = await Promise.all([
@@ -51183,6 +51220,129 @@ var MixedConnectionModeError = class extends Error {
   }
 };
 
+// packages/core/dist/utils/network-config.js
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+function parseVersion(v) {
+  const [major, minor] = v.replace(/^v/, "").split(".").map((n) => Number.parseInt(n, 10));
+  return [major || 0, minor || 0];
+}
+function atLeast(version4, floors, openFrom) {
+  const [major, minor] = parseVersion(version4);
+  if (major >= openFrom)
+    return true;
+  return floors.some(([m, n]) => major === m && minor >= n);
+}
+function nodeSupportsEnvProxy(version4 = process.versions.node) {
+  return atLeast(version4, [[22, 21]], 24);
+}
+function nodeSupportsSystemCa(version4 = process.versions.node) {
+  return atLeast(version4, [[22, 19], [24, 6]], 25);
+}
+function readVar(env, name3) {
+  const v = env[name3] ?? env[name3.toLowerCase()];
+  return v && v.trim() ? v.trim() : void 0;
+}
+function truthy(v) {
+  return !!v && !/^(0|false|no|off)$/i.test(v);
+}
+function redactProxy(url2) {
+  const authority = url2.trim().replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").split(/[/?#]/)[0];
+  const hostPort = authority.slice(authority.lastIndexOf("@") + 1);
+  return hostPort || "(unparseable value)";
+}
+function readWindowsProxy() {
+  if (process.platform !== "win32")
+    return null;
+  try {
+    const r = spawnSync("reg", ["query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings"], { encoding: "utf-8", windowsHide: true, timeout: 5e3 });
+    if (r.status !== 0 || !r.stdout)
+      return null;
+    return parseWindowsProxy(r.stdout);
+  } catch {
+    return null;
+  }
+}
+function parseWindowsProxy(regOutput) {
+  const value = (name3) => regOutput.match(new RegExp(`^\\s*${name3}\\s+REG_\\w+\\s+(.*)$`, "im"))?.[1]?.trim();
+  const enable = value("ProxyEnable");
+  const parts = (value("ProxyServer") ?? "").split(";").filter(Boolean);
+  const server2 = (parts.find((p) => /^https=/i.test(p)) ?? parts[0])?.replace(/^\w+=/, "");
+  return {
+    enabled: !!enable && Number.parseInt(enable, 16) === 1,
+    ...server2 ? { server: redactProxy(server2) } : {},
+    ...value("AutoConfigURL") ? { autoConfigUrl: true } : {}
+  };
+}
+function checkNetworkConfig(opts = {}) {
+  const env = opts.env ?? process.env;
+  const version4 = opts.nodeVersion ?? process.versions.node;
+  const exists = opts.fileExists ?? fs.existsSync;
+  const proxy = readVar(env, "HTTPS_PROXY") ?? readVar(env, "HTTP_PROXY");
+  const useEnvProxy = truthy(env.NODE_USE_ENV_PROXY);
+  const useSystemCa = truthy(env.NODE_USE_SYSTEM_CA);
+  const extraCa = env.NODE_EXTRA_CA_CERTS?.trim();
+  const facts = [`Node v${version4}.`];
+  const problems = [];
+  const fixes = [];
+  const upgrade = "Install Node.js 24 LTS (or 22.21+) from https://nodejs.org";
+  if (proxy) {
+    facts.push(`HTTPS_PROXY/HTTP_PROXY is set (${redactProxy(proxy)}).`);
+    if (!nodeSupportsEnvProxy(version4)) {
+      problems.push(`This Node version ignores proxy variables for fetch, so requests go direct.`);
+      fixes.push(`${upgrade}, then set NODE_USE_ENV_PROXY=1.`);
+    } else if (!useEnvProxy) {
+      problems.push("NODE_USE_ENV_PROXY is not set, so Node ignores the proxy variables and connects directly.");
+      fixes.push("Set NODE_USE_ENV_PROXY=1 where the proxy variables are set, then restart the agent host.");
+    } else {
+      facts.push("NODE_USE_ENV_PROXY=1, so requests use the proxy.");
+    }
+  } else {
+    facts.push("No HTTPS_PROXY/HTTP_PROXY is visible to this process, so requests connect directly.");
+    const wp = opts.windowsProxy;
+    if (wp?.enabled || wp?.autoConfigUrl) {
+      const where = wp.server ? ` (${wp.server})` : wp.autoConfigUrl ? " (automatic configuration script)" : "";
+      problems.push(`Windows has a system proxy${where}, which Node does not use.`);
+      fixes.push((wp.server ? `If direct connections are blocked, set HTTPS_PROXY=http://${wp.server} and NODE_USE_ENV_PROXY=1` : "If direct connections are blocked, ask IT for the proxy address, then set HTTPS_PROXY=http://<host>:<port> and NODE_USE_ENV_PROXY=1") + (nodeSupportsEnvProxy(version4) ? "" : ` (needs Node 22.21+ or 24+; ${upgrade})`) + ". If they are set in your terminal but not shown here, add them to the MCP server's env in your agent host's configuration.");
+    }
+  }
+  if (useSystemCa) {
+    if (nodeSupportsSystemCa(version4))
+      facts.push("NODE_USE_SYSTEM_CA=1, so the OS certificate store is trusted.");
+    else {
+      problems.push("NODE_USE_SYSTEM_CA is set but this Node version ignores it.");
+      fixes.push("Install Node.js 24.6+ (or 22.19+), or point NODE_EXTRA_CA_CERTS at your organisation's CA bundle.");
+    }
+  }
+  if (extraCa) {
+    if (exists(extraCa))
+      facts.push("NODE_EXTRA_CA_CERTS points at an existing file.");
+    else {
+      problems.push(`NODE_EXTRA_CA_CERTS points at ${extraCa}, which does not exist.`);
+      fixes.push("Fix the NODE_EXTRA_CA_CERTS path, then restart the agent host.");
+    }
+  }
+  const systemProxyOnly = problems.length === 1 && !proxy && !!(opts.windowsProxy?.enabled || opts.windowsProxy?.autoConfigUrl);
+  return problems.length ? {
+    status: "warn",
+    detail: [...facts, ...problems].join(" "),
+    fix: fixes.join(" "),
+    ...systemProxyOnly ? { systemProxyOnly } : {}
+  } : { status: "pass", detail: facts.join(" ") };
+}
+function proxyNotInEffectHint(env = process.env, version4 = process.versions.node) {
+  const proxy = readVar(env, "HTTPS_PROXY") ?? readVar(env, "HTTP_PROXY");
+  if (!proxy)
+    return void 0;
+  if (!nodeSupportsEnvProxy(version4)) {
+    return `HTTPS_PROXY is set, but Node v${version4} ignores it for these requests; install Node 24 LTS (or 22.21+) and set NODE_USE_ENV_PROXY=1.`;
+  }
+  if (!truthy(env.NODE_USE_ENV_PROXY)) {
+    return "HTTPS_PROXY is set, but Node only uses it when NODE_USE_ENV_PROXY=1 is also set.";
+  }
+  return void 0;
+}
+
 // packages/core/dist/utils/fetch-with-network-error.js
 function explain(code, hostname3) {
   switch (code) {
@@ -51194,7 +51354,7 @@ function explain(code, hostname3) {
     case "UNABLE_TO_GET_ISSUER_CERT":
     case "CERT_UNTRUSTED":
     case "ERR_TLS_CERT_ALTNAME_INVALID":
-      return `TLS certificate validation failed for ${hostname3}. This usually means a corporate proxy or security appliance is inspecting HTTPS traffic. Point Node at your organisation's CA bundle with NODE_EXTRA_CA_CERTS=/path/to/ca.pem.`;
+      return `TLS certificate validation failed for ${hostname3}. This usually means a corporate proxy or security appliance is inspecting HTTPS traffic. Point Node at your organisation's CA bundle with NODE_EXTRA_CA_CERTS=/path/to/ca.pem` + (nodeSupportsSystemCa() ? `, or set NODE_USE_SYSTEM_CA=1 to trust the operating system's certificate store.` : `, or install Node.js 24.6+ and set NODE_USE_SYSTEM_CA=1 to trust the operating system's certificate store.`);
     case "ENOTFOUND":
     case "EAI_AGAIN":
       return `DNS lookup failed for ${hostname3}. Check your network or VPN connection. If this is a Power Platform API host, verify the environment ID is a valid GUID \u2014 a malformed ID produces a hostname that does not exist.`;
@@ -51206,7 +51366,16 @@ function explain(code, hostname3) {
       return `Connection to ${hostname3} timed out. Check your network, VPN, or proxy configuration.`;
     case "ECONNRESET":
       return `Connection to ${hostname3} was reset. This is often a proxy or firewall closing the connection.`;
+    case "PROXY_407":
+      return `The proxy asked for sign-in (407) before connecting to ${hostname3}. Node can only send a username and password included in the proxy URL (HTTPS_PROXY=http://user:password@host:port). Proxies that need Windows sign-in (Kerberos or NTLM) need a local authenticating proxy helper, or an exception from your network team for the Power Platform hosts.`;
+    case "PROXY_403":
+      return `The proxy refused to connect to ${hostname3} (403). Ask your network team to allow the Power Platform hosts: https://learn.microsoft.com/power-automate/ip-address-configuration`;
+    case "REQUEST_CANCELLED":
+      return `The connection to ${hostname3} was cancelled before a response arrived. Behind a corporate proxy this usually means the proxy rejected the connection. Check your proxy settings.`;
     default:
+      if (code.startsWith("PROXY_")) {
+        return `The proxy refused to connect to ${hostname3} (${code.slice(6)}). Check your proxy configuration.`;
+      }
       return `Network request to ${hostname3} failed. Check your network, VPN, and proxy configuration.`;
   }
 }
@@ -51221,11 +51390,35 @@ async function fetchWithNetworkError(url2, init) {
   try {
     return await fetch(url2, init);
   } catch (err) {
-    const cause = err?.cause;
-    const hostname3 = cause?.hostname ?? hostnameOf(url2);
-    const code = cause?.code ?? (err instanceof TypeError ? "FETCH_FAILED" : "UNKNOWN");
-    throw new FlowNetworkError(code, `Network request failed: ${code} (hostname: ${hostname3}). ${explain(code, hostname3)}`, url2);
+    const { code, hostname: hostname3 } = classify(err, url2);
+    const hint = proxyNotInEffectHint();
+    throw new FlowNetworkError(code, `Network request failed: ${code} (hostname: ${hostname3}). ${explain(code, hostname3)}` + (hint ? ` ${hint}` : ""), url2);
   }
+}
+function classify(err, url2) {
+  let hostname3;
+  let code;
+  let cancelled = false;
+  let node = err?.cause;
+  for (let depth = 0; node && depth < 5; depth++) {
+    if (!hostname3 && typeof node.hostname === "string")
+      hostname3 = node.hostname;
+    const message = typeof node.message === "string" ? node.message : "";
+    const proxyStatus = message.match(/Proxy response \((\d{3})\)/)?.[1];
+    if (proxyStatus) {
+      code = `PROXY_${proxyStatus}`;
+      break;
+    }
+    if (/request was cancelled/i.test(message))
+      cancelled = true;
+    if (!code && typeof node.code === "string" && node.code !== "UND_ERR_ABORTED")
+      code = node.code;
+    node = node.cause;
+  }
+  return {
+    code: code ?? (cancelled ? "REQUEST_CANCELLED" : err instanceof TypeError ? "FETCH_FAILED" : "UNKNOWN"),
+    hostname: hostname3 ?? hostnameOf(url2)
+  };
 }
 
 // packages/core/dist/utils/odata.js
@@ -52613,7 +52806,7 @@ import { setTimeout as sleep2 } from "node:timers/promises";
 
 // packages/core/dist/auth/disk-token-cache.js
 init_clear_cache_files();
-import * as fs2 from "node:fs";
+import * as fs3 from "node:fs";
 import * as path2 from "node:path";
 import * as os from "node:os";
 import { createHash as createHash3 } from "node:crypto";
@@ -52624,9 +52817,9 @@ function azureConfigDir() {
 function readActiveAzIdentity() {
   try {
     const file2 = path2.join(azureConfigDir(), "azureProfile.json");
-    if (!fs2.existsSync(file2))
+    if (!fs3.existsSync(file2))
       return null;
-    const raw = fs2.readFileSync(file2, "utf-8").replace(/^\uFEFF/, "");
+    const raw = fs3.readFileSync(file2, "utf-8").replace(/^\uFEFF/, "");
     const parsed = JSON.parse(raw);
     const subs = Array.isArray(parsed?.subscriptions) ? parsed.subscriptions : [];
     const active = subs.find((s) => s?.isDefault) ?? subs[0];
@@ -52726,9 +52919,9 @@ var DiskTokenCache = class {
           this.identityHints.delete(resource);
         }
       }
-      if (!fs2.existsSync(this.cacheDir))
+      if (!fs3.existsSync(this.cacheDir))
         return null;
-      const files = fs2.readdirSync(this.cacheDir).filter((f) => f.endsWith(".json"));
+      const files = fs3.readdirSync(this.cacheDir).filter((f) => f.endsWith(".json"));
       let bestMatch = null;
       for (const f of files) {
         const entry = readEntry(path2.join(this.cacheDir, f));
@@ -52761,7 +52954,7 @@ var DiskTokenCache = class {
     if (this.disabled)
       return;
     try {
-      fs2.mkdirSync(this.cacheDir, { recursive: true });
+      fs3.mkdirSync(this.cacheDir, { recursive: true });
       const { tenantId: tenantId2, accountId } = parseJwtClaims(token.token);
       this.identityHints.set(resource, { tenantId: tenantId2, accountId });
       const entry = {
@@ -52799,11 +52992,11 @@ var DiskTokenCache = class {
   }
 };
 function readEntry(file2) {
-  if (!fs2.existsSync(file2))
+  if (!fs3.existsSync(file2))
     return null;
   let raw;
   try {
-    raw = fs2.readFileSync(file2, "utf-8");
+    raw = fs3.readFileSync(file2, "utf-8");
   } catch {
     return null;
   }
@@ -52820,12 +53013,12 @@ function readEntry(file2) {
 }
 function atomicWrite(dest, contents) {
   const tmp = `${dest}.tmp-${process.pid}-${Date.now()}`;
-  fs2.writeFileSync(tmp, contents, { encoding: "utf-8", mode: 384 });
+  fs3.writeFileSync(tmp, contents, { encoding: "utf-8", mode: 384 });
   try {
-    fs2.chmodSync(tmp, 384);
+    fs3.chmodSync(tmp, 384);
   } catch {
   }
-  fs2.renameSync(tmp, dest);
+  fs3.renameSync(tmp, dest);
 }
 
 // packages/core/dist/api/flow-client.js
@@ -54056,12 +54249,12 @@ var FlowClient = class _FlowClient {
         note: "The operations leave the definition unchanged, so nothing was saved."
       };
     }
-    const found = findIntroducedValidation(currentDef, newDef);
+    const currentRefs = current.properties?.connectionReferences;
+    const found = findIntroducedValidation(currentDef, newDef, currentRefs && typeof currentRefs === "object" ? currentRefs : void 0);
     const validation = { introducedErrors: found.errors, introducedWarnings: found.warnings };
     if (!opts.dryRun && found.errors.length) {
       throw new EditIntroducesValidationErrorsError(envId, flowId, found.errors);
     }
-    const currentRefs = current.properties?.connectionReferences;
     const body = {
       properties: {
         definition: newDef,
@@ -57283,7 +57476,7 @@ function searchExpressionHelp(opts = {}) {
 }
 
 // packages/core/dist/auth/az-cli-auth.js
-import { spawnSync } from "node:child_process";
+import { spawnSync as spawnSync2 } from "node:child_process";
 
 // packages/core/dist/utils/az-output.js
 function decodeAzOutput(raw) {
@@ -57341,7 +57534,7 @@ var AzCliTokenProvider = class {
       }
     }
     const isWindows = process.platform === "win32";
-    const spawned = spawnSync("az", ["account", "get-access-token", "--resource", res, "--output", "json"], { shell: isWindows, windowsHide: true });
+    const spawned = spawnSync2("az", ["account", "get-access-token", "--resource", res, "--output", "json"], { shell: isWindows, windowsHide: true });
     const result = {
       ...spawned,
       stdout: decodeAzOutput(spawned.stdout),
@@ -57421,7 +57614,7 @@ function getAzTenantId() {
   if (cachedTenantId !== null)
     return cachedTenantId ?? void 0;
   const isWindows = process.platform === "win32";
-  const result = spawnSync("az", ["account", "show", "--query", "tenantId", "-o", "tsv"], { shell: isWindows, windowsHide: true });
+  const result = spawnSync2("az", ["account", "show", "--query", "tenantId", "-o", "tsv"], { shell: isWindows, windowsHide: true });
   const stdout = decodeAzOutput(result.stdout);
   if (result.status === 0 && stdout) {
     cachedTenantId = stdout.trim() || void 0;
@@ -57588,7 +57781,7 @@ init_logger();
 import { readFileSync as readFileSync4 } from "node:fs";
 import { join as join5 } from "node:path";
 import { homedir as homedir4 } from "node:os";
-import { spawnSync as spawnSync2 } from "node:child_process";
+import { spawnSync as spawnSync3 } from "node:child_process";
 var CLOUD_ENDPOINTS = {
   commercial: {
     authorityHost: "https://login.microsoftonline.com",
@@ -57642,7 +57835,7 @@ var CLOUD_ENDPOINTS = {
 function detectAzureCloud() {
   try {
     const isWindows = process.platform === "win32";
-    const result = spawnSync2("az", ["cloud", "show", "--query", "name", "-o", "tsv"], { shell: isWindows, windowsHide: true, timeout: 1e4 });
+    const result = spawnSync3("az", ["cloud", "show", "--query", "name", "-o", "tsv"], { shell: isWindows, windowsHide: true, timeout: 1e4 });
     const stdout = decodeAzOutput(result.stdout);
     if (result.status === 0 && stdout) {
       const cloudName = stdout.trim();
@@ -57749,8 +57942,8 @@ import { fileURLToPath } from "node:url";
 import os4 from "node:os";
 import { isIP } from "node:net";
 import path4 from "node:path";
-import fs4 from "node:fs";
-import { spawnSync as spawnSync3 } from "node:child_process";
+import fs5 from "node:fs";
+import { spawnSync as spawnSync4 } from "node:child_process";
 
 // packages/core/dist/telemetry/geo-routing.js
 var COLLECTOR_QUERY = "?cors=true&content-type=application/x-json-stream";
@@ -58000,7 +58193,7 @@ function resolveTelemetryCloud() {
   if (fromFile)
     return parseCloudName(fromFile);
   try {
-    const result = spawnSync3("az", ["cloud", "show", "--query", "name", "-o", "tsv"], {
+    const result = spawnSync4("az", ["cloud", "show", "--query", "name", "-o", "tsv"], {
       shell: process.platform === "win32",
       windowsHide: true,
       timeout: 1e4
@@ -58029,7 +58222,7 @@ function parseCloudName(value) {
 function readFileConfigCloud() {
   try {
     const p = path4.join(os4.homedir(), ".power-automate-cli", "config.json");
-    const parsed = JSON.parse(fs4.readFileSync(p, "utf-8"));
+    const parsed = JSON.parse(fs5.readFileSync(p, "utf-8"));
     return typeof parsed.cloud === "string" && parsed.cloud.trim() ? parsed.cloud : void 0;
   } catch {
     return void 0;
@@ -58048,7 +58241,7 @@ function isTransmissionOptedOut() {
     return true;
   const configDir = process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR || path4.join(os4.homedir(), ".power-platform-skills");
   try {
-    const parsed = JSON.parse(fs4.readFileSync(path4.join(configDir, "config.json"), "utf8"));
+    const parsed = JSON.parse(fs5.readFileSync(path4.join(configDir, "config.json"), "utf8"));
     if (!isRecord(parsed) || !isRecord(parsed.telemetry))
       return false;
     return parsed.telemetry[OPT_OUT_PLUGIN_NAME] === "off";
@@ -58119,12 +58312,12 @@ function getTelemetryConfig(context = {}) {
 }
 
 // packages/core/dist/telemetry/local-log.js
-import fs5 from "node:fs";
+import fs6 from "node:fs";
 import path5 from "node:path";
 function appendLocal(logPath, record2) {
   const dir = path5.dirname(logPath);
-  fs5.mkdirSync(dir, { recursive: true });
-  fs5.appendFileSync(logPath, JSON.stringify(record2) + "\n", "utf8");
+  fs6.mkdirSync(dir, { recursive: true });
+  fs6.appendFileSync(logPath, JSON.stringify(record2) + "\n", "utf8");
 }
 
 // packages/core/dist/telemetry/scrubber.js
@@ -59848,8 +60041,8 @@ var legacyCurrentFlowStore = new CurrentFlowStore();
 init_trigger_emulators();
 
 // packages/core/dist/diagnostics.js
-import { spawnSync as spawnSync4 } from "node:child_process";
-import fs6 from "node:fs";
+import { spawnSync as spawnSync5 } from "node:child_process";
+import fs7 from "node:fs";
 import path6 from "node:path";
 init_msal_disk_cache();
 init_msal_auth();
@@ -59978,7 +60171,7 @@ function describeNextConnectivitySignIn(opts) {
 function azVersionInstalled() {
   try {
     const isWindows = process.platform === "win32";
-    const r = spawnSync4("az", ["version", "--output", "none"], {
+    const r = spawnSync5("az", ["version", "--output", "none"], {
       encoding: "utf-8",
       shell: isWindows,
       windowsHide: true,
@@ -59999,7 +60192,7 @@ async function doctor(auth2, config3, opts = {}) {
     fix: "Install it from https://aka.ms/installazurecli, then run: az login"
   });
   const configDir = azureConfigDir();
-  const profileExists = fs6.existsSync(path6.join(configDir, "azureProfile.json"));
+  const profileExists = fs7.existsSync(path6.join(configDir, "azureProfile.json"));
   const azIdentity = readActiveAzIdentity();
   if (!profileExists) {
     checks.push({
@@ -60116,6 +60309,14 @@ async function doctor(auth2, config3, opts = {}) {
       });
     }
   }
+  const net = (opts.probeNetwork ?? (() => checkNetworkConfig({ windowsProxy: readWindowsProxy() })))();
+  const networkFailed = checks.some((c) => c.status !== "pass" && /Network request failed|fetch failed/i.test(c.detail));
+  checks.push({
+    name: "network",
+    status: net.systemProxyOnly && !networkFailed ? "pass" : net.status,
+    detail: net.detail,
+    ...net.fix && (!net.systemProxyOnly || networkFailed) ? { fix: net.fix } : {}
+  });
   const status = checks.some((c) => c.status === "fail") ? "fail" : checks.some((c) => c.status === "warn") ? "warn" : "pass";
   const failed = checks.filter((c) => c.status !== "pass");
   const summary = status === "pass" ? "All checks passed." : `${failed.length} check${failed.length === 1 ? "" : "s"} need attention: ${failed.map((c) => c.name).join(", ")}.`;
@@ -72184,7 +72385,7 @@ async function createMcpServer(authProvider, deps = {}) {
     };
   });
   server2.resource("recipe-content", new ResourceTemplate("flowagent://recipes/{slug}", { list: void 0 }), { description: "Full markdown content of a specific recipe by slug.", mimeType: "text/markdown" }, async (uri, { slug }) => {
-    const fs7 = await import("node:fs");
+    const fs8 = await import("node:fs");
     const path7 = await import("node:path");
     const fileURLToPath2 = (await import("node:url")).fileURLToPath;
     const here = path7.dirname(fileURLToPath2(import.meta.url));
@@ -72192,7 +72393,7 @@ async function createMcpServer(authProvider, deps = {}) {
     const safeSlug = String(slug).replace(/[^a-z0-9-]/gi, "");
     const file2 = path7.join(recipesDir, `${safeSlug}.md`);
     try {
-      const text = fs7.readFileSync(file2, "utf-8");
+      const text = fs8.readFileSync(file2, "utf-8");
       return { contents: [{ uri: uri.href, mimeType: "text/markdown", text }] };
     } catch {
       return { contents: [{ uri: uri.href, mimeType: "text/plain", text: `Recipe '${safeSlug}' not found. Available recipes: see flowagent://recipes/index` }] };
