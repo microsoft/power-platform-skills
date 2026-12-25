@@ -262,7 +262,12 @@ Alternative pattern where the prompt text is defined inline in the flow (not sav
 3. Do NOT add `"authentication"` to action inputs (auto-injected by PA)
 4. `host.connectionName` must match a key in connection references
 5. `runAfter` must reference existing sibling action names
-6. No `@odata.bind` parameter suffixes
+6. No `@odata.bind` parameter suffixes, except Dataverse lookup columns, which
+   the designer saves as `item/<navigation property>@odata.bind` with a value
+   like `accounts(<id>)`. The action counts as Dataverse when its `apiId`,
+   `connectionName` or `connectionReferenceName` names
+   `shared_commondataserviceforapps`, or when a custom logical name resolves to
+   that connector through the flow's `connectionReferences`
 7. `Initialize variable` only at the top level (`initialize-variable-nested`)
 8. Every expression function exists (`expression-unknown-function`)
 9. `body()`/`outputs()`/`actions()`/`result()` name an existing action or the
