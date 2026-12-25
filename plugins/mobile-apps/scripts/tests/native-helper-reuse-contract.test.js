@@ -302,6 +302,16 @@ test('PDF viewer compares URI behavior and installed version, not just an export
   assert.match(versionGate, /import-selection rules/);
 });
 
+test('Dataverse upload links to the bundled native controls guide', () => {
+  const file = 'skills/add-dataverse/references/dataverse-reference.md';
+  const upload = section(read(file), '### `upload(id, columnName, file, fileDisplayName?)`', '### `downloadFile(id, columnName)`');
+  const link = upload.match(/\]\(([^)]+native-controls\.md)\)/);
+  assert.ok(link, 'Missing native controls link in upload guidance');
+  const target = path.resolve(pluginRoot, path.dirname(file), link[1]);
+  assert.equal(target, path.join(pluginRoot, 'skills/add-native/references/native-controls.md'));
+  assert.ok(fs.statSync(target).isFile());
+});
+
 test('native wrapper and import gates allow installed APIs with unverified local context', () => {
   const gate = section(native, '## Native capability gate');
   assert.match(gate, /Strict context[\s\S]*exact installed package\/version[\s\S]*published inventory/);
