@@ -1,9 +1,10 @@
 ---
 name: add-onedrive
 description: Adds OneDrive for Business connector to a Power Apps code app. Use when uploading, downloading, listing, or managing files in OneDrive.
-user-invocable: true
 allowed-tools: Read, Edit, Write, Grep, Glob, Bash, LSP, TaskCreate, TaskUpdate, TaskList, TaskGet, AskUserQuestion, Skill
-model: sonnet
+metadata:
+  user-invocable: "true"
+  model: "sonnet"
 ---
 
 **📋 Shared Instructions: [shared-instructions.md](../../shared/shared-instructions.md)** - Cross-cutting concerns.

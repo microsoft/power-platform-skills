@@ -1,9 +1,10 @@
 ---
 name: list-connections
 description: Lists Power Platform connections in the current environment. Use when you need a connection ID before adding a connector to a code app (required on Power Apps CLI versions before 1.3.0), to choose between several connections, or to troubleshoot a connection.
-user-invocable: true
 allowed-tools: Bash
-model: haiku
+metadata:
+  user-invocable: "true"
+  model: "haiku"
 ---
 
 **📋 Shared Instructions: [shared-instructions.md](../../shared/shared-instructions.md)** - Cross-cutting concerns (Windows CLI compatibility, memory bank, etc.).
