@@ -161,7 +161,7 @@ function nodeVerifyEnvironment(entry, captured) {
       });
     } catch (error) {
       // No session will use the token, and the command exits on this failure: the CLI is given up and waited for, so that what it started
-      // has ended before the process has (host/process-runner.js startTree says why the exit alone would not do).
+      // has ended before the process has (host/node/engine-node-tokens.js startTree says why the exit alone would not do).
       ahead.end();
       await ahead.settled();
       throw error;

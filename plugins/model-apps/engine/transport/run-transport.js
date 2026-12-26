@@ -99,26 +99,14 @@ const REAUTH_REQUIRED = 'SESSION_REAUTH_REQUIRED';
 const UINT32_RANGE = 0x100000000;
 const THROTTLE_MEMBERS = ['fits', 'spend', 'announce', 'decline', 'note'];
 
-// The two lists of a table's columns the SDK reads for itself alone and never hands out: the text columns' lengths and the lookup
-// columns' targets, of every column, the platform's own included. It takes a number or a target list from each row and lets the page
-// go, so no copy of such a row is ever made for a mark to shorten, while marking costs a walk of every page. The hook that marks is
-// told a body and not its URL, so the list is recognised by the end of the context the service names it with, which carries what was
-// selected:
-//   "@odata.context": "https://contoso.crm.dynamics.com/api/data/v9.0/$metadata#EntityDefinitions('contoso_item')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata(LogicalName,MaxLength)"
-// A body with no context, or another one, is marked as any other. A mark only spares a later copy its slot probes (support/clone.js,
-// PARSED HERE), so a page wrongly left out would be copied to the same result by the full checks: it costs time, never safety.
-// See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query-metadata-web-api
-const NEVER_HANDED_OUT = Object.freeze([
-  ')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata(LogicalName,MaxLength)',
-  ')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata(LogicalName,Targets)',
-]);
-// Taken when this module loads, as the marking walk takes its own primitives: nothing replaced since runs on an answer here.
-const [ownKey, endsWith, apply] = [Object.hasOwn, String.prototype.endsWith, Reflect.apply];
+// The two lists of all a table's columns the SDK reads for itself alone, its text lengths and its lookup targets: no copy of them is ever made for a mark to shorten, while marking walks every page. The hook is told a body, not its URL, so they are known by the end of the context
+// the service names them with: "@odata.context": "https://contoso.crm.dynamics.com/api/data/v9.0/$metadata#EntityDefinitions('contoso_item')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata(LogicalName,MaxLength)"
+// A mark only spares a later copy its slot probes (support/clone.js, PARSED HERE): a page wrongly left out costs time, never a check.
+const NEVER_HANDED_OUT = Object.freeze(['StringAttributeMetadata(LogicalName,MaxLength)', 'LookupAttributeMetadata(LogicalName,Targets)'].map((cast) => `)/Attributes/Microsoft.Dynamics.CRM.${cast}`));
+const [ownKey, endsWith, apply] = [Object.hasOwn, String.prototype.endsWith, Reflect.apply]; // taken as this module loads, so nothing replaced since runs on an answer
 function neverHandedOut(body) {
-  if (body === null || typeof body !== 'object' || !ownKey(body, '@odata.context')) return false;
-  const context = body['@odata.context'];
-  if (typeof context !== 'string') return false;
-  return apply(endsWith, context, [NEVER_HANDED_OUT[0]]) || apply(endsWith, context, [NEVER_HANDED_OUT[1]]);
+  const context = body !== null && typeof body === 'object' && ownKey(body, '@odata.context') ? body['@odata.context'] : null;
+  return typeof context === 'string' && (apply(endsWith, context, [NEVER_HANDED_OUT[0]]) || apply(endsWith, context, [NEVER_HANDED_OUT[1]]));
 }
 
 // The request as it leaves, as frozen own data. The HTTP client builds a fresh headers object per attempt

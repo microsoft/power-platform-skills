@@ -161,9 +161,7 @@ async function main() {
   // the manifest cannot be read (host/app-spec.js enginePluginVersion), and a refusal made with that stand-in is put back in this plugin's own
   // words (ownVersionWords) - so the command answers a spec as it did when it judged the spec itself.
   // The request is held in a holder the host opens at the call (host/engine-node-core.js heldRequest): no frame here holds the spec beside the engine's copy.
-  // This run signs in while it makes its workspace and loads its SDK and the modules every comparison uses (host/verify-node.js overlapSignIn).
-  overlapSignIn([loadVerifySpec, loadBaseline, loadGenpageSdk]);
-  const envelope = await createNodeVerifyEngine({ env: process.env, pluginVersion: enginePluginVersion(), environment: verifyEnvironment }, ownCheck)
+  /* this run signs in while its SDK and these modules load (host/verify-node.js overlapSignIn) */ overlapSignIn([loadVerifySpec, loadBaseline, loadGenpageSdk]); const envelope = await createNodeVerifyEngine({ env: process.env, pluginVersion: enginePluginVersion(), environment: verifyEnvironment }, ownCheck)
     .run(request, { onWarning });
   const warnings = envelope.warnings;
   if (!envelope.ok && envelope.error.code === 'SPEC_INVALID') {

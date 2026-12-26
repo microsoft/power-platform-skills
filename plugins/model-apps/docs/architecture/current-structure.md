@@ -11,7 +11,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~8,000 |
 | Library (telemetry and the paths kept for released commands) | `scripts/lib/**` | 23 | ~3,000 |
-| Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 242 | ~24,400 |
+| Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 242 | ~24,600 |
 | Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 729 | ~183,100 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 3 | n/a |
@@ -23,9 +23,9 @@ orchestration still lives in entry scripts rather than in the engine.
 
 | Folder | Modules | Lines |
 |---|---:|---:|
-| `scripts/host/` | 192 | ~18,600 |
+| `scripts/host/` | 192 | ~18,700 |
 | `scripts/host/build-writer/` | 3 | ~50 |
-| `scripts/host/node/` | 32 | ~5,300 |
+| `scripts/host/node/` | 32 | ~5,400 |
 | `scripts/host/node/ports/` | 15 | ~350 |
 | `scripts/lib/telemetry/` | 19 | ~3,000 |
 | Kept for released commands and references (re-exports, no logic; helpers/released-paths.js) | 4 | ~50 |

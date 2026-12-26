@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const runner = require('../../../../../plugins/model-apps/scripts/host/process-runner.js');
+const { startTree } = require('../../../../../plugins/model-apps/scripts/host/node/engine-node-tokens.js');
 const { clockStartedWith } = require('./helpers/started-clock.js');
 
 const scratchDirs = [];
@@ -1022,12 +1023,12 @@ test('startTree answers what runSync with `tree` answers, once it has ended: the
     [NODE_NAME, ['-e', "process.stdout.write('half'); process.stderr.write('nope'); process.exitCode = 3"]],
     ['no-such-program-anywhere', []],
   ]) {
-    const call = runner.startTree(name, args, options);
+    const call = startTree(name, args, options);
     assert.throws(() => call.take(), { code: 'ETREERUNNING' }, 'asked before it has ended, it says so and starts nothing');
     await call.settled;
     assert.deepStrictEqual(outcomeOf(() => call.take()), outcomeOf(() => runner.runSync(name, args, options, { tree: true })), `${name} ${args.join(' ')}`);
   }
-  const over = runner.startTree(NODE_NAME, ['-e', "process.stdout.write('x'.repeat(4096))"], { ...options, maxBuffer: 1024 });
+  const over = startTree(NODE_NAME, ['-e', "process.stdout.write('x'.repeat(4096))"], { ...options, maxBuffer: 1024 });
   await over.settled;
   assert.strictEqual(outcomeOf(() => over.take()).code, 'ENOBUFS', 'an answer past maxBuffer is an error, never a success');
 });
@@ -1058,7 +1059,7 @@ test('startTree: a call starts, and its whole tree is ended on its deadline, whi
   const { env, read } = holderOnPath('process-runner-started-');
   // Blocks this thread: no timer, no pipe and no 'close' of this process is served until the test awaits.
   const stall = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-  const call = runner.startTree('holder', [], { encoding: 'utf8', timeout: 6000, env });
+  const call = startTree('holder', [], { encoding: 'utf8', timeout: 6000, env });
   let pids = [];
   try {
     for (const until = Date.now() + 40000; pids.length === 0 && Date.now() < until;) { stall(50); pids = read(); }
@@ -1074,7 +1075,7 @@ test('startTree: a call starts, and its whole tree is ended on its deadline, whi
 
 test('startTree: given up, the call has ended its whole tree by the time it settles', { timeout: 120000 }, async () => {
   const { env, read } = holderOnPath('process-runner-given-up-');
-  const call = runner.startTree('holder', [], { encoding: 'utf8', timeout: 120000, env });
+  const call = startTree('holder', [], { encoding: 'utf8', timeout: 120000, env });
   let pids = [];
   try {
     for (const until = Date.now() + 40000; pids.length === 0 && Date.now() < until; pids = read()) await pause(50);
@@ -1092,7 +1093,7 @@ test('startTree: given up, the call has ended its whole tree by the time it sett
 test('startTree: with the process that made it ended in any way, the call takes its whole tree with it', { timeout: 180000, skip: process.platform === 'win32' && 'the helper ends with its parent on Windows' }, async () => {
   for (const ending of ['process.exit(0)', "process.kill(process.pid, 'SIGKILL')"]) {
     const { env, read } = holderOnPath('process-runner-parent-ended-');
-    const script = `require(${JSON.stringify(path.join(__dirname, '../../../../../plugins/model-apps/scripts/host/process-runner.js'))}).startTree('holder', [], { encoding: 'utf8', timeout: 120000 }); process.stdin.once('data', () => { ${ending}; });`;
+    const script = `require(${JSON.stringify(path.join(__dirname, '../../../../../plugins/model-apps/scripts/host/node/engine-node-tokens.js'))}).startTree('holder', [], { encoding: 'utf8', timeout: 120000 }); process.stdin.once('data', () => { ${ending}; });`;
     const parent = require('node:child_process').spawn(process.execPath, ['-e', script], { env, stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true });
     const ended = new Promise((resolve) => { parent.on('close', resolve); });
     let left = [];
@@ -1111,5 +1112,5 @@ test('startTree: with the process that made it ended in any way, the call takes 
 test('startTree starts nothing when runSync has been replaced: the caller\'s own function is the one to ask', () => {
   const real = runner.runSync;
   runner.runSync = () => 'mine';
-  try { assert.strictEqual(runner.startTree(NODE_NAME, ['-e', '1']), null); } finally { runner.runSync = real; }
+  try { assert.strictEqual(startTree(NODE_NAME, ['-e', '1']), null); } finally { runner.runSync = real; }
 });

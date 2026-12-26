@@ -15,7 +15,8 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runSync, startTree } = require('../process-runner.js');
+const runner = require('../process-runner.js');
+const { runSync } = runner;
 const { azTimeoutMs, azTimeoutAdvice, cliFailureKind } = require('../cli-failure.js');
 const { dataverseOrigin, getAuthToken, peekAuthToken, tokenFailureKind, POWER_APPS_RESOURCE } = require('../dataverse-auth.js');
 const outputRedaction = require('../output-redaction.js');
@@ -27,13 +28,80 @@ const azTokenArgs = (resource) => ['account', 'get-access-token', '--resource', 
 const azTokenOptions = () => ({ encoding: 'utf8', timeout: azTimeoutMs(), stdio: ['ignore', 'pipe', 'pipe'] });
 
 /**
+ * The process runner's tree call (`runSync(name, args, options, { tree: true })`), started without waiting for it, for a caller with work of
+ * its own to do before it needs the answer. The same helper process makes the call, with the same options and limits, and its deadline is the
+ * helper's own: the call's tree is ended on time even while this process is too busy to turn its event loop. For the same reason the call
+ * starts as this returns, not at a later turn: the options are written with a line break after them, which the helper takes as their end,
+ * where closing the pipe would wait for this process's loop. The pipe stays open for as long as the call runs, and the helper ends the
+ * call's tree when it closes: when `end()` gives the call up, or when this process ends first. On Windows that second case is as it is for
+ * runSync: Node's children are in a job that ends with their parent (libuv, https://docs.libuv.org/en/v1.x/process.html), so the helper goes
+ * before it can end what a batch launcher started. A caller about to exit with the call unanswered therefore gives it up and waits.
+ *
+ * `settled` resolves, never rejects, once the call has ended; `take()` then answers what runSync would have: the output text, or its thrown
+ * error (asked before that, it throws ETREERUNNING and starts nothing). Null when runSync has been replaced (process-runner.js openTree).
+ * @returns {{ settled: Promise<void>, take: () => string, end: () => void } | null}
+ */
+function startTree(name, args, options = {}) {
+  let call = null;
+  let result = null;
+  const [out, err] = [[], []];
+  let settle;
+  const settled = new Promise((resolve) => {
+    settle = (status, signal, error) => {
+      if (result !== null) return;
+      result = { status, signal, stdout: Buffer.concat(out).toString('utf8'), stderr: Buffer.concat(err).toString('utf8'), ...(error ? { error } : {}) };
+      resolve();
+    };
+  });
+  const take = () => {
+    if (result === null) throw Object.assign(new Error(`spawn ${name}: the call has not ended yet`), { code: 'ETREERUNNING' });
+    if (call === null) throw result.error;
+    return call.answer(result);
+  };
+  try {
+    call = runner.openTree(name, args, options);
+    if (call === null) return null;
+  } catch (error) {
+    settle(null, null, error);
+    return Object.freeze({ settled, take, end() {} });
+  }
+  const { child, input, timeout, maxBuffer } = call;
+  // Only for a helper that hangs or writes without end: the call's own deadline and limit are the helper's to keep.
+  const stop = (code) => {
+    if (result !== null) return;
+    runner.killProcessTree(child);
+    settle(null, 'SIGKILL', Object.assign(new Error(`spawn ${name} ${code}`), { code }));
+    for (const stream of [child.stdin, child.stdout, child.stderr]) stream.destroy();
+    child.unref();
+  };
+  // The timer can come due while this process was busy, with the answer already waiting to be read: it is read first.
+  const timer = timeout > 0 ? setTimeout(() => setImmediate(stop, 'ETIMEDOUT'), timeout) : null;
+  settled.then(() => clearTimeout(timer));
+  child.on('error', (error) => settle(null, null, error));
+  child.on('close', (status, signal) => settle(status, signal));
+  if (child.stdin) { // EMFILE and ENFILE leave the pipes unset; 'error' says so
+    let written = 0;
+    const collect = (chunks) => (chunk) => {
+      chunks.push(chunk);
+      written += chunk.length;
+      if (written > maxBuffer) stop('ENOBUFS');
+    };
+    child.stdout.on('data', collect(out));
+    child.stderr.on('data', collect(err));
+    child.stdin.on('error', () => {}); // a helper that has gone: 'close' says how
+    child.stdin.write(`${input}\n`);
+  }
+  return Object.freeze({ settled, take, end() { if (result === null && child.stdin) child.stdin.end(); } });
+}
+
+/**
  * A command's first token read of an environment, started while the command still has modules to load. The Azure CLI takes from a fifth of a
  * second to several, and the read used to leave this process idle for all of it and load the rest of the command's modules only then.
  *
  * It is the read getAuthToken makes (host/dataverse-auth.js), not another one: `exec` stands in for the process runner's runSync and hands
  * getAuthToken this call's answer, once, so the token memo, the failure record and the words for a slow or missing CLI are getAuthToken's own.
  * Every later read - a fresh token after a 401 - goes to runSync. The call keeps its helper process and that helper's deadline
- * (host/process-runner.js startTree), so a CLI that hangs is ended on time whatever this process is doing.
+ * (startTree), so a CLI that hangs is ended on time whatever this process is doing.
  *
  * `begin()` starts it, once; `settled()` resolves when it has ended (at once when it was never started), and the caller waits for that before
  * it lets anything ask for the token: asked too soon the read fails, as a second CLI is never started for it. `end()` gives it up.
@@ -284,4 +352,4 @@ function commandSignIn(deps = {}) {
   return { source, getToken: legacyTokenGetter(tokens), changed: () => (tokens.identityChanged() ? IDENTITY_CHANGED_MESSAGE : null) };
 }
 
-module.exports = { commandSignIn, createAzTokenSource, signInAhead, azProfileIdentity, tokenExpiry, tokenPrincipal, legacyTokenGetter, tokenFailureText, azTokenArgs };
+module.exports = { commandSignIn, createAzTokenSource, signInAhead, startTree, azProfileIdentity, tokenExpiry, tokenPrincipal, legacyTokenGetter, tokenFailureText, azTokenArgs };
