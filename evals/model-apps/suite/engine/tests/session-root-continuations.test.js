@@ -222,12 +222,12 @@ test('a declared chain the operation leaves holding a page fails the run, even w
 });
 
 // A whole list read as its callers read one (managed/later-pages.js): the first page read and folded here, the rest by foldPages.
-async function readAll(reader, path, label, fold) {
+async function readAll(reader, path, label, fold, narrower) {
   const { foldPages, foldPage } = require('../../../../../plugins/model-apps/engine/managed/later-pages.js');
   let res = await reader.get(path);
   const link = foldPage(res.body, fold);
   res = undefined;
-  return foldPages(reader, path, link, label, fold);
+  return foldPages(reader, path, link, label, fold, narrower);
 }
 
 // foldPages (managed/later-pages.js) stops at its page limit with a link it was handed unread, and says so: through a chain it calls
@@ -256,6 +256,58 @@ test('a pager that stops at its page limit and releases its chain keeps its rows
     }
     host.assertDone();
   }
+});
+
+// A caller that can name the rows it keeps (the download's typed columns) gives foldPages a path for those rows alone: read in place of
+// every page after the first, over the same chain, whose unread link is let go first — an issue left unread would fault the session.
+// Without it, or with a list of one page, or with a link that ends the read, the requests are what they are without the path.
+const NARROW = `${SET}&$filter=appmoduleid%20eq%2012`;
+const narrowUrl = `${ORIGIN}${API}/${NARROW}`;
+async function narrowed(host, narrower) {
+  const { root } = rootOver(host);
+  const rows = [];
+  const outcome = await root.run(declare(), async ({ app }) => readAll(app.dataverse.chain(), `/${SET}`, 'apps', (row) => { rows.push(row.appmoduleid); }, narrower));
+  assert.equal(outcome.status, 'ok', outcome.error && `${outcome.error.code}: ${outcome.error.message}`);
+  assert.equal(root.fault(), null);
+  host.assertDone();
+  return { rows, incomplete: outcome.value, sent: sent(host) };
+}
+const expectNarrow = (host, reply) => host.http.expect({ method: 'GET', path: `${API}/${NARROW}`, reply });
+
+test('a list that goes on is finished by one read of the rows its caller names, however many pages it has, and the session is not faulted', async () => {
+  const host = createMemoryHost({ credentials: 'engine' });
+  expectPage(host, 1, 40);
+  expectNarrow(host, { status: 200, body: { value: [{ appmoduleid: 'row-12' }] } });
+  assert.deepEqual(await narrowed(host, `/${NARROW}`), { rows: ['row-1', 'row-12'], incomplete: null, sent: [pageUrl(1), narrowUrl] });
+  // The same list with no such path is read page by page.
+  const whole = createMemoryHost({ credentials: 'engine' });
+  for (let n = 1; n <= 40; n += 1) expectPage(whole, n, 40);
+  assert.equal((await narrowed(whole)).sent.length, 40);
+});
+
+test('a list of one page, and a link that ends the read, send nothing for the rows their caller names', async () => {
+  const one = createMemoryHost({ credentials: 'engine' });
+  expectPage(one, 1, 1);
+  assert.deepEqual(await narrowed(one, `/${NARROW}`), { rows: ['row-1'], incomplete: null, sent: [pageUrl(1)] });
+  for (const [link, why] of [[pageUrl(1), /repeated @odata\.nextLink/], ['https://contoso.crm.dynamics.com/api/other/x?$skiptoken=2', /outside the Web API root/], [`${pageUrl(1)}&$count=true&$skiptoken=2`, /not a read this session sends/]]) {
+    const host = createMemoryHost({ credentials: 'engine' });
+    expectPage(host, 1, 3, { link });
+    const read = await narrowed(host, `/${NARROW}`);
+    assert.match(read.incomplete, why);
+    assert.deepEqual([read.rows, read.sent], [['row-1'], [pageUrl(1)]], link);
+  }
+});
+
+test('the read of the named rows is held to a later page\'s rules: refused, it keeps the first page\'s rows; its own link is followed', async () => {
+  const refused = createMemoryHost({ credentials: 'engine' });
+  expectPage(refused, 1, 3);
+  expectNarrow(refused, { status: 403, body: { error: { code: '0x80040220', message: 'denied' } } });
+  assert.deepEqual(await narrowed(refused, `/${NARROW}`), { rows: ['row-1'], incomplete: 'apps: the service answered 403', sent: [pageUrl(1), narrowUrl] });
+  const paged = createMemoryHost({ credentials: 'engine' });
+  expectPage(paged, 1, 3);
+  expectNarrow(paged, { status: 200, body: { value: [{ appmoduleid: 'row-12' }], '@odata.nextLink': `${narrowUrl}&$skiptoken=2` } });
+  paged.http.expect({ method: 'GET', path: `${API}/${NARROW}&$skiptoken=2`, reply: { status: 200, body: { value: [{ appmoduleid: 'row-13' }] } } });
+  assert.deepEqual((await narrowed(paged, `/${NARROW}`)).rows, ['row-1', 'row-12', 'row-13']);
 });
 
 // The first page's own URL counts as read: a page that links back to it is a repeat, caught before it is sent — a chain would

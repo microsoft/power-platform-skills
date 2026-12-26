@@ -15,6 +15,9 @@ const { measure } = require('./helpers/memory-budget.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const NEXT = '&$skiptoken=page2';
+// The one read that takes the place of the pages after the first in the download's own typed-column read: its authored columns, by name
+// (engine/managed/later-pages.js NARROWED). The fake answers it as the service does.
+const NAMED = /\/Attributes\/Microsoft\.Dynamics\.CRM\.StringAttributeMetadata\?\$select=LogicalName,MaxLength,FormatName,AutoNumberFormat&\$filter=[^&]*$/;
 const ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
 // Downloads the `small` app twice — as the fake answers, and with each collection read whose URL a pattern matches answered as two
@@ -22,8 +25,10 @@ const ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 async function controlAndPaged(patterns) {
   const split = Object.fromEntries(Object.keys(patterns).map((name) => [name, 0]));
   let seconds = 0;
+  let named = 0;
   const splitting = async (request, org) => {
     if (request.method !== 'GET') return undefined;
+    if (NAMED.test(request.url)) { seconds += 1; named += 1; return undefined; }
     const second = request.url.endsWith(NEXT);
     const name = second ? null : Object.keys(patterns).find((n) => patterns[n].test(request.url));
     if (!second && !name) return undefined;
@@ -40,7 +45,7 @@ async function controlAndPaged(patterns) {
     measure({ command: 'download', input: 'small', traceGc: false, root, keep: true, answer: splitting }),
   ]);
   assert.equal(control.status, 0, control.stderr);
-  assert.equal(seconds, Object.values(split).reduce((a, b) => a + b, 0), 'every first page that linked on had its second page read');
+  assert.equal(seconds, Object.values(split).reduce((a, b) => a + b, 0), 'every first page that linked on had its second page, or the columns it is read for, read');
   // Each run builds its own fake, which mints its own record ids: compared with the ids masked.
   const specOf = (run) => fs.readFileSync(path.join(run, 'out', 'app-spec.json'), 'utf8').replace(ID, '<id>');
   assert.deepEqual(
@@ -48,12 +53,13 @@ async function controlAndPaged(patterns) {
     { status: control.status, stdout: control.stdout, stderr: control.stderr, requests: control.requests + seconds, writes: control.writes, spec: specOf(control.run) },
     'the same download, with one GET more for each second page',
   );
-  return split;
+  return { ...split, named };
 }
 
 test('a download reads every page of a typed-column projection: a column on the second page keeps its options', { timeout: 240000 }, async () => {
   const split = await controlAndPaged({ text: /\/Attributes\/Microsoft\.Dynamics\.CRM\.StringAttributeMetadata\?\$select=[^&]*$/ });
   assert.ok(split.text >= 1, `the projection was answered as two pages (${JSON.stringify(split)})`);
+  assert.ok(split.named >= 1 && split.named < split.text, `the download's own read asked for its columns by name, the SDK's paged (${JSON.stringify(split)})`);
 });
 
 test('a download reads every page of the other collections it reads with a GET of its own', { timeout: 240000 }, async () => {
@@ -72,7 +78,7 @@ test('a download whose typed-column projection has a later page it cannot read k
   const cases = {
     'outside the Web API root': { link: (url) => `${url.slice(0, url.indexOf('/api/data/'))}/api/other/x?$skiptoken=1`, follows: 0, reason: /outside the Web API root/ },
     'page one links to itself': { link: (url) => url, follows: 0, reason: /repeated @odata\.nextLink/ },
-    'page two links to itself': { link: (url) => `${url}${NEXT}`, later: (request) => ({ statusCode: 200, headers: json, body: { value: [], '@odata.nextLink': request.url } }), follows: 1, reason: /repeated @odata\.nextLink/ },
+    'page two links to itself': { link: (url) => `${url}${NEXT}`, later: (request) => ({ statusCode: 200, headers: json, body: { value: [], '@odata.nextLink': request.url.replace(/%27/g, "'") } }), follows: 1, reason: /repeated @odata\.nextLink/ },
     403: { link: (url) => `${url}${NEXT}`, later: () => ({ statusCode: 403, headers: json, body: { error: { code: '0x80040220', message: 'denied' } } }), follows: 1, reason: /HTTP 403: denied/ },
     // In the collection, but with a query option the read-only session does not send: checked before it is handed over, not sent
     // (handed over, the session refuses it as a fault and fails the download).
@@ -81,7 +87,7 @@ test('a download whose typed-column projection has a later page it cannot read k
   const linking = (kind) => async (request, org) => {
     const { link, later } = kind;
     if (request.method !== 'GET') return undefined;
-    if (request.url.endsWith(NEXT)) return later(request);
+    if (request.url.endsWith(NEXT) || NAMED.test(request.url)) return later(request);
     if (!TEXT.test(request.url)) return undefined;
     const whole = await org.request(request);
     const body = typeof whole.body === 'string' ? JSON.parse(whole.body) : whole.body;
@@ -107,4 +113,36 @@ test('a download whose typed-column projection has a later page it cannot read k
     const added = run.stderr.split('\n').filter((line) => !control.stderr.split('\n').includes(line));
     assert.ok(added.length >= 1 && added.every((line) => /WARNING/.test(line) && /Text: the column rows:/.test(line) && cases[name].reason.test(line)), `${name}: ${JSON.stringify(added)}`);
   });
+});
+
+test('a download whose typed-column list is 40 pages sends one request more than one whose list is a single page, and writes the same spec', { timeout: 240000 }, async () => {
+  const OWN = /\/Attributes\/Microsoft\.Dynamics\.CRM\.StringAttributeMetadata\?\$select=LogicalName,MaxLength,FormatName,AutoNumberFormat(?:&\$skiptoken=(\d+))?$/;
+  const lists = new Set();
+  let pages = 0;
+  // The authored rows are on the first page, and 39 pages of the platform's own columns follow.
+  const long = async (request, org) => {
+    const at = request.method === 'GET' ? OWN.exec(request.url) : null;
+    if (!at) return undefined;
+    pages += 1;
+    const page = Number(at[1] || 1);
+    const list = request.url.replace(/&\$skiptoken=\d+$/, '');
+    lists.add(list);
+    const whole = await org.request({ ...request, url: list });
+    const body = typeof whole.body === 'string' ? JSON.parse(whole.body) : whole.body;
+    const value = page === 1 ? body.value : [{ LogicalName: `contoso_platform${page}`, MaxLength: 1, FormatName: { Value: 'Text' }, AutoNumberFormat: null }];
+    return { statusCode: 200, headers: { 'content-type': 'application/json' }, body: { value, ...(page < 40 ? { '@odata.nextLink': `${list}&$skiptoken=${page + 1}` } : {}) } };
+  };
+  const root = makeTempDir('download-collection-long-');
+  const [control, ran] = await Promise.all([
+    measure({ command: 'download', input: 'small', traceGc: false, root, keep: true }),
+    measure({ command: 'download', input: 'small', traceGc: false, root, keep: true, answer: long }),
+  ]);
+  assert.equal(control.status, 0, control.stderr);
+  assert.ok(lists.size >= 1, 'the download read a typed-column list');
+  assert.equal(pages, lists.size, 'only the first page of each list was asked for');
+  const specOf = (run) => fs.readFileSync(path.join(run, 'out', 'app-spec.json'), 'utf8').replace(ID, '<id>');
+  assert.deepEqual(
+    { status: ran.status, stdout: ran.stdout, stderr: ran.stderr, requests: ran.requests, writes: ran.writes, spec: specOf(ran.run) },
+    { status: 0, stdout: control.stdout, stderr: control.stderr, requests: control.requests + lists.size, writes: control.writes, spec: specOf(control.run) },
+  );
 });

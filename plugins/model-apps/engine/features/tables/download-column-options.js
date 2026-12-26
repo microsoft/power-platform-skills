@@ -1,7 +1,7 @@
 'use strict';
 
 const { mapLimit } = require('../../support/map-limit.js');
-const { odataLit } = require('../../contract/odata.js');
+const { odataLit, odataFilterLiteral } = require('../../contract/odata.js');
 const { INTEGER_FORMATS } = require('../../contract/app-spec.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { foldPages, foldPage, deferredFold, pagedReader } = require('../../managed/later-pages.js');
@@ -49,6 +49,23 @@ function logicalName(attribute) {
   return String((attribute && (attribute.logicalName || attribute.LogicalName)) || '').toLowerCase();
 }
 
+// How many columns one request asks for by name. The vendored SDK asks for this many of a table's columns in one $filter of the same
+// collection, so it is a length the service is known to answer; 40 names of 128 characters are about 6 KB of URL, far under the
+// service's 32 KB. A table with more authored columns of one type is read page by page.
+const NAMED_COLUMNS_MAX = 40;
+// A logical name as the service makes one: lower case, digits and underscores. A name of any other shape is not sent in a filter.
+const PLAIN_LOGICAL_NAME = /^[a-z0-9_]{1,128}$/;
+
+// The $filter that names exactly the columns of `wanted`, or null when they are not asked for by name: the names could not be read
+// (null), one is not plain, or there are too many for one request.
+//   Set { 'contoso_code', 'contoso_name' } -> LogicalName%20eq%20'contoso_code'%20or%20LogicalName%20eq%20'contoso_name'
+function namedColumns(wanted) {
+  if (!wanted || wanted.size === 0 || wanted.size > NAMED_COLUMNS_MAX) return null;
+  const names = [...wanted];
+  if (!names.every((name) => PLAIN_LOGICAL_NAME.test(name))) return null;
+  return names.map((name) => `LogicalName%20eq%20${odataFilterLiteral(name)}`).join('%20or%20');
+}
+
 // A heterogeneous Attributes collection cannot select MaxLength, FormatName, MinValue, etc.:
 //   .../Attributes/Microsoft.Dynamics.CRM.IntegerAttributeMetadata?$select=LogicalName,MinValue,MaxValue,Format
 //   -> { "value": [{ "LogicalName": "contoso_minutes", "MinValue": 0, "MaxValue": 60, "Format": "Duration" }] }
@@ -88,7 +105,12 @@ async function readColumnOptions(sdk, logical, attributes, concurrency) {
       if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
       const link = foldPage(res.body, folder.fold);
       res = undefined; // the first page is let go before the next one is asked for
-      const incomplete = await foldPages(client, path, link, 'the column rows', folder.fold);
+      // A list that goes on past its first page is mostly columns this read lets go (the platform's own are listed too), so the rest of
+      // it is asked for by name: every authored column's row in one answer, those the first page had included, so the last row of a
+      // name is still the one kept and a column that is not answered is still reported missing.
+      const named = namedColumns(wanted);
+      const incomplete = await foldPages(client, path, link, 'the column rows', folder.fold,
+        named && `/EntityDefinitions(LogicalName='${odataLit(logical)}')/Attributes/Microsoft.Dynamics.CRM.${cast}AttributeMetadata?$select=${select}&$filter=${named}`);
       return { type, byName, deferred: folder.failed, error: folder.error, ...(incomplete ? { incomplete } : {}) };
     } catch (err) {
       return { type, failed: (err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'read failed' };
