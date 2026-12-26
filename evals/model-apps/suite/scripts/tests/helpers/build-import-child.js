@@ -48,26 +48,43 @@ const wrap = (fn, observe) => new Proxy(fn, {
 
 // Each target gets a fresh require graph. Record the allocating module, not just a total: moving an allocation from
 // one producer to another could otherwise cancel an extra construction out.
-function callerFiles() {
+function callerFrames() {
   const { prepareStackTrace, stackTraceLimit } = Error;
   try {
     Error.prepareStackTrace = (_, frames) => frames;
     Error.stackTraceLimit = 32;
-    return new Error().stack.map((frame) => frame.getFileName());
+    return new Error().stack;
   } finally {
     Error.prepareStackTrace = prepareStackTrace;
     Error.stackTraceLimit = stackTraceLimit;
   }
 }
-function allocatingModule(files = callerFiles()) {
-  const file = files.find((file) => file && file !== __filename && file.startsWith(plugin + path.sep));
+function allocatingModule(frames = callerFrames()) {
+  const file = frames.map((frame) => frame.getFileName())
+    .find((file) => file && file !== __filename && file.startsWith(plugin + path.sep));
   return file ? relative(file) : '<outside plugin>';
 }
+function isNodeAgentRegistration(frames) {
+  const origin = frames.findIndex((frame) => {
+    const file = frame.getFileName();
+    return file !== __filename && !(file === 'node:events'
+      && ['once', 'prependOnceListener'].includes(frame.getFunctionName()));
+  });
+  // Node's shared HTTP and HTTPS agents install their own listeners on first require. The count can vary
+  // by Node version, so measure those separately from listeners registered by a producer.
+  // Node 26.13: Agent (node:_http_agent:213/286) -> Agent (node:https:492) -> getGlobalAgent (node:internal/http:271).
+  // Node 26.15: Agent (node:internal/http/agent:218/291) -> Agent (node:https:497) -> getGlobalAgent (node:internal/http:305).
+  // Plain HTTP omits the HTTPS frame. The registration must start in a built-in Agent constructor, and
+  // the caller after its contiguous built-in Agent frames must also be built-in, not the producer.
+  let caller = origin;
+  while (frames[caller]?.getFileName()?.startsWith('node:') && frames[caller].getFunctionName() === 'Agent') {
+    caller += 1;
+  }
+  return caller > origin && Boolean(frames[caller]?.getFileName()?.startsWith('node:'));
+}
 function countListener() {
-  const files = callerFiles();
-  // Node's shared HTTP agents install their own listeners on first require. Measure those separately from
-  // listeners registered by the producer: the number of listeners inside an Agent can vary by Node version.
-  count(files.includes('node:_http_agent') ? 'node agent listener' : `listener: ${allocatingModule(files)}`);
+  const frames = callerFrames();
+  count(isNodeAgentRegistration(frames) ? 'node agent listener' : `listener: ${allocatingModule(frames)}`);
 }
 
 const observedHooks = {
