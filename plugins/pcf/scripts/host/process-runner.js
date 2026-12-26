@@ -267,21 +267,21 @@ const TREE_HELPER_FLAG = '--tree-call';
 // An exit status other than 0 throws as execFileSync does, with `status`, `signal`, `stdout` and `stderr`. Of `deps`, only `env` (where the
 // name is looked up) reaches the helper.
 function runTreeSync(name, args, options, deps) {
+  const { inv, input, ...limits } = treeCall(name, args, options, deps);
+  return treeAnswer(name, args, spawnInvocationSync(inv, { input, encoding: 'utf8', ...limits }));
+}
+function treeCall(name, args, options, deps) { // the helper's launch for a call: its invocation, what it reads on stdin, and its own limits
   // `env` becomes the helper's own (the call inherits it there); the call's stdio is the helper's to set, and it takes no input.
-  const { env } = options;
-  const callOptions = { ...options };
-  for (const key of ['stdio', 'input', 'env']) delete callOptions[key];
-  const maxBuffer = callOptions.maxBuffer || 1024 * 1024;
-  const r = spawnInvocationSync({ file: process.execPath, args: [__filename, TREE_HELPER_FLAG, name, ...args], options: { shell: false, windowsHide: true } }, {
+  const { env, stdio: _stdio, input: _input, ...callOptions } = options;
+  return {
+    inv: { file: process.execPath, args: [__filename, TREE_HELPER_FLAG, name, ...args], options: { shell: false, windowsHide: true } },
     input: JSON.stringify({ options: { ...callOptions, encoding: 'utf8' }, ...(deps.env ? { env: deps.env } : {}) }),
-    encoding: 'utf8',
-    env: env || process.env,
-    timeout: callOptions.timeout > 0 ? callOptions.timeout + 45000 : 0,
-    // The answer carries the call's stdout and stderr, each up to maxBuffer, JSON-escaped.
-    maxBuffer: 8 * maxBuffer + 65536,
-  });
-  let answer = null;
-  try { answer = JSON.parse(r.stdout); } catch { /* reported below */ }
+    env: env || process.env, timeout: callOptions.timeout > 0 ? callOptions.timeout + 45000 : 0,
+    maxBuffer: 8 * (callOptions.maxBuffer || 1024 * 1024) + 65536, // the answer carries the call's stdout and stderr, each up to its maxBuffer, JSON-escaped
+  };
+}
+function treeAnswer(name, args, r) {
+  let answer = null; try { answer = JSON.parse(r.stdout); } catch { /* reported below */ }
   if (!answer) throw r.error || Object.assign(new Error(`spawn ${name}: the tree call's helper gave no answer\n${r.stderr || ''}`), { code: 'ETREEHELPER', status: r.status, signal: r.signal });
   const { status, signal, stdout, stderr, error } = answer;
   if (error) throw Object.assign(new Error(error.message), error, { status, signal, stdout, stderr });
@@ -420,7 +420,7 @@ function execFileAsync(name, args, options, callback, deps = {}) { guardOutput()
 
 function spawnProcess(name, args, options = {}, deps = {}) { guardOutput();
   const inv = invocation(name, args, deps);
-  return childProcess.spawn(inv.file, inv.args, withOptions(inv, options));
+  return spawnInvocation(inv, options);
 }
 
 // One `ps` listing line: `<pid> <ppid>`, optionally followed by the process's start time (`lstart`, which killProcessTree asks for), in any
@@ -559,19 +559,29 @@ module.exports = {
   withPathFirst,
 };
 
-// Run as runTreeSync's helper: the program and its arguments follow the flag, the options arrive as JSON on stdin, and the result - the error reduced to what can be carried - leaves as JSON on
+// Run as the helper of a tree call: the program and its arguments follow the flag, the options arrive as JSON on stdin, and the result - the error reduced to what can be carried - leaves as JSON on
 // stdout, written in full before this process exits. The exit is explicit: a process that outlived the kill can still hold a pipe of the call.
+// runTreeSync closes this stdin behind the options, and the call starts then. startTree ends them with a line break instead (JSON.stringify writes none) and keeps the pipe open: the call starts at the
+// line break, and a close after it says that the process that asked has given the call up or has ended, so the tree is ended here.
 if (require.main === module && process.argv[2] === TREE_HELPER_FLAG) {
   const [name, ...args] = process.argv.slice(3);
   const chunks = [];
-  process.stdin.on('data', (chunk) => chunks.push(chunk));
-  process.stdin.on('end', () => {
-    const { options, env } = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    spawnResultTree(name, args, options, env ? { env } : {}).then(({ error, ...result }) => {
+  let kept = null;
+  const start = (text, deps) => {
+    const { options, env } = JSON.parse(text);
+    spawnResultTree(name, args, options, env ? { ...deps, env } : deps).then(({ error, ...result }) => {
       const carried = error && { message: error.message, ...(error.name !== 'Error' ? { name: error.name } : {}), ...['code', 'errno', 'syscall', 'path', 'containment', 'pid'].reduce((o, k) => (error[k] === undefined ? o : { ...o, [k]: error[k] }), {}) };
       process.stdout.write(JSON.stringify({ ...result, ...(carried ? { error: carried } : {}) }), () => process.exit(0));
     });
+  };
+  process.stdin.on('data', (chunk) => {
+    chunks.push(chunk);
+    if (kept !== null || !chunk.includes('\n')) return;
+    kept = new AbortController();
+    const text = Buffer.concat(chunks).toString('utf8');
+    start(text.slice(0, text.indexOf('\n')), { signal: kept.signal });
   });
+  process.stdin.on('end', () => (kept === null ? start(Buffer.concat(chunks).toString('utf8'), {}) : kept.abort()));
 }
 
 // A process that starts a CLI can print what that CLI said - pac's or az's diagnostic, which can repeat the CLI's OWN token or a signed URL, credentials this
@@ -586,3 +596,82 @@ function guardOutput() {
   if (require.main === module && process.argv[2] === TREE_HELPER_FLAG) return;
   require('./output-redaction.js').installStreamGuard();
 }
+
+function spawnInvocation(inv, options) {
+  return childProcess.spawn(inv.file, inv.args, withOptions(inv, options));
+}
+
+/**
+ * runSync's tree call (`runSync(name, args, options, { tree: true })`), started without waiting for it, for a caller with work of its own to do
+ * before it needs the answer (host/node/engine-node-tokens.js signInAhead: the modules a command loads while the Azure CLI starts). The same
+ * helper process makes the call, with the same options and limits, and its deadline is the helper's own: the call's tree is ended on time even
+ * while this process is too busy to turn its event loop. For the same reason the call starts as this returns, not at a later turn: the options
+ * are written with a line break after them, which the helper takes as their end, where closing the pipe would wait for this process's loop.
+ * The pipe stays open for as long as the call runs, and the helper ends the call's tree when it closes: when `end()` gives the call up, or when
+ * this process ends first. On Windows that second case is as it is for runSync: Node's children are in a job that ends with their parent
+ * (libuv, https://docs.libuv.org/en/v1.x/process.html), so the helper goes with this process before it can end what a batch launcher started.
+ * A caller that is about to exit with the call unanswered therefore gives it up and waits for `settled`.
+ *
+ * `settled` resolves, never rejects, once the call has ended; `take()` then answers what runSync would have: the output text, or its thrown
+ * error (asked before that, it throws ETREERUNNING and starts nothing). `end()` gives the call up. Null, with nothing started, when a caller
+ * has put a function of its own in the place of the exported runSync: that is the one it means to be asked.
+ * @param {string} name
+ * @param {string[]} args
+ * @param {object} [options] runSync's
+ * @returns {{ settled: Promise<void>, take: () => string, end: () => void } | null}
+ */
+function startTree(name, args, options = {}) {
+  if (module.exports.runSync !== runSync) return null;
+  guardOutput();
+  const { inv, input, env, timeout, maxBuffer } = treeCall(name, args, options, {});
+  let result = null;
+  let child = null;
+  const settled = new Promise((resolve) => {
+    const [out, err] = [[], []];
+    let written = 0;
+    let timer = null;
+    const settle = (status, signal, error) => {
+      if (result !== null) return;
+      if (timer !== null) clearTimeout(timer);
+      result = { status, signal, stdout: Buffer.concat(out).toString('utf8'), stderr: Buffer.concat(err).toString('utf8'), ...(error ? { error } : {}) };
+      resolve();
+    };
+    // Only for a helper that hangs or writes without end: the call's own deadline and limit are the helper's to keep.
+    const stop = (code) => {
+      if (result !== null) return;
+      module.exports.killProcessTree(child);
+      settle(null, 'SIGKILL', Object.assign(new Error(`spawn ${name} ${code}`), { code }));
+      for (const stream of [child.stdin, child.stdout, child.stderr]) stream.destroy();
+      child.unref();
+    };
+    try {
+      child = spawnInvocation(inv, { env, stdio: ['pipe', 'pipe', 'pipe'] });
+    } catch (error) {
+      settle(null, null, error);
+      return;
+    }
+    child.on('error', (error) => settle(null, null, error));
+    child.on('close', (status, signal) => settle(status, signal));
+    if (!child.stdin) return; // EMFILE and ENFILE leave the pipes unset; 'error' says so
+    const collect = (chunks) => (chunk) => {
+      chunks.push(chunk);
+      written += chunk.length;
+      if (written > maxBuffer) stop('ENOBUFS');
+    };
+    child.stdout.on('data', collect(out));
+    child.stderr.on('data', collect(err));
+    child.stdin.on('error', () => {}); // a helper that has gone: 'close' says how
+    child.stdin.write(`${input}\n`);
+    // The timer can come due while this process was busy, with the answer already waiting to be read: it is read first.
+    if (timeout > 0) timer = setTimeout(() => setImmediate(stop, 'ETIMEDOUT'), timeout);
+  });
+  return Object.freeze({
+    settled,
+    take() {
+      if (result === null) throw Object.assign(new Error(`spawn ${name}: the call has not ended yet`), { code: 'ETREERUNNING' });
+      return treeAnswer(name, args, result);
+    },
+    end() { if (result === null && child && child.stdin) child.stdin.end(); },
+  });
+}
+module.exports.startTree = startTree;

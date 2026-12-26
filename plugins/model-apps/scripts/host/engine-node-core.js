@@ -411,6 +411,27 @@ function composeNodeEngine(options, fill, stockEnvironment, stockBuildCliPlan = 
 }
 
 /**
+ * Loads what a run of the native operation `id` through createNodeEngine loads anyway, ahead of it: for a command that is waiting for
+ * something else meanwhile (the download's sign-in, host/app-read-download.js signInCheck). It makes no engine and runs nothing. A module
+ * that cannot be loaded is left alone here: Node keeps none whose evaluation threw, so the run loads it again at the point it always did
+ * and answers with that module's own error.
+ * @param {string} id
+ */
+function prepareNodeRun(id) {
+  for (const load of [
+    () => require('./node/url.js'),
+    () => require('../../engine/support/local-inputs.js'),
+    () => require('./node/ports/utf8.js'),
+    () => require('../../engine/capability-object.js'),
+    () => require('../../engine/create-with-profile.js').prepareNativeRuns(),
+    () => require('./command-line-redaction.js'),
+    () => { const { findOperation, loadImplementation } = require('../../engine/operations/registry.js'); loadImplementation(findOperation(id)); },
+  ]) {
+    try { load(); } catch { /* the run meets it, and says so */ }
+  }
+}
+
+/**
  * What a CLI shim does with an envelope that is not ok and that it has no printing of its own for: the implementation's own error
  * is thrown again, so it reaches the handler that printed it before the engine existed (the script's `main().catch`, or Node's own
  * uncaught-error report); a refusal becomes an Error carrying the engine's code.
@@ -434,4 +455,4 @@ function rethrowOrExitOnInvalidSpec(envelope) {
   process.exit(1);
 }
 
-module.exports = { createNodeEngine, createNodeVerifyEngine, createStockBuildCliPlanEngineInternal, ownVerifyCheck, encodeRequest, ENCODED_POSITIONS, heldRequest, rolloutFlags, rethrow, rethrowOrExitOnInvalidSpec, NODE_CAPABILITIES };
+module.exports = { createNodeEngine, createNodeVerifyEngine, createStockBuildCliPlanEngineInternal, prepareNodeRun, ownVerifyCheck, encodeRequest, ENCODED_POSITIONS, heldRequest, rolloutFlags, rethrow, rethrowOrExitOnInvalidSpec, NODE_CAPABILITIES };

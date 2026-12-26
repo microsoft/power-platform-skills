@@ -6,6 +6,7 @@
 // another account faults the run, so nothing more is sent and nothing is written — where the older read went on as that account.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -13,8 +14,10 @@ const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec, appUniqueName } = require('./helpers/lifecycle-harness.js');
 const { main } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
 const { capturePrior, readForDownload } = require('../../../../../plugins/model-apps/scripts/host/app-read-download.js');
-const { createAzTokenSource, tokenPrincipal } = require('../../../../../plugins/model-apps/scripts/host/node/engine-node-tokens.js');
+const { createAzTokenSource, signInAhead, tokenPrincipal } = require('../../../../../plugins/model-apps/scripts/host/node/engine-node-tokens.js');
 const { runCase, EARLIER_SPEC } = require('./helpers/download-oracle.js');
+const { measure } = require('./helpers/memory-budget.js');
+const { installFakePac } = require('./helpers/fake-pac.js');
 const { getAuthToken } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
 
 const roots = [];
@@ -78,6 +81,97 @@ const jwt = (claims) => [
 const MAKER = jwt({ tid: TENANT, oid: '00000000-0000-0000-0000-00000000000a' });
 const TESTER = jwt({ tid: TENANT, oid: '00000000-0000-0000-0000-00000000000b' });
 
+// A folder holding an Azure CLI that takes some three seconds to say nothing.
+function slowCli() {
+  const slow = tmp('dl-sign-in-slow-');
+  if (process.platform === 'win32') {
+    fs.writeFileSync(path.join(slow, 'az.cmd'), `@"${path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'ping.exe')}" -n 4 127.0.0.1 >nul\r\n`);
+  } else {
+    // By its full name, as ping.exe is above: PATH holds only this folder, so a bare `sleep` is not found and the CLI fails at once.
+    fs.writeFileSync(path.join(slow, 'az'), '#!/bin/sh\n/bin/sleep 3\n');
+    fs.chmodSync(path.join(slow, 'az'), 0o755);
+  }
+  return slow;
+}
+
+// The command starts its first token read before it loads the modules and the SDK its run needs, and loads them while the Azure CLI
+// answers (host/node/engine-node-tokens.js signInAhead). What is pinned is the order, never a time: one start of the CLI, not waited for
+// where it is started; the run's modules after it; the first connection after them, so after the token.
+test('the command line starts the Azure CLI once, loads the run while it answers, and connects only then; the download is what it was', { timeout: 240000 }, async () => {
+  const ran = await measure({
+    command: 'download', input: 'small', traceGc: false,
+    nodeFlags: ['--require', path.join(__dirname, 'helpers', 'sign-in-order-preload.js')],
+    env: (run) => ({ SIGN_IN_ORDER_FILE: path.join(run, 'order.txt') }),
+    inspect: ({ run }) => ({
+      order: fs.readFileSync(path.join(run, 'order.txt'), 'utf8').split('\n').filter(Boolean),
+      spec: JSON.parse(fs.readFileSync(path.join(run, 'out', 'app-spec.json'), 'utf8')),
+    }),
+  });
+  assert.equal(ran.status, 0, ran.stderr);
+  const { order, spec } = ran.inspected;
+  assert.deepEqual(order.filter((line) => line.startsWith('az ')), ['az spawn'], 'one start, and the command did not stand idle for it');
+  const started = order.indexOf('az spawn');
+  const connected = order.indexOf('connect');
+  for (const file of ['engine/native-views.js', 'engine/operations/app-read.js', 'scripts/vendor/cds-maker-sdk.core.cjs']) {
+    const loaded = order.indexOf(`load ${file}`);
+    assert.ok(loaded > started && loaded < connected, `${file} loaded at ${loaded}, after the start at ${started} and before the first connection at ${connected}`);
+  }
+  assert.equal(ran.requests, 65, 'the download sent what it sends');
+  assert.equal(spec.app.uniqueName, 'contoso_memoryreview');
+});
+
+test('the read started ahead says a missing and a slow Azure CLI in the words the check always had, and starts no second one', async () => {
+  const cases = [
+    ['missing', { PATH: tmp('dl-sign-in-ahead-nopath-') }, /Azure CLI \(`az`\) is not on PATH\. Install it from https:\/\/aka\.ms\/azure-cli and run `az login`\./],
+    ['slow', { PATH: slowCli(), POWER_PLATFORM_SKILLS_AZ_TIMEOUT_MS: '1000' }, /`az account get-access-token` did not answer within 1 s\..*POWER_PLATFORM_SKILLS_AZ_TIMEOUT_MS=120000/],
+  ];
+  for (const [name, env, words] of cases) {
+    await withEnv(env, async () => {
+      const out = tmp(`dl-sign-in-ahead-${name}-`);
+      const runs = [];
+      const real = childProcess.spawnSync;
+      childProcess.spawnSync = function counted(file, args, ...rest) { if (Array.isArray(args) && args.includes('--tree-call')) runs.push(args); return real.call(this, file, args, ...rest); };
+      let ran;
+      try {
+        ran = await onRoute(['--env', `https://contoso-ahead-${name}.crm.dynamics.com`, '--app', 'contoso_app', '--out', out], { preflightAuth: undefined });
+      } finally {
+        childProcess.spawnSync = real;
+      }
+      assert.equal(ran.results.length, 1, ran.said);
+      assert.equal(ran.results[0].ok, false);
+      assert.match(ran.results[0].payload.error, words, JSON.stringify(ran.results[0].payload));
+      assert.deepEqual(runs, [], `${name}: the read is not made again`);
+      assert.deepEqual(fs.readdirSync(out), []);
+    });
+  }
+});
+
+// The one use of the answer, and what is asked otherwise: over an Azure CLI of the test's own on PATH, which prints a new token each time.
+test('the read started ahead answers the first ask alone; asked too soon it fails without a second start, and with the token held nothing starts', async () => {
+  const bin = tmp('dl-sign-in-ahead-once-');
+  const az = installFakePac(bin, { name: 'az', responses: [{ match: ['account', 'get-access-token'], stdout: 'ahead-token-{{generation}}-0123456789\n' }] });
+  await withEnv({ PATH: bin, FAKE_PAC_CONFIG: az.configPath }, async () => {
+    const env = 'https://contoso-ahead-once.crm.dynamics.com';
+    const ahead = signInAhead(env);
+    ahead.begin();
+    ahead.begin();
+    await ahead.settled();
+    const first = ahead.getToken(env);
+    assert.match(first, /^ahead-token-/);
+    assert.equal(ahead.getToken(env), first, 'the process holds it');
+    assert.equal(az.calls().length, 1);
+    assert.equal(signInAhead(env), null, 'nothing to start for a token the process holds');
+    assert.notEqual(ahead.getToken(env, { fresh: true }), first, 'a fresh token is the CLI asked again');
+    assert.equal(az.calls().length, 2);
+    const soon = signInAhead('https://contoso-ahead-soon.crm.dynamics.com');
+    soon.begin();
+    assert.equal(soon.getToken('https://contoso-ahead-soon.crm.dynamics.com'), null, 'not yet answered');
+    await soon.settled();
+    assert.equal(az.calls().length, 3, 'one start for it, no second');
+    assert.equal(signInAhead('https://contoso.example.com/not-an-origin'), null, 'no CLI is started for what is no environment');
+  });
+});
+
 // Each test signs in to an environment of its own: the process remembers a token per environment (host/dataverse-auth.js).
 test('no Azure CLI on PATH: it says so, with how to install it, and writes nothing', async () => {
   const emptyPath = tmp('dl-sign-in-nopath-');
@@ -95,14 +189,7 @@ test('no Azure CLI on PATH: it says so, with how to install it, and writes nothi
 });
 
 test('an Azure CLI that does not answer in time: it says how long it was given and how to allow it longer', async () => {
-  const slow = tmp('dl-sign-in-slow-');
-  if (process.platform === 'win32') {
-    fs.writeFileSync(path.join(slow, 'az.cmd'), `@"${path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'ping.exe')}" -n 4 127.0.0.1 >nul\r\n`);
-  } else {
-    // By its full name, as ping.exe is above: PATH holds only this folder, so a bare `sleep` is not found and the CLI fails at once.
-    fs.writeFileSync(path.join(slow, 'az'), '#!/bin/sh\n/bin/sleep 3\n');
-    fs.chmodSync(path.join(slow, 'az'), 0o755);
-  }
+  const slow = slowCli();
   await withEnv({ PATH: slow, POWER_PLATFORM_SKILLS_AZ_TIMEOUT_MS: '1000' }, async () => {
     {
       const route = 'engine';

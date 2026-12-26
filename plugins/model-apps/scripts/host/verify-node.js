@@ -91,11 +91,11 @@ function nodeVerifyEnvironment(entry, captured) {
   // what got verified, and a forced refresh there could discard a concurrent writer's edit. A fresh workspace has no
   // local copy to read, discard or race with, and a fresh SDK no cached read to hand back. One per read, not per run:
   // a second read of the same dashboard must not come from the first one's cache.
-  async function throwawaySdk(env, httpClient, prefix, sdkOptions) {
+  async function throwawaySdk(env, httpClient, prefix, sdkOptions, ready) {
     const dir = makeTempWorkspace(prefix);
     const { holdSdk, cleanup } = sdkWorkspace(dir);
     try {
-      return { sdk: await makeProvision(env, dir, httpClient, sdkOptions, holdSdk), dispose: () => cleanup({ quietly: true }) };
+      return { sdk: await makeProvision(env, dir, httpClient, sdkOptions, holdSdk, ready), dispose: () => cleanup({ quietly: true }) };
     } catch (e) {
       cleanup({ quietly: true });
       throw e;
@@ -116,7 +116,7 @@ function nodeVerifyEnvironment(entry, captured) {
     return async (sdkOptions) => throwawaySdk(env, client || (client = makeClient(env, nodeTransport(env))), sdkOptions && sdkOptions.themeReads ? 'verify-theme-' : nameOnly(sdkOptions), sdkOptions);
   }
 
-  async function makeProvision(env, workspaceDir, httpClient = createAzHttpClient(env, nodeTransport(env)), sdkOptions = {}, holdSdk = (sdk) => sdk) {
+  async function makeProvision(env, workspaceDir, httpClient = createAzHttpClient(env, nodeTransport(env)), sdkOptions = {}, holdSdk = (sdk) => sdk, ready = null) {
     // A link at the workspace root would make the SDK storage follow it. Refuse before the
     // factory runs. An explicit real directory is created if missing, then re-checked.
     // The command's own fs, not a second copy: a caller that replaced fs must see the same create.
@@ -125,6 +125,7 @@ function nodeVerifyEnvironment(entry, captured) {
     // replacement maker SDK replaces this one.
     const { createMakerSdk, createNodeWorkspaceStorage } = loadMakerSdk();
     const sdk = holdSdk(createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspaceDir), instanceUrl: env, httpClient, ...(sdkOptions && sdkOptions.themeReads ? { themeReads: true } : {}) }));
+    if (ready) await ready(); // the run's own sign-in, begun when its client was made (overlapSignIn): nothing is sent before it has ended
     await sdk.initWorkspace();
     // Only the SDK is returned. The raw `httpClient` used to come back with it because the role
     // privilege check had no SDK surface to read `EntityDefinitions(...)?$select=Privileges`; the
@@ -132,6 +133,39 @@ function nodeVerifyEnvironment(entry, captured) {
     // raw transport back with no caller is worse than useless - it advertises a bypass of the SDK
     // that this file deliberately no longer takes.
     return sdk;
+  }
+
+  // The command's own run (overlapSignIn, called by its main() alone) begins its Azure CLI token read as the run's client is made - after the
+  // spec was accepted and the workspace looked at, so a verify refused for its input starts no CLI - and does the work that needs no token
+  // while the CLI answers: the throwaway workspace, the maker SDK, and `loads`, the modules the comparison takes next. openSession, which the
+  // run calls straight after openClient, then waits for the read to end before anything can be sent. A run handed a token source of its own,
+  // and a process that already holds the token, sign in as they always did.
+  let armed = null;
+  let signingIn = null;
+  const overlapSignIn = (loads) => { armed = loads; };
+  function openClient(env, auth) {
+    const own = auth ? auth.getToken : undefined;
+    const loads = armed;
+    armed = null;
+    const ahead = loads !== null && own === undefined ? require('./node/engine-node-tokens.js').signInAhead(env) : null;
+    signingIn = ahead && { ahead, loads };
+    return standaloneClient({ createAzHttpClient, nodeTransport }, env, { sendOnce: isTranslationExport, getToken: ahead ? ahead.getToken : own });
+  }
+  async function openSessionSigningIn({ ahead, loads }, env, httpClient, prefix, sdkOptions) {
+    try {
+      return await throwawaySdk(env, httpClient, prefix, sdkOptions, () => {
+        for (const load of loads) {
+          try { load(); } catch { /* the run loads it again where it always did, and says why it cannot */ }
+        }
+        return ahead.settled();
+      });
+    } catch (error) {
+      // No session will use the token, and the command exits on this failure: the CLI is given up and waited for, so that what it started
+      // has ended before the process has (host/process-runner.js startTree says why the exit alone would not do).
+      ahead.end();
+      await ahead.settled();
+      throw error;
+    }
   }
 
   // The workspace refusals the run throws, which the command reports itself (emitResult) and does not leave to its catch-all - as when the
@@ -150,8 +184,12 @@ function nodeVerifyEnvironment(entry, captured) {
     // makes its own getter in its own module, where its verify always made it.
     clientAuth: (auth) => (auth && auth.getToken === undefined && auth.tokens ? { getToken: require('./node/engine-node-tokens.js').legacyTokenGetter(auth.tokens) } : auth),
     // `auth` is what clientAuth answered.
-    openClient: (env, auth) => standaloneClient({ createAzHttpClient, nodeTransport }, env, { sendOnce: isTranslationExport, getToken: auth ? auth.getToken : undefined }),
-    openSession: throwawaySdk,
+    openClient,
+    openSession: (...args) => {
+      const pending = signingIn;
+      signingIn = null;
+      return pending ? openSessionSigningIn(pending, ...args) : throwawaySdk(...args);
+    },
     openPageBackend: (env, options) => makeGenpageSdk(env, options),
     environmentOrigin: (env) => dataverseOrigin(env),
     readBaseline: (workspaceDir, key) => readBaseline(workspaceDir, key),
@@ -166,8 +204,9 @@ function nodeVerifyEnvironment(entry, captured) {
     commandEnvironments.set(entry, environment);
     commandLoads.push(new WeakRef(entry));
   }
-  // Beside the port: how the command recognises a refusal of its own among the envelope's errors, and the maker of its exported dashboard reader.
-  return { environment, isWorkspaceRefusal: (err) => workspaceRefusals.has(err), throwawayReaderFor };
+  // Beside the port: how the command recognises a refusal of its own among the envelope's errors, the maker of its exported dashboard reader,
+  // and how its main() has the sign-in overlap the run's other work.
+  return { environment, isWorkspaceRefusal: (err) => workspaceRefusals.has(err), throwawayReaderFor, overlapSignIn };
 }
 
 // The environment of the command whose exports are `commandExports` - what a require of the command answers now (the dispatcher,

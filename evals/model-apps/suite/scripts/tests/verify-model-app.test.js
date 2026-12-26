@@ -13,6 +13,7 @@ const { validateFlagsFromParsed } = require('./helpers/fake-auth.js');
 const { appSpec, column, nameColumn } = require('./helpers/column-gate-specs.js');
 const dashboardReads = require('./helpers/dashboard-two-language-reads.js');
 const { workbookXml, exportZip, exportAnswer } = require('./helpers/translation-export.js');
+const { measure } = require('./helpers/memory-budget.js');
 
 const GP_OVERVIEW = '13ecbc57-a3a4-4132-b0a2-a6c6b12691e8';
 const GP_DETAIL   = '5c0a4889-45fd-46ea-91a8-ff876914d644';
@@ -2613,3 +2614,37 @@ for (const reverse of [false, true]) {
     assert.strictEqual(renamed.stderr.split('\n').filter((l) => l.startsWith('  ✓ view: new_ticket.Twin')).length, 2, renamed.stderr);
   });
 }
+
+// The command signs in while it makes its workspace and loads its SDK (host/verify-node.js overlapSignIn). What is pinned is the order, never a
+// time: one start of the Azure CLI, not waited for where it is started; the modules after it; the first connection after them, so after the token.
+const signInOrder = (extra) => measure({
+  input: 'small', traceGc: false,
+  nodeFlags: ['--require', path.join(__dirname, 'helpers', 'sign-in-order-preload.js')],
+  env: (run) => ({ SIGN_IN_ORDER_FILE: path.join(run, 'order.txt') }),
+  inspect: ({ run }) => fs.readFileSync(path.join(run, 'order.txt'), 'utf8').split('\n').filter(Boolean),
+  ...extra,
+});
+
+test('the command starts the Azure CLI once, loads its SDK and the comparison while it answers, and connects only then', { timeout: 240000 }, async () => {
+  const ran = await signInOrder({ command: 'verify' });
+  assert.strictEqual(ran.status, 0, ran.stderr);
+  const order = ran.inspected;
+  assert.deepStrictEqual(order.filter((line) => line.startsWith('az ')), ['az spawn'], 'one start, and the command did not stand idle for it');
+  const started = order.indexOf('az spawn');
+  const connected = order.indexOf('connect');
+  for (const file of ['scripts/host/maker-sdk.js', 'scripts/host/verify-spec.js', 'scripts/host/deployed-baseline.js', 'scripts/host/genpage-sdk.js']) {
+    const loaded = order.indexOf(`load ${file}`);
+    assert.ok(loaded > started && loaded < connected, `${file} loaded at ${loaded}, after the start at ${started} and before the first connection at ${connected}`);
+  }
+  assert.strictEqual(ran.requests, 12, 'the verification sent what it sends');
+});
+
+test('a spec the command refuses starts no Azure CLI and connects to nothing', { timeout: 120000 }, async () => {
+  const ran = await signInOrder({
+    command: { name: 'verify-refused', script: 'verify-model-app.js', args: (run) => ['--env', 'https://contoso.crm.dynamics.com', '--spec', `@${path.join(run, 'app', 'app-spec.json')}`] },
+    prepare: (run) => fs.writeFileSync(path.join(run, 'app', 'app-spec.json'), '{"schemaVersion":2,"entities":"none"}'),
+  });
+  assert.strictEqual(ran.status, 1, ran.stderr);
+  assert.strictEqual(JSON.parse(ran.stdout).ok, false);
+  assert.deepStrictEqual(ran.inspected.filter((line) => !line.startsWith('load ')), []);
+});

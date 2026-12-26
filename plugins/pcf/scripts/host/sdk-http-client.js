@@ -47,7 +47,11 @@ function createAzHttpClient(orgUrl, deps = {}) {
   // A gate's note of each attempt's credential (engine/gates/gate-run.js `decisions`) is looked up only beside its admission,
   // after every other lookup: the deps of an ungated caller are read exactly as they always were.
   if (typeof host.admitScope === 'function') host.noteIssued = deps.noteIssued;
-  return engine.createHttpClient(orgUrl, host);
+  const client = engine.createHttpClient(orgUrl, host);
+  // A token read that can start before the first request asks for it (host/node/engine-node-tokens.js signInAhead) starts here, once the
+  // client that will ask exists: a caller that replaces `getToken`, or this factory, starts none.
+  if (Object.hasOwn(host.getToken, 'begin')) host.getToken.begin();
+  return client;
 }
 
 const { createHttpClient, REQUIRED_HOST, ...policy } = engine;

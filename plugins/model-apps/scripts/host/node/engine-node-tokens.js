@@ -15,7 +15,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runSync } = require('../process-runner.js');
+const { runSync, startTree } = require('../process-runner.js');
 const { azTimeoutMs, azTimeoutAdvice, cliFailureKind } = require('../cli-failure.js');
 const { dataverseOrigin, getAuthToken, peekAuthToken, tokenFailureKind, POWER_APPS_RESOURCE } = require('../dataverse-auth.js');
 const outputRedaction = require('../output-redaction.js');
@@ -23,6 +23,48 @@ const { DEFAULT_REFRESH_BEFORE_MS, IDENTITY_CHANGED_MESSAGE, createTokenCache, t
 
 // See: https://learn.microsoft.com/cli/azure/account#az-account-get-access-token - the arguments readAzToken passes, character for character.
 const azTokenArgs = (resource) => ['account', 'get-access-token', '--resource', resource, '--query', 'accessToken', '-o', 'tsv'];
+// And the options it passes, read at the call: the budget is a setting of the environment (host/cli-failure.js azTimeoutMs).
+const azTokenOptions = () => ({ encoding: 'utf8', timeout: azTimeoutMs(), stdio: ['ignore', 'pipe', 'pipe'] });
+
+/**
+ * A command's first token read of an environment, started while the command still has modules to load. The Azure CLI takes from a fifth of a
+ * second to several, and the read used to leave this process idle for all of it and load the rest of the command's modules only then.
+ *
+ * It is the read getAuthToken makes (host/dataverse-auth.js), not another one: `exec` stands in for the process runner's runSync and hands
+ * getAuthToken this call's answer, once, so the token memo, the failure record and the words for a slow or missing CLI are getAuthToken's own.
+ * Every later read - a fresh token after a 401 - goes to runSync. The call keeps its helper process and that helper's deadline
+ * (host/process-runner.js startTree), so a CLI that hangs is ended on time whatever this process is doing.
+ *
+ * `begin()` starts it, once; `settled()` resolves when it has ended (at once when it was never started), and the caller waits for that before
+ * it lets anything ask for the token: asked too soon the read fails, as a second CLI is never started for it. `end()` gives it up.
+ * `getToken` is getAuthToken over `exec`, for a client that is made before the token is there; host/sdk-http-client.js begins the call
+ * when it makes that client (`getToken.begin`), so a client that signs in some other way starts no CLI.
+ *
+ * Null when there is nothing to start: `environment` is no Dataverse origin (then no CLI may be asked for it), or this process already
+ * holds its token.
+ * @param {string} environment
+ */
+function signInAhead(environment) {
+  const resource = dataverseOrigin(environment);
+  if (!resource || peekAuthToken(resource)) return null;
+  let call = null;
+  let asked = false;
+  const begin = () => {
+    if (call === null && !asked) call = startTree('az', azTokenArgs(resource), azTokenOptions());
+  };
+  const exec = (name, args, options, deps) => {
+    if (asked || args[3] !== resource) return runSync(name, args, options, deps);
+    asked = true;
+    return call === null ? runSync(name, args, options, deps) : call.take();
+  };
+  const getToken = (envUrl, options) => getAuthToken(envUrl, { ...options, exec });
+  getToken.begin = begin;
+  return Object.freeze({
+    begin, exec, getToken,
+    settled: () => (call === null ? Promise.resolve() : call.settled),
+    end: () => { if (call !== null) call.end(); },
+  });
+}
 
 /**
  * The claims of an access token, decoded and NOT verified - or null for a value that is not a JWT with a JSON object as its payload.
@@ -179,7 +221,7 @@ function createAzTokenSource(deps = {}) {
       try {
         // A TREE call (process-runner.js runSync `tree`), as readAzToken makes it (host/dataverse-auth.js): on Windows `az` is a batch shim
         // run under cmd.exe, and a plain timeout ends only that wrapper, leaving the CLI's Python process running past the operation.
-        const out = exec('az', azTokenArgs(resource), { encoding: 'utf8', timeout: azTimeoutMs(), stdio: ['ignore', 'pipe', 'pipe'] }, { tree: true });
+        const out = exec('az', azTokenArgs(resource), azTokenOptions(), { tree: true });
         const token = String(out || '').trim() || null;
         if (!token) return { token: null, failure: 'failed' };
         // As readAzToken does: a token is known to the process's output guard from the moment it exists. That guard is process-wide
@@ -242,4 +284,4 @@ function commandSignIn(deps = {}) {
   return { source, getToken: legacyTokenGetter(tokens), changed: () => (tokens.identityChanged() ? IDENTITY_CHANGED_MESSAGE : null) };
 }
 
-module.exports = { commandSignIn, createAzTokenSource, azProfileIdentity, tokenExpiry, tokenPrincipal, legacyTokenGetter, tokenFailureText, azTokenArgs };
+module.exports = { commandSignIn, createAzTokenSource, signInAhead, azProfileIdentity, tokenExpiry, tokenPrincipal, legacyTokenGetter, tokenFailureText, azTokenArgs };

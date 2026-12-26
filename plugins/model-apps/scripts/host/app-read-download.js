@@ -47,7 +47,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { constants: bufferConstants } = require('node:buffer');
-const { createNodeEngine } = require('./engine-node-core.js');
+const { createNodeEngine, prepareNodeRun } = require('./engine-node-core.js');
 const { nodeEngineHttp, LOCAL_ANSWER_LIMITS } = require('./node-transport.js');
 const { requestHttp, requestReading } = require('./request-http.js');
 const { SOCKET_READING, vendoredSdk, commandTokens, hostPorts, localInvocation } = require('./node-command-run.js');
@@ -56,8 +56,8 @@ const { createNodeStaging } = require('./node/staging.js');
 const { removeStalePageStages } = require('./node/page-tree-swap.js');
 const { probeProcess } = require('./process-owner.js');
 const { createNodeClock } = require('./node/clock.js');
-const { commandSignIn } = require('./node/engine-node-tokens.js');
-const { dataverseOrigin } = require('./dataverse-auth.js');
+const { commandSignIn, signInAhead } = require('./node/engine-node-tokens.js');
+const { dataverseOrigin, preflightAuth } = require('./dataverse-auth.js');
 const { writeBaseline } = require('./deployed-baseline.js');
 const { makeWritesBlocking } = require('./output-redaction.js');
 const { enginePluginVersion, ownVersionWords, validateAppSpec } = require('./app-spec.js');
@@ -581,10 +581,21 @@ async function engineRoutePrior(deps, outDir, io, { managed = false } = {}) {
  * here so the check's token is the command's first and pins the principal every run then signs as: the Azure CLI handing out another
  * account's token on that 401 stops the command here, with nothing more sent - where the check used to accept that token and the
  * download went on as that account. The older route, and a caller's transport, keep the check as every other command runs it.
+ *
+ * The check's token read is started before the modules the download's run needs are loaded, and they are loaded while the Azure CLI
+ * answers (host/node/engine-node-tokens.js signInAhead); the check itself, and with it the first request, still comes after the token. Only
+ * for the check this plugin makes: another one may ask for no token, or for one of its own.
  */
 async function signInCheck({ io, env, transport, engineRoute }) {
   if (!engineRoute) return { auth: await io.preflightAuth(env, { identityOnSuccess: false, transport }), source: null };
-  const signIn = commandSignIn({ env: process.env });
+  const ahead = io.preflightAuth === preflightAuth ? signInAhead(env) : null;
+  const signIn = commandSignIn({ env: process.env, ...(ahead ? { exec: ahead.exec } : {}) });
+  if (ahead) {
+    ahead.begin();
+    prepareNodeRun('app.read');
+    try { vendoredSdk(); } catch { /* the run loads it again, and says why it cannot */ }
+    await ahead.settled();
+  }
   const auth = await io.preflightAuth(env, { identityOnSuccess: false, getToken: signIn.getToken, transport: { ...transport, getToken: signIn.getToken } });
   const changed = signIn.changed();
   return { auth: changed ? { ok: false, code: 'IDENTITY_CHANGED', error: changed } : auth, source: signIn.source };

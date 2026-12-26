@@ -50,8 +50,8 @@ const { createAzHttpClient } = require('./host/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { standaloneClient } = require('./host/standalone-read.js');
 const { readTranslationLabels, isTranslationExport } = require('./host/translation-labels.js');
-require('./host/lexer-alone.js'); /* MODEL_APPS_LEXER_ALONE is sampled as this entry loads, as when it loaded the page readers */ const { lazyFunctions, lazyExport } = require('../engine/support/lazy-functions.js'); const { verifySpec } = lazyFunctions(() => require('./host/verify-spec.js'));
-const { readBaseline } = lazyFunctions(() => require('./host/deployed-baseline.js'));
+require('./host/lexer-alone.js'); /* MODEL_APPS_LEXER_ALONE is sampled as this entry loads, as when it loaded the page readers */ const { lazyFunctions, lazyExport, PREPARE } = require('../engine/support/lazy-functions.js'); const { verifySpec, [PREPARE]: loadVerifySpec } = lazyFunctions(() => require('./host/verify-spec.js'));
+const { readBaseline, [PREPARE]: loadBaseline } = lazyFunctions(() => require('./host/deployed-baseline.js'));
 const { readVerifyManifest, readLiveForm } = lazyFunctions(() => require('./host/declared-form-io.js'));
 const { readLiveDashboard } = lazyFunctions(() => require('./host/declared-dashboard-io.js'));
 const { readLiveRule } = lazyFunctions(() => require('./host/declared-rule-io.js'));
@@ -59,7 +59,7 @@ const { readLiveBpf } = lazyFunctions(() => require('./host/declared-bpf-io.js')
 const { appUniqueName } = require('../engine/contract/app-unique-name.js');
 const { enginePluginVersion, ownVersionWords } = lazyFunctions(() => require('./host/app-spec.js'));
 const { createNodeVerifyEngine, ownVerifyCheck, rethrow } = require('./host/engine-node-core.js'); const { heldRequest } = require('./host/engine-node-core.js'); /* this command's check, handed to the host once as this entry is first evaluated; the host calls that binding, never the export (ownVerifyCheck) */ const ownCheck = ownVerifyCheck(module, verifyDeployment);
-const { makeGenpageSdk } = lazyFunctions(() => require('./host/genpage-sdk.js'));
+const { makeGenpageSdk, [PREPARE]: loadGenpageSdk } = lazyFunctions(() => require('./host/genpage-sdk.js'));
 const { makeTempWorkspace, sdkWorkspace } = require('./host/temp-workspace.js');
 const { assertSafeOutputDir } = require('./host/safe-fs.js');
 // The app's id and the ids of the roles associated with it live in engine/features/app/app-roles.js: the design document reads the same relationship. Still exported from here.
@@ -78,7 +78,7 @@ const readerHost = verifyReaderHost({ readTranslationLabels, readLiveForm, readL
 // The environment port of the engine's app.verify (engine/contract/app-verify-ports.js) over what this command took from its modules, as it took them: its path module, the HTTP client
 // and transport, the throwaway SDK workspaces (an SDK never on the app folder's own `.maker-workspace`: host/verify-node.js says why), the page backend, the workspace's records and the
 // comparison pass. The maker SDK is loaded through this command's own require, at the first SDK it opens, as it always was.
-const { environment: verifyEnvironment, isWorkspaceRefusal, throwawayReaderFor } = nodeVerifyEnvironment(module, {
+const { environment: verifyEnvironment, isWorkspaceRefusal, throwawayReaderFor, overlapSignIn } = nodeVerifyEnvironment(module, {
   fs, path, createAzHttpClient, nodeTransport, standaloneClient, isTranslationExport, dataverseOrigin, readBaseline, readVerifyManifest, makeGenpageSdk, verifySpec,
   makeTempWorkspace, sdkWorkspace, assertSafeOutputDir, loadMakerSdk: () => require('./host/maker-sdk.js'), readerHost,
 });
@@ -161,6 +161,8 @@ async function main() {
   // the manifest cannot be read (host/app-spec.js enginePluginVersion), and a refusal made with that stand-in is put back in this plugin's own
   // words (ownVersionWords) - so the command answers a spec as it did when it judged the spec itself.
   // The request is held in a holder the host opens at the call (host/engine-node-core.js heldRequest): no frame here holds the spec beside the engine's copy.
+  // This run signs in while it makes its workspace and loads its SDK and the modules every comparison uses (host/verify-node.js overlapSignIn).
+  overlapSignIn([loadVerifySpec, loadBaseline, loadGenpageSdk]);
   const envelope = await createNodeVerifyEngine({ env: process.env, pluginVersion: enginePluginVersion(), environment: verifyEnvironment }, ownCheck)
     .run(request, { onWarning });
   const warnings = envelope.warnings;
