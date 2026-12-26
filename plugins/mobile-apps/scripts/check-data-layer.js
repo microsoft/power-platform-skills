@@ -69,6 +69,17 @@ const ALLOWED_GENERATED = /(^|\/)generated\/connectorSchemas$/;
 // import still fails TypeScript and the web bundle.
 const ALLOWED_NATIVE_VIEWS = /^src\/native\/barcodeScanner$/;
 
+// The signed-in layout mounts the two app-wide notification sessions that `/add-native` adds: push
+// registration, and the scheduled-notifications session that clears every group on sign-out. They
+// last as long as the signed-in session, so they are host wiring, not a screen's data or device
+// access, and no device action can stand in for them. Only that layout may import them; a screen
+// that owns scheduled notifications gets its hook from `@/hooks/data` (preview-data-layer.md,
+// "Device actions"), so these imports still fail anywhere else.
+const ALLOWED_NATIVE_SESSIONS = {
+  importer: 'app/(app)/_layout.tsx',
+  target: /^src\/native\/(pushNotifications|scheduledNotifications)$/,
+};
+
 function toPosix(relativePath) {
   return relativePath.split(path.sep).join('/');
 }
@@ -125,13 +136,16 @@ function resolveSpecifier(specifier, fromFile) {
   return null;
 }
 
-function classifyImport(target) {
+/** `importer` is the project-relative POSIX path of the file making the import, when known. */
+function classifyImport(target, importer) {
   if (!target) return null;
   if (/^src\/generated(\/|$)/.test(target)) {
     return ALLOWED_GENERATED.test(target) ? null : 'imports-generated';
   }
   if (/^src\/native(\/|$)/.test(target)) {
-    return ALLOWED_NATIVE_VIEWS.test(target) ? null : 'imports-native';
+    const allowed = ALLOWED_NATIVE_VIEWS.test(target)
+      || (importer === ALLOWED_NATIVE_SESSIONS.importer && ALLOWED_NATIVE_SESSIONS.target.test(target));
+    return allowed ? null : 'imports-native';
   }
   if (/^src\/hooks\/data\/fixtures(\/|$)/.test(target)) return 'imports-fixtures';
   return null;
@@ -151,7 +165,7 @@ function checkBoundary(root, files) {
     lines.forEach((line, index) => {
       if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
       for (const specifier of specifiersOnLine(line)) {
-        const rule = classifyImport(resolveSpecifier(specifier, file));
+        const rule = classifyImport(resolveSpecifier(specifier, file), toPosix(file));
         if (rule) {
           violations.push({ file: toPosix(file), line: index + 1, rule, detail: `${specifier} ${RULE_DETAIL[rule]}` });
         }

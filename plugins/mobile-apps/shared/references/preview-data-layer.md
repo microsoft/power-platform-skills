@@ -12,6 +12,7 @@ The orchestrator, `screen-planner`, `screen-builder`, `data-model-architect`, an
 
 Screens and shared components import data and device behaviour from `@/hooks/data` only.
 The data layer is the one place that imports generated services (`@/generated/...`), native wrappers (`@/native/...`), and fixtures.
+The signed-in layout `app/(app)/_layout.tsx` is host wiring, not a screen: it mounts the app-wide notification sessions `/add-native` adds, so it may import `src/native/pushNotifications.ts` and `src/native/scheduledNotifications.ts`, which screens and components still may not.
 [`scripts/check-data-layer.js`](../../scripts/check-data-layer.js) enforces this and reports what is still on sample data:
 
 ```bash
@@ -64,6 +65,7 @@ Every entity has an implicit `id: string`.
 Operations are `list` (with `cursor` or `bounded`, search fields, and default order), `get`, `create`, `update`, and `remove`; list only what some screen uses.
 **Queries** are named reads beyond those operations, such as dashboard counts, with the screen that uses them.
 Each device action names its result shape, the screen and control that trigger it, and the native capability it will need.
+A source of scheduled notifications is the one hook-shaped action: its line names the owner screen and what it keeps scheduled instead (see [Device actions](#device-actions)).
 
 ## Entity module
 
@@ -185,6 +187,38 @@ A capability that renders its own view (today only the barcode scanner, `src/nat
 In the preview the screen shows a clearly labelled placeholder with a **Use sample code** button that calls a `scanBarcode()` device action.
 At wiring time that one screen is rebuilt to embed the real `src/native/barcodeScanner.tsx` view; it is the only native import a screen may make, and `check-data-layer.js` allows exactly that module.
 
+A source of scheduled notifications is a hook, not a function: the screen that loads the source keeps the device's schedule in step with what it shows, rather than triggering an action.
+Its contract line names the hook, the owner screen, each group, and what produces a notification and when:
+
+```markdown
+- `useScheduledNotifications(items, group)` - Task list keeps `tasks`: one per open task, at `dueDate`; capability: scheduled-notifications
+```
+
+In the preview it schedules nothing, because the browser has no notification scheduler. Its type matches the wrapper's `ScheduledNotification`:
+
+```ts
+// DEVICE ACTION START - preview useScheduledNotifications
+export type ScheduledNotification = { id: string; title: string; body?: string } & (
+  | { date: string | Date }
+  | { daily: { hour: number; minute: number } }
+  | { weekly: { weekday: number; hour: number; minute: number } }
+);
+
+export function useScheduledNotifications(
+  _items: readonly ScheduledNotification[] | undefined,
+  _group?: string,
+): void {}
+// DEVICE ACTION END
+```
+
+Wiring replaces the block with the wrapper's own hook and type, so the owner screens compile unchanged:
+
+```ts
+// DEVICE ACTION START - native scheduled-notifications useScheduledNotifications
+export { useScheduledNotifications, type ScheduledNotification } from '@/native/scheduledNotifications';
+// DEVICE ACTION END
+```
+
 ## Sample data
 
 Fixtures read like the real app: domain-specific names, plausible values, and every status and edge the screens style (an overdue item, an empty optional field, a long title).
@@ -240,6 +274,7 @@ Domain types, hook names, and hook return shapes stay exactly as they were; that
 When the real source genuinely needs a different shape, change the type and fix each failing screen, and record why in `memory-bank.md`.
 
 Device actions are wired the same way: the block calls the `src/native/` wrapper, maps its result to the action's `DeviceResult`, and the marker becomes `native <capability> <action name>`.
+The scheduled-notifications hook re-exports the wrapper's hook and type instead of mapping a result, as [Device actions](#device-actions) shows.
 A device action whose capability was declined at the architecture gate is removed together with the control that triggers it; that is a screen change, so it goes through `screen-builder`.
 
 An entity or action whose source the user deferred keeps its sample data, and its marker says so: `// DATA SOURCE START - preview deferred`, or `// DEVICE ACTION START - preview deferred <action name>`.

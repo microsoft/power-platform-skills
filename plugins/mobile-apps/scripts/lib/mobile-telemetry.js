@@ -15,7 +15,7 @@ const { fireAndForget, sanitizeData } = require('./mobile-telemetry-dispatcher')
 const { loadResolver } = require('./telemetry/lib/resolver-loader');
 const session = require('./telemetry/lib/session');
 const { ensureAppInstanceId } = require('./app-identity');
-const { readProjectTelemetryContext } = require('./mobile-telemetry-context');
+const { readTelemetryOrganizationContext } = require('./mobile-telemetry-context');
 const { resolveProcessSessionId } = require('./mobile-telemetry-session');
 
 function readPluginVersion() {
@@ -264,19 +264,20 @@ function commonFields(context, invocation, opts = {}) {
     // Identity persistence must never block a skill invocation.
   }
   eventInfo.appInstanceId = appInstanceId;
+  // Local project/span files are read synchronously (~0.1ms); PAC CLI auth
+  // fallback runs asynchronously inside the detached dispatcher so hooks stay fast.
   const projectContext = opts.cwd
-    ? readProjectTelemetryContext(opts.cwd, {
+    ? readTelemetryOrganizationContext(opts.cwd, {
       lifecycle,
       configDir: context.configDir,
       runId: opts.runId,
       spanId: opts.spanId,
+      includePacAuth: false,
     })
     : {};
   if (projectContext.tenantId) fields.tenantId = projectContext.tenantId;
   if (projectContext.orgId) fields.orgId = projectContext.orgId;
-  for (const name of ['environmentId']) {
-    if (projectContext[name]) eventInfo[name] = projectContext[name];
-  }
+  if (projectContext.environmentId) eventInfo.environmentId = projectContext.environmentId;
   if (Object.keys(eventInfo).length) fields.eventInfo = eventInfo;
 
   if (ai.aiAgentName) fields.aiAgentName = ai.aiAgentName;

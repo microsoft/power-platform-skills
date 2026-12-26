@@ -153,6 +153,29 @@ test('the wired barcode scanner view is the one native import a screen may make'
   assert.equal(classifyImport(resolveSpecifier('@/native/barcodeScannerHelpers', 'app/x.tsx')), 'imports-native');
 });
 
+test('only the signed-in layout may import the notification session wrappers', () => {
+  const root = project({
+    ...BASE,
+    'src/hooks/data/inspections.ts': WIRED_ENTITY,
+    'app/(app)/_layout.tsx': [
+      "import { usePushNotifications } from '../../src/native/pushNotifications';",
+      "import { useScheduledNotificationSession } from '@/native/scheduledNotifications';",
+      "import { takePhoto } from '@/native/camera';",
+    ].join('\n'),
+    'app/_layout.tsx': [
+      "import { schemaMap } from '../src/generated/connectorSchemas';",
+      "import { usePushNotifications } from '../src/native/pushNotifications';",
+    ].join('\n'),
+    'app/(app)/inspections/index.tsx': "import { useScheduledNotifications } from '@/native/scheduledNotifications';",
+  });
+  const found = checkDataLayer(root).violations.map((violation) => `${violation.file}:${violation.line}:${violation.rule}`);
+  assert.deepEqual(found.sort(), [
+    'app/(app)/_layout.tsx:3:imports-native',
+    'app/(app)/inspections/index.tsx:1:imports-native',
+    'app/_layout.tsx:2:imports-native',
+  ].sort());
+});
+
 test('malformed markers are reported', () => {
   const root = project({
     ...BASE,

@@ -277,6 +277,7 @@ Lock the triggering control while the action is pending, as for submits. A capab
 - **PDF viewer.** Open PDFs only from `https://` URLs and local `file://` URIs. Disable the action, with a visible reason, for empty, `http://`, `content://`, or `blob:` values.
 - **Pen input.** Cancelling capture leaves the screen unchanged. A signature arrives as a `data:image/png;base64,...` URI; put it on the draft's image field.
 - **Location.** A one-shot position and continuous tracking are separate device actions. Use the one the spec names and show tracking state as visible UI.
+- **Scheduled notifications.** The one hook-shaped device action. When the spec names this screen as the owner of a scheduled-notifications source, call `useScheduledNotifications(items, group)` from `@/hooks/data` once per source, at the top level like any hook, with a memoized array of that source's notifications, each `{ id, title, body? }` plus `date`, `daily`, or `weekly` as the spec says, or `undefined` while it loads. It returns nothing and schedules nothing in the preview, so there is no result to handle. Screens never schedule or cancel notifications, or register for push notifications, themselves; the signed-in layout mounts both sessions.
 - **Barcode scanner.** The real scanner is a view, `BarcodeScannerView` from `src/native/barcodeScanner.tsx`, not a function.
   - `data_mode: preview`: render a clearly labelled placeholder where the camera preview will be (for example "Scanner opens on your device") with a **Use sample code** button that calls the `scanBarcode()` device action and passes its value to the same guarded handler a real scan uses. Keep any manual code entry the spec asks for.
   - `data_mode: wired`: the orchestrator rebuilds this screen to swap the placeholder for the real view, `import { BarcodeScannerView } from '@/native/barcodeScanner'`. This is the only `@/native` import a data-layer screen may have; change nothing else.
@@ -1328,7 +1329,8 @@ Apply this section only when `<working_dir>/src/hooks/data/` does not exist: an 
 
 - **Native capabilities use existing `src/native/` wrappers.** `/add-native`
   owns `camera.ts`, `barcodeScanner.tsx`, `pdfReport.ts`, `pdfViewer.ts`,
-  `penInput.ts`, `location.ts`, `geolocation.ts`, and `haptics.ts`. For
+  `penInput.ts`, `location.ts`, `geolocation.ts`, `pushNotifications.ts`,
+  `scheduledNotifications.ts`, and `haptics.ts`. For
   non-Dataverse native workflows, import these wrappers only after they exist
   and their APIs match the approved spec. A missing wrapper is `BLOCKED`, never
   a TODO import or fake implementation. Wrappers guard the native platform
@@ -1343,6 +1345,15 @@ Apply this section only when `<working_dir>/src/hooks/data/` does not exist: an 
   screen unmounts. Background-location 0.2.3 uses background permissions even
   with `trackInBackground: false`; `stopTracking()` and `isTracking()` have no
   `app_id`. Do not introduce `configureSync` / `HttpSyncContract`.
+- **Notifications have fixed owners.** `/add-native push-notifications` mounts
+  `usePushNotifications` in `app/(app)/_layout.tsx`, and
+  `/add-native scheduled-notifications` mounts `useScheduledNotificationSession`
+  there; screens never register for push notifications or schedule and cancel
+  notifications themselves. When the screen spec names this screen as the owner
+  of a scheduled-notifications source, call `useScheduledNotifications(items, group)`
+  once per source with a memoized array of that source's notifications, each
+  `{ id, title, body? }` plus `date`, `daily`, or `weekly` as the spec says, or
+  `undefined` while it loads.
 - **Usage is not permission selection.** Keep package inclusion, OS declarations,
   runtime grants, and app use distinct. Disabling controls does not remove
   default Android permissions. A different declaration set requires another
