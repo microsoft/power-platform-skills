@@ -99,6 +99,28 @@ const REAUTH_REQUIRED = 'SESSION_REAUTH_REQUIRED';
 const UINT32_RANGE = 0x100000000;
 const THROTTLE_MEMBERS = ['fits', 'spend', 'announce', 'decline', 'note'];
 
+// The two lists of a table's columns the SDK reads for itself alone and never hands out: the text columns' lengths and the lookup
+// columns' targets, of every column, the platform's own included. It takes a number or a target list from each row and lets the page
+// go, so no copy of such a row is ever made for a mark to shorten, while marking costs a walk of every page. The hook that marks is
+// told a body and not its URL, so the list is recognised by the end of the context the service names it with, which carries what was
+// selected:
+//   "@odata.context": "https://contoso.crm.dynamics.com/api/data/v9.0/$metadata#EntityDefinitions('contoso_item')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata(LogicalName,MaxLength)"
+// A body with no context, or another one, is marked as any other. A mark only spares a later copy its slot probes (support/clone.js,
+// PARSED HERE), so a page wrongly left out would be copied to the same result by the full checks: it costs time, never safety.
+// See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query-metadata-web-api
+const NEVER_HANDED_OUT = Object.freeze([
+  ')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata(LogicalName,MaxLength)',
+  ')/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata(LogicalName,Targets)',
+]);
+// Taken when this module loads, as the marking walk takes its own primitives: nothing replaced since runs on an answer here.
+const [ownKey, endsWith, apply] = [Object.hasOwn, String.prototype.endsWith, Reflect.apply];
+function neverHandedOut(body) {
+  if (body === null || typeof body !== 'object' || !ownKey(body, '@odata.context')) return false;
+  const context = body['@odata.context'];
+  if (typeof context !== 'string') return false;
+  return apply(endsWith, context, [NEVER_HANDED_OUT[0]]) || apply(endsWith, context, [NEVER_HANDED_OUT[1]]);
+}
+
 // The request as it leaves, as frozen own data. The HTTP client builds a fresh headers object per attempt
 // ({ Authorization, Accept, OData-*, ...the caller's }); only own text values are kept, so nothing read later can differ from
 // what was checked. The request scope (request-scope.js) is carried over before the copy is frozen.
@@ -518,7 +540,7 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
         resendSafeReads,
         throttleBudget,
         ...(gated ? { hooks: { ...gated.hooks, noteIssued: (token, scope) => { if (scope !== null && typeof scope === 'object') issuedTo.set(scope, typeof token === 'string' ? token : null); gated.note(token, scope); } } } : {}),
-      }, parsed ? (value) => { markParsed(parsed, value); } : null);
+      }, parsed ? (value) => { if (!neverHandedOut(value)) markParsed(parsed, value); } : null);
       // A gated session's client is handed out behind its run's entry check (scope-lineage.js `frontClient`): only a call a
       // view of the run stamped, its claim held, enters it - one with no claim is refused before its URL is parsed, a policy
       // is asked or its body is read, and an SDK made over it unbound opens no call. An ungated client is handed out as made.
