@@ -847,6 +847,7 @@
       "scripts/host/deployed-baseline.js": 2,
       "scripts/host/detect-browser.js": 3,
       "scripts/host/download-read.js": 3,
+      "scripts/host/drain-writes.js": 0,
       "scripts/host/engine-build-deps.js": 0,
       "scripts/host/engine-build-host.js": 7,
       "scripts/host/engine-build-parts.js": 7,
