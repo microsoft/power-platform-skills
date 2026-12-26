@@ -211,9 +211,9 @@ function createLegacyRequest(host, shared) {
 
   // The port call of one request, made from `options` with nothing sent: the body's bytes, the method, the target without its
   // fragment and the caller's headers in Node's form (requestHeaders), the deadline and the cancel signal. A body that is neither
-  // text nor bytes throws here. Its reads of `options` are the ones, in the order, makeRequest made before its socket. A raw POST's
-  // attempt (its headers privately marked, answer-evidence.js markRawPostCapture) is kept in `governedCalls`: a 429 to such
-  // a call carries the Retry-After values of the port's outcome (answerOf).
+  // text nor bytes throws here. Its reads of `options` are the ones, in the order, makeRequest made before its socket. A raw POST's or
+  // governed publish's attempt (its headers privately marked, answer-evidence.js markRawPostCapture) is kept in `governedCalls`: a 429 to
+  // such a call carries the Retry-After values of the port's outcome (answerOf).
   function portCall(options) {
     let body;
     let given;
