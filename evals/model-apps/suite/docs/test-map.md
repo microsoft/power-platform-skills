@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1279 stamped files.
+1280 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -22,7 +22,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | engine-core | 116 | 11 | 8 | 5 | 0 | 140 |
 | features | 115 | 5 | 1 | 10 | 0 | 131 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
-| genpage | 94 | 3 | 0 | 10 | 0 | 107 |
+| genpage | 95 | 3 | 0 | 10 | 0 | 108 |
 | hosts | 128 | 4 | 16 | 8 | 0 | 156 |
 | support | 50 | 4 | 7 | 1 | 0 | 62 |
 | teardown | 33 | 7 | 5 | 2 | 0 | 47 |
@@ -1082,6 +1082,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/page-binding-targets.test.js`
     - `scripts/tests/page-download-rebuild.test.js`
     - `scripts/tests/page-error-reference.test.js`
+    - `scripts/tests/page-lex-once.test.js`
     - `scripts/tests/page-manifest.test.js`
     - `scripts/tests/page-name-taken.test.js`
     - `scripts/tests/page-ownership-records.test.js`

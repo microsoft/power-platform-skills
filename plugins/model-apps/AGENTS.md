@@ -5526,7 +5526,7 @@ own tests, which run without the parser (`MODEL_APPS_LEXER_ALONE=1`, or `setPars
 - **The parser check (`engine/features/pages/typescript-views.js`; the process's set: `host/typescript-views.js`).** Where the lexer reported a guess (`onAmbiguity`), the navigation oracle
   (`pageref-resolver.js`, `lexNavigation`) and the structure gate (`page-structure.js`) ask the TypeScript compiler the pages are compiled with
   (`host/typescript-compiler.js`, 5.8.3, loaded lazily: ~200 ms and ~20 MB once per process, paid only by a page that hit a guess; the views of the last
-  few texts are kept, since a build reads one page several times). Where it parses the page with no diagnostic, the page is read from the views built
+  few texts are kept, and the lexer's own reading of the last one, since a build reads one page several times running). Where it parses the page with no diagnostic, the page is read from the views built
   from its tokens — the lexer's own literal and executable views, character for character (strings, templates, regexes, JSX text and comments blanked
   as the lexer blanks them, a template's substitutions code in the executable view with `;` for the `}` that closes one), with its comments and the ends
   of its regexes and JSX tags — and nothing in the page is a guess any more: no frontier, no call refused for standing after one, and the structure

@@ -107,6 +107,12 @@ function isIdentifierContinue(ch) {
   return ch === '$' || ch === '_' || ch === '\u200c' || ch === '\u200d' || /\p{ID_Continue}/u.test(ch || '');
 }
 
+// The same for an ASCII code unit, whose answers are fixed (https://www.unicode.org/reports/tr31/#Default_Identifier_Syntax): every character of a page is asked
+// about (navigateCallObjectOpens), blanked text included, so a regular expression and an object for each is what this spares. NaN, past the end, is neither.
+const isAsciiNameStart = (unit) => (unit >= 0x61 && unit <= 0x7a) || (unit >= 0x41 && unit <= 0x5a) || unit === 0x24 || unit === 0x5f;
+const isAsciiNamePart = (unit) => isAsciiNameStart(unit) || (unit >= 0x30 && unit <= 0x39);
+const isPlainAscii = (unit) => unit < 0x80 && unit !== 0x5c; // not the `\` an escape starts with: `\u0061` names `a`
+
 function readUnicodeEscape(src, i) {
   if (src[i] !== '\\' || src[i + 1] !== 'u') return null;
   if (src[i + 2] === '{') {
@@ -134,14 +140,20 @@ function readIdentifier(src, i) {
     const privateName = readIdentifier(src, i + 1);
     return privateName ? { name: `#${privateName.name}`, end: privateName.end } : null;
   }
-  const firstEscape = readUnicodeEscape(src, i);
-  const first = firstEscape || readCodePoint(src, i);
-  if (!first || !isIdentifierStart(first.ch)) return null;
-  let name = first.ch;
-  let end = first.end;
+  let name = '';
+  let end = i;
+  if (!isAsciiNameStart(src.charCodeAt(i))) {
+    const first = isPlainAscii(src.charCodeAt(i)) ? null : readUnicodeEscape(src, i) || readCodePoint(src, i);
+    if (!first || !isIdentifierStart(first.ch)) return null;
+    name = first.ch;
+    end = first.end;
+  }
   while (end < src.length) {
-    const esc = readUnicodeEscape(src, end);
-    const next = esc || readCodePoint(src, end);
+    const from = end;
+    while (isAsciiNamePart(src.charCodeAt(end))) end += 1;
+    name += src.slice(from, end);
+    if (isPlainAscii(src.charCodeAt(end))) break;
+    const next = readUnicodeEscape(src, end) || readCodePoint(src, end);
     if (!next || !isIdentifierContinue(next.ch)) break;
     name += next.ch;
     end = next.end;
