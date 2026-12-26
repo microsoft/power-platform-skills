@@ -1,0 +1,370 @@
+'use strict'; // @test area=hosts layer=unit kind=behaviour
+// scripts/host/create-intent-store.js: what a missing, unreadable or unwritable record store means for a create that keeps a record.
+// The record path is read first: a path that does not exist proves there is no record; any other failure of that read proves nothing and
+// stops the create. After a read that proved absence, a store that cannot be written leaves the create unrecorded - it goes on as it did
+// before records existed - except that a record another run made first is never replaced, and a half-written file that cannot be removed
+// stops the create. The file-system failures are injected at the `fs` calls the store makes, so each is the failure the platform raises.
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const { makeTempDir } = require('./helpers/temp-dirs.js');
+
+const store = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'create-intent-store.js'));
+
+const RECORD = { request: { env: 'https://contoso.crm.dynamics.com', appId: '0f8fad5b-d9cb-469f-a165-70867728950e', title: 'account metrics' }, pageId: '7c9e6679-7425-40de-944b-e07fc1f90ae7' };
+const failing = (code) => () => { throw Object.assign(new Error(`${code}: injected`), { code }); };
+
+// A fresh config folder for each test, so a record one test makes is never another's.
+test.beforeEach(() => { process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = makeTempDir('intent-store-'); });
+
+const OPT_OUTS = ['POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT', 'POWER_PLATFORM_SKILLS_TELEMETRY_PCF_OPTOUT'];
+for (const setting of [undefined, '1']) {
+  test(`the record of a request is one file under the config folder, named by the request, with both telemetry opt-outs ${setting ? 'set' : 'unset'}`, () => {
+    const kept = OPT_OUTS.map((name) => process.env[name]);
+    for (const name of OPT_OUTS) if (setting === undefined) delete process.env[name]; else process.env[name] = setting;
+    try {
+      const file = store.recordPath('page-create', RECORD.request);
+      assert.equal(path.dirname(file), path.join(process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR, 'model-apps', 'page-create'));
+      assert.match(path.basename(file), /^[0-9a-f]{64}\.json$/);
+      assert.equal(store.recordPath('page-create', { ...RECORD.request }), file, 'the same request names the same file');
+      for (const key of Object.keys(RECORD.request)) {
+        assert.notEqual(store.recordPath('page-create', { ...RECORD.request, [key]: `${RECORD.request[key]}-other` }), file, `another ${key}, another file`);
+      }
+      assert.equal(store.createRecord(file, RECORD).state, 'created');
+      assert.deepEqual(store.readRecord(file), { state: 'present', record: RECORD });
+      assert.equal(fs.readFileSync(file, 'utf8'), `${JSON.stringify(RECORD, null, 2)}\n`, 'every byte of the record, and nothing else');
+    } finally {
+      OPT_OUTS.forEach((name, i) => { if (kept[i] === undefined) delete process.env[name]; else process.env[name] = kept[i]; });
+    }
+  });
+}
+
+test('a record path that does not exist - or runs through a file - proves there is no record', (t) => {
+  const file = store.recordPath('page-create', RECORD.request);
+  assert.deepEqual(store.readRecord(file), { state: 'absent' });
+  // A config folder that is a file: no record can be under it.
+  fs.writeFileSync(path.join(process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR, 'model-apps'), 'a file');
+  assert.deepEqual(store.readRecord(store.recordPath('page-create', RECORD.request)), { state: 'absent' });
+  t.mock.method(fs, 'readFileSync', failing('ENOENT'));
+  assert.deepEqual(store.readRecord(file), { state: 'absent' });
+});
+
+for (const code of ['EACCES', 'EPERM', 'EISDIR', 'EIO']) {
+  test(`a record path whose read fails with ${code} is not taken for absence: the record is unusable`, (t) => {
+    const file = store.recordPath('page-create', RECORD.request);
+    t.mock.method(fs, 'readFileSync', failing(code));
+    const found = store.readRecord(file);
+    assert.equal(found.state, 'unusable');
+    assert.match(found.reason, new RegExp(code));
+    assert.equal(found.known, 'unconfirmed', 'a read that failed does not show whether a record is there');
+  });
+}
+
+test('a file that holds no record this tool wrote is unusable, not absent', () => {
+  const file = store.recordPath('page-create', { env: 'x' });
+  for (const text of ['', 'not json', '[1]', 'null', '"text"']) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+    assert.deepEqual(store.readRecord(file), { state: 'unusable', reason: 'it does not hold a record this tool wrote', known: 'present' }, JSON.stringify(text));
+  }
+});
+
+for (const [step, method] of [['the folder cannot be made', 'mkdirSync'], ['the file cannot be opened', 'openSync']]) {
+  for (const code of ['EACCES', 'EPERM', 'EROFS', 'ENOSPC', 'ENOTDIR']) {
+    test(`after absence, ${step} (${code}): the create goes on unrecorded and nothing is left`, (t) => {
+      const file = store.recordPath('page-create', RECORD.request);
+      t.mock.method(fs, method, failing(code));
+      assert.equal(store.createRecord(file, RECORD).state, 'unrecorded');
+      t.mock.restoreAll();
+      assert.equal(fs.existsSync(file), false);
+    });
+  }
+}
+
+test('a record another run made first is found, never replaced', () => {
+  const file = store.recordPath('page-create', RECORD.request);
+  assert.equal(store.createRecord(file, RECORD).state, 'created');
+  const before = fs.readFileSync(file, 'utf8');
+  assert.deepEqual(store.createRecord(file, { ...RECORD, pageId: '1f8fad5b-d9cb-469f-a165-70867728950e' }), { state: 'contended' });
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+});
+
+test('a record that cannot be written in full is removed, and the create goes on unrecorded', (t) => {
+  const file = store.recordPath('page-create', RECORD.request);
+  t.mock.method(fs, 'writeSync', failing('ENOSPC'));
+  assert.equal(store.createRecord(file, RECORD).state, 'unrecorded');
+  t.mock.restoreAll();
+  assert.equal(fs.existsSync(file), false, 'no half-written record is left for a rerun to read');
+});
+
+test('a record that a full disk cut short (its size is not what was written) is removed, and the create goes on unrecorded', (t) => {
+  const file = store.recordPath('page-create', RECORD.request);
+  const fstatSync = fs.fstatSync;
+  t.mock.method(fs, 'fstatSync', (fd, ...rest) => ({ ...fstatSync(fd, ...rest), size: 3 }));
+  const made = store.createRecord(file, RECORD);
+  t.mock.restoreAll();
+  assert.equal(made.state, 'unrecorded');
+  assert.match(made.reason, /ESHORT/);
+  assert.equal(fs.existsSync(file), false);
+});
+
+test('a record that cannot be written and cannot be removed stops the create, and says both', (t) => {
+  const file = store.recordPath('page-create', RECORD.request);
+  t.mock.method(fs, 'fsyncSync', failing('EIO'));
+  t.mock.method(fs, 'unlinkSync', failing('EPERM'));
+  const made = store.createRecord(file, RECORD);
+  assert.equal(made.state, 'stuck');
+  assert.match(made.reason, /EIO/);
+  assert.match(made.reason, /EPERM/);
+});
+
+// ── A removal removes the file this run made, or nothing ──────────────────────────────────────────────────────────────────────────────
+const BYTES = Buffer.from(`${JSON.stringify(RECORD, null, 2)}\n`, 'utf8');
+const made = () => {
+  const file = store.recordPath('page-create', RECORD.request);
+  const result = store.createRecord(file, RECORD);
+  assert.equal(result.state, 'created');
+  return { file, owned: result.owned };
+};
+// The file at `file` put back as a NEW file holding `bytes`: another file under the same name.
+const replace = (file, bytes) => { fs.unlinkSync(file); fs.writeFileSync(file, bytes); };
+const kept = (file, bytes, what) => assert.deepEqual(fs.readFileSync(file), Buffer.from(bytes), `${what}: kept, byte for byte`);
+
+test('the record this run made is named by its device and file id, read when it was opened, and holds the bytes written', () => {
+  const { file, owned } = made();
+  const st = fs.lstatSync(file, { bigint: true });
+  assert.deepEqual([owned.file, owned.dev, owned.ino], [file, st.dev, st.ino]);
+  assert.equal(typeof owned.ino, 'bigint');
+  assert.deepEqual(owned.bytes, BYTES);
+  assert.deepEqual(fs.readFileSync(file), BYTES);
+  assert.equal(Object.isFrozen(owned), true, 'what a removal is handed cannot be changed on the way');
+});
+
+test('a record still the file this run made, with the bytes it wrote, is removed - once; a name already gone is removed', (t) => {
+  const { file, owned } = made();
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), [path.basename(file)], 'nothing beside the record');
+  t.mock.method(fs, 'unlinkSync', failing('EPERM'));
+  assert.deepEqual(store.removeOwned(owned), { removed: false, reason: 'EPERM' });
+  t.mock.restoreAll();
+  kept(file, BYTES, 'a removal the platform refused');
+  assert.deepEqual(store.removeOwned(owned), { removed: true });
+  assert.equal(fs.existsSync(file), false);
+  assert.deepEqual(store.removeOwned(owned), { removed: true });
+});
+
+test('a file put in the record\'s place is kept, even one holding the same bytes', () => {
+  for (const [what, bytes] of [['the same bytes', BYTES], ['other bytes', 'another run\'s record\n']]) {
+    const { file, owned } = made();
+    replace(file, bytes);
+    assert.deepEqual(store.removeOwned(owned), { removed: false, reason: 'EREPLACED' }, what);
+    kept(file, bytes, what);
+    fs.rmSync(file);
+  }
+});
+
+test('the record changed where it is - its length kept or not - is kept', () => {
+  for (const [what, bytes] of [['one byte changed', Buffer.concat([BYTES.subarray(0, -2), Buffer.from('x\n')])], ['written over', '{}\n']]) {
+    const { file, owned } = made();
+    fs.writeFileSync(file, bytes);
+    assert.equal(fs.lstatSync(file, { bigint: true }).ino, owned.ino, `${what}: the same file`);
+    assert.deepEqual(store.removeOwned(owned), { removed: false, reason: 'ECHANGED' }, what);
+    kept(file, bytes, what);
+    fs.rmSync(file);
+  }
+});
+
+test('a record with a second name is kept under both', () => {
+  const { file, owned } = made();
+  const other = path.join(path.dirname(path.dirname(file)), 'second-name.json');
+  fs.linkSync(file, other);
+  assert.deepEqual(store.removeOwned(owned), { removed: false, reason: 'EREPLACED' });
+  kept(file, BYTES, 'the record');
+  kept(other, BYTES, 'its other name');
+});
+
+test('a link put at the record\'s name is kept, and so is what it points to', () => {
+  const { file, owned } = made();
+  const target = path.join(path.dirname(path.dirname(file)), 'elsewhere.json');
+  fs.writeFileSync(target, BYTES);
+  fs.unlinkSync(file);
+  // A file symbolic link needs a privilege Windows does not give every user; a junction (a directory reparse point) needs none.
+  try {
+    fs.symlinkSync(target, file, 'file');
+  } catch (e) {
+    if (process.platform !== 'win32' || e.code !== 'EPERM') throw e;
+    fs.mkdirSync(`${target}.d`);
+    fs.symlinkSync(`${target}.d`, file, 'junction');
+  }
+  assert.deepEqual(store.removeOwned(owned), { removed: false, reason: 'EREPLACED' });
+  assert.equal(fs.lstatSync(file).isSymbolicLink(), true, 'the link is kept');
+  kept(target, BYTES, 'what it points to');
+});
+
+test('a name that answers this run\'s file id but is a link, or no plain file, is kept: the file id alone does not make it the record', (t) => {
+  const { file, owned } = made();
+  const lstatSync = fs.lstatSync;
+  // A reparse point, or a file system that reports a link with its target's identity: the stat names this run's file and the same link count.
+  for (const [what, shape] of [['a link', { isSymbolicLink: () => true }], ['not a plain file', { isFile: () => false }]]) {
+    t.mock.method(fs, 'lstatSync', (p, o) => (p === file ? Object.assign(lstatSync(p, o), shape) : lstatSync(p, o)));
+    assert.deepEqual(store.removeOwned(owned), { removed: false, reason: 'EREPLACED' }, what);
+    t.mock.restoreAll();
+    kept(file, BYTES, what);
+  }
+  assert.deepEqual(store.removeOwned(owned), { removed: true }, 'the same file, read as a plain file: removed');
+});
+
+test('a file whose identity cannot be read, or that names no one file, is never taken for this run\'s record', (t) => {
+  const { file, owned } = made();
+  // As handed in: no identity, an identity that is not bigint, or file id 0 (a file system without file ids).
+  for (const [what, bad] of [['none', { file, bytes: BYTES }], ['numbers', { ...owned, dev: Number(owned.dev), ino: Number(owned.ino) }], ['file id 0', { ...owned, ino: 0n }]]) {
+    assert.deepEqual(store.removeOwned(bad), { removed: false, reason: 'EIDENTITY' }, what);
+    kept(file, BYTES, what);
+  }
+  // As the name answers it: a stat that throws, that is not bigint, or that answers file id 0.
+  const lstatSync = fs.lstatSync;
+  for (const [what, answer, reason] of [
+    ['a stat that throws', () => { throw Object.assign(new Error('EIO: injected'), { code: 'EIO' }); }, 'EIO'],
+    ['a stat that is not bigint', (p) => lstatSync(p), 'EIDENTITY'],
+    ['a stat of file id 0', (p, o) => Object.assign(lstatSync(p, o), { ino: 0n }), 'EIDENTITY'],
+  ]) {
+    t.mock.method(fs, 'lstatSync', (p, o) => (p === file ? answer(p, o) : lstatSync(p, o)));
+    assert.deepEqual(store.removeOwned(owned), { removed: false, reason }, what);
+    t.mock.restoreAll();
+    kept(file, BYTES, what);
+  }
+  assert.deepEqual(store.removeOwned(owned), { removed: true }, 'the same file, unchanged: removed');
+});
+
+// Another file with the same bytes beside the record, alive for the whole test: its own identity, never the record's.
+const twin = (file) => {
+  const other = path.join(path.dirname(path.dirname(file)), `twin-${path.basename(file)}`);
+  fs.writeFileSync(other, BYTES);
+  return { other, ino: fs.lstatSync(other, { bigint: true }).ino };
+};
+
+test('a descriptor the record\'s name opens onto another file is refused before it is read, while the name itself still answers the record', (t) => {
+  const { file, owned } = made();
+  const { other, ino } = twin(file);
+  const openSync = fs.openSync;
+  const closeSync = fs.closeSync;
+  const readFileSync = fs.readFileSync;
+  const opened = [];
+  const closed = [];
+  const read = [];
+  t.mock.method(fs, 'openSync', (p, flags, ...rest) => {
+    if (p !== file || flags !== 'r') return openSync(p, flags, ...rest);
+    const fd = openSync(other, 'r');
+    opened.push(fd);
+    return fd;
+  });
+  t.mock.method(fs, 'closeSync', (fd) => { closed.push(fd); return closeSync(fd); });
+  t.mock.method(fs, 'readFileSync', (p, ...rest) => { read.push(p); return readFileSync(p, ...rest); });
+  const result = store.removeOwned(owned);
+  t.mock.restoreAll();
+  assert.deepEqual(result, { removed: false, reason: 'EREPLACED' });
+  assert.equal(opened.length, 1, 'the name was opened once, onto the other file');
+  assert.deepEqual(closed, opened, 'and that descriptor was closed');
+  assert.deepEqual(read.filter((p) => p === opened[0]), [], 'and never read as the record');
+  kept(file, BYTES, 'the record');
+  kept(other, BYTES, 'the other file');
+  assert.equal(fs.lstatSync(other, { bigint: true }).ino, ino, 'the other file is the same file');
+  process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = makeTempDir('intent-store-');
+  const control = made();
+  assert.deepEqual(store.removeOwned(control.owned), { removed: true }, 'an unchanged record: removed');
+});
+
+test('a name that holds another file once the record was read and closed is refused at the last check, and that file is left', (t) => {
+  const { file, owned } = made();
+  const { other, ino } = twin(file);
+  const openSync = fs.openSync;
+  const closeSync = fs.closeSync;
+  let target = null;
+  t.mock.method(fs, 'openSync', (p, flags, ...rest) => {
+    const fd = openSync(p, flags, ...rest);
+    if (p === file && flags === 'r') target = fd;
+    return fd;
+  });
+  // The swap waits for the real close: older Windows file layers refuse to reuse the name of a file that is still open.
+  t.mock.method(fs, 'closeSync', (fd) => {
+    closeSync(fd);
+    if (fd === target) { target = null; fs.renameSync(other, file); }
+  });
+  const result = store.removeOwned(owned);
+  t.mock.restoreAll();
+  assert.deepEqual(result, { removed: false, reason: 'EREPLACED' });
+  kept(file, BYTES, 'the file that took the name');
+  assert.equal(fs.lstatSync(file, { bigint: true }).ino, ino, 'it is that file, not removed');
+  process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = makeTempDir('intent-store-');
+  const control = made();
+  assert.deepEqual(store.removeOwned(control.owned), { removed: true }, 'an unchanged record: removed');
+});
+
+for (const [what, answer] of [
+  ['throws', () => { throw Object.assign(new Error('EIO: injected'), { code: 'EIO' }); }],
+  ['is missing', () => undefined],
+  ['is not bigint', (real, fd) => real(fd)],
+  ['answers file id 0', (real, fd, o) => Object.assign(real(fd, o), { ino: 0n })],
+]) {
+  test(`a record whose identity, read as it is opened, ${what} is not written and stops the create: no run can tell that file from another`, (t) => {
+    const file = store.recordPath('page-create', RECORD.request);
+    const fstatSync = fs.fstatSync;
+    t.mock.method(fs, 'fstatSync', (fd, o, ...rest) => (o && o.bigint ? answer(fstatSync, fd, o) : fstatSync(fd, o, ...rest)));
+    const result = store.createRecord(file, RECORD);
+    t.mock.restoreAll();
+    assert.deepEqual(result, { state: 'stuck', reason: 'it could not be written (EIDENTITY) and could not be removed (EIDENTITY)' });
+    kept(file, '', 'the empty file it opened');
+  });
+}
+
+test('a record cut short whose name now holds another file keeps that file and stops the create', (t) => {
+  const file = store.recordPath('page-create', RECORD.request);
+  // The other file takes the name once the store has closed its own, before it removes anything: older Windows file layers refuse to reuse
+  // the name of a file that is still open.
+  let failed = false;
+  t.mock.method(fs, 'fsyncSync', () => {
+    failed = true;
+    throw Object.assign(new Error('EIO: injected'), { code: 'EIO' });
+  });
+  const closeSync = fs.closeSync;
+  t.mock.method(fs, 'closeSync', (fd) => {
+    closeSync(fd);
+    if (failed) { failed = false; replace(file, 'another run\'s record\n'); }
+  });
+  const result = store.createRecord(file, RECORD);
+  t.mock.restoreAll();
+  assert.deepEqual(result, { state: 'stuck', reason: 'it could not be written (EIO) and could not be removed (EREPLACED)' });
+  kept(file, 'another run\'s record\n', 'the other file');
+});
+
+test('the record\'s folder is the user\'s alone, and so is the record', () => {
+  const file = store.recordPath('page-create', RECORD.request);
+  const { store: kept } = store.openStore(file);
+  kept.create(RECORD);
+  if (process.platform === 'win32') {
+    // The folder's access list names only the user (and the system accounts that own every profile), never a group of other users.
+    const listed = require('node:child_process').spawnSync('icacls', [path.dirname(file)], { encoding: 'utf8' }).stdout;
+    assert.doesNotMatch(listed, /Everyone|BUILTIN\\Users|Authenticated Users/i, listed);
+    assert.doesNotMatch(listed, /\(I\)/, `nothing inherited: ${listed}`);
+  } else {
+    assert.equal(fs.statSync(path.dirname(file)).mode & 0o777, 0o700);
+    assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  }
+});
+
+test('the records are not telemetry: the telemetry code never names their folders, and the store never loads it', () => {
+  const lib = path.join(PLUGIN_ROOT, 'scripts', 'lib', 'telemetry');
+  const files = fs.readdirSync(lib, { recursive: true }).filter((name) => name.endsWith('.js'));
+  assert.ok(files.length > 0);
+  for (const name of files) assert.doesNotMatch(fs.readFileSync(path.join(lib, name), 'utf8'), /page-create|create-intent-store/, name);
+  const source = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'host', 'create-intent-store.js'), 'utf8');
+  assert.doesNotMatch(source, /require\([^)]*telemetry/);
+});
+
+test('every stop names the record and leaves clearing it to the user, claiming the record is there only when it was seen', () => {
+  assert.equal(store.checkBeforeClearing('/home/maker/r.json', 'present'), 'The record of the earlier run is /home/maker/r.json. Check the environment before clearing this record.');
+  assert.equal(store.checkBeforeClearing('/home/maker/r.json', 'unconfirmed'), 'The expected record path is /home/maker/r.json. Check the environment before clearing this record.');
+  // The state is always given: a stop that does not say what it saw must not fall back to claiming a record.
+  for (const known of [undefined, true, 'absent']) assert.throws(() => store.checkBeforeClearing('/home/maker/r.json', known), TypeError, String(known));
+});
