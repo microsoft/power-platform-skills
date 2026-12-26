@@ -50,8 +50,10 @@ const B64U = '[A-Za-z0-9_-]';
 // terminal's escape sequence (`\x1b[1m`), whose final letter is not part of a word.
 const START = String.raw`(?:(?<![A-Za-z0-9_-])|(?<=\\[nrtbf])|(?<=\x1b\[[0-9;]{0,16}[A-Za-z]))`;
 const SCHEMES = ['Bearer', 'Basic', 'Negotiate', 'NTLM', 'PoP', 'SharedAccessSignature', 'SharedKey'].map(ci).join('|');
-const CS_GENERIC = ['Password', 'Pwd', 'ClientSecret'].map(ci).join('|');
-const CS_DISTINCT = ['AccountKey', 'SharedAccessKey', 'SharedAccessSignature'].map(ci).join('|');
+const CS_GENERIC_NAMES = ['Password', 'Pwd', 'ClientSecret'];
+const CS_DISTINCT_NAMES = ['AccountKey', 'SharedAccessKey', 'SharedAccessSignature'];
+const CS_GENERIC = CS_GENERIC_NAMES.map(ci).join('|');
+const CS_DISTINCT = CS_DISTINCT_NAMES.map(ci).join('|');
 const CS_KEYS = `${CS_DISTINCT}|${CS_GENERIC}`;
 // A connection-string value, in each of its quotings; group `q` is the inner value of a quoted one. A quoted value does not begin with white space, which is how
 // code that BUILDS a connection string reads (`"Server=x;Password=" + pwd + ";"`).
@@ -106,6 +108,16 @@ const FORMS = {
   stream: new RegExp(rules(CS_STREAM_VALUE, false), 'gd'),
 };
 
+// The words a `data` or `stream` rule cannot match without, one per rule, spelled from the same lists and in the same case as the rules above (no `i` flag:
+// `eyj`, `SIG=` and `bEaReR` match no rule, so they are no word here either): a JWT's `eyJ`; the header's name, in any ASCII case; `Bearer` in prose, in its three
+// spellings; a connection-string key and its `=` (a key that names nothing but a credential is one of them); a form key, exactly, and its `=`. A string with
+// none of them holds no shape of those forms. The JSON member that NAMES a secret is read in the `text` form only, which this list is never asked for.
+// EXACT_WORDS are looked for as they are spelled; FOLDED_WORDS, the case-insensitive ones, in lower case in the string lowered. Lowering maps each ASCII letter
+// to one ASCII letter, so a word spelled in any ASCII case is still found; a character outside ASCII may lower to an ASCII one (`\u212A`, the Kelvin sign, to
+// `k`), which can only find a word the grammar then reads in full - never miss one.
+const EXACT_WORDS = ['eyJ', 'Bearer', 'bearer', 'BEARER', ...FORM_KEYS.split('|').map((key) => `${key}=`)];
+const FOLDED_WORDS = ['authorization', ...[...CS_DISTINCT_NAMES, ...CS_GENERIC_NAMES].map((name) => `${name.toLowerCase()}=`)];
+
 const VALUE_GROUPS = ['jwt', 'sharedKey', 'auth', 'bearer', 'adq', 'asq', 'abr', 'aun', 'bdq', 'bsq', 'bbr', 'bun', 'lone', 'form', 'lead', 'json'];
 const isSpace = (unit) => unit === 0x20 || unit === 0x09;
 
@@ -156,6 +168,24 @@ function redactShapes(text, form = 'text') {
   return out + text.slice(kept);
 }
 
+/**
+ * Whether shapeSpans could find a shape in `text` read in the grammar's `form`: false only for a string read in the `data` or the `stream` form that holds
+ * none of the words every rule of those forms needs (EXACT_WORDS, FOLDED_WORDS), looked for in the whole string; true for anything else - the `text` form, no
+ * form, an unknown one, anything that is not a string - so that a caller asking it before shapeSpans never skips what the grammar would read. It reads; it
+ * masks nothing. No regular expression runs here: one that runs moves RegExp.lastMatch and its kin, which the grammar leaves as they were on a string it finds
+ * nothing in - a skipped string must leave them as they were too.
+ * @param {unknown} text
+ * @param {unknown} form
+ * @returns {boolean}
+ */
+function mayHoldShape(text, form) {
+  if (typeof text !== 'string' || (form !== 'data' && form !== 'stream')) return true;
+  for (const word of EXACT_WORDS) if (text.includes(word)) return true;
+  const lower = text.toLowerCase();
+  for (const word of FOLDED_WORDS) if (lower.includes(word)) return true;
+  return false;
+}
+
 // The names of a member whose value is a credential, whatever it looks like: the exact names (case and all) the JSON-member grammar above reads, so a value the
 // tool serialises itself is masked by its name as the same value inside a text would be by its shape.
 const SECRET_MEMBER = new Set(FORM_KEYS.split('|'));
@@ -195,13 +225,25 @@ function shapeReplacer(key, value) {
  * @returns {(this: object, key: string, value: unknown) => unknown}
  */
 function resultReplacer(diagnostics) {
+  return resultReading(diagnostics).replacer;
+}
+
+/**
+ * resultReplacer, and how it has read the result so far: `readsAsData(holder)` is whether a member of `holder` is read as DATA - by the grammar's `data` form -
+ * which is so only for an object or array the replacer has itself met as data in this result. It classifies; it reads no member and calls no code of the
+ * result's (a getter or a Proxy's trap would see a second visit). A caller that reads a data string as the replacer would, only asking mayHoldShape first, can
+ * use it to read such a string itself (host/output-redaction.js composedJson in the build command); whatever it does, the replacer reads as it always has.
+ * @param {Iterable<string>} diagnostics
+ * @returns {{ replacer: (this: object, key: string, value: unknown) => unknown, readsAsData: (holder: unknown) => boolean }}
+ */
+function resultReading(diagnostics) {
   const named = new Set(diagnostics);
   let envelope = null;
   let started = false;
   const own = new WeakSet();
   const data = new WeakSet();
   const isObject = (value) => value !== null && typeof value === 'object';
-  return function readMember(key, value) {
+  const replacer = function readMember(key, value) {
     if (!started) {
       // The first call is the result itself, in a holder of its own (`{ "": result }`).
       started = true;
@@ -219,6 +261,8 @@ function resultReplacer(diagnostics) {
     if (isObject(value)) data.add(value);
     return typeof value === 'string' ? redactShapes(value, 'data') : value;
   };
+  // Exactly the replacer's last branch: an object met both as the tool's own and as data (one object in two places) is read as its own where its holder is.
+  return { replacer, readsAsData: (holder) => started && holder !== envelope && !own.has(holder) && data.has(holder) };
 }
 
 /**
@@ -233,4 +277,4 @@ function diagnosticText(text) {
   return redactShapes(withoutQueryStrings(String(text)));
 }
 
-module.exports = { shapeSpans, redactShapes, shapeReplacer, resultReplacer, diagnosticText, urlWithoutQuery, withoutQueryStrings, requestErrorText };
+module.exports = { shapeSpans, redactShapes, mayHoldShape, shapeReplacer, resultReplacer, resultReading, diagnosticText, urlWithoutQuery, withoutQueryStrings, requestErrorText };
