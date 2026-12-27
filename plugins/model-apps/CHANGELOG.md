@@ -9,7 +9,7 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 
 - Uncertain raw POSTs (except solution component adds) stop, naming a read. A publish the customization lock refuses is not sent again, nor one with an invalid retry delay. Unreadable columns stop builds.
 - **Sample rows need a key:** a unique text alternate key or primary name, no repeated complete alternate key, or the build refuses before writing.
-- **Stops say when nothing changed:** a command that stops before touching anything says so; a design document saved just before the signed-in account changed says the result is not known.
+- **Stops say when nothing changed.** A design document saved just before the signed-in account changed says the result is not known.
 - **Private work folder and stale locks:** Permissions never widen while securing the folder. Data fixes reclaim locks from dead local runs.
 - **Custom HTTP clients:** If your client lacks GET, POST, PATCH or DELETE, requests that need it report `CLIENT_VERB_MISSING`. If that leaves a write unconfirmed, the push reports `PUSH_OUTCOME_UNKNOWN`.
 - **Long previews** no longer lose steps when piped on Linux or macOS.
@@ -19,7 +19,7 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 - After editing during or after push preparation, prepare again.
 - Internal: the SDK build no longer has a `--v2` switch.
 - Data fixes record each batch, so an interrupted fix resumes without reapplying.
-- **Unconfirmed app components stop the build** before the app is published. Rerun the full build.
+- **Unconfirmed app components stop the build** before the app is published. Earlier changes may remain: keep the workspace and rerun the full build.
 - **Unclear answers** to grouped writes and publishes are checked or reported unknown, never resent or taken as done.
 - Dataverse errors omit the address's query.
 
