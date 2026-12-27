@@ -50,13 +50,13 @@ const { constants: bufferConstants } = require('node:buffer');
 const { createNodeEngine, prepareNodeRun } = require('./engine-node-core.js');
 const { nodeEngineHttp, LOCAL_ANSWER_LIMITS } = require('./node-transport.js');
 const { requestHttp, requestReading } = require('./request-http.js');
-const { SOCKET_READING, vendoredSdk, commandTokens, signInLoading, hostPorts, localInvocation } = require('./node-command-run.js');
+const { SOCKET_READING, vendoredSdk, commandTokens, hostPorts, localInvocation } = require('./node-command-run.js');
 const { createNodeSources } = require('./node/sources.js');
 const { createNodeStaging } = require('./node/staging.js');
 const { removeStalePageStages } = require('./node/page-tree-swap.js');
 const { probeProcess } = require('./process-owner.js');
 const { createNodeClock } = require('./node/clock.js');
-const { commandSignIn } = require('./node/engine-node-tokens.js');
+const { commandSignIn, signInLoading } = require('./node/engine-node-tokens.js');
 const { dataverseOrigin, preflightAuth } = require('./dataverse-auth.js');
 const { writeBaseline } = require('./deployed-baseline.js');
 const { makeWritesBlocking } = require('./output-redaction.js');
@@ -580,11 +580,11 @@ async function engineRoutePrior(deps, outDir, io, { managed = false } = {}) {
  * the Node socket the check reads its token, and the fresh one a 401 asks for, through the command's token source (commandSignIn), made
  * here so the check's token is the command's first and pins the principal every run then signs as: the Azure CLI handing out another
  * account's token on that 401 stops the command here, with nothing more sent - where the check used to accept that token and the
- * download went on as that account. The older route, and a caller's transport, keep the check as every other command runs it. The run's modules load while the token is read (node-command-run.js signInLoading).
+ * download went on as that account. The older route, and a caller's transport, keep the check as every other command runs it. The run's modules load while the token is read (node/engine-node-tokens.js signInLoading).
  */
 async function signInCheck({ io, env, transport, engineRoute }) {
   if (!engineRoute) return { auth: await io.preflightAuth(env, { identityOnSuccess: false, transport }), source: null };
-  const signIn = io.preflightAuth === preflightAuth ? await signInLoading(env, () => prepareNodeRun('app.read')) : commandSignIn({ env: process.env });
+  const signIn = io.preflightAuth === preflightAuth ? await signInLoading(env, () => { prepareNodeRun('app.read'); vendoredSdk(); }) : commandSignIn({ env: process.env });
   const auth = await io.preflightAuth(env, { identityOnSuccess: false, getToken: signIn.getToken, transport: { ...transport, getToken: signIn.getToken } });
   const changed = signIn.changed();
   return { auth: changed ? { ok: false, code: 'IDENTITY_CHANGED', error: changed } : auth, source: signIn.source };

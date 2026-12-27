@@ -25,7 +25,7 @@ orchestration still lives in entry scripts rather than in the engine.
 |---|---:|---:|
 | `scripts/host/` | 192 | ~18,700 |
 | `scripts/host/build-writer/` | 3 | ~50 |
-| `scripts/host/node/` | 32 | ~5,400 |
+| `scripts/host/node/` | 32 | ~5,500 |
 | `scripts/host/node/ports/` | 15 | ~350 |
 | `scripts/lib/telemetry/` | 19 | ~3,000 |
 | Kept for released commands and references (re-exports, no logic; helpers/released-paths.js) | 4 | ~50 |

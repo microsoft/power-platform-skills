@@ -352,4 +352,20 @@ function commandSignIn(deps = {}) {
   return { source, getToken: legacyTokenGetter(tokens), changed: () => (tokens.identityChanged() ? IDENTITY_CHANGED_MESSAGE : null) };
 }
 
-module.exports = { commandSignIn, createAzTokenSource, signInAhead, startTree, azProfileIdentity, tokenExpiry, tokenPrincipal, legacyTokenGetter, tokenFailureText, azTokenArgs };
+/**
+ * commandSignIn for a command whose run still has modules to load: its first token read is started first, `load` loads them meanwhile, and the
+ * read is waited for last (signInAhead), so whatever is sent with the sign-in, the first request included, comes after the token. Only for a
+ * sign-in check that reads its token through it: another one may ask for none, or for one of its own.
+ * @param {string} env the environment URL
+ * @param {() => void} load what it cannot load is left alone: the run loads it again where it always did, and says why it cannot
+ */
+async function signInLoading(env, load) {
+  const ahead = signInAhead(env);
+  if (ahead === null) return commandSignIn({ env: process.env });
+  ahead.begin();
+  try { load(); } catch { /* the run says it */ }
+  await ahead.settled();
+  return commandSignIn({ env: process.env, exec: ahead.exec });
+}
+
+module.exports = { commandSignIn, signInLoading, createAzTokenSource, signInAhead, startTree, azProfileIdentity, tokenExpiry, tokenPrincipal, legacyTokenGetter, tokenFailureText, azTokenArgs };

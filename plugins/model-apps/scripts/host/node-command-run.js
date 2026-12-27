@@ -24,7 +24,7 @@ const { createNodeEntropy } = require('./node/entropy.js');
 const { createNodeCancel } = require('./node/cancel.js');
 const { createNodeUrl } = require('./node/url.js');
 const { UNREACHABLE_DEADLINE_MS } = require('./node/http.js');
-const { createAzTokenSource, commandSignIn, signInAhead, tokenFailureText } = require('./node/engine-node-tokens.js');
+const { createAzTokenSource, tokenFailureText } = require('./node/engine-node-tokens.js');
 const { dataverseOrigin } = require('./dataverse-auth.js');
 
 const SDK_CORE = path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.core.cjs');
@@ -44,24 +44,6 @@ function vendoredSdk() {
 }
 
 const commandTokens = () => createAzTokenSource({ env: process.env, reuseProcessToken: true });
-
-/**
- * A command's sign-in (commandSignIn) whose first token read is under way while the modules its run needs load: `load`'s, and the SDK. The
- * Azure CLI is started first and waited for last (host/node/engine-node-tokens.js signInAhead), so whatever the caller sends with the sign-in,
- * its first request included, still comes after the token. Only for a sign-in check that reads its token through it: another one may ask for
- * none, or for one of its own.
- * @param {string} env the environment URL
- * @param {() => void} load loads what the command's run needs, and throws nothing
- */
-async function signInLoading(env, load) {
-  const ahead = signInAhead(env);
-  if (ahead === null) return commandSignIn({ env: process.env });
-  ahead.begin();
-  load();
-  try { vendoredSdk(); } catch { /* the run loads it again, and says why it cannot */ }
-  await ahead.settled();
-  return commandSignIn({ env: process.env, exec: ahead.exec });
-}
 
 function hostPorts() {
   return {
@@ -87,4 +69,4 @@ function localInvocation(env, ports, { app, reading, recordLimits, recordFolder 
 const LOCAL_RECORD_LIMITS = Object.freeze({ matches: 65536, scanned: 1048576, recordBytes: 32 * 1024 * 1024, listBytes: 64 * 1024 * 1024 });
 const recordStoreLimits = (limits) => ({ listMax: limits.matches, maxScan: limits.scanned, maxRecordBytes: limits.recordBytes, maxListBytes: limits.listBytes });
 
-module.exports = { SOCKET_READING, LOCAL_RECORD_LIMITS, recordStoreLimits, vendoredSdk, commandTokens, signInLoading, hostPorts, localInvocation };
+module.exports = { SOCKET_READING, LOCAL_RECORD_LIMITS, recordStoreLimits, vendoredSdk, commandTokens, hostPorts, localInvocation };
