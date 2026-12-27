@@ -1,6 +1,6 @@
 'use strict'; // @test area=hosts layer=root kind=behaviour
 // What a caller can observe of the SDK uptake, measured on BOTH SDKs: the parent's (SDK commit 4e3a1001250e, read from git history by
-// helpers/uptake-parent-bundle.js) and the vendored one (SDK commit c46595334094935b9b01d8e4a4f223f4eea621c1). Each data-repair case
+// helpers/uptake-parent-bundle.js) and the vendored one (SDK commit 49ea472bb2626ceda10de0094d0ad38d578b72b0). Each data-repair case
 // runs one fixture - the same plan, rows, replies and scheduling - on each side (helpers/uptake-paired.js, whose header says what
 // one observation holds: each request the plugin's client was asked to send, recorded before any fault, with its query, headers,
 // body and answer status; the runner's whole answer or throw; each file left in the app folder by content; each row's fields; the
