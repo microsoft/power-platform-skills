@@ -592,6 +592,32 @@ The evidence has limits, so these cases are read back or stop rather than being 
   identified from the read, so an uncertain create of one stops.
 - The typed cast fields of a column (`FormatName`, `Format`, `DateTimeBehavior`) are read as the SDK
   sends them on create; they are covered by tests, not yet by a live check.
+
+### What a create's answer names
+
+A create that succeeded names what it made in its own answer, and everything after it is bound to that id.
+So the build uses an answered create only once that answer, as the service sent it, names one usable id:
+
+- **A table, a column, a relationship:** the `OData-EntityId` header (and `Location`, and the body's
+  `MetadataId`, where they are present) each state a bare GUID, not the empty one, for that kind of
+  thing, and they agree.
+- **A Customer column:** the body of `CreateCustomerRelationships` states the column's `AttributeId`, which
+  is not one of its `RelationshipIds`. The SDK does not hand that id on, and neither does the build.
+- **The columns created together:** the read of the table's columns that already confirms them.
+- **Sample rows:** the insert's `Ids`, one for each row sent, and for a row found by its key the id of the
+  row the lookup chose. Rows with one key value may share an id; no other two rows may.
+
+No id is taken for two things in one run, whichever way each was learned. An answer that fails any of this
+stops the build: the create ran, so it is not sent again in this run, and nothing it named is used - no
+request of the same call follows it, no child row or renderer is bound to it, and the step is not reported
+as done. A metadata create stops as an uncertain one does; sample rows stop with
+`SAMPLE_DATA_OUTCOME_UNKNOWN`. The next run looks for the table, column, relationship or keyed row by name
+before it creates anything.
+
+A sound answer changes nothing: no request, wait or output is added, and the ids are reported as they came.
+The answer is heard through the session's own transport (`hearing` in `engine/transport/sdk-session.js`,
+`acknowledgedCreate` and `sampleInsertStep` in `engine/transport/insert-outcome.js`). A facade that is not
+one of the engine's sessions has no answer to hear, so its creates are used as they are.
 ## Eval suite
 
 ### /genpage — 3-layer suite
