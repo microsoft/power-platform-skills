@@ -416,7 +416,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // which adds sample rows without a key only to an empty table - no stable-identity module.
 // 776 with engine/build/writer/grant-flows.js, which reads what access a process flow gives, moved out of writer/grant-boundary.js
 // (already on the route) - no stable-identity module.
-const TODAYS_ROUTE = { modules: 776, sha256: '1971a3cda16da40adea563f0db84dddb6671dc266c71172e067d653270da5758' };
+// 777 with engine/features/app/unpublished-views.js, whether a view saved in an app is published, reached by the page backend's lazy edge for
+// `add-to-app --views-only` alone: no build loads it - no stable-identity module.
+const TODAYS_ROUTE = { modules: 777, sha256: 'ed708ceb62d561af910f2dc940d221ea5d41fd26651bbb40a294952f30c67bae' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
