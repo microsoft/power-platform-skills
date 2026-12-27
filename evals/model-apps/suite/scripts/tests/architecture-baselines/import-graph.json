@@ -682,6 +682,7 @@
       "engine/transport/dataverse-shim.js": 0,
       "engine/transport/gate-binding.js": 0,
       "engine/transport/governed-answer.js": 0,
+      "engine/transport/grouped-answer.js": 0,
       "engine/transport/halt.js": 0,
       "engine/transport/host-signed-run.js": 0,
       "engine/transport/hosted-response-metadata.js": 0,

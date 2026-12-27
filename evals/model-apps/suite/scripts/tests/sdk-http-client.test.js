@@ -9,7 +9,9 @@ function fakeTransport(scripted) {
   const request = async (opts) => {
     calls.push(opts);
     const r = typeof scripted === 'function' ? scripted(opts, calls.length) : scripted;
-    return r;
+    // A service declares the boundary of a multipart answer; an answer scripted with no Content-Type of its own gets the one its body opens with.
+    const opens = /\/\$batch$/.test(opts.url) && r && r.headers && typeof r.body === 'string' ? /^--(\S+)\r?\n/.exec(r.body) : null;
+    return opens && !Object.keys(r.headers).some((h) => h.toLowerCase() === 'content-type') ? { ...r, headers: { ...r.headers, 'content-type': `multipart/mixed; boundary=${opens[1]}` } } : r;
   };
   return { request, calls };
 }
@@ -1101,6 +1103,33 @@ test('retryAfterMs: the cap is a default a caller may lift — both forms, whole
 // An operation refused inside a batch is answered with its own headers, so its Retry-After can sit in the
 // part rather than on the outer response. Ignoring it spent the six attempts in ~23 s while the server had
 // asked for 30.
+// A grouped answer is acted on only when it is the answer to THIS request: under the boundary it declares, naming operations that were sent.
+test('postRaw does NOT re-send a $batch for a 429 or a deadlock said in an answer that is not the answer to it — another boundary declared, none declared, or an operation that was not sent', async () => {
+  const mixed = (boundary) => ({ 'content-type': `multipart/mixed; boundary=${boundary}` });
+  const throttledPart = ['HTTP/1.1 429 Too Many Requests', UNINSTALL_429.body];
+  const foreign = (answer) => answer.replace('Content-ID: 1', 'Content-ID: 7');
+  for (const [what, body, requests] of [['a 429', batchAnswer(throttledPart), [APP_DELETE, COLUMNS]], ['a deadlock', batchAnswer(DEADLOCK_PART), [APP_DELETE]]]) {
+    for (const status of [200, what === 'a 429' ? 429 : 500]) {
+      for (const [why, headers, text, sends] of [
+        ['its own boundary, its own operation', mixed('batchresponse_b1'), body, 2],
+        ['another boundary', mixed('batchresponse_b2'), body, 1],
+        ['a JSON type', { 'content-type': 'application/json' }, body, 1],
+        ['an operation that was not sent', mixed('batchresponse_b1'), foreign(body), 1],
+        ['an operation with no id', mixed('batchresponse_b1'), body.replace('Content-ID: 1\r\n', ''), 1],
+      ]) {
+        for (const request of requests) {
+          const answer = { statusCode: status, headers, body: text };
+          const t = fakeTransport(() => (t.calls.length <= 1 ? answer : { statusCode: 200, headers: {}, body: BATCH_RESPONSE }));
+          const http = createAzHttpClient('https://org.crm.dynamics.com', { getToken: () => 'TOK', request: t.request, sleep: async () => {} });
+          const res = await postBatch(http, request);
+          assert.strictEqual(t.calls.length, sends, `${what} under HTTP ${status}, ${why}`);
+          if (sends === 1) assert.deepStrictEqual([res.status, res.body], [status, text], `${what} under HTTP ${status}, ${why}: handed on as it came`);
+        }
+      }
+    }
+  }
+});
+
 test('a batch refused operation by operation waits for the Retry-After in the refused operation\u2019s own headers', async () => {
   const NOW = Date.parse('2026-09-30T10:00:00Z');
   const part = (retryAfter) => ['HTTP/1.1 429 Too Many Requests' + (retryAfter ? `\r\nRetry-After: ${retryAfter}` : ''), '{}'];

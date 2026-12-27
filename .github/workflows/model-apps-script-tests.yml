@@ -56,6 +56,8 @@ on:
             - "plugins/pcf/scripts/host/contract-host.js"
             - "plugins/pcf/engine/transport/http-client.js"
             - "plugins/pcf/engine/transport/answer-evidence.js"
+            - "plugins/pcf/engine/transport/grouped-answer.js"
+            - "plugins/pcf/engine/transport/change-set-answer.js"
             - "plugins/pcf/engine/context/request-scope.js"
             - "plugins/pcf/engine/context/mark-join.js"
             - "plugins/pcf/engine/transport/send-hooks.js"

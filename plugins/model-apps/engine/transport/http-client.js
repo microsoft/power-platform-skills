@@ -1039,7 +1039,7 @@ function createHttpClient(orgUrl, deps, options) {
       const columnCreateBatch = isBatch && isColumnCreateBatch(bodyOut);
       // `once` dominates both: a request the caller sent once is not sent again for a 429 or a deadlock either - the exceptions above are for the requests a caller
       // has not said that of.
-      const throttled = !once && !writeOnce && ((recordDelete && res.statusCode === 429) || ((conditionalDeleteBatch || columnCreateBatch) && isBatchThrottled(res)));
+      const throttled = !once && !writeOnce && ((recordDelete && res.statusCode === 429) || ((conditionalDeleteBatch || columnCreateBatch) && isBatchThrottled(res) && require('./grouped-answer.js').answersRequest(res, bodyOut)));
       if (throttled && !last) {
         if (throttle) {
           if (await waitOutThrottle({ res, attempt, method: method_, url, batch: isBatch })) continue;
@@ -1051,7 +1051,7 @@ function createHttpClient(orgUrl, deps, options) {
       }
       const deadlocked = !once && !writeOnce && ((recordDelete && isDeleteDeadlockVictim(res))
         || (publishOnce && (classed ? classed === 'victim' : isSqlDeadlockVictim(res)))
-        || (conditionalDeleteBatch && isBatchDeadlockVictim(res)));
+        || (conditionalDeleteBatch && isBatchDeadlockVictim(res) && require('./grouped-answer.js').answersRequest(res, bodyOut)));
       if (deadlocked && attempt < DEADLOCK_RESENDS) {
         await sleep(1000 * 2 ** attempt);
         continue;
