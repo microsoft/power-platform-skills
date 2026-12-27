@@ -55,10 +55,12 @@ function ownData(value, key) {
  * @param {unknown} value the untrusted input
  * @param {{ inputNodes: number, inputDepth: number|null }} limits the profile's
  * @param {boolean} [adopt] the input is the host's own, made for this run: freeze it in place instead of copying it
+ * @param {boolean} [handOff] with `adopt`, the input's `spec` is the command line's own parse (scripts/host/engine-node-core.js
+ *   readOwnedPlanSpec), which no one else holds: the first `copy` of it hands back the adopted spec itself, frozen, rather than a copy
  * @returns {{ value: unknown, copy: (part: unknown) => unknown } | { refusal: { code: 'not-plain-data'|'cycle'|'too-deep'|'too-large', path: Array<string|number> } }}
  *   `path` is where the copy stopped, as clone.js reports it; it can hold a caller's keys, so a safe answer filters it (safe-envelope.js)
  */
-function snapshot(value, limits, adopt = false) {
+function snapshot(value, limits, adopt = false, handOff = false) {
   let copy;
   const made = new WeakSet();
   const depth = limits.inputDepth === null ? {} : { maxDepth: limits.inputDepth };
@@ -73,7 +75,16 @@ function snapshot(value, limits, adopt = false) {
     const path = Array.isArray(at) ? at.filter((token) => typeof token === 'string' || Number.isSafeInteger(token)) : [];
     return { refusal: { code: code || 'not-plain-data', path } };
   }
-  const copyOf = (part) => clonePlain(part, { maxNodes: Number.MAX_SAFE_INTEGER, made });
+  // The spec handed on as it is, once: app.plan's stock run reads it and its answer is made the caller's own (copy.owned) - so the
+  // command line's offline plan holds the spec once, not three times. Every other part, and the spec asked for again, is copied.
+  let kept = adopt === true && handOff === true && copy !== null && typeof copy === 'object' ? ownData(copy, 'spec') : undefined;
+  const copyOf = (part) => {
+    if (kept !== undefined && kept !== null && typeof kept === 'object' && part === kept) {
+      kept = undefined;
+      return part;
+    }
+    return clonePlain(part, { maxNodes: Number.MAX_SAFE_INTEGER, made });
+  };
   copyOf.owned = ownedAnswer;
   return { value: copy, copy: Object.freeze(copyOf) };
 }
