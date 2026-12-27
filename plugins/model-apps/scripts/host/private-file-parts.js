@@ -197,4 +197,4 @@ function readLinesFile(file, onLine, deps = {}) {
     fsx.closeSync(fd);
   }
 }
-module.exports = { appendPrivateFile, createPrivateFileInParts, readLinesFile };
+module.exports = { appendPrivateFile, createPrivateFileInParts, readLinesFile, writeWhole };
