@@ -871,7 +871,7 @@ const RECORD_CASES = [
   { what: 'an unknown filter function', populated: '/solutions?$filter=mystery(uniquename)', empty: '/workflows?$filter=mystery(name)', names: /function mystery is not modelled/, control: "/solutions?$filter=contains(uniquename,'fabrikam')&$select=solutionid" },
   { what: 'an unknown column in $select', populated: '/roles?$select=roleid,unmodelledfield', empty: '/workflows?$select=workflowid,unmodelledfield', names: /no column unmodelledfield \(\$select/, control: '/roles?$select=roleid,name,description' },
   { what: 'an unknown column in $orderby', populated: '/publishers?$orderby=unmodelledfield desc', empty: '/workflows?$orderby=unmodelledfield', names: /no column unmodelledfield \(\$orderby/, control: '/publishers?$select=publisherid&$orderby=uniquename desc' },
-  { what: 'an unknown query option', populated: '/roles?$apply=groupby((name))', empty: '/workflows?$search=x', names: /query option \$(apply|search) is not modelled/, control: '/roles?$select=roleid&$top=1' },
+  { what: 'an unknown query option', populated: '/roles?$apply=groupby((name))', empty: '/workflows?$skip=1', names: /query option \$(apply|skip) is not modelled/, control: '/roles?$select=roleid&$top=1' },
   { what: 'an unknown navigation in a lambda', populated: `/roles?$filter=unknown_association/any(x:x/roleid eq ${FOREIGN.app})`, empty: `/workflows?$filter=unknown_association/any(x:x/workflowid eq ${FOREIGN.app})`, names: /has no navigation unknown_association/, control: `/appmodules?$select=appmoduleid&$filter=appmoduleroles_association/any(x:x/roleid eq ${BASIC_USER})` },
   { what: 'an unknown column of the rows a lambda reads', populated: `/appmodules?$filter=appmoduleroles_association/any(x:x/nothere eq ${BASIC_USER})`, empty: `/appmodules?$filter=appmoduleroles_association/any(x:x/nothere eq ${BASIC_USER})`, names: /role has no column nothere/, control: `/appmodules?$select=appmoduleid&$filter=appmoduleroles_association/any(x:x/name eq 'Basic User')` },
   { what: 'a navigation path to a column that is not the key', populated: "/roles?$filter=parentrootroleid/name eq 'Basic User'", empty: "/workflows?$filter=parentworkflowid/workflowid eq null", names: /navigation path/, control: `/roles?$select=roleid&$filter=parentrootroleid/roleid eq ${BASIC_USER}` },
@@ -1054,6 +1054,22 @@ test("fake contract: a page's files and conversation are read with their own fil
   assert.deepEqual(turns.map((row) => [row.message, keysOf(row)]), [['Seeded', ['agentconversationmessageid', 'message']], ['Done', ['agentconversationmessageid', 'message']]]);
   assert.deepEqual((await values(`/agentconversationmessages?$select=message&$filter=_regardingobjectid_value eq ${FOREIGN.page} and messagesender eq 200000001`)).map((row) => row.message), ['Done']);
   assert.deepEqual((await values(`/agentconversationmessages?$select=message&$filter=_regardingobjectid_value eq ${DRAFT_PAGE}&$orderby=versionnumber desc&$top=1`)).map((row) => row.message), ['Done']);
+});
+
+test('fake contract: a view or chart that was never published answers 404 to a plain read by id, and its saved row to RetrieveUnpublished, until its table is published', async () => {
+  const org = createLifecycleOrg();
+  const read = async (where) => { const res = await send(org, 'GET', where); return [res.status, res.body]; };
+  for (const [set, id, table, extra] of [['savedqueries', 'savedqueryid', 'returnedtypecode', { querytype: 0, fetchxml: '<fetch />', layoutxml: '<grid />' }], ['savedqueryvisualizations', 'savedqueryvisualizationid', 'primaryentitytypecode', { datadescription: '<datadefinition />', presentationdescription: '<Chart />' }]]) {
+    const key = '0c0c0c0c-0000-4000-8000-000000000001';
+    const made = await send(org, 'POST', `/${set}`, { [id]: key, name: 'Draft', [table]: 'account', ...extra });
+    assert.equal(made.status, 204, set);
+    const [status, body] = await read(`/${set}(${key})?$select=${id}`);
+    assert.deepEqual([status, body.error.code], [404, '0x80040217'], set);
+    const [saved, row] = await read(`/${set}(${key})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=${id},componentstate`);
+    assert.deepEqual([saved, row[id], row.componentstate], [200, key, 1], set);
+    await send(org, 'POST', '/PublishXml', { ParameterXml: '<importexportxml><entities><entity>account</entity></entities></importexportxml>' });
+    assert.equal((await read(`/${set}(${key})?$select=${id}`))[0], 200, set);
+  }
 });
 
 test('fake contract: a record read applies its options — $expand by id, values, counts — and a write answers its $select', async () => {

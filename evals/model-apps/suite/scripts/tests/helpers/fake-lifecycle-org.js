@@ -74,7 +74,8 @@
 //
 // The platform rules it keeps, and where each comes from. MEASURED or DOCUMENTED (the plugin's code or another fake records it):
 //   - a read BY ID answers the saved row with its current token (the SDK reads a form it just created that way), except an app module,
-//     whose read by id is its published projection — a draft app answers 404 (helpers/fake-apps-org.js) — and a type-0 dashboard with
+//     whose read by id is its published projection — a draft app answers 404 (helpers/fake-apps-org.js) —, a view or chart that was
+//     never published, which answers 404 too (live-verified; `neverPublishedReads` in `records` below), and a type-0 dashboard with
 //     a published layer, and a form of a table with one, whose read by id is that layer (live-verified; see `records` above);
 //   - a publish rotates the token of every row it names, changed or not (helpers/fake-dataverse.js, helpers/fake-genpage-server.js);
 //   - one default form per table and form type: making one the default takes the flag off the other;
@@ -1348,17 +1349,17 @@ function createLifecycleOrg(options = {}) {
         // A read by id answers most rows as saved, with their current version — the SDK reads a form right after it creates it
         // (`systemforms(<id>)?$select=formid`, for the token of its next write) and the platform answers it (fake-dataverse.js models the
         // same). A plain collection read normally reads the published layer; type-0 dashboard identity is visible in both.
-        // Views and charts included, so this organisation answers a never-published view's or chart's plain read by id with its saved
-        // row, where helpers/fake-app-build-org.js and the layer reader (engine/managed/savedquery-published.js) model a 404.
-        // That read has not been measured here. The two models are kept apart on purpose: the recordings over this organisation rest on
-        // this one, where a stable chart created in a run reads live as saved and commits `not-needed` (route-oracle
-        // managed-create-resumed), and a test that needs the never-published answer gives that read a 404 itself
-        // (create-stable-identities.test.js, `unpublished`).
+        // Not a view or chart that was never published: only the saved layer holds one, and its plain read by id answers 404 as its plain
+        // collection read leaves it out (live-verified; helpers/fake-app-build-org.js and engine/managed/savedquery-published.js say the
+        // same). The SDK reads a row so, for its version, before it loads or pushes it. `neverPublishedReads: 'saved'`, or the same in
+        // FAKE_NEVER_PUBLISHED_READS for the processes a test starts, keeps the older model, in which that read answers the saved row:
+        // tests of what follows a create that is read back at once (declared views and charts, a kept create sent again) rest on it.
         const row = rowsOf(set).get(bare(key));
         if (!row) return failure(404, '0x80040217', `${info.logical} With Id = ${key} Does Not Exist`);
         // An app module is the exception: its read by id is the PUBLISHED projection, so a draft that was never published answers 404
         // (measured; helpers/fake-apps-org.js) — which is why the download tells the maker to publish a new app first.
-        if (set === 'appmodules' && !row.published) return failure(404, '0x80040217', `appmodule With Id = ${key} Does Not Exist`);
+        const savedAnswers = set !== 'appmodules' && (options.newRowsVisible || (options.neverPublishedReads || process.env.FAKE_NEVER_PUBLISHED_READS) === 'saved');
+        if (['appmodules', 'savedqueries', 'savedqueryvisualizations'].includes(set) && !row.published && !savedAnswers) return failure(404, '0x80040217', `${info.logical} With Id = ${key} Does Not Exist`);
         // So is a type-0 dashboard with a published layer (live-verified): after a saved-only edit its read by id answered the OLD content
         // and the unmoved token. And so is a form of a table (live-verified for a Main form on 9.2.26115.1): right after its create the
         // read by id answered the tab and section captions blank, and after a saved-only edit the old content and token — the same
