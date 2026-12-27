@@ -64,29 +64,41 @@ function readSoleLease(appDir) {
   }
 }
 
+// The run after a kill. Answers { result, first, pidInUse }: `first` is what the first run answered, always, and `result` is that same
+// answer unless the run was made again, which happens only when the killed child's PID was seen in use (`pidInUse`).
 async function runAfterKill(cli, killedPid, originalLease, verb, args, { platform = process.platform, probe = process.kill } = {}) {
   const first = await cli.run(verb, args);
-  if (platform === 'linux' || first.sent.length !== 0 || first.out?.code !== 'DATA_FIX_BUSY') return first;
+  const kept = { result: first, first, pidInUse: false };
+  if (platform === 'linux' || first.sent.length !== 0 || first.out?.code !== 'DATA_FIX_BUSY') return kept;
   // The refusal can say "... (lease held by pid 1234 (age 17ms)).". On Windows and macOS, process-owner.js
   // cannot cheaply distinguish a reused PID from the dead owner. Only a live PID after this fixture's child
-  // closed justifies removing its unchanged lease. If the PID is free, the retry must reclaim it itself.
-  // A refusal that clears on retry is not caught here; the lease's own tests pin takeover from a gone holder.
+  // closed justifies removing its unchanged lease and running again. If the PID is free, the refusal is the very
+  // fault these tests look for - a run stopped by a holder that is gone - so it is the answer, even if a second run would clear it.
   const heldPid = /\(lease held by pid (\d+) \(age -?\d+(?:\.\d+)?ms\)/.exec(first.out.error)?.[1];
-  if (heldPid !== String(killedPid)) return first;
+  if (heldPid !== String(killedPid)) return kept;
   const lease = readSoleLease(cli.appDir);
-  if (!lease || lease.file !== originalLease?.file) return first;
-  if (!lease.token.equals(originalLease.token)) return first;
+  if (!lease || lease.file !== originalLease?.file) return kept;
+  if (!lease.token.equals(originalLease.token)) return kept;
   let owner;
-  try { owner = JSON.parse(lease.token.toString('utf8')); } catch { return first; }
-  if (owner?.pid !== killedPid) return first;
+  try { owner = JSON.parse(lease.token.toString('utf8')); } catch { return kept; }
+  if (owner?.pid !== killedPid) return kept;
+  // No error: a process has the PID. EPERM: one has it and belongs to another user. ESRCH: the PID is free.
   let probeCode;
   try { probe(killedPid, 0); } catch (error) { probeCode = error?.code ?? 'UNKNOWN'; }
-  if (probeCode !== undefined && probeCode !== 'EPERM' && probeCode !== 'ESRCH') return first;
-  if (probeCode !== 'ESRCH') fs.unlinkSync(lease.file);
-  return cli.run(verb, args);
+  if (probeCode !== undefined && probeCode !== 'EPERM') return kept;
+  fs.unlinkSync(lease.file);
+  return { result: await cli.run(verb, args), first, pidInUse: true };
 }
 
-test('only an unsent lease refusal naming the killed child off Linux is retried once', async (t) => {
+// The answer to judge. A first answer that was replaced must be a refusal that sent nothing, for a PID the probe saw in use.
+function judged({ result, first, pidInUse }) {
+  if (result !== first) {
+    assert.deepEqual([first.out?.code, first.sent, pidInUse], ['DATA_FIX_BUSY', [], true], `the first run after the kill was answered otherwise and hidden by a second: ${first.text}`);
+  }
+  return result;
+}
+
+test('only an unsent lease refusal naming the killed child off Linux, its PID in use, is retried once', async (t) => {
   const killedPid = 4242;
   const refusal = (error, sent = [], code = 'DATA_FIX_BUSY') => ({ status: 1, out: { code, error }, text: error, sent });
   const busy = (pid) => refusal(`Another data fix of contoso_ticket in this environment is running (lease held by pid ${pid} (age 17ms)).`);
@@ -105,13 +117,14 @@ test('only an unsent lease refusal naming the killed child off Linux is retried 
     ['lock naming another PID', { ownerPid: 42420 }],
     ['same PID in a replaced token', { change: (lock) => fs.writeFileSync(lock, JSON.stringify({ pid: killedPid }, null, 2)) }],
     ['lock moved to another path', { change: (lock, alternate) => fs.renameSync(lock, alternate) }],
-    ['free PID leaves the lock for takeover', { probeCode: 'ESRCH', second: success }],
-    ['free PID still BUSY on retry', { probeCode: 'ESRCH', second: busy(killedPid) }],
+    // `unasked` is what a second run would answer: the first refusal is returned all the same, whether it would clear or not.
+    ['free PID leaves the lock for takeover', { probeCode: 'ESRCH', expectProbe: true, unasked: success }],
+    ['free PID still BUSY on retry', { probeCode: 'ESRCH', expectProbe: true, unasked: busy(killedPid) }],
     ['PID in use but permission denied', { probeCode: 'EPERM', second: success, remove: true }],
     ['unrecognized probe error', { probeCode: 'EINVAL', expectProbe: true }],
   ];
   for (const [name, options] of cases) {
-    const { platform = 'win32', first = stuck, second, remove = false, change, ownerPid = killedPid, probeCode, expectProbe = !!second } = options;
+    const { platform = 'win32', first = stuck, second, unasked, remove = false, change, ownerPid = killedPid, probeCode, expectProbe = !!second } = options;
     // eslint-disable-next-line no-await-in-loop
     await t.test(name, async () => {
       const appDir = makeTempDir('data-fix-kill-retry-');
@@ -129,7 +142,7 @@ test('only an unsent lease refusal naming the killed child off Linux is retried 
       const cli = { appDir, run: async (...call) => {
         assert.deepEqual(lockState(), calls.length === 0 ? before : after, 'the retry must keep or remove the lease according to the probe');
         calls.push(call);
-        return [first, second][calls.length - 1];
+        return [first, second ?? unasked][calls.length - 1];
       } };
       const probes = [];
       const probe = (pid, signal) => {
@@ -137,7 +150,10 @@ test('only an unsent lease refusal naming the killed child off Linux is retried 
         if (probeCode) throw Object.assign(new Error(probeCode), { code: probeCode });
         return true;
       };
-      assert.equal(await runAfterKill(cli, killedPid, originalLease, 'resume', args, { platform, probe }), second ?? first);
+      const answered = await runAfterKill(cli, killedPid, originalLease, 'resume', args, { platform, probe });
+      assert.equal(answered.result, second ?? first);
+      assert.equal(answered.first, first);
+      assert.equal(answered.pidInUse, !!second);
       assert.deepEqual(calls, second ? [['resume', args], ['resume', args]] : [['resume', args]]);
       assert.deepEqual(probes, expectProbe ? [[killedPid, 0]] : []);
       assert.deepEqual(lockState(), after);
@@ -182,7 +198,7 @@ describe('kill tests, the command line: an apply killed on either side of a batc
           assert.equal(atKill.get(id).contoso_note, written ? 'fixed' : `${SENTINEL}-${[...atKill.keys()].indexOf(id)}`, `row ${i} at the kill`);
         });
 
-        const resumed = await runAfterKill(cli, stopped.pid, stopped.lease, 'resume', [...plan.approve, '--batch-size', '1']);
+        const resumed = judged(await runAfterKill(cli, stopped.pid, stopped.lease, 'resume', [...plan.approve, '--batch-size', '1']));
         const resend = plan.order.slice(expected.resent ? k : k + 1);
         assert.deepEqual(resumed.sent, resend, `the resume sends only the rows no batch was opened for: ${resumed.text.slice(-400)}`);
         assert.equal(resumed.out.operation.status, expected.status === 'unknown' ? 'unknown' : 'repaired', resumed.text);
@@ -214,7 +230,7 @@ describe('kill tests, the command line: an apply killed on either side of a batc
     assert.deepEqual(left.filter((n) => /^(journal|batches)-/.test(n)), ['journal-001-apply-send.json']);
     for (const verb of ['resume', 'apply', 'revert']) {
       // eslint-disable-next-line no-await-in-loop
-      const next = await (verb === 'resume' ? runAfterKill(cli, stopped.pid, stopped.lease, verb, plan.approve) : cli.run(verb, plan.approve));
+      const next = verb === 'resume' ? judged(await runAfterKill(cli, stopped.pid, stopped.lease, verb, plan.approve)) : await cli.run(verb, plan.approve);
       assert.equal(next.out.code, 'DATA_FIX_OUTCOME_UNKNOWN', `${verb}: ${next.text}`);
       assert.deepEqual(next.sent, []);
     }
