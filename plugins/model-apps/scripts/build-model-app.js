@@ -227,7 +227,7 @@ const applyCaptures = () => ({
   applyWorkspaceOf, normalizeFormId, openJournal, readBaseline, baselineForBuild, persistAppliedBaseline, protectedConfigurationFull,
   assertSnapshotInvalidated, transport: nodeTransport, readOrgLanguageCode, preflightAuth, resolveAuthoringLanguage, dataverseOrigin,
   gates: gatePredicates, makeGenpageSdk, verifySpec, inlineVerifyReader, engineBuildDeps, validateForBuild, runChangedOnlyApply, resolveLiveIdentity,
-  heldSignIn: () => require('./host/node/engine-node-tokens.js').heldToOneAccount(), probeWorkspaceBindingError, makerSdk: () => entryRequire('./host/maker-sdk.js'), buildModelApp, createEngineEntry: openApplyEntry,
+  signIn: () => require('./host/build-write-parts.js').SIGN_IN, probeWorkspaceBindingError, makerSdk: () => entryRequire('./host/maker-sdk.js'), buildModelApp, createEngineEntry: openApplyEntry,
 });
 
 // The body of an apply (engine/build/apply-body.js), made over this entry's host the first time an apply runs.

@@ -74,6 +74,35 @@ function applyHostOver(capture, plan, openerPorts) {
   });
 }
 
+/**
+ * A run's token reader over `read`, held to the account the run's first token names. After a 401 a client asks the Azure CLI for a fresh
+ * token (engine/transport/http-client.js), and an `az login` made meanwhile would have the rest of the run read and written as someone else.
+ * Such a token is refused before anything is sent with it, and so is every later read of the run. Whom a token names is asked only when its
+ * text differs from the last one's (`accounts()`, node/engine-node-tokens.js ACCOUNTS, loaded then); a token that names no account is
+ * accepted, as it always was. Kept for the one run, in memory. `accountChanged()` answers what to say once that has happened, else null.
+ * Not covered: the Power Apps service's token (host/build-write-parts.js `powerapps`), another sign-in of the same CLI, which only reads.
+ */
+function heldToOneAccount({ read, accounts }) {
+  let last = null;
+  let who = null; // every id the run's tokens have named its account by
+  let changed = null;
+  const getToken = (origin, options) => {
+    if (changed) throw new Error(changed);
+    const token = read(origin, options);
+    if (!token || token === last) return token;
+    if (last !== null) {
+      const { accountOf, namesAccount, isAnotherAccount, changed: message } = accounts();
+      const now = accountOf(token);
+      who = who || accountOf(last);
+      if (isAnotherAccount(who, now)) throw new Error(changed = message);
+      if (namesAccount(now)) who = { ...now, ...who };
+    }
+    last = token;
+    return token;
+  };
+  return { getToken, accountChanged: () => changed };
+}
+
 const FILES_CALLS = Object.freeze([
   'acknowledgeQuarantines', 'assertConfigurationCreatesClear', 'assertLegacyConfigurationCopiesClean', 'confinedReader', 'openJournal', 'readBaseline',
   'baselineForBuild', 'persistAppliedBaseline', 'protectedConfigurationFull',
@@ -89,7 +118,7 @@ const ENVIRONMENT_CALLS = Object.freeze([
  *   report(line) reads the progress stream and its writer at each write, before it makes the line, as `process.stderr.write(...)` read
  *   them before it evaluated its argument; resolvePath reads path.resolve before the folder.
  * @param {() => object} capture answers the bindings FILES_CALLS and ENVIRONMENT_CALLS name, and createEngineEntry, nodeTransport,
- *   heldSignIn (the run's token reader, node/engine-node-tokens.js), probeWorkspaceBindingError, makerSdk (the maker SDK module, loaded by the caller's own require), assertSnapshotInvalidated,
+ *   signIn (what a run's token reader is made over: heldToOneAccount), probeWorkspaceBindingError, makerSdk (the maker SDK module, loaded by the caller's own require), assertSnapshotInvalidated,
  *   applySnapshotStore, buildModelApp and discoverOpDiffState
  * @param {(line: () => string) => unknown} report the progress writer
  * @param {(made: object) => unknown} make the chosen host's make
@@ -120,7 +149,7 @@ function applyPortsOver(capture, report, make) {
       // check, its reads before the write root and the root itself all ask that one reader.
       transport: (...args) => {
         const made = call('transport')(...args);
-        return made && made.getToken ? made : { ...made, ...call('heldSignIn')() };
+        return made && made.getToken ? made : { ...made, ...heldToOneAccount(call('signIn')()) };
       },
       probeWorkspaceBinding: ({ env, workspaceDir }) => {
         const { probeWorkspaceBindingError, makerSdk } = take();
@@ -134,4 +163,4 @@ function applyPortsOver(capture, report, make) {
   };
 }
 
-module.exports = { NODE_URL, nodePlanOver, applyHostOver, applyPortsOver };
+module.exports = { NODE_URL, nodePlanOver, applyHostOver, applyPortsOver, heldToOneAccount };

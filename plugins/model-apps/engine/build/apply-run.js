@@ -76,7 +76,7 @@ async function runApplyCommand(input, ports) {
   // The socket every Dataverse request of this run goes out on: the SDK's clients, the page backend's, and the bootstrap reads. On an
   // apply only the reads made before the root use it (engine/build/host-select.js onceEach says which, and why they are allowed).
   const transport = signing ? environment.transport(env, signing) : environment.transport(env);
-  // The command line's own token reader for this run, held to the account it signed in as (host/node/engine-node-tokens.js
+  // The command line's own token reader for this run, held to the account it signed in as (host/build-apply-ports.js
   // heldToOneAccount). Once that account has changed, every request of the run fails, and each reader below would say in its own words
   // that something could not be read: until the root is made, the run says why instead. It has only read by then.
   const { getToken, accountChanged = () => null } = signing ? {} : transport;

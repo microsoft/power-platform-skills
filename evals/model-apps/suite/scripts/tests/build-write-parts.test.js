@@ -19,7 +19,7 @@ const MCB = require('../../../../../plugins/model-apps/scripts/host/managed-crea
 const { apiPath } = require('../../../../../plugins/model-apps/scripts/host/workflow-effect-context.js');
 const { createBuildWriteRoot } = require('../../../../../plugins/model-apps/engine/gates/write-root.js');
 const { makeThrottleBudget } = require('../../../../../plugins/model-apps/engine/transport/throttle-budget.js');
-const { writeRootOver } = require('../../../../../plugins/model-apps/scripts/host/build-write-parts.js');
+const { SIGN_IN, writeRootOver } = require('../../../../../plugins/model-apps/scripts/host/build-write-parts.js');
 const { loopbackAgent } = require('./helpers/write-root-probe.js');
 const { makeTestCertificate } = require('./helpers/test-certificate.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
@@ -60,6 +60,7 @@ function watchTokens(t) {
 
 // A token (not a credential) issued to the user `oid` of one tenant, in the shape an Azure CLI token has.
 const tokenOf = (oid, n) => [{ alg: 'none', typ: 'JWT' }, { aud: ORG, tid: '99999999-0000-4000-8000-000000000001', oid, n }].map((part) => Buffer.from(JSON.stringify(part)).toString('base64url')).concat('synthetic').join('.');
+const accounts = () => require('../../../../../plugins/model-apps/scripts/host/node/engine-node-tokens.js').ACCOUNTS;
 const ALICE = 'aaaaaaaa-0000-4000-8000-000000000001';
 const BOB = 'bbbbbbbb-0000-4000-8000-000000000002';
 
@@ -88,8 +89,7 @@ for (const [who, oid, sends, ends] of [
 
 test('two runs of one process for one environment: each is held to the account it signed in as, whatever the other reads', (t) => {
   const { applyPortsOver } = require('../../../../../plugins/model-apps/scripts/host/build-apply-ports.js');
-  const { heldToOneAccount } = require('../../../../../plugins/model-apps/scripts/host/node/engine-node-tokens.js');
-  const applyTransport = applyPortsOver(() => ({ transport: () => ({}), heldSignIn: () => heldToOneAccount() }), () => {}, () => {}).environment.transport;
+  const applyTransport = applyPortsOver(() => ({ transport: () => ({}), signIn: () => SIGN_IN }), () => {}, () => {}).environment.transport;
   const env = 'https://contoso-before.crm.dynamics.com';
   let now = tokenOf(ALICE, 1);
   t.mock.method(auth, 'getAuthToken', () => now);
@@ -108,7 +108,7 @@ test('two runs of one process for one environment: each is held to the account i
 
 // A renewed token need not carry every id the first one did: only an id both have can tell two accounts apart.
 test('a renewed token with fewer ids is held to the ids both have', () => {
-  const { heldToOneAccount } = require('../../../../../plugins/model-apps/scripts/host/node/engine-node-tokens.js');
+  const { heldToOneAccount } = require('../../../../../plugins/model-apps/scripts/host/build-apply-ports.js');
   const issued = (claims) => ['{}', JSON.stringify(claims)].map((p) => Buffer.from(p).toString('base64url')).concat('synthetic').join('.');
   const [tid, whole] = ['t1', issued({ tid: 't1', oid: ALICE, sub: 's1' })];
   for (const [then, ends] of [
@@ -120,7 +120,7 @@ test('a renewed token with fewer ids is held to the ids both have', () => {
     [[{ tid: 't2', sub: 's1' }], false],
   ]) {
     const queue = [whole, ...then.map(issued)];
-    const run = heldToOneAccount(() => queue.shift());
+    const run = heldToOneAccount({ read: () => queue.shift(), accounts });
     const reads = () => { while (queue.length) run.getToken(ORG, { fresh: true }); };
     if (ends) assert.doesNotThrow(reads, JSON.stringify(then)); else assert.throws(reads, /signed-in account changed/, JSON.stringify(then));
   }
