@@ -2396,7 +2396,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           // And its identity, kept only for a spec that grants (writer/grant-boundary.js, its one reader: only this invocation's acknowledged create of that same table exempts a grant on it from a key), so a build that grants nothing loads exactly the modules it did.
           if (createdTables instanceof Set && t.metadataId && require('../../support/stages.js').declaresGrants(spec)) require('./created-table-identities.js').createdTableIdentities(createdTables).set(logical, String(t.metadataId).toLowerCase());
         } catch (err) {
-          // An answer that names no usable id for what it made has stopped the run already (insert-outcome.js acknowledgedCreate).
+          // An answer that names no usable id has stopped the run already (insert-outcome.js acknowledgedCreate), whatever its words, the table's name among them, say.
           if (ownSettled(err)) throw err;
           // The SDK says of this refusal that the table WAS created. What its cause carries - a 409 from the update, a word in the platform's reason -
           // is no sign that the table's name is taken, so it is never taken for an already-exists answer and "rediscovered".
@@ -2551,7 +2551,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           });
         } catch (err) {
           // An answer that says nothing of whether the create ran: the column is read by its key and used only when it is the one declared.
-          if (ownSettled(err) || !uncertainCreate(err, c.type === 'Customer' ? 'customer' : 'column', claims)) throw err;
+          if (!uncertainCreate(err, c.type === 'Customer' ? 'customer' : 'column', claims)) throw err;
           return settleColumn(err, { provision, tableLogical: logical, tableSchemaName: e.schemaName, column: c, sleep, warn, claims });
         }
       },
