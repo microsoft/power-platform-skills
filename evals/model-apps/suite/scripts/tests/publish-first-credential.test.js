@@ -39,6 +39,25 @@ const FIRST_REFUSED = 'its refresh and first fallback credential refused';
 const BODY_NAMES = Object.keys(runs.BODIES);
 const TASK = '<entities><entity>contoso_task</entity></entities>';
 
+// The SDK invalidates its saved-copy cache on a sibling's write. Depending on which concurrent
+// form or view worker finishes first, it can re-read that copy. These alternatives are the full
+// baseline multiset plus the exact saved-form (3 reads) or saved-view (2 reads) lookup observed
+// in the parallel run. Every other read count and every write still contributes to the digest.
+const FORM_RECHECK = { count: 360, sha256: 'acdb571f46f1588262a6f326aca6676d3900aea9aae7cdc47c9447172db2825d' };
+const VIEW_RECHECK = { count: 137, sha256: '4cb7a53deb2dbb37d464694b9d9d054a6033b12664c679d7dade553896ce23db' };
+const withRecheck = (want, actual, alternative) => (alternative && isDeepStrictEqual(actual.requests, alternative)
+  ? { ...want, requests: alternative } : want);
+const FORM_LOOKUP = 'GET /systemforms(G)?$select=formid';
+const FORM_SAVED = 'GET /systemforms(G)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber';
+const VIEW_LOOKUP = 'GET /savedqueries(G)?$select=savedqueryid';
+const VIEW_SAVED = 'GET /savedqueries(G)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault';
+const requestDigest = (requests) => ({ count: requests.length, sha256: crypto.createHash('sha256').update(JSON.stringify(requests)).digest('hex') });
+function assertRecheckControl(requests, baseline, alternative, reads) {
+  if (!isDeepStrictEqual(requestDigest(requests), baseline)) return;
+  assert.deepEqual(requestDigest([...requests, ...reads].sort()), alternative, 'the alternative adds exactly these read-only requests');
+  assert.notDeepEqual(requestDigest([...requests, ...reads.slice(1), 'POST /PublishXml'].sort()), alternative, 'an extra publish does not qualify as a recheck');
+}
+
 // --- 1: the build's routes, against the build before the change -------------------------------------------------------------------------
 
 // A fallback publishes its tables at once, so the order of a run of single-table publishes varies from run to run on any tree; such a run is
@@ -56,7 +75,7 @@ function settledOrder(published) {
   return out;
 }
 const summed = ({ accounts, ...run }) => ({ ...run, published: settledOrder(run.published),
-  requests: { count: run.requests.length, sha256: crypto.createHash('sha256').update(JSON.stringify(run.requests)).digest('hex') } });
+  requests: requestDigest(run.requests) });
 const brief = (run) => JSON.stringify({ published: run.published.slice(-4), credential: run.credential, warnings: run.warnings, ended: run.ended }).slice(0, 900);
 // When only ONE credential is refused, the two tables' fallback publishes race for it: on a loaded machine the other table may ask
 // first, on the build before the change as on this one (measured on that build: 3 of 240 runs under four parallel runs, never alone).
@@ -86,10 +105,14 @@ async function sameAsBefore(route, run, modes = [LAPSED, FIRST_REFUSED]) {
   for (const mode of modes) {
     for (const body of BODY_NAMES) {
       const got = await run(body, mode);
-      const want = PARENT[route][mode];
+      const actual = summed(got);
+      const parent = PARENT[route][mode];
+      const allowFormRecheck = route === 'rejecting' && mode === LAPSED;
+      const want = withRecheck(parent, actual, allowFormRecheck ? FORM_RECHECK : null);
       if (!isDeepStrictEqual(summed(mirrored(got)), want)) {
-        assert.deepEqual(summed(got), want, `${route}, ${body}, ${mode}: as the build before the change (got ${brief(got)})`);
+        assert.deepEqual(actual, want, `${route}, ${body}, ${mode}: as the build before the change (got ${brief(got)})`);
       }
+      if (allowFormRecheck && body === BODY_NAMES[0]) assertRecheckControl(got.requests, parent.requests, FORM_RECHECK, [FORM_LOOKUP, FORM_LOOKUP, FORM_SAVED]);
       seen.push({ mode, body, got });
     }
   }
@@ -236,8 +259,10 @@ test('a refused refresh preserves the nonempty reconciled-table fallback before 
         assert.deepEqual(run.ended, { ok: true, code: null }, label);
       }
       // 5. As the build before the change: its halt, retry, warnings, credential requests, sends, waits and what followed the refusal.
-      const expected = RECONCILED[mode];
-      assert.deepEqual(runs.reconciledView(run), expected, `${label}: as the build before the change`);
+      const actual = runs.reconciledView(run);
+      const expected = withRecheck(RECONCILED[mode], actual, mode === LAPSED ? VIEW_RECHECK : null);
+      assert.deepEqual(actual, expected, `${label}: as the build before the change`);
+      if (mode === LAPSED && body === BODY_NAMES[0]) assertRecheckControl(run.requests, RECONCILED[mode].requests, VIEW_RECHECK, [VIEW_LOOKUP, VIEW_SAVED]);
       if (mode === RESUMED && body === BODY_NAMES[0]) {
         const index = runs.REBUILD_PLAIN + 1;
         const published = run.published;
