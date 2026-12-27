@@ -118,11 +118,7 @@ test('build control: an envelope answered as a deadlock victim proved nothing ap
   const run = await build(env);
   const after = publishesSince(env, mark).slice(ORDER.envelope).map((r) => scopes(r.xml));
   assert.match(after[0], SHAPES.envelope);
-  assert.deepEqual(after.slice(1).sort(), [
-    '<appmodules><appmodule>G</appmodule></appmodules>',
-    '<entities><entity>contoso_project</entity></entities>',
-    '<entities><entity>contoso_task</entity></entities>',
-  ]);
+  assert.deepEqual(after.slice(1), [...RESET_TABLES, '<appmodules><appmodule>G</appmodule></appmodules>']);
   assert.equal(run.halt, null, run.halt && run.halt.message);
   assert.equal(run.out.result.ok, true);
 });
@@ -328,7 +324,7 @@ for (const [label, fault] of Object.entries(DEADLOCK_VARIANTS)) {
     const t = await builtThenTornDown({ at: 0, answer: async () => fault() });
     const sent = envelopeOf(t.after).map((r) => scopes(r.xml));
     assert.match(sent[0], /^<entities>(<entity>contoso_[a-z]+<\/entity>){2}<\/entities>$/);
-    assert.deepEqual(sent.slice(1).sort(), RESET_TABLES);
+    assert.deepEqual(sent.slice(1), RESET_TABLES);
     assert.equal(t.torn.result.ok, true, JSON.stringify(t.torn.result).slice(0, 600));
   });
 }

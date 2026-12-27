@@ -20,6 +20,7 @@
 // Over the REAL vendored SDK, the plugin's own HTTP client and the stateful fake of helpers/fake-lifecycle-org.js, faulted at its socket.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { PROJECT, TASK, orderTablePair, assertTablePairControl } = require('./helpers/publish-order.js');
 
 const PRODUCT = '../../../../../plugins/model-apps/engine';
 const tablePublish = require(`${PRODUCT}/managed/table-publish.js`);
@@ -164,12 +165,15 @@ for (const label of ['an empty body', 'a plain-text body']) {
     const sent = publishesSince(env, mark);
     const combined = scopes(sent[ORDER.envelope].xml);
     assert.match(combined, SHAPES.envelope);
-    assert.deepEqual(sent.slice(ORDER.envelope).map((r) => scopes(r.xml)), [
+    const tail = sent.slice(ORDER.envelope).map((r) => scopes(r.xml));
+    const want = [
       ...Array(6).fill(combined),
-      '<entities><entity>contoso_project</entity></entities>',
-      '<entities><entity>contoso_task</entity></entities>',
+      PROJECT,
+      TASK,
       '<appmodules><appmodule>G</appmodule></appmodules>',
-    ], 'six sends of the combined publish, then each table and the app on its own');
+    ];
+    assert.deepEqual(orderTablePair(tail, 6), want, 'six sends of the combined publish, then each table and the app on its own');
+    assertTablePairControl(want, 6);
     assert.equal(rejected.length, 1, 'the SDK publish rejected once, with its 401');
     assert.deepEqual(evidenceOf(rejected[0]), { value: 'definitive', writable: false, enumerable: false, configurable: false }, 'the failure it rejected with is marked');
     assert.equal(run.halt, null, run.halt && run.halt.message);
