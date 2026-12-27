@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1295 stamped files.
+1296 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -22,7 +22,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | engine-core | 116 | 11 | 8 | 5 | 0 | 140 |
 | features | 115 | 5 | 1 | 10 | 0 | 131 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
-| genpage | 94 | 3 | 0 | 10 | 0 | 107 |
+| genpage | 95 | 3 | 0 | 10 | 0 | 108 |
 | hosts | 129 | 4 | 16 | 8 | 0 | 157 |
 | support | 50 | 4 | 7 | 1 | 0 | 62 |
 | teardown | 33 | 7 | 5 | 2 | 0 | 47 |
@@ -1136,6 +1136,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/genpage-page-nesting.test.js`
     - `scripts/tests/genpage-paused-turn-inspection-docs.test.js`
     - `scripts/tests/genpage-prepare-compiler-refresh.test.js`
+    - `scripts/tests/genpage-remote-check-real-bundle.test.js`
     - `scripts/tests/genpage-sdk-real-bundle.test.js`
     - `scripts/tests/genpage-sdk.test.js`
     - `scripts/tests/genpage-turn-real-bundle.test.js`
