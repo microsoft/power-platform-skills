@@ -12,6 +12,7 @@ const path = require('node:path');
 // The SDK and its store are made through the host's one factory (node/maker-ports.js), never constructed here.
 const makerPorts = require('./node/maker-ports.js').nodeMakerPorts(() => require('./maker-sdk.js'));
 const { makeTempWorkspace, sdkWorkspace } = require('./temp-workspace.js');
+const { userAnswer } = require('./windows-folder-acl.js');
 const { workspaceBindingError, buildBasesOver } = require('./workspace-binding.js');
 const { usesConfiguration } = require('./configuration-artifacts.js');
 const { callEntryOf } = require('../../engine/context/scope-lineage.js');
@@ -21,7 +22,7 @@ const workspaceUpgrade = require('./node/workspace-upgrade.js');
 // The bases' one body (host/workspace-binding.js buildBasesOver), over this module's own bindings.
 /** @type {(input: object, client: object, opt?: { hostHash?: object }) => Promise<Readonly<{sdk: object, provisionSdk: object, release: () => void}>>} */
 const makeBuildBases = buildBasesOver({
-  fs, path, makerPorts, makeTempWorkspace, sdkWorkspace, workspaceBindingError, usesConfiguration, callEntryOf, assertWorkspaceDir, workspaceUpgrade,
+  fs, path, makerPorts, userAnswer, makeTempWorkspace, sdkWorkspace, workspaceBindingError, usesConfiguration, callEntryOf, assertWorkspaceDir, workspaceUpgrade,
 });
 
 // An apply's bases: the same two SDKs, each opted in to the Node hash port's native SHA-256 as the SDK host's digest

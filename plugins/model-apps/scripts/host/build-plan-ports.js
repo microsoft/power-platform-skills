@@ -275,7 +275,7 @@ function offlinePlanHost() {
   const makerPorts = require('./node/maker-ports.js').nodeMakerPorts(() => require('./maker-sdk.js'));
   const rules = require('../../engine/build/plan-host-rules.js');
   const makeBuildBases = buildBasesOver({
-    fs, path, makerPorts, makeTempWorkspace, sdkWorkspace, workspaceBindingError,
+    fs, path, makerPorts, userAnswer: require('./windows-folder-acl.js').userAnswer, makeTempWorkspace, sdkWorkspace, workspaceBindingError,
     usesConfiguration: require('./configuration-artifacts.js').usesConfiguration,
     callEntryOf: require('../../engine/context/scope-lineage.js').callEntryOf,
     assertWorkspaceDir: require('./safe-fs.js').assertWorkspaceDir,

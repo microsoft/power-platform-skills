@@ -276,6 +276,8 @@ async function main() {
     process.stderr.write(`\u2717 --preview-push runs on a dry run with the live plan; drop --apply / --no-live-plan\n${USAGE}\n`);
     process.exit(1);
   }
+  // Every run from here on makes a throwaway workspace, unless something refuses it first: Windows is asked who the user is while the rest loads (host/windows-folder-acl.js).
+  if (require.main === module) require('./host/windows-folder-acl.js').askUserEarly();
   const commandLine = flags.apply === true && require.main === module ? require('./host/command-line-build.js').ownBuildEntry(module) : null; /* Mint only for an apply, before the first await while the main module is loading. */ const planEntry = flags.apply !== true && require.main === module ? ownPlanEntry(module, argv, planFiles) : null; /* a dry run's own token, minted then too, with the builder of its files ports: the engine runStockBuildCliPlanInternal composes over them alone validates as the stock command line, and the ordinary offline plan's spec is read and parsed by host/engine-node-core.js readOwnedPlanSpec, so the engine can take that parse as it is */ const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
   const owned = planEntry && readOwnedPlanSpec(planEntry); const spec = migrateAppSpec(owned ? owned.value : readJsonArg('@' + specPath));
   const workspaceDir = flags.workspace || path.join(path.dirname(specPath), '.maker-workspace');

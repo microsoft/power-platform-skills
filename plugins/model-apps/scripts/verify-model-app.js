@@ -141,7 +141,7 @@ async function main() {
     process.stderr.write(`\u2717 ${err.message}\n${USAGE}\n`);
     process.exit(1);
   }
-  const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
+  if (require.main === module) require('./host/windows-folder-acl.js').askUserEarly(); /* the run makes a throwaway workspace: ask while the rest loads */ const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
   const workspaceDir = workspaceArg || path.join(path.dirname(specPath), '.maker-workspace');
   // A verification is the engine's `app.verify`: it migrates the spec, validates it the way verification does (engine/operations/app-verify.js
   // VERIFY_LENIENCY) and then reads the environment (verifyDeployment). A warning is printed for a person as it is found and kept for the result

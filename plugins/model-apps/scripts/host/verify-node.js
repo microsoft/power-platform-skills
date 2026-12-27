@@ -92,6 +92,8 @@ function nodeVerifyEnvironment(entry, captured) {
   // local copy to read, discard or race with, and a fresh SDK no cached read to hand back. One per read, not per run:
   // a second read of the same dashboard must not come from the first one's cache.
   async function throwawaySdk(env, httpClient, prefix, sdkOptions) {
+    const asked = require('./windows-folder-acl.js').userAnswer(); // verify-model-app.js asked as it started (host/windows-folder-acl.js ASKED EARLY)
+    if (asked !== null) await asked;
     const dir = makeTempWorkspace(prefix);
     const { holdSdk, cleanup } = sdkWorkspace(dir);
     try {

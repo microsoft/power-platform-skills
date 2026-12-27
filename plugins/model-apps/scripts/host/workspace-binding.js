@@ -14,7 +14,7 @@ const {
 // the command line's offline plan (host/build-plan-ports.js) run the one body and each loads only what it holds. This module requires none
 // of it: every member is handed in, `workspaceUpgrade` as an object whose two members are looked up at the call.
 function buildBasesOver({
-  fs, path, makerPorts, makeTempWorkspace, sdkWorkspace, workspaceBindingError, usesConfiguration, callEntryOf, assertWorkspaceDir, workspaceUpgrade,
+  fs, path, makerPorts, userAnswer, makeTempWorkspace, sdkWorkspace, workspaceBindingError, usesConfiguration, callEntryOf, assertWorkspaceDir, workspaceUpgrade,
 }) {
   /**
    * @param {object} input the build's EngineInput (env, spec, workspaceDir, persistent, authoringLanguageCode)
@@ -25,6 +25,8 @@ function buildBasesOver({
    */
   async function makeBuildBases(input, client, { hostHash } = {}) {
     assertWorkspaceDir(input.workspaceDir, { create: input.persistent });
+    const asked = userAnswer(); // the command asked Windows who its user is as it started (host/windows-folder-acl.js ASKED EARLY)
+    if (asked !== null) await asked;
     const tempDir = makeTempWorkspace('model-app-');
     const { holdSdk, cleanup } = sdkWorkspace(tempDir);
     const provisionDir = input.persistent ? input.workspaceDir : path.join(tempDir, 'preview-workspace');
