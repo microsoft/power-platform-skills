@@ -62,6 +62,17 @@ test('draft visibility: plain collection reads find a new type-0 dashboard and a
 // The four live-verified rules of a type-0 dashboard's two layers (see the header of helpers/fake-lifecycle-org.js), each beside a Main
 // form that the same requests reach and that keeps the rules of a form of a table (pinned on their own below). A carries no caption
 // text, so the create publishes it whole on both service versions measured; B's saved edit renames the tab and adds a caption.
+test('an app never published is in the saved layer alone, and its unique name is taken: another app may share only its display name', async () => {
+  const org = createLifecycleOrg();
+  const app = (uniquename) => ({ name: 'Contoso Sales', uniquename, clienttype: 4 });
+  assert.equal((await send(org, 'POST', '/appmodules', app('contoso_sales'))).status, 204);
+  const found = async (layer) => (await send(org, 'GET', `/appmodules${layer}?$select=appmoduleid&$filter=uniquename eq 'contoso_sales'`)).body.value.length;
+  assert.deepEqual([await found(''), await found('/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()')], [0, 1]);
+  const second = await send(org, 'POST', '/appmodules', app('contoso_sales'));
+  assert.deepEqual([second.status, second.body.error.code, second.body.error.message], [400, '0x80050135', '-2147155681']);
+  assert.equal((await send(org, 'POST', '/appmodules', app('contoso_sales_2'))).status, 204);
+});
+
 test('dashboard layers: a create publishes; a saved-only edit leaves the plain reads old; an app publish copies the saved non-label content under one token, not the caption text; a dashboard publish copies — a Main form keeps its rules', async () => {
   const org = await empty();
   const app = '33333333-0000-4000-8000-000000000010';
