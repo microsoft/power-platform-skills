@@ -108,7 +108,7 @@ async function resolveRoleGrantTarget(provision, grant, buCache) {
   if (grant.roleId) {
     const rows = await familiesOf(provision).records.queryRecords('role', { select: ['roleid', 'name', 'ismanaged'], filter: `roleid eq ${grant.roleId}`, top: 1 });
     const row = rows && rows[0];
-    if (!row) throw refusal(`roleGrant: pinned roleId ${grant.roleId} does not exist on this environment \u2014 correct the id, or target the role by name`);
+    if (!row) throw refusal(`roleGrant: pinned roleId ${grant.roleId} does not exist on this environment \u2014 correct the id, or target the role by name. ${require('../../features/security/role-refusal-words.js').NOT_REMADE}`);
     return { roleId: String(row.roleid), name: row.name || '', managed: row.ismanaged === true };
   }
   const name = String(grant.role).trim();
@@ -128,7 +128,7 @@ async function resolveRoleGrantTarget(provision, grant, buCache) {
   const judged = exactOne(rows || [], 'roleid');
   if (judged.outcome === 'incomplete') throw refusal(`roleGrant "${name}": the role lookup was incomplete \u2014 pin the role with 'roleId'`);
   const matches = judged.outcome === 'none' ? [] : distinctRows(rows, 'roleid').rows;
-  if (!matches.length) throw refusal(`roleGrant "${name}": no security role with that name exists in business unit ${bu} \u2014 check the spelling (the name must match EXACTLY), or pin the role with 'roleId'`);
+  if (!matches.length) throw refusal(`roleGrant "${name}": no security role with that name exists in business unit ${bu} \u2014 check the spelling (the name must match EXACTLY), or pin the role with 'roleId'. ${require('../../features/security/role-refusal-words.js').NOT_REMADE}`);
   if (matches.length > 1) throw refusal(`roleGrant "${name}": ${matches.length} roles share that name in business unit ${bu} \u2014 pin the one you mean with 'roleId'`);
   return { roleId: String(matches[0].roleid), name: matches[0].name || name, managed: matches[0].ismanaged === true };
 }
