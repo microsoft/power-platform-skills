@@ -25,6 +25,7 @@ const fs = require('node:fs');
 const Module = require('node:module');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { recordWithoutKnownLookups } = require('./helpers/known-lookups.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { runFolderRelative } = require('./helpers/run-folder.js');
 const { measure } = require('./helpers/memory-budget.js');
@@ -165,7 +166,7 @@ test('the command on a small download loads none of the four, no more plugin fil
     }),
   });
   assert.equal(measured.status, 0, measured.stderr.slice(-2000));
-  assert.equal(measured.requests, 65, 'the download sent what it sends');
+  assert.equal(measured.requests, 58, 'the download sent what it sends');
   assert.equal(measured.inspected.spec.app.uniqueName, 'contoso_memoryreview', 'the spec was written');
   assert.ok(measured.inspected.baseline, 'and its baseline');
   const { first, loaded } = ownRecord(measured.inspected.records);
@@ -190,7 +191,8 @@ async function oracleCase(name, { preloads = [], env = {} } = {}) {
   const ran = await oracle.runCase(oracle.CASES[name], { root, preloads: [PRELOAD, ...preloads], env: { MODULE_COUNT_FILE: modules, ...env } });
   return { record: ran.record, ...ownRecord(recordsOf(modules)) };
 }
-const golden = (name) => oracle.recordText(JSON.parse(fs.readFileSync(oracle.goldenFile(name), 'utf8')));
+// As in download-oracle.test.js: the golden, less the lookups of the platform tables' collection names, which are known.
+const golden = (name) => oracle.recordText(recordWithoutKnownLookups(JSON.parse(fs.readFileSync(oracle.goldenFile(name), 'utf8'))));
 
 test('a page whose navigation only the parser reads loads the parser on that demand, and the download is exactly its golden', { timeout: 240000, skip: skipOracle }, async () => {
   const ran = await oracleCase('kitchen', { env: { MODEL_APPS_LEXER_ALONE: '' } });

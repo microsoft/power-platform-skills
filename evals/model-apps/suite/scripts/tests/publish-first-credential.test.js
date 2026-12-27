@@ -43,8 +43,8 @@ const TASK = '<entities><entity>contoso_task</entity></entities>';
 // form or view worker finishes first, it can re-read that copy. These alternatives are the full
 // baseline multiset plus the exact saved-form (3 reads) or saved-view (2 reads) lookup observed
 // in the parallel run. Every other read count and every write still contributes to the digest.
-const FORM_RECHECK = { count: 360, sha256: 'acdb571f46f1588262a6f326aca6676d3900aea9aae7cdc47c9447172db2825d' };
-const VIEW_RECHECK = { count: 138, sha256: '70e026c53c374f5b88584b3b4855fad684433190958ac2d7e2e53ccd81f01eff' };
+const FORM_RECHECK = { count: 341, sha256: 'b21fcf5eab09cb247c480731bdd98c63a94678d3464fe2ab3c3b8d363a9c6ae0' };
+const VIEW_RECHECK = { count: 126, sha256: '7594fbd82c0e8375809d9a38009c2705dec3c4a5c68b44ce70da6fcbc1cc5304' };
 const withRecheck = (want, actual, alternative) => (alternative && isDeepStrictEqual(actual.requests, alternative)
   ? { ...want, requests: alternative } : want);
 const FORM_LOOKUP = 'GET /systemforms(G)?$select=formid';

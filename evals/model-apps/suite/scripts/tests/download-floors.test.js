@@ -277,9 +277,9 @@ test('download floors: three complete typed reads', { timeout: TIMEOUT }, async 
   const paged = await observeRun(PAGED, root);
   success(whole);
   success(paged);
-  onlyGets(whole, 65);
-  await t.test('92 GETs, including nine continuations of each of the three exact projections', () => {
-    onlyGets(paged, 65 + 27);
+  onlyGets(whole, 58);
+  await t.test('85 GETs, including nine continuations of each of the three exact projections', () => {
+    onlyGets(paged, 58 + 27);
     assert.deepEqual(paged.split, [1, 1, 1]);
     for (const { pattern } of TYPED) {
       const pages = paged.inspected.wire.flatMap(({ url }) => pattern.test(url.replace(CONTINUATION, '')) ? [Number(CONTINUATION.exec(url)?.[1] || 1)] : []);
@@ -365,7 +365,7 @@ for (const row of [SMALL, VERIFY]) {
     const root = makeTempDir('df-');
     const run = await observeRun(row, root);
     success(run);
-    onlyGets(run, row === SMALL ? 65 : 12);
+    onlyGets(run, row === SMALL ? 58 : 12);
     await sameAsParent(t, run, await observeRun(row, root, PARENT), row.command);
   });
 }
@@ -413,7 +413,7 @@ test('download floors quiet: ten pages', { skip: !QUIET, timeout: TIMEOUT }, asy
   const { current, runs } = await defaultHeap(PAGED, makeTempDir('df-'));
   t.diagnostic(JSON.stringify(current));
   for (const run of runs) {
-    assert.equal(run.requests, 92);
+    assert.equal(run.requests, 85);
     assert.equal(run.writes, 0);
   }
   await ceilings(t, [['ten-page peak MiB', current.peakMiB, 36], ['ten-page wall seconds', current.seconds, 1.0]]);
@@ -450,7 +450,7 @@ async function smallest(row, root, requests) {
   });
 }
 
-for (const [row, peak, rung, requests] of [[SMALL, 32, 28, 65], [VERIFY, 25, 20, 12]]) {
+for (const [row, peak, rung, requests] of [[SMALL, 32, 28, 58], [VERIFY, 25, 20, 12]]) {
   test(`download floors quiet: ${row.command} small`, { skip: !QUIET, timeout: TIMEOUT }, async (t) => {
     assert.ok(RELEASE, 'set DOWNLOAD_FLOORS_RELEASE_PLUGIN to the released plugin directory');
     const root = makeTempDir('df-');

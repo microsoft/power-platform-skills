@@ -58,7 +58,7 @@ const requestDigest = (requests) => ({ count: requests.length, sha256: crypto.cr
 const summed = (run) => ({ ...run, requests: requestDigest(run.requests) });
 // A sibling's write can invalidate a form's saved-copy cache. This alternative is the full
 // baseline plus exactly the extra existence and saved-layer reads, not a different publish.
-const PIN_FORM_RECHECK = { count: 219, sha256: 'd3f4c24ea3be1a30aad2a51c0b97630363294b988fbbeadc768fa174589d4f06' };
+const PIN_FORM_RECHECK = { count: 210, sha256: '936d2828e8d4809b001ab6c6001c8991b72c82c67ca9b8188d0dec067bf4a176' };
 const FORM_LOOKUP = 'GET /systemforms(G)?$select=formid';
 const FORM_SAVED = 'GET /systemforms(G)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber';
 // The plain-table route does the same form work before the publish it refuses, several forms and views side by side. Any write clears the SDK's note of
