@@ -176,6 +176,38 @@ test('the route that admits a grant fails the retention limit when its adapter c
   assert.ok(ratio >= 0.4, `the ambient check held ${ratio.toFixed(2)}x of the sources, under the limit the bound route is held to`);
 });
 
+// The warm rebuild of 200 pages (`again`), its sources all the same bytes (`pages`) and all different (`pagesDistinct`, the same size). The
+// pages phase keeps one decoded copy of each page for the run and a digest for each DISTINCT text, keyed by that text (pages-create.js
+// `sourceDigests`). With one text for every page that memo has one entry, so a key that is a copy of the text, or any other copy that
+// outlives its page, costs nothing there and shows only here: one more copy of these sources is about 38 MiB. The time of the pages phase is
+// printed for both and held to nothing: V8 hashes a string this long by its length alone, so the memo compares a page with the others of its
+// length to their end, and the two times side by side show what that costs. Run alone: both peaks are read at V8's own pace.
+test('a warm rebuild of 200 pages holds no more for distinct sources than for one source repeated', { timeout: 600000 }, async (t) => {
+  // The pages phase's seconds in the run just measured, from its journal, one JSON line a step, the set-up apply's run before it in the file:
+  //   {"ts":"2026-01-02T03:04:05.678Z","event":"run-start",...}
+  //   {"ts":"2026-01-02T03:04:06.789Z","event":"step","phase":"pages","status":"ok",...}
+  // A step's line is written when it is reported, so the phase starts at the line before its first.
+  const pagesSeconds = ({ run, result }) => {
+    if (result.status !== 0) return undefined; // reported below, with what the run said
+    const lines = fs.readFileSync(path.join(run, 'workspace', 'build-log.jsonl'), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+    const measured = lines.slice(lines.findLastIndex((line) => line.event === 'run-start'));
+    const first = measured.findIndex((line) => line.phase === 'pages');
+    assert.ok(first > 0, 'the journal holds the pages phase');
+    return (Date.parse(measured.findLast((line) => line.phase === 'pages').ts) - Date.parse(measured[first - 1].ts)) / 1000;
+  };
+  const runs = {};
+  for (const input of ['pages', 'pagesDistinct']) {
+    // eslint-disable-next-line no-await-in-loop
+    runs[input] = await measure({ command: 'again', input, inspect: pagesSeconds });
+    assert.equal(runs[input].status, 0, `${input}: ${runs[input].stderr.slice(-2000)}`);
+  }
+  const { pages, pagesDistinct } = runs;
+  const figures = `peak ${pagesDistinct.peakMiB} MiB for distinct sources, ${pages.peakMiB} for one repeated; pages phase ${pagesDistinct.inspected} s and ${pages.inspected} s`;
+  t.diagnostic(figures);
+  assert.equal(pagesDistinct.requests, pages.requests, 'the same rebuild');
+  assert.ok(pagesDistinct.peakMiB <= pages.peakMiB + 8, figures);
+});
+
 // The lint of a large spec: the spec the command line parsed must not stay live beside the engine's copy while the operation runs. The
 // command parses it into a request held in a holder the host opens at the call (host/engine-node-core.js heldRequest; verify too):
 // the engine runs much of an operation within the call, where the command's own frames are still on the stack. Measured in the real

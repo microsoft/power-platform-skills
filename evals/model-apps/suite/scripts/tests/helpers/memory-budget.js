@@ -17,7 +17,8 @@
 //
 // Commands (COMMANDS): dry, live, sampleplan, cold, again, changed (--apply --changed-only after an apply), verify, lint, lintdef, tdplan,
 // preview, download. Inputs (INPUTS): r32, r64, r128, r220 (sample rows), wide (300 tables x 100 columns), w16, w31, w48 (one inline
-// web resource of that many MiB), pages (200 pages of 200,000-byte sources), pages3 (three small pages), pw31, pw48 (pages3 and an
+// web resource of that many MiB), pages (200 pages of 200,000-byte sources, all the same bytes), pagesDistinct (as many, of that size, that
+// differ only in their last characters), pages3 (three small pages), pw31, pw48 (pages3 and an
 // SVG web resource of that many MiB of base64; a download of either applies pages3 first, so its earlier spec bears pages), small
 // (the base spec alone) and persona (the base spec and one persona, whose role the app is associated with).
 //
@@ -97,14 +98,17 @@ function generate(input, dir) {
       fs.writeFileSync(path.join(appDir, `Page${i}.tsx`), PAGE_SOURCE);
     }
     if (PAGED[input]) spec.webResources = [{ name: 'contoso_benchmark.svg', displayName: 'Benchmark image', type: 'svg', contentBase64: 'A'.repeat(PAGED[input] * MIB) }];
-  } else if (input === 'pages') {
+  } else if (input === 'pages' || input === 'pagesDistinct') {
     const pad = PAGE_BYTES - Buffer.byteLength(PAGE_SOURCE) - 4;
-    const source = `${PAGE_SOURCE}/*${'x'.repeat(pad)}*/`;
+    // `pagesDistinct`: the page's number, always three characters, takes the place of the last of the padding, so every page has its own
+    // text at the same length, and two of them can be told apart only by comparing them to their end.
+    const sourceOf = (tail) => `${PAGE_SOURCE}/*${'x'.repeat(pad - tail.length)}${tail}*/`;
+    const same = sourceOf('');
     spec.pages = [];
     for (let i = 0; i < 200; i += 1) {
       spec.pages.push({ key: `page${i}`, name: `Page ${i}`, purpose: `Review projects ${i}`, dataSources: ['contoso_project'], source: { kind: 'tsx', codeFile: `Page${i}.tsx` } });
       subAreas.push({ page: `page${i}`, title: `Page ${i}` });
-      fs.writeFileSync(path.join(appDir, `Page${i}.tsx`), source);
+      fs.writeFileSync(path.join(appDir, `Page${i}.tsx`), input === 'pages' ? same : sourceOf(String(i).padStart(3, '0')));
     }
   } else if (input === 'persona') {
     spec.personas = [{ persona: 'Kitchen Planner', jobs: [{ name: 'Plan projects', surfaces: ['Projects'], privileges: [{ entity: 'contoso_project', access: ['read'], scope: 'businessUnit' }] }] }];
@@ -116,7 +120,7 @@ function generate(input, dir) {
   fs.writeFileSync(file, JSON.stringify(spec));
   return file;
 }
-const INPUTS = Object.fromEntries(['small', ...Object.keys(ROWS), 'wide', ...Object.keys(INLINE), 'pages', 'pages3', ...Object.keys(PAGED), 'persona'].map((k) => [k, true]));
+const INPUTS = Object.fromEntries(['small', ...Object.keys(ROWS), 'wide', ...Object.keys(INLINE), 'pages', 'pagesDistinct', 'pages3', ...Object.keys(PAGED), 'persona'].map((k) => [k, true]));
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // Commands: the script, its arguments (given the run's folder) and what must happen first, at the default heap, on the same
