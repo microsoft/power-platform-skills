@@ -99,8 +99,8 @@ async function runEntry(host) {
   const allowDestructive = flags['allow-destructive'] === true;
   const workspaceDir = workspaceArg || path.join(path.dirname(specPath), '.maker-workspace');
   // No --apply: the engine's read-only app.teardown.plan answers, the host ignored (host/app-teardown-plan.js: no SDK scratch folder, lease or fence; a
-  // refusal is a failed preview, never a fallback).
-  if (!apply) return emitResult(...(await require('./host/app-teardown-plan.js').planForTeardown({ env, spec, workspaceDir, log: (m) => process.stderr.write(m + '\n'), cliEmit })));
+  // refusal is a failed preview, never a fallback). Its lines are written in one go, and emitResult exits: the queued ones are handed on first.
+  if (!apply) { const answered = await require('./host/app-teardown-plan.js').planForTeardown({ env, spec, workspaceDir, log: (m) => process.stderr.write(m + '\n'), cliEmit }); if (process.stderr.writableLength) await require('./host/drain-writes.js').drainWrites(process.stderr); return emitResult(...answered); }
   // The managed debt a build of this app left in its workspace, read before the client exists so the client's transport is gated by it from
   // its first request (host/managed-standalone-fence.js); the read that decides is made under the build lease (host/managed-standalone-fence.js rereadManagedFence).
   let managed;
