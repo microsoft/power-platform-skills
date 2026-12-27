@@ -4,12 +4,15 @@
 // nothing can be there to match: a table this run made, or one that one read answers is empty. A table that already has rows is left
 // as it is, with a warning that says how to give the rows a key; everything else of the run goes on, and its exit code is a healthy run's.
 //
-// Decided twice, by one function. Before the run's first write (sdk-build's preflight, provision-entities before its solution step), so
-// that a refusal leaves nothing half made; and again by provisionSampleData before its first insert, for a caller that made no such check
-// and for a table that was missing at the first look and that this run then did not make itself. A table the first look read is not read
-// again. Nothing is read for a spec whose sample rows all have a key.
+// A table is asked right before the run's first insert (provisionSampleData), so that rows another run added meanwhile are seen: two runs of
+// one spec from two workspaces could otherwise both read the table as empty minutes before they add rows. What is left of that race is the
+// moment between this read and the insert: Dataverse has no insert that is refused when a table has rows, so two runs that read it in the
+// same moment still both add them. Only the tables whose rows other sample rows bind to, and keyless rows that bind to such, are asked
+// before the run's first write too (sdk-build's preflight, provision-entities before its solution step), because rows to add that bind to
+// rows left out are refused, and that refusal is to leave nothing half made; one of those that read as empty is asked again before the
+// first insert. Nothing is read for a spec whose sample rows all have a key.
 //
-// Two things are refused, before anything is written:
+// Two things are refused:
 //   - a table whose rows could not be read: adding the rows could add them a second time, and leaving them out could leave a new table empty;
 //   - rows to add that bind to a parent row that is left out: nothing says which of the rows there is that parent. A group whose every row
 //     is there already, found by its key, has no row to add, so it too is left as it is, with a warning (an unchanged rebuild's case).
@@ -41,7 +44,8 @@ function unkeyedSampleTables(spec) {
 }
 
 // How many rows a table has: null when there is no such table, else the count ("5000 or more" is `capped`). Two reads: the table's set and
-// id column, then one page of one row that also asks for the count, which Dataverse answers up to 5000:
+// id column, then one page of one row that also asks for the count, which Dataverse answers up to 5000. A table is empty only on an answer
+// that says so whole: a count of zero, no row, and no sign of another page. An answer with no row that says less is `unproven`:
 //   GET /EntityDefinitions(LogicalName='contoso_log')?$select=LogicalName,EntitySetName,PrimaryIdAttribute
 //   GET /contoso_logs?$select=contoso_logid&$count=true          Prefer: odata.maxpagesize=1
 //   -> { "@odata.count": 3, "value": [ { "contoso_logid": "<guid>" } ], "@odata.nextLink": "..." }
@@ -65,11 +69,11 @@ async function rowsOf(provision, logical) {
   const page = await client.get(`/${table.set}?$select=${table.id}&$count=true`, { headers: { Prefer: 'odata.maxpagesize=1' } });
   if (!ok(page) || !Array.isArray(page.body.value)) return { unread: { status: page && page.status } };
   const seen = page.body.value.length;
-  const goesOn = typeof page.body['@odata.nextLink'] === 'string';
+  // Dataverse says that a page is not the last by its link, and in the FetchXML paging annotation, @Microsoft.Dynamics.CRM.morerecords.
+  const goesOn = page.body['@odata.nextLink'] !== undefined || ['@Microsoft.Dynamics.CRM.morerecords', 'morerecords'].some((k) => page.body[k] !== undefined && page.body[k] !== false);
   const declared = page.body['@odata.count'];
-  // The count is the service's word and the rows are the proof: a table is empty only when both say so.
   const count = Number.isSafeInteger(declared) && declared > seen ? declared : seen;
-  if (count === 0 && goesOn) return { unread: { status: page.status } }; // an empty page that is not the last says nothing
+  if (count === 0 && (goesOn || declared !== 0)) return { count, capped: false, unproven: true };
   return { count, capped: (goesOn && count === seen) || count >= COUNT_LIMIT };
 }
 
@@ -108,7 +112,8 @@ async function presentIds(provision, { e, logical, table: name }, records, spec,
 }
 
 const WRITTEN = { run: 'Nothing was written.', rows: 'No sample row was written.' };
-const counted = ({ count, capped }) => `${count}${capped ? ' or more' : ''} row${count === 1 && !capped ? '' : 's'}`;
+// What a table left as it is holds, after its name: `already has 3 rows`.
+const holds = ({ count, capped, unproven }) => (unproven ? 'may already have rows (its answer does not show that it is empty)' : `already has ${count}${capped ? ' or more' : ''} row${count === 1 && !capped ? '' : 's'}`);
 
 // `what` 'rows': a keyed group bound to rows left out, whose own rows could not be looked up.
 function unread(table, { thrown, status, why: said }, stage, what) {
@@ -124,10 +129,11 @@ function unread(table, { thrown, status, why: said }, stage, what) {
 
 /**
  * Which tables' keyless sample rows this run adds: a Map from a table's logical name to { state, ... }, for those tables,
- * and for a keyed group that binds to rows left out.
+ * and for a keyed group that binds to rows left out. The look before the first write answers only for the tables it asks (the head of this
+ * file), and a table no longer decided there is decided before the first insert.
  *   { state: 'new' }                  - there is no such table yet: this run makes it, and provisionSampleData asks that it did;
  *   { state: 'add' }                  - made by this run, or read as empty;
- *   { state: 'left', count, capped }  - it has rows, so these are left out;
+ *   { state: 'left', count, capped }  - it has rows, so these are left out (`unproven`: its answer did not show that it is empty);
  *   { state: 'there', ids, column }   - a keyed group bound to rows left out, whose every row is there already: left as it is.
  * @param {object} call - `spec`; `provision` the reads; `seeded` the keyless inserts an earlier attempt of this invocation proved (their
  *   rows are there and their ids known, so the table is not asked about); `made(logical)` whether this run made the table; `prior` the
@@ -135,19 +141,35 @@ function unread(table, { thrown, status, why: said }, stage, what) {
  */
 async function decideUnkeyedSampleRows({ spec, provision, seeded = null, made = () => false, prior = null, stage = 'rows' }) {
   const decided = new Map();
-  for (const { e, logical, table } of unkeyedSampleTables(spec)) {
-    if (insertedThisRun(seeded, e.schemaName)) continue;
+  const tables = unkeyedSampleTables(spec);
+  const bound = stage === 'run' ? bindingOf(spec, tables) : null;
+  for (const { e, logical, table } of tables) {
+    if (insertedThisRun(seeded, e.schemaName) || (bound && !bound.has(logical))) continue;
     const before = prior ? prior.get(logical) : undefined;
     if (made(logical)) { decided.set(logical, { state: 'add' }); continue; }
-    if (before && before.state !== 'new') { decided.set(logical, before); continue; }
+    if (before && before.state === 'left') { decided.set(logical, before); continue; }
     let rows;
     try { rows = await rowsOf(provision, logical); } catch (thrown) { throw unread(table, { thrown }, stage); }
     if (rows === null && stage === 'rows') throw unread(table, { status: 404 }, stage);
     if (rows && rows.unread) throw unread(table, rows.unread, stage);
-    decided.set(logical, rows === null ? { state: 'new' } : rows.count === 0 ? { state: 'add' } : { state: 'left', ...rows });
+    decided.set(logical, rows === null ? { state: 'new' } : rows.count === 0 && !rows.unproven ? { state: 'add' } : { state: 'left', ...rows });
   }
   await settleChildrenOfLeftRows({ spec, provision, decided, seeded, made, prior, stage });
   return decided;
+}
+
+// The tables of keyless rows that other sample rows bind to, and those whose keyless rows bind to one of them.
+const parentsOf = (records) => records.flatMap((row) => [].concat((row && row.$parent) || [], (row && row.$parents) || [])).filter((b) => b && b.entity);
+function bindingOf(spec, tables) {
+  const keyless = new Set(tables.map((t) => t.logical));
+  const found = new Set();
+  for (const e of topoOrderEntities(spec)) {
+    const logical = lower(e.schemaName);
+    const parents = parentsOf(sampleRecordsFor(spec, e)).map((b) => lower(b.entity)).filter((parent) => parent !== logical && keyless.has(parent));
+    for (const parent of parents) found.add(parent);
+    if (parents.length && keyless.has(logical)) found.add(logical);
+  }
+  return found;
 }
 
 async function settleChildrenOfLeftRows({ spec, provision, decided, seeded, made, prior, stage }) {
@@ -157,7 +179,7 @@ async function settleChildrenOfLeftRows({ spec, provision, decided, seeded, made
     const logical = lower(e.schemaName);
     if (left(logical) || insertedThisRun(seeded, e.schemaName)) continue;
     const records = sampleRecordsFor(spec, e);
-    const bind = records.flatMap((row) => [].concat((row && row.$parent) || [], (row && row.$parents) || [])).find((b) => b && b.entity && left(lower(b.entity)));
+    const bind = parentsOf(records).find((b) => left(lower(b.entity)));
     if (!bind) continue;
     const before = prior ? prior.get(logical) : undefined;
     if (before && before.state === 'there') { decided.set(logical, before); continue; }
@@ -173,8 +195,8 @@ async function settleChildrenOfLeftRows({ spec, provision, decided, seeded, made
       if (there) { decided.set(logical, { state: 'there', ids: there.ids, column }); continue; }
     }
     const parent = spec.entities.find((p) => lower(p.schemaName) === lower(bind.entity));
-    throw new BuildHalt(`sample rows of ${e.schemaName} have to be added, and they bind to sample rows of ${parent.schemaName} that are not added: ${parent.schemaName} already has `
-      + `${counted(decided.get(lower(bind.entity)))} and its sample rows have no key, so nothing says which row is the parent. ${WRITTEN[stage]} For ${parent.schemaName}: `
+    throw new BuildHalt(`sample rows of ${e.schemaName} have to be added, and they bind to sample rows of ${parent.schemaName} that are not added: ${parent.schemaName} `
+      + `${holds(decided.get(lower(bind.entity)))} and its sample rows have no key, so nothing says which row is the parent. ${WRITTEN[stage]} For ${parent.schemaName}: `
       + `${sampleRowKeyAdvice(parent)} Or run the command without --sample-data.`,
     { phase: 'sample-data', code: 'SAMPLE_DATA_PARENT_NOT_ADDED', recoverable: false, retry: RETRY.NEVER });
   }
@@ -186,11 +208,11 @@ function unkeyedRowsWarning(e, rows, decision) {
     return `WARNING: the ${rows} sample row(s) for ${e.schemaName} are already there (found by ${decision.column}) and were left as they are: they bind to sample rows without a key, which this build cannot match.\n`;
   }
   if (decision.state === 'left') {
-    return `WARNING: the ${rows} sample row(s) for ${e.schemaName} were not added: the table already has ${counted(decision)}, and sample rows without a key cannot be matched to them. ${sampleRowKeyAdvice(e)}\n`;
+    return `WARNING: the ${rows} sample row(s) for ${e.schemaName} were not added: the table ${holds(decision)}, and sample rows without a key cannot be matched to them. ${sampleRowKeyAdvice(e)}\n`;
   }
   return `WARNING: the ${rows} sample row(s) for ${e.schemaName} have no key, so a later build cannot match them. ${sampleRowKeyAdvice(e)}\n`;
 }
 /** What the step's line says after its name when the rows are left out. */
-const leftOutNote = (decision) => (decision.state === 'there' ? 'already there, left as they are' : `not added: the table already has ${counted(decision)} and these rows have no key`);
+const leftOutNote = (decision) => (decision.state === 'there' ? 'already there, left as they are' : `not added: the table ${holds(decision)} and these rows have no key`);
 
 module.exports = { unkeyedSampleTables, decideUnkeyedSampleRows, unkeyedRowsWarning, leftOutNote };
