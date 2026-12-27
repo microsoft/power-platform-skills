@@ -12,9 +12,10 @@ const {
 
 // The SDK bases of a build (host/build-root-bases.js says what each is), made over what a composition holds, so that the build root and
 // the command line's offline plan (host/build-plan-ports.js) run the one body and each loads only what it holds. This module requires none
-// of it: every member is handed in, `workspaceUpgrade` as an object whose two members are looked up at the call.
+// of it: every member is handed in, `workspaceUpgrade` as an object whose two members are looked up at the call. A composition that asks
+// nothing early leaves `userAnswer` out, and there is nothing to wait for.
 function buildBasesOver({
-  fs, path, makerPorts, userAnswer, makeTempWorkspace, sdkWorkspace, workspaceBindingError, usesConfiguration, callEntryOf, assertWorkspaceDir, workspaceUpgrade,
+  fs, path, makerPorts, userAnswer = () => null, makeTempWorkspace, sdkWorkspace, workspaceBindingError, usesConfiguration, callEntryOf, assertWorkspaceDir, workspaceUpgrade,
 }) {
   /**
    * @param {object} input the build's EngineInput (env, spec, workspaceDir, persistent, authoringLanguageCode)

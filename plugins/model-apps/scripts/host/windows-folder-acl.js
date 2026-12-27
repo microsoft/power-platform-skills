@@ -242,6 +242,16 @@ function askUserEarly({ platform = process.platform, start = spawnProcess, patie
   } catch {
     return;
   }
+  // Ending a child can fail with an exception of its own (EINVAL, ENOSYS: https://nodejs.org/api/child_process.html#subprocesskillsignal). It must never reach who waits: the answer is not needed.
+  const stop = () => {
+    try { if (child.exitCode === null && child.signalCode === null) child.kill(); } catch { /* it ends by itself; whoami asks nothing and waits for nothing */ }
+  };
+  // Out of file handles (EMFILE, ENFILE), Node hands back a child that never started, with no `stdout` at all, and says why in an 'error' event that follows: unheard, that event ends the process.
+  if (!child.stdout) {
+    child.on('error', () => {});
+    stop();
+    return;
+  }
   let printed = '';
   let settle;
   const settled = new Promise((resolve) => { settle = resolve; });
@@ -249,8 +259,12 @@ function askUserEarly({ platform = process.platform, start = spawnProcess, patie
     if (early !== asked) return;
     early = null;
     process.removeListener('exit', end);
-    if (child.exitCode === null && child.signalCode === null) child.kill();
-    settle();
+    try {
+      stop();
+      child.stdout.destroy(); // a child that could not be ended would otherwise keep this process open through its pipe
+    } finally {
+      settle();
+    }
   };
   const asked = { settled, end, patience };
   early = asked;

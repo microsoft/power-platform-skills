@@ -180,7 +180,7 @@ function basesOver(initError, over = {}) {
   const make = buildBasesOver({
     fs: { mkdirSync: (dir) => log.push(`mkdir ${dir}`) }, path: path.posix,
     makerPorts: { workspaceStorage: (dir) => `store ${dir}`, sdk: (o) => ({ initWorkspace: async () => { log.push(`init ${o.workspaceStorage}`); if (initError) throw initError; } }) },
-    userAnswer: () => null, makeTempWorkspace: () => '/t', sdkWorkspace: () => ({ holdSdk: (sdk) => sdk, cleanup: (o) => log.push(`cleanup ${JSON.stringify(o)}`) }),
+    makeTempWorkspace: () => '/t', sdkWorkspace: () => ({ holdSdk: (sdk) => sdk, cleanup: (o) => log.push(`cleanup ${JSON.stringify(o)}`) }),
     workspaceBindingError: () => { log.push('binding?'); return null; }, usesConfiguration: () => false, callEntryOf: () => {}, assertWorkspaceDir: () => log.push('assert'),
     workspaceUpgrade: { get announcingStorage() { throw new Error('a plan announces no upgrade'); }, workspaceUpgradeError: at('engine/state/workspace-binding.js').workspaceUpgradeError }, ...over,
   });

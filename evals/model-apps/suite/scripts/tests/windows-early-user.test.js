@@ -20,13 +20,15 @@ const ASK = ['/user', '/fo', 'csv', '/nh'];
 
 // The module over stand-ins for the two ways it starts a program. `sync` records every program started and waited for: whoami answers the user, `icacls /save` the list the folder has.
 // `child` is the one started early: what it prints and how it ends is the test's to say.
-function windows({ sddl = `D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;${USER})`, refuses = false } = {}) {
+// `noPipe`: the child Node hands back when the system is out of file handles, without a `stdout`. `killFails`: ending it throws.
+function windows({ noPipe = false, killFails = false, sddl = `D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;${USER})`, refuses = false } = {}) {
   const runner = require(path.join(HOST, 'process-runner.js'));
   const real = { spawnProcess: runner.spawnProcess, spawnResultSync: runner.spawnResultSync };
   const cached = require.cache[ACL];
   const sync = [];
   const early = [];
-  const child = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null, kills: 0, kill() { child.kills += 1; return true; }, stdout: Object.assign(new EventEmitter(), { setEncoding() {} }) });
+  const child = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null, kills: 0, kill() { child.kills += 1; if (killFails) throw Object.assign(new Error('kill EINVAL'), { code: 'EINVAL' }); return true; } });
+  if (!noPipe) child.stdout = Object.assign(new EventEmitter(), { destroyed: 0, setEncoding() {}, destroy() { this.destroyed += 1; } });
   runner.spawnProcess = (...args) => {
     early.push(args);
     if (refuses) throw Object.assign(new Error('spawn whoami ENOENT'), { code: 'ENOENT' });
@@ -121,6 +123,37 @@ test('an early question that fails, prints anything else, is slow or could not b
   assert.equal(unstarted.acl.userAnswer(), null);
   assert.equal(unstarted.verdict().ok, true);
   assert.deepEqual(unstarted.names(), ['whoami', 'icacls', 'powershell']);
+});
+
+test('out of file handles, the child has no pipe: the early question is dropped, its error is heard, and the user is asked as ever', () => {
+  const before = exits();
+  const w = windows({ noPipe: true });
+  w.ask();
+  assert.deepEqual([w.child.kills, exits(), w.acl.userAnswer()], [1, before, null], 'nothing is being asked, and a child that lives is ended');
+  // Node says why on the next turn; an 'error' nobody listens to is thrown where it is emitted.
+  w.child.emit('error', Object.assign(new Error('spawn EMFILE'), { code: 'EMFILE' }));
+  const verdict = w.verdict();
+  assert.equal(verdict.ok, true, verdict.reason);
+  assert.deepEqual(w.names(), ['whoami', 'icacls', 'powershell']);
+  const ended = windows({ noPipe: true });
+  ended.child.exitCode = 1;
+  ended.ask();
+  assert.equal(ended.child.kills, 0, 'a child that is over is not ended again');
+});
+
+test('a child that cannot be ended does not keep anyone waiting, nor the process open', { timeout: 60000 }, async () => {
+  const before = exits();
+  const w = windows({ killFails: true });
+  w.ask({ patience: 40 });
+  await w.acl.userAnswer();
+  assert.deepEqual([w.child.kills, w.child.stdout.destroyed, exits(), w.acl.userAnswer()], [1, 1, before, null]);
+  assert.equal(w.verdict().ok, true);
+  assert.deepEqual(w.names(), ['whoami', 'icacls', 'powershell']);
+  // Nor where nobody waited: asking as ever drops the early question first.
+  const dropped = windows({ killFails: true });
+  dropped.ask();
+  assert.equal(dropped.verdict().ok, true);
+  assert.deepEqual([dropped.child.kills, dropped.child.stdout.destroyed, exits()], [1, 1, before]);
 });
 
 test('a question nobody waited for is dropped when the user is needed, and ended with the process', () => {
