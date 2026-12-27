@@ -180,7 +180,7 @@ function basesOver(initError, over = {}) {
   const make = buildBasesOver({
     fs: { mkdirSync: (dir) => log.push(`mkdir ${dir}`) }, path: path.posix,
     makerPorts: { workspaceStorage: (dir) => `store ${dir}`, sdk: (o) => ({ initWorkspace: async () => { log.push(`init ${o.workspaceStorage}`); if (initError) throw initError; } }) },
-    makeTempWorkspace: () => '/t', sdkWorkspace: () => ({ holdSdk: (sdk) => sdk, cleanup: (o) => log.push(`cleanup ${JSON.stringify(o)}`) }),
+    userAnswer: () => null, makeTempWorkspace: () => '/t', sdkWorkspace: () => ({ holdSdk: (sdk) => sdk, cleanup: (o) => log.push(`cleanup ${JSON.stringify(o)}`) }),
     workspaceBindingError: () => { log.push('binding?'); return null; }, usesConfiguration: () => false, callEntryOf: () => {}, assertWorkspaceDir: () => log.push('assert'),
     workspaceUpgrade: { get announcingStorage() { throw new Error('a plan announces no upgrade'); }, workspaceUpgradeError: at('scripts/host/app-operation-lease.js').workspaceUpgradeError }, ...over,
   });
@@ -196,6 +196,22 @@ test('a plan\'s workspace that cannot be opened is judged as a binding first, th
   await assert.rejects(basesOver(corrupt, { workspaceBindingError: () => bound }).make, (e) => e === bound);
   const other = new Error('other');
   await assert.rejects(basesOver(other).make, (e) => e === other);
+});
+
+test('the throwaway workspace is made once Windows has said who the user is, where the command asked early, and at once where it did not', async () => {
+  let answer;
+  const order = [];
+  const waiting = basesOver(null, { userAnswer: () => { order.push('waits'); return new Promise((resolve) => { answer = resolve; }); }, makeTempWorkspace: () => { order.push('made'); return '/t'; } });
+  const made = waiting.make();
+  await new Promise((resolve) => { setImmediate(resolve); });
+  assert.deepEqual(order, ['waits']);
+  answer();
+  await made;
+  assert.deepEqual(order, ['waits', 'made']);
+  const unasked = [];
+  const direct = basesOver(null, { makeTempWorkspace: () => { unasked.push('made'); return '/t'; } }).make();
+  assert.deepEqual(unasked, ['made'], 'no turn of the event loop is taken');
+  await direct;
 });
 
 test('a plan host whose folder probe fails ends its SDKs and then its session, and throws the probe\'s own error', async () => {

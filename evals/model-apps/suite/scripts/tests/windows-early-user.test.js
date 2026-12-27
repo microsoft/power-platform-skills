@@ -140,6 +140,31 @@ test('a question nobody waited for is dropped when the user is needed, and ended
   assert.deepEqual([open.child.kills, exits()], [1, before], 'the process ends: so does the child');
 });
 
+test('a workspace store opened meanwhile waits for the answer, and still counts what is open when it makes the folder', async (t) => {
+  const { createNodeStorage } = require(path.join(HOST, 'node', 'storage.js'));
+  const acl = require(ACL);
+  let answer;
+  t.mock.method(acl, 'userAnswer', () => new Promise((resolve) => { answer = resolve; }));
+  const made = [];
+  const storage = createNodeStorage({
+    maxTemporary: 1,
+    deps: { makeTempWorkspace: () => { const dir = makeTempDir('early-user-store-'); made.push(dir); return dir; } },
+  });
+  const open = () => storage.port.open({ role: 'scratch', purpose: 'scratch' });
+  const first = open();
+  await new Promise((resolve) => { setImmediate(resolve); });
+  assert.deepEqual(made, []);
+  const answered = answer;
+  const second = open();
+  second.catch(() => {});
+  answered();
+  answer();
+  const opened = await first;
+  await assert.rejects(second, /at most 1 temporary workspaces/);
+  assert.equal(made.length, 1);
+  await opened.release();
+});
+
 test('nothing is started where there is no access list to set', () => {
   for (const platform of ['linux', 'darwin']) {
     const w = windows();
