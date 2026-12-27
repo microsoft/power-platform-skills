@@ -3455,11 +3455,14 @@ async function throughSocket(answer, { apply }) {
     await socket.close();
   }
 }
-// What the warning quotes of the answer is the SDK's own reading of it, which sees the answer as text: the octet FF is a character there, so the
-// refusal around it still reads as one, where the other answers (and the oracle) read as no change set at all. What the build does is the same.
+// What a maker reads: the answer could not be read, and the table has every column - never that the columns were refused, rolled back or are created again.
+// The warning quotes the SDK's own error in parentheses, its reading of the answer as text. The octet FF is a character there, so SDK commit 49ea472bb262 reads
+// that one answer as a refusal ("was rolled back: the change set reported HTTP 403") and the quotation contradicts the sentence around it: a defect of the SDK's
+// decoding, to be fixed there. It is not asserted as right here: for that answer only the sentence is held, for the others the quotation too.
 const UNREAD = 'cannot be confirmed: the $batch response could not be parsed as a change set, so the outcome is unknown)';
-const quoted = (malformed) => (malformed === INVALID_OCTET ? "HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of 2 column(s) on 'contoso_ticket' was rolled back: the change set reported HTTP 403)"
-  : `HTTP 200 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of 2 column(s) on 'contoso_ticket' ${UNREAD}`);
+const sentenceOf = (warning) => warning.replace(/ \(HTTP \d{3} from .*\)(?=, but the table has every one of them)/, '');
+const READ_BACK = /^the answer to the request that creates the 2 ordinary column\(s\) of table contoso_ticket was lost or could not be read, but the table has every one of them/;
+const NOT_TOLD = /refused|rolled back|not created|one by one|HTTP 403/;
 const FF = Buffer.from([0xff]);
 const REPLACEMENT = Buffer.from([0xef, 0xbf, 0xbd]);
 for (const [label, malformed] of MALFORMED_BYTES) {
@@ -3480,8 +3483,10 @@ for (const [label, malformed] of MALFORMED_BYTES) {
     assert.ok(!run.warnings.some(NO_FALLBACK), `${label}: no fallback, no lag recovery: ${run.warnings.join(' | ')}`);
     assert.equal(shapeOf(run), shapeOf(oracle.run), `${label}: the oracle's requests`);
     assert.deepEqual([run.waits, okColumns(run)], [oracle.run.waits, okColumns(oracle.run)], `${label}: the oracle's waits and outcome`);
-    assert.deepEqual(run.warnings, oracle.run.warnings.map((w) => w.replace(quoted(null), quoted(malformed))), `${label}: the oracle's warnings, quoting this answer`);
-    assert.ok(run.warnings.some((w) => w.includes(quoted(malformed))), `${label}: ${run.warnings.join(' | ')}`);
+    const told = run.warnings.map(sentenceOf);
+    assert.deepEqual(told, oracle.run.warnings.map(sentenceOf), `${label}: the oracle's warnings`);
+    assert.ok(told.length === 1 && READ_BACK.test(told[0]) && !NOT_TOLD.test(told[0]), `${label}: ${told.join(' | ')}`);
+    if (malformed !== INVALID_OCTET) assert.ok(run.warnings[0].includes(UNREAD), `${label}: ${run.warnings[0]}`);
   });
   decision(`through the command line's own socket, a change set not applied and answered with ${label} stops after its columns are read by key three times`, async () => {
     const oracle = await throughSocket(UNREADABLE_ORACLE(TWO_REFUSED()), { apply: false });

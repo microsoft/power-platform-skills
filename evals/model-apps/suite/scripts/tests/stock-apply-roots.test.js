@@ -254,6 +254,10 @@ test('root 2, provision-entities.js --apply: each outcome the stock route keeps,
 const REFUSED_403 = JSON.stringify({ error: REFUSAL });
 const operation = (id, extra = []) => ['--changesetresponse_m', 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', `Content-ID: ${id}`, '',
   'HTTP/1.1 403 Forbidden', 'Content-Type: application/json; odata.metadata=minimal', ...extra, '', REFUSED_403];
+// The one part a refused change set is answered with, its body as it is or in chunks (RFC 9112 section 7.1).
+const oneRefused = (chunked) => ['--batchresponse_m', 'Content-Type: multipart/mixed; boundary=changesetresponse_m', '',
+  ...(chunked ? [...operation(1, ['Transfer-Encoding: chunked']).slice(0, -1), Buffer.byteLength(REFUSED_403).toString(16), REFUSED_403, '0', '', ''] : operation(1)),
+  '--changesetresponse_m--', '--batchresponse_m--', ''].join('\r\n');
 const twoRefused = (first = []) => ['--batchresponse_m', 'Content-Type: multipart/mixed; boundary=changesetresponse_m', '',
   ...operation(1, first), ...operation(2), '--changesetresponse_m--', '--batchresponse_m--', ''].join('\r\n');
 const BYTES = {
@@ -280,10 +284,12 @@ const SOCKET_RUNS = Object.fromEntries(Object.entries(BYTES).flatMap(([label, by
   [`${label}, applied`, throughSocket(`socket-${i}-applied`, bytes, true)],
   [`${label}, not applied`, throughSocket(`socket-${i}-unapplied`, bytes, false)],
 ]));
-// What the warning quotes is the SDK's own reading of the answer as text: an octet that is not UTF-8 is a character there, so that refusal still
-// reads as one, and the other two answers read as no change set at all.
-const READ_AS_REFUSAL = "(HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of 2 column(s) on 'contoso_ticket' was rolled back: the change set reported HTTP 403)";
-const READ_AS_NOTHING = "(HTTP 200 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of 2 column(s) on 'contoso_ticket' cannot be confirmed: the $batch response could not be parsed as a change set, so the outcome is unknown)";
+// The warning quotes the SDK's own reading of the answer as text. An octet that is not UTF-8 is a character there, so SDK commit 49ea472bb262 quotes that one as a
+// refusal, which it does not prove (metadata-create-settlement.test.js says more): for it only the sentence around the quotation is held.
+const READ_BACK = /⚠ the answer to the request that creates the 2 ordinary column\(s\) of table contoso_ticket was lost or could not be read \((HTTP \d{3} from .*)\), but the table has every one of them/;
+const UNREAD = "HTTP 200 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of 2 column(s) on 'contoso_ticket' cannot be confirmed: the $batch response could not be parsed as a change set, so the outcome is unknown";
+const ONE_REFUSED = Object.entries({ 'as it is': oneRefused(false), 'in chunks': oneRefused(true) })
+  .map(([label, text], i) => [label, throughSocket(`socket-one-${i}`, Buffer.from(text), false)]);
 const FF_IN_MESSAGE = Buffer.concat([Buffer.from('"Invalid '), Buffer.from([0xff]), Buffer.from('argument."')]);
 
 test('root 2 through the command line\'s own socket: two refused operations, well formed, fall back one column at a time as before', async () => {
@@ -294,6 +300,16 @@ test('root 2 through the command line\'s own socket: two refused operations, wel
   assert.equal(JSON.parse(run.stdout).ok, true);
 });
 
+test('root 2 through the command line\'s own socket: a change set refused with one part, its body as it is or in chunks, falls back one column at a time', async () => {
+  for (const [label, pending] of ONE_REFUSED) {
+    const run = await pending;
+    assert.equal(run.status, 0, `${label}: ${run.stderr.slice(-1500)}`);
+    assert.equal(shapeOf(run), 'B C C', label);
+    assert.ok(run.stderr.includes('could not create the 2 ordinary column(s) of table contoso_ticket in one request'), `${label}: ${run.stderr.slice(-800)}`);
+    assert.equal(JSON.parse(run.stdout).ok, true, label);
+  }
+});
+
 for (const label of Object.keys(BYTES).filter((l) => l !== 'well formed')) {
   test(`root 2 through the command line's own socket: an applied change set answered with ${label} is read by key and adopted, no column created on its own`, async () => {
     const run = await SOCKET_RUNS[`${label}, applied`];
@@ -301,7 +317,9 @@ for (const label of Object.keys(BYTES).filter((l) => l !== 'well formed')) {
     assert.match(shapeOf(run), /^B( K)+$/, `the change set, then its columns read by key (${shapeOf(run)})`);
     assert.equal(run.status, 0, run.stderr.slice(-1500));
     assert.deepEqual(keyedOf(run.socket.served), KEYED, 'each column read by its key, in declaration order, with its own cast');
-    assert.ok(run.stderr.includes('⚠ the answer to the request that creates the 2 ordinary column(s) of table contoso_ticket was lost or could not be read (HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of 2 column(s) on \'contoso_ticket\' was rolled back: the change set reported HTTP 403), but the table has every one of them'.replace(READ_AS_REFUSAL, label.includes('UTF-8') ? READ_AS_REFUSAL : READ_AS_NOTHING)), run.stderr.slice(-800));
+    const said = READ_BACK.exec(run.stderr);
+    assert.ok(said, run.stderr.slice(-800));
+    if (!label.includes('UTF-8')) assert.equal(said[1], UNREAD);
     assert.ok(!run.stderr.includes('creating them one by one'), 'no fallback');
     assert.equal(JSON.parse(run.stdout).ok, true);
   });
