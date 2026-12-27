@@ -429,7 +429,7 @@ async function deploy(context) {
     if (publishFailed) {
       const detail = written.publish.detail, addToApp = `node scripts/genpage.js add-to-app --env ${flags.env} --app-id ${flags['app-id']} --page-id ${pageId}`, viewsLeft = !!flags['app-id'] && (dataSourcesOf(tables) || []).length > 0;
       // One that may have been applied (its answer lost, cut, or a gateway's) is not said to be live or not: a second publish puts live whatever the draft holds by then, so the published page is looked at first.
-      const doubt = require('../../transport/governed-answer.js').maybeApplied(written.publish.cause);
+      const doubt = require('../../transport/retry-policy.js').maybeApplied(written.publish.cause);
       const unknown = `its publish was sent and failed (${detail}), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: `;
       if (!finishing) {
         if (doubt) return done(false, failed(`page ${pageId} was updated and saved, but ${unknown}run the upload again as an update (--page-id ${pageId}), which publishes it: a page that already holds the content is published, not written again.${viewsLeft ? ` If it does, what is left is to add the default views of the tables it reads to the app: ${addToApp}, which adds any that are missing (publishing the app for them) and does not publish the page again.` : ''}`));
