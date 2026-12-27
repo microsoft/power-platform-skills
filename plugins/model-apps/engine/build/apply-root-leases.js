@@ -182,7 +182,7 @@ function createRootLeases(parts) {
 
   async function project(view, made) {
     const sdk = made.fence(view[SDKS].sdk);
-    const provisionSdk = made.fence(view[SDKS].provisionSdk);
+    const provisionSdk = made.fence(view[SDKS].provisionSdk, true); // the attempt's provisioning holder: its pushes take the final-outcome veto (build-ports.js fence)
     const record = { working: false, task: null };
     const task = (name, fn) => (record.task ? record.task(name, fn) : Promise.reject(Object.assign(new Error('a task was not run: its lease is still opening'), { code: 'lease-busy' })));
     // The lease is ready only while its own work runs: not while it is being made (so a port is opened at first use, never when the
