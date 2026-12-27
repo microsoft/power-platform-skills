@@ -25,7 +25,7 @@
 // unit; a role whose privileges could not be read completely matches nothing, and its grants need their keys. The write boundary reads
 // the role again immediately before it sends, so a role changed since is not granted access on the strength of an old comparison.
 const { declaredGrants, ACCESS_ORDER, SCOPE_ORDER, describeAccesses } = require('../features/security/grant-approval.js');
-const { compileRolePrivileges, privilegesBeyond } = require('../features/security/role-privileges.js');
+const { bareGuid, compileRolePrivileges, privilegesBeyond } = require('../features/security/role-privileges.js');
 const { roleRefusalWords, NOT_REMADE } = require('../features/security/role-refusal-words.js');
 const { canonicalPersonaName } = require('../contract/app-spec.js');
 const { grantsInBuild } = require('../support/stages.js');
@@ -397,7 +397,8 @@ function lackingLines(missing, facts) {
   const said = (list) => [...new Set(list.map((g) => g.label))].map((l) => `${l} (${list.filter((g) => g.label === l).map((g) => g.table).join(', ')})`).join(', ');
   const unchecked = (g) => {
     const { presence = 'unknown', privileges = [] } = facts.tables.get(g.table) || {};
-    return presence === 'unknown' || privileges.some((p) => (facts.rolePrivileges.get(roleIdOfGrant(g, facts)) || new Map()).get(lower(p.privilegeId)) === '');
+    const live = facts.rolePrivileges.get(roleIdOfGrant(g, facts)) || new Map();
+    return presence === 'unknown' || privileges.map((p) => bareGuid(String(p.privilegeId).trim())).some((id) => !GUID_RE.test(id) || live.get(id) === '');
   };
   const gone = missing.filter((g) => !roleIdOfGrant(g, facts));
   const there = missing.filter((g) => roleIdOfGrant(g, facts));
