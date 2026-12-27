@@ -2090,7 +2090,8 @@ function publishingSdk({ envelope = false, outcome, appId } = {}) {
   if (envelope) sdk.publishArtifacts = async (targets) => { calls.push({ name: 'publishArtifacts', args: [targets] }); return targets.map(({ type, id }) => answer(type, id)); };
   return mock;
 }
-const refusedPublish = (type, id) => ({ type, id, shipped: false, publish: { kind: 'failed', error: new Error('PublishXml refused (test)') } });
+// Refused by a 400: an answer that proves nothing was applied, so the build may publish the target again on its own.
+const refusedPublish = (type, id) => ({ type, id, shipped: false, publish: { kind: 'failed', error: Object.assign(new Error('PublishXml refused (test)'), { statusCode: 400 }) } });
 
 for (const envelope of [false, true]) {
   const how = envelope ? 'in one envelope' : 'one table at a time';
@@ -2158,21 +2159,35 @@ test('with --publish, a reconciled table the envelope refuses but its own publis
 });
 
 // The runner wraps the halt once more, and the CLI's retry check reads a status only on the halt it is given and on that
-// halt's cause: the refusal's status must reach it, or a throttled publish is never re-run.
-test('with --publish, an early publish refused with a 429 or a 503 halts as transient; a 400, or a refusal marked never-retry, does not', async () => {
+// halt's cause: the refusal's status must reach it, or a publish rolled back as a deadlock victim is never re-run. A publish answered
+// 503, or a 429 with no proof that nothing was sent before it, may have run: the build stops with it owed and is never run again,
+// since a run again would send it a second time.
+test('with --publish, an early publish a deadlock rolled back halts as transient; a 503 or a 429 stops owed; a 400, or a refusal marked never-retry, is final', async () => {
   const { isTransientHalt } = require(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
-  const haltFor = async (statusCode, extra = {}) => {
-    const error = Object.assign(new Error(`HTTP ${statusCode} from PublishXml (test)`), { statusCode }, extra);
-    const { sdk } = publishingSdk({ outcome: (type, id) => (type === 'form' ? { type, id, shipped: false, publish: { kind: 'failed', error } } : null) });
-    return runSdkBuild(makeSpec(), { sdk, apply: true, publish: true, phases: RECONCILE_PHASES, genpageCli: noPages, warn: () => {} }).then(() => null, (e) => e);
+  const { ConnectionError } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+  const haltFor = async (statusCode, extra = {}, made) => {
+    const error = made || Object.assign(new Error(`HTTP ${statusCode} from PublishXml (test)`), { statusCode }, extra);
+    const { sdk, calls } = publishingSdk({ outcome: (type, id) => (type === 'form' ? { type, id, shipped: false, publish: { kind: 'failed', error } } : null) });
+    const halt = await runSdkBuild(makeSpec(), { sdk, apply: true, publish: true, phases: RECONCILE_PHASES, genpageCli: noPages, warn: () => {} }).then(() => null, (e) => e);
+    return Object.assign(halt, { formPublishes: publishesIn(calls).filter((p) => p === 'form form-existing').length });
   };
+  const words = ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205';
+  // The victim as the engine's client hands it on, with its account of the sends; the same answer with no account (a client that is not the
+  // engine's, so none can show that no earlier send is in doubt) proves nothing and is owed.
+  const { asTheEngineClientAnswers } = require('./helpers/observed-publish-answers.js');
+  const victim = await haltFor(500, {}, new ConnectionError('https://x/api/data/v9.2/PublishXml', 500, words, asTheEngineClientAnswers(500, { error: { code: '0x80044150', message: words } })));
+  assert.equal(victim.code, 'reconciled-publish-failed');
+  assert.equal(isTransientHalt(victim), true, 'a deadlock victim: the build is run again at once');
+  const unaccounted = await haltFor(500, {}, new ConnectionError('https://x/api/data/v9.2/PublishXml', 500, words, { error: { code: '0x80044150', message: words } }));
+  assert.deepEqual([unaccounted.code, isTransientHalt(unaccounted), unaccounted.formPublishes], ['publish-owed', false, 1], unaccounted.message);
   for (const status of [429, 503]) {
     const halt = await haltFor(status);
-    assert.equal(halt && halt.code, 'reconciled-publish-failed');
-    assert.equal(isTransientHalt(halt), true, `${status}: the build is run again at once`);
+    assert.equal(halt.code, 'publish-owed', `${status}: ${halt.message}`);
+    assert.equal(isTransientHalt(halt), false, `${status}: never run again`);
+    assert.equal(halt.formPublishes, 1, `${status}: published once`);
   }
   assert.equal(isTransientHalt(await haltFor(400)), false, 'a refusal a re-run cannot change is final');
-  assert.equal(isTransientHalt(await haltFor(429, { transient: false })), false, 'an explicit never-retry still wins');
+  assert.equal(isTransientHalt(await haltFor(400, { transient: false })), false, 'an explicit never-retry still wins');
 });
 
 // --- The tables the build changed, and the ones the app is proven to hold, are published before the app -----------------------------
@@ -2462,9 +2477,8 @@ test('a build that halts after the tables were published by name still owes the 
 // and what that leaves open — what THIS build saved on them, and the risk to a form the app holds there, each when it applies — and goes
 // on: it must never fail a build that passed before.
 for (const [how, answer, said] of [
-  ['refused with a 500', () => ({ status: 500, body: { error: { message: 'internal error' } } }), 'PublishXml answered HTTP 500: internal error'],
   ['refused with a 400', () => ({ status: 400, body: null }), 'PublishXml answered HTTP 400'],
-  ['lost to the network', () => { throw new Error('socket hang up'); }, 'socket hang up'],
+  ['refused with a 403', () => ({ status: 403, body: { error: { message: 'denied' } } }), 'PublishXml answered HTTP 403: denied'],
 ]) {
   test(`a PublishXml of the tables ${how}: the reconciled tables are published through the SDK, the others are warned about, and the build goes on`, async () => {
     const mock = writesChartDescriptions(rebuildOf({ forms: ['new_customer', 'new_hub'], charts: ['new_ticket', 'new_note'] }, { answer }));
@@ -2489,10 +2503,28 @@ for (const [how, answer, said] of [
   });
 }
 
+// A PublishXml of the tables answered 500, or lost, may have run: the build stops there with it owed, and sends none of those tables
+// again, through the SDK or in the final publish.
+for (const [how, answer, why] of [
+  ['answered 500', () => ({ status: 500, body: { error: { message: 'internal error' } } }), 'PublishXml answered HTTP 500'],
+  ['lost to the network', () => { throw new Error('socket hang up'); }, 'PublishXml got no usable answer'],
+]) {
+  test(`a PublishXml of the tables ${how} stops the build owed before the app, and is not sent again`, async () => {
+    const mock = writesChartDescriptions(rebuildOf({ forms: ['new_customer', 'new_hub'], charts: ['new_ticket', 'new_note'] }, { answer }));
+    const halt = await runSdkBuild(publishSpec(), { sdk: mock.sdk, apply: true, publish: true, phases: RECONCILE_PHASES, genpageCli: noPages, warn: () => {} }).then(() => null, (e) => e);
+    assert.strictEqual(halt && halt.code, 'publish-owed', halt && halt.message);
+    assert.strictEqual(halt.retry, 'never');
+    assert.ok(halt.message.includes(`was sent and ${why}`), halt.message);
+    assert.deepStrictEqual(tablePublishes(mock.calls), [['new_customer', 'new_hub', 'new_note', 'new_ticket']], 'the tables are published once');
+    assert.deepStrictEqual(publishesIn(mock.calls), [], 'nothing else is published');
+    assert.strictEqual(firstAppWrite(mock.calls), -1, 'the app is neither created, pushed nor published');
+  });
+}
+
 test('a PublishXml of the tables that is refused names the navigation\u2019s tables its write of the app adds forms of, in the label risk, even when the app holds none of them yet', async () => {
   // Hub is only in the navigation and the app holds nothing of it: the build's write of the app is about to add its Main forms, and the request that
   // would have published them first was refused, so a label saved on one is exposed exactly as it is on a form the app already holds.
-  const mock = writesChartDescriptions(rebuildOf({ forms: ['new_customer'], charts: ['new_ticket', 'new_note'] }, { answer: () => ({ status: 500, body: { error: { message: 'internal error' } } }) }));
+  const mock = writesChartDescriptions(rebuildOf({ forms: ['new_customer'], charts: ['new_ticket', 'new_note'] }, { answer: () => ({ status: 400, body: { error: { message: 'bad request' } } }) }));
   const warnings = [];
   const result = await runSdkBuild(publishSpec(), { sdk: mock.sdk, apply: true, publish: true, phases: RECONCILE_PHASES, genpageCli: noPages, warn: (w) => warnings.push(String(w)) });
   assert.strictEqual(result.ok, true);
@@ -2503,7 +2535,7 @@ test('a PublishXml of the tables that is refused names the navigation\u2019s tab
 });
 
 test('a PublishXml of the tables that is refused, and a refusal by the SDK of the reconciled tables too, stop the build before the app', async () => {
-  const mock = rebuildOf({ forms: ['new_customer'], charts: ['new_ticket'] }, { answer: () => ({ status: 500, body: null }), outcome: (type, id) => (type === 'form' ? refusedPublish(type, id) : null) });
+  const mock = rebuildOf({ forms: ['new_customer'], charts: ['new_ticket'] }, { answer: () => ({ status: 400, body: null }), outcome: (type, id) => (type === 'form' ? refusedPublish(type, id) : null) });
   const warnings = [];
   const halt = await runSdkBuild(publishSpec(), { sdk: mock.sdk, apply: true, publish: true, phases: RECONCILE_PHASES, genpageCli: noPages, warn: (w) => warnings.push(String(w)) }).then(() => null, (e) => e);
   assert.strictEqual(halt && halt.code, 'reconciled-publish-failed');
@@ -6328,7 +6360,12 @@ test('ai-features phase: a failing post-publish retry leaves the original verdic
     calls.push({ name: 'setAppAiFeatures', args: [appUnique, flags, opts] });
     return { applied: [], skipped: [], notPersisted: ['formFill'], unverified: [], failed: [], outcomes: [] };
   };
-  sdk.publishArtifact = async (type, id) => { calls.push({ name: 'publishArtifact', args: [type, id] }); throw new Error('publish is throttled'); };
+  // The publish throws before it sends anything (the session tells its tap so): the build goes on.
+  sdk.publishArtifact = async (type, id, options, tap) => {
+    calls.push({ name: 'publishArtifact', args: [type, id] });
+    if (tap) tap[Symbol.for('power-platform-skills.model-apps.write-recorder')](null);
+    throw new Error('publish is throttled');
+  };
   const events = [];
   const result = await runSdkBuild(spec, { sdk, apply: true, phases: ['app-shell', 'ai-features'], emit: (e) => events.push(e) });
   assert.ok(result.ok, 'the build still completes');
@@ -6336,6 +6373,13 @@ test('ai-features phase: a failing post-publish retry leaves the original verdic
     events.some((e) => e.phase === 'ai-features' && e.status === 'skip' && /NOT PERSISTED: formFill/.test(e.label)),
     'the unapplied feature is still reported'
   );
+  // A publish that throws with nothing to show it was never sent may have run: the build stops with it owed and sends it no second time.
+  const lost = mockSdk();
+  lost.sdk.setAppAiFeatures = sdk.setAppAiFeatures;
+  lost.sdk.publishArtifact = async (type, id) => { lost.calls.push({ name: 'publishArtifact', args: [type, id] }); throw new Error('publish is throttled'); };
+  const halt = await runSdkBuild(spec, { sdk: lost.sdk, apply: true, phases: ['app-shell', 'ai-features'] }).then(() => null, (e) => e);
+  assert.strictEqual(halt && halt.code, 'publish-owed', halt && halt.message);
+  assert.strictEqual(find(lost.calls, 'publishArtifact').length, 1, 'published once');
 });
 
 test('ai-features phase: RE-ISSUES the write after publish for anything that did not apply', async () => {
@@ -6513,8 +6557,9 @@ const withOverrideRow = (sdk, rows) => {
 
 // What the app's publish answers, in order (the last answer repeats). The SDK reports a publish that did not succeed
 // BY VALUE — `failed` and `unverifiable` RESOLVE, they do not throw — so that is what these hand back. Only the
-// app's publish is scripted: every other target publishes cleanly.
-const failedPublish = () => ({ kind: 'failed', error: new Error('PublishXml was refused') });
+// app's publish is scripted: every other target publishes cleanly. `failed` is refused by a 400, which proves nothing was applied: a
+// publish whose answer leaves that open stops the build owed instead (publish-once-build.test.js).
+const failedPublish = () => ({ kind: 'failed', error: Object.assign(new Error('PublishXml was refused'), { statusCode: 400 }) });
 const unverifiablePublish = () => ({ kind: 'unverifiable', reason: 'the published copy could not be read back' });
 const verifiedPublish = () => ({ kind: 'verified' });
 const withAppPublishes = (sdk, calls, answers) => {
@@ -6798,39 +6843,43 @@ test('ai-features phase: with --publish, an app publish that FAILS twice leaves 
 // The SDK's ConnectionError for an app publish the customization lock refused:
 //   HTTP 429 from https://x/api/data/v9.2/PublishXml: Cannot start the requested operation [PublishXml] because there is another [EntityCustomization] running at this moment.
 const lockedPublish = () => ({ kind: 'failed', error: new (require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js').ConnectionError)('https://x/api/data/v9.2/PublishXml', 429, 'Cannot start the requested operation [PublishXml] because there is another [EntityCustomization] running at this moment.', { error: { code: '0x80071151', message: 'Cannot start the requested operation [PublishXml] because there is another [EntityCustomization] running at this moment.' } }) });
-test('publish phase: an app publish the customization lock refused leaves the build incomplete and names the lock; any other refusal, or a later publish that answers, does not', async () => {
-  // It is not sent again (a lock's 429 is not proven unsent), so the runtime keeps serving the old copy: the run must not read as done.
-  for (const [label, answers, incomplete] of [['locked', [lockedPublish], true], ['refused otherwise', [failedPublish], false], ['locked, then published by the ai-features pass', [lockedPublish, verifiedPublish], false]]) {
+// A publish the customization lock refused is not proven unsent (a lock's 429 is not the service protection refusal), so it may still
+// take effect: the build stops there with it owed, names the lock, and sends it no second time - not by a later step, not by the publish
+// phase. A publish refused otherwise (a 400) proves nothing was applied and goes on as it always did.
+const LOCK_HELD = /was sent and was refused by the customization lock \(HTTP 429\), so it may still take effect; it was not sent again[\s\S]* The customization lock was held\. Check the saved changes once the other customization has ended, then publish them\./;
+const lockedOwed = async (spec, opts, calls) => {
+  const halt = await runSdkBuild(spec, { warn: () => undefined, ...opts }).then(() => null, (e) => e);
+  return { halt, owed: !!halt && halt.code === 'publish-owed' && halt.retry === 'never' && LOCK_HELD.test(halt.message), appPublishes: appPublishCalls(calls).length };
+};
+test('publish phase: an app publish the customization lock refused stops the build owed and names the lock; any other refusal does not', async () => {
+  for (const [label, answers, owed, sent] of [['locked', [lockedPublish], true, 1], ['refused otherwise', [failedPublish], false, 2], ['locked, and never sent again by a later pass', [lockedPublish, verifiedPublish], true, 1]]) {
     const { sdk, calls } = withAiResults([pendingResult(['formFill'])]);
     withOverrideRow(sdk, [{ value: '2' }]);
     withAppPublishes(sdk, calls, answers);
-    const halt = await runSdkBuild(aiProblemSpec(), { sdk, apply: true, publish: true, phases: ['app-shell', 'ai-features', 'publish'], warn: () => undefined }).then(() => null, (e) => e);
-    const locked = ((halt && halt.incomplete) || []).filter((e) => e.phase === 'publish' && /customization lock/.test(e.message));
-    assert.strictEqual(locked.length, incomplete ? 1 : 0, `${label}: ${halt && halt.message}`);
-    if (incomplete) assert.strictEqual(halt.code, 'APP_PUBLISH_LOCKED');
-    if (incomplete) assert.match(locked[0].message, /: its publish was refused \(the customization lock was held: HTTP 429 0x80071151, another \[EntityCustomization\] was running\); the change is saved .*re-run the build to publish it$/);
+    const out = await lockedOwed(aiProblemSpec(), { sdk, apply: true, publish: true, phases: ['app-shell', 'ai-features', 'publish'] }, calls);
+    assert.strictEqual(out.owed, owed, `${label}: ${out.halt && out.halt.message}`);
+    if (owed) assert.strictEqual(out.appPublishes, sent, `${label}: the app is published once`);
+    else assert.ok(!out.halt || out.halt.code !== 'publish-owed', `${label}: ${out.halt && out.halt.message}`);
   }
 });
 
-// Every publish of the app is read the same way, whichever step sent it: the lock's refusal is kept, and only an answer that shows the service took a publish
-// (submitted, verified, unverifiable) clears it. Any other answer proves nothing, so it clears nothing.
-const lockedIncomplete = async (spec, opts) => {
-  const halt = await runSdkBuild(spec, { warn: () => undefined, ...opts }).then(() => null, (e) => e);
-  return ((halt && halt.incomplete) || []).filter((e) => e.code === 'APP_PUBLISH_LOCKED' && /: its publish was refused \(the customization lock was held: HTTP 429 0x80071151/.test(e.message));
-};
-test('app publish: the lock refusal is kept from the app-shell, pages and ai-features publishes too, and is cleared only by a publish the service took', async () => {
-  for (const [label, answers, count] of [['app-shell', [lockedPublish], 1], ['app-shell, then taken', [lockedPublish, verifiedPublish], 0]]) {
+// Every publish of the app is read the same way, whichever step sent it: the lock's refusal stops the build owed, and no later step
+// publishes the app again.
+test('app publish: the lock refusal stops the app-shell, pages and ai-features publishes owed too, and no later step sends it again', async () => {
+  for (const [label, answers] of [['app-shell', [lockedPublish]], ['app-shell, then a publish phase', [lockedPublish, verifiedPublish]]]) {
     const { sdk, calls } = mockSdk({ artifactsExist: true });
     withAppPublishes(sdk, calls, answers);
     const phases = label === 'app-shell' ? appShellPhases : [...appShellPhases, 'publish'];
-    assert.strictEqual((await lockedIncomplete(makeSpec(), { sdk, apply: true, publish: phases.includes('publish'), phases })).length, count, label);
+    const out = await lockedOwed(makeSpec(), { sdk, apply: true, publish: phases.includes('publish'), phases }, calls);
+    assert.deepStrictEqual([out.owed, out.appPublishes], [true, 1], `${label}: ${out.halt && out.halt.message}`);
   }
-  for (const [label, answers, count] of [['ai-features alone', [lockedPublish], 1], ['refused otherwise, then locked by the ai-features pass', [failedPublish, lockedPublish], 1], ['locked, then answered with no publish kind', [lockedPublish, () => ({ kind: 'notRequested' })], 1]]) {
+  for (const [label, answers, sent] of [['ai-features alone', [lockedPublish], 1], ['refused otherwise, then locked by the ai-features pass', [failedPublish, lockedPublish], 2], ['locked, then answered with no publish kind', [lockedPublish, () => ({ kind: 'notRequested' })], 1]]) {
     const { sdk, calls } = withAiResults([pendingResult(['formFill'])]);
     withOverrideRow(sdk, [{ value: '2' }]);
     withAppPublishes(sdk, calls, answers);
     const phases = label === 'ai-features alone' ? ['app-shell', 'ai-features'] : ['app-shell', 'ai-features', 'publish'];
-    assert.strictEqual((await lockedIncomplete(aiProblemSpec(), { sdk, apply: true, publish: phases.includes('publish'), phases })).length, count, label);
+    const out = await lockedOwed(aiProblemSpec(), { sdk, apply: true, publish: phases.includes('publish'), phases }, calls);
+    assert.deepStrictEqual([out.owed, out.appPublishes], [true, sent], `${label}: ${out.halt && out.halt.message}`);
   }
   const spec = makeSpec();
   spec.pages = [{ name: 'Overview', codeFile: 'o.tsx', prompt: 'kpis', dataSources: ['new_customer'] }];
@@ -6840,19 +6889,20 @@ test('app publish: the lock refusal is kept from the app-shell, pages and ai-fea
     const { sdk, calls } = mockSdk();
     withAppPublishes(sdk, calls, [lockedPublish]);
     const genpageCli = { enumerateEnv: async () => ({ ok: true, ids: [], pages: [] }), upload: async () => ({ pageId: 'gp-1' }) };
-    assert.strictEqual((await lockedIncomplete(spec, { sdk, apply: true, env: 'https://x', appDir, genpageCli, phases: ['solution', 'data-model', 'app-shell', 'pages'] })).length, 1, 'pages');
+    const out = await lockedOwed(spec, { sdk, apply: true, env: 'https://x', appDir, genpageCli, phases: ['solution', 'data-model', 'app-shell', 'pages'] }, calls);
+    assert.deepStrictEqual([out.owed, out.appPublishes], [true, 1], `pages: ${out.halt && out.halt.message}`);
   } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
 });
 
-// A table publish the lock refused says so like the app's: in the publish phase it leaves the build incomplete (not a warning and exit 0), and
-// before the app is written its halt names the lock.
-test('table publish: a refusal by the customization lock names the lock, and in the publish phase leaves the build incomplete', async () => {
+// A table publish the lock refused is read like the app's: in the publish phase the build stops owed, names the lock, and publishes neither
+// that table again nor the app after it; before the app is written, a reconciled table's halt names the lock.
+test('table publish: a refusal by the customization lock names the lock, and in the publish phase stops the build owed', async () => {
   const { sdk, calls } = mockSdk();
   sdk.publishArtifact = async (type, id) => { calls.push({ name: 'publishArtifact', args: [type, id] }); return { type, id, shipped: type === 'app', publish: type === 'app' ? verifiedPublish() : lockedPublish() }; };
-  const halt = await runSdkBuild(makeSpec(), { sdk, apply: true, publish: true, warn: () => undefined }).then(() => null, (e) => e);
-  const locked = ((halt && halt.incomplete) || []).filter((e) => e.code === 'TABLE_PUBLISH_LOCKED');
-  assert.ok(locked.length > 0, halt ? halt.message : 'the build ended as done');
-  for (const e of locked) assert.match(e.message, /^table \S+: its publish was refused \(the customization lock was held: HTTP 429 0x80071151, another \[EntityCustomization\] was running\); the change is saved .*re-run the build to publish it$/);
+  const out = await lockedOwed(makeSpec(), { sdk, apply: true, publish: true }, calls);
+  assert.ok(out.owed, out.halt ? out.halt.message : 'the build ended as done');
+  const sent = find(calls, 'publishArtifact').map((c) => `${c.args[0]} ${c.args[1]}`);
+  assert.strictEqual(new Set(sent).size, sent.length, `each target is published at most once: ${sent.join(', ')}`);
   const before = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js').reconciledPublishHalt([{ target: ['form', 'form-1', 'form Customer'], error: lockedPublish().error }]);
   assert.match(before.message, /^publish form Customer FAILED before the app was written: .* \(the customization lock was held: HTTP 429 0x80071151, another \[EntityCustomization\] was running\) — the build stopped there/);
 });
@@ -8179,7 +8229,7 @@ test('a by-value publish failure reaches the warn channel through the whole buil
   const { sdk, calls } = mockSdk();
   sdk.publishArtifact = async (type, id) => {
     calls.push({ name: 'publishArtifact', args: [type, id] });
-    return { type, id, shipped: false, publish: { kind: 'failed', error: new Error('PublishXml 503') } };
+    return { type, id, shipped: false, publish: { kind: 'failed', error: Object.assign(new Error('PublishXml 400'), { statusCode: 400 }) } };
   };
   const warnings = [];
   const spec = makeSpec();
@@ -8188,7 +8238,7 @@ test('a by-value publish failure reaches the warn channel through the whole buil
   assert.ok(result.ok, 'a failed publish does not fail the build — the writes committed');
   assert.ok(calls.some((c) => c.name === 'publishArtifact'), 'the publish phase actually ran');
   assert.ok(
-    warnings.some((w) => /publish .* FAILED/.test(w) && /PublishXml 503/.test(w)),
+    warnings.some((w) => /publish .* FAILED/.test(w) && /PublishXml 400/.test(w)),
     'the failure must surface with its cause; got: ' + JSON.stringify(warnings)
   );
 });

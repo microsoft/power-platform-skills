@@ -7,7 +7,11 @@
 // The expectation is a placeholder hash no real row matches, so a proof of it always fails.
 
 const crypto = require('node:crypto');
-const { openManagedBindings } = require('../../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
+const { PLUGIN_ROOT } = require('./plugin-root.js');
+const { layoutOf } = require('./plugin-layout.js');
+// The store of the plugin this suite sits beside, where that plugin keeps it (helpers/plugin-layout.js): a copy of this suite run
+// over an older release (helpers/publish-route-trace.js) loads that release's store, never another checkout's.
+const { openManagedBindings } = require(layoutOf(PLUGIN_ROOT).file('scripts/host/managed-bindings.js'));
 
 const PLACEHOLDER = 'a'.repeat(64);
 

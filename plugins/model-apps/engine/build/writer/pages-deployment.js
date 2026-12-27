@@ -4,7 +4,7 @@
 // phase sends, and in what order, is the same.
 
 const { pageComponent } = require('../../features/pages/solution.js');
-const { retryFrom } = require('../../transport/retry-policy.js');
+const { retryFrom, RETRY } = require('../../transport/retry-policy.js');
 const { BuildHalt } = require('./common.js');
 
 // `pagesRun` is the pages phase's one shared state object (pagesPhase in engine/build/writer/pages.js): what this reads from it was set before the call, and what a later part needs
@@ -37,6 +37,12 @@ function setupPageDeployment(pagesRun) {
       const afterWrite = async (p, verb, written, fields) => {
         if (typeof opts.warn === 'function') for (const w of written.warnings || []) opts.warn(`page "${p.name}": ${w}`);
         if (written.publish && written.publish.kind === 'failed') {
+          // A publish the customization lock refused (HTTP 429 and a lock code, under either envelope casing: transport/governed-answer.js lockHeld,
+          // loaded only for a failed publish) is never sent again in this build, whatever its Retry-After: the lock is not service protection, and
+          // a wait would give another customization time to replace the compiled page the next publish would put live unseen. The page stays
+          // saved and owed, with the advice every governed publish the lock refuses gives (LOCK_ADVICE).
+          const answer = require('../../transport/governed-answer.js');
+          if (answer.lockHeld(written.publish.cause)) throw new BuildHalt(`page "${p.name}" was ${verb} as ${written.pageId} and saved, but its publish was refused by the customization lock (HTTP 429) and was not sent again \u2014 the runtime still serves the previously published copy. ${answer.LOCK_ADVICE} Re-running the build publishes it: the page is reused, not created again`, { phase: 'pages', code: 'publish-owed', recoverable: true, cause: written.publish.cause, retry: RETRY.NEVER });
           // The halt quotes the page's name, and in the parentheses the service's own words. What decides whether a run again can help is the FAILURE the backend caught - its status, its type, whether it
           // is a file error on the maker's machine - so the backend passes that error on (`publish.cause`) and the halt wraps it: a 429 or a 503 is run again, a file error, a refusal or an error that
           // says it must never be retried is not, and a page called "SQL Timeout Report" has no say. A backend that reports only the words (`detail`) gets those words read as the service's.
