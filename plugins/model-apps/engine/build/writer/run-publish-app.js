@@ -441,8 +441,11 @@ function setupPublishAndApp(run) {
           ...(guarded ? { publishApp: () => appPublication.publishApp(appId) } : {}),
         });
       } catch (error) {
-        await report(error && error.appPublish);
-        throw stopOf(error && error.appPublish) || error;
+        const published = error && error.appPublish;
+        await report(published);
+        // One that may have been applied is owed, not a view that could not be pinned: the publish phase would send the app's publish again.
+        if (published && published.kind === 'failed' && !guarded) tablePublication.placed(`app ${(spec.app && spec.app.name) || appId}`, published.cause);
+        throw stopOf(published) || error;
       }
       await report(placed && placed.appPublish);
       // The backend answers a publish that threw as a failed one; one the build stopped on (handed back through publishApp) stops it here.

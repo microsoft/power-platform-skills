@@ -562,6 +562,8 @@ async function pagesPhase(callInputs, attemptState) {
           const placed = await appWriters.placeViews(genpage, result.created.app, { pages: [], dataSources: writtenTables, ...(pinLanguage ? { languageCode: pinLanguage } : {}) });
           if (typeof opts.warn === 'function') for (const w of (placed && placed.warnings) || []) opts.warn(`default views of the pages' tables: ${w}`);
         } catch (e) {
+          // A publish the build stopped on - the app's, left owed, or a table's before it - is not a view that could not be pinned.
+          if (e && e.stopsServiceWrites === true) throw e;
           if (typeof opts.warn === 'function') opts.warn(`the pages were written, but their tables' default views could not be added to the app's components, so the maker's "/" picker may not list them (${(e && e.message) || e})`);
         }
       }
