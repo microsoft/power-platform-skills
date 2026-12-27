@@ -12,8 +12,10 @@
 // rows left out are refused, and that refusal is to leave nothing half made; one of those that read as empty is asked again before the
 // first insert. Nothing is read for a spec whose sample rows all have a key.
 //
+// A table whose read the service refuses (403: the account may not read it) is left out in the same way: it may have rows.
+//
 // Two things are refused:
-//   - a table whose rows could not be read: adding the rows could add them a second time, and leaving them out could leave a new table empty;
+//   - a table whose rows could not be read for another reason, which a later run may not meet: adding the rows could add them a second time, and leaving them out could leave a new table empty;
 //   - rows to add that bind to a parent row that is left out: nothing says which of the rows there is that parent. A group whose every row
 //     is there already, found by its key, has no row to add, so it too is left as it is, with a warning (an unchanged rebuild's case).
 const { sampleRecordsFor, sampleRowKeyResolved, sampleRowsResolved } = require('../../contract/app-spec.js');
@@ -113,7 +115,7 @@ async function presentIds(provision, { e, logical, table: name }, records, spec,
 
 const WRITTEN = { run: 'Nothing was written.', rows: 'No sample row was written.' };
 // What a table left as it is holds, after its name: `already has 3 rows`.
-const holds = ({ count, capped, unproven }) => (unproven ? 'may already have rows (its answer does not show that it is empty)' : `already has ${count}${capped ? ' or more' : ''} row${count === 1 && !capped ? '' : 's'}`);
+const holds = ({ count, capped, unproven, refused }) => (refused ? 'may already have rows (this account is not allowed to read it, HTTP 403)' : unproven ? 'may already have rows (its answer does not show that it is empty)' : `already has ${count}${capped ? ' or more' : ''} row${count === 1 && !capped ? '' : 's'}`);
 
 // `what` 'rows': a keyed group bound to rows left out, whose own rows could not be looked up.
 function unread(table, { thrown, status, why: said }, stage, what) {
@@ -133,7 +135,8 @@ function unread(table, { thrown, status, why: said }, stage, what) {
  * file), and a table no longer decided there is decided before the first insert.
  *   { state: 'new' }                  - there is no such table yet: this run makes it, and provisionSampleData asks that it did;
  *   { state: 'add' }                  - made by this run, or read as empty;
- *   { state: 'left', count, capped }  - it has rows, so these are left out (`unproven`: its answer did not show that it is empty);
+ *   { state: 'left', count, capped }  - it has rows, so these are left out (`unproven`: its answer did not show that it is empty;
+ *                                       `refused`: the account may not read it);
  *   { state: 'there', ids, column }   - a keyed group bound to rows left out, whose every row is there already: left as it is.
  * @param {object} call - `spec`; `provision` the reads; `seeded` the keyless inserts an earlier attempt of this invocation proved (their
  *   rows are there and their ids known, so the table is not asked about); `made(logical)` whether this run made the table; `prior` the
@@ -149,7 +152,8 @@ async function decideUnkeyedSampleRows({ spec, provision, seeded = null, made = 
     if (made(logical)) { decided.set(logical, { state: 'add' }); continue; }
     if (before && before.state === 'left') { decided.set(logical, before); continue; }
     let rows;
-    try { rows = await rowsOf(provision, logical); } catch (thrown) { throw unread(table, { thrown }, stage); }
+    try { rows = await rowsOf(provision, logical); } catch (thrown) { rows = { unread: { thrown, status: thrown && thrown.statusCode } }; }
+    if (rows && rows.unread && rows.unread.status === 403) { decided.set(logical, { state: 'left', count: 0, capped: false, refused: true }); continue; }
     if (rows === null && stage === 'rows') throw unread(table, { status: 404 }, stage);
     if (rows && rows.unread) throw unread(table, rows.unread, stage);
     decided.set(logical, rows === null ? { state: 'new' } : rows.count === 0 && !rows.unproven ? { state: 'add' } : { state: 'left', ...rows });
