@@ -32,7 +32,7 @@ const { createPageOwnershipRecords } = require('../../state/page-ownership-recor
 const outcome = require('../../managed/push-outcome.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
-const { isSavedArtifactRecord, readingSaved, PREFIX: SAVED_PREFIX } = require('../../managed/named-artifacts.js');
+const { isChartPublishDebt, PREFIX: CHART_DEBT } = require('../../managed/chart-publish-debt.js');
 
 const PREFIX = 'ordinary-view-create.';
 const RECORD_FILE = /^ordinary-view-create\.[0-9a-f]{64}\.json$/;
@@ -55,10 +55,10 @@ const fileOf = (s) => `${PREFIX}${sha256(JSON.stringify([s.environmentFingerprin
 
 // Whether `record` (parsed from the file `name`) holds exactly the fields this module writes, for the scope its name hashes. A store
 // throws for one that is not: a record that cannot be trusted is never read as "none", which would mint a second view, nor as finished,
-// which would let --clear-workspace drop a create still owed. The same store keeps the ids of the views and charts a build created
-// (managed/named-artifacts.js), under names of their own, whose shape is judged there.
+// which would let --clear-workspace drop a create still owed. The same store keeps the tables that owe a publish for a chart, under names
+// of their own, whose shape chart-publish-debt.js judges.
 function isViewCreateRecord(record, name) {
-  if (String(name).startsWith(SAVED_PREFIX)) return isSavedArtifactRecord(record, name);
+  if (String(name).startsWith(CHART_DEBT)) return isChartPublishDebt(record, name);
   return Boolean(record && typeof record === 'object' && !Array.isArray(record) && canonicalJson(Object.keys(record).sort()) === canonicalJson(FIELDS)
     && record.schemaVersion === SCHEMA_VERSION && record.queryType === ORDINARY_QUERY_TYPE && SCOPE_TEXT.every((k) => typeof record[k] === 'string' && record[k] !== '')
     && typeof record.viewId === 'string' && normalizeGuid(record.viewId) === record.viewId && HEX64.test(record.definitionSha256) && HEX64.test(record.draftSha256)
@@ -149,7 +149,7 @@ function createViewContinuations(ports) {
         const base = `${String(env).replace(/\/+$/, '')}/api/data/v9.2/savedqueries(${id})`;
         const saved = await layerOf(client, `${base}/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid`, id);
         // Saved, not (yet) published: the view the name cannot see. It is reconciled at its id, and the record kept until the name finds it.
-        if (saved === 'present') { at.unpublished = true; return id; }
+        if (saved === 'present') return id;
         if (saved !== 'absent') throw unconfirmed(saved);
         const published = await layerOf(client, `${base}?$select=savedqueryid`, id);
         if (published !== 'absent') throw unconfirmed(published === 'present' ? 'the saved layer answered "Does Not Exist" but the published layer still holds the row' : published);
@@ -170,8 +170,6 @@ function createViewContinuations(ports) {
 
     // Where the build drafted the view: the id of the kept create, which is sent instead of a new draft, or null.
     const keptId = (def) => { const at = states.get(def); return at && at.kept && at.kept.phase === 'sent' ? { id: at.kept.viewId } : null; };
-    // Whether resolve() answered a view that only the saved layer holds, which the caller loads and pushes through readingSaved.
-    const unpublished = (def) => Boolean((states.get(def) || {}).unpublished);
     // What createArtifact returned, fingerprinted as this invocation drafted it.
     const drafted = (def, made) => { const at = states.get(def); if (at && !at.kept) at.draftSha256 = fingerprintOf(made); return made; };
     // What the workspace holds at the id. A listed view whose file is gone, with no synced baseline to differ from, diffs empty, which
@@ -226,15 +224,14 @@ function createViewContinuations(ports) {
       try {
         // Prepared FIRST, then compared: the prepared push refuses to send when the local copy changed after it was prepared
         // (PUSH_PREPARATION_STALE), so what the comparison saw is exactly what is sent.
-        prep = await readingSaved(sdk, 'view', id).preparePush('view', id);
+        prep = await sdk.preparePush('view', id);
         if (!isKeptDraft(await familiesOf(sdk).session.diffArtifact('view', id), prep, id, at.kept.draftSha256)) throw new Error('it is not the draft that run kept');
       } catch (error) {
         throw outcome.viewContinuationRefused(def.name, id, `the draft it kept at that ID is missing, changed or already sent (${error.message})`, error);
       }
       let result;
       try {
-        // The row may be there and was never published: the read of it that judges a 412 is asked of the saved layer.
-        result = await readingSaved(sdk, 'view', id).pushPrepared(prep);
+        result = await sdk.pushPrepared(prep);
       } catch (error) {
         const answer = lostViewAnswer(error);
         throw answer ? outcome.viewRerunHalt(what.name, id, answer, error) : error;
@@ -271,7 +268,7 @@ function createViewContinuations(ports) {
       }
     }
 
-    return { resolve, kept: keptId, unpublished, drafted, push, lost };
+    return { resolve, kept: keptId, drafted, push, lost };
   }
 
   return { forBuild };

@@ -34,7 +34,7 @@ const QUOTES_DEADLOCK = () => answer(500, '0x80040216', 'Error while saving Sql 
 // A fake environment behind a seam at its socket. `wire`: every request handed to the socket, in order - a PublishXml with its
 // ParameterXml. A fault names the publish it meets by its place among the PublishXml POSTs sent since `arm()`, and whether it meets
 // every send of that same body (`every`) or only the first; `read(where, body)` may answer a GET in place of the fake: one sent after the
-// first publish since `arm()`, or any since then (`early`); `write(where, req)` may answer any other request since then. `createMakerSdk`: the
+// first publish since `arm()`; `write(where, req)` may answer any other request since then. `createMakerSdk`: the
 // harness's SDK factory, when a case reshapes what an SDK answers.
 function environment({ createMakerSdk, observer } = {}) {
   const org = createLifecycleOrg();
@@ -45,7 +45,6 @@ function environment({ createMakerSdk, observer } = {}) {
   let fault = null;
   let met = null;
   let read = null;
-  let early = false;
   let write = null;
   org.request = async (req) => {
     const url = new URL(req.url);
@@ -63,7 +62,7 @@ function environment({ createMakerSdk, observer } = {}) {
       }
     }
     // A read is replaced only after the first publish since arm(): what the run read before it is the fake's own.
-    if (armed && read && (early || publishes > 0) && req.method === 'GET') {
+    if (armed && read && publishes > 0 && req.method === 'GET') {
       const replaced = await read(where, req, forward);
       if (replaced) return replaced;
     }
@@ -76,7 +75,7 @@ function environment({ createMakerSdk, observer } = {}) {
   return {
     org,
     wire,
-    arm(next = null, reads = null, options = {}) { armed = true; fault = next; read = reads; early = Boolean(options.early); write = options.write || null; publishes = 0; met = null; return wire.length; },
+    arm(next = null, reads = null, options = {}) { armed = true; fault = next; read = reads; write = options.write || null; publishes = 0; met = null; return wire.length; },
     harness: createLifecycleHarness(org, makeTempDir('publish-once-'), { ...(createMakerSdk ? { createMakerSdk } : {}), ...(observer ? { observer } : {}) }),
   };
 }

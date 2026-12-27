@@ -9,9 +9,6 @@
 // now one request, made at the later point, after every save before it. A save in between, or a debt of its own, is still a reason to
 // send the table again; a publish that fails still stops the app; and the build's last checks of what is still owed run as they did.
 // That nothing can run between the two former asks is a property of the code's shape, held by publish-scope-real-bundle.test.js.
-// The older model of the fake, in which a view or chart read back by id before its first publish answers its saved row (the service answers
-// 404): what these tests follow a create through rests on that read (helpers/fake-lifecycle-org.js, `neverPublishedReads`).
-process.env.FAKE_NEVER_PUBLISHED_READS = 'saved';
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
