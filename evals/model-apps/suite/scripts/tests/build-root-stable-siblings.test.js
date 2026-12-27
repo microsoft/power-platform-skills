@@ -150,14 +150,12 @@ async function todays(spec) {
 // turns, requests, order and rows.
 // The build then came to ask whether a table is empty before it adds sample rows without a key (unkeyed-sample-rows.js): with none here it asks
 // nothing, and the step that would makes 2 turns more, with the same requests, reads, order and rows.
-// Reads moved when the charts step came to note the tables that owe a publish for a chart (engine/managed/chart-publish-debt.js): it reads
-// `ports` and `opts` once as it starts, with the same turns, requests, order and rows.
 const EARLIER_NODE_TURNS = Number(process.versions.node.split('.')[0]) >= 26 ? 0 : 244;
 const TODAY = Object.freeze({
-  'two views on one table': { reads: 'abe54a97726cef17', turns: 3994, order: '9e6e79ef10dd018d', requests: 'ef6871738963864e', rows: 'e546e3de0224b5dd' },
-  'two views on two tables': { reads: 'abe54a97726cef17', turns: 4017, order: '9e6e79ef10dd018d', requests: 'b64977704d7ca53a', rows: 'c17f7f2b1987eeba' },
-  'a view and a chart': { reads: 'ad51e2676718f3ad', turns: 3798, order: 'c99ecfa2155b611f', requests: '60b552b32557f042', rows: '3e2500b410ea29fb' },
-  'two charts on two tables': { reads: '6984b340c3b29d05', turns: 3707, order: '88cf45b562ab5642', requests: 'd064754c92f0880d', rows: '318fe525a83cb9de' },
+  'two views on one table': { reads: '69deb2c45b808eb1', turns: 3994, order: '9e6e79ef10dd018d', requests: 'ef6871738963864e', rows: 'e546e3de0224b5dd' },
+  'two views on two tables': { reads: '69deb2c45b808eb1', turns: 4017, order: '9e6e79ef10dd018d', requests: 'b64977704d7ca53a', rows: 'c17f7f2b1987eeba' },
+  'a view and a chart': { reads: '8fd334e3bf1b823c', turns: 3798, order: 'c99ecfa2155b611f', requests: '60b552b32557f042', rows: '3e2500b410ea29fb' },
+  'two charts on two tables': { reads: 'b5335f0f9a9d59c9', turns: 3707, order: '88cf45b562ab5642', requests: 'd064754c92f0880d', rows: '318fe525a83cb9de' },
 });
 
 for (const [name, spec] of Object.entries(FIXTURES)) {

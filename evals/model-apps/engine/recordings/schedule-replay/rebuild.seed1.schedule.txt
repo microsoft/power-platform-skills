@@ -87,7 +87,7 @@
 86 a1 GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #- o11
 87 a1 PATCH /savedqueries(<id>)?$select=savedqueryid #1776a3964755 o1
 88 a1 GET /EntityDefinitions(LogicalName='savedqueryvisualization')?$select=EntitySetName #- o1
-89 a1 GET /savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode eq 'contoso_project' and name eq 'Projects by Priority'&$top=2 #- o1
+89 a1 GET /savedqueryvisualizations?$select=savedqueryvisualizationid,description&$filter=primaryentitytypecode eq 'contoso_project' and name eq 'Projects by Priority'&$top=2 #- o1
 90 a1 GET /savedqueryvisualizations(<id>)?$select=savedqueryvisualizationid #- o1
 91 a1 GET /savedqueryvisualizations(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,primaryentitytypecode,datadescription,presentationdescription,charttype,type,isdefault #- o1
 92 a1 GET /EntityDefinitions(LogicalName='systemform')?$select=EntitySetName #- o1

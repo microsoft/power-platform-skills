@@ -101,7 +101,7 @@
 100 a1 GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #- o4
 101 a1 PATCH /savedqueries(<id>)?$select=savedqueryid #1776a3964755 o1
 102 a1 GET /EntityDefinitions(LogicalName='savedqueryvisualization')?$select=EntitySetName #- o1
-103 a1 GET /savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode eq 'contoso_project' and name eq 'Projects by Priority'&$top=2 #- o1
+103 a1 GET /savedqueryvisualizations?$select=savedqueryvisualizationid,description&$filter=primaryentitytypecode eq 'contoso_project' and name eq 'Projects by Priority'&$top=2 #- o1
 104 a1 POST /savedqueryvisualizations?$select=savedqueryvisualizationid #41fd7c2bbf29 o1
 105 a1 POST /AddSolutionComponent #46bb98c1725c o1
 106 a1 GET /EntityDefinitions(LogicalName='systemform')?$select=EntitySetName #- o1
