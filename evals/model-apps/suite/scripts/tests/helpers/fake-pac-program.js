@@ -12,6 +12,9 @@
 // `{{generation}}` in a response's stdout is the number of this call among the calls that answered with it (1, 2, …): a fake `az` that hands
 // out a NEW token each time it is asked, as a refresh does, so a test can tell which token a request carried. Each number is taken by
 // creating a file `generation-<n>` beside the log with `wx` (it fails when the file is there), so two calls made at once never share one.
+// `"sequence": [ { "status", "stdout", "stderr" }, … ]` answers the n-th call that matches its response with its n-th entry, and every call after the last
+// with the last: a fake `az` whose token can be had, then not, then had again, as a credential service that is briefly unavailable
+// behaves. The calls are numbered the way `{{generation}}` numbers them, by files `sequence-<response>-<n>` beside the log.
 // A call no response matches exits 9, so a script that runs a pac command a test did not expect fails loudly.
 //
 // Two ways to run: as a script (`node fake-pac-program.js <pac's arguments>`), and — behind a launcher the process runner starts directly (fake-pac.js, launcher
@@ -26,7 +29,20 @@ if (require.main !== module && !asLauncher) return;
 
 const config = JSON.parse(fs.readFileSync(process.env.FAKE_PAC_CONFIG, 'utf8'));
 const args = asLauncher ? [path.basename(process.argv[1]), ...process.argv.slice(2)] : process.argv.slice(2);
-const response = config.responses.find((r) => r.match.every((m, i) => args[i] === m));
+const matched = config.responses.find((r) => r.match.every((m, i) => args[i] === m));
+const taken = (prefix) => {
+  for (let n = 1; ; n += 1) {
+    try {
+      fs.closeSync(fs.openSync(path.join(path.dirname(config.log), `${prefix}-${n}`), 'wx'));
+      return n;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
+  }
+};
+const response = matched && Array.isArray(matched.sequence)
+  ? { ...matched, ...matched.sequence[Math.min(taken(`sequence-${config.responses.indexOf(matched)}`), matched.sequence.length) - 1] }
+  : matched;
 
 const call = { args };
 // What a pac that quotes the settings file it reads would say: the first environment variable's value, from the file as it is at the time of the call.
