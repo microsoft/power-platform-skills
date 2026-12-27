@@ -90,7 +90,7 @@ test('scriptRuns: a switch takes no value, so a switch in front of the verb does
   assert.deepEqual([...scriptSwitches('apps.js')].sort(), switchesOf(COMMANDS));
   assert.deepEqual([...scriptSwitches('genpage.js')].sort(), switchesOf(VERBS));
   assert.deepEqual([...scriptSwitches('apps.js')], ['publish']);
-  assert.deepEqual([...scriptSwitches('genpage.js')].sort(), ['allow-destructive', 'allow-empty-navigation', 'draft', 'include-unpublished']);
+  assert.deepEqual([...scriptSwitches('genpage.js')].sort(), ['allow-destructive', 'allow-empty-navigation', 'draft', 'include-unpublished', 'views-only']);
 });
 
 test('scriptRuns reads a script\'s path as it is written: quoted, relative, absolute, Windows, in a Markdown code span', () => {

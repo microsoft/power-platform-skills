@@ -117,21 +117,23 @@ async function types({ dataSources, outputFile, detail, detailLevel }, ports) {
   return { ok: true, outputFile: written, dataSources, detail, bytes: utf8ByteLength(text) };
 }
 
-async function addToApp({ appId, pageId, title, publish }, ports) {
+// `viewsOnly` (--views-only) pins the default views of the page's tables and leaves the navigation as it is, as an upload that names an app and asks for no
+// placement does: no page is placed, so no title and no language is needed and there is no placement to finish.
+async function addToApp({ appId, pageId, title, publish, viewsOnly }, ports) {
   const { environment: genpage } = takePorts('add-to-app', ports, PAGE_COMMAND_PORTS['add-to-app']);
   const draft = publish === false;
   // The page first: one that is not there is refused before anything about the app is read.
   const page = await genpage.describe(pageId);
-  const languageCode = await genpage.baseLanguage();
+  const languageCode = viewsOnly ? undefined : await genpage.baseLanguage();
   // The entry is titled with the name the page was given unless the caller typed a title, which is used exactly as typed.
   const entryTitle = title !== undefined ? title : shownName(page.name);
   const placed = await genpage.placeInApp(appId, {
-    pages: [{ pageId, title: entryTitle }],
+    pages: viewsOnly ? [] : [{ pageId, title: entryTitle }],
     dataSources: page.dataSources || [],
-    languageCode,
+    ...(viewsOnly ? {} : { languageCode }),
     // A draft saves and publishes nothing, so it cannot finish a placement an earlier run saved and never published (that IS a publish): the backend
     // refuses the two together, and a draft asks only for the save.
-    ...(draft ? { publish: false } : { finishIfUnpublished: true }),
+    ...(draft ? { publish: false } : viewsOnly ? {} : { finishIfUnpublished: true }),
   });
   const warnings = [...(placed.warnings || [])];
   // A page the SDK holds as raw files has no configuration to read its tables from: nothing is said to be pinned for it, and the gap is said.
@@ -142,8 +144,10 @@ async function addToApp({ appId, pageId, title, publish }, ports) {
     ok: true,
     appId,
     pageId,
+    ...(viewsOnly ? { viewsOnly: true } : {}),
     added,
-    alreadyPlaced: placed.alreadyPlaced.length > 0,
+    // Asked for the views alone, the navigation was not looked at for the page.
+    ...(viewsOnly ? {} : { alreadyPlaced: placed.alreadyPlaced.length > 0 }),
     ...(added ? { title: entryTitle } : {}),
     appEdited: placed.appEdited === true,
     // A published placement is proven or it fails (a publish that failed is a failure, above), so an edit or a proof means published. A draft published
@@ -154,7 +158,7 @@ async function addToApp({ appId, pageId, title, publish }, ports) {
       : { published: placed.appEdited === true || placed.provedPublished !== undefined }),
     pinnedViews: placed.pinnedViews,
     dataSources: page.dataSources || [],
-    languageCode,
+    ...(viewsOnly ? {} : { languageCode }),
     ...(warnings.length ? { warnings } : {}),
   };
 }
@@ -242,7 +246,7 @@ const ARGS = Object.freeze({
   list: { appId: ['id'], includeUnpublished: ['switch'] },
   download: { pageIds: ['ids', 'required'], outputDirectory: ['text', 'required'], appId: ['id'] },
   types: { dataSources: ['texts', 'required'], outputFile: ['text', 'required'], detail: [Object.keys(DETAIL_LEVELS), 'required'], detailLevel: [Object.values(DETAIL_LEVELS)] },
-  'add-to-app': { appId: ['id', 'required'], pageId: ['id', 'required'], title: ['text'], publish: ['switch'], appDir: ['text'] },
+  'add-to-app': { appId: ['id', 'required'], pageId: ['id', 'required'], title: ['text'], publish: ['switch'], viewsOnly: ['switch'], appDir: ['text'] },
   'remove-from-app': { appId: ['id', 'required'], pageId: ['id', 'required'], allowEmpty: ['switch'], publish: ['switch'], appDir: ['text'] },
   delete: { pageId: ['id', 'required'], allowDestructive: ['switch'] },
   'prepare-compiler-refresh': { pageId: ['id', 'required'], file: ['text', 'required'], expectedBaseSha256: ['text'], outputFile: ['text'] },
@@ -297,6 +301,7 @@ function commandArgsProblems(verb, args) {
       problems.push({ path: ['args', name], problem: `args.${name} must be ${what}` });
     }
   }
+  if (args.viewsOnly === true && args.title !== undefined) problems.push({ path: ['args', 'title'], problem: 'args.title names a navigation entry, and viewsOnly writes none' });
   for (const name of Object.keys(args)) {
     if (!Object.prototype.hasOwnProperty.call(shape, name)) problems.push({ path: ['args', name], problem: `args.${name} is not an argument of ${verb} (known: ${Object.keys(shape).join(', ')})` });
   }
