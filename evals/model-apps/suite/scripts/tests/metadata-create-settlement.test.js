@@ -2573,7 +2573,7 @@ test('write evidence has one issuer, and one strict reading of a change set feed
   const eager = requires.filter((n) => ownerOf('dvr', n) === '<module>');
   assert.deepEqual(eager.map((n) => n.arguments[0].text), ['../context/request-scope.js', './change-set-answer.js'],
     'the request module takes the change-set reader eagerly from its own module');
-  assert.deepEqual(requires.filter((n) => !eager.includes(n)).map((n) => ownerOf('dvr', n)), ['toldOf', 'bodiesUtf8', 'bodiesUtf8', 'evidence'],
+  assert.deepEqual(requires.filter((n) => !eager.includes(n)).map((n) => ownerOf('dvr', n)), ['toldOf', 'evidence'],
     'the lazy dependencies are still loaded only where they are used');
   const bind = eager[1].parent.parent;
   assert.ok(ts.isCallExpression(bind) && ts.isPropertyAccessExpression(bind.expression)
@@ -3456,13 +3456,11 @@ async function throughSocket(answer, { apply }) {
     await socket.close();
   }
 }
-// What a maker reads: the answer could not be read, and the table has every column - never that the columns were refused, rolled back or are created again.
-// The warning quotes the SDK's own error in parentheses, its reading of the answer as text. The octet FF is a character there, so SDK commit 49ea472bb262 reads
-// that one answer as a refusal ("was rolled back: the change set reported HTTP 403") and the quotation contradicts the sentence around it: a defect of the SDK's
-// decoding, to be fixed there. It is not asserted as right here: for that answer only the sentence is held, for the others the quotation too.
+// What a maker reads: the answer could not be read, and the table has every column - never that the columns were refused, rolled back or are created again. The
+// warning quotes the SDK's own reading in parentheses, "unknown" for each: an answer whose text is not UTF-8 reaches it as bytes (grouped-answer.js groupedBody).
 const UNREAD = 'cannot be confirmed: the $batch response could not be parsed as a change set, so the outcome is unknown)';
-const sentenceOf = (warning) => warning.replace(/ \(HTTP \d{3} from .*\)(?=, but the table has every one of them)/, '');
-const READ_BACK = /^the answer to the request that creates the 2 ordinary column\(s\) of table contoso_ticket was lost or could not be read, but the table has every one of them/;
+const UNREAD_BYTES = "cannot be confirmed: the $batch response had no readable body, so the change set's outcome is unknown)";
+const READ_BACK = /^the answer to the request that creates the 2 ordinary column\(s\) of table contoso_ticket was lost or could not be read \(.*\), but the table has every one of them/;
 const NOT_TOLD = /refused|rolled back|not created|one by one|HTTP 403/;
 const FF = Buffer.from([0xff]);
 const REPLACEMENT = Buffer.from([0xef, 0xbf, 0xbd]);
@@ -3484,10 +3482,9 @@ for (const [label, malformed] of MALFORMED_BYTES) {
     assert.ok(!run.warnings.some(NO_FALLBACK), `${label}: no fallback, no lag recovery: ${run.warnings.join(' | ')}`);
     assert.equal(shapeOf(run), shapeOf(oracle.run), `${label}: the oracle's requests`);
     assert.deepEqual([run.waits, okColumns(run)], [oracle.run.waits, okColumns(oracle.run)], `${label}: the oracle's waits and outcome`);
-    const told = run.warnings.map(sentenceOf);
-    assert.deepEqual(told, oracle.run.warnings.map(sentenceOf), `${label}: the oracle's warnings`);
-    assert.ok(told.length === 1 && READ_BACK.test(told[0]) && !NOT_TOLD.test(told[0]), `${label}: ${told.join(' | ')}`);
-    if (malformed !== INVALID_OCTET) assert.ok(run.warnings[0].includes(UNREAD), `${label}: ${run.warnings[0]}`);
+    const unread = malformed === INVALID_OCTET ? UNREAD_BYTES : UNREAD;
+    assert.deepEqual(run.warnings, oracle.run.warnings.map((w) => w.replace(UNREAD, unread)), `${label}: the oracle's warnings`);
+    assert.ok(run.warnings.length === 1 && READ_BACK.test(run.warnings[0]) && run.warnings[0].includes(unread) && !NOT_TOLD.test(run.warnings[0]), `${label}: ${run.warnings.join(' | ')}`);
   });
   decision(`through the command line's own socket, a change set not applied and answered with ${label} stops after its columns are read by key three times`, async () => {
     const oracle = await throughSocket(UNREADABLE_ORACLE(TWO_REFUSED()), { apply: false });

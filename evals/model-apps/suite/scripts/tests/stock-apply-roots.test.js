@@ -284,8 +284,7 @@ const SOCKET_RUNS = Object.fromEntries(Object.entries(BYTES).flatMap(([label, by
   [`${label}, applied`, throughSocket(`socket-${i}-applied`, bytes, true)],
   [`${label}, not applied`, throughSocket(`socket-${i}-unapplied`, bytes, false)],
 ]));
-// The warning quotes the SDK's own reading of the answer as text. An octet that is not UTF-8 is a character there, so SDK commit 49ea472bb262 quotes that one as a
-// refusal, which it does not prove (metadata-create-settlement.test.js says more): for it only the sentence around the quotation is held.
+// The warning quotes the SDK's own reading of the answer, "unknown" for each: one whose text is not UTF-8 reaches it as bytes (grouped-answer.js groupedBody).
 const READ_BACK = /⚠ the answer to the request that creates the 2 ordinary column\(s\) of table contoso_ticket was lost or could not be read \((HTTP \d{3} from .*)\), but the table has every one of them/;
 const UNREAD = "HTTP 200 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of 2 column(s) on 'contoso_ticket' cannot be confirmed: the $batch response could not be parsed as a change set, so the outcome is unknown";
 const ONE_REFUSED = Object.entries({ 'as it is': oneRefused(false), 'in chunks': oneRefused(true) })
@@ -319,7 +318,7 @@ for (const label of Object.keys(BYTES).filter((l) => l !== 'well formed')) {
     assert.deepEqual(keyedOf(run.socket.served), KEYED, 'each column read by its key, in declaration order, with its own cast');
     const said = READ_BACK.exec(run.stderr);
     assert.ok(said, run.stderr.slice(-800));
-    if (!label.includes('UTF-8')) assert.equal(said[1], UNREAD);
+    assert.equal(said[1], label.includes('UTF-8') ? UNREAD.replace('could not be parsed as a change set, so the outcome', "had no readable body, so the change set's outcome") : UNREAD);
     assert.ok(!run.stderr.includes('creating them one by one'), 'no fallback');
     assert.equal(JSON.parse(run.stdout).ok, true);
   });

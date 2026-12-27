@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1298 stamped files.
+1299 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -19,7 +19,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | build | 297 | 63 | 9 | 39 | 0 | 408 |
 | cli | 43 | 16 | 9 | 8 | 0 | 76 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
-| engine-core | 117 | 11 | 8 | 5 | 0 | 141 |
+| engine-core | 118 | 11 | 8 | 5 | 0 | 142 |
 | features | 115 | 5 | 1 | 10 | 0 | 131 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 95 | 3 | 0 | 10 | 0 | 108 |
@@ -777,6 +777,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/engine-profile-agreement.test.js`
     - `scripts/tests/engine-profiles.test.js`
     - `scripts/tests/form-preview.test.js`
+    - `scripts/tests/grouped-answer-octets.test.js`
     - `scripts/tests/hash-engine-parity.test.js`
     - `scripts/tests/import-job-proof.test.js`
     - `scripts/tests/leaf-ports.test.js`

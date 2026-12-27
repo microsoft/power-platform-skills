@@ -1,8 +1,9 @@
 'use strict';
 // What a grouped (`$batch`) answer says about the REQUEST it answers, for the two decisions the HTTP client takes on one (http-client.js): whether a
-// change set the answer says was throttled may be sent again, and whether a refusal whose body came in chunks can be read. Both rest on the one grammar
+// change set the answer says was throttled may be sent again, and whether a refusal whose body came in chunks can be read - and for the one the sockets take:
+// whether its text can stand for the bytes that came (groupedBody). All rest on the one grammar
 // of a complete, exactly framed answer (change-set-answer.js); an answer that is anything else is left as it came, which every reader takes as unknown.
-// Loaded only for an answer that asks one of the two, so a healthy request loads nothing more. No Node API; copied into the pcf plugin.
+// Loaded only for an answer that asks one of them, so a healthy request loads nothing more. No Node API; copied into the pcf plugin.
 const { RAW_ANSWER } = require('./answer-evidence.js');
 const { UTF8_MODES, decodeUtf8, encodeUtf8 } = require('../support/utf8.js');
 const { bytesView } = require('../support/bytes.js');
@@ -22,6 +23,29 @@ function requestIds(sent) {
     if (id) ids.add(Number(id[1]));
   }
   return ids;
+}
+
+// Whether each operation's body - its error message - is UTF-8 in the bytes an answer came as. `bodies` are the [from, to) lines of `text` (split after each \n) that
+// hold them (change-set-answer.js): a line feed is never inside a UTF-8 sequence nor taken into a replacement, so the bytes split at each 0x0A line for line as the
+// text does. Only the bodies are held to it: a header value may carry any octet (obs-text, RFC 9110 section 5.5).
+function bodiesUtf8(bytes, text, bodies) {
+  const { view, length } = bytesView(bytes);
+  const starts = [0];
+  for (let i = 0; i < length; i += 1) if (view[i] === 0x0a) starts.push(i + 1);
+  const lines = text.split(/(?<=\n)/);
+  const at = ([from, to]) => new Uint8Array(view.buffer, view.byteOffset + starts[from], starts[to] - starts[from]);
+  return bodies.every((span) => span[1] < starts.length && decodeUtf8(at(span), UTF8_MODES.FATAL_KEEP_BOM) === lines.slice(span[0], span[1]).join(''));
+}
+
+/**
+ * The body a socket hands on for a `$batch` answer it received as `bytes` and decoded, with replacement, as `text`: the text, or the BYTES when an operation's body
+ * holds octets that are not UTF-8 (or no part can be told apart). An `FF` decodes to the U+FFFD a server may have sent, so from the text alone a damaged answer reads
+ * as a refusal although its rows were saved; the SDK, and every reader here, takes a body of bytes for an unknown outcome. Asked only of a text that holds a U+FFFD.
+ */
+function groupedBody(bytes, text, headers) {
+  if (decodeUtf8(bytes, UTF8_MODES.FATAL_KEEP_BOM) !== null) return text;
+  const read = changeSetOf(text, framingOf(headers, text, bytes.byteLength));
+  return read !== null && bodiesUtf8(bytes, text, read.bodies) ? text : bytes;
 }
 
 // The answer as the port received it: every header line and the bytes where the port kept them (answer-evidence.js RAW_ANSWER), else what the client was given.
@@ -128,4 +152,4 @@ function readableRefusal(res, sent) {
   return out;
 }
 
-module.exports = { answersRequest, readableRefusal };
+module.exports = { answersRequest, readableRefusal, groupedBody };

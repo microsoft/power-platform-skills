@@ -894,7 +894,7 @@ function createHttpClient(orgUrl, deps, options) {
         const answer = {
           status: res.statusCode,
           headers: scrubValue(res.headers || {}),
-          body: ctl.bytes ? scrubBytes(res.body) : ctl.rawBody ? text(res.body) : scrubValue(parseBody(text(res.body))),
+          body: ctl.bytes || isBytes(res.body) ? scrubBytes(res.body) : ctl.rawBody ? text(res.body) : scrubValue(parseBody(text(res.body))),
         };
         // The SDK keeps a failure's body as the `cause` of the error it raises, the same object, so this reaches the caller of the SDK. A raw answer's text
         // carries nothing, so its history goes on the answer itself (a raw success's too, below), for a caller that sees it (transport/sdk-session.js hearing).

@@ -493,7 +493,10 @@ proves nothing:
   with the chunk framing already off: the HTTP client removes it when the whole answer is framed
   exactly, the request was one change set and the answer's one part names an operation of it, and the
   chunk stream is complete and carries the service's error
-  (`engine/transport/grouped-answer.js`). Any other part with a transfer coding stays unread. A success whose body the grammar accepts and whose every part succeeded,
+  (`engine/transport/grouped-answer.js`). Any other part with a transfer coding stays unread.
+  An answer whose operations' text is not UTF-8 never reaches the grammar as text: the socket hands its
+  bytes on instead (`groupedBody` there), and a body of bytes is an unknown outcome to the SDK too. An
+  octet of a header value may be any (RFC 9110, 5.5) and changes nothing. A success whose body the grammar accepts and whose every part succeeded,
   but whose own headers do not state its type, is confirmed with the quiet wording it had before once
   its columns read back; it proves no refusal.
 - **An adoptable column:** `SourceType` exactly `0`; a choice or yes / no column's cast states
