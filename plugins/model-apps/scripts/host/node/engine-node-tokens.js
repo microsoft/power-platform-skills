@@ -78,6 +78,44 @@ function tokenPrincipal(token) {
   return crypto.createHash('sha256').update(JSON.stringify([claims.tid, subject, claims[subject]])).digest('hex');
 }
 
+// The ids a token names its account by (the claims at tokenPrincipal), those it has: { tid, oid, sub }. A renewed token need not carry
+// every id the one before it did, so two accounts are compared by an id both name (their tenant, then the object id, else the subject)
+// and two that share none are not told apart.
+const accountOf = (token) => Object.fromEntries(Object.entries(tokenClaims(token) || {}).filter(([k, v]) => ['tid', 'oid', 'sub'].includes(k) && typeof v === 'string' && v !== ''));
+const namesAccount = (who) => who.tid !== undefined && (who.oid !== undefined || who.sub !== undefined);
+function isAnotherAccount(first, now) {
+  if (!namesAccount(first) || !namesAccount(now)) return false;
+  if (first.tid !== now.tid) return true;
+  const shared = ['oid', 'sub'].find((id) => first[id] !== undefined && now[id] !== undefined);
+  return shared !== undefined && first[shared] !== now[shared];
+}
+
+/**
+ * A run's token reader over `read` (the process's sign-in when none is given, called through its module at each call, so a test watching
+ * a token read sees it), held to the account the run's first token names. After a 401 a client asks the Azure CLI for a fresh token
+ * (engine/transport/http-client.js), and an `az login` made meanwhile would have the rest of the run read and written as someone else.
+ * Such a token is refused before anything is sent with it, and so is every later read of the run. Whom a token names is asked only when
+ * its text differs from the last one's; a token that names no account is accepted, as it always was. Kept for the one run, in memory.
+ * `accountChanged()` answers what to say once that has happened, else null.
+ * Not covered: the Power Apps service's token (host/build-write-parts.js `powerapps`), another sign-in of the same CLI, which only reads.
+ */
+function heldToOneAccount(read = (origin, options) => require('../dataverse-auth.js').getAuthToken(origin, options)) {
+  let last = null;
+  let who = {}; // every id the run's tokens have named its account by
+  let changed = null;
+  const getToken = (origin, options) => {
+    if (changed) throw new Error(changed);
+    const token = read(origin, options);
+    if (!token || token === last) return token;
+    const now = accountOf(token);
+    if (isAnotherAccount(who, now)) throw new Error(changed = IDENTITY_CHANGED_MESSAGE);
+    if (namesAccount(now)) who = { ...now, ...who };
+    last = token;
+    return token;
+  };
+  return { getToken, accountChanged: () => changed };
+}
+
 /**
  * Who `az account get-access-token` would sign in as right now, as an opaque digest - or null when it cannot be told.
  * Read from the Azure CLI's own profile file (no `az` process: one would cost the seconds this cache exists to save). Its shape:
@@ -242,4 +280,4 @@ function commandSignIn(deps = {}) {
   return { source, getToken: legacyTokenGetter(tokens), changed: () => (tokens.identityChanged() ? IDENTITY_CHANGED_MESSAGE : null) };
 }
 
-module.exports = { commandSignIn, createAzTokenSource, azProfileIdentity, tokenExpiry, tokenPrincipal, legacyTokenGetter, tokenFailureText, azTokenArgs };
+module.exports = { commandSignIn, createAzTokenSource, azProfileIdentity, tokenExpiry, tokenPrincipal, heldToOneAccount, legacyTokenGetter, tokenFailureText, azTokenArgs };

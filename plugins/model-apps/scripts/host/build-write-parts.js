@@ -115,9 +115,10 @@ function writeRootOver(host) {
     });
     // An operation's own tokens (engine/build/host-select.js engineInput `tokens`), when the input holds some, sign both credentials
     // of the root in place of the process's sign-in: a host serving several callers builds as each caller. The command line's input
-    // holds none, and both are read as they always were.
+    // holds none, and both are read as they always were, the Dataverse one through the run's own reader (input `getToken`), which is held to
+    // the account the run signed in as (host/node/engine-node-tokens.js heldToOneAccount); a root made with no reader holds one of its own.
     const tokens = input.tokens;
-    const dataverse = Object.freeze({ audience: 'dataverse', getToken: tokens ? require('./node/engine-node-tokens.js').legacyTokenGetter(tokens) : (origin, options) => auth.getAuthToken(origin, options) });
+    const dataverse = Object.freeze({ audience: 'dataverse', getToken: tokens ? require('./node/engine-node-tokens.js').legacyTokenGetter(tokens) : input.getToken || require('./node/engine-node-tokens.js').heldToOneAccount().getToken });
     const parts = { transport, evidence, sources: Object.freeze({ dataverse }), barrier: publicationBarrier.createPublicationBarrier(), dispatch: DISPATCH, managedCreate: MANAGED_CREATE };
     if (reservesCompat(input)) {
       // ONE credential reader per invocation, shared by the compat GET and the availability check, so the check never starts a

@@ -28,7 +28,7 @@ const lower = (v) => String(v).trim().toLowerCase();
 
 // A GET of the dry run's client, answering `{ status, data }` as admission's reader does. A thrown request becomes status 0
 // (unread, rather than evidence of absence). The only caller-supplied extra header this reader forwards is `Consistency: Strong`,
-// on the map request (privilege-map.js `forwardedHeaders`).
+// on the map request and a read of several tables' definitions (privilege-map.js `forwardedHeaders`).
 function getOnly(provision) {
   const client = requestClientOf(provision);
   return async (apiPath, options) => {

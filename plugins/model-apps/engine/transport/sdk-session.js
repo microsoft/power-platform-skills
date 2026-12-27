@@ -58,7 +58,7 @@ const { REQUEST_PORT, createRequestPort } = require('./request-port.js');
 const { FAMILIES, FAMILY_NAMES } = require('../support/sdk-families.js');
 const { DISPATCH_RECEIPT, GOVERNED_ANSWER, GOVERNED_EVIDENCE, governedAttempts, closeAttempt, attemptProved, ownRefusal, armPreflight, disarmPreflight, seatWrite, fillSeats, unsentAccount, viewOfCall, publishCallOf, governedOptions } = require('./send-hooks.js');
 const {
-  createDataverseShim, wordedClient, gateRefusal, GATE_VIEW, isMetadataPath, PLACEMENT, labelledFor, LABELLED_OPERATIONS, assertSessionDeps,
+  createDataverseShim, wordedClient, gateRefusal, GATE_VIEW, isMetadataPath, PLACEMENT, labelledFor, LABELLED_OPERATIONS, assertSessionDeps, KNOWN_SET_NAMES,
 } = require('./dataverse-shim.js');
 // The write permission's names (write-outcome.js), which dataverse-shim.js has loaded by now.
 const { holdsWritePermission, writeAuthorized, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW } = require('./write-outcome.js');
@@ -337,7 +337,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // Each table's collection name, kept for this session and its views (one environment): the SDK caches it per client, but each family call makes
   // a fresh client not linked to the connection's caches, so a scan of the other apps asked once per app; remove once the SDK keeps it.
   // Only a settled 2xx naming a valid OData identifier is kept (a failed, lost or malformed lookup is asked again); one in flight is not
-  // shared. A view remembers ABOVE its wrap (`bare` hands the wrap the transport beneath), so its wrap never sees a lookup not sent.
+  // shared; a platform table's is known (KNOWN_SET_NAMES), so it is never asked. A view remembers ABOVE its wrap (`bare` hands the wrap the transport beneath), so its wrap never sees a lookup not sent.
   const setNames = new Map();
   const bare = new WeakMap();
   // A `createColumns(table, options, tap)` whose third argument is a recorder's tap (dataverse-requests.js openRecorder: a frozen holder of
@@ -428,8 +428,8 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
     const view = new Proxy(transport, { get(target, key) {
       const value = Reflect.get(target, key, target);
       return key !== 'get' || typeof value !== 'function' ? value : (url, ...rest) => {
-        if (!/\/EntityDefinitions\(LogicalName='[^']*'\)\?\$select=EntitySetName$/.test(url)) return value.call(target, url, ...rest);
-        const name = setNames.get(url); if (name) return Promise.resolve({ status: 200, headers: {}, body: { EntitySetName: name } });
+        const asked = /\/EntityDefinitions\(LogicalName='([^']*)'\)\?\$select=EntitySetName$/.exec(url); if (!asked) return value.call(target, url, ...rest);
+        const name = Object.hasOwn(KNOWN_SET_NAMES, asked[1]) ? KNOWN_SET_NAMES[asked[1]] : setNames.get(url); if (name) return Promise.resolve({ status: 200, headers: {}, body: { EntitySetName: name } });
         const sent = value.call(target, url, ...rest);
         Promise.resolve(sent).then((a) => a?.status >= 200 && a.status < 300 && /^[A-Za-z_]\w*$/.test(a.body?.EntitySetName ?? '')
           && setNames.set(url, a.body.EntitySetName), () => {});

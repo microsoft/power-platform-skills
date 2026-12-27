@@ -30,10 +30,11 @@ const { roleRefusalWords, NOT_REMADE } = require('../features/security/role-refu
 const { canonicalPersonaName } = require('../contract/app-spec.js');
 const { grantsInBuild } = require('../support/stages.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
+const { readTablesFacts } = require('./grant-tables.js');
 // What each existing role holds now, and how each declared grant stands against it.
 const { APP_READ, query, roleIdOfGrant, readRolePrivileges, grantStanding, grantsNothingNew } = require('./grant-standing.js');
 // This module resolves its map helpers lazily. A grant-free run sends no privilege-map request.
-const { privilegeMapReadNeeded, readPrivilegeMap, privilegeTablesOf } = lazyFunctions(() => require('./privilege-map.js'));
+const { privilegeMapReadNeeded, readPrivilegeMap, privilegeTablesOf, listIsWhole } = lazyFunctions(() => require('./privilege-map.js'));
 // The code of a missing approval, or of a privilege that would reach a table no approval covers (the guards keep their own codes).
 const ROLE_GRANT_UNAUTHORIZED = 'ROLE_GRANT_UNAUTHORIZED';
 
@@ -43,8 +44,7 @@ const odataString = (v) => String(v).replace(/'/g, "''");
 // The SDK role marker: the role description the vendored SDK writes on every role it authors, and the first thing its same-name role
 // check reads. Pinned by a drift test against the bundle.
 const SDK_ROLE_MARKER = 'Authored by @maker-studio/cds-maker-sdk (persona/security role).';
-// The SDK's scope -> CanBe* flag of a privilege, and the access -> PrivilegeType it resolves.
-const CAN_BE = Object.freeze({ user: 'CanBeBasic', businessUnit: 'CanBeLocal', parentChild: 'CanBeDeep', organization: 'CanBeGlobal' });
+// The SDK's scope -> depth name of a privilege, and the access -> PrivilegeType it resolves.
 const DEPTH_OF_SCOPE = Object.freeze({ user: 'Basic', businessUnit: 'Local', parentChild: 'Deep', organization: 'Global' });
 const SCOPE_OF_DEPTH = Object.freeze(Object.fromEntries(Object.entries(DEPTH_OF_SCOPE).map(([s, d]) => [d, s])));
 const ACCESS_OF_TYPE = Object.freeze({ Read: 'read', Create: 'create', Write: 'write', Delete: 'delete', Append: 'append', AppendTo: 'appendTo', Assign: 'assign', Share: 'share' });
@@ -71,16 +71,13 @@ const PERSONA_REFUSAL = Object.freeze({
   several: (n, count) => `Multiple (${count}) SDK-owned roles named '${n}' exist in this business unit; refusing to reuse one arbitrarily. Remove the duplicate role(s) and retry.`,
 });
 
-// A collection read is complete only when it answered a rows collection and no next page (an `@odata.nextLink` says more rows exist).
-const rowsOf = (answer) => (answer && answer.status === 200 && answer.data && Array.isArray(answer.data.value) && !answer.data['@odata.nextLink'] ? answer.data.value : null);
-
-// The privilege metadata of a present table, in the shape compileRolePrivileges reads (the SDK's getEntityPrivileges answer):
-// [{ name, privilegeId, privilegeType, scopes }], `scopes` the App Spec scopes its CanBe* flags allow (a flag that is absent allows).
-const entityPrivilegesOf = (privileges) => privileges.map((p) => ({ name: p.Name, privilegeId: p.PrivilegeId, privilegeType: p.PrivilegeType, scopes: Object.keys(CAN_BE).filter((s) => p[CAN_BE[s]] !== false) }));
+// A collection read is complete only when it answered a rows collection and nothing in the answer says there are more rows
+// (privilege-map.js listIsWhole): `@odata.nextLink`, but also `@Microsoft.Dynamics.CRM.morerecords: true` with no link at all.
+const rowsOf = (answer) => (answer && answer.status === 200 && answer.data && Array.isArray(answer.data.value) && listIsWhole(answer.data, 'value', answer.data.value.length) ? answer.data.value : null);
 
 /**
- * The facts the decision reads over `read` (a GET of a Web API path, answering `{ status, data }`). The privilege-map request
- * supplies an optional extra header. The returned object holds the facts for this decision.
+ * The facts the decision reads over `read` (a GET of a Web API path, answering `{ status, data }`). The privilege-map request and a
+ * read of several tables' definitions supply an optional extra header. The returned object holds the facts for this decision.
  * @param {object} spec the validated App Spec
  * @param {{ read: (apiPath: string, options?: { headers: object }) => Promise<{ status: number, data: any }>, callerId: () => Promise<string|undefined> }} ports
  */
@@ -121,11 +118,13 @@ async function readGrantFacts(spec, { read, callerId }) {
     const row = rows.find((r) => lower(r.roleid) === ids[0]);
     facts.roleGrants.push({ index, state: 'resolved', roleId: ids[0], managed: row.ismanaged === true, businessUnitId: bu });
   }
+  const unitOf = (p) => (p.businessUnitId ? lower(p.businessUnitId) : facts.rootBu);
+  const sameName = facts.caller ? await readSameNameRoles(read, personas.map((p) => ({ name: canonicalPersonaName(p), bu: unitOf(p) })).filter((w) => w.bu)) : new Map();
   for (const p of personas) {
     const name = canonicalPersonaName(p);
-    const bu = p.businessUnitId ? lower(p.businessUnitId) : facts.rootBu;
+    const bu = unitOf(p);
     if (!bu || !facts.caller) { facts.personas.push({ name, state: 'unknown' }); continue; }
-    const rows = rowsOf(await read(`roles${query([['$select', 'roleid,description,ismanaged,_createdby_value,_modifiedby_value'], ['$filter', `name eq '${odataString(name)}' and _businessunitid_value eq ${bu}`]])}`));
+    const rows = sameName.get(name) || rowsOf(await read(`roles${query([['$select', PERSONA_ROW], ['$filter', `name eq '${odataString(name)}' and _businessunitid_value eq ${bu}`]])}`));
     if (!rows || !rows.every((r) => r && typeof r.roleid === 'string' && GUID_RE.test(r.roleid))) { facts.personas.push({ name, state: 'unknown', businessUnitId: bu }); continue; }
     if (!rows.length) {
       // A role the build would make in a business unit the spec names: that unit must read back by its own id first. A unit the build
@@ -144,7 +143,7 @@ async function readGrantFacts(spec, { read, callerId }) {
   // metadata and the tables each of its privileges applies to), absent (a 404), or unknown (any other answer).
   const tables = new Set(grants.map((g) => g.table));
   if (personas.some((p) => p.appAccess !== false)) tables.add(APP_READ.entity);
-  for (const table of tables) facts.tables.set(table, await readTableFacts(read, table));
+  facts.tables = await readTablesFacts(read, [...tables]);
   // What each existing role holds now, for a role granted something on a table that is there. A table that is not there yet has no
   // privilege a role could hold, so a role granted only on such tables is not read.
   for (const g of grants) {
@@ -162,6 +161,29 @@ async function readGrantFacts(spec, { read, callerId }) {
   return facts;
 }
 
+// What classifyPersonaRow judges of a role.
+const PERSONA_ROW = 'roleid,description,ismanaged,_createdby_value,_modifiedby_value';
+// The same-name roles of several personas in one read, by persona name; a persona it holds nothing for is asked for alone.
+// The service compares names by its own rules (case, accents and trailing spaces do not count), so a row belongs to a persona only when its
+// name and business unit are exactly the ones asked for: any other row leaves its group to the single reads. A name outside printable
+// ASCII is never asked for together: a row could then be one persona's exactly and another's by those rules, unseen here.
+// A row without one of the fields it is judged by (PERSONA_ROW) shows less than the service holds, so it too leaves its group to the
+// single reads: judged as it stands, it would refuse a role the persona may well own. `description` is null on a role that has none.
+// This only decides early. The SDK reads each persona's roles again, right before it creates or changes one.
+async function readSameNameRoles(read, wanted) {
+  const shared = new Map();
+  if (new Set(wanted.map((w) => lower(w.name))).size !== wanted.length || !wanted.every((w) => /^[\x20-\x7e]+$/.test(w.name))) return shared;
+  for (let at = 0; at + 1 < wanted.length; at += 20) {
+    const group = wanted.slice(at, at + 20);
+    const rows = rowsOf(await read(`roles${query([['$select', `name,_businessunitid_value,${PERSONA_ROW}`], ['$filter', group.map((w) => `(name eq '${odataString(w.name)}' and _businessunitid_value eq ${w.bu})`).join(' or ')]])}`));
+    const ownerOf = (r) => group.find((w) => r && r.name === w.name && typeof r._businessunitid_value === 'string' && lower(r._businessunitid_value) === w.bu);
+    const isId = (v) => typeof v === 'string' && GUID_RE.test(v);
+    const isWhole = (r) => isId(r.roleid) && (r.description === null || typeof r.description === 'string') && typeof r.ismanaged === 'boolean' && isId(r._createdby_value) && isId(r._modifiedby_value);
+    if (rows && rows.every((r) => ownerOf(r) && isWhole(r))) for (const w of group) shared.set(w.name, rows.filter((r) => ownerOf(r) === w));
+  }
+  return shared;
+}
+
 // A business unit named by id: 'confirmed' (a 200 with that same id), 'missing' (a 404), or 'unknown' (any other answer), e.g.:
 //   GET businessunits(<id>)?$select=businessunitid  ->  { "businessunitid": "<id>" }
 async function businessUnitState(read, id) {
@@ -169,31 +191,6 @@ async function businessUnitState(read, id) {
   if (answer && answer.status === 404) return 'missing';
   const row = answer && answer.status === 200 ? answer.data : null;
   return row && typeof row.businessunitid === 'string' && lower(row.businessunitid) === id ? 'confirmed' : 'unknown';
-}
-
-/**
- * One table's facts over `read` (a GET of a Web API path): `{ presence: 'absent' }` on a 404, `{ presence: 'invalid' }` on a success
- * that does not carry this table's definition with its id, `{ presence: 'unknown' }` on any other
- * answer that is not a complete definition, else `{ presence: 'present', metadataId, privileges }`. Which tables each of those
- * privileges applies to is read separately (privilege-map.js). Admission makes one combined map read if it has privilege IDs to
- * check. The boundary reads the map afresh for each nonempty privilege action; an empty action makes no map read.
- * `{ bpf: true }` also reads `IsBPFEntity` in the same answer (`bpfEntity`), so a flow's backing table is identified as a
- * process-flow table by the same definition from which its privileges are compiled.
- */
-async function readTableFacts(read, table, { bpf = false } = {}) {
-  const answer = await read(`EntityDefinitions(LogicalName='${odataString(table)}')${query([['$select', `LogicalName,MetadataId,Privileges${bpf ? ',IsBPFEntity' : ''}`]])}`);
-  if (answer && answer.status === 404) return { presence: 'absent' };
-  const body = answer && answer.status === 200 ? answer.data : null;
-  // A definition that answers for another table, or without its id, does not show what this table is: 'invalid', refused whatever keys
-  // are given (an approval names a table; it cannot stand for an answer about a different one). A success that carries no definition
-  // at all (no body, or one that is not an object) is the same: the table answered, but not with what it is, so it is not left to be
-  // decided later as a table that merely could not be read.
-  if (answer && answer.status === 200 && (body === null || typeof body !== 'object' || Array.isArray(body))) return { presence: 'invalid' };
-  if (body && (typeof body.LogicalName !== 'string' || lower(body.LogicalName) !== lower(table) || typeof body.MetadataId !== 'string' || !GUID_RE.test(body.MetadataId))) return { presence: 'invalid' };
-  if (!body || !Array.isArray(body.Privileges) || !body.Privileges.length) return { presence: 'unknown' };
-  const metadataId = lower(body.MetadataId);
-  const privileges = entityPrivilegesOf(body.Privileges);
-  return { presence: 'present', metadataId, privileges, ...(bpf ? { bpfEntity: body.IsBPFEntity === true } : {}) };
 }
 
 // A verdict is authentic only when this module's class made it: its private field cannot be added to any other object, so a caller cannot
@@ -321,6 +318,8 @@ function decideGrantAdmission(spec, facts, { approved = new Set(), brand, enviro
     environment: environment === undefined ? undefined : canonicalEnvironment(environment),
     declarations: declarationsOf(spec),
     personas: deepFreeze(declaredPersonas(spec)),
+    // Who admission was asked by: every same-name role was judged against this caller.
+    caller: facts.caller,
     approved: readOnlySet(new Set(approved)),
     conditional: readOnlySet(new Set(conditional)),
     // What each write must be bound to: the admitted reusable persona role, or a creation (whose id only this invocation's own
@@ -589,7 +588,7 @@ const declarationsOf = (spec) => JSON.stringify({
 });
 
 module.exports = {
-  admitSecurity, requireAdmission, readGrantFacts, readTableFacts, decideGrantAdmission, checkPrivilegeScope, isAdmitted, needsAdmission, classifyPersonaRow,
+  admitSecurity, requireAdmission, readGrantFacts, decideGrantAdmission, checkPrivilegeScope, isAdmitted, needsAdmission, classifyPersonaRow,
   personaDeclaration, roleGrantDeclaration, canonicalEnvironment,
   SDK_ROLE_MARKER, APP_READ, GUARD_HEADLINE, DEPTH_OF_SCOPE, SCOPE_OF_DEPTH, ACCESS_ORDER, ROLE_GRANT_UNAUTHORIZED,
 };

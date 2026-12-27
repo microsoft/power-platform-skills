@@ -89,7 +89,7 @@ const ENVIRONMENT_CALLS = Object.freeze([
  *   report(line) reads the progress stream and its writer at each write, before it makes the line, as `process.stderr.write(...)` read
  *   them before it evaluated its argument; resolvePath reads path.resolve before the folder.
  * @param {() => object} capture answers the bindings FILES_CALLS and ENVIRONMENT_CALLS name, and createEngineEntry, nodeTransport,
- *   probeWorkspaceBindingError, makerSdk (the maker SDK module, loaded by the caller's own require), assertSnapshotInvalidated,
+ *   heldSignIn (the run's token reader, node/engine-node-tokens.js), probeWorkspaceBindingError, makerSdk (the maker SDK module, loaded by the caller's own require), assertSnapshotInvalidated,
  *   applySnapshotStore, buildModelApp and discoverOpDiffState
  * @param {(line: () => string) => unknown} report the progress writer
  * @param {(made: object) => unknown} make the chosen host's make
@@ -116,6 +116,12 @@ function applyPortsOver(capture, report, make) {
     environment: {
       openEntry: (binding) => call('createEngineEntry')(binding),
       ...Object.fromEntries(ENVIRONMENT_CALLS.slice(0, 6).map((name) => [name, call(name)])),
+      // The socket of this run, with the run's own token reader where an operation's tokens do not sign it (`getToken`): its sign-in
+      // check, its reads before the write root and the root itself all ask that one reader.
+      transport: (...args) => {
+        const made = call('transport')(...args);
+        return made && made.getToken ? made : { ...made, ...call('heldSignIn')() };
+      },
       probeWorkspaceBinding: ({ env, workspaceDir }) => {
         const { probeWorkspaceBindingError, makerSdk } = take();
         return probeWorkspaceBindingError(makerSdk(), { env, workspaceDir });

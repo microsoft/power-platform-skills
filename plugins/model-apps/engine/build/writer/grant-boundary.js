@@ -23,65 +23,19 @@
 const { declaredGrants, SCOPE_ORDER } = require('../../features/security/grant-approval.js');
 const { compileRolePrivileges, privilegesBeyond, samePrivileges } = require('../../features/security/role-privileges.js');
 const { readRolePrivileges } = require('../grant-standing.js');
-const { readTableFacts, checkPrivilegeScope, isAdmitted, personaDeclaration, roleGrantDeclaration, canonicalEnvironment, SDK_ROLE_MARKER, ROLE_GRANT_UNAUTHORIZED } = require('../grant-admission.js');
+const { readTableFacts, readTablesFacts, entityPrivilegesOf } = require('../grant-tables.js');
+const { checkPrivilegeScope, isAdmitted, personaDeclaration, roleGrantDeclaration, canonicalEnvironment, SDK_ROLE_MARKER, ROLE_GRANT_UNAUTHORIZED } = require('../grant-admission.js');
 const { BuildHalt } = require('./common.js');
 const { familiesOf } = require('../../support/sdk-families.js');
 const { RETRY } = require('../../transport/retry-policy.js');
-const { isServiceProtectionRefusal, createNotDispatched, writeNotDispatched } = require('../../transport/answer-evidence.js');
+const { is2xx, PARTIAL, LOST_CREATE, outcomeText, answerOutcome, thrownOutcome, createText } = require('./grant-outcomes.js');
 const { privilegeMapReadNeeded, readPrivilegeMap, privilegeTablesOf } = require('../privilege-map.js');
-const { GUID, GUID_RE, lower, snapshotBody, snapshotOptions, WRITE_VERBS, apiPathOf, acknowledgedRoleId, apiRootOf, readOver, exactRoleCreate, exactMembership, exactPrivileges, privilegeIdOf, vectorOf, sameVector } = require('./grant-requests.js');
+const { GUID, GUID_RE, lower, snapshotBody, snapshotOptions, WRITE_VERBS, apiPathOf, acknowledgedRoleId, apiRootOf, readOver, ROOT_BUSINESS_UNIT_READ, CALLER_READ, preparationReads, exactRoleCreate, exactMembership, exactPrivileges, privilegeIdOf, vectorOf, sameVector } = require('./grant-requests.js');
 // A flow's backing-table grant: these accesses, at organization depth (the only depth the platform allows on that org-owned table). The
 // list is frozen where it is defined (contract/app-spec.js), so the privileges a flow call may carry are always those four, whenever and
 // in whatever order modules load.
 const FLOW_ACCESSES = require('../../contract/app-spec.js').BPF_ROLE_ACCESS;
 const FLOW_SCOPE = 'organization';
-
-const is2xx = (res) => !!res && typeof res.status === 'number' && res.status >= 200 && res.status < 300;
-
-const PARTIAL = 'The refused request was not sent. An earlier role create, privilege replacement or individual membership add may already have succeeded. Remaining operations were withheld; the run is incomplete.';
-const LOST_CREATE = 'The role create was sent but could not be confirmed; replacement and assignments were withheld.';
-
-// What is known about a screened request that did not complete, said from the evidence of its dispatch and its answer, never from its
-// status class alone: `blocked` it was not sent (the view refused it, or the transport proved it never left); `rejected` the service
-// answered a definitive refusal (a 4xx; a 429 only with the service protection limits' code, http-client.js isAmbiguousAnswer);
-// `unconfirmed` it was answered but not in a way that says whether it ran (a 5xx, any other 429); `uncertain` whether it even left is
-// unknown (a transport failure); `invalid` it succeeded with a result other than the one this build checked. The first outcome of a call
-// is kept: a later write the SDK attempts after it (a fallback) is refused, and does not change what is said.
-const TAIL = { persona: 'Remaining operations were withheld; the run is incomplete.', additive: 'Earlier changes may remain; the run is incomplete.' };
-function outcomeText(outcome, call) {
-  const tail = TAIL[call];
-  switch (outcome && outcome.kind) {
-    case 'rejected': return `The request was sent and the service rejected it (HTTP ${outcome.status}). Earlier changes may remain; ${call === 'persona' ? 'remaining operations were withheld; ' : ''}the run is incomplete.`;
-    case 'unconfirmed': return `The request was sent but its result could not be confirmed; it may have been applied. ${tail}`;
-    case 'uncertain': return `The request may have been sent; its result could not be confirmed. ${tail}`;
-    case 'invalid': return `The request was sent, but its result did not match what this build checked; it may have been applied. ${tail}`;
-    default: return call === 'persona' ? PARTIAL : 'The refused request was not sent. Changes already sent may remain; the run is incomplete.';
-  }
-}
-const is4xx = (status) => typeof status === 'number' && status >= 400 && status < 500;
-// The outcome of an answer the transport returned (`{ status, headers, body }`, http-client.js deliver), or null for a success.
-function answerOutcome(res) {
-  if (is2xx(res)) return null;
-  const status = res && res.status;
-  if (status === 429) return isServiceProtectionRefusal({ statusCode: 429, body: res.body }) ? { kind: 'rejected', status } : { kind: 'unconfirmed', status };
-  if (is4xx(status)) return { kind: 'rejected', status, message: serviceMessage(res.body) };
-  return { kind: 'unconfirmed', status };
-}
-// The service's own words for a rejection, so the author sees why (an OData error, `{ "error": { "code": "0x80040220", "message": "..." } }`).
-const serviceMessage = (body) => {
-  const e = body && typeof body === 'object' ? body.error || body.Error : undefined;
-  return e && typeof e.message === 'string' && e.message.trim() ? e.message.trim().replace(/\.$/, '') : undefined;
-};
-// A thrown send is `blocked` only when the transport proved it never left (a create's mark, or any other write's); else whether it
-// left is unknown. The view's transport is the SDK's own, which wraps whatever the HTTP client threw in its ConnectionError and keeps
-// the client's Error as its `cause` (http-client.js transportError), so the mark is looked for on the error and on its causes. The
-// marks are private fields (answer-evidence.js): a wrapper can carry one along, never make one.
-const causes = (error) => { const out = []; for (let e = error, n = 0; e && typeof e === 'object' && n < 4; e = e.cause, n += 1) out.push(e); return out; };
-const thrownOutcome = (error) => (causes(error).some((e) => createNotDispatched(e) || writeNotDispatched(e)) ? { kind: 'blocked' } : { kind: 'uncertain' });
-// What a persona call says of its role create when the create's own result is not known: sent (an answer came that does not confirm
-// it), or perhaps sent (the transport cannot say whether it left).
-const createText = (outcome) => (outcome && outcome.kind === 'uncertain' ? UNCERTAIN_CREATE : LOST_CREATE);
-const UNCERTAIN_CREATE = 'The role create may have been sent; its result could not be confirmed; replacement and assignments were withheld.';
 
 // What a check answers for a checked request that would change nothing (the role holds it all already): it is not sent, and the SDK is
 // answered as the platform answers a privilege action that succeeds, 204 with no body.
@@ -152,6 +106,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
   // call on that flow's table was made or refused. A persona is told apart within its own flow's set, so no other pair can match it.
   const spentFlowCalls = new Map();
   const calls = verdict.calls;
+  const prepare = preparationReads((url) => canonicalEnvironment(url) === verdict.environment);
   // A member whose exemption needs this invocation's own create: conditional at admission and not approved by an exact key up front.
   const needsProof = (m) => m.conditional && !m.approvedUpfront;
   const unproven = (members) => members.filter((m) => needsProof(m) && !created.has(m.table));
@@ -169,8 +124,9 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
   async function expectation(members, read, { bpfTables = [], roleId } = {}) {
     const tables = [...new Set(members.map((m) => m.table))];
     const bpf = new Set(bpfTables.map(lower));
-    const facts = new Map();
-    for (const t of tables) facts.set(t, await readTableFacts(read, t, { bpf: bpf.has(t) }));
+    // Read from the service for this one request, whatever the SDK's preparation was answered with (grant-requests.js preparationReads).
+    const facts = bpf.size ? new Map() : await readTablesFacts(read, tables);
+    if (bpf.size) for (const t of tables) facts.set(t, await readTableFacts(read, t, { bpf: bpf.has(t) }));
     const lost = members.filter((m) => needsProof(m) && (!created.has(m.table) || !facts.get(m.table) || facts.get(m.table).presence !== 'present' || facts.get(m.table).metadataId !== created.get(m.table)));
     if (lost.length) return { lost };
     const unread = tables.find((t) => facts.get(t).presence !== 'present');
@@ -265,19 +221,34 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
   }
 
   // A transport view that lets through reads, and of the writes only what `allow` answers for; its first refusal closes it for good. The
-  // view is an explicit list, not a copy of the transport: `get` is the transport's own, `post` is screened, every other write verb of the
-  // SDK's transport refuses, and nothing else the transport carries is reachable through it.
-  function viewOver(state, allow) {
+  // view is an explicit list, not a copy of the transport: `get` is the transport's own but for the SDK's preparation reads already
+  // answered in this phase or in `known` (preparationReads), `post` is screened, every other write verb of the SDK's transport refuses,
+  // and nothing else the transport carries is reachable through it.
+  function viewOver(state, members, allow, known) {
+    // Whether a table's kept privileges give this call every access it asks for on it. One persona's read of a table can be older than
+    // what the next persona needs of it, and the SDK would then stop on a privilege that is there by now.
+    const fits = (table, privileges) => {
+      if (state.freshOnly) return false;
+      const mine = members.filter((m) => m.table === table);
+      try {
+        for (const m of mine) compileOne(table, m.accesses, entityPrivilegesOf(privileges));
+        if (mine.length) state.usedKept = true;
+        return mine.length > 0;
+      } catch {
+        return false;
+      }
+    };
     return (transport) => {
       const refuse = (why) => {
         close(state, { kind: 'blocked' }, why);
         throw new GrantBoundaryRefusal(why);
       };
       const view = {
-        get: typeof transport.get === 'function' ? (...args) => transport.get(...args) : undefined,
+        get: typeof transport.get === 'function' ? (...args) => prepare(transport, args, { known, fits }) : undefined,
       };
       for (const verb of WRITE_VERBS) {
         view[verb] = async (...args) => {
+          state.proposed = true;
           if (state.closed) refuse(state.reason || 'an earlier request of this call was refused');
           if (verb !== 'post' || typeof transport.post !== 'function') refuse(`a ${verb} request is not one this call may send`);
           // The options are judged and copied here, once: what `allow` checks and sends is this copy (snapshotOptions).
@@ -299,6 +270,24 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
     if (typeof provision.withTransport !== 'function') return null;
     const view = provision.withTransport(wrap);
     return view && view !== provision ? view : null;
+  };
+  // The SDK client of one call, for its one `method`. Kept privileges are judged table by table (`fits`), but two tables can share a
+  // privilege and ask for it at different depths, which the SDK refuses only once it has them both. Privileges kept from an earlier call
+  // may say so when the service no longer does, so a preparation that used any and was refused by the SDK itself (its INVALID_ARGUMENT, not
+  // an answer of the service) is made once more, over a view of its own with every table read again. Never after a write was proposed.
+  const preparedView = (state, wrap, method) => {
+    const sdk = checkedView(wrap);
+    return sdk && {
+      [method]: async (...args) => {
+        try {
+          return await sdk[method](...args);
+        } catch (e) {
+          if (!state.usedKept || state.proposed || state.closed || !e || e.code !== 'INVALID_ARGUMENT') throw e;
+          state.freshOnly = true;
+          return checkedView(wrap)[method](...args);
+        }
+      },
+    };
   };
   const halt = (lines) => new BuildHalt(lines.join('\n'), { phase: 'security', code: ROLE_GRANT_UNAUTHORIZED, recoverable: false, retry: RETRY.NEVER });
   const keyLines = (list) => list.map((g) => `  --authorize ${g.key}`);
@@ -336,7 +325,15 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
     const early = unproven(members);
     if (early.length) { withhold(`this build could not confirm it created ${early.map((g) => `'${g.table}'`).join(', ')} in this run`, early); return { withheld: true }; }
 
-    const wrap = viewOver(state, async (transport, [path, body, options], refuse) => {
+    const known = {
+      // Admission read the root for a persona that names no unit, and the role create below may name no other unit than that one.
+      ...(record.businessUnitId && !persona.businessUnitId ? { [ROOT_BUSINESS_UNIT_READ]: { value: [{ businessunitid: record.businessUnitId }] } } : {}),
+      // The SDK asks who it is to judge a role that already has this name. For a role this call creates that judgment grants nothing: only
+      // the create's own acknowledgment binds a role, so a role found by name is never written to. A role admission is REUSING is changed
+      // on the strength of that judgment, and a token replaced during the run may be another account's, so there the service is asked.
+      ...(binding.kind === 'new' && verdict.caller ? { [CALLER_READ]: { UserId: verdict.caller } } : {}),
+    };
+    const wrap = viewOver(state, members, async (transport, [path, body, options], refuse) => {
       const p = apiPathOf(path);
       if (/^roles$/i.test(p)) {
         let res;
@@ -397,7 +394,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
         }, 'a membership add did not complete');
       }
       return refuse(`a request this call may not send (${p.split('?')[0]})`);
-    });
+    }, known);
 
     const settle = (rr, err) => {
       if (state.closed || state.createUnconfirmed) {
@@ -416,7 +413,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
       return { roleId: state.boundId };
     };
     // The app access the phase reconciles for this role is the admitted record's, not the spec object's.
-    return { sdk: checkedView(wrap), settle, appAccess: record.appAccess };
+    return { sdk: preparedView(state, wrap, 'createPersonaRole'), settle, appAccess: record.appAccess };
   }
 
   /**
@@ -438,7 +435,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
     };
     if (entryProblem) { withhold(undefined, entryProblem); return { withheld: true }; }
     if (early.length) { withhold(early); return { withheld: true }; }
-    const wrap = viewOver(state, async (transport, [path, body, options], refuse) => {
+    const wrap = viewOver(state, members, async (transport, [path, body, options], refuse) => {
       const p = apiPathOf(path);
       const add = new RegExp(`^roles\\((${GUID})\\)/Microsoft\\.Dynamics\\.CRM\\.AddPrivilegesRole$`, 'i').exec(p);
       if (!add || state.sent) refuse(`a request this call may not send (${p.split('?')[0]})`);
@@ -466,7 +463,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
       if (!state.ok) { close(state, { kind: 'blocked' }, 'no privilege request was sent for it'); return withhold(undefined, state.reason); }
       return true;
     };
-    return { sdk: checkedView(wrap), settle };
+    return { sdk: preparedView(state, wrap, 'addEntityPrivilegesToRole'), settle };
   }
 
   // A flow's backing table, read back by the workflow id this invocation's flow phase built or settled (never by the flow's name, never
