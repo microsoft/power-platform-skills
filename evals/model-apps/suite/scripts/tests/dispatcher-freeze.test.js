@@ -30,8 +30,9 @@
 //     one reports whatever another does: every unrestricted sample within the peak ceiling, every one within the wall ceiling, the run
 //     at the old-space limit exiting 0, printing what the unrestricted run printed, and making as many requests.
 //     DISPATCHER_FREEZE_RELEASE (optional) names a released plugins/model-apps folder (`git archive <release> plugins/model-apps`): the
-//     same inputs are then measured on it too, in the same session, alternating with this checkout, and each input must be no worse
-//     than the release: this checkout's median unrestricted peak at most the release's median, with no tolerance.
+//     same inputs are then measured on it too, in the same session, alternating with this checkout. Every run must print what the
+//     release prints and send the requests it sends, and each input must be no worse than the release: this checkout's median
+//     unrestricted peak at most the release's median, with no tolerance.
 //     Each Node version prints one table of all of it (plan gate on Node vX), to be read as it is.
 // DISPATCHER_FREEZE_PARENT (optional) names another checkout's plugins/model-apps folder (an earlier commit's): each route is then also
 // run on it, without the probe, and must print, exit and leave files exactly as this checkout does.
@@ -326,6 +327,28 @@ function defineTests() {
     return values;
   }
 
+  // What a measured run did, all but its memory and time: its exit, what it printed on both streams and the requests it sent (`asked`, sorted:
+  // requests sent at once arrive in no fixed order).
+  const doneBy = (result, asked) => ({ status: result.status, printed: printed(result), stderr: result.stderr, requests: result.requests, asked: [...asked].sort() });
+  // Every run of this checkout and of the release control did the same.
+  function assertSameAsRelease(input, runs, releases) {
+    for (const [which, all] of [['this checkout', runs], ['the release', releases]]) {
+      all.forEach((run, i) => assert.deepEqual(run, releases[0], `${input}: run ${i + 1} of ${which} did not do what the release does`));
+    }
+  }
+  test('the release control fails on any difference but memory and time: another plan, message, request or exit', () => {
+    const line = (plan) => Buffer.from(`${JSON.stringify({ ok: true, planItems: [plan] })}\n`);
+    const run = (over = {}, asked = ['GET /api/data/v9.2/WhoAmI']) => doneBy({ status: 0, run: 'C:\\run-1', stdoutBytes: line('create table'), stderr: 'Plan', requests: asked.length, peakMiB: 20, seconds: 1, ...over }, asked);
+    assertSameAsRelease('small', [run({ peakMiB: 99, seconds: 9 }), run()], [run(), run({ peakMiB: 1 })]);
+    for (const [what, other] of [
+      ['plan', run({ stdoutBytes: line('create another table') })], ['message', run({ stderr: 'Another plan' })], ['exit', run({ status: 1 })],
+      ['request', run({}, ['GET /api/data/v9.2/organizations'])], ['number of requests', run({}, [])],
+    ]) {
+      assert.throws(() => assertSameAsRelease('small', [run(), other], [run()]), /run 2 of this checkout did not do what the release does/, what);
+      assert.throws(() => assertSameAsRelease('small', [run()], [run(), other]), /run 2 of the release did not do what the release does/, what);
+    }
+  });
+
   // The arm's identity, read off what it printed: the dispatcher prints one envelope naming the operation; the direct command prints its
   // own result, which is no envelope.
   function identity(result) {
@@ -370,7 +393,11 @@ function defineTests() {
   for (const gate of PLAN_GATE) {
     test(`quiet: the direct dry plan of ${gate.input} is within ${gate.seconds === null ? '' : `${gate.seconds} s, `}${gate.peakMiB} MiB and completes under ${gate.limitMiB} MiB`, quiet, async (t) => {
       const { measure } = require('./helpers/memory-budget.js');
-      const dry = (options) => measure({ command: 'dry', input: gate.input, ...options });
+      const dry = async (options) => {
+        const asked = [];
+        const result = await measure({ command: 'dry', input: gate.input, observe: (seen) => asked.push(`${seen.method} https://${seen.host}${seen.url} ${seen.body}`), ...options });
+        return { ...result, did: doneBy(result, asked) };
+      };
       // Alternated with the release: release first on even samples, after on odd ones, so a drift of the machine falls on both trees
       // alike.
       const samples = [];
@@ -384,10 +411,10 @@ function defineTests() {
       const outputEqual = isDeepStrictEqual(printed(limited), printed(samples[0]));
       const requestsEqual = limited.requests === samples[0].requests;
       const peaks = { candidate: median(samples.map((s) => s.peakMiB)), release: RELEASE ? median(release.map((s) => s.peakMiB)) : null };
-      // Reported, not asserted: whether the release printed the same plan, so the comparison can be read as like for like.
-      const releaseSame = RELEASE ? isDeepStrictEqual(printed(release[0]), printed(samples[0])) : null;
+      // Reported here and asserted below: whether both did the same work, so the comparison is like for like.
+      const releaseSame = RELEASE ? isDeepStrictEqual(release[0].did, samples[0].did) : null;
       t.diagnostic(`${gate.input} candidate (peak MiB/RSS MiB/wall s): ${sampleText(samples)}; median peak ${peaks.candidate} MiB`);
-      if (RELEASE) t.diagnostic(`${gate.input} release (peak MiB/RSS MiB/wall s): ${sampleText(release)}; median peak ${peaks.release} MiB; prints the same plan: ${releaseSame ? 'yes' : 'no'}`);
+      if (RELEASE) t.diagnostic(`${gate.input} release (peak MiB/RSS MiB/wall s): ${sampleText(release)}; median peak ${peaks.release} MiB; same output and requests: ${releaseSame ? 'yes' : 'no'}`);
       t.diagnostic(`${gate.input} at ${gate.limitMiB} MiB: exit ${limited.status}, ${limited.peakMiB} MiB, ${limited.seconds} s, output ${outputEqual ? 'equal' : 'DIFFERENT'}, requests ${limited.requests} against ${samples[0].requests}`);
       gateRows.push({ gate, samples, release, releaseSame, limited, outputEqual, requestsEqual, peaks });
 
@@ -412,6 +439,9 @@ function defineTests() {
         assert.equal(limited.requests, samples[0].requests, `${gate.input}: requests at the limit`);
       });
       if (RELEASE) {
+        await t.test('prints what the release prints and sends the requests it sends, in every run', () => {
+          assertSameAsRelease(gate.input, samples.map((s) => s.did), release.map((s) => s.did));
+        });
         // The standing rule, as the harness gives it: no tolerance is defined for it, so none is added here.
         await t.test('median unrestricted peak no worse than the release', () => {
           assert.ok(peaks.candidate <= peaks.release, `${gate.input}: median peak ${peaks.candidate} MiB over the release's ${peaks.release} MiB`);
@@ -424,11 +454,11 @@ function defineTests() {
   test('quiet: plan gate table', quiet, (t) => {
     const lines = [
       `plan gate on Node ${process.version}${RELEASE ? '' : ' (no release control: DISPATCHER_FREEZE_RELEASE unset)'}; samples are peak MiB/RSS MiB/wall s`,
-      'input | candidate samples | release samples (same plan printed) | ceiling | at limit: exit / output equal / requests equal',
+      'input | candidate samples | release samples (same output and requests) | ceiling | at limit: exit / output equal / requests equal',
       ...gateRows.map(({ gate, samples, release, releaseSame, limited, outputEqual, requestsEqual, peaks }) => [
         gate.input,
         `${sampleText(samples)} (median peak ${peaks.candidate})`,
-        RELEASE ? `${sampleText(release)} (median peak ${peaks.release}; ${releaseSame ? 'same plan' : 'DIFFERENT plan'})` : '-',
+        RELEASE ? `${sampleText(release)} (median peak ${peaks.release}; ${releaseSame ? 'same' : 'DIFFERENT'})` : '-',
         `${gate.peakMiB} MiB${gate.seconds === null ? '' : `, ${gate.seconds} s`}, limit ${gate.limitMiB} MiB`,
         `${limited.status} / ${outputEqual ? 'yes' : 'no'} / ${requestsEqual ? 'yes' : 'no'}`,
       ].join(' | ')),
