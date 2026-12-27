@@ -25,6 +25,18 @@ test('shapes a GET with bearer token + OData headers and parses JSON body', asyn
   assert.deepStrictEqual(res, { status: 200, headers: { etag: 'W/"1"' }, body: { value: [1, 2] } });
 });
 
+test('only a caller that passes beginSignIn has its sign-in begun when the client is made: once, and nothing is read of a token getter that has a `begin` of its own', async () => {
+  const { request } = fakeTransport({ statusCode: 200, headers: {}, body: '{}' });
+  const begun = [];
+  const getToken = Object.assign(() => 'TOK', { begin: () => { begun.push('getter'); } });
+  createAzHttpClient('https://org.crm.dynamics.com', { getToken, request });
+  assert.deepStrictEqual(begun, []);
+  const http = createAzHttpClient('https://org.crm.dynamics.com', { getToken, request, beginSignIn: () => { begun.push('option'); } });
+  assert.deepStrictEqual(begun, ['option']);
+  await http.get('https://org.crm.dynamics.com/api/data/v9.2/accounts');
+  assert.deepStrictEqual(begun, ['option']);
+});
+
 test('POST stringifies the body and sets Content-Type', async () => {
   const { request, calls } = fakeTransport({ statusCode: 204, headers: {}, body: '' });
   const http = createAzHttpClient('https://org.crm.dynamics.com', { getToken: () => 'TOK', request });
