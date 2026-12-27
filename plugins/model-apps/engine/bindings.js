@@ -33,6 +33,13 @@ const pinLegacy = (legacy, members) => {
   return Object.freeze(pinned);
 };
 
+// The methods this input's run calls on a capability's port. Apart from pinPorts, which must close over no `input`: the functions it makes live as
+// long as the run and share one scope, so one that names the input would keep the whole request - a plan's spec - beside the operation's own copy.
+const callsOf = (op, capability, input) => [
+  ...((op.calls && op.calls[capability]) || []),
+  ...(op.conditionalCalls || []).filter((c) => c.capability === capability && c.applies(input)).flatMap((c) => c.methods),
+];
+
 // A capability the host declared (its inert metadata, checked by gate()) must also be bound: a port by that name that is an object
 // or a function, with every method the operation calls on it (op.calls, and the op.conditionalCalls this input adds) a function. This is the first read of a capability's port,
 // made only once the request is admitted and before anything is dispatched, so a declaration the host's bindings do not back is
@@ -84,8 +91,7 @@ function pinPorts(ports, op, input, checkMembers = false, touch = () => {}) {
     if (bound === null || (typeof bound !== 'object' && typeof bound !== 'function')) {
       return refused(capabilityUnavailable(op, capability, 'which this host declared but did not bind'));
     }
-    const added = (op.conditionalCalls || []).filter((c) => c.capability === capability && c.applies(input)).flatMap((c) => c.methods);
-    const methods = [...((op.calls && op.calls[capability]) || []), ...added];
+    const methods = callsOf(op, capability, input);
     if (methods.length === 0) {
       pinned[capability] = bound;
       continue;
