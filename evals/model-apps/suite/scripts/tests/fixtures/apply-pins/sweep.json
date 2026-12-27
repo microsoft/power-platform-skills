@@ -854,7 +854,7 @@
   "stderr": [
    "  [3/6] ✗ view \"Open Projects\" — HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid: the token has expired"
   ],
-  "digest": "2f1ee45949a1e6bc7bbc7e147926c9acdc26044d2836741d8aaa3c6952c60458"
+  "digest": "efcbfac14f4b04f9b602116c71d3341e42b5fbdb462e892af01b7ca66b94560f"
  },
  "view~401~rerun": {
   "end": {
@@ -886,7 +886,7 @@
    "  [3/6] ✗ view \"Open Projects\" — push view Open Projects failed: Cannot create view 'dec0de00-0000-4000-8000-000000000002': a record already exists at that id, so an earlier push of this artifact committed before its local version metadata ",
    "views failed: push view Open Projects failed: Cannot create view 'dec0de00-0000-4000-8000-000000000002': a record already exists at that id, so an earlier push of this artifact committed before its local version metadata was saved. No dupli"
   ],
-  "digest": "5bb8170dd2c2d484dfb1aad01964239e8a1ae1bb2ae7692e95242b4b72eb4fa2"
+  "digest": "d07640eb8faba95897957be9110237442c674169260a1e56584a6f4d7f4191f7"
  },
  "view~412~rerun": {
   "end": {
@@ -1044,7 +1044,7 @@
   "stderr": [
    "  [3/6] ✗ view \"Open Projects\" — The create of view 'Open Projects' returned no usable answer; a read of that ID did not prove it was the view sent. It may exist at dec0de00-0000-4000-8000-000000000002; no second create was sent. Keep this "
   ],
-  "digest": "5c6d08e12f50821ea2944dde2af4af89e33627bba376435e5bd4d8746d11b68c"
+  "digest": "34a5a7024c136adb0b8aa8eba5c1c318331d59ed2b67924d14ba203b3fd02f6d"
  },
  "view~reset~rerun": {
   "end": {

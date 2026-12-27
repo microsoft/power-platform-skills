@@ -1,0 +1,173 @@
+{
+  "about": [
+    "What sending a raw POST once changed in scenario raw-post-500 between the 2.28.0 release and today, as the command-line differential observes it (scripts/tests/helpers/cli-differential.js): `compare <release recording> <today's recording> --approved fixtures/raw-post-500-changes.json`.",
+    "At the release the scenario's POST, answered with a 500, was sent again and the command exited 0; since a raw POST whose outcome is uncertain is sent once, it is sent once, the command exits 1, and stderr says the outcome is unknown. These eight entries are that change, each an exact difference of the release against today.",
+    "This is history, not an approval, so it is not in approved-changes.json: a comparison of a change with its parent applies the entries that change adds to that list, and would count these stale. The ids are numbered apart from that list's, and cli-differential.test.js requires that none is shared.",
+    "The release against today differs in three more places, which are not this change and are not listed here: the first POST's headers (a Content-Length instead of chunked transfer) and the access-token call made through the plugin's process runner instead of the command shell. Both came with the build engine (pull request 911): that change against its parent shows the same header change, on both of the POSTs it still sent, and the same access-token call.",
+    "Entries are pinned (`pins`: id -> sha256 of the entry, as approved-changes.pins.json pins its list) and never edited."
+  ],
+  "entries": [
+    {
+      "id": "CLI-9001",
+      "unit": "raw-post-sent-once",
+      "match": {
+        "scenarios": [
+          "raw-post-500"
+        ],
+        "part": "exit",
+        "change": "changed",
+        "subject": "exit"
+      },
+      "before": 0,
+      "after": 1,
+      "count": 1,
+      "why": "The run now stops after the first POST with an unknown outcome, so it exits 1; at the release the resend was answered and the command exited 0.",
+      "affected": "makers and agents who send a raw POST: one that fails with a 500 the service does not prove was a deadlock is not sent a second time; the command exits 1 and says the outcome is unknown.",
+      "changelog": "Except when adding a solution component, a raw POST with an uncertain outcome stops and names a read to check, or says none can.",
+      "test": "scripts/tests/dataverse-request-post-once.test.js (a POST answered with a server error is handed over once, and each kind of target names its own settling read, or none)"
+    },
+    {
+      "id": "CLI-9002",
+      "unit": "raw-post-sent-once",
+      "match": {
+        "scenarios": [
+          "raw-post-500"
+        ],
+        "part": "requests",
+        "change": "removed",
+        "subject": "POST /api/data/v9.2/contoso_projects"
+      },
+      "before": "d5d9a9e82c1863f5",
+      "after": null,
+      "count": 1,
+      "why": "The second of the release's two POSTs is not sent: a POST answered with a 500 that is not a proved deadlock may have been applied, and sending it again could create a second row. Its value is the request as the release recorded it.",
+      "affected": "makers and agents who send a raw POST: one that fails with a 500 the service does not prove was a deadlock is not sent a second time; the command exits 1 and says the outcome is unknown.",
+      "changelog": "Except when adding a solution component, a raw POST with an uncertain outcome stops and names a read to check, or says none can.",
+      "test": "scripts/tests/dataverse-request-post-once.test.js (a POST answered with a server error is handed over once, and each kind of target names its own settling read, or none)"
+    },
+    {
+      "id": "CLI-9003",
+      "unit": "raw-post-sent-once",
+      "match": {
+        "scenarios": [
+          "raw-post-500"
+        ],
+        "part": "retries",
+        "change": "removed",
+        "subject": "after fault 1 (500) on POST /api/data/v9.2/contoso_projects: sent again with the same token after timeout 2000 (0 other requests open)"
+      },
+      "before": "after fault 1 (500) on POST /api/data/v9.2/contoso_projects: sent again with the same token after timeout 2000 (0 other requests open)",
+      "after": null,
+      "count": 1,
+      "why": "The release resent the POST after the 500 with the same token; that resend is gone.",
+      "affected": "makers and agents who send a raw POST: one that fails with a 500 the service does not prove was a deadlock is not sent a second time; the command exits 1 and says the outcome is unknown.",
+      "changelog": "Except when adding a solution component, a raw POST with an uncertain outcome stops and names a read to check, or says none can.",
+      "test": "scripts/tests/dataverse-request-post-once.test.js (a POST answered with a server error is handed over once, and each kind of target names its own settling read, or none)"
+    },
+    {
+      "id": "CLI-9004",
+      "unit": "raw-post-sent-once",
+      "match": {
+        "scenarios": [
+          "raw-post-500"
+        ],
+        "part": "retries",
+        "change": "added",
+        "subject": "after fault 1 (500) on POST /api/data/v9.2/contoso_projects: not sent again"
+      },
+      "before": null,
+      "after": "after fault 1 (500) on POST /api/data/v9.2/contoso_projects: not sent again",
+      "count": 1,
+      "why": "The 500 is now recorded as not followed by a resend.",
+      "affected": "makers and agents who send a raw POST: one that fails with a 500 the service does not prove was a deadlock is not sent a second time; the command exits 1 and says the outcome is unknown.",
+      "changelog": "Except when adding a solution component, a raw POST with an uncertain outcome stops and names a read to check, or says none can.",
+      "test": "scripts/tests/dataverse-request-post-once.test.js (a POST answered with a server error is handed over once, and each kind of target names its own settling read, or none)"
+    },
+    {
+      "id": "CLI-9005",
+      "unit": "raw-post-sent-once",
+      "match": {
+        "scenarios": [
+          "raw-post-500"
+        ],
+        "part": "stdout",
+        "change": "removed",
+        "subject": "{\"status\":501,\"data\":{\"error\":{\"code\":\"0x80040265\",\"message\":\"fake-lifecycle-org does not model POST /contoso_projects: POST /contoso_projects: no table has the entity set contoso_projects\"}}}"
+      },
+      "before": "{\"status\":501,\"data\":{\"error\":{\"code\":\"0x80040265\",\"message\":\"fake-lifecycle-org does not model POST /contoso_projects: POST /contoso_projects: no table has the entity set contoso_projects\"}}}",
+      "after": null,
+      "count": 1,
+      "why": "The release printed the resend's answer (the fake service's 501 for a table it does not model) and its line end; with no resend there is no answer to print.",
+      "affected": "makers and agents who send a raw POST: one that fails with a 500 the service does not prove was a deadlock is not sent a second time; the command exits 1 and says the outcome is unknown.",
+      "changelog": "Except when adding a solution component, a raw POST with an uncertain outcome stops and names a read to check, or says none can.",
+      "test": "scripts/tests/dataverse-request-post-once.test.js (a POST answered with a server error is handed over once, and each kind of target names its own settling read, or none)"
+    },
+    {
+      "id": "CLI-9006",
+      "unit": "raw-post-sent-once",
+      "match": {
+        "scenarios": [
+          "raw-post-500"
+        ],
+        "part": "stdout",
+        "change": "removed",
+        "subject": ""
+      },
+      "before": "",
+      "after": null,
+      "count": 1,
+      "why": "The release printed the resend's answer (the fake service's 501 for a table it does not model) and its line end; with no resend there is no answer to print.",
+      "affected": "makers and agents who send a raw POST: one that fails with a 500 the service does not prove was a deadlock is not sent a second time; the command exits 1 and says the outcome is unknown.",
+      "changelog": "Except when adding a solution component, a raw POST with an uncertain outcome stops and names a read to check, or says none can.",
+      "test": "scripts/tests/dataverse-request-post-once.test.js (a POST answered with a server error is handed over once, and each kind of target names its own settling read, or none)"
+    },
+    {
+      "id": "CLI-9007",
+      "unit": "raw-post-sent-once",
+      "match": {
+        "scenarios": [
+          "raw-post-500"
+        ],
+        "part": "stderr",
+        "change": "added",
+        "subject": "POST outcome unknown (HTTP 500); this attempt was not retried. No single settling read can be determined; verify the action's effect before resending."
+      },
+      "before": null,
+      "after": "POST outcome unknown (HTTP 500); this attempt was not retried. No single settling read can be determined; verify the action's effect before resending.",
+      "count": 1,
+      "why": "The run now says the POST's outcome is unknown, that it was not retried, and that no single read settles it (stderr, with its line end).",
+      "affected": "makers and agents who send a raw POST: one that fails with a 500 the service does not prove was a deadlock is not sent a second time; the command exits 1 and says the outcome is unknown.",
+      "changelog": "Except when adding a solution component, a raw POST with an uncertain outcome stops and names a read to check, or says none can.",
+      "test": "scripts/tests/dataverse-request-post-once.test.js (a POST answered with a server error is handed over once, and each kind of target names its own settling read, or none)"
+    },
+    {
+      "id": "CLI-9008",
+      "unit": "raw-post-sent-once",
+      "match": {
+        "scenarios": [
+          "raw-post-500"
+        ],
+        "part": "stderr",
+        "change": "added",
+        "subject": ""
+      },
+      "before": null,
+      "after": "",
+      "count": 1,
+      "why": "The run now says the POST's outcome is unknown, that it was not retried, and that no single read settles it (stderr, with its line end).",
+      "affected": "makers and agents who send a raw POST: one that fails with a 500 the service does not prove was a deadlock is not sent a second time; the command exits 1 and says the outcome is unknown.",
+      "changelog": "Except when adding a solution component, a raw POST with an uncertain outcome stops and names a read to check, or says none can.",
+      "test": "scripts/tests/dataverse-request-post-once.test.js (a POST answered with a server error is handed over once, and each kind of target names its own settling read, or none)"
+    }
+  ],
+  "pins": {
+    "CLI-9001": "0d16fc1789ef487fe8e48395a3f3775099fcc7119177fcf309ae7e6ce51395e7",
+    "CLI-9002": "90194c5ab4d287d677d2156e04d46e658ad1230ea2fa59acf5542d6117624034",
+    "CLI-9003": "3731fad35bb354b0b402f219e435bad39b5a5b88b18ad663d8bba321ee7df7de",
+    "CLI-9004": "fd7b739f472f652a0901eb9a1346859fb4d71b641becdf8a1286fbe6620b60e1",
+    "CLI-9005": "9ba8af91af3572712aca769a98026fab864eb8fb3a663d591eb03448e40af796",
+    "CLI-9006": "cada43fd89dfd93b980e8fd8b1a278837bad491f160478ae1d846784c61bf8a3",
+    "CLI-9007": "c78b562f078596b4044a7a9334665adf8ef8510a044b313827aafa24cd9d271d",
+    "CLI-9008": "3010b0ce482e097c9229ab092b1ef6f4e3bed993634b38863d790dcffb19a1a6"
+  }
+}
