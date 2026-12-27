@@ -80,7 +80,7 @@ const { lostUnknownWrite, markLostWriteStopped, ownSettled, runStopped } = requi
 const { readBackLostTable, lostTableStopNote, uncertainCreate, sendChangeSet, settledStop, invocationClaims, adoptedTable, settleTable, settleColumn, settleRelationship, confirmCommitted, batchFailure, readColumnInventory, discoveryRows } = require('./lost-table-read-back.js'); const { diagnosticText } = require('../../contract/token-shapes.js');
 const { foldedKeyAnswers, keyFoldOf, sampleSeedingView } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
 const { lazyFunctions, lazyExport, PREPARE } = require('../../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
-const { unkeyedSampleTables, decideUnkeyedSampleRows, unkeyedRowsWarning, leftOutNote } = lazyFunctions(() => require('./unkeyed-sample-rows.js')); // which tables' rows without a key are added
+const { unkeyedSampleTables, sampleRowsDecider, unkeyedRowsWarning, leftOutNote } = lazyFunctions(() => require('./unkeyed-sample-rows.js')); // which tables' rows without a key are added
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
 // (requiredValueProblem, host/app-spec.js) - it refuses the rest instead of having them read as None here.
 const REQUIRED = (c) => (c.required === true ? 'ApplicationRequired' : c.required === 'recommended' ? 'Recommended' : 'None');
@@ -3352,7 +3352,8 @@ async function provisionSampleData(options) {
   // The data model gives a table its MetadataId only from the acknowledged answer of its own create.
   const madeHere = (logical) => (createdTables instanceof Set && createdTables.has(logical))
     || Object.values(entities).some((t) => t && t.metadataId && t.logicalName === logical);
-  const unkeyed = unkeyedSampleTables(spec).length ? await decideUnkeyedSampleRows({ spec, provision, seeded, made: madeHere, prior }) : new Map();
+  // Each table is decided when its turn comes, right before its own insert.
+  const deciding = unkeyedSampleTables(spec).length ? sampleRowsDecider({ spec, provision, seeded, made: madeHere, prior }) : null;
   // Each step seeds through ONE view of the SDK (sampleSeedingView, sample-key-answers.js), made before any step starts: it counts the
   // writes the step sends (one that sent none created nothing - the SDK returns a reused row's id as it returns a created one's), and
   // it reads the lookup, so each sample row is matched to the one row it is (foldedKeyAnswers). An SDK that cannot make it is refused
@@ -3366,7 +3367,7 @@ async function provisionSampleData(options) {
   for (const e of topoOrderEntities(spec)) {
     const records = sampleRecordsFor(spec, e);
     if (!records.length || reuseSeededThisRun(seeded, { table: e.schemaName, label: `${records.length} record(s) -> ${e.schemaName}`, runner, createdIds, records: result.records })) continue; // a keyless insert an earlier attempt of this build proved is not sent again
-    const keyless = unkeyed.get(e.schemaName.toLowerCase());
+    const keyless = deciding ? await deciding.decide(e) : undefined;
     if (keyless) writeStderr(unkeyedRowsWarning(e, records.length, keyless));
     if (keyless && keyless.state === 'there') createdIds[e.schemaName.toLowerCase()] = result.records[e.schemaName] = keyless.ids; // what binds to these rows finds them
     if (keyless && (keyless.state === 'left' || keyless.state === 'there')) { runner.skip('sample-data', `${records.length} record(s) -> ${e.schemaName} (${leftOutNote(keyless)})`); continue; }
