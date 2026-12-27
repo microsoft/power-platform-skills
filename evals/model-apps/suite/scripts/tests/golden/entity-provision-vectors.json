@@ -1832,7 +1832,7 @@
    "answer": {
     "threw": {
      "<error>": "BuildHalt",
-     "message": "the sample rows of contoso_ticket bind to sample rows of contoso_customer, and those are not added: contoso_customer already has 3 rows and its sample rows have no key, so nothing says which row is the parent. No sample row was written. For contoso_customer: Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it. Or run the command without --sample-data.",
+     "message": "sample rows of contoso_ticket have to be added, and they bind to sample rows of contoso_customer that are not added: contoso_customer already has 3 rows and its sample rows have no key, so nothing says which row is the parent. No sample row was written. For contoso_customer: Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it. Or run the command without --sample-data.",
      "cause": "<undefined>",
      "code": "SAMPLE_DATA_PARENT_NOT_ADDED",
      "name": "BuildHalt",
@@ -1850,6 +1850,64 @@
     [
      "raw.get",
      "/contoso_customers?$select=contoso_customerid&$count=true"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
+    ],
+    [
+     "raw.get",
+     "/contoso_tickets?$select=contoso_ticketid,contoso_name&$filter=contoso_name%20eq%20'T1'"
+    ]
+   ]
+  },
+  "keylessParentLeftOutChildrenThere": {
+   "events": [
+    {
+     "label": "2 record(s) -> contoso_customer (not added: the table already has 3 rows and these rows have no key)",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "skip",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_ticket (already there, left as they are)",
+     "n": 2,
+     "phase": "sample-data",
+     "status": "skip",
+     "total": 9
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": [
+    "WARNING: the 2 sample row(s) for contoso_customer were not added: the table already has 3 rows, and sample rows without a key cannot be matched to them. Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n",
+    "WARNING: the 1 sample row(s) for contoso_ticket are already there (found by contoso_name) and were left as they are: they bind to sample rows without a key, which this build cannot match.\n"
+   ],
+   "answer": {
+    "entitySetFor": "<function>",
+    "records": {
+     "contoso_ticket": [
+      "00000000-0000-4000-8000-000000000100"
+     ]
+    }
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
+    ],
+    [
+     "raw.get",
+     "/contoso_customers?$select=contoso_customerid&$count=true"
+    ],
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_ticket')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
+    ],
+    [
+     "raw.get",
+     "/contoso_tickets?$select=contoso_ticketid,contoso_name&$filter=contoso_name%20eq%20'T1'"
     ]
    ]
   },
