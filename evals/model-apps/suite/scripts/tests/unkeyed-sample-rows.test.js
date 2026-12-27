@@ -1,8 +1,8 @@
 'use strict'; // @test area=build layer=entry kind=behaviour
 // Sample rows with no key a later build could find them by (engine/features/tables/unkeyed-sample-rows.js). They are added only where no
 // row can be there to match: a table the run made, or one that one read answers is empty. A table that has rows is left as it is with a
-// warning, and the rest of the run goes on as a healthy run. A table that cannot be read, and rows to add that bind to a parent row that is left
-// out, stop the run before it writes anything. A build that adds no sample data, or whose rows all have a key, asks nothing.
+// warning, and the rest of the run goes on as a healthy run. A table that cannot be read stops the run before it adds a row, and rows to add
+// that bind to a parent row that is left out stop it before it writes anything. A build that adds no sample data, or whose rows all have a key, asks nothing.
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -72,14 +72,13 @@ test('a build adds rows with no key to the table it makes, and a later build lea
   const first = await env.build(s);
   assert.equal(first.result && first.result.ok, true, JSON.stringify(first.thrown || first.result).slice(0, 800));
   assert.deepEqual([inserts(first.sent).length, first.said, env.rows('contoso_logs').length], [1, [added('contoso_log', 2)], 2]);
-  assert.deepEqual(looks(first.sent), [LOOK_AT('contoso_log')], 'one read, which answers that the table is not there yet');
+  assert.deepEqual(looks(first.sent), [], 'the run made the table, so nothing is asked');
   // The unchanged rebuild: no row is added, the reason and the way to a key are said, and the build ends as a healthy one.
   const second = await env.build(s);
   assert.equal(second.result && second.result.ok, true, JSON.stringify(second.thrown || second.result).slice(0, 800));
   assert.deepEqual([inserts(second.sent), second.said, env.rows('contoso_logs').length], [[], [left('contoso_log', 2, '2 rows')], 2]);
   assert.deepEqual(looks(second.sent), [LOOK_AT('contoso_log'), COUNT_OF('contoso_log')]);
   assert.ok(second.log.some((l) => l.includes('2 record(s) -> contoso_log (not added: the table already has 2 rows and these rows have no key)')), second.log.join('\n'));
-  assert.ok(second.sent.indexOf(LOOK_AT('contoso_log')) < second.sent.findIndex((l) => !l.startsWith('GET ')), 'asked before the first write');
 });
 
 test('a table that is there and empty takes the rows, after one read of its rows', { timeout: 240000 }, async () => {
@@ -91,6 +90,29 @@ test('a table that is there and empty takes the rows, after one read of its rows
   assert.equal(r.result && r.result.ok, true, JSON.stringify(r.thrown || r.result).slice(0, 800));
   assert.deepEqual([inserts(r.sent).length, r.said, env.rows('contoso_logs').length], [1, [added('contoso_log', 2)], 2]);
   assert.deepEqual(looks(r.sent), [LOOK_AT('contoso_log'), COUNT_OF('contoso_log')]);
+  const asked = r.sent.indexOf(COUNT_OF('contoso_log'));
+  assert.deepEqual(r.sent.slice(asked + 1, r.sent.indexOf(inserts(r.sent)[0])).filter((l) => !l.startsWith('GET ')), [], 'asked right before the insert, nothing written in between');
+});
+
+test('rows another run adds while this one builds are seen: the table is asked again right before the first insert, also when other rows bind to it', { timeout: 240000 }, async () => {
+  for (const [what, rows] of [['no row binds to the table', { contoso_log: NO_KEY }], ['rows of another table bind to it', { contoso_log: NO_KEY, contoso_entry: [{ contoso_name: 'E', ...ofLog('first') }] }]]) {
+    const env = environment();
+    await env.build(spec(rows), { sampleData: false });
+    let other = null;
+    // This run first adds a column, and the other run's row arrives with that write: after everything read before the first write.
+    const grown = spec(rows);
+    grown.entities[0].columns.push({ schemaName: 'contoso_more', displayName: 'More', type: 'Text', maxLength: 50 });
+    const r = await env.build(grown, {}, (req) => {
+      if (req.method === 'GET' || other) return null;
+      other = env.org.request({ method: 'POST', url: `${env.org.origin}/api/data/v9.2/contoso_logs`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ contoso_note: 'first' }) });
+      return null;
+    });
+    assert.ok(other, what);
+    assert.equal((await other).statusCode, 204, what);
+    assert.deepEqual([inserts(r.sent), env.rows('contoso_logs').length], [[], 1], what);
+    if (rows.contoso_entry) assert.equal(r.thrown && r.thrown.code, 'SAMPLE_DATA_PARENT_NOT_ADDED', what);
+    else assert.deepEqual([r.result && r.result.ok, r.said], [true, [left('contoso_log', 2, '1 row')]], what);
+  }
 });
 
 test('a build without sample data is not stopped by rows with no key: it warns, and asks nothing about them', { timeout: 240000 }, async () => {
@@ -188,7 +210,7 @@ test('many keyed rows are looked up in parts a request line can hold, every page
   await assert.rejects(decideUnkeyedSampleRows({ spec: s, provision: world(names.slice(0, -1)).provision, stage: 'run' }), { code: 'SAMPLE_DATA_PARENT_NOT_ADDED' });
 });
 
-test('a table that cannot be read stops the build before any write, whether its rows or the table itself are what cannot be read', { timeout: 240000 }, async () => {
+test('a table that cannot be read stops the build before a row is added, whether its rows or the table itself are what cannot be read', { timeout: 240000 }, async () => {
   const env = environment();
   const s = spec({ contoso_log: NO_KEY });
   await env.build(s, { sampleData: false });
@@ -196,8 +218,12 @@ test('a table that cannot be read stops the build before any write, whether its 
   const signIn = { statusCode: 200, headers: { 'content-type': 'text/html' }, body: '<html>Sign in</html>' };
   for (const [what, match, answer] of [['its rows refused', '$count=true', refused], ['its rows a sign-in page', '$count=true', signIn], ['the table refused', 'PrimaryIdAttribute', refused]]) {
     const r = await env.build(s, {}, (req) => (decodeURIComponent(req.url).includes(match) && /contoso_log/.test(req.url) ? answer : null));
-    assert.deepEqual([r.thrown && r.thrown.code, r.writes], ['SAMPLE_DATA_STATE_UNREAD', []], `${what}: ${JSON.stringify(r.result || r.thrown.message)}`);
-    assert.match(r.thrown.message, /^could not read whether contoso_log already has rows \(.+\)\. Its sample rows have no key, so adding them could add them a second time\. Nothing was written\. /, what);
+    assert.deepEqual([r.thrown && r.thrown.code, inserts(r.sent)], ['SAMPLE_DATA_STATE_UNREAD', []], `${what}: ${JSON.stringify(r.result || r.thrown.message)}`);
+    assert.match(r.thrown.message, /^could not read whether contoso_log already has rows \(.+\)\. Its sample rows have no key, so adding them could add them a second time\. No sample row was written\. /, what);
+    // Rows of another table bind to it: that is asked before the first write, and stops the build there.
+    const bound = await env.build(child(BOUND), {}, (req) => (decodeURIComponent(req.url).includes(match) && /contoso_log\b|contoso_logs/.test(decodeURIComponent(req.url)) ? answer : null));
+    assert.deepEqual([bound.thrown && bound.thrown.code, bound.writes], ['SAMPLE_DATA_STATE_UNREAD', []], what);
+    assert.match(bound.thrown.message, / Nothing was written\. /, what);
   }
 });
 
@@ -212,45 +238,66 @@ const decide = async (provision, options = {}) => {
   try { return (await decideUnkeyedSampleRows({ spec: spec({ contoso_log: NO_KEY }), provision, ...options })).get('contoso_log'); } catch (err) { return err.code; }
 };
 
-test('the count is asked with one row a page, and only an answer that says the table is empty is taken as empty', async () => {
+test('the count is asked with one row a page, and only a count of zero over a whole empty page is taken as empty', async () => {
   const next = { '@odata.nextLink': `${ENV}/next` };
+  const unproven = { state: 'left', count: 0, capped: false, unproven: true };
   const cases = [
     ['empty', page(0, { '@odata.count': 0 }), { state: 'add' }],
     ['three rows', page(1, { '@odata.count': 3, ...next }), { state: 'left', count: 3, capped: false }],
     ['the most the service counts', page(1, { '@odata.count': 5000, ...next }), { state: 'left', count: 5000, capped: true }],
     ['a row, and a count of none', page(1, { '@odata.count': 0 }), { state: 'left', count: 1, capped: false }],
     ['a row, more to come and no count', page(1, next), { state: 'left', count: 1, capped: true }],
-    ['no row on a page that is not the last', page(0, { '@odata.count': 0, ...next }), 'SAMPLE_DATA_STATE_UNREAD'],
+    ['no row on a page that is not the last', page(0, { '@odata.count': 0, ...next }), unproven],
+    ['no row, no link, but more rows said', page(0, { '@odata.count': 0, '@Microsoft.Dynamics.CRM.morerecords': true }), unproven],
+    ['no row and no count', page(0), unproven],
+    ['no row and a count below zero', page(0, { '@odata.count': -1 }), unproven],
+    ['no row and a count that is no number', page(0, { '@odata.count': '0' }), unproven],
+    ['no row and a count of some', page(0, { '@odata.count': 2 }), { state: 'left', count: 2, capped: false }],
+    ['a row and a count below zero', page(1, { '@odata.count': -1 }), { state: 'left', count: 1, capped: false }],
     ['no list', { status: 200, body: {} }, 'SAMPLE_DATA_STATE_UNREAD'],
     ['a refusal', { status: 403, body: { error: {} } }, 'SAMPLE_DATA_STATE_UNREAD'],
   ];
   for (const [what, answer, expected] of cases) {
     const { sent, provision } = reader(answer);
-    assert.deepEqual(await decide(provision, { stage: 'run' }), expected, what);
+    assert.deepEqual(await decide(provision), expected, what);
     assert.deepEqual(sent[1], ['/contoso_logs?$select=contoso_logid&$count=true', { headers: { Prefer: 'odata.maxpagesize=1' } }], what);
   }
 });
 
-test('a table is asked about once: not when this run made it, inserted its rows already, or read it before its first write', async () => {
+test('an answer that does not show the table is empty adds no row: the build says so in a warning and finishes', { timeout: 240000 }, async () => {
+  const env = environment();
+  await env.build(spec({ contoso_log: NO_KEY }), { sampleData: false });
+  const noCount = { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value: [] }) };
+  const r = await env.build(spec({ contoso_log: NO_KEY }), {}, (req) => (decodeURIComponent(req.url).includes('$count=true') ? noCount : null));
+  assert.equal(r.result && r.result.ok, true, JSON.stringify(r.thrown || r.result).slice(0, 800));
+  assert.deepEqual([inserts(r.sent), r.said], [[], [`WARNING: the 2 sample row(s) for contoso_log were not added: the table may already have rows (its answer does not show that it is empty), and sample rows without a key cannot be matched to them. ${ADVICE}\n`]]);
+});
+
+test('a table is asked right before the first insert: not when this run made it, inserted its rows already, or read rows in it before its first write', async () => {
   const quiet = () => reader(page(1, { '@odata.count': 1 }));
   for (const [what, options, expected] of [
     ['made by this run', { made: () => true }, { state: 'add' }],
-    ['read as empty before the first write', { prior: new Map([['contoso_log', { state: 'add' }]]) }, { state: 'add' }],
     ['read as having rows before the first write', { prior: new Map([['contoso_log', { state: 'left', count: 4, capped: false }]]) }, { state: 'left', count: 4, capped: false }],
     ['its rows inserted by an earlier attempt', { seeded: { environment: ENV, done: new Map([[JSON.stringify([ENV, 'contoso_log']), () => []]]) } }, undefined],
   ]) {
     const { sent, provision } = quiet();
     assert.deepEqual([await decide(provision, options), sent], [expected, []], what);
   }
-  // Missing before the first write, and not made by this run: someone else made it since, so it is asked again before the first row.
-  const { sent, provision } = quiet();
-  assert.deepEqual([await decide(provision, { prior: new Map([['contoso_log', { state: 'new' }]]) }), sent.length], [{ state: 'left', count: 1, capped: false }, 2]);
+  // Missing or empty before the first write, and not made by this run: someone else may have made or filled it since, so it is asked again.
+  for (const state of ['new', 'add']) {
+    const { sent, provision } = quiet();
+    assert.deepEqual([await decide(provision, { prior: new Map([['contoso_log', { state }]]) }), sent.length], [{ state: 'left', count: 1, capped: false }, 2], state);
+  }
+  // Before the first write a table is asked only when other sample rows bind to it.
+  const alone = quiet();
+  assert.deepEqual([await decide(alone.provision, { stage: 'run' }), alone.sent], [undefined, []]);
   const gone = reader(page(0), { definition: { status: 404, body: {} } });
-  assert.deepEqual([await decide(gone.provision, { stage: 'run' }), await decide(gone.provision)], [{ state: 'new' }, 'SAMPLE_DATA_STATE_UNREAD']);
+  const bound = await decideUnkeyedSampleRows({ spec: child(BOUND), provision: gone.provision, stage: 'run' });
+  assert.deepEqual([bound.get('contoso_log'), await decide(gone.provision)], [{ state: 'new' }, 'SAMPLE_DATA_STATE_UNREAD']);
 });
 
 // ---- provision-entities ---------------------------------------------------------------------------------------------------------------
-test('provision-entities adds rows with no key to a table it makes, leaves them out on the next run, and stops before any write when it cannot tell', { timeout: 240000 }, async () => {
+test('provision-entities adds rows with no key to a table it makes, leaves them out on the next run, and adds none when it cannot tell', { timeout: 240000 }, async () => {
   const org = createLifecycleOrg();
   const { solution, entities, relationships, sampleData } = spec({ contoso_log: NO_KEY });
   const input = { solution, entities, relationships, sampleData };
@@ -272,11 +319,11 @@ test('provision-entities adds rows with no key to a table it makes, leaves them 
     process.stderr.write = (text) => { said.push(String(text)); return true; };
     try { return { result: await provisionEntities(input, { apply: true, sampleData: true }, deps), sent, said }; } catch (thrown) { return { thrown, sent, said }; } finally { process.stderr.write = write; }
   };
-  const cut = await run((req) => (/PrimaryIdAttribute/.test(req.url) ? { statusCode: 403, headers: {}, body: '{"error":{"code":"0x80040220","message":"no"}}' } : null));
-  assert.deepEqual([cut.thrown && cut.thrown.code, cut.sent.filter((l) => !l.startsWith('GET '))], ['SAMPLE_DATA_STATE_UNREAD', []]);
   const first = await run();
   assert.equal(first.result && first.result.ok, true, String(first.thrown));
   assert.deepEqual([first.result.records.contoso_log.length, first.said], [2, [added('contoso_log', 2)]]);
+  const cut = await run((req) => (decodeURIComponent(req.url).includes('$count=true') ? { statusCode: 403, headers: {}, body: '{"error":{"code":"0x80040220","message":"no"}}' } : null));
+  assert.deepEqual([cut.thrown && cut.thrown.code, inserts(cut.sent)], ['SAMPLE_DATA_STATE_UNREAD', []]);
   const second = await run();
   assert.equal(second.result && second.result.ok, true, String(second.thrown));
   assert.deepEqual([second.result.records, second.said, inserts(second.sent)], [{}, [left('contoso_log', 2, '2 rows')], []]);
