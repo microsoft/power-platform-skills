@@ -26,10 +26,12 @@
 //     the caller is told (`stuck`) and stops: the file left there would stop the next run with a record it cannot read.
 //   * A removal removes the file THIS run made and no other: a file put in its place, changed or linked is kept, and so is one whose identity
 //     could not be read. Nothing is ever removed by its name alone, and the file id alone is no proof either: Linux gives a new file the id of
-//     one just removed, so a file put in the record's place can have it, and some network drives answer 0 for every file. So a finished record
-//     is compared (removeOwned) on its device and id, its size, the times it was made and last written, and every byte - the id of the page
-//     in it is drawn once per run. The time of its last change (ctime) is not compared: on Windows a scanner or an indexer moves it on a file
-//     nobody wrote. A file this run has not finished is compared with the descriptor it still holds (removeHeld), and while that is open the
+//     one just removed, so a file put in the record's place can have it. So a finished record is compared (removeOwned) on its device, its id
+//     and every byte - the id of the page in it is drawn once per run, so a file with that id and those bytes is the record or a copy of it.
+//     Its size and times prove nothing against it: a network drive may answer them from a cache, or set the time of the last write as the file
+//     is closed, and Linux without statx answers the time of the last change as the time it was made. Only where the id says nothing - some
+//     network drives answer 0 for every file - do they have to be the same too: a record there may be kept that could have been removed, never
+//     the reverse. A file this run has not finished is compared with the descriptor it still holds (removeHeld), and while that is open the
 //     system gives its id to no other file.
 // Records are never expired: a record is removed when its create is confirmed finished, or proved to have written nothing, and kept otherwise.
 const fs = require('node:fs');
@@ -70,7 +72,7 @@ function readRecord(file) {
 const codeOf = (e) => (e && (e.code === 'PRIVATE_FOLDER' ? e.reason : e.code)) || (e && e.message) || String(e);
 
 // What tells one file from another in a bigint stat, or null when it cannot be read: a stat that throws, is missing, or is not bigint. File id
-// 0 is read as any other: a file system without file ids answers it for every file, and the rest then tells them apart.
+// 0 is read as any other: a file system without file ids answers it for every file, and the size and times then tell them apart (notTheFile).
 const MARKS = ['dev', 'ino', 'birthtimeNs', 'size', 'mtimeNs'];
 function marksOf(stat) {
   try {
@@ -82,10 +84,13 @@ function marksOf(stat) {
 }
 /**
  * Why the file a bigint stat `st` is of is not the one of `marks` - 'EREPLACED': a link, no plain file, a file with another name, or another file;
- * 'ECHANGED': that file, written since - or null when it is that file as it was.
+ * 'ECHANGED': that file, written since (told here only where files have no id) - or null when nothing in the stat says so: what the file holds
+ * is the caller's to compare.
  */
 function notTheFile(st, marks) {
-  if (!st.isFile() || st.isSymbolicLink() || st.nlink !== 1n || ['dev', 'ino', 'birthtimeNs'].some((name) => st[name] !== marks[name])) return 'EREPLACED';
+  if (!st.isFile() || st.isSymbolicLink() || st.nlink !== 1n || st.dev !== marks.dev || st.ino !== marks.ino) return 'EREPLACED';
+  if (st.ino !== 0n) return null;
+  if (st.birthtimeNs !== marks.birthtimeNs) return 'EREPLACED';
   return st.size !== marks.size || st.mtimeNs !== marks.mtimeNs ? 'ECHANGED' : null;
 }
 
@@ -188,8 +193,8 @@ function removeHeld(file, fd) {
 }
 
 /**
- * Removes the record file `owned` names (store.create's `owned`): only while the name is still that file, as it was when it was finished - a
- * plain file, not a link, with one name, and every mark of it the same (notTheFile) - holding exactly `owned.bytes`, read through a descriptor
+ * Removes the record file `owned` names (store.create's `owned`): only while the name is still that file - a plain file, not a link, with one
+ * name, on the same device with the same id (notTheFile) - holding exactly `owned.bytes`, read through a descriptor
  * that is itself checked to be that file, with the name checked again after. A file that is not that one (replaced, changed, linked) or whose
  * identity cannot be read is left where it is. Answers `{ removed: true }` (also when the name is gone already) or `{ removed: false, reason }`.
  * Between the last check and the removal the folder is the user's alone (private-folder.js), so nothing but the user's own processes can swap
