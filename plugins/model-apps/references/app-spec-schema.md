@@ -2406,6 +2406,11 @@ completely counts as holding nothing. The refusal says which roles do not hold t
 same command. A live plan marks such a grant "Already held: no approval needed"; an offline plan cannot see
 the role, so it prints every key.
 
+One small window remains. A persona's privileges are replaced as a set, and Dataverse offers no condition for that write. If someone
+takes access away from the role between the build's last read and a replacement that drops or narrows something else, the replacement
+can give that access back. Earlier versions do the same. Check the role after such a change, and take the
+access out of the spec too, or a later build asks to grant it again.
+
 **Field reference**
 - `persona` (**required**) — the security role's display name; also its idempotency key. Must be unique across `personas[]`.
 - `jobs[]` (**required**, ≥1) — `{ name, description?, surfaces?, privileges[] }`. `privileges[]` is required and non-empty per job.
