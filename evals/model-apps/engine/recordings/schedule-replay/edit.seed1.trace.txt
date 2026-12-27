@@ -317,8 +317,8 @@ file replace app/.maker-workspace/manifest.json #5f6891f2b3f2
 log   [42/61] ✓ enrich default views for contoso_tag
 s98 GET /EntityDefinitions(LogicalName='savedqueryvisualization')?$select=EntitySetName #-
   <- s98 200 #54403b51a90c
-s99 GET /savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode eq 'contoso_project' and name eq 'Projects by Priority'&$top=2 #-
-  <- s99 200 #5b8bcdc5a2e2
+s99 GET /savedqueryvisualizations?$select=savedqueryvisualizationid,description&$filter=primaryentitytypecode eq 'contoso_project' and name eq 'Projects by Priority'&$top=2 #-
+  <- s99 200 #f4b06e809184
 s100 GET /savedqueryvisualizations(bf8299d2-dec1-48c8-bf1d-4f1ae6ac711c)?$select=savedqueryvisualizationid #-
   <- s100 200 #5e9673be6727
 s101 GET /savedqueryvisualizations(bf8299d2-dec1-48c8-bf1d-4f1ae6ac711c)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,primaryentitytypecode,datadescription,presentationdescription,charttype,type,isdefault #-
@@ -350,14 +350,14 @@ s110 GET /systemforms(87bec6f3-5e07-4e4c-88d0-85e449203b45)?$select=formid #-
 s111 GET /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
   <- s109 200 #59538051cb7f
 s112 GET /systemforms(ecf14164-3a0c-40f8-967f-7c519b9e7a2d)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s111 200 #ae4b45028699
+  <- s111 200 #068237b6ebb6
 s113 GET /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51)?$select=formid #-
   <- s113 200 #140b2d35069f
-file replace app/.maker-workspace/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.json #387936a29717
+file replace app/.maker-workspace/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.json #06cf41175c4c
 file replace app/.maker-workspace/manifest.json #5f6891f2b3f2
-file replace app/.maker-workspace/.metadata/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.baseline.json #387936a29717
-file replace app/.maker-workspace/.metadata/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.meta.json #1af8ac520a73
-file replace app/.maker-workspace/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.json #c8f03d6e4ba7
+file replace app/.maker-workspace/.metadata/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.baseline.json #06cf41175c4c
+file replace app/.maker-workspace/.metadata/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.meta.json #835e9bc55f22
+file replace app/.maker-workspace/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.json #112ecb057f46
 file replace app/.maker-workspace/manifest.json #5f6891f2b3f2
 file remove app/.maker-workspace/.metadata/entities/
 s114 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,AttributeType,DisplayName&$filter=LogicalName eq 'contoso_start' #-
@@ -367,13 +367,13 @@ s115 GET /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51)?$select=formid #-
 s116 GET /systemforms(95bcdf44-4b59-484b-a63e-3b4e4e100bcb)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
   <- s116 200 #34bf81bce2df
 s117 GET /systemforms(95bcdf44-4b59-484b-a63e-3b4e4e100bcb)?$select=formid #-
-  <- s112 200 #1f6b3d01a0b1
+  <- s112 200 #bd09103559ef
 s118 GET /systemforms(ecf14164-3a0c-40f8-967f-7c519b9e7a2d)?$select=formid #-
   <- s118 200 #59538051cb7f
-file replace app/.maker-workspace/forms/ecf14164-3a0c-40f8-967f-7c519b9e7a2d.json #2f31bb748408
+file replace app/.maker-workspace/forms/ecf14164-3a0c-40f8-967f-7c519b9e7a2d.json #2d09f301087a
 file replace app/.maker-workspace/manifest.json #5f6891f2b3f2
-file replace app/.maker-workspace/.metadata/forms/ecf14164-3a0c-40f8-967f-7c519b9e7a2d.baseline.json #2f31bb748408
-file replace app/.maker-workspace/.metadata/forms/ecf14164-3a0c-40f8-967f-7c519b9e7a2d.meta.json #2da23d61dd3c
+file replace app/.maker-workspace/.metadata/forms/ecf14164-3a0c-40f8-967f-7c519b9e7a2d.baseline.json #2d09f301087a
+file replace app/.maker-workspace/.metadata/forms/ecf14164-3a0c-40f8-967f-7c519b9e7a2d.meta.json #851e633cf72d
 log   [44/61] ✓ form "Project"
 s119 GET /systemforms(ecf14164-3a0c-40f8-967f-7c519b9e7a2d)?$select=formid #-
   <- s117 200 #869bf458dab2
@@ -403,28 +403,28 @@ file replace app/.maker-workspace/.metadata/forms/87bec6f3-5e07-4e4c-88d0-85e449
 file replace app/.maker-workspace/.metadata/forms/87bec6f3-5e07-4e4c-88d0-85e449203b45.meta.json #5fad9a2fe34f
 log   [46/61] ✓ form "Project Card"
   <- s126 200 #a5134b4a8727
-s127 PATCH /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51)?$select=formid #a26cef571eca if-match=W/"5502" prefer=return=representation
+s127 PATCH /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51)?$select=formid #efbbc06247a9 if-match=W/"5502" prefer=return=representation
   <- s127 200 #140b2d35069f
 s128 GET /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51)?$select=formid #-
-  <- s123 200 #1f6b3d01a0b1
+  <- s123 200 #bd09103559ef
 s129 GET /systemforms(ecf14164-3a0c-40f8-967f-7c519b9e7a2d)?$select=formid #-
   <- s122 200 #b4155674248b
 s130 PATCH /systemforms(95bcdf44-4b59-484b-a63e-3b4e4e100bcb)?$select=formid #9f503b766776 if-match=W/"5335" prefer=return=representation
   <- s129 200 #59538051cb7f
-file replace app/.maker-workspace/forms/ecf14164-3a0c-40f8-967f-7c519b9e7a2d.json #2f31bb748408
+file replace app/.maker-workspace/forms/ecf14164-3a0c-40f8-967f-7c519b9e7a2d.json #2d09f301087a
 file replace app/.maker-workspace/manifest.json #5f6891f2b3f2
-file replace app/.maker-workspace/.metadata/forms/ecf14164-3a0c-40f8-967f-7c519b9e7a2d.baseline.json #2f31bb748408
-file replace app/.maker-workspace/.metadata/forms/ecf14164-3a0c-40f8-967f-7c519b9e7a2d.meta.json #892ebf645fe9
+file replace app/.maker-workspace/.metadata/forms/ecf14164-3a0c-40f8-967f-7c519b9e7a2d.baseline.json #2d09f301087a
+file replace app/.maker-workspace/.metadata/forms/ecf14164-3a0c-40f8-967f-7c519b9e7a2d.meta.json #c666b0259498
 log   [48/61] ✓ wire 1 event handler(s) on contoso_project
   <- s128 200 #140b2d35069f
 s131 GET /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s131 200 #69a21e6488e6
+  <- s131 200 #5897f8bc4ffc
 s132 GET /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51)?$select=formid #-
   <- s132 200 #140b2d35069f
-file replace app/.maker-workspace/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.json #5918df726192
+file replace app/.maker-workspace/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.json #5bbde590748b
 file replace app/.maker-workspace/manifest.json #5f6891f2b3f2
-file replace app/.maker-workspace/.metadata/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.baseline.json #5918df726192
-file replace app/.maker-workspace/.metadata/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.meta.json #20f2d58f976d
+file replace app/.maker-workspace/.metadata/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.baseline.json #5bbde590748b
+file replace app/.maker-workspace/.metadata/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.meta.json #b84966307aef
 log   [47/61] ✓ form "Task"
   <- s130 200 #869bf458dab2
 s133 GET /systemforms(95bcdf44-4b59-484b-a63e-3b4e4e100bcb)?$select=formid #-
@@ -443,7 +443,7 @@ s136 PATCH /systemforms(ecf14164-3a0c-40f8-967f-7c519b9e7a2d) #976cc15936c2
 s137 PATCH /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51) #976cc15936c2
   <- s137 204 #0b3c94d3cf03
 s138 GET /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
-  <- s138 200 #0a15159db1c0
+  <- s138 200 #eabe56dceb50
 s139 GET /systemforms?$select=formid,name&$filter=objecttypecode eq 'contoso_task' and type eq 2 and formactivationstate eq 1&$top=250 #-
   <- s139 200 #d0ee59bae549
 s140 GET /systemforms(711bc0f1-dc4b-4181-aa5c-860b76ece78c)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
@@ -452,14 +452,14 @@ log   [49/61] ✓ form order for contoso_task: 'Task'
 s141 GET /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51)?$select=formid #-
   <- s141 200 #140b2d35069f
 s142 GET /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s142 200 #75386ae57cb6
+  <- s142 200 #4244530843c7
 s143 GET /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51)?$select=formid #-
   <- s143 200 #140b2d35069f
-file replace app/.maker-workspace/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.json #5918df726192
+file replace app/.maker-workspace/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.json #5bbde590748b
 file replace app/.maker-workspace/manifest.json #5f6891f2b3f2
-file replace app/.maker-workspace/.metadata/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.baseline.json #5918df726192
-file replace app/.maker-workspace/.metadata/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.meta.json #95c5089879fa
-file replace app/.maker-workspace/.metadata/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.meta.json #016df6cc4816
+file replace app/.maker-workspace/.metadata/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.baseline.json #5bbde590748b
+file replace app/.maker-workspace/.metadata/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.meta.json #ee238bd13136
+file replace app/.maker-workspace/.metadata/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.meta.json #fd07b7a72988
 log   [50/61] ✓ place 1 quick-view(s) on contoso_task
 s144 GET /EntityDefinitions(LogicalName='appaction')?$select=EntitySetName #-
   <- s144 200 #c401919eabfe
@@ -876,12 +876,12 @@ s329 GET /roleprivilegescollection?$select=roleid,privilegeid,privilegedepthmask
   <- s329 200 #deccfa6ad10b
 log   [59/61] ✓ grant privileges to existing role "Basic User"
 s330 GET /systemforms(ecf14164-3a0c-40f8-967f-7c519b9e7a2d)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
-  <- s330 200 #dc6583af6b3b
+  <- s330 200 #06f89772bebf
 s331 GET /systemforms(ecf14164-3a0c-40f8-967f-7c519b9e7a2d)?$select=formid #-
   <- s331 200 #e226f81b9fc2
 s332 GET /systemforms(ecf14164-3a0c-40f8-967f-7c519b9e7a2d)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
-  <- s332 200 #dc6583af6b3b
-s333 PATCH /systemforms(ecf14164-3a0c-40f8-967f-7c519b9e7a2d) #f7eaa662c7b8 if-match=W/"5593"
+  <- s332 200 #06f89772bebf
+s333 PATCH /systemforms(ecf14164-3a0c-40f8-967f-7c519b9e7a2d) #77a4c7ceb467 if-match=W/"5593"
   <- s333 204 #1f5e32c45998
 log   [60/61] ✓ form roles for Project on contoso_project
 log
@@ -889,21 +889,21 @@ log+ ▶ publish
 s334 GET /systemforms(ecf14164-3a0c-40f8-967f-7c519b9e7a2d)?$select=formid #-
   <- s334 200 #e226f81b9fc2
 s335 GET /systemforms(ecf14164-3a0c-40f8-967f-7c519b9e7a2d)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s335 200 #4dc873b0d9cc
+  <- s335 200 #18e1d7d7c996
 s336 GET /systemforms(ecf14164-3a0c-40f8-967f-7c519b9e7a2d)?$select=formid #-
   <- s336 200 #e226f81b9fc2
-file replace app/.maker-workspace/forms/ecf14164-3a0c-40f8-967f-7c519b9e7a2d.json #2f31bb748408
-file replace app/.maker-workspace/.metadata/forms/ecf14164-3a0c-40f8-967f-7c519b9e7a2d.baseline.json #2f31bb748408
-file replace app/.maker-workspace/.metadata/forms/ecf14164-3a0c-40f8-967f-7c519b9e7a2d.meta.json #c00713afe0ea
+file replace app/.maker-workspace/forms/ecf14164-3a0c-40f8-967f-7c519b9e7a2d.json #2d09f301087a
+file replace app/.maker-workspace/.metadata/forms/ecf14164-3a0c-40f8-967f-7c519b9e7a2d.baseline.json #2d09f301087a
+file replace app/.maker-workspace/.metadata/forms/ecf14164-3a0c-40f8-967f-7c519b9e7a2d.meta.json #36e05e40e060
 s337 GET /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51)?$select=formid #-
   <- s337 200 #73ebef5be7e7
 s338 GET /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s338 200 #9e9b40779b32
+  <- s338 200 #5fe4a9212e1b
 s339 GET /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51)?$select=formid #-
   <- s339 200 #73ebef5be7e7
-file replace app/.maker-workspace/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.json #5918df726192
-file replace app/.maker-workspace/.metadata/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.baseline.json #5918df726192
-file replace app/.maker-workspace/.metadata/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.meta.json #4a057a547a7e
+file replace app/.maker-workspace/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.json #5bbde590748b
+file replace app/.maker-workspace/.metadata/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.baseline.json #5bbde590748b
+file replace app/.maker-workspace/.metadata/forms/07d4efaa-7742-4731-afff-e8b2025ffc51.meta.json #c052b4390915
 s340 GET /savedqueries(083d3500-7d14-451e-8a4b-e6bfd3a5f327)?$select=savedqueryid #-
   <- s340 200 #6b9c467be3de
 s341 GET /savedqueries(083d3500-7d14-451e-8a4b-e6bfd3a5f327)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #-
@@ -984,10 +984,10 @@ s374 GET /webresourceset?$select=content&$filter=name eq 'contoso_kitchensink_pa
 s375 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task' and type eq 2&$top=2 #-
   <- s375 200 #4eb21245a9ef
 s376 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq 07d4efaa-7742-4731-afff-e8b2025ffc51&$top=1 #-
-  <- s376 200 #bce58fd433c9
+  <- s376 200 #e06dca41e3ec
   <- s371 200 #76d3bfc8b40d
 s377 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq ecf14164-3a0c-40f8-967f-7c519b9e7a2d&$top=1 #-
-  <- s377 200 #dc258b7da0ed
+  <- s377 200 #8b5855ce0904
   <- s373 200 #63be53eeaa95
 s378 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute #-
 s379 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 #-
