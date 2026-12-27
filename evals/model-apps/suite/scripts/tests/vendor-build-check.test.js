@@ -560,12 +560,7 @@ test('sdk-codes --check rebuilds the code table at the commit and exits 1 naming
 // handled as before: not read. A write or a check needs no checkout of a shipped build: it reads them from their commits.
 test('build.js refuses its retired switches, a commit without --from-src, and a code-table path outside the checkout, and still ignores other flags it does not know', () => {
   const sdk = makeTempDir('vendor-check-flags-');
-  // `sdk` is in no repository of its own, and `--commit HEAD` must find none: where the temporary folder is inside a Git worktree, Git
-  // looks up through the parents and reads that repository's HEAD. The ceiling stops it at `sdk`; it is the folder's real path, because Git
-  // compares it with the real path of the folder it runs in.
-  // https://git-scm.com/docs/git#Documentation/git.txt-GITCEILINGDIRECTORIES
-  const ownFolder = { GIT_CEILING_DIRECTORIES: path.dirname(fs.realpathSync.native(sdk)) };
-  const run = (...args) => node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, ...args], ownFolder);
+  const run = (...args) => node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, ...args], inNoRepository(sdk));
   // `sdk` is an empty folder, so the build goes no further than looking for the SDK's entry (or refusing the arguments first).
   const noEntry = /^SDK entry not found: .*index\.js\r?\n$/;
   for (const [args, message] of [
@@ -613,6 +608,14 @@ test('build.js refuses its retired switches, a commit without --from-src, and a 
   assert.equal(climbs.status, 2, climbs.stderr);
   assert.match(climbs.stderr, /with --commit, packages\/\.\.\/\.\.\/outside\.ts must be a path in the checkout/);
 });
+
+// The environment of a child that is to find no repository for `folder`, which is in none of its own: where the temporary folder is inside
+// a Git worktree, Git looks up through the parents and `--commit HEAD` reads that repository's HEAD. The ceiling stops it at `folder`. It is
+// the real path, because Git compares it with the real path of the folder it runs in.
+// https://git-scm.com/docs/git#Documentation/git.txt-GITCEILINGDIRECTORIES
+function inNoRepository(folder) {
+  return { GIT_CEILING_DIRECTORIES: path.dirname(fs.realpathSync.native(folder)) };
+}
 
 // A check compares the build with the committed files; one written over them first would compare the candidate with itself, so a
 // drifted bundle would read "identical". The committed folders are refused by identity, not by spelling: a path that climbs back
