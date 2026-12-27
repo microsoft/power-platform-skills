@@ -388,9 +388,9 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
       return publishWitnessed(send, label, owedPublishes({ warn, createdTables }));
     },
     // The app's publish the page backend made with an SDK of its own (run-publish-app.js placeViews), which failed with `cause`: one that may have
-    // been applied (governed-answer.js maybeApplied) stops the build owed, as every other app publish does, so no later step sends it again.
+    // been applied (retry-policy.js maybeApplied) stops the build owed, as every other app publish does, so no later step sends it again.
     placed(label, cause) {
-      if (answerOf().maybeApplied(cause)) owedPublishes({ warn, phase: 'pages', createdTables }).owed([[label, cause]], []);
+      if (require('../../transport/retry-policy.js').maybeApplied(cause)) owedPublishes({ warn, phase: 'pages', createdTables }).owed([[label, cause]], []);
     },
     // A raw PublishXml through the engine's request client (`send`: publishAppComponents), sent as the session's governed publish: one that
     // threw after it may have been sent and applied (governed-answer.js leftOpen, and not write-outcome.js rawUnstarted) stops the build owed
