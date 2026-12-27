@@ -6,7 +6,7 @@
 // references; its cached fetchEntityMetadata projection cannot supply these membership reads.
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/appmodulecomponent
 const { odataLit, odataFilterLiteral, sameODataString } = require('../contract/odata.js');
-const { postPublishXml } = require('../codec/publish-xml.js');
+const { postPublishXml, saysPublished } = require('../codec/publish-xml.js');
 const { dashboardNameKey, FORM_GUID_RE, formIdentityKey, compareVersions, isPluginVersion, APP_MEMBERSHIP_MIN_VERSION, APP_THEME_MIN_VERSION } = require('../contract/app-spec.js');
 const { isMainForm } = require('../contract/form-order.js');
 const { compareText } = require('../contract/compare-text.js');
@@ -275,7 +275,7 @@ async function publishAppComponents(client, appId) {
   // Sent once but for a deadlock victim, which the HTTP client re-sends (postPublishXml): a refusal halts here, as it came, with its answer (not enumerable: transport/governed-answer.js classOf reads it).
   // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/publishxml
   const response = await postPublishXml(client, `<importexportxml><appmodules><appmodule>${id}</appmodule></appmodules></importexportxml>`);
-  if (!response || response.status < 200 || response.status >= 300) {
+  if (!saysPublished(response)) { // a 2xx that carries an error included: whether it ran is not known
     throw Object.defineProperty(componentError('APP_TABLES_NOT_PUBLISHED', `app '${id}' tables were pinned but publishing returned HTTP ${response && response.status}; re-run the build`, response && response.status), Symbol.for('power-platform-skills.model-apps.publish-response'), { value: response });
   }
 }

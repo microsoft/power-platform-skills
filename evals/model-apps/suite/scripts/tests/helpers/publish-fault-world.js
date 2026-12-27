@@ -18,6 +18,8 @@ const PUBLISH_FAULTS = {
   refused: { applied: false, answer: said(400, '0x80040216', 'The publish was refused.') },
   // The service protection refusal, whose Retry-After the client waits for: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/api-limits
   throttled: { applied: false, answer: said(429, '0x80072322', 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.', { 'retry-after': '1' }) },
+  // A success status over an error body says both, so neither is proved.
+  'an error under HTTP 200': { applied: false, answer: { ...said(400, '0x80040216', 'An unexpected error occurred.'), statusCode: 200 } },
   'lost before it ran': { applied: false, answer: { reset: true } },
   'lost after it ran': { applied: true, answer: { reset: true } },
 };

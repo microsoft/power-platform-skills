@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=root kind=behaviour
-// REAL BUNDLE: whatever happens to one publish of a build - refused, throttled, its answer lost before or after it ran - nothing the build saved stays
+// REAL BUNDLE: whatever happens to one publish of a build - refused, throttled, answered with an error under a success status, its answer lost before or after it ran - nothing the build saved stays
 // unpublished behind a success. Each case is one build through the real entry over the lifecycle organisation (helpers/publish-fault-world.js): every
 // request the organisation applied goes into a ledger of what is saved and what a later PublishXml made live (helpers/publish-ledger.js), and then
 //   - a build that ends well leaves nothing pending, or its warnings name each thing that is;
@@ -41,6 +41,9 @@ const held = (world) => world.components().filter((c) => /^(26|59|60):[^-]+$/.te
 const REBUILD = [
   ['the tables before the app', TABLES, 'refused'],
   ['the tables before the app', TABLES, 'lost before it ran'],
+  ['the tables before the app', TABLES, 'an error under HTTP 200'],
+  ['the app', APP, 'an error under HTTP 200'],
+  ['the tables and the app together', TOGETHER, 'an error under HTTP 200'],
   ['the page', PAGE, 'throttled'],
   ['the page', PAGE, 'lost after it ran'],
   ['the app', APP, 'lost before it ran'],
