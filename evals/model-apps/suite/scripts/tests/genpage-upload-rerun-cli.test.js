@@ -322,7 +322,8 @@ test('an update of an existing page writes it once when the file changed and not
     assert.equal(readMarker(code).deployedSha256, pageHash(text), `${route}: the marker holds what is deployed now`);
     const sent = out.attempts.filter((a) => a.method !== 'GET');
     return {
-      requests: out.attempts.map((a) => `${a.method} ${a.url}`),
+      // The two messages a turn adds are read by ids drawn for that run; every other id is the environment's.
+      requests: out.attempts.map((a) => `${a.method} ${a.url.replace(/(agentconversationmessageid%20eq%20)[0-9a-f-]{36}/gi, '$1<drawn>')}`),
       content: sent.filter((a) => a.url.endsWith('/$batch')),
       others: sent.filter((a) => !a.url.endsWith('/$batch')).map(({ method, url, body }) => ({ method, url, body })),
       result: out.result,
