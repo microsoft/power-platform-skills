@@ -74,7 +74,9 @@ function createLedger({ input, file, createJournal, origin }) {
   let heldOn = null;
   let journal = null;
   const lines = [];
+  // The pages may be answered in parts, each part naming the address of the next: `pageLinks` are the parts named and not yet read.
   const seen = { pageRows: [] };
+  const pageLinks = new Set();
   let queue = Promise.resolve();
 
   const halt = (reason) => { if (mode !== 'halted') { mode = 'halted'; why = why || reason; } };
@@ -96,7 +98,13 @@ function createLedger({ input, file, createJournal, origin }) {
     try {
       if (READS.solution.test(text) && seen.solution === undefined) seen.solution = C.collectionOf(body, 'the solution');
       else if (READS.pageType.test(text) && seen.pageType === undefined) seen.pageType = body.ObjectTypeCode;
-      else if (READS.pageRows.test(text)) seen.pageRows.push(...C.collectionOf(body, 'the pages'));
+      else if (READS.pageRows.test(text) || pageLinks.has(text)) {
+        // { "value": [ ... ], "@odata.nextLink": "https://contoso.crm.dynamics.com/api/data/v9.0/uxagentprojects/...&$skiptoken=..." }
+        const { '@odata.nextLink': next, ...part } = body;
+        seen.pageRows.push(...C.collectionOf(part, 'the pages'));
+        pageLinks.delete(text);
+        if (next !== undefined) pageLinks.add(String(next));
+      }
       else if (READS.language.test(text) && seen.language === undefined) seen.language = C.collectionOf(body, 'the language');
     } catch { /* an answer that is not the read's is a fact not seen, which the manifest refuses */ }
   }
@@ -105,6 +113,7 @@ function createLedger({ input, file, createJournal, origin }) {
   function manifestOf(req) {
     const where = 'the create';
     for (const k of ['hex', 'newId', 'pins', 'solution', 'language']) if (seen[k] === undefined) throw new C.Stop(`what it read for its ${k} was not seen`, where);
+    if (pageLinks.size) throw new C.Stop('the pages were not read to their end', where);
     if (!/\/appmodules$/.test(String(req.url))) throw new C.Stop(`its first write ${req.method} ${req.url} is not the app's`, where);
     const service = String(req.url).slice(0, -'/appmodules'.length);
     // The SDK names the address its POST goes to, but the address is not the SDK's to choose: the record's service root - every later write and
@@ -119,10 +128,14 @@ function createLedger({ input, file, createJournal, origin }) {
     if (seen.language.length !== 1) throw new C.Stop(`the language was read as ${seen.language.length} rows, not the organization's one`, where);
     const lcid = C.intOf(C.objectOf(seen.language[0], 'the language').languagecode, 'the base language');
     // The producers' own shapes, held before anything is coerced: the unique name's suffix is `randomBytes(4).toString('hex')` (eight lowercase
-    // hex digits, host/app-create-node.js) and the pins' warnings are an array (host/app-create-node.js readViewPins). A value of another shape
-    // is not one this create drew or read, and the manifest is not made from it.
+    // hex digits, host/app-create-node.js) and the pins' views, tables and warnings are arrays, empty when there are none
+    // (host/app-create-node.js readViewPins). A value of another shape, a missing one included, is not one this create drew or read, and the
+    // manifest is not made from it: read as an empty list, it would make an app without the views its pages need, and record that as asked.
     if (typeof seen.hex !== 'string' || !/^[0-9a-f]{8}$/.test(seen.hex)) throw new C.Stop('the unique name\'s suffix drawn is not eight hex digits', where);
-    if (!seen.pins || typeof seen.pins !== 'object' || !Array.isArray(seen.pins.warnings)) throw new C.Stop('the pinned views\' warnings were not read as a list', where);
+    if (!seen.pins || typeof seen.pins !== 'object') throw new C.Stop('the pinned views were not read', where);
+    for (const [field, what] of [['warnings', 'the pinned views\' warnings'], ['viewIds', 'the pinned views'], ['dataSources', 'the tables the pages read']]) {
+      if (!Array.isArray(seen.pins[field])) throw new C.Stop(`${what} were not read as a list`, where);
+    }
     if (!system && !Number.isSafeInteger(seen.pageType)) throw new C.Stop('the page table\'s component type was not read', where);
     // Every page row read is placed before any is chosen: a row that is not a record, names no page, or names a page this create was not asked
     // for is an answer that is not the read's, and is never dropped on the way to a title (C.pageOf then chooses among each page's own rows).
@@ -136,7 +149,7 @@ function createLedger({ input, file, createJournal, origin }) {
     const uniqueName = uniqueNameOf(input.name, seen.hex);
     const sitemapId = C.guidOf(seen.newId, 'the navigation id');
     const pins = seen.pins;
-    const viewIds = (pins.viewIds || []).map((v) => C.guidOf(v, 'a pinned view'));
+    const viewIds = pins.viewIds.map((v) => C.guidOf(v, 'a pinned view'));
     const def = appDefinition({ name: input.name, description: input.description, uniqueName, pages: pages.map((p) => ({ id: p.id, title: p.title })), sitemapId, viewIds });
     return checkManifest({
       service,
@@ -147,7 +160,7 @@ function createLedger({ input, file, createJournal, origin }) {
       pages: pages.map((p) => ({ id: p.id, type: system ? null : seen.pageType })),
       solution: { id: C.guidOf(sol.solutionid, 'the solution id'), uniqueName: sol.uniquename, system },
       publish: Boolean(input.publish),
-      report: { languageCode: lcid, titles: pages.map((p) => p.title), dataSources: [...(pins.dataSources || [])], pinWarnings: [...pins.warnings] },
+      report: { languageCode: lcid, titles: pages.map((p) => p.title), dataSources: [...pins.dataSources], pinWarnings: [...pins.warnings] },
     });
   }
 

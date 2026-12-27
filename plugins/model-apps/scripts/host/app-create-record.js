@@ -25,12 +25,16 @@ const { dataverseOrigin } = require('../../engine/contract/dataverse-origin.js')
 
 const UNIQUE_NAME_HINT = 'To create a different app, pass --unique-name.';
 
-/** The record of a request: the same command line (any case of its ids, a trailing '/' on the URL) is the same file. */
+/**
+ * The record of a request: the same command line is the same file, whatever the case of its ids and of its solution's name or a trailing '/' on
+ * the URL. Every spelling host/app-create-ledger.js REQUEST_BINDING takes for the same request must name the same file: a rerun that did not find
+ * the record would make a second app. (A solution's unique name is letters, digits and underscores, which the platform finds in any case.)
+ */
 function recordFileOf(input) {
   return recordPath('app-create', {
     env: String(input.env).toLowerCase().replace(/\/+$/, ''),
     name: input.name,
-    solution: input.solution,
+    solution: String(input.solution).toLowerCase(),
     pageIds: input.pageIds.map((id) => String(id).toLowerCase()),
     description: input.description || '',
     publish: Boolean(input.publish),
