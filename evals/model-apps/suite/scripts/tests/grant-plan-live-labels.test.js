@@ -4,7 +4,8 @@
 // the spec declares as new may need no approval, every other grant needs its printed key; a flow's grant lists its four accesses and
 // does not guess its backing table's name. A live dry run reads the facts the apply's admission reads, GET only, and labels each line
 // with what it found. A condition the apply would refuse on is printed as that refusal, ahead of everything else; a fact it could not
-// read leaves that line's offline text; and no live line prints a key the offline lines do not.
+// read leaves that line's offline text; and no live line prints a key the offline lines do not. A grant the live role already holds is
+// marked as needing no approval and prints no key.
 const test = require('node:test');
 const assert = require('node:assert');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
@@ -54,11 +55,13 @@ const ownedRole = { roleid: ROLE, description: SDK_ROLE_MARKER, ismanaged: false
 //   roles?$select=roleid%2Cdescription%2C…&$filter=name%20eq%20'Dispatcher'%20and%20_businessunitid_value%20eq%20<bu>
 //   EntityDefinitions(LogicalName='account')?$select=LogicalName%2CMetadataId%2CPrivileges
 //   EntityDefinitions?$select=LogicalName%2CPrivileges    every table, each with its MetadataId (which tables each privilege applies to)
+//   roleprivilegescollection?$select=privilegeid%2Cprivilegedepthmask&$filter=roleid%20eq%20<role>    what one role holds
 //   privilegeobjecttypecodeses?...                       404 for the previously requested spelling in live verification
 // `env` says what is there: `persona` the Dispatcher rows, `salesManager` the Sales Manager rows, `present` the tables that exist,
-// `unreadable` the paths (by prefix) that answer 500, `shared` a privilege id -> the extra table whose `Privileges` also list it.
+// `unreadable` the paths (by prefix) that answer 500, `shared` a privilege id -> the extra table whose `Privileges` also list it,
+// `holds` a role id -> what it holds, as [table, type, mask] (nothing, for a role not named).
 function environment(env = {}) {
-  const { persona = [], salesManager = [{ roleid: ROLE, ismanaged: false, _businessunitid_value: ROOT_BU }], present = ['appmodule', 'account', 'contact'], unreadable = [], shared = {} } = env;
+  const { persona = [], salesManager = [{ roleid: ROLE, ismanaged: false, _businessunitid_value: ROOT_BU }], present = ['appmodule', 'account', 'contact'], unreadable = [], shared = {}, holds = {} } = env;
   const requests = [];
   // A table's definition as the platform answers it: its own privileges, then any privilege of another table it also applies to.
   const definitionOf = (t) => ({
@@ -76,6 +79,8 @@ function environment(env = {}) {
     if (/^WhoAmI/.test(apiPath)) return { status: 200, body: { UserId: CALLER } };
     if (/^businessunits\?/.test(apiPath)) return { status: 200, body: { value: [{ businessunitid: ROOT_BU }] } };
     if (/^roles\?/.test(apiPath)) return { status: 200, body: { value: /'Dispatcher'/.test(apiPath) ? persona : salesManager } };
+    const held = /^roleprivilegescollection\?.*roleid eq ([0-9a-f-]{36})$/.exec(apiPath);
+    if (held) return { status: 200, body: { value: (holds[held[1]] || []).map(([t, type, privilegedepthmask]) => ({ privilegeid: privilegeId(t, type), privilegedepthmask })) } };
     const table = /^EntityDefinitions\(LogicalName='([^']+)'\)/.exec(apiPath);
     if (table) {
       const t = table[1];
@@ -140,6 +145,29 @@ test('live: one same-name role the caller\'s SDK made is reused and replaced; a 
   const { lines } = await dryRun(spec({ flow: false }), { env: { persona: [ownedRole], salesManager: [{ roleid: ROLE.replace(/9$/, '8'), ismanaged: true, _businessunitid_value: ROOT_BU }] } });
   assert.strictEqual(lines[0], "Persona role 'Dispatcher': an existing role is eligible for reuse; its complete privilege set is replaced. Also: appmodule — read at organization (added by the build).");
   assert.strictEqual(lines[3], `Role 'Sales Manager' (existing role, managed): contact — read at businessUnit. ${NEEDS(CONTACT_KEY)}`);
+});
+
+const MANAGER = ROLE.replace(/9$/, '8');
+const REBUILT = { persona: [ownedRole], salesManager: [{ roleid: MANAGER, ismanaged: false, _businessunitid_value: ROOT_BU }], present: ['appmodule', 'account', 'contact', 'contoso_ticket'] };
+const WHOLE = [['contoso_ticket', 'Read', 1], ['account', 'Read', 1], ['appmodule', 'Read', 8]];
+
+test('live: grants the roles already hold are marked as needing no approval, with no key; a role that holds exactly its set is not replaced', async () => {
+  const { lines, requests } = await dryRun(spec({ flow: false }), { env: { ...REBUILT, holds: { [ROLE]: WHOLE, [MANAGER]: [['contact', 'Read', 15]] } } });
+  assert.deepStrictEqual(lines, [
+    "Persona role 'Dispatcher': an existing role is reused; it already holds exactly these privileges, so they are not replaced. Also: appmodule — read at organization (added by the build).",
+    "Persona role 'Dispatcher': contoso_ticket — read at user. Already held: no approval needed.",
+    "Persona role 'Dispatcher': account — read at user. Already held: no approval needed.",
+    "Role 'Sales Manager' (existing role): contact — read at businessUnit. Already held: no approval needed.",
+  ]);
+  assert.strictEqual(requests.filter(([, apiPath]) => /roleprivilegescollection/.test(apiPath)).length, 2, 'one read for each role');
+});
+
+test('live: a grant held at a shallower depth, and one on a role that could not be read, still print their keys', async () => {
+  const shallow = await dryRun(spec({ flow: false }), { env: { ...REBUILT, holds: { [ROLE]: [...WHOLE, ['account', 'Write', 1]], [MANAGER]: [['contact', 'Read', 1]] } } });
+  assert.match(shallow.lines[0], /its complete privilege set is replaced/, 'it holds a privilege the spec does not declare');
+  assert.strictEqual(shallow.lines[3], `Role 'Sales Manager' (existing role): contact — read at businessUnit. ${NEEDS(CONTACT_KEY)}`);
+  const unread = await dryRun(spec({ flow: false }), { env: { ...REBUILT, holds: { [ROLE]: WHOLE }, unreadable: ['roleprivilegescollection'] } });
+  assert.deepStrictEqual([...keysIn(unread.lines)], [TICKET_KEY, ACCOUNT_KEY, CONTACT_KEY]);
 });
 
 test('live: a declared new table that is already there needs its key', async () => {

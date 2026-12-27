@@ -186,4 +186,4 @@ function privilegeTablesOf(answer, ids, sources) {
   return { tables, disagreeing };
 }
 
-module.exports = { privilegeMapReadNeeded, readPrivilegeMap, privilegeTablesOf, forwardedHeaders, PRIVILEGE_MAP_PATH };
+module.exports = { listIsWhole, privilegeMapReadNeeded, readPrivilegeMap, privilegeTablesOf, forwardedHeaders, PRIVILEGE_MAP_PATH };

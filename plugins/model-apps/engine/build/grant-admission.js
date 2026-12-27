@@ -1,15 +1,15 @@
 'use strict';
 // The read-only admission of an apply's security grants: every privilege a build would grant on a table it cannot show it created in
-// THIS invocation needs the maker's exact approval (`--authorize grant:role:...`, engine/features/security/grant-approval.js), and a
-// missing approval must leave the environment AND the workspace a later run trusts exactly as they were. So the decision is made here,
+// THIS invocation needs the maker's exact approval (`--authorize grant:role:...`, engine/features/security/grant-approval.js), unless the
+// role already holds that access at that depth or deeper, and a missing approval must leave the environment AND the workspace a later run trusts exactly as they were. So the decision is made here,
 // before the apply opens or upgrades its workspace, touches a snapshot, opens its journal or makes a client that can write
 // (engine/build/apply-run.js calls this before `environment.make`):
 //
 //   1. readGrantFacts reads what the decision needs over a GET-only port: no write capability is handed to discovery. The caller, the
 //      business units, every `roleGrants` target, every persona's same-name roles (classified as the vendored SDK classifies them, so a
 //      role the SDK would refuse to adopt is refused here, in its words), the presence of every table a grant names, the privilege
-//      metadata of the present ones, and - in one read of every table's privileges (privilege-map.js) - the tables each of their
-//      privilege ids applies to.
+//      metadata of the present ones, what each existing role holds now, and - in one read of every table's privileges
+//      (privilege-map.js), made only when some privilege would be new or wider - the tables each of their privilege ids applies to.
 //   2. decideGrantAdmission (pure) refuses on an unknown fact whatever keys were given, then on a privilege that would reach a table
 //      no approval covers, then lists EVERY missing key at once.
 //   3. An admitted apply carries a frozen verdict this module minted (`isAdmitted` checks it by identity, never by shape), which the
@@ -19,12 +19,19 @@
 // AND is confirmed absent now, so this invocation is the one that will create it (a conditional grant: the write boundary later
 // requires this invocation's own acknowledged create of that same table). A table created by an earlier run, a resumed run included,
 // is not this invocation's, and no workspace file says otherwise.
+//
+// Access a role already holds is not new: a grant whose every privilege the live role holds at the same depth or deeper needs no key,
+// so an unchanged rebuild asks for none (grant-standing.js). The comparison is with the role this build resolved, by id, in its business
+// unit; a role whose privileges could not be read completely matches nothing, and its grants need their keys. The write boundary reads
+// the role again immediately before it sends, so a role changed since is not granted access on the strength of an old comparison.
 const { declaredGrants, ACCESS_ORDER, SCOPE_ORDER, describeAccesses } = require('../features/security/grant-approval.js');
-const { compileRolePrivileges } = require('../features/security/role-privileges.js');
+const { compileRolePrivileges, privilegesBeyond } = require('../features/security/role-privileges.js');
 const { roleRefusalWords } = require('../features/security/role-refusal-words.js');
 const { canonicalPersonaName } = require('../contract/app-spec.js');
 const { grantsInBuild } = require('../support/stages.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
+// What each existing role holds now, and how each declared grant stands against it.
+const { APP_READ, query, roleIdOfGrant, readRolePrivileges, grantStanding, grantsNothingNew } = require('./grant-standing.js');
 // This module resolves its map helpers lazily. A grant-free run sends no privilege-map request.
 const { privilegeMapReadNeeded, readPrivilegeMap, privilegeTablesOf } = lazyFunctions(() => require('./privilege-map.js'));
 // The code of a missing approval, or of a privilege that would reach a table no approval covers (the guards keep their own codes).
@@ -33,7 +40,6 @@ const ROLE_GRANT_UNAUTHORIZED = 'ROLE_GRANT_UNAUTHORIZED';
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const lower = (v) => String(v).trim().toLowerCase();
 const odataString = (v) => String(v).replace(/'/g, "''");
-const query = (pairs) => `?${pairs.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
 // The SDK role marker: the role description the vendored SDK writes on every role it authors, and the first thing its same-name role
 // check reads. Pinned by a drift test against the bundle.
 const SDK_ROLE_MARKER = 'Authored by @maker-studio/cds-maker-sdk (persona/security role).';
@@ -42,8 +48,6 @@ const CAN_BE = Object.freeze({ user: 'CanBeBasic', businessUnit: 'CanBeLocal', p
 const DEPTH_OF_SCOPE = Object.freeze({ user: 'Basic', businessUnit: 'Local', parentChild: 'Deep', organization: 'Global' });
 const SCOPE_OF_DEPTH = Object.freeze(Object.fromEntries(Object.entries(DEPTH_OF_SCOPE).map(([s, d]) => [d, s])));
 const ACCESS_OF_TYPE = Object.freeze({ Read: 'read', Create: 'create', Write: 'write', Delete: 'delete', Append: 'append', AppendTo: 'appendTo', Assign: 'assign', Share: 'share' });
-// The privilege the build adds to every persona role on its own (engine/features/app/persona-role-spec.js), unless it opts out.
-const APP_READ = Object.freeze({ entity: 'appmodule', access: ['read'], scope: 'organization' });
 
 // The vendored SDK's same-name role check, rule for rule: a role without the SDK's marker, or managed, is
 // foreign; one created or last modified by another identity is refused; one whose managed state, creator or modifier is unreadable is
@@ -81,7 +85,7 @@ const entityPrivilegesOf = (privileges) => privileges.map((p) => ({ name: p.Name
  * @param {{ read: (apiPath: string, options?: { headers: object }) => Promise<{ status: number, data: any }>, callerId: () => Promise<string|undefined> }} ports
  */
 async function readGrantFacts(spec, { read, callerId }) {
-  const facts = { caller: undefined, rootBu: undefined, roleGrants: [], personas: [], tables: new Map(), privilegeTables: new Map(), disagreeing: new Set() };
+  const facts = { caller: undefined, rootBu: undefined, roleGrants: [], personas: [], tables: new Map(), rolePrivileges: new Map(), privilegeTables: new Map(), disagreeing: new Set() };
   const grants = declaredGrants(spec);
   const personas = (spec.personas || []).filter((p) => p && typeof p.persona === 'string' && p.persona.trim());
   const roleGrants = spec.roleGrants || [];
@@ -141,9 +145,18 @@ async function readGrantFacts(spec, { read, callerId }) {
   const tables = new Set(grants.map((g) => g.table));
   if (personas.some((p) => p.appAccess !== false)) tables.add(APP_READ.entity);
   for (const table of tables) facts.tables.set(table, await readTableFacts(read, table));
-  // Admission makes one combined map read if it has privilege IDs to check, then compares it with the table definitions read above.
+  // What each existing role holds now, for a role granted something on a table that is there. A table that is not there yet has no
+  // privilege a role could hold, so a role granted only on such tables is not read.
+  for (const g of grants) {
+    const roleId = roleIdOfGrant(g, facts);
+    const fact = facts.tables.get(g.table);
+    if (roleId && fact && fact.presence === 'present' && !facts.rolePrivileges.has(roleId)) facts.rolePrivileges.set(roleId, await readRolePrivileges(read, roleId));
+  }
+  // Admission makes one combined map read if it has privilege IDs to check, then compares it with the table definitions read above. The
+  // map says which other tables a privilege would reach; when every role already holds everything it is granted on the tables that are
+  // there, nothing would reach further than it does, and there is nothing to check.
   const present = new Map([...facts.tables].filter(([, f]) => f.presence === 'present'));
-  const ids = [...new Set([...present.values()].flatMap((f) => f.privileges.map((p) => lower(p.privilegeId))))];
+  const ids = grantsNothingNew(spec, facts, grants) ? [] : [...new Set([...present.values()].flatMap((f) => f.privileges.map((p) => lower(p.privilegeId))))];
   if (privilegeMapReadNeeded(ids)) ({ tables: facts.privilegeTables, disagreeing: facts.disagreeing } = privilegeTablesOf(await readPrivilegeMap(read), ids, present));
   for (const fact of present.values()) fact.privilegeTables = new Map([...new Set(fact.privileges.map((p) => lower(p.privilegeId)))].filter((id) => GUID_RE.test(id)).map((id) => [id, facts.privilegeTables.get(id) || null]));
   return facts;
@@ -253,20 +266,21 @@ function decideGrantAdmission(spec, facts, { approved = new Set(), brand, enviro
   for (const [table, fact] of facts.tables) {
     if (fact.presence === 'invalid') return guard(ROLE_GRANT_UNAUTHORIZED, `The table '${table}' read back as a different table or without its id, so no approval can be applied to it.`);
   }
-  // Each declared grant: exempt only when its table is declared without `existing: true` AND confirmed absent now (conditional on this
-  // invocation's own create); every other grant needs its key.
+  // Each declared grant: exempt when its table is declared without `existing: true` AND confirmed absent now (conditional on this
+  // invocation's own create), or when the role already holds it (which the write boundary reads again); every other grant needs its key.
+  const { held } = grantStanding(spec, facts, grants);
   const conditional = new Set();
   const missing = [];
   for (const g of grants) {
     const declared = declaredTables.get(g.table);
     const fact = facts.tables.get(g.table) || { presence: 'unknown' };
     if (declared && declared.existing !== true && fact.presence === 'absent') { conditional.add(g.key); continue; }
-    if (!approved.has(g.key)) missing.push(g);
+    if (!approved.has(g.key) && !held.has(g.key)) missing.push(g);
   }
   // Privilege scope, for every role whose tables are present: compile what the SDK would send (its supported-access, depth and
-  // shared-privilege rules), then every privilege id must reach only tables this role is granted, for that access at that depth or
-  // deeper, each of them approved, conditional or injected. A grant on a conditional table is checked at the write boundary, once
-  // the table exists.
+  // shared-privilege rules), then every privilege id the role does not already hold must reach only tables this role is granted, for
+  // that access at that depth or deeper, each of them approved, held, conditional or injected. A grant on a conditional table is checked
+  // at the write boundary, once the table exists.
   const roles = new Map();
   for (const g of grants) {
     const k = g.source === 'persona' ? `p:${lower(g.target.name)}` : `g:${g.index}`;
@@ -280,8 +294,9 @@ function decideGrantAdmission(spec, facts, { approved = new Set(), brand, enviro
     roles.get(k).injected = true;
   }
   const scopeRefusals = [];
-  for (const role of roles.values()) {
-    const scope = privilegeScopeProblem(role, facts, approved, conditional);
+  for (const [k, role] of roles) {
+    const target = role.source === 'persona' ? personaRole.get(k.slice(2)) : roleGrantTarget.get(role.index);
+    const scope = privilegeScopeProblem(role, facts, { approved, conditional, held, live: target && facts.rolePrivileges.get(target.roleId) });
     if (scope) scopeRefusals.push(scope);
   }
   if (scopeRefusals.length) return { refusal: refusalOf(ROLE_GRANT_UNAUTHORIZED, [GUARD_HEADLINE, ...scopeRefusals], brand) };
@@ -291,10 +306,13 @@ function decideGrantAdmission(spec, facts, { approved = new Set(), brand, enviro
       lines.push(`${describeRole(g, spec, facts, roleGrantTarget, personaRole)}: ${describeAccesses(g)}`);
       lines.push(`  --authorize ${g.key}`);
     }
+    // A role that could not be compared is said, so the maker can tell a grant that is new from one that may only be unread.
+    const unread = [...new Set(missing.filter((g) => facts.rolePrivileges.get(roleIdOfGrant(g, facts)) === null).map((g) => g.label))];
+    if (unread.length) lines.push(`What this holds now could not be read completely, so this build cannot tell whether the access is new: ${unread.join(', ')}.`);
     lines.push('Approve each grant, then re-run with every line above.');
     return { refusal: refusalOf(ROLE_GRANT_UNAUTHORIZED, lines, brand) };
   }
-  const calls = callRecordOf(spec, facts, grants, { approved, conditional, personaRole, roleGrantTarget });
+  const calls = callRecordOf(spec, facts, grants, { approved, conditional, held, personaRole, roleGrantTarget });
   if (calls.refusal) return guard(ROLE_GRANT_UNAUTHORIZED, calls.refusal);
   const verdict = new AdmissionVerdict({
     // What the decision was made for, compared at the writer's entry (requireAdmission): the environment, and the spec's declared grants,
@@ -321,8 +339,9 @@ function decideGrantAdmission(spec, facts, { approved = new Set(), brand, enviro
 // persona role (`key` null, `injected`). `accesses` is `[[access, scope], ...]` in the canonical access order. A member whose table was
 // present at admission carries that incarnation's `metadataId` and its `contribution`, the privilege ids and depths it compiles to
 // (`[[privilegeId, depth], ...]`, sorted); a member whose table was not (this run is to create it, or an approved grant on a table not
-// there yet) carries neither, and is compiled when it is sent.
-function memberOf(table, accesses, { key, conditional, approvedUpfront, injected }, facts) {
+// there yet) carries neither, and is compiled when it is sent. `held` is a grant the role was read to hold already: without a key, the
+// boundary lets it go on only while the role still holds it.
+function memberOf(table, accesses, { key, conditional, approvedUpfront, injected, held = false }, facts) {
   const ordered = [...accesses].sort(([a], [b]) => ACCESS_ORDER.indexOf(a) - ACCESS_ORDER.indexOf(b));
   const fact = facts.tables.get(table);
   const known = !conditional && fact && fact.presence === 'present';
@@ -331,7 +350,7 @@ function memberOf(table, accesses, { key, conditional, approvedUpfront, injected
     const compiled = compileRolePrivileges(ordered.map(([access, scope]) => ({ entity: table, access: [access], scope })), new Map([[table, fact.privileges]]));
     contribution = [...compiled].map(([id, v]) => [id, v.depth]).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   }
-  return { key, table, accesses: ordered, conditional, approvedUpfront, injected, metadataId: known ? fact.metadataId : null, contribution };
+  return { key, table, accesses: ordered, conditional, approvedUpfront, injected, held, metadataId: known ? fact.metadataId : null, contribution };
 }
 
 // The declarations of one persona that its call is bound to: its role's name and business unit selector, who it is assigned to, whether it
@@ -347,8 +366,8 @@ const roleGrantDeclaration = (grant) => JSON.stringify(declaredGrants({ roleGran
  * resolved role and members), and each flow grant (the flow, its table and the personas it is given to). The write boundary matches each
  * outgoing call, whole, against this record. `{ refusal }` when a present table's member cannot be compiled.
  */
-function callRecordOf(spec, facts, grants, { approved, conditional, personaRole, roleGrantTarget }) {
-  const membersFor = (list) => list.map((g) => memberOf(g.table, g.accesses, { key: g.key, conditional: conditional.has(g.key), approvedUpfront: approved.has(g.key), injected: false }, facts));
+function callRecordOf(spec, facts, grants, { approved, conditional, held, personaRole, roleGrantTarget }) {
+  const membersFor = (list) => list.map((g) => memberOf(g.table, g.accesses, { key: g.key, conditional: conditional.has(g.key), approvedUpfront: approved.has(g.key), injected: false, held: held.has(g.key) }, facts));
   try {
     const personas = (Array.isArray(spec.personas) ? spec.personas : []).filter((p) => p && typeof p.persona === 'string' && p.persona.trim()).map((p) => {
       const name = p.persona.trim();
@@ -383,7 +402,7 @@ function describeRole(g, spec, facts, roleGrantTarget, personaRole) {
 }
 
 // The privilege-scope check of one role's grants on present tables (null when every compiled privilege stays inside what is covered).
-function privilegeScopeProblem(role, facts, approved, conditional) {
+function privilegeScopeProblem(role, facts, { approved, conditional, held, live }) {
   const requests = [];
   const covered = new Map(); // table -> Map(access -> deepest covered scope)
   const cover = (table, access, scope) => {
@@ -394,7 +413,7 @@ function privilegeScopeProblem(role, facts, approved, conditional) {
   for (const g of role.grants) {
     const fact = facts.tables.get(g.table);
     if (conditional.has(g.key) || !fact || fact.presence !== 'present') continue;
-    if (!approved.has(g.key)) continue; // a missing key is refused by the caller, with every other missing key
+    if (!approved.has(g.key) && !held.has(g.key)) continue; // a missing key is refused by the caller, with every other missing key
     for (const [access, scope] of g.accesses) { requests.push({ entity: g.table, access: [access], scope }); cover(g.table, access, scope); }
   }
   if (role.injected) {
@@ -409,17 +428,18 @@ function privilegeScopeProblem(role, facts, approved, conditional) {
   return checkPrivilegeScope(requests, covered, (t) => {
     const f = facts.tables.get(t);
     return f && f.presence === 'present' ? f.privileges : undefined;
-  }, (id) => facts.privilegeTables.get(id), facts.disagreeing);
+  }, (id) => facts.privilegeTables.get(id), facts.disagreeing, live);
 }
 
 /**
  * The privilege-scope rule, shared by admission and the write boundary: compile `requests` as the SDK does, then every compiled
  * privilege must apply only to tables `covered` grants that access at that depth or deeper. `disagreeing` names tables whose map row
  * is missing or differs from their own definition (privilege-map.js `privilegeTablesOf`). Refuse a grant compiled from such a table
- * or whose privilege lists such a table; do not narrow the map. Returns the refusal line, or null.
+ * or whose privilege lists such a table; do not narrow the map. A privilege the role already holds at that depth or deeper (`live`, what
+ * readRolePrivileges answered, when it was read) reaches nothing it did not, so it is not judged. Returns the refusal line, or null.
  * @returns {string|null}
  */
-function checkPrivilegeScope(requests, covered, privilegesOf, tablesOfPrivilege, disagreeing = new Set()) {
+function checkPrivilegeScope(requests, covered, privilegesOf, tablesOfPrivilege, disagreeing = new Set(), live = null) {
   const metadata = new Map();
   for (const r of requests) {
     const p = privilegesOf(r.entity);
@@ -431,7 +451,9 @@ function checkPrivilegeScope(requests, covered, privilegesOf, tablesOfPrivilege,
   } catch (e) {
     return `The privileges of this grant could not be compiled: ${e && e.message ? e.message : e}.`;
   }
+  const beyond = privilegesBeyond(compiled, live);
   for (const [id, { name, depth }] of compiled) {
+    if (!beyond.has(id)) continue;
     const tables = tablesOfPrivilege(id);
     if (!tables) return `The tables the privilege '${name}' applies to could not be read completely, so this build will not grant it.`;
     // The reverse lookup must name every table the privilege was compiled from: an answer that maps it elsewhere does not describe the
