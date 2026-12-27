@@ -412,12 +412,12 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       if ((!rooted || writesStopped) && typeof deps.warn === 'function' && publicationBarrier) for (const w of publicationBarrier.withheld()) deps.warn((causeChain(err).map((e) => e.withheldText).find(Boolean) || describeWithheld)(w)); // Both walks read only the in-memory halt error's own chain (.cause, statusCode, withheldText): no turn, request, write or output.
       // And set the name column length of a table whose debt no attempt got as far as paying (the last one halted before its data-model phase).
       if (!rooted && !writesStopped) await settleOwedLengths({ sdk: deps.sdk, provision: deps.provisionSdk || deps.sdk, spec, owed: owedLengths, warn: deps.warn, sleep });
-      nameWhatRerunNeeds(halted, createdTables, spec);
       // A managed publish no fresh read can settle: say what the maker may decide, for the next run (offerPublicationRisk). Nothing
       // is recorded here: an approval is accepted only as a run starts (acceptPublicationRiskAtStart). The halt stands.
       offerPublicationRisk(halted, { say: deps.warn || log });
       reportCommandStatesOfHalt(err, halted, deps.warn || log);
       sayRunAgainAfterLock(halted, err);
+      nameWhatRerunNeeds(halted, createdTables, spec); // last: what the run the line above asks for needs, when it is not the bare command
       if (journal) journal.close({ status: 'halt', phase: halted && halted.phase, code: halted && halted.code, recoverable: !!(halted && halted.recoverable), message: String((halted && halted.message) || halted), ...counts });
       if (rooted) await deps.complete({ r: null, thrown: { error: halted } }); // the root ends; a failed end is recorded on the halt
       throw halted;
