@@ -524,12 +524,12 @@ async function witnessPublish(call) {
   try { return { thrown: false, value: await call(recorder.tap), recorder }; } catch (error) { return { thrown: true, error, recorder }; }
 }
 // Whether each answer of a publish of several artifacts is its own target's: one entry per target (`[type, id]`), in the targets' order, each that
-// names a target naming that one (an id in any case, braced or not). A short answer, or one whose entries stand elsewhere, proves nothing of any
-// target, so none is taken as published by its place.
+// names that one by type and id (the id in any case, braced or not), as the SDK's do. A short answer, or one with an entry that names another
+// target or none, proves nothing of any target, so none is taken as published by its place.
 const idOf = (id) => String(id).replace(/[{}]/g, '').toLowerCase();
 const answersEachTarget = (answers, targets) => Array.isArray(answers) && answers.length === targets.length && targets.every(([type, id], i) => {
   const answer = answers[i];
-  return answer !== null && typeof answer === 'object' && (answer.type === undefined || answer.type === type) && (answer.id === undefined || idOf(answer.id) === idOf(id));
+  return answer !== null && typeof answer === 'object' && answer.type === type && typeof answer.id === 'string' && idOf(answer.id) === idOf(id);
 });
 const statusOf = (error) => {
   for (const e of causeChain(error)) for (const s of [e.statusCode, e.status]) if (Number.isInteger(s) && s > 0) return s;
