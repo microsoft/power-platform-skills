@@ -21,7 +21,7 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 - Internal: the SDK build no longer has a `--v2` switch.
 - Data fixes record each batch, so an interrupted fix resumes without reapplying.
 - **Unconfirmed app components stop the build:** If a build cannot confirm the app's components after checking the app and, when possible, trying one repair, it now stops before making the app live or changing later settings and permissions. Earlier changes may remain. Keep the workspace and rerun the full build after resolving the problem.
-- Retrying an interrupted page upload with `--add-to-sitemap` no longer creates a duplicate.
+- Retrying an interrupted unnamed app creation or placed page upload avoids duplicates; an uncertain role or navigation-setting change stops that creation unpublished.
 
 ## [2.30.0]
 

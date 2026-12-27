@@ -379,6 +379,20 @@ test('REAL BUNDLE: a table with no default public view is named in the warnings 
   assert.ok(!JSON.stringify(addAppComponents(bare)).toLowerCase().includes('savedquery'), 'and none added to the app');
 });
 
+// Off (each view kept once in host/app-create-node.js readViewPins): the view is pinned, and reported, twice.
+test('REAL BUNDLE: one view answered for two tables, in two letter cases, is one pinned view and one component; two views stay two', async () => {
+  const org = pinOrg({ views: [{ savedqueryid: VIEW_ACCOUNT, table: 'account' }, { savedqueryid: VIEW_ACCOUNT.toUpperCase(), table: 'contact' }] });
+  const result = await createApp(args({ pageIds: [PAGE_A, PAGE_B] }), client(org), seams);
+  assert.strictEqual(result.ok, true, JSON.stringify(result));
+  assert.deepStrictEqual([result.dataSources, result.pinnedViews], [['account', 'contact'], [VIEW_ACCOUNT]]);
+  const viewsAdded = (o) => addAppComponents(o).flatMap((body) => body.Components).filter((c) => c.savedqueryid).map((c) => c.savedqueryid.toLowerCase());
+  assert.deepStrictEqual(viewsAdded(org), [VIEW_ACCOUNT]);
+
+  const two = pinOrg();
+  const both = await createApp(args({ pageIds: [PAGE_A, PAGE_B] }), client(two), seams);
+  assert.deepStrictEqual([both.pinnedViews, viewsAdded(two)], [[VIEW_ACCOUNT, VIEW_CONTACT], [VIEW_ACCOUNT, VIEW_CONTACT]]);
+});
+
 test('REAL BUNDLE: a page the SDK holds as raw files has no tables to read — it is named in the warnings and the create goes on', async () => {
   const org = pinOrg({ pages: [{ id: PAGE_A, name: 'Overview', raw: true }, { id: PAGE_B, name: 'Details', dataSources: ['contact'] }] });
   const result = await createApp(args({ pageIds: [PAGE_A, PAGE_B] }), client(org), seams);
@@ -937,18 +951,26 @@ test('REAL BUNDLE: the throwaway workspace is removed after a create, after a re
 // properties of a PROCESS. A `node --require` preload gives the real client a fake Dataverse and writes the requests it saw to a file.
 
 const PRELOAD = path.resolve(__dirname, 'helpers', 'fake-apps-org-preload.js');
+// The fault layer that answers a request with a Dataverse error body carrying its code (helpers/write-pin-faults-preload.js), in front of
+// the same fake: the fake's own `refuseWhen` answers with a message alone.
+const FAULTS = path.resolve(__dirname, 'helpers', 'write-pin-faults-preload.js');
 const SCRIPT = path.resolve(PLUGIN_ROOT, 'scripts', 'apps.js');
 
-function runScript(argv, orgOptions = {}, extraEnv = {}) {
+function runScript(argv, orgOptions = {}, extraEnv = {}, faults = null) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apps-e2e-'));
   const log = path.join(dir, 'requests.json');
+  const preload = faults ? ['--require', FAULTS] : ['--require', PRELOAD];
+  const faultEnv = faults ? { WRITE_PIN_FAULTS_INNER: PRELOAD, WRITE_PIN_FAULTS: JSON.stringify(faults) } : {};
   try {
-    const r = spawnSync(process.execPath, ['--require', PRELOAD, SCRIPT, ...argv], {
-      env: { ...process.env, ...extraEnv, FAKE_APPS_ORG: JSON.stringify(orgOptions), FAKE_APPS_ORG_LOG: log },
+    const r = spawnSync(process.execPath, [...preload, SCRIPT, ...argv], {
+      // Each run its own config folder, removed with the run: an unnamed create keeps the record of a create that did not finish there.
+      env: { ...process.env, POWER_PLATFORM_SKILLS_CONFIG_DIR: path.join(dir, 'config'), ...extraEnv, ...faultEnv, FAKE_APPS_ORG: JSON.stringify(orgOptions), FAKE_APPS_ORG_LOG: log },
       encoding: 'utf8',
       timeout: 120000,
     });
-    return { ...r, lines: r.stdout.split(/\r?\n/).filter(Boolean), requests: fs.existsSync(log) ? JSON.parse(fs.readFileSync(log, 'utf8')) : [] };
+    const kept = path.join(dir, 'config', 'model-apps', 'app-create');
+    const records = fs.existsSync(kept) ? fs.readdirSync(kept).filter((f) => f.endsWith('.json')) : [];
+    return { ...r, lines: r.stdout.split(/\r?\n/).filter(Boolean), requests: fs.existsSync(log) ? JSON.parse(fs.readFileSync(log, 'utf8')) : [], records };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -998,13 +1020,15 @@ test('END TO END: a refusal prints its { ok: false, code } line, the reason on s
 });
 
 test('END TO END: a run that fails after the push exits 1 with the SDK\u2019s notes on stderr beside the error, and the output says which component joined the solution', () => {
+  // Each refusal has the code Dataverse always sends. An error without one is malformed under OData
+  // (https://docs.oasis-open.org/odata/odata-json-format/v4.01/odata-json-format-v4.01.html#sec_ErrorResponse), so it does not prove the
+  // write was refused: an unnamed create stops there and keeps its record (the next test), rather than going on as if nothing was written.
   const r = runScript(['create', '--env', ORIGIN, '--name', 'Account Metrics', '--solution', 'ContosoCore', '--page-id', PAGE_A, '--publish'], {
     pages: [{ id: PAGE_A, name: 'Overview' }],
-    refuseWhen: [
-      { method: 'POST', path: 'appmoduleroles_association', status: 400, message: 'role association refused' },
-      { method: 'POST', path: '^/AddSolutionComponent$', nth: 2, status: 400, message: 'cannot add the sitemap' },
-    ],
-  });
+  }, {}, [
+    { method: 'POST', path: 'appmoduleroles_association', answer: { status: 400, code: '0x80040220', message: 'role association refused' } },
+    { method: 'POST', path: '^/AddSolutionComponent$', nth: 2, answer: { status: 400, code: '0x80040220', message: 'cannot add the sitemap' } },
+  ]);
   assert.strictEqual(r.status, 1);
   assert.strictEqual(r.lines.length, 1, 'one line on stdout');
   const result = JSON.parse(r.lines[0]);
@@ -1017,6 +1041,22 @@ test('END TO END: a run that fails after the push exits 1 with the SDK\u2019s no
   assert.match(r.stderr, /cannot add the sitemap/, 'and the error itself');
   assert.ok(r.stderr.indexOf('\u26a0 App roles') < r.stderr.indexOf('cannot add the sitemap'), 'the note comes first');
   assert.ok(!writesOf(r).includes('POST PublishXml'), 'nothing was published');
+  assert.strictEqual(r.records.length, 1, 'the app it made is in the record a rerun finishes from');
+});
+
+test('END TO END: a role association refused without an error code is not proved refused: the unnamed create stops there, keeps its record and sends nothing more', () => {
+  const r = runScript(['create', '--env', ORIGIN, '--name', 'Account Metrics', '--solution', 'ContosoCore', '--page-id', PAGE_A, '--publish'], {
+    pages: [{ id: PAGE_A, name: 'Overview' }],
+    refuseWhen: [{ method: 'POST', path: 'appmoduleroles_association', status: 400, message: 'role association refused' }],
+  });
+  assert.strictEqual(r.status, 1);
+  assert.strictEqual(r.lines.length, 1, 'one line on stdout');
+  const result = JSON.parse(r.lines[0]);
+  assert.deepStrictEqual([result.ok, result.code], [false, 'APP_CREATE_UNRESOLVED']);
+  assert.strictEqual(r.records.length, 1, 'the record is kept');
+  assert.ok(result.error.includes(result.record) && result.record.endsWith(r.records[0]), `the line names the record: ${result.error}`);
+  const writes = writesOf(r);
+  assert.deepStrictEqual(writes.slice(writes.indexOf('POST appmodules/appmoduleroles_association/$ref') + 1), [], `nothing is written after the association: ${writes}`);
 });
 
 test('END TO END: a usage error prints nothing on stdout, names the flag and the usage on stderr, and exits 1', () => {
