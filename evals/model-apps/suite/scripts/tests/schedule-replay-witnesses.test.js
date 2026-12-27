@@ -143,11 +143,11 @@ test('witness c: a refused bulk publish falls back to one publish per target, wh
 // and the last halt is that instance carrying the LAST attempt's debts (sdk-build.js settleHaltDebts keys its ledger by attempt, not by
 // error, for exactly this case).
 //
-// KNOWN HAZARD, pinned not endorsed: every attempt creates the first chart again. A chart that was never published is not in a plain
-// read of the collection (the lifecycle fake keeps that rule, as measured), so the next attempt's lookup by name does not find the one
-// the attempt before it created, and four attempts leave four charts named "First Kinds". (build-model-app.test.js's mock assumes the
-// lookup does find it; the two fakes disagree, and the real environment decides which is right.)
-test('witness e: a whole-attempt retry halts on the very same error object in every attempt; KNOWN HAZARD (pinned): each attempt creates the first chart again', async () => {
+// The first chart is created once in the whole build. A chart that was never published is not in a plain read of the collection (the
+// lifecycle fake keeps that rule, as measured), so a later attempt's lookup by name does not find it; the attempt that created it wrote its
+// id in the workspace (engine/managed/named-artifacts.js), and the later ones read that id in the saved layer. Without the record four
+// attempts left four charts named "First Kinds".
+test('witness e: a whole-attempt retry halts on the very same error object in every attempt, and the first chart is created once', async () => {
   const unavailable = new ConnectionError(`https://contoso.crm.dynamics.com/api/data/v9.2/savedqueryvisualizations`, 503, 'Service Unavailable', {});
   let lookups = 0;
   const factory = (options) => {
@@ -173,9 +173,11 @@ test('witness e: a whole-attempt retry halts on the very same error object in ev
   assert.equal(r.error.owedPaid, false);
   // The settlement of the last halt publishes the table once, in the last attempt.
   assert.deepEqual(sends(r, (e) => isPublish(e) && bodyOf(e).includes(`<entity>${TABLE}</entity>`)).map((e) => e.id.split(' ')[0]), ['a4']);
-  // The hazard.
-  assert.deepEqual(sends(r, (e) => isChartCreate(e) && named('First Kinds')(e)).map((e) => e.id.split(' ')[0]), ['a1', 'a2', 'a3', 'a4']);
-  assert.equal(chartRows(lc, 'First Kinds').length, 4);
+  assert.deepEqual(sends(r, (e) => isChartCreate(e) && named('First Kinds')(e)).map((e) => e.id.split(' ')[0]), ['a1']);
+  assert.equal(chartRows(lc, 'First Kinds').length, 1);
+  // One read by the recorded id in each later attempt (the trace writes every id as <id>).
+  const recordedRead = /^GET \/savedqueryvisualizations\(<id>\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)\?\$select=savedqueryvisualizationid,name,primaryentitytypecode,ismanaged,componentstate/;
+  assert.deepEqual(sends(r, (e) => recordedRead.test(`${e.method} ${e.target || e.url}`)).map((e) => e.id.split(' ')[0]), ['a2', 'a3', 'a4']);
   noViolations(r);
 });
 
