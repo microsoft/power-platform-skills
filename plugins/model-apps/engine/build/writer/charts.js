@@ -4,7 +4,8 @@
 // From the engine half directly: host/entity-provision.js re-exports it unchanged.
 const { requireSuccessfulPush } = require('../../features/tables/entity-provision.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
-const { findNamedArtifact, madeByDataModel } = require('../../managed/named-artifacts.js');
+const { appUniqueName } = require('../../contract/app-unique-name.js');
+const { savedArtifacts, madeByDataModel } = require('../../managed/named-artifacts.js');
 const { approvalKey } = require('../../contract/declared-reconcile.js');
 const { isDeclaredChart, declaredChartKey, planChartReconcile, applyChartReconcile } = require('../../managed/chart-reconcile.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
@@ -16,10 +17,11 @@ const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's me
 
 // The charts phase.
 async function chartsPhase(callInputs, attemptState) {
-  const { spec, opts, provision, concurrency, bound } = callInputs;
+  const { spec, opts, provision, concurrency, bound, publish } = callInputs;
   const { sol, runner, result, featureCtx, resetUnsettledCopy, refuseUnsentCopy, warnUnadopted, managedStop, stable, stableCtx, settleStableResult, planStable, ensureInSolution, commitSettledPublishes, noteSaved, noteDescribed, readFresh, planFresh, throwFreshLag, chartsToPublish } = attemptState;
   {
     const charts = spec.charts || [];
+    const savedIds = () => savedArtifacts(callInputs, { app: appUniqueName(spec), solution: sol.uniqueName });
     const ids = await (bound && stable && stable.lane ? stable.lane.over(runner) : runner).mapLimit(charts, concurrency, async (c) => {
       const def = chartDef(spec, c);
       if (isDeclaredChart(c)) {
@@ -68,7 +70,12 @@ async function chartsPhase(callInputs, attemptState) {
         });
       }
       // Read through readFresh: this lookup runs outside runner.run, so its failure reaches the build's retry check as it is.
-      const existingId = await readFresh(def.entityLogicalName, () => findNamedArtifact(provision, 'chart', { name: def.name, entity: def.entityLogicalName }, { madeHere: madeByDataModel(attemptState.dataModel, def.entityLogicalName) }));
+      let existingId = await readFresh(def.entityLogicalName, () => familiesOf(provision).discovery.findArtifact('chart', { name: def.name, entity: def.entityLogicalName }));
+      // Not found by its name: the chart an earlier run of this build created there and no publish made visible, by the id it recorded. A
+      // table this run made holds nothing an earlier run saved.
+      const recorded = !existingId && !madeByDataModel(attemptState.dataModel, def.entityLogicalName) ? savedIds().find('chart', def) : null;
+      if (recorded) existingId = await recorded;
+      const unpublished = Boolean(recorded && existingId);
       if (existingId) {
         // The chart DEFINITION is still not reconciled - but its description is (#496), because a
         // description is the one thing an AI agent inspecting this app later reads, and it reached
@@ -101,6 +108,7 @@ async function chartsPhase(callInputs, attemptState) {
             await familiesOf(provision).session.fetchArtifact('chart', existingId);
             const current = await familiesOf(provision).session.getArtifact('chart', existingId) || {};
             if (String(current.description || '') !== wantDescription) {
+              savedIds().note('chart', def, existingId, 'description');
               await provision.updateRecord('savedqueryvisualization', existingId, { description: wantDescription });
               reconciled = true;
               // The PATCH writes the UNPUBLISHED layer, so the entity must be published for the new
@@ -121,6 +129,13 @@ async function chartsPhase(callInputs, attemptState) {
             }
           }
         }
+        // A chart an earlier run saved whose table's publish never came - its create, or a description it wrote - still owes that publish,
+        // though nothing about it changed now; the fetch puts it in the workspace, as publishArtifact requires.
+        if (publish && !reconciled && (unpublished || savedIds().owesDescription('chart', def, existingId))) {
+          await familiesOf(provision).session.fetchArtifact('chart', existingId);
+          chartsToPublish.set(String(def.entityLogicalName || '').toLowerCase(), existingId);
+          noteSaved(def.entityLogicalName, `chart ${def.name}`);
+        }
         // The label reports what actually happened, so "description written" and "nothing to do" are
         // not the same line.
         runner.skip('charts', `chart "${def.name}" (exists \u2014 ${reconciled ? 'description reconciled; other ' : ''}chart edits aren't applied on rebuild; recreate to change)`);
@@ -135,6 +150,7 @@ async function chartsPhase(callInputs, attemptState) {
       }
       return runner.run('charts', `chart "${def.name}"`, async () => {
         const art = await provision.createArtifact('chart', def);
+        savedIds().note('chart', def, art.id);
         const pushed = requireSuccessfulPush(await provision.pushArtifact('chart', art.id), `chart ${def.name}`, opts.warn);
         await provision.addSolutionComponent({ componentId: pushed.id, componentType: COMPONENT_TYPE.chart, solutionUniqueName: sol.uniqueName });
         // Created here, so it IS workspace-resident and publishable.
