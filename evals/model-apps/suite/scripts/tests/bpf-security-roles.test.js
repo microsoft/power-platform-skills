@@ -760,6 +760,7 @@ async function flowRefusing() {
   const state = { refuse: () => false, reads: 0 };
   const route = flowRoute({ transport: (request) => async (req) => {
     const res = await request(req);
+    if (state.empty && state.empty(decodeURIComponent(req.url))) return { ...res, body: JSON.stringify({ value: [] }) };
     return req.method === 'GET' && state.refuse(decodeURIComponent(req.url))
       ? (state.reads += 1, { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'no read access' } }) }) : res;
   } });
@@ -830,9 +831,101 @@ test('a flow table that does not list all the access the flow needs is unknown: 
   await keepsAll(app, () => app.run(), /the privileges of the table 'contoso_ticketprocess' of process flow 'Ticket Handling' could not be read/);
 });
 
-test('a run that does not build the flow does not replace a role that may hold its access', async () => {
+// A run whose phases leave the flows out (the command refuses such an apply; the writer itself takes any phases), and a full run whose
+// flow phase passed the flow over: nothing in it gives the flow's access again, so the flow is found by its table and name.
+const NO_FLOWS = { phases: ['solution', 'data-model', 'security'] };
+const isNameRead = (url) => /\/workflows\?/.test(url) && /businessprocesstype,/.test(url) && /name eq 'Ticket Handling'/.test(url);
+const nameReads = (run) => run.sent.filter((r) => r.method === 'GET' && isNameRead(r.path)).length;
+const WIDER = (s) => { s.personas[0].jobs[0].privileges[0].access.push('write'); };
+const WIDER_KEY = 'grant:role:dispatcher@root/contoso_ticket/read=user,write=user';
+const flowRow = (app) => [...app.org.rowsOf('workflows')].find(([, row]) => row.data.name === FLOW.name);
+const STOPS = /process flow 'Ticket Handling' was not built in this run, and .*its privileges were not replaced; run a full build/;
+
+test('a run without the flow phase, nothing changed: finishes with every privilege in place and sends none, for one read of the flow', async () => {
   const app = await flowRefusing();
-  await keepsAll(app, () => app.run(undefined, { phases: ['solution', 'data-model', 'security'] }), /process flow 'Ticket Handling' was not built in this run/);
+  const before = app.held();
+  const again = await app.run(undefined, NO_FLOWS);
+  assert.deepStrictEqual(await heldAfter(app, again), before);
+  assert.deepStrictEqual(privilegeWrites(again), []);
+  assert.strictEqual(nameReads(again), 1);
+});
+
+test('a run without the flow phase and a wider persona: the role gets the change and keeps the flow\'s access, in one write', async () => {
+  const app = await flowRefusing();
+  const before = app.held();
+  const again = await app.run(WIDER, { ...NO_FLOWS, authorize: [WIDER_KEY] });
+  const now = await heldAfter(app, again);
+  const write = String(app.org.metadata.tables.get('contoso_ticket').Privileges.find((p) => p.PrivilegeType === 'Write').PrivilegeId).toLowerCase();
+  assert.deepStrictEqual(now, [...before, `${write}=1`].sort());
+  assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole']);
+});
+
+test('a run without the flow phase that must take access away: that alone goes, and the flow\'s access stays', async () => {
+  const app = await flowRefusing();
+  const before = app.held();
+  app.giveMore();
+  const again = await app.run(undefined, NO_FLOWS);
+  assert.deepStrictEqual(await heldAfter(app, again), before);
+  assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole']);
+});
+
+test('a run without the flow phase keeps only what the role holds of the flow\'s access, and gives none', async () => {
+  const app = await flowRefusing();
+  const drop = String(app.org.metadata.tables.get('contoso_ticketprocess').Privileges.find((p) => p.PrivilegeType === 'Write').PrivilegeId).toLowerCase();
+  const rows = app.org.rowsOf('roleprivilegescollection');
+  for (const [id, row] of [...rows]) if (String(row.data.privilegeid).toLowerCase() === drop) rows.delete(id);
+  const before = app.held();
+  app.giveMore();
+  assert.deepStrictEqual(await heldAfter(app, await app.run(undefined, NO_FLOWS)), before);
+});
+
+test('a run without the flow phase whose flow is not there: it has no access to keep, and the role becomes what the persona declares', async () => {
+  const app = await flowRefusing();
+  app.org.rowsOf('workflows').delete(flowRow(app)[0]);
+  const again = await app.run(undefined, NO_FLOWS);
+  assert.strictEqual((await heldAfter(app, again)).length, 2);
+  assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole']);
+});
+
+for (const [what, before, why] of [
+  ['cannot be read', (app) => { app.state.refuse = isNameRead; }, /the definition of process flow 'Ticket Handling' could not be read/],
+  ['is there twice', (app) => { app.org.seedRow('workflows', { ...flowRow(app)[1].data, workflowid: '66666666-6666-6666-6666-666666666667', uniquename: 'contoso_secondprocess' }); }, /more than one process flow 'Ticket Handling' is on table 'contoso_ticket'/],
+  ['names a table that cannot be read', (app) => { app.state.refuse = isTableRead; }, /the table 'contoso_ticketprocess' of process flow 'Ticket Handling' could not be read/],
+]) {
+  test(`a run without the flow phase whose flow ${what}: stops before it writes to the role, and names the full build`, async () => {
+    for (const [change, options] of [[undefined, NO_FLOWS], [WIDER, { ...NO_FLOWS, authorize: [WIDER_KEY] }]]) {
+      const app = await flowRefusing();
+      before(app);
+      await keepsAll(app, () => app.run(change, options), why);
+      await keepsAll(app, () => app.run(change, options), STOPS);
+    }
+  });
+}
+
+// The flow phase of a full run passes a flow over while an earlier change of it is not proved (run-artifacts.js heldName, heldRow): the
+// boundary is then handed no id for it. Its input is changed here to say so.
+async function passedOver(run) {
+  const boundaries = require('../../../../../plugins/model-apps/engine/build/writer/grant-boundary.js');
+  const original = boundaries.createGrantBoundary;
+  boundaries.createGrantBoundary = (input) => original({ ...input, flowIdOf: () => undefined, flowTableOf: () => undefined });
+  try { return await run(); } finally { boundaries.createGrantBoundary = original; }
+}
+test('a full run that passed the flow over keeps its access when it is found, and stops when it is not, with no word of a full build', async () => {
+  const app = await flowRefusing();
+  const before = app.held();
+  const found = await passedOver(() => app.run());
+  assert.deepStrictEqual(app.held(), before);
+  assert.deepStrictEqual(privilegeWrites(found), []);
+  const hidden = await flowRefusing();
+  const real = hidden.state;
+  real.empty = isNameRead;
+  await keepsAll(hidden, () => passedOver(() => hidden.run()), /was not built in this run, and it was not found, so the access this role must keep is not known and its privileges were not replaced\./);
+});
+
+test('a full run never looks a flow up by its name for a role', async () => {
+  const app = await flowRefusing();
+  app.giveMore();
+  for (const run of [await app.run(), await app.run()]) assert.strictEqual(nameReads(run), 0);
 });
 
 test('a flow read at the comparison and refused at its grant: the role is replaced and given the flow\'s access again', async () => {
