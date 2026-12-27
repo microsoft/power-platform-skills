@@ -87,8 +87,11 @@ function framingOf(headers, text, length) {
   return media ? { type: media[1] && media[1].toLowerCase(), values: f['content-type'] } : null;
 }
 
+// The `MetadataId` a part's body (parsed here, so its own data) states: its text, null when it is there and is no text (`{ "MetadataId": 42 }` states an id
+// that is not one), undefined when the body names none.
+const statedId = (body) => (body !== null && typeof body === 'object' && Object.hasOwn(body, 'MetadataId') ? (typeof body.MetadataId === 'string' ? body.MetadataId : null) : undefined);
 // Take the request module's body readers so the change-set grammar needs no dependency on the module that binds it.
-function changeSetAnswerOf(errorRecord, jsonOf, ownString) {
+function changeSetAnswerOf(errorRecord, jsonOf) {
   function changeSetOf(text, frame) {
     const named = frame && frame.type === 'multipart/mixed' ? boundaryIn(frame.values, 'multipart/mixed') : null;
     if (typeof text !== 'string') return null;
@@ -136,7 +139,7 @@ function changeSetAnswerOf(errorRecord, jsonOf, ownString) {
       if (gap >= 0) bodies.push([from + end + 3 + gap, at]);
       parts.push({ id: Number(id[0]), status: Number(status[1]), error: gap < 0 ? null : errorRecord(jsonOf(rest.slice(gap + 1).join('\n').trim())) });
       // Where the operation's own answer names what it made (insert-outcome.js createdIdentity): the text of its two id headers and of its body's id.
-      made.push({ id: Number(id[0]), places: [...headerValues(own, 'odata-entityid'), ...headerValues(own, 'location')], stated: ownString(gap < 0 ? null : jsonOf(rest.slice(gap + 1).join('\n').trim()), 'MetadataId') });
+      made.push({ id: Number(id[0]), places: [...headerValues(own, 'odata-entityid'), ...headerValues(own, 'location')], stated: statedId(gap < 0 ? null : jsonOf(rest.slice(gap + 1).join('\n').trim())) });
       if (close !== C) break;
     }
     at += 1;

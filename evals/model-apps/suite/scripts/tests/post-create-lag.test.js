@@ -425,6 +425,23 @@ const underTableId = async (inlineColumns) => {
 };
 test('a column the read shows after its refusal under the id of its table is not adopted: the build stops', () => underTableId(false));
 decision('a column of a refused change set that the read shows under the id of its table is not adopted: the build stops', () => underTableId(true));
+// The empty id names nothing, so a column listed under it is neither found nor proven absent: it is read again, within the table's budget, and not used.
+const underEmptyId = async (inlineColumns) => {
+  const env = await lagEnv();
+  const matches = inlineColumns ? isBatch : columnPost('contoso_ticket', 'contoso_title');
+  const lagged = inlineColumns ? batchRefused({ code: '0x80040216', message: UNEXPECTED }) : refused('0x80040216');
+  env.fault('POST', matches, async (req) => { await env.through(req); return lagged; });
+  let empty = 1;
+  const list = reworked(env, (rows) => rows.map((a) => (a.LogicalName === 'contoso_title' && empty-- > 0 ? { ...a, MetadataId: '00000000-0000-0000-0000-000000000000' } : a)));
+  env.fault('GET', isProbe, list);
+  const settled = await phase(env, lagSpec(), { inlineColumns });
+  assert.ifError(settled.error);
+  assert.strictEqual(probes(settled).length, 2, 'read again');
+  assert.strictEqual(posts(settled, matches).length, 1, 'not sent again');
+  assert.strictEqual(settled.result.columns.contoso_ticket.find((c) => c.logicalName === 'contoso_title').metadataId, columnIds(env, 'contoso_ticket').contoso_title);
+};
+test('a column the read shows after its refusal under the empty id is read again, not adopted under it', () => underEmptyId(false));
+decision('a column of a refused change set that the read shows under the empty id is read again, not adopted under it', () => underEmptyId(true));
 test('a different refusal of the column sent again is not sent again: it is the failure, final as any 400', async () => {
   const env = await lagEnv();
   env.fault('POST', columnPost('contoso_ticket', 'contoso_title'), (req, n) => (n === 1 ? refused('0x80040216') : refused('0x80040203', 'Invalid argument.')));

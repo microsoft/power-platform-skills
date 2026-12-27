@@ -68,6 +68,8 @@ const usableId = (id) => (typeof id === 'string' && ROW_ID.test(id) && !EMPTY_ID
 // reads it. Anything else - one brace, a pair inside another - is left as it is, and is then no id.
 // See https://learn.microsoft.com/dotnet/api/system.guid.tostring (format B)
 const unbraced = (id) => (typeof id === 'string' ? id.replace(/^\{([^{}]*)\}$/, '$1') : id);
+// The id a read states, without braces and in its own case, or null for one that is no usable id.
+const idText = (id) => (usableId(unbraced(id)) === null ? null : unbraced(id));
 // The ids a CreateMultiple answered, as the service sent them, read once as own data (dataverse-requests.js inspect) before the SDK or a caller
 // takes one: `{ "Ids": ["<guid>", null, ...] }` -> a list of its entries, a hole or a getter's entry `undefined`; null when there is no such list.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/createmultiple
@@ -224,21 +226,40 @@ function sampleInsertStep(seeder, { table, matchOn, rowNames, bulkSends = () => 
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/create-update-entity-definitions-using-web-api
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/createcustomerrelationships
 // A Customer column's header, if one is ever sent, may name one of the two relationships the action makes too: only one that names a column is held to it.
-const CREATED_IN = Object.freeze({ table: 'EntityDefinitions', column: 'Attributes', customer: 'Attributes', relationship: 'RelationshipDefinitions' });
-function createdIdentity(answer, family, places) {
+const CREATED_IN = Object.freeze({ table: 'EntityDefinitions', column: 'Attributes', customer: 'Attributes', relationship: 'RelationshipDefinitions', choice: 'GlobalOptionSetDefinitions' });
+// What an address names, when its last key is one of the set `set`'s: `{ id }`, the text of its key, or `{ name }`, the name that is its key; null for
+// any other address. Every spelling that is an address of the same thing is read: absolute or relative, the set's name in any case, percent-encoded,
+// with `MetadataId=` before the id, and cast to the type of the thing, after the key or before it:
+//   https://contoso.crm.dynamics.com/api/data/v9.2/EntityDefinitions(<table id>)/Attributes(<column id>)/Microsoft.Dynamics.CRM.IntegerAttributeMetadata
+//   EntityDefinitions(LogicalName='contoso_ticket')/Attributes(LogicalName='contoso_size')
+// See https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html (4.3 addressing entities, 4.11 addressing derived types)
+// See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/retrieve-metadata-name-metadataid
+const CAST = '(?:/[A-Za-z_]\\w*(?:\\.\\w+)+)?';
+const ADDRESS = new RegExp(`(?:^|/)([A-Za-z_]\\w*)${CAST}\\(\\s*(?:(\\w+)\\s*=\\s*)?('(?:[^']|'')*'|[^()']*?)\\s*\\)${CAST}/?$`);
+function namedAt(value, set) {
+  if (typeof value !== 'string') return null;
+  let path = value.trim().split(/[?#]/)[0];
+  try { path = decodeURIComponent(path); } catch { /* a malformed escape: read as written */ }
+  const at = ADDRESS.exec(path);
+  if (!at || at[1].toLowerCase() !== set.toLowerCase()) return null;
+  const text = at[3].startsWith("'") ? at[3].slice(1, -1).replace(/''/g, "'") : at[3];
+  return at[2] === undefined || /^metadataid$/i.test(at[2]) ? { id: text } : /^(?:logicalname|schemaname|name)$/i.test(at[2]) ? { name: text } : null;
+}
+// `name` is the created thing's own name: an address by a name states no id, and has to state that one.
+function createdIdentity(answer, family, name, places) {
   const { inspect, ABSENT, isList, isRecord, snapshotOwn } = require('./dataverse-requests.js');
   const { headers, body } = snapshotOwn(answer, ['headers', 'body']);
   const customer = family === 'customer';
   const stated = [];
-  const named = (name) => typeof name === 'string' && /^(?:odata-entityid|location)$/i.test(name);
-  for (const value of places || (isRecord(headers) ? Reflect.ownKeys(headers).filter(named).map((name) => inspect(headers, name).value) : [])) {
-    const at = typeof value === 'string' ? /\/([A-Za-z_.]+)\(([^()]*)\)\/?$/.exec(value.split('?')[0]) : null;
-    const own = at !== null && at[1] === CREATED_IN[family];
-    if (own || !customer) stated.push(own ? at[2] : null);
+  const named = (key) => typeof key === 'string' && /^(?:odata-entityid|location)$/i.test(key);
+  for (const value of places || (isRecord(headers) ? Reflect.ownKeys(headers).filter(named).map((key) => inspect(headers, key).value) : [])) {
+    const at = namedAt(value, CREATED_IN[family]);
+    if (at && at.name !== undefined && at.name.toLowerCase() !== String(name).toLowerCase()) return { fault: `it states the name of another thing (${at.name})` };
+    if (at ? at.name === undefined : !customer) stated.push(at ? at.id : null);
   }
   const own = isRecord(body) ? inspect(body, customer ? 'AttributeId' : 'MetadataId') : ABSENT;
   if (own !== ABSENT) stated.push(own.value);
-  if (!stated.length || (customer && own === ABSENT)) return { fault: 'it states no id' };
+  if (!stated.length || (customer && own === ABSENT)) return { fault: 'it states no id', none: !stated.length };
   const ids = stated.map((id) => usableId(unbraced(id)));
   if (ids.includes(null)) return { fault: 'it states an id that is not one' };
   if (ids.some((id) => id !== ids[0])) return { fault: 'it states two different ids' };
@@ -247,10 +268,36 @@ function createdIdentity(answer, family, places) {
   const relationships = Array.from({ length: count }, (_, i) => usableId(unbraced(inspect(others.value, String(i)).value)));
   return relationships.includes(ids[0]) ? { fault: 'the id it states for the column is the id of one of its relationships' } : { id: ids[0] };
 }
-// The same of one part of a change set's answer (change-set-answer.js `made`) that created a column; `part` is undefined when the answer has none for it.
-// A part that states no id at all answers `{}`, not a fault: no capture shows that the service names a column in each part, and the read of the table's
-// columns that follows every change set can name it (lost-table-read-back.js confirmCommitted). One that states an id is held to it.
-const partIdentity = (part) => (part && !part.places.length && part.stated === undefined ? {} : part ? createdIdentity({ body: part.stated === undefined ? null : { MetadataId: part.stated } }, 'column', part.places) : { fault: 'it has no part for it' });
+// The same of one part of a change set's answer (change-set-answer.js `made`) that created the column `name`; `part` is undefined when the answer has
+// none for it. A part that states no id at all answers `{}`, not a fault: no capture shows that the service names a column in each part, and the read of
+// the table's columns that follows every change set can name it (lost-table-read-back.js confirmCommitted). One that states an id is held to it.
+function partIdentity(part, name) {
+  if (!part) return { fault: 'it has no part for it' };
+  const said = createdIdentity({ body: part.stated === undefined ? null : { MetadataId: part.stated } }, 'column', name, part.places);
+  return said.none ? {} : said;
+}
+// Takes `id`, as something read back states it, for `intent` ('table:<logical>', 'column:<table>.<column>', 'relationship:<schema>', the last
+// case-sensitive as its key is) in the invocation's ledger (write-outcome.js takeId): answers null, or the stop of one that does not hold. `lead`
+// says what was read, and why.
+function takeRead(claims, id, intent, lead, original) {
+  const { settledStop, takeId } = require('./write-outcome.js');
+  const clash = claims instanceof Map ? takeId(claims, id, intent) : null;
+  if (!clash) return null;
+  const why = clash.owner ? `is the one already found for ${clash.owner}` : `is not the one already found for it (${clash.had})`;
+  return settledStop(refusal(`${lead}, and the id it reads back with (${id.toLowerCase()}) ${why}, so it is not used and the create is not sent again in this run`, { cause: original }), { createFailure: original }, claims);
+}
+// A thing found by its name, as a later attempt of a run finds what an earlier one made: the id the same read states (`stated`: a metadata read always
+// answers it, asked for or not) is taken as any other, and the stop of one that does not hold is thrown. A read that states none decides nothing, nor does one whose id is not one -
+// unless this run has an id for the thing, which such a read contradicts.
+// See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query-metadata-web-api ("The MetadataId property value is always returned.")
+function takeFound(claims, stated, intent) {
+  if (stated === undefined || !(claims instanceof Map)) return;
+  const { takeId } = require('./write-outcome.js');
+  const id = idText(stated);
+  if (id === null && !takeId(claims, String(stated), intent, true)) return;
+  const stop = takeRead(claims, id === null ? String(stated) : id, intent, `${intent.replace(':', ' ')} was found by its name`);
+  if (stop) throw stop;
+}
 // The answer the SDK is handed once its id is checked. The SDK takes the `MetadataId` of the body, else the FIRST id in brackets of the OData-EntityId
 // header (vendor/cds-maker-sdk.core.cjs, `/\(([0-9a-fA-F-]{36})\)/`) - and a column's header names its table before it:
 //   OData-EntityId: https://contoso.crm.dynamics.com/api/data/v9.2/EntityDefinitions(<table id>)/Attributes(<column id>)
@@ -271,14 +318,14 @@ function namedForSdk(answer, family, id) {
 // moment it arrives - before the SDK goes on with it - and `taken(id)` says why it cannot be this thing's, or null. Once the answer is refused, `halted()`
 // answers the error every later request of the call is refused with, unsent: a table's create goes on to read the table by that id and to set its
 // name column's level. `said()`: what was judged, or null when no answer of the call was heard as a success.
-function openIdentityTap(family, taken) {
+function openIdentityTap(family, name, taken) {
   const { WRITE_TAP, answerStatus } = require('./dataverse-requests.js');
   let bound = false, writes = 0, said = null, heard;
   const judge = (answer) => {
     const status = answerStatus(answer);
     if (!(status >= 200 && status < 300)) return;
     // Heard beside the SDK's own reading of the answer, so nothing may be thrown from here: what cannot be read names nothing.
-    try { said = createdIdentity(answer, family); } catch { said = { fault: 'it could not be read' }; }
+    try { said = createdIdentity(answer, family, name); } catch { said = { fault: 'it could not be read' }; }
     heard = answer;
     const clash = said.id ? taken(said.id) : null;
     if (clash) said = { fault: clash };
@@ -303,7 +350,7 @@ async function acknowledgedCreate(sdk, { family, target, intent, claims, afterRe
   const { REQUEST_PORT } = require('./dataverse-requests.js');
   if (sdk[REQUEST_PORT] === undefined) return send();
   const { settledStop, takeId } = require('./write-outcome.js');
-  const { tap, said } = openIdentityTap(family, (id) => {
+  const { tap, said } = openIdentityTap(family, intent.slice(intent.lastIndexOf(/^c/.test(intent) ? '.' : ':') + 1), (id) => {
     const clash = takeId(claims, id, intent, true);
     return clash && (clash.owner ? `it states the id of another thing this run made or found (${clash.owner})` : `it states another id than the one this run already has for it (${clash.had})`);
   });
@@ -336,4 +383,4 @@ function choiceId(sdk, name, id, claims) {
     + 'Check the choice in Maker, then run the build again: it looks for it by name before it creates anything'), {}, claims);
 }
 
-module.exports = { choiceId, sampleInsertStep, insertedIds, acknowledgedCreate, partIdentity, reuseSeededThisRun, bulkInsertOutcomeUnknown, isBulkInsertUrl, SAMPLE_DATA_OUTCOME_UNKNOWN };
+module.exports = { choiceId, sampleInsertStep, insertedIds, acknowledgedCreate, createdIdentity, partIdentity, idText, takeRead, takeFound, reuseSeededThisRun, bulkInsertOutcomeUnknown, isBulkInsertUrl, SAMPLE_DATA_OUTCOME_UNKNOWN };
