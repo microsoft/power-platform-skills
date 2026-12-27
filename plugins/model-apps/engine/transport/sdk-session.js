@@ -194,12 +194,14 @@ const sourceConnection = (args) => [(args[0] && args[0][CONNECTION]) || args[0],
 const SYNC_MEMBERS = new Set(['setHeaderAndNavigationRefresh']);
 // The members whose answer is a push result, and how each is read back into the shape the plugin's callers know
 // (engine/transport/push-result.js): a single or prepared push may throw, a batch item never does, and an enrichment's deferred record
-// and the receipt on its error are mapped item by item. Wired only for a bundle that answers typed outcomes (`adapter.typed`):
+// and the receipt on its error are mapped item by item; a publish's answer that proves nothing is a lost one. Wired only for a bundle that answers typed outcomes (`adapter.typed`):
 // on the vendored bundle a push member is the same plain async member as every other, so it settles on the job it always did.
 const PUSH_RESULTS = {
   pushArtifact: { value: (adapter, result) => adapter.single(result, 'pushArtifact') },
   pushPrepared: { value: (adapter, result) => adapter.single(result, 'pushPrepared') },
   pushAll: { value: (adapter, results) => adapter.batch(results), error: (adapter, error) => adapter.batchError(error) },
+  publishArtifact: { value: (adapter, result) => adapter.publication(result) },
+  publishArtifacts: { value: (adapter, results) => adapter.publication(results) },
   enrichDefaultViews: {
     value: (adapter, answer, args) => adapter.enrichment(answer, args),
     error: (adapter, error) => adapter.enrichmentError(error),

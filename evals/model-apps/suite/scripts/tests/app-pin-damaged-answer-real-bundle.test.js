@@ -7,7 +7,7 @@
 // is a plain no: the build adds the view without the pin, warns that the app's version is not confirmed, and publishes the app.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { publishFaultWorld, PIN_ANSWERS, PIN_REFUSALS } = require('./helpers/publish-fault-world.js');
+const { publishFaultWorld, PIN_ANSWERS, PIN_REFUSALS, PIN_CONTRADICTED } = require('./helpers/publish-fault-world.js');
 
 const VIEW = 'My Open Tasks';
 const COMPONENT = `26:${VIEW}`;
@@ -28,6 +28,14 @@ test('REAL BUNDLE: no answer that proves nothing about the app\'s components let
       assert.deepEqual(appPublishes(run), [], 'and the app is not published');
     });
   }
+  await t.test('not run, answered with its refusal under HTTP 503: the change set is not sent again, and the app is not published', async () => {
+    const run = await world.build({ pin: { applied: false, answer: PIN_CONTRADICTED } });
+    assert.equal(run.exit, 1);
+    assert.equal(run.thrown && run.thrown.code, 'APP_PIN_UNCONFIRMED');
+    assert.equal(run.pins, 1, 'one change set');
+    assert.ok(!world.components().includes(COMPONENT), 'the view is not added another way either');
+    assert.deepEqual(appPublishes(run), []);
+  });
   await t.test('the next healthy build adds the view and publishes the app with it', async () => {
     const run = await world.build();
     assert.equal(run.exit, 0, run.thrown && run.thrown.message);
@@ -47,10 +55,10 @@ test('REAL BUNDLE: no answer that proves nothing about the app\'s components let
       assert.deepEqual(run.pending, []);
     });
   }
-  for (const label of ['a control character after a delimiter', 'a refusal in chunks, cut']) {
+  for (const [label, answer] of [...['every part done, under HTTP 503', 'a control character after a delimiter', 'a refusal in chunks, cut'].map((name) => [name, PIN_ANSWERS[name]]), ['its refusal under HTTP 503', PIN_CONTRADICTED]]) {
     await t.test(`run, answered with ${label}: read back, not sent again, and published whole`, async () => {
       await world.deleteView(VIEW);
-      const run = await world.build({ pin: { applied: true, answer: PIN_ANSWERS[label] } });
+      const run = await world.build({ pin: { applied: true, answer } });
       assert.equal(run.exit, 0, run.thrown && run.thrown.message);
       assert.equal(run.pins, 1, 'one change set');
       assert.equal(run.stderr.split("its component pin's answer was lost, but every intended component is present; nothing was re-sent.").length, 2, 'said once');

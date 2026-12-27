@@ -141,7 +141,7 @@ function sendsWritesOnce(client, typed) {
 }
 
 const identity = (value) => value;
-const INERT = Object.freeze({ typed: false, single: identity, item: identity, batch: identity, enrichment: identity, enrichmentError: identity, batchError: identity });
+const INERT = Object.freeze({ typed: false, single: identity, item: identity, batch: identity, publication: identity, enrichment: identity, enrichmentError: identity, batchError: identity });
 
 function createPushResultAdapter(core, { typed = answersTypedOutcomes(core) } = {}) {
   if (!typed) return INERT;
@@ -484,6 +484,18 @@ function createPushResultAdapter(core, { typed = answersTypedOutcomes(core) } = 
   }
 
   /**
+   * The answer of `publishArtifact` or, a list, of `publishArtifacts`. A publish answered with a success status over an OData error comes back
+   *   { type, id, shipped: false, publish: { kind: 'unknown', error: { code: 'CONNECTION_ERROR', statusCode: 0, message: '... it may have published ...' } } }
+   * which no publisher here knew a kind for, so it passed for one that was not refused. It is handed on as the lost answer it is worth: the SDK
+   * answers a publish that got none as `failed` with a ConnectionError of status 0, and every publisher reads that error as left open
+   * (governed-answer.js classOf) - owed, never sent again. Any other answer is the SDK's own object.
+   */
+  function publication(answer) {
+    const one = (result) => (isObject(result) && isObject(result.publish) && result.publish.kind === 'unknown' ? { ...result, publish: { ...result.publish, kind: 'failed' } } : result);
+    return Array.isArray(answer) ? answer.map(one) : one(answer);
+  }
+
+  /**
    * An error a batch threw. WORKSPACE_MANIFEST_NOT_RECORDED is answered with a NEW error this file owns - the SDK's own is never
    * written to, and a frozen one could not be - of the same class, code and fields where the bundle exports the class, carrying
    * the SDK's error as its `cause`, the batch's `partialResults` as the SDK made them and their legacy rows (non-enumerable) as
@@ -516,7 +528,7 @@ function createPushResultAdapter(core, { typed = answersTypedOutcomes(core) } = 
     return owned;
   }
 
-  return { typed: true, single, item, batch, enrichment, enrichmentError, batchError };
+  return { typed: true, single, item, batch, publication, enrichment, enrichmentError, batchError };
 }
 
 module.exports = { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES, GUARDED_DELETES, markGuardedDeletes, guardedDeletesOf, typedOutcomesOf, markWriteOnce, sendsWritesOnce };

@@ -35,9 +35,10 @@ const envelope = (parts, contentType = 'multipart/mixed; boundary=batchresponse_
 const idsOf = (body) => [...String(body).matchAll(/^Content-ID: *(\S+)\r?$/gim)].map((m) => m[1]);
 const everyPartDone = (body, contentType) => envelope(idsOf(body).map((id) => part(id, 'HTTP/1.1 204 No Content', 'OData-Version: 4.0', '', '')), contentType);
 const refusal = (body, ...rest) => envelope([part(idsOf(body)[0], 'HTTP/1.1 403 Forbidden', 'Content-Type: application/json', ...rest)]);
-// Answers to a pin that prove nothing about it. The first three say every part was done inside an envelope that is not what it says; the last two
+// Answers to a pin that prove nothing about it. The first four say every part was done, under a status or inside an envelope that says otherwise; the last two
 // say the guard was refused (HTTP 403) in a part whose body is cut.
 const PIN_ANSWERS = {
+  'every part done, under HTTP 503': (body) => ({ ...everyPartDone(body), statusCode: 503 }),
   'a boundary the body does not use': (body) => everyPartDone(body, 'multipart/mixed; boundary=batchresponse_2'),
   'a JSON type over a multipart body': (body) => everyPartDone(body, 'application/json'),
   'a control character after a delimiter': (body) => { const a = everyPartDone(body); return { ...a, body: a.body.replace('--changesetresponse_1\r\n', '--changesetresponse_1\u000b\r\n') }; },
@@ -46,6 +47,8 @@ const PIN_ANSWERS = {
 };
 // Answers to a pin that refuse it: the body of the one part as it is, or in chunks that are whole.
 const NO_PRIVILEGE = '{"error":{"code":"0x80040220","message":"Principal user is missing privilege."}}';
+// The guard's refusal under a status it does not explain: whether the change set ran is not known, and the service said no to an operation of it.
+const PIN_CONTRADICTED = (body) => ({ ...refusal(body, '', NO_PRIVILEGE), statusCode: 503 });
 const PIN_REFUSALS = {
   'a refusal': (body) => refusal(body, '', NO_PRIVILEGE),
   'a refusal in chunks, whole': (body) => refusal(body, 'Transfer-Encoding: chunked', '', NO_PRIVILEGE.length.toString(16), NO_PRIVILEGE, '0', ''),
@@ -121,4 +124,4 @@ async function publishFaultWorld(t) {
   };
 }
 
-module.exports = { publishFaultWorld, PUBLISH_FAULTS, PIN_ANSWERS, PIN_REFUSALS };
+module.exports = { publishFaultWorld, PUBLISH_FAULTS, PIN_ANSWERS, PIN_REFUSALS, PIN_CONTRADICTED };

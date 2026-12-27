@@ -41,6 +41,10 @@ for (const [which, label, fault] of [
     [which, `the ${which === 'plainTables' ? 'publish of the tables before the app' : 'app\u2019s publish after its tables are pinned'}, answered 500 with words that only quote the deadlock number`, { answer: async () => QUOTES_DEADLOCK() }],
   ]),
   ['sdkApp', 'the app\u2019s publish through the SDK, answered 503', { answer: async () => UNAVAILABLE() }],
+  // A success status over an OData error says both, so the SDK's own publish of either kind is as open as one that got no answer.
+  ...[['sdkApp', 'the app\u2019s publish through the SDK'], ['envelope', 'the envelope of the tables and the app']].map(([which, label]) => [which, `${label}, answered HTTP 200 with an error in its body`, {
+    answer: async () => ({ statusCode: 200, headers: { 'content-type': 'application/json' }, body: '{"error":{"code":"0x80040216","message":"An unexpected error occurred."}}' }),
+  }]),
 ]) {
   test(`build: ${label} stops owed - one send, no fallback, no cleanup publish, no re-run`, async () => {
     const env = environment();

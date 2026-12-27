@@ -13,7 +13,7 @@
 //   1. re-fetch the app (overwrite), so a concurrent header/navigation change is kept and no stale copy is replayed;
 //   2. read the app's CURRENT-layer membership completely and compare it with the components this push intended;
 //   3. all present  -> nothing is written (the original committed);
-//      some missing -> re-apply the Main-form directives and declared pins to the fresh copy and push ONCE, through the
+//      some missing -> (unless the answer itself reports a failed operation: OPERATION_FAILED) re-apply the Main-form directives and declared pins to the fresh copy and push ONCE, through the
 //                      caller's own app writer (the same SDK, so exact-membership and pre-app table publication hold);
 //   4. re-read; a second unknown answer, a refusal or a component still missing is an incomplete result, never a loop.
 // A read that cannot be completed writes nothing: the result is incomplete, and the caller makes the build nonzero.
@@ -50,6 +50,10 @@ function recoveryError(code, message) {
 // notices (APP_PIN_REBASE_REQUIRED, APP_PIN_TOKEN_UNCONFIRMED, APP_PIN_ECHO_MISSING) say the action was acknowledged or
 // refused, so they stay reported as they are and never become a retry.
 const OUTCOME_UNKNOWN = /^APP_PIN_OUTCOME_UNKNOWN: App '([^']+)':/;
+// The one unknown outcome whose answer says an operation of the change set FAILED, under a status that failure does not explain:
+//   APP_PIN_OUTCOME_UNKNOWN: App '<app id>': the change set adding its components was sent, but its answer contradicts itself (HTTP 503, and an operation in it that disagrees); ...
+// Whether it ran is still read back, but a request the service may have refused is not sent again.
+const OPERATION_FAILED = /, but its answer contradicts itself \(HTTP \d{3}, and an operation in it that disagrees\)/;
 
 function pinWarningOf(pushed, appId) {
   if (!pushed || !Array.isArray(pushed.warnings)) return null;
@@ -196,6 +200,7 @@ async function reconcileUnconfirmedPin({ provision, appId, intent, pushed, push 
   if (!missing.length) {
     return { outcome: 'confirmed', pushed: keep(pushed.warnings, `app '${appId}': its component pin's answer was lost, but every intended component is present; nothing was re-sent.`), missing };
   }
+  if (OPERATION_FAILED.test(trigger)) return incomplete('its answer reports a failed operation under another status', missing);
   let second;
   try {
     await applyAppMainForms(provision, appId, intent.mainFormsByTable, { mainFormsOnUpdate: intent.mainFormsOnUpdate });
