@@ -174,6 +174,14 @@ function invocationClaims(createdTables) {
   if (!(createdTables[CLAIMS] instanceof Map)) Object.defineProperty(createdTables, CLAIMS, { value: new Map(), enumerable: false });
   return createdTables[CLAIMS];
 }
+// The ids this invocation's metadata creates were answered with (insert-outcome.js acknowledgedCreate), lower-case id -> intent, kept on its claims
+// but apart from them: a later attempt of the build reads again, by its key, everything the claims name (features/tables/entity-provision.js
+// `earlier`), and a create that was acknowledged needs no such read. No id is given to two things: each side asks both before it takes one.
+const ACKNOWLEDGED = Symbol('acknowledgedCreates');
+function acknowledgedIds(claims) {
+  if (!(claims[ACKNOWLEDGED] instanceof Map)) Object.defineProperty(claims, ACKNOWLEDGED, { value: new Map(), enumerable: false });
+  return claims[ACKNOWLEDGED];
+}
 const runStopped = (held) => {
   const claims = held instanceof Set ? held[CLAIMS] : held;
   return claims instanceof Map && claims[STOPPED] === true;
@@ -235,5 +243,5 @@ function rawUnstarted(error) {
   return causeChain(error).some((e) => writeNotDispatched(e) || takeRefusedUnsent(e) !== false);
 }
 
-module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
+module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, acknowledgedIds, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
   publishUnstarted, rawUnstarted };

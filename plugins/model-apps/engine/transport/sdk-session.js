@@ -69,7 +69,7 @@ const REQUIRED = ['makeError', 'loadCompiler', 'parseUrl', 'redact', 'listLegacy
 const WRITE_TAP = Symbol.for('power-platform-skills.model-apps.write-recorder');
 // The key of a view's governed raw publish (`governing`, below): registered, so the build reads it without requiring this module.
 const GOVERNED_PUBLISH = Symbol.for('power-platform-skills.model-apps.governed-publish');
-// The transport of ONE `createColumns` call (hearing), over the transport `base` its connection already sends through: a Proxy over an empty object
+// The transport of ONE metadata create (hearing), over the transport `base` its connection already sends through: a Proxy over an empty object
 // of its own, so it holds nothing of `base` and no Proxy invariant ties the two. While the SDK checks it (`withTransport` asks for get, post,
 // patch and delete as functions, and put, postRaw, patchRaw as absent or functions) it answers the four as forwarders and nothing else, so the
 // check reads nothing of `base`. Once `open`, each member is read from `base` when the SDK reads it - one read, in the order the SDK makes it,
@@ -79,8 +79,11 @@ const GOVERNED_PUBLISH = Symbol.for('power-platform-skills.model-apps.governed-p
 // (send-hooks.js told). The receipt is carried only when `granted`: the session holds the write permission of a stock apply composition
 // (write-outcome.js), so every layer between this transport and the plugin's own client is one that composition chose itself. Without it
 // nothing is carried, so nothing a caller's client, wrapper or recorder does or says reaches the recorder as the plugin's account of the send.
-// Only this call's requests go through it, so nothing is matched by contents.
+// Only this call's requests go through it, so nothing is matched by contents. A tap whose dispatch has a `halted` (insert-outcome.js openIdentityTap)
+// is asked it before each request: the error it answers is that request's failure, and the request is not sent.
 const WRITE_VERBS = new Set(['post', 'put', 'patch', 'delete', 'postRaw', 'patchRaw']);
+// Where a metadata create takes its tap: after the SDK's own arguments (hearing).
+const CREATE_TAP_AT = Object.freeze({ __proto__: null, createTable: 1, createColumn: 2, createColumns: 2, createCustomerColumn: 2, createRelationship: 1 });
 // Where a publish takes a recorder's tap: after the SDK's own arguments (watching, in openCheckedSession). A deferred default-view reset takes
 // the teardown's tap there too (engine/teardown/reset-publishes.js resetTap), which keeps the definition each view write of the reset carried.
 const PUBLISH_TAP_AT = Object.freeze({ __proto__: null, publishArtifacts: 2, publishArtifact: 3, enrichDefaultViews: 3 });
@@ -91,8 +94,10 @@ function ownTransport(base, dispatch, granted) {
       if (!live) return ['get', 'post', 'patch', 'delete'].includes(key) ? (...args) => view[key](...args) : undefined;
       const value = Reflect.get(base, key, base);
       if (typeof value !== 'function') return value;
-      if (!WRITE_VERBS.has(key)) return (...args) => Reflect.apply(value, base, args);
+      const refused = () => (dispatch.halted ? dispatch.halted() : null);
+      if (!WRITE_VERBS.has(key)) return (...args) => { const e = refused(); return e ? Promise.reject(e) : Reflect.apply(value, base, args); };
       return (...args) => {
+        const e = refused(); if (e) return Promise.reject(e);
         const exact = key === 'postRaw' && /\/\$batch$/.test(String(args[0]));
         const done = dispatch(exact);
         // This dispatch's own receipt: how many times it was told, and the last thing it was told - kept for this call alone.
@@ -337,18 +342,18 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // shared. A view remembers ABOVE its wrap (`bare` hands the wrap the transport beneath), so its wrap never sees a lookup not sent.
   const setNames = new Map();
   const bare = new WeakMap();
-  // A `createColumns(table, options, tap)` whose third argument is a recorder's tap (dataverse-requests.js openRecorder: a frozen holder of
-  // WRITE_TAP, read once as own data) is made, without that argument, through a schema family of its own over the same connection `over` with
-  // a transport of its own (ownTransport), so the writes the recorder hears are this call's and no other's. It binds the tap once, and uses
-  // only what this view already read where it always read it: `withTransport` as the request port holds it (request-port.js) and
-  // `createSchemaApi` as familiesOver read it - no second read of either export. A call without a tap, an SDK without either, or a tap
-  // already bound is made as it always was, with the table and options alone. `held()` is the write permission the view holds (`view`), read
-  // when the call is made and handed to the recorder when it binds the tap: what may be decided of the call's change set is decided by it.
-  const hearing = (port, kept, adapt, over, args, direct, held) => {
+  // A metadata create (CREATE_TAP_AT), e.g. `createColumns(table, options, tap)`, whose last argument is a tap (a frozen holder of WRITE_TAP, read
+  // once as own data: dataverse-requests.js openRecorder, insert-outcome.js openIdentityTap) is made, without that argument, through a schema
+  // family of its own over the same connection `over` with a transport of its own (ownTransport), so the writes the tap hears are this call's and
+  // no other's. It binds the tap once, and uses only what this view already read where it always read it: `withTransport` as the request port
+  // holds it (request-port.js) and `createSchemaApi` as familiesOver read it - no second read of either export. A call without a tap, an SDK
+  // without either, or a tap already bound is made as it always was, with the SDK's own arguments alone. `held()` is the write permission the view
+  // holds (`view`), read when the call is made and handed to the tap when it is bound: what may be decided of a change set is decided by it.
+  const hearing = (member, port, kept, adapt, over, args, direct, held) => {
     let bind;
-    try { const own = Reflect.getOwnPropertyDescriptor(Object(args[2]), WRITE_TAP); bind = own && own.value; } catch { bind = undefined; }
+    try { const own = Reflect.getOwnPropertyDescriptor(Object(args[CREATE_TAP_AT[member]]), WRITE_TAP); bind = own && own.value; } catch { bind = undefined; }
     if (typeof bind !== 'function') return direct(...args);
-    const stripped = [args[0], args[1]];
+    const stripped = args.slice(0, CREATE_TAP_AT[member]);
     const authority = held();
     const dispatch = typeof port.withTransport === 'function' && typeof kept.schema === 'function' ? bind(authority) : null;
     if (typeof dispatch !== 'function') return direct(...stripped);
@@ -357,7 +362,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
     const own = port.withTransport(over, (transport) => (tap = ownTransport(transport, dispatch, granted)).view);
     const api = Reflect.apply(kept.schema, core, [own]);
     tap.open();
-    return api.createColumns(...(adapt ? adapt(stripped) : stripped));
+    return api[member](...(adapt ? adapt(stripped) : stripped));
   };
   // A `publishArtifacts(items, options, tap)` or `publishArtifact(type, id, options, tap)` whose last argument is a recorder's tap is made
   // without it, while the tap's recorder hears each write the session's own client is handed (`guarded`, `watched`): a slot that is never
@@ -509,7 +514,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
         if (typeof api[member] !== 'function') continue;
         const adapt = member === 'planPromotion' ? sourceConnection : labelled[member];
         const direct = adapt ? (...args) => api[member](...adapt(args)) : (...args) => api[member](...args);
-        const call = member === 'createColumns' ? (...args) => hearing(port, kept, adapt, over, args, direct, held)
+        const call = CREATE_TAP_AT[member] ? (...args) => hearing(member, port, kept, adapt, over, args, direct, held)
           : PUBLISH_TAP_AT[member] ? (...args) => watching(PUBLISH_TAP_AT[member], args, direct, held, heard) : direct;
         // The retired facade's methods were async functions, so a refused argument arrived as a REJECTED promise; several SDK families
         // check their arguments before they return one, and throw. A caller that chains `.catch` or collects promises would then

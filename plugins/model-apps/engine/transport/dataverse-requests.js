@@ -480,5 +480,5 @@ module.exports = {
   requestClientOf, ownRequestClientOf,
   ABSENT, ACCESSOR, UNINSPECTABLE, inspect, isList, isRecord, ownString, answerStatus, answerBody, answerFailure, BARE_GUID, idIn, judgeIds,
   idOf, plain, ownValue, USABLE_NAME, nameIn, nameRows, errorRecord, jsonOf, changeSetOf, historyOf, snapshotOwn, failureChain, summaryOf, inventoryAnswer,
-  keyedRead, readFailed, WRITE_TAP, WriteEvidence, openRecorder,
+  keyedRead, readFailed, REQUEST_PORT, WRITE_TAP, WriteEvidence, openRecorder,
 };
