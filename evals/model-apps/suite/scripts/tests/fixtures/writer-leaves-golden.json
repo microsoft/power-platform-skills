@@ -2218,11 +2218,12 @@
       {
        "error": {
         "name": "BuildHalt",
-        "message": "page \"Home\" was updated as 11111111-1111-4111-8111-111111111111 and saved, but publishing it failed (Too Many Requests) — the runtime still serves the previously published copy. Re-run the build once the cause is cleared: the page is reused, not created again",
-        "code": "pages-publish-failed",
+        "message": "page \"Home\" was updated as 11111111-1111-4111-8111-111111111111 and saved, but its publish was sent and failed (Too Many Requests), so it may still take effect. Its published copy was not seen to hold what this build saved, and it was not sent again. Check the page once the cause is cleared, then re-run the build, which finishes it: the page is reused, not created again, and published",
+        "code": "publish-owed",
         "phase": "pages",
         "recoverable": true,
-        "retry": "service",
+        "retry": "never",
+        "transient": false,
         "cause": {
          "message": "Too Many Requests",
          "code": null
@@ -2273,12 +2274,12 @@
       {
        "error": {
         "name": "BuildHalt",
-        "message": "page \"Home\" was updated as 11111111-1111-4111-8111-111111111111 and saved, but publishing it failed (SQL Timeout Report) — the runtime still serves the previously published copy. Re-run the build once the cause is cleared: the page is reused, not created again",
-        "code": "pages-publish-failed",
+        "message": "page \"Home\" was updated as 11111111-1111-4111-8111-111111111111 and saved, but its publish was sent and failed (SQL Timeout Report), so it may still take effect. Its published copy was not seen to hold what this build saved, and it was not sent again. Check the page once the cause is cleared, then re-run the build, which finishes it: the page is reused, not created again, and published",
+        "code": "publish-owed",
         "phase": "pages",
         "recoverable": true,
-        "retry": "service",
-        "retryText": "SQL Timeout Report"
+        "retry": "never",
+        "transient": false
        }
       }
      ]
@@ -2325,8 +2326,8 @@
       {
        "error": {
         "name": "BuildHalt",
-        "message": "page \"Home\" was updated as 11111111-1111-4111-8111-111111111111 and saved, but publishing it failed (undefined) — the runtime still serves the previously published copy. Re-run the build once the cause is cleared: the page is reused, not created again",
-        "code": "pages-publish-failed",
+        "message": "page \"Home\" was updated as 11111111-1111-4111-8111-111111111111 and saved, but its publish was sent and failed (undefined), so it may still take effect. Its published copy was not seen to hold what this build saved, and it was not sent again. Check the page once the cause is cleared, then re-run the build, which finishes it: the page is reused, not created again, and published",
+        "code": "publish-owed",
         "phase": "pages",
         "recoverable": true,
         "retry": "never",
