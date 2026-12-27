@@ -2176,8 +2176,9 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   cannot match them. A table that **already has rows** is left as it is: its keyless rows are not added, a warning
   names the table, how many rows it has and how to add a key, and the run goes on and exits as a healthy one. Two
   things stop the run before it writes: a table whose rows cannot be read (`SAMPLE_DATA_STATE_UNREAD`), and rows
-  that bind through `$parent` to a row that is left out (`SAMPLE_DATA_PARENT_NOT_ADDED`, naming both tables) — so
-  give a **parent** table's rows a key, or every rebuild with `--sample-data` stops there.
+  to add that bind through `$parent` to a row that is left out (`SAMPLE_DATA_PARENT_NOT_ADDED`, naming both tables).
+  A child table whose rows have a key and are all there already is left as it is, with a warning, so an unchanged
+  rebuild finishes; give a **parent** table's rows a key to add more child rows later.
 - **`$parents`** is the array form of `$parent` — each entry binds one lookup, so a junction/intersect
   row links to every parent it points at (the engine sets each `<lookup>@odata.bind`).
 - **Self-referencing parents work.** A row may point at another row of the **same** entity — an org

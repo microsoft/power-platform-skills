@@ -3368,7 +3368,8 @@ async function provisionSampleData(options) {
     if (!records.length || reuseSeededThisRun(seeded, { table: e.schemaName, label: `${records.length} record(s) -> ${e.schemaName}`, runner, createdIds, records: result.records })) continue; // a keyless insert an earlier attempt of this build proved is not sent again
     const keyless = unkeyed.get(e.schemaName.toLowerCase());
     if (keyless) writeStderr(unkeyedRowsWarning(e, records.length, keyless));
-    if (keyless && keyless.state === 'left') { runner.skip('sample-data', `${records.length} record(s) -> ${e.schemaName} (${leftOutNote(keyless)})`); continue; }
+    if (keyless && keyless.state === 'there') createdIds[e.schemaName.toLowerCase()] = result.records[e.schemaName] = keyless.ids; // what binds to these rows finds them
+    if (keyless && (keyless.state === 'left' || keyless.state === 'there')) { runner.skip('sample-data', `${records.length} record(s) -> ${e.schemaName} (${leftOutNote(keyless)})`); continue; }
     writes = 0; bulkSends = 0; keyFold = null;
     const { seeder, live } = view;
     await runner.run('sample-data', `${records.length} record(s) -> ${e.schemaName}`, async () => {
