@@ -69,6 +69,7 @@ async function labelGrantPlan(items, spec, { provision, approved }) {
         const name = lower(canonicalPersonaName(p));
         const state = personas.get(name);
         if (state === 'reuse' && whole.has(name)) return 'unchanged';
+        if (state === 'reuse' && (spec.businessProcessFlows || []).some((f) => ((f && f.securityRoles && f.securityRoles.personas) || []).some((x) => lower(x) === name))) return 'withFlow';
         return state === 'new' || state === 'reuse' ? state : undefined;
       },
       held: (g) => held.has(g.key),
