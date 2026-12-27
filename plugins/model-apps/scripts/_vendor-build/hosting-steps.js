@@ -79,6 +79,17 @@ const INVENTORIES = Object.freeze({
       Object.freeze({ factory: 'designerUuidPlugin', module: './designer-uuid' }),
     ]),
   }),
+  // SDK commit 49ea472bb2626ceda10de0094d0ad38d578b72b0: the same steps; only the text it writes about ConnectionError messages changed.
+  'a2293f17cf4667e2cdac226b311041256e901a7cc391304a967bff47e9f776ba': Object.freeze({
+    commit: '49ea472bb2626ceda10de0094d0ad38d578b72b0',
+    factories: Object.freeze([
+      Object.freeze({ factory: 'hostedRedirectPlugin', module: './hosted-redirects' }),
+      Object.freeze({ factory: 'unbundledSeamPlugin', module: './node-lib' }),
+      Object.freeze({ factory: 'hostGlobalsPlugin', module: './hosted-globals' }),
+      Object.freeze({ factory: 'loadTimeTimerPlugin', module: './hosted-load-timer' }),
+      Object.freeze({ factory: 'designerUuidPlugin', module: './designer-uuid' }),
+    ]),
+  }),
 });
 
 // The SHA-256 of an inventory's bytes with each CRLF read as LF: a checkout with Windows line endings is the same script, and no
