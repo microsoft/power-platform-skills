@@ -21,7 +21,7 @@ policy.createAppPublication = (...args) => {
 };
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { runSdkBuild: runSdkBuildInPlace } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
-const { membershipSpec, membershipSdk, APP, FORM_A } = require('./helpers/app-membership-sdk.js');
+const { membershipSpec, membershipSdk, APP, FORM_A, FORM_B } = require('./helpers/app-membership-sdk.js');
 
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const provenPush = { appMainForms: { mode: 'exact', published: 'matches', tables: [{ table: 'contoso_item', membership: 'exact' }] } };
@@ -76,6 +76,29 @@ async function build(phase8) {
   }
   return { fake, port: ports.at(-1), ports, reports, result, error, appPublishes };
 }
+
+test('phase 8: an exact app whose saved Main forms left the list since it was published is not published; the phase still publishes the tables, and the build ends incomplete', async () => {
+  const fake = membershipSdk();
+  const { get, post } = fake.sdk.dataverse;
+  const tables = [];
+  fake.sdk.dataverse.post = async (url, body) => { if (url === '/PublishXml') tables.push(body.ParameterXml); return post(url, body); };
+  // The app's one layer holds the listed form and another maker's.
+  fake.sdk.dataverse.get = async (url) => (url.startsWith('/appmodulecomponents') && /componenttype eq 60/.test(url)
+    ? { status: 200, body: { value: [FORM_A, FORM_B].map((objectid) => ({ objectid, componenttype: 60 })) } } : get(url));
+  const publishes = [];
+  const { publishArtifact } = fake.sdk;
+  fake.sdk.publishArtifact = async (kind, id) => { publishes.push(kind); return publishArtifact(kind, id); };
+  // The list is published by the time the phase starts, as an earlier publish of the run leaves it.
+  onPort = (port) => port.recordExact(APP, provenPush, { name: 'Membership', mainFormsByTable: { contoso_item: [FORM_A] } });
+  try {
+    await assert.rejects(runSdkBuild(membershipSpec({ hidden: false }), { sdk: fake.sdk, apply: true, phases: ['app-shell', 'publish'], publish: true }),
+      (error) => error.incomplete.some((entry) => entry.code === 'APP_MAIN_FORM_PUBLISH_WITHHELD'));
+  } finally {
+    onPort = null;
+  }
+  assert.ok(!publishes.includes('app') && !tables.some((xml) => xml.includes('<appmodule>')), JSON.stringify([publishes, tables]));
+  assert.ok(tables.some((xml) => xml.includes('<entity>contoso_item</entity>')));
+});
 
 const notExact = (port) => port.unsettled().filter((entry) => entry.code === 'APP_MAIN_FORMS_NOT_EXACT');
 

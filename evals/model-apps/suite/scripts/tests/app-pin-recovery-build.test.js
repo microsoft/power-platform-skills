@@ -263,14 +263,13 @@ async function placementBuild(t, { exact = false, drift = false, held = false } 
 const appPublishOf = (lines) => lines.filter((line) => line.startsWith('POST ') && line.includes('/PublishXml') && line.includes('<appmodule>'));
 const publishedLayerReads = (lines) => lines.filter((line) => line.startsWith('GET ') && line.includes('$select=appmoduleidunique'));
 
-test('build: the default-view placement publishes an "exact" app with a Main form put back since — the build does not succeed', async (t) => {
-  const { result, error, placed, afterPlacement } = await placementBuild(t, { exact: true, drift: true });
-  assert.ok(placed && placed.pinnedViews.includes(PAGE_VIEW), 'the placement pinned the view and published the app');
-  assert.equal(appPublishOf(afterPlacement).length, 1);
-  assert.equal(result, undefined, 'a build whose last publish shipped a Main form outside the exact list is not a success');
-  assert.equal(error && error.code, 'APP_MAIN_FORMS_NOT_EXACT', error && error.stack);
+test('build: the default-view placement does not publish an "exact" app with a Main form put back since — the build does not succeed', async (t) => {
+  const { result, error, afterPlacement } = await placementBuild(t, { exact: true, drift: true });
+  assert.ok(afterPlacement.some((line) => line.includes('/AddAppComponents') && line.includes(PAGE_VIEW)), 'the placement pinned the view');
+  assert.deepEqual(appPublishOf(afterPlacement), [], 'and the form another maker added is not put live');
+  assert.equal(result, undefined);
+  assert.equal(error && error.code, 'APP_MAIN_FORM_PUBLISH_WITHHELD', error && error.stack);
 });
-
 test('build: the default-view placement of an "exact" app is proven again from the published layer, and the build succeeds', async (t) => {
   const { result, error, afterPlacement } = await placementBuild(t, { exact: true });
   assert.equal(error, undefined, error && error.stack);

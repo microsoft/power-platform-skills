@@ -316,16 +316,19 @@ test('on the engine route the page placement\'s app write is checked by checkApp
 // An app that holds an exact Main-form list has one publisher, the build's SDK, which holds the list and withholds the app's publish while the
 // app's Main forms are not that list. Its three moments in a build: the publish after the push that saved the list, the default-view placement
 // (appWriters.placeViews: the page backend pushes the app with its own SDK, which holds no list, and hands the publish back), and the final
-// flush, which publishes what is still owed. Watched on the wire, over the real vendored SDK and the real page backend: each app PublishXml that
+// flush, which publishes what is still owed. The SDK lets its guard go once it has seen the list published, so a later publish is checked by the
+// build itself (app-publication-policy.js withheldByDrift). Watched on the wire, over the real vendored SDK and the real page backend: each app PublishXml that
 // was sent, plain or inside the SDK's guarded change set, and each answer reported to the app-publication port, in order. The build's SDK is
 // not wrapped, so what is seen is the ownership of the publish and nothing a wrapper adds.
 const PUBLISH_MOMENTS = [
   // [the app's other Main form, what happens at each moment, how the build ends]
-  ['stays out of the app: each publish is sent once, and the flush owes none', { putBack: false },
+  ['stays out of the app: each publish is sent once, and the flush owes none', {},
     ['PublishXml', 'reported accepted', 'placement', 'PublishXml', 'reported accepted', 'flush'], undefined],
-  ['is put back before the first publish and taken out before the flush: only the flush publishes', { putBack: true, takenOut: true },
+  ['is put back before the first publish and taken out before the flush: only the flush publishes', { putBack: 'publish', takenOut: true },
     ['reported APP_MAIN_FORM_PUBLISH_WITHHELD', 'placement', 'reported APP_MAIN_FORM_PUBLISH_WITHHELD', 'flush', 'PublishXml', 'reported accepted'], undefined],
-  ['is put back and stays: no publish is sent', { putBack: true, takenOut: false },
+  ['is put back after the first publish, just before the placement: nothing more is published', { putBack: 'placement' },
+    ['PublishXml', 'reported accepted', 'placement', 'reported APP_MAIN_FORM_PUBLISH_WITHHELD', 'flush', 'reported APP_MAIN_FORM_PUBLISH_WITHHELD'], 'APP_MAIN_FORM_PUBLISH_WITHHELD'],
+  ['is put back before the first publish and stays: no publish is sent', { putBack: 'publish', takenOut: false },
     ['reported APP_MAIN_FORM_PUBLISH_WITHHELD', 'placement', 'reported APP_MAIN_FORM_PUBLISH_WITHHELD', 'flush', 'reported APP_MAIN_FORM_PUBLISH_WITHHELD'], 'APP_MAIN_FORM_PUBLISH_WITHHELD'],
 ];
 for (const [what, { putBack, takenOut }, expected, halt] of PUBLISH_MOMENTS) {
@@ -387,7 +390,7 @@ for (const [what, { putBack, takenOut }, expected, halt] of PUBLISH_MOMENTS) {
       // publishApp and the flush judge the answer they get themselves; a publish made elsewhere is handed to noteAppPublication. So an answer
       // that went both ways is two lines here.
       port.publishApp = async (appId) => {
-        if (putBack) members.add(`60:${FORM_B}`); // as another maker could, once the push had taken it out
+        if (putBack === 'publish') members.add(`60:${FORM_B}`); // as another maker could, once the push had taken it out
         const answer = await publishApp(appId);
         report(answer);
         return answer;
@@ -413,7 +416,7 @@ for (const [what, { putBack, takenOut }, expected, halt] of PUBLISH_MOMENTS) {
       enumerateEnv: async () => ({ ok: true, ids: live.map((row) => row.pageId), pages: live }),
       create: async (options) => { live.push({ pageId: PAGE_ID, name: options.name }); return written(options); },
       update: async (_id, options) => written(options),
-      placeInApp: async (appId, options) => { say('placement'); return backend.placeInApp(appId, options); },
+      placeInApp: async (appId, options) => { say('placement'); if (putBack === 'placement') members.add(`60:${FORM_B}`); return backend.placeInApp(appId, options); },
     };
     const appDir = makeTempDir('page-publish-owner-');
     fs.writeFileSync(path.join(appDir, 'overview.tsx'), PAGE_SOURCE);

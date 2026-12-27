@@ -248,18 +248,39 @@ test('REAL BUNDLE: an exact publish whose published layer reads back differently
   }
 });
 
-test('REAL BUNDLE: every later publish of an exact app proves it again: a membership changed between two publishes is not exact', async (t) => {
-  const { sdk, state, pushed, appWrite } = await exactUpdate(t);
+// Another writer puts FORM_B back as the next PublishXml arrives: after the build looked at the app's saved Main forms, and before the server
+// publishes them. The SDK's guard is gone by then (it has seen the list published), so that publish ships the app as it now is.
+function changeAsPublished({ httpClient, state }) {
+  const { post } = httpClient;
+  let armed = true;
+  httpClient.post = async (url, ...rest) => {
+    if (armed && /\/PublishXml(\?|$)/.test(url)) {
+      armed = false;
+      state.members.add(`60:${FORM_B}`);
+      state.version += 1;
+    }
+    return post(url, ...rest);
+  };
+}
+
+test('REAL BUNDLE: every later publish of an exact app is checked before it is sent and proven after: a membership changed in between is not exact', async (t) => {
+  const server = await exactUpdate(t);
+  const { sdk, state, pushed, appWrite } = server;
   const port = createAppPublication({ appWrite, client: sdk.dataverse });
   port.recordExact(APP, pushed, { name: 'Membership', mainFormsByTable: MAIN });
   await port.publishApp(APP);
   assert.deepEqual(port.unsettled(), []);
   await port.publishApp(APP);
   assert.deepEqual(port.unsettled(), [], 'an unchanged second publish stays proven');
-  // Another writer puts FORM_B back between this build's two publishes; the SDK's guard has seen the list published, so
-  // its next publish ships the app as it now is.
+  // FORM_B put back between this build's two publishes: nothing is sent, and what is published is still the list.
   state.members.add(`60:${FORM_B}`);
-  state.version += 1;
+  const mark = state.requests.length;
+  assert.equal((await port.publishApp(APP)).publish.error.code, 'APP_MAIN_FORM_PUBLISH_WITHHELD');
+  assert.deepEqual(state.requests.slice(mark).filter((line) => !line.startsWith('GET ')), []);
+  assert.deepEqual(port.unsettled(), []);
+  state.members.delete(`60:${FORM_B}`);
+
+  changeAsPublished(server);
   const answer = await port.publishApp(APP);
   assert.notEqual(answer.publish.kind, 'failed', JSON.stringify(answer.publish));
   assert.equal(port.unsettled().length, 1);
@@ -282,16 +303,14 @@ function loseNextPublishAnswer(httpClient) {
   };
 }
 
-// Proven once, then another writer puts FORM_B back; the SDK's guard has seen the list published, so the next publish is a
-// plain PublishXml that ships the app as it now is.
+// Proven once, then changed by another writer as the next publish arrives (changeAsPublished), whose answer is lost.
 async function provenThenChanged(t) {
   const server = await exactUpdate(t);
   const port = createAppPublication({ appWrite: server.appWrite, client: server.sdk.dataverse });
   port.recordExact(APP, server.pushed, { name: 'Membership', mainFormsByTable: MAIN });
   await port.publishApp(APP);
   assert.deepEqual(port.unsettled(), []);
-  server.state.members.add(`60:${FORM_B}`);
-  server.state.version += 1;
+  changeAsPublished(server);
   loseNextPublishAnswer(server.httpClient);
   return { ...server, port };
 }
