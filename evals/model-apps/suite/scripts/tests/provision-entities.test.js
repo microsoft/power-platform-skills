@@ -8,6 +8,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { provisionEntities } = require(path.join(PLUGIN_ROOT, 'scripts', 'provision-entities.js'));
 const { loadCli } = require('./helpers/cli-harness.js');
+const { sampleRowId } = require('./helpers/sample-row-id.js');
 const { validateFlagsFromParsed, realAuth } = require('./helpers/fake-auth.js');
 
 const input = { solution: { uniqueName: 'Default', publisherPrefix: 'cr' },
@@ -230,13 +231,13 @@ test('apply seeds requested sample data and returns created record ids', async (
   let seedGroup;
   d.sdk.seedRecordGraph = async (groups) => {
     [seedGroup] = groups;
-    return { createdIds: { cr_parent: ['id-a', 'id-b'] } };
+    return { createdIds: { cr_parent: [sampleRowId('cr_parent', 0), sampleRowId('cr_parent', 1)] } };
   };
 
   const r = await provisionEntities(seedInput, { apply: true, sampleData: true }, { sdk: d.sdk, provision: d.provision });
 
   assert.strictEqual(seedGroup.matchOn, 'cr_name', 'a single-column alternate key makes sample seeding idempotent');
-  assert.deepStrictEqual(r.records, { cr_parent: ['id-a', 'id-b'] });
+  assert.deepStrictEqual(r.records, { cr_parent: [sampleRowId('cr_parent', 0), sampleRowId('cr_parent', 1)] });
 });
 
 // #447: this CLI is the genpage create flow's data-model path, so it must resolve the organization's
@@ -313,7 +314,7 @@ function cliProvisionInput() {
 function provisionHarness({ initThrows = null, constructThrows = null, provisioned = [1033, 3082, 1036], onEmit = null } = {}) {
   const d = mockDeps();
   const seen = { envs: [], http: [], cols: [], order: [], removed: [], storages: [], solution: undefined, emitted: null };
-  d.sdk.seedRecordGraph = async () => ({ createdIds: { cr_candidate: ['rec-0', 'rec-1'] } });
+  d.sdk.seedRecordGraph = async () => ({ createdIds: { cr_candidate: [sampleRowId('cr_candidate', 0), sampleRowId('cr_candidate', 1)] } });
   d.sdk.createColumn = async (_logical, column) => {
     d.calls.push('createColumn');
     seen.cols.push(column);
@@ -457,7 +458,7 @@ test('CLI provisions the requested input and cleans its workspace before emit', 
     assert.strictEqual(body.entities[0].metadataId, 'tbl-cr_candidate');
     assert.strictEqual(body.columns[0].logicalName, 'cr_status');
     assert.strictEqual(body.columns[0].metadataId, 'col-cr_status');
-    assert.deepStrictEqual(body.records, { cr_candidate: ['rec-0', 'rec-1'] });
+    assert.deepStrictEqual(body.records, { cr_candidate: [sampleRowId('cr_candidate', 0), sampleRowId('cr_candidate', 1)] });
     assert.strictEqual(applied.seen.cols[0].languageCode, 3082, '--language-code must reach the column create');
     assert.strictEqual(applied.seen.solution, 'Default');
     assert.ok(applied.d.calls.includes('createTable'));

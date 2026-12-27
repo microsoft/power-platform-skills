@@ -860,6 +860,7 @@ const hierarchySpec = () => ({
   },
 });
 
+const { sampleRowId } = require('./helpers/sample-row-id.js');
 // Capture every seedRecordGraph call so the WAVES are observable, and return ids the way the real
 // bundle does: one id per record of the group it was handed, in order.
 function recordingSdk() {
@@ -871,7 +872,7 @@ function recordingSdk() {
     seedRecordGraph: async (groups, opts) => {
       const g = groups[0];
       calls.push({ names: g.records.map((r) => r.body.new_name), binds: g.records.map((r) => r.binds), createdIds: JSON.parse(JSON.stringify(opts.createdIds || {})) });
-      return { createdIds: { [g.entityLogical]: g.records.map(() => `id-${n++}`) } };
+      return { createdIds: { [g.entityLogical]: g.records.map(() => sampleRowId('row', n++)) } };
     },
   };
 }
@@ -895,9 +896,9 @@ test('#544 each wave receives its parents ids at their ORIGINAL record index', a
   // The bind carries parentIndex = the parent's index in the entity's FULL sample list, and the SDK
   // looks it up as createdIds[entity][parentIndex]. A wave-local array would misresolve every bind.
   assert.deepStrictEqual(sdk.calls[1].binds[0], [{ navProperty: 'new_ParentOrgId', parentEntity: 'new_org', parentIndex: 0 }]);
-  assert.strictEqual(sdk.calls[1].createdIds.new_org[0], 'id-0', "wave 2 sees Root's id at index 0");
-  assert.strictEqual(sdk.calls[2].createdIds.new_org[1], 'id-1', "wave 3 sees Child's id at index 1");
-  assert.deepStrictEqual(res.records.new_org, ['id-0', 'id-1', 'id-2'], 'the entity reports one id per ORIGINAL row, in order');
+  assert.strictEqual(sdk.calls[1].createdIds.new_org[0], sampleRowId('row', 0), "wave 2 sees Root's id at index 0");
+  assert.strictEqual(sdk.calls[2].createdIds.new_org[1], sampleRowId('row', 1), "wave 3 sees Child's id at index 1");
+  assert.deepStrictEqual(res.records.new_org, [0, 1, 2].map((i) => sampleRowId('row', i)), 'the entity reports one id per ORIGINAL row, in order');
 });
 
 test('#544 a spec with no self-reference still seeds in exactly one call (no behaviour change)', async () => {
@@ -1226,12 +1227,13 @@ test('the write-counting view reads other properties through, symbol-keyed too, 
   const transport = {
     [CALL_ENTRY]: entry,
     label: 'base',
-    get(url) { return Promise.resolve({ self: this === transport, url }); },
+    // The seeder's lookup of the row finds it, so the step has the row's own id to answer for it; any other read answers what it was asked.
+    get(url) { return Promise.resolve(/\$filter=/.test(url) ? { status: 200, headers: {}, body: { value: [{ new_name: 'A', new_logid: sampleRowId('new_log', 0) }] } } : { self: this === transport, url }); },
     post() { throw new Error('refused before sending'); },
   };
   const seed = (probe) => async () => {
     const events = [];
-    const sdk = { withTransport: (wrap) => { const view = wrap(transport); return { seedRecordGraph: async () => { await probe(view); return { createdIds: { new_log: [] } }; } }; } };
+    const sdk = { withTransport: (wrap) => { const view = wrap(transport); return { seedRecordGraph: async () => { await probe(view); await view.get("new_logs?$filter=new_name eq 'A'"); return { createdIds: { new_log: [sampleRowId('new_log', 0)] } }; } }; } };
     const spec = { entities: [{ schemaName: 'new_log', primaryAttribute: { schemaName: 'new_name' }, columns: [] }], relationships: [], sampleData: { new_log: [{ new_name: 'A' }] } };
     const dataModel = { entities: { new_log: { logicalName: 'new_log', entitySetName: 'new_logs' } }, statusReasonValues: {} };
     await provisionSampleData({ sdk, provision: {}, runner: makeRunner({ emit: (e) => events.push(e), total: 1 }), spec, dataModel });

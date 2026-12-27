@@ -63,22 +63,46 @@ const SAMPLE_DATA_OUTCOME_UNKNOWN = 'SAMPLE_DATA_OUTCOME_UNKNOWN';
 const ROW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMPTY_ID = /^0{8}-0{4}-0{4}-0{4}-0{12}$/;
 const usableId = (id) => (typeof id === 'string' && ROW_ID.test(id) && !EMPTY_ID.test(id) ? id.toLowerCase() : null);
-// Whether `got` holds one valid id per row of the insert, none a repeat of one this step already holds (`seen`, added to). The SDK checks
-// only how many entries came back, so `{ "Ids": [null, null] }` reaches here as a success that proves nothing about which rows were written.
-function validIds(got, rows, seen) {
-  if (!Array.isArray(got) || got.length !== rows) return false;
-  const ids = got.map(usableId);
-  if (ids.some((id) => id === null || seen.has(id)) || new Set(ids).size !== ids.length) return false;
-  for (const id of ids) seen.add(id);
-  return true;
+// The ids a CreateMultiple answered, as the service sent them, read once as own data (dataverse-requests.js inspect) before the SDK or a caller
+// takes one: `{ "Ids": ["<guid>", null, ...] }` -> a list of its entries, a hole or a getter's entry `undefined`; null when there is no such list.
+// See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/createmultiple
+function insertedIds(res) {
+  const { inspect, isList, answerBody } = require('./dataverse-requests.js');
+  const ids = inspect(Object(answerBody(res)), 'Ids');
+  const count = ids.kind === 'data' && isList(ids.value) ? inspect(ids.value, 'length').value : null;
+  return Number.isInteger(count) ? Array.from({ length: count }, (_, i) => inspect(ids.value, String(i)).value) : null;
 }
-// Whether a KEYED group's `got` holds a usable id for each of its rows. The SDK hands back the ids of the rows it found by the key and of the
-// rows it inserted alike, one per row (a repeat is two rows with one key value, so repeats are allowed); a found row's id is the service's
-// own, so every one must be usable. With no counting view (`loose`: a test double's SDK, whose ids are its own) only an id that names
-// nothing - none, empty, all zeros - is refused.
-function keyedIds(got, rows, loose) {
-  const named = (id) => (loose ? typeof id === 'string' && id !== '' && !EMPTY_ID.test(id) : usableId(id) !== null);
-  return Array.isArray(got) && got.length === rows && got.every(named);
+// Joins the ids an insert handed back (`got`, one per row of it, in order) to the rows at `indexes`: answers the step's map of rows and ids with
+// this insert's added, or null when one id is not proved to be its row's - and then none of them is. Each must be usable, and:
+//   - by row: rows with one key value (`keyOf(index)`, as the SDK compares it; null for a row with none) are one row in the environment and may
+//     share its id. Any other row has an id of its own, and a key value keeps its id, across the step's inserts too (`held`);
+//   - by evidence, when the seeder's view heard the service (`heard`): a row whose key the lookup found (`heard.found`, key -> what the row it
+//     chose states beside its key) has the id that row states; every other row was inserted, and has the id at its place in the insert's own
+//     answer (`heard.ids`), which names one id for each row sent - the SDK sends rows with one key value once - and no more. With nothing sent,
+//     every row must have been found.
+// See `foldedKeyAnswers` (features/tables/sample-key-answers.js) and the vendored seedRecordGraph.
+function joinIds(got, indexes, { keyOf, heard, sent, held }) {
+  if (!Array.isArray(got) || got.length !== indexes.length) return null;
+  const joined = { idOf: new Map(held.idOf), rowOf: new Map(held.rowOf) };
+  const inserted = new Set();
+  const raw = (sent && heard && heard.ids) || [];
+  for (let i = 0; i < indexes.length; i += 1) {
+    const id = usableId(got[i]);
+    const key = keyOf(indexes[i]);
+    const row = key === null ? `row ${indexes[i]}` : `key ${key}`;
+    if (id === null || (joined.idOf.has(row) && joined.idOf.get(row) !== id) || (joined.rowOf.has(id) && joined.rowOf.get(id) !== row)) return null;
+    joined.idOf.set(row, id);
+    joined.rowOf.set(id, row);
+    if (!heard) continue;
+    const found = key === null ? undefined : heard.found.get(key);
+    if (found) {
+      if (!found.some((stated) => usableId(stated) === id)) return null;
+    } else if (!inserted.has(row)) {
+      if (usableId(raw[inserted.size]) !== id) return null;
+      inserted.add(row);
+    }
+  }
+  return heard && raw.length !== inserted.size ? null : joined;
 }
 
 // What the next build does, now that nothing outside this run remembers the insert: it inserts the sample rows of every table without a key
@@ -135,12 +159,14 @@ function reuseSeededThisRun(seeded, { table, label, runner, createdIds, records 
 // One sample-data step's inserts of one table: `insert(seedGroup, options, indexes)` sends one bulk insert (the SDK's seedRecordGraph); a
 // self-referencing table sends one per wave, and the waves split its rows, so the step has ended once every row was inserted. `bulkSends()`
 // is how many inserts the seeder's counting view has seen leave (null when there is no view: the failure itself then says whether it is the
-// insert's). A keyless group (no `matchOn`) is proved only by a valid id for each of its rows; once every row is in, it is kept in `seeded`
-// with `ids` (a reader of the ids the step made) so a later run of the phases in this invocation does not insert it again.
-function sampleInsertStep(seeder, { table, matchOn, rowNames, bulkSends = () => null, seeded = null, ids = null }) {
+// insert's), and `heard()` what that view heard of the insert being made, `{ ids, found }` (joinIds; null when there is no view: the seeder's
+// own return is then all there is to check). `keyOf(index)` is a row's key value, for a group with a `matchOn`. A keyless group is proved only by a
+// valid id for each of its rows, none a repeat; once every row is in, it is kept in `seeded` with `ids` (a reader of the ids the step made) so a
+// later run of the phases in this invocation does not insert it again.
+function sampleInsertStep(seeder, { table, matchOn, rowNames, bulkSends = () => null, heard = () => null, keyOf = () => null, seeded = null, ids = null }) {
   let inserted = 0;
   const earlier = { wrote: 0, found: 0, resolved: 0 };
-  const seen = new Set();
+  let held = { idOf: new Map(), rowOf: new Map() };
   async function insert(seedGroup, options, indexes) {
     const names = indexes.map((i) => rowNames[i]);
     const before = bulkSends();
@@ -156,13 +182,14 @@ function sampleInsertStep(seeder, { table, matchOn, rowNames, bulkSends = () => 
       throw err;
     }
     const got = isObject(out) && isObject(out.createdIds) ? out.createdIds[String(table).toLowerCase()] : undefined;
-    // `sent`: true or false when the counting view saw whether this call sent an insert; null when there is no view. A keyed call that sent
-    // one is not done without a usable id for each row either - a child would bind to no row - and stops on the same words, whose re-run by
-    // the key is safe.
+    // `sent`: true or false when the counting view saw whether this call sent an insert; null when there is no view. A call is not done without
+    // the right id for each row, keyed or not, sent or not - a child would bind to no row, or to another one. Nothing of it is handed on: it
+    // stops on the same words, whose re-run by the key is safe.
     const after = bulkSends();
     const sent = before !== null && after !== null ? after > before : null;
-    const proved = matchOn ? sent === false || keyedIds(got, indexes.length, sent === null) : validIds(got, indexes.length, seen);
-    if (!proved) throw sampleInsertUnknown(null, { idsMissing: true }, { table, matchOn, names, earlier, seeded });
+    const joined = joinIds(got, indexes, { keyOf: matchOn ? keyOf : () => null, heard: heard(), sent, held });
+    if (!joined) throw sampleInsertUnknown(null, { idsMissing: true }, { table, matchOn, names, earlier, seeded });
+    held = joined;
     inserted += indexes.length;
     earlier[!matchOn ? 'wrote' : sent === false ? 'found' : 'resolved'] += indexes.length;
     if (inserted >= rowNames.length && !matchOn && seeded && ids) seeded.done.set(seededKey(seeded, table), ids);
@@ -171,4 +198,4 @@ function sampleInsertStep(seeder, { table, matchOn, rowNames, bulkSends = () => 
   return { insert };
 }
 
-module.exports = { sampleInsertStep, reuseSeededThisRun, bulkInsertOutcomeUnknown, isBulkInsertUrl, SAMPLE_DATA_OUTCOME_UNKNOWN };
+module.exports = { sampleInsertStep, insertedIds, reuseSeededThisRun, bulkInsertOutcomeUnknown, isBulkInsertUrl, SAMPLE_DATA_OUTCOME_UNKNOWN };
