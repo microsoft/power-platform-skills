@@ -116,6 +116,17 @@ for (const [label, publish] of Object.entries(WATCHED)) {
   });
 }
 
+test('a watched publish that waits before it is sent claims no other: a direct publish made meanwhile is its own, and the later one is still governed', async () => {
+  const s = publishSession({ answers: { contoso_task: [PROTECTED(), DONE], contoso_project: [PROTECTED(), DONE] } });
+  const go = deferred();
+  const watched = s.sdk[GOVERNED](async (own) => { await go.promise; return own(() => s.sdk.dataverse.post('/PublishXml', publishXml('contoso_project'))); });
+  assert.equal((await s.direct('contoso_task')).status, 204, 'as alone: waited out and sent once more');
+  assert.deepEqual([s.sent, s.waits], [['contoso_task', 'contoso_task'], [1000]]);
+  go.resolve();
+  assert.equal((await watched).status, 429, 'a throttle that names no delay leaves the watched one open');
+  assert.deepEqual([s.sent, s.waits], [['contoso_task', 'contoso_task', 'contoso_project'], [1000]]);
+});
+
 test('an options object handed to a watched publish is left as it was, frozen or not, and a direct publish that reuses it is sent as its own', async () => {
   for (const options of [{ headers: { Prefer: 'odata.continue-on-error' } }, Object.freeze({ headers: { Prefer: 'odata.continue-on-error' } })]) {
     const s = publishSession({ answers: { contoso_project: [PROTECTED()], contoso_task: [PROTECTED(), DONE] } });
