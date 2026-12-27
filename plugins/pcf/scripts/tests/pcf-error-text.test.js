@@ -39,7 +39,7 @@ test('the Azure CLI reason reads as before; push\'s scrubber still cuts its URL'
   const cause = new Error(`Failed to get Azure CLI token for ${ORG}. Run 'az login' first.`);
   const sdk = await makePcfSdk(ORG, undefined, throwingClient(cause));
   const err = await findCustomControl(sdk, 'new_Contoso.StarRating').then(() => null, (e) => e);
-  assert.equal(err.message, `${LEAD}.`, 'the SDK message holds no reason (the case this restores)');
+  assert.equal(err.message, `Transport failure reaching ${ORG}/api/data/v9.0/EntityDefinitions(LogicalName='customcontrol').`, 'the SDK message holds no reason (the case this restores), and its url no query');
   assert.equal(errorText(err), `${LEAD}: Failed to get Azure CLI token for ${ORG}. Run 'az login' first.`);
   assert.equal(errorText(err, { scrub: scrubSecrets }), `Transport failure reaching ${ORG}/…'customcontrol')?$select=EntitySetName: Failed to get Azure CLI token for ${ORG}./… Run 'az login' first.`);
 });
