@@ -260,9 +260,11 @@ function probe() {
     if (tracing) trace.push(loader ? `load ${label}` : label);
   };
   // At exit only, so no regular expression runs while a call is measured: the process id and the random parts of the names the build makes are replaced.
-  const steady = (label) => label.split(`-${process.pid}-`).join('-<pid>-').split(`.${process.pid}.`).join('.<pid>.')
+  const steady = (label) => label.split(`-${process.pid}-`).join('-<pid>-').split(`.${process.pid}.`).join('.<pid>.').split(`/proc/${process.pid}/`).join('/proc/<pid>/')
     .replace(/(?<=-<pid>-)[A-Za-z0-9]+/g, '<r>').replace(/(?<=\.<pid>\.)[a-z0-9]+/g, '<r>').replace(/(?<=\.hold-)[0-9a-f]+/g, '<r>')
-    .replace(/\.json\.\d+\.[0-9a-f]{32}\.tmp/g, '.json.<t>.<r>.tmp');
+    .replace(/\.json\.\d+\.[0-9a-f]{32}\.tmp/g, '.json.<t>.<r>.tmp')
+    // The throwaway folder on Linux and macOS, made in the temporary folder itself: <home>/model-app-dtStMi (on Windows it is named by the process too).
+    .replace(/(?<=\/model-app-)[A-Za-z0-9]{6}(?=\/|$)/g, '<r>');
   const traced = () => {
     const labels = trace.map(steady);
     const counted = {};
@@ -524,7 +526,8 @@ function probe() {
   });
 }
 
-const DIR = makeTempDir('shape-prefilter-');
+// By its real name: on macOS the temporary folder is reached through a link, and a child names its folder by the real one.
+const DIR = fs.realpathSync(makeTempDir('shape-prefilter-'));
 const PROBE = path.join(DIR, 'probe.js');
 fs.writeFileSync(PROBE, `'use strict';\n(${probe.toString()})();\n`);
 const CASES = path.join(DIR, 'cases.json');
@@ -589,6 +592,9 @@ const runs = (() => {
   ]).then(([wideBound, wideUnbound, smallBound, smallUnbound, foreignRun, hosted, pcf]) => ({ wideBound, wideUnbound, smallBound, smallUnbound, foreignRun, hosted, pcf })));
 })();
 const sorted = (list) => [...list].sort();
+// The guard goes on before the first program the command starts (host/process-runner.js). An offline plan starts one on Windows alone, where the private
+// temporary folder is secured with whoami and icacls; on Linux and macOS it starts none and has no token, so its lines are written with no guard on.
+const GUARDED = process.platform === 'win32';
 // Every call the probe measured on its own.
 const measured = (p) => ({ json: p.json, text: p.text, writes: p.writes, payloads: p.payloads, stateful: p.stateful, known: p.known, replay: p.replay && [p.replay, p.replay.positive],
   origin: p.origin && Object.values(p.origin), originPositive: p.originPositive && Object.values(p.originPositive) });
@@ -601,16 +607,18 @@ test('the wide plan: the same bytes, no request, every data string skipped and n
   }
   assert.ok(bound.stdout.equals(unbound.stdout), 'stdout, byte for byte');
   assert.ok(bound.stderr.equals(unbound.stderr), 'stderr, byte for byte');
-  // The unbound twin scans every data string of the result (91,812) and every write once the guard is on; the bound run looks each one up for the words and
-  // scans none of them.
+  // The unbound twin scans every data string of the result (91,812) and, where the guard is on (GUARDED), every write; the bound run looks each one up for the
+  // words and scans none of them.
   assert.equal(unbound.probed.run.data, 91812);
-  assert.ok(unbound.probed.run.stream > 30000, JSON.stringify(unbound.probed.run));
+  const lines = unbound.probed.writeCounts.stdout + unbound.probed.writeCounts.stderr;
+  assert.ok(lines > 30000, JSON.stringify(unbound.probed.writeCounts));
+  assert.equal(unbound.probed.run.stream, GUARDED ? lines : 0, JSON.stringify(unbound.probed.run));
   assert.equal(unbound.probed.run.anchors, 0, 'the unbound twin never looks for the words');
   const { data, stream } = unbound.probed.run;
   assert.deepEqual(bound.probed.run, { text: unbound.probed.run.text, data: 0, stream: 0, anchors: data + stream });
-  // Every captured write, written again through the bound guard: kept as it was, and none scanned; one with a word is.
+  // Every captured write, written again through the bound guard, put on for it where the plan had none: kept as it was, and none scanned; one with a word is.
   const { value: replay, d, positive } = bound.probed.replay;
-  assert.ok(replay.writes === stream && replay.kept === replay.writes && replay.same === replay.writes, JSON.stringify(replay));
+  assert.ok(replay.writes === lines && replay.kept === replay.writes && replay.same === replay.writes, JSON.stringify(replay));
   assert.ok(replay.stdoutEqual && replay.stderrEqual);
   assert.deepEqual(d, { text: 0, data: 0, stream: 0, anchors: replay.writes }, 'no anchor-free write is scanned');
   assert.deepEqual(positive.d, { text: 0, data: 0, stream: 1, anchors: 1 }, 'a write with a word is');
@@ -621,7 +629,7 @@ test('the same effects: every file opened, read or written, clock, id, port, req
   const { wideBound, wideUnbound, smallBound, smallUnbound } = await runs();
   for (const [r, twin] of [[wideBound, wideUnbound], [smallBound, smallUnbound]]) {
     assert.deepEqual(r.probed.touched, [], 'the three modules touch no file, clock, id or variable themselves');
-    assert.ok(r.probed.wrapped.stdout !== null && r.probed.wrapped.stderr !== null, 'guarded, as before');
+    assert.deepEqual([r.probed.wrapped.stdout !== null, r.probed.wrapped.stderr !== null], [GUARDED, GUARDED], 'guarded where the plan starts a program, as before');
     assert.deepEqual(r.probed.wrapped, twin.probed.wrapped, 'the guard goes on at the same point');
     // The twin loads the host module from the preload, so the ORDER of what is loaded and read differs from the command's; what, and how often, does not.
     assert.deepEqual(sorted(r.probed.modules), sorted(twin.probed.modules), 'the modules at exit');
