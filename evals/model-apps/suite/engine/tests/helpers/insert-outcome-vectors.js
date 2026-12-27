@@ -192,7 +192,7 @@ async function stepVectors(outcome, evidence) {
     ['keyless seeded one other', { waves: [[[0, 1], { throw: reset, leaves: true }]], counting: true, seeded: [['contoso_other', [ID(9)]]] }],
     ['keyless records seeded', { waves: [[[0, 1, 2, 3], { ids: [ID(1), ID(2), ID(3), ID(4)], leaves: true }]], counting: true, seeded: [], ids: true }],
     ['keyed found nothing sent', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(2)] }]], counting: true }],
-    // Two rows with one key value are one row in the environment and share its id; two with different ones cannot.
+    // Two rows with one key value may share an id, or each have one; two with different ones cannot share.
     ['keyed sent equal keys', { matchOn: 'contoso_code', keys: ['a', 'a'], waves: [[[0, 1], { ids: [ID(1), ID(1)], leaves: true }]], counting: true }],
     ['keyed sent one id for two keys', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(1)], leaves: true }]], counting: true }],
     ['keyed found one id for two keys', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(1)] }]], counting: true }],
@@ -201,6 +201,7 @@ async function stepVectors(outcome, evidence) {
     // What the service itself answered, heard by the seeder's view: the found row by its key, the inserted one by its place.
     ['keyed heard found and inserted', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(2)], leaves: true, heard: { ids: [ID(2).toUpperCase()], found: [['k0', [ID(1)]]] } }]], counting: true }],
     ['keyed heard equal keys inserted once', { matchOn: 'contoso_code', keys: ['a', 'a'], waves: [[[0, 1], { ids: [ID(1), ID(1)], leaves: true, heard: { ids: [ID(1)] } }]], counting: true }],
+    ['keyed heard equal keys inserted twice', { matchOn: 'contoso_code', keys: ['a', 'a'], waves: [[[0, 1], { ids: [ID(1), ID(2)], leaves: true, heard: { ids: [ID(1), ID(2)] } }]], counting: true }],
     ['keyed heard another id inserted', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(2)], leaves: true, heard: { ids: [ID(3)], found: [['k0', [ID(1)]]] } }]], counting: true }],
     ['keyed heard another id found', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(2)], leaves: true, heard: { ids: [ID(2)], found: [['k0', [ID(3)]]] } }]], counting: true }],
     ['keyed heard an id too many', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(2)], leaves: true, heard: { ids: [ID(2), ID(3)], found: [['k0', [ID(1)]]] } }]], counting: true }],
