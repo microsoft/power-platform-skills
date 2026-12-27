@@ -9,6 +9,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
+const path = require('node:path');
 const H = require('./helpers/app-rerun-harness.js');
 
 const SITEMAP_POST = { method: 'POST', path: '^/sitemaps(\\?|$)' };
@@ -57,6 +58,35 @@ async function refusedAtIngress(m, args, what, leaf) {
   assert.ok(fs.readFileSync(file).equals(before), `${what}: the record is kept byte for byte`);
   assert.equal(H.appPosts(m).length, posts, `${what}: no app is sent again`);
 }
+
+// The same request spelled another way must find the same record, or the rerun makes a second app. Off (the solution's name taken as typed in
+// host/app-create-record.js recordFileOf): the rerun finds no record, and a second app is sent.
+test('a rerun that names the solution in another letter case finds the same record and finishes the same app', async () => {
+  const m = H.machine();
+  await H.run(m, H.createArgs({ solution: 'ContosoCore' }), { faults: LEFT['a resume after the navigation'].faults });
+  const [record] = H.records(m);
+  const r = await H.run(m, H.createArgs({ solution: 'contosocore' }));
+  assert.equal(r.code, 0, `${r.stdout}${r.stderr}`);
+  H.assertOneFinishedApp(r.state);
+  assert.equal(H.appPosts(m).length, 1, 'one app is created');
+  assert.deepEqual(H.records(m), [], `the record ${record} is the one it finished, and is gone`);
+});
+
+// Each part of a request, spelled in every way the ledger's comparison takes for the same request, and as another request.
+test('a request names one record file however it is spelled, and another request another file', () => {
+  const { recordFileOf } = require(path.join(H.PLUGIN_ROOT, 'scripts', 'host', 'app-create-record.js'));
+  const input = { env: H.ENV, name: H.NAME, solution: 'ContosoCore', pageIds: [H.PAGE_A, H.PAGE_B], publish: true };
+  const file = recordFileOf(input);
+  for (const [what, same] of [
+    ['the solution in lower case', { solution: 'contosocore' }], ['the solution in upper case', { solution: 'CONTOSOCORE' }],
+    ['the environment in upper case with a slash', { env: `${H.ENV.toUpperCase()}/` }], ['the page ids in upper case', { pageIds: [H.PAGE_A.toUpperCase(), H.PAGE_B.toUpperCase()] }],
+    ['an empty description', { description: '' }],
+  ]) assert.equal(recordFileOf({ ...input, ...same }), file, what);
+  for (const [what, other] of [
+    ['another solution', { solution: 'ContosoExtras' }], ['another environment', { env: 'https://fabrikam.crm.dynamics.com' }], ['the name in another case', { name: H.NAME.toLowerCase() }],
+    ['the pages in another order', { pageIds: [H.PAGE_B, H.PAGE_A] }], ['a description', { description: 'x' }], ['a draft', { publish: false }],
+  ]) assert.notEqual(recordFileOf({ ...input, ...other }), file, what);
+});
 
 // One leaf each, in the open line's own terms. The record's other first-run facts (ids, the suffix, views, page types, the report) are its
 // own and are not set from the command; a change to one of them that the command's leaves cannot see is the record's integrity, not this.
