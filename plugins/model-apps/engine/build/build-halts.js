@@ -41,16 +41,23 @@ function blockedPublicationOf(err) {
 const scopeLabel = (scope) => (scope.type === 'table' ? `table ${scope.table}` : `dashboard ${scope.id}`);
 
 // A build that stops on a publish the customization lock refused (a solution import or another publish was running) says, last, where that
-// leaves the maker: the halt's own words name what was not published, and a run of the same command publishes it and does the steps this one
-// did not reach. Only a refused PublishXml: a create the lock refused has its own words. Changes the halt's message; answers the halt.
+// leaves the maker: a run of the same command publishes it and does the steps this one did not reach. The governed publish's own stop names
+// what was not published, so the instruction is added to its words; the SDK's words for its push of the app ("fetch the app and reconcile it
+// before the next push") are another instruction and are replaced - the halt's cause keeps them. Only a refused PublishXml: a create the lock
+// refused has its own words. Changes the halt's message; answers the halt.
 function sayRunAgainAfterLock(halted, err) {
   // Told by the code first, so no other halt's chain of causes is read here: the governed publish's own stop, or the app's push, whose request
   // its cause names. (A web resource's and a page's publish the lock refused already say to run the command again.)
   const publish = halted.code === 'publish-owed'
     || (halted.code === 'PUSH_OUTCOME_UNKNOWN' && causeChain(err).some((e) => typeof e.url === 'string' && /\/PublishXml$/.test(e.url)));
   if (publish && require('../transport/governed-answer.js').lockHeld(err)) {
-    halted.message = `${halted.message} Everything saved before that publish stays saved; count what it was to publish as not published. When the other customization has finished, `
-      + 'run the same command again: it publishes that and goes on with the rest of the build.';
+    const { RUN_AGAIN_AFTER_LOCK } = require('../support/publication-withheld-text.js');
+    // e.g. "app-shell failed: push app 55555555-...: a write was sent and its answer was lost or ambiguous, ..."
+    const pushed = halted.code === 'PUSH_OUTCOME_UNKNOWN' ? /\bpush (\w+) /.exec(halted.message) : null;
+    halted.message = halted.code === 'publish-owed'
+      ? `${halted.message} Everything saved before that publish stays saved; count what it was to publish as not published. ${RUN_AGAIN_AFTER_LOCK}`
+      : `${halted.phase ? `${halted.phase} failed: ` : ''}the publish of the ${pushed ? pushed[1] : 'change'} was refused by the customization lock (HTTP 429) and was not sent again, and the build stopped. `
+        + `Everything saved before it stays saved; the ${pushed ? pushed[1] : 'change'} is not published. ${RUN_AGAIN_AFTER_LOCK}`;
   }
   return halted;
 }
