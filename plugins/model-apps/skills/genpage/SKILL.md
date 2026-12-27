@@ -1158,8 +1158,8 @@ created and did not finish:
 **A create that did not finish.** A create reports `ok: false` **with the page's `pageId`** when the page was
 written but its publish failed, or — with `--add-to-sitemap` — when it could not be placed in the app. The page
 exists, and the base marker beside the code file records that this upload created it and did not finish it. When
-`error` says that whether the page is live is not known, open the published page first and follow what `error` says
-for each case: publishing again also puts live whatever anyone saved to the page since. Otherwise run
+`error` says that whether the page is live is not known — an update can end so too — open the published page first and
+follow what `error` says for each case: publishing again also puts live whatever anyone saved to the page since. Otherwise run
 the **same command again with `--page-id '<page-id>'` added** and nothing else changed (keep `--add-to-sitemap`
 if it was given): that publishes the page and places it, without the check of the app's navigation an ordinary
 update makes — for that page only — and a page that already holds the content is published, not written again.
