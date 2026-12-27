@@ -651,3 +651,89 @@ test('a publish the lock refused: the client records the Retry-After the answer 
     ['an unconfirmed write that names no id', new BuildHalt('x', { phase: 'web-resources', code: 'X', recoverable: true, cause: unconfirmed(sdkError(429, PUBLISH, LOCKED), null) })],
     ['nothing', undefined],  ]) assert.strictEqual(publishLockRefusalOf(error), null, what);
 });
+
+// From SDK commit 49ea472bb2626ceda10de0094d0ad38d578b72b0 on, the SDK's ConnectionError writes the request's url WITHOUT its query (everything from the first `?` up to a `#`; a fragment stays),
+// while its `url` field — and the non-enumerable `diagnosticMessage` of a transport failure whose reason it keeps out of the message — keep the whole url:
+//   url                https://contoso.crm.dynamics.com/api/data/v9.2/roles?$filter=name eq 'SQL Timeout 503 try again later'
+//   earlier bundle     HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.2/roles?$filter=name eq 'SQL Timeout 503 try again later': <the service's words>
+//   that SDK           HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.2/roles: <the service's words>
+//                      Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.2/roles.     (diagnosticMessage: the whole url's lead, then `: <the transport's words>`)
+// The rule reads the service's words after the lead in either spelling, so the same failure gets the same verdict whichever bundle wrote it. `written` makes the error as the SDK makes it, in the
+// spelling asked for, so this holds on any bundle; the real bundle's own errors are held in halt-retry-policy.test.js, through the build's retry loop.
+const shownUrl = (url) => url.replace(/^([^?#]*)\?[^#]*/, '$1');
+function written(spelling, statusCode, words, url, { cause, hidden = false } = {}) {
+  const lead = (at) => (statusCode > 0 ? `HTTP ${statusCode} from ${at}` : `Transport failure reaching ${at}`);
+  const error = Object.assign(new Error(hidden ? `${lead(spelling === 'shown' ? shownUrl(url) : url)}.` : `${lead(spelling === 'shown' ? shownUrl(url) : url)}: ${words}`), { code: 'CONNECTION_ERROR', statusCode, url });
+  if (hidden) Object.defineProperty(error, 'diagnosticMessage', { value: `${lead(url)}: ${words}`, enumerable: false, writable: true, configurable: true });
+  if (cause !== undefined) Object.defineProperty(error, 'cause', { value: cause, enumerable: false, writable: true, configurable: true });
+  return error;
+}
+const verdictOf = (error) => { const j = judgeFailure(error); return { transient: j.transient, never: j.never, transport: j.transport, text: j.text }; };
+
+test('judgeFailure: a failure the SDK words with the url without its query is judged as the same failure worded with the whole url — the reason it hides, the words after the lead, and Node\'s code first', () => {
+  // What a maker named, in the path (an alternate key) and in the query: neither is the service's word.
+  const PATH_WORDS = `${API}/contoso_tasks(contoso_code='timed out')?$select=contoso_name`;
+  const DEADLOCK_PATH = `${API}/roles(name='Sql Number: 1205')?$select=roleid`;
+  const COLON = `${API}/roles?$filter=name eq 'a: b'#f=1`;
+  const SIGN_IN = "Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.";
+  const raisedAs = (message, code) => Object.assign(new Error(message), code ? { code } : {});
+  const sqlBody = (words) => ({ error: { code: '0x80044150', message: words } });
+  for (const spelling of ['whole', 'shown']) {
+    const say = (what) => `${spelling}: ${what}`;
+    // A reset with no code, its reason kept out of the message: read from the diagnostic, after either spelling of the SDK's bare sentence.
+    const hiddenReset = (url) => written(spelling, 0, 'Request failed: read ECONNRESET', url, { hidden: true, cause: raisedAs('Request failed: read ECONNRESET') });
+    assert.deepStrictEqual(verdictOf(hiddenReset(URL_WITH_LABEL)), { transient: true, never: false, transport: true, text: 'Request failed: read ECONNRESET' }, say('a hidden reset with no code (the text is the cause\'s own, read as before)'));
+    assert.strictEqual(retryPolicyFor(hiddenReset(URL_WITH_LABEL)), RETRY.SERVICE, say('a hidden reset'));
+    assert.strictEqual(isTransientHalt(hiddenReset(COLON)), true, say('a hidden reset, on a query that holds ": " and a fragment'));
+    const certificate = 'Request failed: unable to verify the first certificate';
+    assert.strictEqual(isTransientHalt(written(spelling, 0, certificate, URL_WITH_LABEL, { hidden: true, cause: raisedAs(certificate) })), false, say('a hidden certificate failure'));
+    assert.strictEqual(isTransientHalt(written(spelling, 0, SIGN_IN, PATH_WORDS, { hidden: true, cause: raisedAs(SIGN_IN) })), false, say('a hidden sign-in failure, on a path that names a timeout'));
+    // Node's code decides before any word, the reason hidden or not.
+    assert.strictEqual(isTransientHalt(written(spelling, 0, 'Request failed: read ECONNRESET', URL_WITH_LABEL, { hidden: true, cause: raisedAs('Request failed: read ECONNRESET', 'ENOTFOUND') })), false, say('a final code beside a reset\'s words'));
+    assert.strictEqual(isTransientHalt(written(spelling, 0, 'nothing a word list would recognise', URL_WITH_LABEL, { hidden: true, cause: raisedAs('nothing a word list would recognise', 'ETIMEDOUT') })), true, say('a transient code'));
+    // The transport's own text in the message, as the plugin's transport hands it to the SDK (engine/transport/dataverse-shim.js transportFailure: no cause given to the constructor, so nothing
+    // is hidden): the words after the lead, never a word of the url's path.
+    assert.strictEqual(isTransientHalt(written(spelling, 0, SIGN_IN, PATH_WORDS, { cause: raisedAs(SIGN_IN) })), false, say('a path that names a timeout, and a sign-in reason'));
+    assert.strictEqual(isTransientHalt(written(spelling, 0, 'Request failed: socket hang up', PATH_WORDS, { cause: raisedAs('Request failed: socket hang up') })), true, say('the transport\'s own reset'));
+    // The service's words after an HTTP lead, ": " in the query or not, and the deadlock's signature only in the answer, never in the path.
+    assert.strictEqual(verdictOf(written(spelling, 503, 'The service is unavailable.', URL_WITH_LABEL)).text, 'The service is unavailable.', say('the answer after the lead'));
+    assert.strictEqual(verdictOf(written(spelling, 503, 'boom', COLON)).text, 'boom', say('a query that holds ": "'));
+    assert.strictEqual(verdictOf(written(spelling, 503, 'boom', `${API}/roles#f=1`)).text, 'boom', say('a fragment and no query'));
+    assert.strictEqual(isTransientHalt(written(spelling, 500, 'Sql error: Generic SQL error.', DEADLOCK_PATH, { cause: sqlBody('Sql error: Generic SQL error.') })), false, say('the signature in the path'));
+    assert.strictEqual(isTransientHalt(written(spelling, 500, DEADLOCK_WORDS, DEADLOCK_PATH, { cause: sqlBody(DEADLOCK_WORDS) })), true, say('the signature in the answer'));
+    assert.strictEqual(isTransientHalt(written(spelling, 403, 'the request timed out', URL_WITH_LABEL)), false, say('a 403'));
+  }
+});
+
+// The lead is believed only when it is the SDK's whole sentence prefix, rebuilt from the error's own `statusCode` and `url` in one of the two spellings: anything else is read whole, as it always was,
+// and a bare sentence that is not exactly the SDK's does not open the diagnostic. The url has a query, so its shorter spelling is `${API}/x`.
+test('judgeFailure: a lead that is not exactly the SDK\'s in either spelling is not cut, and a bare sentence that is not exactly its own does not open the diagnostic', () => {
+  const url = `${API}/x?q=1`;
+  const sdkShaped = (message, statusCode) => Object.assign(new Error(message), { code: 'CONNECTION_ERROR', statusCode, url });
+  const hiddenAs = (message) => {
+    const error = sdkShaped(message, 0);
+    Object.defineProperty(error, 'diagnosticMessage', { value: `Transport failure reaching ${url}: Request failed: read ECONNRESET`, enumerable: false });
+    Object.defineProperty(error, 'cause', { value: new Error('Request failed: read ECONNRESET'), enumerable: false });
+    return error;
+  };
+  assert.strictEqual(isTransientHalt(hiddenAs(`Transport failure reaching ${API}/x.`)), true, 'the control: the SDK\'s own bare sentence opens it');
+  for (const message of [
+    `Transport failure reaching ${API}/x?other=2.`, `Transport failure reaching ${API}/x/y.`, `Transport failure reaching ${API}/xy.`, `Transport failure reaching ${API}/x#f.`,
+    `Transport failure reaching ${API}/x. More.`, `Transport failure reaching ${API}/x`, `Transport failure reaching ${API}/x..`, `Before. Transport failure reaching ${API}/x.`,
+    `Transport failure reaching ${API}/x?q=1&r=2.`, `HTTP 0 from ${API}/x.`,
+  ]) assert.strictEqual(isTransientHalt(hiddenAs(message)), false, `the diagnostic is not opened for ${JSON.stringify(message)}`);
+  assert.strictEqual(isTransientHalt(Object.assign(hiddenAs(`Transport failure reaching ${API}/x.`), { code: 'OTHER' })), false, 'nor for an error that is not a ConnectionError');
+  // An HTTP lead that is not the SDK's is read whole, the url and all, as before: the text a 503 is read for is the whole message.
+  assert.strictEqual(judgeFailure(sdkShaped(`HTTP 503 from ${API}/x: boom`, 503)).text, 'boom', 'the control: the shorter spelling is cut');
+  assert.strictEqual(judgeFailure(sdkShaped(`HTTP 503 from ${url}: boom`, 503)).text, 'boom', 'the control: the whole url is cut');
+  for (const message of [
+    `HTTP 503 from ${API}/x?other=2: boom`, `HTTP 503 from ${API}/x/y: boom`, `HTTP 503 from ${API}/xy: boom`, `HTTP 503 from ${API}/x#f: boom`, `HTTP 503 from ${API}/x:boom`,
+    `HTTP 503 from ${API}/x boom`, `HTTP 503 from ${API}/x. boom`, `HTTP 502 from ${API}/x: boom`, `Transport failure reaching ${API}/x: boom`, `Before. HTTP 503 from ${API}/x: boom`,
+    `HTTP 503 from ${API}/other: boom`, `HTTP 503 from ${API}/x?q=1&r=2: boom`,
+  ]) assert.strictEqual(judgeFailure(sdkShaped(message, 503)).text, message, `read whole: ${JSON.stringify(message)}`);
+  // The transport's words after a lead that is not the SDK's are read whole too, so a word in what stands where the url would be still counts, as it did.
+  assert.strictEqual(isTransientHalt(sdkShaped(`Transport failure reaching ${API}/x/timed out: Failed to get Azure CLI token.`, 0)), true, 'read whole, as before');
+  assert.strictEqual(isTransientHalt(sdkShaped(`Transport failure reaching ${API}/x: Failed to get Azure CLI token.`, 0)), false, 'the control: the lead is cut');
+  // An error that is not the SDK's ConnectionError has no lead, in any spelling.
+  assert.strictEqual(judgeFailure(Object.assign(new Error(`HTTP 503 from ${API}/x: boom`), { url, statusCode: 503 })).text, `HTTP 503 from ${API}/x: boom`);
+});
