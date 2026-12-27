@@ -81,8 +81,7 @@ test('STRESS: 40 concurrent artifact mutations all survive in the shared manifes
   // Now mutate ALL of them concurrently. Each updateElement writes the artifact AND rewrites the
   // one shared manifest.json, so this is the read-modify-write collision window. Awaiting each call
   // here would serialize the writers and destroy the interleaving this test exists to create.
-  // sdk-async-ok: the promise is handed to Promise.all, concurrent by design.
-  await Promise.all(ids.map((id, i) => sdk.updateElement('view', id, '/columns', [{ name: `col_${i}`, width: 100, order: 0 }])));
+  await Promise.all(ids.map(async (id, i) => await sdk.updateElement('view', id, '/columns', [{ name: `col_${i}`, width: 100, order: 0 }])));
 
   const manifest = readManifest(dir);
   const seen = new Set(manifest.artifacts.map((a) => a.id));
@@ -111,9 +110,7 @@ test('STRESS: concurrent mutation + push of the same artifact serializes (no int
 
   // Same artifact, many writers. The SDK takes a per-artifact lock, so these must serialize; the
   // point is that the LAST write wins cleanly rather than two writes merging into a torn value.
-  const contend = (i) =>
-    // sdk-async-ok: concurrent by design, the promises go to Promise.all.
-    sdk.updateElement('view', id, '/columns', [{ name: `c${i}`, width: 100, order: 0 }]);
+  const contend = async (i) => await sdk.updateElement('view', id, '/columns', [{ name: `c${i}`, width: 100, order: 0 }]);
   await Promise.all(Array.from({ length: 20 }, (_, i) => contend(i)));
 
   const art = await sdk.getArtifact('view', id);
@@ -130,8 +127,7 @@ test('STRESS: interleaved reads of 40 artifacts each return their OWN artifact',
   for (let i = 0; i < 40; i++) {
     ids.push((await sdk.createArtifact('form', { name: `Form ${i}`, entityLogicalName: 'account', formType: 'main', status: 'draft' })).id);
   }
-  // sdk-async-ok: concurrent by design, the promises go to Promise.all.
-  const reads = await Promise.all(ids.map((id) => sdk.getArtifact('form', id)));
+  const reads = await Promise.all(ids.map(async (id) => await sdk.getArtifact('form', id)));
   reads.forEach((art, i) => {
     assert.strictEqual(art.id, ids[i], `read ${i} returned its own artifact`);
     assert.strictEqual(art.name, `Form ${i}`, `read ${i} returned its own NAME (no cross-chain bleed)`);
