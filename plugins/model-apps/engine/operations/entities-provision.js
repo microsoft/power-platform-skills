@@ -17,9 +17,9 @@
 // A throw (a halt the provisioning core raised, a refused request) is reported by the dispatcher as OPERATION_FAILED and kept as the
 // cause under full diagnostics: the command line prints it as it always did.
 const { R } = require('../contract/result-schema.js');
-const { ENTITIES_PROVISION_PORTS } = require('../contract/entities-provision-ports.js');
+const { ENTITIES_PROVISION_PORTS, ENTITIES_PROVISION_ROW_CHECK } = require('../contract/entities-provision-ports.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
-const { validateProvisionInput, buildPlan, entitiesProvisionRun } = lazyFunctions(() => require('../features/tables/entities-provision.js'));
+const { validateProvisionInput, buildPlan, checksSampleRows, entitiesProvisionRun } = lazyFunctions(() => require('../features/tables/entities-provision.js'));
 
 module.exports = {
   id: 'entities.provision',
@@ -29,6 +29,10 @@ module.exports = {
   // A dry run answers the plan and calls no port, so the environment is needed only to apply.
   conditionalCapabilities: [{ capability: 'environment', when: 'apply is true', applies: (input) => input.apply === true }],
   calls: ENTITIES_PROVISION_PORTS,
+  conditionalCalls: [{
+    capability: 'environment', methods: ENTITIES_PROVISION_ROW_CHECK.environment, when: 'sample rows without a key are to be added',
+    applies: (input) => input.apply === true && checksSampleRows(input.document, input.sampleData === true),
+  }],
   services: [],
   conditionalServices: [],
   uses: [],
