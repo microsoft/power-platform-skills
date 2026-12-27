@@ -27,6 +27,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { hugeFailureText } = require('./helpers/huge-failure-preload.js');
+const { generate } = require('./helpers/memory-budget.js');
 const { validateFlags } = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
 
 const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
@@ -35,6 +36,7 @@ const QUEUED = path.join(__dirname, 'helpers', 'queued-stdio-preload.js');
 const ORDER = path.join(__dirname, 'helpers', 'write-order-preload.js');
 const HUGE = path.join(__dirname, 'helpers', 'huge-failure-preload.js');
 const FAKE_AUTH = path.join(__dirname, 'helpers', 'fake-auth-check-preload.js');
+const FAKE_PLATFORM = path.join(__dirname, 'helpers', 'fake-power-platform-preload.js');
 const ENV_URL = 'https://contoso.crm.dynamics.com';
 // A megabyte: some eight times what a pipe and its reader's buffer take before the writer has to wait.
 const BIG = 1024 * 1024;
@@ -386,4 +388,55 @@ test('launch-playwright-mcp.js reports a server that cannot be started with its 
     assert.equal(ended.code, 1);
     assert.equal(ended.taken, `Failed to launch Playwright MCP server: ${message}\n`, `${size} characters: the whole message was taken before process.exit`);
   }
+});
+
+// ── The lines a command printed BEFORE its last writes: still queued when the result is printed, they must be handed on first (drainWrites) ───────────
+
+// Every step line of a preview, `  [n/total] ▢ …`, by its number and in order.
+function assertEveryStep(stderr, what) {
+  const steps = [...stderr.matchAll(/^ {2}\[(\d+)\/(\d+)\] ▢ /gm)].map((m) => [Number(m[1]), Number(m[2])]);
+  assert.ok(steps.length > 0, `${what}: no step line arrived — ${stderr.length} characters did`);
+  const total = steps[0][1];
+  assert.equal(steps.length, total, `${what}: ${steps.length} of ${total} step lines arrived`);
+  steps.forEach(([n], i) => assert.equal(n, i + 1, `${what}: step ${i + 1}`));
+  return total;
+}
+
+test('an offline build plan of 30,604 steps reaches a slow reader whole: every step line and the summary, then the result', { timeout: 240000 }, async () => {
+  const dir = makeTempDir('plan-lines-whole-');
+  const ran = await runScript([path.join(SCRIPTS, 'build-model-app.js'), '--env', ENV_URL, '--spec', `@${generate('wide', dir)}`, '--no-live-plan'], { cwd: dir });
+  assert.equal(ran.status, 0, ran.stderr.slice(-400));
+  assert.equal(JSON.parse(ran.stdout).ok, true);
+  assert.equal(assertEveryStep(ran.stderr, 'the plan'), 30604);
+  assert.match(ran.stderr, /30604 steps, spec-only [^\n]*\n$/, 'the summary is the last line');
+});
+
+test('a teardown preview reaches a slow reader whole: every step line, then the result', { timeout: 240000 }, async () => {
+  const dir = makeTempDir('teardown-lines-whole-');
+  fs.writeFileSync(path.join(dir, 'platform.json'), '{}');
+  const ran = await runScript([path.join(SCRIPTS, 'teardown-model-app.js'), '--env', ENV_URL, '--spec', `@${generate('wide', dir)}`], {
+    preloads: [FAKE_PLATFORM], env: { FAKE_PLATFORM: path.join(dir, 'platform.json'), FAKE_PLATFORM_LOG: path.join(dir, 'log.json') }, cwd: dir,
+  });
+  assert.equal(JSON.parse(ran.stdout).dryRun, true, ran.stdout.slice(0, 400));
+  assert.ok(assertEveryStep(ran.stderr, 'the preview') > 100);
+});
+
+test('a reader that closes its end while lines are queued neither holds the command nor costs it its result', { timeout: 240000 }, async () => {
+  const dir = makeTempDir('plan-lines-closed-');
+  const child = spawn(process.execPath, ['--require', QUEUED, path.join(SCRIPTS, 'build-model-app.js'), '--env', ENV_URL, '--spec', `@${generate('wide', dir)}`, '--no-live-plan'], {
+    cwd: dir, env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' }, stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
+  });
+  const stdout = [];
+  child.stdio[3].on('data', (chunk) => stdout.push(chunk));
+  // The first line is taken only once the process has queued the rest: lines are written with no turn of its event loop between them, and the
+  // process is then waiting for this reader.
+  const own = [];
+  child.stderr.on('data', (chunk) => own.push(chunk));
+  child.stdio[4].on('error', () => {});
+  child.stdio[4].pause();
+  const timer = setInterval(() => { if (child.stdio[4].readableLength > 0) { clearInterval(timer); setTimeout(() => child.stdio[4].destroy(), 1500); } }, 25);
+  const status = await new Promise((resolve, reject) => { child.on('error', reject); child.on('close', resolve); });
+  clearInterval(timer);
+  assert.equal(status, 0, Buffer.concat(own).toString('utf8').slice(-600));
+  assert.equal(JSON.parse(Buffer.concat(stdout).toString('utf8')).ok, true, 'the whole result');
 });
