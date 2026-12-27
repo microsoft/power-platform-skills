@@ -34,7 +34,7 @@ const { installFakePac, envWithOnlyOnPath } = require('./fake-pac.js');
 const pages = require('../../../../../../plugins/model-apps/scripts/host/page-ownership-records.js');
 const { install } = require('./stub-listing.js');
 
-const { ORG, TOKEN, requestRecord, bytesRecord, filesOf, assertConsistent, restartGuids, serve, normalizer, socketRecord } = download;
+const { ORG, TOKEN, requestRecord, bytesRecord, filesOf, assertConsistent, restartGuids, exchangeDrawn, serve, normalizer, socketRecord } = download;
 const SCRIPTS = path.resolve(PLUGIN_ROOT, 'scripts');
 const TEARDOWN = path.join(SCRIPTS, 'teardown-model-app.js');
 const SPY = path.join(__dirname, 'socket-spy-preload.js');
@@ -196,6 +196,7 @@ async function builtEnvironment(root) {
   const spec = kitchenSinkSpec();
   const built = await harness.build(spec);
   assert.ok(built.result && built.result.ok, `the app is built: ${JSON.stringify(built.result && (built.result.steps || built.result))}`);
+  exchangeDrawn(org, appUniqueName(spec));
   return { org, spec, appUnique: appUniqueName(spec), workspace: harness.workspaceDir, appDir: harness.appDir };
 }
 
