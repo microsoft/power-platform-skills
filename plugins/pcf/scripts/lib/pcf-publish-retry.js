@@ -78,7 +78,7 @@ function isPublishStepDeadlock(result) {
  * `dataverse` answers `post(relativePath, body)` with `{ status, headers, body }` and throws only when the transport fails (pcf-push.js
  * binds it to publishOnceClient's HTTP client).
  * Answers `{ published, retries, outcome, reason? }`: outcome is `published`, `deadlock` (every re-send lost a deadlock too), `error`
- * (another answer, not re-sent) or `indeterminate` (no answer arrived, not re-sent). `retries` is the number of re-sends: `sends()`
+ * (another answer, not re-sent) or `indeterminate` (no answer arrived, or one that says both success and an error; not re-sent). `retries` is the number of re-sends: `sends()`
  * (publishOnceClient's wire count) when given, otherwise the number of `post` calls.
  */
 async function retryPublishAll(dataverse, { sleep = wait, delays = PUBLISH_RETRY_DELAYS_MS, sends = null } = {}) {
@@ -94,7 +94,11 @@ async function retryPublishAll(dataverse, { sleep = wait, delays = PUBLISH_RETRY
       return done({ published: false, outcome: 'indeterminate', reason: errorText(err) });
     }
     if (!answer) return done({ published: false, outcome: 'indeterminate', reason: 'PublishAllXml returned no answer' });
-    if (answer.status >= 200 && answer.status < 300) return done({ published: true, outcome: 'published' });
+    if (answer.status >= 200 && answer.status < 300) {
+      // A success status over an OData error body, `HTTP 200 {"error":{...}}`, says both, so whether the publish ran is not known: not re-sent.
+      if (errorEnvelope(answer.body)) return done({ published: false, outcome: 'indeterminate', reason: answerText(answer) });
+      return done({ published: true, outcome: 'published' });
+    }
     if (!isSqlDeadlockVictim({ statusCode: answer.status, body: answer.body })) {
       return done({ published: false, outcome: 'error', reason: answerText(answer) });
     }
@@ -108,9 +112,11 @@ function errorText(err) {
 }
 
 // Dataverse errors arrive as { error: { code, message } }; some surfaces capitalize the envelope as { Error: { message } }.
+const errorEnvelope = (body) => (body && typeof body === 'object' ? body.error || body.Error : undefined);
+
 function answerText(answer) {
   const body = answer.body;
-  const envelope = body && (body.error || body.Error);
+  const envelope = errorEnvelope(body);
   const message = envelope && envelope.message ? envelope.message : (typeof body === 'string' ? body : '');
   return `HTTP ${answer.status}${message ? `: ${composedText(String(message).trim()).slice(0, 300)}` : ''}`;
 }

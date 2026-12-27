@@ -14,7 +14,7 @@
 const { collectionRows, readAppComponentInventory, TABLE_NAME } = require('./app-components.js');
 const { sitemapEntityTables } = require('../contract/app-spec.js');
 const { odataLit } = require('../contract/odata.js');
-const { postPublishXml } = require('../codec/publish-xml.js');
+const { postPublishXml, saysPublished } = require('../codec/publish-xml.js');
 // The key a failed publish's answer rides under (transport/governed-answer.js PUBLISH_RESPONSE): registered, so this loads nothing for it.
 const PUBLISH_RESPONSE = Symbol.for('power-platform-skills.model-apps.publish-response');
 const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
@@ -132,7 +132,8 @@ const tablesPublishXml = (names) => `<importexportxml><entities>${names.map((t) 
 // Reported by value, never thrown: the callers publish what a maker saved or what a label repair changed, none of which may stop a build. The
 // client answers `{ status, body }` and does not throw on an HTTP error (host/sdk-http-client.js); a transport failure does throw. The client
 // sends a publish once, so a refusal - the customization lock's 429 included - is reported as it came; a deadlock victim is sent again by
-// the client alone (host/sdk-http-client.js; see engine/codec/publish-xml.js). A refusal's platform text, when it gives one, is kept: `{ "error": { "code": "0x80040217", "message": "..." } }`.
+// the client alone (host/sdk-http-client.js; see engine/codec/publish-xml.js). A 2xx that carries an error is a failure of unknown outcome
+// (saysPublished). A refusal's platform text, when it gives one, is kept: `{ "error": { "code": "0x80040217", "message": "..." } }`.
 // `facts: true` adds `facts` to a failure: the answer's status, its `error.code` and a thrown failure's `code`, as they came and UNCHECKED. A caller
 // that must not print the platform's text (a build with commandStates) words the failure from them alone, through a formatter that checks each
 // (host/command-state-contract.js serviceAnswerText). Without it the answer is exactly what it always was.
@@ -147,8 +148,8 @@ async function publishTablesXml(client, tables, { facts = false } = {}) {
   if (!client || typeof client.post !== 'function') return Object.defineProperty(failed('no client to publish with', {}), 'unsent', { value: true });
   try {
     const response = await postPublishXml(client, tablesPublishXml(names));
-    if (response && response.status >= 200 && response.status < 300) return { ok: true };
-    const error = response && response.body && typeof response.body === 'object' ? response.body.error : undefined;
+    if (saysPublished(response)) return { ok: true };
+    const error = response && response.body && typeof response.body === 'object' ? response.body.error || response.body.Error : undefined;
     const said = error && error.message;
     return failed(`PublishXml answered HTTP ${response && response.status}${typeof said === 'string' && said ? `: ${said}` : ''}`, { status: response && response.status, dataverseCode: error && error.code }, undefined, response);
   } catch (e) {
