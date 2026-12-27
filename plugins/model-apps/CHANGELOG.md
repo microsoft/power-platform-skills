@@ -24,6 +24,8 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 - Internal: the SDK build no longer has a `--v2` switch.
 - Data fixes record each batch, so an interrupted fix resumes without reapplying.
 - **Unconfirmed app components stop the build:** If a build cannot confirm the app's components after checking the app and, when possible, trying one repair, it now stops before making the app live or changing later settings and permissions. Earlier changes may remain. Keep the workspace and rerun the full build after resolving the problem.
+- **Unclear answers:** when the answer to a grouped write is cut off or contradicts itself, a command checks what was saved or says the result is unknown. It no longer resends or publishes on such an answer alone.
+- Dataverse errors no longer show the request address's query.
 
 ## [2.30.0]
 

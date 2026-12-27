@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1292 stamped files.
+1295 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 55 | 4 | 0 | 61 |
-| build | 295 | 63 | 9 | 38 | 0 | 405 |
+| build | 297 | 63 | 9 | 39 | 0 | 408 |
 | cli | 43 | 16 | 9 | 8 | 0 | 76 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
 | engine-core | 116 | 11 | 8 | 5 | 0 | 140 |
@@ -298,6 +298,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/app-header-text-real-bundle.test.js`
     - `scripts/tests/app-main-forms-real-bundle.test.js`
     - `scripts/tests/app-membership-verify.test.js`
+    - `scripts/tests/app-pin-damaged-answer-real-bundle.test.js`
     - `scripts/tests/app-pin-recovery.test.js`
     - `scripts/tests/app-sitemap-link-real-bundle.test.js`
     - `scripts/tests/applied-baseline.test.js`
@@ -377,6 +378,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/provision-solution.test.js`
     - `scripts/tests/publication-barrier-real-bundle.test.js`
     - `scripts/tests/publish-answer-shapes.test.js`
+    - `scripts/tests/publish-completeness-real-bundle.test.js`
     - `scripts/tests/publish-first-credential.test.js`
     - `scripts/tests/publish-once-build.test.js`
     - `scripts/tests/publish-refresh-refused.test.js`
@@ -428,6 +430,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - guard
     - `scripts/tests/build-root-containment-scan.test.js`
   - pin
+    - `scripts/tests/app-component-recovery-build.test.js`
     - `scripts/tests/app-exact-pins-real-bundle.test.js`
     - `scripts/tests/app-pin-recovery-build.test.js`
     - `scripts/tests/app-pin-recovery-real-bundle.test.js`

@@ -7,6 +7,7 @@ All notable changes to the pcf plugin are documented here.
 ### Changed
 
 - PCF now uses the updated SDK shared with model-apps. Publishing still uses PAC.
+- Dataverse errors no longer show the request address's query. The request is unchanged.
 
 ## [1.1.0]
 

@@ -6419,8 +6419,13 @@ fails on any un-awaited `provision.*`/`sdk.*` call to those methods (annotate a 
 `sdk-async-ok`), and a **dynamic check** that the real bundle still returns Promises for exactly that
 list — so if a future SDK makes one synchronous again, the scan can't go on enforcing a dead rule.
 
-Four more files watch the SDK boundary at every re-vendor:
+More files watch the SDK boundary at every re-vendor:
 
+- **No partial publish reported as success.** `scripts/tests/publish-completeness-real-bundle.test.js` spoils one publish per build (the tables, a page, the app,
+  the tables and the app together, a dashboard, a web resource, a new app; refused, throttled, its answer lost before or after it ran) and reads from the requests
+  what is saved and not live (`helpers/publish-ledger.js`): a build that ends well leaves nothing pending or warns of each thing that is, one that stops names it, and
+  the next build publishes the rest. `scripts/tests/app-pin-damaged-answer-real-bundle.test.js` answers the change set that adds a view to the app in six ways that
+  prove nothing: the app is never published without the view, and an answer spoiled after the change set ran is confirmed by reading, not sent again.
 - **Lifecycle request trail.** `scripts/tests/lifecycle-trail-golden-real-bundle.test.js` pins every request of the kitchen-sink lifecycle
   (build, unchanged rebuild, edit rebuild, download, verify, teardown) over the real bundle: method, path and query, body shape with list
   lengths, status, and everything each publish names (`scripts/tests/golden/lifecycle-trail.*.txt`). On a difference, map each one to a
