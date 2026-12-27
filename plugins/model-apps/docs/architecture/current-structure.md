@@ -12,7 +12,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~8,000 |
 | Library (telemetry and the paths kept for released commands) | `scripts/lib/**` | 23 | ~3,000 |
 | Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 243 | ~24,500 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 730 | ~184,300 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 731 | ~184,400 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 3 | n/a |
 
@@ -102,7 +102,7 @@ else, tracked or new, whatever this doc says.
 |---|---:|---:|---:|
 | `(root files: the facade)` | top | 14 | ~3,400 |
 | `engine/operations/` | 7 | 43 | ~4,800 |
-| `engine/build/` | 6 | 92 | ~23,500 |
+| `engine/build/` | 6 | 93 | ~23,700 |
 | `engine/data/` | 6 | 7 | ~2,200 |
 | `engine/read/` | 6 | 24 | ~6,200 |
 | `engine/teardown/` | 6 | 14 | ~3,800 |
@@ -116,7 +116,7 @@ else, tracked or new, whatever this doc says.
 | `engine/features/forms/` | 5 | 8 | ~3,700 |
 | `engine/features/pages/` | 5 | 39 | ~15,900 |
 | `engine/features/process-flows/` | 5 | 9 | ~3,600 |
-| `engine/features/security/` | 5 | 4 | ~460 |
+| `engine/features/security/` | 5 | 4 | ~480 |
 | `engine/features/solution/` | 5 | 5 | ~1,400 |
 | `engine/features/tables/` | 5 | 21 | ~7,900 |
 | `engine/features/views/` | 5 | 8 | ~1,200 |
@@ -148,12 +148,12 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 - Modules that require the SDK directly: 2
   - `scripts/host/node-command-run.js`
   - `scripts/host/sdk-bundle.js`
-- Modules whose require closure reaches the SDK: 58 of 1044
+- Modules whose require closure reaches the SDK: 58 of 1045
 
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 820 of 1044.
+- Modules whose require closure reaches no hard I/O built-in: 821 of 1045.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 
