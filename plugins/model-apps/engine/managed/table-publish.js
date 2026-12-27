@@ -15,6 +15,8 @@ const { collectionRows, readAppComponentInventory, TABLE_NAME } = require('./app
 const { sitemapEntityTables } = require('../contract/app-spec.js');
 const { odataLit } = require('../contract/odata.js');
 const { postPublishXml } = require('../codec/publish-xml.js');
+// The key a failed publish's answer rides under (transport/governed-answer.js PUBLISH_RESPONSE): registered, so this loads nothing for it.
+const PUBLISH_RESPONSE = Symbol.for('power-platform-skills.model-apps.publish-response');
 const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { diagnosticText, shapeReplacer } = require('../contract/token-shapes.js');
 
@@ -137,16 +139,20 @@ const tablesPublishXml = (names) => `<importexportxml><entities>${names.map((t) 
 async function publishTablesXml(client, tables, { facts = false } = {}) {
   const names = Array.isArray(tables) ? tables : [];
   if (!names.length) return { ok: true };
-  const failed = (reason, answer) => (facts ? { ok: false, reason, facts: answer } : { ok: false, reason });
-  if (!client || typeof client.post !== 'function') return failed('no client to publish with', {});
+  // What the answer said (`answer`: its status and Dataverse code), and the error when the request threw, ride along on every failure, not enumerable (never printed or
+  // compared), with or without `facts`, and the answer itself under PUBLISH_RESPONSE: only they show whether the request may have been applied (transport/governed-answer.js classOf).
+  const failed = (reason, answer, thrown, response) => Object.defineProperties(facts ? { ok: false, reason, facts: answer } : { ok: false, reason }, {
+    answered: { value: answer }, ...(thrown !== undefined ? { thrown: { value: thrown } } : {}), ...(response ? { [PUBLISH_RESPONSE]: { value: response } } : {}),
+  });
+  if (!client || typeof client.post !== 'function') return Object.defineProperty(failed('no client to publish with', {}), 'unsent', { value: true });
   try {
     const response = await postPublishXml(client, tablesPublishXml(names));
     if (response && response.status >= 200 && response.status < 300) return { ok: true };
     const error = response && response.body && typeof response.body === 'object' ? response.body.error : undefined;
     const said = error && error.message;
-    return failed(`PublishXml answered HTTP ${response && response.status}${typeof said === 'string' && said ? `: ${said}` : ''}`, { status: response && response.status, dataverseCode: error && error.code });
+    return failed(`PublishXml answered HTTP ${response && response.status}${typeof said === 'string' && said ? `: ${said}` : ''}`, { status: response && response.status, dataverseCode: error && error.code }, undefined, response);
   } catch (e) {
-    return failed((e && e.message) || String(e), { systemCode: e && e.code });
+    return failed((e && e.message) || String(e), { systemCode: e && e.code }, e);
   }
 }
 

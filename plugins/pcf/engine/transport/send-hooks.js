@@ -46,7 +46,7 @@
 
 const { scopeOf, refuseEnded } = require('../context/request-scope.js');
 const { joinMarks } = require('../context/mark-join.js');
-const { grantsOnce } = require('./answer-evidence.js');
+const { grantsOnce, markRawPostCapture, stampRetryAfter, answerRetryAfter } = require('./answer-evidence.js');
 
 // A rejected promise refused here is never awaited by anyone, so it is marked handled: a refusal must not also surface
 // later as an unhandled rejection. Promise.prototype.then only accepts a real promise (of any realm) and never runs a
@@ -313,4 +313,246 @@ function told(options, send) {
   return out;
 }
 
-module.exports = { createSendHooks, composeAdmission, dispatching, leaving, answered, refuseDisagreeingSpellings, DISPATCH_RECEIPT, told };
+// The class of an unsuccessful answer to a GOVERNED publish (transport/governed-answer.js), asked by the client before it decides whether
+// to send it again (http-client.js `classed`): the session hands, with each write it watches (sdk-session.js `guarded`), a callback under
+// this unregistered symbol, an own enumerable data property of the options marked in place - as WRITE_ONCE is (answer-evidence.js), so
+// the request scope and ticket stamped on that same object are kept, and a layer that hands on a spread copy keeps the callback. The
+// callback loads the classifier when it is first asked, so this file loads nothing for it and a publish answered 2xx loads nothing new.
+// Null for options without one - every request but a governed publish - and the client's own publish rule decides, as it always did. A
+// callback that throws, or answers nothing a class, is the unknown answer's class: what the client cannot read proves nothing.
+const GOVERNED_ANSWER = Symbol('governed publish answer');
+function answerClass(options, res, history, now) {
+  let rule = null;
+  try {
+    const own = options !== null && typeof options === 'object' ? Object.getOwnPropertyDescriptor(options, GOVERNED_ANSWER) : undefined;
+    rule = own && typeof own.value === 'function' ? own.value : null;
+  } catch { rule = null; }
+  if (rule === null) return null;
+  try { const classed = rule(res, history, now); return typeof classed === 'string' ? classed : 'unknown'; } catch { return 'unknown'; }
+}
+
+// Every Retry-After line of a governed publish's 429, as the socket read it. The classifier holds a service protection refusal to ONE valid
+// delay, and the header view a caller is handed merges two lines into the first (Node keeps the first Retry-After of two, lib/_http_incoming.js
+// matchKnownFields), so it cannot see a second one that disagrees. `governCapture` marks a governed publish's attempt headers (http-client.js,
+// on each attempt's fresh object) with this capture, privately (answer-evidence.js markRawPostCapture), and both Node adapters stamp the 429's
+// lines on the answer (answer-evidence.js stampRetryAfter): engine/transport/legacy-request.js from its port's outcome, which reads every line,
+// and scripts/host/dataverse-auth.js makeRequest through `open` / `finish` below. Those two do what host/raw-post-send.js RETRY_AFTER_CAPTURE
+// does for a raw `dataverse.request` POST - read the reply with no line limit, and hand back the 1000-line view Node keeps by default
+// (`maxHeadersCount << 1` raw entries) - written here rather than shared because that route loads raw-post-send.js and not this file, and this
+// route the reverse: sharing would load a module on one of them. A reply read WITH the limit (a Node without the internal merge) that filled
+// it may have lost a line, so its stamp carries one more, invalid, and proves no delay. A non-429 answer is handed back exactly as it was.
+const unlimitedLines = (http) => typeof http.IncomingMessage.prototype._addHeaderLines === 'function';
+const GOVERNED_CAPTURE = Object.freeze({
+  open(req, http) { if (unlimitedLines(http)) req.maxHeadersCount = 0; },
+  finish(result, res, includeHeaders, http) {
+    const lines = res.rawHeaders;
+    if (includeHeaders) {
+      if (lines.length <= 2000 || !unlimitedLines(http)) result.headers = res.headers;
+      else { const view = new http.IncomingMessage(null); view._addHeaderLines(lines, 2000); result.headers = view.headers; }
+    }
+    if (res.statusCode !== 429) return;
+    const values = [];
+    for (let i = 0; i + 1 < lines.length; i += 2) if (/^retry-after$/i.test(lines[i])) values.push(lines[i + 1]);
+    stampRetryAfter(result, lines.length >= 2000 && !unlimitedLines(http) ? [...values, ''] : values);
+  },
+});
+// One handoff of a governed publish to the client is ONE record (`dispatchRecord`), linked privately to the fresh classifier callback the
+// session made for it (role 'rule') and to the options object it was handed with (role 'carrier'), by a private class field stamped on each,
+// never a property (context/request-scope.js has the idiom and why): reflection, a spread, JSON and inspection see nothing, a copy carries
+// nothing, and the module keeps no table (the engine's no-module-state rule). A private field installed twice throws (measured on Node 20, 22
+// and 26, on ordinary, frozen and Proxy objects and frozen functions), so a value is linked once, after a check; a second registration or a
+// conflicting binding breaks the record it meets instead. A link of the other role is no match. The owner settlement is held the same way.
+class Stamp { constructor(target) { return target; } }
+const linkable = (target) => target !== null && (typeof target === 'object' || typeof target === 'function');
+class DispatchLink extends Stamp { // callback or options object -> frozen { role, record }
+  #link; constructor(target, role, record) { super(target); this.#link = Object.freeze({ role, record }); }
+  static linked(target) { return linkable(target) && #link in target; }
+  static read(target, role) { return DispatchLink.linked(target) && target.#link.role === role ? target.#link.record : null; }
+}
+class OwnerSettlement extends Stamp { // invocation owner -> { proof, reused }, invalidated in place when settled again
+  #box; constructor(target, proof) { super(target); this.#box = { proof, reused: false }; }
+  static box(target) { return linkable(target) && #box in target ? target.#box : null; }
+}
+const dispatchRecord = (rule, sole, broken) => ({ rule, sole, armed: false, live: false, told: false, entered: false, broken, rejection: undefined, carrier: null, captureCarrier: null, attempts: 0, open: false, verdict: null });
+
+// The attempts of the ONE governed publish a session watches alone (sdk-session.js `govern`; its record is `sole`): `governCapture` starts a
+// numbered attempt each time the client is about to send it (http-client.js, before its one `request()` of each attempt), and the callback
+// closes it (`closeAttempt`) when the classifier rules that attempt's answer. The options object the first attempt went out with is bound to
+// the record (`captureCarrier`: a forwarding copy holding the callback binds as that carrier), and every later entry with those options first
+// clears the ruling, before the callback is looked up again: a later attempt whose callback is lost, changed or unreadable leaves no earlier
+// ruling standing. A start while one is still open, a second carrier, a different callback on the bound one or a ruling with no start breaks
+// the record for good, and a broken record proves nothing (`attemptProved`). No property is read or written beyond the lookup the capture
+// always made. A callback that is no function, or is linked already, is given a broken record no link reaches.
+function governedAttempts(rule) {
+  if (typeof rule === 'function' && !DispatchLink.linked(rule)) { const record = dispatchRecord(rule, true, false); new DispatchLink(rule, 'rule', record); return record; }
+  const prior = DispatchLink.read(rule, 'rule');
+  if (prior !== null) prior.broken = true;
+  return dispatchRecord(null, false, true);
+}
+// Every entry marks the handoff it meets entered, by its carrier and by its callback, so neither can show afterwards that it was never sent;
+// the headers are captured whenever a callback is found, eligible evidence or not.
+function governCapture(options, headers) {
+  const carrier = options !== null && typeof options === 'object' ? options : null;
+  const held = DispatchLink.read(carrier, 'carrier');
+  if (held !== null) { held.entered = true; if (held.captureCarrier === carrier) held.verdict = null; }
+  let own;
+  try { own = carrier !== null ? Object.getOwnPropertyDescriptor(carrier, GOVERNED_ANSWER) : undefined; } catch { own = undefined; }
+  const rule = own && typeof own.value === 'function' ? own.value : null;
+  const record = DispatchLink.read(rule, 'rule');
+  if (record !== null) record.entered = true;
+  if (record !== null && record.sole === true) {
+    if (record.open || (DispatchLink.linked(carrier) && held !== record)) record.broken = true;
+    else if (record.captureCarrier === null) { if (held === null) new DispatchLink(carrier, 'carrier', record); record.captureCarrier = carrier; }
+    else if (record.captureCarrier !== carrier) record.broken = true;
+    if (!record.broken) { record.attempts += 1; record.open = true; }
+  }
+  if (held !== null && held !== record && held.captureCarrier === carrier) held.broken = true;
+  if (rule !== null) markRawPostCapture(headers, GOVERNED_CAPTURE);
+}
+// What the classifier ruled of the open attempt's answer, read from own data properties only (no getter runs): its status, whether the
+// answer came whole (no `error`, no `incompleteResponse` - an accessor counts as one), the class, and the client's account of its sends.
+const ownData = (object, key) => {
+  const d = object !== null && typeof object === 'object' ? Object.getOwnPropertyDescriptor(object, key) : undefined;
+  return d && 'value' in d ? { value: d.value } : d ? { accessor: true } : undefined;
+};
+function closeAttempt(rule, res, history, classed) {
+  const record = DispatchLink.read(rule, 'rule');
+  if (record === null || record.sole !== true) return;
+  if (!record.open) { record.broken = true; return; }
+  record.open = false;
+  try {
+    const flag = (key) => { const d = ownData(res, key); return d !== undefined && (d.accessor === true || Boolean(d.value)); };
+    const value = (object, key) => { const d = ownData(object, key); return d && !d.accessor ? d.value : undefined; };
+    record.verdict = { status: value(res, 'statusCode'), whole: res !== null && typeof res === 'object' && !flag('error') && !flag('incompleteResponse'),
+      classed, sends: value(history, 'sends'), earlierAmbiguous: value(history, 'earlierAmbiguous'), attempt: record.attempts };
+  } catch { record.broken = true; }
+}
+// Whether a sole publish's own record closed its LATEST attempt as a whole, definitive 401 after no send in doubt, and every send the client
+// counted was one the record saw start. Never throws: anything else - a handoff watched with others included - is false.
+function attemptProved(record) {
+  try {
+    if (record === null || typeof record !== 'object' || record.sole !== true || DispatchLink.read(record.rule, 'rule') !== record || record.broken || record.open) return false;
+    const { verdict, attempts } = record;
+    return verdict !== null && typeof verdict === 'object' && verdict.status === 401 && verdict.whole === true && verdict.classed === 'definitive'
+      && verdict.earlierAmbiguous === false && Number.isInteger(attempts) && attempts >= 1 && verdict.sends === attempts && verdict.attempt === attempts;
+  } catch { return false; }
+}
+
+// The refusal a governed publish was settled with, kept for the ONE invocation that made it, by its owner: the recorder's tap a witnessed
+// publish was made with, or the `send` a raw publish ran (sdk-session.js `done`), frozen or not. Nothing is put on the failure: an error can be
+// frozen, a primitive, or shared with another call, and a mark on it would show to its inspection. An owner settled twice proves nothing
+// again, a first null proof included. `refusedFor` vouches only for the very failure the call settled with, or a failed entry of its result
+// whose error is the rejection itself or the transport's wrapper of it (dataverse-shim.js: a status-0 error whose own `cause` is the rejection).
+function ownRefusal(owner, proof) {
+  const box = OwnerSettlement.box(owner);
+  if (box !== null) { box.proof = null; box.reused = true; } else if (linkable(owner)) new OwnerSettlement(owner, proof);
+}
+const receiptOf = (owner) => { const box = OwnerSettlement.box(owner);
+  return box !== null && !box.reused && box.proof !== null && typeof box.proof === 'object' ? box.proof : null; };
+function refusedFor(owner, failure) {
+  const proof = receiptOf(owner);
+  return proof !== null && !Array.isArray(proof.unsent) && settledWith(proof, failure, proof.rejection);
+}
+// Whether `failure` is what the invocation settled with when every write it observed was handed to the client and never sent (`unsentAccount`),
+// and it carries exactly ONE of those writes' own credential failures: never a 401, a success or a grant to send again - only "not left open".
+function notDispatchedFor(owner, failure) {
+  const proof = receiptOf(owner);
+  return proof !== null && Array.isArray(proof.unsent) && proof.unsent.filter((rejection) => settledWith(proof, failure, rejection)).length === 1;
+}
+function settledWith(proof, failure, rejection) {
+  try {
+    const value = (object, key) => { const d = ownData(object, key); return d && !d.accessor ? d : undefined; };
+    const { outcome, failed } = proof;
+    const carries = (x) => x !== null && typeof x === 'object' && (x === rejection
+      || (value(x, 'cause') !== undefined && Object.is(value(x, 'cause').value, rejection) && value(x, 'statusCode')?.value === 0));
+    if (failed) return failure === outcome && carries(failure);
+    if (failure === outcome && carries(value(outcome, 'thrown')?.value)) return true;
+    return [].concat(outcome).some((entry) => { const publish = value(entry, 'publish')?.value;
+      return value(publish, 'kind')?.value === 'failed' && value(publish, 'error')?.value === failure && carries(failure); });
+  } catch { return false; }
+}
+
+// A governed publish handed to the client and never sent, because its FIRST credential could not be had (http-client.js: `ensureToken`
+// threw on the first attempt, before the attempt's capture, `leaving` or `request` - nothing is awaited before it). The session arms the
+// handoff's record ONCE for each watched `post` whose callback it installed on that exact options object (sdk-session.js `govern`): the sole
+// publish's own record, or one made here, which counts no attempt, for a post watched with others. It is live only for the synchronous
+// handoff (`value.apply`) and closes for good when the handoff returns; the carrier keeps its link, so it is never armed again. The client
+// tells the carrier on that one exception edge (`firstTokenFailed`), with the very value it rethrows; a capture of the carrier - or of a copy
+// holding the same callback - at any time marks it entered, and nothing entered, broken, told twice, foreign or untold proves anything. Each
+// watch keeps one position per write it observed (`seatWrite`); only an account whose every position is a told, unentered record shows that
+// no write of that invocation left (`unsentAccount`), and only for the failure that carries exactly one of those rejections (`notDispatchedFor`).
+const UNPROVED = Object.freeze({});
+function armPreflight(carrier, rule, installed) {
+  const unproved = dispatchRecord(null, false, true);
+  if (carrier === null || typeof carrier !== 'object') return unproved;
+  if (DispatchLink.linked(carrier)) { const prior = DispatchLink.read(carrier, 'carrier'); if (prior !== null && prior.live) prior.broken = true; return unproved; }
+  if (installed !== true || typeof rule !== 'function') return unproved;
+  let record = DispatchLink.read(rule, 'rule');
+  if (record === null) { if (DispatchLink.linked(rule)) return unproved; new DispatchLink(rule, 'rule', record = dispatchRecord(rule, false, false)); }
+  else if (record.armed || record.attempts !== 0 || record.open || record.entered || record.broken || record.captureCarrier !== null) { if (record.live) record.broken = true; return unproved; }
+  new DispatchLink(carrier, 'carrier', record);
+  return Object.assign(record, { armed: true, live: true, carrier });
+}
+// Closes the notice window only: the callback and the bound capture carrier stay, for the attempts that follow.
+function disarmPreflight(slot) {
+  if (slot !== null && typeof slot === 'object' && slot.live === true) { slot.live = false; slot.carrier = null; }
+}
+// Told by the client on the exception edge alone; it never throws, so the client rethrows its own failure unchanged. A carrier that is not
+// the live armed one - closed, or bound by a capture only - is left as it is, and so is a handoff already entered: it can no longer show it
+// was never sent, and its attempts are accounted on their own. The descriptor lookup can run a proxy's code, so the record is read again after it.
+function firstTokenFailed(carrier, rejection) {
+  let record = null;
+  try {
+    record = DispatchLink.read(carrier, 'carrier');
+    if (record === null || !record.live || record.carrier !== carrier || record.entered) return;
+    const own = Object.getOwnPropertyDescriptor(carrier, GOVERNED_ANSWER);
+    if (!record.live || record.carrier !== carrier || !own || !('value' in own) || own.value !== record.rule || record.told || record.entered || record.broken) { record.broken = true; return; }
+    Object.assign(record, { told: true, rejection });
+  } catch { if (record !== null) record.broken = true; }
+}
+function seatWrite(watches) {
+  const seats = [];
+  for (const watch of watches) { watch.observed += 1; seats.push([watch, watch.slots.push(UNPROVED) - 1]); }
+  return seats;
+}
+function fillSeats(seats, slot) {
+  if (slot !== null && typeof slot === 'object') for (const [watch, at] of seats) watch.slots[at] = slot;
+  return slot;
+}
+function unsentAccount(watch, outcome, failed) {
+  const { observed, slots } = watch;
+  if (!Number.isInteger(observed) || observed < 1 || !Array.isArray(slots) || slots.length !== observed) return null;
+  const seen = new Set();
+  for (let i = 0; i < observed; i += 1) {
+    const slot = slots[i];
+    if (slot === null || typeof slot !== 'object' || seen.has(slot) || DispatchLink.read(slot.rule, 'rule') !== slot
+      || !slot.armed || !slot.told || slot.live || slot.entered || slot.broken) return null;
+    seen.add(slot);
+  }
+  return { unsent: slots.map((slot) => slot.rejection), outcome, failed };
+}
+// The answer whose delay the client waits by, once the classifier has proved it: a delay stamped as the reply's one Retry-After line but
+// past the view the caller is handed (a reply of more than 1000 header lines) is put in that view's place, so the wait is the one proved.
+function dueOf(res) {
+  const stamped = answerRetryAfter(res);
+  const headers = res.headers !== null && typeof res.headers === 'object' ? res.headers : {};
+  if (stamped === null || stamped.length !== 1 || Object.keys(headers).some((name) => name.toLowerCase() === 'retry-after')) return res;
+  return { ...res, headers: { ...headers, 'retry-after': stamped[0] } };
+}
+
+// What the session knows of a governed publish that failed, whatever its answer's body was (sdk-session.js `settled`): a non-enumerable
+// property under this unregistered symbol on the failure the publish was handed back with, read by the classifier (governed-answer.js classOf).
+const GOVERNED_EVIDENCE = Symbol('governed publish evidence');
+
+// The codes that say the CUSTOMIZATION LOCK is held - another solution import or removal, another publish, another entity customization - and
+// not that SQL or a single record was busy (the build's retry policy, retry-policy.js, and the governed publish's classifier, governed-answer.js,
+// both read them; they live here, beside the classifier's callback, so that the classifier loads nothing the client has not). Each is documented at
+//   https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/web-service-error-codes
+const CUSTOMIZATION_LOCK_CODES = Object.freeze(new Set([
+  '0x80071151', // SolutionConcurrencyFailure - measured live as the answer to a publish the lock refused
+  '0x80090412', // EntityCustomizationLockException
+  '0x8004f061', '0x8004f062', '0x8004f063', '0x8004f064', '0x8004f067', // CustomizationLockEx_*
+  '0x8004f077', // RACCannotAcquireCustomizationLock
+]));
+
+module.exports = { createSendHooks, composeAdmission, dispatching, leaving, answered, refuseDisagreeingSpellings, DISPATCH_RECEIPT, told, GOVERNED_ANSWER, answerClass, governCapture, governedAttempts, closeAttempt, attemptProved, ownRefusal, refusedFor, notDispatchedFor, armPreflight, disarmPreflight, firstTokenFailed, seatWrite, fillSeats, unsentAccount, dueOf, GOVERNED_EVIDENCE, CUSTOMIZATION_LOCK_CODES };

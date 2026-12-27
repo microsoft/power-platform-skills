@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1279 stamped files.
+1285 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 55 | 4 | 0 | 61 |
-| build | 288 | 62 | 8 | 38 | 0 | 396 |
+| build | 293 | 63 | 8 | 38 | 0 | 402 |
 | cli | 43 | 16 | 8 | 8 | 0 | 75 |
 | download | 50 | 9 | 1 | 5 | 0 | 65 |
 | engine-core | 116 | 11 | 8 | 5 | 0 | 140 |
@@ -354,6 +354,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/exact-edit-authority.test.js`
     - `scripts/tests/exact-edit-route-lock.test.js`
     - `scripts/tests/fresh-table-read-lag-real-bundle.test.js`
+    - `scripts/tests/governed-raw-publish-evidence.test.js`
     - `scripts/tests/hardening2-real-bundle.test.js`
     - `scripts/tests/header-nav-real-bundle.test.js`
     - `scripts/tests/hold-route-locks.test.js`
@@ -374,6 +375,10 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/prototype-member-names.test.js`
     - `scripts/tests/provision-solution.test.js`
     - `scripts/tests/publication-barrier-real-bundle.test.js`
+    - `scripts/tests/publish-answer-shapes.test.js`
+    - `scripts/tests/publish-first-credential.test.js`
+    - `scripts/tests/publish-once-build.test.js`
+    - `scripts/tests/publish-refresh-refused.test.js`
     - `scripts/tests/publish-scope-real-bundle.test.js`
     - `scripts/tests/push-consumers-differential.test.js`
     - `scripts/tests/push-result-differential.test.js`
@@ -416,6 +421,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/configuration-fold-captures.test.js`
     - `scripts/tests/configuration-foldb-captures.test.js`
     - `scripts/tests/configuration-recovery-captures.test.js`
+    - `scripts/tests/publish-route-trace.test.js`
     - `scripts/tests/writer-library-calls.test.js`
     - `scripts/tests/writer-old-path-captures.test.js`
   - guard
