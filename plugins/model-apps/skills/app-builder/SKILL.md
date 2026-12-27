@@ -141,6 +141,7 @@ prod-ready** app; don't under-build (a bare table list) or over-build (surfaces 
   A grant that gives a role new or wider access to a table this build does not create in the same run (an existing table, or one an
   earlier run created) needs the maker's approval: the plan and the refusal print one `--authorize grant:role:…` line per role and
   table. Access the role already holds needs none, so an unchanged rebuild asks for nothing; a live plan marks it "Already held".
+  A role that was deleted or lost its access is asked for again. A deleted role that `roleGrants[]` names must be restored first.
   Show the maker the role, business unit, table, accesses and depths, and pass a key exactly as printed only after the maker
   approves it. Never compose a key yourself; a changed grant needs its new key.
 - **Confidential columns** — `isSecured` + `fieldSecurityProfiles[]`. Reach for them when the design
