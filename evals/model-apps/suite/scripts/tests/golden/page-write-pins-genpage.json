@@ -399,15 +399,6 @@
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
         "headers": {},
         "body": null
@@ -417,15 +408,6 @@
         "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <guid-1>",
         "headers": {},
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
         "body": null
       },
       {
@@ -525,15 +507,6 @@
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=uniquename&$filter=appmoduleid%20eq%20<guid-1>&$top=1",
         "headers": {},
         "body": null
@@ -550,15 +523,6 @@
         "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2062&$top=1",
         "headers": {},
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
         "body": null
       },
       {
@@ -736,15 +700,6 @@
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
         "headers": {},
         "body": null
@@ -754,15 +709,6 @@
         "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <guid-1>",
         "headers": {},
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
         "body": null
       },
       {
@@ -1019,15 +965,6 @@
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
         "headers": {},
         "body": null
@@ -1037,15 +974,6 @@
         "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <guid-1>",
         "headers": {},
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
         "body": null
       },
       {
@@ -1311,15 +1239,6 @@
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
         "headers": {},
         "body": null
@@ -1334,26 +1253,8 @@
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2026",
         "headers": {},
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
         "body": null
       },
       {
@@ -1375,15 +1276,6 @@
         "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-7>%20and%20componenttype%20eq%2062&$top=1",
         "headers": {},
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
         "body": null
       },
       {
@@ -1475,15 +1367,6 @@
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
         "headers": {},
         "body": null
@@ -1505,26 +1388,8 @@
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-6>%20and%20componenttype%20eq%2062&$top=1",
         "headers": {},
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
         "body": null
       },
       {
@@ -1709,15 +1574,6 @@
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
         "headers": {},
         "body": null
@@ -1739,26 +1595,8 @@
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-6>%20and%20componenttype%20eq%2062&$top=1",
         "headers": {},
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
         "body": null
       },
       {
@@ -1863,15 +1701,6 @@
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid%2Cappmoduleidunique%2Cuniquename",
         "headers": {},
         "body": null
@@ -1893,26 +1722,8 @@
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-6>%20and%20componenttype%20eq%2062&$top=1",
         "headers": {},
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
         "body": null
       },
       {
@@ -2226,15 +2037,6 @@
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=uniquename&$filter=appmoduleid%20eq%20<guid-1>&$top=1",
         "headers": {},
         "body": null
@@ -2249,26 +2051,8 @@
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-2>%20and%20componenttype%20eq%2062&$top=1",
         "headers": {},
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
         "body": null
       },
       {
@@ -2727,15 +2511,6 @@
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=uniquename&$filter=appmoduleid%20eq%20<guid-1>&$top=1",
         "headers": {},
         "body": null
@@ -2802,26 +2577,8 @@
       {
         "via": "http",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<guid-2>%20and%20componenttype%20eq%2062&$top=1",
         "headers": {},
-        "body": null
-      },
-      {
-        "via": "http",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
-        "headers": {
-          "consistency": "Strong"
-        },
         "body": null
       },
       {

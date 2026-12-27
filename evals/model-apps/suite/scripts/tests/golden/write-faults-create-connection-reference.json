@@ -524,36 +524,10 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSol'&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token-0123456789abcdef",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -1041,36 +1015,10 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSol'&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token-0123456789abcdef",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },

@@ -1,4 +1,4 @@
-# 160 requests, 1 publishes
+# 148 requests, 1 publishes
 ## up to publish 1: importexportxml(entities(entity=contoso_project entity=contoso_task))
   4x DELETE /agentconversationmessages(<id>) -> 204
   1x DELETE /roles(<id>) -> 204
@@ -6,19 +6,7 @@
   1x DELETE /savedqueryvisualizations(<id>) -> 204
   5x DELETE /systemforms(<id>) -> 204
   1x DELETE /uxagentprojects(<id>) -> 204
-  1x GET /EntityDefinitions(LogicalName='appaction')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='businessunit')?$select=EntitySetName -> 200
   2x GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId -> 200
-  1x GET /EntityDefinitions(LogicalName='role')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='savedqueryvisualization')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='solution')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='systemform')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='webresource')?$select=EntitySetName -> 200
   1x GET /WhoAmI() -> 200
   3x GET /agentconversationmessages?$select=agentconversationmessageid,message,messagesender,createdon&$filter=_regardingobjectid_value eq <id>&$orderby=createdon asc,versionnumber asc -> 200
   1x GET /appactions?$expand=OnClickEventJavaScriptWebResourceId($select=name,webresourceid),IconWebResourceId($select=name,webresourceid)&$filter=_contextentity_value eq <id> -> 200

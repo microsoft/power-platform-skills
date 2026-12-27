@@ -1,10 +1,6 @@
-# 80 requests, 0 publishes
+# 69 requests, 0 publishes
 ## after the last publish
-  1x GET /EntityDefinitions(LogicalName='appaction')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName -> 200
   1x GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,Privileges -> 200
-  1x GET /EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='businessunit')?$select=EntitySetName -> 200
   1x GET /EntityDefinitions(LogicalName='contact')?$select=MetadataId -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) -> 200
@@ -25,13 +21,6 @@
   1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,Privileges -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=MetadataId -> 200
   1x GET /EntityDefinitions(LogicalName='entity')?$select=MetadataId -> 404
-  1x GET /EntityDefinitions(LogicalName='role')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='roleprivileges')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='savedqueryvisualization')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='systemform')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='webresource')?$select=EntitySetName -> 200
   1x GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity -> 200
   1x GET /WhoAmI -> 200
   1x GET /appactions?$select=appactionid,buttonlabeltext&$filter=contextvalue eq 'contoso_project'&$top=1 -> 200

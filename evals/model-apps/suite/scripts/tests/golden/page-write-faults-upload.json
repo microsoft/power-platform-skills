@@ -4665,12 +4665,6 @@
     ],
     [
      "GET",
-     "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-     "direct",
-     ""
-    ],
-    [
-     "GET",
      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
      "direct",
      ""
@@ -4678,12 +4672,6 @@
     [
      "GET",
      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-     "direct",
-     ""
-    ],
-    [
-     "GET",
-     "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
      "direct",
      ""
     ],
@@ -5315,12 +5303,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -5328,12 +5310,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -6060,12 +6036,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -6073,12 +6043,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -6550,12 +6514,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -6563,12 +6521,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -7090,12 +7042,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -7103,12 +7049,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -7668,12 +7608,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -7681,12 +7615,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -8404,12 +8332,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -8417,12 +8339,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -9149,12 +9065,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -9162,12 +9072,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -9639,12 +9543,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -9652,12 +9550,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -10086,12 +9978,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -10099,12 +9985,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -10581,12 +10461,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -10594,12 +10468,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -11159,12 +11027,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -11172,12 +11034,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -11903,12 +11759,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -11916,12 +11766,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -12648,12 +12492,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -12661,12 +12499,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -13138,12 +12970,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -13151,12 +12977,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -13585,12 +13405,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -13598,12 +13412,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -14080,12 +13888,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -14093,12 +13895,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -14658,12 +14454,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -14671,12 +14461,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -15396,12 +15180,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -15409,12 +15187,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -16141,12 +15913,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -16154,12 +15920,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -16631,12 +16391,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -16644,12 +16398,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -17078,12 +16826,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -17091,12 +16833,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -17573,12 +17309,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -17586,12 +17316,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -18151,12 +17875,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -18164,12 +17882,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -18889,12 +18601,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -18902,12 +18608,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -19634,12 +19334,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -19647,12 +19341,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -20124,12 +19812,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -20137,12 +19819,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -20571,12 +20247,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -20584,12 +20254,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -21066,12 +20730,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -21079,12 +20737,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -21644,12 +21296,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -21657,12 +21303,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -22295,12 +21935,6 @@
     ],
     [
      "GET",
-     "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-     "direct",
-     ""
-    ],
-    [
-     "GET",
      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
      "direct",
      ""
@@ -22308,12 +21942,6 @@
     [
      "GET",
      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-     "direct",
-     ""
-    ],
-    [
-     "GET",
-     "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
      "direct",
      ""
     ],
@@ -23419,12 +23047,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -23432,12 +23054,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -23984,12 +23600,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -23997,12 +23607,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -24377,12 +23981,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -24390,12 +23988,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -24942,12 +24534,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -24955,12 +24541,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -25377,12 +24957,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -25390,12 +24964,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -25870,12 +25438,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -25883,12 +25445,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -26305,12 +25861,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -26318,12 +25868,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -27038,12 +26582,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -27051,12 +26589,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -27801,12 +27333,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -27814,12 +27340,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -28366,12 +27886,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -28379,12 +27893,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -28759,12 +28267,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -28772,12 +28274,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -29325,12 +28821,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -29338,12 +28828,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -29760,12 +29244,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -29773,12 +29251,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -30325,12 +29797,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -30338,12 +29804,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -30760,12 +30220,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -30773,12 +30227,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -31493,12 +30941,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -31506,12 +30948,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -32256,12 +31692,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -32269,12 +31699,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -32821,12 +32245,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -32834,12 +32252,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -33214,12 +32626,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -33227,12 +32633,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -33780,12 +33180,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -33793,12 +33187,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -34215,12 +33603,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -34228,12 +33610,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -34780,12 +34156,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -34793,12 +34163,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -35215,12 +34579,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -35228,12 +34586,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -35948,12 +35300,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -35961,12 +35307,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -36711,12 +36051,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -36724,12 +36058,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -37276,12 +36604,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -37289,12 +36611,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -37669,12 +36985,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -37682,12 +36992,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -38235,12 +37539,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -38248,12 +37546,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -38670,12 +37962,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -38683,12 +37969,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -39235,12 +38515,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -39248,12 +38522,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -39670,12 +38938,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -39683,12 +38945,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -40403,12 +39659,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -40416,12 +39666,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -41166,12 +40410,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -41179,12 +40417,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -41731,12 +40963,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -41744,12 +40970,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -42124,12 +41344,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -42137,12 +41351,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -42690,12 +41898,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -42703,12 +41905,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -43125,12 +42321,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -43138,12 +42328,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -43690,12 +42874,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -43703,12 +42881,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -44125,12 +43297,6 @@
      ],
      [
       "GET",
-      "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
       "direct",
       ""
@@ -44138,12 +43304,6 @@
      [
       "GET",
       "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
       "direct",
       ""
      ],
