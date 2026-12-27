@@ -106,7 +106,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { ownerStamp, ownerState, isOwnerStamp, probeProcess } = require('./process-owner.js');
-const { windowsFolderIsPrivate, makeWindowsFolderPrivate } = require('./windows-folder-acl.js');
+const { windowsFolderIsPrivate, makeWindowsFolderPrivate, askUserEarly: askWindows, userAnswer: windowsAnswer } = require('./windows-folder-acl.js'); let askedEarly = false; // whether this process asked Windows who its user is before its first workspace (askUserEarly below; windows-folder-acl.js ASKED EARLY)
 const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
 
 const PARENT_NAME = 'power-platform-skills-model-apps';
@@ -990,4 +990,4 @@ function sdkWorkspace(dirs, deps = {}) {
   return { holdSdk: (sdk) => { held.push(sdk); return sdk; }, cleanup };
 }
 
-module.exports = { PARENT_NAME, OWNER_FILE, REMOVING_SUFFIX, CURSOR_FILE, HOLD_PREFIX, LENT_KEEP_MS, LIMITS: { MAX_EXAMINED, MAX_REMOVED }, workspaceParent, makeTempWorkspace, removeTempWorkspace, removePartialWorkspace, isRegisteredWorkspace, sdkWorkspace, sweepDeadWorkspaces, sweepWarning, pruneWorkspaceParents };
+module.exports = { PARENT_NAME, OWNER_FILE, REMOVING_SUFFIX, CURSOR_FILE, HOLD_PREFIX, LENT_KEEP_MS, LIMITS: { MAX_EXAMINED, MAX_REMOVED }, workspaceParent, makeTempWorkspace, removeTempWorkspace, removePartialWorkspace, isRegisteredWorkspace, sdkWorkspace, sweepDeadWorkspaces, sweepWarning, pruneWorkspaceParents, askUserEarly() { askedEarly = true; askWindows(); }, userAnswer: () => (askedEarly ? windowsAnswer() : null) };

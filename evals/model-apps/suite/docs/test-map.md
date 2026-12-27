@@ -11,19 +11,19 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1292 stamped files.
+1295 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 55 | 4 | 0 | 61 |
-| build | 295 | 63 | 9 | 38 | 0 | 405 |
+| build | 296 | 63 | 10 | 38 | 0 | 407 |
 | cli | 43 | 16 | 9 | 8 | 0 | 76 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
 | engine-core | 116 | 11 | 8 | 5 | 0 | 140 |
 | features | 115 | 5 | 1 | 10 | 0 | 131 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 94 | 3 | 0 | 10 | 0 | 107 |
-| hosts | 129 | 4 | 16 | 8 | 0 | 157 |
+| hosts | 130 | 4 | 16 | 8 | 0 | 158 |
 | support | 50 | 4 | 7 | 1 | 0 | 62 |
 | teardown | 33 | 7 | 5 | 2 | 0 | 47 |
 
@@ -197,6 +197,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/pages-phase-bare-v8.test.js`
     - `scripts/tests/pages-reader-boundary.test.js`
     - `scripts/tests/phase-diff.test.js`
+    - `scripts/tests/plan-rule-receivers.test.js`
     - `scripts/tests/post-create-lag.test.js`
     - `scripts/tests/projection.test.js`
     - `scripts/tests/provision-entities.test.js`
@@ -473,6 +474,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - guard
     - `scripts/tests/build-construction.test.js`
     - `scripts/tests/build-route-edges.test.js`
+    - `scripts/tests/offline-plan-composition.test.js`
     - `scripts/tests/plan-owned-parse.test.js`
     - `scripts/tests/route-oracle-build-faults.test.js`
   - pin
@@ -1336,6 +1338,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/unreadable-collection-answers.test.js`
     - `scripts/tests/verify-host-binding.test.js`
     - `scripts/tests/windows-access-helper.test.js`
+    - `scripts/tests/windows-early-user.test.js`
     - `scripts/tests/windows-folder-acl.test.js`
     - `scripts/tests/windows-lookup-timeout.test.js`
   - guard

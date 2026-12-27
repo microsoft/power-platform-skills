@@ -22,7 +22,7 @@ test('an apply\'s modules hand on the shared definitions themselves, not copies'
     ['engine/features/app/op-diff.js', (m) => m.exactMainFormsRemovals, at('engine/contract/form-order.js').exactMainFormsRemovals],
     ['engine/features/tables/schema-feature-contract.js', (m) => m.declaredTableFlags, at('engine/contract/schema-feature-contract.js').declaredTableFlags],
     ['engine/features/commands/command-state-run.js', (m) => m.REMEDY, at('engine/contract/command-state-contract.js').REMEDY],
-    ['scripts/host/node/workspace-upgrade.js', (m) => m.workspaceUpgradeError, at('scripts/host/app-operation-lease.js').workspaceUpgradeError],
+    ['scripts/host/node/workspace-upgrade.js', (m) => m.workspaceUpgradeError, at('engine/state/workspace-binding.js').workspaceUpgradeError],
     ['scripts/host/engine-build-deps.js', (m) => m.withoutRootOwned, at('engine/build/entry-pair.js').withoutRootOwned],
   ];
   for (const [file, read, want] of pairs) {
@@ -182,7 +182,7 @@ function basesOver(initError, over = {}) {
     makerPorts: { workspaceStorage: (dir) => `store ${dir}`, sdk: (o) => ({ initWorkspace: async () => { log.push(`init ${o.workspaceStorage}`); if (initError) throw initError; } }) },
     userAnswer: () => null, makeTempWorkspace: () => '/t', sdkWorkspace: () => ({ holdSdk: (sdk) => sdk, cleanup: (o) => log.push(`cleanup ${JSON.stringify(o)}`) }),
     workspaceBindingError: () => { log.push('binding?'); return null; }, usesConfiguration: () => false, callEntryOf: () => {}, assertWorkspaceDir: () => log.push('assert'),
-    workspaceUpgrade: { get announcingStorage() { throw new Error('a plan announces no upgrade'); }, workspaceUpgradeError: at('scripts/host/app-operation-lease.js').workspaceUpgradeError }, ...over,
+    workspaceUpgrade: { get announcingStorage() { throw new Error('a plan announces no upgrade'); }, workspaceUpgradeError: at('engine/state/workspace-binding.js').workspaceUpgradeError }, ...over,
   });
   return { log, make: () => make({ env: 'https://contoso.crm.dynamics.com', spec: {}, workspaceDir: '/app', persistent: false }, {}) };
 }

@@ -336,10 +336,10 @@ function loadVerifyCli({ parseResult, verifyResult = { ok: true, checks: [], mis
       return {
         makeTempWorkspace: (prefix) => fakeFs.mkdtempSync(path.join(os.tmpdir(), prefix)),
         sdkWorkspace: (dirs) => require('../../../../../plugins/model-apps/scripts/host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
+        // Run as the main module, the command has Windows asked who its user is beside its own work, for the workspaces stood in for here.
+        askUserEarly() {},
       };
     }
-    // Run as the main module, the command asks Windows who its user is beside its own work (host/windows-folder-acl.js), for the workspace that is stood in for above.
-    if (id === './host/windows-folder-acl.js') return { askUserEarly() {} };
     if (id === './host/dataverse-auth.js') {
       return {
         parseArgs: () => parseResult,

@@ -11,8 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 // The SDK and its store are made through the host's one factory (node/maker-ports.js), never constructed here.
 const makerPorts = require('./node/maker-ports.js').nodeMakerPorts(() => require('./maker-sdk.js'));
-const { makeTempWorkspace, sdkWorkspace } = require('./temp-workspace.js');
-const { userAnswer } = require('./windows-folder-acl.js');
+const { userAnswer, makeTempWorkspace, sdkWorkspace } = require('./temp-workspace.js');
 const { workspaceBindingError, buildBasesOver } = require('./workspace-binding.js');
 const { usesConfiguration } = require('./configuration-artifacts.js');
 const { callEntryOf } = require('../../engine/context/scope-lineage.js');

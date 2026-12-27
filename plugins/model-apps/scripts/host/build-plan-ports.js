@@ -271,16 +271,16 @@ function offlinePlanHost() {
   const auth = require('./dataverse-auth.js');
   const { planBuildOver, socketReadingOver, processSocket, evidencedEngineHttp, LOCAL_MAX_BYTES } = require('./node-transport.js');
   const { buildBasesOver, workspaceBindingError, probeWorkspaceBindingNote } = require('./workspace-binding.js');
-  const { makeTempWorkspace, sdkWorkspace } = require('./temp-workspace.js');
+  const { userAnswer, makeTempWorkspace, sdkWorkspace } = require('./temp-workspace.js');
   const makerPorts = require('./node/maker-ports.js').nodeMakerPorts(() => require('./maker-sdk.js'));
   const rules = require('../../engine/build/plan-host-rules.js');
   const makeBuildBases = buildBasesOver({
-    fs, path, makerPorts, userAnswer: require('./windows-folder-acl.js').userAnswer, makeTempWorkspace, sdkWorkspace, workspaceBindingError,
+    fs, path, makerPorts, userAnswer, makeTempWorkspace, sdkWorkspace, workspaceBindingError,
     usesConfiguration: require('./configuration-artifacts.js').usesConfiguration,
     callEntryOf: require('../../engine/context/scope-lineage.js').callEntryOf,
     assertWorkspaceDir: require('./safe-fs.js').assertWorkspaceDir,
     workspaceUpgrade: {
-      workspaceUpgradeError: require('./app-operation-lease.js').workspaceUpgradeError,
+      workspaceUpgradeError: require('../../engine/state/workspace-binding.js').workspaceUpgradeError,
       announcingStorage: (...args) => require('./node/workspace-upgrade.js').announcingStorage(...args), // the app folder's own store, which only an apply opens
     },
   });

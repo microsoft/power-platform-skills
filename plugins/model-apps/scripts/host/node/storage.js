@@ -379,7 +379,7 @@ function createNodeStorage({ profile = 'local', workspaceDir, maxTemporary = DEF
       });
     }
     // The command may be asking Windows who its user is (host/windows-folder-acl.js ASKED EARLY). Waited for before the count below, which holds for the folder made right after it.
-    const asked = require('../windows-folder-acl.js').userAnswer();
+    const asked = require('../temp-workspace.js').userAnswer();
     if (asked !== null) await asked;
     for (const [key, { remove, count }] of [...leftovers]) tryRemove(key, remove, count);
     if (temporary.size + leftoverCount() + undrainedTemporary() >= maxTemporary) {

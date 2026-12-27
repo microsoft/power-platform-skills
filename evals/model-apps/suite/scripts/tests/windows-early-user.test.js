@@ -142,9 +142,8 @@ test('a question nobody waited for is dropped when the user is needed, and ended
 
 test('a workspace store opened meanwhile waits for the answer, and still counts what is open when it makes the folder', async (t) => {
   const { createNodeStorage } = require(path.join(HOST, 'node', 'storage.js'));
-  const acl = require(ACL);
   let answer;
-  t.mock.method(acl, 'userAnswer', () => new Promise((resolve) => { answer = resolve; }));
+  t.mock.method(require(path.join(HOST, 'temp-workspace.js')), 'userAnswer', () => new Promise((resolve) => { answer = resolve; }));
   const made = [];
   const storage = createNodeStorage({
     maxTemporary: 1,

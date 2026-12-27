@@ -32,9 +32,10 @@ const PLUGIN = path.join(PLUGIN_ROOT);
 const PLAN_FILES_PORT = 'scripts/host/build-plan-ports.js#';
 const notThePlanFilesPort = (event) => !event.includes(PLAN_FILES_PORT);
 // Since then, too, the command asks who its user is before its engine runs, and each throwaway workspace first looks for that answer
-// (host/windows-folder-acl.js ASKED EARLY). Those are compared by themselves: exactly these, each right before what it is for.
-const EARLY = 'scripts/host/windows-folder-acl.js#';
-const splitEarly = (events) => [events.filter((event) => !event.includes(EARLY)), events.filter((event) => event.includes(EARLY))];
+// (host/temp-workspace.js askUserEarly, userAnswer). Those are compared by themselves: exactly these, each right before what it is for.
+const EARLY = 'scripts/host/temp-workspace.js#';
+const isEarly = (event) => event.includes(`${EARLY}askUserEarly`) || event.includes(`${EARLY}userAnswer`);
+const splitEarly = (events) => [events.filter((event) => !isEarly(event)), events.filter(isEarly)];
 const pair = (name) => [`read ${EARLY}${name} call`, `call ${EARLY}${name} module 0`];
 const earlyOf = { 'themed-app': [...pair('askUserEarly'), ...pair('userAnswer'), ...pair('userAnswer')], 'dispatch-themed-app': [...pair('userAnswer'), ...pair('userAnswer')], 'refused-spec': pair('askUserEarly') };
 function assertEarly(scenario, events) {

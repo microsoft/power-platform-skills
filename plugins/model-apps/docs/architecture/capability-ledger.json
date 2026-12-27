@@ -424,15 +424,17 @@
         "--only": "scripts/tests/golden/cli-build-model-app.json",
         "--skip": "scripts/tests/golden/cli-build-model-app.json",
         "--from": "scripts/tests/configuration-build-real-bundle.test.js",
+        "--to": "scripts/tests/offline-plan-composition.test.js",
         "--language-code": "scripts/tests/build-model-app.test.js",
         "--languageCode": "scripts/tests/form-label-language-real-bundle.test.js",
         "--non-interactive": "scripts/tests/unattended-skill-contract.test.js",
         "--allow-destructive": "scripts/tests/build-model-app.test.js",
         "--authorize": "scripts/tests/build-model-app.test.js",
         "--deployment-settings": "scripts/tests/build-model-app.test.js",
-        "--workspace": "scripts/tests/output-write-hardening.test.js"
+        "--workspace": "scripts/tests/output-write-hardening.test.js",
+        "--acknowledge-quarantined-configuration": "scripts/tests/offline-plan-composition.test.js"
       },
-      "untestedFlags": ["--acknowledge-quarantined-configuration", "--to"]
+      "untestedFlags": []
     },
     "capture-fixture.js": {
       "servedBy": ["script:capture-fixture.js"],

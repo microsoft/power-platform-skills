@@ -11,19 +11,19 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~8,000 |
 | Library (telemetry and the paths kept for released commands) | `scripts/lib/**` | 23 | ~3,000 |
-| Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 243 | ~24,500 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 730 | ~184,100 |
+| Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 243 | ~24,900 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 730 | ~184,400 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 3 | n/a |
 
-The largest entry script has ~500 lines and the median one ~130: much of the
+The largest entry script has ~480 lines and the median one ~130: much of the
 orchestration still lives in entry scripts rather than in the engine.
 
 ## Library and Node host by folder
 
 | Folder | Modules | Lines |
 |---|---:|---:|
-| `scripts/host/` | 193 | ~18,800 |
+| `scripts/host/` | 193 | ~19,200 |
 | `scripts/host/build-writer/` | 3 | ~50 |
 | `scripts/host/node/` | 32 | ~5,300 |
 | `scripts/host/node/ports/` | 15 | ~350 |
@@ -102,7 +102,7 @@ else, tracked or new, whatever this doc says.
 |---|---:|---:|---:|
 | `(root files: the facade)` | top | 14 | ~3,400 |
 | `engine/operations/` | 7 | 43 | ~4,800 |
-| `engine/build/` | 6 | 92 | ~23,400 |
+| `engine/build/` | 6 | 92 | ~23,200 |
 | `engine/data/` | 6 | 7 | ~2,200 |
 | `engine/read/` | 6 | 24 | ~6,200 |
 | `engine/teardown/` | 6 | 14 | ~3,800 |
@@ -110,7 +110,7 @@ else, tracked or new, whatever this doc says.
 | `engine/features/ai/` | 5 | 1 | ~80 |
 | `engine/features/app/` | 5 | 29 | ~9,300 |
 | `engine/features/charts/` | 5 | 3 | ~550 |
-| `engine/features/commands/` | 5 | 7 | ~2,300 |
+| `engine/features/commands/` | 5 | 7 | ~2,200 |
 | `engine/features/configuration/` | 5 | 18 | ~11,900 |
 | `engine/features/dashboards/` | 5 | 9 | ~3,400 |
 | `engine/features/forms/` | 5 | 8 | ~3,700 |
@@ -118,7 +118,7 @@ else, tracked or new, whatever this doc says.
 | `engine/features/process-flows/` | 5 | 9 | ~3,600 |
 | `engine/features/security/` | 5 | 4 | ~460 |
 | `engine/features/solution/` | 5 | 5 | ~1,400 |
-| `engine/features/tables/` | 5 | 21 | ~7,900 |
+| `engine/features/tables/` | 5 | 21 | ~7,800 |
 | `engine/features/views/` | 5 | 8 | ~1,200 |
 | `engine/features/web-resources/` | 5 | 2 | ~620 |
 | `engine/managed/` | 4 | 54 | ~16,500 |
@@ -127,9 +127,9 @@ else, tracked or new, whatever this doc says.
 | `engine/transport/` | 2 | 44 | ~11,200 |
 | `engine/context/` | 1 | 9 | ~1,600 |
 | `engine/codec/` | 0 | 5 | ~1,500 |
-| `engine/contract/` | 0 | 98 | ~17,300 |
+| `engine/contract/` | 0 | 98 | ~18,000 |
 | `engine/ports/` | 0 | 30 | ~5,400 |
-| `engine/support/` | 0 | 48 | ~5,600 |
+| `engine/support/` | 0 | 48 | ~5,700 |
 | `engine/pages/` | side | 2 | ~70 |
 | `engine/profiles/` | side | 1 | ~30 |
 

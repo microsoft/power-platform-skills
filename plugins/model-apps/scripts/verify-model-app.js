@@ -161,7 +161,7 @@ async function main() {
   // the manifest cannot be read (host/app-spec.js enginePluginVersion), and a refusal made with that stand-in is put back in this plugin's own
   // words (ownVersionWords) - so the command answers a spec as it did when it judged the spec itself.
   // The request is held in a holder the host opens at the call (host/engine-node-core.js heldRequest): no frame here holds the spec beside the engine's copy.
-  require.main === module && require('./host/windows-folder-acl.js').askUserEarly(); /* the run makes a throwaway workspace: ask who the user is while the rest loads */ const envelope = await createNodeVerifyEngine({ env: process.env, pluginVersion: enginePluginVersion(), environment: verifyEnvironment }, ownCheck)
+  require.main === module && require('./host/temp-workspace.js').askUserEarly(); /* the run makes a throwaway workspace: ask who the user is while the rest loads */ const envelope = await createNodeVerifyEngine({ env: process.env, pluginVersion: enginePluginVersion(), environment: verifyEnvironment }, ownCheck)
     .run(request, { onWarning });
   const warnings = envelope.warnings;
   if (!envelope.ok && envelope.error.code === 'SPEC_INVALID') {

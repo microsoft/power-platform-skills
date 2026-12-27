@@ -343,9 +343,9 @@ async function main() {
       && !phases.some((p) => LANGUAGE_CONSUMING_PHASES.includes(p))) {
     process.stderr.write(`\u26a0 --language-code ${languageCode} has no effect for the selected phases (${phases.join('\u00b7')}) \u2014 none of them create labels (${LANGUAGE_CONSUMING_PHASES.join(', ')} do).\n`);
   }
-  // Nothing is left to refuse here, and a dashboard decision has ended the command above: the run makes a throwaway workspace, so Windows is
-  // asked who the user is while the rest loads (host/windows-folder-acl.js).
-  if (require.main === module) require('./host/windows-folder-acl.js').askUserEarly();
+  // Nothing is left to refuse here, and a dashboard decision has ended the command above: a plan makes a throwaway workspace, so Windows is
+  // asked who the user is while the rest loads (host/windows-folder-acl.js). An apply signs in first, and starts nothing before that.
+  if (require.main === module && flags.apply !== true) require('./host/temp-workspace.js').askUserEarly();
   const opts = {
     apply: flags.apply === true,
     sampleData: flags['sample-data'] === true,
@@ -405,8 +405,7 @@ async function main() {
 
 // The end of main(), for an apply and a dry run alike: skill_completed for an apply (completionRun), then the result.
 async function finishBuild(outcome) {
-  await reportCompletion(completionRun, { ok: outcome.ok, payload: outcome.payload });
-  if (process.stderr.writableLength) await require('./host/drain-writes.js').drainWrites(process.stderr); /* the lines still queued: emitResult exits */
+  await reportCompletion(completionRun, { ok: outcome.ok, payload: outcome.payload }); if (process.stderr.writableLength) await require('./host/drain-writes.js').drainWrites(process.stderr); /* the lines still queued: emitResult exits */
   // The ordinary offline plan is plain data this process made of the spec: it is serialised once, and that text is read (host/output-redaction.js).
   if (offline && outcome.ok) readWholeOnce(outcome.payload);
   emitResult(outcome.ok, outcome.payload);

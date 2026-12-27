@@ -35,7 +35,8 @@
 // and the folder holds nothing the upgrade changes other than the SDK's own files.
 const fs = require('node:fs');
 const path = require('node:path');
-const { buildLockName, haltOfLines, workspaceUpgradeError, WORKSPACE_BASELINE_CORRUPT, INCOMPATIBLE_WORKSPACE } = require('../app-operation-lease.js');
+const { buildLockName } = require('../app-operation-lease.js');
+const { haltOfLines, workspaceUpgradeError, WORKSPACE_BASELINE_CORRUPT, INCOMPATIBLE_WORKSPACE } = require('../../../engine/state/workspace-binding.js');
 const { PREFIX: DASHBOARD_JOURNAL } = require('../dashboard-create-journal.js');
 const { PREFIX: DASHBOARD_RECORD } = require('../dashboard-creation-records.js');
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
