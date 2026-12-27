@@ -9,7 +9,8 @@
 //   * a role can lose access it held when admission read it, and a grant admitted without a key because the role held it would then give
 //     that access anew. So what an existing role holds is read again immediately before the privilege request: a grant it still holds is
 //     not sent (nothing is, when that is all the call would change), and one it no longer holds, or whose role cannot be read, is
-//     refused with its key unless that key was given;
+//     refused with its key unless that key was given. The write itself carries no condition (the service offers none), so access taken
+//     away after this last read can come back with a replacement that narrows something else;
 //   * a table can be replaced while a call runs (the SDK reads its privilege metadata, then sends), so each needed incarnation is read
 //     again immediately before the privilege request is let through. That is a check at the boundary, not an atomic server guarantee;
 //   * the vendored SDK's `createPersonaRole` can select a different role after a failed create and then replaces
