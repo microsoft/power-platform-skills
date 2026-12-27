@@ -990,4 +990,4 @@ function sdkWorkspace(dirs, deps = {}) {
   return { holdSdk: (sdk) => { held.push(sdk); return sdk; }, cleanup };
 }
 
-module.exports = { PARENT_NAME, OWNER_FILE, REMOVING_SUFFIX, CURSOR_FILE, HOLD_PREFIX, LENT_KEEP_MS, LIMITS: { MAX_EXAMINED, MAX_REMOVED }, workspaceParent, makeTempWorkspace, removeTempWorkspace, removePartialWorkspace, isRegisteredWorkspace, sdkWorkspace, sweepDeadWorkspaces, sweepWarning, pruneWorkspaceParents, askUserEarly() { askedEarly = true; askWindows(); }, userAnswer: () => (askedEarly ? windowsAnswer() : null) };
+module.exports = { PARENT_NAME, OWNER_FILE, REMOVING_SUFFIX, CURSOR_FILE, HOLD_PREFIX, LENT_KEEP_MS, LIMITS: { MAX_EXAMINED, MAX_REMOVED }, workspaceParent, makeTempWorkspace, removeTempWorkspace, removePartialWorkspace, isRegisteredWorkspace, sdkWorkspace, sweepDeadWorkspaces, sweepWarning, pruneWorkspaceParents, askUserEarly: () => { askedEarly = true; askWindows(); }, userAnswer: () => (askedEarly ? windowsAnswer() : null) };
