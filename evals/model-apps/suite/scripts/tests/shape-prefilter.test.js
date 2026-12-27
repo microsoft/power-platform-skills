@@ -675,7 +675,12 @@ test('the same effects: every file opened, read or written, clock, id, port, req
     assert.deepEqual([r.probed.wrapped.stdout !== null, r.probed.wrapped.stderr !== null], [GUARDED, GUARDED], 'guarded where the plan starts a program, as before');
     assert.deepEqual(r.probed.wrapped, twin.probed.wrapped, 'the guard goes on at the same point');
     // The twin loads the host module from the preload, so the ORDER of what is loaded and read differs from the command's; what, and how often, does not.
-    assert.deepEqual(sorted(r.probed.modules), sorted(twin.probed.modules), 'the modules at exit');
+    // One module depends on the reader and not on the run: the wait for lines a pipe has not taken yet, loaded only where stderr still holds some at the end
+    // (host/drain-writes.js; never on Windows). Either of the two runs may meet that, so it is left out of both, and only it.
+    const DRAIN = '<repo>/plugins/model-apps/scripts/host/drain-writes.js';
+    if (process.platform === 'win32') assert.ok(![r, twin].some((run) => run.probed.modules.includes(DRAIN)), 'no line is left queued on Windows');
+    const settled = (list) => sorted(list).filter((file) => file !== DRAIN);
+    assert.deepEqual(settled(r.probed.modules), settled(twin.probed.modules), 'the modules at exit');
     assert.deepEqual(sorted(r.probed.firstModules), sorted(twin.probed.firstModules), 'the modules at the first write');
     const own = (counts) => Object.fromEntries(Object.entries(counts).filter(([label]) => !label.startsWith('load ')));
     // The module loader's reads are the twin's own (it loads the host early); every other effect is the build's, and is the same.
