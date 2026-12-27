@@ -1010,10 +1010,10 @@ function createHttpClient(orgUrl, deps, options) {
         // Neither it nor Microsoft Learn (web-service-error-codes; bulk-operations) fixes where this action's answer puts the trailer, so no 500 is proof that its
         // rows rolled back, and a second send writes every row again. The 500 goes up as it came, and the build stops on it as an unknown outcome (transport/insert-outcome.js).
         if (throttle && res.statusCode === 429) {
-          if (await waitOutThrottle({ res: classed ? dueOf(res) : res, attempt, method: method_, url })) continue;
+          if (await waitOutThrottle({ res: classed ? dueOf(res, now) : res, attempt, method: method_, url })) continue;
           return deliver(res, history);
         }
-        await sleep(retryWaitMs(classed ? dueOf(res) : res, attempt));
+        await sleep(retryWaitMs(classed ? dueOf(res, now) : res, attempt));
         continue;
       }
       // A record DELETE or a `$batch` is otherwise never re-sent (see noRetry). Two ANSWERS are the

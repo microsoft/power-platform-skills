@@ -24,7 +24,7 @@
 //                victim's diagnostic (VICTIM_TRAILER), no earlier send in      1 s, 2 s, 4 s;        publish always took (its targets
 //                doubt                                                         typed SDK: 1 / 0      published again on their own)
 //   protection   429 + a service protection code + a valid positive delay     the client's own      the client's throttle handling;
-//                (whole seconds > 0, or an HTTP-date still ahead) + no         bounded throttle      a wait the run's budget declines
+//                (whole seconds > 0, or an HTTP date still ahead) + no         bounded throttle      a wait the run's budget declines
 //                earlier send in doubt                                         resend                takes the caller's refused path
 //   unknown      408; any other 429 (a missing, zero, negative, fractional,   1 / 0                 stops owed, or reconciles the
 //                malformed, conflicting or past delay included); any other                           intended content where it can
@@ -37,8 +37,8 @@
 //   {"error":{"code":"0x80044150","message":" Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205"}}
 // The number must END the message (only whitespace after it), after the two codes the platform writes before it: the same words quoted
 // inside an entity name, an echoed request or a longer sentence are not the diagnostic.
-// Retry-After: https://www.rfc-editor.org/rfc/rfc9110#field.retry-after (delay-seconds, or an IMF-fixdate such as
-// `Sun, 06 Nov 1994 08:49:37 GMT`; the two obsolete date forms are not read, so they leave the answer unknown).
+// Retry-After: https://www.rfc-editor.org/rfc/rfc9110#field.retry-after (delay-seconds, or an HTTP date in any of its three
+// forms: `Sun, 06 Nov 1994 08:49:37 GMT`, and the obsolete `Sunday, 06-Nov-94 08:49:37 GMT` and `Sun Nov  6 08:49:37 1994`).
 
 const { isBytes } = require('../support/bytes.js');
 const { UTF8_MODES, decodeUtf8 } = require('../support/utf8.js');
@@ -50,7 +50,6 @@ const HTTP_SEND_HISTORY = Symbol.for('power-platform-skills.http-send-history');
 const DEADLOCK_CODE = '0x80044150';
 const VICTIM_TRAILER = /(?:^|\s)CRM ErrorCode:\s*-?\d+\s+Sql ErrorCode:\s*-2146232060\s+Sql Number:\s*1205\s*$/i;
 const PROTECTION_CODES = Object.freeze(new Set(['0x80072321', '0x80072322', '0x80072326']));
-const IMF_FIXDATE = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} (\d{2}):(\d{2}):(\d{2}) GMT$/;
 const LOCK_ADVICE = 'The customization lock was held. Check the saved changes once the other customization has ended, then publish them.';
 
 const isObject = (value) => value !== null && typeof value === 'object';
@@ -75,20 +74,21 @@ function envelopeOf(body) {
   return { code: typeof code === 'string' ? code.toLowerCase() : null, message: typeof message === 'string' ? message : null };
 }
 
-// Whether ONE Retry-After value is a valid positive delay: whole seconds above zero that still fit a safe count of milliseconds, or an
-// IMF-fixdate (`Sun, 06 Nov 1994 08:49:37 GMT`) still ahead of the host's clock. Only spaces and tabs around it are trimmed. The date's hour
-// must be 00-23 and its minute and second 00-59 - a leap second `60` is refused too, although the shared reading allows it at 23:59 - and
-// then the shared reading (answer-evidence.js RAW_REQUEST.asksWait) holds it to a real calendar day on its own weekday and to `now()`, read
-// once and only for such a date. The runtime's Date parser is never asked: it rolls `30 Feb` into March and `24:00:00` into the next day. A
-// clock that throws or answers no finite time proves nothing ahead.
+// Whether ONE Retry-After value is a valid positive delay: whole seconds above zero that still fit a safe count of milliseconds, or an HTTP
+// date still ahead of the host's clock, in any of the three forms a recipient accepts (https://www.rfc-editor.org/rfc/rfc9110#section-5.6.7):
+//   Sun, 06 Nov 1994 08:49:37 GMT     Sunday, 06-Nov-94 08:49:37 GMT     Sun Nov  6 08:49:37 1994
+// Only spaces and tabs around it are trimmed. A date is read by the shared parser (answer-evidence.js RAW_REQUEST.asksWait), by which the
+// client also takes an obsolete one's wait (send-hooks.js dueOf): it holds the date to a real calendar day on its own weekday and to
+// `now()`, read once and only for such a date. A leap second (`:60`) is refused here, although that parser allows it at 23:59. The runtime's
+// Date parser is never asked: it rolls `30 Feb` into March and `24:00:00` into the next day. A clock that throws or answers no finite time
+// proves nothing ahead.
 const MAX_DELAY_SECONDS = Math.floor(Number.MAX_SAFE_INTEGER / 1000);
 function validDelay(value, now) {
   if (typeof value === 'number') return Number.isSafeInteger(value) && value > 0 && value <= MAX_DELAY_SECONDS;
   if (typeof value !== 'string') return false;
   const text = value.replace(/^[ \t]+|[ \t]+$/g, '');
   if (/^[0-9]+$/.test(text)) return Number(text) > 0 && Number(text) <= MAX_DELAY_SECONDS;
-  const date = IMF_FIXDATE.exec(text);
-  if (!date || Number(date[1]) > 23 || Number(date[2]) > 59 || Number(date[3]) > 59) return false;
+  if (/:60\b/.test(text)) return false;
   return RAW_REQUEST.asksWait(text, () => { try { return typeof now === 'function' ? now() : NaN; } catch { return NaN; } });
 }
 
