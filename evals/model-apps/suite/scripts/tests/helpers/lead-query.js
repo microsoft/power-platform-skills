@@ -5,7 +5,8 @@
 //   Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName: socket hang up
 // A test that holds today's text to an earlier recording reads the recording through this, so that is the one difference it allows; every other
 // character, and a query anywhere but in that lead, is compared as recorded.
-const LEAD = /((?:HTTP \d{3} from|Transport failure reaching) https?:\/\/[^\s?]+)\?[^\s#]*?(?=: |\.(?:\s|$))/g;
+// The address may hold a space (a fixture puts `{view contoso_task}` for an id) and so may its query (`$filter=name eq 'x'`): it ends at `: ` or a full stop.
+const LEAD = /((?:HTTP \d{3} from|Transport failure reaching) https?:\/\/(?:(?!: )[^?])+)\?.*?(?=: |\.(?:\s|$))/g;
 
 /** `value` with each lead of every text in it (however deep) without its query. */
 function withoutLeadQuery(value) {
