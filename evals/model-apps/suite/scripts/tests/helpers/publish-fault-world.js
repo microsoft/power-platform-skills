@@ -45,9 +45,10 @@ const PIN_ANSWERS = {
   'a refusal in chunks, cut': (body) => refusal(body, 'Transfer-Encoding: chunked', '', '2', '{}', '0'),
 };
 // Answers to a pin that refuse it: the body of the one part as it is, or in chunks that are whole.
+const NO_PRIVILEGE = '{"error":{"code":"0x80040220","message":"Principal user is missing privilege."}}';
 const PIN_REFUSALS = {
-  'a refusal': (body) => refusal(body, '', '{}'),
-  'a refusal in chunks, whole': (body) => refusal(body, 'Transfer-Encoding: chunked', '', '2', '{}', '0', ''),
+  'a refusal': (body) => refusal(body, '', NO_PRIVILEGE),
+  'a refusal in chunks, whole': (body) => refusal(body, 'Transfer-Encoding: chunked', '', NO_PRIVILEGE.length.toString(16), NO_PRIVILEGE, '0', ''),
 };
 
 /** @param {import('node:test').TestContext} t */

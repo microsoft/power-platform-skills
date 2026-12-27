@@ -491,7 +491,8 @@ proves nothing:
   throttled or deadlocked parts is held to one part per operation sent; any other names the operation
   that failed, as the service answers it. A 4xx refusal whose body came in chunks reaches the grammar
   with the chunk framing already off: the HTTP client removes it when the whole answer is framed
-  exactly, its one part names an operation sent, and the chunk stream is complete
+  exactly, the request was one change set and the answer's one part names an operation of it, and the
+  chunk stream is complete and carries the service's error
   (`engine/transport/grouped-answer.js`). Any other part with a transfer coding stays unread. A success whose body the grammar accepts and whose every part succeeded,
   but whose own headers do not state its type, is confirmed with the quiet wording it had before once
   its columns read back; it proves no refusal.

@@ -6,15 +6,19 @@
 const { RAW_ANSWER } = require('./answer-evidence.js');
 const { UTF8_MODES, decodeUtf8, encodeUtf8 } = require('../support/utf8.js');
 const { bytesView } = require('../support/bytes.js');
-// The errors in the parts are not read here, only their ids and statuses.
+// The grammar is asked for the parts' ids and statuses only.
 const { framingOf, changeSetOf } = require('./change-set-answer.js').changeSetAnswerOf(() => null, () => null);
 
-// The Content-IDs of a `$batch` request: of each header block that follows a delimiter, e.g. `--changeset_1\r\nContent-Type: application/http\r\nContent-ID: 1\r\n`.
+// The Content-IDs of the operations of a `$batch` request that is ONE change set, else none: with a second one, or an operation beside it, an answer about one
+// says nothing of the other, which may be committed. The request, its first delimiter the batch's (abridged):
+//   --batch_1\r\nContent-Type: multipart/mixed;boundary=changeset_1\r\n\r\n--changeset_1\r\nContent-Type: application/http\r\nContent-ID: 1\r\n\r\nPOST ... HTTP/1.1
 function requestIds(sent) {
   const ids = new Set();
-  if (typeof sent !== 'string') return ids;
-  for (const block of sent.matchAll(/^--[^\r\n]+\r?\n((?:[^\r\n]+\r?\n)+)/gm)) {
-    const id = /^Content-ID:[ \t]*(\d{1,6})[ \t]*\r?$/im.exec(block[1]);
+  const open = typeof sent === 'string' ? /^(--[^\r\n]+)\r?\n((?:[^\r\n]+\r?\n)+)/.exec(sent) : null;
+  const set = open && /^Content-Type:[ \t]*multipart\/mixed[ \t]*;[ \t]*boundary="?([^"\s;]+)"?[ \t]*\r?$/im.exec(open[2]);
+  if (!set || sent.split(/\r?\n/).filter((line) => line.trimEnd() === open[1]).length !== 1) return ids;
+  for (const block of sent.matchAll(/^--([^\r\n]+)\r?\n((?:[^\r\n]+\r?\n)+)/gm)) {
+    const id = block[1].trimEnd() === set[1] ? /^Content-ID:[ \t]*(\d{1,6})[ \t]*\r?$/im.exec(block[2]) : null;
     if (id) ids.add(Number(id[1]));
   }
   return ids;
@@ -55,6 +59,15 @@ const isRefusal = (status) => status >= 400 && status <= 499 && status !== 408 &
 // status line, and the operation's own headers ([2]). `[^\r\n]+` is a line that is not blank, so each block ends at its blank line.
 const HEAD = /^--[^\r\n]+\r\n(?:[^\r\n]+\r\n)+\r\n(--[^\r\n]+)\r\n(?:[^\r\n]+\r\n)+\r\nHTTP\/1\.1 \d{3}[^\r\n]*\r\n((?:[^\r\n]+\r\n)+)\r\n/;
 
+// Whether `text` is the service's error, whole: `{ "error": { "code": "0x80040220", "message": "..." } }`, or the envelope some surfaces spell `Error`. A stream can be
+// whole and what it carries be cut off (`{"error":`), and a body that is no error says no more than its status line.
+function isErrorBody(text) {
+  let body;
+  try { body = JSON.parse(text); } catch { return false; }
+  const said = body !== null && typeof body === 'object' ? [body.error, body.Error].filter((e) => e !== undefined) : [];
+  return said.length === 1 && said[0] !== null && typeof said[0] === 'object' && typeof said[0].message === 'string' && said[0].message.trim() !== '';
+}
+
 // The data of the chunk stream that starts at `at`, and where the stream ends; null unless it is whole (RFC 9112 section 7.1): each chunk as long as it
 // says, then `0`, no extension and no trailer field:
 //   50\r\n{"error":{"code":"0x80040220","message":"Principal user is missing privilege."}}\r\n0\r\n\r\n
@@ -83,7 +96,8 @@ const relengthed = (headers, length) => Object.fromEntries(Object.entries(header
  *   HTTP/1.1 403 Forbidden\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n50\r\n{"error":{...}}\r\n0\r\n\r\n
  * A change set is atomic and answers its refusal with the single part that failed, so such an answer is a plain "no" - but its reader takes any part with a
  * transfer coding for one that may be cut off, and says the outcome is unknown. What was cut off is told apart here, by the chunks themselves: only an answer
- * that is UTF-8, framed exactly before and after, with a stream that is whole, is rewritten. Any other - a success, two parts, a 429 or 5xx, a stream that is
+ * that is UTF-8, framed exactly before and after, with a stream that is whole and carries the service's error, is rewritten - and only for a request that is one
+ * change set. Any other - a success, two parts, a 429 or 5xx, a stream that is
  * cut, a part that also counts its body - is returned as it came, and stays unknown. The outer status of such an answer is 200, or the refusal's own.
  */
 function readableRefusal(res, sent) {
@@ -103,7 +117,7 @@ function readableRefusal(res, sent) {
   const rest = decodeUtf8(view.subarray(stream.end), UTF8_MODES.REPLACE).replace(/^\r\n/, '');
   const data = decodeUtf8(stream.data, UTF8_MODES.FATAL_KEEP_BOM);
   // Up to the delimiter only: the grammar reads what follows it, its padding included (partsFor below).
-  if (data === null || !rest.startsWith(`${head[1].replace(/[ \t]+$/, '')}--`)) return res;
+  if (data === null || !isErrorBody(data) || !rest.startsWith(`${head[1].replace(/[ \t]+$/, '')}--`)) return res;
   const lead = head[0].slice(0, head[0].length - head[2].length - 2);
   const body = `${lead}${kept.map((line) => `${line}\r\n`).join('')}\r\n${data}\r\n${rest}`;
   const rewritten = encodeUtf8(body);

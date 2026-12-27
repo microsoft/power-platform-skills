@@ -47,6 +47,9 @@ test('a whole refusal in chunks reads as the same refusal without them', async (
 test('any other answer is handed on byte for byte', async () => {
   const chunkedIn = (stream, options) => answer([part(stream, options)]);
   for (const [what, scripted] of Object.entries({
+    'a stream that is whole and carries a cut-off error': chunkedIn(L('9', '{"error":', '0', '', '')),
+    'an error with no message': chunkedIn(L('c', '{"error":{}}', '0', '', '')),
+    'a body that is no error': chunkedIn(L('2', '{}', '0', '', '')),
     'a stream with no last chunk': chunkedIn(L(hex(JSON_BODY), JSON_BODY)),
     'a stream cut after its last chunk\u2019s size': chunkedIn(L(hex(JSON_BODY), JSON_BODY, '0')),
     'a chunk longer than what follows': chunkedIn(L('200', JSON_BODY, '0', '', '')),
@@ -73,5 +76,20 @@ test('any other answer is handed on byte for byte', async () => {
   })) {
     const res = await through(scripted);
     assert.deepStrictEqual([res.status, res.body, res.headers], [scripted.statusCode, scripted.body, scripted.headers], what);
+  }
+});
+
+// A refused operation takes only its own change set with it: beside a second one, or an operation of no change set, the refusal says nothing of what else was sent.
+test('a refusal in chunks is not read for a request that is more than one change set', async () => {
+  const second = L('--batch_b', 'Content-Type: multipart/mixed;boundary=changeset_d', '', '--changeset_d', 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', 'Content-ID: 3', '', `PATCH ${ORG}/api/data/v9.0/workflows(3) HTTP/1.1`, 'Content-Type: application/json', '', '{}', '--changeset_d--', '');
+  const alone = L('--batch_b', 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', '', `GET ${ORG}/api/data/v9.0/WhoAmI HTTP/1.1`, '', '');
+  const scripted = answer([part(WHOLE)]);
+  for (const [what, request] of Object.entries({
+    'a second change set after it': REQUEST.replace('--batch_b--', `${second}--batch_b--`),
+    'a second change set before it': second + REQUEST,
+    'an operation beside it': REQUEST.replace('--batch_b--', `${alone}--batch_b--`),
+  })) {
+    const res = await through(scripted, request);
+    assert.deepStrictEqual([res.status, res.body], [200, scripted.body], what);
   }
 });
