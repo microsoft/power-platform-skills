@@ -20,7 +20,8 @@
 // folders, so each absolute root (run folder, temp, home, the fake `az` folder, the plugin, Node's folder: rootsOf) is written as its
 // token; each folder mkdtemp made as `<tempdir-n>`, in the order the run made it (its name ends in six characters libuv draws, not the
 // oracle's seeded generator, after the process id); and the child's process id as `<pid>` (it is in the host line, in a lock file's
-// stamp and in the name of the file that stamp is first written to, `.owner.json.<pid>.<random>.tmp`). The one event dropped is the
+// stamp and in the name of the file that stamp is first written to, `.owner.json.<pid>.<random>.tmp`), and the Linux stamp's start token.
+// The one event dropped is the
 // recorder's out-of-band `spawned` note (the process id of a child the parent waits for), which its own lines drop as well; the
 // only reordering is the recorder's own (canonicalOrder): a run of async fs calls that overlapped is listed in one causal order, since
 // which of them the thread pool completes first is not the run's own.
@@ -56,6 +57,21 @@ const LAZY = 'engine/transport/governed-answer.js';
 const BUILD_ENTRY = 'scripts/build-model-app.js';
 const MKDTEMP = new Set(['mkdtempSync', 'mkdtemp', 'promises.mkdtemp']);
 const UUID = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
+const START_TOKEN = new RegExp(`^${UUID.source}:\\d+$`, 'i');
+const OWNER_START = new RegExp(`("start":")${UUID.source}:\\d+(?="[,}])`, 'i');
+
+function normalizeOwnerStart(event) {
+  if (event.ev !== 'mark' || event.op !== 'writeFileSync' ||
+      !/(?:^|[/\\])\.owner\.json\.<pid>\.[a-z0-9]+\.tmp$/.test(event.path || '')) return event;
+  const raw = event.data && event.data.text;
+  if (typeof raw !== 'string' || !OWNER_START.test(raw)) return event;
+  let owner;
+  try { owner = JSON.parse(raw); } catch { return event; }
+  // `/proc` supplies `<boot UUID>:<ticks>` for the child. Keep malformed or missing starts visible.
+  if (owner?.v !== 1 || owner.pid !== '<pid>' || owner.platform !== 'linux' ||
+      typeof owner.start !== 'string' || !START_TOKEN.test(owner.start)) return event;
+  return { ...event, data: { ...event.data, text: raw.replace(OWNER_START, '$1<start>') } };
+}
 
 // Each route: the scenario module it runs (a route oracle operation, or this trace's own) and the scenario in it. `excluded` routes are
 // the ones this change leaves alone; `faulted` routes send a governed publish that is answered with a failure the base also sent again.
@@ -156,7 +172,7 @@ async function traceRoute(route, workDir, { preload = true, pluginDir = recorder
   const segment = new RegExp(`(^|[./-])${pid}(?=$|[./-])`, 'g');
   const pids = (line) => line.split(UUID).map((part, i) => (i % 2 ? part : part.replace(segment, '$1<pid>'))).join('');
   const lines = raw.split('\n').filter(Boolean).map((line) => JSON.parse(pids(line.split(`"pid":${pid}`).join('"pid":"<pid>"').split(`\\"pid\\":${pid}`).join('\\"pid\\":\\"<pid>\\"'))));
-  const stream = recorder.canonicalOrder(lines.filter((line) => line.ev !== 'spawned')).map((line) => JSON.stringify(line));
+  const stream = recorder.canonicalOrder(lines.filter((line) => line.ev !== 'spawned')).map((line) => JSON.stringify(normalizeOwnerStart(line)));
   const sidecar = path.join(path.dirname(run.dirs.events), 'publish-trace.json');
   const observed = preload && fs.existsSync(sidecar) ? JSON.parse(substitute(fs.readFileSync(sidecar, 'utf8'), pairs)) : { modules: null, exports: null, client: null, waits: null, counts: null };
   return { stream, exit: { status: run.exit.status, signal: run.exit.signal || null }, modules: observed.modules, exports: observed.exports, client: observed.client, waits: observed.waits, counts: observed.counts, ...(release ? { inputs: sha(JSON.stringify(files)) } : {}) };
@@ -270,7 +286,7 @@ async function traceRoutes({ routes = ROUTES, workDir = null, pluginDir = record
   return trace;
 }
 
-module.exports = { ROUTES, PARTS, PCF_ROUTES, PCF_PARTS, LAZY, traceRoute, traceRoutes, tracePcfCommand, lazyLoadOf, digestOf, differences };
+module.exports = { ROUTES, PARTS, PCF_ROUTES, PCF_PARTS, LAZY, traceRoute, traceRoutes, tracePcfCommand, lazyLoadOf, digestOf, differences, normalizeOwnerStart };
 
 if (require.main === module) {
   const [file, flag] = process.argv.slice(2);
