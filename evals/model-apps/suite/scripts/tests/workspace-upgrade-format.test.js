@@ -27,6 +27,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { storedName, copyFixture } = require('./helpers/digest-fixture-names.js');
 const { pastTransientRefusal } = require('./helpers/transient-fs.js');
 const { kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS, createLifecycleHarness, seedForeignWork, appUniqueName } = require('./helpers/lifecycle-harness.js');
+const { setRoleAccess } = require('./helpers/role-access.js');
 const loadedSdk = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const { buildLockName } = require('../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
 const { pluginVersion } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
@@ -132,7 +133,7 @@ async function hearing(fn) {
 // Resolves with what the run ended with (`error`: the halt it threw, or { exitCode }), every line it wrote to stderr, and every request
 // the root's socket was handed (`wire`).
 const REFUSED = Object.freeze({ statusCode: 503, headers: {}, body: 'the environment does not answer in this test' });
-const ADMISSION_READ = /\/api\/data\/v[\d.]+\/(?:WhoAmI$|businessunits\?|roles[?(]|EntityDefinitions\?(?:%24|\$)select=LogicalName%2CPrivileges$|EntityDefinitions\(LogicalName='[^']+'\)\?(?:%24|\$)select=LogicalName%2CMetadataId%2CPrivileges$|EntityDefinitions\(LogicalName='[^']+'\)\?\$select=LogicalName,MetadataId,Privileges$)/;
+const ADMISSION_READ = /\/api\/data\/v[\d.]+\/(?:WhoAmI$|businessunits\?|roles[?(]|roleprivilegescollection\?|EntityDefinitions\?(?:%24|\$)select=LogicalName%2CPrivileges$|EntityDefinitions\(LogicalName='[^']+'\)\?(?:%24|\$)select=LogicalName%2CMetadataId%2CPrivileges$|EntityDefinitions\(LogicalName='[^']+'\)\?\$select=LogicalName,MetadataId,Privileges$)/;
 async function runBuild(t, app, argv, { keys = true } = {}) {
   const apply = argv.includes('--apply');
   const route = engineEntryOver(t, { org: app.org, answer: async (req) => (req.method === 'GET' && ADMISSION_READ.test(req.url) ? null : REFUSED) });
@@ -256,6 +257,9 @@ test('a build with --apply that lacks the approval keys its grants need leaves a
   put(app.workspace, 'apply-snapshot.json', { schemaVersion: 1, kept: true });
   put(app.workspace, `page-ownership.pending.${'e'.repeat(64)}.json`, { schemaVersion: 2, kind: 'pending', appUniqueName: OWN });
   const before = treeOf(app.workspace);
+  // The roles have since lost what the earlier build gave them, so this build would grant it anew.
+  await setRoleAccess(app.org, 'Kitchen Planner');
+  await setRoleAccess(app.org, 'Basic User');
   const mark = app.org.mark();
   const run = await runBuild(t, app, ['--apply'], { keys: false });
   // The no-write oracle first — folder bytes, the environment's writes, the root's socket — so a run that wrote anything fails on what it

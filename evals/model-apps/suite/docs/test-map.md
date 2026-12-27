@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1294 stamped files.
+1295 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -20,7 +20,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | cli | 43 | 16 | 9 | 8 | 0 | 76 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
 | engine-core | 116 | 11 | 8 | 5 | 0 | 140 |
-| features | 115 | 5 | 1 | 10 | 0 | 131 |
+| features | 116 | 5 | 1 | 10 | 0 | 132 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 94 | 3 | 0 | 10 | 0 | 107 |
 | hosts | 129 | 4 | 16 | 8 | 0 | 157 |
@@ -960,6 +960,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/role-grant-approval-keyed.test.js`
     - `scripts/tests/role-grant-approval.test.js`
     - `scripts/tests/role-grant-boundary.test.js`
+    - `scripts/tests/role-grant-held.test.js`
     - `scripts/tests/role-grant-lost-create.test.js`
     - `scripts/tests/role-grants-localized-labels-and-inventory-reads.test.js`
     - `scripts/tests/sdk-build-declared-bpf.test.js`

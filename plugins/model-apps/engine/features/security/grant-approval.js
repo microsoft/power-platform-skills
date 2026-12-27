@@ -2,7 +2,7 @@
 // The approval key of a privilege grant (pure): one serializer for every place that prints, parses or compares one.
 //
 // A build that grants a role access to a table it cannot show it created in this invocation changes who can reach data that
-// already exists, so that grant needs the maker's exact approval: `--authorize grant:role:<selector>/<table>/<vector>`. One key
+// already exists, so that grant, unless the role already holds it, needs the maker's exact approval: `--authorize grant:role:<selector>/<table>/<vector>`. One key
 // names ONE declared (role, table) pair and the complete access vector the spec declares for it:
 //
 //   grant:role:sales%20manager@root/contact/read=businessUnit,write=businessUnit
@@ -173,12 +173,14 @@ const hasGrants = (spec) => !!spec && ((Array.isArray(spec.personas) && spec.per
 // sentence; every other grant needs its key. The accesses the build adds on its own are marked so, and a persona's assignments are
 // "requested", not claimed as done.
 //
-// `live` (engine/build/grant-plan.js, a live dry run) labels a line only with a fact it read: `persona(p)` 'new' or 'reuse',
-// `roleGrant(index)` the role's description, `table(name)` 'present' or 'absent'. A fact it did not read answers undefined: a persona or
+// `live` (engine/build/grant-plan.js, a live dry run) labels a line only with a fact it read: `persona(p)` 'new', 'reuse' or
+// 'unchanged' (its role holds exactly this set), `roleGrant(index)` the role's description, `table(name)` 'present' or 'absent', `held(g)`
+// true when the role holds all of that grant, which then needs no key and prints none. Offline, what a role holds is not known, so every
+// key is printed. A fact it did not read answers undefined: a persona or
 // role line keeps its offline text, and a table line needs its key, as the apply treats a table it could not read; so an unread fact
-// never reads as a confirmed one. No live answer adds or removes a key: each line's key is the spec's.
+// never reads as a confirmed one. No live answer adds a key: each line's key is the spec's.
 const PERSONA_OFFLINE = 'If a same-name role in this business unit is eligible for reuse, its complete privilege set is replaced; if absent, a new role is created; otherwise apply refuses.';
-const PERSONA_LIVE = Object.freeze({ new: 'a new role is created with these privileges.', reuse: 'an existing role is eligible for reuse; its complete privilege set is replaced.' });
+const PERSONA_LIVE = Object.freeze({ new: 'a new role is created with these privileges.', reuse: 'an existing role is eligible for reuse; its complete privilege set is replaced.', unchanged: 'an existing role is reused; it already holds exactly these privileges, so they are not replaced.' });
 function grantPlanLines(spec, live) {
   const lines = [];
   const declaredNew = new Set((Array.isArray(spec && spec.entities) ? spec.entities : [])
@@ -200,7 +202,7 @@ function grantPlanLines(spec, live) {
 // The conditional sentence only for a table the spec declares as new and, on a live dry run, that a read confirmed absent.
 function grantPlanLine(g, declaredNew, live) {
   const absent = !live || live.table(g.table) === 'absent';
-  const approval = declaredNew.has(g.table) && absent
+  const approval = live && live.held(g) ? 'Already held: no approval needed.' : declaredNew.has(g.table) && absent
     ? `No approval if this build confirms it created the table; otherwise: --authorize ${g.key}`
     : `needs: --authorize ${g.key}`;
   const role = live && g.source === 'roleGrant' ? live.roleGrant(g.index) : undefined;

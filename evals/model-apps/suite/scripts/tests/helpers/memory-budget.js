@@ -23,7 +23,8 @@
 //
 // A test may also hand measure() an `answer(request, org)`: it is asked first for each request of the MEASURED run (never the set-up
 // apply), and answers it ({ statusCode, headers, body }) or leaves it to the fake (undefined) — to page a read the fake answers whole.
-// And a prepare(run): called once the set-up is done, just before the measured run starts — to put files in the run's folder.
+// And a prepare(run, { org }): called once the set-up is done, just before the measured run starts — to put files in the run's folder, or
+// to change what the fake environment holds.
 const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -400,7 +401,7 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
     } else if (spec.setup !== 'apply-input' && spec.setup !== 'apply-certified' && handed === undefined) {
       generate(input, run);
     }
-    if (prepare) prepare(run);
+    if (prepare) await prepare(run, { org });
     const before = new Set(listTree(path.join(run, 'tmp')));
     const sentBefore = service.received.count;
     const writesBefore = service.received.writes;
