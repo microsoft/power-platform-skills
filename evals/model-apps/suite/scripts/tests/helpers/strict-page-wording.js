@@ -67,7 +67,4 @@ function changedText(cwd, base) {
   return out;
 }
 
-/** The lines of one file at one revision (`git show <rev>:<path>`), for a historical input that is never committed as a fixture. */
-const linesAt = (cwd, rev, file) => git(top(cwd), ['show', `${rev}:${file}`]).split(/\r?\n/);
-
-module.exports = { scan, currentFiles, changedText, linesAt, PHRASES, POINTERS };
+module.exports = { scan, currentFiles, changedText, PHRASES, POINTERS };

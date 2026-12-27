@@ -7,23 +7,19 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 
 ## [Unreleased]
 
-- Except when adding a solution component, a raw POST with an uncertain outcome stops and names a read to check, or says none can. The build stops if a table's existing columns are unreadable.
-- **Sample rows need a key:** a unique text alternate key or primary name, no repeated complete alternate key, or the build refuses before writing.
-- Commands that stop before changing anything say so. A design document saved just before an account switch reports an unknown outcome.
-- **Private work folder and stale locks:** Permissions never widen while securing the folder, and failures are reported. Data fixes reclaim locks from dead local runs.
-- **Custom HTTP clients:** A missing required method (GET, POST, PATCH or DELETE) triggers `CLIENT_VERB_MISSING`. If that leaves a write unconfirmed, push reports `PUSH_OUTCOME_UNKNOWN` with that cause. Earlier writes may have succeeded.
-- **Less memory:** Downloading apps, rebuilding large apps and, for long lists, verifying app roles and downloading column details with unchanged results.
-- Paused edits keep their record. After a compiler change, `/genpage` checks the page and navigation before offering a new edit.
-- Repairs stop without resending throttled rows if the wait fails.
-- Repairs keep confirmed results if the clock or ID service fails afterward.
-- Repairs mark rows with unreadable write replies uncertain, not safe to retry.
-- Repairs reject invalid batch callbacks instead of ignoring them.
-- If you edit during or after push preparation, prepare again.
+- Except when adding a solution component, a raw POST with an uncertain outcome stops and names a read to check, or says none can. Unreadable existing table columns also stop the build.
+- **Sample rows** need a unique text alternate key or primary name and no repeated complete alternate key, or the build refuses before writing.
+- Commands stopping before any change say so. A design document saved just before an account switch reports an unknown outcome.
+- **Private work folder:** securing it never widens permissions and reports failures.
+- **Custom HTTP clients:** a missing GET, POST, PATCH or DELETE method triggers `CLIENT_VERB_MISSING`. If that leaves a write unconfirmed, push reports `PUSH_OUTCOME_UNKNOWN` with that cause. Earlier writes may have succeeded.
+- **Less memory,** same results, for app downloads, large rebuilds, and long lists of verified roles or column details.
+- Paused edits keep their record; after a compiler change, `/genpage` checks the page and navigation before offering another.
+- Repairs stop without resending throttled rows if the wait fails, keep confirmed results if the clock or ID service fails afterward, mark rows with unreadable replies uncertain, not retry-safe, and reject invalid batch callbacks.
+- Edits during or after push preparation require preparing again.
 - Internal: the SDK build no longer has a `--v2` switch.
-- Data fixes record each batch, so an interrupted fix resumes without reapplying.
-- **Unconfirmed app components stop the build:** If a build cannot confirm the app's components after checking the app and, when possible, trying one repair, it now stops before making the app live or changing later settings and permissions. Earlier changes may remain. Keep the workspace and rerun the full build after resolving the problem.
+- Data fixes reclaim dead local runs' locks and record each batch, so interrupted fixes resume without reapplying.
+- **Unconfirmed app components,** after a check and, when possible, one repair, stop the build before the app goes live or later settings and permissions change. Earlier changes may remain: keep the workspace, resolve the problem and rerun the full build.
 - Retrying an interrupted page upload with `--add-to-sitemap` no longer creates a duplicate.
-
 ## [2.30.0]
 
 - **Custom page telemetry on by default:** `/genpage` adds Application Insights only when you ask to measure something; `GENPAGE_ENABLE_CUSTOM_TELEMETRY=0` turns it off. Plugin usage telemetry is unchanged.
