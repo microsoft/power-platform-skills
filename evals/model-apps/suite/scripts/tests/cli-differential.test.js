@@ -1693,3 +1693,283 @@ test('check on a baseline whose commit this clone does not have — a shallow ch
   assert.match(run.stderr, new RegExp(`^cli-differential: baseline .+ was recorded at ${absent}, which this clone does not have \\(a shallow checkout has only its own commit\\): fetch it with \`git fetch --no-tags --depth=1 origin ${absent}\`$`, 'm'));
   assert.doesNotMatch(run.stdout, /RESULT:/, 'nothing was recorded or compared');
 });
+
+const windowsFix = require('./helpers/cumulative-data-fix.js');
+const windowsFixEntries = require('./fixtures/cumulative-data-fix.json');
+const windowsApply = 'data-fix-apply';
+const windowsTick = 'data-fix-apply-ticking';
+const windowsLegacy = 'data-fix-resume-legacy';
+const windowsPlan = '<RUN>\\app\\.data-fix\\<id 5>';
+const windowsLock = '<RUN>\\app\\.data-fix\\data-fix.25e7f9102f5f81b4.lock';
+const windowsFinal = `${windowsPlan}\\result-002-apply.json`;
+const windowsPartial = `${windowsFinal}.20cddc253d83.partial`;
+const windowsBatch = `${windowsPlan}\\batches-001-apply.jsonl`;
+const batchFile = 'app/.data-fix/<id 5>/batches-001-apply.jsonl';
+const windowsSpawn = (exe, args, exit = 0) => `spawnSync C:\\Windows\\System32\\${exe}.exe ${JSON.stringify(args)} -> exit ${exit}`;
+const readAcl = (file, exit) => windowsSpawn('cacls', [file, '/S', '/L'], exit);
+const folderRead = readAcl(windowsPlan);
+const accessScratch = (n) => `${windowsPlan}\\access-list-<pid>-${n}.tmp`;
+const forceRemove = (file) => `rm ${file} flags force -> ok`;
+const stagedWrite = `write fd:${windowsPartial} data 57a404819698bb68 -> ok`;
+const flushedBatch = `fsync fd:${windowsBatch} -> ok`;
+const batchIntent = `write fd:${windowsBatch} data 984295084e50181c -> ok`;
+
+function windowsRun({ spawns = [], fileOps = [], files = {} } = {}) {
+  const run = scenarioOf({ files });
+  // These are already-normalized literal events; the focused recording keeps the same text on the marked side.
+  run.spawns = run.origins.marked.spawns = spawns;
+  run.fileOps = run.origins.marked.fileOps = fileOps;
+  return run;
+}
+
+function runWindowsMatcher(base, head, approvals, platform = 'win32') {
+  const pair = [base, head].map((scenarios) => ({ format: differential.FORMAT, platform, scenarios }));
+  const { differences, refused } = compareRenumbered(...pair);
+  assert.deepEqual(refused, []);
+  return applyApproved(differences, approvals, platform);
+}
+
+function windowsInputs() {
+  const empty = windowsRun();
+  const scenarios = Object.fromEntries(differential.SCENARIOS.map(({ id }) => [id, empty]));
+  const baseCommit = require('./fixtures/cli-baselines/engine.json').commit;
+  const headCommit = '1'.repeat(40);
+  const recording = (commit) => ({ commit, format: differential.FORMAT, platform: 'win32', scenarios: { ...scenarios } });
+  const headList = differential.approvedAt(null);
+  return { base: recording(baseCommit), head: recording(headCommit), options: { headCommit, baseList: { entries: [], pins: {} }, headList } };
+}
+
+function windowsApprovals() {
+  const { base, head, options } = windowsInputs();
+  return windowsFix.buildEffectiveList(base, head, options).entries;
+}
+
+function leaseEffects(suffix, before, after) {
+  const staging = `${windowsLock}.${suffix}.tmp`;
+  const write = (target, dig) => [
+    `writeFile ${target} flags wx data ${dig} -> ok`,
+    `open ${target} wx flags wx -> ok`,
+    `write fd:${target} data ${dig} -> ok`,
+  ];
+  return [
+    write(windowsLock, before),
+    [...write(staging, after), `link ${staging} -> ${windowsLock} -> ok`, forceRemove(staging)],
+  ];
+}
+
+function windowsVector() {
+  const approval = `${windowsPlan}\\approval.json`;
+  const send = `${windowsPlan}\\journal-001-apply-send.json`;
+  const result = `${windowsPlan}\\journal-002-apply-result.json`;
+  const save = (file, index) => windowsSpawn('icacls', [file, '/save', accessScratch(index)]);
+  const acl = [[windowsPlan, '/reset'], [windowsPlan, '/inheritance:r'], [windowsPlan, '/grant:r', '*<user sid>:(OI)(CI)F']];
+  const earlier = [approval, send, windowsFinal, result].flatMap((file, i) => [
+    ...acl.map((args) => windowsSpawn('icacls', args)), save(windowsPlan, 2 * i + 1), save(file, 2 * i + 2),
+  ]);
+  const [direct, staged] = leaseEffects('f205ff217223', '90d21cbe84ebb471', '48290e037b98c6c0');
+  const [legacyDirect, legacyStaged] = leaseEffects('19ad3172b132', 'e1dec2aaea8f9b21', '3cf07a167c969d2e');
+  const scratch = (n) => forceRemove(accessScratch(n));
+  const openResult = (file) => `open ${file} wx mode 0o600 flags wx -> ok`;
+  return [{
+    [windowsApply]: windowsRun(),
+    [windowsTick]: windowsRun({ spawns: earlier, fileOps: [
+      scratch(1), scratch(2), ...direct, scratch(3), scratch(4), scratch(5),
+      openResult(windowsFinal), scratch(6), `writeFile fd:${windowsFinal} data 57a404819698bb68 -> ok`, scratch(7), scratch(8),
+    ] }),
+    [windowsLegacy]: windowsRun({ fileOps: legacyDirect }),
+  }, {
+    [windowsApply]: windowsRun({ spawns: Array(5).fill(folderRead) }),
+    [windowsTick]: windowsRun({
+      spawns: [folderRead, readAcl(approval), folderRead, readAcl(send), folderRead, folderRead, readAcl(windowsPartial), folderRead, readAcl(result)],
+      fileOps: [...staged, openResult(windowsPartial), stagedWrite, `fsync fd:${windowsPartial} -> ok`,
+        `link ${windowsPartial} -> ${windowsFinal} -> ok`, forceRemove(windowsPartial)],
+    }),
+    [windowsLegacy]: windowsRun({ fileOps: legacyStaged }),
+  }];
+}
+
+const additionalWindowsApprovals = () => windowsApprovals().filter(({ id }) => Object.hasOwn(windowsFixEntries.pins, id));
+
+test('Windows data-fix operations are each accounted for', () => {
+  const result = runWindowsMatcher(...windowsVector(), additionalWindowsApprovals());
+  assert.deepEqual(result.unexplained, [], 'all data-fix rows uniquely explained');
+  assert.deepEqual([windowsApply, windowsTick, windowsLegacy].map((id) => result.explained.filter((d) => d.scenario === id).length),
+    [5, 52, 8], 'all data-fix rows uniquely explained');
+});
+
+test('Windows data-fix approvals do not overlap or leave unused selectors', () => {
+  const result = runWindowsMatcher(...windowsVector(), additionalWindowsApprovals());
+  assert.deepEqual([result.ambiguous, result.stale, result.overBroad], [[], [], []], 'no ambiguous, stale or over-broad selectors');
+});
+
+function folderVerdict(applyCount, tickingCount) {
+  return runWindowsMatcher({ [windowsApply]: windowsRun(), [windowsTick]: windowsRun() }, {
+    [windowsApply]: windowsRun({ spawns: Array(applyCount).fill(folderRead) }),
+    [windowsTick]: windowsRun({ spawns: Array(tickingCount).fill(folderRead) }),
+  }, additionalWindowsApprovals().filter(({ match }) => match.subject === folderRead));
+}
+
+const folderCount = (scenario, explained) => ({ id: 'CLI-8001', scenario, explained, count: 5 });
+const rowsAt = (rows) => rows.map(({ scenario, part, change, subject, before, after }) => [scenario, part, change, subject, before, after]);
+const addition = (scenario, part, subject, value = subject) => [scenario, part, 'added', subject, null, value];
+for (const [scenario, label] of [[windowsApply, 'ordinary apply'], [windowsTick, 'apply with a ticking clock']]) {
+  test(`a sixth folder read is not approved during ${label}`, () => {
+    const result = scenario === windowsApply ? folderVerdict(6, 5) : folderVerdict(5, 6);
+    assert.deepEqual([rowsAt(result.unexplained), result.overBroad, result.stale],
+      [Array.from({ length: 6 }, () => addition(scenario, 'spawns', folderRead)), [folderCount(scenario, 6)], []], 'sixth read rejected');
+  });
+  test(`four folder reads leave a stale approval during ${label}`, () => {
+    const result = scenario === windowsApply ? folderVerdict(4, 5) : folderVerdict(5, 4);
+    assert.deepEqual([rowsAt(result.unexplained), result.overBroad, result.stale],
+      [[], [], [folderCount(scenario, 4)]], 'missing read stale');
+  });
+}
+
+test('folder reads cannot be pooled across apply scenarios', () => {
+  const result = folderVerdict(6, 4);
+  assert.deepEqual([rowsAt(result.unexplained), result.overBroad, result.stale],
+    [Array.from({ length: 6 }, () => addition(windowsApply, 'spawns', folderRead)), [folderCount(windowsApply, 6)], [folderCount(windowsTick, 4)]],
+    'counts never pooled');
+});
+
+const extraWindowsOperations = [
+  ['sibling path', windowsTick, 'spawns', readAcl(`${windowsPlan}-sibling`)],
+  ['lock unlink', windowsLegacy, 'fileOps', `unlink ${windowsLock} -> ok`],
+  ['staging suffix', windowsTick, 'fileOps', stagedWrite.replace('20cddc253d83', '20cddc253d84')],
+  ['staged data digest', windowsTick, 'fileOps', stagedWrite.replace('57a404819698bb68', '57a404819698bb69')],
+  ['open flags', windowsTick, 'fileOps', `open ${windowsPartial} wx mode 0o600 flags ax -> ok`],
+  ['exit status', windowsTick, 'spawns', readAcl(windowsPlan, 1)],
+  ['different scenario', windowsLegacy, 'spawns', folderRead],
+];
+for (const [label, scenario, part, subject] of extraWindowsOperations) {
+  test(`a Windows data-fix approval does not cover an extra ${label}`, () => {
+    const [base, head] = windowsVector();
+    const effects = head[scenario];
+    effects[part].push(subject);
+    const result = runWindowsMatcher(base, head, additionalWindowsApprovals());
+    assert.deepEqual([rowsAt(result.unexplained), result.ambiguous, result.overBroad, result.stale],
+      [[addition(scenario, part, subject)], [], [], []], 'unlisted event rejected');
+  });
+}
+
+test('writing the same staged result twice is not approved', () => {
+  const [base, head] = windowsVector();
+  head[windowsTick].fileOps.push(stagedWrite);
+  const approvals = additionalWindowsApprovals();
+  const target = approvals.find(({ match }) => match.subject === stagedWrite);
+  const result = runWindowsMatcher(base, head, approvals);
+  assert.deepEqual([rowsAt(result.unexplained), result.overBroad, result.ambiguous, result.stale],
+    [[addition(windowsTick, 'fileOps', stagedWrite), addition(windowsTick, 'fileOps', stagedWrite)],
+      [{ id: target.id, scenario: windowsTick, explained: 2, count: 1 }], [], []], 'duplicate operation rejected');
+});
+
+test('a staged Windows write is not approved in a Linux recording', () => {
+  const target = additionalWindowsApprovals().find(({ match }) => match.subject === stagedWrite);
+  const result = runWindowsMatcher({ [windowsTick]: windowsRun() },
+    { [windowsTick]: windowsRun({ fileOps: [stagedWrite] }) }, [target], 'linux');
+  assert.deepEqual([rowsAt(result.unexplained), result.explained, result.ambiguous, result.overBroad, result.stale],
+    [[addition(windowsTick, 'fileOps', stagedWrite)], [], [], [], []], 'platform isolated');
+});
+
+const goodBatch = () => windowsRun({
+  spawns: [readAcl(windowsBatch)],
+  fileOps: [
+    `open ${windowsBatch} wx mode 0o600 flags wx -> ok`, `write fd:${windowsBatch} data f0cb734c4f6db571 -> ok`, flushedBatch,
+    `open ${windowsBatch} 9 flags 9 -> ok`, batchIntent, flushedBatch,
+    `open ${windowsBatch} 9 flags 9 -> ok`, `write fd:${windowsBatch} data 823f467bbdea6fe7 -> ok`, flushedBatch,
+  ],
+  files: { [batchFile]: { opaque: 'c2f8259f965801a1' } },
+});
+const journalReplacements = [
+  ['batch file access check', 'CLI-331', 0, (run) => run.spawns.pop(), []],
+  ['intent write', 'CLI-337', 0, (run) => run.fileOps.splice(run.fileOps.indexOf(batchIntent), 1), []],
+  ['one flush', 'CLI-338', 2, (run) => run.fileOps.splice(run.fileOps.indexOf(flushedBatch), 1), []],
+  ['final journal file', 'CLI-340', 0, (run) => { run.files = {}; run.origins.marked.files = {}; }, []],
+  ['final journal digest', 'CLI-340', 0, (run) => {
+    const replacement = 'c2f8259f965801a2';
+    run.files[batchFile] = `created file 666 ${replacement}`;
+    const [markedPath] = Object.keys(run.origins.marked.files);
+    run.origins.marked.files[markedPath] = `created file 666 ${opaqueOf(replacement)}`;
+  }, [addition(windowsApply, 'files', batchFile, 'created file 666 c2f8259f965801a2')]],
+];
+for (const [label, id, explained, alter, unexpected] of journalReplacements) {
+  test(`the approval still requires the ${label}`, () => {
+    const approvals = windowsApprovals().filter((e) => e.match.scenarios.includes(windowsApply) && e.match.subject.includes('batches-001-apply.jsonl'))
+      .map((e) => ({ ...e, match: { ...e.match, scenarios: [windowsApply] } }));
+    const target = approvals.find((e) => e.id === id);
+    const base = { [windowsApply]: windowsRun() };
+    const run = goodBatch();
+    const control = runWindowsMatcher(base, { [windowsApply]: run }, approvals);
+    assert.deepEqual([control.unexplained, control.stale, control.ambiguous, control.overBroad], [[], [], [], []]);
+    alter(run);
+    const result = runWindowsMatcher(base, { [windowsApply]: run }, approvals);
+    assert.deepEqual([result.stale, rowsAt(result.unexplained), result.ambiguous, result.overBroad],
+      [[{ id, scenario: windowsApply, explained, count: target.count }], unexpected, [], []], 'missing journal evidence rejected');
+  });
+}
+
+const changeApproval = (list, id) => {
+  const entries = list.entries.map((entry) => entry.id === id ? { ...entry, why: 'Different explanation.' } : entry);
+  return { entries, pins: { ...list.pins, [id]: pinOf(entries.find((entry) => entry.id === id)) } };
+};
+const invalidWindowsInputs = [
+  ['different base', ({ base }) => { base.commit = '2'.repeat(40); }, /not from the engine baseline/],
+  ['different candidate', ({ head }) => { head.commit = '2'.repeat(40); }, /does not name the requested candidate/],
+  ['different platform', ({ base, head }) => { base.platform = head.platform = 'linux'; }, /both be from Windows/],
+  ['partial scenarios', ({ base, head }) => { delete base.scenarios[windowsTick]; delete head.scenarios[windowsTick]; }, /base recording does not cover the full scenario set/],
+  ['recording problem', ({ head }) => { head.scenarios[windowsTick] = { ...windowsRun(), problems: ['event tape is incomplete'] }; }, /data-fix-apply-ticking: event tape is incomplete/],
+  ['re-pinned original', ({ options }) => { options.headList = changeApproval(options.headList, 'CLI-71'); }, /CLI-71: the entry was edited/],
+  ['missing original', ({ options }) => {
+    options.headList.entries = options.headList.entries.filter(({ id }) => id !== 'CLI-71');
+    delete options.headList.pins['CLI-71'];
+  }, /CLI-71: a pinned entry was deleted/],
+  ['duplicate ID', ({ options }) => { options.headList.entries.push(options.headList.entries[0]); }, /CLI-1\): id used twice/],
+  ['ID collision', ({ options }) => {
+    options.headList.entries.push(options.added.entries[0]);
+    Object.assign(options.headList.pins, { 'CLI-8001': options.added.pins['CLI-8001'] });
+  }, /data-fix ID collides with a default approval/],
+  ['missing pin', ({ options }) => { delete options.added.pins['CLI-8001']; }, /CLI-8001: no pin/],
+  ['edited entry', ({ options }) => { options.added.entries[0].why = 'Different explanation.'; }, /CLI-8001: the entry was edited/],
+];
+for (const [label, alter, reason] of invalidWindowsInputs) {
+  test(`the Windows comparison refuses ${label}`, () => {
+    const input = windowsInputs();
+    input.options.added = structuredClone(windowsFixEntries);
+    alter(input);
+    assert.throws(() => windowsFix.buildEffectiveList(input.base, input.head, input.options), reason, 'invalid cumulative list refused');
+  });
+}
+
+test('the serialized comparison list must carry its pins', () => {
+  const { base, head, options } = windowsInputs();
+  const list = windowsFix.buildEffectiveList(base, head, options);
+  const file = path.join(root, 'effective.json');
+  fs.writeFileSync(file, JSON.stringify({ entries: list.entries }));
+  assert.throws(() => windowsFix.validateEffectiveList(JSON.parse(fs.readFileSync(file, 'utf8'))),
+    /pins must be an object/, 'invalid cumulative list refused');
+});
+
+test('only the same POST differences can remain unexplained', () => {
+  const raw = 'raw-post-500';
+  const get = ['GET /api/data/v9.2/WhoAmI'];
+  const post = ['POST /api/data/v9.2/contoso_projects', '{"name":"example"}'];
+  const before = scenarioOf({ requests: [get, post, post], stdout: ['retry answered', ''] });
+  const after = scenarioOf({ requests: [get, post] });
+  after.exit = 1;
+  before.retries = before.origins.marked.retries = ['sent again'];
+  after.retries = after.origins.marked.retries = ['not sent again'];
+  after.stderr = after.origins.marked.stderr = ['outcome unknown', ''];
+  const reference = runWindowsMatcher({ [raw]: before }, { [raw]: after }, []);
+  windowsFix.checkResidual(reference, reference);
+
+  const other = scenarioOf({ stdout: ['extra line'] });
+  const additional = runWindowsMatcher({ [raw]: before, 'raw-read': scenarioOf({}) }, { [raw]: after, 'raw-read': other }, []);
+  assert.throws(() => windowsFix.checkResidual(reference, additional), /remaining differences are not the original eight POST rows/, 'exact residual only');
+
+  const different = structuredClone(after);
+  different.stderr[0] = 'different outcome';
+  different.origins.marked.stderr[0] = 'different outcome';
+  const exchanged = runWindowsMatcher({ [raw]: before }, { [raw]: different }, []);
+  assert.equal(exchanged.unexplained.length, reference.unexplained.length);
+  assert.throws(() => windowsFix.checkResidual(reference, exchanged), /remaining differences are not the original eight POST rows/, 'exact residual only');
+});
