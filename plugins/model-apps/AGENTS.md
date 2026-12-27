@@ -6568,10 +6568,10 @@ same downloaded spec). The edited path also keeps, by content, a view filter the
 Quick Find marker below the top-level filter and a multi-value condition) that a maker added and the previous bundle
 read. `bpf-stage-edits.test.js` and `business-rules.test.js` hold the same for a flow and a rule the previous bundle
 created. A command bar's or a rule's old copy is never re-read: the build never pushes an existing one, so it is never
-refused either. The previous release's SDK (2.30.0's core and Node adapters) comes from `tests/helpers/previous-bundle.js`,
-which reads them from the release commit in git history and checks their SHA-256 (CI fetches that commit by its hash); without it
-the tests skip locally and FAIL in CI. On the next re-vendor, point `PREVIOUS_RELEASE` and `SHA256`
-there, and the workflow's fetch (`run-tests.test.js` holds them equal), at the release being replaced. The downgrade
+refused either. Each path runs once from every release in `RELEASES` of `tests/helpers/previous-bundle.js` (2.30.0 and 2.20.6), whose SDKs are
+read from the release commits in git history and checked by their SHA-256 (CI fetches those commits by their hashes); without one
+its tests skip locally and FAIL in CI. On the next re-vendor, add the release being replaced to `RELEASES` and its
+commit to the workflow's fetch (`run-tests.test.js` holds them equal), and keep the others. The downgrade
 tests of a variable's refused value (`configuration-protected.test.js`) run the release before this one, unchanged, over
 each binding record this one writes for it (refused, claimed, sealed, acknowledged but unsettled, completed): it never
 sends the value or the definition again. Its code comes from `tests/helpers/downgrade-release.js` — the `scripts` folder
