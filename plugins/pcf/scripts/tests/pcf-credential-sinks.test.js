@@ -160,7 +160,7 @@ test('pcf-inventory.js, the host not reached: a credential in the network failur
   assertNothingPlanted(ran, 'host not reached');
   const result = resultOf(ran);
   assert.equal(ran.status, 1);
-  const lead = "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customcontrol')?$select=EntitySetName";
+  const lead = "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customcontrol')";
   assert.equal(result.error, `${lead}: Request failed: getaddrinfo ENOTFOUND contoso.crm.dynamics.com ${ALL_SHOWN}`);
   assert.equal(ran.stderr, `${result.error}\n`);
 });

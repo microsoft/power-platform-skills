@@ -15,6 +15,10 @@ const ORG = 'https://contoso.crm.dynamics.com';
 const LEAD = `Transport failure reaching ${ORG}/api/data/v9.0/EntityDefinitions(LogicalName='customcontrol')?$select=EntitySetName`;
 const WHERE_USED_LEAD = `Transport failure reaching ${ORG}/api/data/v9.0/RetrieveDependentComponents(ObjectId=@o,ComponentType=@t)?@o=11111111-1111-4111-8111-111111111111&@t=66`;
 
+// What pcf prints of each: the address without its query, which can name what a maker looked for.
+const SHOWN = LEAD.replace(/\?.*$/, '');
+const WHERE_USED = WHERE_USED_LEAD.replace(/\?.*$/, '');
+
 function throwingClient(error) {
   const refuse = async () => { throw new Error('PCF reads only'); };
   return { get: async () => { throw error; }, post: refuse, patch: refuse, delete: refuse };
@@ -40,8 +44,8 @@ test('the Azure CLI reason reads as before; push\'s scrubber still cuts its URL'
   const sdk = await makePcfSdk(ORG, undefined, throwingClient(cause));
   const err = await findCustomControl(sdk, 'new_Contoso.StarRating').then(() => null, (e) => e);
   assert.equal(err.message, `Transport failure reaching ${ORG}/api/data/v9.0/EntityDefinitions(LogicalName='customcontrol').`, 'the SDK message holds no reason (the case this restores), and its url no query');
-  assert.equal(errorText(err), `${LEAD}: Failed to get Azure CLI token for ${ORG}. Run 'az login' first.`);
-  assert.equal(errorText(err, { scrub: scrubSecrets }), `Transport failure reaching ${ORG}/…'customcontrol')?$select=EntitySetName: Failed to get Azure CLI token for ${ORG}./… Run 'az login' first.`);
+  assert.equal(errorText(err), `${SHOWN}: Failed to get Azure CLI token for ${ORG}. Run 'az login' first.`);
+  assert.equal(errorText(err, { scrub: scrubSecrets }), `Transport failure reaching ${ORG}/…'customcontrol'): Failed to get Azure CLI token for ${ORG}./… Run 'az login' first.`);
 });
 
 test('every reason shape prints as before: one level of an Error, String() of anything else, nothing reshaped', async () => {
@@ -49,17 +53,17 @@ test('every reason shape prints as before: one level of an Error, String() of an
   cyclic.cause = cyclic;
   const cases = [
     [new Error('Request failed: getaddrinfo ENOTFOUND contoso.crm.dynamics.com'),
-      `${LEAD}: Request failed: getaddrinfo ENOTFOUND contoso.crm.dynamics.com`,
-      `${WHERE_USED_LEAD}: Request failed: getad`],
+      `${SHOWN}: Request failed: getaddrinfo ENOTFOUND contoso.crm.dynamics.com`,
+      `${WHERE_USED}: Request failed: getaddrinfo ENOTFOUND contoso.crm.dynamics.com`],
     [new Error('first line\n  second line\r\nthird'),
-      `${LEAD}: first line\n  second line\r\nthird`,
-      `${WHERE_USED_LEAD}: first line\n  second l`],
-    [new Error('L'.repeat(600)), `${LEAD}: ${'L'.repeat(600)}`, `${WHERE_USED_LEAD}: ${'L'.repeat(21)}`],
-    [new Error('EntitySetName'), `${LEAD}: EntitySetName`, `${WHERE_USED_LEAD}: EntitySetName`],
-    [{ message: 'OBJECT-MARKER' }, `${LEAD}: [object Object]`, `${WHERE_USED_LEAD}: [object Object]`],
-    ['a thrown string', `${LEAD}: a thrown string`, `${WHERE_USED_LEAD}: a thrown string`],
-    [new Error('outer reason', { cause: new Error('INNER-MARKER') }), `${LEAD}: outer reason`, `${WHERE_USED_LEAD}: outer reason`],
-    [cyclic, `${LEAD}: cyclic reason`, `${WHERE_USED_LEAD}: cyclic reason`],
+      `${SHOWN}: first line\n  second line\r\nthird`,
+      `${WHERE_USED}: first line\n  second line\r\nthird`],
+    [new Error('L'.repeat(600)), `${SHOWN}: ${'L'.repeat(600)}`, `${WHERE_USED}: ${'L'.repeat(200 - WHERE_USED.length - 2)}`],
+    [new Error('EntitySetName'), `${SHOWN}: EntitySetName`, `${WHERE_USED}: EntitySetName`],
+    [{ message: 'OBJECT-MARKER' }, `${SHOWN}: [object Object]`, `${WHERE_USED}: [object Object]`],
+    ['a thrown string', `${SHOWN}: a thrown string`, `${WHERE_USED}: a thrown string`],
+    [new Error('outer reason', { cause: new Error('INNER-MARKER') }), `${SHOWN}: outer reason`, `${WHERE_USED}: outer reason`],
+    [cyclic, `${SHOWN}: cyclic reason`, `${WHERE_USED}: cyclic reason`],
   ];
   for (const [cause, find, whereUsed] of cases) {
     assert.deepEqual(await printed(cause), { find, whereUsed }, `cause ${String(cause && cause.message || cause).slice(0, 40)}`);
@@ -72,7 +76,7 @@ test('the output guard withholds an obtained token; push\'s scrubber also takes 
   const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJtYWtlciJ9.c2lnbmF0dXJlLXZhbHVl';
   const sdk = await makePcfSdk(ORG, undefined, throwingClient(new Error(`proxy said ${obtained} and ${jwt} access_token=abc123secret via https://proxy.contoso.com/p?sig=topsecret`)));
   const err = await findCustomControl(sdk, 'new_Contoso.StarRating').then(() => null, (e) => e);
-  assert.equal(errorText(err), `${LEAD}: proxy said <token> and ${jwt} access_token=abc123secret via https://proxy.contoso.com/p?sig=topsecret`);
+  assert.equal(errorText(err), `${SHOWN}: proxy said <token> and ${jwt} access_token=abc123secret via https://proxy.contoso.com/p?sig=topsecret`);
   const scrubbed = errorText(err, { scrub: scrubSecrets });
   for (const secret of [obtained, jwt, 'abc123secret', 'topsecret']) assert.equal(scrubbed.includes(secret), false, `${secret} is not printed: ${scrubbed}`);
   assert.match(scrubbed, /<redacted-jwt>/);
@@ -97,16 +101,18 @@ test('the where-used cut shows the first 200 characters it showed before, with a
   noteToken(short);
   const encoded = Buffer.from(obtained).toString('base64');
   const p = (count) => 'p'.repeat(count);
+  // The address is printed without its query, which leaves that many more characters of the reason before the cut: `lead` fills them.
+  const lead = p(10 + WHERE_USED_LEAD.length - WHERE_USED.length);
   // [what the read failed with, what the earlier pcf printed, what is printed now]. The earlier pcf cut the raw text at 200 characters
   // and its output guard took out only a token it could still recognise there: a whole one, or 24 characters or more of one. Now a
   // token the cut reaches is withheld whole, and nothing past the cut shows: the text is the earlier one up to the token, then <token>.
   const cases = [
-    ['transport, a token straddles the cut', () => printed(new Error(`${p(10)} ${obtained} tail`)).then((r) => r.whereUsed),
-      `${WHERE_USED_LEAD}: pppppppppp obtainedto`, `${WHERE_USED_LEAD}: pppppppppp <token>`],
-    ['transport, a token inside the cut, text past it', () => printed(new Error(`a ${short} after the window and more`)).then((r) => r.whereUsed),
-      `${WHERE_USED_LEAD}: a <token> af`, `${WHERE_USED_LEAD}: a <token> af`],
-    ['transport, a base64 token at the cut', () => printed(new Error(`${p(10)} ${encoded} tail`)).then((r) => r.whereUsed),
-      `${WHERE_USED_LEAD}: pppppppppp b2J0YWluZW`, `${WHERE_USED_LEAD}: pppppppppp <token>`],
+    ['transport, a token straddles the cut', () => printed(new Error(`${lead} ${obtained} tail`)).then((r) => r.whereUsed),
+      `${WHERE_USED}: ${lead} obtainedto`, `${WHERE_USED}: ${lead} <token>`],
+    ['transport, a token inside the cut, text past it', () => printed(new Error(`${lead.slice(10)}a ${short} after the window and more`)).then((r) => r.whereUsed),
+      `${WHERE_USED}: ${lead.slice(10)}a <token> af`, `${WHERE_USED}: ${lead.slice(10)}a <token> af`],
+    ['transport, a base64 token at the cut', () => printed(new Error(`${lead} ${encoded} tail`)).then((r) => r.whereUsed),
+      `${WHERE_USED}: ${lead} b2J0YWluZW`, `${WHERE_USED}: ${lead} <token>`],
     ['HTTP, a token straddles the cut', () => whereUsedAnswered(403, { error: { message: `${p(190)} ${obtained} tail` } }),
       `HTTP 403: ${p(190)} obtainedt`, `HTTP 403: ${p(190)} <token>`],
     ['HTTP, a token inside the cut, text past it', () => whereUsedAnswered(403, { error: { message: `${p(100)} ${obtained} ${'q'.repeat(150)}` } }),
@@ -163,7 +169,7 @@ test('errorText never throws, and an error that is not the SDK\'s hidden-reason 
 // the diagnostic keep it whole:
 //   message            Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customcontrol').
 //   diagnosticMessage  Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customcontrol')?$select=EntitySetName: <the reason>
-// pcf prints the reason it printed before for that sentence too; the errors below are made as that SDK makes them, so this holds on any bundle.
+// pcf prints the reason it printed before for that sentence too, after the address without its query; the errors below are made as that SDK makes them, so this holds on any bundle.
 test('the SDK\'s bare sentence written without the url\'s query prints the same reason; nothing that only resembles it does', () => {
   const url = `${ORG}/api/data/v9.0/EntityDefinitions(LogicalName='customcontrol')?$select=EntitySetName`;
   const shown = `Transport failure reaching ${ORG}/api/data/v9.0/EntityDefinitions(LogicalName='customcontrol')`;
@@ -172,13 +178,17 @@ test('the SDK\'s bare sentence written without the url\'s query prints the same 
   const hidden = (message, diagnostic, extra) => Object.defineProperty(sdkShaped(message, extra), 'diagnosticMessage', { value: diagnostic, enumerable: false });
   for (const reason of [SIGN_IN, 'Request failed: getaddrinfo ENOTFOUND contoso.crm.dynamics.com']) {
     const err = hidden(`${shown}.`, `${LEAD}: ${reason}`);
-    assert.equal(errorText(err), `${LEAD}: ${reason}`, reason);
+    assert.equal(errorText(err), `${SHOWN}: ${reason}`, reason);
     assert.equal(errorText(err), errorText(hidden(`${LEAD}.`, `${LEAD}: ${reason}`)), 'the same text as for the sentence with the whole url');
   }
-  assert.equal(errorText(hidden(`${shown}.`, `${LEAD}: ${SIGN_IN}`), { scrub: scrubSecrets }), `Transport failure reaching ${ORG}/…'customcontrol')?$select=EntitySetName: Failed to get Azure CLI token for ${ORG}./… Run 'az login' first.`);
+  assert.equal(errorText(hidden(`${shown}.`, `${LEAD}: ${SIGN_IN}`), { scrub: scrubSecrets }), `Transport failure reaching ${ORG}/…'customcontrol'): Failed to get Azure CLI token for ${ORG}./… Run 'az login' first.`);
   // A fragment stays in the shorter spelling.
   const fragment = `${ORG}/x?a=1#f`;
-  assert.equal(errorText(hidden(`Transport failure reaching ${ORG}/x#f.`, `Transport failure reaching ${fragment}: why`, { url: fragment })), `Transport failure reaching ${fragment}: why`);
+  assert.equal(errorText(hidden(`Transport failure reaching ${ORG}/x#f.`, `Transport failure reaching ${fragment}: why`, { url: fragment })), `Transport failure reaching ${ORG}/x#f: why`);
+  // Only the address loses its query: the reason is printed as it is, one that quotes an address included.
+  const filtered = `${ORG}/api/data/v9.0/customcontrols?$filter=name eq 'new_Contoso.Secret'`;
+  const text = errorText(hidden(`Transport failure reaching ${ORG}/api/data/v9.0/customcontrols.`, `Transport failure reaching ${filtered}: Request failed: read ECONNRESET (retry?)`, { url: filtered }));
+  assert.equal(text, `Transport failure reaching ${ORG}/api/data/v9.0/customcontrols: Request failed: read ECONNRESET (retry?)`);
   // Not the SDK's bare sentence in either spelling, or not its diagnostic for this url: the message, as it is.
   const why = `${LEAD}: planted reason`;
   for (const message of [`${shown}?other=2.`, `${shown}/y.`, `${shown}x.`, `${shown}#f.`, `${shown}. More.`, `${shown}`, `${shown}..`, `Before. ${shown}.`, `${shown}: planted reason`,
