@@ -40,7 +40,9 @@ const {
   PRIMARY_NAME_MAX_LENGTH,
 } = require('../../contract/app-spec.js');
 const { readColumnLabels, makeTableLabelReader, lookupKey, labelsByLcid } = require('./lookup-labels.js');
-const { topoOrderEntities, entityByLogical } = require('../../contract/_graph.js');
+const { topoOrderEntities, entityByLogical, relationshipRules } = require('../../contract/_graph.js');
+// Which lookups' labels the build owns, and the order the relationships are created in: the contract's, because planFor lists both.
+const { lookupsWithDefaultLabel, relationshipsInCreateOrder } = relationshipRules({ lookupLabelFor, localizedLabelLcids });
 const { ownValue } = require('../../support/own-keys.js');
 // OData string-literal escaping for spec-controlled values interpolated into $filter (a solution
 // uniquename / publisher prefix with a `'` would otherwise break the query or inject a clause).
@@ -2983,28 +2985,6 @@ async function publishChangedDefinitions(client, tables, warn) {
   if (!outcome.ok && typeof warn === 'function') {
     warn(`the definition change(s) on ${tables.length > 1 ? `tables ${tables.join(', ')}` : `table ${tables[0]}`} are saved but not published (${outcome.reason}): publish ${tables.length > 1 ? 'those tables' : 'that table'} in Power Apps`);
   }
-}
-
-// The lookups whose label the build owns - the spec sets none (ADO 6691205). One predicate shared by
-// the repair pass and planFor, so the steps the pass emits are exactly the steps the plan budgets.
-function lookupsWithDefaultLabel(spec) {
-  return ((spec && spec.relationships) || []).filter((rel) => rel && rel.type === 'OneToMany' && rel.lookup && rel.lookup.schemaName
-    && lookupLabelFor(spec, rel).source !== 'explicit');
-}
-
-// The relationships, in the order the data-model phase creates them: those whose lookup label is LOCALIZED -
-// an LCID map, authored or inherited from a localized parent table - first, every other relationship after
-// them, each group in declared order. A label that needs a read of the parent's name is never localized (it is
-// the environment's one string), so the reads that precede a create all belong to the second group - see the
-// loop in provisionDataModel for why that matters. planFor lists the relationships in this order too, so the
-// plan shows what the build does.
-function relationshipsInCreateOrder(spec) {
-  const relationships = ((spec && spec.relationships) || []).filter((rel) => rel && (rel.type === 'OneToMany' || rel.type === 'ManyToMany'));
-  const localized = (rel) => {
-    const lookupLabel = rel.type === 'OneToMany' ? lookupLabelFor(spec, rel) : null;
-    return !!lookupLabel && localizedLabelLcids(lookupLabel.label).length > 0;
-  };
-  return [...relationships.filter(localized), ...relationships.filter((rel) => !localized(rel))];
 }
 
 // Repair, on a REBUILD, a lookup column an older build labelled with the vendored SDK's default - the

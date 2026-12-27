@@ -17,7 +17,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { LOCAL_MAX_BYTES, NODE_SOCKET_READING } = require('./node-transport.js');
+const { LOCAL_MAX_BYTES, socketReadingOver } = require('./node-transport.js');
 const { createNodeStorage } = require('./node/storage.js');
 const { createNodeClock } = require('./node/clock.js');
 const { createNodeEntropy } = require('./node/entropy.js');
@@ -29,7 +29,7 @@ const { dataverseOrigin } = require('./dataverse-auth.js');
 
 const SDK_CORE = path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.core.cjs');
 // The Node socket's reading, with the words its client said for a token it could not get (a slow or missing Azure CLI).
-const SOCKET_READING = Object.freeze({ ...NODE_SOCKET_READING, describeTokenFailure: tokenFailureText });
+const SOCKET_READING = socketReadingOver(tokenFailureText);
 
 let sdkPort = null;
 function vendoredSdk() {

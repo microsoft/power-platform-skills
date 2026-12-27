@@ -470,6 +470,44 @@ function isBuildLeaseActive(capability, workspaceDir, appUniqueName) {
   try { return held.root === assertSafeOutputDir(workspaceDir, { create: false }) && held.app === canonicalAppOf(appUniqueName); } catch { return false; }
 }
 
+// The SDK's two refusals of an app folder's workspace as a whole, by code, and a halt written out in lines (no phase and no policy: only
+// `transient: false`). Here, beside the build's lease of the same folder, because a plan words them too and loads none of the upgrade's own code
+// (host/node/workspace-upgrade.js, which re-exports them and says what the formats are).
+const WORKSPACE_BASELINE_CORRUPT = 'WORKSPACE_BASELINE_CORRUPT';
+const INCOMPATIBLE_WORKSPACE = 'INCOMPATIBLE_WORKSPACE';
+function haltOfLines(code, lines, cause) {
+  return Object.assign(new Error(lines.join('\n')), { code, transient: false, ...(cause ? { cause } : {}) });
+}
+
+// The halt for the SDK's refusal of the folder as a whole, as an --apply meets it when it opens the folder; null for any other error.
+//   WORKSPACE_BASELINE_CORRUPT   { type, id, reason }  a sync record the SDK would not read (missing, not JSON, a digest that does not
+//                                match): it refuses before its first write, so an upgrade it refuses has not begun.
+//   INCOMPATIBLE_WORKSPACE       { workspaceVersion, supportedVersion }  a folder a newer version of the plugin has upgraded.
+function workspaceUpgradeError(err, { workspaceDir } = {}) {
+  if (!err || typeof err !== 'object') return null;
+  if (err.code === WORKSPACE_BASELINE_CORRUPT) {
+    const what = err.type && err.id ? `the SDK\u2019s saved record of ${err.type} '${err.id}'` : 'one of the SDK\u2019s saved records';
+    return haltOfLines(WORKSPACE_BASELINE_CORRUPT, [
+      'the build stopped before writing anything: it could not open its app folder\u2019s workspace,',
+      `  ${workspaceDir}`,
+      `because ${what} is missing or corrupt${err.reason ? ` (${err.reason})` : ''}. Nothing in the folder was changed.`,
+      'Keep the folder: a saved copy that was never pushed lives only there, and so do the page-ownership receipts and the baseline (last-applied.json) a rebuild needs.',
+      'Restore the record from a backup of the folder and run again; or build this app in a fresh app folder (copy app-spec.json and the files it names into it), or pass --workspace <a new folder>.',
+    ], err);
+  }
+  if (err.code === INCOMPATIBLE_WORKSPACE) {
+    const versions = Number.isInteger(err.workspaceVersion) && Number.isInteger(err.supportedVersion)
+      ? ` (format ${err.workspaceVersion}; this version reads format ${err.supportedVersion} and earlier)` : '';
+    return haltOfLines(INCOMPATIBLE_WORKSPACE, [
+      'the build stopped before reading or writing anything in its app folder\u2019s workspace,',
+      `  ${workspaceDir}`,
+      `which a newer version of the model-apps plugin has upgraded to a newer format${versions}. Nothing in the folder was changed.`,
+      'Update the model-apps plugin and run again; or build this app in a fresh app folder (copy app-spec.json and the files it names into it), or pass --workspace <a new folder>.',
+    ], err);
+  }
+  return null;
+}
+
 module.exports = {
   isBuildLeaseActive,
   withAppBuildLease,
@@ -485,4 +523,5 @@ module.exports = {
   canonicalAppOf,
   takeLockFile,
   releaseLockFile,
+  haltOfLines, workspaceUpgradeError, WORKSPACE_BASELINE_CORRUPT, INCOMPATIBLE_WORKSPACE,
 };

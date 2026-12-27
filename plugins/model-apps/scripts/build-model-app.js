@@ -86,7 +86,7 @@ const bare = (fn) => (...args) => fn(...args);
 // The dry run's half of this command (engine/build/plan-run.js and plan-body.js) and the Node ports it reads this machine through.
 const { planPortsOver, legacyCopiesCheck, planModuleLoader } = require('./host/build-plan-ports.js');
 // The apply's half: its Node ports and the dry run's Node supplies (host/build-apply-ports.js).
-const { nodePlanOver, applyHostOver, applyPortsOver } = require('./host/build-apply-ports.js');
+const { nodePlanOver, applyHostOver, applyPortsOver, approvalFilesOver } = require('./host/build-apply-ports.js');
 const { runPlanCommand } = lazyFunctions(() => require('../engine/build/plan-run.js'));
 const { planBody } = lazyFunctions(() => require('../engine/build/plan-body.js'));
 const { publicationRiskApproval } = lazyFunctions(() => require('./host/managed-bindings.js'));
@@ -96,7 +96,7 @@ const { createStockBuildCliPlanEngineInternal, runStockBuildCliPlanInternal, own
 const { buildHostOf } = require('../engine/build/host-select.js');
 const { isTranslationExport } = lazyFunctions(() => require('./host/translation-labels.js'));
 const { configurationSendOnce } = require('./host/configuration-transport.js');
-// The destructive-approval record's rules (engine/build/apply-approvals.js); its file I/O is below (readApprovalRecord, writeApprovalRecord).
+// The destructive-approval record's rules (engine/build/apply-approvals.js); its file I/O is made below (approvalFilesOver).
 const { normalizeApprovalRecord } = lazyFunctions(() => require('../engine/build/apply-approvals.js').createApplyApprovals({ normalizeFormId: (...args) => normalizeFormId(...args) }));
 const buildSendOnce = (method, url, scope) => isTranslationExport(method, url) || configurationSendOnce(method, url, scope); // sent once, never retried
 
@@ -144,55 +144,11 @@ const opDiff = createOpDiffDiscovery({
   isDeclaredForm: bare(isDeclaredForm), findExistingTable: bare(findExistingTable), entityHasLocalizedLabels: bare(entityHasLocalizedLabels),
 }); const { discoverOpDiffState } = opDiff; // its checkCollisions is taken when this entry's is obtained (below), not at --help
 
-function destructiveApprovalPath(workspaceDir) {
-  return workspaceDir ? path.join(workspaceDir, require('../engine/build/apply-approvals.js').DESTRUCTIVE_APPROVAL_FILE) : null;
-}
-
-// One read yields both the record and the fingerprint of the bytes it was parsed from, so the record a
-// build compares with and the one it later claims as "the record I saw" cannot differ.
-function readApprovalRecord(workspaceDir) {
-  const file = destructiveApprovalPath(workspaceDir);
-  if (!file) return { exists: false, file, record: null, fingerprint: null };
-  let raw;
-  try {
-    raw = fs.readFileSync(file);
-  } catch (err) {
-    if (err && err.code === 'ENOENT') return { exists: false, file, record: null, fingerprint: null };
-    return { exists: true, file, error: err, fingerprint: `unreadable:${(err && err.code) || 'error'}` };
-  }
-  const fingerprint = sha256(raw);
-  try {
-    const record = normalizeApprovalRecord(JSON.parse(raw.toString('utf8')));
-    if (!record) throw new Error('record has an unsupported shape');
-    return { exists: true, file, record, fingerprint };
-  } catch (err) {
-    return { exists: true, file, error: err, fingerprint };
-  }
-}
-
-// The content fingerprint of the record on disk, or null when there is none. A file that cannot be
-// read gets a fingerprint no build ever wrote, so an owner check never consumes or replaces it.
-function approvalFingerprint(workspaceDir) {
-  return readApprovalRecord(workspaceDir).fingerprint;
-}
-
-// Writes atomically and returns the fingerprint of what it wrote.
-function writeApprovalRecord(workspaceDir, removals, runId) {
-  const file = destructiveApprovalPath(workspaceDir);
-  if (!file) return null;
-  // Same rule as the workspace check above: a link at the workspace, or at the approval
-  // file name, must not be followed. writeFileSafe replaces a plain file and refuses a link.
-  assertSafeOutputDir(workspaceDir, { create: true });
-  const text = JSON.stringify({ schemaVersion: 1, generatedAt: new Date().toISOString(), ...removals, runId }, null, 2) + '\n';
-  writeFileSafe(file, text);
-  return sha256(text);
-}
-
-function deleteApprovalRecord(workspaceDir) {
-  const file = destructiveApprovalPath(workspaceDir);
-  if (!file) return;
-  try { fs.unlinkSync(file); } catch (err) { if (!err || err.code !== 'ENOENT') throw err; }
-}
+// The destructive-approval record's file I/O (host/build-apply-ports.js approvalFilesOver), over the functions this entry took as it
+// loaded; the record's own rules module is loaded at the first call that has a workspace, as it always was.
+const { readApprovalRecord, approvalFingerprint, writeApprovalRecord, deleteApprovalRecord } = approvalFilesOver({
+  fs, path, sha256, assertSafeOutputDir, writeFileSafe, normalizeApprovalRecord, approvals: () => require('../engine/build/apply-approvals.js'),
+});
 async function buildModelApp(spec, opts, deps) {
   const v = validateForBuild(spec, opts);
   if (!v.ok) {

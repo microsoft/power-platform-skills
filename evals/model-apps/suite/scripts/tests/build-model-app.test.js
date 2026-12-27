@@ -3143,7 +3143,7 @@ test('the plan host\u2019s `made` and main\u2019s destructure stay in agreement'
   // (host/build-plan-host.js) is the one host that hands back a `made`; on the engine route the Built carries none (its SDKs live in
   // the root's leases) and main defaults it to an inert one, ENGINE_MADE.
   const src = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'), 'utf8');
-  const host = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'host', 'build-plan-host.js'), 'utf8');
+  const host = fs.readFileSync(path.join(PLUGIN_ROOT, 'scripts', 'host', 'node-transport.js'), 'utf8'); // the plan host's body (planBuildOver)
   const returned = /const made = Object\.freeze\(\{ ([^}]*) \}\);/.exec(host);
   assert.ok(returned, 'expected the plan host to freeze an object literal as `made`');
   // The apply that destructures it is the engine's (engine/build/apply-run.js).

@@ -128,4 +128,63 @@ function applyPortsOver(capture, report, make) {
   };
 }
 
-module.exports = { NODE_URL, nodePlanOver, applyHostOver, applyPortsOver };
+/**
+ * The destructive-approval record's file I/O: the build entry's own functions, over what it took as it loaded.
+ * @param {object} taken `fs`, `path`, `sha256`, `assertSafeOutputDir`, `writeFileSafe` and `normalizeApprovalRecord` as the entry holds
+ *   them; `approvals()` answers the record's rules module (engine/build/apply-approvals.js), loaded only for a call with a workspace
+ */
+function approvalFilesOver({ fs, path, sha256, assertSafeOutputDir, writeFileSafe, normalizeApprovalRecord, approvals }) {
+  function destructiveApprovalPath(workspaceDir) {
+    return workspaceDir ? path.join(workspaceDir, approvals().DESTRUCTIVE_APPROVAL_FILE) : null;
+  }
+
+  // One read yields both the record and the fingerprint of the bytes it was parsed from, so the record a
+  // build compares with and the one it later claims as "the record I saw" cannot differ.
+  function readApprovalRecord(workspaceDir) {
+    const file = destructiveApprovalPath(workspaceDir);
+    if (!file) return { exists: false, file, record: null, fingerprint: null };
+    let raw;
+    try {
+      raw = fs.readFileSync(file);
+    } catch (err) {
+      if (err && err.code === 'ENOENT') return { exists: false, file, record: null, fingerprint: null };
+      return { exists: true, file, error: err, fingerprint: `unreadable:${(err && err.code) || 'error'}` };
+    }
+    const fingerprint = sha256(raw);
+    try {
+      const record = normalizeApprovalRecord(JSON.parse(raw.toString('utf8')));
+      if (!record) throw new Error('record has an unsupported shape');
+      return { exists: true, file, record, fingerprint };
+    } catch (err) {
+      return { exists: true, file, error: err, fingerprint };
+    }
+  }
+
+  // The content fingerprint of the record on disk, or null when there is none. A file that cannot be
+  // read gets a fingerprint no build ever wrote, so an owner check never consumes or replaces it.
+  function approvalFingerprint(workspaceDir) {
+    return readApprovalRecord(workspaceDir).fingerprint;
+  }
+
+  // Writes atomically and returns the fingerprint of what it wrote.
+  function writeApprovalRecord(workspaceDir, removals, runId) {
+    const file = destructiveApprovalPath(workspaceDir);
+    if (!file) return null;
+    // Same rule as the workspace check above: a link at the workspace, or at the approval
+    // file name, must not be followed. writeFileSafe replaces a plain file and refuses a link.
+    assertSafeOutputDir(workspaceDir, { create: true });
+    const text = JSON.stringify({ schemaVersion: 1, generatedAt: new Date().toISOString(), ...removals, runId }, null, 2) + '\n';
+    writeFileSafe(file, text);
+    return sha256(text);
+  }
+
+  function deleteApprovalRecord(workspaceDir) {
+    const file = destructiveApprovalPath(workspaceDir);
+    if (!file) return;
+    try { fs.unlinkSync(file); } catch (err) { if (!err || err.code !== 'ENOENT') throw err; }
+  }
+
+  return Object.freeze({ readApprovalRecord, approvalFingerprint, writeApprovalRecord, deleteApprovalRecord });
+}
+
+module.exports = { NODE_URL, nodePlanOver, applyHostOver, applyPortsOver, approvalFilesOver };

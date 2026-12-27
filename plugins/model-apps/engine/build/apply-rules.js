@@ -10,9 +10,10 @@
 // spec, options), each the Node entry's own binding.
 
 const { portsOnUse, HELD } = require('../support/required-ports.js');
-const { PHASES } = require('../support/stages.js');
+const { PHASES, languageReaderOver } = require('../support/stages.js');
 const { declaredFeatureOn } = require('../contract/declared-features.js');
-const { captionSharingNoteOf } = require('../managed/form-caption-sharing.js');
+require('../managed/form-caption-sharing.js'); // loaded here for its place in the load order alone: the note it leaves on a stop is read by haltDisplay
+const { haltDisplay } = require('../contract/reconcile-common.js');
 
 const HOST = Object.freeze({ protectedConfigurationInPlay: null, openerPorts: HELD, validateAppSpec: null, normalizeLanguageCode: null, writeBaseline: null });
 
@@ -46,17 +47,7 @@ function validateForBuild(spec, opts) {
   return validateAppSpec(spec, { profile: opts.profile || 'deploy' });
 }
 
-function parseLanguageCode(value) {
-  const { normalizeLanguageCode } = take('normalizeLanguageCode');
-  if (value === undefined) return undefined;
-  // Shares app-spec's normalizer so the CLI flag, the App Spec field and the resolver can never
-  // disagree about which LCIDs are valid.
-  const lc = normalizeLanguageCode(value);
-  if (lc === null) {
-    throw new Error(`--language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got '${value}')`);
-  }
-  return lc;
-}
+const parseLanguageCode = languageReaderOver(take);
 
 // #3: after a clean apply, persist the applied spec so the NEXT dry-run can diff against it and show
 // what changed. Only on a real, successful, FULL apply, OR a changed-only fast apply (whose deployed
@@ -162,15 +153,6 @@ function completionFor(run, { ok, payload, error }) {
   if (payload && typeof payload.error === 'string' && !Array.isArray(payload.errors)) return { outcome: 'failure', errorClass: 'auth', eventInfo: { ...eventInfo, haltPhase: 'preflight' } };
   if (stepErrors) return { outcome: 'failure', errorClass: 'deploy-failed', eventInfo };
   return { outcome: 'failure', errorClass: 'halted', eventInfo: { ...eventInfo, haltPhase: 'preflight' } };
-}
-
-// What the CLI prints for a failure: the error's message and then, for a halt that carries one, the display-only caption-sharing note
-// (engine/managed/form-caption-sharing.js; a non-enumerable property on the halt or an error it wraps). The note may quote maker form names and
-// captions, so it is never part of the message - the message is what buildModelApp's journal persists (build-log.jsonl and
-// build-status.json) - and is joined to it here, for the console only, after everything the message says.
-function haltDisplay(err) {
-  const note = captionSharingNoteOf(err);
-  return note && err instanceof Error ? new Error(`${err.message}\n${note}`) : err;
 }
 
 // The three that need no host are held under one name: the entry re-exports each by identity, and the module's own top-level exports stay

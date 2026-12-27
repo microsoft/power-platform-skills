@@ -54,7 +54,7 @@ module.exports = [
   { file: 'engine/verify/view-checks.js', binding: 'runViewGroup', text: 'read.queryRecords', count: 2, why: 'the verifier\'s reader (verify/verify-reader.js), which takes each read from its family itself' },
   { file: 'engine/verify/view-xml.js', binding: 'quickFindCheck', text: 'expectedQuickFindProjection(logical, entity).findColumns', count: 1, why: 'a quick-find spec\'s findColumns list (data), not the SDK\'s read' },
   { file: 'engine/verify/view-xml.js', binding: 'quickFindCheck', text: 'read.queryRecords', count: 1, why: 'the verifier\'s reader (verify/verify-reader.js), which takes each read from its family itself' },
-  { file: 'scripts/host/build-plan-host.js', binding: 'makePlanBuild', text: 'previewPush', count: 1, why: 'the build\'s previewPush option (a flag the host passes), not the SDK\'s read' },
+  { file: 'scripts/host/node-transport.js', binding: 'makePlanBuild', text: 'previewPush', count: 1, why: 'the build\'s previewPush option (a flag the host passes), not the SDK\'s read' },
   { file: 'scripts/host/build-plan-ports.js', binding: 'make', text: 'previewPush', count: 1, why: 'the build\'s previewPush option (a flag the host passes), not the SDK\'s read' },
   { file: 'scripts/host/data-fix-runner.js', binding: '(module)', text: 'planDataFix', count: 1, why: 'the data-fix runner\'s planDataFix (createDataFixRunner), not the SDK\'s read' },
   { file: 'scripts/smoke-eval.js', binding: 'runSmokeAssertions', text: 'read.queryRecords', count: 1, why: 'the smoke run\'s own reader object, built in runSmokeAssertions\'s caller, not the SDK' },

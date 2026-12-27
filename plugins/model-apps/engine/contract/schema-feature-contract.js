@@ -262,6 +262,13 @@ function validateSchemaFeatures(spec) {
   return { errors, warnings };
 }
 
+// The table flags `entity` declares, each at its declared value. One it leaves out is absent here, never false.
+function declaredTableFlags(entity) {
+  const out = {};
+  for (const k of ENTITY_FEATURE_KEYS) if (entity && entity[k] !== undefined) out[k] = entity[k];
+  return out;
+}
+
 module.exports = {
   SCHEMA_FEATURES_MIN_VERSION,
   COLUMN_FEATURE_KEYS,
@@ -285,4 +292,5 @@ module.exports = {
   choiceOptionErrors,
   usesSchemaFeatures,
   validateSchemaFeatures,
+  declaredTableFlags,
 };

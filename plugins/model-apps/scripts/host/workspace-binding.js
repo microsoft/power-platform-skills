@@ -10,9 +10,52 @@ const {
   readOnlyWorkspaceStorage, probeWorkspaceBindingNote, probeWorkspaceBindingError,
 } = createWorkspaceBinding(nodePorts());
 
+// The SDK bases of a build (host/build-root-bases.js says what each is), made over what a composition holds, so that the build root and
+// the command line's offline plan (host/build-plan-ports.js) run the one body and each loads only what it holds. This module requires none
+// of it: every member is handed in, `workspaceUpgrade` as an object whose two members are looked up at the call.
+function buildBasesOver({
+  fs, path, makerPorts, makeTempWorkspace, sdkWorkspace, workspaceBindingError, usesConfiguration, callEntryOf, assertWorkspaceDir, workspaceUpgrade,
+}) {
+  /**
+   * @param {object} input the build's EngineInput (env, spec, workspaceDir, persistent, authoringLanguageCode)
+   * @param {object} client the root's main Dataverse session
+   * @param {{ hostHash?: { sha256Hex: Function } }} [opt] `hostHash`: the hash port both SDKs hand the SDK as its host digest (an apply's
+   *   bases, build-root-bases.js makeApplyBases); without it they keep the SDK's own digest
+   * @returns {Promise<Readonly<{sdk: object, provisionSdk: object, release: () => void}>>} `release` ends both and removes the throwaway folder
+   */
+  async function makeBuildBases(input, client, { hostHash } = {}) {
+    assertWorkspaceDir(input.workspaceDir, { create: input.persistent });
+    const tempDir = makeTempWorkspace('model-app-');
+    const { holdSdk, cleanup } = sdkWorkspace(tempDir);
+    const provisionDir = input.persistent ? input.workspaceDir : path.join(tempDir, 'preview-workspace');
+    const language = input.authoringLanguageCode ? { languageCode: input.authoringLanguageCode } : {};
+    const over = { instanceUrl: input.env, httpClient: client, callEntryOf, ...language, ...(hostHash !== undefined ? { hostHash } : {}) };
+    const spec = input.spec || {};
+    try {
+      const sdk = holdSdk(makerPorts.sdk({ workspaceStorage: makerPorts.workspaceStorage(tempDir), ...over, solutionUniqueName: spec.solution && spec.solution.uniqueName }));
+      // The app folder's store announces, or refuses, the SDK's one-way upgrade of an older folder (node/workspace-upgrade.js).
+      const provisionStore = input.persistent ? workspaceUpgrade.announcingStorage(makerPorts.workspaceStorage(provisionDir), { workspaceDir: provisionDir, spec }) : makerPorts.workspaceStorage(provisionDir);
+      const provisionSdk = holdSdk(makerPorts.sdk({ workspaceStorage: provisionStore, ...over, createRecovery: 'adoptExact' }));
+      if (!input.persistent) fs.mkdirSync(provisionDir);
+      try {
+        await provisionSdk.initWorkspace();
+      } catch (err) {
+        throw workspaceBindingError(err, { env: input.env, workspaceDir: input.workspaceDir }) || workspaceUpgrade.workspaceUpgradeError(err, { workspaceDir: input.workspaceDir }) || err;
+      }
+      if (usesConfiguration(spec)) await sdk.initWorkspace();
+      return Object.freeze({ sdk, provisionSdk, release: cleanup });
+    } catch (err) {
+      cleanup({ quietly: true });
+      throw err;
+    }
+  }
+
+  return makeBuildBases;
+}
+
 // The names are exported as one object literal of names, in the order the module had before it was split: Node finds a CommonJS
 // module's named exports for an ESM `import { name }` only in that shape (a spread or a computed value hides them).
 module.exports = {
   WORKSPACE_ORG_MISMATCH, WORKSPACE_MANIFEST_INVALID, WORKSPACE_PROBE_READ_ONLY, isWorkspaceOrgMismatch, workspaceBindingError, workspaceBindingNote,
-  readOnlyWorkspaceStorage, probeWorkspaceBindingNote, probeWorkspaceBindingError,
+  readOnlyWorkspaceStorage, probeWorkspaceBindingNote, probeWorkspaceBindingError, buildBasesOver,
 };

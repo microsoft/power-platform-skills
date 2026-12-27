@@ -12,45 +12,17 @@ const path = require('node:path');
 // The SDK and its store are made through the host's one factory (node/maker-ports.js), never constructed here.
 const makerPorts = require('./node/maker-ports.js').nodeMakerPorts(() => require('./maker-sdk.js'));
 const { makeTempWorkspace, sdkWorkspace } = require('./temp-workspace.js');
-const { workspaceBindingError } = require('./workspace-binding.js');
+const { workspaceBindingError, buildBasesOver } = require('./workspace-binding.js');
 const { usesConfiguration } = require('./configuration-artifacts.js');
 const { callEntryOf } = require('../../engine/context/scope-lineage.js');
 const { assertWorkspaceDir } = require('./safe-fs.js');
 const workspaceUpgrade = require('./node/workspace-upgrade.js');
 
-/**
- * @param {object} input the build's EngineInput (env, spec, workspaceDir, persistent, authoringLanguageCode)
- * @param {object} client the root's main Dataverse session
- * @param {{ hostHash?: { sha256Hex: Function } }} [opt] `hostHash`: the hash port both SDKs hand the SDK as its host digest (an apply's
- *   bases, makeApplyBases below); without it they keep the SDK's own digest
- * @returns {Promise<Readonly<{sdk: object, provisionSdk: object, release: () => void}>>} `release` ends both and removes the throwaway folder
- */
-async function makeBuildBases(input, client, { hostHash } = {}) {
-  assertWorkspaceDir(input.workspaceDir, { create: input.persistent });
-  const tempDir = makeTempWorkspace('model-app-');
-  const { holdSdk, cleanup } = sdkWorkspace(tempDir);
-  const provisionDir = input.persistent ? input.workspaceDir : path.join(tempDir, 'preview-workspace');
-  const language = input.authoringLanguageCode ? { languageCode: input.authoringLanguageCode } : {};
-  const over = { instanceUrl: input.env, httpClient: client, callEntryOf, ...language, ...(hostHash !== undefined ? { hostHash } : {}) };
-  const spec = input.spec || {};
-  try {
-    const sdk = holdSdk(makerPorts.sdk({ workspaceStorage: makerPorts.workspaceStorage(tempDir), ...over, solutionUniqueName: spec.solution && spec.solution.uniqueName }));
-    // The app folder's store announces, or refuses, the SDK's one-way upgrade of an older folder (node/workspace-upgrade.js).
-    const provisionStore = input.persistent ? workspaceUpgrade.announcingStorage(makerPorts.workspaceStorage(provisionDir), { workspaceDir: provisionDir, spec }) : makerPorts.workspaceStorage(provisionDir);
-    const provisionSdk = holdSdk(makerPorts.sdk({ workspaceStorage: provisionStore, ...over, createRecovery: 'adoptExact' }));
-    if (!input.persistent) fs.mkdirSync(provisionDir);
-    try {
-      await provisionSdk.initWorkspace();
-    } catch (err) {
-      throw workspaceBindingError(err, { env: input.env, workspaceDir: input.workspaceDir }) || workspaceUpgrade.workspaceUpgradeError(err, { workspaceDir: input.workspaceDir }) || err;
-    }
-    if (usesConfiguration(spec)) await sdk.initWorkspace();
-    return Object.freeze({ sdk, provisionSdk, release: cleanup });
-  } catch (err) {
-    cleanup({ quietly: true });
-    throw err;
-  }
-}
+// The bases' one body (host/workspace-binding.js buildBasesOver), over this module's own bindings.
+/** @type {(input: object, client: object, opt?: { hostHash?: object }) => Promise<Readonly<{sdk: object, provisionSdk: object, release: () => void}>>} */
+const makeBuildBases = buildBasesOver({
+  fs, path, makerPorts, makeTempWorkspace, sdkWorkspace, workspaceBindingError, usesConfiguration, callEntryOf, assertWorkspaceDir, workspaceUpgrade,
+});
 
 // An apply's bases: the same two SDKs, each opted in to the Node hash port's native SHA-256 as the SDK host's digest
 // (engine/transport/sdk-facade.js `hostHash`). The SDK's own digest is plain JavaScript, and its two digests of every workspace baseline

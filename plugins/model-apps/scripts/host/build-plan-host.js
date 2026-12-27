@@ -16,7 +16,7 @@
 // ready while the session is open, so a call after the run ended is refused rather than sent on a closed session. The lease's create
 // port refuses: a plan creates nothing. Nothing is asked of the environment, the Azure CLI or the disk until the first read.
 
-const { evidencedEngineHttp, processSocket, LOCAL_MAX_BYTES } = require('./node-transport.js');
+const { evidencedEngineHttp, processSocket, LOCAL_MAX_BYTES, planBuildOver } = require('./node-transport.js');
 const { takeSocket } = require('./injected-socket.js');
 const { SOCKET_READING } = require('./node-command-run.js');
 const { createNodeClock } = require('./node/clock.js');
@@ -39,78 +39,13 @@ const { usesCommandStates } = require('./command-state-contract.js');
 // no root - are the engine's (engine/build/plan-host-rules.js); this file keeps the socket, the clock, the token read and the SDKs.
 const { PLAN_READ_ONLY, makeError, UNSIGNED, admitPlanSend, SETTLED_OK, outcomeAsItIs, REFUSING_CREATES } = require('../../engine/build/plan-host-rules.js');
 
-/**
- * One plan or preview's construction.
- * @param {{ env: string, spec: object, workspaceDir: string, throttle: object, previewPush: boolean, authoringLanguageCode?: number,
- *   seal: Function, run: Function, getToken?: Function }} input `seal` and `run`: the invocation's engine entry pair (engine/build/entry-pair.js);
- *   `getToken(origin, { fresh })`: the dispatcher's per-operation token source (engine-node-host.js), in place of the process memo
- */
-async function makePlanBuild(input) {
-  const { env, spec, workspaceDir, throttle, previewPush, authoringLanguageCode, seal, run, getToken } = input;
-  const { agents, lookup, cancel } = takeSocket(processSocket());
-  const target = auth.dataverseOrigin(String(env));
-  if (!target) {
-    throw new Error(`Invalid Dataverse org URL "${env}": expected the environment's https:// origin only (e.g. https://contoso.crm.dynamics.com).`);
-  }
-  const clock = createNodeClock();
-  const { port } = evidencedEngineHttp(env, UNSIGNED, { agents, ...(lookup ? { lookup } : {}), clock });
-  const transport = createRunTransport({
-    http: port,
-    clock,
-    entropy: createNodeEntropy(),
-    url: createNodeUrl(),
-    cancel: cancel || createNodeCancel().signal,
-    dataverseOrigin: (text) => auth.dataverseOrigin(text),
-    target,
-    makeError,
-    deadlineMs: UNREACHABLE_DEADLINE_MS,
-    maxResponseBytes: LOCAL_MAX_BYTES,
-    reading: SOCKET_READING,
-    tokenFailure: (origin) => auth.tokenFailureKind(origin),
-    throttle,
-    // The standalone command signs with the process memo, one command one account. A batch hands each operation its own tokens
-    // (`getToken`), because the memo is keyed by resource alone: a sign-in change between two plans would not reach the second.
-    getToken: typeof getToken === 'function' ? (origin, options) => getToken(origin, options) : (origin, options) => auth.getAuthToken(origin, options),
-  });
-  // A clean-up step of the session that failed (a cancel listener that threw) is told on stderr; stdout carries the JSON result.
-  const session = transport.openSession({ admitSend: admitPlanSend, report: (e) => process.stderr.write(`\u26a0 ${e.step} failed: ${e.because}\n`) });
-  const client = session.client;
-  let open = true;
-  const close = () => { if (!open) return; open = false; session.close(); };
-  let bases;
-  try {
-    bases = await makeBuildBases({ env, spec, workspaceDir, authoringLanguageCode, persistent: false }, client);
-  } catch (err) {
-    close();
-    throw err;
-  }
-  let folderNote = null;
-  try {
-    // The preview did not open the app folder's workspace, so it cannot be refused by it - but an --apply would be, and the operator is
-    // better told now. The probe reads the folder read-only and answers null on any failure.
-    folderNote = await probeWorkspaceBindingNote(makerPorts.sdk, makerPorts.workspaceStorage(workspaceDir), { env, workspaceDir, httpClient: client });
-  } catch (err) {
-    bases.release();
-    close();
-    throw err;
-  }
-  const { sdk, provisionSdk } = bases;
-  const sealed = seal(Object.freeze({}), {
-    state: () => (open ? 'ready' : 'ended'), sdk, provisionSdk, creates: REFUSING_CREATES, bound: Object.freeze({}),
-  });
-  const cleanup = () => {
-    try { bases.release(); } finally { close(); }
-  };
-  const previewHttpClient = previewPush ? readOnlyHttpClient(client).client : undefined;
-  const commandStateClient = usesCommandStates(spec) ? client : undefined;
-  const made = Object.freeze({ sdk, provisionSdk, cleanup, folderNote, previewHttpClient, commandStateClient });
-  return Object.freeze({
-    route: 'plan', folderNote, previewHttpClient, connections: undefined, publicationBarrier: undefined, made,
-    runBuild: (s, o) => run(s, withoutRootOwned(o), sealed),
-    latchBindingGroups: () => {}, settle: async () => SETTLED_OK, settleOuter: outcomeAsItIs,
-  });
-}
-
+// The host's one body (host/node-transport.js planBuildOver), over this module's own bindings.
+const makePlanBuild = planBuildOver({
+  takeSocket, processSocket, auth, evidencedEngineHttp, createNodeClock, createNodeEntropy, createNodeUrl, createNodeCancel, UNREACHABLE_DEADLINE_MS,
+  LOCAL_MAX_BYTES, SOCKET_READING, createRunTransport, makeBuildBases, probeWorkspaceBindingNote, makerPorts, readOnlyHttpClient, usesCommandStates,
+  withoutRootOwned, report: (e) => process.stderr.write(`\u26a0 ${e.step} failed: ${e.because}\n`),
+  rules: { makeError, UNSIGNED, admitPlanSend, SETTLED_OK, outcomeAsItIs, REFUSING_CREATES },
+});
 const planBuildHost = Object.freeze({ make: makePlanBuild });
 
 module.exports = { planBuildHost, PLAN_READ_ONLY };
