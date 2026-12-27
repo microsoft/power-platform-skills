@@ -523,9 +523,9 @@ async function classifyFormIds(client, ids, { savedLayer = false } = {}) {
   const unique = [...new Set(ids.map((id) => requireGuid(id, 'form component objectid')))];
   const rows = [];
   for (let start = 0; start < unique.length; start += 50) {
-    rows.push(...await collectionRows(client,
-      `/systemforms${savedLayer ? '/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()' : ''}?$select=formid,name,type,objecttypecode&$filter=${unique.slice(start, start + 50).map((id) => `formid eq ${id}`).join(' or ')}`,
-      'classifying app form components'));
+    const filter = unique.slice(start, start + 50).map((id) => `formid eq ${id}`).join(' or ');
+    if (savedLayer) rows.push(...await collectionRows(client, `/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,type,objecttypecode&$filter=${filter}`, 'classifying app form components'));
+    else rows.push(...await collectionRows(client, `/systemforms?$select=formid,name,type,objecttypecode&$filter=${filter}`, 'classifying app form components'));
   }
   const classified = rows.filter((row) => row && typeof row.type === 'number' && typeof row.formid === 'string'
     && (row.type !== 2 || (typeof row.objecttypecode === 'string' && row.objecttypecode !== '')));
