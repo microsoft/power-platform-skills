@@ -378,6 +378,27 @@ test('a declared view whose copy holds an unsent edit is refused and kept; with 
   assert.deepEqual(again.writes, []);
 });
 
+test('a declared view edit the SDK does not save says nothing was sent only when that is known: a push answered as not saved does not say, a validation error thrown before a request does', async () => {
+  const env = newOrg();
+  const first = await build(env, makeSpec({ views: [declaredView({ columns: ['contoso_name'] })] }), { phases: ['views'] });
+  assert.equal(first.err, undefined, first.err && first.err.message);
+  const invalid = Object.assign(new Error('the view is not valid'), { code: 'VALIDATION_ERROR', issues: [{ rule: 'view-column-unresolved' }] });
+  for (const [pushArtifact, said, rules] of [
+    [async (type, id) => ({ type, id, saved: false }), 'the SDK did not save the view edit (whether a request was sent is not known)', []],
+    [async () => { throw invalid; }, 'the SDK refused the view edit before anything was sent', ['view-column-unresolved']],
+  ]) {
+    const { sdk } = await resetSdk(env, false);
+    standIn(sdk, { pushArtifact });
+    // The first refusal's edit can be left in the local copy: the overwrite approval plans the second over the server's.
+    const adopt = new Set(['view:contoso_item/Declared Items']);
+    const r = await build(env, makeSpec({ views: [declaredView()] }), { phases: ['views'], authorizedAdoption: adopt, authorizedOverwrite: adopt, sdk });
+    assert.equal(r.err && r.err.code, 'view-rejected', r.err && r.err.message);
+    assert.ok(r.err.message.includes(`view-rejected \u2014 ${said}`), r.err.message);
+    assert.deepEqual(r.err.findings.map((x) => [x.code, x.message, x.rules]), [['view-rejected', said, rules]]);
+    assert.deepEqual(r.writes, []);
+  }
+});
+
 test('a maker\'s local edit the spec does not declare is never discarded: an unchanged declared rebuild refuses, and only the approval replaces it', async () => {
   const env = newOrg();
   const spec = makeSpec({ views: [declaredView({ columns: ['contoso_name'] })] });
