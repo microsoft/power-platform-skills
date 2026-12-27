@@ -19,7 +19,7 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 - Internal: the SDK build no longer has a `--v2` switch.
 - Data fixes reclaim dead local runs' locks and record each batch, so interrupted fixes resume without reapplying.
 - **Unconfirmed app components,** after a check and, when possible, one repair, stop the build before the app goes live or later settings and permissions change. Earlier changes may remain: keep the workspace, resolve the problem and rerun the full build.
-- Retrying an interrupted page upload with `--add-to-sitemap` no longer creates a duplicate.
+- Retrying an interrupted unnamed app creation or placed page upload avoids duplicates; an uncertain role or navigation-setting change stops that creation unpublished.
 ## [2.30.0]
 
 - **Custom page telemetry on by default:** `/genpage` adds Application Insights only when you ask to measure something; `GENPAGE_ENABLE_CUSTOM_TELEMETRY=0` turns it off. Plugin usage telemetry is unchanged.

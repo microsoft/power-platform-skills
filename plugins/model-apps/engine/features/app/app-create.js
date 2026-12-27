@@ -354,4 +354,4 @@ function appCreateRun(ports) {
   return Object.freeze({ create });
 }
 
-module.exports = { Refusal, failure, inputRefusal, uniqueNameOf, appCreateRun };
+module.exports = { Refusal, failure, inputRefusal, uniqueNameOf, appDefinition, appCreateRun };
