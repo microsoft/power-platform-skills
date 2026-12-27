@@ -408,14 +408,14 @@ function setupPublishAndApp(run) {
     // The publish of an app: it ships the forms the app holds, whoever last saved them. It adds none.
     async publish(appId) {
       await publishTablesBeforeApp(appId);
-      return provision.publishArtifact('app', appId);
+      return tablePublication.app(`app ${(spec.app && spec.app.name) || appId}`, (tap) => provision.publishArtifact('app', appId, undefined, tap));
     },
     // The publish of the app that makes the table components pinned after its create live.
     async publishPinned(appId) {
       // A raw PublishXml skips the SDK's exact-membership guard: refused for an app that holds an exact obligation.
       appPublication.assertRawPublishAllowed(appId);
       await publishTablesBeforeApp(appId);
-      return publishAppComponents(requestClientOf(provision), appId);
+      return tablePublication.raw([`app ${(spec.app && spec.app.name) || appId}`], () => publishAppComponents(requestClientOf(provision), appId));
     },
     // The page backend's placement of default views: it reads the app, and pushes and publishes it by itself only when it finds a view to pin, so it is handed the request to await
     // right before its first write, and a placement that finds nothing to pin sends nothing and asks for nothing. It pushes the app as the server holds it, not the spec's navigation,
@@ -429,6 +429,7 @@ function setupPublishAndApp(run) {
     // answer itself, so it is not reported a second time. An app without one is published by the backend exactly as before.
     async placeViews(genpage, appId, options) {
       const guarded = appPublication.holdsExact(appId);
+      const stopOf = (published) => (published && published.cause && published.cause.stopsServiceWrites === true ? published.cause : null);
       const report = async (published) => {
         if (published && !guarded) await appPublication.noteAppPublication(appId, { answer: { publish: { kind: published.kind, error: published.cause } } });
       };
@@ -441,9 +442,12 @@ function setupPublishAndApp(run) {
         });
       } catch (error) {
         await report(error && error.appPublish);
-        throw error;
+        throw stopOf(error && error.appPublish) || error;
       }
       await report(placed && placed.appPublish);
+      // The backend answers a publish that threw as a failed one; one the build stopped on (handed back through publishApp) stops it here.
+      const stop = stopOf(placed && placed.appPublish);
+      if (stop) throw stop;
       return placed;
     },
   };

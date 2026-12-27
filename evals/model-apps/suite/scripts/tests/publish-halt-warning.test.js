@@ -141,10 +141,13 @@ test('when settling the publish a halted build owes fails, the warning names eve
 
   s.fake.failWritesWhen(PUBLISH_XML_DOWN);
   const warnings = [];
+  const mark = s.fake.requests.length;
   await settleOwedPublishes(sdk, halted.owedPublishes, (w) => warnings.push(w), { tables: TABLES });
   s.fake.failWritesWhen(null);
-  const failed = warnings.filter((w) => /FAILED/.test(w));
-  assert.ok(failed.length >= 1 && failed.every((w) => /^the build stopped before its publish phase; publish /.test(w)), 'the lines about the publishes are what they were');
+  assert.strictEqual(s.fake.requests.slice(mark).filter((e) => e.method === 'POST' && e.path === '/PublishXml').length, 1, 'one envelope, and no publish of a table on its own after it');
+  // A PublishXml answered 500 was sent and may still take effect: each is named as owed, and none is sent again on its own.
+  const failed = warnings.filter((w) => /^the build stopped before its publish phase; publish /.test(w));
+  assert.ok(failed.length >= 1 && failed.every((w) => /was sent and PublishXml answered HTTP 500, Dataverse error 0x80040e14, so it may still take effect; it was not sent again/.test(w)), 'the lines about the publishes say each was sent once and is owed');
   assert.ok(failed.every((w) => !/By Area/.test(w)), 'they name only what was deferred');
   const saved = warnings.find((w) => /saved but not published on the spec's tables/.test(w));
   assert.ok(saved, warnings.join('\n'));

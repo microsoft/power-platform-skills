@@ -231,6 +231,8 @@ function createAppPublication({ appWrite, client, scopes = {} } = {}) {
             const { noted } = await attemptApp(entry.id);
             if (!noted.accepted) code = noted.code;
           } catch (error) {
+            // A publish the build sent and could not account for stops the build (build/writer/publication.js owedPublishHalt): it is not a failure to report and go on from.
+            if (error && error.stopsServiceWrites === true) throw error;
             code = (error && error.code) || 'APP_PUBLISH_FAILED';
           }
           if (!code) { out.published.push(entry.id); continue; }
@@ -246,6 +248,7 @@ function createAppPublication({ appWrite, client, scopes = {} } = {}) {
         try {
           failed = scopeFailure(await scope.publish({ kind: entry.kind, id: entry.id, artifact: entry.artifact, reasons }));
         } catch (error) {
+          if (error && error.stopsServiceWrites === true) throw error;
           failed = { code: (error && error.code) || 'PUBLISH_FAILED' };
         }
         entry.deferred = false;

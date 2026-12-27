@@ -88,6 +88,9 @@ const POLICY = {
   'app-copy-unpushed-edits': { kinds: ['never'] },
   'sitemap-removal-unapproved': { kinds: ['never'] },
   'reconciled-publish-failed': { kinds: ['by-failure'] },
+  // A governed publish that was sent and left open by its answer (engine/build/writer/publication.js owedPublishHalt): it may still take effect, so it is
+  // never sent again - by a later attempt, a cleanup or a run of the phases - and the maker checks it once the cause is cleared.
+  'publish-owed': { kinds: ['never'], via: 'publish-once-build.test.js' },
   'publication-withheld': { kinds: ['never'], via: 'publication-barrier-real-bundle.test.js' },
   'bpf-unique-name-conflict': { kinds: ['never'] },
   'pages-sitemap-read-failed': { kinds: ['by-failure'], via: 'sdk-build.test.js' },
