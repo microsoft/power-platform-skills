@@ -76,6 +76,7 @@ const WHY = Object.freeze({
   'helpers/publish-once-env.js': 'the publish-once build environment (helpers/publish-once-env.js, over the lifecycle harness); it builds and never tears down',
   'helpers/cli-sdk-host-probe.js': 'the command line\'s SDK-connection probe (helpers/cli-sdk-host-probe.js): a download over the lifecycle harness and a teardown plan, in a process of its own',
   'helpers/publish-refresh-runs.js': 'the refused-refresh publish runs (helpers/publish-refresh-runs.js, over the publish-once build environment): a build, an app create and a teardown\'s reset publish',
+  'helpers/publish-fault-world.js': 'the builds with one answer spoiled (helpers/publish-fault-world.js, over the lifecycle harness\'s spec and organisation); it builds and never tears down',
 });
 const IMPORTED = {
   'helpers/lifecycle-harness.js': [
@@ -86,7 +87,7 @@ const IMPORTED = {
     'download-prior-spec.test.js', 'download-retry-parity.test.js', 'download-schema-options-real-bundle.test.js',
     'download-sign-in.test.js', 'fake-lifecycle-org-contract.test.js', 'feature-verify.test.js',
     'fresh-table-read-lag-real-bundle.test.js', 'genpage-app-edit-real-bundle.test.js', 'helpers/app-read-replay.js',
-    'helpers/cli-sdk-host-probe.js', 'helpers/download-oracle.js', 'helpers/publish-once-env.js', 'helpers/publish-refresh-runs.js', 'helpers/read-closure-driver.js', 'helpers/replay-lifecycle.js',
+    'helpers/cli-sdk-host-probe.js', 'helpers/download-oracle.js', 'helpers/publish-fault-world.js', 'helpers/publish-once-env.js', 'helpers/publish-refresh-runs.js', 'helpers/read-closure-driver.js', 'helpers/replay-lifecycle.js',
     'helpers/teardown-plan-oracle.js', 'helpers/workspace-upgrade.js', 'lifecycle-trail-golden-real-bundle.test.js',
     'lock-refused-page-publish-real-bundle.test.js', 'metadata-create-settlement.test.js', 'push-preview.test.js', 'role-grant-approval.test.js',
     'role-grant-approval-keyed.test.js', 'role-grant-boundary.test.js', 'role-grant-lost-create.test.js', 'sample-insert-once-real-bundle.test.js', 'sample-row-keys.test.js', 'sdk-options-real-bundle.test.js',
@@ -94,6 +95,7 @@ const IMPORTED = {
     'teardown-managed-debt.test.js', 'transport-entry-socket.test.js', 'verify-theme-root.test.js', 'verify-theme-spec.test.js', 'view-key-refusal.test.js',
     'workspace-upgrade-format.test.js', 'workspace-upgrade-real-bundle.test.js',
   ],
+  'helpers/publish-fault-world.js': ['app-pin-damaged-answer-real-bundle.test.js', 'publish-completeness-real-bundle.test.js'],
   'helpers/app-read-replay.js': [
     'app-read-business-rules.test.js', 'app-read-cancel.test.js', 'app-read-chain-settlement.test.js',
     'app-read-fault-commit.test.js', 'app-read-fault-sink.test.js', 'app-read-first-fault.test.js',

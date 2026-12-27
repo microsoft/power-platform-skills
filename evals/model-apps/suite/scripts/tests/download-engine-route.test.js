@@ -337,7 +337,8 @@ test('a staging folder that cannot be removed: the older read\'s lines, the warn
   // The newer SDK's fetch of a dashboard reads its id alone first (`systemforms(<id>)?$select=formid`), so the missing dashboard's 404
   // is that read's, where the older read's recorded the saved layer's read after it: the same warnings, quoting the request that failed.
   const savedLayerRead = (id) => `systemforms(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid%2Cname%2Cdescription%2Cformxml%2Ctype%2Cobjecttypecode%2Cistabletenabled%2Ciscustomizable%2Ccomponentstate%2Cversionnumber: systemforms With Id = ${id} Does Not Exist`;
-  const idRead = (id) => `systemforms(${id})?$select=formid: systemform With Id = ${id} Does Not Exist`;
+  // The address is quoted without the read's query, as the SDK names it.
+  const idRead = (id) => `systemforms(${id}): systemform With Id = ${id} Does Not Exist`;
   const gone = '00000000-0000-4000-8000-0000000000aa';
   lines.older = older('a staging folder that cannot be removed').lines.map((l) => l.replace('<out>/.download-pages', `<out>${path.sep}.download-pages`).replace(savedLayerRead(gone), idRead(gone)));
   assert.equal(older('a staging folder that cannot be removed').lines.filter((l) => l.includes(savedLayerRead(gone))).length, 2, 'the recorded warnings quote the saved layer\'s read');

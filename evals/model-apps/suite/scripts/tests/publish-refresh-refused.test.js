@@ -47,7 +47,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require(`${PLUGIN}/script
 const { requestClientOf } = require(`${PRODUCT}/transport/dataverse-requests.js`);
 // Taken when a case reads a disposition, so the cases that compare whole runs also load on the build before the change.
 const answers = () => require(`${PRODUCT}/transport/governed-answer.js`);
-const PARENT = require('./fixtures/publish-refresh-refused/parent.json');
+const PARENT = require('./helpers/lead-query.js').withoutLeadQuery(require('./fixtures/publish-refresh-refused/parent.json'));
 
 const GP = Symbol.for('power-platform-skills.model-apps.governed-publish');
 const ORG = 'https://contoso.crm.dynamics.com';

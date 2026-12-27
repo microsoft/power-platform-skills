@@ -332,7 +332,7 @@ const REFRESH_ROWS = [
   ['plain table \u2014 lapsed: DWT, exit 1, five credentials, its later read fails', AT.tables, [], 'lapsed', 'D W T', 1, 5, [
     PLAIN_NOT_PUBLISHED,
     `  [11/13] \u2717 app "Oracle Build" \u2014 ${APP_PUSH_LOST}`,
-    `\u26a0 the build stopped before its publish phase; publish default views of contoso_project FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(f0e00000-0000-4000-8000-0000000008c6)?$select=savedqueryid: ${NO_TOKEN} \u2014 ${SAVED_NOT_LIVE}`,
+    `\u26a0 the build stopped before its publish phase; publish default views of contoso_project FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(f0e00000-0000-4000-8000-0000000008c6): ${NO_TOKEN} \u2014 ${SAVED_NOT_LIVE}`,
     `\u26a0 the build stopped before its publish phase; which forms, views and charts on the spec's tables are saved but not published could not be read (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): ${NO_TOKEN}). Run the build again with --publish, or publish these tables in Power Apps: contoso_project.`,
     `app-shell failed: ${APP_PUSH_LOST}`,
   ]],
