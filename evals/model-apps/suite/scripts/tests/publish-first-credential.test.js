@@ -225,6 +225,10 @@ const EDITED = 'view {view contoso_project:Open Projects}';
 const PLAIN_TABLES = '<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>';
 const TABLES_BEFORE_APP = /^wire POST \/PublishXml <entities>(?:<entity>contoso_project<\/entity><entity>contoso_task<\/entity>|<entity>contoso_task<\/entity><entity>contoso_project<\/entity>)<\/entities>$/;
 
+// The two edited views are read at the same time, and the app's line names the one whose credential was refused first: either one.
+const FIRST_VIEW = /(^log .* app "Kitchen Sink" — Transport failure reaching \S+\/savedqueries\(\{view )contoso_(?:project|task)(\}\): Failed to get Azure CLI token )/;
+const eitherView = (view) => ({ ...view, afterRefusal: view.afterRefusal.map((line) => line.replace(FIRST_VIEW, '$1<either>$2')) });
+
 test('a refused refresh preserves the nonempty reconciled-table fallback before the app', async (t) => {
   for (const mode of [LAPSED, RESUMED]) {
     for (const body of BODY_NAMES) {
@@ -261,8 +265,8 @@ test('a refused refresh preserves the nonempty reconciled-table fallback before 
         assert.deepEqual(run.ended, { ok: true, code: null }, label);
       }
       // 5. As the build before the change: its halt, retry, warnings, credential requests, sends, waits and what followed the refusal.
-      const actual = runs.reconciledView(run);
-      const expected = withRecheck(RECONCILED[mode], actual, mode === LAPSED ? VIEW_RECHECK : null);
+      const actual = eitherView(runs.reconciledView(run));
+      const expected = withRecheck(eitherView(RECONCILED[mode]), actual, mode === LAPSED ? VIEW_RECHECK : null);
       assert.deepEqual(actual, expected, `${label}: as the build before the change`);
       if (mode === LAPSED && body === BODY_NAMES[0]) assertRecheckControl(run.requests, RECONCILED[mode].requests, VIEW_RECHECK, [VIEW_LOOKUP, VIEW_SAVED]);
       if (mode === RESUMED && body === BODY_NAMES[0]) {
@@ -272,7 +276,7 @@ test('a refused refresh preserves the nonempty reconciled-table fallback before 
           [...published.slice(0, index), published[index], ...published.slice(index)],
           [...published.slice(0, index), published[index].replace(/<entity>contoso_task<\/entity>/, ''), ...published.slice(index + 1)],
           [...published.slice(0, index - 1), published[index], published[index - 1], ...published.slice(index + 1)],
-        ]) assert.notDeepEqual(runs.reconciledView({ ...run, published: wrong }), expected, 'duplicate, missing table, or early publish still differs');
+        ]) assert.notDeepEqual(eitherView(runs.reconciledView({ ...run, published: wrong })), expected, 'duplicate, missing table, or early publish still differs');
       }
       if (body === BODY_NAMES[0]) t.diagnostic(`${mode}: refused at ${refused}, SDK handed ${trace[fallback]}; ended ${JSON.stringify(run.ended)}`);
     }

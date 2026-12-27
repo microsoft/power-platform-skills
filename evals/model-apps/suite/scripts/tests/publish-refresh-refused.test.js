@@ -56,11 +56,23 @@ const BODY_NAMES = Object.keys(runs.BODIES);
 // The fixture keeps the requests as their count and digest; the rest whole.
 const requestDigest = (requests) => ({ count: requests.length, sha256: crypto.createHash('sha256').update(JSON.stringify(requests)).digest('hex') });
 const summed = (run) => ({ ...run, requests: requestDigest(run.requests) });
-// A sibling's write can invalidate a form's saved-copy cache. This alternative is the full
-// baseline plus exactly the extra existence and saved-layer reads, not a different publish.
-const PIN_FORM_RECHECK = { count: 219, sha256: 'd3f4c24ea3be1a30aad2a51c0b97630363294b988fbbeadc768fa174589d4f06' };
+// A sibling's write that ends first invalidates a form's saved-copy cache, so any route may hold these three reads once more. The
+// alternative is the full baseline plus exactly them: every other read count and every write still contributes to the digest.
 const FORM_LOOKUP = 'GET /systemforms(G)?$select=formid';
 const FORM_SAVED = 'GET /systemforms(G)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber';
+function withoutFormRecheck(requests) {
+  const left = [...requests];
+  for (const read of [FORM_LOOKUP, FORM_LOOKUP, FORM_SAVED]) {
+    const at = left.indexOf(read);
+    if (at < 0) return null;
+    left.splice(at, 1);
+  }
+  return left;
+}
+const isRecheckOf = (requests, baseline) => {
+  const left = withoutFormRecheck(requests);
+  return left !== null && util.isDeepStrictEqual(requestDigest(left), baseline);
+};
 const brief = (run) => JSON.stringify({ published: run.published, credential: run.credential, ended: run.ended }).slice(0, 600);
 async function sameAsBefore(route, run) {
   for (const mode of MODES) {
@@ -68,12 +80,12 @@ async function sameAsBefore(route, run) {
       const actual = await run(body, mode);
       const got = summed(actual);
       const baseline = PARENT[route][mode];
-      const recheck = route === 'pinnedApp' && mode === 'its second refresh unavailable';
-      const want = recheck && util.isDeepStrictEqual(got.requests, PIN_FORM_RECHECK)
-        ? { ...baseline, requests: PIN_FORM_RECHECK } : baseline;
-      if (recheck && body === BODY_NAMES[0] && util.isDeepStrictEqual(got.requests, baseline.requests)) {
-        assert.deepEqual(requestDigest([...actual.requests, FORM_LOOKUP, FORM_LOOKUP, FORM_SAVED].sort()), PIN_FORM_RECHECK);
-        assert.notDeepEqual(requestDigest([...actual.requests, FORM_LOOKUP, FORM_SAVED, 'POST /PublishXml'].sort()), PIN_FORM_RECHECK);
+      const want = isRecheckOf(actual.requests, baseline.requests) ? { ...baseline, requests: got.requests } : baseline;
+      if (body === BODY_NAMES[0] && util.isDeepStrictEqual(got.requests, baseline.requests)) {
+        assert.ok(isRecheckOf([...actual.requests, FORM_LOOKUP, FORM_LOOKUP, FORM_SAVED].sort(), baseline.requests));
+        for (const other of [[FORM_LOOKUP, FORM_SAVED], [FORM_LOOKUP, FORM_SAVED, 'POST /PublishXml'], [FORM_LOOKUP, FORM_LOOKUP, FORM_SAVED, 'POST /PublishXml']]) {
+          assert.ok(!isRecheckOf([...actual.requests, ...other].sort(), baseline.requests), 'a missing read or an extra publish is not a recheck');
+        }
       }
       // A thrown envelope uses the parallel fallback; the SDK's resolved refusals retry in sequence.
       const lastRefusal = want.published.findLastIndex((scope) => scope.startsWith('!'));
