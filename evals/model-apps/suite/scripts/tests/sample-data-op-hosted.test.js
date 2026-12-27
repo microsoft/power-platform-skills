@@ -37,7 +37,9 @@ test('sample data through the engine: the phase\'s own steps, lines, inserts and
   const keyless = s['a keyless group into an empty table'].viaOp;
   assert.deepEqual(keyless.answer, { tables: [{ table: 'contoso_customer', rows: 2 }, { table: 'contoso_ticket', rows: 2 }] });
   assert.match(keyless.lines.join(''), /^WARNING: the 2 sample row\(s\) for contoso_ticket have no key, so a later build cannot match them\. /);
-  assert.ok(keyless.log.findIndex((l) => l.includes('$count=true')) < keyless.log.findIndex((l) => l.startsWith('seed ')), 'the table is asked before any group is sent');
+  // Counted right before its own rows, after the rows of the table before it: what another run added meanwhile is seen.
+  const at = (what) => { const i = keyless.log.findIndex((l) => l.includes(what)); assert.notEqual(i, -1, what); return i; };
+  assert.ok(at('seed contoso_customer') < at('$count=true') && at('$count=true') < at('seed contoso_ticket'), 'the table is asked right before its own rows');
   const later = s['a keyless group whose table has rows'];
   assert.deepEqual(later.viaOp.answer, { tables: [{ table: 'contoso_customer', rows: 2 }] });
   assert.match(later.viaOp.lines.join(''), /^WARNING: the 2 sample row\(s\) for contoso_ticket were not added: the table already has 2 rows, /);
