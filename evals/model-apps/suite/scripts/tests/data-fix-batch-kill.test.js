@@ -11,7 +11,7 @@ const { describe } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { ORIGIN, SENTINEL, createDataFixOrg } = require('./helpers/data-fix-org.js');
@@ -28,7 +28,7 @@ function dataFixCli(rows) {
   const temp = makeTempDir('data-fix-kill-temp-');
   fs.writeFileSync(stateFile, JSON.stringify(org.snapshot()));
   let runs = 0;
-  // `probeLock`: a lock whose holder is dead; what the liveness probe answered as the run judged it is its `leaseProbes` (helpers/lease-probe-preload.js).
+  // `probeLock`: a lock whose holder is dead; how the run judged that holder, and the probe it made of it, is its `leaseProbes` (helpers/lease-probe-preload.js).
   const run = (verb, args, { stopAt, stopBatch, probeLock } = {}) => new Promise((resolve) => {
     runs += 1;
     const sentFile = path.join(scratch, `sent-${runs}.txt`);
@@ -72,7 +72,7 @@ function readSoleLease(appDir) {
 // answer - except where the system, not the product, caused it: on Windows and macOS process-owner.js cannot tell a pid that was given out again from
 // the process that had it. That is allowed for once, and only when all of it is proved:
 //   - the holder had exited before the run started (`killed`: its own exit was seen, so a process with its pid now is another one);
-//   - at the run's own lease decision the pid was in use, by the probe the product made then (leaseProbes) on that very lock;
+//   - at the run's own lease decision (leaseProbes), on that very lock, the probe the product made found the pid in use, and it judged the holder alive;
 //   - the refusal names that pid, nothing was sent, and the lock is byte for byte the one the kill left.
 // Then the lock is removed and the run made once more. Any other refusal is returned as it is, and fails the test.
 async function runAfterKill(cli, killed, verb, args, { platform = process.platform } = {}) {
@@ -83,7 +83,7 @@ async function runAfterKill(cli, killed, verb, args, { platform = process.platfo
   // "Another data fix of contoso_ticket in this environment is running (lease held by pid 1234 (age 17ms))."
   if (/\(lease held by pid (\d+) \(age -?\d+(?:\.\d+)?ms\)/.exec(first.out.error)?.[1] !== String(pid)) return first;
   const decision = first.leaseProbes.at(-1);
-  if (!left || decision?.pid !== pid || decision.raw !== left.token.toString('utf8') || !['IN_USE', 'EPERM'].includes(decision.code)) return first;
+  if (!left || decision?.pid !== pid || decision.raw !== left.token.toString('utf8') || decision.state !== 'alive' || !['IN_USE', 'EPERM'].includes(decision.code)) return first;
   const now = readSoleLease(cli.appDir);
   if (!now || now.file !== left.file || !now.token.equals(left.token)) return first;
   fs.unlinkSync(now.file);
@@ -96,13 +96,14 @@ test('a lease refusal after a kill is replayed once, and only when the killed ho
   const busy = (named) => refusal(`Another data fix of contoso_ticket in this environment is running (lease held by pid ${named} (age 17ms)).`);
   const success = { status: 0, out: { ok: true }, sent: ['row'], leaseProbes: [] };
   const token = JSON.stringify({ pid });
-  const inUse = { raw: token, pid, code: 'IN_USE' };
+  const inUse = { raw: token, pid, code: 'IN_USE', state: 'alive' };
   // [what, the options]; `replayed` cases answer the second run, every other one the first refusal.
   const cases = [
     ['the pid in use at the decision', { replayed: true }],
     ['the pid another user\'s at the decision', { probes: [{ ...inUse, code: 'EPERM' }], replayed: true }],
     ['refused again: once is all', { second: { ...busy(pid), leaseProbes: [inUse] }, replayed: true }],
     ['the pid free at the decision: the product\'s fault', { probes: [{ ...inUse, code: 'ESRCH' }] }],
+    ['the holder judged gone, and the run refused all the same: the product\'s fault', { probes: [{ ...inUse, state: 'gone' }] }],
     ['the pid in use at an earlier decision and free at the last', { probes: [inUse, { ...inUse, code: 'ESRCH' }] }],
     ['a probe that says nothing', { probes: [{ ...inUse, code: 'EINVAL' }] }],
     ['no probe seen', { probes: [] }],
@@ -141,7 +142,7 @@ test('a lease refusal after a kill is replayed once, and only when the killed ho
   }
 });
 
-test('the probe seen is the one the real command makes as it judges the lock: free for a killed holder, in use for one that runs', async () => {
+test('the decision seen is the one the real command makes of the lock: it refuses a holder judged alive and takes over from one judged gone', async () => {
   const cli = dataFixCli(1);
   const plan = await planned(cli);
   const stopped = await cli.run('apply', plan.approve, { stopAt: 'intent-before', stopBatch: 0 });
@@ -150,13 +151,48 @@ test('the probe seen is the one the real command makes as it judges the lock: fr
   fs.writeFileSync(stopped.lease.file, held);
   const refused = await cli.run('resume', plan.approve, { probeLock: stopped.lease.file });
   assert.equal(refused.out.code, 'DATA_FIX_BUSY', refused.text);
-  assert.deepEqual(refused.leaseProbes.map(({ raw, pid, code }) => [raw === held, pid, code]), [[true, process.pid, 'IN_USE']]);
+  assert.deepEqual(refused.leaseProbes, [{ raw: held, pid: process.pid, code: 'IN_USE', state: 'alive' }]);
   fs.writeFileSync(stopped.lease.file, stopped.lease.token);
-  const taken = await cli.run('resume', plan.approve, { probeLock: stopped.lease.file });
-  const [seen] = taken.leaseProbes;
+  const run = await cli.run('resume', plan.approve, { probeLock: stopped.lease.file });
+  const [seen] = run.leaseProbes;
   assert.deepEqual([seen.raw, seen.pid], [stopped.lease.token.toString('utf8'), stopped.pid]);
-  // Free, unless the pid was given out again just then: either way the answer follows from what the probe said.
-  assert.equal(taken.out.code === 'DATA_FIX_BUSY', seen.code !== 'ESRCH', taken.text);
+  // The pid can be given out again just then, so what is held to is the decision, not the probe: only a holder judged gone is taken over from.
+  assert.equal(run.out.code !== 'DATA_FIX_BUSY', seen.state === 'gone', `${JSON.stringify(seen)} ${run.text}`);
+  if (process.platform === 'linux') assert.equal(seen.state, 'gone', 'a start time tells the killed holder from whoever has its pid now');
+});
+
+// Linux on any host: this process says it is Linux, and /proc answers for it - the pid in the lock runs, and started at another time than the holder.
+//   /proc/<pid>/stat: `4242 (node) S 1 ...`, its 22nd field the start time; the boot id and the pid namespace are the holder's.
+const REUSED_ON_LINUX = `
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const BOOT = '11111111-2222-3333-4444-555555555555';
+Object.defineProperty(process, 'platform', { value: 'linux' });
+const { readFileSync, readlinkSync } = fs;
+const stat = (pid) => pid + ' (node) S ' + Array(18).fill(1).join(' ') + ' 2000 1';
+fs.readFileSync = (file, ...rest) => {
+  const proc = /^\\/proc\\/(\\d+)\\/stat$/.exec(String(file));
+  if (proc) return stat(proc[1]);
+  return file === '/proc/sys/kernel/random/boot_id' ? BOOT : readFileSync(file, ...rest);
+};
+fs.readlinkSync = (file, ...rest) => (file === '/proc/self/ns/pid' ? 'pid:[4026531836]' : readlinkSync(file, ...rest));
+const lock = process.env.LEASE_PROBE_LOCK;
+fs.writeFileSync(lock, JSON.stringify({ v: 1, pid: process.ppid, at: Date.now(), host: os.hostname(), platform: 'linux', ns: 'pid:[4026531836]', start: BOOT + ':1000', rnd: 'r' }));
+const { operationsPort } = require(${JSON.stringify(path.join(PLUGIN_ROOT, 'scripts', 'host', 'node', 'ports', 'operations.js'))});
+const lease = operationsPort().acquireLease(path.dirname(lock), { file: path.basename(lock) });
+process.stdout.write(JSON.stringify({ ok: lease.ok, reason: lease.reason }));
+`;
+test('a pid given out again on Linux answers the probe as in use, and its lease is rightly taken over: the decision says gone', async () => {
+  const dir = makeTempDir('data-fix-reused-linux-');
+  const seen = path.join(dir, 'seen.jsonl');
+  const env = { ...process.env, LEASE_PROBE_LOCK: path.join(dir, 'data-fix.0123456789abcdef.lock'), LEASE_PROBE_OUT: seen };
+  delete env.NODE_TEST_CONTEXT;
+  const { status, stdout, stderr } = spawnSync(process.execPath, ['--require', path.join(__dirname, 'helpers', 'lease-probe-preload.js'), '-e', REUSED_ON_LINUX], { env, encoding: 'utf8', windowsHide: true });
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(JSON.parse(stdout), { ok: true });
+  const { pid, code, state } = JSON.parse(fs.readFileSync(seen, 'utf8'));
+  assert.deepEqual([pid, code, state], [process.pid, 'IN_USE', 'gone']);
 });
 // What each moment leaves for batch `k` of three (a row each): the rows the resume may send are those after `k`, and those before it
 // are applied; row `k` itself is as the moment left it.
