@@ -29,7 +29,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "publishers~412": {
   "end": {
@@ -112,7 +112,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "f4838eb38d2abb7dc61e7f69207abb795e3dcbc981570b7d9d25bbcb2eba5ebe"
+  "digest": "d268e9acddb4e9f030c0c6806664a20e0cbe4d5156394a209da8bb70ab38fc3a"
  },
  "publishers~500": {
   "end": {
@@ -195,7 +195,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "66f64c71860d73f8b75fb38aa473f3824d9fcd9c07d2445466c2d89bbd6579b6"
+  "digest": "28a8ad61f3e4780a637b1a14e5922f54397317dc0eb18e2f5bba1793194e8364"
  },
  "publishers~reset": {
   "end": {
@@ -239,7 +239,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "66f64c71860d73f8b75fb38aa473f3824d9fcd9c07d2445466c2d89bbd6579b6"
+  "digest": "28a8ad61f3e4780a637b1a14e5922f54397317dc0eb18e2f5bba1793194e8364"
  },
  "publishers~429-retry-after": {
   "end": {
@@ -307,7 +307,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "solutions~412": {
   "end": {
@@ -390,7 +390,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "f0d2946d3f564d9f98240b5e1b4f37b8363aa223fbd175c3590769e38e7edf85"
+  "digest": "9ef6512859388b542e91fc5d39e40868b6cb352c4cbfcbc3976342148d74f0cf"
  },
  "solutions~500": {
   "end": {
@@ -473,7 +473,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "e51c8328cc3368f012e4abcfa7273830f76f947c39b949d106f966e0daf69149"
+  "digest": "8409b516bc2d892f2d30cc5928c8300878872af4d4c886e8e4d59a4eaf63cf1e"
  },
  "solutions~reset": {
   "end": {
@@ -517,7 +517,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "29ee5c9c171d0e41ba93d352e8f4470ce3e2e55c054275b880b797a42566eee8"
+  "digest": "c265b6f330f39ddcd8338f16948b0e819b905b069b8200761e04af705214fef2"
  },
  "solutions~429-retry-after": {
   "end": {
@@ -586,7 +586,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "entity~412": {
   "end": {
@@ -669,7 +669,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "c561f554da4493926b7f326748de4107c037593c9f9eb843d5f3c24b5320e3f8"
+  "digest": "f37aab9df974b8885fbb5e684b7972c679a56e389b8bc93e78ceb4093d42be9d"
  },
  "entity~500": {
   "end": {
@@ -748,7 +748,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "entity~reset": {
   "end": {
@@ -857,7 +857,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "view~412": {
   "end": {
@@ -981,12 +981,26 @@
  "view~lost": {
   "end": {
    "ev": "end",
-   "status": 0
+   "status": 1
   },
   "writes": [
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/publishers",
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/solutions",
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid"
+  ],
+  "stderr": [
+   "  [3/6] ✗ view \"Open Projects\" — The create of view 'Open Projects' returned no usable answer; a read of that ID did not prove it was the view sent. It may exist at dec0de00-0000-4000-8000-000000000002; no second create was sent. Keep this ",
+   "⚠ table contoso_project was not published: view dec0de00-0000-4000-8000-000000000002 (PUSH_OUTCOME_UNKNOWN: its outcome is final, so it is not sent again; read it back and review it before this is published) ended refused or unknown after s"
+  ],
+  "digest": "2ee2114dbf31ef733e9b1396803adcb256e92aebdb647a9a77ab4bb571ddf372"
+ },
+ "view~lost~rerun": {
+  "end": {
+   "ev": "end",
+   "status": 0
+  },
+  "writes": [
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid",
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent",
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset",
@@ -1002,21 +1016,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "6e216a380d1e9fc921d15513a348716ab6d8ac8c5282b4fd0814544e0eff7d08"
- },
- "view~lost~rerun": {
-  "end": {
-   "ev": "end",
-   "status": 0
-  },
-  "writes": [
-   "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
-   "PATCH https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(5eed0000-0000-4000-8000-000000000004)?$select=sitemapid",
-   "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
-   "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
-  ],
-  "stderr": [],
-  "digest": "8e4960cd2317f14192a1fe66c8da9d0f15984b6e25df954637da34d38641454f"
+  "digest": "fdf663fe79c6a49fb9c402c44a427ae8561923336fd1769b938f04af2bd4baf2"
  },
  "view~reset": {
   "end": {
@@ -1113,7 +1113,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "component-1~412": {
   "end": {
@@ -1152,7 +1152,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "fad185626d221052db2092eb3c2d8a2c1fd3264818a50bb90384eaa2212423b5"
+  "digest": "561b0706bd64f5768e921e744a5087f6f09cd6a4878eb8c0ff7cfaa46b6c67f6"
  },
  "component-1~429": {
   "end": {
@@ -1182,7 +1182,7 @@
    "  [3/6] ✗ view \"Open Projects\" — HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent: Number of requests exceeded the limit of 6000 over time window of 300 seconds.",
    "⟳ transient error in views — retrying (attempt 1/3) after 3103ms…"
   ],
-  "digest": "ef778a23fef7d3bb8288462b718d861cba12207c41aa2a17c05c9a504d6d07fa"
+  "digest": "68fe347ceddaf218b1f15f548f19a522df56f0df3d9901347da65d497b80845d"
  },
  "component-1~429~rerun": {
   "end": {
@@ -1236,7 +1236,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "ba8c6649594e9d9b6624f88fc212b49a4e2f4f501c2a8405e0e7f088d4975d45"
+  "digest": "4a0655df48c49522fa7b8b4a26db3e34b6cf6fac85a3160c4a0b89b7b41bf8d7"
  },
  "component-1~lost": {
   "end": {
@@ -1266,7 +1266,7 @@
    "  [3/6] ✗ view \"Open Projects\" — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent: Request failed: socket hang up",
    "⟳ transient error in views — retrying (attempt 1/3) after 3103ms…"
   ],
-  "digest": "e03e04afa213567da063597119aab762734ec1601cf34ba34a9ff128d01d2edc"
+  "digest": "f9b929354702626e381b533e72afe3e468f48f0ab9741174406f346a3dd90864"
  },
  "component-1~lost~rerun": {
   "end": {
@@ -1310,7 +1310,7 @@
    "  [3/6] ✗ view \"Open Projects\" — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent: Request failed: socket hang up",
    "⟳ transient error in views — retrying (attempt 1/3) after 3103ms…"
   ],
-  "digest": "a3b786471bb9a49de3d45af7f61ced69d583f7bff05c6b3c2cabb72ed621276c"
+  "digest": "4961fa1c64502299c71eefefa358017f401d4199883a7e2941098f772e03a596"
  },
  "component-1~reset~rerun": {
   "end": {
@@ -1359,7 +1359,7 @@
    "  [3/6] ✗ view \"Open Projects\" — HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent: Number of requests exceeded the limit of 6000 over time window of 300 seconds.",
    "⟳ transient error in views — retrying (attempt 1/3) after 3103ms…"
   ],
-  "digest": "166366c32ab829870586289e75decca75389c40a0c4ebb1ad016a454102cbaae"
+  "digest": "d1d6d8e839a9352e062df244fff1ee539dae84930cbc346daa4abb75e6d953d6"
  },
  "webresource~401": {
   "end": {
@@ -1396,7 +1396,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "webresource~412": {
   "end": {
@@ -1436,7 +1436,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "df008c9f63a83d35dfa0838b33ce3f650fec60b2f6eb2d489d548721d03c9728"
+  "digest": "78e49be33fe2c7c5807936e4bb1ca004aaa61bc9523d773f6a80f15c018053b4"
  },
  "webresource~429": {
   "end": {
@@ -1467,7 +1467,7 @@
    "  [4/6] ✗ app icon (generated) contoso_oraclebuild_icon — HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Number of requests exceeded the limit of 6000 over time window of 300 seconds.",
    "⟳ transient error in app-shell — retrying (attempt 1/3) after 3103ms…"
   ],
-  "digest": "ba0b0c4629efcca8c4b3aace8c10a8b7a00d35e4af1849ac81e7ee6526cab8f3"
+  "digest": "2fe714a9447fcdeef5d9623c49637890f35d7dee1e0d225af01f8c145d9b2ebd"
  },
  "webresource~429~rerun": {
   "end": {
@@ -1522,7 +1522,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "0d53f65d6d8dedc0e16128d3bbb1bd4ff448b4926d6c15f30a86fcf83d3fbee4"
+  "digest": "ab3339e8d07d67dd3bedbe155ebfdca015c3c35d34f0aeb1c82179cbcbebd2ca"
  },
  "webresource~lost": {
   "end": {
@@ -1550,7 +1550,7 @@
    "  [4/6] ✗ app icon (generated) contoso_oraclebuild_icon — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Request failed: socket hang up",
    "⟳ transient error in app-shell — retrying (attempt 1/3) after 3103ms…"
   ],
-  "digest": "c0976c27d90062afc32722cb81c946ea8403876f40a7670d6ed52bcb22fb4406"
+  "digest": "0a15722034e3ea381bb981f8c23d2969518b7f1a4fbb0d6b21ed094de5242968"
  },
  "webresource~lost~rerun": {
   "end": {
@@ -1595,7 +1595,7 @@
    "  [4/6] ✗ app icon (generated) contoso_oraclebuild_icon — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Request failed: socket hang up",
    "⟳ transient error in app-shell — retrying (attempt 1/3) after 3103ms…"
   ],
-  "digest": "73c573ed2d247e99eb196d30f9b19c816b98abd7cbe84d53611f5a848920cf82"
+  "digest": "7486780c0fc93c64460602643859bfe7817856fe9d8218b974073dd3f37e0ddc"
  },
  "webresource~reset~rerun": {
   "end": {
@@ -1645,7 +1645,7 @@
    "  [4/6] ✗ app icon (generated) contoso_oraclebuild_icon — HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Number of requests exceeded the limit of 6000 over time window of 300 seconds.",
    "⟳ transient error in app-shell — retrying (attempt 1/3) after 3103ms…"
   ],
-  "digest": "3a8e95eda7edda52083908da066fc7e3f829aabcffb094b65e773d16a38c5f95"
+  "digest": "d1df2f82a8ecceccae906fb54a931087360caa0fbe4f02280b9d0c680501f085"
  },
  "publish-1~401": {
   "end": {
@@ -1685,7 +1685,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "publish-1~412": {
   "end": {
@@ -1728,7 +1728,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "3e2d4a3284da9ed780d8dc61f2f3fae52e7dc9b0991cd3976431ea2583d8e4bf"
+  "digest": "f8ac0736a01de39906a48dd868ed34378f5dbf547dd29ed8dd8a14a8a092f915"
  },
  "publish-1~429": {
   "end": {
@@ -1761,7 +1761,7 @@
    "  [4/6] ✗ app icon (generated) contoso_oraclebuild_icon — Web resource 'contoso_oraclebuild_icon' (f0e00000-0000-4000-8000-0000000008d3) was written, but publishing it failed, so whether its published content is what was sent is unconfirmed",
    "⟳ transient error in app-shell — retrying (attempt 1/3) after 3810ms…"
   ],
-  "digest": "16d7a3136d013a781a1713e109ad75a1196343af901f467c22d1f1ff64fd5926"
+  "digest": "7d8a508ea7bde5336f5161ceb63519b977dbdc9858ab252bb6e4a99bf8888096"
  },
  "publish-1~429~rerun": {
   "end": {
@@ -1818,7 +1818,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "2ae5bd180a1a5913ddc82ab9a72dc1b5728978b855b44b8246465e30243aea6b"
+  "digest": "71efe5dc53b909338c968372a206e424c893e188a654d023178e8ef86d40a626"
  },
  "publish-1~lost": {
   "end": {
@@ -1851,7 +1851,7 @@
    "  [4/6] ✗ app icon (generated) contoso_oraclebuild_icon — Web resource 'contoso_oraclebuild_icon' (f0e00000-0000-4000-8000-0000000008d3) was written, but publishing it failed, so whether its published content is what was sent is unconfirmed",
    "⟳ transient error in app-shell — retrying (attempt 1/3) after 3810ms…"
   ],
-  "digest": "af5d28ba9c6ffd4319b7fbe356764a6983bcc1290ca9c0b1570bb645fec339a9"
+  "digest": "6485accc58ffae7afe71778a38d3684f50ccee0f286a76495b627732d25a86ff"
  },
  "publish-1~lost~rerun": {
   "end": {
@@ -1898,7 +1898,7 @@
    "  [4/6] ✗ app icon (generated) contoso_oraclebuild_icon — Web resource 'contoso_oraclebuild_icon' (f0e00000-0000-4000-8000-0000000008d3) was written, but publishing it failed, so whether its published content is what was sent is unconfirmed",
    "⟳ transient error in app-shell — retrying (attempt 1/3) after 3810ms…"
   ],
-  "digest": "af5d28ba9c6ffd4319b7fbe356764a6983bcc1290ca9c0b1570bb645fec339a9"
+  "digest": "6485accc58ffae7afe71778a38d3684f50ccee0f286a76495b627732d25a86ff"
  },
  "publish-1~reset~rerun": {
   "end": {
@@ -1950,7 +1950,7 @@
    "  [4/6] ✗ app icon (generated) contoso_oraclebuild_icon — Web resource 'contoso_oraclebuild_icon' (f0e00000-0000-4000-8000-0000000008d3) was written, but publishing it failed, so whether its published content is what was sent is unconfirmed",
    "⟳ transient error in app-shell — retrying (attempt 1/3) after 3810ms…"
   ],
-  "digest": "3f6bb99f3b14b857f7c5619cf4dc94c8c6ba83b72bfa800ad3cd44a9cb6c4d40"
+  "digest": "d3a3abbc7abfb50883438a814b03a0ee51426c376eb65c9f7dc27fce95c43a68"
  },
  "component-2~401": {
   "end": {
@@ -1989,7 +1989,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "component-2~412": {
   "end": {
@@ -2028,7 +2028,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "946eec2225a7fdf6672238ba0866fa3a559a77f4f82cd9624486cd7c19d50261"
+  "digest": "86fa791c78333f80b7c813d695e3167808a2e1c31244172ee8428122596ac811"
  },
  "component-2~429": {
   "end": {
@@ -2058,7 +2058,7 @@
    "  [4/6] ✗ app icon (generated) contoso_oraclebuild_icon — HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent: Number of requests exceeded the limit of 6000 over time window of 300 seconds.",
    "⟳ transient error in app-shell — retrying (attempt 1/3) after 3103ms…"
   ],
-  "digest": "85720ad6a8b66e0041d3ef4adafdc4e244a5add2759a6a4540fd2bb90a788ff2"
+  "digest": "a3e3a51e2787e37b248012a0708787b83f5030b29b291e12c53683e4cf9c42d9"
  },
  "component-2~429~rerun": {
   "end": {
@@ -2112,7 +2112,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "ab23db7bf52baa613475305976c70da93d391e3b875212eb0b6e8b130bef6552"
+  "digest": "f484e44b5efd8734d983882e6537c1d15da03e63db4dd6aa144021c28bb666da"
  },
  "component-2~lost": {
   "end": {
@@ -2142,7 +2142,7 @@
    "  [4/6] ✗ app icon (generated) contoso_oraclebuild_icon — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent: Request failed: socket hang up",
    "⟳ transient error in app-shell — retrying (attempt 1/3) after 3103ms…"
   ],
-  "digest": "b5cc4ecb1d81bbf063ff7c5ec79d4be621d5a72558d169382554640f7f2a948a"
+  "digest": "5a8d417b2aa712fdf4e6e20347fd751a8fc159d381742cacb3c0db61aa5078eb"
  },
  "component-2~lost~rerun": {
   "end": {
@@ -2186,7 +2186,7 @@
    "  [4/6] ✗ app icon (generated) contoso_oraclebuild_icon — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent: Request failed: socket hang up",
    "⟳ transient error in app-shell — retrying (attempt 1/3) after 3103ms…"
   ],
-  "digest": "c331ed8f12e425020dca7edb40d0b36b8744c3344bdaf43f98f586df01715bec"
+  "digest": "bd3d50cc374474bd91cb92a13585515c57f4b1dbb2cd1e1b1ec8678f7a5429bc"
  },
  "component-2~reset~rerun": {
   "end": {
@@ -2235,7 +2235,7 @@
    "  [4/6] ✗ app icon (generated) contoso_oraclebuild_icon — HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent: Number of requests exceeded the limit of 6000 over time window of 300 seconds.",
    "⟳ transient error in app-shell — retrying (attempt 1/3) after 3103ms…"
   ],
-  "digest": "7989fc167dc61a2237db092e8a9533776da8c30bc42d553a633780a7a723ac46"
+  "digest": "61ea62fcfae01ea4d443432f3ef7476e1deb9788e903b416b5340219955fb0fa"
  },
  "app~401": {
   "end": {
@@ -2275,7 +2275,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "app~412": {
   "end": {
@@ -2316,7 +2316,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "b6a42ee00b600d44cb7b1fd499e27a2d9dd4ce4db9600871bb3604b5f4d77649"
+  "digest": "81b0260e1cbdcea372866ac07cc31ad0a6031a0543001bb7bafdd57b301c41ce"
  },
  "app~429": {
   "end": {
@@ -2356,7 +2356,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "531a719a574d80c13da974e9ab91ae1ae65a3f4c10a1132e9fc2bfd9039af5d8"
+  "digest": "79a5e73d178f70736417b24b34e421c4a560b41f6e71b3855ca321cade0959ae"
  },
  "app~500": {
   "end": {
@@ -2396,7 +2396,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "531a719a574d80c13da974e9ab91ae1ae65a3f4c10a1132e9fc2bfd9039af5d8"
+  "digest": "79a5e73d178f70736417b24b34e421c4a560b41f6e71b3855ca321cade0959ae"
  },
  "app~lost": {
   "end": {
@@ -2436,7 +2436,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "151a0e89db8f2675bab380cfc7d827c9885459e0c47c59c6cba5185f8fcf23aa"
+  "digest": "92db94fb99eb2ace8b879c0d79f32cdade6fa5672b326c14ffbad5bd17c54fcc"
  },
  "app~reset": {
   "end": {
@@ -2476,7 +2476,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "531a719a574d80c13da974e9ab91ae1ae65a3f4c10a1132e9fc2bfd9039af5d8"
+  "digest": "79a5e73d178f70736417b24b34e421c4a560b41f6e71b3855ca321cade0959ae"
  },
  "app~429-retry-after": {
   "end": {
@@ -2544,7 +2544,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "sitemap~412": {
   "end": {
@@ -2586,7 +2586,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "e72cafd63b90c92f1126dc9f81d3d4992b23c2846331f71880aefecef3a3355e"
+  "digest": "b9f84d3b5897af155253b60e257735ab79cdfe298defe1ba3ac664e90d8c0080"
  },
  "sitemap~429": {
   "end": {
@@ -2627,7 +2627,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "151a0e89db8f2675bab380cfc7d827c9885459e0c47c59c6cba5185f8fcf23aa"
+  "digest": "92db94fb99eb2ace8b879c0d79f32cdade6fa5672b326c14ffbad5bd17c54fcc"
  },
  "sitemap~500": {
   "end": {
@@ -2668,7 +2668,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "151a0e89db8f2675bab380cfc7d827c9885459e0c47c59c6cba5185f8fcf23aa"
+  "digest": "92db94fb99eb2ace8b879c0d79f32cdade6fa5672b326c14ffbad5bd17c54fcc"
  },
  "sitemap~lost": {
   "end": {
@@ -2709,7 +2709,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "81e23146116eee52d1cc98d74cfe53db43212fe62313399f1a3847eca13be924"
+  "digest": "b35e754612bbc4d9c5ae61c243f7350ec7c39f626076ab557b1cd29152ebeb56"
  },
  "sitemap~reset": {
   "end": {
@@ -2750,7 +2750,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "151a0e89db8f2675bab380cfc7d827c9885459e0c47c59c6cba5185f8fcf23aa"
+  "digest": "92db94fb99eb2ace8b879c0d79f32cdade6fa5672b326c14ffbad5bd17c54fcc"
  },
  "sitemap~429-retry-after": {
   "end": {
@@ -2820,7 +2820,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "app-components~412": {
   "end": {
@@ -2863,7 +2863,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "ca0b4f8c938807fc9b1115e40b1a396496e649d45cfa74a89d815ec8118aa276"
+  "digest": "be29669e90398ebce589ed2c27b81741561c09db239b1791d93a3da1b0eb1ca6"
  },
  "app-components~429": {
   "end": {
@@ -2906,7 +2906,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "1ea67c899fa4d5acfd6d2db71f630289a3eb6ba653f0afa6a5ce3ac6ca96a434"
+  "digest": "f8dc9735fe933fb181b25cbcda2518a99af25e6e44e96670aa969f9ac21ac8aa"
  },
  "app-components~500": {
   "end": {
@@ -2949,7 +2949,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "1ea67c899fa4d5acfd6d2db71f630289a3eb6ba653f0afa6a5ce3ac6ca96a434"
+  "digest": "f8dc9735fe933fb181b25cbcda2518a99af25e6e44e96670aa969f9ac21ac8aa"
  },
  "app-components~lost": {
   "end": {
@@ -2992,7 +2992,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "11d4602d22d5f3da16affc4f49fda13f10bb90ab2af8b434300c591dacfde859"
+  "digest": "6a40431fbb36ecd6d9cd3d208a421ff8c80b8762ed88665c60fd5767f4a8ce56"
  },
  "app-components~reset": {
   "end": {
@@ -3035,7 +3035,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "1ea67c899fa4d5acfd6d2db71f630289a3eb6ba653f0afa6a5ce3ac6ca96a434"
+  "digest": "f8dc9735fe933fb181b25cbcda2518a99af25e6e44e96670aa969f9ac21ac8aa"
  },
  "app-components~429-retry-after": {
   "end": {
@@ -3111,7 +3111,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "app-role~412": {
   "end": {
@@ -3153,7 +3153,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "app-role~429": {
   "end": {
@@ -3195,7 +3195,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "app-role~500": {
   "end": {
@@ -3237,7 +3237,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "app-role~lost": {
   "end": {
@@ -3279,7 +3279,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "app-role~reset": {
   "end": {
@@ -3321,7 +3321,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "app-role~429-retry-after": {
   "end": {
@@ -3401,7 +3401,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "setting~412": {
   "end": {
@@ -3443,7 +3443,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "ca2973118c887bfa0973a3a1b980aab8cd7c2d1576484887f2724047ede07df5"
+  "digest": "7a6b821a81b03228a06512c9d333d737c3d2ca21577e501d2fd1f2a34ed90b56"
  },
  "setting~429": {
   "end": {
@@ -3485,7 +3485,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "ca2973118c887bfa0973a3a1b980aab8cd7c2d1576484887f2724047ede07df5"
+  "digest": "7a6b821a81b03228a06512c9d333d737c3d2ca21577e501d2fd1f2a34ed90b56"
  },
  "setting~500": {
   "end": {
@@ -3527,7 +3527,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "ca2973118c887bfa0973a3a1b980aab8cd7c2d1576484887f2724047ede07df5"
+  "digest": "7a6b821a81b03228a06512c9d333d737c3d2ca21577e501d2fd1f2a34ed90b56"
  },
  "setting~lost": {
   "end": {
@@ -3567,7 +3567,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "setting~reset": {
   "end": {
@@ -3609,7 +3609,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "ca2973118c887bfa0973a3a1b980aab8cd7c2d1576484887f2724047ede07df5"
+  "digest": "7a6b821a81b03228a06512c9d333d737c3d2ca21577e501d2fd1f2a34ed90b56"
  },
  "setting~429-retry-after": {
   "end": {
@@ -3688,7 +3688,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "publish-2~412": {
   "end": {
@@ -3734,7 +3734,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "352e1a6a5d7f7d7c686bc10c527c032f68f080bb2c3e4005fc8b6eeab237c1f6"
+  "digest": "379143b241a9b40fb44e4b440f5ecc8c98c1f5c6a330068edd57d3471d748813"
  },
  "publish-2~429": {
   "end": {
@@ -3780,7 +3780,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "2f18a5e9c0cf5cd5fe5510d77c53de6ae8639da7d97e60302faaccc3d126ef92"
+  "digest": "dac43cf5910ac3abfc8bffdfc89db4e85e8dd3f530246e9591d6ff390165a837"
  },
  "publish-2~500": {
   "end": {
@@ -3826,7 +3826,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "2f18a5e9c0cf5cd5fe5510d77c53de6ae8639da7d97e60302faaccc3d126ef92"
+  "digest": "dac43cf5910ac3abfc8bffdfc89db4e85e8dd3f530246e9591d6ff390165a837"
  },
  "publish-2~lost": {
   "end": {
@@ -3866,7 +3866,7 @@
   "stderr": [
    "  [5/6] ✗ app \"Oracle Build\" — app Oracle Build: the workspace copy holds edits an earlier run did not push (an interrupted build, say), and this run's push of the app would send them too. To reset it, stop any other build or teardown using"
   ],
-  "digest": "78491d60729d564eeca0255ea17aa922f9a01412a8cca1c680d809b1ef3f5c16"
+  "digest": "211f78b620c6e5a89af17b889c800346bb973f2767462e03eaa9e5a79383c9fc"
  },
  "publish-2~reset": {
   "end": {
@@ -3912,7 +3912,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
   "stderr": [],
-  "digest": "2f18a5e9c0cf5cd5fe5510d77c53de6ae8639da7d97e60302faaccc3d126ef92"
+  "digest": "dac43cf5910ac3abfc8bffdfc89db4e85e8dd3f530246e9591d6ff390165a837"
  },
  "publish-2~429-retry-after": {
   "end": {
@@ -3990,7 +3990,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "component-3~412": {
   "end": {
@@ -4033,7 +4033,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "280739177c84f5ad4d9ee8e11f2ca94ff493386be477de092c4c6940f877f496"
+  "digest": "bd9a44c7ffda33b8ec032e14b4be6ecd4a29cfb87c4194dc06817966f08522fc"
  },
  "component-3~429": {
   "end": {
@@ -4067,7 +4067,7 @@
    "  [5/6] ✗ app \"Oracle Build\" — HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent: Number of requests exceeded the limit of 6000 over time window of 300 seconds.",
    "⟳ transient error in app-shell — retrying (attempt 1/3) after 3103ms…"
   ],
-  "digest": "6701f63860499e062a9e14f5aa613eb3274b9bd0c1c3b725864647cfc73d44ae"
+  "digest": "ce1783cceadf5c3817135b4fba7c5df99773ba8af6cf2da4eecbf208eae879a4"
  },
  "component-3~429~rerun": {
   "end": {
@@ -4125,7 +4125,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "4e21697c438158a5c590b029b41b4a34ed3a4e61a721c263a950ff7a3fb6a7f5"
+  "digest": "efba1d303d9964a6bf0cde6eea749cfebf9ef3e024372a36207566497254f7d4"
  },
  "component-3~lost": {
   "end": {
@@ -4158,7 +4158,7 @@
    "  [5/6] ✗ app \"Oracle Build\" — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent: Request failed: socket hang up",
    "⟳ transient error in app-shell — retrying (attempt 1/3) after 3103ms…"
   ],
-  "digest": "e848392294e7c1d123d32b859111254e87fbc3307d2bee73cffb32542c19cf74"
+  "digest": "e2e5d10d610011a6e3167e2e3b0e53abd301d0df050dadc0b17ebd7a79d2da24"
  },
  "component-3~lost~rerun": {
   "end": {
@@ -4206,7 +4206,7 @@
    "  [5/6] ✗ app \"Oracle Build\" — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent: Request failed: socket hang up",
    "⟳ transient error in app-shell — retrying (attempt 1/3) after 3103ms…"
   ],
-  "digest": "9980b1830dd749371dccfb992c8b43056062c233f901d7065ed7272f7a341ba2"
+  "digest": "5cabdb0f9b67c757b9a04cd88198285bf5999d9f374620b70a6bcf1396208c39"
  },
  "component-3~reset~rerun": {
   "end": {
@@ -4259,7 +4259,7 @@
    "  [5/6] ✗ app \"Oracle Build\" — HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent: Number of requests exceeded the limit of 6000 over time window of 300 seconds.",
    "⟳ transient error in app-shell — retrying (attempt 1/3) after 3103ms…"
   ],
-  "digest": "eb9f11f599e6aea96b63a1ddd07c7e7d598dec958cfef9f255cc5f13b1bb4855"
+  "digest": "4a865d63f7e94f76b90120827fffec6ccac8ff9203330fae4049299c2ab373c6"
  },
  "component-4~401": {
   "end": {
@@ -4304,7 +4304,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "component-4~412": {
   "end": {
@@ -4345,7 +4345,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "a8a6bf2e2d909f319b2297ef2db22242d1bd20579cd3acf0fb3e76c37471a69e"
+  "digest": "c4beb4aef6726d65a29184c0a48f0ea07cc81a792f6a0c1f90c9311c21e7d756"
  },
  "component-4~429": {
   "end": {
@@ -4386,7 +4386,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "a8a6bf2e2d909f319b2297ef2db22242d1bd20579cd3acf0fb3e76c37471a69e"
+  "digest": "c4beb4aef6726d65a29184c0a48f0ea07cc81a792f6a0c1f90c9311c21e7d756"
  },
  "component-4~500": {
   "end": {
@@ -4427,7 +4427,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "a8a6bf2e2d909f319b2297ef2db22242d1bd20579cd3acf0fb3e76c37471a69e"
+  "digest": "c4beb4aef6726d65a29184c0a48f0ea07cc81a792f6a0c1f90c9311c21e7d756"
  },
  "component-4~lost": {
   "end": {
@@ -4467,7 +4467,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "b445c0c797b1f3508dac7dd4f7fcab5dfa74ab6f54f113738899a766be3047d0"
+  "digest": "2356957a7d0bde2adb9b6c4aaea56f6d9766b0a7fef37462969c279a9ad6e81e"
  },
  "component-4~reset": {
   "end": {
@@ -4508,7 +4508,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "a8a6bf2e2d909f319b2297ef2db22242d1bd20579cd3acf0fb3e76c37471a69e"
+  "digest": "c4beb4aef6726d65a29184c0a48f0ea07cc81a792f6a0c1f90c9311c21e7d756"
  },
  "component-4~429-retry-after": {
   "end": {
