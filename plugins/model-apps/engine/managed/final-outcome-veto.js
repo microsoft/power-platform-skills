@@ -4,9 +4,11 @@
 // build pushes from many places (each phase, the reconcilers, the create recoveries, the form-page embeds), and a final answer
 // at any of them must stop the whole invocation: no other attempt sends the write again, and no publish ships its table while
 // the write is unreviewed. So the push members of the build's provisioning SDK are read at this ONE choke point, installed once
-// per attempt where that SDK is chosen (sdk-build.js createCallInputs), instead of at each call site. They are replaced ON the SDK
-// object, not behind a wrapper: the engine route's lease knows its base provision SDK by identity (engine/build/apply-lease-ports.js
-// `register`: "a scope's first workspace is its base's own provision SDK"), so the build keeps pushing through that same object.
+// per attempt where that SDK is chosen (sdk-build.js createCallInputs), instead of at each call site. On a direct SDK they are replaced
+// ON the SDK object, not behind a wrapper: the engine route's lease knows its base provision SDK by identity (engine/build/apply-lease-ports.js
+// `register`: "a scope's first workspace is its base's own provision SDK"), so the build keeps pushing through that same object. A build
+// attempt's own provisioning SDK is the lease's fenced holder, which keeps its identity and routes its push members through the same
+// wrapper itself (LEASED_PUSHES below).
 //
 // What it does with a final answer, before the caller sees it (so before any `catch`, any by-value check, and before the limiter
 // picks which worker's error to report - engine/support/map-limit.js):
@@ -20,8 +22,8 @@
 // read. The answer itself is handed back unchanged - the same value or error object, in the same promise turn when nothing is
 // final, as engine/transport/sdk-facade.js settles a push with ONE `then`.
 //
-// Inert on today's bundle: an SDK that answers no typed outcome (contract/typed-outcomes.js typedOutcomesOf) is handed back as it came, and
-// sdk-build.js loads this module only for a typed SDK, so today's route loads and runs nothing new.
+// Typed SDKs only: an SDK that answers no typed outcome (contract/typed-outcomes.js typedOutcomesOf) is handed back as it came, and
+// sdk-build.js loads this module only for a typed SDK, so an untyped route loads and runs nothing of it. The SDK the plugin ships is typed.
 const { neverResend, pushFactsOf, noteFinalOutcome, answerBeneath } = require('../support/push-facts.js');
 const { rateLimitedCreate } = require('../transport/answer-evidence.js');
 const { typedOutcomesOf } = require('../contract/typed-outcomes.js');
@@ -92,19 +94,15 @@ async function noteAll(sdk, barrier, finals, before) {
 // The invocation the SDK's pushes report to, and the members as the SDK made them, kept on the SDK under a registered symbol: a later
 // invocation over the same SDK object (a test's, a host's) wraps nothing twice and only points the members at its own barrier.
 const VETO = Symbol.for('power-platform-skills.model-apps.final-outcome-veto');
+// A build attempt's provisioning SDK is the lease's fenced holder (engine/gates/build-ports.js fence): a Proxy over an empty target,
+// so a member defined on it would never be read. It takes the wrapper through this registered symbol instead, and routes its own push
+// members through it; the symbol is the whole protocol, so this module requires nothing of the lease's.
+const LEASED_PUSHES = Symbol.for('power-platform-skills.model-apps.leased-pushes');
 
-function vetoFinalPushes(sdk, barrier) {
-  if (!barrier || !typedOutcomesOf(sdk)) return sdk;
-  const installed = Object.getOwnPropertyDescriptor(sdk, VETO);
-  if (installed) {
-    installed.value.barrier = barrier;
-    return sdk;
-  }
-  // Fail closed: a typed SDK whose final answers went unread would let a retry send a final write again.
-  if (!Object.isExtensible(sdk)) throw new TypeError('final-outcome-veto: the provisioning SDK cannot be marked, so its final push outcomes would go unread');
-  const state = { barrier };
-  Object.defineProperty(sdk, VETO, { value: state });
-  const wrap = (member, live) => (...args) => {
+// `member` of `sdk` (`live`, called with `sdk` as `this`) reporting to the barrier `state` holds when it is CALLED: a push sent before a
+// later invocation points `state` at its own barrier still reports to the one it was sent under.
+function wrapPush(sdk, state, member, live) {
+  return (...args) => {
     const root = state.barrier;
     const before = tableBefore(sdk, member, args);
     let answer;
@@ -125,12 +123,33 @@ function vetoFinalPushes(sdk, barrier) {
       },
     );
   };
+}
+
+function vetoFinalPushes(sdk, barrier) {
+  if (!barrier || !typedOutcomesOf(sdk)) return sdk;
+  const leased = sdk[LEASED_PUSHES];
+  if (typeof leased === 'function') {
+    // Its first install keeps this state; a later one (the same holder, a new invocation's barrier) gets it back only for wrapPush.
+    const state = leased(wrapPush, { barrier });
+    if (!state) throw new TypeError('final-outcome-veto: the leased provisioning SDK routes its pushes through another wrapper, so its final push outcomes would go unread');
+    state.barrier = barrier;
+    return sdk;
+  }
+  const installed = Object.getOwnPropertyDescriptor(sdk, VETO);
+  if (installed) {
+    installed.value.barrier = barrier;
+    return sdk;
+  }
+  // Fail closed: a typed SDK whose final answers went unread would let a retry send a final write again.
+  if (!Object.isExtensible(sdk)) throw new TypeError('final-outcome-veto: the provisioning SDK cannot be marked, so its final push outcomes would go unread');
+  const state = { barrier };
+  Object.defineProperty(sdk, VETO, { value: state });
   // Only the push members are replaced, each as it was described (writable, enumerable); every other member is the SDK's own.
   for (const member of PUSH_MEMBERS) {
     const own = Object.getOwnPropertyDescriptor(sdk, member);
     const live = own && 'value' in own ? own.value : sdk[member];
     if (typeof live !== 'function') continue;
-    Object.defineProperty(sdk, member, { writable: true, enumerable: true, configurable: true, ...(own && 'value' in own ? own : {}), value: wrap(member, live) });
+    Object.defineProperty(sdk, member, { writable: true, enumerable: true, configurable: true, ...(own && 'value' in own ? own : {}), value: wrapPush(sdk, state, member, live) });
   }
   return sdk;
 }
