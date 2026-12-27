@@ -523,6 +523,14 @@ async function witnessPublish(call) {
   const recorder = require('./dataverse-requests.js').openRecorder({ rejection: () => ({}), unsent: (e) => require('./answer-evidence.js').takeRefusedUnsent(e) });
   recorder.hand(undefined);
   try { return { thrown: false, value: await call(recorder.tap), recorder }; } catch (error) { return { thrown: true, error, recorder }; }
+// Whether each answer of a publish of several artifacts is its own target's: one entry per target (`[type, id]`), in the targets' order, each that
+// names a target naming that one (an id in any case, braced or not). A short answer, or one whose entries stand elsewhere, proves nothing of any
+// target, so none is taken as published by its place.
+const idOf = (id) => String(id).replace(/[{}]/g, '').toLowerCase();
+const answersEachTarget = (answers, targets) => Array.isArray(answers) && answers.length === targets.length && targets.every(([type, id], i) => {
+  const answer = answers[i];
+  return answer !== null && typeof answer === 'object' && (answer.type === undefined || answer.type === type) && (answer.id === undefined || idOf(answer.id) === idOf(id));
+});
 }
 const statusOf = (error) => {
   for (const e of causeChain(error)) for (const s of [e.statusCode, e.status]) if (Number.isInteger(s) && s > 0) return s;
@@ -546,7 +554,7 @@ module.exports = {
   // A publish the customization lock refused: the codes, and the reader the build's wait is chosen by (#848).
   CUSTOMIZATION_LOCK_CODES, publishLockRefusalOf, lockRefusalText, withPublishAnswer,
   // A governed publish: made witnessed, and said when it failed (build/writer/publication.js, teardown/reset-publishes.js).
-  witnessPublish, failureWords,
+  witnessPublish, failureWords, answersEachTarget,
   // The code of the build's stop before a default view whose copy names no table, and the error it stops with (the SDK's enrichDefaultViews, answered by sdk-build.js defaultViewStop).
   DEFAULT_VIEW_NO_TABLE_CODE, unsentDefaultView,
   // Also the reader of an answer's code for host/entity-provision.js, which recognises an "already exists" refusal by it (isAlreadyExists).
