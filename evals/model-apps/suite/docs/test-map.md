@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1304 stamped files.
+1296 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -24,7 +24,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 96 | 3 | 0 | 10 | 0 | 109 |
 | hosts | 132 | 4 | 16 | 8 | 0 | 160 |
-| support | 50 | 4 | 15 | 1 | 0 | 70 |
+| support | 50 | 4 | 7 | 1 | 0 | 62 |
 | teardown | 33 | 7 | 5 | 2 | 0 | 47 |
 
 ## By area
@@ -1431,15 +1431,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/validate-icon-imports.test.js`
     - `scripts/tests/validate-write-safety.test.js`
   - guard
-    - `scripts/tests/app-create-ordered-comparison.test.js`
     - `scripts/tests/cli-differential.test.js`
-    - `scripts/tests/create-ordered-comparison.test.js`
-    - `scripts/tests/strict-page-manifest.test.js`
-    - `scripts/tests/strict-page-matrix.test.js`
-    - `scripts/tests/strict-page-observation.test.js`
-    - `scripts/tests/strict-page-receipt-controls.test.js`
-    - `scripts/tests/strict-page-windows-controls.test.js`
-    - `scripts/tests/strict-page-wording.test.js`
 - recorded
   - golden
     - `engine/tests/contract-punycode-label.test.js`
