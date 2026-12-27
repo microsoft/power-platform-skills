@@ -605,8 +605,9 @@ So the build uses an answered create only once that answer, as the service sent 
   build reports.
 - **A Customer column:** the body of `CreateCustomerRelationships` states the column's `AttributeId`, which
   is not one of its `RelationshipIds`. A header that names a column has to agree; any other is left to the SDK. The SDK does not hand that id on, and neither does the build.
-- **The columns created together:** each part of the answer, matched to its column by its `Content-ID`, and
-  then the read of the table's columns that already confirms them, which has to show the same id.
+- **The columns created together:** the read of the table's columns that already confirms them, which has to
+  show each one under a usable id. A part of the answer, matched to its column by its `Content-ID`, that states
+  an id has to state that one; a part that states none leaves it to the read.
 - **A global choice, made or found by its name:** the id the SDK hands on, before a column is bound to it.
 - **Sample rows:** the insert's `Ids`, one for each row sent, and for a row found by its key the id of the
   row the lookup chose. Rows with one key value may share an id or have their own; no other two rows may share one.

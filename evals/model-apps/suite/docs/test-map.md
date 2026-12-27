@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1312 stamped files.
+1313 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -20,7 +20,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | cli | 50 | 16 | 9 | 8 | 0 | 83 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
 | engine-core | 116 | 11 | 8 | 5 | 0 | 140 |
-| features | 117 | 5 | 2 | 10 | 0 | 134 |
+| features | 118 | 5 | 2 | 10 | 0 | 135 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 96 | 3 | 0 | 10 | 0 | 109 |
 | hosts | 133 | 4 | 16 | 8 | 0 | 161 |
@@ -931,6 +931,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/app-theme-port-lock.test.js`
     - `scripts/tests/app-theme-real-bundle.test.js`
     - `scripts/tests/chart-reconcile-real-bundle.test.js`
+    - `scripts/tests/check-create-answers-live.test.js`
     - `scripts/tests/command-reconcile-real-bundle.test.js`
     - `scripts/tests/command-state-publication-build.test.js`
     - `scripts/tests/command-state-wiring.test.js`
