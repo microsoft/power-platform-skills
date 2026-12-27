@@ -484,7 +484,8 @@ proves nothing:
   and at most one plain `Content-Transfer-Encoding` (`binary`, `7bit` or `8bit`). Each part holds one
   status line and well-formed headers, with no transfer coding, no content coding other than
   `identity`, and at most one `Content-Length`, which equals the UTF-8 length of the part's body. Both
-  closing delimiters are present, and at most one line break follows the batch's. A body that is
+  closing delimiters are present, no delimiter is followed on its line by anything but spaces and tabs
+  (RFC 2046, 5.1.1), and at most one line break follows the batch's. A body that is
   not a multipart answer gives its platform error unless its own headers declare another type than
   `application/json` (or more than one). Only an outer 200 of
   throttled or deadlocked parts is held to one part per operation sent; any other names the operation

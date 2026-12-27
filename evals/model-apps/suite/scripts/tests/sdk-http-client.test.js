@@ -1110,20 +1110,21 @@ test('postRaw does NOT re-send a $batch for a 429 or a deadlock said in an answe
   const foreign = (answer) => answer.replace('Content-ID: 1', 'Content-ID: 7');
   for (const [what, body, requests] of [['a 429', batchAnswer(throttledPart), [APP_DELETE, COLUMNS]], ['a deadlock', batchAnswer(DEADLOCK_PART), [APP_DELETE]]]) {
     for (const status of [200, what === 'a 429' ? 429 : 500]) {
-      for (const [why, headers, text, sends] of [
+      for (const [why, headers, text, sends, outer = status] of [
         ['its own boundary, its own operation', mixed('batchresponse_b1'), body, 2],
         ['another boundary', mixed('batchresponse_b2'), body, 1],
         ['a JSON type', { 'content-type': 'application/json' }, body, 1],
         ['an operation that was not sent', mixed('batchresponse_b1'), foreign(body), 1],
         ['an operation with no id', mixed('batchresponse_b1'), body.replace('Content-ID: 1\r\n', ''), 1],
+        ['its delimiters padded with a space and a tab, as RFC 2046 lets a sender', mixed('batchresponse_b1'), body.replace(/^--(?:batch|changeset)response_[bc]1(?:--)?(?=\r\n)/gm, '$& \t'), 2],
       ]) {
         for (const request of requests) {
-          const answer = { statusCode: status, headers, body: text };
+          const answer = { statusCode: outer, headers, body: text };
           const t = fakeTransport(() => (t.calls.length <= 1 ? answer : { statusCode: 200, headers: {}, body: BATCH_RESPONSE }));
           const http = createAzHttpClient('https://org.crm.dynamics.com', { getToken: () => 'TOK', request: t.request, sleep: async () => {} });
           const res = await postBatch(http, request);
-          assert.strictEqual(t.calls.length, sends, `${what} under HTTP ${status}, ${why}`);
-          if (sends === 1) assert.deepStrictEqual([res.status, res.body], [status, text], `${what} under HTTP ${status}, ${why}: handed on as it came`);
+          assert.strictEqual(t.calls.length, sends, `${what} under HTTP ${outer}, ${why}`);
+          if (sends === 1) assert.deepStrictEqual([res.status, res.body], [outer, text], `${what} under HTTP ${outer}, ${why}: handed on as it came`);
         }
       }
     }

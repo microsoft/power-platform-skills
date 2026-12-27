@@ -97,7 +97,8 @@ function readableRefusal(res, sent) {
   // The delimiter's own line break may be the stream's last one or follow it: the stream is whole either way.
   const rest = decodeUtf8(view.subarray(stream.end), UTF8_MODES.REPLACE).replace(/^\r\n/, '');
   const data = decodeUtf8(stream.data, UTF8_MODES.FATAL_KEEP_BOM);
-  if (data === null || !rest.startsWith(`${head[1]}--\r\n`)) return res;
+  // Up to the delimiter only: the grammar reads what follows it, its padding included (partsFor below).
+  if (data === null || !rest.startsWith(`${head[1].replace(/[ \t]+$/, '')}--`)) return res;
   const lead = head[0].slice(0, head[0].length - head[2].length - 2);
   const body = `${lead}${kept.map((line) => `${line}\r\n`).join('')}\r\n${data}\r\n${rest}`;
   const rewritten = encodeUtf8(body);

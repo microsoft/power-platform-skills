@@ -2845,6 +2845,7 @@ for (const [label, wellFormed] of [
   ['as the service gives it', (res) => res],
   ['with each operation\'s Content-Length', COUNTED],
   ['with a quoted outer boundary', outerHeaders({ 'content-type': 'multipart/mixed; boundary="batchresponse_m"' })],
+  ['with every delimiter padded', (res) => ({ ...res, body: res.body.replace(/^--(?:batch|changeset)response_m(?:--)?(?=\r\n)/gm, '$& \t') })],
   ['de-chunked by the HTTP layer', outerHeaders({ 'content-type': 'multipart/mixed; boundary=batchresponse_m', 'transfer-encoding': 'chunked' })],
 ]) {
   decision(`a change set whose two operations were each refused, answered ${label}, falls back one column at a time as before`, async () => {
@@ -3352,14 +3353,14 @@ test('no answer the fallback table admits, through a host client with or without
 });
 
 // === The command line's own answer is read as it was received ======================================================================================
-// An answer whose framing is not intact as received - a coding stated twice, a header line whose name is no token, white space after the closing
+// An answer whose framing is not intact as received - a coding stated twice, a header line whose name is no token, a control character after the closing
 // delimiter, an outer Content-Length other than its bytes, a multipart declaration over a plain JSON body - proves no refusal, after a change
 // set that was applied: its columns are read by key, none is created on its own, and nothing is sent again.
 const CT_M = 'multipart/mixed; boundary=batchresponse_m';
 const NOT_INTACT = [
   ['a transfer coding stated twice', outerHeaders({ 'content-type': CT_M, 'transfer-encoding': ['chunked', 'chunked'] })],
   ['a header line whose name is no token', outerHeaders({ 'content-type': CT_M, 'x bad name': '1' })],
-  ['white space after the closing delimiter', (res) => ({ ...res, body: res.body + ' \t' })],
+  ['a vertical tab after the closing delimiter', (res) => ({ ...res, body: res.body.replace(/\r\n$/, '\u000b\r\n') })],
   ['an outer Content-Length other than its bytes', outerHeaders({ 'content-type': CT_M, 'content-length': String(TWO_REFUSED().body.length + 7) })],
   ['a multipart declaration over a plain JSON body', () => ({ statusCode: 400, headers: { 'content-type': CT_M }, body: REFUSED_JSON })],
 ];

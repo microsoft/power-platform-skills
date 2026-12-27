@@ -18,10 +18,10 @@ const hex = (text) => Buffer.byteLength(text).toString(16);
 const WHOLE = L(hex(JSON_BODY), JSON_BODY, '0', '', '');
 const PLAIN = (statusCode) => answer([part(JSON_BODY, { headers: ['Content-Type: application/json'] })], { statusCode }).body;
 
-async function through(scripted) {
+async function through(scripted, request = REQUEST) {
   let sends = 0;
   const http = createAzHttpClient(ORG, { getToken: () => 'TOK', sleep: async () => {}, request: async () => { sends += 1; return scripted; } });
-  const res = await http.postRaw(`${ORG}/api/data/v9.0/$batch`, REQUEST, { headers: { 'Content-Type': 'multipart/mixed;boundary=batch_b' } });
+  const res = await http.postRaw(`${ORG}/api/data/v9.0/$batch`, request, { headers: { 'Content-Type': 'multipart/mixed;boundary=batch_b' } });
   assert.strictEqual(sends, 1, 'sent once');
   return res;
 }
@@ -36,6 +36,9 @@ test('a whole refusal in chunks reads as the same refusal without them', async (
   })) {
     assert.strictEqual((await through(scripted)).body, PLAIN(scripted.statusCode), what);
   }
+  const padded = (text) => text.replace(/^--(?:batch|changeset)response_1(?:--)?(?=\r\n)/gm, '$& \t');
+  const loose = answer([part(WHOLE)]);
+  assert.strictEqual((await through({ ...loose, body: padded(loose.body) })).body, padded(PLAIN(200)), 'delimiters padded with a space and a tab');
   const counted = answer([part(WHOLE)]);
   const read = await through({ ...counted, headers: { ...counted.headers, 'Content-Length': String(Buffer.byteLength(counted.body)) } });
   assert.strictEqual(read.headers['Content-Length'], String(Buffer.byteLength(read.body)), 'and the length it states is the new body\u2019s');
