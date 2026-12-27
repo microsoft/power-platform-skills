@@ -162,21 +162,41 @@ const embeddedStatus = (error) => (embeddedFailure(error) || { status: 0 }).stat
 // really begins with it, as engine/features/solution/settings-file.js does; a message that does not is read whole, since nothing proves which part is the url.
 //   HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.2/roles?$filter=name eq 'SQL Timeout Reader': Sql error: Generic SQL error. Sql Number: 1205
 //   Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.2/$batch: Request failed: read ECONNRESET
+// From SDK commit 49ea472bb2626ceda10de0094d0ad38d578b72b0 on, the SDK leaves the request's query out of the url it writes in the message (a query can carry what a maker typed), while
+// `url` stays the whole request url:
+//   url      https://contoso.crm.dynamics.com/api/data/v9.2/roles?$filter=name eq 'SQL Timeout Reader'
+//   message  HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.2/roles: Sql error: Generic SQL error. Sql Number: 1205
+// So the lead is recognised in either spelling, both built from `url` alone. Without the shorter one, a bundle of that SDK would have its whole message read - the url's path and the lead's
+// words included - as the service's answer, and a path that names a reset or a timeout would be taken for a blip.
 function answerOf(error) {
   const embedded = embeddedFailure(error);
   if (embedded) return embedded.answer;
   let message = messageOf(error);
   if (isConnectionError(error) && typeof error.url === 'string' && Number.isInteger(error.statusCode)) {
+    const urls = writtenUrls(error.url);
     // The SDK keeps a transport's own text out of the message - it can quote request details - and puts it, with the same lead,
     // in the non-enumerable `diagnosticMessage` (the transport's error stays the `cause`):
     //   message            Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.2/$batch.
     //   diagnosticMessage  Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.2/$batch: Request failed: read ECONNRESET
-    // The words decide a failure with no code, so they are read from there, as they were read from the message before.
-    if (error.statusCode <= 0 && message === `Transport failure reaching ${error.url}.` && typeof error.diagnosticMessage === 'string') message = error.diagnosticMessage;
-    const lead = error.statusCode > 0 ? `HTTP ${error.statusCode} from ${error.url}: ` : `Transport failure reaching ${error.url}: `;
-    if (message.startsWith(lead)) return message.slice(lead.length);
+    // The words decide a failure with no code, so they are read from there, as they were read from the message before. The sentence must be exactly the SDK's, in one of its two spellings.
+    if (error.statusCode <= 0 && urls.some((url) => message === `Transport failure reaching ${url}.`) && typeof error.diagnosticMessage === 'string') message = error.diagnosticMessage;
+    // The whole url first: a lead in the shorter spelling ends in `: ` right after the path, which a message that writes the query never does.
+    for (const url of urls) {
+      const lead = error.statusCode > 0 ? `HTTP ${error.statusCode} from ${url}: ` : `Transport failure reaching ${url}: `;
+      if (message.startsWith(lead)) return message.slice(lead.length);
+    }
   }
   return message;
+}
+
+// The spellings of `url` an SDK message can open with: the url itself, then - when it has a query - the url without it, as SDK commit 49ea472bb2626ceda10de0094d0ad38d578b72b0 writes it
+// (with the expression it uses: everything from the first `?` up to a `#` is dropped; a fragment stays):
+//   https://contoso.crm.dynamics.com/api/data/v9.2/roles?$select=name#f   ->   https://contoso.crm.dynamics.com/api/data/v9.2/roles#f
+// Computed here rather than taken from engine/support/url-query.js: reading a lead must not load a module that the routes reading it do not already load (tests hold the files those
+// routes read).
+function writtenUrls(url) {
+  const shown = url.replace(/^([^?#]*)\?[^#]*/, '$1');
+  return shown === url ? [url] : [url, shown];
 }
 
 // A failure of the transport, as an SDK ConnectionError of status 0 reports it, or as an SDK error that wraps one embeds it: there are no service words in it, only the transport's.

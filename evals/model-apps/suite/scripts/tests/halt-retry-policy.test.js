@@ -562,6 +562,45 @@ test('halt policy: the runner\'s halt follows the failure it wraps — typed ref
   assert.strictEqual(isTransientHalt(await wrap(connectionError(500, 'Internal server error', `${ENV}/api/data/v9.2/x?$filter=name eq '${LABEL}'`))), false, 'a url is not the service\'s words');
 });
 
+// The SDK writes a failed request's url in its message; from SDK commit 49ea472bb2626ceda10de0094d0ad38d578b72b0 on it writes it WITHOUT the query (everything from the first `?` up to a `#`),
+// while `url` and a hidden transport reason's `diagnosticMessage` keep it whole:
+//   earlier bundle   Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.2/contoso_tasks(contoso_code='timed out')?$select=contoso_name: <the transport's words>
+//   that SDK         Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.2/contoso_tasks(contoso_code='timed out'): <the transport's words>
+// The build's retry loop must run a failure as often in either case: the real bundle's own errors (whichever bundle this tree vendors), then the same failures in the shorter spelling, made as
+// that SDK makes them so this holds on any bundle. A reset is run again three times; a sign-in failure on a path that names a timeout, and a 500 on a path that quotes the deadlock's signature, once.
+test('halt policy: the real retry loop runs a failure the SDK words with the url without its query exactly as often as the same failure worded with the whole url', async () => {
+  const PATH_WORDS = `${ENV}/api/data/v9.2/contoso_tasks(contoso_code='timed out')?$select=contoso_name`;
+  const DEADLOCK_PATH = `${ENV}/api/data/v9.2/roles(name='Sql Number: 1205')?$select=roleid`;
+  const WITH_LABEL = `${ENV}/api/data/v9.2/roles?$filter=name eq '${LABEL}'`;
+  const SIGN_IN = "Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.";
+  const GENERIC = 'Sql error: Generic SQL error.';
+  const DEADLOCK = ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205';
+  const own = (error, name, value) => Object.defineProperty(error, name, { value, enumerable: false, writable: false, configurable: true });
+  // As the bundle makes them: a reason it hides (the cause handed to its constructor), the plugin's transport (engine/transport/dataverse-shim.js: the cause attached after), an answer's body.
+  const real = {
+    reset: () => new ConnectionError(WITH_LABEL, 0, 'Request failed: read ECONNRESET', new Error('Request failed: read ECONNRESET')),
+    signIn: () => own(new ConnectionError(PATH_WORDS, 0, SIGN_IN), 'cause', new Error(SIGN_IN)),
+    generic: () => new ConnectionError(DEADLOCK_PATH, 500, GENERIC, { error: { code: '0x80044150', message: GENERIC } }),
+    deadlock: () => new ConnectionError(DEADLOCK_PATH, 500, DEADLOCK, { error: { code: '0x80044150', message: DEADLOCK } }),
+  };
+  const shown = (url) => url.replace(/^([^?#]*)\?[^#]*/, '$1');
+  const sdkShaped = (message, statusCode, url) => Object.assign(new Error(message), { code: 'CONNECTION_ERROR', statusCode, url });
+  const shorter = {
+    reset: () => own(own(sdkShaped(`Transport failure reaching ${shown(WITH_LABEL)}.`, 0, WITH_LABEL), 'diagnosticMessage', `Transport failure reaching ${WITH_LABEL}: Request failed: read ECONNRESET`), 'cause', new Error('Request failed: read ECONNRESET')),
+    signIn: () => own(sdkShaped(`Transport failure reaching ${shown(PATH_WORDS)}: ${SIGN_IN}`, 0, PATH_WORDS), 'cause', new Error(SIGN_IN)),
+    generic: () => own(sdkShaped(`HTTP 500 from ${shown(DEADLOCK_PATH)}: ${GENERIC}`, 500, DEADLOCK_PATH), 'cause', { error: { code: '0x80044150', message: GENERIC } }),
+    deadlock: () => own(sdkShaped(`HTTP 500 from ${shown(DEADLOCK_PATH)}: ${DEADLOCK}`, 500, DEADLOCK_PATH), 'cause', { error: { code: '0x80044150', message: DEADLOCK } }),
+  };
+  const RUN_AGAIN = { attempts: 4, retried: 3 };
+  const ONCE = { attempts: 1, retried: 0 };
+  for (const [what, made] of [['the bundle', real], ['the url without its query', shorter]]) {
+    assert.deepStrictEqual(await attemptsFor(made.reset()), RUN_AGAIN, `${what}: a reset with no code, its reason hidden, is run again`);
+    assert.deepStrictEqual(await attemptsFor(made.signIn()), ONCE, `${what}: a sign-in failure is not, whatever the path names`);
+    assert.deepStrictEqual(await attemptsFor(made.generic()), ONCE, `${what}: a 500 under the generic SQL code is not, whatever the path quotes`);
+    assert.deepStrictEqual(await attemptsFor(made.deadlock()), RUN_AGAIN, `${what}: a deadlock victim is`);
+  }
+});
+
 // The table list the build falls back to when the narrow read of a table is inconclusive, answered with a success that is no list of tables — a sign-in page, here — through the
 // guard every SDK a script makes carries (engine/transport/collection-answers.js guardTableLists): the build cannot tell whether the table exists, and stops before any create.
 test('halt policy: table-list-unreadable is raised for a table named like a transient error, and is never run again', async () => {
