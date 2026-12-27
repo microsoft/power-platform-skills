@@ -39,7 +39,8 @@ test('what a publish leaves in doubt is read from all of its targets, and one wh
   assert.equal(doubts(task, app('0a')), false, 'a table and an app');
   assert.equal(doubts(app('{0A}'), app('0a')), true, 'one app, its id written two ways');
   assert.equal(doubts(xml('<entities><entity>0a</entity></entities>'), app('0a')), false, 'one name of two kinds');
-  for (const everything of [null, '{}', 'not json', xml('<entities><entity>contoso_&#116;ask</entity></entities>'), xml(''), xml('<entities><entity>contoso_task</entity><entity/></entities>'), xml('<entities><entity id="1">contoso_task</entity></entities>')]) {
+  assert.equal(doubts(xml('<webresources><webresource>{0A}</webresource></webresources><sitemaps><sitemap>0b</sitemap></sitemaps>'), xml('<sitemaps><sitemap>0b</sitemap></sitemaps>')), true, 'one of several groups');
+  for (const everything of [null, '{}', 'not json', xml('<entities><entity>contoso_&#116;ask</entity></entities>'), xml(''), xml('<entities><entity>contoso_task</entity><entity/></entities>'), xml('<notatarget>x</notatarget>'), xml('<entities><notatarget>x</notatarget></entities>'), xml('<entity>x</entity>'), xml('<entities><appmodule>0a</appmodule></entities>'), JSON.stringify({ ParameterXml: '<entities><entity>x</entity></entities>' }), xml('<entities><entity id="1">contoso_task</entity></entities>')]) {
     assert.equal(doubts(everything, task), true, `${everything} then a table`);
     assert.equal(doubts(task, everything), true, `a table then ${everything}`);
   }
@@ -52,6 +53,7 @@ test('a publish of everything with no body, a name not written plainly and a tra
     ['no body', { '(everything)': [UNAVAILABLE] }, (s) => all(s, undefined)],
     ['an empty body', { '(everything)': [UNAVAILABLE] }, (s) => all(s, {})],
     ['a name written as a reference', { 'contoso_&#116;ask': [UNAVAILABLE] }, (s) => s.governed('contoso_&#116;ask')],
+    ['an element that names no target', { x: [UNAVAILABLE] }, (s) => s.sdk.dataverse.post('/PublishXml', { ParameterXml: '<importexportxml><notatarget><entity>x</entity></notatarget></importexportxml>' })],
     ['a rejected transport', { contoso_task: [() => { throw new Error('the socket failed'); }, REFUSED, DONE] }, (s) => s.governed('contoso_task').catch((e) => e)],
   ]) {
     const s = publishSession({ answers: { contoso_task: [REFUSED, DONE], ...answers } });
