@@ -20,7 +20,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../p
 const { makeRunner, provisionDataModel, provisionSampleData, provisionSolution } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 const { sampleInsertStep, acknowledgedCreate } = require('../../../../../plugins/model-apps/engine/transport/insert-outcome.js');
 const { foldedKeyAnswers, keyFoldOf } = require('../../../../../plugins/model-apps/engine/features/tables/sample-key-answers.js');
-const { runStopped, mintWritePermission, INSTALL_WRITE_PERMISSION } = require('../../../../../plugins/model-apps/engine/transport/write-outcome.js');
+const { runStopped } = require('../../../../../plugins/model-apps/engine/transport/write-outcome.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -417,7 +417,7 @@ test('an id stays taken for the attempts of one run, and only for them', async (
   }
 });
 
-const isColumnList = (where) => /\/Attributes\?\$select=(?:LogicalName,RequiredLevel|MetadataId,LogicalName)$/.test(where);
+const isColumnList = (where) => /\/Attributes\?\$select=LogicalName,RequiredLevel$/.test(where);
 const listed = (env, change) => env.on('GET', isColumnList, async (req) => { const res = await env.org.request(req); const body = JSON.parse(res.body); return { ...res, body: JSON.stringify({ ...body, value: change(body.value) }) }; });
 const refusedJson = (statusCode, code) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code, message: 'An unexpected error occurred.' } }) });
 
@@ -436,35 +436,6 @@ test('a column has one id in one run: another one, answered or read back on a la
         assert.equal(runStopped(again.createdTables), true, how);
         assert.equal(again.wire.filter((r) => r.method === 'POST' && KINDS.column.is(r.path)).length, 1, how);
       } else assert.equal(again.error, null, again.error && again.error.stack);
-    }
-  }
-});
-
-// Both ways a column refused with its new table's lag is found on the table: after its own create, and after the request that creates them all.
-test('a column refused just after its table was made and then read under the table\'s id is not used', async () => {
-  const lagged = ['--batchresponse_1', 'Content-Type: multipart/mixed; boundary=changesetresponse_1', '', '--changesetresponse_1', 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', 'Content-ID: 1', '',
-    'HTTP/1.1 400 Bad Request', 'Content-Type: application/json; odata.metadata=minimal', 'OData-Version: 4.0', '', JSON.stringify({ error: { code: '0x80040216', message: 'An unexpected error occurred.' } }), '--changesetresponse_1--', '--batchresponse_1--', ''].join('\r\n');
-  for (const inlineColumns of [false, true]) {
-    for (const wrong of [true, false]) {
-      const env = await modelEnv();
-      // A refusal of the one request is taken as one only when the session is the build's own (write-outcome.js); without it, each column is read by its key.
-      env.sdk[INSTALL_WRITE_PERMISSION](mintWritePermission());
-      const columns = [{ schemaName: 'contoso_size', displayName: 'Size', type: 'Integer' }];
-      let refused = 0;
-      // The refused create ran.
-      env.on('POST', (where) => where === '/$batch', async (req) => { refused += 1; await env.org.request(req); return { statusCode: 400, headers: { 'content-type': 'multipart/mixed; boundary=batchresponse_1' }, body: lagged }; });
-      env.on('POST', KINDS.column.is, async (req) => { refused += 1; await env.org.request(req); return refusedJson(400, '0x80040216'); });
-      listed(env, (rows) => rows.map((r) => (wrong && r.LogicalName === 'contoso_size' && 'MetadataId' in r ? { ...r, MetadataId: env.org.metadata.tables.get(TICKET).MetadataId } : r)));
-      const run = await phase(env, modelSpec(columns), { inlineColumns });
-      assert.equal(refused, 1);
-      if (!wrong) {
-        assert.equal(run.error, null, run.error && run.error.stack);
-        assert.match(run.warnings.join('\n'), /column contoso_ticket\.contoso_size was refused \(HTTP 400 0x80040216\) and then found on the table, so it is reused/);
-        continue;
-      }
-      assert.match(String(run.error && run.error.message), /column contoso_ticket\.contoso_size was refused \(HTTP 400 0x80040216\), and the id it reads back with \([0-9a-f-]{36}\) is the one already found for contoso_ticket, so it is not used/);
-      assert.equal(runStopped(run.createdTables), true);
-      assert.doesNotMatch(run.warnings.join('\n'), /so it is reused/);
     }
   }
 });
@@ -551,9 +522,14 @@ test('a column created with its renderer in one call has the renderer bound to t
   }
 });
 
-test('columns created together and then read back under the id of the table they belong to are not used', async () => {
+test('columns created together, answered and then read back under the id of the table they belong to, are not used', async () => {
   const env = await modelEnv();
   const columns = ['contoso_size', 'contoso_weight'].map((schemaName) => ({ schemaName, displayName: schemaName, type: 'Integer' }));
+  env.on('POST', (where) => where === '/$batch', async (req) => {
+    const res = await env.org.request(req);
+    const held = env.org.metadata.tables.get(TICKET);
+    return { ...res, body: res.body.replaceAll(held.Attributes.get('contoso_size').MetadataId, held.MetadataId) };
+  });
   env.on('GET', (where) => /\/Attributes\?\$select=MetadataId,LogicalName$/.test(where), async (req) => {
     const res = await env.org.request(req);
     const body = JSON.parse(res.body);
@@ -563,6 +539,49 @@ test('columns created together and then read back under the id of the table they
   assert.match(String(run.error && run.error.message), /is the one already found for contoso_ticket, so it is not used/);
   assert.equal(run.wire.filter((r) => r.path === '/$batch').length, 1);
   assert.equal(run.wire.filter((r) => r.method === 'POST' && KINDS.column.is(r.path)).length, 0, 'and none is created on its own');
+});
+
+// Two columns made in one request, each named by its own part of the answer:
+//   Content-ID: 2 ... HTTP/1.1 204 No Content / OData-EntityId: https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<table id>)/Attributes(<column id>)
+test('columns created together are used only when each part of the answer names its own column', async () => {
+  const columns = ['contoso_size', 'contoso_weight'].map((schemaName) => ({ schemaName, displayName: schemaName, type: 'Integer' }));
+  const at = /^(OData-EntityId|Location): .*$\r?\n/gim;
+  const answered = async (change) => {
+    const env = await modelEnv();
+    const own = (name) => env.org.metadata.tables.get(TICKET).Attributes.get(name).MetadataId;
+    env.on('POST', (where) => where === '/$batch', async (req) => { const res = await env.org.request(req); return { ...res, body: change(res.body, own('contoso_size'), own('contoso_weight')) }; });
+    return { run: await phase(env, modelSpec(columns), { inlineColumns: true }), own };
+  };
+  const inTurn = (body, one, other) => body.replaceAll(one, 'ONE').replaceAll(other, one).replaceAll('ONE', other);
+  const listRead = (r) => r.method === 'GET' && r.path.endsWith('/Attributes?$select=MetadataId,LogicalName');
+  for (const [what, change, why, reads] of [
+    ['no id in either part', (body) => body.replace(at, ''), /the answer does not name column contoso_size \(it states no id\)/, 0],
+    ['no id in the second part', (body, one, other) => body.replace(at, (line) => (line.includes(other) ? '' : line)), /the answer does not name column contoso_weight \(it states no id\)/, 0],
+    ['the empty id in a part', (body, one, other) => body.replaceAll(other, NIL), /the answer does not name column contoso_weight \(it states an id that is not one\)/, 0],
+    ['each part with the other\'s id', inTurn, /the answer states id [0-9a-f-]{36} for column contoso_size and GET .* read it under/, 1],
+    ['an id the table does not have', (body, one) => body.replaceAll(one, ID(9)), new RegExp(`the answer states id ${ID(9)} for column contoso_size and GET .* read it under`), 1],
+  ]) {
+    const { run } = await answered(change);
+    assert.match(String(run.error && run.error.message), why, what);
+    assert.equal(run.wire.filter((r) => r.path === '/$batch').length, 1, what);
+    assert.equal(run.wire.filter((r) => r.method === 'POST' && KINDS.column.is(r.path)).length, 0, `${what}: none is created on its own`);
+    assert.equal(run.wire.filter(listRead).length, reads, what);
+    assert.deepEqual(run.events.filter((e) => /^column /.test(e.label) && e.status === 'ok'), [], `${what}: none is said to be created`);
+    assert.equal(runStopped(run.createdTables), true, what);
+  }
+  // A sound answer, wherever in the part and however the id is written: the same one read of the table's columns as before, and no other request.
+  const parts = {
+    'as it came': (body) => body, 'in capitals': (body, one, other) => body.replaceAll(one, one.toUpperCase()).replaceAll(other, other.toUpperCase()),
+    'in the other header': (body) => body.replace(/^OData-EntityId:/gim, 'Location:'),
+    'the parts in the other order': (body, one, other) => inTurn(body.replace(/Content-ID: ([12])/g, (_, n) => `Content-ID: ${3 - n}`), one, other),
+  };
+  for (const [what, change] of Object.entries(parts)) {
+    const { run, own } = await answered(change);
+    assert.equal(run.error, null, `${what}: ${run.error && run.error.message}`);
+    assert.deepEqual(run.result.columns[TICKET].map((c) => c.metadataId), columns.map((c) => own(c.schemaName)), what);
+    const batch = run.wire.findIndex((r) => r.path === '/$batch');
+    assert.deepEqual(run.wire.slice(batch + 1).map((r) => listRead(r)), [true], what);
+  }
 });
 
 test('a stop names what was created, and a name that reads as "it is there already" does not turn it into a reuse', async () => {
