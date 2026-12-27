@@ -582,8 +582,9 @@ test('on the engine route a final halt settles what it owes in one post lease of
   assert.strictEqual(log.filter((l) => l === 'post asked').length, 1, `one post lease: ${JSON.stringify(log)}`);
   assert.ok(log.indexOf('post asked') < log.indexOf('end'), `the settlement runs before the root ends: ${JSON.stringify(log)}`);
   // The workspace holds no copy of the view, so its publish is tried over the lease's SDK and said, not sent (the sends are the real
-  // entry's, tests/build-halt-settlement.test.js).
-  assert.match(stderr, /the build stopped before its publish phase; publish view Owed Projects FAILED/, 'the owed view\'s publish is tried');
+  // entry's, tests/build-halt-settlement.test.js). This root's host is the test's, not a stock composition, so its leases' views do not
+  // hear what the SDK sends: a publish the SDK refused cannot be told from one sent and left open, and is said owed, never sent again.
+  assert.match(stderr, /the build stopped before its publish phase; publish view Owed Projects was sent and PublishXml got no usable answer \(ARTIFACT_NOT_FOUND\), so it may still take effect; it was not sent again/, 'the owed view\'s publish is tried');
   assert.strictEqual(halt.settlementFailure, undefined, 'the lease opened and its work ran');
   assert.strictEqual(ends.length, 1, 'the root ends once');
   // A halt that owes nothing (no publish, no length, no publish phase whose saved layer to read) asks no lease for it.

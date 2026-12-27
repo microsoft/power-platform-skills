@@ -1,0 +1,382 @@
+{
+ "revision": "85923573a2dd1cab7f280c050fa0f039a0d060ea",
+ "its sign-in lapsed": {
+  "window": [
+   "try GET /savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq 'contoso_project' and querytype eq 0",
+   "wire GET /savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq 'contoso_project' and querytype eq 0",
+   "try GET /savedqueries({view contoso_project:Active Projects})?$select=savedqueryid",
+   "wire GET /savedqueries({view contoso_project:Active Projects})?$select=savedqueryid",
+   "try GET /savedqueries({view contoso_project:Active Projects})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "wire GET /savedqueries({view contoso_project:Active Projects})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "try PATCH /savedqueries({view contoso_project:Active Projects})?$select=savedqueryid",
+   "wire PATCH /savedqueries({view contoso_project:Active Projects})?$select=savedqueryid",
+   "try GET /savedqueries({view contoso_project:Inactive Projects})?$select=savedqueryid",
+   "wire GET /savedqueries({view contoso_project:Inactive Projects})?$select=savedqueryid",
+   "try GET /savedqueries({view contoso_project:Inactive Projects})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "wire GET /savedqueries({view contoso_project:Inactive Projects})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "try PATCH /savedqueries({view contoso_project:Inactive Projects})?$select=savedqueryid",
+   "wire PATCH /savedqueries({view contoso_project:Inactive Projects})?$select=savedqueryid",
+   "log   [14/27] ✓ reset default views for contoso_project (drop parent lookups) (1 deleted)",
+   "try GET /savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq 'contoso_task' and querytype eq 0",
+   "wire GET /savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq 'contoso_task' and querytype eq 0",
+   "try GET /savedqueries({view contoso_task:Active Task Items})?$select=savedqueryid",
+   "wire GET /savedqueries({view contoso_task:Active Task Items})?$select=savedqueryid",
+   "try GET /savedqueries({view contoso_task:Active Task Items})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "wire GET /savedqueries({view contoso_task:Active Task Items})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "try PATCH /savedqueries({view contoso_task:Active Task Items})?$select=savedqueryid",
+   "wire PATCH /savedqueries({view contoso_task:Active Task Items})?$select=savedqueryid",
+   "try GET /savedqueries({view contoso_task:Inactive Task Items})?$select=savedqueryid",
+   "wire GET /savedqueries({view contoso_task:Inactive Task Items})?$select=savedqueryid",
+   "try GET /savedqueries({view contoso_task:Inactive Task Items})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "wire GET /savedqueries({view contoso_task:Inactive Task Items})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "try PATCH /savedqueries({view contoso_task:Inactive Task Items})?$select=savedqueryid",
+   "wire PATCH /savedqueries({view contoso_task:Inactive Task Items})?$select=savedqueryid",
+   "log   [15/27] ✓ reset default views for contoso_task (drop parent lookups) (1 deleted)",
+   "sdk publishArtifacts [view {view contoso_project:Active Projects}, view {view contoso_task:Active Task Items}]",
+   "try GET /savedqueries({view contoso_project:Active Projects})?$select=savedqueryid",
+   "wire GET /savedqueries({view contoso_project:Active Projects})?$select=savedqueryid",
+   "try GET /savedqueries({view contoso_project:Active Projects})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "wire GET /savedqueries({view contoso_project:Active Projects})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "try GET /savedqueries({view contoso_task:Active Task Items})?$select=savedqueryid",
+   "wire GET /savedqueries({view contoso_task:Active Task Items})?$select=savedqueryid",
+   "try GET /savedqueries({view contoso_task:Active Task Items})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "wire GET /savedqueries({view contoso_task:Active Task Items})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "try POST /PublishXml <entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>",
+   "wire !POST /PublishXml <entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>",
+   "credential fresh none",
+   "sdk publishArtifact [view {view contoso_project:Active Projects}]",
+   "try POST /PublishXml <entities><entity>contoso_project</entity></entities>",
+   "credential plain none",
+   "log ⚠ teardown warning: default-view reset for contoso_project is saved but may still be unpublished: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the next relationship delete may still report the lookup as still referenced until that table publishes",
+   "sdk publishArtifact [view {view contoso_task:Active Task Items}]",
+   "try POST /PublishXml <entities><entity>contoso_task</entity></entities>",
+   "credential plain none",
+   "log ⚠ teardown warning: default-view reset for contoso_task is saved but may still be unpublished: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the next relationship delete may still report the lookup as still referenced until that table publishes",
+   "log \n▶ relationships",
+   "try GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_project_contoso_task'&$select=MetadataId",
+   "credential plain none",
+   "log   [16/27] ✗ relationship contoso_project_contoso_task — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+   "try GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_tag_contoso_task'&$select=MetadataId",
+   "credential plain none",
+   "log   [17/27] ✗ relationship contoso_tag_contoso_task — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+   "log \n▶ tables",
+   "try GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+   "credential plain none",
+   "log   [18/27] ✗ table contoso_tag — table 'contoso_tag' was not deleted: the environment's tables could not be read, so whether it is there, and whether it is a system table, is unknown (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the teardown again once the environment answers.",
+   "try GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+   "credential plain none",
+   "log   [19/27] ✗ table contoso_task — table 'contoso_task' was not deleted: the environment's tables could not be read, so whether it is there, and whether it is a system table, is unknown (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the teardown again once the environment answers.",
+   "try GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+   "credential plain none",
+   "log   [20/27] ✗ table contoso_project — table 'contoso_project' was not deleted: the environment's tables could not be read, so whether it is there, and whether it is a system table, is unknown (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the teardown again once the environment answers.",
+   "log \n▶ relationships",
+   "try GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_project_contoso_project'&$select=MetadataId",
+   "credential plain none",
+   "log   [21/27] ✗ relationship contoso_project_contoso_project — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+   "log \n▶ web-resources",
+   "try GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_project.js'&$top=1",
+   "credential plain none",
+   "log   [22/27] ✗ web resource contoso_project.js — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+   "try GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_projecticon.svg'&$top=1",
+   "credential plain none",
+   "log   [23/27] ✗ web resource contoso_projecticon.svg — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+   "try GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_kitchensink_icon'&$top=1",
+   "credential plain none",
+   "log   [24/27] ✗ web resource contoso_kitchensink_icon (generated app icon) — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+   "log \n▶ global-choices",
+   "try DELETE /GlobalOptionSetDefinitions(Name='contoso_stage')",
+   "credential plain none",
+   "log   [25/27] ✗ global choice contoso_stage — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/GlobalOptionSetDefinitions(Name='contoso_stage'): Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+   "log \n▶ solution",
+   "log   [26/27] ⊘ solution ContosoKitchen (kept — 10 earlier step(s) failed, and a re-run needs this solution to tell the app's dashboards from same-named ones; it is deleted once the rest succeeds)",
+   "log \n▶ web-resources",
+   "try GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_kitchensink_pagemanifest'&$top=1",
+   "credential plain none",
+   "log   [27/27] ✗ web resource contoso_kitchensink_pagemanifest (page manifest) — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.",
+   "log \n✗ teardown finished with errors — 15 deleted, 0 not found, 11 failed, 1 kept (27 steps)",
+   "log ▸ the publisher with prefix 'contoso' is kept: teardown never deletes a publisher, which other solutions may share — delete it in Power Apps (Solutions → Publishers) once nothing uses it"
+  ],
+  "warnings": [],
+  "ended": {
+   "ok": false,
+   "dryRun": false,
+   "deleted": {
+    "app": [
+     "G"
+    ],
+    "genpage": [
+     "G"
+    ],
+    "dashboard": [
+     "G"
+    ],
+    "commands": [
+     "contoso_project"
+    ],
+    "form": [
+     "G",
+     "G",
+     "G",
+     "G"
+    ],
+    "role": [],
+    "chart": [
+     "G"
+    ],
+    "view": [
+     "G",
+     "G",
+     "G"
+    ],
+    "resetDefaultViews": [
+     "contoso_project",
+     "contoso_task"
+    ]
+   },
+   "skipped": [
+    "solution ContosoKitchen (kept — 10 earlier step(s) failed, and a re-run needs this solution to tell the app's dashboards from same-named ones; it is deleted once the rest succeeds)"
+   ],
+   "errors": [
+    {
+     "step": "relationship contoso_project_contoso_task",
+     "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+    },
+    {
+     "step": "relationship contoso_tag_contoso_task",
+     "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+    },
+    {
+     "step": "table contoso_tag",
+     "message": "table 'contoso_tag' was not deleted: the environment's tables could not be read, so whether it is there, and whether it is a system table, is unknown (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the teardown again once the environment answers."
+    },
+    {
+     "step": "table contoso_task",
+     "message": "table 'contoso_task' was not deleted: the environment's tables could not be read, so whether it is there, and whether it is a system table, is unknown (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the teardown again once the environment answers."
+    },
+    {
+     "step": "table contoso_project",
+     "message": "table 'contoso_project' was not deleted: the environment's tables could not be read, so whether it is there, and whether it is a system table, is unknown (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.). Run the teardown again once the environment answers."
+    },
+    {
+     "step": "relationship contoso_project_contoso_project",
+     "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+    },
+    {
+     "step": "web resource contoso_project.js",
+     "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+    },
+    {
+     "step": "web resource contoso_projecticon.svg",
+     "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+    },
+    {
+     "step": "web resource contoso_kitchensink_icon (generated app icon)",
+     "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+    },
+    {
+     "step": "global choice contoso_stage",
+     "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/GlobalOptionSetDefinitions(Name='contoso_stage'): Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+    },
+    {
+     "step": "web resource contoso_kitchensink_pagemanifest (page manifest)",
+     "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/webresourceset: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+    }
+   ],
+   "warnings": [
+    "default-view reset for contoso_project is saved but may still be unpublished: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the next relationship delete may still report the lookup as still referenced until that table publishes",
+    "default-view reset for contoso_task is saved but may still be unpublished: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the next relationship delete may still report the lookup as still referenced until that table publishes"
+   ]
+  }
+ },
+ "its refresh and first fallback credential refused": {
+  "window": [
+   "try GET /savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq 'contoso_project' and querytype eq 0",
+   "wire GET /savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq 'contoso_project' and querytype eq 0",
+   "try GET /savedqueries({view contoso_project:Active Projects})?$select=savedqueryid",
+   "wire GET /savedqueries({view contoso_project:Active Projects})?$select=savedqueryid",
+   "try GET /savedqueries({view contoso_project:Active Projects})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "wire GET /savedqueries({view contoso_project:Active Projects})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "try PATCH /savedqueries({view contoso_project:Active Projects})?$select=savedqueryid",
+   "wire PATCH /savedqueries({view contoso_project:Active Projects})?$select=savedqueryid",
+   "try GET /savedqueries({view contoso_project:Inactive Projects})?$select=savedqueryid",
+   "wire GET /savedqueries({view contoso_project:Inactive Projects})?$select=savedqueryid",
+   "try GET /savedqueries({view contoso_project:Inactive Projects})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "wire GET /savedqueries({view contoso_project:Inactive Projects})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "try PATCH /savedqueries({view contoso_project:Inactive Projects})?$select=savedqueryid",
+   "wire PATCH /savedqueries({view contoso_project:Inactive Projects})?$select=savedqueryid",
+   "log   [14/27] ✓ reset default views for contoso_project (drop parent lookups) (1 deleted)",
+   "try GET /savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq 'contoso_task' and querytype eq 0",
+   "wire GET /savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq 'contoso_task' and querytype eq 0",
+   "try GET /savedqueries({view contoso_task:Active Task Items})?$select=savedqueryid",
+   "wire GET /savedqueries({view contoso_task:Active Task Items})?$select=savedqueryid",
+   "try GET /savedqueries({view contoso_task:Active Task Items})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "wire GET /savedqueries({view contoso_task:Active Task Items})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "try PATCH /savedqueries({view contoso_task:Active Task Items})?$select=savedqueryid",
+   "wire PATCH /savedqueries({view contoso_task:Active Task Items})?$select=savedqueryid",
+   "try GET /savedqueries({view contoso_task:Inactive Task Items})?$select=savedqueryid",
+   "wire GET /savedqueries({view contoso_task:Inactive Task Items})?$select=savedqueryid",
+   "try GET /savedqueries({view contoso_task:Inactive Task Items})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "wire GET /savedqueries({view contoso_task:Inactive Task Items})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "try PATCH /savedqueries({view contoso_task:Inactive Task Items})?$select=savedqueryid",
+   "wire PATCH /savedqueries({view contoso_task:Inactive Task Items})?$select=savedqueryid",
+   "log   [15/27] ✓ reset default views for contoso_task (drop parent lookups) (1 deleted)",
+   "sdk publishArtifacts [view {view contoso_project:Active Projects}, view {view contoso_task:Active Task Items}]",
+   "try GET /savedqueries({view contoso_project:Active Projects})?$select=savedqueryid",
+   "wire GET /savedqueries({view contoso_project:Active Projects})?$select=savedqueryid",
+   "try GET /savedqueries({view contoso_project:Active Projects})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "wire GET /savedqueries({view contoso_project:Active Projects})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "try GET /savedqueries({view contoso_task:Active Task Items})?$select=savedqueryid",
+   "wire GET /savedqueries({view contoso_task:Active Task Items})?$select=savedqueryid",
+   "try GET /savedqueries({view contoso_task:Active Task Items})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "wire GET /savedqueries({view contoso_task:Active Task Items})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault",
+   "try POST /PublishXml <entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>",
+   "wire !POST /PublishXml <entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>",
+   "credential fresh none",
+   "sdk publishArtifact [view {view contoso_project:Active Projects}]",
+   "try POST /PublishXml <entities><entity>contoso_project</entity></entities>",
+   "credential plain none",
+   "log ⚠ teardown warning: default-view reset for contoso_project is saved but may still be unpublished: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the next relationship delete may still report the lookup as still referenced until that table publishes",
+   "sdk publishArtifact [view {view contoso_task:Active Task Items}]",
+   "try POST /PublishXml <entities><entity>contoso_task</entity></entities>",
+   "credential plain answered",
+   "wire POST /PublishXml <entities><entity>contoso_task</entity></entities>",
+   "log \n▶ relationships",
+   "try GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_project_contoso_task'&$select=MetadataId",
+   "wire GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_project_contoso_task'&$select=MetadataId",
+   "try DELETE /RelationshipDefinitions({#16})",
+   "wire DELETE /RelationshipDefinitions({#16})",
+   "log   [16/27] ✓ relationship contoso_project_contoso_task (1 deleted)",
+   "try GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_tag_contoso_task'&$select=MetadataId",
+   "wire GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_tag_contoso_task'&$select=MetadataId",
+   "try DELETE /RelationshipDefinitions({#17})",
+   "wire DELETE /RelationshipDefinitions({#17})",
+   "log   [17/27] ✓ relationship contoso_tag_contoso_task (1 deleted)",
+   "log \n▶ tables",
+   "try GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+   "wire GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+   "try GET /workflows?$select=workflowid,name,type,statecode&$filter=primaryentity eq 'contoso_tag' and category eq 2 and (type eq 1 or type eq 2)",
+   "wire GET /workflows?$select=workflowid,name,type,statecode&$filter=primaryentity eq 'contoso_tag' and category eq 2 and (type eq 1 or type eq 2)",
+   "try DELETE /EntityDefinitions(LogicalName='contoso_tag')",
+   "wire DELETE /EntityDefinitions(LogicalName='contoso_tag')",
+   "log   [18/27] ✓ table contoso_tag (1 deleted)",
+   "try GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+   "wire GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+   "try GET /workflows?$select=workflowid,name,type,statecode&$filter=primaryentity eq 'contoso_task' and category eq 2 and (type eq 1 or type eq 2)",
+   "wire GET /workflows?$select=workflowid,name,type,statecode&$filter=primaryentity eq 'contoso_task' and category eq 2 and (type eq 1 or type eq 2)",
+   "try DELETE /EntityDefinitions(LogicalName='contoso_task')",
+   "wire DELETE /EntityDefinitions(LogicalName='contoso_task')",
+   "log   [19/27] ✓ table contoso_task (1 deleted)",
+   "try GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+   "wire GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+   "try GET /workflows?$select=workflowid,name,type,statecode&$filter=primaryentity eq 'contoso_project' and category eq 2 and (type eq 1 or type eq 2)",
+   "wire GET /workflows?$select=workflowid,name,type,statecode&$filter=primaryentity eq 'contoso_project' and category eq 2 and (type eq 1 or type eq 2)",
+   "try DELETE /EntityDefinitions(LogicalName='contoso_project')",
+   "wire DELETE /EntityDefinitions(LogicalName='contoso_project')",
+   "log   [20/27] ✓ table contoso_project (1 deleted)",
+   "log \n▶ relationships",
+   "try GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_project_contoso_project'&$select=MetadataId",
+   "wire GET /RelationshipDefinitions?$filter=SchemaName eq 'contoso_project_contoso_project'&$select=MetadataId",
+   "log   [21/27] ⊘ relationship contoso_project_contoso_project (not found)",
+   "log \n▶ web-resources",
+   "try GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_project.js'&$top=1",
+   "wire GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_project.js'&$top=1",
+   "try DELETE /webresourceset({#18})",
+   "wire DELETE /webresourceset({#18})",
+   "log   [22/27] ✓ web resource contoso_project.js (1 deleted)",
+   "try GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_projecticon.svg'&$top=1",
+   "wire GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_projecticon.svg'&$top=1",
+   "try DELETE /webresourceset({#19})",
+   "wire DELETE /webresourceset({#19})",
+   "log   [23/27] ✓ web resource contoso_projecticon.svg (1 deleted)",
+   "try GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_kitchensink_icon'&$top=1",
+   "wire GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_kitchensink_icon'&$top=1",
+   "try DELETE /webresourceset({#20})",
+   "wire DELETE /webresourceset({#20})",
+   "log   [24/27] ✓ web resource contoso_kitchensink_icon (generated app icon) (1 deleted)",
+   "log \n▶ global-choices",
+   "try DELETE /GlobalOptionSetDefinitions(Name='contoso_stage')",
+   "wire DELETE /GlobalOptionSetDefinitions(Name='contoso_stage')",
+   "log   [25/27] ✓ global choice contoso_stage (1 deleted)",
+   "log \n▶ solution",
+   "try GET /solutions?$select=solutionid,uniquename&$filter=uniquename eq 'ContosoKitchen'&$top=1",
+   "wire GET /solutions?$select=solutionid,uniquename&$filter=uniquename eq 'ContosoKitchen'&$top=1",
+   "try DELETE /solutions({#11})",
+   "wire DELETE /solutions({#11})",
+   "log   [26/27] ✓ solution ContosoKitchen (1 deleted)",
+   "log \n▶ web-resources",
+   "try GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_kitchensink_pagemanifest'&$top=1",
+   "wire GET /webresourceset?$select=webresourceid,name&$filter=name eq 'contoso_kitchensink_pagemanifest'&$top=1",
+   "try DELETE /webresourceset({#21})",
+   "wire DELETE /webresourceset({#21})",
+   "log   [27/27] ✓ web resource contoso_kitchensink_pagemanifest (page manifest) (1 deleted)",
+   "log \n✓ teardown complete — 26 deleted, 1 not found, 0 failed (27 steps)",
+   "log ▸ the publisher with prefix 'contoso' is kept: teardown never deletes a publisher, which other solutions may share — delete it in Power Apps (Solutions → Publishers) once nothing uses it"
+  ],
+  "warnings": [],
+  "ended": {
+   "ok": true,
+   "dryRun": false,
+   "deleted": {
+    "app": [
+     "G"
+    ],
+    "genpage": [
+     "G"
+    ],
+    "dashboard": [
+     "G"
+    ],
+    "commands": [
+     "contoso_project"
+    ],
+    "form": [
+     "G",
+     "G",
+     "G",
+     "G"
+    ],
+    "role": [],
+    "chart": [
+     "G"
+    ],
+    "view": [
+     "G",
+     "G",
+     "G"
+    ],
+    "resetDefaultViews": [
+     "contoso_project",
+     "contoso_task"
+    ],
+    "relationship": [
+     "contoso_project_contoso_task",
+     "contoso_tag_contoso_task"
+    ],
+    "table": [
+     "contoso_tag",
+     "contoso_task",
+     "contoso_project"
+    ],
+    "webResource": [
+     "G",
+     "G",
+     "G",
+     "G"
+    ],
+    "globalChoice": [
+     "contoso_stage"
+    ],
+    "solution": [
+     "G"
+    ]
+   },
+   "skipped": [
+    "relationship contoso_project_contoso_project"
+   ],
+   "errors": [],
+   "warnings": [
+    "default-view reset for contoso_project is saved but may still be unpublished: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the next relationship delete may still report the lookup as still referenced until that table publishes"
+   ]
+  }
+ }
+}

@@ -41,7 +41,7 @@ function managedRun(barrier, spec, routed) {
 }
 
 test('with commandStates, a refused before-app publish is said by its status and Dataverse code, never by the platform\'s text', async () => {
-  for (const status of [403, 503]) {
+  for (const status of [400, 403]) {
     const h = harness({ publishAnswer: () => refused(status) });
     const spec = specFor();
     const { approvals } = await h.approve(spec);
@@ -51,11 +51,20 @@ test('with commandStates, a refused before-app publish is said by its status and
     assert.ok(!TAINT.test(everywhere(out)), 'the platform\'s text is nowhere');
     assert.strictEqual(out.caught && out.caught.code, 'command-state-publish-unconfirmed', 'the build still stops on the unconfirmed table');
   }
-  // A publish with no answer at all is said by its system code alone.
+  // A publish answered 503 may have run: the build stops with it owed, said by its status and code, and sends it no second time.
+  const unavailable = harness({ publishAnswer: () => refused(503) });
+  const owedOut = await buildWithJournal(unavailable, specFor(), (await unavailable.approve(specFor())).approvals);
+  assert.deepStrictEqual(unavailable.published, [[T]], 'the table is published once');
+  assert.strictEqual(owedOut.caught && owedOut.caught.code, 'publish-owed', owedOut.caught && owedOut.caught.message);
+  assert.ok(owedOut.caught.message.includes(`publish of table ${T} was sent and PublishXml answered HTTP 503, Dataverse error 0x80040220, so it may still take effect`), owedOut.caught.message);
+  assert.ok(!TAINT.test(everywhere(owedOut)));
+  // A publish with no answer at all may have run too: it stops owed, said by its system code alone.
   const lost = harness({ publishAnswer: () => { throw Object.assign(new Error(MARKER), { code: 'ECONNRESET' }); } });
   const spec = specFor();
   const out = await buildWithJournal(lost, spec, (await lost.approve(spec)).approvals);
-  assert.ok(out.said.includes(`could not publish table ${T} before the app (PublishXml got no usable answer (ECONNRESET))`), out.said);
+  assert.deepStrictEqual(lost.published, [[T]], 'the table is published once');
+  assert.strictEqual(out.caught && out.caught.code, 'publish-owed', out.caught && out.caught.message);
+  assert.ok(out.caught.message.includes(`publish of table ${T} was sent and PublishXml got no usable answer (ECONNRESET), so it may still take effect`), out.caught.message);
   assert.ok(!TAINT.test(everywhere(out)));
 });
 
@@ -160,7 +169,8 @@ function reconciling({ commandStates = true, tables = [T], sdkRefuses = () => fa
   const h = harness({
     tables: { [T]: { metadataId: MD }, [T2]: { metadataId: MD2 } },
     rows: [commandRow(ROW, T, MD), commandRow(ROW2, T2, MD2)],
-    publishAnswer: () => refused(503),
+    // A clean refusal: nothing in the envelope ran, so the tables take their own publication after it.
+    publishAnswer: () => refused(400),
     adaptSdk: (sdk) => {
       // The view the spec declares on each table already exists, so the build reconciles it: view-new_ticket, view-new_case.
       sdk.findArtifact = async (kind, identity) => (kind === 'view' ? `view-${JSON.stringify(identity).includes(T2) ? T2 : T}` : null);
@@ -289,7 +299,7 @@ test('an SDK publication answered submitted (shipped false), verified or unverif
 // names the table; an answer that names another table, an envelope that names none (a dashboard's, the app's), or none, confirms nothing.
 // `scopeOf(type, table)` is the answer's publishScope (default: the table's entity envelope, the app's appmodule one); `kind(type, table)` its
 // kind; `refuses(type, table)` answers the SDK's refusal instead; `plain(tables)` answers the envelope before the app.
-function publishing({ commandStates = true, tables = [T], batch = false, scopeOf, kind = () => 'verified', refuses = () => false, throws = () => false, plain = () => refused(503), barrier, adaptSdk } = {}) {
+function publishing({ commandStates = true, tables = [T], batch = false, scopeOf, kind = () => 'verified', refuses = () => false, throws = () => false, plain = () => refused(400), barrier, adaptSdk } = {}) {
   const tableOfId = new Map();
   const sdkPublishes = [];
   const answer = (type, id) => {
@@ -469,7 +479,8 @@ test('createTablePublication tells the observer what each publication named, par
 
 // A halted build publishes what it still owed (settleOwedPublishes), best-effort: a publish the SDK threw on, or answered refused, is a
 // warning. In a build with commandStates (`checked`) the warning says it by its checked facts — the status, the Dataverse code, the error's
-// own system code — and never the error's message; without, it quotes the message as 2.23.0 did.
+// own system code — and never the error's message; without, it quotes the message as 2.23.0 did. A publish whose answer was lost (a throw
+// with no answer, a connection error with no status) may have run: it is said as sent and not sent again; one refused by a 400 as FAILED.
 test('a publish owed after a halt that throws or is refused is said by its checked facts with commandStates, and quoted without', async () => {
   const { settleOwedPublishes } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
   const answers = {
@@ -481,18 +492,18 @@ test('a publish owed after a halt that throws or is refused is said by its check
     const said = [];
     const provision = { publishArtifact: async (type, id) => ({ type, id, ...answers[id]() }) };
     await settleOwedPublishes(provision, [['view', 'v1', ['view One']], ['view', 'v2', ['view Two']], ['view', 'v3', ['view Three']]], (m) => said.push(m), { checked });
-    return said.map((line) => line.replace(/^the build stopped before its publish phase; publish (.*?) FAILED: (.*?) — the change is SAVED.*$/, '$1: $2'));
+    return said.map((line) => line
+      .replace(/^the build stopped before its publish phase; publish (.*?) FAILED: (.*?) — the change is SAVED.*$/, 'failed $1: $2')
+      .replace(/^the build stopped before its publish phase; publish (.*?) was sent and (.*?), so it may still take effect; it was not sent again — the change is SAVED.*$/, 'owed $1: $2'));
   };
   assert.deepStrictEqual(await run(true), [
-    'view One: PublishXml got no usable answer (ECONNRESET)',
-    'view Two: PublishXml answered HTTP 400, Dataverse error 0x80040220',
-    'view Three: PublishXml got no usable answer (CONNECTION_ERROR)',
+    'owed view One: PublishXml got no usable answer (ECONNRESET)',
+    'failed view Two: PublishXml answered HTTP 400, Dataverse error 0x80040220',
+    'owed view Three: PublishXml got no usable answer (CONNECTION_ERROR)',
   ]);
-  assert.deepStrictEqual(await run(false), [
-    `view One: socket closed: ${MARKER}`,
-    `view Two: HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml: ${MARKER}`,
-    `view Three: Transport failure reaching ${ORIGIN}/api/data/v9.2/PublishXml: ${MARKER}`,
-  ]);
+  const off = await run(false);
+  assert.strictEqual(off[1], `failed view Two: HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml: ${MARKER}`);
+  assert.deepStrictEqual([off[0], off[2]].map((line) => line.split(':')[0]), ['owed view One', 'owed view Three']);
 });
 
 // ---- A table publication that THROWS (sdk-build.js createTablePublication) ----
@@ -525,8 +536,18 @@ test('a table the real SDK published stays confirmed when a later target of the 
       const observer = commandStates ? createCommandStatePublicationObserver() : null;
       if (observer) for (const table of [T, T2]) { observer.register(table); observer.noteRowWrite(table); }
       const thrown = [];
-      const provision = { publishArtifact: async (type, id) => sdk.publishArtifact(type, id).catch((e) => { thrown.push(e); throw e; }) };
-      if (batch) provision.publishArtifacts = async (targets) => sdk.publishArtifacts(targets);
+      // The build's session watches the client while a publish runs and tells the publish's tap when it sent nothing (sdk-session.js
+      // `watching`); this provision does the same over the test's client, so the SDK's local refusal reads as a publish never started.
+      const witnessed = (send) => async (...args) => {
+        const tap = args.pop();
+        const before = requests.length;
+        try { return await send(...args); } catch (e) {
+          if (tap && requests.length === before) tap[Symbol.for('power-platform-skills.model-apps.write-recorder')](null);
+          throw e;
+        }
+      };
+      const provision = { publishArtifact: witnessed(async (type, id) => sdk.publishArtifact(type, id).catch((e) => { thrown.push(e); throw e; })) };
+      if (batch) provision.publishArtifacts = witnessed(async (targets) => sdk.publishArtifacts(targets));
       const start = requests.length;
       const pub = createTablePublication({ observer, provision, runner: { mapLimit }, concurrency: 1, warn: () => {} });
       const caught = await pub.sdk([['view', view.id], ['view', MISSING]], null, { tableOf: (target) => (target[1] === view.id ? T : T2), observed: 'sdk-publish-phase' }).then(() => null, (e) => e);
@@ -568,17 +589,18 @@ test('a table proven by the batch stays confirmed when another table\'s retry th
   });
   assert.strictEqual(retried.caught, boom, 'the retry\'s error, unchanged');
   assert.deepStrictEqual(retried.heard, [[[T], 'sdk-publish-phase']]);
-  // A batch answered for one target of two is no answer: nothing it says is read, and the single-target pass that follows proves nothing
-  // before v2 throws.
+  // A batch answered for one target of two is no answer: nothing it says is read, and a short answer does not show that the rest was never
+  // started, so its targets are owed and none is published again on its own.
+  const singles = [];
   const partial = await publishOf({
     publishArtifacts: async () => [{ type: 'view', id: 'v1', publish: { kind: 'verified' }, publishScope: scope(T) }],
-    publishArtifact: async (type, id) => { if (id === 'v2') throw boom; return { type, id, publish: { kind: 'notApplicable' }, publishScope: scope(T) }; },
+    publishArtifact: async (type, id) => { singles.push(id); if (id === 'v2') throw boom; return { type, id, publish: { kind: 'notApplicable' }, publishScope: scope(T) }; },
   });
-  assert.strictEqual(partial.caught, boom);
-  assert.deepStrictEqual(partial.heard, []);
-  // A batch that throws, then the single-target pass: v1 proven, then v2 throws.
+  assert.strictEqual(partial.caught && partial.caught.code, 'publish-owed');
+  assert.deepStrictEqual([partial.heard, singles], [[], []]);
+  // A batch the session saw send nothing before it threw, then the single-target pass: v1 proven, then v2 throws.
   const fallback = await publishOf({
-    publishArtifacts: async () => { throw new Error('batch preflight'); },
+    publishArtifacts: async (targets, options, tap) => { if (tap) tap[Symbol.for('power-platform-skills.model-apps.write-recorder')](null); throw new Error('batch preflight'); },
     publishArtifact: async (type, id) => { if (id === 'v2') throw boom; return { type, id, publish: { kind: 'submitted' }, publishScope: scope(T) }; },
   });
   assert.strictEqual(fallback.caught, boom);
@@ -715,7 +737,8 @@ test('every table publication in sdk-build.js goes through createTablePublicatio
     /\b(pushArtifacts?|enrichDefaultViews)\([^)]*\bpublish:(?!\s*false\b)/,
   ];
   const ALLOWED = [
-    { at: /^return provision\.publishArtifact\('app', appId\);$/, why: 'the app\'s own publish (appWriters): its request names the app module, never a table' },
+    { at: /^return tablePublication\.app\(`app \$\{\(spec\.app && spec\.app\.name\) \|\| appId\}`, \(tap\) => provision\.publishArtifact\('app', appId, undefined, tap\)\);$/, why: 'the app\'s own publish (appWriters): its request names the app module, never a table' },
+    { at: /^const sdkPublish = \(provision, \[type, id\]\) => \(tap\) => provision\.publishArtifact\(type, id, undefined, tap\);$/, why: 'the one witnessed SDK send of a target, called only by publishTargets and createTablePublication' },
   ];
   const stray = [];
   lines.forEach((line, i) => {
