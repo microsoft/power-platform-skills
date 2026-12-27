@@ -280,7 +280,9 @@ test('the spec decides the mode: no createIdentity and no new feature intents is
 // when a part calls them: the stable creates only from the branch a spec with createIdentity takes, the rule and process-flow helpers only
 // for a declared rule or flow, the protected configuration hookup only behind the configuration gate. Those edges are gated as the parts' own requires were. The refused view creates' store (WRITER_PORTS
 // stores.refusedViewCreates) is likewise a set of forwarders there (sdk-build.js nodeWriterPorts) that require stable-view-refusal.js
-// only when a stable view create calls them, so that edge is gated too.
+// only when a stable view create calls them, so that edge is gated too. The command line's offline plan is made over ports and a receipt guard
+// of its own (scripts/host/build-plan-ports.js offlineWriterPorts, offlineCreateGuard), which hold the same forwarders: the refused view
+// creates' store, and the three create modules the guard's binding loads for a workspace that holds a receipt.
 const GATED_EDGES = [['verify-spec.js', 'creates-stable-build.js'],
   ['sdk-build.js', 'creates-stable-build.js'], ['sdk-build.js', 'rule-settlement.js'], ['sdk-build.js', 'bpf-settlement.js'], ['sdk-build.js', 'stable-view-refusal.js'],
   ['engine/build/writer/forms.js', 'creates-catalog.js'], ['engine/build/writer/dashboards.js', 'creates-catalog.js'], ['engine/build/writer/business-rules.js', 'creates-catalog.js'], ['engine/build/writer/business-process-flows.js', 'creates-catalog.js'],
@@ -289,7 +291,8 @@ const GATED_EDGES = [['verify-spec.js', 'creates-stable-build.js'],
   ['engine/build/writer/call-inputs.js', 'final-outcome-veto.js'],
   ['configuration-build.js', 'configuration-create-writer.js'], ['configuration-build.js', 'configuration-create-state.js'], ['configuration-build.js', 'configuration-create-plan.js'], ['configuration-build.js', 'configuration-create-recovery.js'],
   ['configuration-artifacts.js', 'configuration-create-plan.js'], ['configuration-artifacts.js', 'configuration-create-state.js'],
-  ['configuration-create-guard.js', 'configuration-create-recovery.js'], ['configuration-create-guard.js', 'configuration-create-state.js'], ['configuration-create-guard.js', 'configuration-create-plan.js']];
+  ['configuration-create-guard.js', 'configuration-create-recovery.js'], ['configuration-create-guard.js', 'configuration-create-state.js'], ['configuration-create-guard.js', 'configuration-create-plan.js'],
+  ['build-plan-ports.js', 'stable-view-refusal.js'], ['build-plan-ports.js', 'configuration-create-recovery.js'], ['build-plan-ports.js', 'configuration-create-state.js'], ['build-plan-ports.js', 'configuration-create-plan.js']];
 const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
 // A module as GATED_EDGES names an importer: a build-writer part by its path under the plugin (engine/build/writer/..., or under scripts/
 // as lib/build-writer/... where a record from before the writer moved names it), and any other module by its file name. A moved part keeps a path of its own, so its gated

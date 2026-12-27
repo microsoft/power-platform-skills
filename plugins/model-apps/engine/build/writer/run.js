@@ -42,7 +42,7 @@ const {
 const { commandStateModeOf, commandStateTransportFor, planCommandStatesForDryRun } = require('./command-states.js');
 const { annotateLivePlan, planFor, previewItemsForPlan } = require('./plan.js');
 const { BUILD_STEPS, driveBuildSteps } = require('./steps.js');
-const { createCallInputs } = require('./call-inputs.js');
+const { createCallInputs, attemptOver } = require('./call-inputs.js');
 // Grant admission is loaded only for a build that grants (engine/support/stages.js grantsInBuild), so one that grants nothing loads exactly
 // the modules it always did.
 const requireAdmission = (spec, opts, where, invocation) => {
@@ -61,109 +61,23 @@ const { setupArtifacts } = require('./run-artifacts.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
+const { startAttempt, dryRun } = attemptOver({
+  createCallInputs, planFor, grantsInBuild, appUniqueName, checkNavigationInPlan, checkEmbedsPhaseInPlan, checkPageBindingsInPlan, annotateLivePlan,
+  previewItemsForPlan, planCommandStatesForDryRun,
+  // Each loaded where a dry run first needs it, as before: a plan with no grant loads no grant rules, one without --preview-push no preview.
+  grantPlanLines: (spec) => require('../../features/security/grant-approval.js').grantPlanLines(spec),
+  exactMainFormsRemovals: (spec) => require('../../features/app/op-diff.js').exactMainFormsRemovals(spec),
+  previewCore: () => require('../push-preview.js'),
+  previewFinding: () => require('../../support/readonly-operations.js').findingOf,
+});
 
 async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation, defaults, streamingPageCheck = false) {
   // ports: the writer's WriterPorts (engine/ports/writer.js), the same frozen object for the whole attempt and the one callInputs holds;
   // invocation: the latches that outlive this attempt and end with its invocation (engine/build/entry-pair.js); defaults: the makers of
   // what a part uses when the options hand none (engine/ports/writer.js WRITER_DEFAULTS), the frozen copy the entry took, held as handed.
-  const run = { spec, opts, owed, ops, bound, ports, invocation, defaults };
-  const callInputs = createCallInputs(spec, opts, bound, owed.barrier, ports, defaults);
-  // Only the plugin's command line asks for this (entry.js runSdkBuild): its pages phase checks each page as it reads it
-  // (pages-create.js streamedPageNeedingParser).
-  if (streamingPageCheck) callInputs.pageCheck = 'streaming';
+  const { run, callInputs, plan } = startAttempt(spec, opts, owed, ops, bound, ports, invocation, defaults, streamingPageCheck);
   const { sdk, apply, sampleData, publish, emit, provision, phases, has, concurrency } = callInputs;
-  run.concurrency = concurrency;
-  run.has = has;
-  run.provision = provision;
-  run.publish = publish;
-  const plan = planFor(spec, { sampleData, publish, phases });
-
-  if (!apply) {
-    // The grants' approval keys (features/security/grant-approval.js grantPlanLines), a dry run only, so an apply's runner total is
-    // unchanged. Made before the live annotation, which relabels them with what it reads (build/grant-plan.js); they are placed after
-    // the plan's own lines below. Each key is printed whole, to be passed exactly as printed once the maker approves it.
-    const grantItems = has('security') && grantsInBuild(spec) ? require('../../features/security/grant-approval.js').grantPlanLines(spec).map((label) => ({ phase: 'security', label })) : [];
-    // #559: resolve create-vs-reuse against the live environment before printing the plan. Opt out
-    // with `livePlan: false` for an offline/spec-only listing (the old behaviour). Probing is
-    // skipped silently when the caller supplied no reader - a dry run must still work without one.
-    const canProbe = opts.livePlan !== false && provision && typeof familiesOf(provision).records.queryRecords === 'function';
-    if (canProbe) {
-      try {
-        await annotateLivePlan(plan, { spec, provision, warn: opts.warn, grants: { items: grantItems, approved: opts.authorizedRoleGrants } });
-      } catch (err) {
-        // The plan itself is still worth printing; say the states are missing rather than implying
-        // every item is a create.
-        emit({ phase: 'plan', status: 'warn', label: `live plan unavailable (${(err && err.message) || err}) \u2014 showing the spec-derived plan only`, n: 0, total: plan.length });
-      }
-    }
-    const appSeen = { reuse: true, create: false }[(plan.find((p) => p.key && p.key.kind === 'app') || {}).state]; if (has('app-shell')) checkNavigationInPlan(plan, spec, { phases, changedOnly: opts.changedOnly, warn: opts.warn }); // read before the check can mark the app line
-    // A spec that embeds pages on forms, run with the forms phase but not the pages phase, is refused by the apply before anything is written
-    // (requirePagesPhaseForEmbeds). The dry run says so on a line of its own after the forms, marked as checkNavigationInPlan marks a refused app.
-    checkEmbedsPhaseInPlan(plan, spec, phases);
-    // What the environment has for the names the pages' bindings state (checkPageBindingsInPlan): it reads, so it is a part of the live plan and is left out of one that is asked not to read the environment.
-    if (canProbe && has('pages')) {
-      try {
-        await checkPageBindingsInPlan(plan, spec, { provision, phases, changedOnly: opts.changedOnly, warn: opts.warn });
-      } catch (err) {
-        if (typeof opts.warn === 'function') opts.warn(`could not check the bindings of the pages against this environment (${(err && err.message) || err})`);
-      }
-    }
-    // "exact" takes the other Main forms of each listed table out of an app that exists (op-diff.js 'app-main-forms-removal'), which an apply
-    // refuses without --allow-destructive; the dry run lists it per table first, with the app publication that makes it live. Whether the app
-    // exists is what the live plan read for the app step: an app it found absent is new and loses nothing; one it found, or did not probe, is listed as a removal.
-    if (has('app-shell')) {
-      const appItem = plan.find((p) => p.key && p.key.kind === 'app');
-      const appIsNew = !!appItem && appItem.state === 'create';
-      for (const op of require('../../features/app/op-diff.js').exactMainFormsRemovals(spec)) {
-        plan.push({
-          phase: 'app-shell',
-          label: appIsNew
-            ? `${op.label} (exact): the app is new, so no Main form is taken out`
-            : `${op.label} (exact): ${op.detail}${appItem && appItem.state === 'reuse' ? '' : ', if the app exists'} \u2014 needs --allow-destructive`,
-          op: op.kind,
-          destructive: !appIsNew,
-          description: op.detail,
-          publication: { kind: 'app', app: appUniqueName(spec) },
-        });
-      }
-    }
-    plan.push(...grantItems);
-    plan.forEach((p, i) => emit({ phase: p.phase, status: p.state === 'reuse' ? 'skip' : 'skip', label: p.label, state: p.state, stateWhy: p.stateWhy, n: i + 1, total: plan.length }));
-    // --preview-push: what a push of each planned artifact would do, read-only (host/push-preview.js). Only on a
-    // live plan - it names the artifacts the probe found - and only when asked: a dry run without it loads
-    // neither module and sends nothing more.
-    let preview;
-    if (opts.previewPush === true && canProbe) {
-      // The host's preview where it hands one (WRITER_DEFAULTS_OPTIONAL pushPreview: on Node host/push-preview.js, looked up here, its two
-      // functions as they stand now, called bare, as the run took them before it moved), else one over the writer's scratch folder and
-      // maker SDK ports.
-      const { runPushPreview, previewItemsFromPlan } = run.defaults.pushPreview ? run.defaults.pushPreview() : (() => {
-        const core = require('../push-preview.js');
-        return { runPushPreview: core.createPushPreview({ scratch: run.ports.scratch, loadMakerSdk: run.ports.makerSdk.load }).runPushPreview, previewItemsFromPlan: core.previewItemsFromPlan };
-      })();
-      const { findingOf } = require('../../support/readonly-operations.js');
-      // A preview failure never fails the dry run: it is reported, and the plan stands. It is reported by its code,
-      // HTTP status and fixed words only - a service's or the SDK's own text can quote a record value.
-      try {
-        const items = previewItemsForPlan(plan, spec, previewItemsFromPlan);
-        preview = await runPushPreview({ env: opts.env, httpClient: opts.httpClient, items,
-          solutionUniqueName: spec.solution && spec.solution.uniqueName, languageCode: opts.preResolvedLanguageCode || opts.languageCode });
-      } catch (err) {
-        preview = { ok: false, allEvaluated: false, error: findingOf(err, 'PREVIEW_FAILED') };
-      }
-    }
-    const commandStatePlan = await planCommandStatesForDryRun(spec, opts, provision, has, run.ports), appExists = await appExistsForDryRun(appSeen, { spec, provision, ask: opts.probeAppExistence === true && canProbe && !has('app-shell') });
-    return Object.defineProperty({ // appExists is for the closing line only, never printed with the result
-      ok: true,
-      dryRun: true,
-      livePlan: canProbe,
-      plan: plan.map((p) => (p.state ? `${p.label} [${p.state}]` : p.label)),
-      planItems: plan.map((p) => ({ phase: p.phase, label: p.label, ...(p.state ? { state: p.state } : {}), ...(p.stateWhy ? { stateWhy: p.stateWhy } : {}), ...(p.wouldHalt ? { wouldHalt: true } : {}),
-        ...(p.op ? { op: p.op, destructive: p.destructive, description: p.description, publication: p.publication } : {}) })),
-      ...(preview ? { pushPreview: preview } : {}),
-      ...(commandStatePlan ? { commandStatePlan } : {}),
-    }, 'appExists', { value: appExists, enumerable: false });
-  }
+  if (!apply) return dryRun(spec, opts, { run, callInputs, plan });
 
   // commandStates: a partial apply, an apply without --publish, or one with keyed commands[] is refused here, before anything is read or written.
   // Exactly --stage data leaves the rows alone (no read, no approval) and says so.
@@ -590,10 +504,4 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   }
   return result;
 }
-// Whether a dry run's app exists: its app line says so; a run without the app step (--stage data) reads it only when the collision gate will ask (unattended).
-async function appExistsForDryRun(seen, { spec, provision, ask }) {
-  if (seen !== undefined || !ask) return seen;
-  try { return !!(await familiesOf(provision).discovery.findArtifact('app', { uniqueName: appUniqueName(spec) })); } catch { return undefined; }
-}
-
 module.exports = { runSdkBuildPhases };

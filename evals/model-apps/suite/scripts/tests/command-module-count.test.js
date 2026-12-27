@@ -8,9 +8,13 @@
 //               counts, with no head-room: lower one when a change lowers the count; raise one only with the reason in the change.
 //   by name     what each command must not load at all, which is what makes the counts what they are: a usage answer loads no
 //               engine, no operation and no build writer; a lint loads the lint operation's descriptor and no other; a plan made
-//               from the spec alone loads the plan operation's descriptor and no other. (A plan has loaded the build writer
-//               whole by the time it exits: the command's facade requires every part of it at its top. A plan that does not
-//               load the writer needs an entry of its own that never requires it.)
+//               from the spec alone loads the plan operation's descriptor and no other, and none of the parts only a build runs
+//               (BUILD_ONLY below).
+//
+// A plan made from the spec alone runs over one of two compositions. The ordinary one - `--env V --spec V --no-live-plan`, with at most
+// a workspace and `--non-interactive` (engine/support/stages.js ownedPlanSpecArg) - has its own (scripts/host/build-plan-ports.js
+// offlinePlan), which loads no part that only builds. Any other flag, one that changes nothing about the plan included, takes the
+// command's whole composition, whose facade requires every part of the writer at its top; `--publish` stands for those here.
 //
 // HOW IT COUNTS (helpers/module-count-preload.js). Each case is the real entry script in a fresh process. The preload records every
 // file a require loaded successfully, cumulatively, and how many were loaded at the process's first output; it reaches the process
@@ -30,6 +34,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { runFolderRelative } = require('./helpers/run-folder.js');
+const { generate } = require('./helpers/memory-budget.js');
 
 const PLUGIN = path.resolve(PLUGIN_ROOT);
 const PRELOAD = path.join(__dirname, 'helpers', 'module-count-preload.js').split(path.sep).join('/');
@@ -38,7 +43,10 @@ const PRELOAD = path.join(__dirname, 'helpers', 'module-count-preload.js').split
 const pluginRelative = runFolderRelative(PLUGIN);
 
 // The ceilings: plugin files (.js and .json) the command's own process had loaded at its first output, and at its exit.
-// A pin is a count the command is held to, not a list: the dry plan's 483 is what it loaded while every operation's descriptor
+// The ordinary offline plan is held to 250: what it loads (245) with room for five files, and not to be raised - a change that needs more
+// moves what it added to where a build first needs it. The plan over the whole composition keeps the ceiling every offline plan had.
+//
+// A pin is a count the command is held to, not a list: the whole dry plan's 483 is what it loaded while every operation's descriptor
 // loaded with the engine (531), less the 49 files that no longer load (37 other operations' descriptors and 12 files only they
 // required), plus one file that is new (engine/operations/shared/plan-options.js) - so what it loads is not a subset of what it
 // loaded before, and the pin says nothing of the order the files load in. 484 since engine/transport/dataverse-shim.js, the SDK
@@ -56,7 +64,8 @@ const pluginRelative = runFolderRelative(PLUGIN);
 const PINS = Object.freeze({
   help: { first: 208, exit: 208 },
   lint: { first: 106, exit: 106 },
-  'dry plan': { first: 486, exit: 486 },
+  'dry plan': { first: 250, exit: 250 },
+  'dry plan, whole composition': { first: 486, exit: 486 },
   verify: { first: 135, exit: 135 },
   download: { first: 138, exit: 138 },
   'raw request usage': { first: 37, exit: 37 },
@@ -71,6 +80,29 @@ const GRANT_KEYS = 'engine/features/security/grant-approval.js';
 // A persona whose job reads a table the sample spec does not create, so its plan shows the grant's exact approval key.
 const PERSONA = Object.freeze({ persona: 'Kitchen Planner', jobs: [{ name: 'Plan projects', surfaces: ['Projects'], privileges: [{ entity: 'contoso_project', access: ['read'], scope: 'businessUnit' }] }] });
 const PERSONA_KEY = 'grant:role:kitchen%20planner@root/contoso_project/read=businessUnit';
+
+// The parts only a build, a live plan or an importer of the command uses, by what each group is for: the ordinary offline plan loads
+// none of them, and the plan over the whole composition loads every one (so a name that is no longer a module fails there).
+const BUILD_ONLY = Object.freeze({
+  'the build facade and the engine\'s build dependencies': ['scripts/host/sdk-build.js', 'scripts/host/engine-build-deps.js', 'engine/build/apply-deps.js', 'engine/build/host-select.js'],
+  'an apply\'s ports, approvals and preflight': ['scripts/host/build-apply-ports.js', 'engine/build/apply-authorize.js', 'engine/build/apply-rules.js', 'engine/build/apply-discovery.js', 'engine/features/app/op-diff.js'],
+  'the writer\'s entry, run and steps': ['entry', 'run', 'steps', 'plan', 'page-checks', 'command-states', 'field-security-steps', 'data-model', 'forms', 'pages', 'publish', 'when-used'].map((part) => `engine/build/writer/${part}.js`),
+  'the verify command': ['scripts/verify-model-app.js', 'scripts/host/verify-node.js', 'engine/verify/verify-run.js', 'engine/verify/verify-reader.js'],
+  'the plan host of a live plan': ['scripts/host/build-plan-host.js', 'scripts/host/build-root-bases.js', 'scripts/host/node-command-run.js', 'scripts/host/node/storage.js', 'scripts/host/node/workspace-upgrade.js'],
+  'the page backend': ['scripts/host/genpage-sdk.js', 'engine/features/app/genpage-backend.js', 'scripts/host/page-bindings.js'],
+  'the table provisioning': ['scripts/host/entity-provision.js', 'engine/features/tables/entity-provision.js'],
+  'the command states\' run': ['scripts/host/command-state-contract.js', 'scripts/host/command-state-run.js', 'engine/features/commands/command-state-run.js', 'engine/features/commands/command-state-read.js', 'engine/features/commands/command-state-transport.js'],
+  'the dashboard decisions and records': ['scripts/host/dashboard-decision-command.js', 'scripts/host/dashboard-create-journal.js', 'scripts/host/dashboard-creation-records.js', 'scripts/host/dashboard-reconcile.js'],
+  'the managed settlements': ['scripts/host/managed-feature-contract.js', 'scripts/host/managed-bindings.js', 'scripts/host/form-layout-reconcile.js', 'engine/features/forms/artifact-intent.js', 'engine/features/web-resources/web-resource-reconcile.js', 'engine/contract/odata.js'],
+  'the configuration runtime': ['scripts/host/configuration-build.js', 'scripts/host/configuration-transport.js', 'scripts/host/configuration-create-guard.js'],
+  'the workspace records': ['scripts/host/page-ownership-records.js', 'scripts/host/page-publish-records.js', 'scripts/host/web-resource-records.js'],
+  'the bindings an importer of the command reads': ['scripts/host/creates-passthrough.js', 'scripts/host/interaction-mode.js'],
+});
+// What the offline plan does run, whichever composition it is made over: the SDK bundle's two files (its plan host opens the session a
+// plan reads with), the publication barrier and the view holds the writer hands every attempt, the settling of what a halt owes, the
+// writer's shared rules and the sealed entry pair.
+const PLAN_NEEDS = Object.freeze(['scripts/vendor/cds-maker-sdk.core.cjs', 'scripts/vendor/cds-maker-sdk.node.cjs', 'scripts/host/publication-barrier.js', 'scripts/host/default-view-holds.js',
+  'engine/build/writer/halt-debts.js', 'engine/build/writer/common.js', 'engine/build/writer/call-inputs.js', 'engine/build/entry-pair.js']);
 
 const OPERATION_FILE = /^engine\/operations\/[^/]+\.js$/;
 const REGISTRY = ['engine/operations/index.js', 'engine/operations/registry.js'];
@@ -150,21 +182,43 @@ test('a lint loads the lint operation\'s descriptor and no other operation\'s', 
   assert.deepEqual(operationFilesOf(ran.loaded), ['engine/operations/spec-lint.js']);
 });
 
-test('a plan made from the spec alone loads the plan operation\'s descriptor and no other operation\'s', () => {
-  const { dir, spec } = appFolder();
-  const ran = run('build-model-app.js', ['--env', 'https://contoso.crm.dynamics.com', '--spec', spec, '--no-live-plan'], dir);
+// A small app (helpers/memory-budget.js `small`), beside the sample: a plan's size changes what it prints, not what it loads.
+function smallFolder() {
+  const dir = makeTempDir('command-module-count-small-');
+  return { dir, spec: `@${generate('small', dir)}` };
+}
+function assertPlanned(name, ran) {
   assert.equal(ran.status, 0, ran.stderr);
   assert.match(ran.stdout, /"ok":true,"dryRun":true,"livePlan":false/);
-  assertWithinPins('dry plan', ran);
+  assertWithinPins(name, ran);
   const { loaded } = ran;
   assert.ok(!loaded.includes(BUILD_APPLY_TOKEN), 'a dry plan does not mint a build apply token');
   assert.ok(!loaded.includes(GRANT_KEYS), 'a plan that declares no grant and is handed no grant approval loaded the approval-key module');
   // The plan operation's descriptor, with the option list it shares with app.build (engine/operations/shared/); no other operation.
   assert.deepEqual(operationFilesOf(loaded), ['engine/operations/app-plan.js']);
   assert.ok(loaded.includes('engine/operations/shared/plan-options.js'), 'the plan\'s options are loaded with its descriptor (control)');
-  // The writer is loaded whole, with the command's facade: every part a build step runs is there by the time the plan exits.
-  for (const part of ['run', 'steps', 'data-model', 'forms', 'pages', 'publish']) assert.ok(loaded.includes(`engine/build/writer/${part}.js`), `the plan loaded the writer's ${part}`);
-});
+  for (const needed of PLAN_NEEDS) assert.ok(loaded.includes(needed), `the plan loaded ${needed} (control)`);
+}
+
+for (const [what, folder] of [['the sample app', appFolder], ['a small app', smallFolder]]) {
+  test(`the ordinary offline plan of ${what} loads the plan operation's descriptor, no other operation's and no part that only builds`, () => {
+    const { dir, spec } = folder();
+    const ran = run('build-model-app.js', DRY_PLAN(spec), dir);
+    assertPlanned('dry plan', ran);
+    for (const [group, files] of Object.entries(BUILD_ONLY)) assert.deepEqual(files.filter((m) => ran.loaded.includes(m)), [], `the offline plan loaded ${group}`);
+    // The writer's three parts it does load hold rules every plan runs; the rest of the writer is for a build.
+    assert.deepEqual(ran.loaded.filter((m) => /^(engine\/build\/writer|scripts\/host\/build-writer)\//.test(m)).sort(),
+      ['engine/build/writer/call-inputs.js', 'engine/build/writer/common.js', 'engine/build/writer/halt-debts.js']);
+  });
+
+  test(`an offline plan of ${what} outside the ordinary command line is made over the whole composition, within the ceiling it always had`, () => {
+    const { dir, spec } = folder();
+    const ran = run('build-model-app.js', DRY_PLAN(spec, '--publish'), dir);
+    assertPlanned('dry plan, whole composition', ran);
+    // The writer is loaded whole, with the command's facade: every part a build step runs is there by the time the plan exits.
+    for (const [group, files] of Object.entries(BUILD_ONLY)) assert.deepEqual(files.filter((m) => !ran.loaded.includes(m)), [], `the whole composition did not load ${group}`);
+  });
+}
 
 // The approval-key module loads where it is first needed. These two are what makes it needed in a plan, each in a fresh process.
 test('a plan with a grant on a table the spec does not create prints the grant\'s exact approval key', () => {

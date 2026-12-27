@@ -37,13 +37,13 @@ const { usesCommandStates } = require('./command-state-contract.js');
 
 // The host's rules - the read-only send policy, the unsigned tokens port, the refusing create port and the settle of a construction with
 // no root - are the engine's (engine/build/plan-host-rules.js); this file keeps the socket, the clock, the token read and the SDKs.
-const { PLAN_READ_ONLY, makeError, UNSIGNED, admitPlanSend, SETTLED_OK, outcomeAsItIs, REFUSING_CREATES } = require('../../engine/build/plan-host-rules.js');
+const { PLAN_READ_ONLY, stepFailed, makeError, UNSIGNED, admitPlanSend, SETTLED_OK, outcomeAsItIs, REFUSING_CREATES } = require('../../engine/build/plan-host-rules.js');
 
 // The host's one body (host/node-transport.js planBuildOver), over this module's own bindings.
 const makePlanBuild = planBuildOver({
   takeSocket, processSocket, auth, evidencedEngineHttp, createNodeClock, createNodeEntropy, createNodeUrl, createNodeCancel, UNREACHABLE_DEADLINE_MS,
   LOCAL_MAX_BYTES, SOCKET_READING, createRunTransport, makeBuildBases, probeWorkspaceBindingNote, makerPorts, readOnlyHttpClient, usesCommandStates,
-  withoutRootOwned, report: (e) => process.stderr.write(`\u26a0 ${e.step} failed: ${e.because}\n`),
+  withoutRootOwned, report: (e) => process.stderr.write(stepFailed(e)),
   rules: { makeError, UNSIGNED, admitPlanSend, SETTLED_OK, outcomeAsItIs, REFUSING_CREATES },
 });
 const planBuildHost = Object.freeze({ make: makePlanBuild });

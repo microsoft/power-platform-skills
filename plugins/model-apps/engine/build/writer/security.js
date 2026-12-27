@@ -16,7 +16,7 @@ const { RETRY, retryPolicyFor, refusal } = require('../../transport/retry-policy
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { personaRoleSpecFor } = require('../../features/app/persona-role-spec.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../../features/security/role-lookup.js');
-const { BuildHalt } = require('./common.js');
+const { BuildHalt, roleGrantLabel } = require('./common.js');
 const { assignFieldSecurityProfiles } = require('./field-security-steps.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 // A grant step the boundary withheld ends as `withheld` (shown "\u2298 ... (withheld)", journalled so), not as done.
@@ -80,13 +80,6 @@ async function ensureAppNotAvailableToRole(sdk, appId, roleId) {
   } catch (err) {
     if (!isBenignAssociationError(err, 'dissociate')) throw err;
   }
-}
-
-// A stable, human-readable name for a `roleGrants[]` entry, used in plan lines, progress labels and
-// errors. Prefers the display name the author wrote; falls back to the pinned id.
-function roleGrantLabel(g) {
-  const name = g && typeof g.role === 'string' ? g.role.trim() : '';
-  return name ? `"${name}"` : `${(g && g.roleId) || '?'}`;
 }
 
 // Resolve the EXISTING role a `roleGrants[]` entry extends. AB#6686429.

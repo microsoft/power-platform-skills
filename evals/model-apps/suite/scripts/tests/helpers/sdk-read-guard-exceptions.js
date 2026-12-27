@@ -10,7 +10,7 @@ module.exports = [
   { file: 'engine/build/plan-body.js', binding: 'planBody', text: 'opts.previewPush', count: 1, why: 'the build\'s previewPush option (a flag the host passes), not the SDK\'s read' },
   { file: 'engine/build/plan-run.js', binding: 'runPlanCommand', text: 'opts.previewPush', count: 1, why: 'the build\'s previewPush option (a flag the host passes), not the SDK\'s read' },
   { file: 'engine/build/root-bootstrap.js', binding: 'admit', text: 'input.previewPush', count: 1, why: 'the build\'s previewPush option (a flag the host passes), not the SDK\'s read' },
-  { file: 'engine/build/writer/run.js', binding: 'runSdkBuildPhases', text: 'opts.previewPush', count: 1, why: 'the build\'s previewPush option (a flag the host passes), not the SDK\'s read' },
+  { file: 'engine/build/writer/call-inputs.js', binding: 'dryRun', text: 'opts.previewPush', count: 1, why: 'the build\'s previewPush option (a flag the host passes), not the SDK\'s read' },
   { file: 'engine/contract/quick-find.js', binding: 'validateQuickFindSpec', text: 'qf.findColumns', count: 2, why: 'a quick-find spec\'s findColumns list (data), not the SDK\'s read' },
   { file: 'engine/features/app/ai-preflight.js', binding: 'readAiPreflight', text: 'environment.getAiReadiness', count: 1, why: 'the preflight\'s environment port, handed by the operation, not the SDK' },
   { file: 'engine/features/app/ai-preflight.js', binding: 'queryRecords', text: 'environment.queryRecords', count: 1, why: 'the preflight\'s environment port, handed by the operation, not the SDK' },

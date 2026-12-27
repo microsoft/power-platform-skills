@@ -103,4 +103,31 @@ function languageReaderOver(take) {
   return parseLanguageCode;
 }
 
-module.exports = { PHASES, STAGES, phasesForStage, stagePhasesOrResolve, resolvePhases, grantsInBuild, declaresGrants, admittedBuild, languageReaderOver };
+// The ordinary offline plan's command line: exactly `--env VALUE`, `--spec VALUE` and `--no-live-plan`, with at most one
+// `--workspace VALUE` and one `--non-interactive`, in any order. It is the only one made over the command's own offline composition
+// (scripts/build-model-app.js), and the only one whose spec file scripts/host/engine-node-core.js reads. A value is the next token,
+// non-blank and not starting with '-'; a flag takes no value. Anything else - a flag twice, a `--name=value`, a positional, any other
+// flag - answers null and the command reads its spec as it always did. So does a spec value that looks like inline JSON (`{...}`,
+// `[...]`, with or without '@'): build-model-app.js reads it as a file name all the same, and its error, if any, is the one it has
+// always printed. Answers the --spec value. One function, so every route that asks agrees on what it is.
+const OFFLINE_PLAN_FLAGS = Object.freeze({ env: true, spec: true, workspace: true, 'no-live-plan': false, 'non-interactive': false });
+function ownedPlanSpecArg(argv) {
+  const seen = Object.create(null);
+  for (let at = 0; at < argv.length; at += 1) {
+    const token = argv[at];
+    const name = typeof token === 'string' && token.startsWith('--') ? token.slice(2) : null;
+    if (name === null || !Object.prototype.hasOwnProperty.call(OFFLINE_PLAN_FLAGS, name) || name in seen) return null;
+    if (!OFFLINE_PLAN_FLAGS[name]) {
+      seen[name] = true;
+      continue;
+    }
+    const value = argv[at + 1];
+    if (typeof value !== 'string' || value.trim() === '' || value.startsWith('-')) return null;
+    seen[name] = value;
+    at += 1;
+  }
+  if (!seen.env || !seen.spec || !seen['no-live-plan']) return null;
+  return /^@?\s*[[{]/.test(seen.spec) ? null : seen.spec;
+}
+
+module.exports = { PHASES, STAGES, phasesForStage, stagePhasesOrResolve, resolvePhases, grantsInBuild, declaresGrants, admittedBuild, languageReaderOver, ownedPlanSpecArg, OFFLINE_PLAN_FLAGS };

@@ -17,98 +17,14 @@ const { hasConfigurationDefinitions } = require('../../contract/configuration-ar
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../contract/app-unique-name.js');
-const { BuildHalt } = require('./common.js');
+const { BuildHalt, navigationRulesOver } = require('./common.js');
 const { readPageManifest } = require('./app-artifacts.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
-// True when any sitemap subarea targets a generative page - the app must then be created first
-// (app_early) and its sitemap rewritten after the pages phase resolves the genPageIds.
-function appHasPageSubareas(spec) {  for (const a of (spec.appShell && spec.appShell.areas) || []) {
-    for (const g of a.groups || []) {
-      for (const s of g.subAreas || []) if (s && s.page) return true;
-    }
-  }
-  return false;
-}
-
-// True when any page declares cross-page navigation. Deterministic from the spec, so planFor can plan
-// the single "resolve cross-page navigation" step without runtime state.
-function appHasCrossPageNav(spec) {
-  return ((spec && spec.pages) || []).some((p) => (p.navigatesTo || []).length > 0);
-}
-
-// Whether this run writes the spec's navigation to an app that ALREADY exists - the question the navigation check
-// (app-navigation.js) needs answered, because a navigation that is not written leaves the app as it is: nothing for the
-// build to say of an empty one. It mirrors the two writers in runSdkBuildPhases, and the test that drives each of them
-// pins that it does:
-//   * with the pages phase in the run, the pages finalizer writes the whole navigation, page entries included (appDef
-//     without `omitUnbuiltPages`) - except in a changed-only re-upload, which skips it;
-//   * without it, the app step writes the navigation from the spec, but only for a spec with no page entry: that step has
-//     no pages to point such an entry at, and writing the navigation without them would detach every live page, so for a
-//     spec with one it writes no navigation at all.
-function existingAppSitemapIsWritten(spec, phases, changedOnly) {
-  if (phases.includes('pages')) return !(changedOnly && changedOnly.skipSitemapFinalize);
-  return !appHasPageSubareas(spec);
-}
-
-// Whether this run creates a NEW app's pages BEFORE the app, so that the app's first navigation already holds its page entries - the one
-// way a new app whose navigation holds only pages can be built, since Dataverse refuses to CREATE a sitemap with no entry (app-navigation.js).
-// It mirrors what runSdkBuildPhases does for such an app, and the tests that drive the engine pin that it does:
-//   * the app step and the pages phase are both in the run: the app step leaves the create to the pages phase, which makes the app once
-//     the pages exist (`createAppWithPages`);
-//   * it is not a changed-only re-upload (`skipSitemapFinalize`), which uploads the changed pages of an app that exists and creates no app;
-//   * every page entry names a page of `pages[]` the run builds - a tsx source with a codeFile, the pages phase's `implemented` - because the
-//     app's first navigation is made from the pages the run created. Validation's deploy profile, which `--apply` uses, already demands that
-//     (a page entry names a declared page, and every page is implemented), so this guards a caller that did not validate.
-// Returns { newAppPagesFirst: true }, or { newAppPagesFirst: false, whyNotPagesFirst } - the rule navigationVerdict takes, with the words of
-// its refusal.
-function pagesFirstRule(spec, phases, changedOnly) {
-  if (!phases.includes('app-shell')) return { newAppPagesFirst: false, whyNotPagesFirst: 'this run has no app step' };
-  if (!phases.includes('pages')) return { newAppPagesFirst: false, whyNotPagesFirst: 'this run does not have the pages phase, which would create them first' };
-  if (changedOnly && changedOnly.skipSitemapFinalize) return { newAppPagesFirst: false, whyNotPagesFirst: 'this run only re-uploads changed pages, and creates no app' };
-  const built = new Set((spec.pages || []).filter((p) => {
-    const src = normalizePageSource(p);
-    return src && src.kind === 'tsx' && src.codeFile;
-  }).map((p) => p.key || p.name));
-  const unbuilt = navigationHolds(spec).pages.filter((key) => !built.has(key));
-  if (unbuilt.length) return { newAppPagesFirst: false, whyNotPagesFirst: `this run builds no page for ${unbuilt.map((key) => `'${key}'`).join(', ')} (a page of pages[] with source.kind 'tsx' and a codeFile)` };
-  return { newAppPagesFirst: true };
-}
-
-// The dry run's share of the navigation check: say, on the app step's own line, that an apply would stop there, and why.
-// The line is marked as a view the build would refuse is (annotateLivePlan): `? unknown` with the reason, and `wouldHalt` so
-// the summary counts it among the steps that would stop the build and not among those it could not read. Whether the app
-// exists is what the live plan found out on that same line; without a live plan, or when its read failed, it is unknown.
-// A navigation the build goes on with but its author should hear of - an app of unknown existence it would refuse if new,
-// or an existing app it leaves with no entries - is a warning, not a mark: nothing would stop the build.
-function checkNavigationInPlan(plan, spec, { phases, changedOnly, warn }) {
-  const item = plan.find((p) => p.key && p.key.kind === 'app');
-  if (!item) return;
-  const verdict = navigationVerdict(spec, {
-    appExists: item.state === 'create' ? false : item.state === 'reuse' ? true : undefined,
-    existingAppIsWritten: existingAppSitemapIsWritten(spec, phases, changedOnly),
-    ...pagesFirstRule(spec, phases, changedOnly),
-    whyUnknown: item.state === 'unknown' ? (item.stateWhy || 'the app could not be read') : 'this dry run did not read the environment',
-  });
-  if (verdict.outcome === 'refuse') {
-    item.state = 'unknown';
-    item.stateWhy = `the build would stop before writing anything: ${verdict.message}`;
-    item.wouldHalt = true;
-  } else if ((verdict.outcome === 'unknown' || verdict.outcome === 'warn') && typeof warn === 'function') {
-    warn(`app "${spec.app.name}": ${verdict.message}`);
-  }
-}
-
-// The dry run's share of the pages-phase rule for form embeds (form-page-embeds.js pagesPhaseMissingForEmbeds): a line after the last forms line,
-// `? unknown` with the reason and `wouldHalt`, for a phase set the apply refuses. Any other plan is left as it is.
-function checkEmbedsPhaseInPlan(plan, spec, phases) {
-  const missing = pagesPhaseMissingForEmbeds(spec, phases);
-  if (!missing) return;
-  const at = plan.map((p) => p.phase).lastIndexOf('forms') + 1;
-  plan.splice(at, 0, { phase: 'forms', label: 'embed generative pages on forms', state: 'unknown', wouldHalt: true,
-    stateWhy: `the build would stop before writing anything: ${missing.why}; run it with the pages phase (a full build)` });
-}
+const {
+  appHasPageSubareas, appHasCrossPageNav, existingAppSitemapIsWritten, pagesFirstRule, checkNavigationInPlan, checkEmbedsPhaseInPlan,
+} = navigationRulesOver({ normalizePageSource, navigationHolds, navigationVerdict, pagesPhaseMissingForEmbeds });
 
 // The apply's share: before the first write, refuse a navigation Dataverse will refuse. Left to the app step it stopped the
 // build there, after the solution, tables, columns, views and forms were written. The verdict comes from the spec alone,
