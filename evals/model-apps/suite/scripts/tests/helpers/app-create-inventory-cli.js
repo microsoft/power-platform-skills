@@ -110,8 +110,7 @@ const settingReads = (k) => [
 const pushUnknown = (k, reached, more = {}) => ({
   ok: false,
   code: 'PUSH_OUTCOME_UNKNOWN',
-  error: `push app ${k.appId}: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: `
-    + `fetch the app and reconcile it before the next push. ${reached}`,
+  error: `push app ${k.appId}: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again. ${reached}`,
   written: false,
   stage: 'create',
   uniqueName: k.u,
