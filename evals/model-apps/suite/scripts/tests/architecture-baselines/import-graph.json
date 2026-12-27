@@ -474,6 +474,7 @@
       "engine/managed/managed-send-ports.js": 0,
       "engine/managed/managed-standalone-fence.js": 0,
       "engine/managed/membership.js": 0,
+      "engine/managed/named-artifacts.js": 0,
       "engine/managed/publish-answer.js": 0,
       "engine/managed/push-outcome.js": 0,
       "engine/managed/savedquery-published.js": 0,
