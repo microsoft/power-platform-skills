@@ -4607,7 +4607,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "data-model failed: Dataverse did not return a MetadataId for the created metadata component\n",
+    "stderr": "data-model failed: the create of table new_customer was answered as done, but the answer does not name what it made (it states no id), so the build stops here, uses nothing of it and does not send the create again in this run. Run the build again: it looks for it by name before it creates anything\n",
     "files": {},
     "requests": [
       {
