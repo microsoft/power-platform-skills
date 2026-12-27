@@ -530,7 +530,7 @@ test('bodyRecord drops only the leading /*! … */ banner, so a banner-only chan
   assert.notDeepEqual(bodyRecord('var x=1;\n'), bodyRecord('/* plain */var x=1;\n'));
 });
 
-const node = (args, cwd) => spawnSync(process.execPath, args, { cwd, encoding: 'utf8', timeout: 60000 });
+const node = (args, env = {}) => spawnSync(process.execPath, args, { env: { ...process.env, ...env }, encoding: 'utf8', timeout: 60000 });
 
 test('sdk-codes --check rebuilds the code table at the commit and exits 1 naming every difference, 0 when identical', () => {
   const { root, first } = monorepo();
@@ -560,7 +560,12 @@ test('sdk-codes --check rebuilds the code table at the commit and exits 1 naming
 // handled as before: not read. A write or a check needs no checkout of a shipped build: it reads them from their commits.
 test('build.js refuses its retired switches, a commit without --from-src, and a code-table path outside the checkout, and still ignores other flags it does not know', () => {
   const sdk = makeTempDir('vendor-check-flags-');
-  const run = (...args) => node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, ...args]);
+  // `sdk` is in no repository of its own, and `--commit HEAD` must find none: where the temporary folder is inside a Git worktree, Git
+  // looks up through the parents and reads that repository's HEAD. The ceiling stops it at `sdk`; it is the folder's real path, because Git
+  // compares it with the real path of the folder it runs in.
+  // https://git-scm.com/docs/git#Documentation/git.txt-GITCEILINGDIRECTORIES
+  const ownFolder = { GIT_CEILING_DIRECTORIES: path.dirname(fs.realpathSync.native(sdk)) };
+  const run = (...args) => node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, ...args], ownFolder);
   // `sdk` is an empty folder, so the build goes no further than looking for the SDK's entry (or refusing the arguments first).
   const noEntry = /^SDK entry not found: .*index\.js\r?\n$/;
   for (const [args, message] of [
