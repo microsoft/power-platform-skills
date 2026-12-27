@@ -140,16 +140,13 @@ jobs:
               with:
                   node-version: ${{ matrix.node }}
 
-            # The previous release's SDK bundle (model-apps 2.20.6), for the upgrade tests: a workspace it wrote must be read by
-            # this release's (scripts/tests/workspace-upgrade-*-real-bundle.test.js, helpers/previous-bundle.js, which checks its
-            # SHA-256). The checkout is shallow, so the release commit is fetched by its hash and only the bundle is extracted. In CI
-            # the tests FAIL without it rather than skip.
+            # The previous release's SDK (model-apps 2.30.0), for the upgrade tests: a workspace it wrote must be read by this
+            # release's (scripts/tests/workspace-upgrade-*-real-bundle.test.js, helpers/previous-bundle.js, which reads it from the
+            # release commit and checks its SHA-256). The checkout is shallow, so the commit is fetched by its hash. In CI the tests
+            # FAIL without it rather than skip.
             - name: fetch-previous-sdk-bundle
               shell: bash
-              run: |
-                  git fetch --no-tags --depth=1 origin 5b6866cfe02c716f729728becc76f312d1204527
-                  git cat-file blob FETCH_HEAD:plugins/model-apps/scripts/vendor/cds-maker-sdk.cjs > "$RUNNER_TEMP/previous-cds-maker-sdk.cjs"
-                  echo "MODEL_APPS_PREVIOUS_BUNDLE=$RUNNER_TEMP/previous-cds-maker-sdk.cjs" >> "$GITHUB_ENV"
+              run: git fetch --no-tags --depth=1 origin 91e5124e714a784608f0589fa61571df224e3bcb
 
             # The previous release's own code (model-apps 2.27.0), for the downgrade tests: a binding store this release writes
             # must be read safely by that release, run unchanged (scripts/tests/helpers/downgrade-release.js, which checks its

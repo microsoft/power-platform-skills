@@ -6563,9 +6563,9 @@ same downloaded spec). The edited path also keeps, by content, a view filter the
 Quick Find marker below the top-level filter and a multi-value condition) that a maker added and the previous bundle
 read. `bpf-stage-edits.test.js` and `business-rules.test.js` hold the same for a flow and a rule the previous bundle
 created. A command bar's or a rule's old copy is never re-read: the build never pushes an existing one, so it is never
-refused either. The previous bundle comes from `tests/helpers/previous-bundle.js` — the file `MODEL_APPS_PREVIOUS_BUNDLE`
-names (CI fetches the release commit by hash in both suite jobs) or else git history, its SHA-256 checked; without it
-the tests skip locally and FAIL in CI. On the next re-vendor, point `PREVIOUS_RELEASE` and `PREVIOUS_BUNDLE_SHA256`
+refused either. The previous release's SDK (2.30.0's core and Node adapters) comes from `tests/helpers/previous-bundle.js`,
+which reads them from the release commit in git history and checks their SHA-256 (CI fetches that commit by its hash); without it
+the tests skip locally and FAIL in CI. On the next re-vendor, point `PREVIOUS_RELEASE` and `FILES`
 there, and the workflow's fetch (`run-tests.test.js` holds them equal), at the release being replaced. The downgrade
 tests of a variable's refused value (`configuration-protected.test.js`) run the release before this one, unchanged, over
 each binding record this one writes for it (refused, claimed, sealed, acknowledged but unsettled, completed): it never
