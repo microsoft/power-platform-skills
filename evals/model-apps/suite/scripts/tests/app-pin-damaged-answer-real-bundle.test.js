@@ -1,12 +1,13 @@
 'use strict'; // @test area=build layer=root kind=behaviour
 // REAL BUNDLE: a build adds a view to its app with one change set, and the answer to it proves nothing: an envelope that is not what it says, or a
-// refusal that is cut or comes with a transfer coding (helpers/publish-fault-world.js PIN_ANSWERS). The SDK reads each as unknown. Where the change
+// refusal that is cut (helpers/publish-fault-world.js PIN_ANSWERS). The SDK reads each as unknown. Where the change
 // set did not run, the build tries one repair and, that one answered the same way, stops before the app is published: an app publish with the view
 // missing would be a partial publish. The next healthy build adds the view and publishes the app. Where the change set did run, the build reads the
-// app's components, says so once, sends nothing again and publishes the app with the view in it.
+// app's components, says so once, sends nothing again and publishes the app with the view in it. A refusal that is whole, its body in chunks or not,
+// is a plain no: the build adds the view without the pin, warns that the app's version is not confirmed, and publishes the app.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { publishFaultWorld, PIN_ANSWERS } = require('./helpers/publish-fault-world.js');
+const { publishFaultWorld, PIN_ANSWERS, PIN_REFUSALS } = require('./helpers/publish-fault-world.js');
 
 const VIEW = 'My Open Tasks';
 const COMPONENT = `26:${VIEW}`;
@@ -34,7 +35,19 @@ test('REAL BUNDLE: no answer that proves nothing about the app\'s components let
     for (const p of appPublishes(run)) assert.ok(p.componentsBefore.includes(COMPONENT), 'every publish of the app finds the view in it');
     assert.deepEqual(run.pending, []);
   });
-  for (const label of ['a control character after a delimiter', 'a refusal in chunks, whole']) {
+  for (const [label, answer] of Object.entries(PIN_REFUSALS)) {
+    await t.test(`not run, answered with ${label}: the view is added without the pin, and the app is published with it`, async () => {
+      await world.deleteView(VIEW);
+      const run = await world.build({ pin: { applied: false, answer } });
+      assert.equal(run.exit, 0, run.thrown && run.thrown.message);
+      assert.equal(run.pins, 1, 'one change set');
+      assert.match(run.unfinished, /APP_PIN_TOKEN_UNCONFIRMED \(guardRefused\).*was refused at its guard \(HTTP 403\) and rolled back/);
+      assert.ok(appPublishes(run).length > 0);
+      for (const p of appPublishes(run)) assert.ok(p.componentsBefore.includes(COMPONENT), 'every publish of the app finds the view in it');
+      assert.deepEqual(run.pending, []);
+    });
+  }
+  for (const label of ['a control character after a delimiter', 'a refusal in chunks, cut']) {
     await t.test(`run, answered with ${label}: read back, not sent again, and published whole`, async () => {
       await world.deleteView(VIEW);
       const run = await world.build({ pin: { applied: true, answer: PIN_ANSWERS[label] } });

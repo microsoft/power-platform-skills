@@ -1,9 +1,11 @@
 'use strict';
-// What a grouped (`$batch`) answer says about the REQUEST it answers, for the decision the HTTP client takes on one (http-client.js): whether a
-// change set the answer says was throttled may be sent again. It rests on the one grammar of a complete, exactly framed answer (change-set-answer.js);
-// an answer that is anything else is left as it came, which every reader takes as unknown.
-// Loaded only for an answer that asks it, so a healthy request loads nothing more. No Node API; copied into the pcf plugin.
+// What a grouped (`$batch`) answer says about the REQUEST it answers, for the two decisions the HTTP client takes on one (http-client.js): whether a
+// change set the answer says was throttled may be sent again, and whether a refusal whose body came in chunks can be read. Both rest on the one grammar
+// of a complete, exactly framed answer (change-set-answer.js); an answer that is anything else is left as it came, which every reader takes as unknown.
+// Loaded only for an answer that asks one of the two, so a healthy request loads nothing more. No Node API; copied into the pcf plugin.
 const { RAW_ANSWER } = require('./answer-evidence.js');
+const { UTF8_MODES, decodeUtf8, encodeUtf8 } = require('../support/utf8.js');
+const { bytesView } = require('../support/bytes.js');
 // The errors in the parts are not read here, only their ids and statuses.
 const { framingOf, changeSetOf } = require('./change-set-answer.js').changeSetAnswerOf(() => null, () => null);
 
@@ -41,4 +43,69 @@ function answersRequest(res, sent) {
   return typeof res.body === 'string' && partsFor(headers, res.body, bytes ? bytes.byteLength : undefined, sent) !== null;
 }
 
-module.exports = { answersRequest };
+// The statuses that say the service refused the operation. Not 408, 425 or 429, which ask for another send, nor a 5xx, which may follow a write.
+const isRefusal = (status) => status >= 400 && status <= 499 && status !== 408 && status !== 425 && status !== 429;
+
+// The answer up to the end of its first operation's headers: the batch's delimiter and headers, the change set's delimiter ([1]) and the part's headers, the
+// status line, and the operation's own headers ([2]). `[^\r\n]+` is a line that is not blank, so each block ends at its blank line.
+const HEAD = /^--[^\r\n]+\r\n(?:[^\r\n]+\r\n)+\r\n(--[^\r\n]+)\r\n(?:[^\r\n]+\r\n)+\r\nHTTP\/1\.1 \d{3}[^\r\n]*\r\n((?:[^\r\n]+\r\n)+)\r\n/;
+
+// The data of the chunk stream that starts at `at`, and where the stream ends; null unless it is whole (RFC 9112 section 7.1): each chunk as long as it
+// says, then `0`, no extension and no trailer field:
+//   50\r\n{"error":{"code":"0x80040220","message":"Principal user is missing privilege."}}\r\n0\r\n\r\n
+function unchunk(view, at) {
+  const breakAt = (i) => view[i] === 13 && view[i + 1] === 10;
+  const data = [];
+  for (;;) {
+    let end = at;
+    while (end < view.length && end - at < 9 && !breakAt(end)) end += 1;
+    const size = String.fromCharCode(...view.subarray(at, end));
+    if (!/^[0-9A-Fa-f]{1,8}$/.test(size) || !breakAt(end)) return null;
+    const [from, to] = [end + 2, end + 2 + parseInt(size, 16)];
+    if (!breakAt(to)) return null;
+    if (to === from) return { data: Uint8Array.from(data), end: to + 2 };
+    for (let i = from; i < to; i += 1) data.push(view[i]);
+    at = to + 2;
+  }
+}
+
+// `headers` with the length they state, if any, made the length of the new body.
+const relengthed = (headers, length) => Object.fromEntries(Object.entries(headers).map(([name, value]) => [name,
+  name.toLowerCase() !== 'content-length' ? value : Array.isArray(value) ? [String(length)] : String(length)]));
+
+/**
+ * `res` with the chunk framing taken off the ONE operation it answers, when that operation is a refusal of one the request `sent`:
+ *   HTTP/1.1 403 Forbidden\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n50\r\n{"error":{...}}\r\n0\r\n\r\n
+ * A change set is atomic and answers its refusal with the single part that failed, so such an answer is a plain "no" - but its reader takes any part with a
+ * transfer coding for one that may be cut off, and says the outcome is unknown. What was cut off is told apart here, by the chunks themselves: only an answer
+ * that is UTF-8, framed exactly before and after, with a stream that is whole, is rewritten. Any other - a success, two parts, a 429 or 5xx, a stream that is
+ * cut, a part that also counts its body - is returned as it came, and stays unknown. The outer status of such an answer is 200, or the refusal's own.
+ */
+function readableRefusal(res, sent) {
+  const { headers, bytes } = received(res);
+  if (typeof res.body !== 'string') return res;
+  const { view } = bytesView(bytes || encodeUtf8(res.body));
+  const outer = framingOf(headers, res.body, view.length);
+  if (!outer || decodeUtf8(view, UTF8_MODES.FATAL_KEEP_BOM) !== res.body) return res;
+  const head = HEAD.exec(res.body);
+  if (!head) return res;
+  const own = head[2].split('\r\n').slice(0, -1);
+  const kept = own.filter((line) => !/^transfer-encoding:[ \t]*chunked[ \t]*$/i.test(line));
+  if (kept.length !== own.length - 1 || own.some((line) => /^(?:[ \t]|content-length[ \t]*:)/i.test(line))) return res;
+  const stream = unchunk(view, encodeUtf8(head[0]).length);
+  if (!stream) return res;
+  // The delimiter's own line break may be the stream's last one or follow it: the stream is whole either way.
+  const rest = decodeUtf8(view.subarray(stream.end), UTF8_MODES.REPLACE).replace(/^\r\n/, '');
+  const data = decodeUtf8(stream.data, UTF8_MODES.FATAL_KEEP_BOM);
+  if (data === null || !rest.startsWith(`${head[1]}--\r\n`)) return res;
+  const lead = head[0].slice(0, head[0].length - head[2].length - 2);
+  const body = `${lead}${kept.map((line) => `${line}\r\n`).join('')}\r\n${data}\r\n${rest}`;
+  const rewritten = encodeUtf8(body);
+  const parts = partsFor(relengthed(headers, rewritten.length), body, rewritten.length, sent);
+  if (!parts || parts.length !== 1 || !isRefusal(parts[0].status) || ![200, parts[0].status].includes(res.statusCode)) return res;
+  const out = { ...res, body, ...(res.headers ? { headers: relengthed(res.headers, rewritten.length) } : {}) };
+  if (res[RAW_ANSWER]) Object.defineProperty(out, RAW_ANSWER, { value: Object.freeze({ headers: Object.freeze(relengthed(headers, rewritten.length)), bytes: bytes ? rewritten : null }) });
+  return out;
+}
+
+module.exports = { answersRequest, readableRefusal };

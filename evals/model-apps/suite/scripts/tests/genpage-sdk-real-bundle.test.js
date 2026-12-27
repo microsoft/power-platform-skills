@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeGenpageSdk, pageFolderFiles, contentFingerprint } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
 const { workspaceParent } = require('../../../../../plugins/model-apps/scripts/host/temp-workspace.js');
-const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE: accountTable } = require('./helpers/fake-genpage-server.js');
+const { FakeGenPageServer, INSTANCE, batchType, ACCOUNT_TABLE: accountTable } = require('./helpers/fake-genpage-server.js');
 const { sha256 } = require('../../../../../plugins/model-apps/engine/support/hash.js');
 
 const SOURCE = "import * as React from 'react';\nexport default function Page() { return <div>Hello</div>; }\n";
@@ -1156,7 +1156,8 @@ test('REAL BUNDLE: through the production HTTP client a change set refused with 
               : method === 'PATCH' && Buffer.isBuffer(body) ? await raw.patchRaw(url, body, { headers })
                 : await raw[method.toLowerCase()](url, typeof body === 'string' ? JSON.parse(body) : body, { headers });
         const text = typeof answer.body === 'string' || Buffer.isBuffer(answer.body) ? answer.body : JSON.stringify(answer.body === undefined ? null : answer.body);
-        return { statusCode: answer.status, headers: answer.headers || {}, body: method === 'POST' && url.endsWith('/$batch') ? rewrite(text) : text };
+        // The fake gives its `$batch` answer no headers; a service declares the boundary the body opens with.
+        return method === 'POST' && url.endsWith('/$batch') ? { statusCode: answer.status, headers: { ...batchType(text), ...answer.headers }, body: rewrite(text) } : { statusCode: answer.status, headers: answer.headers || {}, body: text };
       },
     });
   };
@@ -1169,6 +1170,20 @@ test('REAL BUNDLE: through the production HTTP client a change set refused with 
     assert.strictEqual(forbidden.batches.length, 1);
   }, { ...first.deps, httpClient: productionClient(forbidden) });
   assert.deepStrictEqual(first.slept, []);
+
+  // The same refusal with its body in chunks, whole, is the same refusal: nothing was written, and it is sent once.
+  const inChunks = makeServer();
+  inChunks.failOn = (_method, _path, batched) => (batched ? { status: 403, body: { error: { code: '0x80040220', message: 'Principal user is missing privilege.' } } } : undefined);
+  const rewritten = [];
+  const chunk = (text) => text.replace(/(OData-Version: 4\.0\r\n[^\r\n]+)\r\n\r\n([^\r\n]+)\r\n/, (_, head, body) => `${head}\r\nTransfer-Encoding: chunked\r\n\r\n${Buffer.byteLength(body).toString(16)}\r\n${body}\r\n0\r\n\r\n`);
+  const chunked = quickly();
+  await withBackend(inChunks, async (genpage) => {
+    const error = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' }).then(() => null, (e) => e);
+    assert.strictEqual(error.outcome, 'nothing', error.message);
+    assert.match(error.message, /HTTP 403/);
+    assert.strictEqual(inChunks.batches.length, 1);
+  }, { ...chunked.deps, httpClient: productionClient(inChunks, (text) => { rewritten.push(chunk(text)); return rewritten.at(-1); }) });
+  assert.ok(rewritten.length === 1 && rewritten[0].includes('Transfer-Encoding: chunked'), 'the refusal came in chunks');
 
   const throttled = makeServer();
   let refused = 0;
