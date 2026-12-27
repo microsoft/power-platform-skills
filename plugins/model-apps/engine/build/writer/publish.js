@@ -4,7 +4,7 @@
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { formIdentityKey } = require('../../contract/app-spec.js');
 const { appUniqueName } = require('../../contract/app-unique-name.js');
-const { savedArtifacts } = require('../../managed/named-artifacts.js');
+const { savedArtifacts } = require('../../support/lazy-functions.js').lazyFunctions(() => require('../../managed/named-artifacts.js'));
 const { isDeclaredChart } = require('../../managed/chart-reconcile.js');
 const { noteAppPublishLock } = require('../../features/app/app-publication-policy.js');
 const { lockRefusalText } = require('../../transport/retry-policy.js');
