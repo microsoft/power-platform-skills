@@ -143,8 +143,10 @@ test('the checks stand where the fallback is decided', () => {
   const session = source(`${MA}engine/transport/sdk-session.js`);
   // The public withTransport's view holds none; the engine's own derivation keeps the session's.
   assert.ok(session.includes('const NONE_HELD = () => null;'));
-  assert.ok(session.includes('withTransport: (wrap) => transportView(sessionLike, over, client, clients, wrap, NONE_HELD),'));
-  assert.ok(session.includes('Object.defineProperty(sessionView, AUTHORIZED_VIEW, { value: (wrap) => transportView(sessionLike, over, client, clients, wrap, held) });'));
+  // Nor is a publish made through it heard as the session's (`heard` false); the engine's own derivation keeps what its view hears.
+  assert.ok(session.includes('withTransport: (wrap) => transportView(sessionLike, over, client, clients, wrap, NONE_HELD, false),'));
+  assert.ok(session.includes('Object.defineProperty(sessionView, AUTHORIZED_VIEW, { value: (wrap) => transportView(sessionLike, over, client, clients, wrap, held, heard) });'));
+  assert.ok(session.includes('const dispatch = heard ? bind(held()) : null;'));
   // The receipt is carried only under the verdict; the installer takes one permission, once.
   assert.ok(session.includes('const granted = writeAuthorized(authority);'));
   assert.ok(session.includes('if (exact && granted) args[2] = { ...args[2], [DISPATCH_RECEIPT]:'));
