@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1297 stamped files.
+1298 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -19,7 +19,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | build | 297 | 63 | 9 | 39 | 0 | 408 |
 | cli | 43 | 16 | 9 | 8 | 0 | 76 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
-| engine-core | 116 | 11 | 8 | 5 | 0 | 140 |
+| engine-core | 117 | 11 | 8 | 5 | 0 | 141 |
 | features | 115 | 5 | 1 | 10 | 0 | 131 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 95 | 3 | 0 | 10 | 0 | 108 |
@@ -769,6 +769,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/app-spec.test.js`
     - `scripts/tests/batch-request.test.js`
     - `scripts/tests/canonical-equal-parity.test.js`
+    - `scripts/tests/chunked-refusal.test.js`
     - `scripts/tests/codec-inflate.test.js`
     - `scripts/tests/dataverse-operations.test.js`
     - `scripts/tests/engine-admission-pins.test.js`
