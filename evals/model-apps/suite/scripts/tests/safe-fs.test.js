@@ -250,8 +250,9 @@ test('a failed replace removes the temp file and leaves the existing target', ()
 
 // A caller that reads a throw as "nothing was written" (the engine's spec.writeDoc answers one so) relies on this: the rename that gives the
 // finished file its name is the last step, so no step can fail once the file is there. Every step is made to fail in turn, over a file and
-// over a free name; a write that succeeds shows what the steps are, and that none follows the rename.
-test('writeFileSafe never writes the file and then throws: a step that fails leaves the target as it was, and the rename is the last step', () => {
+// over a free name; a write that succeeds shows what the steps are, and that none follows the rename. (The exclusive form is not this test's: it
+// tells its caller's `onWarning` of a sibling it could not remove once the file is there.)
+test('a writeFileSafe that may replace never writes the file and then throws: a step that fails leaves the target as it was, and the rename is the last step', () => {
   const failed = (what) => Object.assign(new Error(`${what} failed`), { code: 'EIO' });
   // Each step does what a real failure of it can leave behind: a write that stored half, a close that did release the descriptor.
   const failures = {
