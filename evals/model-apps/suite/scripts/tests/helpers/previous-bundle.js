@@ -7,7 +7,7 @@
 // commit fails loudly instead of proving the upgrade from something else. Where the history does not hold it, the tests skip - except in
 // CI (GITHUB_ACTIONS), where a missing baseline is a failure: the proof must run there.
 //
-// On the next re-vendor, point PREVIOUS_RELEASE and FILES at the release being replaced (and the workflow's fetch at the same commit:
+// On the next re-vendor, point PREVIOUS_RELEASE and SHA256 at the release being replaced (and the workflow's fetch at the same commit:
 // tests/run-tests.test.js holds them equal).
 const fs = require('node:fs');
 const path = require('node:path');
@@ -18,16 +18,16 @@ const { createMakerSdkFactory } = require('../../../../../../plugins/model-apps/
 
 const PREVIOUS_RELEASE = '91e5124e714a784608f0589fa61571df224e3bcb'; // model-apps 2.30.0
 const FOLDER = 'plugins/model-apps/scripts/vendor';
-// The adapters require the core by its file name, so both keep the names that release gave them.
-const FILES = Object.freeze({
-  core: { file: 'cds-maker-sdk.v2.core.cjs', sha256: 'ffb551beb36d153c137d141fad90e2043f1f220c961adedd3a54c9f9f941e413' },
-  node: { file: 'cds-maker-sdk.node.cjs', sha256: '77b953eb3f5f2f87cebcc827db6bc63fcdbbe813535cbc4b6fea5922adc08bf0' },
+const ADAPTERS = 'cds-maker-sdk.node.cjs';
+const SHA256 = Object.freeze({
+  core: 'ffb551beb36d153c137d141fad90e2043f1f220c961adedd3a54c9f9f941e413',
+  adapters: '77b953eb3f5f2f87cebcc827db6bc63fcdbbe813535cbc4b6fea5922adc08bf0',
 });
 const IN_CI = Boolean(process.env.GITHUB_ACTIONS);
 // What that release's adapters install on the process as they load, because its core reads them there.
 const BROWSER_NAMES = ['window', 'self', 'navigator', 'document'];
 
-function bytesOf({ file, sha256 }) {
+function bytesOf(file, sha256) {
   // `cat-file blob` gives the committed bytes as they are: no checkout filter (line ends) is applied. Null only where the history
   // does not hold the release; any other failure of git is thrown (helpers/git-history.js).
   const bytes = fromHistory(['cat-file', 'blob', `${PREVIOUS_RELEASE}:${FOLDER}/${file}`], { cwd: __dirname, maxBuffer: 64 * 1024 * 1024 });
@@ -43,16 +43,20 @@ let loaded;
 // them as names of its own module, and what the adapters added to the process is taken off again.
 function previousBundle() {
   if (loaded !== undefined) return loaded;
-  const core = bytesOf(FILES.core);
-  const node = core && bytesOf(FILES.node);
-  if (!core || !node) return (loaded = null);
+  const node = bytesOf(ADAPTERS, SHA256.adapters);
+  if (!node) return (loaded = null);
+  // The adapters require their core by a relative name, e.g. require("./<core file>.cjs"); that name is the core's file in the release.
+  const names = [...new Set([...node.toString('utf8').matchAll(/require\("\.\/([\w.-]+\.cjs)"\)/g)].map((m) => m[1]))];
+  if (names.length !== 1) throw new Error(`the previous release's Node adapters require ${names.length} local files, not one core`);
+  const [coreFile] = names;
+  const core = bytesOf(coreFile, SHA256.core);
   const dir = makeTempDir('previous-bundle-');
   fs.writeFileSync(path.join(dir, 'browser-names.cjs'), `module.exports = { ${BROWSER_NAMES.map((name) => `${name}: globalThis.${name}`).join(', ')} };\n`);
-  fs.writeFileSync(path.join(dir, FILES.core.file), `const { ${BROWSER_NAMES.join(', ')} } = require('./browser-names.cjs');\n${core.toString('utf8')}`);
-  fs.writeFileSync(path.join(dir, FILES.node.file), node);
+  fs.writeFileSync(path.join(dir, coreFile), `const { ${BROWSER_NAMES.join(', ')} } = require('./browser-names.cjs');\n${core.toString('utf8')}`);
+  fs.writeFileSync(path.join(dir, ADAPTERS), node);
   const held = new Set(BROWSER_NAMES.filter((name) => name in globalThis));
-  const adapters = require(path.join(dir, FILES.node.file));
-  const sdk = require(path.join(dir, FILES.core.file));
+  const adapters = require(path.join(dir, ADAPTERS));
+  const sdk = require(path.join(dir, coreFile));
   for (const name of BROWSER_NAMES) if (!held.has(name)) delete globalThis[name];
   return (loaded = { ...sdk, ...adapters, createMakerSdk: createMakerSdkFactory(sdk, { parseUrl: (text) => new URL(text) }) });
 }
@@ -71,4 +75,4 @@ function requirePrevious() {
   return bundle;
 }
 
-module.exports = { PREVIOUS_RELEASE, FILES, previousBundle, skipWithoutPrevious, requirePrevious };
+module.exports = { PREVIOUS_RELEASE, previousBundle, skipWithoutPrevious, requirePrevious };
