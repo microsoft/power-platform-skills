@@ -189,6 +189,8 @@ const UNREADABLE = {
   'links to a page that asks one thing more': twoPages({ link: (req) => `${req.url}&$top=1&$skiptoken=p2` }),
   'counts more rows on its first page than the pages hold': twoPages({ first: { '@odata.count': 99 } }),
   'says on its first page that no more records exist, and links to more': twoPages({ first: { '@Microsoft.Dynamics.CRM.morerecords': false } }),
+  'says on its first page both that more records exist and that none do': twoPages({ first: { '@Microsoft.Dynamics.CRM.morerecords': true, 'value@Microsoft.Dynamics.CRM.MoreRecords': false } }),
+  'says so in the other order and another spelling': twoPages({ first: { 'microsoft.dynamics.crm.morerecords': false, '@Microsoft.Dynamics.CRM.MoreRecords': true } }),
   'has a row of another role': (req, res) => json(res, (b) => ({ ...b, value: b.value.map((row, i) => (i === 0 ? { ...row, roleid: PM } : row)) })),
   'has a row that names no role': (req, res) => json(res, (b) => ({ ...b, value: b.value.map(({ roleid, ...row }) => row) })),
   'lists one privilege twice': (req, res) => json(res, (b) => ({ ...b, value: [...b.value, b.value[0]] })),
