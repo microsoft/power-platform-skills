@@ -97,14 +97,14 @@ const { inspect, types: { isUint8Array, isArrayBufferView } } = require('node:ut
 const { TOKEN_MARKER, MIN_TOKEN_PART_LENGTH, needlesOf } = require('../../engine/support/token-scrub.js');
 const { scrubStoredText } = require('../../engine/transport/stored-text-scrub.js');
 // The pure rule - how a text is read for a token (engine/contract/output-redaction.js), what a token is spelled as (engine/contract/token-spellings.js, re-exported by the rule) and how bytes are masked (engine/contract/token-bytes.js).
-const { MIN_TOKEN_LENGTH, spellingsOf, prepare, unfinishedEscape, openEscapeOf, finishEscape, redactWith, redactTokens, shapeSpans, redactShapes, mayHoldShape, shapeReplacer, resultReading, withoutQueryStrings, requestErrorText } = require('../../engine/contract/output-redaction.js');
+const { MIN_TOKEN_LENGTH, spellingsOf, prepare, unfinishedEscape, openEscapeOf, finishEscape, redactWith, redactTokens, shapeSpans, redactShapes, mayHoldShape, mayHoldInResult, shapeReplacer, resultReading, withoutQueryStrings, requestErrorText } = require('../../engine/contract/output-redaction.js');
 const bytesRule = require('../../engine/contract/token-bytes.js');
 // Whether this process is the plugin's own command line, `node build-model-app.js` (this plugin's, the process's main module, still loading as this module is first evaluated: read ONCE, as host/command-line-build.js reads
 // it). Only there, for a write made AS its own stdout or stderr (shapeLayer: not `write.call(other, chunk)`) and a result serialised by the JSON.stringify found here (ownResult), is a write or a data string that holds no
 // word a shape rule needs (mayHoldShape) passed on unread - the same bytes; nothing here is an option. The replacer that does so is made for ONE result, handed to STRINGIFY alone and never to a caller's serialiser, and
 // closed when the serialisation returns: one kept past it (a JSON.stringify that hands it on) reads every member as resultReplacer does. With `own` false, ownResult's replacer IS resultReplacer's.
 const OWN_BUILD = ((main) => !!main && main.loaded === false && main.filename === __dirname.slice(0, -'host'.length) + 'build-model-app.js')(require.main);
-const STRINGIFY = JSON.stringify;
+const STRINGIFY = JSON.stringify; const readWhole = new WeakSet(); function readWholeOnce(payload) { if (OWN_BUILD && payload !== null && typeof payload === 'object') readWhole.add(payload); } // for plain data the build command made itself, once: composedJson
 function ownResult(diagnostics, own) {
   const { replacer, readsAsData } = resultReading(diagnostics);
   let open = own;
@@ -537,15 +537,15 @@ function diagnosticsWithoutQueryStrings(payload) {
 }
 
 /**
- * A result as the tool prints it: its diagnostics without the query of a URL they quote (diagnosticsWithoutQueryStrings), each string VALUE read for a token's shape
- * BEFORE it is serialised (in the serialised text a line break before `Bearer` is `\n`), a credential's NAME read only in the tool's own members and diagnostics
- * (resultReplacer), and the tokens this process obtained taken out of the serialised text (redactOutput). `serialise` is JSON.stringify's signature.
+ * A result as the tool prints it: its diagnostics without the query of a URL they quote (diagnosticsWithoutQueryStrings), each string VALUE read for a token's shape BEFORE it is serialised (in the serialised text a line
+ * break before `Bearer` is `\n`), a credential's NAME read only in the tool's own members and diagnostics (resultReplacer), and the tokens this process obtained taken out of the serialised text (redactOutput). A payload
+ * given to readWholeOnce is serialised first, and that text read whole (mayHoldInResult): the text that was read is printed, or, where anything in it could need masking, dropped and the payload read string by string.
  * @param {*} payload
- * @param {(value: *, replacer: Function) => string} [serialise]
+ * @param {(value: *, replacer: Function) => string} [serialise] JSON.stringify's signature
  * @returns {string}
  */
 function composedJson(payload, serialise = JSON.stringify) {
-  const value = diagnosticsWithoutQueryStrings(payload);
+  const value = diagnosticsWithoutQueryStrings(payload), json = readWhole.delete(payload) && serialise === STRINGIFY ? STRINGIFY(value) : null; if (json !== null && !mayHoldInResult(json)) return redactOutput(json);
   const reading = ownResult([...DIAGNOSTIC_NOTES, ...DIAGNOSTIC_LISTS], OWN_BUILD && serialise === STRINGIFY);
   try { return redactOutput(serialise(value, reading.replacer)); } finally { reading.close(); }
 }
@@ -587,7 +587,7 @@ module.exports = {
   withoutQueryStrings,
   requestErrorText,
   diagnosticsWithoutQueryStrings,
-  composedJson,
+  readWholeOnce, composedJson,
   composedText,
   guardShapes,
   installStreamGuard,

@@ -17,6 +17,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { envWithOnlyOnPath } = require('./helpers/fake-pac.js');
 const { generate } = require('./helpers/memory-budget.js');
 const { kitchenSinkSpec } = require('./helpers/lifecycle-harness.js');
+const { SHAPED_OPAQUE } = require('./helpers/synthetic-token.js');
 const { specs } = require('./fixtures/route-oracle/build/scenarios.js');
 
 const at = (rel) => require(path.join(PLUGIN_ROOT, rel));
@@ -157,6 +158,15 @@ for (const [what, { spec, files, says }] of Object.entries(SPECS)) {
     assertOwnComposition(what, answer);
   });
 }
+
+test('a name in the spec that has a credential\'s shape is masked in the plan\'s result, whichever composition made it', () => {
+  const spec = JSON.parse(generated('small'));
+  spec.views = [{ entity: 'contoso_project', name: `Bearer ${SHAPED_OPAQUE}`, columns: ['contoso_name'] }];
+  const { seen } = both('a view named like a credential', appFolder(spec));
+  assert.equal(seen.status, 0, seen.stderr);
+  assert.ok(!seen.stdout.includes(SHAPED_OPAQUE), 'not in the result');
+  assert.match(seen.stdout, /view \\"Bearer <token>\\" for contoso_project/);
+});
 
 test('what the offline plan writes to stdout and to stderr comes in the order the whole composition writes it', () => {
   const answer = both('a small app, one stream', appFolder(generated('small')), { merged: true });

@@ -85,7 +85,7 @@ const { createOpDiffDiscovery } = unlessOffline(() => require('../engine/build/a
 const { isDeclaredForm, formLayoutKey } = lazyFunctions(() => require('./host/form-layout-reconcile.js'));
 const { isDeclaredDashboard, dashboardKey } = lazyFunctions(() => require('./host/dashboard-reconcile.js'));
 const { isDeclaredWebResource } = unlessOffline(() => require('../engine/features/web-resources/web-resource-reconcile.js'));
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, readWholeOnce } = require('./host/output-redaction.js');
 // The lease one apply of an app holds for the whole of its work in the workspace (host/app-operation-lease.js). The binding-group openers are handed the one writer port they read (engine/ports/writer.js leases.workspaceOf), the lease binding's own function, rather than the whole Node writer ports (host/sdk-build.js nodeWriterPorts): a sample-data run (data.plan, data.add) opens the binding store and never ran the build facade (op-closure.test.js). On these two lines so that no line after them moves.
 const { withAppBuildLease, applyWorkspaceOf } = require('./host/app-operation-lease.js'); const OPENER_PORTS = Object.freeze({ leases: Object.freeze({ workspaceOf: applyWorkspaceOf }) });
 const { assertConfigurationCreatesClear, acknowledgeQuarantines } = offline || require('./host/configuration-create-guard.js');
@@ -402,7 +402,11 @@ async function main() {
 
 // The end of main(), for an apply and a dry run alike: skill_completed for an apply (completionRun), then the result.
 async function finishBuild(outcome) {
-  await reportCompletion(completionRun, { ok: outcome.ok, payload: outcome.payload }); if (process.stderr.writableLength) await require('./host/drain-writes.js').drainWrites(process.stderr); /* the lines still queued: emitResult exits */ emitResult(outcome.ok, outcome.payload);
+  await reportCompletion(completionRun, { ok: outcome.ok, payload: outcome.payload });
+  if (process.stderr.writableLength) await require('./host/drain-writes.js').drainWrites(process.stderr); /* the lines still queued: emitResult exits */
+  // The ordinary offline plan is plain data this process made of the spec: it is serialised once, and that text is read (host/output-redaction.js).
+  if (offline && outcome.ok) readWholeOnce(outcome.payload);
+  emitResult(outcome.ok, outcome.payload);
 }
 
 // The apply this process is running, for skill_completed telemetry; null for a dry run or before an apply starts.
