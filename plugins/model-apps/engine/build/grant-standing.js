@@ -62,15 +62,22 @@ async function readRolePrivileges(read, roleId) {
     token = next === undefined ? undefined : skipTokenOf(next, asked);
     if (token === null || tokens.has(token)) return null;
     tokens.add(token);
-    // A page that leads to another says so: `morerecords: true` belongs to it, and `false` contradicts its link.
-    if (token !== undefined && Object.hasOwn(page, MORE_RECORDS)) page[MORE_RECORDS] = page[MORE_RECORDS] !== true;
+    // A page that leads to another says so: `morerecords: true` belongs to it, and anything else, under any spelling of the term,
+    // contradicts its link. Checked before the flag is settled for listIsWhole below, so no spelling hides what another one says.
+    if (token !== undefined) {
+      for (const key of Object.keys(page).filter((k) => MORE_RECORDS.test(k))) {
+        if (page[key] !== true) return null;
+        page[key] = false;
+      }
+    }
     pages.push(page);
   }
   // Every page's counts are of the whole answer, so each is held to the rows of all of them.
   return pages.every((page) => listIsWhole(page, 'value', rows)) ? held : null;
 }
 const bareId = (v) => (typeof v === 'string' ? lower(v).replace(/[{}]/g, '') : '');
-const MORE_RECORDS = '@Microsoft.Dynamics.CRM.morerecords';
+// The spellings listIsWhole reads as this term: `@term`, `value@term` and the bare term, in any case.
+const MORE_RECORDS = /^(?:(?:value)?@)?microsoft\.dynamics\.crm\.morerecords$/i;
 // The `$skiptoken` of a link, as it is written there, or null when the link is not a further page of the query `asked`: another
 // collection, an option left out, changed, repeated or added.
 function skipTokenOf(link, asked) {
