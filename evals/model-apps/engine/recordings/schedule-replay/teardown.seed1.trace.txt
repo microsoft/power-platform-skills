@@ -14,7 +14,7 @@ s3 GET /uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$se
 s4 GET /EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName #-
   <- s4 200 #aad9d5f4d563
 s5 GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
-  <- s5 200 #c2a90627a60f
+  <- s5 200 #534ce525c31f
 s6 GET /EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName #-
   <- s6 200 #1bcfec54d2f8
 s7 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq adf13c0e-66ab-40fd-b959-b2e26e21690e and componenttype eq 62&$top=1 #-
@@ -22,35 +22,35 @@ s7 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidu
 s8 GET /EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName #-
   <- s8 200 #3aab576c0328
 s9 GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq 53c12630-36ca-45ae-9d79-0a7fb001daa7&$top=1 #-
-  <- s9 200 #fb8438e2cb24
+  <- s9 200 #da1271226e7d
 s10 GET /systemforms?$select=formid,objecttypecode,name,type,formxml #- prefer=odata.maxpagesize=100
-  <- s10 200 #bceb9e22e5ab
+  <- s10 200 #a4a5259ee555
 s11 GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode,name,type,formxml #- prefer=odata.maxpagesize=100
-  <- s11 200 #bceb9e22e5ab
+  <- s11 200 #a4a5259ee555
 file write app/.maker-workspace/page-ownership.teardown.<hash2>.json #456fe5b1e89a
 log
 log+ ▶ app
 s12 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
-  <- s12 200 #18c5c005919e
+  <- s12 200 #1ac540a8f69f
 s13 GET /appmodules(bb7cadaa-4a1b-45ce-a8a4-f0c45e654339)?$select=appmoduleid,name,uniquename,description,aiappdescription #-
-  <- s13 200 #38aa92ba1a21
+  <- s13 200 #1f44b69b10d2
 s14 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq bb7cadaa-4a1b-45ce-a8a4-f0c45e654339 #-
-  <- s14 200 #ae5dfe93c10c
+  <- s14 200 #e768e6011b0f
 s15 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq adf13c0e-66ab-40fd-b959-b2e26e21690e and componenttype eq 62 #-
   <- s15 200 #0fd1a9d4edf8
 s16 GET /sitemaps(53c12630-36ca-45ae-9d79-0a7fb001daa7)?$select=sitemapid #-
-  <- s16 200 #9c910a735701
+  <- s16 200 #5f6c088fa462
 s17 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapnameunique,sitemapxml&$filter=sitemapid eq 53c12630-36ca-45ae-9d79-0a7fb001daa7&$top=1 #-
-  <- s17 200 #4254ccf0036b
+  <- s17 200 #b490c6b61d71
 s18 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq bb7cadaa-4a1b-45ce-a8a4-f0c45e654339 #-
-  <- s18 200 #ae5dfe93c10c
+  <- s18 200 #e768e6011b0f
 s19 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq adf13c0e-66ab-40fd-b959-b2e26e21690e and componenttype eq 62 #-
   <- s19 200 #0fd1a9d4edf8
 s20 GET /appmodulecomponents?$select=_appmoduleidunique_value&$filter=componenttype eq 62 and objectid eq 53c12630-36ca-45ae-9d79-0a7fb001daa7 #-
   <- s20 200 #c794727bb880
 s21 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid&$filter=appmoduleidunique eq adf13c0e-66ab-40fd-b959-b2e26e21690e #-
-  <- s21 200 #a11f6d3b647d
-s22 POST /$batch #e2bd1bc8e42c content-type=multipart/mixed;boundary=batch_<new4>
+  <- s21 200 #ea20d044aee8
+s22 POST /$batch #2b6804b99fc5 content-type=multipart/mixed;boundary=batch_<new4>
   <- s22 200 #cb0d6bb5f3da
 log   [1/27] ✓ app module "Kitchen Sink" (1 deleted)
 log
@@ -137,56 +137,56 @@ log   [4/27] ✓ command bar for contoso_project (1 deleted)
 log
 log+ ▶ forms
 s58 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 #-
-  <- s58 200 #f6dcf748bcb2
+  <- s58 200 #76d3bfc8b40d
 s59 GET /systemforms?$select=formid,formactivationstate,isdefault&$filter=objecttypecode eq 'contoso_project' and type eq 2&$top=50 #-
-  <- s59 200 #2481dabcc31d
+  <- s59 200 #c2ced8270ba8
 s60 PATCH /systemforms(5073a99d-31d7-4e3a-848a-e5740459e876) #976cc15936c2
-  <- s60 204 #3dac919b832a
+  <- s60 204 #5de57faec6a5
 s61 GET /systemforms(ecf14164-3a0c-40f8-967f-7c519b9e7a2d)?$select=formid #-
-  <- s61 200 #7c6f2347d552
+  <- s61 200 #cc9fec7cc694
 s62 GET /systemforms(ecf14164-3a0c-40f8-967f-7c519b9e7a2d)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s62 200 #af2bbbf6cbee
+  <- s62 200 #6bc996676dd6
 s63 GET /systemforms(ecf14164-3a0c-40f8-967f-7c519b9e7a2d)?$select=formid #-
-  <- s63 200 #7c6f2347d552
+  <- s63 200 #cc9fec7cc694
 s64 GET /systemforms(ecf14164-3a0c-40f8-967f-7c519b9e7a2d)?$select=formid #-
-  <- s64 200 #7c6f2347d552
+  <- s64 200 #cc9fec7cc694
 s65 GET /systemforms(ecf14164-3a0c-40f8-967f-7c519b9e7a2d)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,type #-
-  <- s65 200 #98d28971fc7e
-s66 DELETE /systemforms(ecf14164-3a0c-40f8-967f-7c519b9e7a2d) #- if-match=W/"5641"
+  <- s65 200 #79d0fa5990bd
+s66 DELETE /systemforms(ecf14164-3a0c-40f8-967f-7c519b9e7a2d) #- if-match=W/"5631"
   <- s66 204 #01ba4719c80b
 log   [5/27] ✓ form "Project" (contoso_project) (1 deleted)
 s67 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task Quick Create' and type eq 7&$top=2 #-
-  <- s67 200 #6055c4f383ec
+  <- s67 200 #1aab1836196c
 s68 GET /systemforms(95bcdf44-4b59-484b-a63e-3b4e4e100bcb)?$select=formid #-
-  <- s68 200 #3db0000a8fd2
+  <- s68 200 #ce6479639797
 s69 GET /systemforms(95bcdf44-4b59-484b-a63e-3b4e4e100bcb)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s69 200 #f2e3a14329dd
+  <- s69 200 #0e99e86d3292
 s70 GET /systemforms(95bcdf44-4b59-484b-a63e-3b4e4e100bcb)?$select=formid #-
-  <- s70 200 #3db0000a8fd2
+  <- s70 200 #ce6479639797
 s71 GET /systemforms(95bcdf44-4b59-484b-a63e-3b4e4e100bcb)?$select=formid #-
-  <- s71 200 #3db0000a8fd2
+  <- s71 200 #ce6479639797
 s72 GET /systemforms(95bcdf44-4b59-484b-a63e-3b4e4e100bcb)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,type #-
-  <- s72 200 #91d7d498e838
-s73 DELETE /systemforms(95bcdf44-4b59-484b-a63e-3b4e4e100bcb) #- if-match=W/"5597"
+  <- s72 200 #f1a10bf66819
+s73 DELETE /systemforms(95bcdf44-4b59-484b-a63e-3b4e4e100bcb) #- if-match=W/"5592"
   <- s73 204 #01ba4719c80b
 log   [6/27] ✓ form "Task Quick Create" (contoso_task) (1 deleted)
 s74 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task' and type eq 2&$top=2 #-
-  <- s74 200 #3e1b7f008e29
+  <- s74 200 #4eb21245a9ef
 s75 GET /systemforms?$select=formid,formactivationstate,isdefault&$filter=objecttypecode eq 'contoso_task' and type eq 2&$top=50 #-
-  <- s75 200 #51f1e1fd2565
+  <- s75 200 #2fd7c166433d
 s76 PATCH /systemforms(711bc0f1-dc4b-4181-aa5c-860b76ece78c) #976cc15936c2
-  <- s76 204 #e34a7f8b1b19
+  <- s76 204 #8ceeb6682b8a
 s77 GET /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51)?$select=formid #-
-  <- s77 200 #64aedd7f19a8
+  <- s77 200 #73ebef5be7e7
 s78 GET /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s78 200 #a86d26123a6e
+  <- s78 200 #bc4f062d2791
 s79 GET /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51)?$select=formid #-
-  <- s79 200 #64aedd7f19a8
+  <- s79 200 #73ebef5be7e7
 s80 GET /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51)?$select=formid #-
-  <- s80 200 #64aedd7f19a8
+  <- s80 200 #73ebef5be7e7
 s81 GET /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,type #-
-  <- s81 200 #5a8b96affe08
-s82 DELETE /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51) #- if-match=W/"5595"
+  <- s81 200 #df595f3873fd
+s82 DELETE /systemforms(07d4efaa-7742-4731-afff-e8b2025ffc51) #- if-match=W/"5590"
   <- s82 204 #01ba4719c80b
 log   [7/27] ✓ form "Task" (contoso_task) (1 deleted)
 s83 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project Card' and type eq 6&$top=2 #-
@@ -230,12 +230,12 @@ log+ ▶ charts
 s99 GET /EntityDefinitions(LogicalName='savedqueryvisualization')?$select=EntitySetName #-
   <- s99 200 #54403b51a90c
 s100 GET /savedqueryvisualizations?$select=savedqueryvisualizationid,name&$filter=name eq 'Projects by Priority' and primaryentitytypecode eq 'contoso_project' #-
-  <- s100 200 #0d8a17e401a3
+  <- s100 200 #567db6b07937
 s101 GET /savedqueryvisualizations(bf8299d2-dec1-48c8-bf1d-4f1ae6ac711c)?$select=savedqueryvisualizationid #-
-  <- s101 200 #d6e4f8d8a675
+  <- s101 200 #f5bbb2e13a10
 s102 GET /savedqueryvisualizations(bf8299d2-dec1-48c8-bf1d-4f1ae6ac711c)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,primaryentitytypecode,datadescription,presentationdescription,charttype,type,isdefault #-
-  <- s102 200 #cbd477caecd3
-s103 DELETE /savedqueryvisualizations(bf8299d2-dec1-48c8-bf1d-4f1ae6ac711c) #- if-match=W/"5642"
+  <- s102 200 #faaf496ea1d6
+s103 DELETE /savedqueryvisualizations(bf8299d2-dec1-48c8-bf1d-4f1ae6ac711c) #- if-match=W/"5632"
   <- s103 204 #01ba4719c80b
 log   [10/27] ✓ chart "Projects by Priority" (contoso_project) (1 deleted)
 log
@@ -243,70 +243,70 @@ log+ ▶ views
 s104 GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName #-
   <- s104 200 #68d57a6db779
 s105 GET /savedqueries?$select=savedqueryid,name&$filter=name eq 'Open Projects' and returnedtypecode eq 'contoso_project' #-
-  <- s105 200 #efada9d80c3d
+  <- s105 200 #0ff6f03246b0
 s106 GET /savedqueries(ff3aa0ec-c83e-4a7f-8a6e-1918342e41ca)?$select=savedqueryid #-
-  <- s106 200 #68a4d7d92119
+  <- s106 200 #94a202e0a973
 s107 GET /savedqueries(ff3aa0ec-c83e-4a7f-8a6e-1918342e41ca)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #-
-  <- s107 200 #d2f8fbb883b2
-s108 DELETE /savedqueries(ff3aa0ec-c83e-4a7f-8a6e-1918342e41ca) #- if-match=W/"5633"
+  <- s107 200 #c2b377e47211
+s108 DELETE /savedqueries(ff3aa0ec-c83e-4a7f-8a6e-1918342e41ca) #- if-match=W/"5623"
   <- s108 204 #01ba4719c80b
 log   [11/27] ✓ view "Open Projects" (contoso_project) (1 deleted)
 s109 GET /savedqueries?$select=savedqueryid,name&$filter=name eq 'Open Tasks' and returnedtypecode eq 'contoso_task' #-
-  <- s109 200 #7f51b5b77570
+  <- s109 200 #d1f292550502
 s110 GET /savedqueries(f7feffe8-eee3-4d98-b2dd-6cb79bed48f6)?$select=savedqueryid #-
-  <- s110 200 #7051c9dd32d6
+  <- s110 200 #25cf87e13eb1
 s111 GET /savedqueries(f7feffe8-eee3-4d98-b2dd-6cb79bed48f6)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #-
-  <- s111 200 #cdbcd1bacb22
-s112 DELETE /savedqueries(f7feffe8-eee3-4d98-b2dd-6cb79bed48f6) #- if-match=W/"5632"
+  <- s111 200 #5446d58023e1
+s112 DELETE /savedqueries(f7feffe8-eee3-4d98-b2dd-6cb79bed48f6) #- if-match=W/"5622"
   <- s112 204 #01ba4719c80b
 log   [12/27] ✓ view "Open Tasks" (contoso_task) (1 deleted)
 s113 GET /savedqueries?$select=savedqueryid,name&$filter=name eq 'My Open Tasks' and returnedtypecode eq 'contoso_task' #-
-  <- s113 200 #2d8bdd897c35
+  <- s113 200 #2fa2d1bfd448
 s114 GET /savedqueries(4022a791-dd56-442c-b108-bbbb40496416)?$select=savedqueryid #-
-  <- s114 200 #cd1f9223875f
+  <- s114 200 #17dae6345196
 s115 GET /savedqueries(4022a791-dd56-442c-b108-bbbb40496416)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #-
-  <- s115 200 #87847de7c862
-s116 DELETE /savedqueries(4022a791-dd56-442c-b108-bbbb40496416) #- if-match=W/"5634"
+  <- s115 200 #9d260112e598
+s116 DELETE /savedqueries(4022a791-dd56-442c-b108-bbbb40496416) #- if-match=W/"5624"
   <- s116 204 #01ba4719c80b
 log   [13/27] ✓ view "My Open Tasks" (contoso_task) (1 deleted)
 s117 GET /savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq 'contoso_project' and querytype eq 0 #-
-  <- s117 200 #9a7ee4633cb9
+  <- s117 200 #757af97268f1
 s118 GET /savedqueries(94718b8d-6e39-4c0b-ae37-67142ddfd6b3)?$select=savedqueryid #-
-  <- s118 200 #36e78acc54d5
+  <- s118 200 #5d4a097b52b0
 s119 GET /savedqueries(94718b8d-6e39-4c0b-ae37-67142ddfd6b3)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #-
-  <- s119 200 #dbc5fa4150fe
-s120 PATCH /savedqueries(94718b8d-6e39-4c0b-ae37-67142ddfd6b3)?$select=savedqueryid #d6768b9ef74e if-match=W/"5614" prefer=return=representation
-  <- s120 200 #51b5d7614e44
+  <- s119 200 #10e634d09494
+s120 PATCH /savedqueries(94718b8d-6e39-4c0b-ae37-67142ddfd6b3)?$select=savedqueryid #d6768b9ef74e if-match=W/"5604" prefer=return=representation
+  <- s120 200 #b8ef22abde81
 s121 GET /savedqueries(10273f97-96f8-45f4-8179-9b4d31bba5df)?$select=savedqueryid #-
-  <- s121 200 #4a5a6f1deb4f
+  <- s121 200 #5c104ca62dcd
 s122 GET /savedqueries(10273f97-96f8-45f4-8179-9b4d31bba5df)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #-
-  <- s122 200 #f47ce6125682
-s123 PATCH /savedqueries(10273f97-96f8-45f4-8179-9b4d31bba5df)?$select=savedqueryid #a41ca2bc6d91 if-match=W/"5615" prefer=return=representation
-  <- s123 200 #dec06ff00b04
+  <- s122 200 #7f11841c885b
+s123 PATCH /savedqueries(10273f97-96f8-45f4-8179-9b4d31bba5df)?$select=savedqueryid #a41ca2bc6d91 if-match=W/"5605" prefer=return=representation
+  <- s123 200 #f4fccb018ed9
 log   [14/27] ✓ reset default views for contoso_project (drop parent lookups) (1 deleted)
 s124 GET /savedqueries?$select=savedqueryid,name,canbedeleted,fetchxml,createdon&$filter=returnedtypecode eq 'contoso_task' and querytype eq 0 #-
-  <- s124 200 #f837c7c0119a
+  <- s124 200 #94057e108b78
 s125 GET /savedqueries(30a2bbe1-65ac-48e7-b0c4-dd2bde1898f2)?$select=savedqueryid #-
-  <- s125 200 #ea83c04b72c5
+  <- s125 200 #9385eb658f38
 s126 GET /savedqueries(30a2bbe1-65ac-48e7-b0c4-dd2bde1898f2)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #-
-  <- s126 200 #8ca05838685e
-s127 PATCH /savedqueries(30a2bbe1-65ac-48e7-b0c4-dd2bde1898f2)?$select=savedqueryid #3473fd82e642 if-match=W/"5620" prefer=return=representation
-  <- s127 200 #c63972452f0e
+  <- s126 200 #363749b2fa53
+s127 PATCH /savedqueries(30a2bbe1-65ac-48e7-b0c4-dd2bde1898f2)?$select=savedqueryid #3473fd82e642 if-match=W/"5610" prefer=return=representation
+  <- s127 200 #356f7d77cc5e
 s128 GET /savedqueries(c1ca35bc-6629-40e2-abbb-7b317fe9c8ea)?$select=savedqueryid #-
-  <- s128 200 #a02e7b84c856
+  <- s128 200 #abe6dab41bf1
 s129 GET /savedqueries(c1ca35bc-6629-40e2-abbb-7b317fe9c8ea)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #-
-  <- s129 200 #6082f371b102
-s130 PATCH /savedqueries(c1ca35bc-6629-40e2-abbb-7b317fe9c8ea)?$select=savedqueryid #b3e3a9554eac if-match=W/"5621" prefer=return=representation
-  <- s130 200 #415a83985b40
+  <- s129 200 #fff128305e81
+s130 PATCH /savedqueries(c1ca35bc-6629-40e2-abbb-7b317fe9c8ea)?$select=savedqueryid #b3e3a9554eac if-match=W/"5611" prefer=return=representation
+  <- s130 200 #f9b81db066d8
 log   [15/27] ✓ reset default views for contoso_task (drop parent lookups) (1 deleted)
 s131 GET /savedqueries(94718b8d-6e39-4c0b-ae37-67142ddfd6b3)?$select=savedqueryid #-
-  <- s131 200 #51b5d7614e44
+  <- s131 200 #b8ef22abde81
 s132 GET /savedqueries(94718b8d-6e39-4c0b-ae37-67142ddfd6b3)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #-
-  <- s132 200 #82d108b4d6f1
+  <- s132 200 #3207dbd87f48
 s133 GET /savedqueries(30a2bbe1-65ac-48e7-b0c4-dd2bde1898f2)?$select=savedqueryid #-
-  <- s133 200 #c63972452f0e
+  <- s133 200 #356f7d77cc5e
 s134 GET /savedqueries(30a2bbe1-65ac-48e7-b0c4-dd2bde1898f2)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault #-
-  <- s134 200 #4b2eb02a6688
+  <- s134 200 #7845c5c1a2be
 s135 POST /PublishXml #bf9acf2e6f97 publish=importexportxml(entities(entity=contoso_project entity=contoso_task))
   <- s135 204 #01ba4719c80b
 log
