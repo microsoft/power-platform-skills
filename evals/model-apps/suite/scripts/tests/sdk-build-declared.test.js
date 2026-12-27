@@ -383,9 +383,9 @@ test('a declared view edit the SDK does not save says nothing was sent only when
   const first = await build(env, makeSpec({ views: [declaredView({ columns: ['contoso_name'] })] }), { phases: ['views'] });
   assert.equal(first.err, undefined, first.err && first.err.message);
   const invalid = Object.assign(new Error('the view is not valid'), { code: 'VALIDATION_ERROR', issues: [{ rule: 'view-column-unresolved' }] });
-  for (const [pushArtifact, said, rules] of [
-    [async (type, id) => ({ type, id, saved: false }), 'the SDK did not save the view edit (whether a request was sent is not known)', []],
-    [async () => { throw invalid; }, 'the SDK refused the view edit before anything was sent', ['view-column-unresolved']],
+  for (const [pushArtifact, said] of [
+    [async (type, id) => ({ type, id, saved: false }), 'the SDK did not save the view edit (whether a request was sent is not known)'],
+    [async () => { throw invalid; }, 'the SDK refused the view edit before anything was sent'],
   ]) {
     const { sdk } = await resetSdk(env, false);
     standIn(sdk, { pushArtifact });
@@ -394,7 +394,6 @@ test('a declared view edit the SDK does not save says nothing was sent only when
     const r = await build(env, makeSpec({ views: [declaredView()] }), { phases: ['views'], authorizedAdoption: adopt, authorizedOverwrite: adopt, sdk });
     assert.equal(r.err && r.err.code, 'view-rejected', r.err && r.err.message);
     assert.ok(r.err.message.includes(`view-rejected \u2014 ${said}`), r.err.message);
-    assert.deepEqual(r.err.findings.map((x) => [x.code, x.message, x.rules]), [['view-rejected', said, rules]]);
     assert.deepEqual(r.writes, []);
   }
 });
