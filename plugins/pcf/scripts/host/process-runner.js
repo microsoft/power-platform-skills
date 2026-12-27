@@ -487,8 +487,8 @@ function stillTheSame(pid, startedAt, run) {
 // ended by `taskkill /T /F` on Windows (https://learn.microsoft.com/windows-server/administration/windows-commands/taskkill) and, elsewhere, by
 // SIGKILL to each process `ps` lists under it (SIGKILL, not SIGTERM: a stalled process may ignore that) - the child first, so it can start nothing
 // more, then its descendants deepest first, each only once `ps` shows that its pid still has the start time the listing saw (stillTheSame - best
-// effort, as it says). Both tools
-// are started through spawnResultSync, the audited call above, so each is resolved to an absolute executable on PATH and never taken from the current
+// effort, as it says). Both tools are started through spawnResultSync, the audited call above, so each is resolved to an absolute executable, looked for in
+// its system folder first (`ps`: /usr/bin, then /bin) - a PATH that holds only the CLI would leave the tree running - and never taken from the current
 // directory. This never throws, whatever has gone wrong: the caller is already handling a failure, and a process that is already gone, a tool that is
 // absent or one that times out still end with the child itself asked to die.
 // `env` is the environment the tools are looked up in (a seam for the tests).
@@ -515,14 +515,14 @@ function killProcessTree(child, { platform = process.platform, env = process.env
       run('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', timeout: 15000, windowsHide: true },
         { env: withPathFirst(env, path.win32.dirname(windowsCmd(env)), 'win32') });
       endChild();
-    } else {
-      const listing = run('ps', ['-A', '-o', 'pid=,ppid=,lstart='], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 });
+    } else { const ps = (name, args, options) => run(name, args, options, { env: withPathFirst(env, '/usr/bin:/bin', platform) });
+      const listing = ps('ps', ['-A', '-o', 'pid=,ppid=,lstart='], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 });
       const listed = listing && listing.status === 0;
       const under = listed ? descendantPids(pid, listing.stdout) : [];
       const started = listed ? startTimes(listing.stdout) : new Map();
       endChild();
       for (const descendant of under.reverse()) {
-        if (!stillTheSame(descendant, started.get(descendant), run)) continue;
+        if (!stillTheSame(descendant, started.get(descendant), ps)) continue;
         try { kill(descendant, 'SIGKILL'); } catch { /* already gone */ }
       }
     }
@@ -574,7 +574,7 @@ if (require.main === module && process.argv[2] === TREE_HELPER_FLAG) {
   process.stdin.on('data', (chunk) => {
     chunks.push(chunk);
     if (kept !== null || !chunk.includes('\n')) return;
-    kept = new AbortController();
+    kept = new AbortController(); process.on('SIGINT', () => {}); // a terminal's Ctrl+C reaches this process too: it stays, for the process that asked to end the tree through it
     start(Buffer.concat(chunks).toString('utf8').split('\n')[0], { signal: kept.signal });
   });
   process.stdin.on('end', () => (kept === null ? start(Buffer.concat(chunks).toString('utf8'), {}) : kept.abort()));

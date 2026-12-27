@@ -21,7 +21,8 @@ const toBuffer = (bytes) => (Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes.
  * Build an HttpClient bound to one Dataverse org (engine/transport/http-client.js createHttpClient, which describes it), over Node.
  * @param {string} orgUrl - e.g. https://contoso.crm.dynamics.com
  * @param {object} [deps] - test seam: { getToken(orgUrl)->string|null, request(opts)->Promise, sleep, random, now }, and what a caller
- *   may set: `sendOnce`, `throttle`, `workflowEffectGate`, `admitScope` (and beside it `noteIssued`), `noteToken` (told after the redaction's), `judgeAnswer`, `judgeFailure` (see createHttpClient).
+ *   may set: `sendOnce`, `throttle`, `workflowEffectGate`, `admitScope` (and beside it `noteIssued`), `noteToken` (told after the redaction's), `judgeAnswer`, `judgeFailure` (see createHttpClient),
+ *   and `beginSignIn()`, called once when the client has been made.
  */
 function createAzHttpClient(orgUrl, deps = {}) {
   const host = {
@@ -48,9 +49,9 @@ function createAzHttpClient(orgUrl, deps = {}) {
   // after every other lookup: the deps of an ungated caller are read exactly as they always were.
   if (typeof host.admitScope === 'function') host.noteIssued = deps.noteIssued;
   const client = engine.createHttpClient(orgUrl, host);
-  // A token read that can start before the first request asks for it (host/node/engine-node-tokens.js signInAhead) starts here, once the
-  // client that will ask exists: a caller that replaces `getToken`, or this factory, starts none.
-  if (Object.hasOwn(host.getToken, 'begin')) host.getToken.begin();
+  // Only for a caller that asks for it: its token read (host/node/engine-node-tokens.js signInAhead) starts once the client that will ask for
+  // the token exists, so a caller that replaces this factory starts none.
+  if (typeof deps.beginSignIn === 'function') deps.beginSignIn();
   return client;
 }
 

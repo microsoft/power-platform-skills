@@ -2648,3 +2648,22 @@ test('a spec the command refuses starts no Azure CLI and connects to nothing', {
   assert.strictEqual(JSON.parse(ran.stdout).ok, false);
   assert.deepStrictEqual(ran.inspected.filter((line) => !line.startsWith('load ')), []);
 });
+
+// The workspace is files alone, so it is opened before the Azure CLI is waited for: one that is refused ends the command there, and the CLI with it.
+test('a workspace the SDK refuses to open ends the command while the Azure CLI has not answered, and the CLI is ended with it', { timeout: 240000 }, async () => {
+  const ran = await signInOrder({
+    command: 'verify',
+    env: (run) => ({ SIGN_IN_ORDER_FILE: path.join(run, 'order.txt'), SIGN_IN_ORDER_REFUSE_OPEN: '1' }),
+    prepare: (run) => {
+      // An Azure CLI that says so when it answers, half a minute on; it is given longer than that.
+      const dir = path.join(run, 'az');
+      const program = path.join(dir, 'slow.js');
+      fs.writeFileSync(program, `const say = (line) => require('fs').appendFileSync(${JSON.stringify(path.join(run, 'order.txt'))}, line + '\\n'); setTimeout(() => { say('az answered'); process.exit(1); }, 30000);`);
+      if (process.platform === 'win32') fs.writeFileSync(path.join(dir, 'az.cmd'), `@"${process.execPath}" "${program}" %*\r\n`);
+      else fs.writeFileSync(path.join(dir, 'az'), `#!/bin/sh\nexec "${process.execPath}" "${program}" "$@"\n`, { mode: 0o755 });
+    },
+  });
+  assert.strictEqual(ran.status, 1, ran.stderr);
+  assert.match(ran.stdout + ran.stderr, /the workspace cannot be opened/);
+  assert.deepStrictEqual(ran.inspected.filter((line) => !line.startsWith('load ')), ['az spawn', 'open refused'], 'the CLI had not answered, and nothing was sent');
+});

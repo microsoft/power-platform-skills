@@ -125,8 +125,8 @@ function nodeVerifyEnvironment(entry, captured) {
     // replacement maker SDK replaces this one.
     const { createMakerSdk, createNodeWorkspaceStorage } = loadMakerSdk();
     const sdk = holdSdk(createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspaceDir), instanceUrl: env, httpClient, ...(sdkOptions && sdkOptions.themeReads ? { themeReads: true } : {}) }));
+    await sdk.initWorkspace(); // files only: it sends nothing, so a folder it refuses does not wait for the sign-in below
     if (ready) await ready(); // the run's own sign-in, begun when its client was made (overlapSignIn): nothing is sent before it has ended
-    await sdk.initWorkspace();
     // Only the SDK is returned. The raw `httpClient` used to come back with it because the role
     // privilege check had no SDK surface to read `EntityDefinitions(...)?$select=Privileges`; the
     // vendored bundle now exposes `getEntityPrivileges`, so that escape hatch is gone. Handing the
@@ -149,7 +149,7 @@ function nodeVerifyEnvironment(entry, captured) {
     armed = null;
     const ahead = loads !== null && own === undefined ? require('./node/engine-node-tokens.js').signInAhead(env) : null;
     signingIn = ahead && { ahead, loads };
-    return standaloneClient({ createAzHttpClient, nodeTransport }, env, { sendOnce: isTranslationExport, getToken: ahead ? ahead.getToken : own });
+    return standaloneClient({ createAzHttpClient, nodeTransport }, env, { sendOnce: isTranslationExport, ...(ahead ? { getToken: ahead.getToken, beginSignIn: ahead.begin } : { getToken: own }) });
   }
   async function openSessionSigningIn({ ahead, loads }, env, httpClient, prefix, sdkOptions) {
     try {

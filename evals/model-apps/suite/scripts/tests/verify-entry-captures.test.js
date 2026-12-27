@@ -32,6 +32,12 @@ const PLUGIN = path.join(PLUGIN_ROOT);
 const PLAN_FILES_PORT = 'scripts/host/build-plan-ports.js#';
 const notThePlanFilesPort = (event) => !event.includes(PLAN_FILES_PORT);
 
+// Since the recording the command line's own run (its main() alone: not a dispatched verify, and not a refused one) signs in while it loads: it
+// reads and calls signInAhead (host/verify-node.js overlapSignIn) after the workspace check, where it is about to make its client. That is
+// all it takes that it did not take then, in one place and once; every other event, and the order, is the recording's.
+const signingIn = (scenario, events, reader = '') => (scenario !== 'themed-app' ? events : events.flatMap((event) => (event !== 'call scripts/host/standalone-read.js#standaloneClient bare 3' ? [event]
+  : [`${reader}read scripts/host/node/engine-node-tokens.js#signInAhead call`, 'call scripts/host/node/engine-node-tokens.js#signInAhead module 1', event])));
+
 // The command line's own run with the theme lookup (its lazy require and method call), the dispatcher's, and a refused spec.
 for (const scenario of ['themed-app', 'dispatch-themed-app', 'refused-spec']) {
   test(`${scenario}: what the command takes from its Node modules, when and how`, () => {
@@ -39,8 +45,8 @@ for (const scenario of ['themed-app', 'dispatch-themed-app', 'refused-spec']) {
     try {
       assert.ok(scenarios[scenario].length > 0 && extended[scenario].length > 0, `the fixture has ${scenario}`);
       const { events, extended: wider } = captureScenario(PLUGIN, scenario, scratch);
-      assert.deepEqual(events, scenarios[scenario]);
-      assert.deepEqual(wider.filter(notThePlanFilesPort), extended[scenario]);
+      assert.deepEqual(events, signingIn(scenario, scenarios[scenario]));
+      assert.deepEqual(wider.filter(notThePlanFilesPort), signingIn(scenario, extended[scenario], 'command '));
     } finally {
       fs.rmSync(scratch, { recursive: true, force: true });
     }

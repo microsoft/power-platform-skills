@@ -34,8 +34,9 @@ const DAMAGED = 'managed-load-probe: declared-form-io.js is damaged';
 // (the convention of command-module-count.test.js): measured on Windows with Node 26 when the ten were made to load on demand. It
 // was 422 while app-read-download.js required them at its top. Lower it when a change lowers the count; raise it only with the
 // reason in the change. `MODULE_COUNT_PRINT=1` prints the count. 304 (from 303) since change-set responses are read by
-// engine/transport/change-set-answer.js, which engine/transport/dataverse-requests.js loads.
-const PLAIN_DOWNLOAD_MODULES = 304;
+// engine/transport/change-set-answer.js, which engine/transport/dataverse-requests.js loads. 305 since a Ctrl+C while the sign-in runs ends
+// the Azure CLI (host/node/exit-cleanup.js, which host/node/engine-node-tokens.js loads): it went on running before.
+const PLAIN_DOWNLOAD_MODULES = 305;
 
 function probe(scenario, outDir, store, damage) {
   const { NODE_TEST_CONTEXT, ...env } = process.env;

@@ -5,6 +5,7 @@
 //   az spawnSync   the same helper, started and waited for with the process idle
 //   load <file>    a plugin file's first load finished, by its path below the plugin with '/' separators (`engine/native-views.js`)
 //   connect        a connection to the service was opened
+//   open refused   (only with SIGN_IN_ORDER_REFUSE_OPEN) the SDK was asked to open its workspace, and refused
 // The helper process is started with no Node flags of its own, so it is not recorded.
 const { PLUGIN_ROOT } = require('./plugin-root.js');
 const childProcess = require('node:child_process');
@@ -34,6 +35,13 @@ Module._load = function loadNoted(request, parent, isMain) {
   if (file !== null && file.startsWith(root) && !seen.has(file)) {
     seen.add(file);
     note(`load ${file.slice(root.length).split(path.sep).join('/')}`);
+  }
+  if (process.env.SIGN_IN_ORDER_REFUSE_OPEN && file !== null && path.basename(file) === 'maker-sdk.js') {
+    return { ...exports, createMakerSdk: (...given) => {
+      const sdk = exports.createMakerSdk(...given);
+      sdk.initWorkspace = async () => { note('open refused'); throw new Error('the workspace cannot be opened'); };
+      return sdk;
+    } };
   }
   return exports;
 };

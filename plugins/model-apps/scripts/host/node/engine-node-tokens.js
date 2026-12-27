@@ -20,6 +20,7 @@ const { runSync } = runner;
 const { azTimeoutMs, azTimeoutAdvice, cliFailureKind } = require('../cli-failure.js');
 const { dataverseOrigin, getAuthToken, peekAuthToken, tokenFailureKind, POWER_APPS_RESOURCE } = require('../dataverse-auth.js');
 const outputRedaction = require('../output-redaction.js');
+const { onProcessEnd } = require('./exit-cleanup.js');
 const { DEFAULT_REFRESH_BEFORE_MS, IDENTITY_CHANGED_MESSAGE, createTokenCache, tokensForCall } = require('../../../engine/tokens.js');
 
 // See: https://learn.microsoft.com/cli/azure/account#az-account-get-access-token - the arguments readAzToken passes, character for character.
@@ -33,9 +34,10 @@ const azTokenOptions = () => ({ encoding: 'utf8', timeout: azTimeoutMs(), stdio:
  * helper's own: the call's tree is ended on time even while this process is too busy to turn its event loop. For the same reason the call
  * starts as this returns, not at a later turn: the options are written with a line break after them, which the helper takes as their end,
  * where closing the pipe would wait for this process's loop. The pipe stays open for as long as the call runs, and the helper ends the
- * call's tree when it closes: when `end()` gives the call up, or when this process ends first. On Windows that second case is as it is for
- * runSync: Node's children are in a job that ends with their parent (libuv, https://docs.libuv.org/en/v1.x/process.html), so the helper goes
- * before it can end what a batch launcher started. A caller about to exit with the call unanswered therefore gives it up and waits.
+ * call's tree when it closes: when `end()` gives the call up, or when this process is killed first. A process that ends in a way JavaScript
+ * sees - Ctrl+C, another signal, process.exit - ends the tree itself and then ends as it would have (exit-cleanup.js). Not covered, as for
+ * runSync: a process killed on Windows, where Node's children are in a job that ends with their parent (libuv,
+ * https://docs.libuv.org/en/v1.x/process.html), so the helper goes before it can end what a batch launcher started.
  *
  * `settled` resolves, never rejects, once the call has ended; `take()` then answers what runSync would have: the output text, or its thrown
  * error (asked before that, it throws ETREERUNNING and starts nothing). Null when runSync has been replaced (process-runner.js openTree).
@@ -76,7 +78,8 @@ function startTree(name, args, options = {}) {
   };
   // The timer can come due while this process was busy, with the answer already waiting to be read: it is read first.
   const timer = timeout > 0 ? setTimeout(() => setImmediate(stop, 'ETIMEDOUT'), timeout) : null;
-  settled.then(() => clearTimeout(timer));
+  const release = onProcessEnd(() => { if (result === null) runner.killProcessTree(child); });
+  settled.then(() => { clearTimeout(timer); release(); });
   child.on('error', (error) => settle(null, null, error));
   child.on('close', (status, signal) => settle(status, signal));
   if (child.stdin) { // EMFILE and ENFILE leave the pipes unset; 'error' says so
@@ -105,8 +108,8 @@ function startTree(name, args, options = {}) {
  *
  * `begin()` starts it, once; `settled()` resolves when it has ended (at once when it was never started), and the caller waits for that before
  * it lets anything ask for the token: asked too soon the read fails, as a second CLI is never started for it. `end()` gives it up.
- * `getToken` is getAuthToken over `exec`, for a client that is made before the token is there; host/sdk-http-client.js begins the call
- * when it makes that client (`getToken.begin`), so a client that signs in some other way starts no CLI.
+ * `getToken` is getAuthToken over `exec`, for a client that is made before the token is there; the factory of that client is given `begin` to
+ * call once it has made it (host/sdk-http-client.js `beginSignIn`), so a client made some other way starts no CLI.
  *
  * Null when there is nothing to start: `environment` is no Dataverse origin (then no CLI may be asked for it), or this process already
  * holds its token.
@@ -125,10 +128,9 @@ function signInAhead(environment) {
     asked = true;
     return call === null ? runSync(name, args, options, deps) : call.take();
   };
-  const getToken = (envUrl, options) => getAuthToken(envUrl, { ...options, exec });
-  getToken.begin = begin;
   return Object.freeze({
-    begin, exec, getToken,
+    begin, exec,
+    getToken: (envUrl, options) => getAuthToken(envUrl, { ...options, exec }),
     settled: () => (call === null ? Promise.resolve() : call.settled),
     end: () => { if (call !== null) call.end(); },
   });
