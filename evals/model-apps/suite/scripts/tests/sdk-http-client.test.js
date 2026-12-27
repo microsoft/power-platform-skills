@@ -31,7 +31,7 @@ test('only a caller that passes beginSignIn has its sign-in begun when the clien
   const getToken = Object.assign(() => 'TOK', { begin: () => { begun.push('getter'); } });
   createAzHttpClient('https://org.crm.dynamics.com', { getToken, request });
   assert.deepStrictEqual(begun, []);
-  const http = createAzHttpClient('https://org.crm.dynamics.com', { getToken, request, beginSignIn: () => { begun.push('option'); } });
+  const http = createAzHttpClient('https://org.crm.dynamics.com', { getToken, request }, { beginSignIn: () => { begun.push('option'); } });
   assert.deepStrictEqual(begun, ['option']);
   await http.get('https://org.crm.dynamics.com/api/data/v9.2/accounts');
   assert.deepStrictEqual(begun, ['option']);

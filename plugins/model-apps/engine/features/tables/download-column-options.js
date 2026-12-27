@@ -69,13 +69,14 @@ function namedColumns(wanted) {
 // Asks for the columns of `wanted` by name and folds their rows. True only when the answer is whole: one row for each name, no other row,
 // no further page, and every option this type's row carries readable (columnOptionFields leaves none out). False for anything else - a
 // refusal, a cut connection, a body that is no list, a name missing or answered twice, a row with an option missing - with nothing folded,
-// so the caller reads the list page by page and reports what THAT does not have. It has a chain of its own: the page the caller's chain
-// was given stays that chain's to follow. A session that has ended refuses the caller's next read as it refused this one.
+// so the caller reads the list page by page and reports what THAT does not have. It has a chain of its own, so the page the
+// caller's chain was given stays that chain's to follow, and one that reads an answer with no body as null, which would end the session.
+// A session that has ended refuses the caller's next read as it refused this one.
 async function foldNamedColumns(requests, path, wanted, type, fold) {
   let rows;
   let client;
   try {
-    client = requests.chain();
+    client = requests.chain({ nullBody: true });
     if (typeof client.refusalOf === 'function' && client.refusalOf(client.apiUrl(path))) return false;
     const res = await client.get(path);
     if (!res || res.status < 200 || res.status >= 300 || res.body['@odata.nextLink'] !== undefined) return false;

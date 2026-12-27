@@ -407,7 +407,10 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // one line at a time. This walk follows the data.fix operation's lazy requires too; none is a stable-identity module.
 // 771 with engine/transport/change-set-answer.js, the change-set response reader moved out of engine/transport/dataverse-requests.js
 // (already on the route, which requires it); it requires nothing itself - no stable-identity module.
-const TODAYS_ROUTE = { modules: 771, sha256: '58912f25e83f505d89c63d2e9cf15a4f2b9128755552c6feab9f62e956e77ea1' };
+// 772 with scripts/host/node/exit-cleanup.js, which host/node/engine-node-tokens.js requires on demand as it starts a download's or a
+// verify's sign-in, so that a Ctrl+C ends the Azure CLI. This walk counts lazy requires; a build starts no such sign-in and loads what it
+// did (command-module-count.test.js, op-closure.test.js) - no stable-identity module.
+const TODAYS_ROUTE = { modules: 772, sha256: '8bb01959ec5895710945856a7c6052a6c4451d47782d6320d834fe56079752da' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

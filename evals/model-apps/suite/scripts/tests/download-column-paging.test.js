@@ -126,7 +126,7 @@ test('a download whose columns, asked for by name, are refused or not answered w
   const cases = {
     'refused with 400': () => ({ statusCode: 400, headers: json, body: { error: { code: '0x80060888', message: 'The filter is not supported.' } } }),
     'one column missing': (body) => ok({ value: body.value.slice(1) }),
-    'not JSON': () => ({ statusCode: 200, headers: json, body: '<html></html>' }),
+    'no body': () => ({ statusCode: 200, headers: {}, body: '' }),
     'a link of its own': (body, url) => ok({ ...body, '@odata.nextLink': `${url}&$skiptoken=2` }),
   };
   const counts = {};

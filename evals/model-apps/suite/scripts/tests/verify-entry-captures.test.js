@@ -34,8 +34,9 @@ const notThePlanFilesPort = (event) => !event.includes(PLAN_FILES_PORT);
 
 // Since the recording the command line's own run (its main() alone: not a dispatched verify, and not a refused one) signs in while it loads: it
 // reads and calls signInAhead (host/verify-node.js overlapSignIn) after the workspace check, where it is about to make its client. That is
-// all it takes that it did not take then, in one place and once; every other event, and the order, is the recording's.
-const signingIn = (scenario, events, reader = '') => (scenario !== 'themed-app' ? events : events.flatMap((event) => (event !== 'call scripts/host/standalone-read.js#standaloneClient bare 3' ? [event]
+// all it takes that it did not take then, in one place and once, and the client's factory is handed one argument more: what to call once the client
+// is made. Every other event, and the order, is the recording's.
+const signingIn = (scenario, events, reader = '') => (scenario !== 'themed-app' ? events : events.map((event) => event.replace(/(?<=#createAzHttpClient bare )2$/, '3')).flatMap((event) => (event !== 'call scripts/host/standalone-read.js#standaloneClient bare 3' ? [event]
   : [`${reader}read scripts/host/node/engine-node-tokens.js#signInAhead call`, 'call scripts/host/node/engine-node-tokens.js#signInAhead module 1', event])));
 
 // The command line's own run with the theme lookup (its lazy require and method call), the dispatcher's, and a refused spec.

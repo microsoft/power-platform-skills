@@ -320,8 +320,7 @@ function createCheckedTransport(client, { makeError, policy, refusedRead, refuse
 // the sdk port's realm rule requires (ports/sdk.js) - the SDK's results are JSON-shaped, and an adapter marshals into ordinary
 // objects. Only here: the clone keeps a null-prototype object everywhere else.
 const RESULT_BOUND = Object.freeze({ ...READ_RESULT_LIMITS, ownRealm: true, nullPrototype: false });
-// The one own property besides its items a read's array carries: queryRecords marks a page that stopped before the last row with a
-// non-enumerable boolean `hasMore` (the SDK's query helper; support/query-completeness.js reads it), which a plain copy would drop.
+// The one own property besides its items a read's array carries: queryRecords marks a page that stopped before the last row with a non-enumerable boolean `hasMore` (the SDK's query helper; support/query-completeness.js reads it), which a plain copy would drop.
 const PAGE_MARK = 'hasMore';
 // The Dataverse client's raw reads: the only answers `answerMarks` are left out of (a delivered HTTP failure), and copied by `parsed`.
 const [RAW_GETS, NOT_RAW] = [Object.freeze(['get', 'getAbsolute']), Object.freeze({ marks: Object.freeze([]), bound: RESULT_BOUND })];
@@ -431,15 +430,16 @@ function ownedCall(invoke, makeError, onSettle = null, refused = (error) => erro
   });
 }
 
-// Whether a member's answer says it stopped before the last row: queryRecords' page mark (support/query-completeness.js). A call that
-// says so may leave a link it was handed unread; one that does not, may not.
+// Whether a member's answer says it stopped before the last row: queryRecords' page mark (support/query-completeness.js). A call that says so may leave a link it was handed unread; one that does not, may not.
 const saysMore = (copy) => Array.isArray(copy) && copy.hasMore === true;
-// Whether a page a raw pager read answers a continuation link (the pager decides whether to follow it).
-const answersLink = (copy) => {
+const answersLink = (copy) => { // whether a page a raw pager read answers a continuation link (the pager decides whether to follow it)
   const body = copy !== null && typeof copy === 'object' ? copy.body : undefined;
   const link = body !== null && typeof body === 'object' ? body['@odata.nextLink'] : undefined;
   return typeof link === 'string' && link !== '';
 };
+// A raw read whose answer has no body (a 200 that says nothing), answered with a null one: plain data, which is copied and handed out, where undefined is refused and ends the session.
+const nullBody = (answer) => { const body = answer !== null && typeof answer === 'object' ? Object.getOwnPropertyDescriptor(answer, 'body') : undefined; return body && 'value' in body && body.value === undefined ? { ...answer, body: null } : answer; };
+const withNullBody = (pick) => (of) => { const [fn, owner] = pick(of); return [(...args) => { const out = Reflect.apply(fn, owner, args); return isNativePromise(out) ? out.then(nullBody) : out; }, owner]; };
 
 /**
  * What a read-only operation holds of its SDK: exactly the approved read surface, bound now, counted while it runs, refused after
@@ -544,14 +544,14 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
     reader.apiUrl = apiUrl;
   }
   // A raw pager's declared chain (surfaces that can follow a link only): its reads share one logical call while the pages it reads
-  // answer links; the call ends with the first page that answers none, or the first read that fails, and a read after that starts a
-  // new one. Not a member of the SDK: the facade makes it.
+  // answer links; the call ends with the first page that answers none, or the first read that fails, and a read after that starts a new one. Not a member of the SDK: the facade makes it.
+  // `chain({ nullBody: true })`: for a read its caller can do without (features/tables/download-column-options.js), which must not end the session for an answer with no body. All else is refused as ever.
   if (surface.dataverse.includes('getAbsolute')) {
-    reader.chain = () => {
+    reader.chain = (options = {}) => {
       if (revoked) throw closed();
       let opened = null;
       const follow = (name) => {
-        const pick = readerOf(name);
+        const pick = options.nullBody === true ? withNullBody(readerOf(name)) : readerOf(name);
         const bound = pick(sdk);
         return (...given) => {
           if (revoked) return Promise.reject(closed());

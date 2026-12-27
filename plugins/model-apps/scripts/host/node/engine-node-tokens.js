@@ -20,7 +20,6 @@ const { runSync } = runner;
 const { azTimeoutMs, azTimeoutAdvice, cliFailureKind } = require('../cli-failure.js');
 const { dataverseOrigin, getAuthToken, peekAuthToken, tokenFailureKind, POWER_APPS_RESOURCE } = require('../dataverse-auth.js');
 const outputRedaction = require('../output-redaction.js');
-const { onProcessEnd } = require('./exit-cleanup.js');
 const { DEFAULT_REFRESH_BEFORE_MS, IDENTITY_CHANGED_MESSAGE, createTokenCache, tokensForCall } = require('../../../engine/tokens.js');
 
 // See: https://learn.microsoft.com/cli/azure/account#az-account-get-access-token - the arguments readAzToken passes, character for character.
@@ -78,7 +77,7 @@ function startTree(name, args, options = {}) {
   };
   // The timer can come due while this process was busy, with the answer already waiting to be read: it is read first.
   const timer = timeout > 0 ? setTimeout(() => setImmediate(stop, 'ETIMEDOUT'), timeout) : null;
-  const release = onProcessEnd(() => { if (result === null) runner.killProcessTree(child); });
+  const release = require('./exit-cleanup.js').onProcessEnd(() => { if (result === null) runner.killProcessTree(child); });
   settled.then(() => { clearTimeout(timer); release(); });
   child.on('error', (error) => settle(null, null, error));
   child.on('close', (status, signal) => settle(status, signal));

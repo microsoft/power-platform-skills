@@ -21,10 +21,11 @@ const toBuffer = (bytes) => (Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes.
  * Build an HttpClient bound to one Dataverse org (engine/transport/http-client.js createHttpClient, which describes it), over Node.
  * @param {string} orgUrl - e.g. https://contoso.crm.dynamics.com
  * @param {object} [deps] - test seam: { getToken(orgUrl)->string|null, request(opts)->Promise, sleep, random, now }, and what a caller
- *   may set: `sendOnce`, `throttle`, `workflowEffectGate`, `admitScope` (and beside it `noteIssued`), `noteToken` (told after the redaction's), `judgeAnswer`, `judgeFailure` (see createHttpClient),
- *   and `beginSignIn()`, called once when the client has been made.
+ *   may set: `sendOnce`, `throttle`, `workflowEffectGate`, `admitScope` (and beside it `noteIssued`), `noteToken` (told after the redaction's), `judgeAnswer`, `judgeFailure` (see createHttpClient).
+ * @param {{ beginSignIn?: () => void }} [options] - `beginSignIn`: called once when the client has been made, for a caller whose token read
+ *   (host/node/engine-node-tokens.js signInAhead) starts then. Apart from `deps`, which are read exactly as they always were.
  */
-function createAzHttpClient(orgUrl, deps = {}) {
+function createAzHttpClient(orgUrl, deps = {}, options = null) {
   const host = {
     request: deps.request || makeRequest,
     getToken: deps.getToken || ((u, options) => getAuthToken(u, options)),
@@ -49,9 +50,7 @@ function createAzHttpClient(orgUrl, deps = {}) {
   // after every other lookup: the deps of an ungated caller are read exactly as they always were.
   if (typeof host.admitScope === 'function') host.noteIssued = deps.noteIssued;
   const client = engine.createHttpClient(orgUrl, host);
-  // Only for a caller that asks for it: its token read (host/node/engine-node-tokens.js signInAhead) starts once the client that will ask for
-  // the token exists, so a caller that replaces this factory starts none.
-  if (typeof deps.beginSignIn === 'function') deps.beginSignIn();
+  if (options !== null) options.beginSignIn();
   return client;
 }
 

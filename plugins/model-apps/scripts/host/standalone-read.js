@@ -11,7 +11,7 @@
 // `sendOnce` is the command's own rule for the one request a re-send would repeat (verify: the translation export, a long action;
 // the connection reference: its configuration writes, where a lost answer could otherwise make a second row).
 function standaloneClient({ createAzHttpClient, nodeTransport }, env, { sendOnce, getToken, beginSignIn }) {
-  return createAzHttpClient(env, { ...nodeTransport(env), sendOnce, ...(getToken ? { getToken } : {}), ...(beginSignIn ? { beginSignIn } : {}) });
+  return createAzHttpClient(env, { ...nodeTransport(env), sendOnce, ...(getToken ? { getToken } : {}) }, ...(beginSignIn ? [{ beginSignIn }] : []));
 }
 
 module.exports = { standaloneClient };

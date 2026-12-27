@@ -268,7 +268,7 @@ async function shortened(host, take = null) {
   const rows = [];
   const fold = (row) => { rows.push(row.appmoduleid); };
   const outcome = await root.run(declare(), async ({ app }) => readAll(app.dataverse.chain(), `/${SET}`, 'apps', fold, take && (async () => {
-    const own = app.dataverse.chain();
+    const own = app.dataverse.chain({ nullBody: true });
     try { return take(await own.get(`/${NARROW}`), fold); } catch { return false; } finally { own.release(); }
   })));
   assert.equal(outcome.status, 'ok', outcome.error && `${outcome.error.code}: ${outcome.error.message}`);
@@ -307,6 +307,8 @@ test('a shorter read that is refused, or that its caller does not take, leaves t
   const replies = [
     { status: 403, body: { error: { code: '0x80040220', message: 'denied' } } },
     { status: 200, body: { value: [] } },
+    // No body at all, which ends the session for any other read (below).
+    { status: 200 },
     { status: 200, body: { value: [{ appmoduleid: 'row-12' }], '@odata.nextLink': `${narrowUrl}&$skiptoken=2` } },
   ];
   for (const reply of replies) {
@@ -318,6 +320,18 @@ test('a shorter read that is refused, or that its caller does not take, leaves t
     assert.deepEqual(await shortened(host, () => false), { rows: ['row-1', 'row-2', 'row-3'], incomplete: null, sent: [pageUrl(1), narrowUrl, pageUrl(2), pageUrl(3)] });
   }
 });
+test('an answer with no body still ends the session for a read that did not ask for it as null, and a caller that catches it cannot undo that', async () => {
+  for (const options of [undefined, {}, { nullBody: 'yes' }, { nullBody: true }]) {
+    const host = createMemoryHost({ credentials: 'engine' });
+    host.http.expect({ method: 'GET', path: `${API}/${SET}`, reply: { status: 200 } });
+    const { root } = rootOver(host);
+    const outcome = await root.run(declare(), async ({ app }) => app.dataverse.chain(options).get(`/${SET}`).then((res) => res.body, () => 'caught'));
+    if (options && options.nullBody === true) assert.deepEqual([outcome.status, outcome.value], ['ok', null]);
+    else assert.deepEqual([outcome.status, outcome.error.code], ['failed', 'SESSION_RESULT_UNAPPROVED']);
+    host.assertDone();
+  }
+});
+
 // The first page's own URL counts as read: a page that links back to it is a repeat, caught before it is sent — a chain would
 // refuse the link as one no page issued and fault the session.
 test('a page that links back to the first page is not followed: nothing more is sent, and the session is not faulted', async () => {
