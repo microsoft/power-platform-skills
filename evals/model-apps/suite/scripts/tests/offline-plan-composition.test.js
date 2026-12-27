@@ -28,7 +28,8 @@ const { parseArgs } = at('scripts/host/dataverse-auth.js');
 const COMMAND = path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js');
 const PRELOADS = ['fake-power-platform-preload.js', 'module-count-preload.js'].map((name) => path.join(__dirname, 'helpers', name).split(path.sep).join('/'));
 const ENV = 'https://contoso.crm.dynamics.com';
-const FACADE = 'scripts/host/sdk-build.js';
+// The whole composition loads this before it reads its arguments, so a run that fails at once shows which composition it was.
+const BUILD_DEPS = 'scripts/host/engine-build-deps.js';
 const PAGE = "import * as React from 'react';\nexport default function Page() { return <div>Projects</div>; }\n";
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -95,8 +96,8 @@ function both(what, dir, { url = ENV, more = [], ...options } = {}) {
   return { ...own, whole };
 }
 function assertOwnComposition(what, { loaded, whole }) {
-  assert.ok(!loaded.includes(FACADE), `${what}: made without the build facade`);
-  assert.ok(whole.loaded.includes(FACADE), `${what}: the other spelling is made over the whole composition (control)`);
+  assert.ok(!loaded.includes(BUILD_DEPS), `${what}: made without what a build is made of`);
+  assert.ok(whole.loaded.includes(BUILD_DEPS), `${what}: the other spelling is made over the whole composition (control)`);
 }
 
 // Each spec reaches rules the others do not; `says` is a line only that rule prints, so a rule left out of both compositions fails too.
@@ -112,6 +113,8 @@ const securedSpec = () => {
   }];
   return spec;
 };
+// The persona reads a table the sample does not make, so its grant needs an approval.
+const grantSpec = () => ({ ...sample('app-spec.project-tracker.json'), personas: [{ persona: 'Kitchen Planner', jobs: [{ name: 'Plan projects', surfaces: ['Projects'], privileges: [{ entity: 'contoso_project', access: ['read'], scope: 'businessUnit' }] }] }] });
 const exactFormsSpec = () => {
   const spec = clone(specs.appSpec());
   spec.minimumPluginVersion = '2.21.0';
@@ -124,15 +127,15 @@ const embedSpec = () => ({
   entities: [{ schemaName: 'contoso_item', displayName: 'Item', pluralName: 'Items', description: 'An item.', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] }],
   forms: [{ entity: 'contoso_item', name: 'Item', tabs: [{ name: 'tab_general', sections: [{ name: 'section_general', fields: ['contoso_name'] }] }], genPages: [{ key: 'panel', page: 'panel', tab: 'tab_general', section: 'section_general' }] }],
   pages: [
-    { key: 'overview', name: 'Overview', purpose: 'Shows every item.', navigatesTo: [{ targetKey: 'details' }], source: { kind: 'tsx', codeFile: 'Page.tsx' } },
-    { key: 'details', name: 'Details', purpose: 'Shows one item.', source: { kind: 'tsx', codeFile: 'Page.tsx' } },
-    { key: 'panel', name: 'Panel', purpose: 'Shows an item on its form.', placement: 'form', source: { kind: 'tsx', codeFile: 'Page.tsx' } },
+    { key: 'overview', name: 'Overview', purpose: 'Shows every item.', navigatesTo: [{ targetKey: 'details' }], source: { kind: 'tsx', codeFile: 'Overview.tsx' } },
+    { key: 'details', name: 'Details', purpose: 'Shows one item.', source: { kind: 'tsx', codeFile: 'Details.tsx' } },
+    { key: 'panel', name: 'Panel', purpose: 'Shows an item on its form.', placement: 'form', source: { kind: 'tsx', codeFile: 'Panel.tsx' } },
   ],
   appShell: { areas: [{ label: 'Main', groups: [{ label: 'Pages', subAreas: [{ page: 'overview', title: 'Overview' }, { page: 'details', title: 'Details' }, { entity: 'contoso_item', title: 'Items' }] }] }] },
 });
 const SPECS = {
   'a small app': { spec: () => generated('small'), says: /table contoso_project/ },
-  'an app whose persona needs a grant approval': { spec: () => generated('persona'), says: /needs: --authorize grant:role:/ },
+  'an app whose persona needs a grant approval': { spec: grantSpec, says: /needs: --authorize grant:role:/ },
   'the project tracker sample': { spec: () => sample('app-spec.project-tracker.json'), says: /dry run/ },
   'the support desk sample': { spec: () => sample('app-spec.support-desk.json'), says: /dry run/ },
   'an app that uses every feature': { spec: kitchenSinkSpec, files: { 'KitchenPage.tsx': PAGE }, says: /grant privileges on 1 table to existing role "Basic User"/ },
@@ -147,7 +150,7 @@ const SPECS = {
   },
   'a secured column and its profile': { spec: securedSpec, says: /field security profile "HR Salary" \(1 permission; to be given to/ },
   'an exact list of main forms': { spec: exactFormsSpec, says: /\(exact\): [^\n]*, if the app exists \u2014 needs --allow-destructive/ },
-  'pages that navigate, and one on a form': { spec: embedSpec, files: { 'Page.tsx': PAGE }, says: /resolve cross-page navigation[\s\S]*embed generative pages on forms/ },
+  'pages that navigate, and one on a form': { spec: embedSpec, files: { 'Overview.tsx': PAGE, 'Details.tsx': PAGE, 'Panel.tsx': PAGE }, says: /resolve cross-page navigation[\s\S]*embed generative pages on forms/ },
 };
 for (const [what, { spec, files, says }] of Object.entries(SPECS)) {
   test(`${what}: the offline plan prints what the whole composition prints, and sends nothing`, () => {
