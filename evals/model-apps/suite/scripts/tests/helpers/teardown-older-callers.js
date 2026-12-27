@@ -38,6 +38,7 @@ const OLDER_CALLERS = Object.freeze({
   'lifecycle-scenarios-real-bundle.test.js': { kind: 'older', reason: HARNESS },
   'prototype-member-names-real-bundle.test.js': { kind: 'older', reason: HARNESS },
   'publish-once-build.test.js': { kind: 'older', reason: `${HARNESS}; it tears down to show a reset publish whose answer was lost is read back, not sent again` },
+  'teardown-chunked-refusal-real-bundle.test.js': { kind: 'older', reason: HARNESS },
   'teardown-dangling-sitemap-real-bundle.test.js': { kind: 'older', reason: HARNESS },
   'workspace-upgrade-entry-real-bundle.test.js': { kind: 'older', reason: HARNESS },
   'download-rebuild-teardown.test.js': { kind: 'older', reason: BODY },
@@ -80,13 +81,13 @@ const WHY = Object.freeze({
 });
 const IMPORTED = {
   'helpers/lifecycle-harness.js': [
-    'ambient-reach.test.js', 'app-access-unlink-real-bundle.test.js', 'dashboard-route-lock.test.js', 'download-command-inventory-real-bundle.test.js',
+    'ambient-reach.test.js', 'app-access-unlink-real-bundle.test.js', 'app-component-recovery-build.test.js', 'build-halt-settlement.test.js', 'dashboard-route-lock.test.js', 'download-command-inventory-real-bundle.test.js',
     'download-engine-route.test.js', 'download-file-image-columns-real-bundle.test.js', 'download-label-language-real-bundle.test.js',
     'download-lookup-label-language-real-bundle.test.js', 'download-managed-lifecycle.test.js', 'download-model-app.test.js', 'download-on-demand.test.js', 'download-option-label-language-real-bundle.test.js',
     'download-outcome-words.test.js', 'download-page-keys.test.js', 'download-partial-list-real-bundle.test.js', 'download-plural-name-real-bundle.test.js', 'download-portable-detail-real-bundle.test.js',
     'download-prior-spec.test.js', 'download-retry-parity.test.js', 'download-schema-options-real-bundle.test.js',
     'download-sign-in.test.js', 'fake-lifecycle-org-contract.test.js', 'feature-verify.test.js',
-    'fresh-table-read-lag-real-bundle.test.js', 'genpage-app-edit-real-bundle.test.js', 'helpers/app-read-replay.js',
+    'fresh-table-read-lag-real-bundle.test.js', 'genpage-app-edit-real-bundle.test.js', 'helpers/app-component-recovery-build.js', 'helpers/app-read-replay.js',
     'helpers/cli-sdk-host-probe.js', 'helpers/download-oracle.js', 'helpers/publish-fault-world.js', 'helpers/publish-once-env.js', 'helpers/publish-refresh-runs.js', 'helpers/read-closure-driver.js', 'helpers/replay-lifecycle.js',
     'helpers/teardown-plan-oracle.js', 'helpers/workspace-upgrade.js', 'lifecycle-trail-golden-real-bundle.test.js',
     'lock-refused-page-publish-real-bundle.test.js', 'metadata-create-settlement.test.js', 'push-preview.test.js', 'role-grant-approval.test.js',
