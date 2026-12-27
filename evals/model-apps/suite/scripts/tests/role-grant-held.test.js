@@ -259,6 +259,51 @@ test('a role whose privileges come in several pages is read to the last one', as
   assert.equal(pages, rows.length * 2, 'every page, at admission and before the request');
 });
 
+// --- what a maker is told when an earlier build's access is asked for again -------------------------------------------------------------
+
+const flagsIn = (text) => /run the same command again with these flags added: (.+)$/m.exec(text)[1].split(' ').filter((x) => x !== '--authorize');
+const GONE = /^Not in this environment now, so it holds none of this access: Persona role 'Dispatcher'\. /m;
+for (const [what, before, says, keys] of [
+  ['the persona\'s role was deleted', async ({ org }) => { await org.request({ url: `${org.origin}/api/data/v9.2/roles(${dispatcherId(org)})`, method: 'DELETE', headers: {} }); }, GONE, [TICKET_KEY, NOTE_KEY]],
+  ['the persona\'s role was stripped', ({ org }) => setRoleAccess(org, 'Dispatcher'), /^Does not hold this access now, whatever an earlier build gave it: Persona role 'Dispatcher'\.$/m, [TICKET_KEY, NOTE_KEY]],
+  ['the role grant\'s role was stripped', ({ org }) => setRoleAccess(org, 'PM'), /^Does not hold this access now, whatever an earlier build gave it: Role 'PM'\.$/m, [PM_KEY]],
+]) {
+  test(`${what}: the refusal says what the role holds now and gives the flags to add, and with exactly those the build succeeds`, async () => {
+    const app = await built();
+    await before(app);
+    const refused = await app.run(appSpec());
+    refusedWith(refused, keys);
+    assert.match(refused.refusal.message, says);
+    assert.deepEqual(flagsIn(refused.refusal.message), keys);
+    succeeded(await app.run(appSpec(), { authorize: flagsIn(refused.refusal.message) }));
+  });
+}
+
+test('a first build that stopped before it granted anything: the next one says the role is not there, and succeeds with the flags it gives', async () => {
+  const r = directWriterRoute();
+  r.org.seedRow('teams', { teamid: TEAM, name: 'Team A', _businessunitid_value: r.org.IDS.businessUnit });
+  seedRole(r.org, PM, 'PM');
+  const run = (phases, authorize) => r.apply(appSpec(), { phases, authorize, emit: () => {}, warn: () => {} });
+  succeeded(await run(['solution', 'data-model', 'app-shell']));
+  const refused = await run(BUILD);
+  refusedWith(refused, [TICKET_KEY, NOTE_KEY, PM_KEY]);
+  assert.match(refused.refusal.message, GONE);
+  succeeded(await run(BUILD, flagsIn(refused.refusal.message)));
+});
+
+for (const [how, target] of [['by name', { role: 'PM' }], ['by id', { roleId: PM }]]) {
+  test(`a role that roleGrants names ${how} and someone deleted: the refusal says to restore it or name another, and offers no key`, async () => {
+    const named = appSpec((s) => { s.roleGrants[0] = { ...target, privileges: s.roleGrants[0].privileges }; });
+    const { org, run } = await built(named);
+    await org.request({ url: `${org.origin}/api/data/v9.2/roles(${PM})`, method: 'DELETE', headers: {} });
+    const { refusal, sent } = await run(named);
+    assert.equal(refusal && refusal.code, 'role-grant-unresolved');
+    assert.match(refusal.message, /If the role was deleted, restore it first or name another role/);
+    assert.deepEqual(keysIn(refusal.message), []);
+    assert.deepEqual(writesOf(sent), []);
+  });
+}
+
 // --- a role changed after it was compared ---------------------------------------------------------------------------------------------
 
 // Runs `change` once, after the admission's read of the role and before the boundary's.
