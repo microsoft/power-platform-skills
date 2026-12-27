@@ -33,14 +33,19 @@ function partsFor(headers, text, length, sent) {
   return ids && read.parts.every((part) => ids.has(part.id)) ? read.parts : null;
 }
 
+// Whether an answer says it is, or starts like, a multipart one: its Content-Type, whatever its body, or a body that opens like a delimiter, one cut to `-` too.
+const saysMultipart = (headers, body) => /^\s*-/.test(body) || Object.entries(headers || {}).some(([name, value]) => name.toLowerCase() === 'content-type' && [].concat(value).some((v) => /^\s*multipart\//i.test(v)));
+
 /**
- * True when the answer `res` is, by its declared boundary and by the operations its parts name, the answer to the request body `sent`. An answer with no parts,
- * `HTTP 429 {"error":{...}}`, answers the request as a whole.
+ * True when the answer `res`, whose status or parts say the request `sent` did not run, is the answer to it and says one thing. A multipart one is, by its
+ * declared boundary and the operations its parts name (partsFor), under an outer status that is 200 or its parts' own: `HTTP 503` over parts that say 429 says
+ * two. Any other, `HTTP 429 {"error":{...}}`, answers the request as a whole - unless it says it is multipart and has no such parts, which is one cut off.
  */
 function answersRequest(res, sent) {
-  if (!/^\s*--/.test(res.body)) return true;
   const { headers, bytes } = received(res);
-  return typeof res.body === 'string' && partsFor(headers, res.body, bytes ? bytes.byteLength : undefined, sent) !== null;
+  if (!saysMultipart(headers, res.body)) return true;
+  const parts = typeof res.body === 'string' ? partsFor(headers, res.body, bytes ? bytes.byteLength : undefined, sent) : null;
+  return parts !== null && parts.every((part) => part.status === parts[0].status) && [200, parts[0].status].includes(res.statusCode);
 }
 
 // The statuses that say the service refused the operation. Not 408, 425 or 429, which ask for another send, nor a 5xx, which may follow a write.

@@ -1116,7 +1116,10 @@ test('postRaw does NOT re-send a $batch for a 429 or a deadlock said in an answe
         ['a JSON type', { 'content-type': 'application/json' }, body, 1],
         ['an operation that was not sent', mixed('batchresponse_b1'), foreign(body), 1],
         ['an operation with no id', mixed('batchresponse_b1'), body.replace('Content-ID: 1\r\n', ''), 1],
+        ['another outer status', mixed('batchresponse_b1'), body, 1, 503],
         ['its delimiters padded with a space and a tab, as RFC 2046 lets a sender', mixed('batchresponse_b1'), body.replace(/^--(?:batch|changeset)response_[bc]1(?:--)?(?=\r\n)/gm, '$& \t'), 2],
+        ['a multipart declaration over a body cut to its first dash', mixed('batchresponse_b1'), '-', 1],
+        ['a multipart declaration over no body', mixed('batchresponse_b1'), '', 1],
       ]) {
         for (const request of requests) {
           const answer = { statusCode: outer, headers, body: text };
