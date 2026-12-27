@@ -962,6 +962,7 @@ function createHttpClient(orgUrl, deps, options) {
         if (effectSend) { const noted = answered(effectSend, { error: String((e && e.message) || e) }); if (noted) await noted; }
         throw e;
       }
+      if (isBatch && /\nTransfer-Encoding:/i.test(res.body)) res = require('./grouped-answer.js').readableRefusal(res, bodyOut); // A change set's whole refusal that came in chunks: read without them from here on, by the SDK too.
       const noted = answered(effectSend, res);
       if (noted) await noted;
       // Read before this answer is recorded: what matters to a caller is whether an EARLIER send was ambiguous.

@@ -2144,6 +2144,7 @@ const PROVED_REFUSALS = [
     ['could not create the 2 ordinary column(s) of table contoso_ticket in one request (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of 2 column(s) on \'contoso_ticket\' was rolled back: the change set reported HTTP 500) \u2014 creating them one by one']],
   ['an outer 200 whose two operations were each refused', () => multipart([REFUSED_PART(1, '403 Forbidden'), REFUSED_PART(2, '403 Forbidden')], { status: 200 }), 'B C C', [],
     ['could not create the 2 ordinary column(s) of table contoso_ticket in one request (HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of 2 column(s) on \'contoso_ticket\' was rolled back: the change set reported HTTP 403) \u2014 creating them one by one']],
+  ['an outer 200 whose one part refuses the change set', () => multipart([REFUSED_PART(1, '403 Forbidden')], { status: 200 }), 'B C C', [], null],
   ['an outer 400 whose change set header is folded', () => folded(multipart([REFUSED_PART(1)]), 'Content-Type: multipart/mixed; boundary=changesetresponse_m', 'Content-Type: multipart/mixed;\r\n boundary=changesetresponse_m'), 'B C C', [], [BASE_REFUSED]],
   ['the table\'s lag, then a resend that commits', (n) => (n === 1 ? LAG() : undefined), 'B L B L', [1000], [BASE_LAG]],
   ['the table\'s lag, then a deadlock on the resend', (n) => (n === 1 ? LAG() : n === 2 ? deadlockJson() : undefined), 'B L B L C C', [1000], [BASE_LAG, BASE_DEADLOCK]],
@@ -2153,7 +2154,8 @@ const PROVED_REFUSALS = [
 const UNPROVED_REFUSALS = [
   ['an outer 408', () => json(408, { error: { code: '0x80040203', message: 'Invalid argument.' } })],
   ['an outer 200 that names one of its two operations', () => multipart([THROTTLED_PART(1)], { status: 200 })],
-  ['an outer 200 that names one of its two operations as refused', () => multipart([REFUSED_PART(1, '403 Forbidden')], { status: 200 })],
+  ['an outer 200 whose one refused part names no operation sent', () => multipart([REFUSED_PART(3, '403 Forbidden')], { status: 200 })],
+  ['an outer 200 whose one refused part comes after a send left in doubt', () => multipart([REFUSED_PART(1, '403 Forbidden')], { status: 200 }), 'ambiguous'],
   ['an outer 201 whose operations were throttled', () => multipart([THROTTLED_PART(1), THROTTLED_PART(2)], { status: 201 })],
   ['a service protection 429 after a send left in doubt', () => json(429, { error: { code: '0x80072322', message: SERVICE_LIMIT } }), 'ambiguous'],
   ['a service protection 429 with no account of its sends', () => json(429, { error: { code: '0x80072322', message: SERVICE_LIMIT } }), 'absent'],
@@ -2180,7 +2182,8 @@ decision('a change set falls back to one column at a time only on a refusal the 
     assert.equal(run.error, null, label + ': ' + (run.error && run.error.stack));
     assert.equal(shapeOf(run), shape, label + ': the requests');
     assert.deepEqual(run.waits, waits, label + ': the waits');
-    assert.deepEqual(run.warnings, warnings, label + ': the warnings');
+    if (warnings) assert.deepEqual(run.warnings, warnings, label + ': the warnings');
+    else assert.ok(run.warnings.length === 1 && run.warnings[0].endsWith(' \u2014 creating them one by one'), label + ': ' + run.warnings.join(' | '));
     assert.deepEqual(okColumns(run), ['column contoso_ticket.contoso_title (Text)', 'column contoso_ticket.contoso_size (Integer)'], label);
   }
   for (const [label, answer, history = 'kept'] of UNPROVED_REFUSALS) {

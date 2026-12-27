@@ -776,7 +776,8 @@ async function createNewTable(sdk, createOpts, { warn, askedLength } = {}) {
 // The change set is all or nothing. A proved refusal can use the existing fallback: the build goes on the way it always did, one request per
 // column, with `warn` saying why (lost-table-read-back.js decideBatch says what proves one, from this call's own sealed evidence; the SDK's own
 // refusal of a transport that cannot send the body of a change set verbatim - HttpClient.postRaw, which DataverseClient.supportsAtomicBatch
-// reports; host/sdk-http-client.js has it - is raised before anything is sent, and is one). A status alone, an unavailable reader, or a missing sibling does not prove rollback. A
+// reports; host/sdk-http-client.js has it - is raised before anything is sent, and is one). A status alone, an unavailable reader, or some of the operations answered and others not does not
+// prove rollback; the ONE refusal the service answers a refused change set with does. A
 // missing column in a read-back is not proof that its create did not run. So any other failure has each column read by its key, and only a
 // set found whole and as declared is adopted; anything else stops the build before any column is sent on its own (settleBatch). A change set
 // answered as committed is confirmed by the table's columns, and stops the same way unless every one of them shows (confirmCommitted).

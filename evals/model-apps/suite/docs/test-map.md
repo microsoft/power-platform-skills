@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1296 stamped files.
+1297 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -25,7 +25,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | genpage | 95 | 3 | 0 | 10 | 0 | 108 |
 | hosts | 129 | 4 | 16 | 8 | 0 | 157 |
 | support | 50 | 4 | 7 | 1 | 0 | 62 |
-| teardown | 33 | 7 | 5 | 2 | 0 | 47 |
+| teardown | 34 | 7 | 5 | 2 | 0 | 48 |
 
 ## By area
 
@@ -1472,6 +1472,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/strict-teardown-plan-shapes.test.js`
     - `scripts/tests/teardown-apply-page-readers.test.js`
     - `scripts/tests/teardown-apply-routes.test.js`
+    - `scripts/tests/teardown-chunked-refusal-real-bundle.test.js`
     - `scripts/tests/teardown-dangling-sitemap-real-bundle.test.js`
     - `scripts/tests/teardown-delete-outcomes.test.js`
     - `scripts/tests/teardown-helper-reads.test.js`

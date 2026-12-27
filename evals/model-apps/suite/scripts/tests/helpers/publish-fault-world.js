@@ -33,14 +33,18 @@ const envelope = (parts, contentType = 'multipart/mixed; boundary=batchresponse_
 const idsOf = (body) => [...String(body).matchAll(/^Content-ID: *(\S+)\r?$/gim)].map((m) => m[1]);
 const everyPartDone = (body, contentType) => envelope(idsOf(body).map((id) => part(id, 'HTTP/1.1 204 No Content', 'OData-Version: 4.0', '', '')), contentType);
 const refusal = (body, ...rest) => envelope([part(idsOf(body)[0], 'HTTP/1.1 403 Forbidden', 'Content-Type: application/json', ...rest)]);
-// Answers to a pin that prove nothing about it. The first three say every part was done inside an envelope that is not what it says; the last three
-// say the guard was refused (HTTP 403) in a part whose body is cut, or is sent with a transfer coding no change set part may have (RFC 2045 section 6.1).
+// Answers to a pin that prove nothing about it. The first three say every part was done inside an envelope that is not what it says; the last two
+// say the guard was refused (HTTP 403) in a part whose body is cut.
 const PIN_ANSWERS = {
   'a boundary the body does not use': (body) => everyPartDone(body, 'multipart/mixed; boundary=batchresponse_2'),
   'a JSON type over a multipart body': (body) => everyPartDone(body, 'application/json'),
   'a control character after a delimiter': (body) => { const a = everyPartDone(body); return { ...a, body: a.body.replace('--changesetresponse_1\r\n', '--changesetresponse_1\u000b\r\n') }; },
   'a refusal shorter than its length': (body) => refusal(body, 'Content-Length: 400', '', '{}'),
   'a refusal in chunks, cut': (body) => refusal(body, 'Transfer-Encoding: chunked', '', '2', '{}', '0'),
+};
+// Answers to a pin that refuse it: the body of the one part as it is, or in chunks that are whole.
+const PIN_REFUSALS = {
+  'a refusal': (body) => refusal(body, '', '{}'),
   'a refusal in chunks, whole': (body) => refusal(body, 'Transfer-Encoding: chunked', '', '2', '{}', '0', ''),
 };
 
@@ -114,4 +118,4 @@ async function publishFaultWorld(t) {
   };
 }
 
-module.exports = { publishFaultWorld, PUBLISH_FAULTS, PIN_ANSWERS };
+module.exports = { publishFaultWorld, PUBLISH_FAULTS, PIN_ANSWERS, PIN_REFUSALS };
