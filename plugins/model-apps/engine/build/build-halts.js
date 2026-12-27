@@ -124,17 +124,21 @@ function acceptPublicationRiskAtStart(store, accepted, say) {
 // first attempt had an earlier one end on a transient failure, and what that attempt sent stays sent, so from the second
 // attempt on the halt is said again with that told apart. Its code, phase, findings and signal are the halt's own, so nothing
 // that reads them changes, and it is never retried, like the halt it says again (only the retirement halt,
-// managed-not-settled, and the start-of-run publication-risk-accepted and publication-risk-record-unconfirmed halts, all
-// RETRY.NEVER, carry the signal); on the first attempt the halt is returned as it is.
+// managed-not-settled, the start-of-run publication-risk-accepted and publication-risk-record-unconfirmed halts, and the
+// app pin halt APP_PIN_UNCONFIRMED, all RETRY.NEVER, carry the signal); on the first attempt the halt is returned as it is.
 function stoppedAfterEarlierAttempts(err, attempt, owedPublishes, owedLengths, warn) {
   const say = (message) => { if (typeof warn === 'function') warn(message); };
+  // The halt of an app whose component pin stayed unconfirmed (writer/run-publish-app.js finishPinHalt) stops the build after it has written, so what it owes
+  // may be this attempt's own as well as an earlier one's: it is said of this build. Every other halt here stops before writing, as above.
+  const pinHalt = !!err && err.code === 'APP_PIN_UNCONFIRMED' && err.stopsServiceWrites === true;
+  const who = pinHalt ? 'this build' : 'an earlier attempt of this run';
   const nameOf = (t) => (Array.isArray(t[2]) && t[2].length ? t[2].join(', ') : `${t[0]} ${t[1]}`);
   const publishes = (Array.isArray(owedPublishes) ? owedPublishes : []).filter((t) => Array.isArray(t) && t[0] && t[1]);
   if (publishes.length) {
-    say(`the build stopped before its publish phase and sends nothing more in this run; an earlier attempt of this run saved and did not publish ${publishes.map(nameOf).join('; ')} \u2014 the change is SAVED but the runtime still serves the previously published copy until the next build publishes it`);
+    say(`the build stopped before its publish phase and sends nothing more in this run; ${who} saved and did not publish ${publishes.map(nameOf).join('; ')} \u2014 the change is SAVED but the runtime still serves the previously published copy until the next build publishes it`);
   }
   for (const d of (Array.isArray(owedLengths) ? owedLengths : []).filter((x) => x && typeof x.table === 'string' && x.tried !== true)) {
-    say(`table ${d.table}, which an earlier attempt of this run created, may not have its name column ${d.column} at ${d.asked} characters: the environment may have given it another length, and this run did not check (it sends nothing more); a later build leaves the column of a table it finds as it is, so check ${d.column} in Maker and set it to ${d.asked} characters if it differs`);
+    say(`table ${d.table}, which ${who} created, may not have its name column ${d.column} at ${d.asked} characters: the environment may have given it another length, and this run did not check (it sends nothing more); a later build leaves the column of a table it finds as it is, so check ${d.column} in Maker and set it to ${d.asked} characters if it differs`);
   }
   if (!(attempt > 1)) return err;
   const halt = new BuildHalt(`${err.message} That is attempt ${attempt} of this run: an earlier attempt ended on a transient failure and was retried, and what it had already sent stays as it is; nothing more is sent in this run.`, {
@@ -142,6 +146,13 @@ function stoppedAfterEarlierAttempts(err, attempt, owedPublishes, owedLengths, w
   });
   Object.defineProperty(halt, 'findings', { value: err.findings, enumerable: false, configurable: true });
   Object.defineProperty(halt, 'stopsServiceWrites', { value: true, enumerable: false, configurable: true });
+  // The pin halt's facts ride on the halt said again: the incomplete work, what the attempt owes, and what its steps left (disposal, command states).
+  if (pinHalt) {
+    for (const key of Object.getOwnPropertyNames(err)) {
+      const fact = Object.getOwnPropertyDescriptor(err, key);
+      if (!fact.enumerable && !Object.prototype.hasOwnProperty.call(halt, key)) Object.defineProperty(halt, key, fact);
+    }
+  }
   return halt;
 }
 

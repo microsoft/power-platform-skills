@@ -4,7 +4,8 @@
 
 const { entityTablesOfSiteMap } = require('../../features/app/genpage-sdk.js');
 const { tableRefs, publishAppComponents, declaredAppPins } = require('../../managed/app-components.js');
-const { reconcileUnconfirmedPin } = require('../../features/app/app-pin-recovery.js');
+const { reconcileUnconfirmedPin, pinWarningOf } = require('../../features/app/app-pin-recovery.js');
+const { pushFailed, requireSuccessfulPush, reportPartialPush } = require('../../managed/push-outcome.js');
 const { createAppPublication } = require('../../features/app/app-publication-policy.js');
 const {
   appWriteTables,
@@ -354,6 +355,37 @@ function setupPublishAndApp(run) {
   // Only the create and the push write the spec's app, and so apply the spec's Main-form list (resolvedMainForms: the names are looked up, once); a publish and the placement apply none,
   // and look nothing up.
   // The publish phase publishes the app in the same envelope as the tables the build has artifacts of, and asks for the request too, because a run can reach that phase without the app step.
+  // An app whose component pin the reconciler left unconfirmed (reconcileUnconfirmedPin's `incomplete`) stops the build at this push. Publishing the app,
+  // or making any later write (settings, roles, privileges, the publish phase), would ship an app whose membership nobody could establish, and the
+  // build's own words would then say every phase ran. So the push fails here, before its caller publishes the app.
+  //  - A repair answered by value with a failure the push reader already calls final (never-resend facts, already-exists, a version conflict, a typed
+  //    refusal: requireSuccessfulPush's RETRY.NEVER halts) keeps that halt, with its own code and remedy. A failure of the service it would retry
+  //    (a 503 behind CONNECTION_ERROR: RETRY.SERVICE) is not let out to the retry loop: the first push's change set may have committed, and a re-run
+  //    of the attempt would send it again unproven, so it ends as the pin halt below. Any other exception is not this halt's to change.
+  //  - Otherwise the reconciler's own error is the halt (run.js finishes it at the step driver, by this identity on the attempt's own `run`). The
+  //    callers' requireSuccessfulPush -> reportPartialPush is skipped by the throw, so the push's warnings are said here first, under the caller's
+  //    label - except the reconciler's own line (its last, by its text before the message is replaced) and this app's APP_PIN_OUTCOME_UNKNOWN lines,
+  //    which the halt says in its place.
+  const pinUnconfirmedHalt = (settled, appId, name, resendsCopy) => {
+    const label = has('pages') ? 'app sitemap finalize' : resendsCopy ? `app ${name} routing description` : `app ${name}`;
+    if (pushFailed(settled.pushed)) {
+      try {
+        requireSuccessfulPush(settled.pushed, label, opts.warn);
+      } catch (err) {
+        if (!(err instanceof BuildHalt) || err.retry === RETRY.NEVER) throw err;
+      }
+    }
+    const error = settled.error;
+    const warnings = Array.isArray(settled.pushed && settled.pushed.warnings) ? [...settled.pushed.warnings] : [];
+    const own = warnings.lastIndexOf(error.message);
+    if (own !== -1) warnings.splice(own, 1);
+    reportPartialPush({ warnings: warnings.filter((w) => !pinWarningOf({ warnings: [w] }, appId)) }, label, opts.warn);
+    error.message = `App ${name}: the build could not confirm all intended app components. App publication and the remaining steps were withheld. Earlier changes may remain. Keep this workspace and rerun the full build after checking the app and connection.`;
+    error.transient = false;
+    run.pinHaltSignal = error;
+    run.markIncomplete({ phase: 'app-shell', code: error.code, message: error.message });
+    throw error;
+  };
   const appWriters = {
     // The SDK's create of a new app: it sends the spec's navigation, adds the active Main forms of its tables and publishes the app by the push that makes it. Answers the push.
     async create(def, carriesStepAsk) {
@@ -367,7 +399,8 @@ function setupPublishAndApp(run) {
     // server's, so the tables are those that navigation names, read when the push is about to be made. The spec's Main-form list is applied to either (pushAppHeader).
     // `mainFormsOnUpdate: "exact"` and `pinDeclaredArtifacts` ride every such push (the app step's and the finalizer's). A push whose component pin answered
     // APP_PIN_OUTCOME_UNKNOWN is reconciled once from a read of the app (engine/features/app/app-pin-recovery.js): confirmed with no write, repaired by ONE more push of
-    // this writer (`repair`, which never reconciles again), or recorded as incomplete work; a pin that answered is never re-read.
+    // this writer (`repair`, which never reconciles again), or left unconfirmed, which stops the build right here (pinUnconfirmedHalt); a pin
+    // that answered is never re-read.
     async push(appId, name, headerChanged, { resendsCopy = false, repair = false } = {}) {
       const mainFormsOnUpdate = spec.app && spec.app.mainFormsOnUpdate;
       // "exact" takes the other Main forms of each listed table OUT of an app that existed before this run: a removal from its membership (no form is
@@ -402,7 +435,7 @@ function setupPublishAndApp(run) {
         // own navigation (resendsCopy) and carries no header change.
         push: () => appWriters.push(appId, name, false, { resendsCopy: true, repair: true }),
       });
-      if (settled.outcome === 'incomplete') run.markIncomplete({ phase: 'app-shell', code: settled.error.code, message: `app ${name}: ${settled.error.message}` });
+      if (settled.outcome === 'incomplete') pinUnconfirmedHalt(settled, appId, name, resendsCopy);
       return settled.pushed;
     },
     // The publish of an app: it ships the forms the app holds, whoever last saved them. It adds none.
@@ -502,4 +535,26 @@ function setupPublishAndApp(run) {
   run.appPublication = appPublication;
 }
 
-module.exports = { setupPublishAndApp };
+// The halt of an app whose component pin stayed unconfirmed (pinUnconfirmedHalt, above), finished where the steps stop. Only the
+// step runner's wrapper (entity-provision.js makeRunner) of that very error is changed: the signal is the error object this attempt's writer
+// threw, kept on its own `run`, so no other failure - one that merely shares the code included - is read or touched. The wrapper object itself is
+// kept, because the step driver has already put on it what the attempt owes (halt-debts.js settleHaltDebts) and the pages phase what its disposal
+// left (keep-primary.js); only the words and the policy the runner gave it by default are replaced: the pin's phase and code, recoverable (a full
+// re-run finishes it), never retried by this run (the change set may have committed, so sending it again is no repair), and the run's incomplete
+// work, earlier entries included, as the end-of-build halt carries it. `stopsServiceWrites` makes the settlement after the halt send nothing
+// (apply-body.js), so no deferred table publish or name column length is written after the build stopped short of the app's publish.
+function finishPinHalt(run, err) {
+  const signal = run.pinHaltSignal;
+  if (!signal || !(err instanceof BuildHalt) || err.cause !== signal) return;
+  err.phase = 'app-shell';
+  err.code = signal.code;
+  err.message = signal.message;
+  err.recoverable = true;
+  err.retry = RETRY.NEVER;
+  err.transient = false;
+  // Not enumerable, like owedPublishes: they ride along for the caller, never into a serialized error or the journal.
+  Object.defineProperty(err, 'incomplete', { value: run.incomplete, enumerable: false, configurable: true, writable: true });
+  Object.defineProperty(err, 'stopsServiceWrites', { value: true, enumerable: false, configurable: true });
+}
+
+module.exports = { setupPublishAndApp, finishPinHalt };
