@@ -780,8 +780,8 @@ const xamlSteps = (row) => [...row.xaml.matchAll(/DisplayName="StepStep\d+: ([^"
 // the build's own app folder workspace — edited by this release's SDK on that SAME workspace, the first thing it does there. The stage
 // plan fetches the flow with `overwrite: true`, so the old copy is replaced by a current one and pushed: the edit goes over the wire and
 // lands exactly as it does for a flow this release created.
-const { skipWithoutPrevious, requirePrevious } = require('./helpers/previous-bundle.js');
-for (const [staleProjection, copy] of [[false, 'its copy'], [true, 'its copy stamped one projection version older']]) test(`REAL BUNDLES: a flow the previous release created, ${copy} still in the workspace, is edited by this release as one it created`, { skip: skipWithoutPrevious() }, async () => {
+const { PREVIOUS_RELEASES, skipWithoutPrevious, requirePrevious } = require('./helpers/previous-bundle.js');
+for (const release of PREVIOUS_RELEASES) for (const [staleProjection, copy] of [[false, 'its copy'], [true, 'its copy stamped one projection version older']]) test(`REAL BUNDLES: a flow release ${release} created, ${copy} still in the workspace, is edited by this release as one it created`, { skip: skipWithoutPrevious(release) }, async () => {
   const d = DEPLOYED();
   const want = flowOf([{ ...d.stages[0], name: 'Intake' }, stage('Resolve', 'Notes:new_notes', 'Confirmed with customer:new_owner', 'Region:new_region'), d.stages[2], stage('Archive', 'Notes:new_notes')]);
   const run = async (creatorBundle, stale) => {
@@ -810,7 +810,7 @@ for (const [staleProjection, copy] of [[false, 'its copy'], [true, 'its copy sta
     const row = fake.rows.get(art.id);
     return { projection: meta.projectionVersion - (stale ? 1 : 0), pushed, wire: fake.log.map((l) => `${l.verb} ${l.keys.join(',')} ${l.ifMatch ? 'If-Match' : ''}`), stages: xamlStages(row), steps: xamlSteps(row), statecode: row.statecode };
   };
-  const upgrade = await run(requirePrevious(), staleProjection);
+  const upgrade = await run(requirePrevious(release), staleProjection);
   const control = await run(require(BUNDLE), false);
   if (staleProjection) assert.strictEqual(upgrade.projection, control.projection - 1, 'the copy is stamped older than this release\'s projection');
   else assert.ok(upgrade.projection <= control.projection, `the previous release's copy is stamped no newer than this release's (${upgrade.projection} <= ${control.projection})`);

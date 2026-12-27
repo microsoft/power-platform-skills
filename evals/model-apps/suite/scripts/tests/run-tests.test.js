@@ -790,16 +790,17 @@ test('the model-apps CI workflow runs the oracle tests once with pinned TypeScri
   if (release !== null) assert.strictEqual(JSON.parse(release).version, '2.13.0', 'the fetched commit is the 2.13.0 release');
 });
 
-// The upgrade tests (workspace-upgrade-*-real-bundle.test.js) need the previous release's SDK bundle, which a shallow checkout does not
-// have, and FAIL in CI without it: the job that runs the suite fetches that release by its hash (the lexer-oracle job runs none of them) — the same commit
-// helpers/previous-bundle.js reads the SDK from, so the two cannot drift apart on a re-vendor.
-test('the model-apps CI workflow gives every suite run the previous release\'s SDK bundle the upgrade tests read', () => {
-  const { PREVIOUS_RELEASE } = require('./helpers/previous-bundle.js');
+// The upgrade tests (workspace-upgrade-*-real-bundle.test.js) need the SDKs of earlier releases, which a shallow checkout does not
+// have, and FAIL in CI without them: the job that runs the suite fetches those releases by their hashes (the lexer-oracle job runs none of them) — the same
+// commits helpers/previous-bundle.js reads the SDKs from, so the two cannot drift apart on a re-vendor.
+test('the model-apps CI workflow gives every suite run the earlier releases\' SDKs the upgrade tests read', () => {
+  const { RELEASES } = require('./helpers/previous-bundle.js');
+  const commits = Object.values(RELEASES).map((release) => release.commit).join(' ');
   const wf = fs.readFileSync(WORKFLOW, 'utf8');
   for (const id of ['test-model-apps-scripts']) {
     const job = workflowJob(wf, id);
-    const fetchAt = job.indexOf(`git fetch --no-tags --depth=1 origin ${PREVIOUS_RELEASE}`);
-    assert.ok(fetchAt >= 0, `${id} fetches the previous release (${PREVIOUS_RELEASE}) by its hash`);
+    const fetchAt = job.indexOf(`git fetch --no-tags --depth=1 origin ${commits}`);
+    assert.ok(fetchAt >= 0, `${id} fetches the earlier releases (${commits}) by their hashes`);
     assert.ok(fetchAt < job.search(SUITE_RUN), `${id} fetches it before the suite runs`);
   }
 });
