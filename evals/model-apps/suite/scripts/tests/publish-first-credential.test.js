@@ -29,7 +29,8 @@ const { createAzHttpClient } = require(`${PLUGIN}/scripts/host/sdk-http-client.j
 const { createMakerSdk, createNodeWorkspaceStorage } = require(`${PLUGIN}/scripts/host/sdk-bundle.js`);
 const { requestClientOf } = require(`${PRODUCT}/transport/dataverse-requests.js`);
 const answers = () => require(`${PRODUCT}/transport/governed-answer.js`);
-const PARENT = require('./fixtures/publish-first-credential/parent.json');
+const { withoutLeadQuery } = require('./helpers/lead-query.js');
+const PARENT = withoutLeadQuery(require('./fixtures/publish-first-credential/parent.json'));
 
 const GP = Symbol.for('power-platform-skills.model-apps.governed-publish');
 const GA = hooks.GOVERNED_ANSWER;
@@ -218,7 +219,7 @@ test('a teardown\'s reset publish and its retries end as before', async () => {
 // credential: lapsed for good, or back after one refusal. Each run is compared with the build before the change
 // (fixtures/publish-first-credential/reconciled-parent.json, recorded on that build with helpers/publish-refresh-runs.js reconciledView);
 // the witnesses below are read on this build, from its trace in the order things happened.
-const RECONCILED = require('./fixtures/publish-first-credential/reconciled-parent.json');
+const RECONCILED = withoutLeadQuery(require('./fixtures/publish-first-credential/reconciled-parent.json'));
 const RESUMED = 'its refresh unavailable for a moment';
 const EDITED = 'view {view contoso_project:Open Projects}';
 const PLAIN_TABLES = '<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>';

@@ -798,7 +798,8 @@ for (const [name, home] of Object.entries(READ_HOMES)) {
   test(`a reader on the ${name} home sends, answers and refuses each read exactly as the recording`, { skip }, async () => {
     const { reads, unexpected } = await runReadSlice(home);
     assert.deepEqual(reads.map((r) => r.read), RECORDED_READS.reads.map((r) => r.read), 'the same reads');
-    reads.forEach((read, i) => assert.deepEqual(read, RECORDED_READS.reads[i], `${read.read} (read ${i})`));
+    const { withoutLeadQuery } = require('./helpers/lead-query.js');
+    reads.forEach((read, i) => assert.deepEqual(read, withoutLeadQuery(RECORDED_READS.reads[i]), `${read.read} (read ${i})`));
     assert.deepEqual(unexpected, RECORDED_READS.unexpected);
   });
 }

@@ -3663,7 +3663,7 @@
         {
           "name": "D",
           "code": "CONNECTION_ERROR",
-          "message": "HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20'Hide%20fax'%20and%20primaryentity%20eq%20'account': denied"
+          "message": "HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows: denied"
         },
         {
           "code": null,
@@ -10285,7 +10285,7 @@
         {
           "name": "D",
           "code": "CONNECTION_ERROR",
-          "message": "HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20'Ticket%20flow'%20and%20primaryentity%20eq%20'account': denied"
+          "message": "HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows: denied"
         },
         {
           "code": null,

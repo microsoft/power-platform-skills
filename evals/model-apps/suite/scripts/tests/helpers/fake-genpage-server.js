@@ -732,4 +732,11 @@ function fakeWorld(world = {}) {
   return { server, app, http: app ? app.http : server.http() };
 }
 
-module.exports = { FakeGenPageServer, INSTANCE, API, ACCOUNT_TABLE, batchEnvelope, appTransport, fakeWorld, APP_ID, APP_EXISTING_PAGE_ID, APP_VIEW_ID, sqlGuidOrder, ROUTES, APP_ROUTES };
+// The Content-Type the service gives a change set's answer, for a double that puts this fake's answers on a socket: it names the boundary of the
+// body's first delimiter (`--batchresponse_<id>`), and the SDK holds the body to it. Nothing for any other body.
+const batchType = (body) => {
+  const first = typeof body === 'string' ? /^--(batchresponse_[^\r\n]+)\r?\n/.exec(body) : null;
+  return first ? { 'Content-Type': `multipart/mixed; boundary=${first[1]}` } : {};
+};
+
+module.exports = { FakeGenPageServer, batchType, INSTANCE, API, ACCOUNT_TABLE, batchEnvelope, appTransport, fakeWorld, APP_ID, APP_EXISTING_PAGE_ID, APP_VIEW_ID, sqlGuidOrder, ROUTES, APP_ROUTES };

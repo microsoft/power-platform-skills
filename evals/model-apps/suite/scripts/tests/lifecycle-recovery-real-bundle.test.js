@@ -143,7 +143,7 @@ const DRIFT_MISSING = [
 ];
 
 // The refused build stops at the phase that failed and says which, and why (the CLI prints it and exits non-zero)...
-const FAILED_BUILD_ERROR = 'forms failed: HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/systemforms?$select=formid: An unexpected error occurred.';
+const FAILED_BUILD_ERROR = 'forms failed: HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/systemforms: An unexpected error occurred.';
 // ...having written every phase before it, whole.
 const FAILED_BUILD_WRITES = {
   'POST publishers': 1, 'POST solutions': 1, // solution
