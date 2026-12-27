@@ -85,7 +85,8 @@ const clean = () => cleanP || (cleanP = (async () => {
   await inMaker(org, 'DELETE', `/uxagentprojects(${page.id})`);
   await inMaker(org, 'DELETE', "/EntityDefinitions(LogicalName='contoso_project')/Keys(LogicalName='contoso_emailkey')");
   env.drifted = await harness.measure(() => harness.verify(spec));
-  // The rebuild (and, below, the resumed build) grants on tables an earlier run created, so it needs the maker's approval of each grant.
+  // The rebuild makes the deleted role again (and, below, the resumed build makes it for the first time), on tables an earlier run
+  // created, so it needs the maker's approval of what it grants.
   env.rebuild = await harness.measure(() => harness.build(spec, { authorize: KITCHEN_SINK_GRANT_KEYS }));
   env.afterRebuild = deployedFeatures(org);
   env.afterRebuildContents = org.contents();

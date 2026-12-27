@@ -11,7 +11,8 @@
 //   - a condition on which the apply would refuse (an ambiguous or missing role, a same-name role the SDK would not adopt, a business
 //     unit that is not there, an approved grant whose privilege also reaches another table, and a role, caller or business unit that
 //     could not be read, which the apply refuses too): that refusal, and no grant line, since no key would let the apply proceed;
-//   - otherwise each line labelled with the fact read for it (engine/features/security/grant-approval.js grantPlanLines);
+//   - otherwise each line labelled with the fact read for it (engine/features/security/grant-approval.js grantPlanLines), a grant the
+//     role already holds marked as needing no approval;
 //   - a table that could not be read gets no label: its line needs its key, as the apply's does (an unread table is not one the
 //     build can show it created), never the conditional sentence that only a confirmed-absent table earns.
 // A refusal shown here is the apply's own decision over the same facts; nothing read is dropped before it is decided, so a live
@@ -19,6 +20,7 @@
 const { requestClientOf } = require('../transport/dataverse-requests.js');
 const { grantPlanLines } = require('../features/security/grant-approval.js');
 const { readGrantFacts, decideGrantAdmission, GUARD_HEADLINE } = require('./grant-admission.js');
+const { grantStanding } = require('./grant-standing.js');
 const { forwardedHeaders } = require('./privilege-map.js');
 const { canonicalPersonaName } = require('../contract/app-spec.js');
 
@@ -61,8 +63,15 @@ async function labelGrantPlan(items, spec, { provision, approved }) {
     labels = refusals.map((line) => `The apply refuses: ${line}`);
   } else {
     const personas = new Map(facts.personas.map((f) => [lower(f.name), f.state]));
+    const { held, whole } = grantStanding(spec, facts);
     labels = grantPlanLines(spec, {
-      persona: (p) => { const state = personas.get(lower(canonicalPersonaName(p))); return state === 'new' || state === 'reuse' ? state : undefined; },
+      persona: (p) => {
+        const name = lower(canonicalPersonaName(p));
+        const state = personas.get(name);
+        if (state === 'reuse' && whole.has(name)) return 'unchanged';
+        return state === 'new' || state === 'reuse' ? state : undefined;
+      },
+      held: (g) => held.has(g.key),
       roleGrant: (index) => {
         const f = facts.roleGrants.find((x) => x.index === index);
         return f && f.state === 'resolved' ? `existing role${f.managed ? ', managed' : ''}` : undefined;
