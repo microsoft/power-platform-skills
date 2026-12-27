@@ -8,7 +8,7 @@
 // (engine/contract/entities-provision-ports.js), each method read once here (takePorts) when a run first needs it: a dry run and a
 // refused document take none.
 const { takePorts } = require('../../support/required-ports.js');
-const { ENTITIES_PROVISION_PORTS } = require('../../contract/entities-provision-ports.js');
+const { ENTITIES_PROVISION_PORTS, ENTITIES_PROVISION_ROW_CHECK } = require('../../contract/entities-provision-ports.js');
 const { validateProvisionInput } = require('./provision-input.js');
 const { makeRunner, relationshipsInCreateOrder } = require('./entity-provision.js');
 const { unkeyedSampleTables } = require('../../support/lazy-functions.js').lazyFunctions(() => require('./unkeyed-sample-rows.js'));
@@ -197,6 +197,9 @@ function assembleResult(spec, dataModel, sampleResult) {
   };
 }
 
+/** Whether a run of `document` adds sample rows without a key, which the environment's checkSampleRows decides on before the first write. */
+const checksSampleRows = (document, sampleData) => Boolean(sampleData && document.sampleData && unkeyedSampleTables(document).length);
+
 /**
  * The run over the operation's ports, each method read once here (takePorts).
  * @param {object} ports - { environment } (engine/contract/entities-provision-ports.js)
@@ -207,6 +210,7 @@ function entitiesProvisionRun(ports) {
   const { environment } = takePorts('entitiesProvisionRun', ports, ENTITIES_PROVISION_PORTS);
   async function provision({ document: input, sampleData, languageCode }) {
     const opts = { sampleData };
+    const rowCheck = checksSampleRows(input, sampleData) ? takePorts('entitiesProvisionRun', ports, ENTITIES_PROVISION_ROW_CHECK).environment : null;
     const total = computeTotal(input, opts);
     const runner = makeRunner({ emit: (event) => environment.emit(event), total });
 
@@ -229,7 +233,7 @@ function entitiesProvisionRun(ports) {
 
     // Sample rows with no key are asked about here too, before the solution: a table that cannot be read stops the run with nothing written.
     const addsRows = Boolean(opts.sampleData && spec.sampleData);
-    const unkeyed = addsRows ? await environment.checkSampleRows(spec) : null;
+    const unkeyed = rowCheck ? await rowCheck.checkSampleRows(spec) : null;
 
     await environment.provisionSolution({ runner, solution: spec.solution });
 
@@ -249,4 +253,4 @@ function entitiesProvisionRun(ports) {
   return Object.freeze({ provision });
 }
 
-module.exports = { validateProvisionInput, computeTotal, buildPlan, assembleResult, entitiesProvisionRun };
+module.exports = { validateProvisionInput, computeTotal, buildPlan, assembleResult, checksSampleRows, entitiesProvisionRun };
