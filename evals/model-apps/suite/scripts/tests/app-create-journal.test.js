@@ -99,12 +99,13 @@ test('a copy put in the record\'s place is neither written to nor removed', asyn
   assert.deepEqual(fs.readFileSync(file), bytes);
 });
 
-// Some network drives answer file number 0 for every file. Off (the size, times and content compared for a number of 0 in isHeldFile): the other
-// file is taken for the record, written past and removed.
+// Some network drives answer file number 0 for every file. Off (the size and times, or the content, compared for a number of 0 in isHeldFile):
+// the other file is taken for the record, written past and removed.
 test('where every file has number 0 a record is made, added to and removed, and a file put in its place is not', async (t) => {
   const { lstatSync, fstatSync } = fs;
   const none = (st) => (st && typeof st.ino === 'bigint' ? Object.assign(st, { ino: 0n }) : Object.assign(st, { ino: 0 }));
-  t.mock.method(fs, 'lstatSync', (...args) => none(lstatSync(...args)));
+  let alike = null;
+  t.mock.method(fs, 'lstatSync', (...args) => none(alike && args[0] === alike.file ? alike.st : lstatSync(...args)));
   t.mock.method(fs, 'fstatSync', (...args) => none(fstatSync(...args)));
   const file = await madeWith(fresh(), { app: { state: 'A' } });
   const again = await openJournal(file);
@@ -113,11 +114,15 @@ test('where every file has number 0 a record is made, added to and removed, and 
   assert.deepEqual(again.journal.retire(), { ok: true });
   assert.deepEqual(lookup(file), { state: 'absent' });
 
-  for (const [what, change] of [['the same bytes', (b) => b], ['other bytes of the same length', (b) => Buffer.from(b.toString('utf8').replace('Metrics', 'Metricz'))]]) {
+  const changed = (b) => Buffer.from(b.toString('utf8').replace('Metrics', 'Metricz'));
+  for (const [what, change, sameTimes] of [['the same bytes', (b) => b], ['other bytes of the same length', changed], ['other bytes, length and times the same', changed, true]]) {
     const other = fresh();
     const made = await createJournal(other, HEADER);
     const bytes = change(fs.readFileSync(other));
-    replaceFile(other, bytes);
+    // Moved aside, the record this run holds keeps its one name: only what the two files hold and when they were written tells them apart.
+    const st = lstatSync(other, { bigint: true });
+    replaceFile(other, bytes, { aside: `${other}.aside` });
+    alike = sameTimes ? { file: other, st } : null;
     assert.throws(() => made.journal.append({ set: { app: { state: 'A' } } }), { code: 'RECORD_IDENTITY' }, what);
     assert.equal(made.journal.retire().ok, false, what);
     assert.deepEqual(fs.readFileSync(other), bytes, `${what}: left as it is`);
