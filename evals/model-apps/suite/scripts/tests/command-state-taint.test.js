@@ -233,8 +233,9 @@ function savedReadPositions() {
   };
 }
 
-// `fallback`: the envelope before the app is refused (its answer is clean) and the SDK's publication of the reconciled table, which follows
-// it, answers the planted refusal; the final halt then settles the publish it owes, which is refused the same way. `phase8`: the envelope is
+// `fallback`: the envelope before the app is refused (its answer is a clean 400, so nothing in it ran) and the SDK's publication of the
+// reconciled table, which follows it, answers the planted refusal; a refusal that may have run (a 503, no answer) stops the build with the
+// publish owed and never sent again, and any other is settled by the final halt, refused the same way. `phase8`: the envelope is
 // answered ok and the publish phase's SDK publication of the view the build created answers it. `fallback-thrown` and `phase8-thrown`: the
 // same publications THROW the planted error instead of answering it (the SDK throws for a local preflight, a provider or a callback can for
 // anything), which the halt is made of. `managed-predispatch`: the table is routed to the managed publisher, whose client fails before the
@@ -246,7 +247,7 @@ async function inSdkPublish(route, plant) {
   const fallback = route.startsWith('fallback');
   const h = harness({
     barrier,
-    publishAnswer: () => (fallback ? { status: 503, body: { error: { code: '0x80040220', message: 'denied' } } } : undefined),
+    publishAnswer: () => (fallback ? { status: 400, body: { error: { code: '0x80040220', message: 'denied' } } } : undefined),
     adaptSdk: (sdk) => {
       if (fallback) sdk.findArtifact = async (kind) => (kind === 'view' ? `view-${T}` : null);
       if (route === 'managed-predispatch') {
@@ -402,7 +403,7 @@ for (const c of cases) {
       assert.match(seen.primary, /PublishXml answered HTTP \d+, Dataverse error 0x80040220/, 'the refused publish is said by its status and code');
     }
     if (c.phase === 'publish' && ['fallback', 'phase8'].includes(c.name) && c.position === 'error.message') {
-      assert.match(seen.primary, /publish view Active Tickets FAILED[^\n]*: PublishXml answered HTTP 503, Dataverse error 0x80040220/, 'the SDK\'s refusal is said by its status and code');
+      assert.match(seen.primary, /publish of view Active Tickets was sent and PublishXml answered HTTP 503, Dataverse error 0x80040220, so it may still take effect; it was not sent again/, 'the SDK\'s refusal is said by its status and code, and the publish is owed');
     }
     if (c.phase === 'publish' && ['fallback-thrown', 'phase8-thrown'].includes(c.name) && c.position === 'error.message') {
       assert.match(seen.primary, /PublishXml answered HTTP 503, Dataverse error 0x80040220/, 'the thrown error is said by its status and code');

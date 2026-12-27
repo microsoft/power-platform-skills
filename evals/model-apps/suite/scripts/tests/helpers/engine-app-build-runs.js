@@ -22,9 +22,10 @@ const AMBIENT = COLD.inputs.credentials.token;
 
 /**
  * One run in `work`: the command with `argv`, or (`direct`) the direct request with that argument object. `prepare(appDir)` lays out the
- * app folder (beside the App Spec) before the run starts; `preloads` are loaded into the child.
+ * app folder (beside the App Spec) before the run starts; `preloads` are loaded into the child; `credentials`: what its fake Azure CLI answers each
+ * token request (route-oracle-recorder.js runEntry).
  */
-async function runBuild(work, { argv, direct, prepare, preloads = [] }) {
+async function runBuild(work, { argv, direct, prepare, preloads = [], credentials = null }) {
   fs.mkdirSync(work, { recursive: true });
   const appDir = path.join(fs.realpathSync.native(work), 'run', 'app');
   fs.mkdirSync(appDir, { recursive: true });
@@ -34,7 +35,7 @@ async function runBuild(work, { argv, direct, prepare, preloads = [] }) {
     source: { ...COLD.source, entry: direct ? DIRECT : COLD.source.entry },
     inputs: { ...COLD.inputs, argv: direct ? [JSON.stringify({ env: ENV, ...direct })] : argv },
   };
-  const run = await recorder.runEntry({ header, mode: 'record', workDir: work, scenarioModule: SCENARIOS, preloads, ...(direct ? {} : { buildRoute: null }) });
+  const run = await recorder.runEntry({ header, mode: 'record', workDir: work, scenarioModule: SCENARIOS, preloads, credentials, ...(direct ? {} : { buildRoute: null }) });
   const rel = runFolderRelative(run.dirs.run);
   const norm = (text) => slashRunPaths(runFolderNormaliser(run.dirs.run)(text));
   const sends = run.events.filter((e) => e.ev === 'send');
@@ -43,6 +44,8 @@ async function runBuild(work, { argv, direct, prepare, preloads = [] }) {
     exit: run.exit.status,
     sends: sends.map((e) => `${e.method} ${e.url}`),
     writes: sends.filter((e) => e.method !== 'GET' && e.method !== 'HEAD').length,
+    // The ParameterXml of each PublishXml sent, in order (a send's body is `{ "text": "{\"ParameterXml\":\"<importexportxml>...\"}" }`).
+    publishes: sends.filter((e) => /\/PublishXml$/.test(new URL(e.url).pathname)).map((e) => { try { return JSON.parse(e.body.text).ParameterXml; } catch { return null; } }),
     bearers: [...new Set(sends.map((e) => (e.headers.find(([name]) => name === 'Authorization') || [])[2]))],
     azCalls: run.azCalls,
     // Every change the run made to its folder (the recorder's marks), relative to the run's folder, sorted: the workspace's writers run

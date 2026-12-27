@@ -53,6 +53,7 @@ const { RETRY } = require('../support/retry.js');
 const { refusal, neverRetry } = require('../support/refusal.js');
 const { requirePorts } = require('../support/required-ports.js');
 const { lostWriteStopped, causeChain, OUTCOME_UNKNOWN_CODES, runStopped } = require('./write-outcome.js');
+const { CUSTOMIZATION_LOCK_CODES } = require('./send-hooks.js'); // loaded already: the HTTP client, required above, requires it
 
 // The statuses a run again can ride out. 429 is the service's throttle; 502, 503 and 504 are the answers of a gateway or a service that is down or overloaded, never a verdict on the request.
 const TRANSIENT_STATUSES = Object.freeze(new Set([429, 502, 503, 504]));
@@ -442,16 +443,8 @@ function throttleAskOf(error) {
   return { throttled, askedMs, notBefore };
 }
 
-// The codes of TRANSIENT_SERVICE_CODES that say the CUSTOMIZATION LOCK is held - another solution import or removal, another publish, another entity customization -
-// and not that SQL or a single record was busy. The lock is held for as long as that other operation runs, a minute and more for an import, so a publish it refused
-// whose target the next run proves first (reconciledPublish, below) waits longer before the build runs again than the ordinary 3/6/12 s backoff (build-model-app.js, LOCK_WAITS_MS: #848). Each is documented at
-//   https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/web-service-error-codes
-const CUSTOMIZATION_LOCK_CODES = Object.freeze(new Set([
-  '0x80071151', // SolutionConcurrencyFailure - measured live as the answer to a publish the lock refused (host/sdk-http-client.js, publishOnce)
-  '0x80090412', // EntityCustomizationLockException
-  '0x8004f061', '0x8004f062', '0x8004f063', '0x8004f064', '0x8004f067', // CustomizationLockEx_*
-  '0x8004f077', // RACCannotAcquireCustomizationLock
-]));
+// The codes of TRANSIENT_SERVICE_CODES that say the CUSTOMIZATION LOCK is held (send-hooks.js CUSTOMIZATION_LOCK_CODES, where the governed publish's classifier reads them
+// too): a publish one refused whose target the next run proves first (reconciledPublish, below) waits longer before the build runs again than the ordinary 3/6/12 s backoff.
 
 // The answer to a publish one error of a chain carries, as { status, code, askedMs, notBefore }, or null when it carries none: an SDK ConnectionError for an answer to a
 // request whose url is a publish (engine/transport/http-client.js isPublishRequest: `.../PublishXml`, `.../PublishAllXml`, bare or namespaced - never a custom action such as
@@ -521,10 +514,39 @@ function lockRefusalText(failure) {
   return ` (the customization lock was held: HTTP 429 ${lockOf(e)}${held ? `, another [${held[1]}] was running` : ''})`;
 }
 
+// Make one governed publish with a write recorder's tap as its last argument (dataverse-requests.js openRecorder; sdk-session.js `watching`
+// binds it and hears each write the session's own client is handed while the publish runs): `{ value }` or `{ thrown: true, error }`, and the
+// `recorder`, which write-outcome.js publishUnstarted seals only when the publish failed, to ask whether it was refused before
+// anything was sent. Here, among the transport's rules every governed caller already loads, so a publish that is answered loads nothing new;
+// the words below, by which the build's stops and the teardown's reset publishes say one that failed, are here for the same reason.
+async function witnessPublish(call) {
+  const recorder = require('./dataverse-requests.js').openRecorder({ rejection: () => ({}), unsent: (e) => require('./answer-evidence.js').takeRefusedUnsent(e) });
+  recorder.hand(undefined);
+  try { return { thrown: false, value: await call(recorder.tap), recorder }; } catch (error) { return { thrown: true, error, recorder }; }
+}
+const statusOf = (error) => {
+  for (const e of causeChain(error)) for (const s of [e.statusCode, e.status]) if (Number.isInteger(s) && s > 0) return s;
+  return 0;
+};
+// What a failure says of the send, in the build's own words: its status and Dataverse code, or the system code of a failure that got no
+// answer, each only in the shape the platform gives it (contract/command-state-contract.js serviceAnswerText) - never the service's text,
+// which can quote a name - and the customization lock, named when it refused it (lockRefusalText).
+//   "PublishXml answered HTTP 503, Dataverse error 0x80040220"   "PublishXml got no usable answer (ECONNRESET)"
+function failureWords(error) {
+  const { serviceAnswerText } = require('../contract/command-state-contract.js');
+  const chain = causeChain(error);
+  const status = statusOf(error);
+  const dataverseCode = chain.map((e) => serviceCodeOf(e) || (e && typeof e.dataverseCode === 'string' ? e.dataverseCode : null)).find(Boolean);
+  const systemCode = chain.map((e) => (e && typeof e.code === 'string' ? e.code : null)).filter(Boolean).pop();
+  return `${serviceAnswerText({ problem: 'publish-refused', status: status || undefined, dataverseCode, systemCode })}${lockRefusalText(error)}`;
+}
+
 module.exports = {
   RETRY, TRANSIENT_STATUSES, TRANSIENT_SERVICE_CODES, TRANSPORT_CODES, isTransientStatus, refusal, neverRetry, serviceFailure, withCause, judgeFailure, retryPolicyFor, retryFrom, throttleAskOf, markFreshTable, isFreshTableReadLag, freshTableLagAnswer, causeChain, runStopped,
   // A publish the customization lock refused: the codes, and the reader the build's wait is chosen by (#848).
   CUSTOMIZATION_LOCK_CODES, publishLockRefusalOf, lockRefusalText, withPublishAnswer,
+  // A governed publish: made witnessed, and said when it failed (build/writer/publication.js, teardown/reset-publishes.js).
+  witnessPublish, failureWords,
   // The code of the build's stop before a default view whose copy names no table, and the error it stops with (the SDK's enrichDefaultViews, answered by sdk-build.js defaultViewStop).
   DEFAULT_VIEW_NO_TABLE_CODE, unsentDefaultView,
   // Also the reader of an answer's code for host/entity-provision.js, which recognises an "already exists" refusal by it (isAlreadyExists).
