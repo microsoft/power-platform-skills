@@ -280,6 +280,10 @@ const SOCKET_RUNS = Object.fromEntries(Object.entries(BYTES).flatMap(([label, by
   [`${label}, applied`, throughSocket(`socket-${i}-applied`, bytes, true)],
   [`${label}, not applied`, throughSocket(`socket-${i}-unapplied`, bytes, false)],
 ]));
+// What the warning quotes is the SDK's own reading of the answer as text: an octet that is not UTF-8 is a character there, so that refusal still
+// reads as one, and the other two answers read as no change set at all.
+const READ_AS_REFUSAL = "(HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of 2 column(s) on 'contoso_ticket' was rolled back: the change set reported HTTP 403)";
+const READ_AS_NOTHING = "(HTTP 200 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of 2 column(s) on 'contoso_ticket' cannot be confirmed: the $batch response could not be parsed as a change set, so the outcome is unknown)";
 const FF_IN_MESSAGE = Buffer.concat([Buffer.from('"Invalid '), Buffer.from([0xff]), Buffer.from('argument."')]);
 
 test('root 2 through the command line\'s own socket: two refused operations, well formed, fall back one column at a time as before', async () => {
@@ -297,7 +301,7 @@ for (const label of Object.keys(BYTES).filter((l) => l !== 'well formed')) {
     assert.match(shapeOf(run), /^B( K)+$/, `the change set, then its columns read by key (${shapeOf(run)})`);
     assert.equal(run.status, 0, run.stderr.slice(-1500));
     assert.deepEqual(keyedOf(run.socket.served), KEYED, 'each column read by its key, in declaration order, with its own cast');
-    assert.ok(run.stderr.includes('⚠ the answer to the request that creates the 2 ordinary column(s) of table contoso_ticket was lost or could not be read (HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of 2 column(s) on \'contoso_ticket\' was rolled back: the change set reported HTTP 403), but the table has every one of them'), run.stderr.slice(-800));
+    assert.ok(run.stderr.includes('⚠ the answer to the request that creates the 2 ordinary column(s) of table contoso_ticket was lost or could not be read (HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of 2 column(s) on \'contoso_ticket\' was rolled back: the change set reported HTTP 403), but the table has every one of them'.replace(READ_AS_REFUSAL, label.includes('UTF-8') ? READ_AS_REFUSAL : READ_AS_NOTHING)), run.stderr.slice(-800));
     assert.ok(!run.stderr.includes('creating them one by one'), 'no fallback');
     assert.equal(JSON.parse(run.stdout).ok, true);
   });
