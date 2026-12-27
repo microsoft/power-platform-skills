@@ -70,7 +70,7 @@ const { validateCommandStates } = require('./command-state-contract.js');
 const { validateDeclaredRule, ruleKey } = require('./rule-settlement.js');
 const { validateDeclaredBpf } = require('./bpf-settlement.js');
 const { validateFormPageEmbeds } = require('./form-page-embeds.js');
-const { sampleKeyIdentity, sampleRecordValue, sampleRowKeyOf, sampleRowWrites, sampleRowKeyRoute, sampleRowKeyFinding } = require('./sample-row-key.js');
+const { sampleKeyIdentity, sampleRecordValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, sampleRowKeyRoute, sampleRowKeyFinding } = require('./sample-row-key.js');
 const PRIVILEGE_SCOPES = new Set(['user', 'businessUnit', 'parentChild', 'organization']), GRANT_TABLE_RE = /^[a-z][a-z0-9_]*$/; // GRANT_TABLE_RE: a granted table's logical name, case-folded; its approval key (features/security/grant-approval.js) names it so, so it carries no key delimiter
 
 // The exact ownership marker the vendored SDK (cds-maker-sdk SecurityApi) stamps on the `description`
@@ -603,10 +603,12 @@ function relationshipCollisionMessage(relationships, collision) {
 // multi-select) are resolved to their option ints - for inline-option AND global-choice columns (pass `spec` so global choices resolve).
 // Everything else passes through unchanged (raw ints, strings, booleans, ISO dates, and unknown tokens all still work).
 function resolveSampleRecords(entity, records, spec) { const resolve = sampleRecordResolver(entity, spec); return (records || []).map(resolve); }
-// The resolution above as a function of one record, its index built when it is made and held by nothing but that function.
-function sampleRecordResolver(entity, spec) {
+// The resolution above as a function of one record, its index built when it is made and held by nothing but that function. `report.identity`
+// is set to whether it changes no value: no Choice or MultiChoice column (each column's type read once, as before) and no option index.
+function sampleRecordResolver(entity, spec, report = {}) {
   const choices = choiceValueMap(entity, spec);
-  const multi = new Set((entity.columns || []).filter((c) => c && c.type === 'MultiChoice' && typeof c.schemaName === 'string').map((c) => c.schemaName.toLowerCase()));
+  report.identity = Object.keys(choices).length === 0;
+  const multi = new Set((entity.columns || []).filter((c) => { const t = c && c.type; if (t === 'Choice' || t === 'MultiChoice') report.identity = false; return t === 'MultiChoice' && typeof c.schemaName === 'string'; }).map((c) => c.schemaName.toLowerCase()));
   return (rec) => {
     const out = {};
     for (const [k, v] of Object.entries(rec)) {
@@ -1836,7 +1838,8 @@ const FORM_FIELD_ENTRY_KEYS = new Set(['name', ...FIELD_OPTION_KEYS]);
 // row and status each row's binds and status reason write (`bindRows` carry them: the loader's bodies are stripped of them). The ONE
 // sampleRowKey the gate below, the loader (chooseMatchOn and its check before any group is sent, entity-provision.js), the
 // provision-entities input check, the request policy's sampleDataKeyed / sampleDataBounded rules and the auto-number lint all call.
-function sampleRowKey(entity, rows, spec, bindRows = rows) {
+function sampleRowKey(entity, rows, spec, bindRows = rows) { return sampleRowKeyOf(entity, rows, sampleRowKeyFacts(entity, spec, bindRows)); }
+function sampleRowKeyFacts(entity, spec, bindRows) {
   const logical = String((entity && entity.schemaName) || '').toLowerCase();
   // The lookups relationships[] places on this table, as lookupColumnsFor finds them, read without their labels: only the names matter.
   const lookups = new Set();
@@ -1857,7 +1860,7 @@ function sampleRowKey(entity, rows, spec, bindRows = rows) {
     if (c.type === 'Lookup' || c.type === 'Customer') return 'lookup';
     return columnTypeMap(c.type).dv === 'string' ? 'text' : String(c.type);
   };
-  return sampleRowKeyOf(entity, rows, { columnKind, collationKey: dashboardNameKey, written: sampleRowWrites(spec, entity, bindRows, resolveParentRelationship) });
+  return { columnKind, collationKey: dashboardNameKey, written: sampleRowWrites(spec, entity, bindRows, resolveParentRelationship) };
 }
 // A table's sample rows as the loader keys them, each record row resolved alone as buildSeedGroup resolves it ('Open' and 100000000 are
 // one key). A row that is not a record, or does not resolve, is kept as written: its failure is reported where it always was.
@@ -1873,13 +1876,10 @@ function sampleRowsResolved(entity, rows, spec) {
 function sampleRowKeyResolved(entity, rows, spec) {
   return sampleRowKey(entity, sampleRowsResolved(entity, rows, spec), spec);
 }
-// The same on app.plan's stock plan copy (validateStockBuildCliPlanCopyInternal): one resolver per traversal, made at the first row it can be.
+// The same on app.plan's stock plan copy (validateStockBuildCliPlanCopyInternal): one resolver per traversal, made at the first row it can be,
+// a row it would only copy kept as it is, and the repeat passes made by index (sample-row-key.js sampleRowKeyOfStockPlanCopyInternal).
 function sampleRowKeyResolvedOnce(entity, rows, spec) {
-  let resolve = null;
-  return sampleRowKey(entity, (Array.isArray(rows) ? rows : []).map((r) => {
-    if (!r || typeof r !== 'object' || Array.isArray(r)) return r;
-    try { return (resolve = resolve || sampleRecordResolver(entity, spec))(r); } catch { return r; }
-  }), spec);
+  return sampleRowKeyOfStockPlanCopyInternal(entity, rows, (report) => sampleRecordResolver(entity, spec, report), (list) => sampleRowKeyFacts(entity, spec, list));
 }
 
 // Identity of a dashboard NAME, shared by the author-time gate in `validateAppSpec` and the download's
