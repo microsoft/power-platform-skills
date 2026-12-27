@@ -4,7 +4,7 @@
 // what they publish. Each expectation of a publish that is not the one in doubt is what release 2.30.0 does.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { publishSession, DONE, UNAVAILABLE, REFUSED } = require('./helpers/publish-session.js');
+const { publishSession, publishXml, GOVERNED, ORG, DONE, UNAVAILABLE, REFUSED } = require('./helpers/publish-session.js');
 
 for (const how of ['governed', 'direct']) {
   test(`a 503 on one table's ${how} publish leaves another table's publish its sign-in refresh on a 401`, async () => {
@@ -39,11 +39,33 @@ test('what a publish leaves in doubt is read from all of its targets, and one wh
   assert.equal(doubts(task, app('0a')), false, 'a table and an app');
   assert.equal(doubts(app('{0A}'), app('0a')), true, 'one app, its id written two ways');
   assert.equal(doubts(xml('<entities><entity>0a</entity></entities>'), app('0a')), false, 'one name of two kinds');
-  for (const everything of ['{}', 'not json', xml(''), xml('<entities><entity>contoso_task</entity><entity/></entities>'), xml('<entities><entity id="1">contoso_task</entity></entities>')]) {
+  for (const everything of [null, '{}', 'not json', xml('<entities><entity>contoso_&#116;ask</entity></entities>'), xml(''), xml('<entities><entity>contoso_task</entity><entity/></entities>'), xml('<entities><entity id="1">contoso_task</entity></entities>')]) {
     assert.equal(doubts(everything, task), true, `${everything} then a table`);
     assert.equal(doubts(task, everything), true, `a table then ${everything}`);
   }
-  assert.deepEqual(sendKeys('POST', 'https://contoso.crm.dynamics.com/api/data/v9.0/accounts', null).meets, ['POST https://contoso.crm.dynamics.com/api/data/v9.0/accounts'], 'any other request is its verb and URL');
+  assert.deepEqual(sendKeys('POST', 'https://contoso.crm.dynamics.com/api/data/v9.0/accounts', undefined).meets, ['POST https://contoso.crm.dynamics.com/api/data/v9.0/accounts'], 'any other request is its verb and URL');
+});
+
+test('a publish of everything with no body, a name not written plainly and a transport that rejects each leave the table in doubt: a later 401 is not refreshed', async () => {
+  const all = (s, body) => s.sdk.dataverse.httpClient.post(`${ORG}/api/data/v9.2/PublishAllXml`, body).catch((e) => e);
+  for (const [what, answers, first] of [
+    ['no body', { '(everything)': [UNAVAILABLE] }, (s) => all(s, undefined)],
+    ['an empty body', { '(everything)': [UNAVAILABLE] }, (s) => all(s, {})],
+    ['a name written as a reference', { 'contoso_&#116;ask': [UNAVAILABLE] }, (s) => s.governed('contoso_&#116;ask')],
+    ['a rejected transport', { contoso_task: [() => { throw new Error('the socket failed'); }, REFUSED, DONE] }, (s) => s.governed('contoso_task').catch((e) => e)],
+  ]) {
+    const s = publishSession({ answers: { contoso_task: [REFUSED, DONE], ...answers } });
+    await first(s);
+    assert.equal((await s.governed('contoso_task')).status, 401, what);
+    assert.equal(s.sent.length, 2, `${what}: ${s.sent.join(', ')}`);
+    assert.deepEqual(s.credentials.filter((c) => c === 'fresh'), [], what);
+  }
+});
+
+test('a request a gate refused before it was handed off leaves nothing in doubt: the next publish of that table is refreshed and sent again', async () => {
+  const s = publishSession({ answers: { contoso_task: [() => { throw Object.assign(new Error('a request was not handed off'), { code: 'gate-scope-refused' }); }, REFUSED, DONE] } });
+  await s.governed('contoso_task').catch((e) => e);
+  assert.equal((await s.governed('contoso_task')).status, 204);
 });
 
 // What the build watches while its publish runs is that publish alone. `watched`: the ways the build makes one - the SDK's publish of an
