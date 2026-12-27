@@ -364,7 +364,7 @@ const WORKFLOW_EXPECTED = {
 const ENDED = (what) => `error Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/${what} was not sent: the operation its run scope was made for has ended`;
 const VIEW_ENDED = {
   configuration: {
-    deferred: { trail: [], outcomes: ['scheduled', ENDED("EntityDefinitions(LogicalName='connectionreference')?$select=EntitySetName: a request")] },
+    deferred: { trail: [], outcomes: ['scheduled', ENDED("EntityDefinitions(LogicalName='connectionreference'): a request")] },
   },
   workflow: {
     deferred: { trail: [META('workflow', 1), META('workflow', 2)], outcomes: ['scheduled', ENDED(`workflows(${ROW_A}): a PATCH of a workflow`)], marks: [] },
