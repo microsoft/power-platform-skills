@@ -25,7 +25,8 @@ const { isServiceProtectionRefusal } = require('./answer-evidence.js');
 // a reset or a timeout once the request could have left, a 200 without a valid id for every row - may have written every row. It is final
 // (a refusal, which the build's own retry never runs again), and the maker checks. A failure of any other request (the entity set read,
 // the match query) comes before the insert is sent, so it keeps the ordinary rules.
-// Nothing outside this run remembers such an insert: a later build with sample data inserts the rows again, so the stop says so.
+// Nothing outside this run remembers such an insert: a later build asks the table instead, and adds rows with no key only while it is
+// empty (features/tables/unkeyed-sample-rows.js), so the stop says so.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/bulk-operations
 const BULK_CREATE_URL = /\/(?:Microsoft\.Dynamics\.CRM\.)?CreateMultiple\/?(?:[?#]|$)/i;
 const IDS_MISSING = /CreateMultiple on '[^']*' returned \d+ id\(s\) for \d+ row\(s\)/;
@@ -81,14 +82,14 @@ function keyedIds(got, rows, loose) {
   return Array.isArray(got) && got.length === rows && got.every(named);
 }
 
-// What the next build does, now that nothing outside this run remembers the insert: it inserts the sample rows of every table without a key
-// again - the ones this build already inserted too (`seeded`, named), whose rows are written whatever became of this insert.
+// What the next build does: it adds the sample rows of a table without a key only while that table is empty - so it leaves out this one's when
+// the insert ran, and those of the tables this build already inserted (`seeded`, named), whose rows are there whatever became of this one.
 function rerunWords(seeded, table) {
   const own = String(table).toLowerCase();
   const done = seeded ? [...seeded.done.keys()].map((k) => JSON.parse(k)).filter(([env, t]) => env === seeded.environment && t !== own).map(([, t]) => t) : [];
-  const also = done.length ? `, including ${done.join(', ')}, whose insert${done.length > 1 ? 's' : ''} this build already made` : '';
-  return `The next build with --sample-data inserts the sample rows again for every table whose rows have no key${also}. `
-    + 'Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.';
+  const also = done.length ? ` (this build already added those of ${done.join(', ')})` : '';
+  return `The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is${also}. `
+    + 'To have it add them all, first remove the sample rows already there.';
 }
 
 // What the earlier inserts of this step (a self-referencing table's earlier waves) did, `{ wrote, found, resolved }` row counts, in the
@@ -124,6 +125,8 @@ function sampleInsertPartial(error, { table, earlier, seeded }) {
 // again, and a keyless insert sent again writes a second copy. Keyed by environment and table; the value reads the ids the attempt that
 // inserted them made, which a later table's rows bind to. It lives as long as the invocation, so a fresh build is not changed by it.
 const seededKey = (seeded, table) => JSON.stringify([seeded.environment, String(table).toLowerCase()]);
+/** Whether an earlier attempt of this invocation proved it inserted `table`'s keyless rows. */
+const insertedThisRun = (seeded, table) => Boolean(seeded) && seeded.done.has(seededKey(seeded, table));
 function reuseSeededThisRun(seeded, { table, label, runner, createdIds, records }) {
   const ids = seeded && seeded.done.get(seededKey(seeded, table));
   if (!ids) return false;
@@ -171,4 +174,4 @@ function sampleInsertStep(seeder, { table, matchOn, rowNames, bulkSends = () => 
   return { insert };
 }
 
-module.exports = { sampleInsertStep, reuseSeededThisRun, bulkInsertOutcomeUnknown, isBulkInsertUrl, SAMPLE_DATA_OUTCOME_UNKNOWN };
+module.exports = { sampleInsertStep, insertedThisRun, reuseSeededThisRun, bulkInsertOutcomeUnknown, isBulkInsertUrl, SAMPLE_DATA_OUTCOME_UNKNOWN };

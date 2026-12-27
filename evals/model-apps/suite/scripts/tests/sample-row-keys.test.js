@@ -1,16 +1,15 @@
 'use strict'; // @test area=build layer=entry kind=behaviour
-// A table's sample rows must carry a key a re-run can find them by. The build seeds sample rows with a `matchOn` column: a re-run looks
-// every row up by it and inserts only the missing ones. A row with no key cannot be looked up, so every build would add it again, and an
-// insert whose answer was lost could never be told apart from one that never happened. So a spec whose rows have no such key is refused
-// before anything is written: at validation, on the dry run (the plan), on the apply, and by the provision-entities input check when it
-// seeds sample data.
+// The key a table's sample rows are found by on a re-run. The build seeds sample rows with a `matchOn` column: a re-run looks every row up
+// by it and inserts only the missing ones. Rows whose key repeats, or is one value to Dataverse, are refused before anything is written: at
+// validation, on the dry run (the plan), on the apply, and by the provision-entities input check when it seeds sample data. Rows with no
+// key at all are a warning there, and what becomes of them is unkeyed-sample-rows.test.js's.
 //
 // A key is a single-column alternate key whose values are unique among the table's rows, or else a primary name every row fills with a
 // unique value. "Unique" is as Dataverse compares key values: as text, under the environment's collation, so case and trailing spaces do
 // not tell two values apart, and neither do the number 1 and the text '1'. A leading space does. ONE function decides it
 // (sampleRowKey, engine/contract/app-spec.js), for the gate and for the writer alike.
 //
-// Read-only verification keeps accepting such a spec, as a warning, so an app built from one before this rule can still be verified.
+// Read-only verification takes what was not an error before this rule as a warning, so an app built from such a spec can still be verified.
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -57,7 +56,7 @@ const parent = (name) => ({ $parent: { entity: 'contoso_customer', match: { cont
 // The findings, word for word: a maker reads the table, the row and what to add or change.
 const AT = (row) => `sampleData['contoso_ticket'][${row}]`;
 const unkeyed = (row, { blank = false, unusable = false, miscased = null } = {}) => `${AT(row)}: this row has no contoso_name value${blank ? ' (it is blank)' : ''}, and contoso_ticket has no `
-  + 'single-column text alternate key that every row fills, so a re-run could not find this row and would add it again.'
+  + 'single-column text alternate key that every row fills, so a later build cannot match this row: a build adds these rows only while the table is empty.'
   + `${miscased ? ` It writes the column as '${miscased}': a row's columns are read by their logical name, exactly, so write it ${miscased.toLowerCase()}.` : ''}`
   + `${unusable ? ' A multi-column alternate key, or one on a lookup or non-text column, cannot be used to find a sample row.' : ''} `
   + 'Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.';
@@ -111,10 +110,15 @@ const REFUSED = [
     keySameText(1, 'contoso_code', "'X'", "'x'")],
 ];
 
-// The command-line runs take a few seconds each, so they run one spec of each kind of finding: no key, a blank name, an exact repeat,
-// a repeat to Dataverse's collation, a repeat in another key, mixed types, and an unusable key. The decision under them is the one
+// The specs whose rows have no key at all: a warning wherever the others are an error.
+const keyless = (finding) => finding.includes('a later build cannot match this row');
+const REPEATED = REFUSED.filter(([, , finding]) => !keyless(finding));
+const KEYLESS = REFUSED.filter(([, , finding]) => keyless(finding));
+
+// The command-line runs take a few seconds each, so they run one spec of each kind of refusal: an exact repeat, a repeat to
+// Dataverse's collation, a repeat in another key and mixed types. The decision under them is the one
 // function the cases above all go through.
-const ONE_OF_EACH = [0, 2, 3, 4, 8, 12, 14].map((i) => REFUSED[i]);
+const ONE_OF_EACH = [3, 4, 8, 12].map((i) => REFUSED[i]);
 
 // Specs whose every row has a key: [what, the spec, the column a re-run finds the ticket rows by].
 const ACCEPTED = [
@@ -143,17 +147,19 @@ const writerFinding = (s) => {
   }
 };
 
-test('validation refuses each keyless or ambiguous set of sample rows with one finding, under every profile that builds', () => {
+test('validation refuses each ambiguous set of sample rows with one finding, and takes rows with no key as a warning, under every profile that builds', () => {
+  assert.equal(KEYLESS.length, 9);
   for (const [what, s, finding] of REFUSED) {
     for (const profile of ['design', 'plan', 'deploy']) {
       const result = validateAppSpec(s, { profile });
-      assert.deepEqual([result.ok, result.errors], [false, [finding]], `${what} (${profile})`);
+      assert.deepEqual([result.ok, result.errors, result.warnings], keyless(finding) ? [true, [], [finding]] : [false, [finding], []], `${what} (${profile})`);
     }
   }
 });
 
 test('the writer refuses the same rows in the same words, because it asks the same function', () => {
-  for (const [what, s, finding] of REFUSED) assert.deepEqual(writerFinding(s), { refused: finding }, what);
+  for (const [what, s, finding] of REPEATED) assert.deepEqual(writerFinding(s), { refused: finding }, what);
+  for (const [what, s] of KEYLESS) assert.deepEqual(writerFinding(s), { matchOn: undefined }, `${what}: no column to look the rows up by`);
   for (const [what, s, column] of ACCEPTED) {
     assert.deepEqual(validateAppSpec(s, { profile: 'deploy' }).errors, [], what);
     assert.deepEqual(writerFinding(s), { matchOn: column }, what);
@@ -169,7 +175,7 @@ test('read-only verification takes each new finding as a warning; an exact repea
       else assert.deepEqual([result.ok, result.errors, result.warnings], [true, [], [finding]], label);
     }
     for (const sampleDataKeys of [undefined, 'WARN', true, 'error']) {
-      assert.deepEqual(validateAppSpec(s, { profile: 'deploy', sampleDataKeys }).errors, [finding], `${what} sampleDataKeys=${sampleDataKeys}`);
+      assert.deepEqual(validateAppSpec(s, { profile: 'deploy', sampleDataKeys }).errors, keyless(finding) ? [] : [finding], `${what} sampleDataKeys=${sampleDataKeys}`);
     }
   }
   assert.deepEqual(scriptsMatching(/sampleDataKeys\s*:\s*['"]warn['"]/), ['engine/operations/app-verify.js']);
@@ -339,7 +345,7 @@ test('the apply refuses each kind before it writes anything: the language read i
 });
 
 test('provision-entities refuses the same rows when it seeds sample data, before anything is called, and does not check them when it does not', async () => {
-  for (const [what, s, finding] of REFUSED) {
+  for (const [what, s, finding] of REPEATED) {
     const input = { solution: s.solution, entities: s.entities, relationships: s.relationships, sampleData: s.sampleData };
     for (const apply of [false, true]) {
       const d = watchedDeps();
@@ -363,8 +369,8 @@ test('the verify command accepts a spec with keyless rows and prints the finding
       env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', FAKE_VERIFY: JSON.stringify({ result: { ok: true, checks: [], missing: [], unverified: [] } }) },
     });
   };
-  const [, keyless, finding] = REFUSED[0];
-  const r = run(keyless);
+  const [, nameless, finding] = REFUSED[0];
+  const r = run(nameless);
   assert.ifError(r.error);
   assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
   assert.deepEqual(JSON.parse(r.stdout).warnings, [finding]);
@@ -406,14 +412,14 @@ const optionValue = (label) => {
   return resolveSampleRecords(s.entities[1], s.sampleData.contoso_ticket, s)[0].contoso_k;
 };
 
-test('an alternate key on a column that is not text is not a key: the rows are found by their names, and without names they are refused', () => {
+test('an alternate key on a column that is not text is not a key: the rows are found by their names, and without names they have no key', () => {
   for (const [type, column, values] of KEY_TYPES) {
     const named = typedKey(column, values, true);
     assert.deepEqual(validateAppSpec(named, { profile: 'deploy' }).errors, [], type);
     assert.deepEqual(writerFinding(named), { matchOn: 'contoso_name' }, type);
     const nameless = typedKey(column, values, false);
-    assert.deepEqual(validateAppSpec(nameless, { profile: 'deploy' }).errors, [unkeyed(0, { unusable: true })], type);
-    assert.deepEqual(writerFinding(nameless), { refused: unkeyed(0, { unusable: true }) }, type);
+    assert.deepEqual(validateAppSpec(nameless, { profile: 'deploy' }).warnings, [unkeyed(0, { unusable: true })], type);
+    assert.deepEqual(writerFinding(nameless), { matchOn: undefined }, type);
   }
   // A text key is a key, and so is an auto-numbered text column's.
   assert.deepEqual(writerFinding(typedKey({ type: 'Text', maxLength: 50 }, ['k1', 'k2'], false)), { matchOn: 'contoso_k' });
@@ -439,14 +445,14 @@ const { lintAppSpec } = require(path.join(PLUGIN_ROOT, 'engine', 'contract', 'sp
 const withRules = (rules) => ({ ...PROFILES.local, rules: { ...PROFILES.local.rules, ...rules } });
 const policyCodes = (profile, s) => (decideRequest(profile, { operation: 'app.build', spec: s }).refusals || []).map((r) => r.code);
 
-test('the request policy\'s keyed rule refuses exactly the tables the writer refuses: a key with a problem is no key', () => {
+test('the request policy\'s keyed rule refuses every table whose rows have no key, or a key with a problem', () => {
   const keyed = withRules({ sampleDataKeyed: 'on' });
   const cases = [...REFUSED, ...ACCEPTED, ...KEY_TYPES.map(([type, column, values]) => [`a ${type} key and no names`, typedKey(column, values, false)]),
     // Named rows, and a Choice key given once as a label and once as its option value: one value once resolved, as the writer reads it.
     ['a Choice key repeated as a label and its option value', typedKey({ type: 'Choice', options: ['Open', 'Closed'] }, ['Open', optionValue('Open')], true)]];
   for (const [what, s] of cases) {
     const finding = writerFinding(s);
-    assert.deepEqual(policyCodes(keyed, s), finding.refused ? ['HOSTED_SAMPLE_DATA_UNKEYED'] : [], what);
+    assert.deepEqual(policyCodes(keyed, s), finding.matchOn === undefined ? ['HOSTED_SAMPLE_DATA_UNKEYED'] : [], what);
   }
   assert.ok(writerFinding(cases[cases.length - 1][1]).refused, 'the resolved repeat is refused by the writer');
 });
@@ -459,11 +465,11 @@ test('the request policy bounds the lookup the rows are found by: the key the ru
   assert.deepEqual(policyCodes(bounded, spec(rows)), ['HOSTED_SAMPLE_DATA_TOO_LARGE']);
 });
 
-test('the auto-number lint says the build refuses rows with no key, and is silent when the rows have one', () => {
+test('the auto-number lint says a build adds rows with no key only to an empty table, and is silent when the rows have one', () => {
   const numbered = (rows, ticket = {}) => spec(rows, { primaryAttribute: { schemaName: 'contoso_name', displayName: 'Number', autoNumberFormat: 'T-{SEQNUM:5}' }, ...ticket });
   const warned = lintAppSpec(numbered([{ contoso_count: 1 }, { contoso_count: 2 }])).warnings.filter((w) => /auto-numbered/.test(w));
   assert.deepEqual(warned, ["sampleData['contoso_ticket']: contoso_ticket's primary column is auto-numbered, so its 2 sample row(s) carry no name a re-run could find them by, "
-    + 'and no single-column text alternate key every row fills: the build refuses them before anything is written. Declare a single-column alternate key on a text column '
+    + 'and no single-column text alternate key every row fills: a build adds them only while the table is empty, and leaves them out once it has rows. Declare a single-column alternate key on a text column '
     + '(a natural key) and give every row a unique value in it.']);
   assert.deepEqual(lintAppSpec(numbered([{ contoso_code: 'A' }, { contoso_code: 'B' }], key('contoso_code'))).warnings.filter((w) => /auto-numbered/.test(w)), []);
   // A whole-number key is no key to the rule, so it is none to the lint either.
@@ -674,7 +680,7 @@ const accountSpec = (rows) => ({
   sampleData: { account: rows },
   appShell: { areas: [{ label: 'Work', groups: [{ label: 'Records', subAreas: [{ entity: 'account', title: 'Accounts' }] }] }] },
 });
-test('an alternate key on a column the spec does not declare is no key: the rows are found by their names, and without names they are refused', () => {
+test('an alternate key on a column the spec does not declare is no key: the rows are found by their names, and without names they have no key', () => {
   const groupOf = (s) => {
     try { return { matchOn: buildSeedGroup({ spec: s, e: s.entities[0], records: s.sampleData.account, statusReasonValues: new Map() }).matchOn }; } catch (err) { return { refused: err.message }; }
   };
@@ -682,12 +688,12 @@ test('an alternate key on a column the spec does not declare is no key: the rows
   assert.deepEqual(validateAppSpec(withNames, { profile: 'deploy' }).errors, []);
   assert.deepEqual(groupOf(withNames), { matchOn: 'name' });
   const nameless = accountSpec([{ numberofemployees: 3 }, { numberofemployees: 4 }]);
-  const finding = "sampleData['account'][0]: this row has no name value, and account has no single-column text alternate key that every row fills, so a re-run could not "
-    + "find this row and would add it again. The spec does not declare numberofemployees, so the type of its alternate key is not known and it cannot be used to find a "
+  const finding = "sampleData['account'][0]: this row has no name value, and account has no single-column text alternate key that every row fills, so a later build "
+    + "cannot match this row: a build adds these rows only while the table is empty. The spec does not declare numberofemployees, so the type of its alternate key is not known and it cannot be used to find a "
     + "sample row: declare numberofemployees among account's columns, with its type. Give every row a unique name, or declare a single-column alternate key on a text column "
     + 'and give every row a unique value in it.';
-  assert.deepEqual(validateAppSpec(nameless, { profile: 'deploy' }).errors, [finding]);
-  assert.deepEqual(groupOf(nameless), { refused: finding });
+  assert.deepEqual(validateAppSpec(nameless, { profile: 'deploy' }).warnings, [finding]);
+  assert.deepEqual(groupOf(nameless), { matchOn: undefined });
   // Declared as text, the same key is a key.
   const declared = accountSpec([{ numberofemployees: '3' }, { numberofemployees: '4' }]);
   declared.entities[0].columns = [{ schemaName: 'numberofemployees', displayName: 'Employees', type: 'Text', maxLength: 10 }];

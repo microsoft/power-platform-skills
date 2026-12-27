@@ -34,10 +34,15 @@ test('sample data through the engine: the phase\'s own steps, lines, inserts and
   assert.match(s['a re-run after a lost answer'].viaOp.log[0], /inserted=0$/);
   assert.equal(s['a re-run in the same invocation'].held.viaOp.contoso_ticket.length, 2, 'the ticket rows are not inserted twice');
   assert.deepEqual(s['insert two keyed groups'].viaOp.lines, [], 'a keyed group prints no warning');
-  const keyless = s['a keyless group is refused before any group is sent'].viaOp;
-  assert.match(keyless.failure.message, /^sample-data failed: sampleData\['contoso_ticket'\]\[0\]: this row has no contoso_name value/);
-  assert.deepEqual([keyless.log, keyless.events, keyless.lines, keyless.records], [[], [], [], {}], 'refused before any step starts or any group is sent');
-  assert.deepEqual(vectors.keylessPlan, keyless.failure, 'the plan of a keyless group is refused as its insert is, in the same words');
+  const keyless = s['a keyless group into an empty table'].viaOp;
+  assert.deepEqual(keyless.answer, { tables: [{ table: 'contoso_customer', rows: 2 }, { table: 'contoso_ticket', rows: 2 }] });
+  assert.match(keyless.lines.join(''), /^WARNING: the 2 sample row\(s\) for contoso_ticket have no key, so a later build cannot match them\. /);
+  assert.ok(keyless.log.findIndex((l) => l.includes('$count=true')) < keyless.log.findIndex((l) => l.startsWith('seed ')), 'the table is asked before any group is sent');
+  const later = s['a keyless group whose table has rows'];
+  assert.deepEqual(later.viaOp.answer, { tables: [{ table: 'contoso_customer', rows: 2 }] });
+  assert.match(later.viaOp.lines.join(''), /^WARNING: the 2 sample row\(s\) for contoso_ticket were not added: the table already has 2 rows, /);
+  assert.equal(later.held.viaOp.contoso_ticket.length, 2, 'no row is added a second time');
+  assert.deepEqual(vectors.keylessPlan.steps.map((step) => step.label), vectors.plans.alone.viaOp.steps.map((step) => step.label), 'the plan of a keyless group lists its step');
   for (const [answer, withheld] of Object.entries(vectors.withheld)) {
     assert.deepEqual(withheld, { plan: { steps: [] }, add: { tables: [] }, log: [], records: {}, held: {} }, `the host answers ${answer} rows: none planned, none sent`);
   }

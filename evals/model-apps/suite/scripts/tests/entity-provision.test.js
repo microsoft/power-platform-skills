@@ -829,14 +829,12 @@ test('buildSeedGroup rejects duplicate values in the single-column alternate key
   );
 });
 
-test('buildSeedGroup refuses a group whose row has no key a re-run could find it by, naming the table and the row', () => {
+test('buildSeedGroup gives a group whose row has no key no matchOn, so the SDK inserts every row of it', () => {
   const spec = seedSpec();
-  // A record with no primary name value and no alternate key: a re-run could not find it, so it is refused rather than inserted.
+  // A record with no primary name value and no alternate key. Whether such a group is sent at all is decided before it is built.
   spec.sampleData.new_customer = [{ new_tier: 'Pro' }];
-  assert.throws(
-    () => buildSeedGroup({ spec, e: spec.entities[0], records: spec.sampleData.new_customer, statusReasonValues: {} }),
-    /^Error: sampleData\['new_customer'\]\[0\]: this row has no new_name value, and new_customer has no single-column text alternate key/,
-  );
+  const group = buildSeedGroup({ spec, e: spec.entities[0], records: spec.sampleData.new_customer, statusReasonValues: {} });
+  assert.deepEqual([Object.hasOwn(group, 'matchOn'), group.records.length], [false, 1]);
 });
 
 // --- #544: self-referencing $parent (a hierarchy on one table) ---------------------------------
@@ -1008,7 +1006,7 @@ test('#544 an unknown $parent.lookup names the valid ones', () => {
   );
 });
 
-// --- provisionSampleData: a keyless group is refused before it is sent ------------------------------
+// --- provisionSampleData: a keyless group is not sent to a table it cannot read ------------------------------
 function runSample(spec, sent = []) {
   // Capture stderr for the duration of the run: a keyed group prints nothing of its own there.
   const origWrite = process.stderr.write.bind(process.stderr);
@@ -1023,7 +1021,7 @@ function runSample(spec, sent = []) {
     .finally(() => { process.stderr.write = origWrite; });
 }
 
-test('provisionSampleData REFUSES a group with no key a re-run could match, and sends nothing', async () => {
+test('provisionSampleData sends no group with no key to a table it cannot read', async () => {
   const spec = {
     solution: { uniqueName: 'S', publisherPrefix: 'new' },
     entities: [{ schemaName: 'new_log', displayName: 'Log', primaryAttribute: { schemaName: 'new_name' }, columns: [] }],
@@ -1031,7 +1029,7 @@ test('provisionSampleData REFUSES a group with no key a re-run could match, and 
     sampleData: { new_log: [{ new_tier: 'x' }, {}] }, // no non-empty new_name and no alternate key
   };
   const sent = [];
-  await assert.rejects(runSample(spec, sent), /sampleData\['new_log'\]\[0\]: this row has no new_name value/);
+  await assert.rejects(runSample(spec, sent), { code: 'SAMPLE_DATA_STATE_UNREAD' });
   assert.deepEqual(sent, [], 'nothing is sent');
 });
 
@@ -1047,7 +1045,7 @@ test('provisionSampleData prints nothing of its own when the primary name gives 
 
 test('provisionSampleData passes over a Choice alternate key, as validation does, and keys the rows by their primary name', async () => {
   // The SDK always puts the key in quotes (`new_stage eq '100000000'`), which the service answers with a 400 for a Choice column, so
-  // a non-text key is no key: the rows are matched by their names, as for a table without that key. Without names they are refused.
+  // a non-text key is no key: the rows are matched by their names, as for a table without that key. Without names they have none.
   const entity = { schemaName: 'new_log', displayName: 'Log', primaryAttribute: { schemaName: 'new_name' }, columns: [{ schemaName: 'new_stage', type: 'Choice', options: ['Open', 'Closed'] }],
     alternateKeys: [{ schemaName: 'new_stagekey', displayName: 'Stage', columns: ['new_stage'] }] };
   const spec = (rows) => ({ solution: { uniqueName: 'S', publisherPrefix: 'new' }, entities: [entity], relationships: [], sampleData: { new_log: rows } });
@@ -1058,7 +1056,7 @@ test('provisionSampleData passes over a Choice alternate key, as validation does
   await runSample(named, sent);
   assert.deepEqual(sent.map((groups) => groups.map((g) => g.matchOn)), [['new_name']]);
   const unnamed = [];
-  await assert.rejects(runSample(spec([{ new_stage: 'Open' }, { new_stage: 100000001 }]), unnamed), /sampleData\['new_log'\]\[0\]: this row has no new_name value/);
+  await assert.rejects(runSample(spec([{ new_stage: 'Open' }, { new_stage: 100000001 }]), unnamed), { code: 'SAMPLE_DATA_STATE_UNREAD' });
   assert.deepEqual(unnamed, [], 'nothing is sent');
 });
 

@@ -51,8 +51,7 @@ const settleOwedLengths = promised((options) => {
   return engine.settleOwedLengths(over(options, { sleep: orElse(sleep, realSleep) }));
 });
 
-// The phase's stderr port goes to the process's stderr, as download-model-app does. Nothing writes to it today (sample rows with no key a
-// re-run could match are refused, not warned about); it stays wired so a later warning needs no new port.
+// The phase's stderr port, which takes the warning for sample rows with no key, goes to the process's stderr, as download-model-app does.
 const provisionSampleData = promised((args) => {
   if (args === null || args === undefined) sampleParameter(args);
   const { dataModel, writeStderr } = args;

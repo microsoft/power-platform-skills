@@ -79,6 +79,7 @@ const { requestClientOf, inspect, inventoryAnswer } = require('../../transport/d
 const { lostUnknownWrite, markLostWriteStopped, ownSettled, runStopped } = require('../../transport/write-outcome.js');
 const { readBackLostTable, lostTableStopNote, uncertainCreate, sendChangeSet, settledStop, invocationClaims, adoptedTable, settleTable, settleColumn, settleRelationship, confirmCommitted, batchFailure, readColumnInventory, discoveryRows } = require('./lost-table-read-back.js'); const { diagnosticText } = require('../../contract/token-shapes.js');
 const { foldedKeyAnswers, keyFoldOf, sampleSeedingView } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
+const { unkeyedSampleTables, decideUnkeyedSampleRows, unkeyedRowsWarning, leftOutNote } = require('./unkeyed-sample-rows.js'); // which tables' rows without a key are added
 const { lazyFunctions, lazyExport, PREPARE } = require('../../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
 // (requiredValueProblem, host/app-spec.js) - it refuses the rest instead of having them read as None here.
@@ -3156,8 +3157,8 @@ function matchesRecord(rec, match) {
 }
 
 // Choose the seedRecordGraph idempotency key (matchOn) for an entity's sample rows, or refuse the rows. The SDK finds an existing row
-// ONLY by matchOn (it never falls back to the primary display name - Dataverse permits duplicate names), so a group without one is
-// inserted again by every build, and an insert whose answer was lost cannot be told apart from one that never happened.
+// ONLY by matchOn (it never falls back to the primary display name - Dataverse permits duplicate names), so a group without one is sent
+// only to a table that has no rows (unkeyed-sample-rows.js decides that before any group is sent); here it is answered undefined.
 //
 // The decision is sampleRowKey's (app-spec.js), the same function validateAppSpec's sampleData gate calls, so this refuses exactly
 // what the gate refuses: a validated spec never reaches a throw here, and a caller that skipped validation is stopped before the
@@ -3165,7 +3166,7 @@ function matchesRecord(rec, match) {
 // finding quotes and whose binds name a lookup key's parent row. Every problem is worded as the gate words it (sampleRowKeyFinding).
 function chooseMatchOn(e, seedRecords, spec, authored) {
   const { column, problem } = sampleRowKey(e, seedRecords.map((r) => r.body), spec, authored);
-  if (problem) {
+  if (problem && problem.kind !== 'unkeyed') {
     // Named by the sampleData key as the author wrote it (sampleRecordsFor finds it case-insensitively), as the gate names it.
     const table = Object.keys((spec && spec.sampleData) || {}).find((k) => k.toLowerCase() === e.schemaName.toLowerCase()) || e.schemaName;
     throw refusal(sampleRowKeyFinding(table, e, problem, authored));
@@ -3311,8 +3312,8 @@ const countingWrites = (onWrite) => (transport) => {
   }
   return view;
 };
-// Every table's key is decided before the first insert, so a table whose rows a re-run could not match is refused with nothing sent -
-// not after the tables ahead of it were inserted. A caller that skipped validation (data.add and data.plan read their rows through a
+// Every table's key is decided before the first insert, so a table whose rows repeat a key is refused with nothing sent -
+// not after the tables ahead of it were inserted. (Rows with no key are not refused: unkeyed-sample-rows.js.) A caller that skipped validation (data.add and data.plan read their rows through a
 // port) is refused here, as a halt of the phase in the words a failed step's halt uses, but before any step starts; buildSeedGroup
 // decides the key again when it builds each group. The rows are resolved as the spec's validation resolves them (a Choice label is
 // its option value); a row that does not resolve is left as written here: its own failure belongs to its table's step, as before.
@@ -3332,12 +3333,13 @@ function sampleDataHalt(err) {
   const shown = checkedDisplay(err);
   return new BuildHalt(`sample-data failed: ${shown.text}`, { phase: 'sample-data', code: shown.code, recoverable: false, cause: err, retry: retryPolicyFor(err) });
 }
+// `unkeyed` is what the caller's look before its first write decided for the rows without a key (unkeyed-sample-rows.js), and `createdTables`
+// the tables the invocation made, both optional: without them each such table this run's data model did not make is read here.
+// `writeStderr` takes the warning each such table gets.
 async function provisionSampleData(options) {
-  const args = options === null || options === undefined ? options : optionsOnce(options, ['sdk', 'provision', 'runner', 'spec', 'dataModel', 'seeded', 'writeStderr']);
-  // `writeStderr` carried the warning for a group with no key. Such a group is now refused before it is built (chooseMatchOn), so
-  // nothing is written through it; it is still required so every caller's ports stay as they are.
+  const args = options === null || options === undefined ? options : optionsOnce(options, ['sdk', 'provision', 'runner', 'spec', 'dataModel', 'seeded', 'writeStderr', 'unkeyed', 'createdTables']);
   requirePorts('provisionSampleData', args, { writeStderr: null });
-  const { sdk, provision, runner, spec, dataModel, seeded = null } = args;
+  const { sdk, provision, runner, spec, dataModel, seeded = null, writeStderr, unkeyed: prior = null, createdTables = null } = args;
   if (dataModel === null || dataModel === undefined) throw Object.assign(new TypeError('provisionSampleData: the caller must supply the dataModel provisionDataModel answered'), { code: 'INVALID_INPUT' });
   const result = { records: {} };
   const { entities, statusReasonValues } = dataModel;
@@ -3347,6 +3349,10 @@ async function provisionSampleData(options) {
 
   const createdIds = {}; // logical -> ids (accumulator across entities for parent-bind resolution)
   refuseUnmatchableSampleRows(spec);
+  // The data model gives a table its MetadataId only from the acknowledged answer of its own create.
+  const madeHere = (logical) => (createdTables instanceof Set && createdTables.has(logical))
+    || Object.values(entities).some((t) => t && t.metadataId && t.logicalName === logical);
+  const unkeyed = unkeyedSampleTables(spec).length ? await decideUnkeyedSampleRows({ spec, provision, seeded, made: madeHere, prior }) : new Map();
   // Each step seeds through ONE view of the SDK (sampleSeedingView, sample-key-answers.js), made before any step starts: it counts the
   // writes the step sends (one that sent none created nothing - the SDK returns a reused row's id as it returns a created one's), and
   // it reads the lookup, so each sample row is matched to the one row it is (foldedKeyAnswers). An SDK that cannot make it is refused
@@ -3360,6 +3366,9 @@ async function provisionSampleData(options) {
   for (const e of topoOrderEntities(spec)) {
     const records = sampleRecordsFor(spec, e);
     if (!records.length || reuseSeededThisRun(seeded, { table: e.schemaName, label: `${records.length} record(s) -> ${e.schemaName}`, runner, createdIds, records: result.records })) continue; // a keyless insert an earlier attempt of this build proved is not sent again
+    const keyless = unkeyed.get(e.schemaName.toLowerCase());
+    if (keyless) writeStderr(unkeyedRowsWarning(e, records.length, keyless));
+    if (keyless && keyless.state === 'left') { runner.skip('sample-data', `${records.length} record(s) -> ${e.schemaName} (${leftOutNote(keyless)})`); continue; }
     writes = 0; bulkSends = 0; keyFold = null;
     const { seeder, live } = view;
     await runner.run('sample-data', `${records.length} record(s) -> ${e.schemaName}`, async () => {
