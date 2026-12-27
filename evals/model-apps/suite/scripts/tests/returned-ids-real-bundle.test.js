@@ -153,6 +153,15 @@ test('two rows with one key value are one row to the SDK: it is inserted once an
   assert.equal(JSON.parse(inserts[0].body).Targets.length, 1);
 });
 
+test('a number and the same digits as text are one key value to the SDK, so the two rows may share the id it sends them under', async () => {
+  const { sdk, inserts } = await sampleSdk({ ids: () => [ID(1)] });
+  const group = { entityLogical: 'contoso_ticket', matchOn: 'contoso_name', records: [1, '1'].map((contoso_name) => ({ body: { contoso_name }, binds: [] })) };
+  const { keys } = keyFoldOf(group, 'contoso_ticket');
+  const step = sampleInsertStep(sdk, { table: 'contoso_ticket', matchOn: 'contoso_name', rowNames: ['1', '1'], keyOf: (i) => keys[i] });
+  assert.deepEqual((await step.insert(group, { createdIds: {} }, [0, 1])).createdIds.contoso_ticket, [ID(1), ID(1)]);
+  assert.equal(JSON.parse(inserts[0].body).Targets.length, 1);
+});
+
 test('two new rows with one key value may each have an id: a later insert whose lookup does not show the first yet, or an SDK that sends both', async () => {
   const { sdk, inserts } = await sampleSdk({ ids: (set, count, n) => [ID(n)] });
   const waves = sampleInsertStep(sdk, { table: 'contoso_ticket', matchOn: 'contoso_name', rowNames: ['Alpha', 'Alpha'], keyOf: () => 'alpha' });
@@ -375,6 +384,41 @@ test('a later attempt of the run that makes or finds the same column under the s
     assert.equal(again.error, null, again.error && again.error.stack);
     assert.equal(again.wire.filter((r) => r.method === 'POST' && KINDS.column.is(r.path)).length, 1);
     assert.equal(again.result.columns[TICKET][0].metadataId, KINDS.column.id(env));
+  }
+});
+
+test('an id stays taken for the attempts of one run, and only for them', async () => {
+  const other = { schemaName: 'contoso_weight', displayName: 'Weight', type: 'Integer' };
+  for (const sameRun of [true, false]) {
+    const env = await modelEnv();
+    const first = await phase(env, modelSpec([RATING]));
+    assert.equal(first.error, null, first.error && first.error.stack);
+    env.on('POST', KINDS.column.is, async (req) => swapped(await env.org.request(req), env.org.metadata.tables.get(TICKET).Attributes.get('contoso_weight').MetadataId, KINDS.column.id(env)));
+    const next = await phase(env, modelSpec([RATING, other]), sameRun ? { createdTables: first.createdTables } : {});
+    if (sameRun) assert.match(String(next.error && next.error.message), /it states the id of another thing this run made or found \(contoso_ticket\.contoso_rating\)/);
+    else assert.equal(next.error, null, next.error && next.error.stack);
+  }
+});
+
+// The answer is judged when it arrives, so it is judged before the SDK can go on, whatever kind of promise the caller's client hands back.
+test('a bad id is seen before the SDK\'s next request, also when the client answers with a promise of another realm or a plain thenable', async () => {
+  const Foreign = require('node:vm').runInNewContext('Promise');
+  const kinds = {
+    'a promise of another realm': (sent) => new Foreign((resolve, reject) => { sent.then(resolve, reject); }),
+    'a plain thenable': (sent) => ({ then: (resolve, reject) => { sent.then(resolve, reject); } }),
+  };
+  for (const [what, handed] of Object.entries(kinds)) {
+    const verbs = ['get', 'post', 'put', 'patch', 'delete', 'postRaw', 'patchRaw'];
+    const wrap = (client) => Object.fromEntries(verbs.filter((verb) => typeof client[verb] === 'function').map((verb) => [verb, (...args) => handed(client[verb](...args))]));
+    for (const where of ['client', 'view']) {
+      const env = await modelEnv(where === 'client' ? { wrapClient: wrap } : {});
+      const at = [];
+      env.on('GET', (path) => { at.push(path); return false; }, () => undefined);
+      env.on('POST', KINDS.table.is, async (req) => { const res = await env.org.request(req); at.length = 0; return swapped(res, KINDS.table.id(env), NIL); });
+      const run = await phase(env, modelSpec([], { required: true }), { sdk: where === 'client' ? env.sdk : env.sdk.withTransport(wrap) });
+      assertStopped(run, KINDS.table, `${what}, from the ${where}`, /it states an id that is not one/);
+      assert.deepEqual(at, [], `${what}, from the ${where}: not even a read by the bad id`);
+    }
   }
 });
 
