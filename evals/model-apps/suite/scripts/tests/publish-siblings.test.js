@@ -45,3 +45,74 @@ test('what a publish leaves in doubt is read from all of its targets, and one wh
   }
   assert.deepEqual(sendKeys('POST', 'https://contoso.crm.dynamics.com/api/data/v9.0/accounts', null).meets, ['POST https://contoso.crm.dynamics.com/api/data/v9.0/accounts'], 'any other request is its verb and URL');
 });
+
+// What the build watches while its publish runs is that publish alone. `watched`: the ways the build makes one - the SDK's publish of an
+// artifact with a recorder's tap (transport/retry-policy.js witnessPublish) and a raw one (the session's governed publish) - held at the
+// service until the direct publish beside it has been answered.
+const { PROTECTED } = require('./helpers/publish-session.js');
+const { witnessPublish } = require('../../../../../plugins/model-apps/engine/transport/retry-policy.js');
+const VIEW = '11111111-1111-4111-8111-111111111111';
+const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
+async function withView(sdk) {
+  await sdk.initWorkspace();
+  await sdk.createArtifact('view', { id: VIEW, name: 'Active Projects', entityLogicalName: 'contoso_project', columns: [{ name: 'contoso_name', width: 200 }] });
+}
+const WATCHED = {
+  'an SDK publish': (s) => witnessPublish((tap) => s.sdk.publishArtifact('view', VIEW, undefined, tap)),
+  'a raw publish': (s) => s.governed('contoso_project'),
+};
+for (const [label, publish] of Object.entries(WATCHED)) {
+  test(`a direct publish made while ${label} is watched waits out a throttle that names no delay, as it does alone`, async () => {
+    const alone = publishSession({ answers: { contoso_task: [PROTECTED(), DONE] } });
+    assert.equal((await alone.direct('contoso_task')).status, 204);
+    assert.deepEqual([alone.sent, alone.waits], [['contoso_task', 'contoso_task'], [1000]], 'alone: sent once more after the schedule\'s wait');
+
+    const [seen, release] = [deferred(), deferred()];
+    const s = publishSession({ answers: { contoso_project: [async () => { seen.resolve(); await release.promise; return DONE(); }], contoso_task: [PROTECTED(), DONE] } });
+    await withView(s.sdk);
+    const watched = publish(s);
+    await seen.promise;
+    const direct = await s.direct('contoso_task');
+    release.resolve();
+    assert.equal(direct.status, 204);
+    assert.deepEqual([s.sent, s.waits], [['contoso_project', ...alone.sent], alone.waits]);
+    const answered = await watched;
+    assert.ok(answered.status === 204 || answered.value.publish.kind === 'submitted', 'the watched publish is answered');
+  });
+
+  test(`${label} stays watched while a direct publish runs beside it: a throttle that names no delay leaves it open, sent once`, async () => {
+    const [seen, release] = [deferred(), deferred()];
+    const s = publishSession({ answers: { contoso_task: [async () => { seen.resolve(); await release.promise; return DONE(); }], contoso_project: [PROTECTED(), DONE] } });
+    await withView(s.sdk);
+    const direct = s.direct('contoso_task');
+    await seen.promise;
+    const answered = await publish(s);
+    release.resolve();
+    await direct;
+    assert.ok(answered.status === 429 || answered.value.publish.kind === 'failed');
+    assert.deepEqual([s.sent, s.waits], [['contoso_task', 'contoso_project'], []]);
+  });
+}
+
+test('an options object handed to a watched publish is left as it was, frozen or not, and a direct publish that reuses it is sent as its own', async () => {
+  for (const options of [{ headers: { Prefer: 'odata.continue-on-error' } }, Object.freeze({ headers: { Prefer: 'odata.continue-on-error' } })]) {
+    const s = publishSession({ answers: { contoso_project: [PROTECTED()], contoso_task: [PROTECTED(), DONE] } });
+    const before = Object.getOwnPropertyDescriptors(options);
+    assert.equal((await s.governed('contoso_project', options)).status, 429);
+    assert.deepEqual(Object.getOwnPropertyDescriptors(options), before);
+    assert.deepEqual(Reflect.ownKeys(options), ['headers']);
+    assert.equal((await s.direct('contoso_task', options)).status, 204);
+    assert.deepEqual([s.sent, s.waits], [['contoso_project', 'contoso_task', 'contoso_task'], [1000]]);
+  }
+});
+
+test('control: a healthy watched publish is the very request a direct one is', async () => {
+  const s = publishSession();
+  await withView(s.sdk);
+  const requestsOf = async (publish) => { s.requests.splice(0); await publish(s); return s.requests.splice(0); };
+  const sdkPublish = await requestsOf((x) => x.sdk.publishArtifact('view', VIEW));
+  assert.equal(sdkPublish.length, 1);
+  assert.deepEqual(await requestsOf(WATCHED['an SDK publish']), sdkPublish);
+  assert.deepEqual(await requestsOf(WATCHED['a raw publish']), await requestsOf((x) => x.direct('contoso_project')));
+  assert.deepEqual(s.waits, []);
+});

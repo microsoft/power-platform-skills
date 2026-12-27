@@ -544,6 +544,31 @@ function dueOf(res, now) {
 // property under this unregistered symbol on the failure the publish was handed back with, read by the classifier (governed-answer.js classOf).
 const GOVERNED_EVIDENCE = Symbol('governed publish evidence');
 
+// Whose publish a `post` is, told by the session's own transport of that one publish to the session's client (sdk-session.js): an own enumerable
+// property under this unregistered symbol of a fresh copy of the options the SDK sends it with - as DISPATCH_RECEIPT is - so the engine's views
+// between the two, which hand on a spread copy, keep it, and a post of any other call never has it.
+const PUBLISH_CALL = Symbol('the publish a post belongs to');
+// `view(wrap)` makes the SDK's view; while it does, the SDK's check of what `wrap` made is answered without reading the transport beneath.
+function viewOfCall(view, call) {
+  let live = false;
+  const made = view((transport) => { const own = new Proxy({}, { has: (_, key) => live && Reflect.has(transport, key), get(_, key) {
+    if (!live) return ['get', 'post', 'patch', 'delete'].includes(key) ? (...args) => own[key](...args) : undefined;
+    const value = Reflect.get(transport, key, transport);
+    return typeof value !== 'function' ? value : (...args) => { if (key === 'post') args[2] = { ...args[2], [PUBLISH_CALL]: call }; return value.apply(transport, args); };
+  } }); return own; });
+  live = true; return made;
+}
+const publishCallOf = (options) => (options !== null && typeof options === 'object' ? Object.getOwnPropertyDescriptor(options, PUBLISH_CALL) || {} : {}).value;
+// The options object a governed publish is marked on: never the caller's, who may send another request with it. One a view stamped with its scope
+// is that view's own fresh object, and its ticket is admitted on no other, so it is taken as it is; any other is copied, its properties unread.
+function governedOptions(given) {
+  if (given === undefined) return {};
+  if (given === null || typeof given !== 'object') return given;
+  const options = scopeOf(given) !== null ? given : Object.create(Object.getPrototypeOf(given), Object.getOwnPropertyDescriptors(given));
+  Reflect.deleteProperty(options, PUBLISH_CALL);
+  return options;
+}
+
 // What one send leaves in doubt when its answer does not say whether it ran (`leaves`), and what an earlier one must have left for this one to
 // be doubted (`meets`): keys of the client's ledger (http-client.js `ambiguousSends`). A request is its verb and URL. A publish is what it
 // publishes - every publish has one URL, and a lost publish of one table says nothing of another's - read from its body (`published`, the text
@@ -572,4 +597,4 @@ const CUSTOMIZATION_LOCK_CODES = Object.freeze(new Set([
   '0x8004f077', // RACCannotAcquireCustomizationLock
 ]));
 
-module.exports = { createSendHooks, composeAdmission, dispatching, leaving, answered, refuseDisagreeingSpellings, DISPATCH_RECEIPT, told, GOVERNED_ANSWER, answerClass, governCapture, governedAttempts, closeAttempt, attemptProved, ownRefusal, refusedFor, notDispatchedFor, armPreflight, disarmPreflight, firstTokenFailed, seatWrite, fillSeats, unsentAccount, dueOf, sendKeys, GOVERNED_EVIDENCE, CUSTOMIZATION_LOCK_CODES };
+module.exports = { createSendHooks, composeAdmission, dispatching, leaving, answered, refuseDisagreeingSpellings, DISPATCH_RECEIPT, told, GOVERNED_ANSWER, answerClass, governCapture, governedAttempts, closeAttempt, attemptProved, ownRefusal, refusedFor, notDispatchedFor, armPreflight, disarmPreflight, firstTokenFailed, seatWrite, fillSeats, unsentAccount, dueOf, viewOfCall, publishCallOf, governedOptions, sendKeys, GOVERNED_EVIDENCE, CUSTOMIZATION_LOCK_CODES };
