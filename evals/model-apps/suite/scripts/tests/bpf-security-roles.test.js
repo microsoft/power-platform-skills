@@ -750,6 +750,116 @@ test('a flow that reads back with another table at its grant than at the compari
   assert.deepStrictEqual(route.org.find('roleprivilegescollection', (r) => other.has(String(r.privilegeid).toLowerCase())), []);
 });
 
+// --- a flow that cannot be read is unknown, not a flow that gives nothing ---------------------------------------------------------------
+
+// The same app, whose later runs may have one of the boundary's own reads refused: of the flow's definition (the one read that selects
+// its process type, by id) or of its table (the one that selects whether it is a process flow's).
+const isDefinitionRead = (url) => /\/workflows\?/.test(url) && /filter=workflowid eq/.test(url) && /businessprocesstype/.test(url);
+const isTableRead = (url) => /EntityDefinitions\(LogicalName='contoso_ticketprocess'\)/.test(url) && /IsBPFEntity/.test(url);
+async function flowRefusing() {
+  const state = { refuse: () => false, reads: 0 };
+  const route = flowRoute({ transport: (request) => async (req) => {
+    const res = await request(req);
+    return req.method === 'GET' && state.refuse(decodeURIComponent(req.url))
+      ? (state.reads += 1, { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'no read access' } }) }) : res;
+  } });
+  seedFlow(route.org, 'contoso_ticketprocess');
+  const run = (change = () => {}, options = {}) => { const s = base({ securityRoles: { personas: ['Dispatcher'] } }); s.personas = structuredClone(s.personas); change(s); return route.apply(s, { phases: FLOW_PHASES, emit: () => undefined, warn: () => undefined, ...options }); };
+  const first = await run();
+  assert.ok(first.result && first.result.ok, String((first.error || first.refusal || {}).message));
+  const held = () => route.org.find('roleprivilegescollection', (r) => r.roleid === route.roleOf('Dispatcher')).map((r) => `${r.privilegeid}=${r.privilegedepthmask}`).sort();
+  // Access the spec does not declare: the rebuild must take it away, so it must replace the role's privileges.
+  const giveMore = () => {
+    const extra = route.org.metadata.tables.get('contoso_ticket').Privileges.find((p) => p.PrivilegeType === 'Share').PrivilegeId;
+    route.org.seedRow('roleprivilegescollection', { roleid: route.roleOf('Dispatcher'), privilegeid: String(extra).toLowerCase(), privilegedepthmask: 8 });
+  };
+  return { ...route, state, run, held, giveMore };
+}
+// Stopped before the first write to the role, saying what could not be read; every access it had is still there.
+async function keepsAll(app, run, why) {
+  const before = app.held();
+  const again = await run();
+  assert.ok(again.error, 'the run must not finish as if the role were settled');
+  assert.match(again.error.message, why);
+  assert.match(again.error.message, /the access this role must keep is not known and its privileges were not replaced/);
+  assert.deepStrictEqual(privilegeWrites(again), []);
+  assert.deepStrictEqual(app.held(), before);
+}
+const DEFINITION = /Persona role 'Dispatcher': the definition of process flow 'Ticket Handling' could not be read/;
+
+test('an unchanged rebuild whose flow definition is refused finishes with every privilege in place, and sends none', async () => {
+  const app = await flowRefusing();
+  const before = app.held();
+  assert.strictEqual(before.length, 6);
+  app.state.refuse = isDefinitionRead;
+  const again = await app.run();
+  assert.ok(app.state.reads > 0, 'the definition was asked for and refused');
+  assert.deepStrictEqual(await heldAfter(app, again), before);
+  assert.deepStrictEqual(privilegeWrites(again), []);
+  assert.strictEqual(again.result.created.bpfRoleGrants[FLOW.name].backingTable, 'contoso_ticketprocess');
+});
+
+test('a rebuild that must take access away, with the flow definition refused, stops before it writes to the role', async () => {
+  const app = await flowRefusing();
+  app.giveMore();
+  app.state.refuse = isDefinitionRead;
+  await keepsAll(app, () => app.run(), DEFINITION);
+});
+
+test('an approved wider rebuild, with the flow definition refused, stops before it writes to the role', async () => {
+  const app = await flowRefusing();
+  app.state.refuse = isDefinitionRead;
+  const wider = (s) => { s.personas[0].jobs[0].privileges[0].access.push('delete'); };
+  const refused = await app.run(wider);
+  const keys = [...new Set([...refused.refusal.message.matchAll(/--authorize (\S+)/g)].map((m) => m[1]))];
+  await keepsAll(app, () => app.run(wider, { authorize: keys }), DEFINITION);
+});
+
+test('a rebuild that must take access away, with the flow table refused, stops before it writes to the role and names the table', async () => {
+  const app = await flowRefusing();
+  app.giveMore();
+  app.state.refuse = isTableRead;
+  await keepsAll(app, () => app.run(), /the table 'contoso_ticketprocess' of process flow 'Ticket Handling' could not be read/);
+});
+
+test('a flow table that does not list all the access the flow needs is unknown: the role is not replaced', async () => {
+  const app = await flowRefusing();
+  app.giveMore();
+  const t = app.org.metadata.tables.get('contoso_ticketprocess');
+  t.Privileges = t.Privileges.filter((p) => p.PrivilegeType !== 'Delete');
+  await keepsAll(app, () => app.run(), /the privileges of the table 'contoso_ticketprocess' of process flow 'Ticket Handling' could not be read/);
+});
+
+test('a run that does not build the flow does not replace a role that may hold its access', async () => {
+  const app = await flowRefusing();
+  await keepsAll(app, () => app.run(undefined, { phases: ['solution', 'data-model', 'security'] }), /process flow 'Ticket Handling' was not built in this run/);
+});
+
+test('a flow read at the comparison and refused at its grant: the role is replaced and given the flow\'s access again', async () => {
+  const app = await flowRefusing();
+  const before = app.held();
+  app.giveMore();
+  let asked = 0;
+  app.state.refuse = (url) => isDefinitionRead(url) && (asked += 1) > 1;
+  const again = await app.run();
+  assert.strictEqual(app.state.reads, 1);
+  assert.deepStrictEqual(await heldAfter(app, again), before);
+  assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole', 'AddPrivilegesRole']);
+});
+
+test('a role that lacks part of the flow\'s access, with the definition refused, is given nothing', async () => {
+  const app = await flowRefusing();
+  const drop = String(app.org.metadata.tables.get('contoso_ticketprocess').Privileges.find((p) => p.PrivilegeType === 'Write').PrivilegeId).toLowerCase();
+  const rows = app.org.rowsOf('roleprivilegescollection');
+  for (const [id, row] of [...rows]) if (String(row.data.privilegeid).toLowerCase() === drop) rows.delete(id);
+  const before = app.held();
+  app.state.refuse = isDefinitionRead;
+  const again = await app.run();
+  assert.match(String(again.error && again.error.message), /for persona 'Dispatcher': the definition of process flow 'Ticket Handling' could not be read, and this role does not hold that access already/);
+  assert.deepStrictEqual(privilegeWrites(again), []);
+  assert.deepStrictEqual(app.held(), before);
+});
+
 test('a persona no longer given the flow loses its access, as before', async () => {
   const app = await flowBuilt();
   const again = await app.run(base());
