@@ -440,7 +440,6 @@
       "engine/managed/binding-facts.js": 0,
       "engine/managed/bound-runner.js": 0,
       "engine/managed/caption-diagnostics.js": 0,
-      "engine/managed/chart-publish-debt.js": 0,
       "engine/managed/chart-reconcile.js": 0,
       "engine/managed/checked-run.js": 0,
       "engine/managed/create-pin-scope.js": 0,
