@@ -626,7 +626,7 @@
      "payload": {
       "ok": false,
       "pageId": "<id-4>",
-      "error": "page <id-4> was created, but publishing it failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Request failed: socket hang up) — it is not live yet. To finish it, run the same command again with --page-id <id-4> added and nothing else changed: the base marker beside page.tsx records that this upload created the page and did not finish it, so that run publishes it without the check of the app's navigation an ordinary update makes — for this page only — and a page that already holds the content is published, not written again."
+      "error": "page <id-4> was created, but its publish was sent and failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Request failed: socket hang up), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: To finish it, run the same command again with --page-id <id-4> added and nothing else changed: the base marker beside page.tsx records that this upload created the page and did not finish it, so that run publishes it without the check of the app's navigation an ordinary update makes — for this page only — and a page that already holds the content is published, not written again."
      }
     },
     "stderr": "",
@@ -3034,7 +3034,7 @@
      "payload": {
       "ok": false,
       "pageId": "<id-4>",
-      "error": "page <id-4> was created, but publishing it failed (HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Number of requests exceeded the limit of 6000 over time window of 300 seconds.) — it is not live yet. To finish it, run the same command again with --page-id <id-4> added and nothing else changed: the base marker beside page.tsx records that this upload created the page and did not finish it, so that run publishes it without the check of the app's navigation an ordinary update makes — for this page only — and a page that already holds the content is published, not written again."
+      "error": "page <id-4> was created, but its publish was sent and failed (HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Number of requests exceeded the limit of 6000 over time window of 300 seconds.), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: To finish it, run the same command again with --page-id <id-4> added and nothing else changed: the base marker beside page.tsx records that this upload created the page and did not finish it, so that run publishes it without the check of the app's navigation an ordinary update makes — for this page only — and a page that already holds the content is published, not written again."
      }
     },
     "stderr": "",
@@ -3835,7 +3835,7 @@
      "payload": {
       "ok": false,
       "pageId": "<id-4>",
-      "error": "page <id-4> was created, but publishing it failed (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: injected) — it is not live yet. To finish it, run the same command again with --page-id <id-4> added and nothing else changed: the base marker beside page.tsx records that this upload created the page and did not finish it, so that run publishes it without the check of the app's navigation an ordinary update makes — for this page only — and a page that already holds the content is published, not written again."
+      "error": "page <id-4> was created, but its publish was sent and failed (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: injected), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: To finish it, run the same command again with --page-id <id-4> added and nothing else changed: the base marker beside page.tsx records that this upload created the page and did not finish it, so that run publishes it without the check of the app's navigation an ordinary update makes — for this page only — and a page that already holds the content is published, not written again."
      }
     },
     "stderr": "",
@@ -5426,7 +5426,7 @@
       "ok": false,
       "pageId": "<id-6>",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page <id-6> was created, but publishing it failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Request failed: socket hang up) — it is not live yet. To finish it, run the same command again with --page-id <id-6> added and nothing else changed: the base marker beside page.tsx records that this upload created the page and did not finish it, so that run publishes it and places it in the app without the check of the app's navigation an ordinary update makes — for this page only — and a page that already holds the content is published, not written again."
+      "error": "page <id-6> was created, but its publish was sent and failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Request failed: socket hang up), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: To finish it, run the same command again with --page-id <id-6> added and nothing else changed: the base marker beside page.tsx records that this upload created the page and did not finish it, so that run publishes it and places it in the app without the check of the app's navigation an ordinary update makes — for this page only — and a page that already holds the content is published, not written again. If it does, only its placement is left: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>."
      }
     },
     "stderr": "",
@@ -15507,7 +15507,7 @@
       "ok": false,
       "pageId": "<id-6>",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page <id-6> was created, but publishing it failed (HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Number of requests exceeded the limit of 6000 over time window of 300 seconds.) — it is not live yet. To finish it, run the same command again with --page-id <id-6> added and nothing else changed: the base marker beside page.tsx records that this upload created the page and did not finish it, so that run publishes it and places it in the app without the check of the app's navigation an ordinary update makes — for this page only — and a page that already holds the content is published, not written again."
+      "error": "page <id-6> was created, but its publish was sent and failed (HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Number of requests exceeded the limit of 6000 over time window of 300 seconds.), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: To finish it, run the same command again with --page-id <id-6> added and nothing else changed: the base marker beside page.tsx records that this upload created the page and did not finish it, so that run publishes it and places it in the app without the check of the app's navigation an ordinary update makes — for this page only — and a page that already holds the content is published, not written again. If it does, only its placement is left: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>."
      }
     },
     "stderr": "",
@@ -19000,7 +19000,7 @@
       "ok": false,
       "pageId": "<id-6>",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page <id-6> was created, but publishing it failed (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: injected) — it is not live yet. To finish it, run the same command again with --page-id <id-6> added and nothing else changed: the base marker beside page.tsx records that this upload created the page and did not finish it, so that run publishes it and places it in the app without the check of the app's navigation an ordinary update makes — for this page only — and a page that already holds the content is published, not written again."
+      "error": "page <id-6> was created, but its publish was sent and failed (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: injected), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: To finish it, run the same command again with --page-id <id-6> added and nothing else changed: the base marker beside page.tsx records that this upload created the page and did not finish it, so that run publishes it and places it in the app without the check of the app's navigation an ordinary update makes — for this page only — and a page that already holds the content is published, not written again. If it does, only its placement is left: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>."
      }
     },
     "stderr": "",
@@ -22767,7 +22767,7 @@
       "ok": false,
       "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was updated and saved, but publishing it failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Request failed: socket hang up) — the runtime still serves the previously published copy. Run the upload again as an update (--page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb) to publish it: a page that already holds the content is published, not written again."
+      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was updated and saved, but its publish was sent and failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Request failed: socket hang up), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: run the upload again as an update (--page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb), which publishes it: a page that already holds the content is published, not written again. If it does, what is left is to add the default views of the tables it reads to the app: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb, which adds any that are missing (publishing the app for them) and does not publish the page again."
      }
     },
     "stderr": "",
@@ -36059,7 +36059,7 @@
       "ok": false,
       "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was updated and saved, but publishing it failed (HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Number of requests exceeded the limit of 6000 over time window of 300 seconds.) — the runtime still serves the previously published copy. Run the upload again as an update (--page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb) to publish it: a page that already holds the content is published, not written again."
+      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was updated and saved, but its publish was sent and failed (HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Number of requests exceeded the limit of 6000 over time window of 300 seconds.), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: run the upload again as an update (--page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb), which publishes it: a page that already holds the content is published, not written again. If it does, what is left is to add the default views of the tables it reads to the app: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb, which adds any that are missing (publishing the app for them) and does not publish the page again."
      }
     },
     "stderr": "",
@@ -40514,7 +40514,7 @@
       "ok": false,
       "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was updated and saved, but publishing it failed (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: injected) — the runtime still serves the previously published copy. Run the upload again as an update (--page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb) to publish it: a page that already holds the content is published, not written again."
+      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was updated and saved, but its publish was sent and failed (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: injected), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: run the upload again as an update (--page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb), which publishes it: a page that already holds the content is published, not written again. If it does, what is left is to add the default views of the tables it reads to the app: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb, which adds any that are missing (publishing the app for them) and does not publish the page again."
      }
     },
     "stderr": "",
