@@ -6904,7 +6904,7 @@ test('table publish: a refusal by the customization lock names the lock, and in 
   const sent = find(calls, 'publishArtifact').map((c) => `${c.args[0]} ${c.args[1]}`);
   assert.strictEqual(new Set(sent).size, sent.length, `each target is published at most once: ${sent.join(', ')}`);
   const before = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js').reconciledPublishHalt([{ target: ['form', 'form-1', 'form Customer'], error: lockedPublish().error }]);
-  assert.match(before.message, /^publish form Customer FAILED before the app was written: .* \(the customization lock was held: HTTP 429 0x80071151, another \[EntityCustomization\] was running\) — the build stopped there/);
+  assert.match(before.message, /^publish form Customer FAILED before the app was written: .* \(the customization lock was held: HTTP 429 0x80071151\) — the build stopped there/);
 });
 
 test('ai-features phase: with --publish, an UNVERIFIABLE app publish counts as published: the override is only proved, in either direction', async () => {
