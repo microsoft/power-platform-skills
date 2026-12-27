@@ -6,6 +6,8 @@
 // main(), on both routes, over the same organisation and the same test body, and compares what the settlement sent (the requests after the
 // body's last attempt), what it said, how the run exited and what the journal closed with.
 require('./helpers/own-temp-folder.js');
+// Before anything loads the build writer: the test-only look at an attempt's run state the pin halt cases below inject through.
+const { onWriterRun } = require('./helpers/writer-run-hook.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -17,6 +19,9 @@ const realSdkBuild = require('../../../../../plugins/model-apps/scripts/host/sdk
 const realEngineDeps = require('../../../../../plugins/model-apps/scripts/host/engine-build-deps.js');
 const { entriesOver } = require('../../../../../plugins/model-apps/engine/build/entry-pair.js');
 const { makeRunner, provisionDataModel } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+const genpageSdk = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
+const { pinHoldWorld, isPin } = require('./helpers/app-component-recovery-build.js');
+const { KITCHEN_SINK_GRANT_KEYS } = require('./helpers/lifecycle-harness.js');
 
 const TRANSIENT = 'CustomizationLockException: try again later';
 const TABLE = 'contoso_project';
@@ -59,19 +64,24 @@ function settlingDeps(make) {
 // route sends is a line in `events`, and each attempt of the body a marker, so what the settlement sent is what follows the last marker;
 // `settled` is what follows the end of the body's last attempt, leaving out what the body sent itself. On the engine route, `leases`
 // lists the kind of each lease the command's deps ask the root for (their only use of it, engine-build-deps.js), and `deps(made)`, when
-// given, answers the deps the command is handed in place of those it made.
-async function run(t, route, spec, { orgOf, folder, body, argv = entry.RESUME_ARGV, deps = null }) {
+// given, answers the deps the command is handed in place of those it made. With `real` (the engine route), each attempt is the product's
+// own engine entry, counted the same way: the body is handed, as its fourth argument, the call that runs that attempt for real. `fault(req,
+// text)`, when given, answers a request in the organisation's place (null to let it).
+async function run(t, route, spec, { orgOf, folder, body, argv = entry.RESUME_ARGV, deps = null, real = false, fault = null }) {
   const events = [];
   const leases = [];
   let attempts = 0;
-  const stub = async (s, o) => {
+  const attempt = async (s, o, through) => {
     attempts += 1;
     events.push(`-- attempt ${attempts}`);
-    try { return await body(s, o, attempts); } finally { events.push(`-- attempt ${attempts} ended`); }
+    try { return await body(s, o, attempts, through); } finally { events.push(`-- attempt ${attempts} ended`); }
   };
-  const answer = async (req) => { events.push(lineOf(req)); return null; };
+  const stub = (s, o) => attempt(s, o, undefined);
+  const countedPair = (pair) => Object.freeze({ ...pair, run: (s, o, sealed) => attempt(s, o, () => pair.run(s, o, sealed)) });
+  const answer = async (req, text) => { events.push(lineOf(req)); return fault ? fault(req, text) : null; };
   let exit;
   let stderr;
+  let thrown;
   if (route === 'today') {
     const r = await entry.todayRun(spec, { folder, orgOf, argv, answer, requires: { './host/sdk-build.js': { ...realSdkBuild, runSdkBuild: stub } } });
     exit = r.exit;
@@ -79,9 +89,12 @@ async function run(t, route, spec, { orgOf, folder, body, argv = entry.RESUME_AR
   } else {
     const counted = (built) => Object.freeze({ withAttempt: (kind, work) => { leases.push(kind); return built.withAttempt(kind, work); } });
     const engineBuildDeps = settlingDeps((built, ...rest) => { const made = realEngineDeps.engineBuildDeps(counted(built), ...rest); return deps ? deps(made) : made; });
-    const r = await entry.mainRun(t, spec, { argv, folder, orgOf, answer, modules: { './host/sdk-build.js': { ...realSdkBuild, openApplyEntry: entriesOver(stub).createEngineEntry }, './host/engine-build-deps.js': { ...realEngineDeps, engineBuildDeps } } });
+    const entries = real
+      ? { openApplyEntry: (binding) => countedPair(realSdkBuild.openApplyEntry(binding)), commandLineEngineEntry: (token, binding) => countedPair(realSdkBuild.commandLineEngineEntry(token, binding)) }
+      : { openApplyEntry: entriesOver(stub).createEngineEntry };
+    const r = await entry.mainRun(t, spec, { argv, folder, orgOf, answer, modules: { './host/sdk-build.js': { ...realSdkBuild, ...entries }, './host/engine-build-deps.js': { ...realEngineDeps, engineBuildDeps } } });
     // main() rejects with a halt, which the command line's handler prints and exits on (build-model-app.js `main().catch(reportMainFailure)`).
-    const { thrown } = r.settled;
+    ({ thrown } = r.settled);
     if (thrown) { try { await r.run.cli.exports.reportMainFailure(thrown); } catch (e) { if (e.exitCode === undefined) throw e; exit = e.exitCode; } } else exit = r.settled.exitCode;
     stderr = r.run.cli.stderrText();
   }
@@ -91,7 +104,7 @@ async function run(t, route, spec, { orgOf, folder, body, argv = entry.RESUME_AR
   assert.ok(attempts > 0, `the ${route} route ran the body: ${stderr.slice(-800)}`);
   const warnings = stderr.split('\n').filter((l) => l.startsWith('\u26a0'));
   const after = (marker) => aliased(events.slice(events.lastIndexOf(marker) + 1).filter((l) => !l.startsWith('-- ')));
-  return { sent: after(`-- attempt ${attempts}`), settled: after(`-- attempt ${attempts} ended`), leases, attempts, exit, stderr, warnings, ending, retries: journal.filter((r) => r.status === 'retry').length };
+  return { sent: after(`-- attempt ${attempts}`), settled: after(`-- attempt ${attempts} ended`), leases, attempts, exit, stderr, warnings, ending, thrown, retries: journal.filter((r) => r.status === 'retry').length };
 }
 
 // Both routes over organisations made the same way, each set up by `seed(orgOf, folder)`; the engine's settlement is today's.
@@ -272,10 +285,14 @@ test('engine deps with no publication barrier reach the same stopped branch: not
 // is still set.
 const lengthDebtOf = async (orgOf, folder) => {
   await seeded(orgOf, folder);
-  const table = await read(orgOf, `EntityDefinitions(LogicalName='${TABLE}')?$select=MetadataId`);
-  const column = await read(orgOf, `EntityDefinitions(LogicalName='${TABLE}')/Attributes(LogicalName='contoso_name')?$select=MetadataId`);
-  return { table: TABLE, column: 'contoso_name', asked: 200, tried: false, tableId: table.MetadataId, columnId: column.MetadataId };
+  return identityDebtOf(orgOf);
 };
+// The debt of a table that exists in `orgOf`: its name column, bound to the ids the organisation gave both.
+async function identityDebtOf(orgOf, { table = TABLE, column = 'contoso_name', asked = 200 } = {}) {
+  const tableRow = await read(orgOf, `EntityDefinitions(LogicalName='${table}')?$select=MetadataId`);
+  const columnRow = await read(orgOf, `EntityDefinitions(LogicalName='${table}')/Attributes(LogicalName='${column}')?$select=MetadataId`);
+  return { table, column, asked, tried: false, tableId: tableRow.MetadataId, columnId: columnRow.MetadataId };
+}
 
 test('a final halt whose cause carries a flag of its own still sets the name column length it owed', { timeout: 120000 }, async (t) => {
   const out = await bothRoutes(t, orgSpec({ entities: [LONG] }), {
@@ -355,4 +372,161 @@ test('a final halt whose cause getter throws ends as it did before, on both rout
     assert.deepStrictEqual(out[route].settled, [], route + ': nothing is sent after the body');
   }
   assert.deepStrictEqual(stacks.map(readerOf), ['causeChain', 'causeChain'], 'the first reader that read it before, and nothing else');
+});
+
+// ---- The build's stop on an app component pin it could not confirm, through the real writer ------------------------------------------------
+// The kitchen-sink app built cold and changed in Maker (helpers/app-component-recovery-build.js), so the next build's app pin is a real change
+// set; every one loses its connection, so the writer's own pin halt (engine/build/writer/run-publish-app.js pinUnconfirmedHalt) ends the
+// attempt. The world is made inside a subtest: its engine route doubles are undone when that ends, before this test's own route is made.
+async function pinWorld(t) {
+  let world;
+  await t.test('the kitchen-sink app, built and then changed in Maker', async (s) => {
+    world = await pinHoldWorld(s, { root: 'main' });
+    assert.strictEqual(await world.cold(), 0, 'the cold build');
+    await world.damage();
+  });
+  return world;
+}
+
+const PIN_ARGV = [...entry.RESUME_ARGV, ...KITCHEN_SINK_GRANT_KEYS.flatMap((key) => ['--authorize', key])];
+const PRIOR = Object.freeze({ phase: 'forms', code: 'form-reconcile-partial', message: 'a form this attempt reconciled earlier was left partly applied' });
+const DISPOSAL = new Error('the page backend could not be disposed of');
+const STATES = Object.freeze({ rows: [], publication: [{ entity: 'contoso_task', outcome: 'not confirmed', reason: 'a command-state fact put on the attempt by this test' }] });
+
+// The run of the changed kitchen-sink app with every pin lost. `before(n)` runs an attempt's body before the real attempt (a throw ends the
+// attempt there). TEST-ONLY INJECTION, made at the first pin of the attempt that sends one, through the attempt's own members: `inject(run)`
+// (by default: an earlier incomplete entry by markIncomplete, an untried name column length of the tag table with the ids the organisation
+// gave it, a command-state observer that puts STATES on the halt, and every later page backend disposal failing with DISPOSAL).
+async function pinHaltRun(t, { before = async () => {}, inject = null } = {}) {
+  const world = await pinWorld(t);
+  const tagDebt = await identityDebtOf(world.org, { table: 'contoso_tag', column: 'contoso_label', asked: 150 });
+  let current = null;
+  let injected = null;
+  let failDisposal = false;
+  onWriterRun((r) => { current = r; }, t);
+  const realMake = genpageSdk.makeGenpageSdk;
+  t.mock.method(genpageSdk, 'makeGenpageSdk', function (...args) {
+    const backend = Reflect.apply(realMake, this, args);
+    const dispose = backend.dispose;
+    t.mock.method(backend, 'dispose', function (...a) { return Promise.resolve(dispose.apply(this, a)).then((left) => { if (failDisposal) throw DISPOSAL; return left; }); });
+    return backend;
+  });
+  const injectDefault = (r) => {
+    r.markIncomplete({ ...PRIOR });
+    r.owed.lengths.set('contoso_tag', { ...tagDebt });
+    const real = r.owed.commandStateObserver;
+    r.owed.commandStateObserver = Object.freeze({
+      attachFailure(err) {
+        if (real) real.attachFailure(err);
+        Object.defineProperty(err, 'commandStates', { value: STATES, enumerable: false, configurable: true, writable: true });
+      },
+    });
+    failDisposal = true;
+  };
+  const fault = (req, text) => {
+    if (!isPin(req.method, new URL(req.url, 'https://x').pathname, text || '')) return null;
+    if (!injected) { injected = current; (inject || injectDefault)(current); }
+    return { reset: true };
+  };
+  let preRewrap;
+  const out = await run(t, 'engine', world.spec, {
+    orgOf: world.org, folder: world.folder, argv: PIN_ARGV, real: true, fault,
+    body: async (s, o, n, through) => {
+      await before(n, world);
+      try { return await through(); } catch (err) { preRewrap = err; throw err; }
+    },
+  });
+  return { ...out, world, preRewrap, attemptRun: injected, tagDebt };
+}
+
+const NAMED_FACTS = 'the pin halt retains earlier incomplete work, debts and cleanup evidence';
+const NAMED_SECOND = 'a second-attempt pin halt is nontransient and obtains no settlement lease';
+const hidden = (halt, key) => { const d = Object.getOwnPropertyDescriptor(halt, key); return d ? (d.enumerable ? 'enumerable' : 'hidden') : 'absent'; };
+// What the halt the run ends on carries, beside what the run sent after its last attempt: the attempt's incomplete work in its own order
+// (the earlier entry, then the pin), the stop marker, the length still owed (bound to the ids the organisation gave the table and column)
+// and what the cleanup left (the disposal that failed, the command states).
+function carriedFacts(halt, out) {
+  return {
+    incomplete: [hidden(halt, 'incomplete'), halt.incomplete],
+    stopsServiceWrites: [hidden(halt, 'stopsServiceWrites'), halt.stopsServiceWrites],
+    owedLengths: [hidden(halt, 'owedLengths'), (halt.owedLengths || []).map((d) => `${d.table}.${d.column} ${d.asked} tried=${d.tried} ${d.tableId} ${d.columnId}`)],
+    disposeFailure: [hidden(halt, 'disposeFailure'), halt.disposeFailure === DISPOSAL],
+    commandStates: [hidden(halt, 'commandStates'), halt.commandStates === STATES],
+    settled: out.settled,
+  };
+}
+const expectedFacts = (out) => ({
+  incomplete: ['hidden', [{ ...PRIOR }, { phase: 'app-shell', code: 'APP_PIN_UNCONFIRMED', message: out.attemptRun.pinHaltSignal.message }]],
+  stopsServiceWrites: ['hidden', true],
+  owedLengths: ['hidden', [`contoso_tag.contoso_label 150 tried=false ${out.tagDebt.tableId} ${out.tagDebt.columnId}`]],
+  disposeFailure: ['hidden', true],
+  commandStates: ['hidden', true],
+  settled: [],
+});
+const PIN_WORDS = 'App Kitchen Sink: the build could not confirm all intended app components. App publication and the remaining steps were withheld. Earlier changes may remain. Keep this workspace and rerun the full build after checking the app and connection.';
+const REMEDY = 'table contoso_tag, which this build created, may not have its name column contoso_label at 150 characters: the environment may have given it another length, and this run did not check (it sends nothing more); a later build leaves the column of a table it finds as it is, so check contoso_label in Maker and set it to 150 characters if it differs';
+
+test('the writer\'s own pin halt on a first attempt carries the attempt\'s incomplete work, debts and cleanup, and nothing is sent after it', { timeout: 240000 }, async (t) => {
+  const out = await pinHaltRun(t);
+  const halt = out.thrown;
+  const signal = out.attemptRun && out.attemptRun.pinHaltSignal;
+  assert.ok(signal, `the writer's pin halt ended the attempt: ${out.stderr.slice(-1500)}`);
+  assert.deepStrictEqual(carriedFacts(halt, out), expectedFacts(out), NAMED_FACTS);
+  // On a first attempt the halt the attempt threw is the one the run ends on: the step runner's wrapper of the writer's own error.
+  assert.deepStrictEqual({ same: halt === out.preRewrap, cause: halt.cause === signal, phase: halt.phase, code: halt.code, message: halt.message, recoverable: halt.recoverable, retry: halt.retry, transient: halt.transient },
+    { same: true, cause: true, phase: 'app-shell', code: 'APP_PIN_UNCONFIRMED', message: PIN_WORDS, recoverable: true, retry: 'never', transient: false }, `${NAMED_FACTS}: its cause, words and policy`);
+  assert.deepStrictEqual([out.attempts, out.retries, out.exit, out.leases.filter((kind) => kind !== 'attempt')], [1, 0, 1, []], 'one attempt, no lease to settle');
+  // The steps that owe them run concurrently, so the order of the tables named is not fixed.
+  assert.ok(out.warnings.some((l) => l.includes('this build saved and did not publish') && l.includes('view Open Projects') && l.includes('view Open Tasks')), `the owed publishes are said of this build\n${out.stderr}`);
+  assert.ok(out.warnings.includes(`\u26a0 ${REMEDY}`), `the manual column length remedy\n${out.stderr}`);
+});
+
+test('a pin halt on the second attempt, after an unrelated transient one, is not retried, keeps its facts and settles nothing', { timeout: 240000 }, async (t) => {
+  let carried;
+  const out = await pinHaltRun(t, {
+    before: async (n, world) => {
+      if (n > 1) return;
+      // Attempt 1 ends on a transient failure owing a view the organisation holds and the name column length of a table it holds.
+      const view = world.org.find('savedqueries', (q) => q.returnedtypecode === 'contoso_tag')[0];
+      assert.ok(view, 'a view of the tag table');
+      carried = { view: ['view', view.savedqueryid, [`view ${view.name}`]], debt: await identityDebtOf(world.org) };
+      throw carrying(new Error(TRANSIENT), { owedPublishes: [carried.view], owedLengths: [carried.debt] });
+    },
+  });
+  const halt = out.thrown;
+  const signal = out.attemptRun && out.attemptRun.pinHaltSignal;
+  assert.ok(signal, `the writer's pin halt ended the second attempt: ${out.stderr.slice(-1500)}`);
+  assert.strictEqual(halt.transient, false, `${NAMED_SECOND}: strictly nontransient`);
+  assert.deepStrictEqual({
+    cause: halt.cause === out.preRewrap, writer: out.preRewrap.cause === signal, phase: halt.phase, code: halt.code, message: halt.message, recoverable: halt.recoverable, retry: halt.retry,
+    attempts: out.attempts, retries: out.retries, waits: (out.stderr.match(/\u27f3/g) || []).length, leases: out.leases.filter((kind) => kind !== 'attempt'), settled: out.settled,
+  }, {
+    cause: true, writer: true, phase: 'app-shell', code: 'APP_PIN_UNCONFIRMED', recoverable: true, retry: 'never',
+    message: `${PIN_WORDS} That is attempt 2 of this run: an earlier attempt ended on a transient failure and was retried, and what it had already sent stays as it is; nothing more is sent in this run.`,
+    attempts: 2, retries: 1, waits: 1, leases: [], settled: [],
+  }, NAMED_SECOND);
+  // The halt the attempt threw is finished as on a first attempt; the run's own halt, said again, carries its facts.
+  assert.deepStrictEqual([out.preRewrap.retry, out.preRewrap.transient, out.preRewrap.recoverable], ['never', false, true], 'the attempt\'s own halt');
+  assert.deepStrictEqual(carriedFacts(halt, out), expectedFacts(out), NAMED_FACTS);
+  // What attempt 1 owed is in this run's ledger and its words: its view among what this build saved and did not publish, and the length,
+  // handed to attempt 2, left as the spec now asks (it asks the column for no length).
+  const owedSaid = out.warnings.find((l) => l.includes('the build stopped before its publish phase'));
+  assert.ok(owedSaid && owedSaid.includes('this build saved and did not publish') && owedSaid.includes(carried.view[2][0]) && owedSaid.includes('view Open Projects'), `attempt 1's view is said of this build\n${out.stderr}`);
+  assert.ok(out.warnings.some((l) => l.includes('did not set the length of the primary name column contoso_project.contoso_name to 200')), `attempt 1's length is accounted for\n${out.stderr}`);
+  assert.ok(out.warnings.includes(`\u26a0 ${REMEDY}`), `the manual column length remedy\n${out.stderr}`);
+  assert.ok(!out.warnings.some((l) => l.includes('an earlier attempt of this run')), 'nothing is said of an earlier attempt alone');
+});
+
+// A halt with the pin's code that is not the writer's finished pin halt (no stop marker) is said again as every other halt from a second
+// attempt is: what it owes is an earlier attempt's, and nothing it carries beyond its findings rides on the halt said again.
+test('a second-attempt halt with the pin code but no stop marker keeps the earlier-attempt words and carries nothing more', () => {
+  const { stoppedAfterEarlierAttempts } = require('../../../../../plugins/model-apps/engine/build/build-halts.js');
+  const err = new realSdkBuild.BuildHalt('a halt that shares the code', { phase: 'app-shell', code: 'APP_PIN_UNCONFIRMED', recoverable: true, retry: 'never' });
+  Object.defineProperty(err, 'incomplete', { value: [{ ...PRIOR }], enumerable: false, configurable: true });
+  const said = [];
+  const halt = stoppedAfterEarlierAttempts(err, 2, [OWED_VIEW], [DEBT], (m) => said.push(m));
+  assert.deepStrictEqual({
+    earlier: said.filter((m) => m.includes('an earlier attempt of this run')).length, thisBuild: said.filter((m) => m.includes('this build')).length,
+    incomplete: hidden(halt, 'incomplete'), cause: halt.cause === err,
+  }, { earlier: 2, thisBuild: 0, incomplete: 'absent', cause: true }, 'a halt with the pin code and no stop marker is said of an earlier attempt and carries nothing more');
 });
