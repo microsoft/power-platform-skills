@@ -66,6 +66,38 @@ function namedColumns(wanted) {
   return names.map((name) => `LogicalName%20eq%20${odataFilterLiteral(name)}`).join('%20or%20');
 }
 
+// Asks for the columns of `wanted` by name and folds their rows. True only when the answer is whole: one row for each name, no other row,
+// no further page, and every option this type's row carries readable (columnOptionFields leaves none out). False for anything else - a
+// refusal, a cut connection, a body that is no list, a name missing or answered twice, a row with an option missing - with nothing folded,
+// so the caller reads the list page by page and reports what THAT does not have. It has a chain of its own: the page the caller's chain
+// was given stays that chain's to follow. A session that has ended refuses the caller's next read as it refused this one.
+async function foldNamedColumns(requests, path, wanted, type, fold) {
+  let rows;
+  let client;
+  try {
+    client = requests.chain();
+    if (typeof client.refusalOf === 'function' && client.refusalOf(client.apiUrl(path))) return false;
+    const res = await client.get(path);
+    if (!res || res.status < 200 || res.status >= 300 || res.body['@odata.nextLink'] !== undefined) return false;
+    rows = res.body.value;
+    if (!Array.isArray(rows) || rows.length !== wanted.size) return false;
+    const names = new Set();
+    for (const row of rows) {
+      const omitted = [];
+      columnOptionFields(row, type, omitted);
+      if (omitted.length || !wanted.has(logicalName(row))) return false;
+      names.add(logicalName(row));
+    }
+    if (names.size !== wanted.size) return false;
+  } catch {
+    return false;
+  } finally {
+    if (client && typeof client.release === 'function') client.release();
+  }
+  for (const row of rows) fold(row);
+  return true;
+}
+
 // A heterogeneous Attributes collection cannot select MaxLength, FormatName, MinValue, etc.:
 //   .../Attributes/Microsoft.Dynamics.CRM.IntegerAttributeMetadata?$select=LogicalName,MinValue,MaxValue,Format
 //   -> { "value": [{ "LogicalName": "contoso_minutes", "MinValue": 0, "MaxValue": 60, "Format": "Duration" }] }
@@ -84,7 +116,8 @@ async function readColumnOptions(sdk, logical, attributes, concurrency) {
       // page is read and judged as before; foldPages reads the rest (inside the Web API root). A later page it cannot read keeps every
       // row already read - each column found keeps its options - and the type is reported as read short, as a failed type is (a
       // WARNING). One reader for every page: a read-only session's chain makes them one logical call.
-      const client = pagedReader(requestClientOf(sdk));
+      const requests = requestClientOf(sdk);
+      const client = pagedReader(requests);
       const path = `/EntityDefinitions(LogicalName='${odataLit(logical)}')/Attributes/Microsoft.Dynamics.CRM.${cast}AttributeMetadata?$select=${select}`;
       // Only the rows of this type's authored columns are kept, each the LAST row of its name the service answered (a later page's
       // duplicate replaces an earlier one, as the whole list keyed by name did). Every page is read: a column whose row is not found
@@ -107,10 +140,10 @@ async function readColumnOptions(sdk, logical, attributes, concurrency) {
       res = undefined; // the first page is let go before the next one is asked for
       // A list that goes on past its first page is mostly columns this read lets go (the platform's own are listed too), so the rest of
       // it is asked for by name: every authored column's row in one answer, those the first page had included, so the last row of a
-      // name is still the one kept and a column that is not answered is still reported missing.
+      // name is still the one kept. An answer that is refused or not whole is dropped, and the pages are read as ever.
       const named = namedColumns(wanted);
       const incomplete = await foldPages(client, path, link, 'the column rows', folder.fold,
-        named && `/EntityDefinitions(LogicalName='${odataLit(logical)}')/Attributes/Microsoft.Dynamics.CRM.${cast}AttributeMetadata?$select=${select}&$filter=${named}`);
+        named && typeof requests.chain === 'function' ? () => foldNamedColumns(requests, `${path}&$filter=${named}`, wanted, type, folder.fold) : null);
       return { type, byName, deferred: folder.failed, error: folder.error, ...(incomplete ? { incomplete } : {}) };
     } catch (err) {
       return { type, failed: (err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'read failed' };
