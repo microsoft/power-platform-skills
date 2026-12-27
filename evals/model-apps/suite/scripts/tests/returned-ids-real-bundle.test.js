@@ -412,6 +412,7 @@ test('a stop names what was created, and a name that reads as "it is there alrea
     assert.equal(run.events.filter((e) => e.status === 'skip').length, 0, 'nothing is reused');
   };
   await stops((where) => where === '/EntityDefinitions', { ...modelSpec([]), entities: [table('contoso_duplicate', 'Duplicate')] }, 'table contoso_duplicate');
+  await stops(KINDS.column.is, modelSpec([{ schemaName: 'contoso_duplicate_size', displayName: 'Size', type: 'Integer' }]), 'column contoso_ticket.contoso_duplicate_size');
   await stops(KINDS.relationship.is, modelSpec([], { relationships: [{ ...PARENTED, schemaName: 'contoso_duplicate_link' }] }), 'relationship contoso_duplicate_link');
 });
 
