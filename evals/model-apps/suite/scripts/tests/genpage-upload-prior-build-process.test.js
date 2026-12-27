@@ -21,7 +21,8 @@ const path = require('node:path');
 const fixture = require('./fixtures/prior-build-turns.json');
 const { SCENARIOS, RECORD, TURN, SOCKET_POINTS, runScenario, normalise } = require('./helpers/prior-build-turns.js');
 // The earlier build's own refusals at the socket, raw and in the order they crossed it (helpers/prior-build-turns.js --record-socket, from its checkout).
-const socketFixture = require('./fixtures/prior-build-socket-traces.json');
+const { withoutKnownLookups } = require('./helpers/known-lookups.js');
+const socketFixture = withoutKnownLookups(require('./fixtures/prior-build-socket-traces.json'));
 const { priorCompilerRecord } = require('../../../../../plugins/model-apps/engine/features/pages/compiler-identity.js');
 const provenance = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.provenance.json');
 // The released plugin used for this fixture (SHIPPED_PLUGIN_COMMIT, its public commit): the provenance's alias names the compiler identity it recorded.
@@ -30,7 +31,8 @@ const { shippedBuilds } = require('../../../../../plugins/model-apps/scripts/_ve
 const { identityAlias } = require('../../../../../plugins/model-apps/scripts/_vendor-build/compiler-evidence.js');
 
 const ROOT = path.resolve(PLUGIN_ROOT, '..', '..');
-const PRIOR = fixture.scenarios;
+// The earlier build asked for the platform tables' collection names; this one knows them (helpers/known-lookups.js).
+const PRIOR = withoutKnownLookups(fixture.scenarios);
 const scenario = (name) => SCENARIOS.find((s) => s.name === name);
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'prior-build-turns-'));
 after(() => fs.rmSync(work, { recursive: true, force: true }));

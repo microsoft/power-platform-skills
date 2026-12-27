@@ -162,7 +162,7 @@ for (const [kind, sourceOf] of Object.entries(PAGE_KINDS)) {
   test(`the command line's pages check retains less than 40% of the decoded sources on the route that admits a grant: ${kind}`, { timeout: 300000 }, async (t) => {
     const { ratio, chars, seen } = await commandLinePageRetention(t, sourceOf, { personas: [KITCHEN_PLANNER] });
     assert.ok(seen.some((line) => /^GET \S*\/roles\?/.test(line)), 'the admission read the persona role');
-    assert.ok(seen.some((line) => /^GET \S*EntityDefinitions\(LogicalName='contoso_project'\)\?\$select=LogicalName%2CMetadataId%2CPrivileges/.test(line)), 'the admission read the granted table');
+    assert.ok(seen.some((line) => /^GET \S*EntityDefinitions\?\$select=LogicalName%2CMetadataId%2CPrivileges&\$filter=\S*contoso_project/.test(line)), 'the admission read the granted table');
     assert.ok(seen.some((line) => !line.startsWith('GET ')), 'the admitted build wrote before its pages phase');
     assert.ok(ratio < 0.4, `live while the command line's check reads the pages: ${ratio.toFixed(2)}x their sources (${(chars / 1048576).toFixed(1)} MiB)`);
   });

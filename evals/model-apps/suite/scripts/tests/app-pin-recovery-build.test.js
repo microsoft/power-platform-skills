@@ -122,11 +122,11 @@ test('build: a pin answer that arrives reads and writes nothing more than the bu
   assert.equal(changeSets.length, 1);
   assert.deepEqual(warnings, []);
   for (const key of ALL) assert.ok(state.members.has(key), key);
-  // The trail the build made before the recovery existed: these writes, in this order, and 49 requests, as on the retired SDK. (The SDK
-  // keeps a table's EntitySetName for one public call; the engine keeps it for the run, so each table's set name is read once.)
+  // The trail the build made before the recovery existed: these writes, in this order, and 43 requests: 49 as on the retired SDK,
+  // less the collection names of 6 platform tables, which the engine knows (engine/transport/dataverse-shim.js KNOWN_SET_NAMES).
   const writes = state.requests.filter((line) => !line.startsWith('GET ')).map((line) => line.replace(/^(\S+ \S+?)(?:\?\S*)? .*$/, '$1').replace(/https:\/\/[^/]+\/api\/data\/v9\.\d/, ''));
   assert.deepEqual(writes, ['POST /AddSolutionComponent', 'PATCH /sitemaps(55555555-0000-4000-8000-000000000001)', 'BATCH PATCH', 'POST /PublishXml', 'POST /AddSolutionComponent']);
-  assert.equal(state.requests.length, 49, state.requests.join('\n'));
+  assert.equal(state.requests.length, 43, state.requests.join('\n'));
 });
 
 // The app as it stands before the build: its table, its navigation and a second Main form (FORM_B) the spec leaves out.

@@ -148,12 +148,14 @@ async function todays(spec) {
 // Reads moved again when the ambient entry came to refuse an apply that grants before its body runs (engine/build/entry-pair.js
 // ambientGrantRefusal): it reads `opts.apply`, then `spec.personas` and `spec.roleGrants`, three reads more at its start, with the same
 // turns, requests, order and rows.
+// Order, requests and turns moved when the engine came to know the collection names of the platform's own tables (engine/transport/
+// dataverse-shim.js KNOWN_SET_NAMES): each fixture sends one lookup fewer for each artifact type it writes, 9 turns each.
 const EARLIER_NODE_TURNS = Number(process.versions.node.split('.')[0]) >= 26 ? 0 : 244;
 const TODAY = Object.freeze({
-  'two views on one table': { reads: '69deb2c45b808eb1', turns: 3992, order: '9e6e79ef10dd018d', requests: 'ef6871738963864e', rows: 'e546e3de0224b5dd' },
-  'two views on two tables': { reads: '69deb2c45b808eb1', turns: 4015, order: '9e6e79ef10dd018d', requests: 'b64977704d7ca53a', rows: 'c17f7f2b1987eeba' },
-  'a view and a chart': { reads: '8fd334e3bf1b823c', turns: 3796, order: 'c99ecfa2155b611f', requests: '60b552b32557f042', rows: '3e2500b410ea29fb' },
-  'two charts on two tables': { reads: 'b5335f0f9a9d59c9', turns: 3705, order: '88cf45b562ab5642', requests: 'd064754c92f0880d', rows: '318fe525a83cb9de' },
+  'two views on one table': { reads: '69deb2c45b808eb1', turns: 3983, order: '9bd7e746b7b1a965', requests: 'e98696d3d5c4a510', rows: 'e546e3de0224b5dd' },
+  'two views on two tables': { reads: '69deb2c45b808eb1', turns: 4006, order: '9bd7e746b7b1a965', requests: 'b8feff1934d1097b', rows: 'c17f7f2b1987eeba' },
+  'a view and a chart': { reads: '8fd334e3bf1b823c', turns: 3778, order: '6c0211b2596bdd31', requests: '529460da0f45c7ee', rows: '3e2500b410ea29fb' },
+  'two charts on two tables': { reads: 'b5335f0f9a9d59c9', turns: 3696, order: '73c1e67012b6cd2e', requests: '38b301b47a6629bf', rows: '318fe525a83cb9de' },
 });
 
 for (const [name, spec] of Object.entries(FIXTURES)) {

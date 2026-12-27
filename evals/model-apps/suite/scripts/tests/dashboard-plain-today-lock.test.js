@@ -154,7 +154,9 @@ async function todays() {
 // Renaming the SDK core changed only the loaded-module digest; the requests and turn count are unchanged.
 // Modules 3b70334109fd9045 since change-set responses are read by engine/transport/change-set-answer.js, which
 // engine/transport/dataverse-requests.js loads and which joined the loaded set; reads, turns and requests are unchanged.
-const TODAY = Object.freeze({ reads: '03ae64632b89eeea', turns: 851, wire: 'b78bea3ecc0d30bc', modules: '3b70334109fd9045' });
+// Turns and wire moved when the engine came to know the collection names of the platform's own tables (engine/transport/dataverse-shim.js
+// KNOWN_SET_NAMES): the lookups of them are not sent.
+const TODAY = Object.freeze({ reads: '03ae64632b89eeea', turns: 829, wire: '25bac3543b234242', modules: '3b70334109fd9045' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();

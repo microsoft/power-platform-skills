@@ -14,6 +14,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { onRoute } = require('./helpers/guarded-route.js');
+const { recordWithoutKnownLookups, firstReadOf, refusedAtFirstRead } = require('./helpers/known-lookups.js');
 
 const { CASES, runCase, goldenFile, recordText, recordDifferences, fileEffectProblems, approvedRecord, approvedFile, approvedPin } = oracle;
 const golden = (name) => JSON.parse(fs.readFileSync(goldenFile(name), 'utf8'));
@@ -34,7 +35,9 @@ for (const name of Object.keys(CASES)) {
     const ran = await runCase(CASES[name], { root, membership: true });
     if (ran.skipped) { t.skip(ran.skipped); return; }
     // The approved record is today's route's; on a guarded one the plan moves the page manifest last (helpers/guarded-route.js).
-    const expected = onRoute.golden(approved.record);
+    // The goldens are older than the session's list of platform tables' collection names, whose lookups are no longer sent.
+    // `unauthorized` was refused at such a lookup, so it is refused at the read the lookup was for.
+    const expected = recordWithoutKnownLookups(refusedAtFirstRead(onRoute.golden(approved.record), firstReadOf(golden('pages'))));
     assert.deepEqual(recordDifferences(ran.record, expected, { before: ran.before, scratch: false }), []);
     if (process.platform === 'win32') assert.equal(recordText(ran.record), recordText(expected));
     assert.equal(!!ran.membership, approved.record.exit === 0, `${name}: compared with the apply's resolver whenever the plan succeeded`);

@@ -22,7 +22,7 @@ const extra = { normalize, setup: (ctx) => copy(ctx, SPEC, 'app/app-spec.json') 
 const cases = [
   faultCase(script, 'apply', argv, org, [], extra),
   faultCase(script, 'apply-sample-data', sample, org, [], extra),
-  ...eachAnswer(script, 'first-read', argv, org, { path: "^/EntityDefinitions\\(LogicalName='solution'\\)" }, ['401', 'drop', 'broken'], extra),
+  ...eachAnswer(script, 'first-read', argv, org, { path: '^/solutions\\?' }, ['401', 'drop', 'broken'], extra),
   ...eachAnswer(script, 'solution-create', argv, org, { method: 'POST', path: '^/solutions$' }, ['500', 'drop', 'lost'], extra),
   ...eachAnswer(script, 'table-create', argv, org, { method: 'POST', path: '^/EntityDefinitions$', nth: 1 }, undefined, extra),
   ...eachAnswer(script, 'columns', argv, org, { method: 'POST', path: '^/\\$batch', nth: 1 }, ['lost'], extra),

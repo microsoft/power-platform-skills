@@ -17,6 +17,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { recordingsSkip } = require('./helpers/recordings-dir.js');
+const { recordWithoutKnownLookups } = require('./helpers/known-lookups.js');
 
 const { CASES, APPROVED, runCase, approvedRecord, approvedPin, matchesApproved, goldenFile, approvedFile, recordText, NOT_PRESERVED_LINE } = oracle;
 const skip = recordingsSkip('download-oracle');
@@ -36,7 +37,8 @@ for (const name of Object.keys(CASES)) {
     const ran = await runCase(CASES[name], { root });
     if (ran.skipped) { t.skip(ran.skipped); return; }
     const want = APPROVED[name] ? approvedRecord(name, golden(name), golden(APPROVED[name].twin)).record : golden(name);
-    assert.equal(recordText(ran.record), recordText(want));
+    // The goldens are the download before the session knew the platform tables' collection names: today's sends all but those lookups.
+    assert.equal(recordText(ran.record), recordText(recordWithoutKnownLookups(want)));
   });
 }
 
@@ -62,7 +64,7 @@ test('a case neither sweeps nor names a workspace a killed run left in the temp 
   };
   try {
     const ran = await runCase({ ...CASES[name], answers: plant }, { root });
-    assert.equal(recordText(ran.record), recordText(golden(name)));
+    assert.equal(recordText(ran.record), recordText(recordWithoutKnownLookups(golden(name))));
     assert.ok(fs.existsSync(left), 'the killed run\'s workspace was not the case\'s to sweep');
   } finally {
     if (left) fs.rmSync(left, { recursive: true, force: true });

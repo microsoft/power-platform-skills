@@ -54,6 +54,7 @@ const ownedRole = { roleid: ROLE, description: SDK_ROLE_MARKER, ismanaged: false
 //   businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value%20eq%20null&$top=1
 //   roles?$select=roleid%2Cdescription%2C…&$filter=name%20eq%20'Dispatcher'%20and%20_businessunitid_value%20eq%20<bu>
 //   EntityDefinitions(LogicalName='account')?$select=LogicalName%2CMetadataId%2CPrivileges
+//   EntityDefinitions?$select=LogicalName%2CMetadataId%2CPrivileges&$filter=LogicalName%20eq%20'account'%20or%20...    the named tables that exist
 //   EntityDefinitions?$select=LogicalName%2CPrivileges    every table, each with its MetadataId (which tables each privilege applies to)
 //   roleprivilegescollection?$select=roleid%2Cprivilegeid%2Cprivilegedepthmask&$filter=roleid%20eq%20<role>    what one role holds
 //   privilegeobjecttypecodeses?...                       404 for the previously requested spelling in live verification
@@ -86,6 +87,12 @@ function environment(env = {}) {
       const t = table[1];
       if (!present.includes(t)) return { status: 404, body: {} };
       return { status: 200, body: definitionOf(t) };
+    }
+    // One read of several tables fails whole when one of them cannot be read.
+    const asked = [...apiPath.matchAll(/LogicalName eq '([^']+)'/g)].map((m) => m[1]);
+    if (/^EntityDefinitions\?/.test(apiPath) && asked.length) {
+      if (unreadable.some((prefix) => asked.some((t) => `EntityDefinitions(LogicalName='${t}')`.startsWith(prefix)))) return { status: 500, body: {} };
+      return { status: 200, body: { value: present.filter((t) => asked.includes(t)).map(definitionOf) } };
     }
     if (/^EntityDefinitions\?/.test(apiPath) && /Privileges/.test(apiPath)) return { status: 200, body: { value: [...present.map(definitionOf), { LogicalName: 'contoso_unrelated', MetadataId: '22222222-0000-4000-8000-0000000000ff', Privileges: [] }] } };
     if (/^privilegeobjecttypecodeses\?/.test(apiPath)) return { status: 404, body: { error: { code: '0x80060888', message: "Resource not found for the segment 'privilegeobjecttypecodeses'." } } };
@@ -230,7 +237,13 @@ test('live: a plan with privilege IDs sends one map request with Consistency: St
   const { requests, lines } = await dryRun(spec());
   assert.ok(!lines.some((l) => /could not be read completely/.test(l)), lines.join('\n'));
   const map = requests.filter(([, apiPath]) => /^\/?EntityDefinitions\?/.test(apiPath)).map(([method, apiPath, options]) => [method, apiPath.replace(/^\//, ''), options && options.headers]);
-  assert.deepStrictEqual(map, [['GET', 'EntityDefinitions?$select=LogicalName%2CPrivileges', { Consistency: 'Strong' }]]);
+  assert.deepStrictEqual(map.filter(([, apiPath]) => !/MetadataId/.test(apiPath)), [['GET', 'EntityDefinitions?$select=LogicalName%2CPrivileges', { Consistency: 'Strong' }]]);
+  // The tables it is compared with are read together, once, and by name only the one the build is to make: its own 404 says it is not there.
+  const definitions = map.filter(([, apiPath]) => /MetadataId/.test(apiPath));
+  assert.strictEqual(definitions.length, 1, JSON.stringify(definitions));
+  assert.deepStrictEqual(definitions[0][2], { Consistency: 'Strong' });
+  assert.deepStrictEqual([...decodeURIComponent(definitions[0][1]).matchAll(/LogicalName eq '([^']+)'/g)].map((m) => m[1]).sort(), ['account', 'appmodule', 'contact', 'contoso_ticket']);
+  assert.deepStrictEqual(requests.map(([, apiPath]) => /EntityDefinitions\(LogicalName='([^']+)'\).*Privileges/.exec(apiPath)).filter(Boolean).map((m) => m[1]), ['contoso_ticket']);
   assert.ok(!requests.some(([, apiPath]) => /privilegeobjecttypecodes/i.test(apiPath)), 'the private set is never asked for');
   const free = spec({ roleGrants: false, flow: false });
   delete free.personas;
@@ -260,9 +273,9 @@ test('a write planted in the live dry run\'s fact reading sends no write: the re
   assert.ok(requests.some(([method, path]) => method === 'GET' && /AddPrivilegesRole/.test(path)), 'the planted path went out as a GET');
 });
 
-// The reader forwards one request header, on one read: `Consistency: Strong` on the privilege map's own path. Headers handed with any
+// The reader forwards one request header, on two reads: `Consistency: Strong` on the privilege map's own path and on a read of several tables' definitions. Headers handed with any
 // other path, or beside that one, never reach the client, so a reading that asks for more cannot change the request sent.
-test('the live dry run\'s reader sends Consistency: Strong on the map read alone, and no other header it is handed', async (t) => {
+test('the live dry run\'s reader sends Consistency: Strong on the map read and the definitions read alone, and no other header it is handed', async (t) => {
   const admission = require('../../../../../plugins/model-apps/engine/build/grant-admission.js');
   const planPath = require.resolve('../../../../../plugins/model-apps/engine/build/grant-plan.js');
   const real = admission.readGrantFacts;

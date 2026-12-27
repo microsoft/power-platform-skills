@@ -1041,8 +1041,8 @@ test('the data recordings reach a cold and a warm stage, samples off, a refused 
   // the same order, with the same headers, body and policy.
   const wire = (s) => ({ method: s.method, url: s.url, headers: s.headers, body: s.body, policy: s.policy });
   const stage = sendsOf('data', 'stage-cold').map(wire);
-  // 19: each table's set name is asked once for the SDK's lifetime (20 when the stage asked one of them again).
-  assert.ok(stage.length >= 19);
+  // 16: 19 with the platform tables' collection names, which are known now.
+  assert.ok(stage.length >= 16);
   assert.deepEqual(sendsOf('data', 'build-embedded').slice(0, stage.length).map(wire), stage);
   // The stage over protected configuration: its writes are the solution, the table and the variable's definition and value
   // (the configuration markers above prove the managed create route of the last two); the declared theme is not even read.

@@ -125,7 +125,6 @@ test('a new declared flow is created Draft with every reserved id, proved by a r
   assert.equal(out.result.id, rootId);
   // The complete request list, reads included.
   assert.deepEqual(wire.lines(out.from), [
-    'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows?$select',
     // The backing-table probe: no other flow holds new_<name>.
@@ -168,7 +167,6 @@ test('a new declared flow is created Draft with every reserved id, proved by a r
   assert.equal(next.result.noop, true);
   // The complete request list, reads included.
   assert.deepEqual(wire.lines(next.from), [
-    'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
     'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
@@ -307,7 +305,6 @@ test('with the switch on, an additive edit of an Active flow goes Draft, writes 
   const writes = writesSince(wire, out.from);
   // The complete request list, reads included.
   assert.deepEqual(wire.lines(out.from), [
-    'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
     // Each fetch of the flow by the newer SDK also reads its backing table's privileges (the roles granted it).
@@ -708,7 +705,6 @@ test('a state-only change is one conditional state write with no body, and is re
   assert.ifError(out.error);
   // The complete request list, reads included.
   assert.deepEqual(wire.lines(out.from), [
-    'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
     // Each fetch of the flow by the newer SDK also reads its backing table's privileges (the roles granted it).

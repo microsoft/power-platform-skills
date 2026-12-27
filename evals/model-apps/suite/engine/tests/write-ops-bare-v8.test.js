@@ -134,9 +134,7 @@ const JITTER_DRAW = 0.5;
 
 test('solution.provision in a bare V8 host sends the requests the command line sends for the same input (org/create)', async () => {
   const { api, driver, judge } = host(PIN_TOKEN);
-  api.expect({ method: 'GET', path: `${API}/EntityDefinitions(LogicalName='solution')`, anyQuery: true, reply: { status: 200, body: { EntitySetName: 'solutions' } } });
   api.expect({ method: 'GET', path: `${API}/solutions`, anyQuery: true, reply: { status: 200, body: { value: [] } } });
-  api.expect({ method: 'GET', path: `${API}/EntityDefinitions(LogicalName='publisher')`, anyQuery: true, reply: { status: 200, body: { EntitySetName: 'publishers' } } });
   api.expect({ method: 'GET', path: `${API}/publishers`, anyQuery: true, reply: { status: 200, body: { value: [{ publisherid: PUBLISHER, uniquename: 'contoso', customizationprefix: 'contoso' }] } } });
   api.expect({ method: 'POST', path: `${API}/solutions`, anyBody: true, reply: { status: 204, headers: { 'OData-Version': '4.0', 'OData-EntityId': `${ORG}${API}/solutions(5a1e0000-0000-4000-8000-000000000001)` }, body: '' } });
   const answer = JSON.parse(await driver.run('solution.provision', JSON.stringify({ uniqueName: 'ContosoCore', friendlyName: 'Contoso Core' })));
@@ -233,12 +231,13 @@ const GATE_ANSWER = { status: 200, body: { SettingDetail: { SettingName: 'x', Va
 // An entity-set lookup the environment refuses: the setting reads are best-effort, so each feature is then reported from its gate.
 const NOT_FOUND = { status: 404, body: { error: { code: '0x80060888', message: 'Resource not found for the segment.' } } };
 
-for (const [pin, app, lookups] of [['fake/settings', undefined, Array(7).fill('settingdefinition')], ['fake/settings-unknown-app', 'contoso_app', ['appmodule']]]) {
+for (const [pin, app, lookups] of [['fake/settings', undefined, Array(7).fill('settingdefinition')], ['fake/settings-unknown-app', 'contoso_app', []]]) {
   test(`ai.preflight in a bare V8 host sends the requests the command line sends (${pin})`, async () => {
     const { api, driver, judge } = host(READ_PIN_TOKEN);
     const scope = app ? `,AppUniqueName='${app}'` : '';
     for (const gate of AI_GATES) api.expect({ method: 'GET', path: `${API}/RetrieveSetting(SettingName='${gate}'${scope})`, reply: GATE_ANSWER });
     for (const table of lookups) api.expect({ method: 'GET', path: `${API}/EntityDefinitions(LogicalName='${table}')?$select=EntitySetName`, reply: NOT_FOUND });
+    if (app) api.expect({ method: 'GET', path: `${API}/appmodules`, anyQuery: true, reply: { status: 200, body: { value: [] } } });
     await driver.init();
     const answer = JSON.parse(await driver.run('ai.preflight', JSON.stringify(app ? { app } : {})));
     driver.dispose();

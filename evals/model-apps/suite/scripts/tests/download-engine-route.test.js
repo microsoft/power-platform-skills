@@ -181,11 +181,10 @@ test('a plain download that the engine refuses is not read again by the older ro
   assert.equal(results.length, 1);
   assert.equal(results[0].ok, false);
   assert.match(JSON.stringify(results[0].payload), /contoso_nosuchapp/);
-  // The engine's own reads, and only them: the language, then the app by unique name and, finding none, by display name (the
-  // entity set is looked up once, then remembered). The older read, run after it, would begin again with its own language read.
+  // The engine's own reads, and only them: the language, then the app by unique name and, finding none, by display name (its
+  // entity set is known, so never looked up). The older read, run after it, would begin again with its own language read.
   assert.deepEqual(sent, [
     'GET /organizations?$select=languagecode&$top=1',
-    "GET /EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
     "GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_nosuchapp'&$top=1",
     "GET /appmodules?$select=appmoduleid,uniquename,name&$filter=name eq 'contoso_nosuchapp'&$top=50",
   ]);

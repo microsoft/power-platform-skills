@@ -194,7 +194,7 @@ test('createApp: the page backend factory is the one host/genpage-sdk.js exporte
     }
     seen[label] = { ok: result.ok, uniqueName: result.uniqueName, published: result.published, requests: org.requests.length };
   }
-  const draft = { ok: true, uniqueName: 'metrics_1234abcd', published: false, requests: 27 };
+  const draft = { ok: true, uniqueName: 'metrics_1234abcd', published: false, requests: 25 };
   assert.deepEqual(seen, { named: draft, 'no name': draft });
 });
 test('createApp takes description: null and publish: null as absent, as the script read them by their truthiness', async () => {

@@ -210,7 +210,7 @@ const CHART_FIELDS = '$select=savedqueryvisualizationid,name,description,datades
 const ADOPTED_WIRE = [
   ...Array(3).fill([`${CHART_ROW}?$select=savedqueryvisualizationid`, `${CHART_ROW}/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,primaryentitytypecode,datadescription,presentationdescription,charttype,type,isdefault`]).flat(),
   `${CHART_ROW}/Microsoft.Dynamics.CRM.RetrieveUnpublished()?${CHART_FIELDS}`, `${CHART_ROW}?${CHART_FIELDS}`,
-  'GET /EntityDefinitions(LogicalName=\'solution\')?$select=EntitySetName', 'GET /solutions?$select=solutionid&$filter=uniquename eq \'ContosoStable\'&$top=1', 'POST /AddSolutionComponent',
+  'GET /solutions?$select=solutionid&$filter=uniquename eq \'ContosoStable\'&$top=1', 'POST /AddSolutionComponent',
 ];
 const savedChartSha = (dataverse, id) => savedQueryLayerSha256('chart', dataverse.state.made.get(id));
 for (const [what, live] of [['after its table was published, its layers equal, commits not-needed and never confirmed', true], ['that was never published stays owed', false]]) {

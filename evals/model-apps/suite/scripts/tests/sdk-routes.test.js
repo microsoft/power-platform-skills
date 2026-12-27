@@ -563,8 +563,9 @@ eachHome('a gated call its entry refuses looks up no optional verb: postBatch, p
 // share the connection's caches, so each `queryRecords('appmodule')` asked Dataverse for `appmodules` again: a scan of the other
 // apps' navigation asked once per app. The session remembers each answer for its own lifetime — shared by its views, never by another
 // session — and answers it without sending, above any view's wrap, so a view's wrap never sees a lookup it then does not send. A failed,
-// refused or malformed answer is not remembered: the next caller asks again.
-const SET_NAMES = { appmodule: 'appmodules', appmodulecomponent: 'appmodulecomponents', sitemap: 'sitemaps' };
+// refused or malformed answer is not remembered: the next caller asks again. A platform table's name is known and never asked for
+// (engine/transport/dataverse-shim.js KNOWN_SET_NAMES), so these cases read a custom table, whose name only the environment can say.
+const SET_NAMES = { contoso_ticket: 'contoso_tickets' };
 const SET_NAME_LOOKUP = /\/EntityDefinitions\(LogicalName='(\w+)'\)\?\$select=EntitySetName$/;
 function appsOrg({ lookup = (entity) => ({ status: 200, headers: {}, body: { EntitySetName: SET_NAMES[entity] } }) } = {}) {
   const apps = ['self', 'one', 'two', 'three'].map((name, i) => ({
@@ -584,6 +585,7 @@ function appsOrg({ lookup = (entity) => ({ status: 200, headers: {}, body: { Ent
     if (/sitemaps\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple/.test(u)) return ok(apps.map((a) => ({ sitemapid: a.sitemapid, sitemapxml: xml, componentstate: 0, sitemapnameunique: a.uniquename })));
     if ((m = u.match(/appmodules\?.*uniquename eq '(\w+)'/))) return ok(apps.filter((a) => a.uniquename === m[1]));
     if (/appmodules\?/.test(u)) return ok(apps);
+    if (/contoso_tickets\?/.test(u)) return ok([]);
     if ((m = u.match(/appmodulecomponents\?.*_appmoduleidunique_value eq ([0-9a-f-]+)/))) return ok(apps.filter((a) => a.appmoduleidunique === m[1]).map((a) => ({ objectid: a.sitemapid, componenttype: 62 })));
     if (/sitemaps\?.*sitemapid eq /.test(u)) return ok([{ sitemapxml: xml }]);
     return { status: 404, headers: {}, body: { error: { message: `no ${u}` } } };
@@ -601,7 +603,7 @@ const openOver = (open, org, dir, instanceUrl = 'https://contoso.crm.dynamics.co
 // a transport view, the same lookup counts, and a view's wrap that sees no remembered lookup. Until the scan's reader left the facade
 // this case ran on the facade alone; the remembered names are the session's, and the cases below pin them on both homes too, but they
 // do NOT stand in for this case (a change to the families or the request port can break the scan alone).
-eachHome('a scan of three other apps asks for each collection name once, through the SDK and its views alike; a view\'s wrap never sees a remembered lookup', async (makerOf) => {
+eachHome('a scan of three other apps asks for no collection name, through the SDK and its views alike: the platform\'s tables are known', async (makerOf) => {
   const { fetchAppsForPages } = require('../../../../../plugins/model-apps/engine/features/app/sitemap-pages.js');
   const org = appsOrg();
   const sdk = openOver(makerOf(), org, path.join(makeTempDir('sdk-routes-set-names-'), 'ws'));
@@ -609,11 +611,11 @@ eachHome('a scan of three other apps asks for each collection name once, through
   const first = await fetchAppsForPages(sdk.holder, page, { excludeAppUnique: 'co_self' });
   assert.equal(first.ok, true);
   assert.deepEqual(first.unreadable, []);
-  assert.deepEqual(org.lookups, { appmodule: 1, appmodulecomponent: 1, sitemap: 1 });
+  assert.deepEqual(org.lookups, {});
   const seen = [];
   const view = sdk.withTransport((t) => ({ ...['get', 'post', 'patch', 'delete'].reduce((o, verb) => ({ ...o, [verb]: (url, ...rest) => (seen.push(url), t[verb](url, ...rest)) }), {}) }));
   assert.equal((await fetchAppsForPages(view.holder, page, { excludeAppUnique: 'co_self' })).ok, true);
-  assert.deepEqual(org.lookups, { appmodule: 1, appmodulecomponent: 1, sitemap: 1 });
+  assert.deepEqual(org.lookups, {});
   assert.ok(seen.length > 0 && !seen.some((url) => SET_NAME_LOOKUP.test(decodeURIComponent(url))), seen.join('\n'));
   sdk.dispose();
 });
@@ -621,13 +623,13 @@ eachHome('a scan of three other apps asks for each collection name once, through
 eachHome('a lookup that failed, was lost or answered no usable name is not remembered: the next caller asks again (control: a good answer is)', async (makerOf) => {
   const answers = [
     // A failure whose body still names the table: only the status tells it from an answer.
-    { status: 503, headers: {}, body: { EntitySetName: 'appmodules', error: { message: 'busy' } } },
+    { status: 503, headers: {}, body: { EntitySetName: 'contoso_tickets', error: { message: 'busy' } } },
     // Below 500 and not 503: a refusal is never an answer either, whatever its body names.
-    { status: 404, headers: {}, body: { EntitySetName: 'appmodules', error: { message: 'not found' } } },
-    { status: 429, headers: { 'retry-after': '0' }, body: { EntitySetName: 'appmodules', error: { message: 'throttled' } } },
-    { status: 403, headers: {}, body: { EntitySetName: 'appmodules', error: { message: 'forbidden' } } },
+    { status: 404, headers: {}, body: { EntitySetName: 'contoso_tickets', error: { message: 'not found' } } },
+    { status: 429, headers: { 'retry-after': '0' }, body: { EntitySetName: 'contoso_tickets', error: { message: 'throttled' } } },
+    { status: 403, headers: {}, body: { EntitySetName: 'contoso_tickets', error: { message: 'forbidden' } } },
     'lost',
-    { status: 200, headers: {}, body: { EntitySetName: 'app modules' } },
+    { status: 200, headers: {}, body: { EntitySetName: 'contoso tickets' } },
     { status: 200, headers: {}, body: {} },
   ];
   const org = appsOrg({ lookup: (entity, n) => {
@@ -636,14 +638,14 @@ eachHome('a lookup that failed, was lost or answered no usable name is not remem
     return planted || { status: 200, headers: {}, body: { EntitySetName: SET_NAMES[entity] } };
   } });
   const sdk = openOver(makerOf(), org, path.join(makeTempDir('sdk-routes-set-names-failed-'), 'ws'));
-  const read = () => sdk.members.queryRecords('appmodule', { select: ['appmoduleid'], top: 1 });
+  const read = () => sdk.members.queryRecords('contoso_ticket', { select: ['contoso_name'], top: 1 });
   for (let n = 1; n <= answers.length; n += 1) {
     await assert.rejects(read());
-    assert.equal(org.lookups.appmodule, n, `after planted answer ${n}`);
+    assert.equal(org.lookups.contoso_ticket, n, `after planted answer ${n}`);
   }
   await read();
   await read();
-  assert.equal(org.lookups.appmodule, answers.length + 1);
+  assert.equal(org.lookups.contoso_ticket, answers.length + 1);
   sdk.dispose();
 });
 
@@ -654,7 +656,7 @@ eachHome('a lookup still in flight is shared on one connection: two callers that
   const held = [];
   const org = appsOrg({ lookup: (entity) => new Promise((resolve) => held.push(() => resolve({ status: 200, headers: {}, body: { EntitySetName: SET_NAMES[entity] } }))) });
   const sdk = openOver(makerOf(), org, path.join(makeTempDir('sdk-routes-set-names-inflight-'), 'ws'));
-  const read = () => sdk.members.queryRecords('appmodule', { select: ['appmoduleid'], top: 1 });
+  const read = () => sdk.members.queryRecords('contoso_ticket', { select: ['contoso_name'], top: 1 });
   const both = Promise.all([read(), read()]);
   // Wait (bounded) for a second lookup to be sent; a shared lookup never sends it.
   for (let tick = 0; tick < 500 && held.length < 2; tick += 1) await new Promise(setImmediate);
@@ -662,10 +664,10 @@ eachHome('a lookup still in flight is shared on one connection: two callers that
   while (held.length) held.shift()();
   await both;
   assert.equal(sent, 1, 'one lookup was on the wire for both callers');
-  assert.equal(org.lookups.appmodule, 1);
+  assert.equal(org.lookups.contoso_ticket, 1);
   // Settled, the name is remembered: a third caller sends none.
   await read();
-  assert.equal(org.lookups.appmodule, 1);
+  assert.equal(org.lookups.contoso_ticket, 1);
   sdk.dispose();
 });
 
@@ -698,16 +700,16 @@ eachHome('two SDKs share no collection name, not even from one maker over the sa
   const open = makerOf();
   const one = openOver(open, org, path.join(dir, 'one'));
   const two = openOver(open, org, path.join(dir, 'two'), 'https://fabrikam.crm.dynamics.com');
-  await one.members.queryRecords('appmodule', { select: ['appmoduleid'], top: 1 });
-  await two.members.queryRecords('appmodule', { select: ['appmoduleid'], top: 1 });
-  await one.members.queryRecords('appmodule', { select: ['appmoduleid'], top: 1 });
-  await two.members.queryRecords('appmodule', { select: ['appmoduleid'], top: 1 });
-  assert.equal(org.lookups.appmodule, 2);
+  await one.members.queryRecords('contoso_ticket', { select: ['contoso_name'], top: 1 });
+  await two.members.queryRecords('contoso_ticket', { select: ['contoso_name'], top: 1 });
+  await one.members.queryRecords('contoso_ticket', { select: ['contoso_name'], top: 1 });
+  await two.members.queryRecords('contoso_ticket', { select: ['contoso_name'], top: 1 });
+  assert.equal(org.lookups.contoso_ticket, 2);
   // A later run in the same environment asks again: the names last no longer than the SDK that asked.
   one.dispose();
   const again = openOver(open, org, path.join(dir, 'again'));
-  await again.members.queryRecords('appmodule', { select: ['appmoduleid'], top: 1 });
-  assert.equal(org.lookups.appmodule, 3);
+  await again.members.queryRecords('contoso_ticket', { select: ['contoso_name'], top: 1 });
+  assert.equal(org.lookups.contoso_ticket, 3);
   again.dispose();
   two.dispose();
 });
@@ -719,6 +721,7 @@ eachHome('two SDKs share no collection name, not even from one maker over the sa
 // recorded by record-sdk-read-trail.js from the revision before any reader left the facade; a reader on any home must do exactly that:
 // the same requests in the same order with the same headers and bodies, the same answer, the same refusal. Never re-recorded.
 const { runReadSlice } = require('./helpers/sdk-read-slice.js');
+const { withoutKnownLookups } = require('./helpers/known-lookups.js');
 const READ_RECORDING = path.join(__dirname, 'fixtures', 'sdk-read-trail.recorded.json');
 const RECORDED_READS = require(READ_RECORDING);
 
@@ -797,9 +800,11 @@ const READ_HOMES = {
 for (const [name, home] of Object.entries(READ_HOMES)) {
   test(`a reader on the ${name} home sends, answers and refuses each read exactly as the recording`, { skip }, async () => {
     const { reads, unexpected } = await runReadSlice(home);
+    // The one difference the recording is read through: the lookups of platform tables' collection names, which are no longer sent.
+    const recorded = withoutKnownLookups(RECORDED_READS);
     assert.deepEqual(reads.map((r) => r.read), RECORDED_READS.reads.map((r) => r.read), 'the same reads');
-    reads.forEach((read, i) => assert.deepEqual(read, RECORDED_READS.reads[i], `${read.read} (read ${i})`));
-    assert.deepEqual(unexpected, RECORDED_READS.unexpected);
+    reads.forEach((read, i) => assert.deepEqual(read, recorded.reads[i], `${read.read} (read ${i})`));
+    assert.deepEqual(unexpected, recorded.unexpected);
   });
 }
 
@@ -839,18 +844,18 @@ eachHome('each holder, and each transport view of it, carries the families: the 
   placedMembers(view.holder, view.members);
   assert.notEqual(placedFamilies(view.holder).records.queryRecords, placedFamilies(sdk.holder).records.queryRecords, 'a view\'s own');
   // A read through the view's family goes through the view's wrap; one through the root's does not.
-  await placedFamilies(sdk.holder).records.queryRecords('appmodule', { select: ['appmoduleid'], top: 1 });
+  await placedFamilies(sdk.holder).records.queryRecords('contoso_ticket', { select: ['contoso_name'], top: 1 });
   assert.deepEqual(seen, []);
-  await placedFamilies(view.holder).records.queryRecords('appmodule', { select: ['appmoduleid'], top: 1 });
-  assert.ok(seen.some((url) => /appmodules\?/.test(decodeURIComponent(url))), seen.join('\n'));
+  await placedFamilies(view.holder).records.queryRecords('contoso_ticket', { select: ['contoso_name'], top: 1 });
+  assert.ok(seen.some((url) => /contoso_tickets\?/.test(decodeURIComponent(url))), seen.join('\n'));
   // Disposed, a family read is refused as a rejection and sends nothing.
   sdk.dispose();
-  const before = org.lookups.appmodule;
+  const before = org.lookups.contoso_ticket;
   const refused = placedFamilies(sdk.holder).discovery.findTables('');
   assert.equal(typeof refused.then, 'function');
   await assert.rejects(refused);
-  await assert.rejects(placedFamilies(view.holder).records.queryRecords('appmodule', { top: 1 }));
-  assert.equal(org.lookups.appmodule, before);
+  await assert.rejects(placedFamilies(view.holder).records.queryRecords('contoso_ticket', { top: 1 }));
+  assert.equal(org.lookups.contoso_ticket, before);
 });
 
 eachHome('a member the bundle\'s family lacks is absent from the family, as it is from the members', async (makerOf, home) => {
