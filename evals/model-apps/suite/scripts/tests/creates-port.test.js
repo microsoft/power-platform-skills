@@ -412,7 +412,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // answer, so a build whose publishes succeed does not load it (publish-route-trace.test.js) - no stable-identity module.
 // 773 with scripts/host/drain-writes.js, the wait for printed lines a pipe has not taken yet, which the command makes before its result and exit. A
 // lazy edge: it is loaded only when stderr holds such lines, so the runtime counts are unchanged - no stable-identity module.
-const TODAYS_ROUTE = { modules: 773, sha256: 'a35bc7a3b735e40e4c8e982906249d6c9f47cf484bd3bfb8e4a81b9806e5bc76' };
+// 774 with engine/transport/grouped-answer.js, what a grouped answer says about the request it answers. A lazy edge of the HTTP client: loaded only for
+// an answer that says a change set was throttled or deadlocked, or has a part in chunks - no stable-identity module.
+const TODAYS_ROUTE = { modules: 774, sha256: 'a41e69747a8267671183cb2e5bfea6943d09b83cbc771d58fab7df8b557579f7' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
