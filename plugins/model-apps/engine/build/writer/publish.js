@@ -106,9 +106,10 @@ async function publishPhase(callInputs, attemptState) {
         const withheld = owed.barrier.blocks(logical) || managedOut.withheld.includes(logical) ? { code: 'publication-withheld', message: `the publish of table ${logical} is withheld in this run` } : null;
         appPublication.noteScopePublished('table', logical, withheld ? { error: withheld } : refusedTables.has(logical) ? { error: refusedTables.get(logical) } : {});
       }
-      // A chart whose table was published owes it no more: by an answer that proves the publish, never by the lack of a refusal.
-      const provedTables = new Set([...publishedTargets.publishedTargets.map((target) => tableOfTarget.get(target)), ...managedOut.published]);
-      for (const k of chartsToPublish.keys()) if (provedTables.has(k)) chartPublishDebt(callInputs).paid(k);
+      // A chart owes its table's publish until an answer proves that publish was sent and taken: one refused, withheld, not sent or with
+      // no outcome leaves it owed. The managed publisher answers `published` only for a table it published.
+      const confirmed = new Set([...publishedTargets.publishedTargets.map((target) => tableOfTarget.get(target)), ...managedOut.published]);
+      for (const k of chartsToPublish.keys()) if (confirmed.has(k)) chartPublishDebt(callInputs).paid(k);
       // Every answer, not only a confirmed one: a failed-by-value publish (e.g. CONNECTION_ERROR after the server ran it)
       // un-proves an exact app; only a WITHHELD / CONFLICT refusal keeps its proof (features/app/app-publication-policy.js).
       if (appTarget && !appWithheld) await appPublication.noteAppPublication(result.created.app, { answer: publishedTargets.appResult });
