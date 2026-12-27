@@ -5,7 +5,7 @@
 // be the phase's own, call for call. Plain ECMAScript, so the SAME vectors run in Node and inside a hosted realm (helpers/hosted-realm.js).
 //
 // The scenarios: a plan with and without the data-model phase in the same build; an insert of two keyed groups; a keyless group (rows a
-// re-run could not match), refused before any group is sent; an insert whose answer is lost (a dropped connection after the request left),
+// later build could not match), added while its table is empty and left out, with a warning, once it has rows; an insert whose answer is lost (a dropped connection after the request left),
 // which must stop with SAMPLE_DATA_OUTCOME_UNKNOWN and not send the insert again; a re-run after that stop, which must find the keyed rows
 // already there and insert none of them twice; a re-run within one invocation after a later step stopped, which must insert neither group
 // twice. Then a host missing a port method:
@@ -65,7 +65,7 @@ function environment() {
 }
 
 // A stand-in Maker SDK over `env`: seedRecordGraph inserts a group's rows as CreateMultiple does — a keyed group (matchOn) finds each
-// row already there by its key and inserts only the rest, a group without one (never sent: the phase refuses it) would insert every
+// row already there by its key and inserts only the rest, a group without one inserts every
 // row — and answers one id per row. `lose` names a
 // table whose insert leaves and whose answer is lost (the rows are written, the connection drops): the SDK's ConnectionError of status 0.
 function standInSdk(env, log, { lose = null } = {}) {
@@ -97,10 +97,17 @@ function standInSdk(env, log, { lose = null } = {}) {
   };
 }
 
-// The provisioning library's reads the phase may make (an entity's metadata for a table the data model does not name): none here.
-function provisionFor(log) {
-  const refuse = (name) => async () => { log.push(`provision.${name}`); throw new Error(`unexpected provision.${name}`); };
-  return { fetchEntityMetadata: refuse('fetchEntityMetadata'), dataverse: { get: refuse('dataverse.get') } };
+// The provisioning library's reads the phase may make: a table and how many rows it has (`env.rows`), for a keyless group alone. An entity's
+// metadata for a table the data model does not name: none here.
+function provisionFor(env, log) {
+  const get = async (url) => {
+    log.push(`provision.dataverse.get ${url}`);
+    const table = (/LogicalName='([^']+)'/.exec(url) || /^\/(\w+)s\?/.exec(url))[1];
+    if (url.startsWith('/EntityDefinitions')) return { status: 200, body: { LogicalName: table, EntitySetName: `${table}s`, PrimaryIdAttribute: `${table}id` } };
+    const rows = env.rows[table] || [];
+    return { status: 200, body: { '@odata.count': rows.length, value: rows.slice(0, 1).map((row) => ({ [`${table}id`]: row.id })) } };
+  };
+  return { fetchEntityMetadata: async () => { log.push('provision.fetchEntityMetadata'); throw new Error('unexpected provision.fetchEntityMetadata'); }, dataverse: { get } };
 }
 
 function failureOf(error) {
@@ -112,7 +119,7 @@ async function direct(env, { spec, dataModelInRun = false, seeded = null, lose =
   const out = { events: [], lines: [], log: [], records: {} };
   const runner = makeRunner({ emit: (event) => out.events.push(plain(event)), total: sampleSteps(spec, dataModelInRun).length });
   const callInputs = {
-    spec, sdk: standInSdk(env, out.log, { lose }), provision: provisionFor(out.log),
+    spec, sdk: standInSdk(env, out.log, { lose }), provision: provisionFor(env, out.log),
     has: (phase) => phase === 'sample-data' || (phase === 'data-model' && dataModelInRun),
     opts: { seededSamples: seeded, env: ORG },
     ports: { diagnostics: { line: (text) => out.lines.push(String(text)) } },
@@ -130,7 +137,7 @@ function enginePorts(env, out, { rows, seeded = null, lose = null }) {
   return {
     environment: {
       sampleRows: () => rows,
-      withSampleRun: (work) => work({ origin: ORG, sdk: standInSdk(env, out.log, { lose }), provision: provisionFor(out.log), dataModel: DATA_MODEL, seeded, records: out.records }),
+      withSampleRun: (work) => work({ origin: ORG, sdk: standInSdk(env, out.log, { lose }), provision: provisionFor(env, out.log), dataModel: DATA_MODEL, seeded, records: out.records }),
       emit: (event) => out.events.push(plain(event)),
       line: (text) => out.lines.push(String(text)),
     },
@@ -221,11 +228,13 @@ async function allVectors() {
   const secured = { ...spec, entities: [{ ...SPEC.entities[0], columns: [...SPEC.entities[0].columns, { schemaName: 'contoso_limit', displayName: 'Limit', type: 'Text', maxLength: 100, isSecured: true }] }, SPEC.entities[1]],
     sampleData: { ...ROWS, contoso_customer: ROWS.contoso_customer.map((row) => ({ ...row, contoso_limit: '5000' })) } };
   const plans = { alone: await planOf(spec, false), withDataModel: await planOf(spec, true), secured: await planOf(secured, false), securedWithDataModel: await planOf(secured, true) };
-  // The plan of a keyless group: refused as the insert refuses it, in the same words.
+  // The plan of a keyless group: its step, as for any other (the plan reads nothing, so it cannot say whether the table is empty).
   const keylessPlan = (await planOf({ ...spec, sampleData: { ...ROWS, contoso_ticket: KEYLESS_TICKETS } }, false)).viaOp;
   const scenarios = [];
   scenarios.push(await both('insert two keyed groups', null, { spec }));
-  scenarios.push(await both('a keyless group is refused before any group is sent', null, { spec: { ...spec, sampleData: { ...ROWS, contoso_ticket: KEYLESS_TICKETS } } }));
+  const keylessSpec = { ...spec, sampleData: { ...ROWS, contoso_ticket: KEYLESS_TICKETS } };
+  scenarios.push(await both('a keyless group into an empty table', null, { spec: keylessSpec }));
+  scenarios.push(await both('a keyless group whose table has rows', (env) => direct(env, { spec: keylessSpec }), { spec: keylessSpec }));
   scenarios.push(await both('with the data model in the same build', null, { spec, dataModelInRun: true }));
   scenarios.push(await both('an insert whose answer is lost', null, { spec, lose: 'contoso_customer' }));
   // The re-run after that stop: the customers were written by the lost insert; found by their key, none is inserted again.

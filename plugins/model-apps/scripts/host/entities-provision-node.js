@@ -37,6 +37,10 @@ function entitiesProvisionPorts(deps, { provisionSolution, provisionDataModel, p
       take();
       return checkLocalizedLabelLanguages(spec, deps.provisionedLanguages);
     },
+    checkSampleRows: (spec) => {
+      const { provision } = take();
+      return require('../../engine/features/tables/unkeyed-sample-rows.js').decideUnkeyedSampleRows({ spec, provision, stage: 'run' });
+    },
     provisionSolution: ({ runner, solution }) => {
       const { sdk, provision } = take();
       return provisionSolution({ sdk, provision, runner, solution });
@@ -57,9 +61,9 @@ function entitiesProvisionPorts(deps, { provisionSolution, provisionDataModel, p
         warn,
       });
     },
-    provisionSampleData: ({ runner, spec, dataModel }) => {
+    provisionSampleData: ({ runner, spec, dataModel, unkeyed }) => {
       const { sdk, provision } = take();
-      return provisionSampleData({ sdk, provision, runner, spec, dataModel });
+      return provisionSampleData({ sdk, provision, runner, spec, dataModel, unkeyed });
     },
   };
 }

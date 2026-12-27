@@ -1,9 +1,8 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 // The sample-data phase says what it has to say through the writer's diagnostics port (`callInputs.ports.diagnostics.line`,
 // engine/ports/writer.js), never to the process's stderr: the phase runs in engine/ with no host, so a line must reach whatever the
-// host composed. On the local route that port is keep-primary's stderr report (sdk-build.js nodeWriterPorts). The one line it used to
-// write (a group of sample rows with no key a re-run could match) is now a refusal, so a keyed group writes nothing there, and a keyless
-// one is refused before any row is sent. A caller that hands the phase no diagnostics port is refused by name before the phase reads
+// host composed. On the local route that port is keep-primary's stderr report (sdk-build.js nodeWriterPorts). The one line it
+// writes is the warning of a group of sample rows with no key a later build could match, so a keyed group writes nothing there. A caller that hands the phase no diagnostics port is refused by name before the phase reads
 // or sends anything.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -60,14 +59,17 @@ test('sample data: a keyed group is sent once and says nothing, and nothing of t
   assert.deepEqual(attemptState.result.created.records, { new_log: ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'] });
 });
 
-test('sample data: a group with no key a re-run could match is refused before it is sent, and writes no line anywhere', async () => {
+test('sample data: the warning of a group with no key goes to the diagnostics port, and never to process.stderr', async () => {
   const memory = createMemoryWriterPorts();
   const sent = [];
   const { callInputs, attemptState } = phaseInputs(memory.ports, sent, KEYLESS_SPEC);
-  let err = null;
-  const direct = await processStderrDuring(async () => { err = await sampleDataPhase(callInputs, attemptState).then(() => null, (e) => e); });
-  assert.match(String(err && err.message), /^sample-data failed: sampleData\['new_log'\]\[0\]: this row has no new_name value/);
-  assert.deepEqual([sent, memory.lines(), direct, attemptState.result.created.records], [[], [], [], {}]);
+  // The table was made by this run, so its rows are added without a read.
+  callInputs.opts.env = 'https://contoso.crm.dynamics.com';
+  attemptState.createdTables = new Set(['new_log']);
+  const direct = await processStderrDuring(() => sampleDataPhase(callInputs, attemptState));
+  assert.equal(sent.length, 1);
+  assert.deepEqual([memory.lines().length, direct], [1, []]);
+  assert.match(String(memory.lines()[0].text || memory.lines()[0]), /WARNING: the 2 sample row\(s\) for new_log have no key/);
 });
 
 test('sample data: with no diagnostics port the phase is refused by name, before it reads the spec or sends a row', async () => {

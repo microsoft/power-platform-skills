@@ -70,7 +70,7 @@ const tablesSpec = ({ secured = false, keyless = false } = {}) => ({
     { entity: 'contoso_customer', name: 'Customers by tier', chartType: 'pie', groupBy: 'contoso_tier', description: 'Customers per tier.' },
   ],
   sampleData: {
-    // `keyless`: the second customer has no name, so a re-run could not match it, and the phase refuses the spec before it sends a row.
+    // `keyless`: the second customer has no name, so a later build could not match it: the phase asks whether the table is empty first.
     contoso_customer: [{ contoso_name: 'Fabrikam', contoso_tier: 'Pro', ...(secured ? { contoso_creditlimit: '5000' } : {}) }, { ...(keyless ? {} : { contoso_name: 'Northwind' }), contoso_tier: 'Basic' }],
     contoso_ticket: [{ contoso_name: 'T1', contoso_priority: 'High', $parent: { entity: 'contoso_customer', match: { contoso_name: 'Fabrikam' } } }],
   },
@@ -125,15 +125,19 @@ async function chartsRun({ charts, makeRunner }, { existing, refuseDescription =
 }
 
 // One sample-data phase over the declared calls. `security`: the IsSecured the read answers for the seeded secured column, or null
-// for a spec with none (and so no read). `keyless`: a customer has no key, and no seed is declared.
+// for a spec with none (and so no read). `keyless`: a customer has no key, and its table answers that it is empty.
 async function sampleRun({ sampleData, makeRunner }, { security, keyless = false }) {
   const out = io();
   const client = declaredClient(out);
   if (security !== null) {
     client.declare('dataverse.get', () => ({ status: 200, body: { value: [{ LogicalName: 'contoso_creditlimit', IsSecured: security }, { LogicalName: 'contoso_tier', IsSecured: false }] } }));
   }
+  if (keyless) {
+    client.declare('dataverse.get', () => ({ status: 200, body: { LogicalName: 'contoso_customer', EntitySetName: 'contoso_customers', PrimaryIdAttribute: 'contoso_customerid' } }));
+    client.declare('dataverse.get', () => ({ status: 200, body: { '@odata.count': 0, value: [] } }));
+  }
   // One seed per table, parents first: the customers, then the tickets bound to them.
-  if (security !== false && !keyless) {
+  if (security !== false) {
     for (const base of [900, 910]) client.declare('seedRecordGraph', (groups) => ({ createdIds: { [groups[0].entityLogical]: groups[0].records.map((_, i) => GUID(base + i)) } }));
   }
   const runner = makeRunner({ emit: (e) => out.events.push(plain(e)), total: 9 });
@@ -249,7 +253,7 @@ async function writerTablesVectors(modules) {
       seeded: await sampleRun(modules, { security: null }),
       securedThenSeeded: await sampleRun(modules, { security: true }),
       refusedUnsecured: await sampleRun(modules, { security: false }),
-      refusedKeyless: await sampleRun(modules, { security: null, keyless: true }),
+      keyless: await sampleRun(modules, { security: null, keyless: true }),
     },
   };
 }
