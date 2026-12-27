@@ -142,24 +142,28 @@ function createAppPublication({ appWrite, client, scopes = {} } = {}) {
   }
 
   // Why the app's saved Main forms are not known to be exactly the listed ones, or null when they are.
+  // `savedLayer`: a form that was never published (a Quick Create the maker is still drafting) is in the saved component list and in no plain read, which
+  // answers the published forms only, so its type is read where the form is; else a healthy app would read as one with an unknown form:
+  //   GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,type,objecttypecode&$filter=formid eq 33333333-...
+  // A form with a pending edit may come back once per layer; both rows name the same type and table.
   async function savedDrift(appId, mainFormsByTable) {
     if (!client || typeof client.get !== 'function' || !mainFormsByTable) return 'its saved Main forms cannot be read by this build';
     const layer = await currentAppLayer(client, appId);
-    const read = layer.ok ? await readMainFormMembership(client, layer.appModuleIdUnique, mainFormsByTable, { strict: true }) : { reason: layer.reason };
+    const read = layer.ok ? await readMainFormMembership(client, layer.appModuleIdUnique, mainFormsByTable, { strict: true, savedLayer: true }) : { reason: layer.reason };
     if (read.kind !== 'read') return `its saved Main forms could not be read (${read.reason})`;
     const off = read.tables.filter((row) => row.extras.length || row.missing.length);
     return off.length ? `its saved Main forms are no longer the listed ones: ${off.map((row) => `'${row.table}' (${row.extras.length} extra, ${row.missing.length} missing)`).join(', ')}` : null;
   }
 
   // The answer of an app publish that must not be sent, or null when it may be (see the file header). It is the SDK's withheld answer: nothing
-  // was sent, so what is published stays proven, and the app stays owed for the flush.
+  // was sent, so what is published stays proven, and the app stays owed for the flush. `why` rides on its error for the flush to report.
   async function withheldByDrift(appId) {
     const entry = exact.get(guidKey(appId));
     if (!entry || !entry.released) return null;
     const why = await savedDrift(appId, entry.mainFormsByTable);
     if (!why) return null;
     port.queue({ kind: 'app', id: appId, reason: 'exact Main forms' });
-    return { type: 'app', id: appId, shipped: false, publish: { kind: 'failed', error: policyError('APP_MAIN_FORM_PUBLISH_WITHHELD', `app '${entry.name}': its publish was withheld and no publish request was sent, because ${why}. The change is saved; re-run the build to set the listed Main forms again and publish it`) } };
+    return { type: 'app', id: appId, shipped: false, publish: { kind: 'failed', error: Object.assign(policyError('APP_MAIN_FORM_PUBLISH_WITHHELD', `app '${entry.name}': its publish was withheld and no publish request was sent, because ${why}. The change is saved; re-run the build to set the listed Main forms again and publish it`), { why }) } };
   }
 
   // One app publish through the build's app writer, noted. A throw is noted, then propagates.
@@ -168,7 +172,7 @@ function createAppPublication({ appWrite, client, scopes = {} } = {}) {
       throw policyError('APP_PUBLICATION_UNAVAILABLE', `app '${appId}' cannot be published: the build has no app writer`);
     }
     let answer = await withheldByDrift(appId);
-    if (answer) return { answer, noted: await noteAppPublication(appId, { answer }) };
+    if (answer) return { answer, noted: { ...await noteAppPublication(appId, { answer }), why: answer.publish.error.why } };
     try {
       answer = await appWrite.publish(appId);
     } catch (error) {
@@ -251,7 +255,7 @@ function createAppPublication({ appWrite, client, scopes = {} } = {}) {
         .map((entry) => ({ kind: entry.kind, id: entry.id, code: 'PUBLICATION_SCOPE_UNBRIDGED', reason: `a ${entry.kind} publication of '${entry.id}' was queued, but this build has no way to publish it` })),
     ],
     // Publish every owed target once: apps through the build's app writer, bridged kinds through their scope. Answers
-    // { published, withheld, failed }: an app is published only by an accepted answer (as a scope is: a failed answer
+    // { published, withheld, failed }, a withheld app with `why` when this port withheld it: an app is published only by an accepted answer (as a scope is: a failed answer
     // reports its code, no answer PUBLICATION_UNCONFIRMED); a withheld app publish stays owed (the saved change is on the
     // app's pending layer) and is reported by code, never retried here. An unbridged kind is not attempted (see unsettled).
     async flush() {
@@ -259,14 +263,15 @@ function createAppPublication({ appWrite, client, scopes = {} } = {}) {
       for (const [key, entry] of [...owed.entries()]) {
         if (entry.kind === 'app') {
           let code;
+          let why;
           try {
             const { noted } = await attemptApp(entry.id);
-            if (!noted.accepted) code = noted.code;
+            if (!noted.accepted) ({ code, why } = noted);
           } catch (error) {
             code = (error && error.code) || 'APP_PUBLISH_FAILED';
           }
           if (!code) { out.published.push(entry.id); continue; }
-          (WITHHELD.has(code) ? out.withheld : out.failed).push({ id: entry.id, code });
+          (WITHHELD.has(code) ? out.withheld : out.failed).push({ id: entry.id, code, ...(why ? { why } : {}) });
           continue;
         }
         const scope = scopeOf(entry.kind);

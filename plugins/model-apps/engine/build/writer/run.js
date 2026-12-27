@@ -547,8 +547,8 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   for (const logical of owed.barrier.routedWanted()) markIncomplete({ phase: 'publish', code: 'managed-publication-owed', message: (pubRecovery && pubRecovery.says(logical)) || `table ${logical}: its publish is owed to the managed binding store and was not sent in this run; the change is saved, re-run the build to publish it` });
   // An app publish the customization lock refused (whichever step sent it) and no publish the service took since.
   if (result.skipped.appPublishLocked) markIncomplete({ phase: 'publish', code: 'APP_PUBLISH_LOCKED', message: `app ${(spec.app && spec.app.name) || result.created.app}: its publish was refused${result.skipped.appPublishLocked}; the change is saved and the runtime still serves the previously published copy; re-run the build to publish it` });
-  // An app row is { id, code }; a scope row (a table) is { kind, id, code, reasons }.
-  for (const { kind = 'app', id, code } of [...flushed.withheld, ...flushed.failed]) if (!(kind === 'table' && code === 'publication-withheld')) markIncomplete({ phase: 'publish', code, message: `${kind} ${id}: its publication is owed (${code}); the change is saved, re-run once the cause is cleared` });
+  // An app row is { id, code, why? } (`why`: what made the build withhold the publish); a scope row (a table) is { kind, id, code, reasons }.
+  for (const { kind = 'app', id, code, why } of [...flushed.withheld, ...flushed.failed]) if (!(kind === 'table' && code === 'publication-withheld')) markIncomplete({ phase: 'publish', code, message: `${kind} ${id}: its publication is owed (${code}${why ? `: ${why}` : ''}); the change is saved, re-run once the cause is cleared` });
   // A theme applied this run is read back once, with the theme's own SDK, after the app publication that paid it was
   // accepted: an accepted publish is not proof that the app resolves the theme. An unresolved, unreadable or mismatching
   // theme leaves the build incomplete (APP_THEME_UNVERIFIED), and the publish is never sent again. While the app's

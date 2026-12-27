@@ -519,12 +519,12 @@ async function resolveMainForms(client, spec, createdFormIds = {}) {
   return resolved;
 }
 
-async function classifyFormIds(client, ids) {
+async function classifyFormIds(client, ids, { savedLayer = false } = {}) {
   const unique = [...new Set(ids.map((id) => requireGuid(id, 'form component objectid')))];
   const rows = [];
   for (let start = 0; start < unique.length; start += 50) {
     rows.push(...await collectionRows(client,
-      `/systemforms?$select=formid,name,type,objecttypecode&$filter=${unique.slice(start, start + 50).map((id) => `formid eq ${id}`).join(' or ')}`,
+      `/systemforms${savedLayer ? '/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()' : ''}?$select=formid,name,type,objecttypecode&$filter=${unique.slice(start, start + 50).map((id) => `formid eq ${id}`).join(' or ')}`,
       'classifying app form components'));
   }
   const classified = rows.filter((row) => row && typeof row.type === 'number' && typeof row.formid === 'string'
@@ -536,11 +536,11 @@ async function classifyFormIds(client, ids) {
 }
 
 // `strict` refuses a component list holding a row it cannot place (unplaceableRows) instead of leaving the row out: a
-// proof that the list holds no form outside an allow-list cannot rest on a list it read only in part.
-async function readMainFormMembership(client, appModuleIdUnique, tables, { strict = false } = {}) {
+// proof that the list holds no form outside an allow-list cannot rest on a list it read only in part. `savedLayer`: as in readAppComponentInventory.
+async function readMainFormMembership(client, appModuleIdUnique, tables, { strict = false, savedLayer = false } = {}) {
   try {
     const components = await appComponentRows(client, appModuleIdUnique, 60, { strict });
-    const classified = await classifyFormIds(client, components.map((row) => row.objectid));
+    const classified = await classifyFormIds(client, components.map((row) => row.objectid), { savedLayer });
     if (classified.unclassified.length) return { kind: 'inconclusive', reason: `form component(s) ${classified.unclassified.join(', ')} could not be classified` };
     const mains = classified.rows.filter((row) => row.type === 2);
     return {

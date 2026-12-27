@@ -46,8 +46,11 @@ const { requestClientOf } = require('../../transport/dataverse-requests.js'); //
 // `checked` is for a build with commandStates (createTablePublication passes it): every line it prints about a failed publish says only
 // the checked facts of the answer (reportTablePush), never its text. Without it every line is the one 2.23.0 printed. `onProven(target,
 // answer)`: told of each table target as soon as its answer proves its publication (createTablePublication's observer), so a later throw
-// cannot take back what was proven; it is only told, and never changes a request, an answer or what is thrown.
-async function publishTargets(provision, runner, concurrency, entityTargets, appTarget, warn, { keepGoing = false, checked = false, onProven = null } = {}) {
+// cannot take back what was proven; it is only told, and never changes a request, an answer or what is thrown. `withholdApp(earlier)`: asked right
+// before EVERY send that holds the app - the envelope, and the app alone after a refused or lost envelope or after its tables, which can be
+// seconds later - and answers what the app's publish is answered with instead of being sent, or null to send it (app-publication-policy.js withheldByDrift).
+// `earlier` is what the envelope that held the app came to, { answer } or { error }, once there was one: it was not accepted, and may have reached the server.
+async function publishTargets(provision, runner, concurrency, entityTargets, askedApp, warn, { keepGoing = false, checked = false, onProven = null, withholdApp = null } = {}) {
   const labelOf = targetLabel;
   const report = (result, label) => reportTablePush(result, label, warn, checked);
   const publishOne = async ([type, id], label) => {
@@ -71,6 +74,17 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
   const { publishAnswerProvesPublication: proves } = require('../../managed/publish-answer.js');
   const failed = [];
   const publishedTargets = [];
+  const together = typeof provision.publishArtifacts === 'function' && entityTargets.length + (askedApp ? 1 : 0) > 1;
+  let earlier;
+  const appAnswerInstead = async () => (askedApp && withholdApp ? withholdApp(earlier) : null);
+  // Withheld before the envelope, the app is left out of it and answered so; the tables are published without it.
+  const heldApp = together ? await appAnswerInstead() : null;
+  if (heldApp) report(heldApp, labelOf(askedApp));
+  const appTarget = heldApp ? null : askedApp;
+  const publishAppAlone = async () => {
+    const held = await appAnswerInstead();
+    return held ? report(held, labelOf(askedApp)) : publishOne(['app', askedApp[1]], askedApp[2]);
+  };
   const all = appTarget ? [...entityTargets, appTarget] : entityTargets;
   const isApp = (target) => !!appTarget && target[0] === 'app' && target[1] === appTarget[1];
   const answers = new Map();
@@ -84,15 +98,18 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
     let results = null;
     try {
       results = await provision.publishArtifacts(all.map(([type, id]) => ({ type, id })));
-    } catch {
+    } catch (error) {
       results = null;
+      earlier = { error };
     }
     if (Array.isArray(results) && results.length === all.length) {
       const retry = [];
-      let appResult;
+      let appResult = heldApp || undefined;
       results.forEach((outcome, i) => {
-        if (refused(outcome)) retry.push(all[i]);
-        else {
+        if (refused(outcome)) {
+          retry.push(all[i]);
+          if (isApp(all[i])) earlier = { answer: outcome };
+        } else {
           report(outcome, labelOf(all[i]));
           answers.set(all[i], outcome);
           prove(all[i], outcome);
@@ -101,7 +118,7 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
         }
       });
       for (const target of retry) {
-        const retried = await publishOne(target, labelOf(target));
+        const retried = isApp(target) ? await publishAppAlone() : await publishOne(target, labelOf(target));
         answers.set(target, retried);
         prove(target, retried);
         if (isApp(target)) appResult = retried;
@@ -110,6 +127,7 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
       }
       return { appPublished: published(appResult), appResult, failed, publishedTargets, answers };
     }
+    if (!earlier) earlier = { answer: undefined };
   }
   const outcomes = await runner.mapLimit(entityTargets, concurrency, (async (target) => {
     const outcome = await publishOne(target, labelOf(target));
@@ -122,7 +140,7 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
     if (refused(outcome)) failed.push({ target, error: outcome.publish.error });
     else if (proves(outcome)) publishedTargets.push(target);
   });
-  const appResult = appTarget ? await publishOne(['app', appTarget[1]], appTarget[2]) : undefined;
+  const appResult = appTarget ? await publishAppAlone() : heldApp || undefined;
   return { appPublished: published(appResult), appResult, failed, publishedTargets, answers };
 }
 
@@ -225,14 +243,14 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
       tell((o) => o.observeManaged(flushed, observed));
       return flushed;
     },
-    async sdk(targets, appTarget, { tableOf = () => null, observed = 'sdk-before-app', keepGoing = false } = {}) {
+    async sdk(targets, appTarget, { tableOf = () => null, observed = 'sdk-before-app', keepGoing = false, withholdApp = null } = {}) {
       // Each table is told as its answer proves it (publishTargets' onProven), not once the call returns: a later target that throws
       // ends the call, and the tables already proven stay told.
       const onProven = (target, answer) => {
         const table = tableOf(target);
         if (names(answer, table)) tell((o) => o.observeSdk([table], observed));
       };
-      return thrown(() => publishTargets(provision, runner, concurrency, targets, appTarget, warn, { keepGoing, checked, onProven }));
+      return thrown(() => publishTargets(provision, runner, concurrency, targets, appTarget, warn, { keepGoing, checked, onProven, withholdApp }));
     },
     async one(type, id, table, label, { observed } = {}) {
       const answer = reportTablePush(await thrown(() => provision.publishArtifact(type, id)), label, warn, checked);

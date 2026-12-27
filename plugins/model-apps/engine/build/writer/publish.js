@@ -81,19 +81,23 @@ async function publishPhase(callInputs, attemptState) {
           if (coalesced) managedOut = coalesced.out || await tablePublication.managed(coalesced.tables, { phase: 'publish', path: 'publish customizations', observed: 'managed-publish-phase' });
         }
       }
-      // An exact app another maker changed since its list was published is not published either; the phase publishes the rest, and the flush asks once more.
-      const drifted = appTarget && !appWithheld ? await appPublication.withheldByDrift(result.created.app) : null;
       // A throw may come after the app's PublishXml reached the server (a lost answer): the app's exact proof is void.
       // A throw from a table publish before the app's was sent un-proves it too - conservative: the re-run proves it again.
       // commandStates: each table this publish proved published, by a request that named it, is told to the observer (createTablePublication).
-      const publishedTargets = await tablePublication.sdk(perEntity, appWithheld || drifted ? null : appTarget, { tableOf: (target) => tableOfTarget.get(target) || null, observed: 'sdk-publish-phase' }).catch(async (error) => {
-        if (appTarget && !appWithheld && !drifted) await appPublication.noteAppPublication(result.created.app, { error });
+      // An exact app another maker changed since its list was published is not published either; the phase publishes the rest, and the flush asks once more. An envelope that
+      // held it and was not accepted may have published it all the same, so that is noted before the app is judged again.
+      const withholdApp = async (earlier) => {
+        if (earlier) await appPublication.noteAppPublication(result.created.app, earlier);
+        return appPublication.withheldByDrift(result.created.app);
+      };
+      const publishedTargets = await tablePublication.sdk(perEntity, appWithheld ? null : appTarget, { tableOf: (target) => tableOfTarget.get(target) || null, observed: 'sdk-publish-phase', withholdApp }).catch(async (error) => {
+        if (appTarget && !appWithheld) await appPublication.noteAppPublication(result.created.app, { error });
         throw error;
       });
       attemptState.appPublishedByPublishPhase = publishedTargets.appPublished;
       // A refused app publish (warned above; the build goes on) leaves the old copy served, so verify must not take a published nav
       // icon as one this build kept (verify-spec.js keptByBuild). On `skipped`, verify's `environmentSkipped`; not enumerable, not printed.
-      const appAnswer = drifted || publishedTargets.appResult;
+      const appAnswer = publishedTargets.appResult;
       if (appAnswer && appAnswer.publish && appAnswer.publish.kind === 'failed') Object.defineProperty(result.skipped, 'appPublishRefused', { value: true, enumerable: false, configurable: true });
       // One the customization lock refused also leaves the build incomplete (end of the build): it is not sent again, since a lock's 429 is not proven unsent
       // (engine/transport/http-client.js), and the runtime serves the old copy. Every app publish is read so (app-shell, pages, ai-features); only one the service took clears it.

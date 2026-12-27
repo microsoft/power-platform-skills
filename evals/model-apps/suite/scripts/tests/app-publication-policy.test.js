@@ -326,11 +326,43 @@ test('an exact app is not published again once its saved Main forms left the lis
     assert.match(publish.error.message, why);
     assert.equal(appWrite.calls.length, 1, 'no publish is sent');
     assert.deepEqual(port.unsettled(), [], 'what is published is still the list');
-    assert.deepEqual(await port.flush(), { published: [], withheld: [{ id: APP, code: 'APP_MAIN_FORM_PUBLISH_WITHHELD' }], failed: [] });
+    assert.deepEqual(await port.flush(), { published: [], withheld: [{ id: APP, code: 'APP_MAIN_FORM_PUBLISH_WITHHELD', why: publish.error.why }], failed: [] });
+    assert.match(publish.error.why, why);
   }
   Object.assign(state, { saved: [FORM_A], status: 200 });
   assert.deepEqual((await port.flush()).published, [APP], 'on the list again, the owed publish is sent');
   assert.equal(await port.withheldByDrift(OTHER), null, 'an app with no list is never checked');
+});
+
+test('a form of the app that was never published does not hold a healthy exact app back: its saved forms are looked up where they are saved', async () => {
+  const FORM_A = '33333333-0000-4000-8000-000000000001';
+  const QUICK = '33333333-0000-4000-8000-000000000009';
+  const SAVED = '11111111-0000-4000-8000-000000000003';
+  const FORMS = { [FORM_A]: 2, [QUICK]: 7 }; // Main, and a Quick Create saved as a draft
+  let reads = [];
+  const client = {
+    get: async (path) => {
+      reads.push(path);
+      const rows = (value) => ({ status: 200, body: { value } });
+      if (path.startsWith('/appmodules/')) return rows([{ appmoduleid: APP, appmoduleidunique: SAVED, componentstate: 1 }]);
+      if (path.startsWith('/appmodules(')) return { status: 200, body: { appmoduleidunique: '11111111-0000-4000-8000-000000000002' } };
+      if (path.startsWith('/appmodulecomponents')) return rows((path.includes(SAVED) ? [FORM_A, QUICK] : [FORM_A]).map((objectid) => ({ objectid, componenttype: 60 })));
+      // A plain read of the forms answers the published ones only.
+      const seen = path.startsWith('/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()') ? [FORM_A, QUICK] : [FORM_A];
+      return rows(seen.filter((id) => path.includes(id)).map((formid) => ({ formid, type: FORMS[formid], objecttypecode: 'contoso_item', name: formid })));
+    },
+  };
+  const appWrite = writer();
+  const port = createAppPublication({ appWrite, client });
+  port.recordExact(APP, exactPush('notRead'), { name: 'Membership', mainFormsByTable: { contoso_item: [FORM_A] } });
+  await port.publishApp(APP);
+  const first = reads.length;
+  reads = [];
+  assert.equal((await port.publishApp(APP)).publish.kind, 'submitted');
+  assert.equal(appWrite.calls.length, 2, 'the second publish is sent too');
+  assert.deepEqual(port.unsettled(), []);
+  assert.deepEqual(reads.slice(0, reads.length - first).map((path) => path.replace(/\?.*$/, '')), ['/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()', '/appmodulecomponents',
+    '/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()'], 'what the check adds to a later publish');
 });
 
 test('noteAppPublication: an app publish the build made itself is judged by its answer: published pays and proves, a refusal before sending keeps the proof, anything else un-proves', async () => {
