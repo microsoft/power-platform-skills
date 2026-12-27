@@ -327,7 +327,7 @@ function offlineCreateGuard() {
 function offlinePlan() {
   const { portsOnUse } = require('../../engine/support/required-ports.js');
   const { languageReaderOver, OFFLINE_PLAN_FLAGS } = require('../../engine/support/stages.js');
-  const { authorizationKeysOver, haltDisplay } = require('../../engine/contract/reconcile-common.js');
+  const { authorizationKeysOver, outcomeWords } = require('../../engine/contract/reconcile-common.js');
   const { isDeclaredView, compileViewIntent } = require('../../engine/contract/view-reconcile.js');
   const { isDeclaredChart, compileChartIntent } = require('../../engine/contract/chart-reconcile.js');
   const { declaredFeatureOn } = require('../../engine/contract/declared-features.js');
@@ -348,7 +348,7 @@ function offlinePlan() {
   return Object.freeze({
     envTruthy, appUniqueName, assertConfigurationCreatesClear, acknowledgeQuarantines,
     createPassthroughCreates: () => passthrough.createPassthroughCreates({ newId: entropy.uuid }),
-    outcomeRules: Object.freeze({ haltDisplay }),
+    outcomeRules: outcomeWords,
     createApplyRules: (rulesHost) => ({ parseLanguageCode: languageReaderOver(portsOnUse('createApplyRules', rulesHost, { normalizeLanguageCode: null })) }),
     // The --authorize grammar compiles the spec's declared artifacts whether or not a key was given, so it runs for this plan too.
     createAuthorizationKeys: (keysHost) => keysOver({

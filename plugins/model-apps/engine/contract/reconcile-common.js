@@ -422,6 +422,8 @@ function haltDisplay(err) {
   const note = captionSharingNoteOf(err);
   return note && err instanceof Error ? new Error(`${err.message}\n${note}`) : err;
 }
+// Handed on in a set of its own, as engine/build/apply-rules.js hands on its outcomeRules.
+const outcomeWords = Object.freeze({ haltDisplay });
 
 module.exports = {
   canonicalJson,
@@ -429,5 +431,5 @@ module.exports = {
   normalizeGuid,
   authorizationKeysOver,
   captionSharingNoteOf,
-  haltDisplay,
+  outcomeWords,
 };

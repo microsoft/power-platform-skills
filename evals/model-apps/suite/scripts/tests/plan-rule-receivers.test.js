@@ -16,7 +16,7 @@ const { portsOnUse } = at('engine/support/required-ports.js');
 
 test('an apply\'s modules hand on the shared definitions themselves, not copies', () => {
   const pairs = [
-    ['engine/build/apply-rules.js', (m) => m.outcomeRules.haltDisplay, common.haltDisplay],
+    ['engine/build/apply-rules.js', (m) => m.outcomeRules.haltDisplay, common.outcomeWords.haltDisplay],
     ['engine/managed/form-caption-sharing.js', (m) => m.captionSharingNoteOf, common.captionSharingNoteOf],
     ['scripts/host/dashboard-create-journal.js', (m) => m.parseDashboardDecision, at('engine/contract/dashboard-reconcile.js').parseDashboardDecision],
     ['engine/features/app/op-diff.js', (m) => m.exactMainFormsRemovals, at('engine/contract/form-order.js').exactMainFormsRemovals],
@@ -38,7 +38,7 @@ test('the shared definitions load none of the modules an apply makes them over',
     const root = ${JSON.stringify(PLUGIN_ROOT)};
     for (const f of ['engine/contract/reconcile-common.js', 'engine/contract/_graph.js', 'engine/contract/dashboard-reconcile.js']) require(path.join(root, f));
     const common = require(path.join(root, 'engine/contract/reconcile-common.js'));
-    common.haltDisplay(new Error('x'));
+    common.outcomeWords.haltDisplay(new Error('x'));
     require(path.join(root, 'engine/contract/dashboard-reconcile.js')).dashboardDecisionOf(['--spec', 'x']);
     process.stdout.write(JSON.stringify(Object.keys(require.cache).map((f) => path.relative(root, f).split(path.sep).join('/'))));`;
   const r = spawnSync(process.execPath, ['-e', probe], { encoding: 'utf8', timeout: 60000 });
@@ -90,20 +90,20 @@ const noted = (note, extra = {}) => Object.defineProperty(Object.assign(new Erro
 const wrapped = (error, times) => (times === 0 ? error : wrapped(Object.assign(new Error('outer'), { cause: error }), times - 1));
 
 test('a failure is printed with the note an error it wraps carries, up to eight errors deep', () => {
-  assert.equal(common.haltDisplay(wrapped(noted('N'), 7)).message, 'outer\nN');
+  assert.equal(common.outcomeWords.haltDisplay(wrapped(noted('N'), 7)).message, 'outer\nN');
   const deeper = wrapped(noted('N'), 8);
-  assert.equal(common.haltDisplay(deeper), deeper);
+  assert.equal(common.outcomeWords.haltDisplay(deeper), deeper);
   const plain = new Error('plain');
-  assert.equal(common.haltDisplay(plain), plain);
+  assert.equal(common.outcomeWords.haltDisplay(plain), plain);
 });
 
 test('a note or a cause that throws when read is passed over, never thrown', () => {
   const throwing = Object.assign(new Error('outer'), {});
   Object.defineProperty(throwing, 'formCaptionSharingNote', { get() { throw new Error('note'); } });
   throwing.cause = noted('N');
-  assert.equal(common.haltDisplay(throwing).message, 'outer\nN');
+  assert.equal(common.outcomeWords.haltDisplay(throwing).message, 'outer\nN');
   const noCause = Object.defineProperty(new Error('outer'), 'cause', { get() { throw new Error('cause'); } });
-  assert.equal(common.haltDisplay(noCause), noCause);
+  assert.equal(common.outcomeWords.haltDisplay(noCause), noCause);
 });
 
 // ------------------------------------------------------------------------------------------------------------------- the command line

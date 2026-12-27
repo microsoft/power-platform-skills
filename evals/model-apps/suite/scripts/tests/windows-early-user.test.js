@@ -202,9 +202,9 @@ function startedBy(script, args) {
 }
 const ENV = ['--env', 'https://contoso.crm.dynamics.com'];
 
-test('help and a usage error start no program', () => {
+test('help, a usage error and a spec that cannot be read start no program', () => {
   for (const [script, usage] of [['build-model-app.js', ENV], ['verify-model-app.js', ENV], ['download-model-app.js', ENV]]) {
-    for (const args of [['--help'], [], usage, [...ENV, '--bogus']]) {
+    for (const args of [['--help'], [], usage, [...ENV, '--bogus'], ...(script === 'download-model-app.js' ? [] : [[...ENV, '--spec', '@nowhere.json'], [...ENV, '--spec', '@nowhere.json', '--no-live-plan']])]) {
       const ran = startedBy(script, args);
       assert.equal(ran.status, 1, `${script} ${args.join(' ')}`);
       assert.deepEqual(ran.started, [], `${script} ${args.join(' ')}`);

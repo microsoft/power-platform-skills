@@ -13,7 +13,7 @@ const { portsOnUse, HELD } = require('../support/required-ports.js');
 const { PHASES, languageReaderOver } = require('../support/stages.js');
 const { declaredFeatureOn } = require('../contract/declared-features.js');
 require('../managed/form-caption-sharing.js'); // loaded here for its place in the load order alone: the note it leaves on a stop is read by haltDisplay
-const { haltDisplay } = require('../contract/reconcile-common.js');
+const { outcomeWords: { haltDisplay } } = require('../contract/reconcile-common.js');
 
 const HOST = Object.freeze({ protectedConfigurationInPlay: null, openerPorts: HELD, validateAppSpec: null, normalizeLanguageCode: null, writeBaseline: null });
 

@@ -31,6 +31,19 @@ const PLUGIN = path.join(PLUGIN_ROOT);
 // dispatcher's plan, not verify's, and is left out of what is compared.
 const PLAN_FILES_PORT = 'scripts/host/build-plan-ports.js#';
 const notThePlanFilesPort = (event) => !event.includes(PLAN_FILES_PORT);
+// Since then, too, the command asks who its user is before its engine runs, and each throwaway workspace first looks for that answer
+// (host/windows-folder-acl.js ASKED EARLY). Those are compared by themselves: exactly these, each right before what it is for.
+const EARLY = 'scripts/host/windows-folder-acl.js#';
+const splitEarly = (events) => [events.filter((event) => !event.includes(EARLY)), events.filter((event) => event.includes(EARLY))];
+const pair = (name) => [`read ${EARLY}${name} call`, `call ${EARLY}${name} module 0`];
+const earlyOf = { 'themed-app': [...pair('askUserEarly'), ...pair('userAnswer'), ...pair('userAnswer')], 'dispatch-themed-app': [...pair('userAnswer'), ...pair('userAnswer')], 'refused-spec': pair('askUserEarly') };
+function assertEarly(scenario, events) {
+  assert.deepEqual(splitEarly(events)[1], earlyOf[scenario]);
+  const made = 'call scripts/host/temp-workspace.js#makeTempWorkspace bare 1';
+  const waits = events.flatMap((event, i) => (event === pair('userAnswer')[1] ? [events[i + 1]] : []));
+  assert.deepEqual(waits, waits.map(() => made), 'each look is right before the workspace it is for');
+  assert.equal(waits.length, events.filter((event) => event === made).length, 'and no workspace is made without one');
+}
 
 // The command line's own run with the theme lookup (its lazy require and method call), the dispatcher's, and a refused spec.
 for (const scenario of ['themed-app', 'dispatch-themed-app', 'refused-spec']) {
@@ -39,8 +52,10 @@ for (const scenario of ['themed-app', 'dispatch-themed-app', 'refused-spec']) {
     try {
       assert.ok(scenarios[scenario].length > 0 && extended[scenario].length > 0, `the fixture has ${scenario}`);
       const { events, extended: wider } = captureScenario(PLUGIN, scenario, scratch);
-      assert.deepEqual(events, scenarios[scenario]);
-      assert.deepEqual(wider.filter(notThePlanFilesPort), extended[scenario]);
+      assertEarly(scenario, events);
+      assertEarly(scenario, wider.map((event) => event.replace(/^command (?=read )/, ''))); // the wider record says whose read it is
+      assert.deepEqual(splitEarly(events)[0], scenarios[scenario]);
+      assert.deepEqual(splitEarly(wider)[0].filter(notThePlanFilesPort), extended[scenario]);
     } finally {
       fs.rmSync(scratch, { recursive: true, force: true });
     }
