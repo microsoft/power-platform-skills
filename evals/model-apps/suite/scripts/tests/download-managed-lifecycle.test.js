@@ -3,9 +3,6 @@
 // which answers 501 to anything it does not model): a stable build, the CLI's own download main with --include-managed, a complete
 // rebuild of what it wrote (every phase, publish and verify included), and a second download. A restored view or chart must cost a
 // rebuild nothing a download without them does not cost: the comparison is with the plain download's spec, rebuilt the same way.
-// The older model of the fake, in which a view or chart read back by id before its first publish answers its saved row (the service answers
-// 404): what these tests follow a create through rests on that read (helpers/fake-lifecycle-org.js, `neverPublishedReads`).
-process.env.FAKE_NEVER_PUBLISHED_READS = 'saved';
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

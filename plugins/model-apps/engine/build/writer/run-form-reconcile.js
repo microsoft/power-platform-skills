@@ -17,7 +17,6 @@ const { viewReconcileEdits } = require('./view-defs.js');
 const { authorizedFormRemovalEntry } = require('./sitemap-fence.js');
 const { diagnosticText } = require('../../contract/token-shapes.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
-const { readingSaved } = require('../../support/lazy-functions.js').lazyFunctions(() => require('../../managed/named-artifacts.js'));
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
@@ -225,18 +224,16 @@ function setupFormReconcile(run) {
   // Reconcile an EXISTING author view: fetch it, UNION its current columns with the spec's (so a
   // manual column add in Maker is preserved AND the spec's new lookup columns land), set, push when that
   // changed anything, publish. Editing a view's column set (e.g. to surface a parent lookup) now takes effect.
-  // `neverPublished`: a view an earlier run saved and no publish made visible, read and pushed through the saved layer (readingSaved).
-  const reconcileView = async (viewId, def, authoredQuery, { neverPublished = false } = {}) => {
-    const maker = readingSaved(provision, 'view', viewId, neverPublished);
-    await familiesOf(maker).session.fetchArtifact('view', viewId);
-    const current = await familiesOf(maker).session.getArtifact('view', viewId) || {};
+  const reconcileView = async (viewId, def, authoredQuery) => {
+    await familiesOf(provision).session.fetchArtifact('view', viewId);
+    const current = await familiesOf(provision).session.getArtifact('view', viewId) || {};
     // The columns, then the maker-facing description (#496: without it, a view's description reached
     // Dataverse only on CREATE - and the most-read view on a table is the platform's auto-generated
     // "Active <Plural>", which already exists, so the build reconciles onto it and the authored
     // description was never written). viewReconcileEdits holds both rules and their guards.
     // The description rides the push below rather than a separate PATCH: the push rewrites `description`
     // from the artifact, so a standalone PATCH would be immediately overwritten by the stale fetched value.
-    for (const edit of viewReconcileEdits(current, def)) await maker.updateElement('view', viewId, edit.pointer, edit.value);
+    for (const edit of viewReconcileEdits(current, def)) await provision.updateElement('view', viewId, edit.pointer, edit.value);
     // An EXISTING view's FetchXML (filters + sort) is not reapplied here - only columns and the
     // description converge. Silence made an authored filter edit look applied when it was not, so
     // the no-op is reported instead. It is a warning rather than a failure because the common way to
@@ -255,8 +252,8 @@ function setupFormReconcile(run) {
     // one an earlier interrupted run left in the workspace. The columns this build writes are the fetched ones
     // verbatim plus any the spec adds, so an ordinary rebuild changes nothing and issues no write here; this is
     // what the description guard above already promises.
-    if (await hasUnsyncedEdits(maker, 'view', viewId)) {
-      requireSuccessfulPush(await maker.pushArtifact('view', viewId), `view ${def.name}`, opts.warn);
+    if (await hasUnsyncedEdits(provision, 'view', viewId)) {
+      requireSuccessfulPush(await provision.pushArtifact('view', viewId), `view ${def.name}`, opts.warn);
     }
     await publishReconciled('view', viewId, def.entityLogicalName, `view ${def.name}`);
     await ensureInSolution(viewId, COMPONENT_TYPE.view, def.entityLogicalName);

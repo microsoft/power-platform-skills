@@ -34,18 +34,12 @@ const ELIGIBLE = 'PREVIEW_CREATE_ADOPTION_ELIGIBLE';
 //   GET .../savedqueries?$select=savedqueryid&$filter=savedqueryid%20eq%20<id>      200 { "value": [ ... ] }
 // and a plain collection read does not list a view that was saved but never published - the very view a stopped rerun leaves. So that
 // one exact read is sent to the saved layer instead, the same query against RetrieveUnpublishedMultiple, whose answer is the server's
-// own; no answer is made up here. So is the read of the view by its id, for its version, which answers 404 before the first publish
-// (live-verified), as named-artifacts.js readingSaved does:
-//   GET .../savedqueries(<id>)?$select=savedqueryid
-// Every other request passes as it came.
+// own; no answer is made up here. Every other request passes as it came.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveunpublishedmultiple
 function savedLayerProbe(client, id) {
   const probe = `/savedqueries?$select=savedqueryid&$filter=savedqueryid%20eq%20${id}`;
   const saved = `/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid&$filter=savedqueryid%20eq%20${id}`;
-  const row = `/savedqueries(${id})?$select=savedqueryid`;
-  const savedRow = `/savedqueries(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid`;
-  const asked = (url) => { for (const [plain, instead] of [[probe, saved], [row, savedRow]]) if (url.endsWith(plain)) return url.slice(0, -plain.length) + instead; return url; };
-  return { get: (url, options) => client.get(typeof url === 'string' ? asked(url) : url, options) };
+  return { get: (url, options) => client.get(typeof url === 'string' && url.endsWith(probe) ? url.slice(0, -probe.length) + saved : url, options) };
 }
 
 // What the preview found, in the maker's words, or null when it is the proof.
