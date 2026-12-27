@@ -35,7 +35,19 @@ const scenario = (name) => SCENARIOS.find((s) => s.name === name);
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'prior-build-turns-'));
 after(() => fs.rmSync(work, { recursive: true, force: true }));
 let runs = 0;
-const run = (name, env, options = {}) => runScenario(ROOT, scenario(name), path.join(work, String((runs += 1))), { prior: PRIOR, env, ...options });
+// The update's read of the page and the read of the app's navigation run beside each other, so which of these two goes out first says nothing: the page's messages, or the
+// app's sitemap components. The recording has the messages first; since SDK commit 67e8ded7d776 they leave one turn later. That one pair, side by side, is put in the
+// recorded order; any other order, a missing or an extra read still differs.
+const PAIR = [/^GET \/agentconversationmessages\?/, /^GET \/appmodulecomponents\?.*componenttype%20eq%2062$/];
+function asRecorded(sent) {
+  const out = [...sent];
+  for (let i = 1; i < out.length; i += 1) if (PAIR[1].test(out[i - 1]) && PAIR[0].test(out[i])) { [out[i - 1], out[i]] = [out[i], out[i - 1]]; i += 1; }
+  return out;
+}
+const run = (name, env, options = {}) => {
+  const answer = runScenario(ROOT, scenario(name), path.join(work, String((runs += 1))), { prior: PRIOR, env, ...options });
+  return { ...answer, sent: asRecorded(answer.sent) };
+};
 
 // The earlier builds this build's provenance names, as a later build that judged them equivalent would list them: the same entries with `compileEquivalent: true`.
 const EQUIVALENT = { PLANT_IDENTITY_ALIASES: JSON.stringify(provenance.identityAliases.map((a) => ({ ...a, compileEquivalent: true }))) };

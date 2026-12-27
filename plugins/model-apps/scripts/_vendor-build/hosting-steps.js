@@ -79,9 +79,10 @@ const INVENTORIES = Object.freeze({
       Object.freeze({ factory: 'designerUuidPlugin', module: './designer-uuid' }),
     ]),
   }),
-  // SDK commit 49ea472bb2626ceda10de0094d0ad38d578b72b0: the same steps; only the text it writes about ConnectionError messages changed.
+  // SDK commit 67e8ded7d776a4711484606716f1ba5615a272ab, unchanged since 49ea472bb2626ceda10de0094d0ad38d578b72b0: the same steps; only the text it writes about
+  // ConnectionError messages changed.
   'a2293f17cf4667e2cdac226b311041256e901a7cc391304a967bff47e9f776ba': Object.freeze({
-    commit: '49ea472bb2626ceda10de0094d0ad38d578b72b0',
+    commit: '67e8ded7d776a4711484606716f1ba5615a272ab',
     factories: Object.freeze([
       Object.freeze({ factory: 'hostedRedirectPlugin', module: './hosted-redirects' }),
       Object.freeze({ factory: 'unbundledSeamPlugin', module: './node-lib' }),
