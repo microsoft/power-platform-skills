@@ -92,7 +92,7 @@ const { planBody } = lazyFunctions(() => require('../engine/build/plan-body.js')
 const { publicationRiskApproval } = lazyFunctions(() => require('./host/managed-bindings.js'));
 const { readVerifyManifest } = lazyFunctions(() => require('./host/declared-form-io.js'));
 const { emitSkillCompleted, createStepTally } = lazyFunctions(() => require('./lib/telemetry/skill-completed.js'));
-const { createStockBuildCliPlanEngineInternal, rethrow } = require('./host/engine-node-core.js');
+const { createStockBuildCliPlanEngineInternal, runStockBuildCliPlanInternal, ownPlanEntry, readOwnedPlanSpec, rethrow } = require('./host/engine-node-core.js');
 const { buildHostOf } = require('../engine/build/host-select.js');
 const { isTranslationExport } = lazyFunctions(() => require('./host/translation-labels.js'));
 const { configurationSendOnce } = require('./host/configuration-transport.js');
@@ -311,8 +311,8 @@ async function main() {
     process.stderr.write(`\u2717 --preview-push runs on a dry run with the live plan; drop --apply / --no-live-plan\n${USAGE}\n`);
     process.exit(1);
   }
-  const commandLine = flags.apply === true && require.main === module ? require('./host/command-line-build.js').ownBuildEntry(module) : null; /* Mint only for an apply, before the first await while the main module is loading. */ const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
-  const spec = migrateAppSpec(readJsonArg('@' + specPath));
+  const commandLine = flags.apply === true && require.main === module ? require('./host/command-line-build.js').ownBuildEntry(module) : null; /* Mint only for an apply, before the first await while the main module is loading. */ const planEntry = flags.apply !== true && require.main === module ? ownPlanEntry(module, argv, planFiles) : null; /* a dry run's own token, minted then too, with the builder of its files ports: the engine runStockBuildCliPlanInternal composes over them alone validates as the stock command line, and the ordinary offline plan's spec is read and parsed by host/engine-node-core.js readOwnedPlanSpec, so the engine can take that parse as it is */ const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
+  const owned = planEntry && readOwnedPlanSpec(planEntry); const spec = migrateAppSpec(owned ? owned.value : readJsonArg('@' + specPath));
   const workspaceDir = flags.workspace || path.join(path.dirname(specPath), '.maker-workspace');
   const decided = await require('./host/dashboard-decision-command.js').recordDashboardDecision(argv, { apply: flags.apply === true, workspaceDir, env, appUniqueName: appUniqueName(spec), solutionUniqueName: spec.solution && spec.solution.uniqueName, warn: (m) => process.stderr.write(`\u26a0 ${m}\n`) }); if (decided) return emitResult(decided.ok, decided.ok ? { ok: true, message: decided.message } : new Error(`\u2717 ${decided.message}`)); // a dashboard key: record it, then stop
   const authorization = authorizationKeys(argv, spec);
@@ -430,7 +430,8 @@ async function main() {
     };
   }
   // A dry run is the engine's `app.plan` (engine/build/plan-run.js), over this machine's ports (host/build-plan-ports.js) and the plan host; an apply is runBuildCommand, on the engine's build host (engine/build/host-select.js). A dry run hands back its plan's promise rather than awaiting it here, so this frame, and the spec it holds, is let go once the engine has its own copy (host/engine-node-core.js).
-  if (!opts.apply) return planThroughEngine(command, opts).then(finishBuild); const runBuildCommand = commandRunnerOf(commandLine); /* the apply main() makes itself, and only it, runs with the command line's token; the exported runBuildCommand never does */
+  if (!opts.apply) { const planThroughEngine = planRunnerOf(planEntry); return planThroughEngine(command, opts).then(finishBuild); }
+  const runBuildCommand = commandRunnerOf(commandLine); /* the apply main() makes itself, and only it, runs with the command line's token; the exported runBuildCommand never does */
   return finishBuild(await withAppBuildLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn: (m) => process.stderr.write(`\u26a0 ${m}\n`) }, (buildLease) => runBuildCommand({ ...command, opts: { ...opts, buildLease }, stepTally: completionRun.tally })));
 }
 
@@ -443,17 +444,16 @@ async function finishBuild(outcome) {
 let completionRun = null;
 
 // A dry run through the engine (`app.plan`). The engine checks the request - its shape, the capabilities, the local profile and the
-// rollout flags of every App Spec feature the spec uses - and then runs the plan (engine/build/plan-run.js) over the files ports handed
-// here (host/build-plan-ports.js): the answer, and everything printed on the way, is what the command line's dry run printed before. A thrown error is thrown again, to reach main().catch as before. Not async: that would keep `spec` alive across its await (see main()).
-function planThroughEngine({ env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined }, opts) {
-  const files = {
-    ...planPortsOver(entryCaptures, (text) => process.stderr.write(text), () => require('./host/build-plan-host.js').planBuildHost),
-    // The source check through this entry's own binding (host/content-hash.js, the lazy group the diff's hashing shares).
-    appSourceFileErrors: (s, appDir) => appSourceFileErrors(s, appDir),
-  };
-  return createStockBuildCliPlanEngineInternal({ env: process.env, files })
-    .run({ op: 'app.plan', input: { spec, env, workspaceDir, languageCode, changedOnly, acknowledgeQuarantined, options: opts } })
-    .then((envelope) => (envelope.ok ? envelope.result : rethrow(envelope)));
+// rollout flags of every App Spec feature the spec uses - and then runs the plan (engine/build/plan-run.js) over the files ports planFiles builds: the answer, and everything printed on the way, is what the command line's dry run printed before. With main()'s token,
+// trusted internal composition (host/engine-node-core.js runStockBuildCliPlanInternal) builds them and runs the plan; without one, an ordinary engine does. A thrown error is thrown again, to reach main().catch as before. Not async: that would keep `spec` alive across its await (see main()).
+const planRunnerOf = (entry) => planThroughEngine.bind(undefined, entry);
+function planThroughEngine(entry, { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined }, opts) {
+  const request = { op: 'app.plan', input: { spec, env, workspaceDir, languageCode, changedOnly, acknowledgeQuarantined, options: opts } };
+  return (runStockBuildCliPlanInternal(entry, request) || createStockBuildCliPlanEngineInternal({ env: process.env, files: planFiles() }).run(request)).then((envelope) => (envelope.ok ? envelope.result : rethrow(envelope)));
+}
+// The dry run's files ports (host/build-plan-ports.js), built only as its engine is composed, and the source check through this entry's own binding (host/content-hash.js, the lazy group the diff's hashing shares). A declaration: main() hands it to ownPlanEntry while this module is still being evaluated.
+function planFiles() {
+  return { ...planPortsOver(entryCaptures, (text) => process.stderr.write(text), () => require('./host/build-plan-host.js').planBuildHost), appSourceFileErrors: (s, appDir) => appSourceFileErrors(s, appDir) };
 }
 // main()'s failure: skill_completed telemetry for an apply that ran, then the error printed (haltDisplay) and exit 1 (emitResult).
 async function reportMainFailure(err, { emit = emitResult } = {}) {
