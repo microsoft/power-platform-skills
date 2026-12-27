@@ -53,6 +53,7 @@ async function applyOnEngine({ env, spec, opts, managed, flags, workspaceDir, ho
       try { workspace.cleanup(started ? {} : { quietly: true }); } catch (error) { secondary.push({ what: 'the teardown\'s temporary SDK folder could not be removed', error, late: true }); }
     }
   }
+  if (proc.stderr.writableLength) await require('./drain-writes.js').drainWrites(proc.stderr); // the teardown's own lines, still queued when a reader is behind
   makeWritesBlocking(proc.stdout, proc.stderr);
   for (const s of secondary) proc.stderr.write(`\u26a0 ${s.what}: ${said(s.error)}\n`);
   if (primary !== null) return emitResult(false, primary.error);
