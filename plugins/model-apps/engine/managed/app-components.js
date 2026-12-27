@@ -272,11 +272,11 @@ async function publishAppComponents(client, appId) {
   const id = requireGuid(appId, 'app id');
   // A fresh SDK create already publishes before the plugin can pin hidden tables. Publish that
   // newly proven layer too, even without --publish, or a page-less create leaves its pins pending.
-  // Sent once but for a deadlock victim, which the HTTP client re-sends (postPublishXml): a refusal halts here, as it came.
+  // Sent once but for a deadlock victim, which the HTTP client re-sends (postPublishXml): a refusal halts here, as it came, with its answer (not enumerable: transport/governed-answer.js classOf reads it).
   // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/publishxml
   const response = await postPublishXml(client, `<importexportxml><appmodules><appmodule>${id}</appmodule></appmodules></importexportxml>`);
   if (!response || response.status < 200 || response.status >= 300) {
-    throw componentError('APP_TABLES_NOT_PUBLISHED', `app '${id}' tables were pinned but publishing returned HTTP ${response && response.status}; re-run the build`, response && response.status);
+    throw Object.defineProperty(componentError('APP_TABLES_NOT_PUBLISHED', `app '${id}' tables were pinned but publishing returned HTTP ${response && response.status}; re-run the build`, response && response.status), Symbol.for('power-platform-skills.model-apps.publish-response'), { value: response });
   }
 }
 

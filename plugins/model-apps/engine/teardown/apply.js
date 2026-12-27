@@ -74,7 +74,7 @@ const { serviceCodeOf, answeredErrorOf } = require('../transport/retry-policy.js
 const { FOREIGN_BAR_REASON } = require('../features/commands/bar-scope.js');
 const { guardedDeleteStep, guardedListing, guardedRoleListing, settleRoleRows, readRoleInventory, roleUseOf, refusalParts, keptRowsError, resolveUnprovenError, stepFailedError, stoppedLabel } = require('./delete-outcomes.js');
 const runGuard = require('./run-guard.js');
-const { recordDeferredResetPublish, settleDeferredResetPublishes } = require('./reset-publishes.js');
+const { recordDeferredResetPublish, settleDeferredResetPublishes, resetTap } = require('./reset-publishes.js');
 const { partialEnrichment } = require('../features/views/default-view-enrichment.js');
 const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../features/dashboards/dashboard-lookup.js');
 const { resolveExistingFormId } = require('../features/forms/form-lookup.js');
@@ -1080,7 +1080,7 @@ function createTeardownApply(ports) {
             return undefined;
           }
           try {
-            const outcome = await sdk.enrichDefaultViews(item.id, item.cols, { publish: false });
+            const outcome = await sdk.enrichDefaultViews(item.id, item.cols, { publish: false }, resetTap(ctx));
             recordDeferredResetPublish(ctx, item.id, outcome);
             return { noView: Boolean(outcome) && Array.isArray(outcome.results) && outcome.results.length === 0 && !(outcome.updated || []).length };
           } catch (err) {

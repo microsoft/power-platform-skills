@@ -304,7 +304,9 @@ const changedTicketSpec = () => {
   spec.entities[0].columns.push({ schemaName: 'new_extra', displayName: 'Extra', type: 'Text' });
   return spec;
 };
-const PUBLISH_XML_DOWN = (req) => (req.method === 'POST' && req.path === '/PublishXml' ? 500 : undefined);
+// Refused by a 400, which proves nothing was applied: every target is published on its own once, and refused again. (A publish answered
+// 5xx may have run, and stops the build owed instead - see the test after these.)
+const PUBLISH_XML_DOWN = (req) => (req.method === 'POST' && req.path === '/PublishXml' ? 400 : undefined);
 
 test('rebuild writes: a phase-8 publish that fails names the views and forms that were saved but are not live', async () => {
   const s = scenario();
@@ -345,6 +347,23 @@ test('rebuild writes: a phase-8 publish that cannot be confirmed names the views
   assert.equal(unconfirmed.length, 2, warnings.join('\n'));
   assert.match(unconfirmed.find((w) => /Open Tickets/.test(w)), /^publish view Open Tickets, form Ticket could not be CONFIRMED \(the published projection could not be read\) — /);
   assert.ok(unconfirmed.some((w) => /My Tasks/.test(w) && /form Task Card/.test(w)));
+});
+
+// A phase-8 publish answered 5xx may still have run, so it is not sent again: the build stops, naming what is saved but not
+// known to be live, and the one envelope is the only publish sent.
+test('rebuild writes: a phase-8 publish answered 5xx is sent once, and the build stops naming the views and forms it covers', async () => {
+  const s = scenario();
+  await s.build(specFor());
+  s.fake.failWritesWhen((req) => (req.method === 'POST' && req.path === '/PublishXml' ? 500 : undefined));
+  const mark = s.fake.mark();
+  const halted = await s.build(changedTicketSpec()).then(() => null, (e) => e);
+  s.fake.failWritesWhen(null);
+  assert.ok(halted, 'the build stops');
+  assert.equal(halted.code, 'publish-owed', String(halted.message));
+  assert.match(halted.message, /publish of view Open Tickets, form Ticket; view My Tasks, form Task, form Task Card was sent and PublishXml answered HTTP 500/);
+  assert.match(halted.message, /it was not sent again/);
+  assert.equal(s.fake.writeCounts(mark)['POST PublishXml'], 1, 'one envelope, never sent again');
+  assert.ok(s.fake.unpublished().some((r) => r.name === 'Open Tickets'), 'the saved view is not live');
 });
 
 test('rebuild writes: when settling the publish a halted build owes fails, the warning names the saved views', async () => {
@@ -461,7 +480,8 @@ test('rebuild writes: a failed phase-8 publish on a first build names the view, 
   assert.equal(envelope.length, 1, 'one envelope');
   assert.deepEqual(envelope[0].args[0].map((item) => [Object.keys(item).sort().join(), item.type]), [['id,type', 'form'], ['id,type', 'form']], 'the Main form of each table carries its publish, named by type and id only');
   assert.equal(single.length, 2, 'then each failed table on its own');
-  for (const { args } of single) assert.equal(args.length, 2, 'a single publish is a type and an id');
+  // The fourth argument is the write witness the build hands every governed publish (it reads what the session sent); it adds no request.
+  for (const { args } of single) assert.deepEqual([typeof args[0], typeof args[1], args[2], args.length], ['string', 'string', undefined, 4], 'a single publish is a type and an id, with no options');
   assert.equal(first.writes['POST PublishXml'], 3, `one envelope and one publish per failed table, nothing more: ${JSON.stringify(first.writes)}`);
 });
 

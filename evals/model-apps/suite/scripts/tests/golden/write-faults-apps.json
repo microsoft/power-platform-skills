@@ -4853,8 +4853,8 @@
       "--publish"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Internal error.\",\"written\":true,\"stage\":\"publish\",\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":true,\"sitemap\":true},\"published\":false,\"unpublishedChanges\":true,\"addedToSolution\":true,\"inSolution\":[\"app\",\"sitemap\",\"pages\"]}\n",
-    "stderr": "HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Internal error.\n",
+    "stdout": "{\"ok\":false,\"code\":\"publish-owed\",\"error\":\"the app's publish was sent and failed (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Internal error), so it may still take effect; it was not sent again. The app is saved: check it once the cause is cleared, then publish it: running the create again would not publish this app.\",\"written\":true,\"stage\":\"publish\",\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":true,\"sitemap\":true},\"published\":false,\"unpublishedChanges\":true,\"addedToSolution\":true,\"inSolution\":[\"app\",\"sitemap\",\"pages\"]}\n",
+    "stderr": "the app's publish was sent and failed (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Internal error), so it may still take effect; it was not sent again. The app is saved: check it once the cause is cleared, then publish it: running the create again would not publish this app.\n",
     "files": {},
     "requests": [
       {
@@ -5467,8 +5467,8 @@
       "--publish"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: socket hang up\",\"written\":true,\"stage\":\"publish\",\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":true,\"sitemap\":true},\"published\":false,\"unpublishedChanges\":true,\"addedToSolution\":true,\"inSolution\":[\"app\",\"sitemap\",\"pages\"]}\n",
-    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: socket hang up\n",
+    "stdout": "{\"ok\":false,\"code\":\"publish-owed\",\"error\":\"the app's publish was sent and failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: socket hang up), so it may still take effect; it was not sent again. The app is saved: check it once the cause is cleared, then publish it: running the create again would not publish this app.\",\"written\":true,\"stage\":\"publish\",\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":true,\"sitemap\":true},\"published\":false,\"unpublishedChanges\":true,\"addedToSolution\":true,\"inSolution\":[\"app\",\"sitemap\",\"pages\"]}\n",
+    "stderr": "the app's publish was sent and failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: socket hang up), so it may still take effect; it was not sent again. The app is saved: check it once the cause is cleared, then publish it: running the create again would not publish this app.\n",
     "files": {},
     "requests": [
       {
@@ -6081,8 +6081,8 @@
       "--publish"
     ],
     "exit": 1,
-    "stdout": "{\"ok\":false,\"code\":\"CONNECTION_ERROR\",\"error\":\"Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: socket hang up\",\"written\":true,\"stage\":\"publish\",\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":true,\"sitemap\":true},\"published\":true,\"unpublishedChanges\":false,\"addedToSolution\":true,\"inSolution\":[\"app\",\"sitemap\",\"pages\"]}\n",
-    "stderr": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: socket hang up\n",
+    "stdout": "{\"ok\":false,\"code\":\"publish-owed\",\"error\":\"the app's publish was sent and failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: socket hang up), so it may still take effect; it was not sent again. The app is saved: check it once the cause is cleared, then publish it: running the create again would not publish this app.\",\"written\":true,\"stage\":\"publish\",\"appId\":\"<new id>\",\"uniqueName\":\"account_metrics_<suffix>\",\"sitemapId\":\"<new id>\",\"left\":{\"app\":true,\"sitemap\":true},\"published\":true,\"unpublishedChanges\":false,\"addedToSolution\":true,\"inSolution\":[\"app\",\"sitemap\",\"pages\"]}\n",
+    "stderr": "the app's publish was sent and failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: socket hang up), so it may still take effect; it was not sent again. The app is saved: check it once the cause is cleared, then publish it: running the create again would not publish this app.\n",
     "files": {},
     "requests": [
       {

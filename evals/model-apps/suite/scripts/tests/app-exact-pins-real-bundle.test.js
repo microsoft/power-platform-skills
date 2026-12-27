@@ -307,7 +307,8 @@ test('REAL BUNDLE: a later app publish whose answer is lost after the server ran
   assert.match(port.unsettled()[0].reason, /failed \(CONNECTION_ERROR\)/);
 });
 
-test('REAL BUNDLE: the publish phase\'s own app publish, its answer lost after the server ran it, un-proves the exact app through the port', async (t) => {
+// The publish was sent and its answer lost, so it may have been applied: the publish phase stops owed and does not send it again.
+test('REAL BUNDLE: the publish phase\'s own app publish, its answer lost after the server ran it, un-proves the exact app through the port and stops the build owed', async (t) => {
   const { sdk, state, port } = await provenThenChanged(t);
   // The publish phase (sdk-build.js publishTargets) publishes the app itself; what it answered is handed to the port.
   let appAnswer;
@@ -315,9 +316,9 @@ test('REAL BUNDLE: the publish phase\'s own app publish, its answer lost after t
   const runner = { mapLimit: async (items, _limit, execute) => Promise.all(items.map(execute)) };
   const warnings = [];
   const mark = state.requests.length;
-  const phase = await publishTargets(provision, runner, 1, [], ['app', APP, 'app Membership'], (line) => warnings.push(line));
-  assert.ok(state.requests.slice(mark).some((line) => line.includes('/PublishXml')), 'the publish phase sent the publish');
-  assert.equal(phase.appPublished, false);
+  const halt = await publishTargets(provision, runner, 1, [], ['app', APP, 'app Membership'], (line) => warnings.push(line)).then(() => null, (e) => e);
+  assert.ok(halt && halt.code === 'publish-owed' && halt.retry === 'never', String(halt));
+  assert.equal(state.requests.slice(mark).filter((line) => line.includes('/PublishXml')).length, 1, 'the publish phase sent the publish once');
   assert.equal(appAnswer.publish.kind, 'failed');
   assert.deepEqual(await port.noteAppPublication(APP, { answer: appAnswer }), { accepted: false, code: 'CONNECTION_ERROR' });
   assert.equal((await publishedMainFormsProof(sdk.dataverse, APP, MAIN)).published, 'differs');
