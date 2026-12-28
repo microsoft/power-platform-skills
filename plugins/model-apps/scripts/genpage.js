@@ -12,13 +12,12 @@
 //   list             [--app-id <guid>] [--include-unpublished]
 //   download         --page-id <guid>[,<guid>...] --output-directory <dir> [--app-id <guid>]
 //   types            --data-sources <table>[,<table>...] --output-file <file> [--detail none|colors|descriptions]
-//   add-to-app       --app-id <guid> --page-id <guid> [--title <text>] [--draft] [--app-dir <folder>]
+//   add-to-app       --app-id <guid> --page-id <guid> [--title <text>] [--views-only] [--draft] [--app-dir <folder>]
 //   remove-from-app  --app-id <guid> --page-id <guid> [--allow-empty-navigation] [--draft] [--app-dir <folder>]
 //   delete           --page-id <guid> [--allow-destructive]
 //   prepare-compiler-refresh --page-id <guid> --file <page.tsx> [--expected-base-sha256 <hex>] [--output-file <file>]
 //   --env  the environment's https origin, e.g. https://contoso.crm.dynamics.com
-// Every id is checked (a GUID) and so is the origin before the first request; a flag may be given once, because `parseArgs` keeps only the last of a repeat and the
-// others would vanish unseen.
+// Every id is checked (a GUID) and so is the origin before the first request; a flag may be given once, because `parseArgs` keeps only the last of a repeat and the others would vanish unseen.
 //
 // What replaces what:
 //   pac model genpage list [--app-id] [--include-unpublished]                  list
@@ -100,7 +99,7 @@
 // the published navigation. A page the navigation already names is left alone - its entry is not touched - with two exceptions, which are the one app edit and the one publish this makes: a view of a table the page
 // reads that the app lacks is pinned, and a placement that was saved and never published is published (the rule genpage-upload.js follows for a page it created and could not finish: the page is shown, in the
 // app that runs, or the placement is not done). Nothing at all is written when both layers name the page and no view is missing. Publishing publishes everything the app has saved, a draft app included. The
-// navigation's titles are written in the environment's base language, as apps.js writes them: a title in a language the environment has not provisioned does not show.
+// navigation's titles are written in the environment's base language, as apps.js writes them: a title in a language the environment has not provisioned does not show. --views-only pins those views and leaves the navigation as it is, for a page its maker keeps out of it: no entry, no --title, `viewsOnly: true` in the answer.
 //
 // remove-from-app. Takes the page's sub-area out of the app's navigation; the page itself stays, and so do the views add-to-app pinned (another page or table of the app may need them). The app is published
 // and the page proven gone from the published navigation. The publish is not optional: the app's users see the page until it is published, and the platform keeps an app's reference to a page until a sitemap
@@ -187,10 +186,10 @@ const VERBS = {
     required: ['env', 'data-sources', 'output-file'],
   },
   'add-to-app': {
-    usage: 'add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--draft] [--app-dir <folder>]',
-    known: ['env', 'app-id', 'page-id', 'title', 'draft', 'app-dir'],
+    usage: 'add-to-app --env <envUrl> --app-id <guid> --page-id <guid> [--title <text>] [--views-only] [--draft] [--app-dir <folder>]',
+    known: ['env', 'app-id', 'page-id', 'title', 'views-only', 'draft', 'app-dir'],
     needValue: ['env', 'app-id', 'page-id', 'title', 'app-dir'],
-    switches: ['draft'],
+    switches: ['views-only', 'draft'],
     required: ['env', 'app-id', 'page-id'],
   },
   'remove-from-app': {
@@ -299,6 +298,7 @@ function parseCommand(argv) {
       if (!Object.prototype.hasOwnProperty.call(DETAILS, detail)) fail(`--detail must be ${DETAIL_CHOICES} (got '${flags.detail}')`);
       args.detail = detail;
     }
+    if (flags['views-only'] === true) args.viewsOnly = flags.title === undefined || fail('--title names a navigation entry, and --views-only writes none: give one of them');
     if (verb === 'add-to-app' && flags.title !== undefined) args.title = flags.title;
     if (verb === 'remove-from-app') args.allowEmpty = flags['allow-empty-navigation'] === true;
     if (verb === 'add-to-app' || verb === 'remove-from-app') {
