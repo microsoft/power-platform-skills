@@ -877,7 +877,7 @@ function createTeardownApply(ports) {
           //
           // So on a TRANSPORT failure only (never on a real HTTP error, which carries a status and a
           // meaning), POLL for the row to disappear and let the environment decide the verdict.
-          // A single re-read still sees the row: it may not disappear until 1–2 minutes after the timeout.
+          // A single re-read still sees the row: it may not disappear until 1-2 minutes after the timeout.
           const transport = /timed out|timeout|socket hang up|ECONNRESET|ETIMEDOUT|Transport failure/i.test(String((e && e.message) || ''));
           if (!transport) throw e;
           // Bounded by ATTEMPTS, not by wall-clock. A time-based deadline cannot be shortened by a test

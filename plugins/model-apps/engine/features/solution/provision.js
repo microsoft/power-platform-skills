@@ -32,16 +32,17 @@ async function findPublisher(query, publisherUniqueName) {
   // The environment's default publisher is the Default solution's publisher: that solution always exists, and its publisher IS the
   // default. The organization record's `_defaultpublisherid_value` is not usable on every API version (it answers 400 on some
   // environments), so it is not read.
+  let defaultPublisherId;
   try {
     const solRows = await query('solution', { select: ['_publisherid_value'], filter: "uniquename eq 'Default'", top: 1 });
-    const defaultPublisherId = solRows && solRows.length > 0 ? solRows[0]._publisherid_value : null;
-    if (defaultPublisherId) {
-      const pubRows = await query('publisher', { select: [...PUBLISHER_COLUMNS], filter: `publisherid eq ${odataGuid(defaultPublisherId)}`, top: 1 });
+    defaultPublisherId = solRows && solRows.length > 0 ? solRows[0]._publisherid_value : null;
+  } catch { /* A refused Default-solution read leaves the fallback available. */ }
+  if (defaultPublisherId) {
+    const filter = `publisherid eq ${odataGuid(defaultPublisherId)}`;
+    try {
+      const pubRows = await query('publisher', { select: [...PUBLISHER_COLUMNS], filter, top: 1 });
       if (pubRows && pubRows.length > 0) return pubRows[0];
-    }
-  } catch (error) {
-    if (error instanceof require('../../contract/odata-guid.js').InvalidODataGuid) throw error;
-    // A failed Default-solution probe falls through to the broad fallback below, as it always has.
+    } catch { /* A refused publisher read leaves the fallback available, but an invalid ID does not. */ }
   }
 
   // Last resort, used only when the probe above found nothing (rare): any publisher that is not read-only.
