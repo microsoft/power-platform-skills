@@ -92,7 +92,7 @@ const { emitSkillCompleted } = require('./lib/telemetry/skill-completed.js');
 const pageUpload = require('../engine/features/pages/page-upload.js');
 const { beginUpload, classifyRun, finishUpload, takeRunPorts, deployUpload, textInput, KNOWN, NEED_VALUE, USAGE } = pageUpload;
 const uploadHost = require('./host/page-upload-node.js');
-const { backendPort, filesPort } = uploadHost;
+const { backendPort, filesPort, recordArgs } = uploadHost;
 
 const CAPTURED = {
   writeFileSafe: (...args) => writeFileSafe(...args),
@@ -145,7 +145,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
     }
   }
   const genpage = makeBackend(flags.env, { ...nodeTransport(flags.env), warn, throttle: makeThrottleBudget({ warn }), ...(turnId ? { turnBindings: appTurnStore(flags['app-dir']) } : {}), ...(fence && fence.barrier ? { publicationBarrier: fence.barrier } : {}) });
-  const runPorts = takeRunPorts({ environment: backendPort(genpage), files });
+  const runPorts = takeRunPorts({ environment: backendPort(genpage, ...recordArgs(flags, () => require('./host/page-create-record.js'), warn)), files });
   // The backend's workspace is removed BEFORE anything is reported: emitResult calls process.exit, so a cleanup placed after an emit never
   // runs, and that workspace holds the page's source. dispose() answers when the storage calls the backend had under way have settled and the
   // folder is gone - or says, in `{ left }`, which folder is not (a handle a scanner holds), and that is reported with the result: a success that left
