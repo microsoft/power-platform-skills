@@ -4,6 +4,7 @@
 //   answers   { <table>: [answer, ...] }: the answers the publishes naming that table get, in turn (the last repeats); a table with none is
 //             answered 204. An answer is a port answer, or a function making one (async allowed: a publish held until the test lets it go).
 //   sent      the tables of each PublishXml handed to the socket, in order, e.g. ['contoso_task', 'contoso_project+contoso_task']
+//   requests  every request handed to the socket, as { method, url, headers, body }
 //   waits     each wait the client took, in ms; `credentials` each credential it asked for: 'plain', or 'fresh' after a 401
 const { makeTempDir } = require('./temp-dirs.js');
 const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
@@ -21,10 +22,12 @@ const publishXml = (...tables) => ({ ParameterXml: `<importexportxml><entities>$
 
 function publishSession({ answers = {}, now } = {}) {
   const sent = [];
+  const requests = [];
   const waits = [];
   const credentials = [];
   const turn = {};
   const request = async (req) => {
+    requests.push({ method: req.method, url: req.url, headers: { ...req.headers }, body: req.body });
     if (!/\/Publish(?:All)?Xml$/.test(req.url)) return { statusCode: 200, headers: {}, body: '{"value":[]}' };
     const xml = (JSON.parse(req.body || '{}') || {}).ParameterXml;
     const what = xml === undefined ? '(everything)' : [...String(xml).matchAll(/<entity>([^<]+)<\/entity>/g)].map((m) => m[1]).join('+');
@@ -40,7 +43,7 @@ function publishSession({ answers = {}, now } = {}) {
   });
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('publish-session-')), instanceUrl: ORG, httpClient: client });
   return {
-    sdk, sent, waits, credentials,
+    sdk, sent, requests, waits, credentials,
     // A publish no caller watches, as any direct request of the session: the answer it got.
     direct: (tables, options) => sdk.dataverse.post('/PublishXml', publishXml(...[].concat(tables)), options),
     // The same request as the build makes its own raw publishes; a release without a governed publish sends it as it is.
