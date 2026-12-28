@@ -80,7 +80,8 @@ function cliOver(org, appDir) {
   const requestLog = path.join(dir, 'requests.log');
   fs.writeFileSync(stateFile, JSON.stringify(org.snapshot()));
   fs.writeFileSync(requestLog, '');
-  const env = { ...process.env, FAKE_DATA_FIX_ORG: stateFile, FAKE_DATA_FIX_REQUESTS: requestLog };
+  // A temp folder of its own: a command says on stderr when it removes a workspace that a killed run of another test file left in the shared one.
+  const env = { ...process.env, TMPDIR: dir, TEMP: dir, TMP: dir, FAKE_DATA_FIX_ORG: stateFile, FAKE_DATA_FIX_REQUESTS: requestLog };
   delete env.NODE_TEST_CONTEXT;
   return {
     run(verb, args) {

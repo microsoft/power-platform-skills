@@ -844,9 +844,11 @@ function createLifecycleOrg(options = {}) {
       if (!(options.createPublishesDashboardCaptions ?? CREATE_PUBLISHES_DASHBOARD_CAPTIONS)) { row.published.formxml = withBlankCaptions(row.published.formxml); row.createdContent = clone(row.data); }
       row.publishedVersion = row.version;
     }
-    // A site map's create is in the plain reads, by id and in a list, at once, `componentstate` 0 (live-verified). What a plain read answers after a saved
-    // edit was not measured: the published layer, as for the other layered rows.
-    if (set === 'sitemaps') { row.published = clone(row.data); row.publishedVersion = row.version; }
+    // A view's, a chart's and a site map's create publishes the row as it is (see the header).
+    if (['savedqueries', 'savedqueryvisualizations', 'sitemaps'].includes(set)) {
+      row.published = clone(row.data);
+      row.publishedVersion = row.version;
+    }
     // A form of a table's create publishes its identity, token and `publishedon` with its captions blank until its table is
     // published (live-verified for a Main form, 9.2.26115.1: the plain read, the collection read and RetrieveUnpublished
     // answered one token, the first two with every tab and section caption `description=""`, a cell's kept). See the header.
