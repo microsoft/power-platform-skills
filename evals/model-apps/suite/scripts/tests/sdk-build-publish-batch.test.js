@@ -157,6 +157,12 @@ test('an envelope whose answers stand at other targets\' places proves none of t
   const runner = { mapLimit: (items, limit, fn) => Promise.all(items.map(fn)) };
   const publish = (answers) => publishTargets({ publishArtifacts: async () => answers, publishArtifact: async (type, id) => { singles.push(id); return { type, id, publish: { kind: 'verified' } }; } }, runner, 1, [view], app, () => {});
   await assert.rejects(publish([answerOf(app), answerOf(view)]), (e) => e.code === 'publish-owed' && e.retry === 'never' && /publish of view v1; app One was sent/.test(e.message));
+  // An answer that does not say whose it is proves nothing either: the SDK's names its type and id.
+  for (const drop of ['type', 'id']) {
+    const answers = [answerOf(view), answerOf(app)];
+    delete answers[0][drop];
+    await assert.rejects(publish(answers), (e) => e.code === 'publish-owed', `no ${drop}`);
+  }
   // In place, each answer is its own target's, its id in whatever form.
   const out = await publish([answerOf(view), { ...answerOf(app), id: `{${app[1].toLowerCase()}}` }]);
   assert.deepEqual([out.appPublished, out.publishedTargets], [false, [view]], 'the app is published by its own answer alone');
