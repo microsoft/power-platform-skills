@@ -259,13 +259,17 @@ const ofAnApp = (key) => Array.isArray(key) && (key[0] === APP_FOLDER || (key[0]
 const HOLDERS = new WeakMap();
 
 /**
- * `{ storage, hold, release }`: `storage` is what the SDK is given in place of `workspaceStorage` (which it is itself when it is no storage), and `hold()` begins to hold and
- * answers `{ confirm, drop }`. `confirm()` writes what was held, and rejects when the storage does; `drop()` forgets it. The first of them ends the hold.
- * `release()` is called as the session is disposed: what it holds is seen by no later session of the storage, and is still its own to confirm.
+ * What ONE session is given, `{ storage, hold, release }`: `storage` is what the SDK is given in place of `workspaceStorage` (which it is itself when it is no storage), and
+ * `hold()` begins to hold and answers `{ confirm, drop }`. `confirm()` writes what was held, and rejects when the storage does; `drop()` forgets it. The first of them ends the hold.
+ * `release()` is called as the session is disposed, once or more: what THIS session holds is seen by no later one of the storage, and is still its own to confirm.
+ * A session can be disposed while its confirmation is being written, and a later one then opened: until that write has settled, whatever touches an app's record waits for it
+ * (`settling`), so what is confirmed or written later always lands later.
  */
 function holdAppRecords(workspaceStorage) {
   if (workspaceStorage === null || typeof workspaceStorage !== 'object' || typeof workspaceStorage.writeTextAtomic !== 'function') return { storage: workspaceStorage, hold: undefined, release() {} };
-  if (HOLDERS.has(workspaceStorage)) return HOLDERS.get(workspaceStorage);
+  if (HOLDERS.has(workspaceStorage)) return HOLDERS.get(workspaceStorage)();
+  let settling = null;
+  const settled = (run) => (settling ? settling.then(run) : run());
   let held = null; // key -> { key, text, rest }, in the order of the last write of each; `text` null: deleted
   const put = (key, text, rest) => { const at = key.join('/'); held.delete(at); held.set(at, { key: [...key], text, rest }); };
   const entry = (key) => (held && ofAnApp(key) ? held.get(key.join('/')) : undefined);
@@ -276,13 +280,14 @@ function holdAppRecords(workspaceStorage) {
   }
   const writeHeld = async (key, text, rest) => { put(key, String(text), rest); };
   const deleteHeld = async (key, rest) => { put(key, null, rest); };
+  const direct = (method, key, rest) => (settling && ofAnApp(key) ? settled(() => workspaceStorage[method](key, ...rest)) : workspaceStorage[method](key, ...rest));
   // Do not wrap a storage answer in a promise: outside the hold even its promise identity and synchronous throws belong to the storage.
   const own = {
-    readText(key, ...rest) { const kept = entry(key); return kept ? Promise.resolve(kept.text) : workspaceStorage.readText(key, ...rest); },
-    exists(key, ...rest) { const kept = entry(key); return kept ? Promise.resolve(kept.text !== null) : workspaceStorage.exists(key, ...rest); },
-    writeTextAtomic(key, text, ...rest) { return held && ofAnApp(key) ? writeHeld(key, text, rest) : workspaceStorage.writeTextAtomic(key, text, ...rest); },
-    deleteFile(key, ...rest) { return held && ofAnApp(key) ? deleteHeld(key, rest) : workspaceStorage.deleteFile(key, ...rest); },
-    replaceTextIf(key, expected, text, ...rest) { return held && ofAnApp(key) ? replaceHeld(key, expected, text, rest) : workspaceStorage.replaceTextIf(key, expected, text, ...rest); },
+    readText(key, ...rest) { const kept = entry(key); return kept ? Promise.resolve(kept.text) : direct('readText', key, rest); },
+    exists(key, ...rest) { const kept = entry(key); return kept ? Promise.resolve(kept.text !== null) : direct('exists', key, rest); },
+    writeTextAtomic(key, text, ...rest) { return held && ofAnApp(key) ? writeHeld(key, text, rest) : direct('writeTextAtomic', key, [text, ...rest]); },
+    deleteFile(key, ...rest) { return held && ofAnApp(key) ? deleteHeld(key, rest) : direct('deleteFile', key, rest); },
+    replaceTextIf(key, expected, text, ...rest) { return held && ofAnApp(key) ? replaceHeld(key, expected, text, rest) : direct('replaceTextIf', key, [expected, text, ...rest]); },
   };
   // A method runs ON the storage, which may keep private state, and an optional one is there only when the storage has it (as above).
   const onStorage = new Map();
@@ -296,21 +301,30 @@ function holdAppRecords(workspaceStorage) {
     },
     set: (target, name, value) => Reflect.set(workspaceStorage, name, value, workspaceStorage),
   });
-  const hold = () => {
-    const mine = held = new Map();
-    let ended = false;
-    const end = () => { const open = !ended; ended = true; if (held === mine) held = null; return open; };
-    return {
-      async confirm() {
-        if (!end()) return;
-        for (const { key, text, rest } of mine.values()) await (text === null ? workspaceStorage.deleteFile(key, ...rest) : workspaceStorage.writeTextAtomic(key, text, ...rest));
-      },
-      drop() { end(); },
-    };
+  const writeAll = async (kept) => {
+    for (const { key, text, rest } of kept.values()) await (text === null ? workspaceStorage.deleteFile(key, ...rest) : workspaceStorage.writeTextAtomic(key, text, ...rest));
   };
-  const holder = { storage, hold, release() { held = null; } };
-  HOLDERS.set(workspaceStorage, holder).set(storage, holder);
-  return holder;
+  const forSession = () => {
+    let last = null; // what this session began to hold, until it is disposed
+    const letGo = (kept) => { if (kept !== null && held === kept) held = null; };
+    const hold = () => {
+      const mine = last = held = new Map();
+      let ended = false;
+      const end = () => { const open = !ended; ended = true; letGo(mine); return open; };
+      return {
+        async confirm() {
+          if (!end()) return;
+          const written = settled(() => writeAll(mine));
+          const done = settling = written.then(() => {}, () => {}).then(() => { if (settling === done) settling = null; });
+          await written;
+        },
+        drop() { end(); },
+      };
+    };
+    return { storage, hold, release() { letGo(last); last = null; } };
+  };
+  HOLDERS.set(workspaceStorage, forSession).set(storage, forSession);
+  return forSession();
 }
 
 module.exports = {

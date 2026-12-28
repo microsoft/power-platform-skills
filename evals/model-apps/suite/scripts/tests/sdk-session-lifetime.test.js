@@ -76,6 +76,64 @@ test('one storage is held by one wrapper, and no session shares or loses the hol
   assert.deepEqual([await a.storage.readText(header), await b.storage.readText(header)], ['of a', 'of the first']);
 }));
 
+// A session that is disposed while its confirmation is being written, on a storage that is slow, and a second one opened meanwhile. Off: the first one's late write lands on the
+// second one's, whether that was confirmed or written without a hold, and a read in between answers what is about to be replaced.
+test('what a later session writes of an app lands after the confirmation of an earlier one, however slow that is', () => withDir(async (dir) => {
+  const { holdAppRecords, HOLD_APP_RECORD } = require('../../../../../plugins/model-apps/engine/transport/sensitive-configuration.js');
+  const app = ['apps', 'a.json'];
+  const header = ['.metadata', 'apps', 'a.meta.json'];
+  const text = (key) => fs.readFileSync(path.join(dir, ...key), 'utf8');
+  for (const failing of [false, true]) {
+    const storage = createNodeWorkspaceStorage(dir);
+    const write = storage.writeTextAtomic.bind(storage);
+    let slow = null;
+    storage.writeTextAtomic = async (key, value, ...rest) => {
+      if (value.startsWith('of the first')) { await slow; if (failing) throw new Error('disk full'); }
+      return write(key, value, ...rest);
+    };
+    const { storage: wrapper } = holdAppRecords(storage);
+    const open = () => bundle.createMakerSdk({ workspaceStorage: wrapper, instanceUrl: ENV, httpClient });
+    let go;
+    slow = new Promise((resolve) => { go = resolve; });
+    const first = open();
+    const held = first[HOLD_APP_RECORD]();
+    for (const key of [app, header]) await wrapper.writeTextAtomic(key, 'of the first');
+    const confirmed = held.confirm().then(() => 'written', (error) => error.message);
+    first.dispose();
+    const second = open();
+    const read = wrapper.readText(app);
+    const its = second[HOLD_APP_RECORD]();
+    await wrapper.writeTextAtomic(header, 'of the second');
+    const later = its.confirm();
+    const plain = wrapper.writeTextAtomic(app, 'of the second, not held');
+    setImmediate(go);
+    assert.equal(await confirmed, failing ? 'disk full' : 'written');
+    await Promise.all([later, plain]);
+    assert.deepEqual([text(app), text(header)], ['of the second, not held', 'of the second'], failing ? 'after a write that failed' : 'after a slow write');
+    if (!failing) assert.equal(await read, 'of the first', 'a read waits for it too');
+    second.dispose();
+  }
+}));
+
+test('a session disposed again lets go of nothing a later one holds', () => withDir(async (dir) => {
+  const { holdAppRecords, HOLD_APP_RECORD } = require('../../../../../plugins/model-apps/engine/transport/sensitive-configuration.js');
+  const storage = createNodeWorkspaceStorage(dir);
+  const { storage: wrapper } = holdAppRecords(storage);
+  const open = () => bundle.createMakerSdk({ workspaceStorage: storage, instanceUrl: ENV, httpClient });
+  const header = ['.metadata', 'apps', 'a.meta.json'];
+  const first = open();
+  first[HOLD_APP_RECORD]();
+  first.dispose();
+  const second = open();
+  const its = second[HOLD_APP_RECORD]();
+  first.dispose();
+  await wrapper.writeTextAtomic(header, 'of the second');
+  its.drop();
+  assert.equal(await wrapper.readText(header), null, 'what the second session dropped never reached the disk');
+  assert.equal(fs.existsSync(path.join(dir, ...header)), false);
+  second.dispose();
+}));
+
 test('the plugin\'s factory gives every SDK its own storage wrapper, so undisposed SDKs over one storage object or one folder all work', () => withDir(async (dir) => {
   const storage = createNodeWorkspaceStorage(dir);
   // Never disposed, as the plugin's callers make them: one storage object twice, then a fresh storage over the same folder.
