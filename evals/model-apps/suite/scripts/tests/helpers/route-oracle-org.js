@@ -531,8 +531,10 @@ function setupSpec(spec, { prior = null, chain = null, envOptions = {}, files = 
         process.chdir(cwd);
       }
       const failed = Boolean(result.thrown) || (result.exitCode !== null && result.exitCode !== 0);
-      // An apply that passed wrote through the engine host: one that passed without it ran on some other construction.
-      if (!failed && argv.includes('--apply') && result.engineHost !== true) throw new Error('the prior build passed without reaching the engine host');
+      // An apply that passed wrote through the engine host: one that passed without it ran on some other construction. An older
+      // release (helpers/plugin-layout.js) has no engine host, so there the question is not asked.
+      const modern = require('./plugin-layout.js').layoutOf(PLUGIN_ROOT).modern;
+      if (!failed && argv.includes('--apply') && modern && result.engineHost !== true) throw new Error('the prior build passed without reaching the engine host');
       // `fails: 'either'`: a prior whose end is not the point (a fault swept over every write), only that its cut was reached.
       if ((prior.fails !== 'either' && failed !== Boolean(prior.fails)) || unmodelledOf(env) || (prior.cut && cutLeft)) {
         throw new Error(`the prior build ${failed ? 'failed' : 'passed'} (${result.exitCode}), cut ${prior.cut && cutLeft ? 'never reached' : 'as declared'}: ${[...env.org.unexpected, ...(env.rules ? env.rules.unexpected : []), ...(env.commands ? env.commands.unexpected.map((r) => `${r.method} ${r.path}`) : [])].join('; ')}\n${result.stderr}\n${result.processStderr}`);
@@ -549,13 +551,17 @@ function setupSpec(spec, { prior = null, chain = null, envOptions = {}, files = 
 // the changed-only flow's live identity, the entry's own page backend and telemetry. Only the set-up's build runs with them; the
 // recorded run replaces nothing. Each replaces the module only as the entry requires it (helpers/cli-harness.js loadCli): the set-up
 // builds on the engine host, whose page backend (host/engine-build-parts.js) is the real one over the in-memory socket and is
-// answered by this organisation's page requests, so the `makeGenpageSdk` stub here reaches no page the set-up writes.
+// answered by this organisation's page requests, so the `makeGenpageSdk` stub here reaches no page the set-up writes. In an older
+// release (helpers/plugin-layout.js) the same modules are under scripts/lib/ and the entry requires them as './lib/…'.
 function priorStubs() {
+  const layout = require('./plugin-layout.js').layoutOf(PLUGIN_ROOT);
   const lib = (name) => path.join(PLUGIN_ROOT, 'scripts', 'lib', name);
+  const host = (name) => layout.file(`scripts/host/${name}`);
+  const key = (name) => `./${layout.rel(`scripts/host/${name}`).slice('scripts/'.length)}`;
   return {
-    './host/changed-only-flow.js': { ...require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'changed-only-flow.js')), resolveLiveIdentity: async () => null },
-    './host/entity-provision.js': { ...require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'entity-provision.js')), resolveAuthoringLanguage: async () => 1033 },
-    './host/genpage-sdk.js': { ...require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'genpage-sdk.js')), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
+    [key('changed-only-flow.js')]: { ...require(host('changed-only-flow.js')), resolveLiveIdentity: async () => null },
+    [key('entity-provision.js')]: { ...require(host('entity-provision.js')), resolveAuthoringLanguage: async () => 1033 },
+    [key('genpage-sdk.js')]: { ...require(host('genpage-sdk.js')), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
     './lib/telemetry/skill-completed.js': { ...require(lib(path.join('telemetry', 'skill-completed.js'))), emitSkillCompleted: async () => {} },
   };
 }
