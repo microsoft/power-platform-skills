@@ -177,11 +177,11 @@ test('a file put in the record\'s place is kept, even one holding the same bytes
 
 // A POSIX file system may give a new file the number of one just removed (ext4 gives the lowest free number of the folder's group; APFS and
 // NTFS give a new one each time), so a file put in the record's place can carry the record's own device and file id, and only its bytes are
-// left to tell it apart, with its size and times. It is kept whatever it holds: a copy of the record somebody put back is theirs.
+// left to tell it apart. With other bytes it is kept; with the record's own bytes nothing tells it from the record, and it is removed as the
+// record is. Off (the bytes not compared in removeOwned): the files with other bytes are removed.
 // The number is brought back for real where the file system gives it back: files are made in the record's folder, each kept while the next is
 // made, until one has the record's number. Where none has it in 256, the replacement's stats answer the record's number instead - the state is
-// tested either way, on every platform. Windows gives a file made within seconds under a removed one's name that one's creation time, so there
-// the time it was last written tells them apart. Off (the times not compared in notTheFile): the record's own bytes are removed.
+// tested either way, on every platform.
 function replaceUnderSameId(t, file, owned, bytes) {
   const { dev, ino } = owned;
   replaceFile(file, bytes);
@@ -208,7 +208,6 @@ function replaceUnderSameId(t, file, owned, bytes) {
 for (const [what, bytes] of [
   ['other bytes', Buffer.from('another run\'s record\n')],
   ['one byte of the record changed', Buffer.concat([BYTES.subarray(0, -2), Buffer.from('x\n')])],
-  ['the record\'s own bytes', BYTES],
 ]) {
   test(`a file put in the record's place that has the record's file id and ${what} is kept`, (t) => {
     const { file, owned } = made();
@@ -217,9 +216,54 @@ for (const [what, bytes] of [
     assert.deepEqual([st.dev, st.ino], [owned.dev, owned.ino], 'the replacement answers the record\'s identity');
     const result = store.removeOwned(owned);
     t.mock.restoreAll();
-    assert.equal(result.removed, false);
-    assert.match(result.reason, /^(EREPLACED|ECHANGED)$/);
+    assert.deepEqual(result, { removed: false, reason: 'ECHANGED' });
     kept(file, bytes, what);
+  });
+}
+
+test('a file put in the record\'s place that has the record\'s file id and its bytes is removed as the record is', (t) => {
+  const { file, owned } = made();
+  t.diagnostic(replaceUnderSameId(t, file, owned, BYTES));
+  const result = store.removeOwned(owned);
+  t.mock.restoreAll();
+  assert.deepEqual(result, { removed: true });
+  assert.equal(fs.existsSync(file), false);
+});
+
+// Size and times a file nobody touched may answer: a network drive answers them from a cache or sets the write time as the file is closed, and
+// Linux without statx answers the time of the last change as the time the file was made.
+const DRIFTS = [['its size', { size: 0n }], ['the time it was last written', { mtimeNs: 1n }], ['the time it was made', { birthtimeNs: 1n }]];
+const drifted = (t, ...changes) => {
+  const { lstatSync, fstatSync } = fs;
+  const answered = (st) => (st && typeof st.ino === 'bigint' && st.isFile() ? Object.assign(st, ...changes) : st);
+  t.mock.method(fs, 'lstatSync', (...args) => answered(lstatSync(...args)));
+  return { descriptors: () => t.mock.method(fs, 'fstatSync', (...args) => answered(fstatSync(...args))) };
+};
+for (const [what, change] of DRIFTS) {
+  // Off (a size or time compared in notTheFile for a file that has an id): the run's own record is left, and said to be another's.
+  test(`a finished record nobody touched that answers another value for ${what} is removed; where files have no id it is kept`, (t) => {
+    const { file, owned } = made();
+    drifted(t, change).descriptors();
+    assert.deepEqual(store.removeOwned(owned), { removed: true });
+    t.mock.restoreAll();
+    assert.equal(fs.existsSync(file), false);
+
+    const again = made();
+    drifted(t, change, { ino: 0n }).descriptors();
+    assert.equal(store.removeOwned({ ...again.owned, ino: 0n }).removed, false);
+    t.mock.restoreAll();
+    kept(again.file, BYTES, 'where files have no id');
+  });
+
+  // The name answers from the cache, the descriptor does not. Off (as above): the create stops, its record stuck.
+  test(`a record that could not be written is removed though its name answers another value for ${what}, and the create goes on`, (t) => {
+    const file = store.recordPath('page-create', RECORD.request);
+    drifted(t, change);
+    t.mock.method(fs, 'fsyncSync', failing('EIO'));
+    const result = store.createRecord(file, RECORD);
+    t.mock.restoreAll();
+    assert.deepEqual(result, { state: 'unrecorded', reason: 'EIO' });
+    assert.equal(fs.existsSync(file), false);
   });
 }
 
