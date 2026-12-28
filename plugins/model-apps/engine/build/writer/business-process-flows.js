@@ -9,7 +9,8 @@ const { diffBpfStages, deployedBpfStages, desiredBpfStages, describeBpfEdit, des
 const { odataLit } = require('../../contract/odata.js');
 const { mayHaveWritten } = require('../../support/push-facts.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
-const { RETRY, refusal } = require('../../transport/retry-policy.js');
+const { RETRY, refusal, serviceFailure } = require('../../transport/retry-policy.js');
+const { envelopeOf } = require('../../transport/governed-answer.js');
 // Declared forms (forms[].reconcile "declared", host/form-layout-reconcile.js) are dispatched only while their enable flag is on
 // (engine/contract/declared-features.js). With it off, no form is declared here - validation refuses `reconcile` on a form - so every form
 // takes the build's own path and every spec sends the requests it always sent.
@@ -161,9 +162,12 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
     const rows = await familiesOf(provision).records.queryRecords('workflow', { select: ['workflowid', 'statecode'], filter: `workflowid eq ${flowId}`, top: 1 });
     const row = (rows || [])[0];
     if (!row || row.statecode !== 0 || !row['@odata.etag']) return false;
-    const { status } = await requestClientOf(provision).patch(`/workflows(${flowId})`, { statecode: 1, statuscode: 2 }, { headers: { 'If-Match': row['@odata.etag'] } });
+    const { status, body } = await requestClientOf(provision).patch(`/workflows(${flowId})`, { statecode: 1, statuscode: 2 }, { headers: { 'If-Match': row['@odata.etag'] } });
     if (status === 412) return false;
-    if (!(status >= 200 && status < 300)) throw new Error(`HTTP ${status}`);
+    if (!(status >= 200 && status < 300)) {
+      const answered = envelopeOf(body);
+      throw serviceFailure((answered && answered.message) || `HTTP ${status}`, { status, answered });
+    }
     return true;
   };
 

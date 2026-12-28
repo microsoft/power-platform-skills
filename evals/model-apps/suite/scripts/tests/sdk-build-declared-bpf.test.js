@@ -805,7 +805,7 @@ const quiet = { emit: () => undefined, warn: () => undefined };
 
 // A build over the lifecycle fake: `start(route)` is what is there before it; `write` picks the write that makes the table; `first(route, req)` is
 // someone else doing it just before, and may answer the build's own write.
-async function overLifecycle(how, { spec, table, start = async () => {}, write, first, phases }) {
+async function overLifecycle(how, { spec, table, start = async () => {}, write, first, phases, warn = quiet.warn }) {
   let route;
   const state = { armed: false, met: false };
   route = directWriterRoute({ orgOptions: { processFlowTables: true }, transport: (request) => async (req) => {
@@ -816,7 +816,7 @@ async function overLifecycle(how, { spec, table, start = async () => {}, write, 
   } });
   await start(route);
   state.armed = true;
-  const run = await route.apply(spec, { phases, authorize: [`grant:role:runner@root/${table}/read=organization`], ...quiet });
+  const run = await route.apply(spec, { phases, authorize: [`grant:role:runner@root/${table}/read=organization`], ...quiet, warn });
   const id = String(((route.org.metadata.tables.get(table) || { Privileges: [] }).Privileges.find((p) => p.PrivilegeType === 'Read') || {}).PrivilegeId).toLowerCase();
   return { ok: !!(run.result && run.result.ok), said: String((run.error || run.refusal || {}).message), met: state.met, there: route.org.metadata.tables.has(table), held: route.org.find('roleprivilegescollection', (r) => String(r.privilegeid).toLowerCase() === id).length };
 }
@@ -899,6 +899,17 @@ for (const [place, hows, go] of MADE_HERE) {
     });
   }
 }
+
+test('a draft whose activation the service refuses is reported in the service\'s own words, and nothing is given', async () => {
+  const warned = [];
+  const r = await overLifecycle('refused', {
+    table: 'new_handling', phases: FLOW_RUN, spec: lifecycleSpec('new_handling', { businessProcessFlows: [HANDLING('Active', ['Notes'])] }),
+    start: draftThere(['Notes']), write: ACTIVATES, first: async () => odata(403, '0x80040220', 'The account may not activate processes.'), warn: (m) => warned.push(String(m)),
+  });
+  assert.equal(r.met, true);
+  assert.ok(warned.some((m) => /could not be activated \(The account may not activate processes\.\)/.test(m)), warned.join('\n'));
+  assert.deepEqual([r.there, r.held], [false, 0]);
+});
 
 test('no other place says that a table was made with something this build made', () => {
   const root = path.join(__dirname, '..', '..', '..', '..', '..', 'plugins', 'model-apps', 'engine');
