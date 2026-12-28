@@ -27,7 +27,7 @@ const { takeUrlAnswer } = require('../ports/url.js');
 // `options`, and this client hands it to the send-once predicate, the gate and the low-level `request`.
 const { withRequestScope } = require('../context/request-scope.js');
 // The decisions a caller may inject (send-once, the workflow effect gate, the explicit admission): engine/transport/send-hooks.js.
-const { createSendHooks, dispatching, leaving, answered, refuseDisagreeingSpellings, told, answerClass, governCapture, firstTokenFailed, dueOf } = require('./send-hooks.js');
+const { createSendHooks, dispatching, leaving, answered, refuseDisagreeingSpellings, told, answerClass, governCapture, firstTokenFailed, dueOf, sendKeys } = require('./send-hooks.js');
 const { mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, markRowCreateFailure, markBulkCreateFailure, markWriteAnswerLost, markWriteNotSent, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, writesOnce, refusedUnstarted } = require('./answer-evidence.js');
 const [OWN_JSON_PARSE, callWith] = [JSON.parse, Reflect.apply]; // the language's own parser, as this module loaded: see parseBody
 
@@ -749,7 +749,7 @@ function createHttpClient(orgUrl, deps, options) {
   // and out of a transport failure's text (the scrubber above). A success is never given to these.
   const tokensSent = new Set();
 
-  // The sends of a write that may have run, whatever answered them: `POST <url>` -> true once a send of it got no answer, was cut off, or was answered by the
+  // The sends of a write that may have run, whatever answered them: `POST <url>`, or what a publish publishes (send-hooks.js sendKeys), once a send of it got no answer, was cut off, or was answered by the
   // service being down or throttling (5xx; a 429 that is not the service protection limits). Such a send can have been applied; an answer to a LATER send of the
   // same request - a re-send of this client's loop, or the SDK's own re-call - says nothing about it. A failure delivered afterwards says so (HTTP_SEND_HISTORY),
   // so a caller that reads the later answer as a definitive refusal (the business-rule gate in scripts/host/sdk-build.js) can tell it is not. Kept for the client's life and
@@ -759,15 +759,14 @@ function createHttpClient(orgUrl, deps, options) {
   // then on (`ambiguityOverflowed`, sticky) - the only consumer, the business-rule gate, then halts instead of skipping, which is the safe side.
   const ambiguousSends = new Set();
   let ambiguityOverflowed = false;
-  const earlierSendAmbiguous = (sendKey) => ambiguityOverflowed || ambiguousSends.has(sendKey);
-  const rememberAmbiguousSend = (sendKey) => {
-    if (ambiguityOverflowed || ambiguousSends.has(sendKey)) return;
-    if (ambiguousSends.size >= MAX_AMBIGUOUS_SENDS) {
+  const earlierSendAmbiguous = ({ meets }) => ambiguityOverflowed || meets.some((key) => ambiguousSends.has(key));
+  const rememberAmbiguousSend = ({ leaves }) => {
+    if (ambiguityOverflowed) return;
+    for (const key of leaves) ambiguousSends.add(key);
+    if (ambiguousSends.size > MAX_AMBIGUOUS_SENDS) {
       ambiguityOverflowed = true;
       ambiguousSends.clear();
-      return;
     }
-    ambiguousSends.add(sendKey);
   };
   const isAmbiguousAnswer = (res) => Boolean(res.error) || res.statusCode >= 500 || (res.statusCode === 429 && !isServiceProtectionRefusal(res));
   const scrubText = (text) => [...tokensSent].reduce((out, sent) => scrub(out, sent), String(text));
@@ -868,6 +867,7 @@ function createHttpClient(orgUrl, deps, options) {
     // In 15 live builds, no-op rebuilds and teardowns of the release before this one, the plugin sent 30 publishes and none was answered 429 or 5xx: this
     // bites only under real contention.
     const publishOnce = !once && isPublishRequest(method_, url, urlPort);
+    const keysOfSend = () => sendKeys(method_, url, publishOnce || (once && isPublishRequest(method_, url, urlPort)) ? bodyOut : null);
     const isWrite = method_ !== 'GET' && method_ !== 'HEAD'; // A HEAD changes nothing, as a GET does not (RFC 9110 section 9.2.1); none is sent yet.
     // A CONDITIONAL write that got NO answer (a timeout or a dropped connection) is never re-sent.
     // It may still commit - and if it does, the re-send carries a token the first attempt already
@@ -918,7 +918,7 @@ function createHttpClient(orgUrl, deps, options) {
     const maxAttempts = 6;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const last = attempt === maxAttempts - 1;
-      let bearer = null; if (!hostSigned) try { bearer = ensureToken(); } catch (e) { if (attempt === 0 && publishOnce && !ctl.rawBody && !ctl.bytes && typeof url === 'string' && !earlierSendAmbiguous(`${method_} ${url}`)) firstTokenFailed(options, e); throw e; } // a governed publish's first credential: never sent (send-hooks.js)
+      let bearer = null; if (!hostSigned) try { bearer = ensureToken(); } catch (e) { if (attempt === 0 && publishOnce && !ctl.rawBody && !ctl.bytes && typeof url === 'string' && !earlierSendAmbiguous(keysOfSend())) firstTokenFailed(options, e); throw e; } // a governed publish's first credential: never sent (send-hooks.js)
       if (bearer !== null && bearer.length >= MIN_SCRUBBED_TOKEN_LENGTH) tokensSent.add(bearer);
       // Told to the host (`noteToken`), which on the command line notes it for everything the process writes, not only for this client's answers: a service may repeat a token it was sent by any client, in an answer that is a success (host/output-redaction.js).
       if (bearer !== null) noteToken(bearer);
@@ -965,7 +965,7 @@ function createHttpClient(orgUrl, deps, options) {
       const noted = answered(effectSend, res);
       if (noted) await noted;
       // Read before this answer is recorded: what matters to a caller is whether an EARLIER send was ambiguous.
-      const sendKey = `${method_} ${url}`;
+      const sendKey = keysOfSend();
       const history = { sends: attempt + 1, earlierAmbiguous: earlierSendAmbiguous(sendKey) }, classed = publishOnce && !res.error && !(res.statusCode >= 200 && res.statusCode < 300) ? answerClass(options, res, history, now) : null;
       if (isWrite && (classed ? classed === 'lock' || classed === 'unknown' : isAmbiguousAnswer(res))) rememberAmbiguousSend(sendKey);
       if (res.error) {
