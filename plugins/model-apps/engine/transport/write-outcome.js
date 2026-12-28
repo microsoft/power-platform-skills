@@ -174,13 +174,22 @@ function invocationClaims(createdTables) {
   if (!(createdTables[CLAIMS] instanceof Map)) Object.defineProperty(createdTables, CLAIMS, { value: new Map(), enumerable: false });
   return createdTables[CLAIMS];
 }
-// The ids this invocation's metadata creates were answered with (insert-outcome.js acknowledgedCreate), lower-case id -> intent, kept on its claims
-// but apart from them: a later attempt of the build reads again, by its key, everything the claims name (features/tables/entity-provision.js
-// `earlier`), and a create that was acknowledged needs no such read. No id is given to two things: each side asks both before it takes one.
-const ACKNOWLEDGED = Symbol('acknowledgedCreates');
-function acknowledgedIds(claims) {
-  if (!(claims[ACKNOWLEDGED] instanceof Map)) Object.defineProperty(claims, ACKNOWLEDGED, { value: new Map(), enumerable: false });
-  return claims[ACKNOWLEDGED];
+// The ledger of one invocation, kept on its claims but apart from them: every id it took for something it made or found, both ways, lower-case id ->
+// intent and intent -> id, whoever stated it - the answer of a create (insert-outcome.js acknowledgedCreate), a global choice made or reused, or a read
+// after an uncertain, refused or unconfirmed create (lost-table-read-back.js). No id is two things and nothing has two ids, across the attempts of the
+// build; the same pair again is the same thing. Apart from the claims, because a later attempt reads everything those name again by its key
+// (features/tables/entity-provision.js `earlier`), which what is only in the ledger does not need.
+const LEDGER = Symbol('idsTaken');
+// Takes `id` for `intent` and answers null; or answers what the ledger holds instead and takes nothing: `{ owner }`, the other thing with that id, or
+// `{ had }`, the id `intent` has. `ask` looks only.
+function takeId(claims, id, intent, ask = false) {
+  if (!(claims[LEDGER] instanceof Map)) Object.defineProperty(claims, LEDGER, { value: new Map(), enumerable: false });
+  const [ledger, key] = [claims[LEDGER], id.toLowerCase()];
+  const [owner, had] = [ledger.get(key), ledger.get(intent)];
+  if (owner !== undefined && owner !== intent) return { owner: owner.replace(/^[a-z]+:/, '') };
+  if (had !== undefined && had !== key) return { had };
+  if (!ask) ledger.set(key, intent).set(intent, key);
+  return null;
 }
 const runStopped = (held) => {
   const claims = held instanceof Set ? held[CLAIMS] : held;
@@ -243,5 +252,5 @@ function rawUnstarted(error) {
   return causeChain(error).some((e) => writeNotDispatched(e) || takeRefusedUnsent(e) !== false);
 }
 
-module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, acknowledgedIds, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
+module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
   publishUnstarted, rawUnstarted };
