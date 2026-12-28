@@ -271,8 +271,16 @@ for (const route of ['script', 'dispatch']) {
       assert.deepEqual(named.filter((p) => !inside(p)), [], 'no path that names the record lies outside its folder');
       // What the run left anywhere else in its config folder (the telemetry mirror among it) never names the record or its folder.
       for (const file of fs.readdirSync(m.config, { recursive: true }).map((f) => path.join(m.config, f))) {
-        if (inside(file) || !fs.statSync(file).isFile()) continue;
-        const text = fs.readFileSync(file, 'utf8');
+        if (inside(file)) continue;
+        let text;
+        try {
+          if (!fs.statSync(file).isFile()) continue;
+          text = fs.readFileSync(file, 'utf8');
+        } catch (error) {
+          // The detached telemetry process can retire its prune lock between listing and reading the files it left.
+          if (error.code === 'ENOENT' && path.basename(file) === '.prune.lock') continue;
+          throw error;
+        }
         assert.ok(!text.includes(name) && !/[\\/]page-create([\\/]|$)/m.test(text), `${file} names the record`);
       }
     } finally {
