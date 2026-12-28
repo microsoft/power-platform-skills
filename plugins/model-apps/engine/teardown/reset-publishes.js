@@ -107,6 +107,12 @@ function publishFailure(outcome) {
     : null;
 }
 
+// Whether an answer proves its publish (managed/publish-answer.js, loaded only for one that is not an ordinary success). One that is neither a
+// proof nor a refusal - `{ shipped: false, publish: { kind: 'unknown' } }`, a kind that says no request was made, no answer - shows nothing
+// published, so its table is read before anything that depends on it is deleted.
+const publishProved = (outcome) => ['submitted', 'verified'].includes(((outcome || {}).publish || {}).kind) || require('../managed/publish-answer.js').publishAnswerProvesPublication(outcome);
+const publishUnproved = (outcome) => publishFailure(outcome) === null && !publishProved(outcome);
+
 // The reset step exists only so relationship deletes stop seeing those lookups on the built-in
 // default views. Saving the reset is not enough: until Dataverse publishes the table, the
 // relationship delete can still report the lookup as referenced. So every reset defers its publish
@@ -140,7 +146,8 @@ async function settleDeferredResetPublishes(sdk, ctx) {
     const publishOne = async (target) => {
       const witnessed = await witnessPublish((tap) => sdk.publishArtifact(target.type, target.id, undefined, tap));
       const failed = witnessed.thrown ? witnessed.error : publishFailure(witnessed.value);
-      if (failed && sentAndOpen(witnessed, failed)) open.push([target, failed]);
+      if (!witnessed.thrown && publishUnproved(witnessed.value)) open.push([target, ((witnessed.value || {}).publish || {}).error]);
+      else if (failed && sentAndOpen(witnessed, failed)) open.push([target, failed]);
       else if (failed) warnDeferredResetPublishFailure(ctx, target.table, failed);
     };
     if (owed.length === 1 || typeof (sdk && sdk.publishArtifacts) !== 'function') {
@@ -156,7 +163,7 @@ async function settleDeferredResetPublishes(sdk, ctx) {
       && (outcome.id === undefined || String(outcome.id).toLowerCase() === String(target.id).toLowerCase());
     const whole = Array.isArray(outcomes) && outcomes.length === owed.length && owed.every((target, i) => own(outcomes[i], target));
     const retry = [];
-    if (whole && (!outcomes.some((outcome) => { const failed = publishFailure(outcome); return failed && leftOpen(failed, witnessed.recorder.tap); }) || publishUnstarted(witnessed))) {
+    if (whole && !outcomes.some(publishUnproved) && (!outcomes.some((outcome) => { const failed = publishFailure(outcome); return failed && leftOpen(failed, witnessed.recorder.tap); }) || publishUnstarted(witnessed))) {
       outcomes.forEach((outcome, i) => {
         if (outcome && outcome.publish && outcome.publish.kind === 'failed') retry.push(owed[i]);
       });
@@ -164,8 +171,7 @@ async function settleDeferredResetPublishes(sdk, ctx) {
       // Sent and left open: a target its own answer shows published stays so, and every other one is read, never sent again.
       owed.forEach((target, i) => {
         const outcome = whole ? outcomes[i] : undefined;
-        const proved = outcome && outcome.publish && outcome.publish.kind && !['failed', 'notRequested'].includes(outcome.publish.kind);
-        if (!proved) open.push([target, publishFailure(outcome) || witnessed.error]);
+        if (!outcome || !publishProved(outcome)) open.push([target, outcome ? (outcome.publish || {}).error : witnessed.error]);
       });
     } else {
       retry.push(...owed);

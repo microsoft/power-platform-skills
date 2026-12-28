@@ -53,7 +53,7 @@ const { Lifetime, requestFacet, unusable, scopedView } = require('../context/run
 const { CODES, classifyPersisted, attemptProvenUnsent, resumableCreate, dashboardCreateResumable, checkCompletionBytes, rootCreateAcknowledged, publicationRemedy, blockedPublication } = require('./binding-facts.js');
 const { canonicalJson } = require('../contract/declared-reconcile.js');
 const { LAYER_READERS } = require('./layer-readers.js');
-const { PUBLISH_ANSWERED, publishAnswerProvesPublication } = require('./publish-answer.js');
+const { PUBLISH_ANSWERED, PUBLISH_NOT_REQUESTED, publishAnswerProvesPublication } = require('./publish-answer.js');
 const { takePorts, portMissing, PORT_MISSING } = require('../support/required-ports.js');
 // Function.prototype.bind read off a literal, as required-ports.js reads it: a hosted realm offers no global Function.
 const bind = (() => {}).bind;
@@ -1066,7 +1066,6 @@ async function confirmUncertainPublication({ store, barrier, scope, client, read
 // beside a request that DID pass the permit, an unknown kind, or `shipped: false` with no kind at all cannot be told
 // apart from a lost answer, so each fails closed as unknown. Any other answer (none, or one without `publish`) is a
 // success, as before. Returns the failure to raise, or null.
-const PUBLISH_NOT_REQUESTED = new Set(['none', 'notApplicable', 'notRequested']);
 
 // How long publishManagedScope waits before each repeated read-back of a publish whose first read does not show it yet:
 // 45 s in all, as the live reads that first agreed came 42 s after the publish answered (see the read-back below).

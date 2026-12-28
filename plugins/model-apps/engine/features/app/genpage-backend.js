@@ -878,14 +878,14 @@ function createGenpageBackend(host) {
     // Publish the page and prove the published copy is the one just written. The SDK answers `publish.kind`:
     //   'verified'      the published projection serves exactly what was saved
     //   'unverifiable'  the publish was submitted but the published projection does not show the page yet (PublishXml is asynchronous)
-    //   'failed'        the publish was refused
+    //   'failed'        the publish was refused, or its answer does not account for it (kind 'unknown': managed/publish-answer.js), which is no publish
     // The answer carries the failure itself as a non-enumerable `cause` (withCause, retry-policy.js) when there was one - the SDK's reported `publish.error`, or what the call threw.
     // `through`, when given, makes the publish instead of this SDK and answers as `publishArtifact` does (placeInApp's `publishApp`).
     async function publish(sdk, type, id, options, through) {
       try {
         const outcome = await (through ? through() : sdk.publishArtifact(type, id, options));
         const state = (outcome && outcome.publish) || {};
-        return withCause({ kind: state.kind || 'unknown', detail: state.reason || (state.error && messageOf(state.error)) || '' }, state.error);
+        const proved = state.kind === 'verified' || state.kind === 'submitted' || require('../../managed/publish-answer.js').publishAnswerProvesPublication(outcome); return withCause({ kind: proved ? state.kind : 'failed', detail: state.reason || (state.error && messageOf(state.error)) || (proved || state.kind === 'failed' ? '' : 'its answer does not say whether it was published') }, state.error);
       } catch (error) {
         return withCause({ kind: 'failed', detail: messageOf(error) }, error);
       }
