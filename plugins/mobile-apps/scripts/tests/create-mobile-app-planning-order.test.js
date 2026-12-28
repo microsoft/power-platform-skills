@@ -359,8 +359,7 @@ test('deferred design does not create an extra industry question', () => {
 test('the live preview replaces plan-time HTML mockups', () => {
   const preferences = section(createSkill, 'Set tentative defaults', '**`--no-design` escape hatch.**');
   assert.match(preferences, /<visual_companion> = yes[^\r\n]*`\/preview-screens`/);
-  assert.match(preferences, /one browser surface[\s\S]*the build plan at Step 3\. The live web preview at Step 6\.3 runs inside the plan's phone frame/);
-  assert.match(preferences, /skip its static screen mockups/);
+  assert.match(preferences, /one browser surface[\s\S]*the build plan at Step 3, with the live preview inside its phone frame/);
   // A legacy planner's preview token is ignored rather than opened.
   assert.match(createSkill, /ignore any\s+`PLAN_PREVIEW_PATH:` line: the live preview replaced plan-time HTML mockups/);
   const design = section(createSkill, '### Step 9 — Design system', '### Step 9.2');

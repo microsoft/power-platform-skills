@@ -20,23 +20,21 @@ export function choiceLabel<T extends number | string>(
 /**
  * Standard tone tokens for status-based UI (pills, badges, dots).
  *
- * Uses bare Tamagui v3 semantic color tokens (3 = subtle bg, 11 = readable fg)
- * which auto-invert in dark mode and meet WCAG AA contrast (≥4.5:1) by
- * construction.
+ * Uses bare Tamagui v3 color tokens that invert in dark mode. The text is step 12 because step 11
+ * on a step 3 fill is only 3.99-4.25:1 for blue, green, and orange in light mode.
  *
  * Why tokens, not raw hex / rgba: rgba(...,0.10) backgrounds blend with whatever's
  * behind them — fg/bg contrast collapses in dark mode, and the chip can become
- * invisible when bg is a similar tint. The blue3/blue11 pair (and equivalents)
- * is Tamagui's tested high-contrast pairing across light + dark.
+ * invisible when bg is a similar tint.
  *
  * Use with StatusPill or inline styling. Pass these bare token strings directly
  * to Tamagui v3 `bg=` / `color=` props — they resolve to the active theme's color.
  */
 export const STATUS_TONES = {
-  info:    { bg: 'blue3',   fg: 'blue11'   },
-  success: { bg: 'green3',  fg: 'green11'  },
+  info:    { bg: 'blue3',   fg: 'blue12'   },
+  success: { bg: 'green3',  fg: 'green12'  },
   danger:  { bg: 'red3',    fg: 'red11'    },
-  warning: { bg: 'orange3', fg: 'orange11' },
+  warning: { bg: 'orange3', fg: 'orange12' },
   neutral: { bg: 'color3',  fg: 'color11'  },
 } as const;
 

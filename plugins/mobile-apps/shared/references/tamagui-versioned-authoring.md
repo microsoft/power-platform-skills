@@ -81,6 +81,29 @@ import { Button, Text, YStack } from 'tamagui';
   while its children overflow onto subsequent rows. Put `flex: 1` only on the
   direct child of a `flex-row` (for example the outer `<Pressable>`), and use
   `w-full` on the inner card `<View>`.
+- **Single-line text truncation on web and native (`truncate` + `numberOfLines={1}` + `min-w-0`):**
+  in Tamagui v3.3.3 on web, `numberOfLines` and `line-clamp-*` emit no
+  truncation CSS (`numberOfLines` applies on native only), while `truncate`
+  emits `overflow: hidden; text-overflow: ellipsis; white-space: nowrap`. For
+  any single-line text that must not wrap on a phone or in the web preview, pair
+  `className="... truncate"` with `numberOfLines={1}` and put `min-w-0` on its
+  `flex-1` parent `<View>` so CSS flexbox lets it shrink.
+- **Equal-height cards in `ScrollRow` (`justify-between`):** `ScrollRow` sets
+  `alignItems: 'stretch'` so cards in a horizontal shelf share the tallest
+  card's height. Give every custom card `<View>` inside `ScrollRow`
+  `justify-between` (just like `MediaCard` does) so bottom buttons align on the
+  same baseline instead of leaving dead empty space below shorter cards.
+- **Keep phone rows to 2–3 horizontal columns:** on a 390px screen with `px-4`
+  (18px) and `gap-3` (13px), putting 4–5 items in one `flex-row` (such as time +
+  bar + title + status pill + chevron) squeezes the text column down to ~115px.
+  Stack secondary metadata cleanly onto a second line (for example title +
+  `StatusPill` on line 1, full-width details on line 2).
+- A stack or `View` with `onPress` needs `role="button"` **and** `tabIndex={0}`. Without `tabIndex`, VoiceOver
+  reads it as plain text and a keyboard cannot reach it.
+- Put `relative` on the parent of anything `absolute`. V3 leaves web views unpositioned, so without it
+  the child is placed against the whole page and can swallow every tap.
+- Paint the safe area: `<SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: theme.surface0.val }}>`
+  with `useTheme()` from `tamagui`. Otherwise a phone in dark mode shows a pale strip behind the status bar.
 - The Host selects native versus web animation drivers. For custom presets,
   use `createPowerAppsTamaguiAnimations` from the Host's `config/tamaguiConfig`
   entry when that API is present in the selected Host. Preserve the preset
@@ -99,16 +122,32 @@ import { Text, View } from '@tamagui/tailwind';
 </View>
 ```
 
-Read the actual config before choosing classes. With retained Config v5 values,
-`p-4` is 18px, not Tailwind's usual 16px, and numeric width/height classes bind
-to Tamagui's `size` scale rather than Tailwind's 4px grid (for example `w-8 h-8`
-resolves to `$8` = 64px rather than 32px, and `w-5` resolves to 52px rather than
-20px). Use explicit bracket pixel utilities (`w-[28px] h-[28px]`,
-`w-[44px] h-[44px]`, `w-[72px] h-[72px]`) for fixed-size icon buttons, steppers,
-badges, and avatars so compact row controls do not crowd out sibling text.
-Breakpoint modifiers use the app's media definitions. Semantic colors such as
-`bg-surface1`, `text-text0` and `bg-accentBase` come from the same themes as
-style props. Do not assume v6 palette tokens exist in a v5 app.
+### Sizes
+
+The numbers in a class are this theme's steps, not Tailwind's 4px grid. In pixels:
+
+| Step | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Space: `p-` `m-` `gap-` | 2 | 7 | 13 | 18 | 24 | 32 | 39 | 46 | 53 | 60 |
+| Size: `w-` `h-` | 20 | 28 | 36 | 44 | 52 | 64 | 74 | 84 | 94 | 104 |
+| Radius: `rounded-` | 3 | 5 | 7 | 9 | 10 | 16 | 19 | 22 | 26 | 34 |
+| Text: `text-` | 12 | 13 | 14 | 15 | 16 | 18 | 22 | 26 | 30 | 40 |
+
+Also `rounded-lg` (8), `rounded-xl` (12), `rounded-2xl` (16), and `rounded-full`.
+For any other size give the pixels, such as `w-[72px]`. Anything people press is at least `min-h-[44px]`.
+
+These do nothing in this theme, and `validate-mobile-files.js` blocks them: `shadow-*` (spread `shadows.sm` from `@/tokens` on a Tamagui stack), `space-y-*` and `divide-*` (use `gap-*` and a border), stock colours such as `bg-gray-100`, and invented names such as `text-muted` or `bg-primary`.
+
+### Colours
+
+The names below work as classes (`bg-surface1`, `text-text0`, `border-surface3`) and as style values, and follow the brand and dark mode:
+
+- **Surfaces:** `surface0` (the page), `surface1` (cards, fields, sheets, always with a `surface3` border), `surface3` (borders, dividers, empty tracks). `surface2` is a plain mid-grey outside every brand palette, so prefer `accentSoft` for a tinted fill.
+- **Text:** `text0` (primary), `text1` (secondary). `text2` and `text3` are fainter; never use `text3` for something people need to read.
+- **Accent:** `accentBase` (fill), `accentDeep` (accent-coloured text and icons), `accentSoft` (soft tint), `accentOnAccent` (anything on `accentBase`).
+- **Status pairs:** `statusCompleteBg` with `statusComplete` text, and the same for `Pending`, `Overdue`, `InProgress`, `Draft`, and `Cancelled`.
+
+Breakpoint modifiers use the app's media definitions. Do not assume v6 palette tokens exist in a v5 app.
 
 Use supported flex, spacing, typography, color and state utilities for shared
 screens. CSS grid, floats, backdrop filters, sibling selectors and other

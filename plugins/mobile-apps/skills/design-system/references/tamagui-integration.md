@@ -113,8 +113,8 @@ declare module 'tamagui' {
 ```
 
 Do not pass `tokens: createTokens({ ...defaultConfig.tokens, ... })` into
-`createPowerAppsTamaguiConfig` on Tamagui v3 (`@microsoft/power-apps-native-host`
-`1.0.4+`): the Host factory merges `@tamagui/config/v6` named/Tailwind tokens
+`createPowerAppsTamaguiConfig` on Tamagui v3 (`family: v3` from
+`inspect-tamagui-support.js`): the Host factory merges `@tamagui/config/v6` named/Tailwind tokens
 beneath Config v5 and expects raw token numbers rather than `createTokens()`
 `Variable<number>` wrappers. Passing a v5-only `tokens` object strips v6/Tailwind
 keys and fails `PowerAppsTamaguiConfigOverrides` type checks (including narrowed

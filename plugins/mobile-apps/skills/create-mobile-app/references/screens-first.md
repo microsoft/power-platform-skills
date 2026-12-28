@@ -155,10 +155,10 @@ The screen graph gate is where the user reviews what gets built.
 
 Set tentative defaults:
 
-- `<visual_companion> = yes` — governs static HTML previews: `/preview-screens` wherever it runs, and a later `/edit-app` re-plan. **A create run opens exactly one browser surface, whatever this is set to:** the build plan at Step 3. The live web preview at Step 6.3 runs inside the plan's phone frame instead of a tab of its own. Every opener in `/design-system` and its style picker is gated on `CODE_APPS_NATIVE_ORCHESTRATING=1`, which this skill passes, and Step 9 tells `/design-system` to skip its static screen mockups because the live preview supersedes them. `/design-system` may change the flag to `no`; persist the final value to memory-bank for future runs.
-- `<design_vibe_opt_in> = deferred` — Step 9 sets the real value. While `deferred`, nothing asks for a direction: the plan keeps a placeholder `## Design Direction: <deferred — set by /design-system>` block, and screens use the look's defaults.
+- `<visual_companion> = yes` — governs static HTML previews: `/preview-screens` wherever it runs, and a later `/edit-app` re-plan. **A create run opens exactly one browser surface, whatever this is set to:** the build plan at Step 3, with the live preview inside its phone frame. `/design-system` may change the flag to `no`; persist the final value to memory-bank for future runs.
+- `<design_vibe_opt_in> = deferred` — Step 9 sets the real value, and nothing asks for a direction before it. Until then the app wears the look Step 3.4 applies.
 
-**`--no-design` escape hatch.** For headless / token-constrained runs, set `--no-design` in `$ARGUMENTS`. It forces `<visual_companion> = no`, which Step 3.4 records in the memory bank, and short-circuits Step 9 to a no-op (the preview keeps the template's default theme, and screens keep the look's defaults).
+**`--no-design` escape hatch.** For headless / token-constrained runs, set `--no-design` in `$ARGUMENTS`. It forces `<visual_companion> = no`, which Step 3.4 records in the memory bank, leaves out Step 3.4's `apply-look.js` line, and short-circuits Step 9 to a no-op, so the app keeps the template's default theme.
 
 Then write two files with the `Write` tool, in one message. The app name came from the user, so it does not go through a shell argument:
 
@@ -197,7 +197,8 @@ node -e "const c=require('./power.config.json'); process.exit(c.environmentId===
 node -e "process.stdout.write(JSON.stringify({environmentId: require('./power.config.json').environmentId}))" > .tmp/environment.json
 node "$DOCS" --working-dir . set --section environment --json-file .tmp/environment.json
 
-# 3.4 Scaffold gate, schema map, memory bank
+# 3.4 Look, scaffold gate, schema map, memory bank
+node "${PLUGIN_ROOT}/scripts/apply-look.js" --working-dir . --direction "$(req direction)" | tee .tmp/look.json
 npx --no-install tsc --noEmit || exit 37
 npm run generate-schemas || exit 38
 node "${PLUGIN_ROOT}/scripts/seed-memory-bank.js" --working-dir . --requirements .tmp/requirements.json --environment .tmp/environment.json --cli-binary pa --visual-companion '<visual_companion>' || echo "WARN memory bank not seeded"
@@ -243,6 +244,7 @@ The file is CLI-generated: verify it, never hand-edit it, and leave it out of th
 
 **Telemetry checkpoint: `validate_scaffold_typescript`**
 
+`apply-look.js` gives the first preview this app's own colours, light and dark, and copies the look's rules into the plan for the builders. If it does not print `ok`, continue on the default theme; Step 9.2 settles it.
 A clean `tsc` here proves preparation and `init` left a buildable app.
 `generate-schemas` writes the connector schema map the root layout imports; Metro cannot bundle the app without it.
 `seed-memory-bank.js` fills the bank's fact rows it knows now and records `<visual_companion>` as the `visual_companion:` line `/preview-screens` reads; a seeding warning does not stop the run, and Step 9.0 seeds it again with the resolved environment, keeping the creation date, the creating plugin version, and the recorded preference.
@@ -286,7 +288,7 @@ Written at Step 2, before the scaffold.
 - `# <App Name> — Native App Plan`
 - `## Overview`: app name, target users, iOS and Android, the look, and the environment ID.
 - `## App Requirements`: the brief, verbatim.
-- `## Design`: `Look: <look>`, then `## Design Direction: <deferred — set by /design-system>`. Builders fall back to industry defaults until Step 9.
+- `## Design`: `Look: <look>`, then `## Design Direction: <deferred — set by /design-system>`, which Step 3.4 fills.
 - `## Data Model`, `## Native Capabilities`, and `## Connectors`: each the single line `Pending - derived from the approved screens at the architecture gate (Step 10).`
 - `## Screens`: empty.
 - `## Approvals`: `Screen graph approved`, `Preview approved`, `Architecture approved`, and `Data model approved`, each unchecked.
@@ -468,11 +470,11 @@ cd -- '<working_dir>' || { echo "BLOCKED: cannot enter working_dir" >&2; exit 1;
 npx --no-install tsc --noEmit
 node "${PLUGIN_ROOT}/scripts/check-routes.js"
 node "${PLUGIN_ROOT}/scripts/check-data-layer.js" --project-root '<working_dir>'
-node "${PLUGIN_ROOT}/scripts/validate-mobile-files.js" --project-root '<working_dir>' --file '<each file Phase A wrote>'
+node "${PLUGIN_ROOT}/scripts/validate-mobile-files.js" --project-root '<working_dir>' --local-development --file '<each file Phase A wrote>'
 node "${PLUGIN_ROOT}/scripts/check-web-preview.js" --url "http://localhost:<port>"
 ```
 
-Pass `validate-mobile-files.js` one exact `--file` per file this run wrote: `.tmp/prepare.json`'s `writtenFiles`, `memory-bank.md`, `native-app-plan.md`, Step 5's `writtenFiles`, every file under `src/hooks/data/`, and every screen file. Build the list from those records; never rebuild it from `git status` or a directory scan, which would pull in files the run did not write. `power.config.json` and `src/generated/` are CLI-generated and stay out, and preparation's `removedPowerConfig` and `removedLegacyFiles` are removals, not `--file` targets.
+Pass `validate-mobile-files.js` one exact `--file` per file this run wrote: `.tmp/prepare.json`'s `writtenFiles`, `.tmp/look.json`'s `changedFiles`, `memory-bank.md`, `native-app-plan.md`, Step 5's `writtenFiles`, every file under `src/hooks/data/`, and every screen file. Build the list from those records; never rebuild it from `git status` or a directory scan, which would pull in files the run did not write. `power.config.json` and `src/generated/` are CLI-generated and stay out, and preparation's `removedPowerConfig` and `removedLegacyFiles` are removals, not `--file` targets.
 `check-routes.js` catches duplicate routes and sender/destination parameter drift; `check-data-layer.js` catches a screen importing a generated service, native wrapper, or fixture directly.
 
 When anything fails, repair the whole batch yourself, editing the screen files directly, and rerun the command once: a builder that has returned is finished.
@@ -518,7 +520,7 @@ the file.
 Print:
 
 > "✓ Your app is running in the build plan's phone frame (`docs/create-app-plan.html`), served from `http://localhost:<port>`.
-> It shows sample data and the default theme; your design system, sign-in, and real data come next.
+> It shows sample data in a look picked for your app; your own brand, sign-in, and real data come next.
 > Try it right in the phone: move between screens, search, open a record, fill in a form.
 > 📱 To try it on your phone right now, scan the QR code (above, and under the plan's phone) with Power Apps Mobile Preview on the same network — no sign-in is needed on sample data. Native controls and `/add-native` capabilities run natively on your phone right away; the browser shows a web stand-in where needed."
 

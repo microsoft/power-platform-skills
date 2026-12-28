@@ -170,16 +170,16 @@ Continue? [y/N]
 **Palette:**
 ```
 Current palette:
-  bg:          #f7f6f3
-  surface:     #ffffff
-  primary:     #1e293b
-  accent:      #FF6A00
-  text:        #1a1a1a
-  text-muted:  #6b6b6b
-  border:      #d8d6d0
+  bg:          #F8FAFC
+  surface:     #FFFFFF
+  primary:     #B93A08
+  accent:      #FFEDD5   (soft tint for accentSoft)
+  text:        #0F172A
+  text-muted:  #475569
+  border:      #CBD5E1
 
 What do you want to change?
-(Enter specific changes, e.g. "accent to forest green, more saturated")
+(Enter specific changes, e.g. "primary to forest green, keep dark mode AA-compliant")
 ```
 
 Name whether the approved palette change targets light values, custom-dark
@@ -192,10 +192,10 @@ auto-derive, replace, or remove it when refreshing the light palette.
 Current typography:
   Heading: Inter, 22px, weight 600
   Body:    Inter, 16px, weight 400
-  Mono:    JetBrains Mono, 14px
+  Mono:    monospace, 14px
 
 What do you want to change?
-(Enter specific changes, e.g. "heading to Fraunces, add letter-spacing -0.02em")
+(Enter specific changes, e.g. "tighter headline tracking -0.02em", or install a display font package after approval)
 ```
 
 **Negatives:**

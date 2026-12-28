@@ -62,7 +62,7 @@ test('all planning and building agents receive the same release context, not plu
     assert.doesNotMatch(source, /\$\{PLUGIN_ROOT\}\/template\/package\.json/, agent);
   }
   const builder = read('agents/screen-builder.md');
-  assert.match(builder, /missing wrapper is `BLOCKED`/);
+  assert.match(read('shared/references/screen-builder-legacy-mode.md'), /missing wrapper is `BLOCKED`/);
   assert.doesNotMatch(builder, /TODO\(native-not-yet-added\)/);
   assert.match(builder, /source\/UI work may[\s\S]{0,120}unverified/);
   const planner = read('agents/native-app-planner.md');

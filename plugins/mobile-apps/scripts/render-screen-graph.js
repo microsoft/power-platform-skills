@@ -33,7 +33,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { optionalFileSha256 } = require('./lib/mobile-package-artifacts');
 const {
-  Blocked, ENTRY_FILE, expoRoute, isTemplateKept, navigationProblem, normalizeGraph,
+  Blocked, ENTRY_FILE, expoRoute, isTemplateKept, navigationIcons, navigationProblem, normalizeGraph,
 } = require('./scaffold-preview-screens');
 
 const GRAPH_SECTIONS = ['Navigation Pattern', 'Screen Map', 'Navigation Contracts', 'Shared Conventions', 'Data Contract'];
@@ -70,6 +70,11 @@ function checkGraph(graph, { root } = {}) {
     }
     const unbuildable = root ? navigationProblem(root, navigation) : null;
     if (unbuildable) problems.push(unbuildable);
+    if (root) {
+      const icons = navigationIcons(root, navigation, screens);
+      problems.push(...icons.problems);
+      warnings.push(...icons.warnings);
+    }
   } catch (error) {
     if (!(error instanceof Blocked)) throw error;
     problems.push(error.message);

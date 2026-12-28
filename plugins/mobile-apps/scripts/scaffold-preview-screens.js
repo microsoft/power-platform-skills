@@ -19,7 +19,7 @@
  *     "navigation": "Tabs + Stack",            // Stack | Tabs | Tabs + Stack | Drawer
  *     "list": [
  *       { "name": "Today", "route": "/(app)/home", "file": "app/(app)/home.tsx",
- *         "presentation": "default", "source": "replace template" },
+ *         "presentation": "default", "source": "replace template", "icon": "today-outline" },
  *       { "name": "Inspection detail", "route": "/(app)/inspections/[id]",
  *         "file": "app/(app)/inspections/[id].tsx", "presentation": "default", "source": "new" }
  *     ]
@@ -69,23 +69,28 @@ const NAVIGATION = new Map([
 ]);
 const PRESENTATIONS = new Set(['default', 'modal', 'formSheet']);
 
-// First match wins; the name and file are both searched, so `Inspections` and `inspections/` agree.
+// The screen graph names each destination's icon, because only the planner knows what "Accounts"
+// means in this app. These patterns are the fallback when it does not. Each one matches from
+// the start of a word, so "Border checks" is not an order and "Homework" is not Home. First match
+// wins; the name and file are both searched, so `Inspections` and `inspections/` agree.
 const ICONS = [
-  [/home|dashboard|overview|today/, 'home-outline'],
-  [/inspect|audit|checklist|task|job|work/, 'clipboard-outline'],
-  [/menu|catalog|dish|food|cafe|drink|bakery/, 'restaurant-outline'],
-  [/order|bag|cart|checkout|receipt|invoice/, 'receipt-outline'],
-  [/search|discover|browse|explore/, 'search-outline'],
-  [/schedule|calendar|event|shift|booking|reserv/, 'calendar-outline'],
-  [/alert|warn|issue|incident|defect/, 'alert-circle-outline'],
-  [/asset|equip|fleet|vehicle|inventory|stock|product|shop|store/, 'cube-outline'],
-  [/team|staff|people|contact|customer|client/, 'people-outline'],
-  [/profile|account|\bme\b|user/, 'person-outline'],
-  [/setting|config|preference/, 'settings-outline'],
-  [/report|analytic|chart|stat/, 'bar-chart-outline'],
-  [/map|location|site|field/, 'map-outline'],
-  [/message|chat|inbox|notif/, 'chatbubble-outline'],
+  [/\b(home|dashboard|overview|today)\b/, 'home-outline'],
+  [/\b(inspect|audit|check(?!out)|task|job|work|to-?do)/, 'clipboard-outline'],
+  [/\b(order|cart|receipt|invoice|expense|claim)/, 'receipt-outline'],
+  [/\b(search|discover|browse|explore)/, 'search-outline'],
+  [/\b(schedule|calendar|events?\b|shift|booking|reserv|appointment)/, 'calendar-outline'],
+  [/\b(alert|warn|issue|incident|defect|fault)/, 'alert-circle-outline'],
+  [/\b(asset|equip|inventory|stock|product)/, 'cube-outline'],
+  [/\b(catalog|collection|library)/, 'albums-outline'],
+  [/\b(menu|food|meal|recipe)/, 'restaurant-outline'],
+  [/\b(team|staff|people|contact|customer|client|patient|member)/, 'people-outline'],
+  [/\b(profile|account|me|user)\b/, 'person-outline'],
+  [/\b(setting|config|preference)/, 'settings-outline'],
+  [/\b(report|analytic|chart|stats\b|statistic)/, 'bar-chart-outline'],
+  [/\b(map|location|site|field)/, 'map-outline'],
+  [/\b(message|chat|inbox|notif)/, 'chatbubble-outline'],
 ];
+const ICON_NAMES = path.join('node_modules', '@expo', 'vector-icons', 'build', 'vendor', 'react-native-vector-icons', 'glyphmaps', 'Ionicons.json');
 
 class Blocked extends Error {}
 
@@ -137,7 +142,7 @@ function normalizeGraph(graph) {
     }
     const presentation = String(screen.presentation || 'default').trim();
     if (!PRESENTATIONS.has(presentation)) throw new Blocked(`screen '${name}' has presentation '${presentation}'; use default, modal, or formSheet`);
-    return { name, file, presentation, kept: isTemplateKept(screen) };
+    return { name, file, presentation, kept: isTemplateKept(screen), icon: String(screen.icon || '').trim() };
   });
 
   const routes = new Map();
@@ -194,8 +199,7 @@ function innerLayout(folder) {
     entries.push(`      <Stack.Screen name=${JSON.stringify(route)}${options} />`);
   }
   for (const sub of folder.subfolders) entries.push(`      <Stack.Screen name=${JSON.stringify(path.posix.basename(sub))} />`);
-  return `${LAYOUT_MARKER}
-import { Stack } from 'expo-router';
+  return stamped(LAYOUT_MARKER, `import { Stack } from 'expo-router';
 
 export default function ${name}() {
   return (
@@ -204,7 +208,7 @@ ${entries.join('\n')}
     </Stack>
   );
 }
-`;
+`);
 }
 
 /** One tab or drawer item per top-level file or folder under app/(app)/, in Screen Map order. */
@@ -221,9 +225,45 @@ function outerEntries(screens) {
     const titled = parts.length === 1
       ? screen
       : screens.find((s) => s.file === `${APP_GROUP}/${entry}/index.tsx`) || screen;
-    entries.push({ entry, title: titled.name, icon: iconFor(titled.name, entry) });
+    entries.push({ entry, title: titled.name, icon: iconFor(titled.name, entry), planned: titled.icon });
   }
   return entries;
+}
+
+/** The Ionicons names this app has installed, or null when they cannot be read. */
+function installedIcons(root) {
+  try {
+    return new Set(Object.keys(JSON.parse(fs.readFileSync(path.join(root, ICON_NAMES), 'utf8'))));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolves the icon of every tab or drawer destination. `problems` are icons that would render as a
+ * missing glyph; `warnings` are ones people cannot tell apart. The renderer reports both before the
+ * maker approves the graph; the scaffold falls back to a guess rather than stop a run over an icon.
+ */
+function navigationIcons(root, navigation, screens) {
+  const entries = outerEntries(screens);
+  const problems = [];
+  const warnings = [];
+  if (navigation === 'Stack') return { entries, problems, warnings };
+  const known = installedIcons(root);
+  const guessed = [];
+  const owners = new Map();
+  for (const item of entries) {
+    if (!item.planned) guessed.push(item.title);
+    else if (!/^[a-z0-9-]+$/.test(item.planned) || (known && !known.has(item.planned))) {
+      problems.push(`'${item.title}' has icon '${item.planned}', which is not an Ionicons name in this app. Choose one that shows what this destination holds.`);
+    } else item.icon = item.planned;
+    owners.set(item.icon, [...(owners.get(item.icon) || []), item.title]);
+  }
+  if (guessed.length) warnings.push(`${guessed.join(', ')}: no \`icon\` in the screen graph, so one is guessed from the name. Set an Ionicons name that shows what each destination holds.`);
+  for (const [icon, titles] of owners) {
+    if (titles.length > 1) warnings.push(`${titles.join(' and ')} share the icon '${icon}'. Give each destination its own.`);
+  }
+  return { entries, problems, warnings };
 }
 
 function outerLayout(base, navigation, entries) {
@@ -240,18 +280,28 @@ function outerLayout(base, navigation, entries) {
       />`).join('\n');
   const options = isTabs
     ? `        headerShown: false,
-        tabBarActiveTintColor: theme.accentBase,
+        tabBarActiveTintColor: theme.accentDeep,
         tabBarInactiveTintColor: theme.text2,
-        // Web preview only: react-native-web clips the 10px tab label to a 10px line box, cutting
-        // off descenders, and a browser has no bottom inset to give the taller label room. Native
-        // keeps react-navigation's inset-aware defaults.
-        ...(Platform.OS === 'web' ? { tabBarLabelStyle: { lineHeight: 13 }, tabBarStyle: { height: 56 } } : null),`
+        // Surface and border colors come from the active Host theme so dark mode never renders
+        // React Navigation's default #ffffff tab bar behind light-on-dark tints. Web preview only
+        // adds height 56 and lineHeight 13 so react-native-web does not clip descenders; native
+        // keeps react-navigation's inset-aware height and padding.
+        tabBarStyle: {
+          backgroundColor: theme.surface1,
+          borderTopColor: theme.surface3,
+          ...(Platform.OS === 'web' ? { height: 56 } : null),
+        },
+        ...(Platform.OS === 'web' ? { tabBarLabelStyle: { lineHeight: 13 } } : null),
+        sceneStyle: { backgroundColor: theme.surface0 },`
     : `        // A drawer is reachable only from the header's menu button, so the header stays on.
         headerShown: true,
+        headerStyle: { backgroundColor: theme.surface1 },
+        headerTintColor: theme.text0,
         drawerType: 'front',
-        drawerActiveTintColor: theme.accentBase,
+        drawerActiveTintColor: theme.accentDeep,
         drawerInactiveTintColor: theme.text2,
-        drawerStyle: { width: 280 },`;
+        drawerStyle: { width: 280, backgroundColor: theme.surface1 },
+        sceneStyle: { backgroundColor: theme.surface0 },`;
   const navigator = isTabs ? 'Tabs' : 'Drawer';
   let out = base.replace(TEMPLATE_RETURN, `return (
     <${navigator}
@@ -271,11 +321,20 @@ ${screens}
   out = out.replace(/(const \{[^}]*\} = useAuth\(\);\n)/, '$1  const theme = useThemeTokens();\n');
   if (!isTabs) out = out.replace("import { Platform } from 'react-native';\n", '');
   if (!/useThemeTokens\(\)/.test(out) || !out.includes(`<${navigator}`)) return null;
-  return `${LAYOUT_MARKER}\n${out}`;
+  return stamped(LAYOUT_MARKER, out);
 }
 
-function markedHome(body) {
-  return `${PLACEHOLDER_MARKER} ${createHash('sha256').update(body).digest('hex')}\n${body}`;
+/** Generated files open with a marker and the hash of what follows, so a rerun can tell its own work from an edit. */
+function stamped(marker, body) {
+  return `${marker} ${createHash('sha256').update(body).digest('hex')}\n${body}`;
+}
+
+/** True while `current` is still exactly what this script wrote. A marker without a hash predates the stamp. */
+function untouched(current, marker) {
+  const text = current.replace(/\r\n/g, '\n');
+  if (!text.startsWith(marker)) return false;
+  const end = text.indexOf('\n');
+  return text.slice(marker.length, end).trim() === '' || text === stamped(marker, text.slice(end + 1));
 }
 
 function placeholder(screen, navigation = 'Stack') {
@@ -283,11 +342,12 @@ function placeholder(screen, navigation = 'Stack') {
   const edges = usesBottomTabs ? "['top']" : "['top', 'bottom']";
   const body = `import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text, View } from '@tamagui/tailwind';
-import { Spinner } from 'tamagui';
+import { Spinner, useTheme } from 'tamagui';
 
 export default function ${pascalCase(screen.name)}Placeholder() {
+  const theme = useTheme();
   return (
-    <SafeAreaView edges={${edges}} style={{ flex: 1 }}>
+    <SafeAreaView edges={${edges}} style={{ flex: 1, backgroundColor: theme.surface0.val }}>
       <View className="flex-1 items-center justify-center gap-3 px-6 bg-surface0">
         <Spinner size="large" />
         <Text className="text-7 font-bold text-text0 text-center">
@@ -301,7 +361,7 @@ export default function ${pascalCase(screen.name)}Placeholder() {
   );
 }
 `;
-  return screen.file === ENTRY_FILE ? markedHome(body) : `${PLACEHOLDER_MARKER}\n${body}`;
+  return stamped(PLACEHOLDER_MARKER, body);
 }
 
 function canReplaceHome(root, expectedSha256, placeholderText) {
@@ -315,7 +375,7 @@ function canReplaceHome(root, expectedSha256, placeholderText) {
   if (!current.startsWith(PLACEHOLDER_MARKER)) return false;
   // The label may change between graph revisions. Trust the marker only if the generated body is intact.
   const previousFormat = PLACEHOLDER_MARKER + placeholderText.slice(placeholderText.indexOf('\n'));
-  return current === markedHome(current.slice(current.indexOf('\n') + 1))
+  return current === stamped(PLACEHOLDER_MARKER, current.slice(current.indexOf('\n') + 1))
     || current === previousFormat;
 }
 
@@ -323,7 +383,7 @@ function canReplaceHome(root, expectedSha256, placeholderText) {
 function owned(root, relative, marker) {
   const current = readText(path.join(root, relative));
   if (current === null) return true;
-  if (current.startsWith(marker)) return true;
+  if (current.startsWith(marker)) return untouched(current, marker);
   const template = readText(path.join(TEMPLATE_ROOT, relative));
   return template !== null && template === current;
 }
@@ -390,14 +450,19 @@ function scaffoldPreviewScreens({ workingDir, graph, replaceHomeIfSha256 }) {
     const relative = `${APP_GROUP}/${folder.dir}/_layout.tsx`;
     if (!owned(root, relative, LAYOUT_MARKER)) {
       kept.push(relative);
+      if ((readText(path.join(root, relative)) || '').startsWith(LAYOUT_MARKER)) warnings.push(`${relative} was edited after it was generated, so it was kept. Add any new screens by hand.`);
       continue;
     }
     writeIfChanged(root, relative, innerLayout(folder), written);
     layouts.push(relative);
   }
 
-  if (navigation === 'Stack') {
-    const current = readText(path.join(root, OUTER_LAYOUT));
+  const outer = readText(path.join(root, OUTER_LAYOUT));
+  if (outer && outer.startsWith(LAYOUT_MARKER) && !untouched(outer, LAYOUT_MARKER)) {
+    kept.push(OUTER_LAYOUT);
+    warnings.push(`${OUTER_LAYOUT} was edited after it was generated, so it was kept. Make its destinations and icons match the screen graph by hand.`);
+  } else if (navigation === 'Stack') {
+    const current = outer;
     if (current && current.startsWith(LAYOUT_MARKER)) {
       // An earlier run wrote Tabs or Drawer here, and the graph is now a Stack. Put the template's
       // protected stack back as it ships, auth guard and all, rather than generate one: without
@@ -414,11 +479,13 @@ function scaffoldPreviewScreens({ workingDir, graph, replaceHomeIfSha256 }) {
       warnings.push(`${OUTER_LAYOUT} is not a Stack and is not this script's, so it was kept. Switch it to a Stack by hand.`);
     }
   } else {
-    const current = readText(path.join(root, OUTER_LAYOUT));
+    const current = outer;
     // A rerun starts again from the template, so a changed screen graph replaces the old tabs.
     const base = current && current.startsWith(LAYOUT_MARKER) ? readText(path.join(TEMPLATE_ROOT, OUTER_LAYOUT)) : current;
-    const generated = base ? outerLayout(base, navigation, outerEntries(screens)) : null;
+    const icons = navigationIcons(root, navigation, screens);
+    const generated = base ? outerLayout(base, navigation, icons.entries) : null;
     if (generated) {
+      warnings.push(...icons.problems, ...icons.warnings);
       writeIfChanged(root, OUTER_LAYOUT, generated, written);
       layouts.push(OUTER_LAYOUT);
     } else {
@@ -499,6 +566,7 @@ module.exports = {
   PLACEHOLDER_MARKER,
   expoRoute,
   isTemplateKept,
+  navigationIcons,
   navigationProblem,
   normalizeGraph,
   scaffoldPreviewScreens,

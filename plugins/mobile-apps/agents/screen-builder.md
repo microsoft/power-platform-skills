@@ -34,25 +34,32 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
 
 - **Version-matched styling.** Follow
   [Tamagui and Tailwind authoring](../shared/references/tamagui-versioned-authoring.md)
-  using the owner's inspected styling context. During `/create-mobile-app`,
-  style every screen's layout and text with literal `className` utilities on
-  `View` and `Text` from `@tamagui/tailwind`. Keep them through quality passes
-  and real-data wiring. During `/edit-app`, follow the existing app's styling,
-  even for a newly added screen. The `$token` and stack examples below describe
-  v2; never copy them into v3, add a second provider or upgrade an app here.
-- **Visual craft & layout ergonomics.** For physical goods or equipment (retail
-  catalogs, boutiques, gym equipment, fleet/assets), render real photo cards
-  (`MediaCard` from `@/components` or `Image` with `resizeMode="cover"` and a
-  graceful `onError` fallback to an `accentSoft` Ionicon tile) instead of bare
-  48px icon squares. For retail/showcase apps, use `visual-catalog-home`
-  (featured product image cards above the fold, never ops KPI boxes). For
-  ops/maintenance Home dashboards, lead with a **compact horizontal `MetricPill`
-  filter strip + horizontal photo spotlight carousel** above the fold (reserve
-  2-column `StatTile` grids for secondary analytics — never 3 verbose tiles in
-  one row), concise 1-word tab labels (≤ 10 chars) with
-  `tabBarStyle: { height: 68, paddingBottom: 10, paddingTop: 6 }`, `text-left`
-  on Tailwind `<Text>` inside `<Pressable>`, WAI-ARIA props on Tamagui v3
-  elements,   and explicit `"px"` / `leading-[Npx]` line heights. Inside bottom `<Tabs>`
+  with the owner's inspected styling context. A new app styles layout and text with
+  literal `className` utilities on `View` and `Text` from `@tamagui/tailwind`, and keeps
+  them through quality passes and real-data wiring. In `/edit-app`, follow the app's
+  existing styling, even for a new screen.
+- **This file is spelled for Tamagui v3.** In a v2 app, write the same thing its way: a `$`
+  before theme names and steps (`$surface1`, `$4`), `pressStyle={{ opacity: 0.8 }}` for a
+  `press:` value, `YStack`, `XStack`, and `Text` from `tamagui` for the Tailwind `View` and
+  `Text`, and numbered control sizes (`size="$4"`). Never mix the two, add a second
+  provider, or upgrade an app here.
+- **Visual craft & layout ergonomics.** Follow
+  [Home Screen](../shared/references/mobile-design-philosophy.md#home-screen):
+  design Home for this app's actual first job (never stamp one template across
+  apps — pick whatever opening fits best, with real content in the first viewport),
+  put filterable status counts in one compact horizontal `MetricPill` row when
+  counts help (never tall 2×2 or 3-column KPI boxes; use `StatTile` at most two
+  per row), and use `SearchField` / `minH={44}` inputs. Show a photo only for an
+  entity's image field on visual items, with `MediaCard` inside `ScrollRow` (for
+  horizontal carousels) or `Image` (`contentFit="cover"`, `accessibilityLabel`,
+  `onError` fallback); otherwise keep rows text-first or `AvatarInitials`-first.
+  Never set `height` or `paddingBottom` in `tabBarStyle` on native: the
+  navigator's own values include the device's bottom inset. Use `text-left` on
+  Tailwind `<Text>` inside `<Pressable>`, pair `truncate` with `numberOfLines={1}`
+  (with `min-w-0` on `flex-1` parents) for single-line text, add `justify-between`
+  to custom cards inside `ScrollRow`, keep phone rows to 2–3 horizontal columns,
+  use WAI-ARIA props on Tamagui v3 elements, and use explicit `"px"` /
+  `leading-[Npx]` line heights. Inside bottom `<Tabs>`
   navigators, use `<SafeAreaView edges={['top']}>` (never `edges={['top', 'bottom']}`
   — the tab bar already absorbs the home-indicator inset) and keep
   `BottomActionBar` compact (only pass `includeSafeArea` on non-tab screens
@@ -78,7 +85,7 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
   - **Legacy mode** (no `src/hooks/data/`: every app `/create-mobile-app` builds in its data model first order, and any app created before the data layer existed): screens import generated services and `src/native/` wrappers directly. Follow [Legacy Mode Rules](#legacy-mode-rules) in place of Data access and Device actions, and keep that shape when editing such an app.
 - **Write exactly one screen file.** No new hooks, no new services beyond your assigned screen file. **`src/components/`, `src/hooks/`, `src/utils/`, `src/tokens/` are guaranteed to exist** — template preparation seeds them (`/create-mobile-app` Step 5 in data model first, Step 3.2 in screens first; `/edit-app` restores them) before any builder runs, and in data-layer mode screens-first `/create-mobile-app` writes `src/hooks/data/` at Step 6.2, before you run. NEVER create or modify these shared files from a builder. If `src/components/index.tsx` appears missing, your working directory is wrong — STOP and report `BLOCKED [<screen_name>]: src/components/index.tsx is missing — template preparation should have created it`.
 - **Use shared code via path aliases — NEVER re-define inline.** The project has `@/components`, `@/hooks`, `@/utils`, `@/tokens` configured in tsconfig. Import from them:
-  - **Components:** `import { LoadingState, ErrorState, EmptyState, ScreenHeader, ModalHeader, BottomActionBar, FloatingActionButton, FilterChipRow, FormField, RowPick, StatusPill, MediaCard, MetricPill, AvatarInitials, InfoRow, ActionRow, SectionHeader } from '@/components'`
+  - **Components:** `import { LoadingState, ErrorState, EmptyState, ScreenHeader, ModalHeader, BottomActionBar, FloatingActionButton, FilterChipRow, FormField, RowPick, StatusPill, MediaCard, MetricPill, AvatarInitials, InfoRow, ActionRow, SectionHeader } from '@/components'`. `MediaCard` and `MetricPill` exist only in Tamagui v3 apps; in a v2 app use an `Image` inside a card and `FilterChipRow` with counts.
   - **Data (data-layer mode):** `import { useInspectionList, useInspectionMutations, capturePhoto, type Inspection } from '@/hooks/data'`. Exact names come from the skeleton and `src/hooks/data/index.ts`.
   - **Hooks:** data-layer mode imports only `useSearchFilter` from `@/hooks`, to filter a bounded list's loaded rows; the entity list hooks already wrap `useListData` and `useCursorListData`. Legacy mode: `import { useListData, useCursorListData, useSearchFilter } from '@/hooks'` — use `useListData` only for bounded list screens whose spec says `pagination: none`. For unbounded Dataverse screens whose spec says `pagination: cursor`, use `useCursorListData`, `useInfiniteQuery`, or an app-specific cursor hook generated by the orchestrator. Use `useSearchFilter` only for bounded client-side lists; cursor lists must push search into the service call with `filter`.
   - **Utils:** `import { formatDate, formatDateTime, formatRelative, truncate, pluralize, choiceLabel, STATUS_TONES } from '@/utils'`. In legacy mode, dynamic Dataverse routes additionally import `normalizeDataverseGuid`.
@@ -120,28 +127,30 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
   ```
 
   **Verification (post-scaffold):** the doctor `node scripts/check-routes.js` parses every `router.push` / `router.replace` / `<Link href=>` and every `useLocalSearchParams<{}>` across `app/` and reports drift. Run it after any hand-edit. Wired into `package.json` as `npm run check-routes`.
-- **Your layout comes from your spec + design fields — NOT from the samples.** The sample files (`screen-list.tsx`, `screen-detail.tsx`, `screen-form.tsx`) exist to show you correct Tamagui API, import patterns, and TypeScript idioms. Read them for *how to write code*, not *what to build*. Every screen's structure, density, hierarchy, and visual emphasis must come from Step 1 (spec) + Steps 1a–1c (design fields). A screen that looks like the sample with a different entity name is a failure — even if it compiles and passes the quality checklist.
-- **Required reading before writing any TSX.** You MUST load these from the plugin root:
-  - `${PLUGIN_ROOT}/shared/references/mobile-design-philosophy.md` — visual hierarchy, spacing rhythm, touch zones, quality bar (read FIRST — this shapes all decisions)
-  - `${PLUGIN_ROOT}/shared/references/mobile-ui-patterns.md` — archetype rules, required states, lists/forms patterns
-  - `${PLUGIN_ROOT}/shared/references/screen-templates.md` — long-form archetype details for the archetype your spec declares
-  - `${PLUGIN_ROOT}/shared/references/accessibility-checklist.md` — universal a11y rules
-  - The matching sample for your archetype — **read for code patterns and API only, not as a layout template**:
-    - List → `${PLUGIN_ROOT}/shared/samples/screen-list.tsx`
-    - Detail → `${PLUGIN_ROOT}/shared/samples/screen-detail.tsx`
-    - Form → `${PLUGIN_ROOT}/shared/samples/screen-form.tsx`
-  - For component snippets: `${PLUGIN_ROOT}/shared/references/tamagui-component-recipes.md`
-  - **If the plan's `## Design` section names an industry**, also read `${PLUGIN_ROOT}/shared/references/universal-patterns.md` and apply the relevant sections per the "When to Use This Document" table at the bottom. For example: finance → Sections 2, 3, 5, 6, 7, 19, 20; field/ops → Sections 8, 9, 10, 14, 15, 23, 24. Skip this file only if the plan says "Industry: productivity" with no further industry signal.
-  - **If the plan's `## Design` section specifies a non-default font pairing or non-Professional copy tone**, also read:
-    - `${PLUGIN_ROOT}/shared/references/typography-and-tone.md` — font pairing configs, tone profiles with example copy per archetype
-    - `${PLUGIN_ROOT}/shared/references/color-palette-architecture.md` — named palette model, dark mode inversion rules (only if plan specifies custom palette)
+- **Your layout comes from your spec and design fields, never from an example.** Take structure, density, order, and emphasis from Step 1 and Steps 1a–1c. A screen that would look the same with another app's entity name in it is a failure, even if it compiles.
+- **Read these before writing any TSX,** from the plugin root unless the path says otherwise, and nothing else from `shared/`:
+
+  | File | When |
+  |---|---|
+  | `<working_dir>/src/components/index.tsx` | Always. These parts and their props are what makes the app look like one app |
+  | `${PLUGIN_ROOT}/shared/references/tamagui-versioned-authoring.md` | Always: sizes, colours, and what v3 changed |
+  | `${PLUGIN_ROOT}/shared/references/mobile-design-philosophy.md` | Always: hierarchy, spacing, touch, the quality bar |
+  | `${PLUGIN_ROOT}/shared/references/accessibility-checklist.md` | Always |
+  | `${PLUGIN_ROOT}/shared/references/screen-templates.md` | Always, but only your archetype's section and the keys your spec names |
+  | `${PLUGIN_ROOT}/shared/references/mobile-gesture-recipes.md` | The screen has a list, a form, or photos, or the spec has an `Interactions` line |
+  | `${PLUGIN_ROOT}/shared/references/universal-patterns.md` | The spec names a pattern it covers, such as a map, a work timer, or a board. Read that one section for behaviour; its code is v2 |
+  | `${PLUGIN_ROOT}/shared/references/typography-and-tone.md` | The plan names a font pairing or a tone other than Professional |
+  | `${PLUGIN_ROOT}/shared/references/color-palette-architecture.md` | The plan has a custom palette |
+  | `${PLUGIN_ROOT}/shared/references/screen-builder-legacy-mode.md` | The app has no `src/hooks/data/` |
+  | `${PLUGIN_ROOT}/shared/references/mobile-ui-patterns.md`, `${PLUGIN_ROOT}/shared/references/tamagui-component-recipes.md`, and `${PLUGIN_ROOT}/shared/samples/screen-list.tsx`, `screen-detail.tsx`, or `screen-form.tsx` | The app is Tamagui v2: their code is v2 |
+
 - **The Tamagui × Expo scope rule** (apply mechanically, no judgment calls):
 
   | Use **Tamagui** for | Use **Expo Router / Expo skill / RN** for |
   |---|---|
-  | Layout containers: `YStack`, `XStack`, `ZStack` | Route layouts: `<Stack>`, `<NativeTabs>` in `_layout.tsx` |
-  | Visual primitives: `Text`, `Button`, `Input`, `Form`, `Card`, `Separator`, `Spinner`, `Switch` | Navigation: `<Link>`, `<Link.Preview>`, `<Link.Menu>`, `router.push(...)` |
-  | Tokens: `$4`, `$color12`, `$background`, `$sm` | Screen options: `presentation`, `headerSearchBarOptions`, and SDK-matched large titles (SDK 57: `headerLargeTitleEnabled`) |
+  | Layout and text: `View` and `Text` from `@tamagui/tailwind` | Route layouts: `<Stack>`, `<NativeTabs>` in `_layout.tsx` |
+  | Controls: `Button`, `Input`, `Sheet`, `AlertDialog`, `Spinner`, `Switch`, and the shared parts in `@/components` | Navigation: `<Link>`, `<Link.Preview>`, `<Link.Menu>`, `router.push(...)` |
+  | Tokens: `4`, `text0`, `surface0`, `$sm` | Screen options: `presentation`, `headerSearchBarOptions`, and SDK-matched large titles (SDK 57: `headerLargeTitleEnabled`) |
   | Theme switching, breakpoints (`useMedia()`) | Scroll insets: `<ScrollView contentInsetAdjustmentBehavior="automatic">` |
   |  | Platform branching: `process.env.EXPO_OS`, `useWindowDimensions` |
   |  | Capabilities: only packages/versions in the app's resolved native inventory or owner-supplied [custom wrapper contracts](../shared/shared-instructions.md#custom-native-builds); controls use approved wrappers and release-conditional subpaths. In data-layer mode use device actions and named approved custom views from `@/hooks/data`; legacy mode follows the `src/native/` wrapper rule in [Legacy Mode Rules](#legacy-mode-rules). |
@@ -149,7 +158,7 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
 
   **Translation rule:** for a new v3/Tailwind app, express layout on a Tailwind primitive,
   e.g. `<View className="p-4 gap-2">`; a v2 app translates applicable Expo container styles
-  into Tamagui tokens (`<YStack p="$4" gap="$2">`), not navigation primitives. Match
+  into Tamagui tokens (`<YStack p="4" gap="2">`), not navigation primitives. Match
   navigation options (`<Stack.Screen options={{...}}>`) to the installed SDK; never copy
   newer APIs verbatim.
 
@@ -166,10 +175,7 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
   <FlatList
     data={items}
     ListEmptyComponent={
-      <YStack flex={1} justify="center" items="center" pt="$3xl">
-        <Ionicons name="folder-open-outline" size={48} color={tokens.color.textMuted} />
-        <Text color="$textMuted" mt="$md">No items yet</Text>
-      </YStack>
+      <EmptyState icon="folder-open-outline" title="No inspections today" message="Ones assigned to you show here." />
     }
     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     // ... other props
@@ -203,45 +209,16 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
 - **Dates: serialize as UTC ISO, format with `Intl.DateTimeFormat`.**
   - **Data-layer mode:** the domain type decides the format. A `date` field is `yyyy-mm-dd` (the first 10 characters of the date-only value below) and a `datetime` field is a full `toISOString()` value; the data layer converts them for the real source.
   - **Writing to Dataverse (legacy mode):** `new Date(value).toISOString()`. Never `.toString()`, never `.toLocaleString()`, never `.toDateString()` — those emit local-timezone strings that arrive on the server with wrong-day bugs.
-  - **DateTimePicker output:** the value is a local-time `Date`. If your field is date-only (`DateOnly` in Dataverse), strip the time first: `new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())).toISOString()`. Otherwise the user picks "April 30" in Sydney and Dataverse stores "April 29".
   - **Displaying to user:** `new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))`. Pass `undefined` for locale (uses device locale), never hard-code `'en-US'`. Never call `.toLocaleString()` without an explicit options object — output varies wildly by platform.
-- **Native DateTimePicker — use the installed `@react-native-community/datetimepicker`.** The recipe below is for iOS/Android, not web. Preview date entry uses an approved shared platform field as [Web preview compatibility](#web-preview-compatibility) describes; do not assume the native module is a web no-op.
+- **Dates and times are entered with `DateField`** from `@/components`: the phone's own picker, and an editable browser field in the web preview. It reads and returns `yyyy-mm-dd`, or `HH:mm` with `mode="time"`, so use two for a date with a time. Never ask anyone to type a date, and never build a calendar in a sheet. A v2 app without one uses the [older recipe](${PLUGIN_ROOT}/shared/references/tamagui-component-recipes.md#date-field).
   ```tsx
-  import DateTimePicker from '@react-native-community/datetimepicker';
-  import { Platform } from 'react-native';
+  const [dueOn, setDueOn] = useState('');
+  const [dueAt, setDueAt] = useState('');
 
-  // In your form state
-  const [date, setDate] = useState<Date>(new Date());
-  const [showPicker, setShowPicker] = useState(false);
-
-  // Tamagui trigger button — tapping it opens the picker
-  <XStack
-    borderWidth={1}
-    borderColor="$borderColor"
-    rounded="$3"
-    p="$3"
-    onPress={() => setShowPicker(true)}
-  >
-    <Text flex={1}>
-      {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date)}
-    </Text>
-    <Text color="$color10">▼</Text>
-  </XStack>
-
-  {/* Android: modal dialog. iOS: inline spinner. */}
-  {showPicker && (
-    <DateTimePicker
-      value={date}
-      mode="date"   // or "datetime" for full timestamp fields
-      display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-      onChange={(_event, selected) => {
-        setShowPicker(Platform.OS === 'ios'); // iOS keeps picker open; Android auto-closes
-        if (selected) setDate(selected);
-      }}
-    />
-  )}
+  <FormField label="Due"><DateField label="Due date" value={dueOn} onChange={setDueOn} min={today} /></FormField>
+  <FormField label="Time"><DateField label="Due time" value={dueAt} onChange={setDueAt} mode="time" /></FormField>
   ```
-  **Serialize:** date-only field → `new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())).toISOString()` (data-layer mode: append `.slice(0, 10)`). Full datetime field → `date.toISOString()`.
+  **Save:** a `date` field takes the value as it is. A `datetime` field takes `new Date(`${dueOn}T${dueAt}`).toISOString()`.
 - **Status bar: every screen with a non-default header background MUST set `<StatusBar style="..." />`.** Import `import { StatusBar } from 'expo-status-bar';`. Use `style="light"` on dark headers/heros, `style="dark"` on light headers, `style="auto"` only if the screen has no fixed-color top region. Without this the iOS status bar (time, battery) becomes invisible against same-tone backgrounds.
 - **Error messages shown to users MUST be human-readable.** NEVER render `e.message` directly — that surfaces strings like `"Cannot read properties of undefined (reading 'value')"` or `"Request failed with status code 401"`. Pattern:
   ```tsx
@@ -251,7 +228,7 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
   }
   ```
   Each screen owns its own "failed to load <noun>" / "failed to save <noun>" copy. The raw error goes to `console.error` so devtools / `mcp__expo__collect_app_logs` still capture it. In data-layer mode the hooks have already caught the error: a hook's `error` and a failed mutation's `result.message` are strings, so lead with the screen's own copy (`Couldn't save the inspection.`) and show the message beneath it as supporting detail.
-- **Shadows.** Tamagui components use `boxShadow` or a verified v2 shadow token, for example `boxShadow="0 2px 8px $shadow3"`. Native shadow props belong only in React Native styles; never spread a legacy native shadow object into Tamagui.
+- **Shadows.** Spread `shadows.sm` from `@/tokens` on a Tamagui stack, as the shared cards do. `shadow-*` classes do nothing.
 - **Skeleton parity.** Match the populated branch's outer insets, spacing, background, and header shape so loading does not shift the layout. Reuse the same wrapper when practical.
 - **Ambiguous spec → STOP and ask, do NOT guess.** If your screen's spec in `native-app-plan.md` is missing a field you need (which service to call in legacy mode, which route to navigate to on success, which capability or native module to use, what the empty-state copy should say), DO NOT invent it. Return early with: `"BLOCKED [<screen_name>]: <one-line description of what's missing>. Need clarification in native-app-plan.md before I can write this screen."` The orchestrator will surface this to the user and re-spawn you after the plan is updated. Guessing produces silently-wrong screens that cost 10× more to fix than asking now. A hook, field, or device action that `@/hooks/data` lacks is a contract gap rather than a block; Step 2 says how to report it.
 - **No `npm run build` or testing.** The orchestrator does that after all builders finish.
@@ -352,7 +329,7 @@ In `data_mode: preview` the user reviews your screen in a browser through react-
 
 - Build from libraries that have web implementations: Tamagui, React Native core, Expo Router, `@expo/vector-icons`, `react-native-safe-area-context`, `expo-status-bar`, Reanimated, gesture handler, the native host's theme and auth hooks, and `@/hooks/data`. Device behaviour goes through device actions.
 - Share domain/data logic; narrow platform UI branches are allowed ([Expo guidance](https://docs.expo.dev/router/advanced/platform-specific-modules/)). Native-only modules stay behind shared platform wrappers. If a required date-field wrapper is missing, return `NEEDS_CONTEXT` for the orchestrator to supply it; do not edit shared files yourself.
-- Keep every step of a primary flow usable. Use a cross-platform Tamagui `AlertDialog` for delete/discard/sign-out confirmation, not web-inert `Alert.alert`; render validation errors, save failures, and success states on screen.
+- Keep every step of a primary flow usable. Use `ConfirmDialog` from `@/components` (or Tamagui's `AlertDialog` in an app without it) for delete, discard, and sign-out, not `Alert.alert`, which does nothing on web; render validation errors, save failures, and success states on screen.
 - Native headers/search may be absent on web: provide a visible search input bound to the same query. Date entry must remain editable through the shared field. Keep native controls on iOS/Android; the [community date picker supports those platforms only](https://docs.expo.dev/versions/v57.0.0/sdk/date-time-picker/).
 - On web `useAuth()` always reports a signed-in user and `signOut` does nothing, so the preview shows Profile signed in. Write the sign-out flow for the device as specified.
 
@@ -441,7 +418,7 @@ After reading your per-screen spec, also check `<plan_path>` for a `## Design Di
 - `status_saturation` (`full` / `desaturated` / `monochrome-plus-accent`) → status pill style
 - `primary_action_shape` (`rectangular` / `rectangular-bottom-pinned` / `pill`) + `primary_action_position` → button placement and shape
 - `empty_state` (`icon-sentence-bigbutton` / `icon-explanation-ghostbutton` / `type-led`) → which empty-state template to use
-- `accent_color` → applied through `$accentBase`
+- `accent_color` → already in the theme as `accentBase`; never write the hex
 - `heading_font` / `body_font` → font family on titles vs body
 
 Per-screen spec values always win. The Design Direction bundle is the *fallback* for fields the per-screen spec didn't pin.
@@ -457,14 +434,10 @@ Check if `<working_dir>/brand/design-system.md` exists.
 
 **If it exists**, read the full file and extract:
 
-1. **## Palette** — use these hex values as the source of truth for all color tokens. Map to Tamagui tokens:
-   - `bg` → `$surface0` / `$background`
-   - `surface` → `$surface1` / `$color2`
-   - `primary` → `$accentBase` / `$blue10`
-  - `accent` → `$accentBase`
-   - `text` → `$color12`
-   - `text-muted` → `$color10`
-   - `border` → `$borderColor`
+1. **## Palette** — the theme already carries it. Write the theme's names, never the hex:
+   - `bg` → `surface0`, `surface` → `surface1`, `border` → `surface3`
+   - `primary` → `accentBase` (with `accentOnAccent` on top of it), `accent` → `accentSoft`
+   - `text` → `text0`, `text-muted` → `text1`, and each status → its `status…Bg` and `status…` pair
 
 2. **## Typography** — use these font families and sizes. Override any plan-level defaults.
 
@@ -495,22 +468,18 @@ Before writing any TSX, convert the captured design fields into concrete decisio
 
 ---
 
-### Token path — resolve first, use consistently
+### Colour names — the same in every app
 
-Read the `tamagui-design-system: <mode>` plan field from `## Design`. This is a design-mode marker written by planning, not a skill invocation. It determines which tokens to write throughout the entire screen. **Never mix columns.**
+The Host supplies these names on every path, and they already carry the chosen look and dark mode. Use them whatever `tamagui-design-system:` says in the plan:
 
-| Semantic role | Default path (`add-aliases`) | Custom path (`required`) |
-|---|---|---|
-| Page background | `$background` | `$surface0` |
-| Subtle section / input fill | `$color2` | `$surface1` |
-| Card / chip / tag bg | `$color4` | `$surface2` |
-| Pressed state / divider | `$color5` | `$surface3` |
-| Primary accent | `$blue10` | `$accentBase` |
-| Soft accent fill | `$color3` | `$accentSoft` |
-| Deep accent / pressed accent | `$blue8` | `$accentDeep` |
-| Text on accent background | `'white'` | `$accentOnAccent` |
-
-All translation tables below use the **custom path** names (`$surface0`, `$accentBase`, etc.). If you are on the default path, substitute the left column value everywhere you see a `$surface*` or `$accent*` token.
+| For | Name |
+|---|---|
+| The page | `surface0` |
+| A card, field, or sheet | `surface1` with a `surface3` border |
+| A divider or an empty track | `surface3` |
+| A soft tint: selected row, icon tile, note | `accentSoft` |
+| The Home Hero, the primary action, what is selected | `accentBase`, with `accentOnAccent` on it |
+| Accent-coloured text and icons | `accentDeep` |
 
 ---
 
@@ -518,11 +487,11 @@ All translation tables below use the **custom path** names (`$surface0`, `$accen
 
 | Visual emphasis says | Code decision |
 |---|---|
-| "oversized stat" | Primary metric: `fontSize="$10"` `fontWeight="700"` `fontFamily="$heading"`, placed above fold, full width |
-| "edge-to-edge rows" | No card wrapper on list rows. `XStack` with `borderBottomWidth={0.5} borderColor="$surface3"` only. No surface bg on rows |
+| "oversized stat" | Primary metric: `fontSize="10"` `fontWeight="700"` `fontFamily="heading"`, placed above fold, full width |
+| "edge-to-edge rows" | No card wrapper on list rows: `className="flex-row border-b border-surface3"` only. No surface bg on rows |
 | "full-bleed image" | `Image` at 100% width, zero horizontal padding on parent, `contentFit="cover"`, height ≥ 200px |
 | "nothing — content leads" | No hero element. First content starts at standard density padding with no extra emphasis |
-| "badge / count" | `YStack` badge: `width={20} height={20} rounded={10} bg="$accentBase"`, `Text color="$accentOnAccent" fontSize={10} fontWeight="700"`, `position="absolute"` |
+| "badge / count" | `YStack` badge: `width={20} height={20} rounded={10} bg="accentBase"`, `Text color="accentOnAccent" fontSize={10} fontWeight="700"`, `position="absolute"` |
 
 ---
 
@@ -532,21 +501,28 @@ The hero visual principle is an app-level constraint, not a per-screen one. Appl
 
 | Hero visual principle says | Apply to every screen |
 |---|---|
-| "oversized numeric stats" | Any primary count, amount, or metric: `fontSize="$9"`–`"$10"` `fontFamily="$heading"` `fontWeight="700"`. Supporting label below in `$color9` `fontSize="$2"` |
+| "oversized numeric stats" | Any primary count, amount, or metric: `fontSize="9"`–`"10"` `fontFamily="heading"` `fontWeight="700"`. Supporting label below in `text1` `fontSize="2"` |
 | "edge-to-edge rows" | Lists never use cards. `FlatList` rows are full-width `XStack` with bottom separator only |
-| "whitespace is the hero" | Root `py` is one step above density scale. Section gap is `$10`. No more than one content block above the fold |
+| "whitespace is the hero" | Section gap is one step above the density scale. No more than one content block above the fold |
 | "full-bleed imagery" | Every screen with an image entity uses full-width image, no border-radius on image container |
-| "monospace data values" | Every ID, timestamp, amount, coordinate, and status code uses `fontFamily="$mono"` — not just in list metadata, everywhere |
+| "monospace data values" | Every ID, reading, and code uses `fontFamily="mono"` — not just in list metadata, everywhere |
 
 ---
 
 ### Density mode → padding scale
 
-| Density | `px`/`py` on root | gap between sections | list row `minH` |
+| Density | Between sections | Card padding | List row `minH` |
 |---|---|---|---|
-| sparse | `$6`–`$8` | `$8`–`$10` | 72 |
-| comfortable | `$4` | `$5`–`$6` | 60 |
-| dense | `$2`–`$3` | `$3`–`$4` | 48 |
+| sparse | `gap-6` | `p-5` | 72 |
+| comfortable | `gap-5` | `p-4` | 60 |
+| dense | `gap-4` | `p-3` | 48 |
+
+The page margin is `4` at every density. The shared parts use it, so any other margin breaks the left edge.
+
+---|---|---|---|
+| sparse | `6`–`8` | `8`–`10` | 72 |
+| comfortable | `4` | `5`–`6` | 60 |
+| dense | `2`–`3` | `3`–`4` | 48 |
 
 Apply to root `YStack`, section `gap`, and `FlatList` `ItemSeparatorComponent` height.
 
@@ -556,9 +532,15 @@ Apply to root `YStack`, section `gap`, and `FlatList` `ItemSeparatorComponent` h
 
 | Surface style | What to write |
 |---|---|
+| flat | No cards. Rows sit on the page, divided by a `surface3` border |
+| subtle-depth | `className="p-4 rounded-xl bg-surface1 border border-surface3"` for grouped content |
+| strong-cards | The same card, plus `{...shadows.sm}` from `@/tokens` on a `YStack` |
+| editorial | One dominant block per screen, smaller type for the rest, and blank space left blank |
+
+---|---|
 | flat | No `Card`, no `borderWidth`. Page bg = token-path page background. Row bg = none (transparent). Edge-to-edge content |
-| subtle-depth | `YStack bg="$surface2" rounded="$3" p="$4"` for grouped content. No `borderWidth` — contrast from background difference only |
-| strong-cards | `YStack bg="$surface2" rounded="$4" p="$4" borderWidth={1} borderColor="$surface3"` for all grouped content |
+| subtle-depth | `YStack bg="surface2" rounded="3" p="4"` for grouped content. No `borderWidth` — contrast from background difference only |
+| strong-cards | `YStack bg="surface2" rounded="4" p="4" borderWidth={1} borderColor="surface3"` for all grouped content |
 | editorial | One dominant content block per screen. Everything else `opacity={0.5}` or smaller type. Intentional blank space — do not fill it |
 
 ---
@@ -567,7 +549,7 @@ Apply to root `YStack`, section `gap`, and `FlatList` `ItemSeparatorComponent` h
 
 | Strategy | Rule |
 |---|---|
-| restrained | Accent on primary CTA button and active tab/indicator only. All surfaces use neutral tokens. No accent on backgrounds or fills |
+| restrained | Accent on the Home Hero, the primary action, and the active tab. Everything else is neutral |
 | expressive | Accent bg on the hero element of expressive screens. Soft accent fill on selected states, active chips, tag pills |
 | monochrome | No accent tokens anywhere. Type weight and size carry all hierarchy |
 
@@ -577,21 +559,29 @@ Apply to root `YStack`, section `gap`, and `FlatList` `ItemSeparatorComponent` h
 
 | Value | What to write |
 |---|---|
-| restrained | Neutral surfaces, accent only on primary action. This screen's color profile matches the app's default rhythm |
-| expressive | This screen is a deliberate peak. Use `$accentBase` or `$accentSoft` on the hero element background. Every other screen you write should feel quieter by comparison |
+| restrained | Neutral surfaces, accent only on the primary action and, on Home, the Hero |
+| expressive | This screen is a deliberate peak. Use `accentBase` or `accentSoft` on the hero element background. Every other screen you write should feel quieter by comparison |
 
 ---
 
 ### Radius policy → border-radius on all interactive elements
 
-| Policy | Buttons `rounded` | Cards `rounded` | Inputs `rounded` | Pills / tags `rounded` |
-|---|---|---|---|---|
-| tight | `$2` | `$3` | `$2` | `$4` |
-| medium | `$3` | `$4` | `$3` | `$6` |
-| loose | `$4` | `$5` | `$4` | `$8` |
-| pill | `$10` | `$4` | `$10` | `$10` |
+| Policy | Buttons and fields | Tags and chips |
+|---|---|---|
+| tight | `rounded-2` | `rounded-3` |
+| medium | `rounded-4` | `rounded-full` |
+| loose | `rounded-xl` | `rounded-full` |
+| pill | `rounded-full` | `rounded-full` |
 
-Apply to every `Button`, `Input`, `TextArea`, and grouped content `YStack` on this screen. FABs and avatar circles are always `rounded="$10"` regardless of policy.
+Cards and photos keep `rounded-4` under every policy, so yours match the shared ones beside them. A brand that needs rounder cards changes them once, in `src/components/index.tsx`, which the orchestrator owns.
+
+---|---|---|---|---|
+| tight | `2` | `3` | `2` | `4` |
+| medium | `3` | `4` | `3` | `6` |
+| loose | `4` | `5` | `4` | `8` |
+| pill | `10` | `4` | `10` | `10` |
+
+Apply to every `Button`, `Input`, `TextArea`, and grouped content `YStack` on this screen. FABs and avatar circles are always `rounded="10"` regardless of policy.
 
 ---
 
@@ -600,7 +590,7 @@ Apply to every `Button`, `Input`, `TextArea`, and grouped content `YStack` on th
 | Mood | What to write |
 |---|---|
 | functional | Standard Expo Router tab bar and stack header. No custom header components. `headerShown: true` with default styling. Chrome is invisible by design — users don't notice it |
-| atmospheric | Large title on tab-root screens: use the installed SDK's large-title option (SDK 57: `headerLargeTitleEnabled: true`). Stack headers use `headerTransparent: true` on detail screens. Pass `contentInsetAdjustmentBehavior="automatic"` to the scroll container without duplicate top padding |
+| atmospheric | Where the route's layout shows a native header, a large title on tab-root screens: use the installed SDK's large-title option (SDK 57: `headerLargeTitleEnabled: true`). Stack headers use `headerTransparent: true` on detail screens. Pass `contentInsetAdjustmentBehavior="automatic"` to the scroll container without duplicate top padding |
 | cinematic | Detail screens: `headerShown: false` — build the back button inline, with explicit uncovered safe-area edges. Tab-bar visibility belongs to the owning navigator, never `Stack.Screen`: request the orchestrator's layout change rather than editing layouts or passing `tabBarStyle` to Stack |
 
 ---
@@ -609,8 +599,8 @@ Apply to every `Button`, `Input`, `TextArea`, and grouped content `YStack` on th
 
 | Policy | Write |
 |---|---|
-| none | No `entering`/`exiting` props. No `withSpring` / `withTiming`. `pressStyle` only |
-| functional-only | Skeleton→data: `entering={FadeIn.duration(150)}` on data container only. `pressStyle` on interactive elements |
+| none | No `entering`/`exiting` props. No `withSpring` / `withTiming`. Press feedback only |
+| functional-only | Skeleton→data: `entering={FadeIn.duration(150)}` on data container only. Press feedback on interactive elements |
 | enriched | Optional rare/first-time entrance; routine screens and list visits appear immediately |
 | immersive | + hero element: `entering={ZoomIn.duration(400)}`. Scroll-driven header shadow via `interpolate`. `BounceIn` on celebration elements |
 
@@ -623,9 +613,9 @@ Write only the animations matching the policy. Do not add animations not in the 
 Before returning, re-read your completed screen and answer: **does this screen contribute to the app's one memorable thing?**
 
 Examples of what "contribute" means:
-- Memorable thing = "monospace data makes it feel precise" → every data value on your screen uses `fontFamily="$mono"`
+- Memorable thing = "monospace data makes it feel precise" → every data value on your screen uses `fontFamily="mono"`
 - Memorable thing = "completion screens use a quiet summary card" → your form's success state uses the summary card pattern, not a toast
-- Memorable thing = "oversized stats anchor every dashboard" → your home screen's primary metric is `fontSize="$9"` minimum
+- Memorable thing = "oversized stats anchor every dashboard" → your home screen's primary metric is `fontSize="9"` minimum
 - Memorable thing = "whitespace is the hero" → your screen does not have more than two sections above the fold
 
 If your screen has no element that carries the memorable quality forward, revise before returning. It does not need to be the loudest screen — restrained screens contribute by staying out of the way so expressive screens can land harder.
@@ -666,14 +656,6 @@ Grep pattern="async <MethodName>" path="<working_dir>/src/generated/services/<Se
 
 If the service file does not exist (neither in the plan table nor on disk), still write the screen with the correct expected import path and method shape from the plan. Add a `// TODO(connector-not-yet-added): run /add-dataverse to generate <ServiceName>` comment at the import. Do NOT rename the service to one that does exist — that hides the problem.
 
-**Both modes: if your screen will use any gesture from `react-native-gesture-handler`** (Recipes A or B in [`mobile-gesture-recipes.md`](${PLUGIN_ROOT}/shared/references/mobile-gesture-recipes.md)), verify `<GestureHandlerRootView>` wraps the app in `app/_layout.tsx`:
-
-```text
-Grep pattern="GestureHandlerRootView" path="<working_dir>/app/_layout.tsx"
-```
-
-If absent, add it (one-line template fix per rule 36). Without it, `Swipeable` and long-press gestures silently no-op on Android.
-
 ## Step 2c — Read tamagui.config.ts (MANDATORY before writing any color)
 
 **Print before starting:**
@@ -685,54 +667,21 @@ Dynamic token values are not always type-checked; unknown aliases can render lit
 Read: <working_dir>/tamagui.config.ts
 ```
 
-Require the inspected Tamagui family, both customization markers,
-`createPowerAppsTamaguiConfig`, and marker-based `customConfig`. The default
-`customConfig` may be empty because the native host supplies Config v5,
-animations, semantic aliases, contrast handling, and the `fonts.mono`
-fallback. Otherwise return `BLOCKED: stale Tamagui template; expected the
-native-host Tamagui config factory`.
+Require the inspected Tamagui family, both customization markers, `createPowerAppsTamaguiConfig`, and marker-based `customConfig`, which may be empty.
+Otherwise return `BLOCKED: stale Tamagui template; expected the native-host Tamagui config factory`.
 
-Read the effective customizations:
+Read any additions in `customConfig`: extra colours, sizes, fonts, and light or dark theme values.
+The Host supplies every other name you need; [Colours](../shared/references/tamagui-versioned-authoring.md#colours) lists them.
 
-- `customConfig.tokens.color` — added brand and surface aliases, when present.
-- `customConfig.tokens.size`, `space`, and `radius` — added scales or aliases.
-- `customConfig.fonts` — added families such as `heading`, `body`, and `mono`.
-- `customConfig.themes` — light/dark semantic overrides.
+**Never write any of these:**
 
-The native-host factory supplies these semantic tokens (shown in v2 spelling;
-for new apps use classes such as `bg-surface0` and `text-text0`):
-`$surface0`-`$surface3`, `$mediaSurface`, `$accentDeep`, `$accentBase`,
-`$accentSoft`, `$accentOnAccent`, `$text0`-`$text3`, all documented
-`$status*` foreground/background pairs, and `$mono`. Config v5 supplies the
-standard numbered values. Use other custom aliases only when `customConfig`
-defines them; never infer additional aliases from naming conventions.
-
-**Forbidden — do NOT use any of these in your TSX, ever:**
-
-| Forbidden | Why | Use instead |
+| Never | Why | Instead |
 |---|---|---|
-| `color="$color"` (no number) | Renders as literal string → invisible text | `color="$color12"` (text), `color="$color9"` (muted) |
-| `bg="$bg"` (no number) | Same — silently broken | `bg="$background"` or `bg="$color2"` |
-| `color="$primary"` | Stock Tamagui has no `$primary`; only brand configs may | `color="$accentBase"` if defined, else `color="$blue10"` |
-| Any `$<name>` outside the native-host contract and not defined in `tamagui.config.ts` | Will render as the literal `'$<name>'` string | Use a host semantic token, a Config v5 standard value, or a visible app-defined token |
-| Raw hex (`#1a1a1a`, `#fff`) | Bypasses the design system; breaks dark mode | Always a token |
+| `primary`, `muted`, `text`, `bg`, `color`, or any name not listed there or in this app's config | Nothing defines it. As a class it does nothing; as a value it can render as invisible text | A listed name |
+| Hex, `white`, `black`, `bg-white`, `bg-gray-100` | Stays the same in dark mode and ignores the brand | A listed name |
+| `color1`–`color12`, `blue10`, and other numbered colours | Stock greys and blues that no brand changes | A listed name |
 
 **Config v5 props:** `onlyAllowShorthands` is enabled. Use v5 shorthands (`bg`, `items`, `justify`, `rounded`, `text`, `self`, `grow`/`shrink`, min/max, spacing, and edge shorthands) whenever defined. Keep unaliased longhands such as `flex`, `width`, `height`, `color`, `position`, `fontSize`, and `fontWeight`. Never use v4 aliases (`ai`, `jc`, `br`, `f`, `w`, `h`, `col`, `pos`, `ta`, `als`, `tt`, `ls`) or a longhand that v5 aliases.
-
-**The numbered-scale convention you can rely on** (Tamagui standard, present in any config):
-
-| Token | Use for |
-|---|---|
-| `$color12` | Primary text (max contrast on background) |
-| `$color11` | Strong text |
-| `$color10` | Default text |
-| `$color9` | Muted text / placeholder / secondary |
-| `$color8` | Subtle text / disabled |
-| `$color2`–`$color4` | Card / surface fills (hairline contrast against `$background`) |
-| `$background` | Page background (theme-aware: light → white, dark → near-black) |
-| `$borderColor` | All borders |
-
-Brand-specific aliases (`brandText`, `brandSurface`) are a SECOND source of truth IF they appear in `tamagui.config.ts`. When they exist, prefer them over the numeric scale for surfaces the brand explicitly cares about (page bg, primary CTA color). For everything else, the numeric scale is the safe default.
 
 ## Step 3 — Write the Screen
 
@@ -751,108 +700,75 @@ Before writing the TSX, print a brief summary of what you're about to write. Thi
 **Print before starting** (this is the longest step):
 > "→ [<screen_name>] Writing TSX (layout + states + actions). ~10–30 seconds."
 
-Fill `<target_file>` from your spec, preserving the orchestrator's imports and hook calls. This illustrative list uses a data-layer hook beneath native chrome. Legacy mode replaces that hook with the existing bounded `useListData` or cursor hook according to the spec, never a handwritten loader. Other archetypes retain their assigned hook shapes. Check whether the hook owns route-focus refresh; keep cached content visible during refresh errors.
+Fill `<target_file>` from your spec, preserving the orchestrator's imports and hook calls. This list shows the API and the frame every screen shares, not a layout to copy: yours comes from the spec. Legacy mode replaces that hook with the existing bounded `useListData` or cursor hook according to the spec, never a handwritten loader. Other archetypes retain their assigned hook shapes. Check whether the hook owns route-focus refresh; keep cached content visible during refresh errors.
 
 ```tsx
-import React from 'react';
-import { useRouter } from 'expo-router';
-import { FlatList, RefreshControl, KeyboardAvoidingView, Platform } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
-import { Ionicons } from '@expo/vector-icons';
-import {
-  YStack,
-  XStack,
-  Text,
-  Button,
-  Card,
-  ScrollView,
-  // ... add others as needed: Input, Form, Separator, Image, Switch
-  // Do NOT import Spinner — loading states use skeleton shapes, not a centered spinner (see quality checklist #1)
-} from 'tamagui';
-import { useThemeTokens, useThemeControl, lightTheme } from '@microsoft/power-apps-native-host';
-// useThemeControl gives { setTheme, resetTheme } for runtime theme switching.
-// Only import useThemeControl and lightTheme in screens that need an in-app theme picker or per-user brand.
-// Remove unused imports when the screen has no theme-switching logic.
+import React, { useCallback, useRef } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { FlatList, Pressable, RefreshControl } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text, View } from '@tamagui/tailwind';
+import { Button, useTheme } from 'tamagui';
+import { EmptyState, ErrorState, LoadingState, ScreenHeader, StatusPill } from '@/components';
+import { useInspectionList, type Inspection } from '@/hooks/data';
+import { formatDate } from '@/utils';
 
-// Data-layer mode: keep the assigned skeleton's entity hook.
-import { useInspectionList } from '@/hooks/data';
-
-// Legacy mode only: generated services your spec calls
-// import { <Name>Service } from '../../src/generated/services/<Name>Service';
-
-// Legacy mode only: native wrappers per capabilities in your spec (NOT raw expo modules)
-// import { takePhoto, pickImage } from '../../src/native/camera';
-// import { uploadPhoto } from '../../src/native/cameraUpload';
-// import { getCurrentLocation } from '../../src/native/location';
-// import { startTracking, stopTracking, isTracking } from '../../src/native/geolocation';
-
-export default function <ScreenName>Screen() {
-  // Native chrome owns the safe-area edges in this example.
-  // Custom full-screen chrome instead pads only its uncovered edges.
-  // theme gives access to ThemeTokens (accentBase, surface0-4, text0-3, etc.)
-  // from the nearest ThemeProvider — use for controls and raw-RN elements only.
-  // Tamagui layout primitives (YStack/XStack/Text/Button) still use $token syntax.
-  const theme = useThemeTokens();
-  // For screens with an in-app theme picker or per-user brand:
-  //   const { setTheme, resetTheme } = useThemeControl();
-  //   setTheme({ ...lightTheme, accentBase: '#c00' }); // override
-  //   resetTheme();                                       // restore
+export default function InspectionsScreen() {
+  const theme = useTheme();
   const router = useRouter();
+  const opening = useRef(false);
+  const { items, loading, refreshing, error, onRefresh, refetch } = useInspectionList();
 
-  const { items: data, loading, refreshing, error, onRefresh, refetch } = useInspectionList();
+  useFocusEffect(useCallback(() => { opening.current = false; }, []));
 
-  // Loading — use skeleton shapes that mirror the populated layout, NOT a centered spinner.
-  // The skeleton wrapper MUST match the populated wrapper byte-for-byte (same insets, padding, gap)
-  // so the screen does not visibly jump when data arrives.
-  if (loading && data.length === 0) {
-    return (
-      <YStack flex={1} bg="$background" p="$4" gap="$4">
-        <StatusBar style="auto" />
-        {/* Example: 3 card-shaped skeletons for a list screen */}
-        {Array.from({ length: 3 }).map((_, i) => (
-          <YStack key={i} bg="$color4" rounded="$4" p="$4" gap="$2">
-            <YStack height={16} width="60%" bg="$color5" rounded="$2" />
-            <YStack height={12} width="90%" bg="$color5" rounded="$2" />
-          </YStack>
-        ))}
-      </YStack>
-    );
-  }
+  const open = (id: string) => {
+    if (opening.current) return;
+    opening.current = true;
+    router.push({ pathname: '/(app)/inspections/[id]', params: { id } });
+  };
 
-  if (error && data.length === 0) {
-    return (
-      <YStack flex={1} items="center" justify="center" p="$4" gap="$3">
-        <StatusBar style="auto" />
-        <Ionicons name="alert-circle" size={40} color={theme.red10?.val} />
-        <Text fontSize="$5" fontWeight="700">Something went wrong</Text>
-        <Text color="$color10" text="center">{error}</Text>
-        <Button onPress={refetch}>Try again</Button>
-      </YStack>
-    );
-  }
-
+  // One painted frame around every state, so nothing jumps when the data arrives.
   return (
-    <YStack
-      flex={1}
-      bg="$background"
-    >
-      <StatusBar style="auto" /> {/* set to "light" if header is dark, "dark" if light */}
-      {error ? (
-        <XStack p="$4" gap="$2" items="center">
-          <Text flex={1} accessibilityRole="alert">Couldn't refresh inspections.</Text>
-          <Button onPress={refetch}>Retry</Button>
-        </XStack>
-      ) : null}
-      {/* layout from spec — for FlatList screens:
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: theme.surface0.val }}>
+      <ScreenHeader title="Inspections" />
+      {loading && items.length === 0 ? (
+        <LoadingState />
+      ) : error && items.length === 0 ? (
+        <ErrorState title="Couldn't load inspections" message={error} onRetry={refetch} />
+      ) : (
         <FlatList
-          data={data}
-          contentInsetAdjustmentBehavior="automatic"
-          keyExtractor={(item) => item.id} // legacy mode: String(item.id ?? item.cr123_xxxid)
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-          renderItem={({ item }) => <Row item={item} />}
+          data={items}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => <InspectionRow inspection={item} onPress={() => open(item.id)} />}
+          contentContainerStyle={{ flexGrow: 1, padding: 18, gap: 13 }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accentDeep.val} />}
+          ListHeaderComponent={error ? (
+            <View className="flex-row items-center gap-3 p-3 rounded-4 bg-statusOverdueBg" role="alert">
+              <Text className="flex-1 text-3 text-statusOverdue">Couldn't refresh. This is the last list we loaded.</Text>
+              <Button variant="outlined" minH={44} onPress={refetch}>Try again</Button>
+            </View>
+          ) : null}
+          ListEmptyComponent={
+            <EmptyState icon="clipboard-outline" title="No inspections today" message="Ones assigned to you show here." />
+          }
         />
-      */}
-    </YStack>
+      )}
+    </SafeAreaView>
+  );
+}
+
+function InspectionRow({ inspection, onPress }: { inspection: Inspection; onPress: () => void }) {
+  const done = inspection.status === 'done';
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+      <View className="flex-row items-center gap-3 p-4 rounded-4 border bg-surface1 border-surface3">
+        <View className="flex-1 gap-1">
+          <Text className="text-5 font-semibold text-left text-text0" numberOfLines={2}>{inspection.site}</Text>
+          <Text className="text-3 text-left text-text1">Due {formatDate(inspection.dueOn)}</Text>
+        </View>
+        <StatusPill status={done ? 'complete' : 'pending'} label={done ? 'Done' : 'To do'} />
+      </View>
+    </Pressable>
   );
 }
 ```
@@ -882,7 +798,7 @@ export default function <ScreenName>Screen() {
 - TypeScript strict mode is on — type all props, parameters, and reducers
 - Remove unused imports before finishing (TS6133 will fail the build)
 - Match the template's import order: React → expo-router → react-native → safe-area → tamagui → `@/hooks/data` (legacy mode: generated services) → expo modules → local
-- Use Tamagui tokens (`$4`, `$color10`, `$background`) — never hex literals or numeric paddings unless the spec explicitly requires them
+- Use Tamagui tokens (`4`, `text1`, `surface0`) — never hex literals or numeric paddings unless the spec explicitly requires them
 
 ### Quality checklist (run before returning)
 
@@ -895,20 +811,20 @@ Before finishing the screen, mentally verify:
 4. **Touch ownership is singular.** Do not nest a `Button`, `Pressable`, `Touchable*`, `Link`, or tappable custom stack inside another tappable parent (`onPress` on a row/card/container). The child can capture the responder so the parent never receives taps. If the whole row/card is tappable, children are passive visual elements. If a child needs its own action, make the parent non-tappable or split the controls into siblings. Decorative absolute overlays inside a tappable parent use `pointerEvents="none"`.
 5. **Text truncation** — titles use `numberOfLines={1}`, descriptions use `numberOfLines={2}`
 6. **Font weights** — screen title `fontWeight="700"`, section headers `fontWeight="600"`, body inherits default
-7. **Button hierarchy** — Tamagui 2 does not forward text-style props from `Button` to its label. Primary actions use a confirmed Config v5 theme such as `<Button theme="blue">`, a shared action component, or explicit frame/text composition: `<Button bg="$blue10"><Button.Text color="$color1">Save</Button.Text></Button>`. NEVER put `color`, `fontSize`, or `fontWeight` directly on `Button`, and never use `theme="active"` / `theme="primary"` unless that exact theme is defined in the project's `tamagui.config.ts`. If host-theme token resolution still renders the CTA as pale or disabled-looking, move primary styling into a shared app button component with explicit brand-locked colors. Destructive actions use verified danger tokens or a confirmed theme; secondary actions use `variant="outlined"` or `chromeless`.
+7. **Button hierarchy** — one primary action per screen: `<Button bg="accentBase" minH={44}><Button.Text color="accentOnAccent">Save</Button.Text></Button>`. Others are `variant="outlined"` or `variant="quiet"`. Text styles go on `Button.Text`; `Button` ignores them.
 8. **Press feedback** — full-width rows highlight their background; buttons and standalone cards may scale slightly or dim, subject to motion policy.
 9. **Accessibility** — Tamagui controls use ARIA props; React Native controls use native accessibility props. Label icon-only controls and give custom interactive stacks an appropriate role.
-10. **Color and contrast** — follows 60/30/10 rule: 60% `$background`/`$surface0`, 30% `$color2`–`$color4` or `$surface1`–`$surface3`, 10% `$blue10`/`$accentBase`. Readable text/icons never use `$color8` or weaker; inactive tabs, helper text, metadata, modal body copy, and icon affordances use `$color10` or stronger.
-11. **Monospace for data** — IDs, timestamps, coordinates, currency use `fontFamily="$mono"`
+10. **Colour and contrast** — mostly `surface0` and `surface1`, with `accentBase` kept for the Home Hero, the primary action, and what is selected. Everything people read is `text0` or `text1`, including helper text, metadata, and inactive tabs.
+11. **Monospace is for codes** people read out or compare, such as a serial number, and only when the chosen look has a mono font. Prices, dates, and times stay in the body font.
 12. **Button labels** — action-specific ("Save inspection", "Send for review"), never generic ("Submit", "OK", "Continue")
-14. **Anti-patterns** — check against mobile-design-philosophy.md Section 16. No centered text in content flows, no unnecessary cards, no engineer-facing strings
-15. **Typography** — if plan specifies font pairing, headings use `fontFamily="$heading"`, UI chrome uses `fontFamily="$body"`. Apply per-archetype rules from screen-templates.md "Typography by Archetype" table. Apply negative tracking (`letterSpacing` -0.5 to -1.0) on titles at `fontSize="$7"` and above.
+14. **Anti-patterns** — check against [mobile-design-philosophy.md](../shared/references/mobile-design-philosophy.md#13-anti-patterns-checklist). No centered text in content flows, no unnecessary cards, no engineer-facing strings
+15. **Typography** — if plan specifies font pairing, headings use `fontFamily="heading"`, UI chrome uses `fontFamily="body"`. Apply per-archetype rules from screen-templates.md "Typography by Archetype" table. Apply negative tracking (`letterSpacing` -0.5 to -1.0) on titles at `fontSize="7"` and above.
 16. **Copy tone** — if plan specifies a tone profile, all UI copy (empty states, errors, buttons, confirmations) matches that tone. Check examples in screen-templates.md "Copy Tone by Archetype" tables. No exclamation marks, no emoji, no "Submit"/"OK".
-17. **Section spacing** — content-heavy screens (detail, onboarding) use `gap="$8"` to `gap="$10"` between major sections per mobile-design-philosophy.md Section 11. Dense lists use tight spacing with separators.
-18. **Card borders** — cards use background fill difference (`bg="$color2"` on `$background`), NOT `borderWidth={1}` on everything. Borders are only for list item separators (`borderBottomWidth={0.5}`) and inputs. If every surface has a border, strip them and use fill contrast instead.
-19. **Status color saturation + contrast** — for non-field apps, status pills use desaturated colors (e.g., `bg="$green3" color="$green10"` not `bg="$green9" color="white"`). Never use white text on yellow/orange status fills (`bg="$yellow9" color="white"` fails often); use `bg="$yellow3" color="$yellow11"` / `bg="$orange3" color="$orange11"` or a much darker fill. Only field/ops apps keep full saturation for outdoor visibility, and even then the foreground/background pair must be AA.
-20. **Palette warmth** — if the plan specifies a custom palette or industry, surfaces and text must use the named palette tokens (not raw grays like `#f5f5f5`/`#1a1a1a`). Even default Tamagui tokens have hue tinting — use `$background`/`$color2`/`$color12`, never hardcoded hex gray.
-21. **Dark mode quality** — dark mode is a designed inversion, not a raw swap. Background should be near-black with hue tint (not pure `#000`), text should be warm cream (not pure `#fff`), accent colors brighten, and shadows are replaced with surface elevation (`$color3` on `$color2`). See `color-palette-architecture.md` dark mode rules.
+17. **Section spacing** — `gap-5` between sections and `gap-6` on screens people read, with `gap-2` or `gap-3` inside a section.
+18. **Cards** — `surface1` with a `surface3` border, like the shared ones. Do not put a card inside a card, and do not box every section: headings and rows can sit straight on the page.
+19. **Status colours come in pairs** — `StatusPill`, or a `status…Bg` fill with its matching `status…` text. Never white text on a yellow or orange fill, and never colour alone: the word is always there.
+20. **Palette** — every surface and text colour is a theme name, so the chosen brand reaches the whole screen.
+21. **Dark mode** — the names above switch by themselves. Check what does not: a photo caption, a raw React Native element, or an icon colour passed as a string.
 22. **FlatList has `keyExtractor`** using a stable ID field, never the index.
 23. **Lists have pull-to-refresh** via `<RefreshControl />` wired to the list hook's `refreshing` and `onRefresh`.
 24. **Lists use `ListEmptyComponent`** — empty state is inside the FlatList, never a conditional branch above it. Pull-to-refresh must work even when the list is empty.
@@ -928,17 +844,17 @@ Before finishing the screen, mentally verify:
 26. **Dates serialize via `.toISOString()`** to Dataverse (data-layer `date` fields: `yyyy-mm-dd`) and display via `Intl.DateTimeFormat(undefined, {...})` — never `.toString()` / `.toLocaleString()` without options.
 27. **`<StatusBar style="..." />`** is set on every branch of the screen (loading, error, populated) matching the header background.
 28. **Error UI shows friendly copy**, not `e.message`. Raw error goes to `console.error` for devtools. In data-layer mode, screen-owned copy leads and the hook's `error` or `result.message` is supporting detail.
-29. **Shadows** — Tamagui uses `boxShadow` or verified v2 shadow tokens; native shadow props stay in React Native styles.
+29. **Shadows** — only `shadows.sm`, only on cards.
 30. **Skeleton wrapper matches populated wrapper** — same insets, padding, gap. No layout jump on data arrival.
 31. **Brand negatives** — if `brand/design-system.md` exists, re-read `## Negatives` and verify the screen violates NONE of them. This is a hard gate — do not return DONE if any negative is violated.
-32. **Brand token usage** — if `brand/design-system.md` exists, verify that NO raw hex values appear in the TSX. Tamagui layout primitives use `$token` syntax (`$surface0`, `$accentBase`, etc.). Raw React Native elements (e.g. `ActivityIndicator`, `StyleSheet`) use values from `useThemeTokens()` (e.g. `theme.accentBase`, `theme.surface0`) — never hardcode hex literals.
+32. **Raw React Native elements** (`RefreshControl`, `ActivityIndicator`, icons) take colours from `useTheme()`, for example `theme.accentDeep.val`.
 33. **Domain differentiation** — could this screen belong to a different app unchanged? If yes, it is too generic. The row style, hero element, empty state copy, and visual emphasis must reflect the actual entity and domain. A status-stripe card on an inspection list looks different from a stat-card row on a project list — verify the entity-specific fields are surfaced prominently, not buried.
 34. **Dashboard/workflow patterns** — if the spec includes `Operational pattern: <key>`, look up the required layout pieces in [`shared/references/screen-templates.md`](../shared/references/screen-templates.md) under "Operational pattern keys" and implement that contract — NOT a generic CRUD shell. Same lookup applies to `Row style:` (List screens) and `Hero type:` (Detail screens). The reference is the source of truth for every catalogue key the spec emits; never improvise a different layout for a known key.
-35. **Color tokens are explicit** — grep your TSX before returning DONE: `grep -E '(color|bg|borderColor)="\$[a-z]+"' <file>` and verify EVERY match resolves to a token you saw in `tamagui.config.ts` at Step 2c. Any `$color` / `$bg` / `$primary` / `$text` (un-suffixed shorthand or stock guess) is an automatic fail — fix to a numbered (`$color12`) or brand-aliased (`$brandText`) token before returning. **This is the #1 silent-render bug in the plugin's history.**
-36. **Button themes are not semantic shortcuts.** Grep your TSX for `theme="active"`, `theme="primary"`, and similar generic theme names. If the theme name was not present in `tamagui.config.ts`, replace it with explicit tokens (`bg`, `color`, `borderColor`) or a shared component. Primary CTAs must never look disabled because a guessed theme fell back to a neutral surface.
-37. **No raw hex outside `brand/tokens.ts`** — grep `grep -E '#[0-9a-fA-F]{3,8}' <file>` should return zero matches in your screen file. If you find one: replace with the corresponding `$token` for Tamagui primitives, or with `theme.<tokenName>` for raw RN elements.
-38. **Mobile chrome** — follow the inset-ownership rule below in every loading/error/populated branch. Native headers, tab bars, scroll adjustment, and explicit padding must not count the same inset twice: inside bottom `<Tabs>` navigators use `<SafeAreaView edges={['top']}>`, use `edges={['top', 'bottom']}` only on standalone non-tab `Stack`/modal screens, and keep `BottomActionBar`/`FloatingActionButton` compact (`pb={12}` / `b={16}`) without double-counting `insets.bottom`.
-39. **Status cues are not doubled** — list rows use either a left status stripe with text OR a status pill, not both. Detail screens with Fail/Error states use a compact status band or tinted summary area; avoid a huge red hero that makes the record look like an app error unless the spec explicitly asks for emergency-mode field visibility.
+35. **Every colour name resolves.** An unknown name can render as invisible text and still compile. `validate-mobile-files.js` in Step 4 checks classes and values against this app's config; fix each one it reports.
+36. **Buttons take colours, not themes.** `theme="blue"`, `theme="active"`, and `theme="primary"` ignore the brand or resolve to nothing, and leave the main action looking disabled.
+37. **No hex in a screen.** `grep -E '#[0-9a-fA-F]{3,8}' <file>` returns nothing.
+38. **Mobile chrome** — each safe-area edge has one owner and is painted, as the rule below describes, in every loading, error, and populated branch. Keep `BottomActionBar` and `FloatingActionButton` at their default compact padding inside tabs.
+39. **Status is always in words** — a `StatusPill`, or plain text. A look whose `list_style` is `card-with-status-stripe` adds a 4px stripe in the same status colour, so people can scan a long list. Detail screens with Fail/Error states use a compact status band or tinted summary area; avoid a huge red hero that makes the record look like an app error unless the spec explicitly asks for emergency-mode field visibility.
 40. **Input ergonomics** — Tamagui inputs use web-standard props (`inputMode`, `type`, `enterKeyHint`, `autoComplete`, `onChange`, `onKeyDown`, `readOnly`). React Native inputs keep native props. Prefer native or bounded controls over free text when the data permits.
 41. **Progress preservation** — validation errors, failed saves, and refetches never clear user-entered values. Short forms guard dirty cancel/back; long or multi-step forms autosave a local draft and show a resume/discard prompt instead of starting over.
 42. **Dynamic type and one-handed reach** — never set `allowFontScaling={false}` on readable text. Common actions stay reachable near the bottom or in native bottom chrome; top-right actions are secondary and have an accessible fallback.
@@ -951,12 +867,12 @@ Apply these to every generated screen unless the per-screen spec explicitly over
 
 43. **Primary action placement is consistent.** The workflow's main action lives in `BottomActionBar` or a bottom-reachable card CTA. Do not put the primary submit/start/sign-off action as plain header text. Header actions are for Back/Cancel, lightweight secondary actions, or native navigation affordances.
 44. **Bottom actions sit cleanly above the tab bar or home indicator (never double-padded).** Use shared `BottomActionBar` for sticky form/review/sign-off actions (`includeSafeArea` only on standalone non-tab screens that omit bottom `SafeAreaView` insets). Custom bottom UI adds an inset only when no navigator/shared component already owns that edge; on scrollable Detail screens inside `<Tabs>`, prefer compact `BottomActionBar` (default `pb={12}`) or an in-scroll CTA so you do not waste viewport height or block scrolling.
-45. **Disabled actions explain why.** If a primary action is disabled, render one short reason near the action using readable `$color10` or stronger text. Examples: `Select a flight to continue`, `Complete all zones before sign-off`, `Resolve or override critical defects first`. Never leave a disabled button as the only feedback.
+45. **Disabled actions explain why.** If a primary action is disabled, render one short reason near the action using readable `text1` or stronger text. Examples: `Select a flight to continue`, `Complete all zones before sign-off`, `Resolve or override critical defects first`. Never leave a disabled button as the only feedback.
 46. **Create actions use the right label shape.** On Home/dashboard/workflow screens, visible primary CTAs are labeled (`New inspection`, `Start walkaround`) and may include a leading `add` icon. Do not use an icon-only `+` as the only Home CTA. On a List/queue screen, an icon-only `FloatingActionButton` is acceptable only when it is the single obvious create action; it MUST still pass `label="New <entity>"` so the component can expose an `aria-label`. If there are multiple create-like actions or the entity is not obvious, use `extended` so the visible button reads `+ New <entity>`.
-47. **Filter chips are compact and horizontal.** For 4+ filters, use shared `FilterChipRow` or a horizontal `ScrollView` chip row. Chips are controls, not cards: height 32-40pt, modest horizontal padding, no equal-width expansion, no wrapping into multiple rows unless this is a dedicated filter panel. Include counts when available (`Submitted 3`).
+47. **Filter chips are compact and horizontal.** For 4+ filters, use shared `FilterChipRow` or a horizontal `ScrollView` chip row. Chips are controls, not cards: 44pt tall, modest horizontal padding, no equal-width expansion, no wrapping into multiple rows unless this is a dedicated filter panel. Include counts when available (`Submitted 3`).
 48. **Header meaning is domain context, not action clutter.** List headers name the queue/entity and optional count/context. Detail headers name the object or job state. Form/modal headers are `Cancel` left + title center; primary submit action belongs in the bottom bar. Avoid crowded rows like `Cancel | Title | Start workflow`.
 49. **Empty and error states are different.** Empty states describe the real domain condition and next step (`No assigned inspections`, `Flights assigned to you will appear here`). Filter-empty states mention the active filter and how to recover. Query/API failures use `ErrorState` with retry, not an empty state. **Filtered or joined lists MUST scaffold three branches** — (a) parent-not-yet-saved → CTA to the parent-create flow; (b) parent-saved-no-children → CTA to the child-create flow; (c) children-exist-but-filter-narrowed → CTA to clear the filter. Generic `"No items found"` is acceptable only on top-level lists with no filter and no parent dependency.
-50. **Field/ops contrast is readable outdoors.** Metadata, helper text, chip labels, and section subtitles use `$color10` or stronger. `$color8` is reserved for disabled or decorative marks only, never important operational labels.
+50. **Field/ops contrast is readable outdoors.** Metadata, helper text, chip labels, and section subtitles use `text1` or stronger. `text3` is for decoration only.
 51. **Operational hierarchy comes before decorative layout.** On details/reviews, put status, decision readiness, blockers, time/deadline, and next action above history/audit/secondary links. A supervisor or field worker should know what to do in the first viewport.
 52. **Severity has clear weight.** Critical/high severity gets unmistakable but contained treatment (status pill, compact band, icon, or left stripe). Moderate/minor are quieter. Never make all statuses equally loud, and never let critical defects blend into body text.
 53. **Time should be actionable.** When a due/departure/appointment time drives work, show relative urgency (`Departs in 2h 10m`, `Due today`, `Overdue 12m`) near the raw timestamp. Keep raw formatted time available for precision.
@@ -967,7 +883,7 @@ Apply these to every generated screen unless the per-screen spec explicitly over
 
 ### Native interaction rules (back button + gestures)
 
-Follow these whenever the spec touches navigation, list rows, or modals. Recipes referenced below live in [`shared/references/mobile-gesture-recipes.md`](${PLUGIN_ROOT}/shared/references/mobile-gesture-recipes.md).
+Follow these whenever the spec touches navigation, list rows, or modals. [`mobile-gesture-recipes.md`](${PLUGIN_ROOT}/shared/references/mobile-gesture-recipes.md) has the code, and says which gesture suits which content.
 
 31. **Android hardware back button — dirty-state guard.** For any `Form`, `Detail`-with-edits, or `Modal` screen that holds unsaved state, register a `BackHandler` listener inside `useFocusEffect`. If the screen is dirty, intercept the event and show the discard-confirm dialog; otherwise return `false` and let RN pop the stack. List and read-only Detail screens do NOT need this rule — the default pop is correct.
 
@@ -999,13 +915,9 @@ Follow these whenever the spec touches navigation, list rows, or modals. Recipes
 
     When you disable it, the header back button MUST remain visible — iOS users still need a back path. Never disable globally; only on the specific conflicting screen.
 
-33. **Swipe-to-delete on list rows.** When the spec mentions "swipe to delete" or any list-row destructive action, follow Recipe A in [`mobile-gesture-recipes.md`](${PLUGIN_ROOT}/shared/references/mobile-gesture-recipes.md). Use `Swipeable` from `react-native-gesture-handler` with `rightThreshold: 80` and `overshootRight: false`. Destructive actions require a SECOND tap on the revealed `Delete` button — never trigger on swipe-release alone. Provide an accessible overflow action in the row as a secondary path.
-
-  Do NOT render a header trash icon as the only delete path. Header trash is acceptable as an accessibility fallback, but the swipe IS the gesture.
-
-34. **Long-press for multi-select / context menus.** When the spec mentions "long press to select", "bulk operations", or "contextual menu", follow Recipe B in [`mobile-gesture-recipes.md`](${PLUGIN_ROOT}/shared/references/mobile-gesture-recipes.md). Use `delayLongPress: 400` (matches iOS, not RN's 500 default) and pair the trigger with a visible state change (selection-mode toolbar, highlighted row, action sheet). Never use long-press for primary actions — it is undiscoverable.
-
-36. **`<GestureHandlerRootView>` at app root.** All `react-native-gesture-handler` primitives (`Swipeable`, `LongPressGestureHandler`, etc.) require a `<GestureHandlerRootView style={{ flex: 1 }}>` wrapping the entire app in `app/_layout.tsx`. Without it, gestures silently no-op on Android. Verify during Step 2 (Inspect Available Services); if missing, add it as a one-line fix — this is a template hole, not a per-screen concern, but every gesture-using screen depends on it.
+33. **Quick actions on a row use `SwipeableRow`.** A swipe only reveals them and a tap runs one, so scrolling can never delete or approve anything. Put the same actions as buttons on the screen the row opens, for people who cannot swipe. Deleting still asks first.
+34. **Long-press is a shortcut, never the only way.** Use it for selecting several rows or a small menu, show the change of state at once, and keep a visible control that does the same.
+35. **Lists and forms put the keyboard away.** A list under a search field sets `keyboardDismissMode="on-drag"`; anything that scrolls around an input sets `keyboardShouldPersistTaps="handled"`, so the first tap works. The host already wraps the app in `GestureHandlerRootView`; never add another.
 
 ### Native polish rules (safe-area)
 
@@ -1014,6 +926,7 @@ Follow these whenever the spec touches navigation, list rows, or modals. Recipes
     - Inside a bottom `<Tabs>` navigator (`app/(app)/_layout.tsx` renders `<Tabs>`), use `<SafeAreaView edges={['top']}>` — the tab bar already absorbs the iPhone home-indicator inset, and adding `'bottom'` creates a 34pt dead band above the tabs.
     - On standalone non-tab screens (`/login`, full-screen modals, `Stack`-only apps), use `<SafeAreaView edges={['top', 'bottom']}>`.
     - For full-screen capture/scanner modals, the header row (`Cancel`, title, close icon) MUST be inside the same safe-area wrapper as the preview/content. Never render modal header chrome above/outside `SafeAreaView`.
+    - Paint what the safe area covers: `<SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: theme.surface0.val }}>`. Unpainted, a phone in dark mode shows a pale strip behind the status bar.
     - For absolute-positioned floating elements (`FloatingActionButton`, snackbar, sticky CTA) on uncovered non-tab screens without bottom `SafeAreaView`, pass `includeSafeArea` (or offset with `b={insets.bottom + 16}`); inside an already-inset container or above a `<Tabs>` bar, use a compact `b={16}` without adding the home-indicator inset again.
 
 38. **Submit button MUST disable + indicate progress while the mutation is in flight.** Every primary action button on a `Form` (or `Detail`-with-edits) screen that triggers an async write MUST:
@@ -1027,7 +940,7 @@ Follow these whenever the spec touches navigation, list rows, or modals. Recipes
     ```tsx
     <Button
       onPress={handleSubmit(onSubmit, onInvalid)}
-      disabled={!formState.isValid || formState.isSubmitting}
+      disabled={formState.isSubmitting}
     >
       {formState.isSubmitting ? 'Saving…' : 'Save'}
     </Button>
@@ -1039,36 +952,15 @@ Follow these whenever the spec touches navigation, list rows, or modals. Recipes
 
 ### Native chrome + connectivity rules
 
-40. **Tab-root List screens use native large titles + `headerSearchBarOptions` on iOS.** Use the installed SDK's options; this example is SDK 57:
-
-    ```tsx
-    <Stack.Screen
-      options={{
-        title: 'Inspections',
-        headerShown: true,
-        headerLargeTitleEnabled: true,
-        headerSearchBarOptions: {
-          placeholder: 'Search inspections…',
-          onChangeText: (e) => setSearchQuery(e.nativeEvent.text),
-        },
-      }}
-    />
-    ```
-
-    Enable the owning Stack header even when its layout defaults to hidden; hide only redundant outer headers. SDK 57 deprecates `headerLargeTitle` in favor of `headerLargeTitleEnabled`; retain the older name only for hosts that require it ([reference](https://docs.expo.dev/versions/v57.0.0/sdk/router/#nativestacknavigationoptions)). On Android use supported toolbar/search behavior; on web provide visible search bound to the same query. Pass `contentInsetAdjustmentBehavior="automatic"` to the scroll container without duplicating its top inset. Detail and Form screens use standard-height headers.
-
+40. **One header per screen.** If the route's layout hides the native header, as tabs do, use `ScreenHeader` inside the painted top safe area, with `SearchField` under it bound to the list's query. If the layout shows a native header, set its title and options from the screen and draw none of your own; there, iOS can use a large title and `headerSearchBarOptions` ([SDK 57](https://docs.expo.dev/versions/v57.0.0/sdk/router/#nativestacknavigationoptions): `headerLargeTitleEnabled`), with the same search visible on Android and web. Pass `contentInsetAdjustmentBehavior="automatic"` to the scroll container under a native header and add no top padding of your own.
 41. **Connectivity UI follows the approved specification.** Apply
     [`shared/references/connectivity-intent-ownership.md`](../shared/references/connectivity-intent-ownership.md).
     Implement connectivity diagnostics or app-owned sync UI only when the
     approved per-screen specification names that product feature.
 
-42. **List motion is optional, not an entrance on every visit.** App motion policy and OS reduced motion take precedence. Use layout feedback for actual insert/remove changes only when allowed; skip entrance choreography on routine loads. For an approved rare stagger, use `index < 5 ? ... : undefined`, not a capped delay on every row. Follow [shared motion guidance](${PLUGIN_ROOT}/shared/references/mobile-gesture-recipes.md#motion-and-interruption).
+42. **List motion is optional, not an entrance on every visit.** App motion policy and OS reduced motion take precedence. Use layout feedback for actual insert/remove changes only when allowed; skip entrance choreography on routine loads. For an approved rare stagger, use `index < 5 ? ... : undefined`, not a capped delay on every row. Follow [shared motion guidance](${PLUGIN_ROOT}/shared/references/mobile-gesture-recipes.md#rules).
 
-44. **Native date/time pickers — no Sheet calendar or plain Input for native date fields.** For iOS/Android `date` or `datetime` form fields (legacy: `datetime` or `DateOnly` columns), use the installed `@react-native-community/datetimepicker` through the approved platform field. Web uses its editable platform control, not the native picker. This does not prohibit an approved `react-native-calendars` calendar-management screen for browsing/managing schedules. On native, specifically forbidden:
-    - `<Sheet>` containing a custom calendar component
-    - `<Input type="date">` (not a React Native date control)
-    - `<Input>` with manual date string parsing
-    - Any third-party calendar picker library
+44. **Date and time fields are `DateField`**, on every platform. A calendar screen for browsing a schedule is a different thing, and may use an approved calendar library.
 
 ## Step 4 — Validate the written screen
 
@@ -1114,346 +1006,5 @@ That's it — the orchestrator handles `npm run build`, error reporting, and any
 
 ## Legacy Mode Rules
 
-Apply this section only when `<working_dir>/src/hooks/data/` does not exist: an app `/create-mobile-app` built in its data model first order (screens come from its Step 11 waves), or one created before the data layer existed, whose screens import generated services and `src/native/` wrappers directly. Here these rules take the place of [Data access](#data-access-data-layer-mode) and [Device actions](#device-actions); every other rule in this file still applies. In data-layer mode they never apply, and `check-data-layer.js` fails a screen that follows them.
-
-- **Generated services are the data layer.** Always import from `@/generated/services/<Name>Service`. Never use `fetch`, `axios`, or any direct HTTP. **Source of truth for what's available: the `## Generated Services` table in `native-app-plan.md`** — the orchestrator writes it right before spawning builders (data model first: `/create-mobile-app` Step 10.7; `/edit-app` refreshes it before its waves). Resolution order:
-  1. **If your screen's spec service is in the `## Generated Services` table** — use the exact name + methods listed. Do not rename, do not guess casing.
-  2. **If the table is missing entirely** (older plan, manual run) — fall back to `Glob src/generated/services/*.ts` yourself and proceed as before.
-  3. **If your spec's service is NOT in the table** (or your fallback Glob doesn't find it) — the data source has not been generated yet. Write the screen with the expected import path from your spec and add `// TODO(connector-not-yet-added): run /add-dataverse to generate <ServiceName>` above the call. Do NOT invent a service or rename to something that does exist.
-  4. **Method missing on a service that does exist** (table lists `getAll, get` but spec calls `update`) — do NOT silently substitute. Add `// TODO(method-missing): <ServiceName>.update not generated; expected per plan` and write the call as-if; orchestrator's tsc pass will catch it and surface to user.
-- **Generated service results are non-throwing and create results may be sparse.** Power Apps generated services return `IOperationResult<T>` (`success`, `data`, `error`) and may not throw on failed network/API calls. After every `get`, `getAll`, `create`, `update`, or `delete` call, check `result.success`. If false, throw or surface `result.error` immediately. Never rely on `try/catch` alone and never read `result.data` without a preceding success check. For `create()`, success does **not** guarantee `result.data` contains the new primary ID; the SDK may return 204-style success with sparse/empty data. If the screen needs the new record ID for navigation, child rows, lookup binds, or file/photo upload, follow the create-then-navigate rule below and pre-generate the ID with `newId()`. Bug prevented: visible buttons that silently no-op because the initial load/create failed and `record` stayed null; detail routes like `/scanner/undefined` that call Dataverse as `table(undefined)`.
-
-- **Dataverse display labels — use the `lookupName` / `formattedValue` helpers from `@/utils`, never inline annotation reads or guessed `*name` fields.** This is a hard rule for list rows, detail fields, search/filter fields, and empty-state summaries. Do NOT select, read, search, or destructure invented lookup/choice display fields such as separate `*idname`, `*statusname`, `*owneridname`, `*createdbyname`, or other `*name` shadow properties — those virtual columns are NOT queryable on custom entities and putting them in `$select` returns HTTP 400 on every list read. Do NOT inline the raw annotation key (`record['_<lookup>_value@OData.Community.Display.V1.FormattedValue']`) either — it is brittle and easy to typo. Always:
-
-  ```tsx
-  import { lookupName, formattedValue } from '@/utils';
-
-  const flight = lookupName(record, 'cr3e9_flightid') ?? '—';
-  const status = formattedValue(record, 'cr3e9_status') ?? '—';
-  ```
-
-  For lookup labels, select the real `_<lookup>_value` field in your `$select` and read with `lookupName(record, '<lookupLogicalName>')`. For choice / status / boolean / datetime / money labels, read with `formattedValue(record, '<columnLogicalName>')` or fall back to the generated option const. On bounded lists that use `useSearchFilter(...)`, fields MUST be real string properties from generated types; never add an inferred display-name field just to make search prettier. Cursor lists do not use `useSearchFilter`; they push search into the service `filter` option.
-- **HARD RULE — Cross-entity Field Resolution.** Before writing the screen's `select: [...]` or load step, walk every UI field your spec displays. For each field that sources data from an entity OTHER than the screen's primary fetch target, follow this algorithm exactly. The full supported-path reference is at [`shared/references/data-performance.md` § Cross-entity Reads](${PLUGIN_ROOT}/shared/references/data-performance.md#cross-entity-reads). The screen-builder MUST apply the rule mechanically — do NOT invent your own resolution.
-
-  1. **Follow the planned recommendation** from `related_entity_fields`.
-
-     | Recommendation | Action |
-     |---|---|---|
-     | `formatted-lookup` | Select the real `_<lookup>_value` field and render `lookupName(record, '<lookupLogicalName>')`. |
-     | `chained-fetch` | Perform one bounded related `get` / `getAll` in the screen load step, never inside `map()` or `renderItem`. |
-     | `external-projection-required` | Render no fake fallback data. Return `BLOCKED` and name the field/source. The user must supply a supported server-owned projection outside this workflow. |
-
-  2. **Verify before exit.** Every UI field in your spec must have either a
-     primary select, formatted lookup annotation, or bounded chained fetch.
-     Otherwise return `BLOCKED [<screen_name>]: field <field> requires an external projection`.
-
-  3. **TODO comment shape** for an external projection:
-
-     ```ts
-     // TODO(cross-entity-read): screen displays <field> from related <entity>.
-     // Supply a maker-created formula column or another server-owned projection,
-     // then rerun Dataverse reconciliation. Never chain reads in renderItem.
-     ```
-
-- **HARD RULE — server-managed columns are NEVER in a create or update payload.** The Dataverse server owns these fields; including them in a `*Service.create({...})` or `*Service.update({...})` returns HTTP 400 on every save. Generated `create()` types may include server-managed fields (`ownerid`, `statecode`, primary IDs, etc.) because they mirror the full model; do **not** satisfy those types by emitting junk values. For any screen with create/update behavior, use a narrow write helper/type whose input contains only editable fields. If the skeleton imports an app-level helper, call it; otherwise define the helper inside your assigned screen file. Do **not** create or modify shared `src/utils/`, `src/hooks/`, or service files from a screen-builder. Forbidden keys in any create/update payload:
-  - `ownerid`, `owneridtype` (set automatically from the calling user; assignment uses `Assign` action, not create)
-  - `statecode`, `statuscode` (set via `SetState`/`SetStatus` actions, never inline)
-  - `importsequencenumber`, `overriddencreatedon` (data-import-only fields)
-  - `timezoneruleversionnumber`, `utcconversiontimezonecode` (server-derived)
-  - `versionnumber`, `createdon`, `modifiedon`, `createdby`, `modifiedby` (server-derived)
-- **Dataverse write helpers are mandatory for generated create/update services.** A create/update screen should use functions such as `createInspection(input: CreateInspectionInput)` or `saveEvidence(input: SaveEvidenceInput)` that build the payload, call the generated service, check `result.success`, and throw/return a typed error on failure. This keeps casts centralized within the imported helper or, when no helper is provided, within one local function in your assigned screen file. Ordinary save helpers return `void` or an app-owned value they already know; they do **not** return `result.data` as the source of truth for newly-created IDs. Required ordinary-save shape:
-  ```ts
-  type CreateTaskInput = {
-    title: string;
-    projectId?: string;
-    status: number;
-  };
-
-  export async function createTask(input: CreateTaskInput): Promise<void> {
-    type CreateFields = Pick<
-      Parameters<typeof Cr3e9_tasksService.create>[0],
-      'cr3e9_name' | 'cr3e9_status' | 'cr3e9_projectid@odata.bind'
-    >;
-    const payload: Omit<CreateFields, 'cr3e9_projectid@odata.bind'>
-      & Partial<Pick<CreateFields, 'cr3e9_projectid@odata.bind'>> = {
-      cr3e9_name: input.title,
-      cr3e9_status: input.status,
-    };
-    if (input.projectId) {
-      payload['cr3e9_projectid@odata.bind'] = `/cr3e9_projects(${input.projectId})`;
-    }
-
-    const result = await Cr3e9_tasksService.create(payload as Parameters<typeof Cr3e9_tasksService.create>[0]);
-    if (!result.success) throw new Error(result.error?.message ?? 'Create Task failed.');
-  }
-  ```
-- **If a create flow needs the new record immediately, pre-generate its Dataverse ID.** Do not navigate, upload, create child rows, or build lookup binds from `result.data?.<primaryid>`. Use the create-then-navigate rule below: call `newId()` from `@/utils`, include the primary ID field in the create payload, check `result.success`, then navigate/bind/upload using the ID you generated before the POST. This is the only safe pattern for flows like scan → detail, create parent → child form, or create evidence row → upload image.
-- **Dynamic route IDs are untrusted.** Detail/edit/upload screens that read `useLocalSearchParams()` MUST normalize and validate the route ID before any Dataverse service call. Treat missing values and literal strings like `'undefined'` / `'null'` as invalid. Never pass `String(params.id ?? '')` directly into `Service.get(id)`, `Service.update(id, ...)`, or `Service.upload(id, ...)`; `enabled: !!id` is not enough because `'undefined'` is truthy. Required pattern:
-  ```ts
-  const params = useLocalSearchParams<{ id?: string | string[] }>();
-  const rawId = Array.isArray(params.id) ? params.id[0] : params.id;
-  const id = normalizeDataverseGuid(rawId);
-  const query = useQuery({
-    enabled: !!id,
-    queryFn: () => Service.get(id!),
-  });
-  if (!id) return <MissingRecordIdState />;
-  ```
-  Import `normalizeDataverseGuid` from `@/utils`. Do not invent alternate ID helpers or an inline UUID regex.
-- **Lookup writes use `@odata.bind`, NEVER raw GUIDs.** When a form creates or updates a record with a parent reference (Task → Project, Comment → Task, Inspection → Site, etc.), the foreign key field is set with the entity-bind syntax. Setting it any other way either silently saves `null` (data loss — form looks like it succeeded) or 400s with a cryptic Dataverse error.
-  - **Required pattern** — open the generated target model and copy the exact quoted property ending in `@odata.bind`; value is `/<entitySetName>(<guid>)`:
-    ```ts
-    await Cr3e9_tasksService.create({
-      cr3e9_name: title,
-      'cr3e9_projectid@odata.bind': `/cr3e9_projects(${projectId})`,
-      cr3e9_status: TaskStatus.Open, // choice = number
-    });
-    ```
-  - **Forbidden patterns:**
-    ```ts
-    { _cr3e9_project_value: projectId }  // _value props are READ-ONLY; silently dropped on create
-    { cr3e9_project: projectId }          // raw GUID on nav property; 400
-    { 'cr3e9_projectid@odata.bind': projectId }  // missing /entitySet(guid) wrapper; 400
-    ```
-  - **Finding the right names:**
-    - **Write property** (left of `@odata.bind`): use the exact key declared in `src/generated/models/<Entity>Model.ts`. It is case-sensitive and may be lowercase even when raw Web API metadata exposes a PascalCase navigation property. Never guess or transform the read `_value` property.
-    - **Entity set name** (inside `/(...)`): always the **plural** logical collection name — `cr3e9_projects`, not `cr3e9_project`. Use `pluralName` from the model file or check the generated service filename (`Cr3e9_projectsService.ts` ⇒ entity set is `cr3e9_projects`).
-    - Grep `@odata.bind` in the generated **model**, not the generated service. If the key is absent, return `BLOCKED` rather than inventing it.
-  - **Typed payload rule:** do not start write payloads as `Record<string, unknown>`. Define a `Pick<Parameters<typeof Service.create|update>[N], ...>` containing the exact writable keys, then use a single boundary cast only when generated base types incorrectly require server-managed fields. This makes misspelled or wrongly-cased lookup keys fail TypeScript.
-  - **Lookup filter rule:** generated mobile services do not reliably support raw Web API relationship traversal such as `lookupNav/relatedColumn eq ...`. Query the related table service first, then filter the source table using its read lookup GUID property (`_lookuplogicalname_value eq <guid>`).
-- **Authenticated profile rule:** when the plan links a profile table to `systemuser`, import the generated `SystemusersService`. Resolve token `oid → systemuserid` by filtering `azureactivedirectoryobjectid`, and reject disabled, missing, or duplicate users.
-  - Before writing the profile filter, open the generated profile model and locate the exact declared read lookup property for the planned `systemuser` lookup column. For a planned lookup logical name such as `new_systemuserid`, the expected shape is `_new_systemuserid_value`, but the generated model declaration is authoritative.
-  - Copy that exact model property into the filter: `<exact_generated_lookup_read_key> eq <systemuserid>`. Never emit guessed placeholders such as `_lookup_value`, `_systemuserlookup_value`, or `_<table>_value`.
-  - If the planned lookup column is absent, multiple candidate `systemuser` lookups exist, or the exact read key is not declared in the generated model, return `BLOCKED [<screen_name>]: exact systemuser lookup read key not verified`. Do not fall back to email matching or relationship traversal.
-  - If `SystemusersService` is absent from the Generated Services snapshot, return `BLOCKED`; do not invent a raw Web API client.
-
-  - **Form picker UI** — when the form's spec calls for a parent picker (e.g., "select Project"), the picker stores the selected record's `id` (GUID string), and the submit handler converts it to the bind string at write time. Never store the bind string in component state — only in the API payload.
-- **Pagination rule:** If your spec says `pagination: cursor`, do NOT use `useListData` or `useSearchFilter`. Use the skeleton's `useCursorListData` call, React Query's `useInfiniteQuery`, or an app-specific `use<Entity>CursorList` hook with FlatList `onEndReached` per the pattern in [`data-performance.md`](${PLUGIN_ROOT}/shared/references/data-performance.md). Never fetch all records at once, and never treat `top: 50` as pagination. Real generated Dataverse services use SDK `maxPageSize` for page size and return `IOperationResult.skipToken` for the next page; pass that value back as `skipToken`. Always include deterministic `orderBy` with a unique key and `select` in the service call. Push search/filter into Dataverse with `filter`. If the generated service in the app does not expose `maxPageSize`/`skipToken` for an unbounded table, return `BLOCKED [<screen_name>]: generated service does not expose cursor paging for <Service>; do not downgrade to useListData`.
-- **Dataverse file/image column controls — use `@microsoft/power-apps-native-host` components, NOT raw Expo modules.** When a form field binds to a Dataverse **File** column (`FileAttributeMetadata`), render `<FilePicker>` from `@microsoft/power-apps-native-host`; persist via generated `Service.upload(...)` after the normal create/update, and use `Service.downloadFile(...)` for read/view actions. When it binds to a Dataverse **Image** column (`ImageAttributeMetadata`), render `<ImagePicker>` from `@microsoft/power-apps-native-host`; capture `PickedImageInfo` via `onImageChange`, persist via generated `Service.upload(...)`, and use `Service.downloadImage(...)` for read/view actions. Do not persist picker-selected image/file content with `Service.update(...)`. Both controls adopt brand colors from the nearest `ThemeProvider` (provided by `PowerAppsProvider`). Do not hand-roll Dataverse file/image UI with `expo-document-picker`, `expo-image-picker`, `expo-file-system`, or `expo-sharing`. The full usage pattern and native-wrapper boundary live in [`skills/add-native/SKILL.md`](../skills/add-native/SKILL.md#fileimage-picker-ownership).
-
-- **Custom camera URI uploads to Dataverse Image columns use base64 update, not File/Blob upload.** For `takePhoto()` / `pickImage()` URI flows in native screens, read the local URI as base64 (Expo file APIs) and call `Service.update(recordId, { [imageColumnName]: base64 })`. Do not coerce RN camera URIs into browser-style `File`/`Blob` upload payloads for this path.
-
-- **Dataverse image rendering rule (detail/list screens).** If a screen displays a Dataverse Image column, include the real image/base64 field in `select` and render a `data:image/<mime>;base64,...` URI when base64 is present. Do not rely on guessed URL/display pseudo-fields alone.
-
-- **Dataverse display labels — use the `lookupName` / `formattedValue` helpers from `@/utils`, never inline annotation reads or guessed `*name` fields.** This is a hard rule for list rows, detail fields, search/filter fields, and empty-state summaries. Do NOT select, read, search, or destructure invented lookup/choice display fields such as separate `*idname`, `*statusname`, `*owneridname`, `*createdbyname`, or other `*name` shadow properties — those virtual columns are NOT queryable on custom entities and putting them in `$select` returns HTTP 400 on every list read. Do NOT inline the raw annotation key (`record['_<lookup>_value@OData.Community.Display.V1.FormattedValue']`) either — it is brittle and easy to typo. Always:
-
-  ```tsx
-  import { lookupName, formattedValue } from '@/utils';
-
-  const flight = lookupName(record, 'cr3e9_flightid') ?? '—';
-  const status = formattedValue(record, 'cr3e9_status') ?? '—';
-  ```
-
-  For lookup labels, select the real `_<lookup>_value` field in your `$select` and read with `lookupName(record, '<lookupLogicalName>')`. For choice / status / boolean / datetime / money labels, read with `formattedValue(record, '<columnLogicalName>')` or fall back to the generated option const. On bounded lists that use `useSearchFilter(...)`, fields MUST be real string properties from generated types; never add an inferred display-name field just to make search prettier. Cursor lists do not use `useSearchFilter`; they push search into the service `filter` option.
-- **HARD RULE — Cross-entity Field Resolution.** Before writing the screen's `select: [...]` or load step, walk every UI field your spec displays. For each field that sources data from an entity OTHER than the screen's primary fetch target, follow this algorithm exactly. The full supported-path reference is at [`shared/references/data-performance.md` § Cross-entity Reads](${PLUGIN_ROOT}/shared/references/data-performance.md#cross-entity-reads). The screen-builder MUST apply the rule mechanically — do NOT invent your own resolution.
-
-  1. **Follow the planned recommendation** from `related_entity_fields`.
-
-     | Recommendation | Action |
-     |---|---|---|
-     | `formatted-lookup` | Select the real `_<lookup>_value` field and render `lookupName(record, '<lookupLogicalName>')`. |
-     | `chained-fetch` | Perform one bounded related `get` / `getAll` in the screen load step, never inside `map()` or `renderItem`. |
-     | `external-projection-required` | Render no fake fallback data. Return `BLOCKED` and name the field/source. The user must supply a supported server-owned projection outside this workflow. |
-
-  2. **Verify before exit.** Every UI field in your spec must have either a
-     primary select, formatted lookup annotation, or bounded chained fetch.
-     Otherwise return `BLOCKED [<screen_name>]: field <field> requires an external projection`.
-
-  3. **TODO comment shape** for an external projection:
-
-     ```ts
-     // TODO(cross-entity-read): screen displays <field> from related <entity>.
-     // Supply a maker-created formula column or another server-owned projection,
-     // then rerun Dataverse reconciliation. Never chain reads in renderItem.
-     ```
-
-- **HARD RULE — server-managed columns are NEVER in a create or update payload.** The Dataverse server owns these fields; including them in a `*Service.create({...})` or `*Service.update({...})` returns HTTP 400 on every save. Generated `create()` types may include server-managed fields (`ownerid`, `statecode`, primary IDs, etc.) because they mirror the full model; do **not** satisfy those types by emitting junk values. For any screen with create/update behavior, use a narrow write helper/type whose input contains only editable fields. If the skeleton imports an app-level helper, call it; otherwise define the helper inside your assigned screen file. Do **not** create or modify shared `src/utils/`, `src/hooks/`, or service files from a screen-builder. Forbidden keys in any create/update payload:
-  - `ownerid`, `owneridtype` (set automatically from the calling user; assignment uses `Assign` action, not create)
-  - `statecode`, `statuscode` (set via `SetState`/`SetStatus` actions, never inline)
-  - `importsequencenumber`, `overriddencreatedon` (data-import-only fields)
-  - `timezoneruleversionnumber`, `utcconversiontimezonecode` (server-derived)
-  - `versionnumber`, `createdon`, `modifiedon`, `createdby`, `modifiedby` (server-derived)
-- **Dataverse write helpers are mandatory for generated create/update services.** A create/update screen should use functions such as `createInspection(input: CreateInspectionInput)` or `saveEvidence(input: SaveEvidenceInput)` that build the payload, call the generated service, check `result.success`, and throw/return a typed error on failure. This keeps casts centralized within the imported helper or, when no helper is provided, within one local function in your assigned screen file. Ordinary save helpers return `void` or an app-owned value they already know; they do **not** return `result.data` as the source of truth for newly-created IDs. Required ordinary-save shape:
-  ```ts
-  type CreateTaskInput = {
-    title: string;
-    projectId?: string;
-    status: number;
-  };
-
-  export async function createTask(input: CreateTaskInput): Promise<void> {
-    type CreateFields = Pick<
-      Parameters<typeof Cr3e9_tasksService.create>[0],
-      'cr3e9_name' | 'cr3e9_status' | 'cr3e9_projectid@odata.bind'
-    >;
-    const payload: Omit<CreateFields, 'cr3e9_projectid@odata.bind'>
-      & Partial<Pick<CreateFields, 'cr3e9_projectid@odata.bind'>> = {
-      cr3e9_name: input.title,
-      cr3e9_status: input.status,
-    };
-    if (input.projectId) {
-      payload['cr3e9_projectid@odata.bind'] = `/cr3e9_projects(${input.projectId})`;
-    }
-
-    const result = await Cr3e9_tasksService.create(payload as Parameters<typeof Cr3e9_tasksService.create>[0]);
-    if (!result.success) throw new Error(result.error?.message ?? 'Create Task failed.');
-  }
-  ```
-- **If a create flow needs the new record immediately, pre-generate its Dataverse ID.** Do not navigate, upload, create child rows, or build lookup binds from `result.data?.<primaryid>`. Use the create-then-navigate rule below: call `newId()` from `@/utils`, include the primary ID field in the create payload, check `result.success`, then navigate/bind/upload using the ID you generated before the POST. This is the only safe pattern for flows like scan → detail, create parent → child form, or create evidence row → upload image.
-- **Dynamic route IDs are untrusted.** Detail/edit/upload screens that read `useLocalSearchParams()` MUST normalize and validate the route ID before any Dataverse service call. Treat missing values and literal strings like `'undefined'` / `'null'` as invalid. Never pass `String(params.id ?? '')` directly into `Service.get(id)`, `Service.update(id, ...)`, or `Service.upload(id, ...)`; `enabled: !!id` is not enough because `'undefined'` is truthy. Required pattern:
-  ```ts
-  const params = useLocalSearchParams<{ id?: string | string[] }>();
-  const rawId = Array.isArray(params.id) ? params.id[0] : params.id;
-  const id = normalizeDataverseGuid(rawId);
-  const query = useQuery({
-    enabled: !!id,
-    queryFn: () => Service.get(id!),
-  });
-  if (!id) return <MissingRecordIdState />;
-  ```
-  Import `normalizeDataverseGuid` from `@/utils`. Do not invent alternate ID helpers or an inline UUID regex.
-- **Lookup writes use `@odata.bind`, NEVER raw GUIDs.** When a form creates or updates a record with a parent reference (Task → Project, Comment → Task, Inspection → Site, etc.), the foreign key field is set with the entity-bind syntax. Setting it any other way either silently saves `null` (data loss — form looks like it succeeded) or 400s with a cryptic Dataverse error.
-  - **Required pattern** — open the generated target model and copy the exact quoted property ending in `@odata.bind`; value is `/<entitySetName>(<guid>)`:
-    ```ts
-    await Cr3e9_tasksService.create({
-      cr3e9_name: title,
-      'cr3e9_projectid@odata.bind': `/cr3e9_projects(${projectId})`,
-      cr3e9_status: TaskStatus.Open, // choice = number
-    });
-    ```
-  - **Forbidden patterns:**
-    ```ts
-    { _cr3e9_project_value: projectId }  // _value props are READ-ONLY; silently dropped on create
-    { cr3e9_project: projectId }          // raw GUID on nav property; 400
-    { 'cr3e9_projectid@odata.bind': projectId }  // missing /entitySet(guid) wrapper; 400
-    ```
-  - **Finding the right names:**
-    - **Write property** (left of `@odata.bind`): use the exact key declared in `src/generated/models/<Entity>Model.ts`. It is case-sensitive and may be lowercase even when raw Web API metadata exposes a PascalCase navigation property. Never guess or transform the read `_value` property.
-    - **Entity set name** (inside `/(...)`): always the **plural** logical collection name — `cr3e9_projects`, not `cr3e9_project`. Use `pluralName` from the model file or check the generated service filename (`Cr3e9_projectsService.ts` ⇒ entity set is `cr3e9_projects`).
-    - Grep `@odata.bind` in the generated **model**, not the generated service. If the key is absent, return `BLOCKED` rather than inventing it.
-  - **Typed payload rule:** do not start write payloads as `Record<string, unknown>`. Define a `Pick<Parameters<typeof Service.create|update>[N], ...>` containing the exact writable keys, then use a single boundary cast only when generated base types incorrectly require server-managed fields. This makes misspelled or wrongly-cased lookup keys fail TypeScript.
-  - **Lookup filter rule:** generated mobile services do not reliably support raw Web API relationship traversal such as `lookupNav/relatedColumn eq ...`. Query the related table service first, then filter the source table using its read lookup GUID property (`_lookuplogicalname_value eq <guid>`).
-- **Authenticated profile rule:** when the plan links a profile table to `systemuser`, import the generated `SystemusersService`. Resolve token `oid → systemuserid` by filtering `azureactivedirectoryobjectid`, and reject disabled, missing, or duplicate users.
-  - Before writing the profile filter, open the generated profile model and locate the exact declared read lookup property for the planned `systemuser` lookup column. For a planned lookup logical name such as `new_systemuserid`, the expected shape is `_new_systemuserid_value`, but the generated model declaration is authoritative.
-  - Copy that exact model property into the filter: `<exact_generated_lookup_read_key> eq <systemuserid>`. Never emit guessed placeholders such as `_lookup_value`, `_systemuserlookup_value`, or `_<table>_value`.
-  - If the planned lookup column is absent, multiple candidate `systemuser` lookups exist, or the exact read key is not declared in the generated model, return `BLOCKED [<screen_name>]: exact systemuser lookup read key not verified`. Do not fall back to email matching or relationship traversal.
-  - If `SystemusersService` is absent from the Generated Services snapshot, return `BLOCKED`; do not invent a raw Web API client.
-
-  - **Form picker UI** — when the form's spec calls for a parent picker (e.g., "select Project"), the picker stores the selected record's `id` (GUID string), and the submit handler converts it to the bind string at write time. Never store the bind string in component state — only in the API payload.
-- **Pagination rule:** If your spec says `pagination: cursor`, do NOT use `useListData` or `useSearchFilter`. Use the skeleton's `useCursorListData` call, React Query's `useInfiniteQuery`, or an app-specific `use<Entity>CursorList` hook with FlatList `onEndReached` per the pattern in [`data-performance.md`](${PLUGIN_ROOT}/shared/references/data-performance.md). Never fetch all records at once, and never treat `top: 50` as pagination. Real generated Dataverse services use SDK `maxPageSize` for page size and return `IOperationResult.skipToken` for the next page; pass that value back as `skipToken`. Always include deterministic `orderBy` with a unique key and `select` in the service call. Push search/filter into Dataverse with `filter`. If the generated service in the app does not expose `maxPageSize`/`skipToken` for an unbounded table, return `BLOCKED [<screen_name>]: generated service does not expose cursor paging for <Service>; do not downgrade to useListData`.
-- **Dataverse file/image column controls — use `@microsoft/power-apps-native-host` components, NOT raw Expo modules.** When a form field binds to a Dataverse **File** column (`FileAttributeMetadata`), render `<FilePicker>` from `@microsoft/power-apps-native-host`; persist via generated `Service.upload(...)` after the normal create/update, and use `Service.downloadFile(...)` for read/view actions. When it binds to a Dataverse **Image** column (`ImageAttributeMetadata`), render `<ImagePicker>` from `@microsoft/power-apps-native-host`; capture `PickedImageInfo` via `onImageChange`, persist via generated `Service.upload(...)`, and use `Service.downloadImage(...)` for read/view actions. Do not persist picker-selected image/file content with `Service.update(...)`. Both controls adopt brand colors from the nearest `ThemeProvider` (provided by `PowerAppsProvider`). Do not hand-roll Dataverse file/image UI with `expo-document-picker`, `expo-image-picker`, `expo-file-system`, or `expo-sharing`. The full usage pattern and native-wrapper boundary live in [`skills/add-native/SKILL.md`](../skills/add-native/SKILL.md#fileimage-picker-ownership).
-
-- **Custom camera URI uploads to Dataverse Image columns use base64 update, not File/Blob upload.** For `takePhoto()` / `pickImage()` URI flows in native screens, read the local URI as base64 (Expo file APIs) and call `Service.update(recordId, { [imageColumnName]: base64 })`. Do not coerce RN camera URIs into browser-style `File`/`Blob` upload payloads for this path.
-
-- **Dataverse image rendering rule (detail/list screens).** If a screen displays a Dataverse Image column, include the real image/base64 field in `select` and render a `data:image/<mime>;base64,...` URI when base64 is present. Do not rely on guessed URL/display pseudo-fields alone.
-
-- **Native capabilities use existing `src/native/` wrappers.** `/add-native`
-  owns `camera.ts`, `barcodeScanner.tsx`, `pdfReport.ts`, `pdfViewer.ts`,
-  `penInput.ts`, `location.ts`, `geolocation.ts`, `pushNotifications.ts`,
-  `scheduledNotifications.ts`, and `haptics.ts`. For
-  non-Dataverse native workflows, import these wrappers only after they exist
-  and their APIs match the approved spec. A missing wrapper is `BLOCKED`, never
-  a TODO import or fake implementation. Wrappers guard the native platform
-  before lazy imports and return discriminated results. Read the
-  [conditional controls contract](../skills/add-native/references/native-controls.md):
-  the aggregate root is metadata; runtime subpaths are `/pdf`, `/pen`, and
-  `/geolocation`, with no barcode subpath. Legacy leaf imports require matching
-  resolved inventory. Do not install the aggregate to fix older binaries.
-- **Location mode is explicit.** One-shot `BgLocationClient.getCurrentLocation()`
-  requires no `app_id`, data source, table, or `startTracking`. Continuous
-  tracking has one coordinated owner; do not stop shared tracking when a
-  screen unmounts. Background-location 0.2.3 uses background permissions even
-  with `trackInBackground: false`; `stopTracking()` and `isTracking()` have no
-  `app_id`. Do not introduce `configureSync` / `HttpSyncContract`.
-- **Notifications have fixed owners.** `/add-native push-notifications` mounts
-  `usePushNotifications` in `app/(app)/_layout.tsx`, and
-  `/add-native scheduled-notifications` mounts `useScheduledNotificationSession`
-  there; screens never register for push notifications or schedule and cancel
-  notifications themselves. When the screen spec names this screen as the owner
-  of a scheduled-notifications source, call `useScheduledNotifications(items, group)`
-  once per source with a memoized array of that source's notifications, each
-  `{ id, title, body? }` plus `date`, `daily`, or `weekly` as the spec says, or
-  `undefined` while it loads.
-- **Usage is not permission selection.** Keep package inclusion, OS declarations,
-  runtime grants, and app use distinct. Disabling controls does not remove
-  default Android permissions. A different declaration set requires another
-  verified base; optional per-customer permission wrapping is deferred.
-
-
-- **PDF and pen capability behavior.** Native PDF viewer actions MUST call `openHttpsPdf(url)`, which supports `https://` URLs and local `file://` URIs with viewer 0.2.9+. Reject or disable actions for `content://`, `blob:`, `http://`, or empty inputs. Pen capture cancellation (`USER_CANCELLED`) is not an error; leave the screen state unchanged. Handle `NATIVE_MODULE_MISSING`, `VIEWER_FAILED`, `CAPTURE_FAILED`, `uploadFailed`, and `invalidUrl` with visible inline states rather than silent returns.
-
-- **Pen signatures and generated PDFs follow Dataverse artifact boundaries.** Pen input returns `data:image/png;base64,...`; for Image columns, normalize to the generated service payload shape and strip the prefix when raw base64 is required. Generated PDFs and signature PNGs stored in File columns are uploaded only after the parent row exists and the create/update result is successful. If the spec says `Artifact persistence: child Evidence/Attachment table`, create that child row first, then upload File bytes or write the Image payload against the child row ID. Never include File bytes in create/update JSON.
-
-- **Scanner screens that write Dataverse rows MUST be locked and reset on focus.** If a screen uses `BarcodeScannerView` and the scan callback creates/updates Dataverse data, navigates to a created detail row, uploads evidence, or triggers any `useMutation`, guard the callback with a screen-level in-flight lock in addition to the scanner wrapper's internal one-shot lock. Rapid native `onBarcodeScanned` events can arrive before React state settles; `paused` alone is not enough. Use a `useRef` lock, set `paused=true` before starting the mutation, and clear the lock only when the screen regains focus or when an error keeps the user on the scanner. Required focus reset pattern:
-  ```tsx
-  const scanInFlightRef = React.useRef(false);
-  const [scannerPaused, setScannerPaused] = React.useState(false);
-  const [scanResetKey, setScanResetKey] = React.useState(0);
-
-  useFocusEffect(
-    React.useCallback(() => {
-      scanInFlightRef.current = false;
-      setScannerPaused(false);
-      setScanResetKey((value) => value + 1);
-      return () => setScannerPaused(true);
-    }, [])
-  );
-
-  const handleScanned = React.useCallback((result: ScannerResult) => {
-    if (scanInFlightRef.current || createScanMutation.isPending) return;
-    scanInFlightRef.current = true;
-    setScannerPaused(true);
-    createScanMutation.mutate(result.data, {
-      onError: () => {
-        scanInFlightRef.current = false;
-        setScannerPaused(false);
-        setScanResetKey((value) => value + 1);
-      },
-    });
-  }, [createScanMutation]);
-  ```
-  Pass both `paused={scannerPaused}` and `resetKey={scanResetKey}` to `BarcodeScannerView`. Do not rely on `enabled`, `isPending`, or `setPaused(true)` alone; the ref lock is what stops duplicate Dataverse writes in the same JS tick. If the screen also has manual code entry, route it through the same guarded mutation path.
-
-- **Scanner business contract (scan-gate flows).** If the workflow is a lookup gate (e.g., scan QR to find Test Item), verify existence first. If not found, show a clear inline `Item does not exist` state and stay on scanner. Do not auto-create `Unknown` scan events unless the approved per-screen spec explicitly requires that fallback.
-
-- **Scanner loader placement.** Processing feedback belongs inside the scanner preview overlay (`overlay` prop on `BarcodeScannerView`) as a spinner-only layer. Do not render a separate loading card/panel above the scanner preview.
-
-- **Camera evidence flows MUST expose a visible `Take picture` action.** If the spec, route name, or table purpose includes camera evidence, photo evidence, proof photos, scan evidence, inspection photos, or any custom camera capture/upload flow, the screen must show a first-class button labeled `Take picture` (or a domain-specific equivalent beginning with `Take`, such as `Take evidence photo`) that calls `takePhoto()` from `src/native/camera`. Do not hide camera capture behind gallery-only upload, a file picker, an overflow menu, or a detail-only affordance. Gallery/upload can be a secondary sibling action, but camera capture must be visible in the main content or bottom action bar. After capture, if the photo is written to Dataverse, follow the create-then-navigate/upload rule: pre-generate any needed parent/evidence ID with `newId()`, check every write/upload result, and keep the user on the screen with inline error UI if capture/upload fails.
-
-- **Haptics usage.** When the screen spec includes haptics, import `triggerImpact`, `triggerNotification`, or `triggerSelection` from `src/native/haptics`. Use impact feedback for deliberate presses, selection feedback when a selected value changes, and notification feedback only after a success, warning, or error outcome is known. Inspect the wrapper result and log a non-OK result without turning an otherwise successful operation into a failure. Haptics supplement visible state; buttons, banners, inline errors, and selected states must remain understandable when vibration is unavailable or disabled. Do not trigger haptics during render, loading loops, or repeated list events.
-
-- **React Query (`@tanstack/react-query`) owns query-backed server state.** The template ships it (`package.json`), and current `@microsoft/power-apps-native-host` wraps the app with `QueryClientProvider` inside `PowerAppsProvider`. **Never re-wire the provider from a screen file** or construct a new `QueryClient` inside a component. Keep the assigned shared hook: bounded `useListData` and cursor hooks own their existing lifecycles; do not replace them or add a second loader. For query-backed legacy screens use `useQuery`, `useMutation`, `useInfiniteQuery`, and `useQueryClient()` as appropriate:
-  - **Query keys are arrays starting with the entity, then params.** Examples: `['inspections']`, `['inspections', { status: 'open' }]`, `['inspection', id]`. Consistent shape lets `queryClient.invalidateQueries({ queryKey: ['inspections'] })` from a sibling mutation invalidate every variant in one line.
-  - **After every successful mutation, invalidate the affected query keys.** Pattern:
-    ```tsx
-    const qc = useQueryClient();
-    const { mutate, isPending } = useMutation({
-      mutationFn: (payload) => CrInspectionService.create(payload),
-      onSuccess: () => {
-        qc.invalidateQueries({ queryKey: ['inspections'] });
-      },
-    });
-    ```
-    Without invalidation, the parent list shows stale data after the user pops back. This is the most common React Query bug in this plugin's generated screens.
-  - **Loading button rule (#38) consumes `isPending`.** A submit button on a `useMutation` flow MUST disable while `isPending`, label-swap, and trigger visible success state inside `onSuccess` (green pill / banner / snackbar). When the approved screen spec includes haptics, call `triggerNotification('success')` after setting that visible success state and handle its result as described above.
-  - **Route focus is not remount or app focus.** Do not assume `refetchOnMount` or Query's app-focus defaults refresh a retained native route. Use one focus policy in the owning hook; when it does not already handle route focus and the spec needs it, pair the query with memoized `useFocusEffect` invalidation, not another network loader:
-    ```tsx
-    useFocusEffect(React.useCallback(() => {
-      queryClient.invalidateQueries({ queryKey: ['myData'] });
-    }, [queryClient]));
-    ```
-- **Focus lifecycle has one owner.** Check the assigned hook rather than assuming it refreshes on route focus: `useListData` does, while `useCursorListData` and `useSourceQuery` do not. If the spec requires refresh on return and the hook lacks it, use a memoized `useFocusEffect` to invoke its stable `refetch`, not a second loader; do not duplicate an existing focus policy. For a manual read without a shared/query owner, cancel or invalidate pending work in cleanup on blur, dependency change, or unmount ([Expo guidance](https://docs.expo.dev/router/reference/focus-handling/)). An obsolete response must never update current screen state.
-
-- **Create-then-navigate flows pre-generate the Dataverse primary ID — narrow exception only.** Dataverse system-generated IDs are preferred for normal creates. Use a client-generated ID only when the next step needs the new record immediately (detail route, walkaround/stepper, child rows, file/photo upload, or any `router.replace/push` to the created record). NEVER depend on `result.data?.<primaryid>` and NEVER do a post-create `getAll` lookup to rediscover the record — the SDK returns 204 No Content with no record ID. Use `newId()` from `@/utils` and send the value as the primary ID field in the create payload so the app knows the ID before the POST leaves.
-  ```tsx
-  import { newId } from '@/utils';
-
-  const inspectionId = newId();
-  await Cr3e9_inspectionv3sService.create({
-    cr3e9_inspectionv3id: inspectionId,
-    cr3e9_name: title,
-    // ...other fields
-  } as any);
-  router.replace(`/(app)/inspections/${inspectionId}/walkaround`);
-  ```
-  Guardrails: only use `newId()` (which wraps `Crypto.randomUUID()`); never encode names, business numbers, tenant/user identifiers, timestamps, or any meaningful/sensitive data in a primary key. Do not use client-generated IDs for ordinary Save flows, bulk inserts, or sample data unless a following operation must bind/navigate to that exact record immediately. For normal forms, use `router.back()` and let Dataverse generate the ID.
+An app with no `<working_dir>/src/hooks/data/` has no data layer: its screens import generated services and `src/native/` wrappers directly.
+For those apps only, read [`screen-builder-legacy-mode.md`](${PLUGIN_ROOT}/shared/references/screen-builder-legacy-mode.md) before writing. It takes the place of [Data access](#data-access-data-layer-mode) and [Device actions](#device-actions).

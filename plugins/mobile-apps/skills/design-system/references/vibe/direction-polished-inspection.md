@@ -1,91 +1,86 @@
 # Direction: Polished Inspection
 
-**The MVP-first-run default for inspection / field-ops / asset-tracking apps.** Warm neutral surface (`#F7F7F5` light / `#0C1418` dark), deep forest-emerald brand (`#0F3D2E` light / `#6EE7B7` dark), photo-first spotlight cards + status-loud pills, large tap targets. Demo-friendly polish without sacrificing field-ops ergonomics.
+For staff who do hands-on work with equipment, vehicles, sites, or stock: inspections, maintenance, field service, deliveries, and asset tracking. Warm neutral surfaces, a deep forest-emerald accent, clear status, and large tap targets. It looks polished indoors and stays usable with gloves on.
 
-> Use this when the app needs to look "modern enterprise SaaS" in a demo room AND remain genuinely usable by an inspector with gloves. If the user wants outdoor-only dark + safety-orange (true field-utility look), pass `--direction inspection` to opt into that instead.
+> For full-shift outdoor work in direct sun, pass `--direction inspection` to use the dark slate and safety-orange look instead.
 
 ## Reference apps
 
-Microsoft Dynamics 365 Field Service mobile, Salesforce Field Service, ServiceTitan (light theme), the equipment-inspector Power Apps template (`plugins/mobile-apps/template`), Procore (light), Notion enterprise
+Microsoft Dynamics 365 Field Service mobile, Salesforce Field Service, ServiceTitan (light theme), Procore (light)
 
 ## Gestalt
 
-> "Polished, type-confident, status-loud. Reads modern enterprise app in a demo room AND a warehouse. Field-ops bones, SaaS skin."
+> "Polished, type-confident, status-loud. Reads as a modern enterprise app in a meeting room and in a warehouse."
 
 ## Bundle
 
 ```yaml
 direction: polished-inspection
 surface: warm-neutral-cards
-background: light-default (warm neutral #F7F7F5 light / slate midnight #0C1418 dark)
+background: warm-neutral (light) / slate-midnight (dark)
 palette: warm-neutral + deep-forest-emerald
 typography: sans-only
 heading_font: Inter
 body_font: Inter
-body_size_min: 15pt
-list_style: media-showcase-spotlight-plus-status-stripe-rows
+body_size_min: 16pt
+list_style: card-with-status-stripe
 density: comfortable
-motion: functional-only (skeleton + press + screen-enter)
-status_saturation: full (kept on pills + stripes only)
+motion: functional-only
+status_saturation: full
 status_pill_style: soft-tint-bg-with-full-hue-text
 empty_state: icon-sentence-bigbutton
-primary_action_shape: top-qr-hero-OR-rectangular-bottom-pinned
+primary_action_shape: rectangular-bottom-pinned
 primary_action_min_height: 48pt
-accent_color: deep-forest-emerald (#0F3D2E light / #6EE7B7 dark)
-secondary_accents: none — status colors carry operational meaning only
-status_palette:
-  overdue:    "#c81e1e"    # Out of service / critical (WCAG AA on white)
-  in_progress: "#0078d4"   # In repair / active tech work (WCAG AA on white)
-  open:        "#b45309"   # Due soon / warranty expiring (WCAG AA on white)
-  closed:      "#0f5132"   # Operational / active (WCAG AA on white)
+accent_color: deep-forest-emerald
+secondary_accents: none (status colors carry operational meaning only)
 tone: professional-calm
 ```
 
-## Provenance
+## Tokens
 
-- **Brand color `#0F3D2E` (dark `#6EE7B7`)** — deep forest-emerald, evolved from the Power Platform green family (`#007d48` in `plugins/mobile-apps/template`) for richer executive contrast on warm neutral `#F7F7F5` cards while staying unmistakably Power Platform–aligned.
-- **Danger color `#C81E1E`** — high-contrast red (WCAG AA on white, evolved from `#d30005` "Out of Service" in `plugins/mobile-apps/template`).
-- **Muted text `#475569` / `#707072`** — crisp body contrast on warm light surfaces.
-- **Icon-only `#9e9ea0`** — same source, line 70 (chevron-forward color).
-- **In-progress `#0078d4`** — added (source has no blue). Microsoft Azure blue (`btn-primary` standard). Passes WCAG AA against white (4.83:1).
-- **Open `#b45309`** — added (source has no amber). Warm amber. Passes WCAG AA against white (4.93:1).
+The source for `brand/tokens.ts` (Light) and `brand/tokens.dark.ts` (Dark). Every text, link, button, and status colour here meets WCAG AA on its own surfaces, so check contrast again if you change one.
+
+| Key | Light | Dark | Used for |
+|---|---|---|---|
+| `bg` | `#F7F7F5` | `#0C1418` | Screen background |
+| `surface` | `#FFFFFF` | `#141F25` | Cards, inputs, sheets |
+| `primary` | `#0F3D2E` | `#6EE7B7` | Primary buttons, links, active tab |
+| `accent` | `#E3EFE9` | `#16352B` | Soft tint: selected rows, photo fallback tiles |
+| `text` | `#0F172A` | `#F1F5F9` | Titles and body |
+| `textMuted` | `#475569` | `#B4C0CC` | Secondary text |
+| `border` | `#E5E7EB` | `#26353E` | Card borders and dividers |
+| `statusSuccess` | `#0F5132` | `#6EE7B7` | Done, active |
+| `statusWarning` | `#92400E` | `#FCD34D` | Due soon, waiting |
+| `statusDanger` | `#C81E1E` | `#FCA5A5` | Overdue, failed |
+| `statusInfo` | `#0067B8` | `#93C5FD` | In progress |
 
 ## Visual rules
 
 ### Surface
-- **Background:** warm neutral light (`#F7F7F5` canvas, `#FFFFFF` elevated cards, `#E5E7EB` crisp 1px border) + optional dark mode (`#0C1418` canvas, `#152026` surface, `#26353E` border) for dim gym floors, basements, or mechanical rooms.
-- **Header comfort controls:** Alongside the app title & multi-site location pill (`All Gyms (4) ▾`), offer compact 44×44 bordered `Aa` (large readable text) and light/dark mode toggles when helpful.
-- **Cards:** `#FFFFFF` with 1px hairline border (`#E5E7EB`) — spotlight cards use a full-width top equipment photo (`136–156px`, `resizeMode="cover"`, `onError` Ionicon fallback) with overlaid status + QR tag pills; list rows below pair a 4px **left status stripe** with a crisp photo thumbnail.
-- **Card spacing:** `gap-3` between cards — comfortable, calm, never crammed.
+- **Cards:** `surface` fill with a 1px `border` hairline on the `bg` canvas. No heavy shadows.
+- **Card spacing:** `gap-3` between cards, comfortable rather than crammed.
 
 ### Palette
-- **Brand primary:** Deep forest-emerald (`#0F3D2E` light with `#FFFFFF` ink; `#6EE7B7` dark with `#072017` ink) — calm, modern, high-contrast, used for the primary QR hero card, active pills, primary CTAs, and active tab.
-- **Text:** `#0F172A` ink (never pure black), `#475569` muted body, `#9E9EA0` icons-only (fails AA at text size — hook blocks text use).
-- **Status colors (full saturation, kept on pills + stripes only):**
-  - Overdue / Out of service: `#C81E1E`
-  - In repair / In progress: `#0078D4`
-  - Due soon / Warranty expiring: `#B45309`
-  - Operational / Complete: `#0F5132`
+- **Brand primary:** the primary action, the active tab, selected filters, links, and an optional compact scan/action bar when hands-on work starts from one action. Nothing else.
+- **Status colors:** pills and stripes only.
 - **No decorative colors.** Every color carries meaning.
 
 ### Typography
-- **Family:** Inter (default Tamagui font) — never serifs, never display fonts
-- **Sizes:** body min 16pt, titles 18-22pt, page titles 28pt (modest weights — Airbnb-influenced restraint, NOT 36-52pt billboard sizes)
-- **Weight:** 400 body, 600 titles, 700 page headers
-- **Line-height:** 1.5 body, 1.25 titles
-- **Numerals:** tabular for IDs, timestamps, counts (`fontFamily="$mono"` per source `EquipmentRow.tsx` line 65)
-- **Status case:** sentence case ("Overdue", "In progress") — NOT UPPERCASE (less aggressive, more enterprise)
+- **Family:** Inter. No serifs and no display fonts.
+- **Sizes:** body at least 16pt, titles 18-22pt, page titles 28pt.
+- **Weight:** 400 body, 600 titles, 700 page headers.
+- **Line height:** 1.5 body, 1.25 titles.
+- **Numerals:** tabular for counts and times.
+- **Status case:** sentence case ("In progress"), never uppercase.
 
-### Home Layout & List Rows (Spotlight Photo Cards + Compact Metric Strip)
+### Home and list rows
 
-- **Keep real equipment visible above the fold:** Do NOT spend 240px on four giant white KPI boxes showing single digits before the first machine appears. Instead, structure Home cleanly top-to-bottom:
-  1. Compact header with title, multi-site selector pill (`All Gyms (4) ▾`), and optional 44×44 `Aa` + Dark Mode buttons.
-  2. Prominent deep-forest **Scan Equipment QR** hero CTA card (when QR/barcode scanning is core) + inline search bar (`Search by machine, QR tag, or site…`).
-  3. **Compact horizontal metric/filter pill strip** (`4 Issues` · `2 In Repair` · `6 Due Soon` · `4 Warranty`) — tapping any pill filters or jumps directly to that queue, saving ~180px of vertical height and eliminating truncation. (If using a `2×2` grid on a secondary analytics section, cap at 2 columns per row and never put `flex-1` on an inner card `<View>` inside a column `<Pressable>` — use `w-full`.)
-  4. **Horizontal "Needs Attention" Spotlight carousel** (`width: 260`, `136px` full-width equipment photo + overlaid `Out of service` & `QR-DT-101` badges + gym/zone + warranty pill + quick action) visible right above the fold.
-  5. Compact 4px status-stripe equipment & maintenance rows below for full scanning.
-- **Physical equipment & assets (gyms, machinery, facilities, fleet):** include real photo imagery (`Image` with `resizeMode="cover"` and graceful `onError` fallback to an `accentSoft` Ionicon tile) on both spotlight cards (`136px` top image) and list rows (`64×64` thumbnail). Never truncate asset names to unreadably short substrings.
-- **Tab bar labels:** Use short 1-word labels (≤ 10 chars, e.g. `Home`, `Equipment`, `Repairs`, `Schedule`) with `tabBarStyle: { height: 68, paddingBottom: 10, paddingTop: 6 }` so labels never truncate or clip on mobile or web.
+Follow [mobile-design-philosophy.md#home-screen](../../../../shared/references/mobile-design-philosophy.md#home-screen). In this direction:
+
+- Keep the opening compact so real work sits in the first viewport: when scanning a tag starts the job, a slim 1-row scan action bar leads cleanly into search, one `MetricPill` filter strip, and items needing attention.
+- Rows are cards with a 4px status stripe: title left, the matching `StatusPill` right, supporting facts on the second line. The stripe lets people scan a long list; the pill says what it means.
+- When the entity has an image field, add a `64×64` thumbnail, or a full-width photo on the few items that need attention.
+- Let long names wrap to a second line instead of cutting them short.
 
 Source pattern (v3 / `@tamagui/tailwind` for new apps):
 
@@ -101,73 +96,66 @@ const STATUS_STRIPE_CLASS: Record<StatusVariant, string> = {
 
 <View className="flex-row overflow-hidden rounded-4 bg-surface1 border border-surface3">
   <View className={`w-[4px] ${STATUS_STRIPE_CLASS[item.status]}`} />
-  <View className="flex-1 p-3 gap-2">
-    <View className="flex-row items-center justify-between gap-2">
-      <Text className="text-4 font-semibold text-text0 text-left flex-1">{item.title}</Text>
+  <View className="flex-1 gap-2 p-3">
+    <View className="flex-row items-start gap-2">
+      <Text className="flex-1 text-5 font-semibold text-left text-text0">{item.title}</Text>
       <StatusPill status={item.status} />
     </View>
-    <Text className="text-2 text-text1 text-left">{item.meta}</Text>
+    <Text className="text-3 text-left text-text1">{item.meta}</Text>
   </View>
 </View>
 ```
 
-- 4px left bar = status hue (color-coded)
-- Title left, status pill right, meta on second line
-- Tap target: entire card, 64pt+ tall
-- Mono font for serial numbers / asset IDs / timestamps
+- The whole card is the tap target, at least 64pt tall.
 
 ### Status pills (soft-tinted)
 
-Use Host semantic status pairs (`statusCompleteBg`/`statusComplete`, `statusInProgressBg`/`statusInProgress`, `statusPendingBg`/`statusPending`, `statusOverdueBg`/`statusOverdue`). Sentence case label, weight 600. NEVER UPPERCASE.
+Use the Host's semantic pairs (`statusCompleteBg`/`statusComplete`, `statusInProgressBg`/`statusInProgress`, `statusPendingBg`/`statusPending`, `statusOverdueBg`/`statusOverdue`). Sentence-case label, weight 600.
 
 ### Primary action
-- Prominent top QR/scan hero card for QR-first workflows, or rectangular bottom-pinned button (full-width, 48–52pt tall) for confirmation flows
-- Color: `#0F3D2E` on light bg (`#6EE7B7` with `#072017` ink on dark bg)
-- Label: action verb + object — `"Scan Equipment QR"`, `"Mark complete"`, `"Log issue"` — never `"Submit"` / `"OK"`
+- One rectangular button, full width and 48–52pt tall, pinned to the bottom or placed directly after the item it acts on.
+- Label: verb and object, such as `"Start inspection"`, `"Mark complete"`, or `"Log issue"`. Never `"Submit"` or `"OK"`.
 
 ### Empty state
-- Medium Ionicon (size 48) at top
-- One-line explanation in 16pt
-- Big primary action button below (bottom-aligned or near it)
-- Sentence-case copy: `"No inspections yet"` not `"NO RECORDS FOUND"`
+- Medium Ionicon (size 48), one 16pt sentence, and the action that fills it.
+- Sentence case: `"No inspections yet"`, not `"NO RECORDS FOUND"`.
 
 ### Loading
-- Solid skeleton blocks matching card shape (NOT shimmer — distracting)
-- 3-5 cards visible
+- Solid skeleton blocks that match the card shape, 3-5 of them. No shimmer.
 
 ### Motion
-- **Functional-only:** skeleton-while-loading, press feedback (`pressStyle={{ scale: 0.98 }}`), screen-enter (200ms fade-in)
-- No parallax, no celebration, no list stagger
+- **Functional only:** skeletons while loading, press feedback, and a 200ms fade when a screen opens.
+- No parallax, no celebration, no list stagger.
 
 ### Tone
-- **Professional, sentence-case:** `"Overdue"` not `"OVERDUE"`, `"In progress"` not `"IN PROGRESS"`
-- **No exclamation marks**: `"Inspection saved"` not `"Inspection saved!"`
-- **Errors are statements, not apologies:** `"Couldn't sync. Tap to retry."` not `"We're sorry, your sync didn't go through."`
+- **Professional, sentence case:** `"Overdue"`, `"In progress"`.
+- **No exclamation marks:** `"Inspection saved"`.
+- **Errors are statements, not apologies:** `"Couldn't sync. Tap to retry."`
 
-## Hard rules (encoded so screen-builders don't drift)
+## Hard rules
 
-The owning mobile workflow checks these rules explicitly with the contrast and screen-quality validators.
+The owning mobile workflow checks these with the contrast and screen-quality validators.
 
 | # | Rule | Enforced by |
 |---|---|---|
-| 1 | `#9e9ea0` MUST NOT be used for text smaller than 18pt — only icons, dividers, dot separators | `validate-color-contrast.js` |
-| 2 | All status meaning MUST be carried by 2+ channels: color hue + text label, OR color hue + 4px stripe + text label. Never status-by-color-alone | `validate-screen-quality.js` |
-| 3 | Brand `#0F3D2E` (dark `#6EE7B7`) is the ONLY brand accent. Status hues live in pills + stripes ONLY, never on chrome (QR hero, FAB, and active tab stay forest-emerald) | `validate-screen-quality.js` (palette warmth) |
-| 4 | Status pills MUST be soft-tinted (bg = hue at ~10% alpha, text = full hue) — never solid saturated fills | `validate-screen-quality.js` (status pill style) |
-| 5 | Touch targets ≥ 52pt (cards 64pt, FAB 56pt, buttons 48pt minimum) | `mobile-design-philosophy.md` Section 12 |
+| 1 | Icon-only grays (`#9e9ea0`) never color text smaller than 18pt | `validate-color-contrast.js` |
+| 2 | Status always uses a second cue: a text label, or a stripe with a text label. Never color alone | `validate-screen-quality.js` |
+| 3 | The brand accent is the only accent. Status hues stay in pills and stripes, never on navigation or buttons | `validate-screen-quality.js` (palette warmth) |
+| 4 | Status pills are soft-tinted, never solid saturated fills | `validate-screen-quality.js` (status pill style) |
+| 5 | Touch targets are at least 48pt (cards 64pt, FAB 56pt) | `mobile-design-philosophy.md` Section 12 |
 
 ## When this fits well
 
-- Power Apps / Dynamics 365 / Microsoft-stack inspection apps
-- Field-ops apps where the demo audience is enterprise IT / stakeholders (not field workers)
-- Apps that need to look polished out-of-the-box for first-run impressions
-- Inspection / asset-tracking / equipment apps with status-driven workflows
-- ~70% of mobile-app traffic (the new MVP default)
+- Inspection, maintenance, field-service, delivery, warehouse, and asset-tracking apps
+- Work driven by status, due dates, and evidence
+- Apps shown to office stakeholders and used by people on site
 
 ## When this misfits
 
-- True outdoor-only field apps (full sun, full shift) → use `--direction inspection` (dark slate + safety orange)
-- Consumer-facing storefronts, boutiques, retail catalogs, or passenger shopping → automatic carve-out exists, use `--direction showcase` (`direction-showcase.md`)
-- Long-form content / reading apps → use `--direction product` (editorial typography)
-- Apps that need celebration / playful motion → use `--direction product`
-- Commercial aviation / airline *operations* apps → carve-out exists, use `--direction airline` (`direction-airline.md`)
+[Choosing a default](./design-directions.md#choosing-a-default) routes these elsewhere:
+
+- Requests, approvals, customers, money, or projects → `saas`
+- Learning, wellness, or personal progress → `product`
+- Customers browsing or buying → `showcase`
+- Airline operations → `airline`
+- Full-shift outdoor work → `--direction inspection`

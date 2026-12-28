@@ -44,9 +44,9 @@ Scan requirements and wizard answers. Map matches to design decisions.
 | "no animations" | Disable animations |
 | "reduce motion" | Remove translation/scale/overshoot; retain gentle state feedback per shared motion guidance |
 
-### Industry detection
+### Industry and default look
 
-Also scan for industry signals and record the industry in `## Design`. This drives visual language, emotional design, and density decisions per [mobile-design-philosophy.md](mobile-design-philosophy.md) Sections 7 and 12.
+Match who uses the app and what they do in it (not brittle keyword matches alone) — follow [Choosing a default](../../skills/design-system/references/vibe/design-directions.md#choosing-a-default) for the look, and record the domain/industry in `## Design` to drive visual language, copy tone, and density per [mobile-design-philosophy.md](mobile-design-philosophy.md) Sections 7 and 12.
 
 | If requirements mention… | Industry | Visual language |
 |---|---|---|
@@ -55,8 +55,10 @@ Also scan for industry signals and record the industry in `## Design`. This driv
 | "health", "wellness", "patient", "medical", "clinic", "care" | Healthcare | Warm approachable palette, friendly type, compassionate microcopy |
 | "learning", "education", "course", "student", "training", "quiz" | Education | Bright playful palette, gamification, streak/progress patterns |
 | "productivity", "tasks", "projects", "workflow", "CRM", "tickets" | Productivity | Minimal near-monochrome, dense layout, strong grid, quick-actions |
-| "sales", "catalog", "products", "orders", "inventory", "retail", "boutique", "duty-free", "shopping", "storefront", "menu" | E-commerce / Showcase | Warm editorial canvas (`direction-showcase`), photo-first `media-showcase-card` product cards above the fold (`visual-catalog-home`), frictionless CTAs |
+| "shop", "store", "catalog", "products", "retail", "menu", "booking", when customers browse or buy | E-commerce | Brand-forward color, product imagery, frictionless CTAs |
 | "IoT", "sensors", "telemetry", "dashboard", "monitoring" | Tech / IoT | Dark option with accent gradients, data-dense cards, real-time indicators |
+
+Read the signal from the person's job, not the word alone. Staff who count stock or prepare orders are Field / Ops, and a sales team's pipeline is Productivity.
 
 If no industry signal is detected, default to **Productivity** (the most common Power Platform use case).
 

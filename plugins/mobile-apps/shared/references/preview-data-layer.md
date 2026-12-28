@@ -152,12 +152,24 @@ export function useInspectionMutations() {
 ```
 
 Hook names follow the contract: `use<Entity>List` (wrapping `useCursorListData` for `cursor` lists or `useListData` for `bounded` ones), `use<Entity>(id)`, `use<Entity><Query>`, and `use<Entity>Mutations`.
+For a **bounded** list, `useListData<T>` takes a single `() => Promise<{ data?: T[] | null; error?: unknown }>` fetcher (not `{ queryKey, fetchPage }`):
+
+```ts
+export function useCategoryList() {
+  return useListData<Category>(() =>
+    categorySource.list({ pageSize: 200, search: '' }).then(({ items }) => ({ data: items })),
+  );
+}
+```
+
+`useListData` refreshes on screen focus (`useFocusEffect`) rather than React Query cache invalidation, so after a mutation on the *same* screen call `list.refetch()` (or use `useSourceQuery` when a small lookup needs instant invalidation).
 Cursor validation follows the called exported list function through this barrel; keep that function's cursor call explicit and retain screen `onEndReached` wiring.
 Every mutation returns a `MutationResult`, so a screen branches on `result.ok` and renders `result.message` inline.
-Mutations invalidate the entity's query key, so a list the user returns to already shows the new record.
+Mutations invalidate the entity's query key, so a `useCursorListData` / `useSourceQuery` hook already shows the new record.
 A reference field is stored as `<name>Id` beside its `(from <Entity>)` display value, as `siteId` and `siteName` are above.
 Compute every `(from <Entity>)` value in the mock source's `derive`, which runs on create and on every update, so an edit that changes the reference also changes the name the screens show and search.
-`fromDraft` runs on create only; use it for create-time defaults such as a starting status.
+`fromDraft` runs on create only and has signature `(draft: Draft, id: string) => Entity`; use it for create-time defaults (if an entity also updates `status` via `update(id, patch: Partial<Draft>)`, keep `status?: Status` optional on `Draft`).
+Re-export `daysFromToday` from `src/hooks/data/index.ts` whenever a screen passes `today` to a query hook so screens never need to import `core.ts`.
 
 ## Device actions
 
@@ -231,6 +243,22 @@ export { useScheduledNotifications, type ScheduledNotification } from '@/native/
 Fixtures read like the real app: domain-specific names, plausible values, and every status and edge the screens style (an overdue item, an empty optional field, a long title).
 Use `daysFromToday(n)` from `core.ts` for dates, so "upcoming" and "overdue" stay true whenever the preview runs.
 It returns the device's local calendar date; for a time on that day, build a local date-time such as ``new Date(`${daysFromToday(0)}T08:00:00`)``, never a UTC one.
+
+**Photos.** Fill an `image` field with a picture the maker supplied in `assets/`, or with one you have looked at yourself:
+
+1. Download a photo whose licence allows free commercial use, about 640px wide, to `src/hooks/data/fixtures/photos/<item>.jpg`.
+2. Open the file. Keep it only when it clearly shows that item, with no recognisable person and no other company's name. Otherwise delete it and try once more.
+3. Point the record at the file, so the preview needs no network and calls no other site:
+
+   ```ts
+   import { Asset } from 'expo-asset';
+   const photo = (file: number) => Asset.fromModule(file).uri;
+   // photoUri: photo(require('./photos/rowing-machine.jpg')),
+   ```
+
+With no network, or nothing that matches, leave the field unset and `MediaCard` shows the item's own icon on a brand tint. A wrong photo is worse than none.
+Never put a picture beside a named person or patient, and leave `image` off records nobody recognises by sight, such as requests, claims, and accounts.
+
 Match the contract's **Sample records** count, defaulting to 12 for cursor lists and 6 for bounded ones; enough to scroll and paginate, few enough to read.
 Reference fields point at ids that exist in the referenced entity's fixtures.
 

@@ -265,7 +265,7 @@ test('scaffold changed-file validation separates preparation and generator owner
   const shared = fs.readFileSync(path.resolve(__dirname, '../../shared/shared-instructions.md'), 'utf8');
 
   assert.match(notes, /`\.tmp\/prepare\.json` keeps its `writtenFiles` for Step 7's changed-file gate/);
-  assert.match(check, /`\.tmp\/prepare\.json`'s `writtenFiles`, `memory-bank\.md`/);
+  assert.match(check, /`\.tmp\/prepare\.json`'s `writtenFiles`, `\.tmp\/look\.json`'s `changedFiles`, `memory-bank\.md`/);
   assert.match(check, /never rebuild it from `git status` or a directory scan/);
   assert.match(check, /`removedPowerConfig` and `removedLegacyFiles` are removals, not `--file` targets/);
   assert.match(check, /`power\.config\.json` and `src\/generated\/` are CLI-generated and stay out/);

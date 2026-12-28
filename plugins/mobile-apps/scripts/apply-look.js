@@ -1,0 +1,356 @@
+#!/usr/bin/env node
+
+'use strict';
+
+/**
+ * Gives an app its look: writes a design direction's light and dark palettes to `brand/`, wires them
+ * into the app's theme, and copies the direction's rules into the plan, where screen builders read
+ * them. The first preview then already has this app's colours in both modes.
+ *
+ *   node scripts/apply-look.js --working-dir <app> --direction saas
+ *   node scripts/apply-look.js --working-dir <app> --direction saas --primary '#0F5132'
+ *   node scripts/apply-look.js --working-dir <app>      # wire the palettes already in brand/
+ *
+ * `--primary` puts a brand colour on the direction. The theme uses that one colour for buttons,
+ * links, and icons, so a colour too light to read on white, or too dark to read on a dark screen, is
+ * shifted until it is readable there, and `adjusted` says so.
+ *
+ * Prints one JSON object. `status` is:
+ *   ok       every file is written and wired; `changedFiles` lists what changed
+ *   manual   the app's own theme or root layout is customised, so nothing was changed and
+ *            design-system/references/tamagui-integration.md applies by hand
+ *   blocked  the request cannot be done; `problems` says why
+ *
+ * An edited palette, or a plan with its own direction, is never replaced without `--replace`, which
+ * a caller passes only after the maker approved the new one.
+ */
+
+const { createHash } = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const DIRECTIONS_DIR = path.join(__dirname, '..', 'skills', 'design-system', 'references', 'vibe');
+const COLOR_KEYS = [
+  'bg', 'surface', 'primary', 'accent', 'text', 'textMuted', 'border',
+  'statusSuccess', 'statusWarning', 'statusDanger', 'statusInfo',
+];
+const MARKER = '// Written by apply-look.js';
+const HEX = /^#[0-9a-f]{6}$/i;
+
+const toLf = (text) => text.replace(/\r\n/g, '\n');
+
+// ─── Colour ──────────────────────────────────────────────────────────────────
+
+const channels = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+
+/** WCAG 2 relative luminance: https://www.w3.org/TR/WCAG22/#dfn-relative-luminance */
+function luminance(hex) {
+  const [r, g, b] = channels(hex)
+    .map((value) => value / 255)
+    .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a, b) {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+/** `amount` of `over` on top of `under`, from 0 to 1. */
+function mix(over, under, amount) {
+  const [a, b] = [channels(over), channels(under)];
+  return `#${a.map((value, i) => Math.round(value * amount + b[i] * (1 - amount)).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+}
+
+/** The palette with `brand` as its primary colour, moved toward `toward` only as far as reading it needs. */
+function withPrimary(palette, brand, { toward, tint, ratio }) {
+  for (let step = 0; step <= 100; step += 1) {
+    const primary = mix(toward, brand, step / 100);
+    const accent = mix(primary, palette.surface, tint);
+    if ([palette.bg, palette.surface, accent].every((under) => contrast(primary, under) >= ratio)) {
+      return { ...palette, primary, accent };
+    }
+  }
+  return palette;
+}
+
+// ─── Palettes ────────────────────────────────────────────────────────────────
+
+const directionNames = () => fs.readdirSync(DIRECTIONS_DIR)
+  .map((name) => /^direction-(.+)\.md$/.exec(name)?.[1])
+  .filter(Boolean);
+
+/** One `## ` section of a direction's file, without its heading. */
+function readSection(direction, heading) {
+  const names = directionNames();
+  if (!names.includes(direction)) throw new Error(`Unknown direction '${direction}'. Use one of: ${names.join(', ')}.`);
+  const text = toLf(fs.readFileSync(path.join(DIRECTIONS_DIR, `direction-${direction}.md`), 'utf8'));
+  const start = text.indexOf(`\n## ${heading}\n`);
+  return start < 0 ? '' : text.slice(start + heading.length + 5).split('\n## ')[0].trim();
+}
+
+/**
+ * Reads the direction's own table, for example:
+ *   | `primary` | `#4F46E5` | `#A5B4FC` | Primary buttons, links, active tab |
+ */
+function readPalettes(direction) {
+  const section = readSection(direction, 'Tokens');
+  const light = {};
+  const dark = {};
+  for (const [, key, lightHex, darkHex] of section.matchAll(/^\|\s*`(\w+)`\s*\|\s*`(#[0-9a-f]{6})`\s*\|\s*`(#[0-9a-f]{6})`\s*\|/gim)) {
+    light[key] = lightHex.toUpperCase();
+    dark[key] = darkHex.toUpperCase();
+  }
+  const missing = COLOR_KEYS.filter((key) => !light[key] || !dark[key]);
+  if (missing.length) throw new Error(`direction-${direction}.md has no ${missing.join(', ')} in its Tokens table.`);
+  return { light, dark };
+}
+
+const colorLines = (palette) => COLOR_KEYS.map((key) => `    ${key}: '${palette[key]}',`).join('\n');
+
+function lightTokens(direction, palette) {
+  return `// Look: ${direction}
+
+export const tokens = {
+  color: {
+${colorLines(palette)}
+  },
+  space: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, '2xl': 32, '3xl': 48, '4xl': 64 },
+  size: {
+    buttonHeight: 48,
+    inputHeight: 48,
+    listRowHeight: 64,
+    iconSize: 24,
+    avatarSm: 32,
+    avatarMd: 40,
+    avatarLg: 56,
+  },
+  radius: { sm: 6, md: 9, lg: 16, full: 9999 },
+  typography: {
+    display: { family: 'Inter', size: 28, weight: '700', lineHeight: 1.2, tracking: 0 },
+    heading: { family: 'Inter', size: 22, weight: '600', lineHeight: 1.25, tracking: 0 },
+    title: { family: 'Inter', size: 18, weight: '600', lineHeight: 1.3, tracking: 0 },
+    body: { family: 'Inter', size: 16, weight: '400', lineHeight: 1.5, tracking: 0 },
+    bodySm: { family: 'Inter', size: 14, weight: '400', lineHeight: 1.4, tracking: 0 },
+    caption: { family: 'Inter', size: 12, weight: '500', lineHeight: 1.3, tracking: 0 },
+    mono: { family: 'monospace', size: 14, weight: '400', lineHeight: 1.4, tracking: 0 },
+  },
+} as const;
+
+export type BrandTokens = typeof tokens;
+`;
+}
+
+function darkTokens(direction, palette) {
+  return `// Look: ${direction}
+
+import type { BrandTokens } from './tokens';
+
+export const darkTokens = {
+  color: {
+${colorLines(palette)}
+  },
+} as const satisfies { color: { [K in keyof BrandTokens['color']]: string } };
+`;
+}
+
+const stamped = (body) => `${MARKER} ${createHash('sha256').update(body).digest('hex')}\n${body}`;
+
+/** True while the file is missing or still exactly what this script wrote. */
+function replaceable(file) {
+  if (!fs.existsSync(file)) return true;
+  const text = toLf(fs.readFileSync(file, 'utf8'));
+  return text.startsWith(MARKER) && text === stamped(text.slice(text.indexOf('\n') + 1));
+}
+
+// ─── Wiring ──────────────────────────────────────────────────────────────────
+
+const REGION = /\/\/ CUSTOMIZATION START[^\n]*\n([\s\S]*?)\/\/ CUSTOMIZATION END/;
+
+const THEME_REGION = `import { tokens as brandTokens } from './brand/tokens';
+import { darkTokens } from './brand/tokens.dark';
+
+export const appLightTheme = withPowerAppsSemanticAliases(
+  defaultConfig.themes.light,
+  brandTokens.color,
+);
+
+export const appDarkTheme = withPowerAppsSemanticAliases(
+  defaultConfig.themes.dark,
+  darkTokens.color,
+);
+
+const customConfig = {
+  themes: {
+    ...defaultConfig.themes,
+    light: appLightTheme,
+    dark: appDarkTheme,
+  },
+};
+`;
+
+/** The app's theme config with both palettes wired in, or null when the app has its own. */
+function wireThemeConfig(source) {
+  const region = REGION.exec(source)?.[1];
+  if (region === undefined) return null;
+  if (/from '\.\/brand\/tokens'/.test(region) && /darkTokens\.color/.test(region) && /export const appDarkTheme/.test(region)) return source;
+  if (region.replace(/^\s*\/\/.*$/gm, '').trim() !== 'const customConfig = {};') return null;
+  const factory = "import { createPowerAppsTamaguiConfig } from '@microsoft/power-apps-native-host/config/tamaguiConfig';\n";
+  if (!source.includes(factory)) return null;
+  return source
+    .replace(factory, `import { defaultConfig } from '@tamagui/config/v5';
+import {
+  createPowerAppsTamaguiConfig,
+  withPowerAppsSemanticAliases,
+} from '@microsoft/power-apps-native-host/config/tamaguiConfig';
+`)
+    // A function, because `$` in a replacement string has its own meaning.
+    .replace(region, () => THEME_REGION);
+}
+
+const HOST_NAMES = [
+  ['surface0', 'surface0'], ['surface1', 'surface1'], ['surface2', 'surface2'], ['surface3', 'surface3'], ['surface4', 'color6'],
+  ['text0', 'text0'], ['text1', 'text1'], ['text2', 'text2'], ['text3', 'text3'],
+  ['accentDeep', 'accentDeep'], ['accentBase', 'accentBase'], ['accentSoft', 'accentSoft'], ['accentOnAccent', 'accentOnAccent'],
+];
+
+const hostTheme = (name, base, app) => `const ${name}: ThemeTokens = {
+  ...${base},
+${HOST_NAMES.map(([to, from]) => `  ${to}: ${app}.${from},`).join('\n')}
+};
+`;
+
+/** The root layout passing the same colours to the Host, or null when the app has its own provider themes. */
+function wireRootLayout(source) {
+  if (/\bappLightTheme\b/.test(source) && /\bappDarkTheme\b/.test(source) && /darkTheme=\{/.test(source)) return source;
+  const provider = "import { PowerAppsProvider } from '@microsoft/power-apps-native-host';\n";
+  const config = "import tamaguiConfig from '../tamagui.config';\n";
+  const prop = /^([ \t]*)tamaguiConfig=\{tamaguiConfig\}\n/m;
+  const component = /^export default function /m;
+  if (!source.includes(provider) || !source.includes(config) || !prop.test(source) || !component.test(source)) return null;
+  if (/\b(?:theme|darkTheme)=\{/.test(source)) return null;
+  return source
+    .replace(provider, `import {
+  PowerAppsProvider,
+  lightTheme as hostLightTheme,
+  darkTheme as hostDarkTheme,
+} from '@microsoft/power-apps-native-host';
+import type { ThemeTokens } from '@microsoft/power-apps-native-host';
+`)
+    .replace(config, "import tamaguiConfig, { appDarkTheme, appLightTheme } from '../tamagui.config';\n")
+    .replace(prop, (line, indent) => `${line}${indent}theme={brandedLightTheme}\n${indent}darkTheme={brandedDarkTheme}\n`)
+    .replace(component, (start) => `${hostTheme('brandedLightTheme', 'hostLightTheme', 'appLightTheme')}
+${hostTheme('brandedDarkTheme', 'hostDarkTheme', 'appDarkTheme')}
+${start}`);
+}
+
+// ─── Plan ────────────────────────────────────────────────────────────────────
+
+/**
+ * The plan with the direction's rules under `## Design Direction`, which starts as
+ *   ## Design Direction: <deferred — set by /design-system>
+ * Returns the plan unchanged when it has no such section, or one somebody wrote for this app.
+ */
+function planWithDirection(plan, direction, replace) {
+  const section = /^## Design Direction\b[^\n]*\n[\s\S]*?(?=^## |(?![\s\S]))/m.exec(plan);
+  if (!section) return plan;
+  const known = /<deferred/.test(section[0])
+    || directionNames().some((name) => section[0].includes(readSection(name, 'Bundle')));
+  if (!known && !replace) return plan;
+  return plan.replace(section[0], () => `## Design Direction\n\n${readSection(direction, 'Bundle')}\n\n`);
+}
+
+// ─── Command ─────────────────────────────────────────────────────────────────
+
+function applyLook({ workingDir, direction, primary, replace = false }) {
+  const root = path.resolve(workingDir);
+  const files = {
+    config: path.join(root, 'tamagui.config.ts'),
+    layout: path.join(root, 'app', '_layout.tsx'),
+    light: path.join(root, 'brand', 'tokens.ts'),
+    dark: path.join(root, 'brand', 'tokens.dark.ts'),
+    plan: path.join(root, 'native-app-plan.md'),
+  };
+  const blocked = (...problems) => ({ status: 'blocked', direction, changedFiles: [], problems });
+  if (primary && !direction) return blocked('--primary needs a --direction to put the colour on.');
+  if (primary && !HEX.test(primary)) return blocked(`'${primary}' is not a colour. Use six hex digits, such as '#0F5132'.`);
+  for (const file of [files.config, files.layout]) {
+    if (!fs.existsSync(file)) return blocked(`${path.relative(root, file)} is missing, so this is not a prepared app.`);
+  }
+
+  const writes = new Map();
+  const adjusted = {};
+  if (direction) {
+    let { light, dark } = readPalettes(direction);
+    if (primary) {
+      const brand = primary.toUpperCase();
+      light = withPrimary(light, brand, { toward: '#000000', tint: 0.1, ratio: 4.5 });
+      dark = withPrimary(dark, brand, { toward: '#FFFFFF', tint: 0.22, ratio: 5.5 });
+      if (light.primary !== brand) adjusted.light = light.primary;
+      if (dark.primary !== brand) adjusted.dark = dark.primary;
+    }
+    const kept = [files.light, files.dark].filter((file) => !replace && !replaceable(file));
+    if (kept.length) {
+      return blocked(`${kept.map((file) => path.relative(root, file)).join(' and ')} holds a palette this script did not write. Show the maker the new one, then pass --replace once they approve it.`);
+    }
+    writes.set(files.light, stamped(lightTokens(direction, light)));
+    writes.set(files.dark, stamped(darkTokens(direction, dark)));
+    if (fs.existsSync(files.plan)) {
+      writes.set(files.plan, planWithDirection(toLf(fs.readFileSync(files.plan, 'utf8')), direction, replace));
+    }
+  } else {
+    const missing = [files.light, files.dark].filter((file) => !fs.existsSync(file));
+    if (missing.length) return blocked(`${missing.map((file) => path.relative(root, file)).join(' and ')} is missing. Pass --direction, or write both palettes first.`);
+  }
+
+  const manual = [];
+  for (const [file, wire] of [[files.config, wireThemeConfig], [files.layout, wireRootLayout]]) {
+    const wired = wire(toLf(fs.readFileSync(file, 'utf8')));
+    if (wired === null) manual.push(path.relative(root, file));
+    else writes.set(file, wired);
+  }
+  // Half a look, such as new colours under an old root layout, is worse than none.
+  if (manual.length) {
+    return {
+      status: 'manual',
+      direction,
+      changedFiles: [],
+      problems: [`${manual.join(' and ')} has its own theme code. Merge the look by hand with tamagui-integration.md.`],
+    };
+  }
+
+  const changedFiles = [];
+  for (const [file, text] of writes) {
+    const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+    if (current !== null && toLf(current) === text) continue;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, current?.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text);
+    changedFiles.push(path.relative(root, file).split(path.sep).join('/'));
+  }
+  return { status: 'ok', direction, changedFiles, ...(primary ? { adjusted } : {}), problems: [] };
+}
+
+function parseArgs(argv) {
+  const options = {};
+  const values = { '--working-dir': 'workingDir', '--direction': 'direction', '--primary': 'primary' };
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--replace') options.replace = true;
+    else if (values[argv[i]] && argv[i + 1] !== undefined) options[values[argv[i]]] = argv[++i];
+    else throw new Error(`Unknown or incomplete argument: ${argv[i]}`);
+  }
+  if (!options.workingDir) throw new Error('--working-dir is required.');
+  return options;
+}
+
+if (require.main === module) {
+  let result;
+  try {
+    result = applyLook(parseArgs(process.argv.slice(2)));
+  } catch (error) {
+    result = { status: 'blocked', changedFiles: [], problems: [error.message] };
+  }
+  process.stdout.write(`${JSON.stringify(result)}\n`);
+  process.exitCode = result.status === 'ok' ? 0 : 1;
+}
+
+module.exports = { applyLook, contrast, directionNames, readPalettes, readSection };

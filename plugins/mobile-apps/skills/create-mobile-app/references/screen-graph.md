@@ -44,12 +44,12 @@ quality or wiring passes without a newly approved edit.
     { "name": "Today", "route": "/(app)/home", "file": "app/(app)/home.tsx", "presentation": "default",
       "source": "replace template", "archetype": "List",
       "purpose": "Today's inspections and what is left to do",
-      "layout": "Context header with site selector and Profile link; prominent primary workflow hero CTA + inline search; compact horizontal metric/filter pill strip (Remaining, Overdue, Complete); horizontal 'Needs Attention' photo spotlight carousel above the fold; today's rows below with thumbnail, site, title, time, and labelled status. Empty: 'No inspections scheduled today' with a refresh action.",
+      "layout": "Compact header with a Profile button; next scheduled inspection with time, site, and 'Open inspection' action; one compact horizontal MetricPill strip (Remaining, Complete); today's rows with time, site, title, and a labelled status. Empty: 'No inspections scheduled today' with a refresh action.",
       "data": "useInspectionList(), useInspectionTodaySummary(today)", "capabilities": [], "params": [],
       "opens": [{ "to": "/(app)/inspection", "params": ["id"], "intent": "push", "from": "Inspection row" },
                 { "to": "/(app)/profile", "intent": "navigate", "from": "Profile link" }] }
   ],
-  "conventions": ["Pick row style per entity (e.g. media-showcase-card for retail/catalog/equipment spotlights, status-stripe-card for ops queues, avatar-row for people — never default every app to status-stripe-card).", "Tone: domain-matched (editorial/warm for consumer showcase, professional and direct for ops)."],
+  "conventions": ["Inspection rows lead with the time, because it decides what is next; status is a labelled pill.", "Tone: professional and direct."],
   "contract": {
     "entities": [{ "name": "Inspection", "purpose": "One scheduled site inspection.",
       "fields": ["title: string", "siteName: string", "scheduledFor: datetime", "status: 'scheduled' | 'complete'", "photo?: image"],
@@ -65,11 +65,17 @@ quality or wiring passes without a newly approved edit.
 
 - Keep the template's routes as rows with `"source": "template (keep)"`: `app/index.tsx` (`/`), `app/login.tsx` (`/login`), and `app/oauth-callback.tsx` (`/oauth-callback`).
   They need only `name`, `route`, `file`, `source`, `purpose`, `data`, and `capabilities`.
-- The landing screen is `app/(app)/home.tsx` (`/(app)/home`) with `"source": "replace template"`: the root index opens it after sign-in, and it is the first screen the phone shows.
+- The landing screen is `app/(app)/home.tsx` (`/(app)/home`) with `"source": "replace template"`: the root index opens it after sign-in, and it is the first screen the phone shows. Every newly added screen uses `"source": "new"`.
 - Every app has a Profile screen at `app/(app)/profile.tsx` that owns the only sign-out.
 - `archetype` is one of `List`, `Detail`, `Form`, `Dashboard`, `Settings`, `Auth`, or `Empty`.
 - `layout` is what the builder works from, so write it as a brief: the sections top to bottom, the primary action and where it sits, and the empty-state copy with its action.
   Two to four sentences; name real labels and fields.
+  Name the gestures that help on that screen: pull to refresh on a list, and a swipe with its one to three actions on rows people handle without opening. The same actions are buttons on the record too, because nobody can see a swipe.
+  Design Home for this app's actual first job per [`mobile-design-philosophy.md#home-screen`](${PLUGIN_ROOT}/shared/references/mobile-design-philosophy.md#home-screen): choose the opening that genuinely fits (compact action strip, visual shelf, schedule/timeline, typographic stat, search-first list, or an optional Hero), with real content in the first viewport and no bulky KPI grids. The example above is one app's answer — never reuse one Home template across different apps.
+- `icon` names what each tab or drawer destination holds in this app, as an `Ionicons` name: `medkit-outline` for medication, `school-outline` for courses.
+  Give every destination a different one, from the `-outline` set. A `Stack` app needs none.
+- `conventions` are the two or three rules every screen shares: each entity's row style and the tone.
+  Choose a row style by what people look for first: a person needs an avatar, an appointment its time, a claim its amount, a product its picture, a work item its status.
 - `data` lists the data-layer calls the screen makes, named from the contract: `use<Entity>List()`, `use<Entity>(id)`, `use<Entity><Query>(...)`, `use<Entity>Mutations().<operation>`, and device actions such as `capturePhoto()`. Profile uses `useAuth()` from the template.
 - `capabilities` names every `/add-native` capability behind the screen's device actions or native controls (any supported capability in [`skills/add-native/SKILL.md`](${PLUGIN_ROOT}/skills/add-native/SKILL.md), including `camera`, `image-picker`, `barcode-scanner`, `document-picker`, `pdf-viewer`, `pdf-report`, `pen-input`, `geolocation`, `location`, `secure-store`, `file-system`, `sharing`, `biometrics`, `clipboard`, `mail-composer`, `audio`, `video`, `sensors`, `screen-orientation`, `haptics`, `device-info`). For standard file/image form fields that will bind to Dataverse File/Image columns, plan host `<FilePicker>` / `<ImagePicker>` from `@microsoft/power-apps-native-host` rather than a custom picker wrapper.
 - `presentation` is `default`, `modal`, or `formSheet`.
@@ -99,6 +105,7 @@ It names no table, column, connector, or service: the data model gate maps it to
 
 - Entities are PascalCase; fields are `name: type` in camelCase, `?` for optional. Every entity has an implicit `id`.
 - An `image` or `file` field reaches screens as a URI named `<field>Uri` (`photo` becomes `photoUri`).
+  Give an entity an `image` field when people choose or recognise it by sight, such as a product, a dish, a place, or a machine, even if the brief does not mention photos. The maker sees it here and can drop it.
 - List an operation only when a screen uses it; give each query the screen that uses it.
 - `sampleRecords` is enough to scroll: about 12 for a cursor list, 6 for a short bounded one. `sampleNotes` says which statuses and edge cases the samples must cover.
 - Each device action names its result, the screen and control that trigger it, and its capability.

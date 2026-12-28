@@ -172,6 +172,36 @@ test('authoring validator stays dependency-only and leaves prop and JSX checks t
   assert.deepEqual(result.warnings, []);
 });
 
+test('authoring validator ignores commented imports and help strings while still catching real imports and requires', () => {
+  const v2Support = { family: 'v2', tailwindAvailable: false, issues: [] };
+
+  const commentedAndStrings = `
+    import { YStack, Text } from 'tamagui';
+    // After upgrading: import { Text } from '@tamagui/tailwind'
+    /* Also note: require('@tamagui/tailwind') and export { View } from '@tamagui/tailwind' */
+    const migrationNote = "import { View } from '@tamagui/tailwind'";
+    const requireNote = 'const tw = require("@tamagui/tailwind")';
+    const templateNote = \`Use import('@tamagui/tailwind') after v3 upgrade\`;
+    export const Screen = () => <YStack><Text>{migrationNote}{requireNote}{templateNote}</Text></YStack>;
+  `;
+  assert.deepEqual(validateTamaguiAuthoring(commentedAndStrings, v2Support).issues, []);
+
+  // Every real executable form of Tailwind import/require still blocks on a v2 app.
+  for (const realUsage of [
+    `import { Text } from '@tamagui/tailwind';`,
+    `import '@tamagui/tailwind';`,
+    `export { View } from '@tamagui/tailwind';`,
+    `const tw = require('@tamagui/tailwind');`,
+    `const load = () => import('@tamagui/tailwind');`,
+  ]) {
+    assert.match(
+      validateTamaguiAuthoring(realUsage, v2Support).issues.join('\n'),
+      /aligned, installed/,
+      realUsage,
+    );
+  }
+});
+
 test('a customer route named generated is validated while generated service output stays excluded', t => {
   const root = project(t, { tamagui: '2.4.5', '@tamagui/core': '2.4.5' });
   const content = `import { View } from '@tamagui/tailwind'; export const Screen = () => <View className="p-4" />;`;

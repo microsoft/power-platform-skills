@@ -10,7 +10,7 @@ Run this on every screen before marking it done.
 - [ ] Tamagui toggle buttons use `aria-pressed`; checkboxes use `aria-checked`; tabs/options use `aria-selected`
 - [ ] Touch targets ≥ 44×44 pt (iOS) / 48dp (Android) — use `hitSlop` if visual is smaller
 - [ ] Text contrast ≥ 4.5:1 (body) / 3:1 (large text) against background
-- [ ] Inactive tabs, metadata, helper text, picker icons, and modal body copy use readable tokens (`$color10` or stronger), not faint decorative tokens (`$color8` or weaker)
+- [ ] Inactive tabs, metadata, helper text, picker icons, and modal body copy use `text1` or stronger, not the fainter `text2` and `text3`
 - [ ] Yellow/orange badges do not use white text unless contrast has been measured; use a light tint plus dark status text by default
 - [ ] Never rely on color alone — pair with icon or text
 - [ ] Dynamic type supported (do NOT set `allowFontScaling={false}`)
@@ -27,20 +27,23 @@ Tamagui's `Button` and `Input` get a11y roles for free. BUT — if you build a c
 
 ```tsx
 <XStack
-  pressStyle={{ opacity: 0.7 }}
+  opacity="1 press:0.7"   // v2: pressStyle={{ opacity: 0.7 }}
   role="button"
-  aria-label="Open recipe details"
+  tabIndex={0}            // v3 exposes a view to VoiceOver only with this
+  aria-label="Open the order"
   onPress={handlePress}
-  hitSlop={8}
 >
 ```
+
+A selected chip, row, or tab says so: `aria-selected` on a phone, `aria-pressed` on web. The shared parts in `@/components` already do both.
 
 For icon-only buttons:
 ```tsx
 <Button
-  size="$3"
+  size="md"               // v2: size="$3"
   circular
-  icon={Heart}
+  minH={44}
+  icon={<Ionicons name="heart-outline" size={20} color={theme.text0.val} />}
   aria-label="Favorite"
   aria-pressed={isFavorite}
   onPress={toggle}

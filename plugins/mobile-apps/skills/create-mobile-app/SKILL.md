@@ -208,8 +208,8 @@ This is a recommendation, not a decision: the architecture gate still asks the u
 
 Then write `<working_dir>/.tmp/requirements.json` with the `Write` tool.
 Every value in it came from the user, so none of it goes through a shell argument:
-`{"appName","slug","platforms":"iOS and Android","aesthetic","industry","brief","features":[],"environmentId","dataPlanningMode"}`.
-`industry` is the domain the brief implies, in a few words ("warehouse operations"), and `dataPlanningMode` is the classification above.
+`{"appName","slug","platforms":"iOS and Android","aesthetic","direction","industry","brief","features":[],"environmentId","dataPlanningMode"}`.
+`direction` is the look that fits these users, by [Choosing a default](../design-system/references/vibe/design-directions.md#choosing-a-default); `industry` is the domain the brief implies, in a few words ("warehouse operations"), and `dataPlanningMode` is the classification above.
 Both flows read the requirements from this file and ask none of them again.
 
 #### Choose the build order

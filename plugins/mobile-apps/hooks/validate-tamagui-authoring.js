@@ -5,7 +5,140 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { inspectTamaguiSupport } = require('../scripts/inspect-tamagui-support');
 
-const TAMAGUI_IMPORT = /(?:from\s+|require\s*\(\s*)['"](tamagui(?:\/[^'"]*)?|@tamagui\/[^'"]*)['"]/g;
+/**
+ * Extracts executable Tamagui module specifiers from JS/TS source without
+ * matching comments or string literals (such as migration notes or help copy).
+ *
+ * Recognizes:
+ *   import ... from 'tamagui' / '@tamagui/tailwind'
+ *   import '@tamagui/tailwind'
+ *   export ... from 'tamagui'
+ *   require('tamagui') / import('@tamagui/tailwind')
+ */
+function findTamaguiImports(content) {
+  const tokens = [];
+  let index = 0;
+
+  while (index < content.length) {
+    const ch = content[index];
+    const next = content[index + 1];
+
+    // Skip whitespace
+    if (/\s/.test(ch)) {
+      index += 1;
+      continue;
+    }
+
+    // Skip line comments
+    if (ch === '/' && next === '/') {
+      index += 2;
+      while (index < content.length && content[index] !== '\n') index += 1;
+      continue;
+    }
+
+    // Skip block comments
+    if (ch === '/' && next === '*') {
+      index += 2;
+      while (index < content.length && !(content[index] === '*' && content[index + 1] === '/')) index += 1;
+      index += 2;
+      continue;
+    }
+
+    // String literals: '...', "...", or static `...`
+    if (ch === '\'' || ch === '"' || ch === '`') {
+      const quote = ch;
+      index += 1;
+      let value = '';
+      let dynamic = false;
+      while (index < content.length && content[index] !== quote) {
+        if (content[index] === '\\') {
+          if (index + 1 < content.length) value += content[index + 1];
+          index += 2;
+          continue;
+        }
+        if (quote === '`' && content[index] === '$' && content[index + 1] === '{') {
+          // Skip template interpolation body so embedded quotes/braces stay balanced.
+          dynamic = true;
+          index += 2;
+          let depth = 1;
+          while (index < content.length && depth > 0) {
+            if (content[index] === '{') depth += 1;
+            else if (content[index] === '}') depth -= 1;
+            index += 1;
+          }
+          continue;
+        }
+        value += content[index];
+        index += 1;
+      }
+      index += 1; // closing quote
+      tokens.push({ type: dynamic ? 'other' : 'string', value });
+      continue;
+    }
+
+    // Identifiers / keywords
+    if (/[A-Za-z_$]/.test(ch)) {
+      let end = index + 1;
+      while (end < content.length && /[\w$]/.test(content[end])) end += 1;
+      tokens.push({ type: 'ident', value: content.slice(index, end) });
+      index = end;
+      continue;
+    }
+
+    // Single-character punctuation relevant to import/export/require syntax
+    tokens.push({ type: 'punct', value: ch });
+    index += 1;
+  }
+
+  const isTamagui = (specifier) => specifier === 'tamagui' || specifier.startsWith('tamagui/') || specifier.startsWith('@tamagui/');
+  const found = [];
+
+  for (let i = 0; i < tokens.length; i += 1) {
+    const tok = tokens[i];
+
+    // require('...') or dynamic import('...')
+    if (tok.type === 'ident' && (tok.value === 'require' || tok.value === 'import')) {
+      const prev = tokens[i - 1];
+      const isPropertyAccess = prev && prev.type === 'punct' && prev.value === '.';
+      if (!isPropertyAccess
+        && tokens[i + 1]?.type === 'punct' && tokens[i + 1].value === '('
+        && tokens[i + 2]?.type === 'string'
+        && tokens[i + 3]?.type === 'punct' && tokens[i + 3].value === ')') {
+        if (isTamagui(tokens[i + 2].value)) found.push(tokens[i + 2].value);
+        i += 3;
+        continue;
+      }
+    }
+
+    // Side-effect import: import 'tamagui'
+    if (tok.type === 'ident' && tok.value === 'import' && tokens[i + 1]?.type === 'string') {
+      if (isTamagui(tokens[i + 1].value)) found.push(tokens[i + 1].value);
+      i += 1;
+      continue;
+    }
+
+    // Static import/export ... from '...'
+    if (tok.type === 'ident' && (tok.value === 'import' || tok.value === 'export')) {
+      let j = i + 1;
+      while (j < tokens.length) {
+        const cur = tokens[j];
+        if (cur.type === 'punct' && cur.value === ';') break;
+        if (cur.type === 'ident' && cur.value === 'from' && tokens[j + 1]?.type === 'string') {
+          if (isTamagui(tokens[j + 1].value)) found.push(tokens[j + 1].value);
+          i = j + 1;
+          break;
+        }
+        // Stop scanning if another statement keyword appears before `from` (e.g. `export const ...`).
+        if (cur.type === 'ident' && ['const', 'let', 'var', 'function', 'class', 'interface', 'enum', 'import', 'export', 'return'].includes(cur.value)) {
+          break;
+        }
+        j += 1;
+      }
+    }
+  }
+
+  return found;
+}
 
 // Dependency-only validator: checks that Tamagui and @tamagui/tailwind imports
 // match the app's installed, aligned packages sharing one @tamagui/core instance.
@@ -15,10 +148,10 @@ const TAMAGUI_IMPORT = /(?:from\s+|require\s*\(\s*)['"](tamagui(?:\/[^'"]*)?|@ta
 function validateTamaguiAuthoring(content, support) {
   const issues = [];
   const warnings = [];
-  const imports = [...content.matchAll(TAMAGUI_IMPORT)];
+  const imports = findTamaguiImports(content);
   if (!imports.length) return { issues, warnings };
 
-  const usesTailwind = imports.some(match => match[1] === '@tamagui/tailwind');
+  const usesTailwind = imports.some(specifier => specifier === '@tamagui/tailwind');
   if (usesTailwind && !support.tailwindAvailable) {
     issues.push('Tailwind requires aligned, installed Tamagui v3/core/tailwind packages sharing one core instance. Use the reviewed upgrade workflow; do not install or upgrade packages from a screen builder.');
   }
@@ -39,11 +172,12 @@ function main(input) {
   if (typeof file !== 'string' || !/\.[jt]sx?$/.test(file)
     || /(?:^|[/\\])node_modules(?:[/\\]|$)|(?:^|[/\\])src[/\\]generated(?:[/\\]|$)/.test(file)) return 0;
   const content = typeof toolInput.content === 'string' ? toolInput.content : fs.readFileSync(file, 'utf8');
-  if (!/(?:from\s+|require\s*\(\s*)['"](?:tamagui|@tamagui\/)/.test(content)) return 0;
+  const imports = findTamaguiImports(content);
+  if (!imports.length) return 0;
   const root = input.cwd || process.cwd();
   if (!fs.existsSync(path.join(root, 'package.json'))) {
     process.stderr.write('[mobile-app] Cannot verify Tamagui authoring without the app package.json; version-specific UI needs inspection before completion.\n');
-    return /@tamagui\/tailwind/.test(content) ? 2 : 0;
+    return imports.includes('@tamagui/tailwind') ? 2 : 0;
   }
   const support = inspectTamaguiSupport(root);
   const result = validateTamaguiAuthoring(content, support);
@@ -65,4 +199,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { main, validateTamaguiAuthoring };
+module.exports = { findTamaguiImports, main, validateTamaguiAuthoring };

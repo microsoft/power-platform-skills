@@ -281,10 +281,14 @@ Resolve the existing app, not the newest bundled template:
 ```bash
 cd -- '<working_dir>' || { echo "BLOCKED: cannot enter working_dir" >&2; exit 1; }
 node "${PLUGIN_ROOT}/scripts/resolve-mobile-release.js" --project-root '<working_dir>' --local-development
+node "${PLUGIN_ROOT}/scripts/inspect-tamagui-support.js" --project-root '<working_dir>'
 ```
 
-Keep the sanitized context, including unverified status, for every planner/builder
-handoff and native helper. Follow the shared lifecycle's local-development policy:
+Keep the sanitized release context (including unverified status) and the inspected
+styling context (`family` and `tailwindAvailable`) for every planner/builder
+handoff and native helper. Follow [tamagui-versioned-authoring.md](../../shared/references/tamagui-versioned-authoring.md):
+match the app's existing styling family rather than converting screens or
+introducing Tailwind to a v2 app. Follow the shared lifecycle's local-development policy:
 source-only work can use installed contracts without claiming preview or
 TypeScript validates a player/base. Do not force repair before local startup.
 
@@ -1033,7 +1037,7 @@ Navigation/layout algorithm:
 - For modal/formSheet/detail routes, add the correct `<Stack.Screen name="..." options={{ presentation: 'modal' | 'formSheet' }} />` in the owning folder layout.
 - For tab/root changes, patch only the route list in `app/(app)/_layout.tsx`; preserve auth/provider logic and imports not related to route registration.
 - For removed routes, delete the route file and remove layout entries only after explicit user approval in Step 3.
-- After route/layout edits and before builders, run `npm run check-routes --if-present` or `node scripts/check-routes.js` if available.
+- After route/layout edits and before builders, run `npm run check-routes --if-present` or `node "${PLUGIN_ROOT}/scripts/check-routes.js"`.
 
 Shared scaffold algorithm:
 
@@ -1078,6 +1082,8 @@ screen_name: <screen id>
 route: <route>
 target_file: <absolute path>
 plan_path: <absolute path>/native-app-plan.md
+styling_context: <inspected Tamagui family and tailwindAvailable from Step 0>
+plugin_root: ${PLUGIN_ROOT}
 current_file: <paste current file content if the file exists>
 
 Preserve unaffected behavior from the existing screen. Apply the approved plan diff. If this is an existing screen and no skeleton marker is present, update the screen from current_file instead of falling back to sample layout.
@@ -1123,17 +1129,18 @@ npx --no-install tsc --noEmit              # always after app mutation
 npm run check-routes --if-present
 ```
 
-If `npm run check-routes` is absent but `scripts/check-routes.js` exists, run:
+If `npm run check-routes` is absent, run the plugin's route checker directly:
 
 ```bash
 cd -- '<working_dir>' || { echo "BLOCKED: cannot enter working_dir" >&2; exit 1; }
-node scripts/check-routes.js
+node "${PLUGIN_ROOT}/scripts/check-routes.js"
 ```
 
-When screen files changed, run the mobile plugin's report-mode validators explicitly:
+When screen files changed, run the mobile plugin's validators explicitly (using `validate-mobile-files.js` for changed files — which includes `validate-tailwind-classes.js` for v3/Tailwind screens — plus the report-mode stylistic validators):
 
 ```bash
 cd -- '<working_dir>' || { echo "BLOCKED: cannot enter working_dir" >&2; exit 1; }
+node "${PLUGIN_ROOT}/scripts/validate-mobile-files.js" --project-root '<working_dir>' --local-development --file '<each changed file>'
 node "${PLUGIN_ROOT}/hooks/validate-screen-quality.js" --report <changed-screen-files-or-app-dir>
 node "${PLUGIN_ROOT}/hooks/validate-color-contrast.js" --report <changed-screen-files-or-app-dir>
 ```
@@ -1146,9 +1153,9 @@ When screen files changed, run a focused version of `/create-mobile-app` Step 15
 
 Rules:
 
-1. Run `validate-screen-quality.js --report` and `validate-color-contrast.js --report` when available.
+1. Run `validate-screen-quality.js --report` and `validate-color-contrast.js --report` when available (and `validate-mobile-files.js` for v3 Tailwind class validation).
 2. Merge issues by file and rule.
-3. Auto-fix deterministic issues: weak readable tokens, yellow/orange badges with white text, missing icon-only `aria-label`, missing `role`, tiny icon hit targets, raw hex tokens, missing safe-area padding, `allowFontScaling={false}`. Apply these web-standard accessibility props to Tamagui 2 components; raw React Native components retain their React Native accessibility props.
+3. Auto-fix deterministic issues: weak readable tokens, yellow/orange badges with white text, missing icon-only `aria-label`, missing `role` / `tabIndex`, tiny icon hit targets, raw hex tokens, unpainted or missing safe-area padding, unknown Tailwind classes, `allowFontScaling={false}`. Apply web-standard WAI-ARIA props to Tamagui components; raw React Native components retain their React Native accessibility props.
 4. Treat judgement calls as concerns, not infinite loops: complex safe-area restructuring, ambiguous brand color choices, large hierarchy redesigns, or empty-state rewrites that require large JSX movement.
 5. Re-run the same report validators for touched files. Cap retries at 2 per file per validator.
 6. Run `npx --no-install tsc --noEmit` after style fixes. Style concerns may remain, but TypeScript may not.
@@ -1210,7 +1217,7 @@ The completed progress page reads the local custom-build status and shows the
 same custom-client or reconciliation guidance instead of a missing-Metro message.
 
 Only for `nativeBuild: standard`, read
-`/create-mobile-app` Step 12 from **Launch command** through **Put the QR in the plan** and execute
+`/create-mobile-app` Step 12 ([`dev-server.md`](../create-mobile-app/references/dev-server.md)) from **Launch command** through **Put the QR in the plan** and execute
 that sequence from the same `<working_dir>`. Before launching, apply `/debug-app` Phase 0.0's
 project-local log, PID, and port-ownership checks to every
 `<working_dir>/.powernative/metro-logs/metro-*-pid-*-port-*.log` candidate.

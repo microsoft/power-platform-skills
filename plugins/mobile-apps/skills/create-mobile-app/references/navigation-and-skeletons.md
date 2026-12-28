@@ -67,108 +67,7 @@ Rules:
 
 ### 1.3 — Write outer `app/(app)/_layout.tsx`
 
-Now rewrite only the `return` statement in `app/(app)/_layout.tsx`. Keep every line above the `return` untouched (auth guard, notification hook calls `/add-native` added, such as `usePushNotifications` and `useScheduledNotificationSession`, all imports).
-
-**How to build the `<Tabs>` block (Tabs / Tabs + Stack pattern):**
-
-For each entry in the Outer entries list, emit one `<Tabs.Screen>`. The `name` is the file/folder name without `.tsx`:
-
-For each tab, infer a Ionicons icon name from the screen name:
-
-| Screen name contains | Icon |
-|---|---|
-| home, dashboard, overview | `home-outline` |
-| inspect, audit, checklist, task | `clipboard-outline` |
-| profile, account, me, user | `person-outline` |
-| settings, config, preferences | `settings-outline` |
-| report, analytics, chart, stats | `bar-chart-outline` |
-| map, location, sites, field | `map-outline` |
-| message, chat, inbox, notify | `chatbubble-outline` |
-| anything else | `apps-outline` |
-
-**The Edit to apply:**
-
-Add `import { Platform } from 'react-native';`, `import { Tabs } from 'expo-router';`, `import { Ionicons } from '@expo/vector-icons';`, and `import { useThemeTokens } from '@microsoft/power-apps-native-host';` to the import block if not already present. Inside `AppLayout`, after the auth state is read, add `const theme = useThemeTokens();`. Then replace:
-
-```tsx
-return (
-  <Stack
-    screenOptions={{
-      headerShown: false,
-    }}
-  />
-);
-```
-
-with:
-
-```tsx
-return (
-  <Tabs
-    screenOptions={{
-      headerShown: false,
-      tabBarActiveTintColor: theme.accentBase,
-      tabBarInactiveTintColor: theme.text2,
-      // Web preview only: react-native-web clips the 10px tab label to a 10px line box, cutting
-      // off descenders, and a browser has no bottom inset to give the taller label room. Native
-      // keeps react-navigation's inset-aware defaults.
-      ...(Platform.OS === 'web' ? { tabBarLabelStyle: { lineHeight: 13 }, tabBarStyle: { height: 56 } } : null),
-    }}
-  >
-    <Tabs.Screen
-      name="<screen-file-name>"
-      options={{
-        title: '<Screen Title>',
-        tabBarIcon: ({ color }) => <Ionicons name="<icon>" size={22} color={color} />,
-      }}
-    />
-    {/* one Tabs.Screen per top-level tab */}
-  </Tabs>
-);
-```
-
-Run `npx --no-install tsc --noEmit` after the edit. If it fails, check that the `Tabs.Screen name` values exactly match the file names under `app/(app)/` (without `.tsx`).
-
-**How to build the `<Drawer>` block (Drawer pattern only):**
-
-Same Outer-entries computation as Tabs — one entry per top-level flat file or folder root from 1.1. Detail, modal, and nested routes are inside their folder's inner stack, not drawer items.
-
-Use the same icon mapping table as Tabs (above).
-
-**The Edit to apply:**
-
-Add `import { Drawer } from 'expo-router/drawer';`, `import { Ionicons } from '@expo/vector-icons';`, and `import { useThemeTokens } from '@microsoft/power-apps-native-host';` to the import block if not already present. Inside `AppLayout`, after the auth state is read, add `const theme = useThemeTokens();`. Then replace the existing `<Stack>` return with:
-
-```tsx
-return (
-  <Drawer
-    screenOptions={{
-      headerShown: true,
-      drawerType: 'front',
-      drawerActiveTintColor: theme.accentBase,
-      drawerInactiveTintColor: theme.text2,
-      drawerStyle: { width: 280 },
-    }}
-  >
-    <Drawer.Screen
-      name="<screen-file-name>"
-      options={{
-        title: '<Screen Title>',
-        drawerIcon: ({ color }) => <Ionicons name="<icon>" size={22} color={color} />,
-      }}
-    />
-    {/* one Drawer.Screen per top-level destination */}
-  </Drawer>
-);
-```
-
-**Key differences from Tabs:**
-- Import is `from 'expo-router/drawer'` (not `from 'expo-router'`)
-- `headerShown: true` — drawer needs the hamburger icon in the header; hiding it makes the drawer unreachable
-- `drawerType: 'front'` — standard mobile pattern (drawer slides over content)
-- Icon prop is `drawerIcon` (not `tabBarIcon`)
-
-Run `npx --no-install tsc --noEmit` after the edit. If it fails, check that the `Drawer.Screen name` values exactly match the file names under `app/(app)/` (without `.tsx`).
+**Shared step:** read [`tabs-and-drawer.md`](tabs-and-drawer.md) and follow it in full.
 
 ## 2 — App-specific shared code and screen skeletons
 
@@ -204,15 +103,18 @@ For each screen in the Screen Map that a screen-builder will build, write a **ty
 3. The hook calls from the spec's `**Data**` field
 4. An empty return with a `// TODO: screen-builder fills JSX here` marker
 
+The UI imports below are for a Tamagui v3 app. In a v2 app import `YStack`, `XStack`, `Text`, and the controls from `tamagui` instead, and never add a Tailwind dependency.
+
 **Cursor List screen (`Pagination: cursor`):**
 ```tsx
 import React from 'react';
 import { FlatList, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
-import { YStack, XStack, Text, Input, Spinner } from 'tamagui';
+import { Text, View } from '@tamagui/tailwind';
+import { Spinner } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LoadingState, ErrorState, EmptyState, ScreenHeader } from '@/components';
+import { LoadingState, ErrorState, EmptyState, ScreenHeader, SearchField } from '@/components';
 import { formatDate } from '@/utils';
 import { use<Entity>List, type <Entity> } from '@/hooks/data';
 // App-specific imports (if generated at 2.1):
@@ -238,10 +140,10 @@ export default function <ScreenName>() {
 import React from 'react';
 import { FlatList, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
-import { YStack, XStack, Text, Input } from 'tamagui';
+import { Text, View } from '@tamagui/tailwind';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LoadingState, ErrorState, EmptyState, ScreenHeader } from '@/components';
+import { LoadingState, ErrorState, EmptyState, ScreenHeader, SearchField } from '@/components';
 import { useSearchFilter } from '@/hooks';
 import { use<Entity>List, type <Entity> } from '@/hooks/data';
 
@@ -262,7 +164,8 @@ A `bounded` entity's list hook wraps `useListData`, which loads one page; `useSe
 import React from 'react';
 import { ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { YStack, XStack, Text, Button } from 'tamagui';
+import { Text, View } from '@tamagui/tailwind';
+import { Button } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingState, ErrorState, BottomActionBar, InfoRow } from '@/components';
@@ -286,8 +189,9 @@ export default function <ScreenName>() {
 import React, { useState } from 'react';
 import { ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { YStack, Text, Button, Input } from 'tamagui';
-import { ModalHeader, FormField, RowPick } from '@/components';
+import { Text, View } from '@tamagui/tailwind';
+import { Button, Input } from 'tamagui';
+import { DateField, FormField, ModalHeader, RowPick } from '@/components';
 import { use<Entity>Mutations, type <Entity>Draft } from '@/hooks/data';
 
 export default function <ScreenName>() {
@@ -311,35 +215,34 @@ export default function <ScreenName>() {
 
 **Profile screen** (`/(app)/profile`, always generated; app-specific content comes from the Profile spec):
 ```tsx
-import React from 'react';
-import { Alert } from 'react-native';
+import React, { useState } from 'react';
 import { useRouter } from 'expo-router';
-import { YStack, XStack, Text, Button } from 'tamagui';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text, View } from '@tamagui/tailwind';
+import { Button, useTheme } from 'tamagui';
 import { useAuth } from '@microsoft/power-apps-native-host';
+import { ConfirmDialog, ScreenHeader } from '@/components';
 
 export default function <ScreenName>() {
   const router = useRouter();
-  // AuthState shape (@microsoft/power-apps-native-host): { isLoading, isAuthReady, isSignedIn, error, acquireToken, signIn, signOut }
-  // There is NO `user` / `account` field. Display name comes from the ID-token claim, not from useAuth().
-  const { isSignedIn, signOut } = useAuth();
+  const theme = useTheme();
+  // `tsc` checks these against the installed host. Newer hosts also return
+  // `account` ({ username, tenantId } | null), which is null in the web preview.
+  const { signOut } = useAuth();
+  const [confirming, setConfirming] = useState(false);
 
-  const handleSignOut = React.useCallback(() => {
-    Alert.alert('Sign out?', 'You can sign in again with your work or school account.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Sign out',
-        style: 'destructive',
-        onPress: () => {
-          void Promise.resolve()
-            .then(() => signOut())
-            .finally(() => router.replace('/login'));
-        },
-      },
-    ]);
-  }, [router, signOut]);
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+    } finally {
+      router.replace('/login');
+    }
+  };
 
-  // TODO: screen-builder fills JSX here. Any visible Sign out button calls handleSignOut.
+  // TODO: screen-builder fills JSX here, ending with a visible Sign out button that opens:
+  // <ConfirmDialog open={confirming} onOpenChange={setConfirming} title="Sign out?"
+  //   message="You can sign in again with your work or school account."
+  //   confirmLabel="Sign out" onConfirm={handleSignOut} />
   return null;
 }
 ```

@@ -2,6 +2,8 @@
 
 Build screens that feel native and polished. This internal reference enforces screen archetypes, required states, and accessibility for Tamagui + Expo apps.
 
+Its code is for existing Tamagui v2 apps. A new app's builder uses the shared parts in `@/components` and [tamagui-versioned-authoring.md](tamagui-versioned-authoring.md) instead, and does not need this file.
+
 ## When to use
 
 - Building any new screen from the plan.md screen inventory
@@ -74,26 +76,11 @@ Required:
 
 Top-level tab destination. Usually wraps a list or home screen.
 
-### Home dashboard pattern (ops / maintenance / inspection)
+### Home
 
-First screen after sign-in when the app tracks operational state, maintenance/audit queues, approvals, schedules, inspections, dispatch, or alerts.
-
-Required shape:
-- Compact context header (with site/location switcher for multi-site orgs and optional `Aa` + light/dark toggles)
-- Primary workflow hero CTA card (e.g., **Scan Equipment QR** when QR/barcode scanning is core) + inline search bar
-- **Compact single-row interactive metric/filter pill strip** (e.g., `4 Issues` · `2 In Repair` · `6 Due Soon` · `4 Warranty` using `MetricPill`) — saves ~180px vertically vs. giant KPI boxes and acts as a live filter (if a secondary analytics screen uses `StatTile`, cap at 2 columns per row)
-- **Horizontal "Needs Attention" photo spotlight carousel** (`MediaCard`) visible above the fold for physical equipment/assets, followed by 3–5 actionable rows with visual thumbnails and clear status pills
-
-Avoid duplicating the first List tab. Home summarizes and routes; the List tab browses everything.
-
-### Visual catalog / showcase home pattern (retail / boutique / storefront)
-
-First screen after sign-in for passenger- or customer-facing shopping, retail catalogs, duty-free boutiques, menus, or visual merchandise apps (`direction-showcase`).
-
-Required shape:
-- Compact brand + context header (with optional `Aa` + light/dark toggles)
-- Concise editorial value-proposition banner + inline search + currency/category pills
-- Horizontal **Featured Highlights** carousel of photo-first `MediaCard` / `media-showcase-card` items visible above the fold with direct primary CTAs (`Add to Bag`), browsable collection below, and floating bag/order bar — **zero** operational KPI boxes above the fold.
+The first screen after sign-in, and never a generic welcome page.
+Design it for this app's actual first job per [mobile-design-philosophy.md#home-screen](mobile-design-philosophy.md#home-screen).
+Avoid duplicating the first List tab: Home summarises and routes; the List tab browses everything.
 
 ### Modal / Sheet archetype
 

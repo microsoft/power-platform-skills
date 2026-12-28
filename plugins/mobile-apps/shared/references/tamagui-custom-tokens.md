@@ -132,7 +132,7 @@ Wrap UI:
 
 ## Customizing space / size
 
-On Tamagui v3 (`@microsoft/power-apps-native-host` `1.0.4+`), leave `tokens`
+On Tamagui v3 (`family: v3` from `inspect-tamagui-support.js`), leave `tokens`
 owned by `createPowerAppsTamaguiConfig` rather than passing
 `createTokens({ ...defaultConfig.tokens, ... })`: the Host factory merges
 `@tamagui/config/v6` Tailwind/component tokens beneath Config v5 and expects raw

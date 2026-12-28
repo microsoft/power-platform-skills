@@ -268,6 +268,27 @@ test('routes normalize the way Expo Router reads file names', () => {
   assert.equal(expoRoute('app/index.tsx'), '/');
 });
 
+test("the plan's icon wins, and a guess matches whole words, not letters inside them", () => {
+  const root = freshApp();
+  const { warnings } = scaffoldPreviewScreens({
+    workingDir: root,
+    graph: {
+      navigation: 'Tabs + Stack',
+      list: [
+        { name: 'My patients', file: 'app/(app)/home.tsx', icon: 'medkit-outline' },
+        { name: 'Accounts', file: 'app/(app)/accounts/index.tsx', icon: 'business-outline' },
+        { name: 'Border checks', file: 'app/(app)/border/index.tsx' },
+        { name: 'Course catalog', file: 'app/(app)/courses/index.tsx' },
+      ],
+    },
+  });
+  const layout = read(root, 'app/(app)/_layout.tsx');
+  assert.match(layout, /name="home"[\s\S]*?medkit-outline[\s\S]*?name="accounts"[\s\S]*?business-outline/);
+  assert.match(layout, /name="border"[\s\S]*?clipboard-outline[\s\S]*?name="courses"[\s\S]*?albums-outline/);
+  assert.doesNotMatch(layout, /receipt-outline|restaurant-outline/);
+  assert.ok(warnings.some((w) => /^Border checks, Course catalog: no `icon`/.test(w)), warnings.join('\n'));
+});
+
 test('common retail, scheduling, and ops tabs receive domain-fitting Ionicons instead of apps-outline', () => {
   const root = freshApp();
   scaffoldPreviewScreens({
@@ -288,4 +309,30 @@ test('common retail, scheduling, and ops tabs receive domain-fitting Ionicons in
   assert.match(layout, /name="orders"[\s\S]*?receipt-outline/);
   assert.match(layout, /name="schedule"[\s\S]*?calendar-outline/);
   assert.doesNotMatch(layout, /apps-outline/);
+  assert.match(layout, /tabBarStyle:\s*\{[\s\S]*?backgroundColor:\s*theme\.surface1[\s\S]*?borderTopColor:\s*theme\.surface3/);
+});
+
+test('a rerun refreshes its own files but never overwrites one that was edited', () => {
+  const root = freshApp();
+  const graph = {
+    navigation: 'Tabs + Stack',
+    list: [
+      { name: 'Home', file: 'app/(app)/home.tsx', icon: 'home-outline' },
+      { name: 'Orders', file: 'app/(app)/orders/index.tsx', icon: 'receipt-outline' },
+      { name: 'Order', file: 'app/(app)/orders/[id].tsx' },
+      { name: 'Profile', file: 'app/(app)/profile.tsx', icon: 'person-outline' },
+    ],
+  };
+  scaffoldPreviewScreens({ workingDir: root, graph });
+  const edited = ['app/(app)/_layout.tsx', 'app/(app)/orders/_layout.tsx', 'app/(app)/orders/index.tsx'];
+  for (const file of edited) fs.appendFileSync(path.join(root, file), '// kept by hand\n');
+
+  const renamed = { ...graph, list: graph.list.map((s) => (s.name === 'Profile' ? { ...s, name: 'Account' } : s)) };
+  const rerun = scaffoldPreviewScreens({ workingDir: root, graph: renamed });
+  for (const file of edited) {
+    assert.match(read(root, file), /kept by hand/, file);
+    assert.ok(rerun.kept.includes(file), file);
+  }
+  assert.ok(rerun.warnings.some((w) => w.startsWith('app/(app)/_layout.tsx was edited')), rerun.warnings.join('\n'));
+  assert.match(read(root, 'app/(app)/profile.tsx'), /"Account"/, 'an untouched placeholder is still refreshed');
 });

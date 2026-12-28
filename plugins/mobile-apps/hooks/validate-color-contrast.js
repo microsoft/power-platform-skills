@@ -49,13 +49,15 @@ const LOW_ALPHA_BORDER_RE = /\bborderColor\s*=\s*\{?\s*['"]rgba\([^)]*,\s*0?\.([
 // Pattern 3: readable foregrounds must not use faint token steps. `$color9`
 // is the faintest acceptable caption/placeholder step; important metadata,
 // inactive tabs, icons, and helper text should prefer `$color10` or stronger.
-const LOW_CONTRAST_FOREGROUND_TOKEN_RE = /\b(?:col|color|placeholderTextColor|tabBarInactiveTintColor|tintColor)\s*=\s*['"](\$(?:color|gray)[1-8]|\$text3)['"]/g;
-const LOW_CONTRAST_FOREGROUND_STYLE_RE = /\b(?:color|placeholderTextColor|tabBarInactiveTintColor|tintColor)\s*:\s*['"](\$(?:color|gray)[1-8]|\$text3)['"]/g;
+const LOW_CONTRAST_FOREGROUND_TOKEN_RE = /\b(?:col|color|placeholderTextColor|tabBarInactiveTintColor|tintColor)\s*=\s*['"](\$?(?:color|gray)[1-8]|\$?text3)['"]/g;
+const LOW_CONTRAST_FOREGROUND_STYLE_RE = /\b(?:color|placeholderTextColor|tabBarInactiveTintColor|tintColor)\s*:\s*['"](\$?(?:color|gray)[1-8]|\$?text3)['"]/g;
+// The same steps as Tailwind classes in a v3 app: className="text-color8", "text-text3".
+const LOW_CONTRAST_CLASS_RE = /(?<![\w-])text-(?:(?:color|gray)[1-8]|text3)(?![\w-])/g;
 
 // Pattern 4: white-on-yellow/orange pills are a recurring generated UI miss.
 // Use dark amber/orange text on a tint, or a dark status fill with white text.
-const RISKY_STATUS_FILL = '\\$(?:yellow|orange)(?:[6-9]|1[0-2])';
-const WHITE_FOREGROUND = '(?:white|\\$white|\\$color1|#fff(?:fff)?|#FFF(?:FFF)?)';
+const RISKY_STATUS_FILL = '\\$?(?:yellow|orange)(?:[6-9]|1[0-2])';
+const WHITE_FOREGROUND = '(?:white|\\$white|\\$?color1|#fff(?:fff)?|#FFF(?:FFF)?)';
 const WHITE_ON_YELLOW_ORANGE_RE = new RegExp(
   `<[^>]+\\b(?:bg|background|backgroundColor)=['"](${RISKY_STATUS_FILL})['"][^>]+\\b(?:col|color)=['"](${WHITE_FOREGROUND})['"][^>]*>`,
   'g'
@@ -161,6 +163,10 @@ function findIssues(content) {
     });
   }
   LOW_CONTRAST_FOREGROUND_STYLE_RE.lastIndex = 0;
+
+  for (const match of cleaned.matchAll(LOW_CONTRAST_CLASS_RE)) {
+    issues.push({ type: 'low-contrast foreground token', match: match[0] });
+  }
 
   // White text on yellow/orange fills
   let ms;

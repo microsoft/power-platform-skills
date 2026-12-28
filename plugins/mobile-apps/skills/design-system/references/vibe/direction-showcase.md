@@ -1,21 +1,21 @@
-# Direction: Showcase (Visual Catalog & Boutique)
+# Direction: Showcase
 
-For passenger-facing, customer-facing, and retail/boutique catalog apps where **visual product browsing, warmth, clarity, and effortless ordering** are the product. Designed for clean editorial aesthetics, generous whitespace, real product photography, and WCAG AA accessibility in both light and dark modes.
+For apps where customers, members, or guests choose items mainly by how they look, then buy, book, or reserve them. Clean editorial look, generous whitespace, real photography, and one clear action.
 
 ## Reference apps
 
-Apple Store, Aesop, Rimowa, British Airways High Life Shop, Airbnb Experiences, Aesop/Sephora mobile catalog, Glossier
+Apple Store, Aesop, Airbnb Experiences, Sephora, Glossier
 
 ## Gestalt
 
-> "Warm, calm, visual-first. The products are the hero — real imagery, crisp price & savings hierarchy, effortless filtering, and zero enterprise dashboard clutter."
+> "Warm, calm, visual-first. The items are the hero: real imagery, the facts that decide the choice, and no dashboard clutter."
 
 ## Bundle
 
 ```yaml
 direction: showcase
 surface: warm-porcelain-cards
-background: light-default (warm porcelain #F7F6F2 light / cabin midnight #0A1220 dark)
+background: warm-porcelain (light) / midnight-navy (dark)
 palette: warm-porcelain + deep-editorial-navy
 typography: sans-clean
 heading_font: Inter
@@ -28,66 +28,65 @@ status_saturation: soft-tinted
 empty_state: centered-icon-headline-cta
 primary_action_shape: rounded-full-width-or-inline-stepper
 primary_action_min_height: 44pt
-accent_color: deep-editorial-navy (#0F2A4A light / #8AB8FF dark)
+accent_color: deep-editorial-navy
 tone: warm-welcoming
 ```
 
+## Tokens
+
+The source for `brand/tokens.ts` (Light) and `brand/tokens.dark.ts` (Dark). Every text, link, button, and status colour here meets WCAG AA on its own surfaces, so check contrast again if you change one.
+
+| Key | Light | Dark | Used for |
+|---|---|---|---|
+| `bg` | `#F7F6F2` | `#0A1220` | Screen background |
+| `surface` | `#FFFFFF` | `#121D30` | Cards, inputs, sheets |
+| `primary` | `#0F2A4A` | `#8AB8FF` | Primary buttons, links, active tab |
+| `accent` | `#EBF1F8` | `#1B2E4B` | Soft tint: selected rows, photo fallback tiles |
+| `text` | `#0F172A` | `#F8FAFC` | Titles and body |
+| `textMuted` | `#475569` | `#CBD5E1` | Secondary text |
+| `border` | `#E2E6EC` | `#243550` | Card borders and dividers |
+| `statusSuccess` | `#166534` | `#86EFAC` | Done, active |
+| `statusWarning` | `#92400E` | `#FCD34D` | Due soon, waiting |
+| `statusDanger` | `#B91C1C` | `#FCA5A5` | Overdue, failed |
+| `statusInfo` | `#1D4ED8` | `#93C5FD` | In progress |
+
 ## Visual rules
 
-### Surface & Palette (wired via `createPowerAppsTamaguiConfig` + `withPowerAppsSemanticAliases`)
+### Home (`visual-catalog-home`)
 
-- **Light theme ("Daylight"):**
-  - `surface0` (`bg`): `#F7F6F2` — warm porcelain canvas (never sterile `#F3F4F6` gray)
-  - `surface1` (`surface`): `#FFFFFF` — crisp elevated product cards with 1px `surface3` (`#E2E6EC`) border
-  - `accentBase` (`primary`): `#0F2A4A` — deep editorial navy; `accentOnAccent`: `#FFFFFF`
-  - `accentSoft` (`accent`): `#EBF1F8` — soft tint for image fallback tiles and selected states
-  - `text0`: `#0F172A`, `text1`: `#475569` — high-contrast slate ink (WCAG AA 4.5:1+)
-  - Status pairs: `statusComplete` `#166534`, `statusPending` `#9A5B13`, `statusOverdue` `#B91C1C`
-- **Dark theme ("Night / Dim Cabin"):**
-  - `surface0` (`bg`): `#0A1220`, `surface1` (`surface`): `#131F33`, `surface3` (`border`): `#243550`
-  - `accentBase` (`primary`): `#8AB8FF`, `accentOnAccent`: `#081526`, `accentSoft`: `#1B2E4B`
-  - `text0`: `#F8FAFC`, `text1`: `#CBD5E1`
+Follow [mobile-design-philosophy.md#home-screen](../../../../shared/references/mobile-design-philosophy.md#home-screen). In this direction:
 
-### Product-First Home Layout (`visual-catalog-home`)
+- Let the items lead: an optional concise editorial banner or straight into search and category pills using the categories in the brief.
+- A short `ScrollRow` of suggested items (`media-showcase-card`, `itemWidth={260}`) starts in the first view, and the full collection follows.
+- Once something is selected, a summary bar at the bottom shows what and how many, with the next step.
+- No counts or totals above the collection.
 
-- **Show real products above the fold.** Never burn the first viewport on 3 operational KPI counters (`Total Items`, `Orders`, `Avg Savings`) or generic CRUD tables.
-- Home top-to-bottom rhythm:
-  1. Compact brand header with context eyebrow (e.g. flight & seat), title, and optional accessibility/comfort toggles (`Aa` text size + light/dark mode switch, ≥44×44pt).
-  2. Compact welcome / value-proposition banner (`bg-accentBase text-accentOnAccent rounded-4 p-4`) — concise 2-line promise, no clutter.
-  3. Search bar (`Input` from `tamagui`) + currency/sort selector when relevant + horizontal category filter pills (`All`, category 1, category 2, category 3).
-  4. **Horizontal Featured Spotlight carousel** (`width: 256` compact `media-showcase-card` items) visible right in the first viewport.
-  5. Full browsable collection below + sticky bottom **View Bag** summary bar whenever `bagCount > 0`.
+### Item cards (`media-showcase-card`)
 
-### Visual Product Cards (`media-showcase-card`)
+- **Image:** full width at the top (`height: 132–168`, `resizeMode="cover"`). `onError`, or a missing photo, shows a tinted `bg-accentSoft` tile with an icon for that kind of item. Never a broken image.
+- **Badge:** at most one or two overlaid badges, and only for facts in the data, such as "New" or "2 left".
+- **Body:** optional small category label, a bold left-aligned title (`text-left` inside `<Pressable>`, because a web `<button>` centers text), and the one or two facts that decide the choice, such as price, time, or availability.
+- **Action:** an inline 44pt+ `Button` in the brief's own words. When people pick a quantity, it becomes a minus, count, and plus stepper after the first tap.
 
-- **Real imagery with graceful offline fallback:** Every product card renders a full-width top image banner (`height: 132–168`, `resizeMode="cover"`) with `onError` falling back cleanly to a tinted `bg-accentSoft` tile showing a domain `Ionicons` icon + brand name — never a broken image icon and never bare 48px icon squares as the default for physical goods.
-- **Overlaid top badges:** Compact duty-free/exclusive badge (`bg-accentBase text-accentOnAccent`) top-left; compliance/highlight chip (e.g. `100ml OK`) top-right when relevant.
-- **Clean card body (`@tamagui/tailwind`):**
-  - Uppercase muted brand eyebrow left + soft-tinted stock pill right (`On Board` / `Only 2 left`).
-  - Left-aligned bold product title (`text-left` explicitly set when inside `<Pressable>` so web `<button>` never centers text).
-  - Concise 2-line description on full cards.
-  - Price row: bold primary price + strikethrough retail price + savings tag (`-24% Duty-Free`).
-  - Inline accessible `Button` (`height={44}`, `bg="accentBase"`, `color="accentOnAccent"`) that transforms into a `- / qty in bag / +` stepper once added.
+### Authoring and accessibility (Tamagui v3 and `@tamagui/tailwind`)
 
-### Authoring & Accessibility (Tamagui v3 + `@tamagui/tailwind`)
-
-- Style every screen and card with literal `className` utilities on `View` and `Text` from `@tamagui/tailwind`, keeping Tamagui v3 `Button`, `Input`, and `Sheet` for interactive controls.
-- Use WAI-ARIA props (`aria-label`, `role`, `aria-live`) on Tamagui v3 elements; use `text-left` on `<Text>` inside `<Pressable>`.
-- Keep bottom tab bar height generous (`height: 68, paddingBottom: 10, paddingTop: 6`) with concise 1-word labels (`Boutique`, `Categories`, `Bag`) so labels never truncate or clip.
+- Style screens and cards with literal `className` utilities on `View` and `Text`, and keep Tamagui `Button`, `Input`, and `Sheet` for controls.
+- Use `aria-label`, `role`, and `aria-live` on Tamagui elements.
 - Never wrap a second `<PortalProvider shouldAddRootHost>` inside `TamaguiProvider` from `'tamagui'` or `PowerAppsProvider`.
 
-## Negatives — HARD RULES
+## Negatives (hard rules)
 
-- **NEVER** render physical retail/boutique products as bare 48px icon squares without product photography (with `onError` fallback).
-- **NEVER** put operational KPI stat-tile rows (`On Board: 11`, `Orders: 1`, `Avg Savings`) above the fold on a shopping/showcase Home screen.
-- **NEVER** apply 4px left field-ops status stripes to retail product cards.
-- **NEVER** use raw React Native `accessibilityLabel`/`accessibilityRole` on Tamagui v3 web elements — use `aria-label`/`role`/`aria-live`.
-- **NEVER** use bare numeric `lineHeight >= 4` on Tamagui v3 text components — use `"20px"` or `leading-[20px]`.
+- **NEVER** show items people choose by appearance as bare 48px icon squares when the data has photos.
+- **NEVER** put operational counts above the collection.
+- **NEVER** use status stripes on item cards.
+- **NEVER** invent prices, discounts, stock levels, or badges that the data does not hold.
+- **NEVER** use bare numeric `lineHeight >= 4` on Tamagui v3 text; use `"20px"` or `leading-[20px]`.
 
-## When to use this direction
+## When this fits well
 
-- Passenger, customer, or employee-facing product catalogs, boutiques, storefronts, in-flight duty-free shops, merchandise, beauty, watches, travel accessories, menus, or visual showcases.
+- Shops, menus, rentals, experiences, properties, collections, and other catalogs that people browse by picture
 
-## When NOT to use this direction
+## When this misfits
 
-- Equipment maintenance, safety audits, field inspections, work orders, or airline ground-ops — use `direction-polished-inspection.md` or `direction-airline.md`.
+- Staff managing stock, orders, or prices → `polished-inspection` or `saas`
+- Reading-led content such as courses or articles → `product`

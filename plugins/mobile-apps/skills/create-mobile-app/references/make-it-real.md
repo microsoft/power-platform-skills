@@ -236,15 +236,15 @@ node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' step --i
 ```
 
 Handle the return per [Sub-agent return status](screens-first.md#sub-agent-return-status):
-- `DONE` → continue to Step 9.2. Record `brand_path`, `tokens_path`, `direction` in memory-bank.
+- `DONE` → continue to Step 9.2. Record `brand_path`, `tokens_path`, `dark_tokens_path`, `direction` in memory-bank, and ensure `## Design Direction` in `native-app-plan.md` reflects the approved direction (when `brand/tokens.ts` was written, also set `tamagui-design-system: required` in `## Design` so later screen rebuilds consume the chosen direction and tokens).
 - `DONE_WITH_CONCERNS` → surface concerns, ask user, continue.
 - `NEEDS_CONTEXT` → surface question, re-invoke with answer.
 - `BLOCKED` → surface error, STOP.
 
-If the user picked path (c) Skip in the cost picker, the skill returns `DONE` with no `brand/` files; Step 9.2 then verifies the host defaults and the preview keeps its current look.
+If `/design-system` wrote no `brand/tokens.ts` (for example `--no-design` or an explicit cancel), Step 9.2 verifies the existing theme wiring and the preview keeps its current look.
 
 Screen layouts are not rebuilt here.
-Brand tokens restyle every screen through the semantic tokens the builders used (`$surface*`, `$accent*`, `$text*`, radius and space scales).
+Brand tokens restyle every screen through the semantic tokens the builders used (`surface*`, `accent*`, `text*`, radius and space scales).
 When the user asks for layout changes after seeing the restyled preview, route them through the preview gate's change table (Step 8.1) before continuing.
 
 Offline profile setup is intentionally deferred until after the approved
@@ -278,7 +278,8 @@ summary. Re-run `npx --no-install tsc --noEmit` after Tamagui config changes.
 exports `appLightTheme` and `appDarkTheme`. Map those resolved semantic values
 into the host themes so `useTheme()` and `useThemeTokens()` cannot drift:
 
-If the approved design includes a custom dark palette, apply the reference's
+If the approved design includes a custom dark palette (`/design-system` returned a
+`dark_tokens_path`, as its zero-click default does), apply the reference's
 **Approved dark palette** branch first: import `darkTokens` from
 `brand/tokens.dark.ts` in `tamagui.config.ts` and derive `appDarkTheme` from
 `darkTokens.color`. The provider mapping below then consumes that resolved theme;
