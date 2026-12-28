@@ -367,10 +367,20 @@ function sanitizer(settings, definitions = new Map()) {
 // What comes before the colon is made of the request the SDK sent - the status and the URL, which are fields of the error - so it holds nothing from the file; what follows is another
 // party's text. The lead is REBUILT from the error's own `statusCode` and `url` and kept only when the message really begins with it; it is never read out of the message's text,
 // so no text - a job log's, pac's, a warning, or the rest of the message itself - can declare a piece of itself to be the SDK's.
+// From SDK commit 49ea472bb2626ceda10de0094d0ad38d578b72b0 on, the SDK writes the url without its query (everything from the first `?` up to a `#`), while `url` stays whole:
+//   url      https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution?tag=1
+//   message  HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/ImportSolution: <what the service said>
+// So that spelling is rebuilt from `url` too, with the SDK's own expression, and is the lead only when the url has a query to leave out and the message begins with it, `: ` included. The
+// whole url is tried first. The lead returned is the one the message holds, since the sanitizer keeps it only when the text begins with it. A message that is the SDK's bare sentence for a
+// hidden transport reason (`Transport failure reaching <url>.`) has no lead: nothing follows it. Computed here rather than taken from engine/support/url-query.js, so reading a lead loads no
+// module the import did not already load.
 function sdkLead(error) {
   if (!(error instanceof Error) || typeof error.url !== 'string' || !Number.isInteger(error.statusCode) || typeof error.message !== 'string') return '';
-  const lead = error.statusCode > 0 ? `HTTP ${error.statusCode} from ${error.url}: ` : `Transport failure reaching ${error.url}: `;
-  return error.message.startsWith(lead) ? lead : '';
+  const leadOf = (url) => (error.statusCode > 0 ? `HTTP ${error.statusCode} from ${url}: ` : `Transport failure reaching ${url}: `);
+  const lead = leadOf(error.url);
+  if (error.message.startsWith(lead)) return lead;
+  const shown = error.url.replace(/^([^?#]*)\?[^#]*/, '$1');
+  return shown !== error.url && error.message.startsWith(leadOf(shown)) ? leadOf(shown) : '';
 }
 
 const outExists = (outPath, leftoverNote) => fail('OUT_EXISTS', `--out: ${outPath} already exists. Choose another file, or pass --force to replace it (a replaced file loses every value already filled in).${leftoverNote ? ` ${leftoverNote}` : ''}`);
