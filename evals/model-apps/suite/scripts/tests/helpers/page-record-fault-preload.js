@@ -11,6 +11,8 @@ const fs = require('node:fs');
 const OTHER_RECORD = '{"another":"run"}\n';
 const RECORD = /[\\/]model-apps[\\/]page-create[\\/][0-9a-f]{64}\.json$/;
 const fault = process.env.PAGE_RECORD_FAULT;
+// Read as the process starts: the child puts the command line it runs in the place of its own.
+const LOG = process.argv[3];
 
 if (fault) {
   const { openSync, fsyncSync, unlinkSync, readFileSync, writeFileSync } = fs;
@@ -19,9 +21,9 @@ if (fault) {
   let reached = false;
   const gate = () => {
     reached = true;
-    const attempts = `${process.argv[3]}.attempts`;
+    const attempts = `${LOG}.attempts`;
     const handed = fs.existsSync(attempts) ? readFileSync(attempts, 'utf8').split('\n').filter(Boolean).length : 0;
-    writeFileSync(`${process.argv[3]}.gate`, String(handed));
+    writeFileSync(`${LOG}.gate`, String(handed));
   };
   fs.openSync = function open(file, flags, ...rest) {
     if (reached || flags !== 'wx' || !RECORD.test(String(file))) return openSync.call(this, file, flags, ...rest);
