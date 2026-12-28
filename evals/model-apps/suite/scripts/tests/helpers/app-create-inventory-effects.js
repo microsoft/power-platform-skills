@@ -903,9 +903,10 @@ const noViewWarning = (t) => `table ${t} has no default public view to pin into 
 const notFound = (url) => ({ raw: `get ${url}`, answer: '404' });
 const NEXT_PAGE = 'https://contoso.crm.dynamics.com/api/data/v9.2/next?$skiptoken=1';
 const viewRead = (env, t) => `${env.replace(/\/$/, '')}/api/data/v9.0/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'${t}'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1`;
+const address = (url) => url.split('?')[0];
 const malformed = (url, got, who) => who === 'page'
-  ? `HTTP 200 from ${url}: fetchArtifact('genPage'): paginated read returned a malformed page \u2014 expected an OData 'value' array but got ${got}; refusing to return partial results.`
-  : `HTTP 200 from ${url}: queryRecords: read returned a malformed page \u2014 expected an OData 'value' array but got ${got}; refusing to read it as rows.`;
+  ? `HTTP 200 from ${address(url)}: fetchArtifact('genPage'): paginated read returned a malformed page \u2014 expected an OData 'value' array but got ${got}; refusing to return partial results.`
+  : `HTTP 200 from ${address(url)}: queryRecords: read returned a malformed page \u2014 expected an OData 'value' array but got ${got}; refusing to read it as rows.`;
 const unencodable = (id, type) => `Read the content of file '${id}' but the injected HttpClient returned a body this SDK cannot encode (${type}). Return the response as a string, Uint8Array, Buffer, or ArrayBuffer; a byte-returning transport is required to round-trip non-UTF8 assets.`;
 // The files a page needs to be read as a source: without page.tsx, config.json or firstPrompt.json it is held as raw files; without its
 // compiled output it is still a source. A config.json that is not listed gives the page no tables; one that is listed but cannot be read
@@ -939,13 +940,13 @@ function expectPins(pc, m, env) {
       // The address the backend asks for is no longer in the capture: it answers 404.
       modeled.push(notFound(was.url));
       if (read.role === 'project' || read.role === 'files' || read.role === 'conversation') return missingPage([]);
-      if (read.role === 'definition' || read.role === 'view') return fail(`HTTP 404 from ${was.url}: not found`);
+      if (read.role === 'definition' || read.role === 'view') return fail(`HTTP 404 from ${address(was.url)}: not found`);
       unreadable(read.file);
     }
   } else {
     if (k === '/answered/answer' && m.op === 'remove') return fail(`${prefix}Cannot read properties of undefined (reading 'status')`);
     if (k === '/answered/answer' && m.op === 'null') return fail(`${prefix}Cannot read properties of null (reading 'status')`);
-    if (k === '/answered/answer/status' && m.op === 'null') return fail(`${prefix}Transport failure reaching ${was.url}: request failed`);
+    if (k === '/answered/answer/status' && m.op === 'null') return fail(`${prefix}Transport failure reaching ${address(was.url)}: request failed`);
     const body = /^\/answered\/answer\/body(.*)$/.exec(k);
     if (body) {
       const rest = body[1];
@@ -1020,7 +1021,7 @@ function expectPins(pc, m, env) {
   });
   const viewIds = [];
   for (const t of dataSources) {
-    if (!(t in pc.views)) return fail(`HTTP 404 from ${viewRead(env, t)}: not found`, [notFound(viewRead(env, t))]);
+    if (!(t in pc.views)) return fail(`HTTP 404 from ${address(viewRead(env, t))}: not found`, [notFound(viewRead(env, t))]);
     if (t in views) viewIds.push(String(views[t]).toLowerCase());
     else warnings.push(noViewWarning(t));
   }
