@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1330 stamped files.
+1331 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -22,7 +22,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | engine-core | 119 | 11 | 8 | 5 | 0 | 143 |
 | features | 120 | 5 | 2 | 10 | 0 | 137 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
-| genpage | 98 | 3 | 0 | 10 | 0 | 111 |
+| genpage | 99 | 3 | 0 | 10 | 0 | 112 |
 | hosts | 134 | 4 | 16 | 8 | 0 | 162 |
 | support | 51 | 4 | 7 | 1 | 0 | 63 |
 | teardown | 34 | 7 | 5 | 2 | 0 | 48 |
@@ -1177,6 +1177,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/page-bindings-real-bundle.test.js`
     - `scripts/tests/page-bindings.test.js`
     - `scripts/tests/page-reference-guard-large-environment.test.js`
+    - `scripts/tests/page-republish-rule.test.js`
     - `scripts/tests/page-structure.test.js`
     - `scripts/tests/sdk-build-pages-deploy.test.js`
   - pin

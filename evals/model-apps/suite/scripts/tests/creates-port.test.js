@@ -424,7 +424,8 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // The unfinished-app check adds two lazy candidates: unfinished-app.js and its navigation comparison, create-canonical.js.
 // The primary name length retry and workspace receipt add two lazy edges for explicit lengths, unrelated to stable identity.
 // The grant boundary adds grant-recreated.js, loaded only when the build checks role access.
-const TODAYS_ROUTE = { modules: 794, sha256: 'ad40b6ff01fac8d06116ea0033f54193c76061d5517c9bab7cefd5ba2cb62e37' };
+// Page recovery adds finishing-page.js, page-content-marks.js and the upload advice in page-upload-ways.js.
+const TODAYS_ROUTE = { modules: 797, sha256: '0c4261fb28e7ea6595f592c6b0151156765f41ada1cd95e205f43a7e902fb251' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
