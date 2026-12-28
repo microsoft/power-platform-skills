@@ -61,7 +61,8 @@ decision('under Node every call the slice sends was declared before it was sent,
   assert.deepEqual(dataModelThenCharts.lagOnce.waits, [1125]);
   assert.deepEqual(dataModelThenCharts.lagOnce.sent.filter((s) => s[0] === 'createColumns').length, 3);
   assert.deepEqual(charts.describedAgain.sent.map((s) => s[0]), ['findArtifact', 'createArtifact', 'pushArtifact', 'addSolutionComponent', 'findArtifact', 'fetchArtifact', 'getArtifact', 'updateRecord']);
-  assert.match(charts.descriptionRefused.warnings[0], /could not reconcile its description/);
+  // Nothing is said of what the app's users see: the table may be published for something else of it in the same run.
+  assert.match(charts.descriptionRefused.warnings[0], /could not reconcile its description \([^]*\); (?:it was not written|whether it was written is not known), and the next build tries again\.$/);
   assert.equal(charts.descriptionRefused.answer, 'done', 'a refused description write does not fail the build');
   // A keyed group says nothing through the writer's diagnostics port; a customer with no key has its table read first, and says so.
   assert.deepEqual(sampleData.seeded.lines, []);
