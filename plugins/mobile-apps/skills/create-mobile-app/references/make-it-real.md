@@ -825,7 +825,7 @@ Entity modules are independent files; write them as one batch.
 - **Dataverse and connector entities** get adapters over the generated services from 14.1.
 - **Device actions** call the `src/native/` wrappers Step 13 created. `useScheduledNotifications` re-exports the wrapper's hook and type instead, under the marker `native scheduled-notifications useScheduledNotifications`; its owner screens stay as they are.
 - **A device action whose capability was declined** at the architecture gate is removed together with its control: rebuild the affected screens with `screen-builder` (Step 9.3's prompt with `data_mode: wired` in place of `spec_source`, naming the declined action), then remove the action.
-- **An embedded native view** (the barcode scanner) replaces its preview placeholder: rebuild that screen with `screen-builder` and `data_mode: wired`.
+- **An embedded native view** (such as the barcode scanner or another approved embedded native view) replaces its preview placeholder: rebuild that screen with `screen-builder` and `data_mode: wired`.
 - **A field mapped to `Defer`** (for example one that needs an external projection) has no real value: make it optional in the domain type, rebuild each screen that shows it with `screen-builder` (`data_mode: wired`, naming the deferred field) so the screen stops depending on it, and record it in `memory-bank.md` `## Concerns`.
 - **An entity the user deferred** (a skipped connector or a deferred table) keeps its sample data, and its marker records the choice: `// DATA SOURCE START - preview deferred` (`// DEVICE ACTION START - preview deferred <action>` for a device action). Record it in `memory-bank.md` `## Concerns` as `<Entity> still serves sample data - <reason>`, and carry it to the summary.
 
