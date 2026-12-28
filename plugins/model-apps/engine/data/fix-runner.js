@@ -46,7 +46,7 @@ const { sha256 } = require('../support/hash.js');
 const { GUID_RE, readOnlyHttpClient, isNonEmptyString, findingOf } = require('../support/readonly-operations.js');
 const { takePorts } = require('../support/required-ports.js');
 const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
-const { ROW_STATUSES, PLAN_SOURCE, withBatchJournal, DataFixRunnerError, canonical, pad, resultSummary, textInParts, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText, refusedBeforeWrite, rowIdsOf, interruptedSend, refuseUnknownOutcome, unjournaledRevertState, sayingLate, batchLogNameOf, unwrittenResult, usableName, lateFrom } = require('./fix-outcomes.js');
+const { ROW_STATUSES, PLAN_SOURCE, withBatchJournal, DataFixRunnerError, canonical, pad, resultSummary, textInParts, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText, refusedBeforeWrite, rowIdsOf, interruptedSend, refuseUnknownOutcome, unjournaledRevertState, sayingLate, batchLogNameOf, usableName, resultEntriesWritten, lateFrom } = require('./fix-outcomes.js');
 // The batch journal's modules (data/fix-batch-log.js and what it loads, data/fix-revert-state.js) are NOT loaded here: a run that neither
 // writes nor reads a batch journal - a plan, an approval, a revert's review of a folder written before the journal existed, every
 // command that is not a data fix - loads the modules it loaded before the journal existed, and no more (batchModules below loads them on
@@ -187,14 +187,12 @@ function createDataFixRunner(ports) {
   function writePrivateJson(dir, name, value) {
     return operations.createPrivate(dir, name, `${JSON.stringify(value, null, 2)}\n`);
   }
-  const isUnwritten = (file) => { try { return files.readText(file) === ''; } catch { return false; } }; // began, and not written: fix-outcomes.js
-  const recordAt = (dir, base) => usableName(base, (name) => operations.exists(files.join(dir, name)), (name) => isUnwritten(files.join(dir, name)));
+  const isEmpty = (file) => { try { return files.readText(file) === ''; } catch { return false; } };
+  const recordAt = (dir, base) => usableName(base, (name) => operations.exists(files.join(dir, name)), (name) => isEmpty(files.join(dir, name)));
   function readJson(file, code) {
     try {
       return JSON.parse(files.readText(file));
     } catch {
-      const body = isUnwritten(file) && unwrittenResult(files.basename(file), (name) => operations.exists(files.join(files.dirname(file), name)));
-      if (body) return body;
       throw new DataFixRunnerError(code, `${files.basename(file)} is missing or unreadable in ${files.dirname(file)}.`);
     }
   }
@@ -270,7 +268,7 @@ function createDataFixRunner(ports) {
   // listing, which is read twice, as it always was: no file is probed for. In a folder that holds a batch journal, two files of one
   // sequence number are refused, whichever the folder lists first: which of them a reader saw last would otherwise decide what the
   // operation did. A folder with none is read exactly as before the batch journal existed.
-  function journalOf(dir) {
+  function journalOf(dir, all = false) {
     const batches = new Set();
     const entries = files.readdir(dir).map((name) => {
       if (BATCH_LOG_RE.test(name)) batches.add(name);
@@ -283,7 +281,7 @@ function createDataFixRunner(ports) {
         if (list.some((e, i) => i > 0 && list[i - 1].seq === e.seq)) throw new DataFixRunnerError('DATA_FIX_JOURNAL_UNREADABLE', 'The operation\'s journal holds two records of one step; nothing was sent. Plan again.');
       }
     }
-    return { entries, results, batches, next: entries.length ? entries[entries.length - 1].seq + 1 : 1 };
+    return { entries: resultEntriesWritten(entries, results, (name) => isEmpty(files.join(dir, name)), (name, code) => readJson(files.join(dir, name), code), all), results, batches, next: entries.length ? entries[entries.length - 1].seq + 1 : 1 };
   }
 
   // The batch journal's modules, loaded on the first route that writes or reads a batch journal (and only then: see the requires above).
@@ -302,14 +300,13 @@ function createDataFixRunner(ports) {
   // or refused when the folder's listing holds no batch journal of that send, as a send with no result always was - and then held
   // to the lease scope of the operation's first write. A send with no batch journal is refused before the lease scope is read, in
   // the order the build before the batch journal refused it.
-  async function settledJournal(dir, record, scope, run) {
-    const journal = journalOf(dir);
+  async function settledJournal(dir, record, scope, run, all) {
+    const journal = journalOf(dir, all);
     const send = interruptedSend(journal);
-    if (send && !journal.batches.has(batchLogNameOf(send))) refuseUnknownOutcome(journal);
+    if (send && (!journal.batches.has(batchLogNameOf(send)) || send !== journal.entries[journal.entries.length - 1])) refuseUnknownOutcome(journal);
     checkLeaseScope(dir, journal, scope);
-    if (!send) return journal;
-    run.sent = true; // by an earlier run
-    return batchModules().batchLog.settleInterrupted(dir, journal, send, record);
+    if (send) Object.assign(run, { sent: true }, send.phase === 'revert' ? { verb: 'revert' } : {}); // by an earlier run
+    return !send ? journal : batchModules().batchLog.settleInterrupted(dir, journal, send, record);
   }
   // Sends one plan through the SDK with a journal entry on each side of it. The send entry carries the binding the caller
   // gives - the lease scope included (see withOperationLease) - so every later write of the operation can be held to it.
@@ -471,7 +468,7 @@ function createDataFixRunner(ports) {
     });
   }
 
-  const isRefusal = (dir, entry) => { try { return !!readJson(files.join(dir, entry.name)).refusedBeforeWrite; } catch { return false; } };
+  const isRefusal = (dir, entry) => { try { return !!JSON.parse(files.readText(files.join(dir, entry.name))).refusedBeforeWrite; } catch { return false; } };
 
   /**
    * Continues an applied plan with the last result's `remaining` - its notAttempted rows only (the same tokens the plan
@@ -555,7 +552,10 @@ function createDataFixRunner(ports) {
         const status = unrevertible.rows ? 'unrevertible' : 'nothingToRevert';
         return { planId: record.plan.planId, phase: 'revert', summary: { [status === 'unrevertible' ? 'nothingRevertible' : 'nothingToRevert']: true }, unrevertible, operation: { status, counts: zeroCounts(), verification: zeroVerification(), rows: 0, unrevertible } };
       }
-      const state = await revertStateOf(dir, journal, reverts);
+      const state = await revertStateOf(dir, journal, reverts).catch(async (err) => { // an entry that could not be read: an empty one is skipped and its send settled, before anything is sent; any other is refused again
+        if (err.code === 'DATA_FIX_JOURNAL_UNREADABLE') return revertStateOf(dir, await settledJournal(dir, record, leaseScope, run, true), reverts);
+        throw err;
+      });
       if (state.sent && !state.pending.length) {
         throw new DataFixRunnerError('DATA_FIX_ALREADY_REVERTED', 'A revert of this plan was already sent and none of its rows is left to send.', { operation: withUnrevertible(state.operation, unrevertible) });
       }
