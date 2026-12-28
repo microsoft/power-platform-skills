@@ -469,7 +469,7 @@ function installStreamGuard() {
     }
   }
 }
-function guardCommand(scripts = __dirname.slice(0, -'host'.length), main = (require.main || process.mainModule || {}).filename) { if (!guardCommand.declined && typeof main === 'string' && main.startsWith(scripts) && !/[\\/]/.test(main.slice(scripts.length))) installStreamGuard(); } // as a command reads its arguments (host/dataverse-auth.js parseArgs): (`process.mainModule` where a preload loaded this module before there was a main one) a usage error, an unreadable file and a preview are printed with no program started and no token obtained; a host or a test that calls parseArgs keeps its streams as they are, and so does a command that reads its own output (`declined`: pcf-push.js)
+function guardCommand(scripts = __dirname.slice(0, -'host'.length), main = require.main && require.main.filename) { if (!guardCommand.declined && typeof main === 'string' && main.startsWith(scripts) && !/[\\/]/.test(main.slice(scripts.length))) installStreamGuard(); } // as a command reads its arguments (host/dataverse-auth.js parseArgs): a usage error, an unreadable file and a preview are printed with no program started and no token obtained; a host or a test that calls parseArgs keeps its streams as they are, and so does a command that reads its own output (`declined`: pcf-push.js)
 let installed = false;
 /**
  * Puts the guards on this process: stdout, stderr (installStreamGuard) and the error that ends the process (guardFatalErrors). Called by `noteToken` the first time
