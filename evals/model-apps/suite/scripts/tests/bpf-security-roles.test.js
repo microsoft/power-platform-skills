@@ -760,6 +760,7 @@ async function flowRefusing() {
   const state = { refuse: () => false, reads: 0 };
   const route = flowRoute({ transport: (request) => async (req) => {
     const res = await request(req);
+    if (state.cutShort && req.method === 'GET' && state.cutShort(decodeURIComponent(req.url))) return { ...res, body: JSON.stringify({ value: state.cutTo ? JSON.parse(res.body).value.slice(0, state.cutTo) : [], '@odata.nextLink': `${String(req.url).split('?')[0]}?$skiptoken=1` }) };
     if (state.empty && state.empty(decodeURIComponent(req.url))) return { ...res, body: JSON.stringify({ value: [] }) };
     return req.method === 'GET' && state.refuse(decodeURIComponent(req.url))
       ? (state.reads += 1, { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'no read access' } }) }) : res;
@@ -889,6 +890,8 @@ test('a run without the flow phase whose flow is not there: it has no access to 
 
 for (const [what, before, why] of [
   ['cannot be read', (app) => { app.state.refuse = isNameRead; }, /the definition of process flow 'Ticket Handling' could not be read/],
+  ['is looked up by an empty page that names a next one', (app) => { app.state.cutShort = isNameRead; }, /the lookup of process flow 'Ticket Handling' was cut short/],
+  ['is looked up by one row of an answer that names a next page', (app) => { app.state.cutShort = isNameRead; app.state.cutTo = 1; }, /the lookup of process flow 'Ticket Handling' was cut short/],
   ['is there twice', (app) => { app.org.seedRow('workflows', { ...flowRow(app)[1].data, workflowid: '66666666-6666-6666-6666-666666666667', uniquename: 'contoso_secondprocess' }); }, /more than one process flow 'Ticket Handling' is on table 'contoso_ticket'/],
   ['names a table that cannot be read', (app) => { app.state.refuse = isTableRead; }, /the table 'contoso_ticketprocess' of process flow 'Ticket Handling' could not be read/],
 ]) {
