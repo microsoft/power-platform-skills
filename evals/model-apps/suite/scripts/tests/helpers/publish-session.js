@@ -51,4 +51,4 @@ function publishSession({ answers = {}, now } = {}) {
   };
 }
 
-module.exports = { publishSession, publishXml, GOVERNED, DONE, UNAVAILABLE, REFUSED, PROTECTED };
+module.exports = { publishSession, publishXml, GOVERNED, ORG, DONE, UNAVAILABLE, REFUSED, PROTECTED };
