@@ -83,9 +83,13 @@ function owedPublishHalt({ phase, owed, why, locked = false, proved = [], cause,
       : 'The changes are saved. Check the app once the cause is cleared, then publish it or re-run the build, which publishes it again.'), {
     phase, code: 'publish-owed', recoverable: true, retry: RETRY.NEVER, ...(cause !== undefined ? { cause } : {}),
   });
+  return stopOwed(halt, typeof createdTables === 'function' ? createdTables() : createdTables);
+}
+// `halt`, made the stop of an owed publish: registered on the claims of the invocation, so nothing sends a publish after it.
+function stopOwed(halt, createdTables) {
   const { markLostWriteStopped, settledStop, invocationClaims } = require('../../transport/write-outcome.js');
   markLostWriteStopped(halt);
-  return settledStop(halt, {}, invocationClaims(typeof createdTables === 'function' ? createdTables() : createdTables));
+  return settledStop(halt, {}, invocationClaims(createdTables));
 }
 
 // The stop of a governed publish asked for after the invocation stopped (write-outcome.js runStopped): a step that caught the stop and went
@@ -95,9 +99,7 @@ function stoppedPublishHalt({ phase, owed, createdTables }) {
     + 'The changes are saved. Check the app once the cause is cleared, then publish it or re-run the build, which publishes it again.', {
     phase, code: 'publish-owed', recoverable: true, retry: RETRY.NEVER,
   });
-  const { markLostWriteStopped, settledStop, invocationClaims } = require('../../transport/write-outcome.js');
-  markLostWriteStopped(halt);
-  return settledStop(halt, {}, invocationClaims(createdTables));
+  return stopOwed(halt, createdTables);
 }
 
 // The SDK's publish of one artifact (`send(tap)`: the SDK's publishArtifact with the tap as its last argument), witnessed: its own answer,
@@ -414,6 +416,8 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
     owed(label, error, phase) {
       owedPublishes({ warn, createdTables, phase }).owed([[label, error]], []);
     },
+    // The same stop in the caller's own words, for what publishing the app does not finish: a page is published by its own publish.
+    stopped: (halt) => stopOwed(halt, typeof createdTables === 'function' ? createdTables() : createdTables),
     // A raw PublishXml through the engine's request client (`send`: publishAppComponents), sent as the session's governed publish: one that
     // threw after it may have been sent and applied (governed-answer.js leftOpen, and not write-outcome.js rawUnstarted) stops the build owed
     // instead of being thrown on as it came.

@@ -51,8 +51,11 @@ function setupPageDeployment(pagesRun) {
           // told: the page stays owed, and the build stops for good; the next one, started by the maker, publishes the page.
           if (publish.code === 'publish-owed' || require('../../transport/retry-policy.js').maybeApplied(publish.cause)) {
             const versions = await publishedAsSent(written, fields);
-            if (versions === null && publish.code === 'publish-owed') pagesRun.attemptState.tablePublication.owed(`page "${p.name}"`, publish.cause, 'pages');
-            if (versions === null) throw new BuildHalt(`page "${p.name}" was ${verb} as ${written.pageId} and saved, but its publish was sent and failed (${publish.detail}), so it may still take effect. Its published copy was not seen to hold what this build saved, and it was not sent again. Check the page once the cause is cleared, then re-run the build, which finishes it: the page is reused, not created again, and published`, { phase: 'pages', code: 'publish-owed', recoverable: true, cause: publish.cause, retry: RETRY.NEVER });
+            if (versions === null) {
+              const halt = new BuildHalt(`page "${p.name}" was ${verb} as ${written.pageId} and saved, but its publish was sent and failed (${publish.detail}), so it may still take effect. Its published copy was not seen to hold what this build saved, and it was not sent again. Check the page once the cause is cleared, then re-run the build, which finishes it: the page is reused, not created again, and published`, { phase: 'pages', code: 'publish-owed', recoverable: true, cause: publish.cause, retry: RETRY.NEVER });
+              // An answer that contradicts itself stops the invocation's publishes too, as every owed publish does - in the page's own words.
+              throw publish.code === 'publish-owed' ? pagesRun.attemptState.tablePublication.stopped(halt) : halt;
+            }
             if (typeof opts.warn === 'function') opts.warn(`the answer to publishing page "${p.name}" was lost (${publish.detail}), but its published copy, read back, holds what this build saved \u2014 so it was not published again`);
             return rememberPublished({ ...written, publish: { kind: 'verified', detail: '' } }, p, fields, versions);
           }

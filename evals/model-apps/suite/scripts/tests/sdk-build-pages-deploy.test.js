@@ -3016,7 +3016,7 @@ test('deploy: pages that link to each other are published once and then left alo
 
 // A page publish the service APPLIED and whose answer was lost, and one it never saw, over the stateful page service, through the build's own retry loop. `applied`: whether the publish runs before its answer is replaced by a
 // 503; `meanwhile`: what another maker does to the page as that answer is on its way.
-function pagesBehindGateway(server, { applied, meanwhile = () => {} }) {
+function pagesBehindGateway(server, { applied, meanwhile = () => {}, status = 503 }) {
   const http = server.http();
   let publishes = 0;
   return { publishes: () => publishes, client: { ...http, post: async (url, body, options) => {
@@ -3025,7 +3025,7 @@ function pagesBehindGateway(server, { applied, meanwhile = () => {} }) {
     if (publishes > 1) return http.post(url, body, options);
     if (applied) await http.post(url, body, options);
     meanwhile();
-    return { status: 503, headers: {}, body: { error: { code: '0x80040216', message: 'The service is unavailable.' } } };
+    return { status, headers: {}, body: { error: { code: '0x80040216', message: 'The service is unavailable.' } } };
   } } };
 }
 test('deploy: a page publish answered 503 AFTER the service applied it is proved by the published copy and not sent again — another maker\'s draft saved meanwhile stays a draft', async () => {
@@ -3071,12 +3071,13 @@ test('deploy: a page publish answered 503 is not proved by a published copy that
     assert.strictEqual(server.publishedPages.get(idOf()).project.name, 'Renamed', 'what runs is not this build\'s page');
   } finally { await genpage.dispose(); fs.rmSync(appDir, { recursive: true, force: true }); }
 });
-test('deploy: a page publish answered 503 that the published copy does not show stays owed — one publish, no run again, and the next build finishes the page', async () => {
+// 200: an answer that contradicts itself, a success that carries the service's error. Off (the shared owed stop): it says to publish the app, which publishes no page.
+for (const status of [503, 200]) test(`deploy: a page publish answered ${status} that the published copy does not show stays owed — one publish, no run again, and the next build finishes the page`, async () => {
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
   const workspaceDir = path.join(appDir, '.maker-workspace');
   const server = new FakeGenPageServer();
-  const gateway = pagesBehindGateway(server, { applied: false });
+  const gateway = pagesBehindGateway(server, { applied: false, status });
   const backend = () => makeGenpageSdk('https://contoso.crm.dynamics.com', { httpClient: gateway.client });
   const [first, second] = [backend(), backend()];
   try {
@@ -3084,7 +3085,8 @@ test('deploy: a page publish answered 503 that the published copy does not show 
     assert.deepStrictEqual([out.attempts, gateway.publishes(), out.retried], [1, 1, 0]);
     assert.strictEqual(out.halt && out.halt.code, 'publish-owed');
     assert.strictEqual(out.halt.retry, 'never');
-    assert.match(out.halt.message, /it was not sent again\. .*re-run the build, which finishes it/);
+    assert.match(out.halt.message, /: page "Overview" was .+ it was not sent again\. Check the page once the cause is cleared, then re-run the build, which finishes it/);
+    assert.doesNotMatch(out.halt.message, /publish of page|then publish it/);
     const again = await driveBuild(spec, appDir, { genpage: second, runOpts: { workspaceDir } });
     assert.strictEqual(again.halt, null, again.halt && again.halt.message);
     assert.deepStrictEqual([again.attempts, gateway.publishes(), server.published.length], [1, 2, 1], 'the next build publishes the page it finds saved');
