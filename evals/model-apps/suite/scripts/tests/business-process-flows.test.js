@@ -910,6 +910,8 @@ test('REGRESSION: a failing solution add on the reuse path warns, it does not ha
   assert.ok(warnings.some((w) => /could not be added to solution/.test(w)), `got ${JSON.stringify(warnings)}`);
 });
 
+const POLLED_FLOW = '00000000-0000-4000-8000-000000000099';
+
 test('REGRESSION: a transport TIMEOUT on the flow delete is resolved by POLLING, not reported as failure', async () => {
   // Deleting an activated BPF cascades a backing-TABLE drop, measured live at longer than the 60s
   // client timeout on two of three runs. The server completes anyway, so reporting the timeout as a
@@ -921,14 +923,19 @@ test('REGRESSION: a transport TIMEOUT on the flow delete is resolved by POLLING,
   const handler = KIND_HANDLERS.businessProcessFlows;
   let queried = 0;
   const sdk = {
-    queryRecords: async () => { queried++; return queried < 3 ? [{ workflowid: 'w1' }] : []; },
+    queryRecords: async (set, opts) => {
+      assert.strictEqual(set, 'workflow');
+      assert.strictEqual(opts.filter, 'workflowid eq ' + POLLED_FLOW);
+      queried++;
+      return queried < 3 ? [{ workflowid: POLLED_FLOW }] : [];
+    },
     updateRecord: async () => {},
     deleteRecord: async () => { throw new Error('Transport failure reaching https://example.crm.dynamics.com/api/data/v9.0/workflows(w1): Request failed: Request timed out'); },
   };
   const realDelay = global.setTimeout;
   global.setTimeout = (fn) => realDelay(fn, 0);   // keep the test fast; the polling shape is what matters
   try {
-    await assert.doesNotReject(() => handler.del(sdk, { id: 'w1', statecode: 1 }));
+    await assert.doesNotReject(() => handler.del(sdk, { id: POLLED_FLOW, statecode: 1 }));
   } finally {
     global.setTimeout = realDelay;
   }
@@ -946,7 +953,7 @@ test('REGRESSION: a probe that itself fails does not end the wait early', async 
   const realDelay = global.setTimeout;
   global.setTimeout = (fn) => realDelay(fn, 0);
   try {
-    await assert.doesNotReject(() => handler.del(sdk, { id: 'w1', statecode: 1 }));
+    await assert.doesNotReject(() => handler.del(sdk, { id: POLLED_FLOW, statecode: 1 }));
   } finally {
     global.setTimeout = realDelay;
   }
@@ -957,20 +964,29 @@ test('REGRESSION: a timeout is NOT swallowed when the row survives the whole wai
   const handler = KIND_HANDLERS.businessProcessFlows;
   let queried = 0;
   const sdk = {
-    queryRecords: async () => { queried++; return [{ workflowid: 'w1' }]; },  // never goes away: a real failure
+    queryRecords: async () => { queried++; return [{ workflowid: POLLED_FLOW }]; },  // never goes away: a real failure
     updateRecord: async () => {},
     deleteRecord: async () => { throw new Error('Request timed out'); },
   };
   const realDelay = global.setTimeout;
   global.setTimeout = (fn) => realDelay(fn, 0);
   try {
-    await assert.rejects(() => handler.del(sdk, { id: 'w1', statecode: 1 }), /timed out/);
+    await assert.rejects(() => handler.del(sdk, { id: POLLED_FLOW, statecode: 1 }), /timed out/);
   } finally {
     global.setTimeout = realDelay;
   }
   // The budget must be bounded by ATTEMPTS: a wall-clock deadline cannot be shortened by stubbing the
   // sleep, so this exact case blocked the suite for four real minutes.
   assert.ok(queried > 1 && queried <= 20, `polled a bounded number of times; got ${queried}`);
+});
+
+test('a workflow ID that cannot be used in a probe fails without querying or waiting', async () => {
+  const sdk = {
+    deleteRecord: async () => { throw new Error('Request timed out'); },
+    queryRecords: async () => { assert.fail('the invalid ID must not reach a query'); },
+  };
+  const handler = KIND_HANDLERS.businessProcessFlows;
+  await assert.rejects(() => handler.del(sdk, { id: 'not a GUID' }), /Expected a GUID/);
 });
 
 test('REGRESSION: a real HTTP error on delete is never re-read away', async () => {
