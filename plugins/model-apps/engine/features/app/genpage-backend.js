@@ -1376,7 +1376,7 @@ function createGenpageBackend(host) {
       // not even a publish.
       // `finishIfUnpublished` is the same completion for a caller that has no record of an earlier run to say one is owed - `add-to-app` - and asks the APP: a page this call adds is
       // published and proven, as with `finish`; for pages the saved navigation already names, the published navigation is read once, and the app is published, and proven, only when
-      // it does not show every page asked for (an app that was never published, or whose published navigation cannot be read, does not show them). Pages both layers name are left exactly as they are.
+      // it does not show every page asked for (an app that was never published, or whose published navigation cannot be read, does not show them). Pages both layers name are left exactly as they are. With no page to place it does the same for the views: when the saved layer holds them all, the published one is read, and the app is published when it lacks one (`viewsPublished: true`).
       // `beforeAppWrite` is an async function the caller wants run, and awaited, once, right before this call first writes the app - its push, or its publish when there is nothing to push - and not at all
       // for a placement that writes and publishes nothing. The build uses it to publish the tables whose forms the app's publish would otherwise leave their saved labels out of (host/sdk-build.js
       // publishTablesBeforeApp): this call pushes and publishes the app by itself, so only it knows when that is about to happen, and what it is about to send. The edits are by then made in this
@@ -1444,7 +1444,7 @@ function createGenpageBackend(host) {
         }
         // Nothing missing: an ordinary placement writes nothing. A completing one still has to see the app published (see `finish`, above): the earlier run may
         // have saved the navigation and failed to publish it, which leaves nothing to write and everything still to publish.
-        let finishing = options.finish === true && wantedPages.length > 0;
+        let finishing = options.finish === true && wantedPages.length > 0; const finishingViews = !edited && !wantedPages.length && options.finishIfUnpublished === true && await require('./unpublished-views.js').viewsUnpublished(sdk, appId, (await defaultViewsOf(sdk, options.dataSources, [])).map((view) => view.viewId), modules.appComponents().appComponentRows);
         if (!finishing && options.finishIfUnpublished === true && wantedPages.length > 0) {
           if (added.length) {
             finishing = true;
@@ -1458,7 +1458,7 @@ function createGenpageBackend(host) {
         // A draft's state is said apart from the publish: `pendingPublish` is true for what it saved, and not known (null) when it saved nothing - an earlier save may be unpublished.
         // `published: !draft` is the page placement's state, not an app definition: no app is created here (see sdk-opt-ins.test.js, which scans for draft app creates).
         const draftState = (saved) => (draft ? { published: !draft, pendingPublish: saved ? true : null, placementState: saved ? 'saved' : 'unchanged' } : {});
-        if (!edited && !finishing) return { added: [], alreadyPlaced, pinnedViews: [], warnings, appEdited: false, ...draftState(false) };
+        if (!edited && !finishing && !finishingViews) return { added: [], alreadyPlaced, pinnedViews: [], warnings, appEdited: false, ...draftState(false) };
 
         // The first thing sent to the app is below: the caller's word comes before it (see `beforeAppWrite`, above), and it is told what the write is.
         if (typeof options.beforeAppWrite === 'function') {
@@ -1499,13 +1499,13 @@ function createGenpageBackend(host) {
         if (published.kind === 'failed') {
           // What the failed publish left saved is what THIS call saved: the navigation when it added a page - or when it completes a placement an earlier run saved, which leaves nothing to edit - and the default views
           // of the tables when it pinned any. A call that only pinned views, for a page the navigation already names, has not touched the navigation.
-          const navigation = added.length > 0 || pin.length === 0;
+          const navigation = added.length > 0 || (pin.length === 0 && !finishingViews);
           const saved = navigation && pin.length > 0 ? `the navigation of app ${appId} and the default views of the tables the pages read were saved`
             : navigation ? `the navigation of app ${appId} was saved`
               : `the default views of the tables the pages read were saved in app ${appId}`;
           throw carry(genpageError(`${saved}, but publishing the app failed (${published.detail}) \u2014 ${navigation ? "the pages are in the app's saved navigation and show once it is published" : 'they take effect once the app is published'}`, { code: 'GENPAGE_APP_PUBLISH_FAILED', saved: true, ...who }));
         }
-        const result = { added: added.map((p) => String(p.pageId)), alreadyPlaced, pinnedViews, warnings, appEdited: edited };
+        const result = { added: added.map((p) => String(p.pageId)), alreadyPlaced, pinnedViews, warnings, appEdited: edited, ...(finishingViews ? { viewsPublished: true } : {}) };
         if (!finishing) return carry(result);
 
         // The publish was accepted (a refused one threw above); what runs is the app's published navigation, so that is what confirms it. PublishXml is asynchronous
