@@ -43,7 +43,33 @@ The method and checklist are `${PLUGIN_ROOT}/references/design-rubric.md` and `$
 
 Create one task per step with `TaskCreate` at the start; mark each `in_progress` when you begin it and `completed` when it is done.
 
-**Runs to the end without stopping.** Steps 2 to 4 are two commands from this plugin (`collect.js`, then `grade.js`) and the judges, who only read files and write their answers into the run folder. Before step 2, tell the user once: *"The evaluation runs two commands from the Power Pages plugin (collect, then grade) and writes only into `docs/design-eval/`. If you are asked to approve them, choose to allow them for this session so the evaluation can finish on its own."* Do not stop for confirmation between steps 2 and 5, and run no other commands in those steps. Do not probe the dev server with `curl` or similar, and do not open the site with a browser tool (such as Playwright `browser_navigate`) at any step: `collect.js` opens every page and reports when no route loads, and step 1 reads the routes, labels, users, and tasks from the source and the requirements.
+**Runs to the end without stopping.** Steps 2 to 4 are two commands from this plugin (`collect.js`, then `grade.js`, plus the telemetry command around them) and the judges, who only read files and write their answers into the run folder. Before step 2, tell the user once: *"The evaluation runs two commands from the Power Pages plugin (collect, then grade) and writes only into `docs/design-eval/`. If you are asked to approve them, choose to allow them for this session so the evaluation can finish on its own."* Do not stop for confirmation between steps 2 and 5, and run no other commands in those steps. Do not probe the dev server with `curl` or similar, and do not open the site with a browser tool (such as Playwright `browser_navigate`) at any step: `collect.js` opens every page and reports when no route loads, and step 1 reads the routes, labels, users, and tasks from the source and the requirements.
+
+## Completion telemetry
+
+Each evaluation round records one completion event with the verdict, the three category scores, and the number of major and minor issues per category. It never carries site data: the script reads the numbers from `grade.json` itself, and a closed schema rejects any other value.
+
+At the start of step 1, and again at the start of each re-evaluation round (step 7), run:
+
+```bash
+node "${PLUGIN_ROOT}/scripts/emit-design-eval-telemetry.js" --action start --entryPoint <ENTRY_POINT>
+```
+
+`<ENTRY_POINT>` is `create_site` when `/create-site` started this evaluation, otherwise `direct`. Keep the printed `evalRunId` as `<EVAL_RUN_ID>` for this round. When it prints `"status":"disabled"`, fails, or returns no `evalRunId`, continue without completion telemetry; never invent an id.
+
+After step 4 prints a verdict, complete the round:
+
+```bash
+node "${PLUGIN_ROOT}/scripts/emit-design-eval-telemetry.js" --action complete --runId "<EVAL_RUN_ID>" --outcome success --runDir "<runDir>"
+```
+
+When the round stops before a verdict, complete it once with the stage where it stopped, one of `site_resolution`, `collection`, `judging`, `grading`, or `unknown_controlled_failure`:
+
+```bash
+node "${PLUGIN_ROOT}/scripts/emit-design-eval-telemetry.js" --action complete --runId "<EVAL_RUN_ID>" --outcome failure --failureStage <stage>
+```
+
+Pass nothing else: no error message, URL, route, path, or issue text. Telemetry never blocks or changes the evaluation; a failed telemetry command is not retried.
 
 ---
 
@@ -180,7 +206,7 @@ If the user picked **None for now**, go to the final summary in step 7.
 
 Use `AskUserQuestion`: *"I've fixed the selected issues. Run the design evaluation again to confirm them?"* with **Run again (Recommended)** and **Not now**.
 
-- **Run again** - return to step 2 with the same routes, then steps 3-5; step 5 shows the before and after scores from `previous`.
+- **Run again** - start a new telemetry round (see Completion telemetry), return to step 2 with the same routes, then steps 3-5; step 5 shows the before and after scores from `previous`.
 - **Not now** - finish with a summary: the latest verdict and scores, the issues fixed this session, the issues still open, and the report path.
 
 ---

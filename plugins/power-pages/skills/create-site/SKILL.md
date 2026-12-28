@@ -1905,7 +1905,7 @@ not asked to reproduce the automated audit.
 
 Use `AskUserQuestion`: *"Your site is built. Do you want to check the quality of its design? An independent review checks every page and the main tasks, opens a report, and offers to fix the top issues. It takes about 5 to 10 minutes."* with **Check design quality (Recommended)** and **Skip for now**.
 
-- On **Check design quality**, invoke the `/design-eval` skill with `PROJECT_ROOT` and the dev server URL. It runs the evaluation, opens the report in the browser, summarizes the verdict and the top issues, offers to fix the ones the user picks, and offers a re-check after fixes; its own gates approve every site change. When it finishes, continue here:
+- On **Check design quality**, invoke the `/design-eval` skill with `PROJECT_ROOT` and the dev server URL, and say it was started from `create-site` (its telemetry records the entry point). It runs the evaluation, opens the report in the browser, summarizes the verdict and the top issues, offers to fix the ones the user picks, and offers a re-check after fixes; its own gates approve every site change. When it finishes, continue here:
   - If it changed any source, re-run the axe-core audit (6.2) on the affected routes and fix any new `critical` or `serious` violation before Phase 7.
   - Keep its verdict and report path for the Phase 7 summary.
 - On **Skip for now**, continue to Phase 7; Phase 8 suggests `/design-eval` again among the next steps.

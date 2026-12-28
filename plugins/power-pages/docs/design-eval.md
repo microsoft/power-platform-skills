@@ -389,6 +389,18 @@ The judge is a language model, so the design keeps its job narrow and checks its
 | Re-check on re-runs | Items that failed last run must fail again unless the screenshots show them fixed; a pass needs evidence of what changed, or the grade is rejected. |
 | Independent judge | The `design-judge` agent starts with a fresh context, so the session that built or fixed the site does not grade its own work. |
 
+## Telemetry
+
+The invocation is the plugin's generic `skill_started` event. Each evaluation round then records one
+`design_eval_run_completed` event: the verdict, the three category scores, the major and minor issues per category, the
+accessibility counts, how many users, pages and tasks were covered, and how long collection, judging and grading took.
+[`emit-design-eval-telemetry.js`](../scripts/emit-design-eval-telemetry.js) reads these numbers from `grade.json`
+itself; the skill passes only the run id, the run folder, and, for a stopped round, a fixed stage. Before dispatch the
+event must pass a closed JSON schema ([`design-eval-telemetry-gate.js`](../scripts/lib/design-eval-telemetry-gate.js)):
+every string is an enum value, a random run id, or the checklist version, so no site name, URL, route, page text, issue
+text, user name, or path can be sent. The plugin's telemetry kill switch and the user's opt-out apply as for every
+other event. The fields are listed in `shared/telemetry/README.md`.
+
 ## Safety boundaries
 
 - The dev server URL, routes, and project path reach the scripts only as JSON on stdin in a quoted heredoc, never as
@@ -415,6 +427,7 @@ The judge is a language model, so the design keeps its job narrow and checks its
 | `scripts/lib/design-grade/` | Engine shared with the evaluation runtime: `measure-page`, `interactions`, `collect-page`, `checks`, `catalog`, `grade`, `scoring`, `locate-source`, `render-report`, `render-rubric`, `color` |
 | `references/design-rubric-catalog.json` | The checklist: items, thresholds, severities, gates, fix steps, review profiles |
 | `references/design-rubric-checks.md` | Generated readable checklist |
+| `scripts/emit-design-eval-telemetry.js`, `scripts/lib/design-eval-telemetry-gate.js` | Completion telemetry: scores and counts only, checked against a closed schema before it is sent |
 | `references/design-judge-pages.md`, `design-judge-tasks.md` | Generated per-judge checklists: only the judgment items each judge answers, word for word, small enough to read in one call (a test keeps each under 40 KB) |
 | `references/design-rubric.md` | The method |
 | `scripts/lib/design-grade/a11y-run.js` | Runs the `/audit-accessibility` engine's checks on a page design-eval has loaded |
