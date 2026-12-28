@@ -20,7 +20,12 @@ const creates = (set) => (r) => r.method === 'POST' && r.where.split('?')[0] ===
 const afterFirst = (is) => { let met = false; return (r) => { const before = met; met = met || is(r); return before && is(r); }; };
 const publishesApp = (r) => r.xml !== undefined && /<appmodule>/.test(r.xml);
 
-/** An environment whose requests a case can meet: `stop({ when, how, after, times })` arms one for the next run; `first` is done before it is carried out. */
+// The files of an app in the workspace: the copy, and what records that it was synced.
+const APP_FILE = /[\\/]\.maker-workspace[\\/](?:\.metadata[\\/])?apps[\\/][^\\/]+\.json$/;
+/**
+ * An environment whose requests a case can meet: `stop({ when, how, after, times })` arms one for the next run; `first` is done before it is carried out.
+ * `killedAtWrite`: from that request on, the run ends just before its n-th change to a file of an app in the workspace, and no later one is made.
+ */
 function world() {
   const env = environment();
   const forward = env.org.request;
@@ -58,11 +63,22 @@ function world() {
         fs.cpSync(w.folder.appDir, harness.appDir, { recursive: true });
         for (const name of fs.readdirSync(harness.workspaceDir)) if (name.endsWith('.lock')) fs.rmSync(path.join(harness.workspaceDir, name), { recursive: true });
       }
+      const files = fs.promises;
+      const io = { rename: files.rename, unlink: files.unlink };
+      let writes = 0;
+      if (stop && stop.killedAtWrite) for (const name of Object.keys(io)) files[name] = async (...args) => {
+        if (!rule || !rule.met || !APP_FILE.test(String(args[args.length - 1]))) return io[name].apply(files, args);
+        writes += 1;
+        if (writes < stop.killedAtWrite) return io[name].apply(files, args);
+        if (dead) dead.end();
+        return new Promise(() => {});
+      };
       const mark = env.wire.length;
       const before = attempted.length;
       const killed = new Promise((resolve) => { dead = { now: false, end() { this.now = mine.over = true; resolve({ killed: true }); } }; });
       const ended = await Promise.race([killed, harness.build(spec, { sleep: async () => {}, authorize, ...options }).then((out) => ({ out }), (halt) => ({ halt }))]);
       dead = null;
+      Object.assign(files, io);
       w.folder = harness;
       if (stop) assert.equal(rule.met, true, 'the case met its request');
       return { ...ended, sent: env.wire.slice(mark), attempted: attempted.slice(before), warnings: ended.out ? ended.out.warnings : [] };
@@ -133,6 +149,50 @@ for (const [what, stop, says] of [
 // Whichever it does: the build stops, says so with a code and one next step, sends that publish no more often than the client's own waits, and the same command
 // then finishes with one app - the kept one, never a second create of its name. Off (the kept app taken for a finished one): "taken by", on every run.
 const failedWith = (statusCode, code, headers = {}) => () => ({ statusCode, headers, body: JSON.stringify({ error: { code, message: 'An unexpected error occurred.' } }) });
+test('at no write of the workspace after its first publish does an app read as finished before that publish is confirmed: the run after a stop at any of them makes no second app', { timeout: 10 * 60 * 1000 }, async () => {
+  // Off (the copy recorded as synced and put back afterwards): the stop between the two is followed by a second create of the app's name, refused on every run.
+  // Once it is confirmed the push writes the copy and the two files of its record; what is written after those belongs to the steps after the push.
+  for (const [what, writes, answer] of [['not confirmed', 6, { how: failedWith(500, '0x80040216') }], ['confirmed', 3, { first: async () => {} }]]) {
+    for (let at = 1; at <= writes; at += 1) {
+      const w = world();
+      const first = await w.run(undefined, { stop: { when: publishesApp, killedAtWrite: at, ...answer } });
+      const [[id, live] = []] = w.apps();
+      const next = await w.run(undefined, { ...UNATTENDED, ...(live ? { allowDestructive: true } : {}) });
+      const label = `the publish ${what}, a stop before write ${at}`;
+      // The SDK records a synced copy in two files, of any artifact and at any push: a stop between them is told as a torn record. The app is live by then.
+      const torn = live && next.halt && /baseline record of app '[^']+' is missing or corrupt/.test(next.halt.message);
+      assert.ok(torn || (!next.halt && next.out.result.ok), `${label}: ${next.halt && next.halt.message}`);
+      assert.equal(next.attempted.filter(creates('appmodules')).length, id ? 0 : 1, `${label}: no second app`);
+      assert.equal(w.apps().length, 1, label);
+      if (id) assert.deepEqual(w.apps(), [[id, true]], label);
+      if (!first.killed) break;
+    }
+  }
+});
+
+test('an app that is live and cannot be recorded so in the workspace stops the build, which says what the next run needs', async () => {
+  const { pushWithPublishProof } = require('../../../../../plugins/model-apps/engine/managed/push-outcome.js');
+  const { holdAppRecords } = require('../../../../../plugins/model-apps/engine/transport/sensitive-configuration.js');
+  const files = new Map([['apps/a.json', 'draft']]);
+  let full = false;
+  const { storage, hold } = holdAppRecords({
+    readText: async (key) => files.get(key.join('/')) ?? null,
+    writeTextAtomic: async (key, text) => { if (full) throw new Error('no space left'); files.set(key.join('/'), text); },
+  });
+  const push = async () => {
+    await storage.writeTextAtomic(['.metadata', 'apps', 'a.meta.json'], 'synced');
+    assert.equal(await storage.readText(['.metadata', 'apps', 'a.meta.json']), 'synced', 'the push reads back what it wrote');
+    assert.deepEqual([...files], [['apps/a.json', 'draft']], 'and the workspace still holds an app that is not finished');
+    return { type: 'app', id: 'a', saved: true, publish: { kind: 'submitted' } };
+  };
+  full = true;
+  await assert.rejects(pushWithPublishProof(push, () => {}, () => {}, hold), (error) => error.code === 'PUSH_SAVED_NOT_RECORDED' && error.transient === false && /created and published.*no space left.*run the same command again.*--allow-destructive/.test(error.message));
+  assert.deepEqual([...files], [['apps/a.json', 'draft']]);
+  full = false;
+  await pushWithPublishProof(push, () => {}, () => {}, hold);
+  assert.equal(files.get('.metadata/apps/a.meta.json'), 'synced', 'a confirmed publish is recorded');
+});
+
 for (const [what, how, times, sends, code] of [
   ['was answered with a plain 500', failedWith(500, '0x80040216'), 1, 1, 'publish-owed'],
   ['was answered 200 with an error in its body', failedWith(200, '0x80040216'), 1, 1, 'publish-owed'],

@@ -443,11 +443,25 @@ function createPushOutcomeReaders(ports) {
 //
 // An SDK that cannot show the publish refused either throws, having removed the app again (or tried to), or KEEPS the app and answers
 //   { saved: true, publish: { kind: 'unknown', error: <the publish's own failure> }, warnings: [...] }
-// The app is then saved and not known to be live, so this never answers it as made: `onKept(result)` first puts the workspace back so that the next
-// run finishes that app instead of creating it again, and then the build stops for good, in the words it says of an app the SDK removed: owed when that
+// The app is then saved and not known to be live, so this never answers it as made: `onKept(result)` says what else the push warned of, and then the build stops for good, in the words it says of an app the SDK removed: owed when that
 // publish may have been applied; else - the customization lock answered it, the service stayed busy for all of the client's own waits (HTTP 429), or it
 // was never sent - as a push that is not sent again; only a proof (transport/governed-answer.js, the rule) says that nothing of it was applied. It is not the build's to run again: the client has already waited as long as the service asked.
-async function pushWithPublishProof(push, onUnknown, onKept) {
+//
+// `hold` (transport/sensitive-configuration.js holdAppRecords; a session's own, undefined for a test double): from before the push until its publish is confirmed the workspace
+// says that the app is not finished, so that whatever ends this run, the next one finishes that app instead of creating it again.
+async function pushWithPublishProof(push, onUnknown, onKept, hold) {
+  const record = typeof hold === 'function' ? hold() : null;
+  try {
+    const result = await pushedAndProved(push, onUnknown, onKept);
+    if (record && result && ['submitted', 'verified', 'unverifiable'].includes(result.publish && result.publish.kind)) {
+      try { await record.confirm(); } catch (error) {
+        throw refusal(`push ${result.type} ${result.id}: it was created and published, but the workspace could not record it (${(error && error.message) || error}). Keep this workspace. ${require('../support/publication-withheld-text.js').RUN_AGAIN}: it then updates an app that exists, which a run without prompts (--non-interactive) refuses unless it is given --allow-destructive.`, { code: 'PUSH_SAVED_NOT_RECORDED', cause: error });
+      }
+    }
+    return result;
+  } finally { if (record) record.drop(); }
+}
+async function pushedAndProved(push, onUnknown, onKept) {
   let result;
   try { result = await push(); } catch (error) {
     if (pushFacts.pushFactsOf(error)?.publish?.kind === 'unknown') {

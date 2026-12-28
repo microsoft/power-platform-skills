@@ -655,8 +655,8 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   client: a spec web resource and the page manifest) and, for a page and the other publishes the lock refuses, `tests/lock-refused-page-publish-real-bundle.test.js` and `tests/publish-answer-shapes.test.js`.
   **An SDK publish answered `unknown` is never a publication.** `transport/push-result.js` `publication` hands it on as `failed` with the SDK's own error, because the transport's evidence on that error, not the
   SDK's word, says whether it was refused (the lock, a throttle, a send that never left) or is owed; a success status over an error, and an answer with no error, are marked `publish-owed`. The push of a NEW app
-  answers `unknown` when the SDK kept the app: `managed/push-outcome.js` `pushWithPublishProof` stops the build, and `features/app/unfinished-app.js` `keepUnfinished` puts its workspace copy back as not sent, so the
-  next run finishes that app instead of creating it again. Pinned by `tests/push-result.test.js` and `tests/unfinished-app-build.test.js`.
+  answers `unknown` when the SDK kept the app: `managed/push-outcome.js` `pushWithPublishProof` stops the build. The workspace says that a new app is not finished at every moment until its publish is confirmed: what the SDK writes
+  of the app while it pushes it is held in memory (`transport/sensitive-configuration.js` holdAppRecords) and written only then, so whatever ends the run, the next one finishes that app instead of creating it again.
   **What proves a refusal is stated once**, at `wholeAnswerOf` in `transport/governed-answer.js`: a status and a body the service answered with, never a number on an error that ended the request, nor a status
   written inside an answer. Every place that says a write was refused, was not applied or is not published, or that sends it again, asks that module; the lock's 429 can follow a publish that ran, so it is said
   as "not confirmed". Pinned by `tests/refusal-proof.test.js` (every such place against every such answer), `tests/push-result.test.js` and `tests/unfinished-app-build.test.js`.

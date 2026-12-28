@@ -232,7 +232,78 @@ function legacyCopyWarning(root, folders) {
     + 'See "Sensitive configuration in the workspace" in the app-builder skill.';
 }
 
+// ---- The other thing a session holds back from its workspace: the synced record of a new app ----------------------------------------
+// A new app's workspace copy says "not finished" until its publish is confirmed.
+//
+// The SDK saves a new app in the workspace before it sends its create, as a copy with no record of a synced state, and writes that record at the end of the push
+// that makes and publishes it:
+//   ['apps', '<id>.json']                          the app
+//   ['.metadata', 'apps', '<id>.baseline.json']    the state it was synced at
+//   ['.metadata', 'apps', '<id>.meta.json']        the header that selects it; written last, and what makes the copy read as synced
+// An app with no header is what the next run finishes (features/app/unfinished-app.js). An SDK that keeps an app whose publish it cannot show to have worked writes
+// the header all the same, and would so take away the only note that the app is to be finished; to put the note back afterwards leaves a moment, a stop in which
+// has the next run create the app a second time. So the note is never taken away: from before the push, what the SDK writes of an app stays in memory, where the SDK
+// reads it back, and it is written to the storage, in the SDK's order, only once the caller has seen the publish confirmed. A stop at any moment, or a publish
+// that is not confirmed, leaves the copy the create left, which is the note.
+//
+// Every other key, and every key while nothing is held, is the storage's own.
+const HOLD_APP_RECORD = Symbol.for('power-platform-skills.model-apps.hold-app-record');
+
+const APP_FOLDER = 'apps';
+// The list of artifacts too, which the push writes between them, so that all are written in the SDK's own order.
+const MANIFEST = 'manifest.json';
+const ofAnApp = (key) => Array.isArray(key) && (key[0] === APP_FOLDER || (key[0] === METADATA_FOLDER && key[1] === APP_FOLDER) || (key.length === 1 && key[0] === MANIFEST));
+
+/**
+ * `{ storage, hold }`: `storage` is what the SDK is given in place of `workspaceStorage` (which it is itself when it is no storage), and `hold()` begins to hold and
+ * answers `{ confirm, drop }`. `confirm()` writes what was held, and rejects when the storage does; `drop()` forgets it. The first of them ends the hold.
+ */
+function holdAppRecords(workspaceStorage) {
+  if (workspaceStorage === null || typeof workspaceStorage !== 'object' || typeof workspaceStorage.writeTextAtomic !== 'function') return { storage: workspaceStorage, hold: undefined };
+  let held = null; // key -> { key, text, rest }, in the order of the last write of each; `text` null: deleted
+  const put = (key, text, rest) => { const at = key.join('/'); held.delete(at); held.set(at, { key: [...key], text, rest }); };
+  const entry = (key) => (held && ofAnApp(key) ? held.get(key.join('/')) : undefined);
+  const own = {
+    async readText(key, ...rest) { const kept = entry(key); return kept ? kept.text : workspaceStorage.readText(key, ...rest); },
+    async exists(key, ...rest) { const kept = entry(key); return kept ? kept.text !== null : workspaceStorage.exists(key, ...rest); },
+    async writeTextAtomic(key, text, ...rest) { if (!held || !ofAnApp(key)) return workspaceStorage.writeTextAtomic(key, text, ...rest); put(key, String(text), rest); return undefined; },
+    async deleteFile(key, ...rest) { if (!held || !ofAnApp(key)) return workspaceStorage.deleteFile(key, ...rest); put(key, null, rest); return undefined; },
+    async replaceTextIf(key, expected, text, ...rest) {
+      if (!held || !ofAnApp(key)) return workspaceStorage.replaceTextIf(key, expected, text, ...rest);
+      if (await own.readText(key) !== expected) return false;
+      put(key, String(text), rest);
+      return true;
+    },
+  };
+  // A method runs ON the storage, which may keep private state, and an optional one is there only when the storage has it (as above).
+  const onStorage = new Map();
+  const storage = new Proxy(Object.create(workspaceStorage), {
+    get(target, name) {
+      const value = Reflect.get(workspaceStorage, name, workspaceStorage);
+      if (typeof value !== 'function' || name === 'constructor') return value;
+      if (Object.prototype.hasOwnProperty.call(own, name)) return own[name];
+      if (!onStorage.has(value)) onStorage.set(value, (...args) => value.apply(workspaceStorage, args));
+      return onStorage.get(value);
+    },
+    set: (target, name, value) => Reflect.set(workspaceStorage, name, value, workspaceStorage),
+  });
+  const hold = () => {
+    const mine = held = new Map();
+    const end = () => { const open = held === mine; if (open) held = null; return open; };
+    return {
+      async confirm() {
+        if (!end()) return;
+        for (const { key, text, rest } of mine.values()) await (text === null ? workspaceStorage.deleteFile(key, ...rest) : workspaceStorage.writeTextAtomic(key, text, ...rest));
+      },
+      drop() { end(); },
+    };
+  };
+  return { storage, hold };
+}
+
 module.exports = {
+  holdAppRecords,
+  HOLD_APP_RECORD,
   keepSensitiveConfigurationInMemory,
   checkLegacyConfigurationPair,
   legacyCopyWarning,
