@@ -74,7 +74,7 @@ function declaredClient(out) {
     getWebResource: method('getWebResource'),
     addSolutionComponent: method('addSolutionComponent'),
     setEntityIcon: method('setEntityIcon'),
-    dataverse: { get: method('dataverse.get'), getAbsolute: method('dataverse.getAbsolute'), post: method('dataverse.post') },
+    dataverse: { get: method('dataverse.get'), getAbsolute: method('dataverse.getAbsolute') },
   };
   return { provision, declare: (name, answer) => { declared.push({ name, answer }); }, left: () => declared.map((d) => d.name) };
 }
@@ -93,7 +93,7 @@ function createsPort(out) {
 const unverified = (id, name) => Object.assign(new Error(`Web resource '${name}' (${id}) was written, but publishing it failed`), { code: 'WEB_RESOURCE_UNVERIFIED', id, webResourceName: name });
 
 // One run of the phase: `declare(client)` declares the calls it expects; `seed(record)` notes entries an earlier run left.
-async function phaseRun({ webResources, makeRunner, publication }, host, { spec, declare, seed, entities = {} }) {
+async function phaseRun({ webResources, makeRunner }, host, { spec, declare, seed, entities = {} }) {
   const out = { sent: [], undeclared: [], events: [], warnings: [], notes: [] };
   const client = declaredClient(out);
   declare(client);
@@ -105,7 +105,6 @@ async function phaseRun({ webResources, makeRunner, publication }, host, { spec,
   const callInputs = { spec, opts, provision: client.provision, ports: { files: host.files, stores: { webResources: host.webResources } } };
   const attemptState = {
     sol: SOLUTION, runner, result,
-    tablePublication: publication.createTablePublication({ provision: client.provision, runner }),
     featureCtx: { appUniqueName: 'contoso_app', environmentFingerprint: 'env-1', creates: createsPort(out) },
     unconfirmedWebResources: host.webResources.openUnconfirmedWebResources({ workspaceDir: host.workspaceDir, environment: ENVIRONMENT, warn }),
     settleManagedResult: async (phase, label, r, how) => { out.notes.push(['settle', phase, label, plain(r), plain(how)]); },
@@ -160,7 +159,6 @@ function ordinary(modules, host) {
       c.declare('queryRecords', rows(GUID(7), LF_B64));
       c.declare('queryRecords', rows(GUID(8), null));
       c.declare('setEntityIcon', () => ({}));
-      c.declare('dataverse.post', () => ({ status: 204 }));
     },
   });
 }

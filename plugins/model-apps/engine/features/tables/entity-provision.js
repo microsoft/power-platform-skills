@@ -39,7 +39,7 @@ const {
   maxLengthSent,
   PRIMARY_NAME_MAX_LENGTH,
 } = require('../../contract/app-spec.js');
-const { readColumnLabels, makeTableLabelReader, lookupKey, labelsByLcid } = require('./lookup-labels.js');
+const { readColumnLabels, makeTableLabelReader, lookupKey, labelsByLcid, warnKeptSchemaText } = require('./lookup-labels.js');
 const { topoOrderEntities, entityByLogical, relationshipRules } = require('../../contract/_graph.js');
 // Which lookups' labels the build owns, and the order the relationships are created in: the contract's, because planFor lists both.
 const { lookupsWithDefaultLabel, relationshipsInCreateOrder } = relationshipRules({ lookupLabelFor, localizedLabelLcids });
@@ -461,7 +461,7 @@ async function checkOwedTable({ provision, debt, logical, primaryLogical, asked 
 // does not continue past a key it cannot create (createWaitingKeys) - and not from the best-effort case, where the rest of the build does. Of each
 // it says what the build can tell at the length the spec asks (keyRoomAtAskedLength), in the words of the stop for that key: no claim about the
 // key at the length the column was left at, which the build did not ask the platform about, and no promise that setting the length makes room.
-async function alignPrimaryNameLength({ runner, sdk, provision, entity, logical, asked, warn, sleep, halted = false, debt = null, carried = false, keys = [] }) {
+async function alignPrimaryNameLength({ runner, sdk, provision, entity, logical, asked, warn, sleep, halted = false, debt = null, carried = false, keys = [], lag, receipts }) {
   const primaryLogical = String(entity.primaryAttribute.schemaName).toLowerCase();
   const label = `primary column length ${entity.schemaName}.${entity.primaryAttribute.schemaName}`;
   const owedNote = carried ? `; ${OWED_LENGTH}` : '';
@@ -551,7 +551,12 @@ async function alignPrimaryNameLength({ runner, sdk, provision, entity, logical,
         }
         try {
           if (bound) await updateTextColumnLengthById(sdk, { tableId: bound.tableId, columnId, entityLogicalName: logical, columnLogicalName: primaryLogical, maxLength: asked });
-          else await sdk.updateColumn(logical, primaryLogical, { maxLength: asked });
+          else try { await sdk.updateColumn(logical, primaryLogical, { maxLength: asked }); } catch (error) {
+            const tableId = guidOf(debt?.tableId), columnId = read?.metadataId, budget = lag?.budgets.get(logical), window = { lag, budget };
+            if (!tableId || !columnId || !budget) throw error;
+            const write = () => updateTextColumnLengthById(sdk, { tableId, columnId, entityLogicalName: logical, columnLogicalName: primaryLogical, maxLength: asked });
+            await require('./primary-length-lag.js').retryPrimaryLength({ error, logical, tableId, columnId, wait: (i) => !lagSpent(budget) && lagWait(window, i), resend: () => charged(window, write), limit: LAG_SINGLE_RESENDS, keep: () => receipts?.note(logical, { ...debt, columnId }) });
+          }
         } catch (err) {
           // Nothing was written: the request that answered 404 is the one that was refused. The step is a skip, as the proof's refusal is.
           if (bound && err && err.statusCode === 404) {
@@ -1733,18 +1738,6 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
   return (hits || []).find((t) => t.logicalName === logical) || null;
 }
 
-// Keep the narrow, label-free queries: a label read before a localized create can lose its translations.
-// Compare only the languages the spec declares, never a label in another language or translations the spec omits.
-function warnKeptSchemaText(warn, target, field, desired, live, languageCode, where) {
-  if (typeof warn !== 'function' || (!desired && desired !== '')) return;
-  const asked = typeof desired === 'string' ? { [languageCode]: desired } : desired;
-  const labels = live === null || typeof live === 'string' ? { [languageCode]: live ?? '' } : labelsByLcid(live);
-  const user = live && live.UserLocalizedLabel;
-  if (user && typeof user.Label === 'string' && !Object.hasOwn(labels, user.LanguageCode)) labels[user.LanguageCode] = user.Label;
-  if (Object.entries(asked).every(([lcid, text]) => labels[lcid] === text)) return;
-  warn(`${target}: a rebuild does not apply the requested ${field}; the live ${field} stays as it is. To change it, edit ${where} in Power Apps.`);
-}
-
 // The data-model phase (provisionDataModelSteps) and then - whatever the steps did, a halt included - the step that has to come after
 // every labelled create of it: setting the primary name column's length of each table the phase owes one (payOwedLengths) and, when
 // the steps did not halt, creating the alternate keys that were waiting for those lengths (createWaitingKeys).
@@ -1773,12 +1766,16 @@ function warnKeptSchemaText(warn, target, field, desired, live, languageCode, wh
 // it cannot replace the error that stopped the phase.
 // Every option the phase reads, here and in its steps (provisionDataModelSteps, lagContext, payOwedLengths, createWaitingKeys,
 // applyStatusReasons, drainLagStatuses): each is read once, then the steps share that copy (engine/support/options-once.js).
-const DATA_MODEL_OPTIONS = ['owedLengths', 'now', 'sleep', 'random', 'sdk', 'provision', 'runner', 'spec', 'apply', 'languageCode', 'warn', 'provisionedLanguages', 'preResolvedLanguageCode', 'reconcileLookupLabels', 'inlineColumns', 'dateBehaviorPreflight', 'authorizedDestructive', 'publicationBarrier', 'createdTables', 'localizedLabelsChecked'];
+const DATA_MODEL_OPTIONS = ['owedLengths', 'now', 'sleep', 'random', 'sdk', 'provision', 'runner', 'spec', 'apply', 'languageCode', 'warn', 'provisionedLanguages', 'preResolvedLanguageCode', 'reconcileLookupLabels', 'inlineColumns', 'dateBehaviorPreflight', 'authorizedDestructive', 'publicationBarrier', 'createdTables', 'localizedLabelsChecked', 'lengthReceipts'];
+const readLengthReceipts = (receipts, spec, owed, apply) => receipts && apply
+  ? require('./primary-length-lag.js').readLengthReceipts(receipts, spec, owed, askedPrimaryNameLength) : new Set();
 async function provisionDataModel(options) {
   const args = options === null || options === undefined ? options : optionsOnce(options, DATA_MODEL_OPTIONS);
   requirePorts('provisionDataModel', args, { now: null, sleep: null, random: null });
   const owed = args.owedLengths instanceof Map ? args.owedLengths : new Map();
   // The tables an EARLIER attempt left unset, as the phase found them: one this attempt creates again is not among them.
+  const receipts = args.lengthReceipts;
+  const persistedLengths = readLengthReceipts(receipts, args.spec, owed, args.apply);
   const carriedIn = new Set(owed.keys());
   const waitingKeys = [];
   const waitingStatuses = [];
@@ -1793,11 +1790,11 @@ async function provisionDataModel(options) {
   } catch (err) {
     // A stop on a create whose answer was uncertain sends nothing more in this run (write-outcome.js runStopped): a length still
     // owed is said, not set, and marked tried so that no later settle sets it or says it again.
-    if (!runStopped(claims)) await payOwedLengths(args, owed, carriedIn, { halted: true, waitingKeys });
+    if (!runStopped(claims)) await payOwedLengths(args, owed, carriedIn, { halted: true, waitingKeys, lag, persistedLengths });
     else for (const [logical, debt] of owed) if (debt && debt.tried !== true) { if (typeof args.warn === 'function') args.warn(keptWarning(logical, debt, 'the build stopped on a create whose answer was uncertain and sends nothing more in this run')); debt.tried = true; }
     throw err;
   }
-  const outcomes = await payOwedLengths(args, owed, carriedIn, { halted: false, waitingKeys });
+  const outcomes = await payOwedLengths(args, owed, carriedIn, { halted: false, waitingKeys, lag, persistedLengths });
   await createWaitingKeys(args, waitingKeys, outcomes);
   // Option labels must be read only AFTER every labelled schema create (including deferred keys).
   // Reading them inside the table loop can strip later creates' non-base-language labels.
@@ -1988,7 +1985,7 @@ async function drainLagStatuses({ sdk, runner, warn }, lag, result) {
 // id of the column when the step read it - and so does one whose step the runner stopped before it began, which is not `tried`: nothing has run for it. A debt for a table whose spec asks for no length (the spec cannot change within one build, so
 // this is a record that does not match it) is dropped, and said if it was carried; one for a table the spec does not declare is left
 // alone: it is not this phase's. `waitingKeys` are the keys that wait for the steps, which the warning of a step that fails names.
-async function payOwedLengths({ runner, sdk, provision, spec, warn, sleep }, owed, carriedIn, { halted, waitingKeys }) {
+async function payOwedLengths({ runner, sdk, provision, spec, warn, sleep, lengthReceipts }, owed, carriedIn, { halted, waitingKeys, lag, persistedLengths }) {
   const outcomes = new Map();
   for (const entity of (spec && spec.entities) || []) {
     const logical = entity.schemaName.toLowerCase();
@@ -2003,8 +2000,8 @@ async function payOwedLengths({ runner, sdk, provision, spec, warn, sleep }, owe
     }
     debt.tried = true;
     const keys = waitingKeys.filter((waiting) => waiting.logical === logical).map((waiting) => waiting.key);
-    const outcome = await alignPrimaryNameLength({ runner, sdk, provision, entity, logical, asked, warn, sleep, halted, debt, carried, keys });
-    if (outcome.ok || outcome.left) owed.delete(logical);
+    const outcome = await alignPrimaryNameLength({ runner, sdk, provision, entity, logical, asked, warn, sleep, halted, debt, carried, keys, lag, receipts: lengthReceipts });
+    if (outcome.ok || outcome.left) { owed.delete(logical); if (persistedLengths.has(logical)) lengthReceipts.clear(logical, debt); }
     else {
       if (outcome.columnId) debt.columnId = outcome.columnId;
       // A step the runner stopped before it began has tried nothing, so the debt is still one that a build which stops for good pays (settleOwedLengths repeats no step that has run and said what became of it).

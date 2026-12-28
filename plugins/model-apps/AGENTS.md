@@ -2869,7 +2869,10 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     (850 → 120 → 850). So when the spec gives a length and THIS build created the table, it reads the length back with
     one typed `…/Attributes(LogicalName='…')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength` GET and
     calls `updateColumn` only when it differs — at the end of the data-model phase, once every table, column, new table's status reason,
-    relationship and alternate key that needs no length has been created, and in the halt path too, so that a phase that
+    relationship and alternate key that needs no length has been created. A fresh table's length PUT refused with the
+    proved attribute-cache answer uses the same bounded retry budget. If that window runs out, the app workspace remembers
+    its table and column IDs so a later build can finish it without writing to a replacement table or an already-correct column.
+    The step runs in the halt path too, so that a phase that
     halts after creating a table still sets that table's length (a run in a new process finds the table and leaves an
     existing table's name column alone; a length that cannot be set while the phase is halting is warned about as one such
     a run will not set either).

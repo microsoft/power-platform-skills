@@ -19,7 +19,6 @@ const { createWebResourceRecords } = require('../../../../../plugins/model-apps/
 
 const modules = () => ({
   webResources: require('../../../../../plugins/model-apps/engine/build/writer/web-resources.js'),
-  publication: require('../../../../../plugins/model-apps/engine/build/writer/publication.js'),
   makeRunner: require('../../../../../plugins/model-apps/engine/features/tables/entity-provision.js').makeRunner,
 });
 const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;
@@ -85,20 +84,20 @@ test('in a hosted realm the phase sends, says and records what it does under Nod
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
   const hosted = createHostedRealm({
     entries: {
-      webResources: 'build/writer/web-resources.js', publication: 'build/writer/publication.js', ep: 'features/tables/entity-provision.js', records: 'state/web-resource-records.js',
+      webResources: 'build/writer/web-resources.js', ep: 'features/tables/entity-provision.js', records: 'state/web-resource-records.js',
       appSourcePath: 'contract/app-source-path.js', utf8: 'support/utf8.js', bytes: 'support/bytes.js',
     },
     helpers: { statePorts: '../../../scripts/tests/helpers/memory-state-ports.js', vectors: 'writer-web-resources-vectors.js' },
   });
   // Nothing made in Node crosses into the realm: the folder, the workspace and every answer are built there, and come back as text.
-  const run = hosted.realm.evaluate(`(function (statePorts, vectors, webResources, publication, ep, records) {
+  const run = hosted.realm.evaluate(`(function (statePorts, vectors, webResources, ep, records) {
     'use strict';
     var host = function () { return vectors.memoryHost(statePorts.createMemoryStatePorts, records.createWebResourceRecords); };
-    return vectors.writerWebResourcesVectors({ webResources: webResources, publication: publication, makeRunner: ep.makeRunner }, host)
+    return vectors.writerWebResourcesVectors({ webResources: webResources, makeRunner: ep.makeRunner }, host)
       .then(function (answers) { return JSON.stringify(answers, null, 1) + '\\n'; });
   })`, { filename: 'writer-web-resources-hosted-run.js', owner: 'harness' });
   const { helpers, engine } = hosted;
-  const inRealm = await run(helpers.statePorts, helpers.vectors, engine.webResources, engine.publication, engine.ep, engine.records);
+  const inRealm = await run(helpers.statePorts, helpers.vectors, engine.webResources, engine.ep, engine.records);
   assert.equal(inRealm, text(await memoryVectors()));
   assert.deepEqual(hosted.trespass(), [], 'the phase reached for nothing the hosting worker lacks');
 });

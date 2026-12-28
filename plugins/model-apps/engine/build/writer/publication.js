@@ -370,8 +370,6 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
   };
   return {
     checked,
-    // An icon assignment has always sent this singular request as part of its own step, not the later table publication.
-    icon(client, table) { return publishTablesXml(client, [table]); },
     // A plain publish, sent as the session's governed publish, that was sent and left open by its answer (governed-answer.js leftOpen; not one
     // that had no client to go out with, nor one proved never to have left: write-outcome.js rawUnstarted) stops the build owed: the caller
     // does not send its tables again through the SDK.

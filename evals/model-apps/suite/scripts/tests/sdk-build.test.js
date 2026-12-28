@@ -1896,18 +1896,12 @@ test('table icon: an entity vectorIcon/icon sets the table icon via setEntityIco
     appShell: { areas: [{ label: 'Main', groups: [{ label: 'Records', subAreas: [{ entity: 'new_widget', title: 'Widgets' }] }] }] },
   });
   const { sdk, calls } = mockSdk();
-  sdk.dataverse = {
-    get: async () => ({ status: 404 }),
-    post: async (path, body) => { calls.push({ name: path, args: [body] }); return { status: 204 }; },
-  };
   await runSdkBuild(spec, { sdk, apply: true, phases: ['solution', 'data-model', 'web-resources'] });
   const icon = find(calls, 'setEntityIcon');
   assert.strictEqual(icon.length, 1, 'setEntityIcon called once');
   assert.strictEqual(icon[0].args[0], 'new_widget');
   assert.strictEqual(icon[0].args[1].vector, 'new_widgeticon');
   assert.strictEqual(icon[0].args[1].medium, 'new_widgeticon_png');
-  assert.strictEqual(icon[0].args[1].publish, false);
-  assert.deepStrictEqual(find(calls, '/PublishXml').map((c) => c.args[0]), [{ ParameterXml: '<importexportxml><entities><entity>new_widget</entity></entities></importexportxml>' }]);
   // Ordering: the web resource must be created BEFORE the table icon points at it.
   const wrIdx = calls.findIndex((c) => c.name === 'createWebResource');
   const iconIdx = calls.findIndex((c) => c.name === 'setEntityIcon');
