@@ -100,13 +100,13 @@ function emitted(outcome, sent, status, tokens) {
     return null;
   }
   // unknown: no readable answer - every row unknown with the batch's status (deferred when that status is above 599); or, sent alone, a
-  // row's own answer with no readable outcome (no status, or one outside 200..499; deferred when it is a 3xx or above 599).
+  // row's own answer with no readable outcome (no status, one outside 200..499, a 408, or a 429 with no proof that the row was refused; deferred when it is a 3xx or above 599).
   if (all('U=') || (status === 'absent' && all('U', 'U='))) return status === 'absent' || isStatus(status) ? 'left' : 'deferred';
   if (!one) return null;
   const [t] = tokens;
   if ((t === 'UA0' || t === 'UA=') && status === 'absent') return 'left';
   if ((t === 'UA=' || t === 'UA3') && (isRedirect(status) || !isStatus(status))) return t === 'UA=' || status === 302 ? 'deferred' : null;
-  if ((t === 'UA=' && (status < 200 || status > 499)) || (t === 'UA' && status === 500)) return 'left';
+  if ((t === 'UA=' && (status < 200 || status > 499 || status === 408 || status === 429)) || (t === 'UA' && status === 500)) return 'left';
   return null;
 }
 

@@ -24,6 +24,7 @@ const { LOG, setup, filterFix, idsIn, journalLines, sentBy, nonGets } = require(
 
 const BAD_GATEWAY = { statusCode: 502, headers: { 'content-type': 'text/html' }, body: '<html>bad gateway</html>' };
 const FORBIDDEN = odataError(403, '0x80040220', 'Principal user is missing a privilege.');
+const UNPROVEN = odataError(429, '0x80040216', 'An unexpected error occurred.');
 const THROTTLED = { ...odataError(429, '0x80072322', 'Number of requests exceeded the limit.'), headers: { 'content-type': 'application/json', 'Retry-After': '0' } };
 const unreadable = { code: 'DATA_FIX_JOURNAL_UNREADABLE' };
 const readJsonFile = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -95,6 +96,10 @@ const ROWS_OF_THE_TABLE = [
   ['the same, its result written before the stop', { batches: [null, BAD_GATEWAY], keepResult: true }, [2]],
   ['a batch the service refused (403): its row and the rows after it were not attempted', { batches: [null, { ...FORBIDDEN }] }, [1, 2]],
   ['the same, its result written before the stop', { batches: [null, { ...FORBIDDEN }], keepResult: true }, [1, 2]],
+  // A row's own 429 that is not the service protection's, or its 408, may follow the write: an SDK says `failed` or `unknown` of it, and a resume sends it no more.
+  ['a row answered 429 with no proof that it was refused: never sent again, the rows after it are', { patch: (at) => (at === 0 ? UNPROVEN : null), records: 2 }, [1, 2]],
+  ['the same in a batch of two, whole: nothing is left', { rows: 2, batchSize: 2, patch: (at) => (at === 0 ? UNPROVEN : null) }, []],
+  ['a row answered 408: never sent again, the rows after it are', { patch: (at) => (at === 0 ? { ...UNPROVEN, statusCode: 408 } : null), records: 2 }, [1, 2]],
   // A throttle of one row inside a batch the service answered (a mixed throttle): only that row is retried, in the next batch.
   ['a throttled row, stopped after its batch\'s outcome: it and the rows after it are sent', { batchSize: 2, patch: throttleOnce(1), records: 2 }, [1, 2]],
   ['a throttled row, stopped after its retry\'s intent: the retried rows are unknown', { batchSize: 2, patch: throttleOnce(1), records: 3 }, []],

@@ -152,6 +152,9 @@ function createCursor(count, idAt) {
 // is the kind of send that writes it: 'batch' ($batch), 'direct' (a PATCH a row) or 'any'. `stops` are the SDK's stop codes when the
 // run ended right after a cell that stops ([code, httpStatus: 'same' as the batch's, or absent]).
 const DIRECT_REFUSALS = [401, 403, 429];
+// The statuses of an answer that names no outcome of the row it answers: the SDK writes the row `unknown` with them. A 408, and a 429 that is not the service
+// protection's (that one is waited out, or leaves its rows not attempted), are among them: the write may have run. An SDK that takes such a 429 for a refusal writes `failed`.
+const leavesUnknown = (status) => status < 200 || status > 499 || status === 408 || status === 429;
 const isStatus = (value) => Number.isSafeInteger(value) && value >= 100 && value <= 599;
 const absent = (status) => status === undefined;
 const rowsAll = (shape) => (b) => b.shapes.every((s, i) => s === shape && b.rowStatus[i] === (shape === 'unknown' ? b.status : undefined));
@@ -170,7 +173,7 @@ const OUTCOME_TABLE = Object.freeze([
   // No readable answer (dJ), or a row's answer the SDK could not read (A_): every row unknown with the batch's status. One row with no
   // status may also be a row's own answer with no readable status, sent alone - which goes on.
   { cell: 'no readable answer', outcome: 'unknown', status: (s) => absent(s) || isStatus(s), rows: rowsAll('unknown'), mode: 'any', next: (b) => (b.shapes.length === 1 && absent(b.status) ? 'directOn' : 'stop'), stops: [['DATA_FIX_REQUEST_UNKNOWN_OUTCOME', 'same']] },
-  { cell: 'one row answered without a readable outcome, sent alone', outcome: 'unknown', status: (s) => absent(s) || s < 200 || s > 499, rows: rowAlone('unknownAnswered'), mode: 'direct', next: 'on' },
+  { cell: 'one row answered without a readable outcome, sent alone', outcome: 'unknown', status: (s) => absent(s) || leavesUnknown(s), rows: rowAlone('unknownAnswered'), mode: 'direct', next: 'on' },
 ].map((c) => Object.freeze(c)));
 
 const APPLIED_DIAGNOSTICS = ['echoMissing', 'echoIdentityMismatch', 'echoFieldMissing', 'echoValueUnsafe', 'echoTokenMissing'];
@@ -196,7 +199,7 @@ function rowShape(row, after) {
       return answered && isStatus(status) && status >= 400 && status <= 499 && status !== 412 ? 'failed' : null;
     case 'unknown':
       if (keys === 'id,status' || (keys === 'id,status,httpStatus' && isStatus(status))) return 'unknown';
-      return answered && (!own(row, 'httpStatus') || status < 200 || status > 499) ? 'unknownAnswered' : null;
+      return answered && (!own(row, 'httpStatus') || leavesUnknown(status)) ? 'unknownAnswered' : null;
     default:
       return null;
   }
