@@ -71,7 +71,7 @@ async function appShellPhase(callInputs, attemptState) {
     // round trip less - but a draft answers 404 by id and is missing from the PUBLISHED projection that
     // every probe here reads (findArtifact('app'), the collision gate, the sitemap/navigation reads of
     // the pages phase that follows, verify, download). A failed first build would leave an app its own
-    // re-run cannot see (it would POST the same unique name again), the pages phase would find no sitemap
+    // re-run sees only by the id its workspace recorded (features/app/unfinished-app.js), the pages phase would find no sitemap
     // and halt, and a build without --publish would never publish it. Pinned in sdk-opt-ins.test.js.
     const createApp = async (createDef, carriesStepAsk) => {
       const pushed = requireSuccessfulPush(await explainAppPushWarnings(requests, await appWriters.create(createDef, carriesStepAsk), createDef.name), `app ${createDef.name}`, opts.warn);
@@ -95,7 +95,8 @@ async function appShellPhase(callInputs, attemptState) {
     const createdAfterItsPages = refusal('the app is created after its pages, by the pages phase');
     result.created.app = await runner.run('app-shell', `app "${def.name}"`, async () => {
       // Whether the app exists says whether its components can be read to prove which tables it holds forms or charts of (publishTablesBeforeApp), so it is looked up first.
-      const existingId = await familiesOf(provision).discovery.findArtifact('app', { uniqueName: def.uniqueName });
+      // An app this build created and did not get to publish is not found by that lookup: it is finished first, and is an existing app from here on.
+      const existingId = await familiesOf(provision).discovery.findArtifact('app', { uniqueName: def.uniqueName }) || await appWriters.finishUnfinished(def);
       // Before anything below publishes the app: see publishTablesBeforeApp and publishReconciledTables. This step makes the request for the whole build, whether or not it writes the app
       // itself (it also pays the publishes the reconciles deferred), and says whether the app is pushed by a write it is sure to make, and that write sends the spec's navigation: a new app is
       // (its create), an existing one by the sitemap write of this step or of the finalizer (existingAppSitemapIsWritten). A push that is not certain - the routing description's, made only when the

@@ -75,6 +75,7 @@ const POLICY = {
   // failure, through the real data-model phase, beside its doubles.
   'alt-key-name-length-not-set': { kinds: ['by-failure'], via: 'table-columns-in-create.test.js' },
   'relationship-name-taken': { kinds: ['never'], via: 'entity-provision.test.js' },
+  'app-name-taken': { kinds: ['never'], via: 'unfinished-app-build.test.js' },
   'view-filter-label-unresolved': { kinds: ['by-failure'], via: 'view-filter-labels.test.js' },
   'pages-locked': { kinds: ['never'] },
   // The build lease (host/app-operation-lease.js): another build of the app holds the workspace, or a lease handed to an apply is not a live one for it.
