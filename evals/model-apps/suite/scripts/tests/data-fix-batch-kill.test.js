@@ -203,6 +203,30 @@ describe('kill tests, the command line: an apply killed on either side of a batc
     }
   }
 
+  // The only batch was opened, so its rows are unknown and no row is left to send: a resume fails with the code and the way on.
+  for (const stopAt of ['intent-after', 'outcome-before']) {
+    test(`${stopAt}, the only batch: a resume sends nothing and says to plan again, every time it is asked`, async () => {
+      const cli = dataFixCli(3);
+      const plan = await planned(cli);
+      const stopped = await cli.run('apply', plan.approve, { stopAt, stopBatch: 0 });
+      assert.ok(stopped.status !== 0 && stopped.out === null, `fixture: the apply was killed: ${stopped.status} ${stopped.text.slice(-400)}`);
+      const atKill = [...cli.rowsNow()];
+      const words = 'The last run of this plan was stopped before the answer to its last request was recorded: 3 row(s) may or may not have been written, and none is left to send. '
+        + 'Plan again \u2014 a fresh plan reads the rows as they are now \u2014 and do not resume this one.';
+      for (const time of ['first', 'second']) {
+        // eslint-disable-next-line no-await-in-loop
+        const resumed = await runAfterKill(cli, stopped.pid, stopped.lease, 'resume', plan.approve);
+        assert.deepEqual([resumed.status, resumed.out.ok, resumed.out.code, resumed.out.error, resumed.sent], [1, false, 'DATA_FIX_OUTCOME_UNKNOWN', words, []], `${time}: ${resumed.text}`);
+        assert.deepEqual([resumed.out.operation.status, resumed.out.operation.counts.unknown], ['unknown', 3], time);
+        assert.ok(resumed.text.endsWith(`${words}\n`), `${time}: the last line is the reason: ${resumed.text}`);
+      }
+      assert.deepEqual([...cli.rowsNow()], atKill, 'no row was sent again');
+      // The way on: a fresh plan holds only the rows the stopped run did not write.
+      const fresh = await cli.run('plan', planArgs);
+      assert.equal(fresh.out.summary.counts.write, stopAt === 'outcome-before' ? 0 : 3, fresh.text);
+    });
+  }
+
   test('killed after the send entry and before the batch journal was made: nothing can be told, so every later write is refused, as before', async () => {
     const cli = dataFixCli(3);
     const plan = await planned(cli);
