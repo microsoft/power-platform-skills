@@ -81,7 +81,7 @@ async function runPlanCommand(input, { files: given, validate, url, tokens, wait
   });
   // From here the construction is made: whatever throws below reaches `net`, which settles it once (a plan's settles as it is).
   const net = settleNet(built, { report });
-  const { publicationBarrier: rootBarrier, sendObserver, workflowEffectGate, managedCreateGate } = built;
+  const { publicationBarrier: rootBarrier, sendObserver, workflowEffectGate, managedCreateGate, createNotConfirmed } = built;
   const { sdk, provisionSdk, cleanup, folderNote, previewHttpClient, commandStateClient } = built.made;
   if (folderNote) report(`\u26a0 ${folderNote}\n`);
   let r;
@@ -107,7 +107,7 @@ async function runPlanCommand(input, { files: given, validate, url, tokens, wait
           ...(commandStateClient ? { commandStateClient } : {}),
           ...(workflowEffectGate ? { workflowEffectGate } : {}),
           ...(managedCreateGate ? { managedCreateGate } : {}), ...(changedOnly && !managedCreateGate ? { changedOnlyPlan: true } : {}),
-          ...(previewHttpClient ? { previewHttpClient } : {}),
+          ...(previewHttpClient ? { previewHttpClient } : {}), ...(createNotConfirmed ? { createNotConfirmed } : {}),
           provisionedLanguages,
           transport,
         };

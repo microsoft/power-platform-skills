@@ -95,8 +95,10 @@ async function appShellPhase(callInputs, attemptState) {
     const createdAfterItsPages = refusal('the app is created after its pages, by the pages phase');
     result.created.app = await runner.run('app-shell', `app "${def.name}"`, async () => {
       // Whether the app exists says whether its components can be read to prove which tables it holds forms or charts of (publishTablesBeforeApp), so it is looked up first.
-      // An app this build created and did not get to publish is not found by that lookup: it is finished first, and is an existing app from here on.
-      const existingId = await familiesOf(provision).discovery.findArtifact('app', { uniqueName: def.uniqueName }) || await appWriters.finishUnfinished(def);
+      // An app this build created and did not get to publish is not found by that lookup, and one whose first publish took effect with its answer lost is: the workspace
+      // still holds its create as not confirmed. Either is finished first, and is an existing app from here on.
+      const liveId = await familiesOf(provision).discovery.findArtifact('app', { uniqueName: def.uniqueName });
+      const existingId = await appWriters.finishUnfinished(def, liveId) || liveId;
       // Before anything below publishes the app: see publishTablesBeforeApp and publishReconciledTables. This step makes the request for the whole build, whether or not it writes the app
       // itself (it also pays the publishes the reconciles deferred), and says whether the app is pushed by a write it is sure to make, and that write sends the spec's navigation: a new app is
       // (its create), an existing one by the sitemap write of this step or of the finalizer (existingAppSitemapIsWritten). A push that is not certain - the routing description's, made only when the

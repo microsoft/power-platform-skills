@@ -455,7 +455,7 @@ async function pushWithPublishProof(push, onUnknown, onKept, hold) {
     const result = await pushedAndProved(push, onUnknown, onKept);
     if (record && result && ['submitted', 'verified', 'unverifiable'].includes(result.publish && result.publish.kind)) {
       try { await record.confirm(); } catch (error) {
-        throw refusal(`push ${result.type} ${result.id}: it was created and published, but the workspace could not record it (${(error && error.message) || error}). Keep this workspace. ${require('../support/publication-withheld-text.js').RUN_AGAIN}: it then updates an app that exists, which a run without prompts (--non-interactive) refuses unless it is given --allow-destructive.`, { code: 'PUSH_SAVED_NOT_RECORDED', cause: error });
+        throw refusal(`push ${result.type} ${result.id}: it was created and published, but the workspace could not record it (${(error && error.message) || error}). Keep this workspace. ${require('../support/publication-withheld-text.js').RUN_AGAIN}: it finishes the app. If somebody changed the app since, that run updates an app that exists: a run without prompts (--non-interactive) refuses that unless it is given --allow-destructive.`, { code: 'PUSH_SAVED_NOT_RECORDED', cause: error });
       }
     }
     return result;

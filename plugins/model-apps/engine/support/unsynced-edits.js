@@ -58,4 +58,14 @@ async function unconfirmedWork(sdk, type, id) {
   return { draft, edits: draft ? [] : diff.changes };
 }
 
-module.exports = { hasUnsyncedEdits, unconfirmedWork };
+// The ids (lower case, a Set) of the apps whose create the workspace holds as not confirmed. `liveId`: the live app of the name asked about, when there is
+// one - then only that app counts, and only as its whole create, never confirmed: the copy of a finished app with edits not sent is no such record. Local reads;
+// a session with no workspace has no listing.
+async function unconfirmedApps(sdk, liveId) {
+  const live = liveId ? String(liveId).toLowerCase() : null;
+  const listed = await familiesOf(sdk).session.listArtifacts?.('app') || [];
+  const ids = listed.filter((a) => a && a.isDirty).map((a) => String(a.id).toLowerCase()).filter((id) => !live || id === live);
+  return new Set(live && ids.length && !(await unconfirmedWork(sdk, 'app', liveId)).draft ? [] : ids);
+}
+
+module.exports = { hasUnsyncedEdits, unconfirmedWork, unconfirmedApps };

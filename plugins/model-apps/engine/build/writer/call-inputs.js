@@ -399,8 +399,8 @@ async function dryRun(spec, opts, { run, callInputs, plan }) {
       preview = { ok: false, allEvaluated: false, error: findingOf(err, 'PREVIEW_FAILED') };
     }
   }
-  const commandStatePlan = await planCommandStatesForDryRun(spec, opts, provision, has, run.ports), appExists = await appExistsForDryRun(appSeen, { spec, provision, ask: opts.probeAppExistence === true && canProbe && !has('app-shell') });
-  return Object.defineProperty({ // appExists is for the closing line only, never printed with the result
+  const commandStatePlan = await planCommandStatesForDryRun(spec, opts, provision, has, run.ports), app = await appForDryRun(appSeen, (plan.find((p) => p.key && p.key.kind === 'app') || {}).liveId, { spec, provision, ask: opts.probeAppExistence === true && canProbe && !has('app-shell') });
+  return Object.defineProperties({ // appExists and appId are for the closing line only, never printed with the result
     ok: true,
     dryRun: true,
     livePlan: canProbe,
@@ -409,13 +409,13 @@ async function dryRun(spec, opts, { run, callInputs, plan }) {
       ...(p.op ? { op: p.op, destructive: p.destructive, description: p.description, publication: p.publication } : {}) })),
     ...(preview ? { pushPreview: preview } : {}),
     ...(commandStatePlan ? { commandStatePlan } : {}),
-  }, 'appExists', { value: appExists, enumerable: false });
+  }, { appExists: { value: app.exists, enumerable: false }, appId: { value: app.id, enumerable: false } });
 }
 
-// Whether a dry run's app exists: its app line says so; a run without the app step (--stage data) reads it only when the collision gate will ask (unattended).
-async function appExistsForDryRun(seen, { spec, provision, ask }) {
-  if (seen !== undefined || !ask) return seen;
-  try { return !!(await familiesOf(provision).discovery.findArtifact('app', { uniqueName: appUniqueName(spec) })); } catch { return undefined; }
+// Whether a dry run's app exists, and its id: its app line says so; a run without the app step (--stage data) reads it only when the collision gate will ask (unattended).
+async function appForDryRun(seen, seenId, { spec, provision, ask }) {
+  if (seen !== undefined || !ask) return { exists: seen, id: seenId };
+  try { const id = await familiesOf(provision).discovery.findArtifact('app', { uniqueName: appUniqueName(spec) }); return { exists: !!id, id }; } catch { return { exists: undefined, id: undefined }; }
 }
 
 return Object.freeze({ startAttempt, dryRun });

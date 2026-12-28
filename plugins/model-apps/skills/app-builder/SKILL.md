@@ -753,13 +753,16 @@ tells you what still needs publishing. When Dataverse confirms it refused a requ
 items separately. For a generative page the build reads the published copy back: when it holds what this build saved, the
 build goes on; otherwise it stops with `publish-owed`, and running the same command again finishes the page. The
 same stop follows an app publish made to list a page's tables, when it may have been received. When the build that stopped
-had just created the app, the stop also says what the next run needs: without prompts it refuses to update the app, which now
-exists, unless the maker approves that with `--allow-destructive`. A page publish that was refused, and did not succeed
+had just created the app, the stop also says what the next run needs. If the app's own first publish was not confirmed, the next run
+finishes the app, live or not, and needs the flag only when somebody changed the app since. If the app was finished and a later
+publish is owed, the next run without prompts refuses to update the app, which now exists, unless the maker approves that with
+`--allow-destructive`. A page publish that was refused, and did not succeed
 when it was retried, stops with `pages-publish-failed`: the change is saved and the old copy stays live until a re-run
 publishes it. Each of the codes named here is in the JSON that stop prints on stdout, `{ "ok": false, "code", "error" }`. A teardown reads the views it reset instead, and stops at a table whose views do not read as saved, or whose reset
-publish the lock refused. A build that stopped after it created the app and before that app was published is finished by
-running the same command again with the same workspace: it recognises the app it made by its id. If
-that app was edited or published since, it is an app that exists: the run warns, or without prompts asks for
+publish the lock refused. A build that stopped after it created the app and before that app's first publish was confirmed is
+finished by running the same command again with the same workspace: it recognises the app it made by its id, and that the app is
+live by then changes nothing. If the app's name, texts, icon or navigation was changed since, in its saved or its published copy, or
+the App Spec now drops an entry of that live navigation, it is an app that exists: the run warns, or without prompts asks for
 `--allow-destructive`, as for any other. A stop with `app-name-taken` means the unique name is held by something this build did not make, its own app changed while it ran, or another app uses that app's
 navigation: show the user the message, which names the ways out, and let them decide; never delete or publish another
 app for them unasked. If the build still **halts** (`BuildHalt`) on an

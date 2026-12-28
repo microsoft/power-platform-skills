@@ -18,7 +18,7 @@
 //                        only when a halt is run again, which a plan does only when its caller set `opts.maxRetries` (the command line
 //                        never does: a plan's is 0);
 //   creates?, connections?  node.creates(), node.connections(env) when deps has none;
-//   emit?, journal?, throttle?, bindingGroups?, latchBindingGroups? (called on deps), changedOnlyPlan? (read only for the closing
+//   emit?, journal?, throttle?, bindingGroups?, latchBindingGroups? (called on deps), createNotConfirmed? and changedOnlyPlan? (read only for the closing
 //   refusal line), and the build's pass-through seams (sdk, provisionSdk, sendObserver, publicationSettle, workflowEffectGate,
 //   managedCreateGate, commandStateClient, provisionedLanguages, genpage, transport, typescript, managed, previewHttpClient), each
 //   handed to the runner as the apply half hands it.
@@ -232,7 +232,8 @@ async function planBody(spec, opts, deps, v, node) {
     }
   }
   // #559: a dry run closes with what an apply would DO (build-console.js printDryRunSummary).
-  printDryRunSummary(r, spec, opts, () => deps.changedOnlyPlan, log);
+  const unconfirmed = Boolean(opts.nonInteractive === true && opts.allowDestructive !== true && r && r.appExists && r.appId && deps.createNotConfirmed && await deps.createNotConfirmed(r.appId));
+  printDryRunSummary(r, spec, opts, () => deps.changedOnlyPlan, log, unconfirmed);
   if (journal) journal.close({ status: r && r.dryRun ? 'dry-run' : 'done', ...counts });
   // The advisories ride on the result too, so programmatic callers see them; never over an error result's shape.
   if (r && typeof r === 'object' && (v.warnings || []).length) r.warnings = v.warnings;

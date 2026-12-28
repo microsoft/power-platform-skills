@@ -27,7 +27,7 @@ const RUN_AGAIN = 'When the other customization has finished, run the same comma
 // What that command needs besides, after a stop that left an app this run made: the next run finds it there (build-halts.js nameWhatRerunNeeds).
 const APP_IS_THERE = ' This build created the app, so the next run updates an app that exists: a run without prompts (--non-interactive) refuses that unless it is given --allow-destructive. Pass that flag only when the maker has approved updating this app, or run the build interactively.';
 // What it says of an app whose own first publish the lock answered: it can have gone live all the same.
-const APP_MAY_BE_LIVE = ' If the app is published by then, the next run updates an app that exists: a run without prompts (--non-interactive) refuses that unless it is given --allow-destructive.';
+const APP_MAY_BE_LIVE = ' If somebody changed the app since, that run updates an app that exists: a run without prompts (--non-interactive) refuses that unless it is given --allow-destructive.';
 // The other instructions a stop on a publish may give, none of which holds for one the lock refused.
 const OTHER_ADVICE = /repair and rerun|fetch the app|reconcile it before/i;
 const TABLE = '<entities><entity>contoso_log</entity></entities>';

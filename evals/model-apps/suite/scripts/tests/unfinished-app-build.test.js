@@ -114,7 +114,7 @@ for (const [what, stop, says] of [
   ['killed as the components were added', { when: creates('AddAppComponents'), how: 'killed after' }],
   ['killed before the first publish', { when: publishesApp, how: 'killed before' }],
   ['whose create lost its answer', { when: creates('appmodules'), how: 'lost' }],
-  ['whose first publish, and the removal of the app after it, met the customization lock', { when: publishesApp, how: LOCKED, after: LOCKED }, /; whether the app was published is not confirmed\. Look in Power Apps whether the app is published\. When the other customization has finished, run the same command again: it publishes that and goes on with the rest of the build\. If the app is published by then, .*--allow-destructive/],
+  ['whose first publish, and the removal of the app after it, met the customization lock', { when: publishesApp, how: LOCKED, after: LOCKED }, /; whether the app was published is not confirmed\. Look in Power Apps whether the app is published\. When the other customization has finished, run the same command again: it publishes that and goes on with the rest of the build\. If somebody changed the app since, .*--allow-destructive/],
   ['whose first publish, and the removal of the app after it, was answered 503', { when: publishesApp, how: UNAVAILABLE, after: UNAVAILABLE }, /it may still take effect; it was not sent again, and the build stopped\..*Check the app once the cause is cleared, then publish it/],
   ['whose components, and the removal of the app after them, were refused', { when: creates('AddAppComponents'), how: REFUSED, after: REFUSED }, /\. The app was kept as it is\. Once the cause is cleared, run the same command again: it finishes that app\./],
 ]) {
@@ -157,11 +157,13 @@ test('at no write of the workspace after its first publish does an app read as f
       const w = world();
       const first = await w.run(undefined, { stop: { when: publishesApp, killedAtWrite: at, ...answer } });
       const [[id, live] = []] = w.apps();
-      const next = await w.run(undefined, { ...UNATTENDED, ...(live ? { allowDestructive: true } : {}) });
+      // Until its record is written whole the app is one to finish, live or not. Off (a live one not looked at): refused unattended.
+      const next = await w.run(undefined, { ...UNATTENDED, ...(first.killed ? {} : { allowDestructive: true }) });
       const label = `the publish ${what}, a stop before write ${at}`;
       // The SDK records a synced copy in two files, of any artifact and at any push: a stop between them is told as a torn record. The app is live by then.
-      const torn = live && next.halt && /baseline record of app '[^']+' is missing or corrupt/.test(next.halt.message);
-      assert.ok(torn || (!next.halt && next.out.result.ok), `${label}: ${next.halt && next.halt.message}`);
+      const said = next.halt ? next.halt.message : next.out.log.slice(-1).join('');
+      const torn = live && /baseline record of app '[^']+' is missing or corrupt/.test(said);
+      assert.ok(torn || (!next.halt && next.out.result.ok), `${label}: ${said}`);
       assert.equal(next.attempted.filter(creates('appmodules')).length, id ? 0 : 1, `${label}: no second app`);
       assert.equal(w.apps().length, 1, label);
       if (id) assert.deepEqual(w.apps(), [[id, true]], label);
@@ -260,18 +262,51 @@ for (const [what, how, times, sends, code] of [
     for (const set of ['sitemaps', 'appsettings', 'appmodulecomponents']) assert.equal(w.env.org.rowsOf(set).size, healthy.w.env.org.rowsOf(set).size, set);
   });
 }
-test('a new app whose first publish took effect and lost its answer is an app that exists: updated only as approved, and never made again', async () => {
+// Seen live: the service answered the app's first publish 204 and the answer was lost, so the app is live and the workspace holds its create as not confirmed.
+/** A build whose app's first publish took effect with its answer lost: `{ w, id, map, halt }`. */
+async function liveUnconfirmed() {
   const w = world();
   const first = await w.run(undefined, { stop: { when: publishesApp, how: 'lost' }, authorize: [] });
-  assert.equal(first.halt.code, 'publish-owed', first.halt.message);
   const [[id, live]] = w.apps();
   assert.equal(live, true);
-  assert.match(refusedBy(await w.run(undefined, UNATTENDED)).message, /already exist/);
-  const next = await w.run(undefined, { ...UNATTENDED, allowDestructive: true });
+  return { w, id, map: mapsOf(w)[0], halt: first.halt };
+}
+// Off (the record looked for only when no app of the name is found): refused unattended, for good.
+test('a new app whose first publish took effect and lost its answer is finished by the same command, unasked: one app, its own navigation', async () => {
+  const { w, id, map, halt } = await liveUnconfirmed();
+  assert.equal(halt.code, 'publish-owed', halt.message);
+  assert.match(halt.message, / This build created the app, so the next run finishes it\. If somebody changed the app since, that run updates an app that exists: a run without prompts \(--non-interactive\) refuses that unless it is given --allow-destructive\./);
+  const next = await w.run(undefined, UNATTENDED);
   finished(next, w, id);
-  assert.equal(next.attempted.filter(creates('appmodules')).length, 0);
+  assert.deepEqual(mapsOf(w).map((m) => m.id), [map.id], 'the navigation the first run made, and no other');
+  assert.equal(next.attempted.filter((r) => creates('appmodules')(r) || creates('sitemaps')(r)).length, 0);
+  const before = next.sent.slice(0, next.sent.findIndex(publishesApp)).filter((r) => r.method !== 'GET' && /^\/(appmodules|sitemaps)(\([^)]*\))?(\?|$)/.test(r.where));
+  assert.deepEqual(before, [], 'neither row is written before the publish');
+  for (const set of ['sitemaps', 'appsettings', 'appmodulecomponents']) assert.equal(w.env.org.rowsOf(set).size, healthy.w.env.org.rowsOf(set).size, set);
+  assert.ok(!next.out.log.some((line) => /app 'contoso_kitchensink'.* already exist/.test(line)), 'and is not warned of as an app that exists');
+  // Finished, it is an app that exists as any other.
+  const again = await w.run(undefined, UNATTENDED);
+  assert.match(refusedBy(again).message, /app 'contoso_kitchensink' and solution '\w+' already exist\(s\) and this is a non-interactive run/);
 });
 
+// Off (looked at whatever the workspace says): two reads more, and the module loaded, on every rebuild.
+test('a rebuild of a finished app asks and loads nothing for this, with an edit of its copy that was never sent too', async () => {
+  const module = require.resolve('../../../../../plugins/model-apps/engine/features/app/unfinished-app.js');
+  const w = world();
+  await w.run(undefined, { authorize: [] });
+  delete require.cache[module];
+  const rebuild = await w.run(undefined, { ...UNATTENDED, authorize: [], allowDestructive: true });
+  assert.equal(rebuild.out.result.ok, true);
+  assert.equal(require.cache[module], undefined, 'the module is not loaded');
+  assert.deepEqual(rebuild.sent.filter((r) => /RetrieveUnpublishedMultiple/.test(r.where) && r.where.includes(`uniquename eq '${UNIQUE}'`) && r.where.startsWith('/appmodules')), []);
+  const [name] = fs.readdirSync(path.join(w.folder.workspaceDir, 'apps'));
+  const copy = path.join(w.folder.workspaceDir, 'apps', name);
+  fs.writeFileSync(copy, JSON.stringify({ ...JSON.parse(fs.readFileSync(copy, 'utf8')), description: 'Never sent.' }));
+  const refusal = await w.run(undefined, UNATTENDED);
+  assert.equal(refusedBy(refusal).code, 'refused', 'its unsent edit is no create to finish');
+  assert.deepEqual(refusal.sent.filter((r) => r.method !== 'GET'), []);
+  assert.equal(require.cache[module], undefined);
+});
 // An app that was there before: the same command reads it and writes what is missing. Off (no next step said, or the SDK's).
 test('a rebuild whose write of the app\u2019s navigation has no answer says to run the same command again, and that finishes', async () => {
   const w = world();
@@ -425,7 +460,7 @@ for (const [what, meanwhile] of [
     assert.deepEqual([w.apps().map(([app]) => app), mapsOf(w).map((m) => m.id)], [[id], [map.id]]);
     assert.deepEqual(second.sent.filter((r) => r.method === 'DELETE' || /\$batch/.test(r.where)), [], 'no removal is sent');
     assert.doesNotMatch(second.halt.message, /deleteRecord|remove it in the maker portal/);
-    finished(await w.run(undefined, w.apps()[0][1] ? { ...UNATTENDED, allowDestructive: true } : UNATTENDED), w, id);
+    finished(await w.run(undefined, UNATTENDED), w, id);
   });
 }
 
@@ -459,7 +494,6 @@ const edits = {
   'its name was changed': (w, id) => send(w, 'PATCH', `/appmodules(${id})`, { name: 'Renamed Kitchen' }),
   'its description was changed': (w, id) => send(w, 'PATCH', `/appmodules(${id})`, { description: 'Edited by hand.' }),
   'its navigation was changed': (w) => editNavigation(w, (xml) => xml.replace('Title="Tasks"', 'Title="My tasks"')),
-  'it was published': (w, id) => publish(w, id),
 };
 for (const [change, edit] of Object.entries(edits)) {
   test(`an unfinished app of this build, when ${change}, is an app that exists: refused unattended, updated with --allow-destructive`, async () => {
@@ -470,12 +504,155 @@ for (const [change, edit] of Object.entries(edits)) {
     const refusal = await w.run(undefined, UNATTENDED);
     assert.equal(refusedBy(refusal).code, 'refused', refusedBy(refusal).message);
     assert.match(refusedBy(refusal).message, /non-interactive run . refusing to overwrite an existing app\. Re-run with --allow-destructive/);
-    if (change !== 'it was published') assert.ok(refusedBy(refusal).message.includes(`(created by this build and not finished; since then ${change})`), refusedBy(refusal).message);
+    assert.ok(refusedBy(refusal).message.includes(`(created by this build and not finished; since then ${change})`), refusedBy(refusal).message);
     assert.deepEqual(refusal.sent.filter((r) => r.method !== 'GET'), [], 'nothing at all is written');
     assert.equal(state(), as);
     finished(await w.run(undefined, { ...UNATTENDED, allowDestructive: true }), w, id);
   });
 }
+
+test('an unfinished app a maker published as it was, before the next run or as it finishes the app, is finished unasked', async () => {
+  for (const during of [false, true]) {
+    const { w, id } = await stoppedAt(publishesApp, 'killed before');
+    if (!during) await publish(w, id);
+    finished(await w.run(undefined, { ...UNATTENDED, ...(during ? { stop: { when: creates('AddAppComponents'), first: () => publish(w, id) } } : {}) }), w, id);
+  }
+});
+
+// What makes the live app one that exists. Off (each comparison left out): it is written over, or finished, with nobody asked.
+const iconOf = (w) => [...w.env.org.rowsOf('webresourceset').values()].map((r) => r.id);
+const liveEdits = {
+  ...edits,
+  'its icon was changed': (w, id) => send(w, 'PATCH', `/appmodules(${id})`, { 'webresourceid': iconOf(w).find((icon) => icon !== w.env.org.rowsOf('appmodules').get(id).data.webresourceid) }),
+  // Published, and the saved copy put back: only the copy people use has it.
+  'its published copy was changed': async (w, id) => {
+    const { description } = w.env.org.rowsOf('appmodules').get(id).data;
+    await edits['its description was changed'](w, id);
+    await publish(w, id);
+    await send(w, 'PATCH', `/appmodules(${id})`, { description });
+  },
+  'its published copy was changed, the navigation': async (w, id) => {
+    const xml = mapsOf(w)[0].data.sitemapxml;
+    await edits['its navigation was changed'](w);
+    await publish(w, id);
+    await send(w, 'PATCH', `/sitemaps(${mapsOf(w)[0].id})`, { sitemapxml: xml });
+  },
+};
+for (const [change, edit] of Object.entries(liveEdits)) {
+  for (const andPublished of change in edits ? [false, true] : [false]) {
+    test(`a live app whose create was never confirmed, when ${change}${andPublished ? ' and published' : ''}, is an app that exists: refused unattended, updated with --allow-destructive`, async () => {
+      const { w, id } = await liveUnconfirmed();
+      await edit(w, id);
+      if (andPublished) await publish(w, id);
+      const state = () => JSON.stringify([w.env.org.rowsOf('appmodules').get(id), mapsOf(w)]);
+      const as = state();
+      const refusal = await w.run(undefined, UNATTENDED);
+      assert.equal(refusedBy(refusal).code, 'refused', refusedBy(refusal).message);
+      assert.match(refusedBy(refusal).message, /non-interactive run . refusing to overwrite an existing app\. Re-run with --allow-destructive/);
+      assert.ok(refusedBy(refusal).message.includes(`(created by this build and not finished; since then ${change.split(',')[0]})`), refusedBy(refusal).message);
+      assert.deepEqual(refusal.sent.filter((r) => r.method !== 'GET'), [], 'nothing at all is written');
+      assert.equal(state(), as);
+      finished(await w.run(undefined, { ...UNATTENDED, allowDestructive: true }), w, id);
+    });
+  }
+}
+
+test('a live app of this name the workspace has no record of making is an app that exists, and so is one whose navigation is another\u2019s or is shared', async () => {
+  const cases = {
+    'no record': async (w) => { w.folder = null; },
+    // The app of the name is somebody else's, and the record in the folder is of another app.
+    'the record of another app': async (w, id) => {
+      await send(w, 'DELETE', `/appmodules(${id})`);
+      await send(w, 'POST', '/appmodules', { appmoduleid: 'abcdef00-0000-4000-8000-000000000079', name: 'Kitchen Sink', uniquename: UNIQUE, clienttype: 4 });
+      await publish(w, 'abcdef00-0000-4000-8000-000000000079');
+    },
+    'another navigation': async (w, id) => {
+      const app = w.env.org.rowsOf('appmodules').get(id);
+      await send(w, 'POST', '/sitemaps', { sitemapid: 'abcdef00-0000-4000-8000-000000000077', sitemapname: 'Other', sitemapnameunique: 'contoso_other', sitemapxml: mapsOf(w)[0].data.sitemapxml });
+      await send(w, 'POST', '/RemoveAppComponents', { AppId: app.id, Components: [{ sitemapid: mapsOf(w)[0].id, '@odata.type': 'Microsoft.Dynamics.CRM.sitemap' }] });
+      await send(w, 'POST', '/AddAppComponents', { AppId: app.id, Components: [{ sitemapid: 'abcdef00-0000-4000-8000-000000000077', '@odata.type': 'Microsoft.Dynamics.CRM.sitemap' }] });
+    },
+    'a shared navigation': async (w) => {
+      await send(w, 'POST', '/appmodules', { appmoduleid: 'abcdef00-0000-4000-8000-000000000078', name: 'Neighbour', uniquename: 'contoso_neighbour', clienttype: 4 });
+      await send(w, 'POST', '/AddAppComponents', { AppId: 'abcdef00-0000-4000-8000-000000000078', Components: [{ sitemapid: mapsOf(w)[0].id, '@odata.type': 'Microsoft.Dynamics.CRM.sitemap' }] });
+    },
+  };
+  for (const [what, change] of Object.entries(cases)) {
+    const { w, id } = await liveUnconfirmed();
+    await change(w, id);
+    const refusal = await w.run(undefined, UNATTENDED);
+    assert.match(refusedBy(refusal).message, /^app 'contoso_kitchensink' and solution '\w+' already exist\(s\) and this is a non-interactive run/, `${what}: ${refusedBy(refusal).message}`);
+    assert.deepEqual(refusal.sent.filter((r) => r.method !== 'GET'), [], what);
+  }
+});
+
+// Compared once by the guard, and again before the publish and before the build's own first write. Off (either comparison left out): written over.
+for (const [when, at] of [['between the guard\u2019s look and its taking over', () => (r) => r.method === 'GET' && r.where.startsWith('/webresourceset')], ['as its components are added', () => creates('AddAppComponents')], ['after its publish', () => afterThePublish()], ['as its navigation is written', () => (r) => r.method === 'PATCH' && r.where.startsWith('/sitemaps(')]]) {
+  test(`a live app being finished, when its navigation was changed ${when}, stops there with that kept, and the next run asks`, async () => {
+    const { w } = await liveUnconfirmed();
+    const second = await w.run(undefined, { ...UNATTENDED, stop: { when: at(), first: () => edits['its navigation was changed'](w) } });
+    assert.equal(refusedBy(second).code, 'app-name-taken', refusedBy(second).message);
+    assert.match(refusedBy(second).message, / That was kept\. Run the same command again/);
+    assert.match(mapsOf(w)[0].data.sitemapxml, /Title="My tasks"/);
+    assert.equal(refusedBy(await w.run(undefined, UNATTENDED)).code, 'refused');
+  });
+}
+
+test('a spec that drops an entry of the live app\u2019s navigation is asked about before it is removed; one that changes a text is not', async () => {
+  const { w, id } = await liveUnconfirmed();
+  const dropped = kitchenSinkSpec();
+  const { subAreas } = dropped.appShell.areas[0].groups[0];
+  subAreas.splice(subAreas.findIndex((s) => s.entity), 1);
+  const refusal = await w.run(dropped, UNATTENDED);
+  assert.equal(refusedBy(refusal).code, 'refused', refusedBy(refusal).message);
+  assert.deepEqual(refusal.sent.filter((r) => r.method !== 'GET'), []);
+  const asked = await liveUnconfirmed();
+  assert.match(refusedBy(await asked.w.run(dropped)).message, /without --allow-destructive[\s\S]*drops navigation target\(s\): entity:/);
+  const renamed = kitchenSinkSpec();
+  renamed.app.description = 'Said after the first run.';
+  const other = await liveUnconfirmed();
+  finished(await other.w.run(renamed, UNATTENDED), other.w, other.id);
+  assert.equal(other.w.env.org.rowsOf('appmodules').get(other.id).published.description, 'Said after the first run.');
+  assert.ok(id);
+});
+
+// The command's own dry run (runBuildCommand, over the plan host) of a maker's folder: its closing line. Its requests go to the fake over an in-memory socket.
+async function dryRunOf(w, options = {}) {
+  const host = require('../../../../../plugins/model-apps/scripts/host/node-transport.js');
+  const auth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
+  const was = [host.processSocket, auth.getAuthToken, process.stderr.write];
+  const socket = require('./helpers/in-memory-https.js').inMemoryHttps((req) => w.env.org.request(req));
+  let said = '';
+  try {
+    host.processSocket = () => Object.freeze({ agents: Object.freeze({ https: socket.agent }) });
+    auth.getAuthToken = () => 'test-token';
+    const { runBuildCommand } = require('../../../../../plugins/model-apps/scripts/build-model-app.js');
+    process.stderr.write = (text) => { said += text; return true; };
+    const env = w.env.org.origin;
+    await runBuildCommand({ env, spec: kitchenSinkSpec(), workspaceDir: w.folder.workspaceDir, opts: { env, appDir: w.folder.appDir, workspaceDir: w.folder.workspaceDir, apply: false, ...UNATTENDED, ...options } });
+  } finally {
+    [host.processSocket, auth.getAuthToken, process.stderr.write] = was;
+    socket.close();
+  }
+  return said.split('\n').find((line) => line.includes('dry run \u2014')) || said;
+}
+// Off (the workspace not asked): the dry run says of the app the next run finishes unasked that it will be refused.
+test('a dry run, verify and a teardown say the same of that live app', async () => {
+  const { w } = await liveUnconfirmed();
+  const NEEDS = 'app \'contoso_kitchensink\' already exists, and updating it needs --allow-destructive.';
+  const MAY = ` An unattended apply (--non-interactive) may refuse: ${NEEDS} An earlier run in this workspace created it and stopped before its first publish was confirmed: when nobody changed the app since, the apply finishes it and needs no flag. Pass that flag only`;
+  for (const options of [{}, { phases: require('../../../../../plugins/model-apps/engine/support/stages.js').STAGES.data }]) {
+    const said = await dryRunOf(w, options);
+    assert.ok(said.includes(MAY), said);
+  }
+  finished(await w.run(undefined, UNATTENDED), w, w.apps()[0][0]);
+  const after = await dryRunOf(w);
+  assert.ok(after.includes(` An unattended apply (--non-interactive) will refuse: ${NEEDS} Pass that flag only`), after);
+  assert.equal((await w.folder.verify(kitchenSinkSpec())).ok, true);
+  const other = await liveUnconfirmed();
+  await other.w.folder.teardown(kitchenSinkSpec());
+  assert.deepEqual([other.w.apps(), mapsOf(other.w)], [[], []]);
+});
 
 test('an entry a maker added to the unfinished app\u2019s navigation is listed before it is removed, prompts or not', async () => {
   const { w, id } = await stoppedAt(publishesApp, 'killed before');
@@ -503,7 +680,6 @@ test('an app edited between the guard\u2019s read and its taking over is left al
 const afterThePublish = () => { let live = false; return (r) => { if (live && r.method !== 'GET') return true; live = live || publishesApp(r); return false; }; };
 for (const [when, at] of [['as its components are added', () => creates('AddAppComponents')], ['after its publish', afterThePublish], ['as its navigation is written', () => (r) => r.method === 'PATCH' && r.where.startsWith('/sitemaps(')]]) {
   for (const [change, edit] of Object.entries(edits)) {
-    if (when !== 'as its components are added' && change === 'it was published') continue; // by then the build published it itself
     if (when === 'as its navigation is written' && change !== 'its navigation was changed') continue; // no write of the app's own row is left to meet it
     test(`an app being finished, when ${change} ${when}, stops there with that kept, and the next run asks`, async () => {
       const { w, id } = await stoppedAt(publishesApp, 'killed before');
@@ -515,7 +691,7 @@ for (const [when, at] of [['as its components are added', () => creates('AddAppC
       for (const text of [/ That was kept\. Run the same command again: it is then an app that exists, which a run without prompts updates only with --allow-destructive\. /, NEEDS_ACCESS]) assert.match(refusedBy(second).message, text);
       assert.equal(state(), as);
       if (when === 'after its publish') assert.deepEqual([w.apps(), second.sent.filter((r) => r.method === 'PATCH' && /^\/(appmodules|sitemaps)\(/.test(r.where)).length], [[[id, true]], 1], 'the edit is the only write to either row');
-      if (when === 'as its components are added') assert.equal(second.sent.filter(publishesApp).length, change === 'it was published' ? 1 : 0, 'the build does not make it live');
+      if (when === 'as its components are added') assert.equal(second.sent.filter(publishesApp).length, 0, 'the build does not make it live');
       assert.equal(refusedBy(await w.run(undefined, UNATTENDED)).code, 'refused');
       finished(await w.run(undefined, { ...UNATTENDED, allowDestructive: true }), w, id);
     });

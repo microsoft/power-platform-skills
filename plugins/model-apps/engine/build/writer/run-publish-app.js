@@ -411,9 +411,9 @@ function setupPublishAndApp(run) {
     },
     // The app of the spec's unique name that an earlier run created and did not finish: finished here, by that run's own create, and its id answered; null when there is none. The
     // workspace says whether to look: it holds the app of a create that was not confirmed. This run may then do to it what it may do to an app it creates: one changed since comes this
-    // far only once the guard let it be updated. (A session with no workspace has no listing.)
-    async finishUnfinished(def) {
-      const unsent = new Set((await familiesOf(provision).session.listArtifacts?.('app') || []).filter((a) => a && a.isDirty).map((a) => String(a.id).toLowerCase()));
+    // far only once the guard let it be updated. `liveId`: the live app of that name, taken only when that record is of it; an update the guard let through has replaced it.
+    async finishUnfinished(def, liveId) {
+      const unsent = await require('../../support/unsynced-edits.js').unconfirmedApps(provision, liveId);
       if (!unsent.size) return null;
       noteAppCreated(opts.createdTables, 'sent');
       unfinished = await require('../../features/app/unfinished-app.js').finishUnfinishedApp(provision, def.uniqueName, unsent, {

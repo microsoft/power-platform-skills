@@ -332,9 +332,17 @@ function planBuildOver({
     };
     const previewHttpClient = previewPush ? readOnlyHttpClient(client).client : undefined;
     const commandStateClient = usesCommandStates(spec) ? client : undefined;
+    // Whether the app folder's workspace holds the create of app `id` as not confirmed: its copy, with no header beside it (engine/transport/sensitive-configuration.js
+    // holdAppRecords). The dry run's own workspace is a throwaway, so it asks here, read-only; a folder that cannot be read answers no.
+    const createNotConfirmed = async (id) => {
+      try {
+        const [folder, name] = [makerPorts.workspaceStorage(workspaceDir), String(id).toLowerCase()];
+        return await folder.exists(['apps', `${name}.json`]) && !await folder.exists(['.metadata', 'apps', `${name}.meta.json`]);
+      } catch { return false; }
+    };
     const made = Object.freeze({ sdk, provisionSdk, cleanup, folderNote, previewHttpClient, commandStateClient });
     return Object.freeze({
-      route: 'plan', folderNote, previewHttpClient, connections: undefined, publicationBarrier: undefined, made,
+      route: 'plan', folderNote, previewHttpClient, connections: undefined, publicationBarrier: undefined, made, createNotConfirmed,
       runBuild: (s, o) => run(s, withoutRootOwned(o), sealed),
       latchBindingGroups: () => {}, settle: async () => SETTLED_OK, settleOuter: outcomeAsItIs,
     });

@@ -21,14 +21,13 @@ const HOST = Object.freeze({ appUniqueName: null, compileFormIntent: null, resol
 function createOpDiffDiscovery(host) {
 const take = portsOnUse('createOpDiffDiscovery', host, HOST);
 const { sitemapTargets } = lazyFunctions(() => require('../features/app/op-diff.js'));
-
-// The apps the workspace holds with something not sent; a session with no workspace has no listing. Local: nothing is asked of the environment.
-const unconfirmed = async (provision) => (await familiesOf(provision).session.listArtifacts?.('app') || []).filter((a) => a && a.isDirty);
+const { unconfirmedApps } = lazyFunctions(() => require('../support/unsynced-edits.js'));
 
 // Pre-flight collision check: does an app (by deterministic unique name) or the solution already
 // exist? A match is NOT an error - the build idempotently UPDATES it - but the user should know they
 // are editing an existing app, not creating a fresh one. Best-effort (reads only). `provision` is
-// the header-less SDK client. Returns { appExists, solutionExists, appUnique, solutionName }.
+// the header-less SDK client. Returns { appExists, solutionExists, appUnique, solutionName }; `unfinished`, beside `appExists: false`, is an app that is live
+// and still as this build's create of it left it, which the build finishes unasked.
 async function checkCollisions(spec, provision) {
   const { appUniqueName } = take('appUniqueName');
   const odataLit = (v) => String(v == null ? '' : v).replace(/'/g, "''");
@@ -40,16 +39,19 @@ async function checkCollisions(spec, provision) {
       : Promise.resolve([]),
     familiesOf(provision).records.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appUnique)}'`, top: 1 }),
   ]);
-  const appExists = !!(app && app[0] && app[0].appmoduleid);
-  // An app this build created and did not publish is not found by that read. As its create left it, it is no app to ask about: the build finishes it.
-  // Changed since, it is an app that exists (`changed`: features/app/unfinished-app.js). Read only when the workspace holds a create not confirmed.
-  const unsent = appExists ? [] : await unconfirmed(provision);
-  const own = unsent.length ? await require('../features/app/unfinished-app.js').unfinishedApp(provision, appUnique, new Set(unsent.map((a) => String(a.id).toLowerCase()))) : null;
-  // One the build will not finish whatever is approved is left to the stop that says so.
-  const changed = own && own.changes.length && !own.foreign && !own.shared.length ? own : null;
+  const live = (app && app[0] && app[0].appmoduleid) || null;
+  // An app this build created and did not publish is not found by that read, and one whose first publish took effect with its answer lost is. As its create
+  // left it, it is no app to ask about: the build finishes it. Changed since, it is an app that exists (`changed`: features/app/unfinished-app.js). Read only
+  // when the workspace holds a create not confirmed, of this very app when it is live.
+  const unsent = await unconfirmedApps(provision, live);
+  const own = unsent.size ? await require('../features/app/unfinished-app.js').unfinishedApp(provision, appUnique, unsent) : null;
+  // One the build will not finish whatever is approved is left to the stop that says so; a live one of these is an app that exists, as any other.
+  const ours = own && !own.foreign && !own.shared.length ? own : null;
+  const changed = ours && ours.changes.length ? ours : null;
+  const unfinished = live && ours && !changed ? ours : null;
   return {
-    appExists: appExists || !!changed,
-    ...(changed ? { changed } : {}),
+    appExists: (!!live && !unfinished) || !!changed,
+    ...(changed ? { changed } : {}), ...(unfinished ? { unfinished } : {}),
     solutionExists: !!(sol && sol[0] && sol[0].solutionid),
     appUnique,
     solutionName,
@@ -65,7 +67,11 @@ async function discoverOpDiffState(spec, provision) {
   // appUniqueName is taken here too, though only checkCollisions calls it: a missing member of the six is named with the others, before
   // any is read. Taking a binding does not call it, so the entry's lazy group still loads at the same call as before.
   const { compileFormIntent, resolveExistingFormId, isDeclaredForm, findExistingTable, entityHasLocalizedLabels } = take('appUniqueName', 'compileFormIntent', 'resolveExistingFormId', 'isDeclaredForm', 'findExistingTable', 'entityHasLocalizedLabels');
-  const collision = await checkCollisions(spec, provision);
+  const found = await checkCollisions(spec, provision);
+  // A live app is finished unasked with what its create sent. An entry of that navigation this spec no longer has would be taken from an app people may
+  // use by now, so it is asked about, as of any app that exists.
+  const drops = () => { const want = new Set(sitemapTargets(spec.appShell)); return sitemapTargets(require('../features/app/unfinished-app.js').navigationOf(found.unfinished.map)).some((target) => !want.has(target)); };
+  const collision = found.unfinished && navigationHolds(spec).declared && drops() ? { ...found, appExists: true } : found;
   // Explicit-layout forms only. compileFormIntent needs no notesClassId here - that id only affects the
   // non-field notes cell, never the field-logical set formRemovals compares (artifact-intent.js).
   const forms = [];
@@ -102,8 +108,7 @@ async function discoverOpDiffState(spec, provision) {
     if (appId) {
       // The workspace's copy may be the create of this very app, never confirmed (one change: the whole app, added): it holds no edit, only what was
       // sent. The live app replaces it, so its own navigation is judged; a plain fetch would keep that copy, and the build refuse it as unsent edits.
-      const copy = (await unconfirmed(provision)).some((a) => String(a.id).toLowerCase() === String(appId).toLowerCase()) && await familiesOf(provision).session.diffArtifact('app', appId);
-      const onlyCreated = copy && copy.changes.some((c) => c.pointer === '' && c.type === 'added');
+      const onlyCreated = (await unconfirmedApps(provision, appId)).size > 0;
       await familiesOf(provision).session.fetchArtifact('app', appId, ...(onlyCreated ? [{ overwrite: true }] : []));
       const deployed = await familiesOf(provision).session.getArtifact('app', appId) || {};
       sitemap = { deployedTargets: sitemapTargets(deployed.siteMap || {}), wantTargets: sitemapTargets(spec.appShell) };

@@ -181,8 +181,8 @@ function stoppedAfterEarlierAttempts(err, attempt, owedPublishes, owedLengths, w
 }
 
 // A build that stops with its app made, or half made, says to run the same command again; this adds, in one text for every such stop, what that run does with the app and what it needs besides.
-// A publish left owed (`publish-owed`, whichever it is) after the app went live: unattended, the next run is an overwrite, which the preflight refuses without --allow-destructive
-// (apply-preflight.js). An app whose own first publish was refused, or has no answer: the next run finishes it unasked (features/app/unfinished-app.js), unless that publish took effect after all.
+// An app whose own first publish is not confirmed (`sent`): the next run finishes it unasked, live or not (features/app/unfinished-app.js), unless somebody changed it since. A publish
+// left owed after the app's create was confirmed (`live`): unattended, the next run is an overwrite, which the preflight refuses without --allow-destructive (apply-preflight.js).
 // A stop before the security phase also leaves the roles' access to be granted on tables the next run did not create, which needs approval by key (grant-admission.js, whose refusal lists them).
 // `lost`: the push of an app that has no answer (transport/push-result.js), which names no next step of its own; `locked`: that step is said already (sayRunAgainAfterLock).
 function nameWhatRerunNeeds(halted, createdTables, spec) {
@@ -191,14 +191,17 @@ function nameWhatRerunNeeds(halted, createdTables, spec) {
   const lost = halted.code === 'PUSH_OUTCOME_UNKNOWN' && /\b(?:push app |the publish of the app )/.test(halted.message);
   const { RUN_AGAIN, RUN_AGAIN_AFTER_LOCK } = require('../support/publication-withheld-text.js');
   const locked = halted.message.endsWith(RUN_AGAIN_AFTER_LOCK);
-  if (halted.code === 'publish-owed' && made) {
+  const CHANGED = ' If somebody changed the app since, that run updates an app that exists: a run without prompts (--non-interactive) refuses that unless it is given --allow-destructive.';
+  if (halted.code === 'publish-owed' && made === 'sent') {
+    halted.message += ` This build created the app, so the next run finishes it.${CHANGED}`;
+  } else if (halted.code === 'publish-owed' && made) {
     halted.message += ' This build created the app, so the next run updates an app that exists: a run without prompts (--non-interactive) refuses that unless it is given --allow-destructive. Pass that flag only when the maker has approved updating this app, or run the build interactively.';
   } else if (lost && !locked) {
     halted.message += made === 'sent'
-      ? ` ${RUN_AGAIN}: it finishes the app this build created, or makes it when it is not there. If that write made the app live after all, the next run updates an app that exists: a run without prompts (--non-interactive) refuses that unless it is given --allow-destructive.`
+      ? ` ${RUN_AGAIN}: it finishes the app this build created, or makes it when it is not there.${CHANGED}`
       : ` ${RUN_AGAIN}: it reads the app and writes what is missing.`;
   } else if (lost && made === 'sent') {
-    halted.message += ' If the app is published by then, the next run updates an app that exists: a run without prompts (--non-interactive) refuses that unless it is given --allow-destructive.';
+    halted.message += CHANGED;
   } else if (!(halted.code === 'app-name-taken' || halted.code === 'metadata-not-ready' || (lost && made) || (made === 'sent' && halted.message.includes(RUN_AGAIN)))) return;
   if ((made || halted.code === 'app-name-taken' || halted.code === 'metadata-not-ready') && ((spec.personas || []).length || (spec.roleGrants || []).length)) halted.message += ' If this build stopped before it gave the spec\u2019s roles their access, the next run also asks for approval of that access, and lists the --authorize keys.';
 }

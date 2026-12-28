@@ -8,7 +8,8 @@
 // until the create is confirmed. An app of the same unique name with another id was made by somebody else: it is never written, only named.
 //
 // WHETHER it may be finished without asking is another question, which the id does not answer: a maker can have edited or published that app since.
-// So it is compared with what the recorded create sends. As that create left it, it is finished; edited or published, it is an app that exists,
+// So it is compared with what the recorded create sends. As that create left it, it is finished, and so it is when it is live: its first publish can have
+// taken effect with its answer lost, and its published copy then holds what the create sent as well. Changed since, in either copy, it is an app that exists,
 // and the build's ordinary guard decides (build/apply-discovery.js, build/apply-preflight.js). Finishing it sends no write to the app's row or to its
 // navigation's, only what is missing and the publish (one exception, with the approval: `plain`). It is compared again before that publish, and before the build's own first write of the
 // navigation, which is bound to the version it read (`guarded`). Nothing taken over here is ever deleted.
@@ -56,14 +57,28 @@ async function recordedCreate(provision, id) {
 const sameXml = (a, b) => { try { return a === b || canonicalXml(a, 'saved') === canonicalXml(b, 'recorded'); } catch { return false; } };
 // Whether the SDK can read it, which it must to update the app: it refuses a declaration, a comment and the like, whoever wrote them.
 const plain = (xml) => { try { return Boolean(parseXml(xml, 'navigation')); } catch { return false; } };
-const PUBLISHED = 'it was published';
+const PUBLISHED = 'its published copy was changed';
+const text = (value) => String(value === undefined || value === null ? '' : value).trim();
+// What of a copy of the app, and of a copy of its navigation, is not as the create sent it, in words.
+const TEXTS = [['name', 'name'], ['description', 'description'], ['aiappdescription', 'routing description']];
+const appChanges = (app, sent) => [
+  ...TEXTS.filter(([field]) => !sent || text(app[field]) !== text(sent[field])).map(([, what]) => `its ${what} was changed`),
+  ...(sent && sent.webresourceid && lower(sent.webresourceid) !== lower(app.webresourceid) ? ['its icon was changed'] : []),
+];
+const mapChanges = (map, sent) => (!sent || !sameXml(map.sitemapxml, sent.sitemapxml) || (sent.sitemapname !== undefined && text(map.sitemapname) !== text(sent.sitemapname)) ? ['its navigation was changed'] : []);
+// The published copy of an app that is live, held to the same: an edit can be in it alone, once the saved copy was put back. A plain read answers that copy.
+async function publishedAsSent(client, live, own, sent) {
+  if (appChanges(live, sent.app).length || !own) return false;
+  const maps = await collectionRows(client, `/sitemaps?$select=sitemapid,sitemapname,sitemapxml&$filter=sitemapid eq ${odataGuid(own)}`, `the published navigation ${own}`);
+  return maps.length === 1 && !mapChanges(maps[0], sent.map).length;
+}
 const linksOf = async (client, app) => (await collectionRows(client, `/appmodulecomponents?$select=objectid&$filter=componenttype eq 62 and _appmoduleidunique_value eq ${odataGuid(app.appmoduleidunique).toLowerCase()}`, `the navigation of app ${lower(app.appmoduleid)}`)).map((row) => lower(row.objectid));
 // Whether one of those links is to a navigation that is there: an existing app is updated only when it has one (features/app/sitemap-pages.js fetchSitemap).
 const usable = async (client, links) => links.length > 0 && (await collectionRows(client, saved('sitemaps', 'sitemapid', links.map((link) => `sitemapid eq ${odataGuid(link)}`).join(' or ')), 'the linked navigation')).length > 0;
 
 /**
  * The app of `uniqueName` a create the workspace holds unconfirmed (`unsent`, ids) made, or null: `{ id, map, changes, foreign, links, shared, sent }`.
- * `map` is its navigation's saved row, null when it was never made; `changes` what is not as the create left it, in words; `foreign` the id of
+ * `map` is its navigation's saved row, null when it was never made; `changes` what is not as the create left it, in words (that it is live is none); `foreign` the id of
  * a navigation that stands where this app's belongs and is not the one the create recorded (an earlier version of the build recorded none);
  * `links` the navigations the app is linked to; `shared` the ids of other apps that use its navigation; `sent` what the create sends, for the next
  * comparison (`recorded`): the workspace no longer says it once the app is finished. Reads only.
@@ -78,17 +93,11 @@ async function unfinishedApp(provision, uniqueName, unsent, recorded) {
   // The saved copy, the one a maker's edit is in before it is published: a plain read answers the published copy, on which such an edit does not show.
   const maps = await collectionRows(client, saved('sitemaps', 'sitemapid,sitemapname,sitemapxml,componentstate', `sitemapnameunique eq ${odataFilterLiteral(uniqueName, { preserveSpelling: true })}`), 'the navigation of this unique name');
   const links = await linksOf(client, app);
-  const [live] = await collectionRows(client, `/appmodules?$select=appmoduleid&$filter=appmoduleid eq ${odataGuid(id)}`, `the published app ${id}`);
+  const [live] = await collectionRows(client, `/appmodules?$select=appmoduleid,name,description,aiappdescription,webresourceid&$filter=appmoduleid eq ${odataGuid(id)}`, `the published app ${id}`);
   const [map = null] = currentSitemapRows(maps);
   const foreign = [...maps.map((row) => lower(row.sitemapid)), ...links].find((value) => value !== own) || null;
-  const text = (value) => String(value === undefined || value === null ? '' : value).trim();
-  const differs = (field) => !sent.app || text(app[field]) !== text(sent.app[field]);
-  const changes = [
-    ...(live ? [PUBLISHED] : []),
-    ...[['name', 'name'], ['description', 'description'], ['aiappdescription', 'routing description']].filter(([field]) => differs(field)).map(([, what]) => `its ${what} was changed`),
-    ...(sent.app && sent.app.webresourceid && lower(sent.app.webresourceid) !== lower(app.webresourceid) ? ['its icon was changed'] : []),
-    ...(map && !foreign && (!sameXml(map.sitemapxml, sent.map.sitemapxml) || (sent.map.sitemapname !== undefined && text(map.sitemapname) !== text(sent.map.sitemapname))) ? ['its navigation was changed'] : []),
-  ];
+  const changes = [...appChanges(app, sent.app), ...(map && !foreign ? mapChanges(map, sent.map) : [])];
+  if (live && !changes.length && !await publishedAsSent(client, live, own, sent)) changes.push(PUBLISHED);
   const shared = map && !foreign ? await otherAppsNaming(client, own, id, lower(app.appmoduleidunique)) : [];
   return { id, map, changes, foreign, links, shared, sent };
 }
