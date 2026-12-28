@@ -87,6 +87,7 @@ async function recordPlan(name, { root, spec: specOf = null, workspace: workspac
     harness = createLifecycleHarness(org, path.join(root, 'env'), { observer });
     const built = await harness.build(kitchenSinkSpec());
     assert.ok(built.result && built.result.ok, `the app is built: ${JSON.stringify(built.result && (built.result.steps || built.result))}`);
+    download.exchangeDrawn(org, appUniqueName(kitchenSinkSpec()));
     if (change) change(org);
     builtWorkspace = harness.workspaceDir;
   }
@@ -133,6 +134,7 @@ function planBuilds(root) {
           const harness = createLifecycleHarness(org, path.join(root, `build-${made.size}`, 'env'));
           const built = await harness.build(kitchenSinkSpec());
           assert.ok(built.result && built.result.ok, `the app is built: ${JSON.stringify(built.result && (built.result.steps || built.result))}`);
+          download.exchangeDrawn(org, appUniqueName(kitchenSinkSpec()));
           if (change) change(org);
           return { org, workspace: harness.workspaceDir, guids: download.guidPosition() };
         })());
