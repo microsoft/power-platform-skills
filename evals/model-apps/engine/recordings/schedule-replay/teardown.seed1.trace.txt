@@ -14,15 +14,15 @@ s3 GET /uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$se
 s4 GET /EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName #-
   <- s4 200 #aad9d5f4d563
 s5 GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
-  <- s5 200 #534ce525c31f
+  <- s5 200 #60a1c2a8c093
 s6 GET /EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName #-
   <- s6 200 #1bcfec54d2f8
-s7 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq adf13c0e-66ab-40fd-b959-b2e26e21690e and componenttype eq 62&$top=1 #-
-  <- s7 200 #4af889e9f59f
+s7 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq 53c12630-36ca-45ae-9d79-0a7fb001daa7 and componenttype eq 62&$top=1 #-
+  <- s7 200 #30e196ec0a16
 s8 GET /EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName #-
   <- s8 200 #3aab576c0328
-s9 GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq 53c12630-36ca-45ae-9d79-0a7fb001daa7&$top=1 #-
-  <- s9 200 #da1271226e7d
+s9 GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq adf13c0e-66ab-40fd-b959-b2e26e21690e&$top=1 #-
+  <- s9 200 #ab231efbe43d
 s10 GET /systemforms?$select=formid,objecttypecode,name,type,formxml #- prefer=odata.maxpagesize=100
   <- s10 200 #a4a5259ee555
 s11 GET /systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode,name,type,formxml #- prefer=odata.maxpagesize=100
@@ -31,26 +31,26 @@ file write app/.maker-workspace/page-ownership.teardown.<hash2>.json #456fe5b1e8
 log
 log+ ▶ app
 s12 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
-  <- s12 200 #1ac540a8f69f
+  <- s12 200 #509b8dfa76be
 s13 GET /appmodules(bb7cadaa-4a1b-45ce-a8a4-f0c45e654339)?$select=appmoduleid,name,uniquename,description,aiappdescription #-
   <- s13 200 #1f44b69b10d2
 s14 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq bb7cadaa-4a1b-45ce-a8a4-f0c45e654339 #-
-  <- s14 200 #e768e6011b0f
-s15 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq adf13c0e-66ab-40fd-b959-b2e26e21690e and componenttype eq 62 #-
-  <- s15 200 #0fd1a9d4edf8
-s16 GET /sitemaps(53c12630-36ca-45ae-9d79-0a7fb001daa7)?$select=sitemapid #-
-  <- s16 200 #5f6c088fa462
-s17 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapnameunique,sitemapxml&$filter=sitemapid eq 53c12630-36ca-45ae-9d79-0a7fb001daa7&$top=1 #-
-  <- s17 200 #b490c6b61d71
+  <- s14 200 #aee7b6eb11d8
+s15 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq 53c12630-36ca-45ae-9d79-0a7fb001daa7 and componenttype eq 62 #-
+  <- s15 200 #793eae90679b
+s16 GET /sitemaps(adf13c0e-66ab-40fd-b959-b2e26e21690e)?$select=sitemapid #-
+  <- s16 200 #fc66dd5439e8
+s17 GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapnameunique,sitemapxml&$filter=sitemapid eq adf13c0e-66ab-40fd-b959-b2e26e21690e&$top=1 #-
+  <- s17 200 #28b86cde514a
 s18 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq bb7cadaa-4a1b-45ce-a8a4-f0c45e654339 #-
-  <- s18 200 #e768e6011b0f
-s19 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq adf13c0e-66ab-40fd-b959-b2e26e21690e and componenttype eq 62 #-
-  <- s19 200 #0fd1a9d4edf8
-s20 GET /appmodulecomponents?$select=_appmoduleidunique_value&$filter=componenttype eq 62 and objectid eq 53c12630-36ca-45ae-9d79-0a7fb001daa7 #-
-  <- s20 200 #c794727bb880
-s21 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid&$filter=appmoduleidunique eq adf13c0e-66ab-40fd-b959-b2e26e21690e #-
+  <- s18 200 #aee7b6eb11d8
+s19 GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq 53c12630-36ca-45ae-9d79-0a7fb001daa7 and componenttype eq 62 #-
+  <- s19 200 #793eae90679b
+s20 GET /appmodulecomponents?$select=_appmoduleidunique_value&$filter=componenttype eq 62 and objectid eq adf13c0e-66ab-40fd-b959-b2e26e21690e #-
+  <- s20 200 #c218e66de494
+s21 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid&$filter=appmoduleidunique eq 53c12630-36ca-45ae-9d79-0a7fb001daa7 #-
   <- s21 200 #ea20d044aee8
-s22 POST /$batch #2b6804b99fc5 content-type=multipart/mixed;boundary=batch_<new4>
+s22 POST /$batch #8d2797c06bf2 content-type=multipart/mixed;boundary=batch_<new4>
   <- s22 200 #cb0d6bb5f3da
 log   [1/27] ✓ app module "Kitchen Sink" (1 deleted)
 log

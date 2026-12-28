@@ -4,7 +4,7 @@ s2 GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayNa
   <- s1 200 #aad9d5f4d563
   <- s2 200 #a1d732ab3733
 s3 GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
-  <- s3 200 #534ce525c31f
+  <- s3 200 #60a1c2a8c093
 s4 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute #-
 s5 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute #-
 s6 GET /EntityDefinitions(LogicalName='contoso_tag')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute #-
@@ -14,10 +14,10 @@ s6 GET /EntityDefinitions(LogicalName='contoso_tag')/Attributes?$select=LogicalN
 s7 GET /EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName #-
   <- s7 200 #1bcfec54d2f8
 s8 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
-s9 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq adf13c0e-66ab-40fd-b959-b2e26e21690e and componenttype eq 62&$top=1 #-
+s9 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq 53c12630-36ca-45ae-9d79-0a7fb001daa7 and componenttype eq 62&$top=1 #-
   <- s8 200 #de0dc71fe2b0
 s10 GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName #-
-  <- s9 200 #4af889e9f59f
+  <- s9 200 #30e196ec0a16
   <- s10 200 #68d57a6db779
 s11 GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes #-
 s12 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedtypecode eq 'contoso_project' and name eq 'Open Projects'&$top=1 #-
@@ -25,13 +25,13 @@ s13 GET /EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName #-
   <- s11 200 #13d40a4abe70
   <- s12 200 #a71a424f90a1
   <- s13 200 #3aab576c0328
-s14 GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq 53c12630-36ca-45ae-9d79-0a7fb001daa7&$top=1 #-
+s14 GET /sitemaps?$select=sitemapxml&$filter=sitemapid eq adf13c0e-66ab-40fd-b959-b2e26e21690e&$top=1 #-
 s15 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
 s16 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
 s17 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
 s18 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
 s19 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedtypecode eq 'contoso_task' and name eq 'Open Tasks'&$top=1 #-
-  <- s14 200 #da1271226e7d
+  <- s14 200 #ab231efbe43d
 s20 GET /savedqueries?$select=savedqueryid,layoutxml,fetchxml&$filter=returnedtypecode eq 'contoso_task' and name eq 'My Open Tasks'&$top=1 #-
   <- s15 200 #24f3e3fac924
   <- s16 200 #9726d731379b
@@ -110,11 +110,11 @@ s54 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_p
 s55 GET /webresourceset?$select=webresourceid,content&$filter=name eq 'contoso_projecticon.svg'&$top=1 #-
   <- s55 200 #5a3037b32f7a
 s56 GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
-  <- s56 200 #534ce525c31f
+  <- s56 200 #60a1c2a8c093
 s57 GET /EntityDefinitions(LogicalName='businessunit')?$select=EntitySetName #-
   <- s57 200 #a9b932b004c5
 s58 GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 #-
-s59 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq adf13c0e-66ab-40fd-b959-b2e26e21690e and componenttype eq 1 #-
+s59 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq 53c12630-36ca-45ae-9d79-0a7fb001daa7 and componenttype eq 1 #-
   <- s58 200 #20574a442957
   <- s59 200 #0e475bb7e37c
 s60 GET /EntityDefinitions(LogicalName='role')?$select=EntitySetName #-
