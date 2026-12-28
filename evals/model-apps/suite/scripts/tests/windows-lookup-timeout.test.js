@@ -563,20 +563,38 @@ test('a maker who is kept waiting for Windows PowerShell is told so, once, on st
   assert.match(said[0], /^Still working: waiting for Windows PowerShell [^\n]+\n$/);
 });
 
-test('the word to a maker who waits is out while the command still waits: the thread that says it sleeps next', { skip: process.platform !== 'win32' && 'the helper is a Windows program' }, async () => {
+test('the word to a maker who waits is out while the command still waits: the thread that says it sleeps next', { skip: process.platform !== 'win32' && 'the helper is a Windows program' }, async (t) => {
   const { spawn } = require('node:child_process');
-  // The helper's program is one that is never ready, and ends with this command, against a bound far past the word.
+  const { withTempDir } = require('../run-tests.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'access-notice-'));
+  const release = path.join(dir, 'release');
+  // Keep the probe alive until the notice is observed. Killing its Node parent at that point can interrupt PowerShell's
+  // startup policy check and strand its __PSScriptPolicyTest files in the suite's temp directory.
   const waiting = `const helper = require(process.argv[1]);
-Object.assign(helper.limits, { noticeMs: 200, startMs: 120000, script: '$null=[Console]::In.ReadLine()' });
-helper.spell('D:');`;
-  const child = spawn(process.execPath, ['-e', waiting, path.join(HOST, 'windows-access-helper.js')], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+const script = '[Console]::WriteLine("ready"); $null=[Console]::In.ReadLine(); while (-not [IO.File]::Exists($env:ACCESS_NOTICE_RELEASE)) { Start-Sleep -Milliseconds 50 }; [Console]::WriteLine("not a spelling"); $null=[Console]::In.ReadLine()';
+Object.assign(helper.limits, { noticeMs: 200, startMs: 30000, requestMs: 30000, script });
+helper.spell('D:');
+helper.end();`;
+  const env = withTempDir({ ...process.env, ACCESS_NOTICE_RELEASE: release }, dir);
+  const child = spawn(process.execPath, ['-e', waiting, path.join(HOST, 'windows-access-helper.js')], { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  const closed = new Promise((resolve, reject) => { child.once('close', resolve); child.once('error', reject); });
+  t.after(async () => {
+    try {
+      fs.writeFileSync(release, '');
+      await closed;
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    }
+  });
   let answer = '';
   child.stdout.on('data', (chunk) => { answer += chunk; });
   const said = await new Promise((resolve, reject) => {
     child.stderr.once('data', (chunk) => resolve(String(chunk)));
     child.once('exit', () => reject(new Error('the command ended before it said anything')));
   });
-  child.kill();
   assert.match(said, /^Still working: waiting for Windows PowerShell /);
   assert.strictEqual(answer, '', 'nothing on stdout, which is the command\'s answer');
+  assert.strictEqual(child.exitCode, null, 'the command is still waiting');
+  fs.writeFileSync(release, '');
+  assert.strictEqual(await closed, 0, 'the helper is allowed to finish and the command exits normally');
 });
