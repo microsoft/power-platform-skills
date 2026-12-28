@@ -617,8 +617,8 @@ it with realistic, domain-appropriate records — not "Test Record 1". Include:
 - Choice values must be label strings (matching the `options[]` you defined),
   not integer codes.
 - Give every row a different primary name (or a different value in a single-column
-  alternate key): that is how a re-run finds the row instead of adding it again, and a
-  table whose rows lack one is refused before the build writes anything.
+  alternate key): that is how a re-run finds the row. Rows without one are
+  added only while their table is empty; a later build leaves them out, with a warning.
 
 #### Pages (generative page intents — design only)
 

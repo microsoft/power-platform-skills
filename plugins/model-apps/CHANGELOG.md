@@ -8,15 +8,15 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 ## [Unreleased]
 
 - Uncertain raw POSTs (except solution component adds) stop, naming a read. A publish the customization lock refuses is not sent again, nor one with an invalid retry delay. Unreadable columns stop builds.
-- **Sample rows need a key:** a unique text alternate key or primary name, no repeated complete alternate key, or the build refuses before writing.
+- **Sample rows without a key** (a unique text alternate key or primary name) are added only to an empty table; one with rows is left alone, with a warning. Repeated keys, and rows whose parent is left out, stop the build before it writes.
 - **Role access needs approval:** new or wider access to an existing table needs the `--authorize` key the build prints; access already held does not.
-- **Stops say when nothing changed:** a command that stops before it touches anything says nothing changed; a design document saved just before the signed-in account changed says the result is not known.
+- **Stops say when nothing changed:** a command that stops before it touches anything now says nothing changed; a design document saved just before the signed-in account changed now says the result is not known.
 - **Private work folder and stale locks:** Permissions never widen while securing the folder, and failures are reported. Data fixes reclaim locks from dead local runs.
-- **Custom HTTP clients:** If your client lacks GET, POST, PATCH or DELETE, requests that need it report `CLIENT_VERB_MISSING`. If that leaves a write unconfirmed, the push reports `PUSH_OUTCOME_UNKNOWN` with the refusal as its cause. Earlier writes may have succeeded.
+- **Custom HTTP clients:** requests that need a GET, POST, PATCH or DELETE your client lacks report `CLIENT_VERB_MISSING`; a write that leaves unconfirmed reports `PUSH_OUTCOME_UNKNOWN`, and earlier writes may have succeeded.
 - **Long previews** no longer lose steps when piped on Linux or macOS.
-- **Less memory:** verifying app roles, downloading an app, rebuilding a large one.
+- **Less memory:** verifying app roles, downloading an app, and rebuilding a large one.
 - Paused edits keep their record. After a compiler change, `/genpage` checks the page and navigation before offering a new edit.
-- **Repairs** stop without resending throttled rows if the wait fails, keep confirmed results if the clock or ID service fails afterward, mark unreadable write replies uncertain, and reject invalid batch callbacks.
+- **Repairs** never resend throttled rows after a failed wait, keep confirmed results if the clock or ID service fails, mark rows with unreadable replies uncertain, and reject invalid batch callbacks.
 - If you edit during or after push preparation, prepare again.
 - Internal: the SDK build no longer has a `--v2` switch.
 - Data fixes record each batch, so an interrupted fix resumes without reapplying.

@@ -1676,6 +1676,155 @@
  },
  "sample": {
   "keyless": {
+   "events": [
+    {
+     "label": "2 record(s) -> contoso_customer",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "2 record(s) -> contoso_customer",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "ok",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_ticket",
+     "n": 2,
+     "phase": "sample-data",
+     "status": "start",
+     "total": 9
+    },
+    {
+     "label": "1 record(s) -> contoso_ticket",
+     "n": 2,
+     "phase": "sample-data",
+     "status": "ok",
+     "total": 9
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": [
+    "WARNING: the 2 sample row(s) for contoso_customer have no key, so a later build cannot match them. Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n"
+   ],
+   "answer": {
+    "entitySetFor": "<function>",
+    "records": {
+     "contoso_customer": [
+      "00000000-0000-4000-8000-000000000900",
+      "00000000-0000-4000-8000-000000000901"
+     ],
+     "contoso_ticket": [
+      "00000000-0000-4000-8000-000000000900"
+     ]
+    }
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
+    ],
+    [
+     "raw.get",
+     "/contoso_customers?$select=contoso_customerid&$count=true"
+    ],
+    [
+     "seedRecordGraph",
+     [
+      {
+       "entityLogical": "contoso_customer",
+       "records": [
+        {
+         "binds": [],
+         "body": {
+          "contoso_name": "Fabrikam",
+          "contoso_tier": 100000001
+         }
+        },
+        {
+         "binds": [],
+         "body": {
+          "contoso_tier": 100000000
+         }
+        }
+       ]
+      }
+     ],
+     {
+      "createdIds": {},
+      "entitySetFor": "<function>"
+     }
+    ],
+    [
+     "seedRecordGraph",
+     [
+      {
+       "entityLogical": "contoso_ticket",
+       "matchOn": "contoso_name",
+       "records": [
+        {
+         "binds": [
+          {
+           "navProperty": "contoso_CustomerId",
+           "parentEntity": "contoso_customer",
+           "parentIndex": 0
+          }
+         ],
+         "body": {
+          "contoso_name": "T1",
+          "contoso_title": "First"
+         }
+        }
+       ]
+      }
+     ],
+     {
+      "createdIds": {
+       "contoso_customer": [
+        "00000000-0000-4000-8000-000000000900",
+        "00000000-0000-4000-8000-000000000901"
+       ]
+      },
+      "entitySetFor": "<function>"
+     }
+    ]
+   ]
+  },
+  "keylessLeftOut": {
+   "events": [
+    {
+     "label": "2 record(s) -> contoso_customer (not added: the table already has 3 rows and these rows have no key)",
+     "n": 1,
+     "phase": "sample-data",
+     "status": "skip",
+     "total": 9
+    }
+   ],
+   "warnings": [],
+   "waits": [],
+   "stderr": [
+    "WARNING: the 2 sample row(s) for contoso_customer were not added: the table already has 3 rows, and sample rows without a key cannot be matched to them. Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n"
+   ],
+   "answer": {
+    "entitySetFor": "<function>",
+    "records": {}
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
+    ],
+    [
+     "raw.get",
+     "/contoso_customers?$select=contoso_customerid&$count=true"
+    ]
+   ]
+  },
+  "keylessParentLeftOut": {
    "events": [],
    "warnings": [],
    "waits": [],
@@ -1683,13 +1832,9 @@
    "answer": {
     "threw": {
      "<error>": "BuildHalt",
-     "message": "sample-data failed: sampleData['contoso_customer'][1]: this row has no contoso_name value, and contoso_customer has no single-column text alternate key that every row fills, so a re-run could not find this row and would add it again. Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.",
-     "cause": {
-      "<error>": "Error",
-      "message": "sampleData['contoso_customer'][1]: this row has no contoso_name value, and contoso_customer has no single-column text alternate key that every row fills, so a re-run could not find this row and would add it again. Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.",
-      "transient": false
-     },
-     "code": "sdk-error",
+     "message": "the sample rows of contoso_ticket bind to sample rows of contoso_customer, and those are not added: contoso_customer already has 3 rows and its sample rows have no key, so nothing says which row is the parent. No sample row was written. For contoso_customer: Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it. Or run the command without --sample-data.",
+     "cause": "<undefined>",
+     "code": "SAMPLE_DATA_PARENT_NOT_ADDED",
      "name": "BuildHalt",
      "phase": "sample-data",
      "recoverable": false,
@@ -1697,7 +1842,42 @@
      "transient": false
     }
    },
-   "calls": []
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
+    ],
+    [
+     "raw.get",
+     "/contoso_customers?$select=contoso_customerid&$count=true"
+    ]
+   ]
+  },
+  "keylessUnread": {
+   "events": [],
+   "warnings": [],
+   "waits": [],
+   "stderr": [],
+   "answer": {
+    "threw": {
+     "<error>": "BuildHalt",
+     "message": "could not read whether contoso_customer already has rows (HTTP 404). Its sample rows have no key, so adding them could add them a second time. No sample row was written. Run the command again once the environment answers, or run it without --sample-data.",
+     "cause": "<undefined>",
+     "code": "SAMPLE_DATA_STATE_UNREAD",
+     "name": "BuildHalt",
+     "phase": "sample-data",
+     "recoverable": true,
+     "retry": "service",
+     "retryText": "HTTP 404",
+     "statusCode": 404
+    }
+   },
+   "calls": [
+    [
+     "raw.get",
+     "/EntityDefinitions(LogicalName='contoso_customer')?$select=LogicalName,EntitySetName,PrimaryIdAttribute"
+    ]
+   ]
   },
   "keyed": {
    "events": [
