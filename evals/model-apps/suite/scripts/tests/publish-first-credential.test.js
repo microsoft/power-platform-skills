@@ -124,7 +124,7 @@ async function sameAsBefore(route, run, modes = [LAPSED, FIRST_REFUSED]) {
       const actual = summed(got);
       const parent = PARENT[route][mode];
       // Pairing changes only the fallback; every route with this exact request baseline shares the form work before it.
-      const formRecheck = [PARENT.rejecting[LAPSED], PARENT.pinnedApp[LAPSED], PARENT.sdkApp[LAPSED], PARENT.sdkApp[FIRST_REFUSED]].some((run) => isDeepStrictEqual(parent.requests, run.requests)) ? FORM_RECHECK : null;
+      const formRecheck = [PARENT.rejecting[LAPSED], PARENT.pinnedApp[LAPSED], PARENT.sdkApp[LAPSED], PARENT.sdkApp[FIRST_REFUSED], PARENT.envelope[FIRST_REFUSED]].some((run) => isDeepStrictEqual(parent.requests, run.requests)) ? FORM_RECHECK : null;
       const want = withRecheck(parent, actual, got.requests, formRecheck);
       if (!isDeepStrictEqual(summed(mirrored(got)), want)) {
         assert.deepEqual(actual, want, `${route}, ${body}, ${mode}: as the build before the change (got ${brief(got)})`);
