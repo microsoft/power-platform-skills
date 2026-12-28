@@ -232,7 +232,7 @@ function errorRecord(body) {
   return { code: code === ABSENT ? null : code.value.toLowerCase(), message };
 }
 const jsonOf = (text) => { try { return JSON.parse(text); } catch { return null; } };
-const { framingOf, changeSetOf } = require('./change-set-answer.js').changeSetAnswerOf(errorRecord, jsonOf);
+const { framingOf, changeSetOf } = require('./change-set-answer.js').changeSetAnswerOf(errorRecord, jsonOf, ownString);
 // The HTTP client's account of the sends of the request an answer came from (http-client.js HTTP_SEND_HISTORY, `{ sends, earlierAmbiguous }`
 // on the answer, or on a failure's body; accountOf reads one as the client told it to a receipt): 'clean' (sends a whole number from 1, no
 // earlier send of it left in doubt), 'doubt', 'absent' (no account at all), or 'malformed' (anything else, a getter's included - never run).
@@ -440,6 +440,7 @@ function answered(res, exact, heard) {
   return {
     exact, thrown: false, status: status === undefined ? null : status, history: told ? told.history : 'absent', multipart,
     parts: read && read.framed && (!told || !told.bytes || bodiesUtf8(told.bytes, body, read.bodies)) ? read.parts : null, succeeded: !!read && read.parts.every((p) => p.status >= 200 && p.status < 300),
+    made: read ? read.made : null,
     error: multipart || !frame || (frame.type !== null && frame.type !== 'application/json') ? null : errorRecord(typeof body === 'string' ? jsonOf(body) : body),
   };
 }

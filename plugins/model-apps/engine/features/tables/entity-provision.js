@@ -782,7 +782,7 @@ async function createNewTable(sdk, createOpts, { warn, askedLength, claims } = {
 // reports; host/sdk-http-client.js has it - is raised before anything is sent, and is one). A status alone, an unavailable reader, or a missing sibling does not prove rollback. A
 // missing column in a read-back is not proof that its create did not run. So any other failure has each column read by its key, and only a
 // set found whole and as declared is adopted; anything else stops the build before any column is sent on its own (settleBatch). A change set
-// answered as committed is confirmed by the table's columns, and stops the same way unless every one of them shows (confirmCommitted).
+// answered as committed is confirmed by the id each part of its answer states and by the table's columns, and stops the same way unless they agree (confirmCommitted).
 // The HTTP client sends this change set again only when the answer is a 429 (isColumnCreateBatch, host/sdk-http-client.js), its existing
 // throttle policy - on the schedule of any other throttled write, honouring `Retry-After`: the table
 // was created a moment ago, and its customization lock can still be held, which one column's own POST rides out the same way. It
@@ -812,7 +812,7 @@ async function createColumnsInOneRequest({ sdk, provision, table, tableSchemaNam
   // and batchFailure decides by that evidence alone - e.g. a 200 the SDK cannot read as a change-set answer (its multipart bytes without the
   // envelope's boundary) has its columns read by key, never created one by one, which would send a committed column again.
   const sent = await sendChangeSet((rec) => sdk.createColumns(table.logicalName, rec.hand(columns.map(optionsFor)), rec.tap));
-  if (!sent.failed) return confirmCommitted(provision, table, tableSchemaName, columns, { sleep, claims });
+  if (!sent.failed) return confirmCommitted(provision, table, tableSchemaName, columns, { sleep, claims, evidence: sent.evidence });
   return batchFailure(sent, { provision, table, tableSchemaName, columns, warn, sleep, claims, lagCodes: LAG_CODES }, {
     stop, lag: lagTable ? (code) => recoverRefusedBatch({ sdk, provision, table, tableSchemaName, columns, optionsFor, warn, sleep, stop, lagTable, original: sent.keep(), code, claims }) : null,
   });
@@ -1032,7 +1032,7 @@ async function recoverRefusedBatch({ sdk, provision, table, tableSchemaName, col
     if (typeof stop === 'function') stop();
     resent = true;
     const sent = await charged(window, () => sendChangeSet((rec) => sdk.createColumns(table.logicalName, rec.hand(columns.map(optionsFor)), rec.tap)));
-    if (!sent.failed) return confirmCommitted(provision, table, tableSchemaName, columns, { sleep, claims });
+    if (!sent.failed) return confirmCommitted(provision, table, tableSchemaName, columns, { sleep, claims, evidence: sent.evidence });
     // Decided by the resend's own evidence, as the first send's is (createColumnsInOneRequest); refused with the lag again, it is read again.
     const out = await batchFailure(sent, { provision, table, tableSchemaName, columns, warn, sleep, claims, lagCodes: LAG_CODES }, { stop, lag: () => AGAIN });
     if (out !== AGAIN) return out;

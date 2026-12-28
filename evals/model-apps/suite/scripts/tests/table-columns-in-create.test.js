@@ -168,6 +168,7 @@ const changeSetAnswer = (parts) => [
     '',
     `HTTP/1.1 ${part.status} ${part.status === 204 ? 'No Content' : 'Bad Request'}`,
     'OData-Version: 4.0',
+    ...(part.entityId ? [`Location: ${part.entityId}`, `OData-EntityId: ${part.entityId}`] : []),
     ...(part.body ? ['Content-Type: application/json; odata.metadata=minimal', '', JSON.stringify(part.body)] : []),
     '',
   ]),
@@ -175,6 +176,14 @@ const changeSetAnswer = (parts) => [
   '--batchresponse_x--',
   '',
 ].join('\r\n');
+
+// The parts of a change set that made its columns: 204, each naming its column by the id of its table and its own, in both headers -
+//   OData-EntityId: https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<table id>)/Attributes(<column id>)
+// See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/execute-batch-operations-using-web-api#change-sets
+const madeParts = (operations) => operations.map((op) => {
+  const table = /LogicalName='([^']+)'/.exec(op.path)[1];
+  return { contentId: op.contentId, status: 204, entityId: `${API}/EntityDefinitions(${tableId(table)})/Attributes(${attributeId(table, op.body.SchemaName)})` };
+});
 
 function fakeDataverse({
   createCommitsThenFails = null, // (body) => response, sent AFTER the table was created: the answer to the create that made it is lost
@@ -510,7 +519,7 @@ function fakeDataverse({
         refusals.push({ path: p, message: typeof answer.body === 'string' ? answer.body : answer.body && answer.body.error && answer.body.error.message });
         return answer;
       }
-      return reply(200, changeSetAnswer(operations.map((op) => ({ contentId: op.contentId, status: 204 }))), { ...CHANGE_SET_HEADERS });
+      return reply(200, changeSetAnswer(madeParts(operations)), { ...CHANGE_SET_HEADERS });
     };
   }
   return { httpClient, log, refusals, tables, attributeReadCount: () => attributeReadCount, lengthReadCount: () => lengthReadCount, identityReadCount: () => identityReadCount, levelReadCount: () => levelReadCount, keyedReadCount: () => keyedReadCount };
@@ -878,7 +887,7 @@ test('a change set that was committed but whose answer was lost or unreadable is
 // boundary it was not told and reports the write as unknown (SCHEMA_WRITE_UNKNOWN). An answer that cannot be read is not proof, so
 // each column is read by its key, as after any other lost answer; found in full, the build ends as a success does, with no warning.
 test('a committed change set whose success answer lost its Content-Type is confirmed by reading each column by its key: the same result, steps and warnings as a success, nothing asked for twice', async () => {
-  const noType = (operations) => ({ status: 200, headers: {}, body: changeSetAnswer(operations.map((op) => ({ contentId: op.contentId, status: 204 }))) });
+  const noType = (operations) => ({ status: 200, headers: {}, body: changeSetAnswer(madeParts(operations)) });
   const success = await provisionOver(ticketSpec());
   const unknown = await provisionOver(ticketSpec(), { dataverse: { batchCommitsThenFails: noType } });
   assert.strictEqual(batchPosts(unknown).length, 2, 'each change set was sent once');

@@ -88,7 +88,7 @@ function framingOf(headers, text, length) {
 }
 
 // Take the request module's body readers so the change-set grammar needs no dependency on the module that binds it.
-function changeSetAnswerOf(errorRecord, jsonOf) {
+function changeSetAnswerOf(errorRecord, jsonOf, ownString) {
   function changeSetOf(text, frame) {
     const named = frame && frame.type === 'multipart/mixed' ? boundaryIn(frame.values, 'multipart/mixed') : null;
     if (typeof text !== 'string') return null;
@@ -110,7 +110,7 @@ function changeSetAnswerOf(errorRecord, jsonOf) {
     const delimiter = (line) => line.startsWith(B) || line.startsWith(C);
     blank();
     if ((lines[at] || '').trimEnd() !== C) return null;
-    const [parts, bodies] = [[], []];
+    const [parts, bodies, made] = [[], [], []];
     const ids = new Set();
     let exact = true;
     for (;;) {
@@ -135,6 +135,8 @@ function changeSetAnswerOf(errorRecord, jsonOf) {
       exact = exact && left === '' && own.every((h) => FIELD_LINE.test(h));
       if (gap >= 0) bodies.push([from + end + 3 + gap, at]);
       parts.push({ id: Number(id[0]), status: Number(status[1]), error: gap < 0 ? null : errorRecord(jsonOf(rest.slice(gap + 1).join('\n').trim())) });
+      // Where the operation's own answer names what it made (insert-outcome.js createdIdentity): the text of its two id headers and of its body's id.
+      made.push({ id: Number(id[0]), places: [...headerValues(own, 'odata-entityid'), ...headerValues(own, 'location')], stated: ownString(gap < 0 ? null : jsonOf(rest.slice(gap + 1).join('\n').trim()), 'MetadataId') });
       if (close !== C) break;
     }
     at += 1;
@@ -142,7 +144,7 @@ function changeSetAnswerOf(errorRecord, jsonOf) {
     if ((lines[at] || '').trimEnd() !== `${B}--`) return null;
     at += 1;
     blank();
-    return at === lines.length && parts.length ? { framed: framed && exact && lines.every((line) => !delimiter(line) || line === line.trimEnd()), parts, bodies } : null;
+    return at === lines.length && parts.length ? { framed: framed && exact && lines.every((line) => !delimiter(line) || line === line.trimEnd()), parts, bodies, made } : null;
   }
   return { framingOf, changeSetOf };
 }
