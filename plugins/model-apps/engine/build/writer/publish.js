@@ -109,10 +109,11 @@ async function publishPhase(callInputs, attemptState) {
         const withheld = owed.barrier.blocks(logical) || managedOut.withheld.includes(logical) ? { code: 'publication-withheld', message: `the publish of table ${logical} is withheld in this run` } : null;
         appPublication.noteScopePublished('table', logical, withheld ? { error: withheld } : refusedTables.has(logical) ? { error: refusedTables.get(logical) } : {});
       }
-      // A chart's description this publish made live is owed no more (named-artifacts.js).
+      // A chart's description this publish made live is owed no more (named-artifacts.js): by an answer that proves its table published, never by the lack of a refusal.
+      const provedTables = new Set([...publishedTargets.publishedTargets.map((target) => tableOfTarget.get(target)), ...managedOut.published]);
       for (const c of spec.charts || []) {
         const k = String(c.entity).toLowerCase();
-        if (chartsToPublish.has(k) && !isDeclaredChart(c) && !refusedTables.has(k) && !owed.barrier.blocks(k) && !managedOut.withheld.includes(k)) savedArtifacts(callInputs, { app: appUniqueName(spec), solution: sol.uniqueName }).described('chart', { name: c.name, entityLogicalName: k });
+        if (chartsToPublish.has(k) && !isDeclaredChart(c) && provedTables.has(k)) savedArtifacts(callInputs, { app: appUniqueName(spec), solution: sol.uniqueName }).described('chart', { name: c.name, entityLogicalName: k });
       }
       // Every answer, not only a confirmed one: a failed-by-value publish (e.g. CONNECTION_ERROR after the server ran it)
       // un-proves an exact app; only a WITHHELD / CONFLICT refusal keeps its proof (features/app/app-publication-policy.js).
