@@ -10,6 +10,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { REPO_ROOT } = require('./helpers/plugin-root.js');
+const { measureMs, scalingTimes } = require('./helpers/scaling-times.js');
 
 const rule = { ...require('../../../../../plugins/model-apps/engine/contract/output-redaction.js'), ...require('../../../../../plugins/model-apps/engine/contract/token-bytes.js') };
 const binding = require('../../../../../plugins/model-apps/scripts/host/output-redaction.js');
@@ -531,17 +532,13 @@ test('1 MB of near misses of a name and its value, a password and a signature is
   const units = ['access_token=', 'access_token   =   ', 'client_secret=aB1x2y3', '--clientSecret ', 'password=abcdefgh ', 'Pwd=a ', 'Pwd={a ', ';Pwd={', ';Password={a ', 'AccountKey=abcdefgh( ', "Pwd='a Pwd=\"b ", '&sig=a ', '://a:', '://:', 'aB1', 'aaa8Q~', 'npm_', 'JQQJ9', 'ghs_1_eyJaaaaaaaa.a',
     '\\', '"', '\\"', '\\\\\\"', 'Authorization\\\\\\"', '\\"Authorization\\":\\"Basic a', ';Password=\\"a', ';Password=\\"a\\\\\\"', ';Password=\\"+a\\"\\"', ';Password=\\"+a;Pwd=', '\\"password\\":\\"a', '\\u0022password\\u0022:\\u0022a', ';Pwd={a\\\\', ";Pwd='a\\\"b", 'client_secret=\\\\"',
     `;Password=${'\\'.repeat(1023)}"a`, Array.from({ length: 200 }, (_, i) => `;Password=${'\\'.repeat(i + 1)}"a`).join('')];
-  const timed = (text, form) => {
-    const started = process.hrtime.bigint();
-    rule.shapeSpans(text, form);
-    return Number(process.hrtime.bigint() - started) / 1e6;
-  };
   const of = (unit, size) => unit.repeat(Math.ceil(size / unit.length));
   for (const form of ['text', 'stream']) for (const unit of units) {
-    timed(of(unit, 1 << 14), form);
-    const small = Math.max(timed(of(unit, 1 << 18), form), 5);
-    const large = timed(of(unit, 1 << 20), form);
-    assert.ok(large < 8000 && large / small < 12, `${form} ${JSON.stringify(unit)}: 256 KB took ${small.toFixed(0)} ms, 1 MB ${large.toFixed(0)} ms`);
+    rule.shapeSpans(of(unit, 1 << 14), form);
+    const [small, large] = [of(unit, 1 << 18), of(unit, 1 << 20)];
+    const timed = (text) => measureMs(() => rule.shapeSpans(text, form));
+    const { tSmall, tLarge, ratio } = scalingTimes(() => timed(small), () => timed(large), { maxRatio: 12, minSmall: 5, maxLarge: 8000 });
+    assert.ok(tLarge < 8000 && ratio < 12, `${form} ${JSON.stringify(unit)}: 256 KB took ${tSmall.toFixed(0)} ms, 1 MB ${tLarge.toFixed(0)} ms`);
   }
 });
 
@@ -557,9 +554,9 @@ test('the query of URLs is read in one pass: text dense with URLs and no query, 
   const quoted = (n) => `https://contoso.example/a?$filter=${"x eq 'a ".repeat(n)}`;
   for (const make of [dense, quoted]) {
     timed(make(1000));
-    const small = Math.max(timed(make(40000)), 0.5);
-    const large = timed(make(160000));
-    assert.ok(large < 2000, `${make.name}: ${large.toFixed(0)} ms`);
-    assert.ok(large / small < 16, `${make.name}: 4× the text took ${(large / small).toFixed(1)}× the time`);
+    const [small, large] = [make(40000), make(160000)];
+    const { tLarge, ratio } = scalingTimes(() => timed(small), () => timed(large), { maxRatio: 16, minSmall: 0.5, maxLarge: 2000 });
+    assert.ok(tLarge < 2000, `${make.name}: ${tLarge.toFixed(0)} ms`);
+    assert.ok(ratio < 16, `${make.name}: 4× the text took ${ratio.toFixed(1)}× the time`);
   }
 });

@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const v8 = require('node:v8');
 const path = require('node:path');
-const { performance } = require('node:perf_hooks');
+const { measureMs: measure, scalingTimes } = require('./helpers/scaling-times.js');
 const { blankNonCodePreservingTemplateExpressions, hasDefaultExport } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'pages', 'source-literals.js'));
 const { pageStructureProblems } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'page-structure.js'));
 const { extractNavTargets, navReferencedKeys, navMalformedRefs, navigationFrontier, resolvePageRefs, strayPageRefs } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'pageref-resolver.js'));
@@ -305,30 +305,6 @@ function nestedTemplate(depth) {
   return 'export default ()=>null;\nconst x=' + '`${'.repeat(depth) + '1' + '}`'.repeat(depth) + ';';
 }
 
-function measure(fn) {
-  const start = performance.now();
-  fn();
-  return performance.now() - start;
-}
-
-// The fastest of several timings of a small and a large input, for a check on how time grows with size. On a shared host (a CI
-// runner, or this suite's own files in parallel) another process can hold the core through a whole measurement: three runs of the
-// large input in a row once all landed in one such burst and read 9x for a linear 4x step. So the two are timed in turns, a burst
-// lands on both, and the fastest of each is kept — a pause only ever adds time. A ratio still at or over `bound` gets two more rounds;
-// a real regression (quadratic is about 16x for 4x) is slow on every run, so it still fails.
-function bestScaling(small, large, bound) {
-  let tSmall = Infinity;
-  let tLarge = Infinity;
-  for (let round = 0; round < 3; round += 1) {
-    for (let i = 0; i < 3; i += 1) {
-      tSmall = Math.min(tSmall, measure(small));
-      tLarge = Math.min(tLarge, measure(large));
-    }
-    if (tLarge / Math.max(tSmall, 1) < bound) break;
-  }
-  return { tSmall, tLarge };
-}
-
 // The token before a `<` is read from the run of sign characters that ends there, and in `<></>=<></>=…` every character is one, so a scan that went back over the whole
 // run before each `<` was quadratic (15 seconds for 5,000 groups). It reads the last RUN_LIMIT characters.
 test('performance: the token before a "<" is read in constant time, however long the run of sign characters before it', () => {
@@ -362,10 +338,10 @@ test('performance: a long comment inside a navigation call stays linear', () => 
   const call = (n) => `navigateTo({pageType:"generative",/* ${'c'.repeat(n)} */pageId:"PAGEREF_detail"});`;
   extractNavTargets(call(1000)); // warm up
   const [small, large] = [call(16000), call(64000)];
-  const { tSmall, tLarge } = bestScaling(() => extractNavTargets(small), () => extractNavTargets(large), 9);
+  const { tSmall, tLarge, ratio } = scalingTimes(() => measure(() => extractNavTargets(small)), () => measure(() => extractNavTargets(large)), { maxRatio: 9, minSmall: 1, maxLarge: 500 });
   assert.deepStrictEqual(extractNavTargets(call(64000)).map((t) => [t.kind, t.key]), [['pageref', 'detail']]);
   assert.ok(tLarge < 500, `a 64,000-character comment took ${tLarge.toFixed(1)} ms`);
-  assert.ok(tLarge / Math.max(tSmall, 1) < 9, `4x the comment took ${(tLarge / Math.max(tSmall, 1)).toFixed(1)}x the time (${tSmall.toFixed(1)} -> ${tLarge.toFixed(1)} ms)`);
+  assert.ok(ratio < 9, `4x the comment took ${ratio.toFixed(1)}x the time (${tSmall.toFixed(1)} -> ${tLarge.toFixed(1)} ms)`);
 });
 test('lexer keeps LS and PS legal inside string literals while comments still terminate on them', () => {
   assert.equal(hasDefaultExport('const s = "a\u2028b";\nexport default function Page() { return null; }\n'), true);
@@ -413,9 +389,9 @@ test('performance: many shallow templates stay linear', () => {
   const small = shallowPage(1000);
   const large = shallowPage(4000);
   all(small); // warm up
-  const { tSmall, tLarge } = bestScaling(() => all(small), () => all(large), 9);
+  const { tSmall, tLarge, ratio } = scalingTimes(() => measure(() => all(small)), () => measure(() => all(large)), { maxRatio: 9, minSmall: 1, maxLarge: 1500 });
   assert.ok(tLarge < 1500, `${(large.length / 1024).toFixed(0)} KB of shallow templates took ${tLarge.toFixed(1)} ms`);
-  assert.ok(tLarge / Math.max(tSmall, 1) < 9, `4x the source took ${(tLarge / Math.max(tSmall, 1)).toFixed(1)}x the time (${tSmall.toFixed(1)} -> ${tLarge.toFixed(1)} ms)`);
+  assert.ok(ratio < 9, `4x the source took ${ratio.toFixed(1)}x the time (${tSmall.toFixed(1)} -> ${tLarge.toFixed(1)} ms)`);
 });
 
 // Page source is untrusted, so its nesting may not decide whether the lexer finishes: the lexer keeps
@@ -527,14 +503,8 @@ test('performance: resolving a page with thousands of calls is linear', (t) => {
   resolve(small); // warm up
   if (medianMs(() => resolve(small), 3) > 1500) { t.skip('host too slow to judge scaling'); return; }
   // The right-to-left rewrite copied the whole page once per call: 2,048 calls took 0.3 s and 8,192 took 3 s.
-  let ratio = Infinity;
-  let timings = '';
-  for (let attempt = 0; attempt < 3 && !(ratio < 7); attempt += 1) {
-    const [tSmall, tLarge] = [medianMs(() => resolve(small), 5), medianMs(() => resolve(large), 5)];
-    ratio = tLarge / Math.max(tSmall, 5);
-    timings = `${tSmall.toFixed(1)} -> ${tLarge.toFixed(1)} ms`;
-  }
-  assert.ok(ratio < 7, `4x the calls took ${ratio.toFixed(1)}x the time (${timings})`);
+  const { tSmall, tLarge, ratio } = scalingTimes(() => measure(() => resolve(small)), () => measure(() => resolve(large)), { maxRatio: 7, minSmall: 5 });
+  assert.ok(ratio < 7, `4x the calls took ${ratio.toFixed(1)}x the time (${tSmall.toFixed(1)} -> ${tLarge.toFixed(1)} ms)`);
   const { deployment, unresolved, residual } = resolve(large);
   assert.deepStrictEqual([unresolved, residual], [[], []]);
   assert.strictEqual(deployment.get('x'), large.replace(/"PAGEREF_detail"/g, '"11111111-2222-4333-8444-555555555555"'));
@@ -569,18 +539,9 @@ test('performance: nested navigation objects scale linearly with depth', (t) => 
     const large = nestedNavigation(2048, kind);
     // Linear growth is 8x for 8x the depth (measured: 2.5x to 4x for 4x); the quadratic scan measured about 20x for 4x, so about 80x
     // here. The wide factor keeps the two far apart on a busy host — a CI runner runs other test files beside this one — where a
-    // 4x step left too little room. The floor keeps a sub-millisecond small case from turning timer noise into a ratio, and a pause
-    // (GC, another process) that lands on one of the runs gets two more tries: a real regression fails every one.
-    let ratio = Infinity;
-    let tLarge = Infinity;
-    let timings = '';
-    for (let attempt = 0; attempt < 3 && !(ratio < 20); attempt += 1) {
-      const [tSmall, big] = [medianMs(() => extractNavTargets(small), 7), medianMs(() => extractNavTargets(large), 7)];
-      ratio = big / Math.max(tSmall, 2);
-      tLarge = big;
-      timings = `${tSmall.toFixed(2)} -> ${big.toFixed(2)} ms`;
-    }
-    assert.ok(ratio < 20, `${kind}: 8x the depth took ${ratio.toFixed(1)}x the time (${timings})`);
+    // 4x step left too little room. The floor keeps a sub-millisecond small case from turning timer noise into a ratio.
+    const { tSmall, tLarge, ratio } = scalingTimes(() => measure(() => extractNavTargets(small)), () => measure(() => extractNavTargets(large)), { maxRatio: 20, minSmall: 2, maxLarge: 1000 });
+    assert.ok(ratio < 20, `${kind}: 8x the depth took ${ratio.toFixed(1)}x the time (${tSmall.toFixed(2)} -> ${tLarge.toFixed(2)} ms)`);
     assert.ok(tLarge < 1000, `${kind}: depth 2048 took ${tLarge.toFixed(1)} ms`);
     // The ceiling the quadratic scan broke at 512 (about 0.7 s), far above the linear time (about 10 ms) on any host
     // that passed the calibration above.
@@ -643,17 +604,11 @@ test('performance: nested malformed values hold two indexes each, not copies of 
   const calibration = medianMs(() => diagnose(nestedMalformed(64)), 3);
   if (calibration > 300) { t.skip(`host too slow to judge scaling (64 nested values took ${calibration.toFixed(0)} ms)`); return; }
   // 8x the depth is 8x the time when linear, and was about 32x to 64x when quadratic (8x to 16x for 4x); the wide factor keeps the two apart on a busy
-  // host, where a 4x step left too little room. A pause on one run gets two more tries.
+  // host, where a 4x step left too little room.
   const smallCode = nestedMalformed(256);
   const largeCode = nestedMalformed(2048);
-  let ratio = Infinity;
-  let timings = '';
-  for (let attempt = 0; attempt < 3 && !(ratio < 20); attempt += 1) {
-    const [tSmall, tLarge] = [medianMs(() => diagnose(smallCode), 7), medianMs(() => diagnose(largeCode), 7)];
-    ratio = tLarge / Math.max(tSmall, 2);
-    timings = `${tSmall.toFixed(1)} -> ${tLarge.toFixed(1)} ms`;
-  }
-  assert.ok(ratio < 20, `8x the depth took ${ratio.toFixed(1)}x the time (${timings})`);
+  const { tSmall, tLarge, ratio } = scalingTimes(() => measure(() => diagnose(smallCode)), () => measure(() => diagnose(largeCode)), { maxRatio: 20, minSmall: 2 });
+  assert.ok(ratio < 20, `8x the depth took ${ratio.toFixed(1)}x the time (${tSmall.toFixed(1)} -> ${tLarge.toFixed(1)} ms)`);
   const t4096 = medianMs(() => diagnose(nestedMalformed(4096)), 3);
   assert.ok(t4096 < 1500, `depth 4096 took ${t4096.toFixed(0)} ms (about 2.4 s when quadratic, about 0.3 s linear)`);
 

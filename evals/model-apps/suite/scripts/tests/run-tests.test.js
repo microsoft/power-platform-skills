@@ -12,6 +12,36 @@ const { shardOption, filesOfShard, partsOf, weightsOf, checkedRecord } = require
 const { DRIFT, recordDrift, readLog, serialize } = require('./helpers/test-durations-refresh.js');
 const { reportAzCalls, installAzGuard, withCmdInPathext, assertNoPathDelimiter, assertResolves, guardedEnv, shimFor, assertQuotable } = require('./helpers/az-guard.js');
 const { callSuiteRunner } = require('./helpers/nested-test-run.js');
+const { scalingTimes } = require('./helpers/scaling-times.js');
+
+test('a scaling check repeats only a failing first pair and keeps both minima', () => {
+  const sizes = [];
+  const timings = (small, large) => scalingTimes(
+    () => { sizes.push('small'); return small.shift(); },
+    () => { sizes.push('large'); return large.shift(); },
+    { maxRatio: 12, maxLarge: 8000 },
+  );
+  assert.deepStrictEqual(timings([67], [268]), { tSmall: 67, tLarge: 268, ratio: 4 });
+  assert.deepStrictEqual(sizes.splice(0), ['small', 'large']);
+
+  assert.deepStrictEqual(timings([67, 46, 40, 43, 42], [921, 190, 180, 161, 160]), { tSmall: 40, tLarge: 160, ratio: 4 });
+  assert.deepStrictEqual(sizes, ['small', 'large', 'large', 'small', 'small', 'large', 'large', 'small', 'small', 'large']);
+});
+
+test('repeating a scaling check still rejects a quadratic scan', () => {
+  // Count real work rather than timing the deliberately slow control on a shared runner.
+  const comparisons = (size) => {
+    const values = Array.from({ length: size }, (_, index) => index);
+    let steps = 0;
+    for (const value of values) for (const other of values) {
+      if (value >= other) steps += 1;
+    }
+    return steps;
+  };
+  const { ratio } = scalingTimes(() => comparisons(64), () => comparisons(256), { maxRatio: 12 });
+  assert.ok(ratio > 15, `4x the input took ${ratio.toFixed(1)}x the work`);
+  assert.throws(() => assert.ok(ratio < 12), { code: 'ERR_ASSERTION' });
+});
 
 // The suite runs below are nested test runs: each is called in a process of its own, under a time limit, ended with its whole process tree and started once
 // more when it times out (helpers/nested-test-run.js says why). Its output is kept for that report rather than shown. A killed run cannot remove what it made in

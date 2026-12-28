@@ -500,32 +500,18 @@ test('the encoding share: every text encodes to the bytes Node writes for it, an
 // records the messages node:crypto is handed); this says the port is still the fast one — a port that hashed in JavaScript, or encoded
 // text twice, would pass every equality above. On bytes the port reads about 0.07 of the portable time, on text about 0.5 (the engine's
 // own UTF-8 encode, which both sides run, is most of it); a port that fell back to the JavaScript digest reads about 1 on both.
-// How it is measured, to reduce sensitivity to load: both sides are warmed first (the first calls compile them); then they are timed in
-// PAIRS, the two halves of a pair back to back and the order alternating from pair to pair, so a burst from another process lands on
-// both halves alike or on each side in turn; the ratio taken is the median of the pairs' ratios, which a minority of disturbed pairs
-// cannot move. The bounds (0.5 on bytes, 0.85 on text) sit far from the ratio measured (about 0.07 and 0.5, at a CPU load near 100 %)
-// and below the 1 a regression reads: a loaded runner slows both halves of a pair and barely moves their ratio. Ratchet down, never up.
+// Both sides are warmed first (the first calls compile them). If the first pair misses the bound, measure both sides again to
+// distinguish a pause from a slower digest. The bounds (0.5 on bytes, 0.85 on text) sit below the 1 a regression reads.
 test('timing: the platform port hashes in well under the portable digest\'s time, on text and on bytes', () => {
-  const measure = (fn) => {
-    const start = performance.now();
-    fn();
-    return performance.now() - start;
-  };
-  const best = (port, portable) => {
+  const { measureMs, scalingTimes } = require('./helpers/scaling-times.js');
+  const ratioOf = (port, portable, maxRatio) => {
     for (let i = 0; i < 2; i += 1) { port(); portable(); }
-    const ratios = [];
-    for (let pair = 0; pair < 9; pair += 1) {
-      let tPort;
-      let tPortable;
-      if (pair % 2 === 0) { tPort = measure(port); tPortable = measure(portable); } else { tPortable = measure(portable); tPort = measure(port); }
-      ratios.push(tPort / Math.max(tPortable, 0.001));
-    }
-    return ratios.sort((a, b) => a - b)[Math.floor(ratios.length / 2)];
+    return scalingTimes(() => measureMs(portable), () => measureMs(port), { maxRatio, minSmall: 0.001 }).ratio;
   };
   const text = 'export const line = "Wörk 😀";\n'.repeat(4 * 1024 * 1024 / 32);
   const bytes = Buffer.from(text, 'utf8');
-  const onBytes = best(() => platform(bytes), () => sha256Hex(bytes));
+  const onBytes = ratioOf(() => platform(bytes), () => sha256Hex(bytes), 0.5);
   assert.ok(onBytes < 0.5, `on ${bytes.length} bytes the port took ${onBytes.toFixed(3)} of the portable time (bound 0.5)`);
-  const onText = best(() => platform(text), () => sha256Hex(text));
+  const onText = ratioOf(() => platform(text), () => sha256Hex(text), 0.85);
   assert.ok(onText < 0.85, `on ${text.length} characters the port took ${onText.toFixed(3)} of the portable time (bound 0.85)`);
 });
