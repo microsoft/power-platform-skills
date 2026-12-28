@@ -70,40 +70,40 @@ Generated: {{ISO 8601 timestamp}} | Direction: {{inspection | saas | product | h
 ## Components
 
 ### Button
-- Primary: bg {{primary}}, text white, radius {{md}}, height {{48|52}}px
-- Secondary: bg transparent, border 1px {{border}}, text {{primary}}, same radius
-- Tertiary: bg transparent, no border, text {{primary}}, underline on pressed
-- Destructive: bg {{status-danger}}, text white, same radius
+- Primary: bg `accentBase` (`{{primary}}`), text `accentOnAccent` (auto-selected readable foreground — never hardcode white on a light accent), radius `{{md}}`, height `{{48|52}}`px
+- Secondary: bg transparent, border 1px `surface3` (`{{border}}`), text `accentDeep` (`{{primary}}`), same radius
+- Tertiary: bg transparent, no border, text `accentDeep` (`{{primary}}`), press opacity feedback
+- Destructive: bg `statusOverdueBg`, text `statusOverdue` (or a contrast-verified danger pair), same radius — inside `ConfirmDialog`
 
 ### Card
-- bg: {{surface}}
-- border: {{border policy — "1px border" or "shadow" or "none"}}
-- radius: {{md}}px
-- padding: {{lg}}px
-- shadow: {{shadow policy — "none" or "0 1px 3px rgba(0,0,0,0.1)" etc.}}
+- bg: `surface1` (`{{surface}}`)
+- border: 1px `surface3` (`{{border}}`) — cards need a visible edge against `surface0` in both light and dark modes
+- radius: `{{md}}`px (9px / `rounded-4` to match shared components)
+- padding: `{{lg}}`px (`p-4` = 18px)
+- shadow: `{{shadow policy — "none" or "shadows.sm from @/tokens" (light mode only)}}`
 
 ### Input
-- height: {{48|52}}px
-- border: {{border style — "1px solid border" or "2px primary on focus"}}
-- radius: {{sm}}px
-- focus: {{focus treatment}}
+- height: `{{48|52}}`px (min 44px)
+- border: `{{border style — "1px solid surface3" or "2px accentBase on focus"}}`
+- radius: `{{sm}}`px
+- focus: `{{focus treatment}}`
 
 ### List row
-- style: {{row-with-status-pill | card-with-meta | sentence}}
-- height: {{56|64|72}}px
-- status: {{4px left bar | pill badge | dot indicator}}
-- chevron: {{yes | no}}
+- style: `{{card-with-status-stripe | row-with-chevron | sentence | media-showcase-card}}`
+- height: `{{56|64|72}}`px
+- status: `{{StatusPill (paired with 4px left stripe for card-with-status-stripe) | plain text label}}`
+- chevron: `{{yes | no}}`
 
 ### Badge / Status pill
-- size: {{caption}} font
-- bg: {{status color at 15% opacity | solid}}
-- text: {{status color | white}}
+- size: `{{caption}}` font
+- bg: `status*Bg` (soft tinted surface from the Host theme)
+- text: `status*` (readable foreground from `Status palette`, >= 4.5:1 against `status*Bg`)
 - radius: full (pill)
 
 ### Iconography
-- Set: {{Ionicons | Lucide | SF Symbols}}
-- Style: {{outlined | filled}}
-- Size: 24px default
+- Set: Ionicons (`@expo/vector-icons` — the only icon family in generated apps)
+- Style: `{{outlined | filled}}`
+- Size: 20–24px default
 
 ## Motion
 - Default: {{duration}}ms {{easing}}
@@ -129,27 +129,31 @@ Generated: {{ISO 8601 timestamp}} | Direction: {{inspection | saas | product | h
 
 ## Direction-specific defaults
 
+Every direction's authoritative light **and** dark hex values live in its `## Tokens` table under `references/vibe/direction-<name>.md` (read by `scripts/apply-look.js`). In `withPowerAppsSemanticAliases`:
+- `accent` maps to `accentSoft` (soft surface tint — never equal to `primary`, which would make selected rows, avatars, and fallback tiles unreadable).
+- `status-success`, `status-warning`, `status-danger`, and `status-info` map to **foreground text** tokens (`statusComplete`, `statusPending`, `statusOverdue`, `statusInProgress`) rendered over the Host's soft `status*Bg` fills — never pastel background hexes.
+
 ### Inspection
 
 ```markdown
 ## Palette
-| Token       | Hex       | Usage                   |
-|-------------|-----------|-------------------------|
-| bg          | #f7f6f3   | screen background       |
-| surface     | #ffffff   | cards, inputs           |
-| primary     | #1e293b   | primary CTAs, headers   |
-| accent      | #FF6A00   | safety-orange accent    |
-| text        | #1a1a1a   | body text               |
-| text-muted  | #6b6b6b   | meta, captions          |
-| border      | #d8d6d0   | dividers                |
+| Token       | Hex       | Usage                                    |
+|-------------|-----------|------------------------------------------|
+| bg          | #F8FAFC   | screen background                        |
+| surface     | #FFFFFF   | cards, inputs                            |
+| primary     | #B93A08   | primary CTAs, Hero, active tab           |
+| accent      | #FFEDD5   | soft tint (selected rows, fallback tiles)|
+| text        | #0F172A   | body text                                |
+| text-muted  | #475569   | meta, captions                           |
+| border      | #CBD5E1   | card borders, dividers                   |
 
 ## Status palette
 | Token          | Hex       |
 |----------------|-----------|
-| status-success | #2d7a3e   |
-| status-warning | #c8881e   |
-| status-danger  | #b8321a   |
-| status-info    | #1e293b   |
+| status-success | #166534   |
+| status-warning | #92400E   |
+| status-danger  | #B91C1C   |
+| status-info    | #1D4ED8   |
 
 ## Typography
 | Role     | Family | Size | Weight | Line | Tracking |
@@ -160,15 +164,15 @@ Generated: {{ISO 8601 timestamp}} | Direction: {{inspection | saas | product | h
 | Body     | Inter  | 16   | 400    | 1.5  | 0        |
 | Body-sm  | Inter  | 14   | 400    | 1.4  | 0        |
 | Caption  | Inter  | 12   | 500    | 1.3  | 0.02em   |
-| Mono     | JetBrains Mono | 14 | 400 | 1.4 | 0     |
+| Mono     | monospace | 14 | 400 | 1.4 | 0     |
 
 ## Negatives (HARD RULES)
 - ✗ No shadows — use border for separation
-- ✗ No serif fonts — Inter or JetBrains Mono only
+- ✗ No serif fonts — Inter (and mono for codes) only
 - ✗ No decorative motion — functional only (150ms ease-out)
 - ✗ No tap targets under 52px (gloved use)
 - ✗ No saturated red except status-danger
-- ✗ No chevrons on list rows — use status pills only
+- ✗ No chevrons on list rows — use status stripes + pills
 - ✗ No display serif fonts
 ```
 
@@ -176,53 +180,61 @@ Generated: {{ISO 8601 timestamp}} | Direction: {{inspection | saas | product | h
 
 ```markdown
 ## Palette
-| Token       | Hex       | Usage                   |
-|-------------|-----------|-------------------------|
-| bg          | #ffffff   | screen background       |
-| surface     | #f8f9fa   | cards, sections         |
-| primary     | #4f46e5   | primary CTAs, links     |
-| accent      | #4f46e5   | (= primary, indigo)     |
-| text        | #111827   | body text               |
-| text-muted  | #6b7280   | secondary text          |
-| border      | #e5e7eb   | dividers, input borders |
+| Token       | Hex       | Usage                                    |
+|-------------|-----------|------------------------------------------|
+| bg          | #F7F8FA   | screen background                        |
+| surface     | #FFFFFF   | cards, inputs, sheets                    |
+| primary     | #4F46E5   | primary CTAs, Hero, links, active tab    |
+| accent      | #EEF2FF   | soft tint (selected rows, fallback tiles)|
+| text        | #111827   | body text                                |
+| text-muted  | #4B5563   | secondary text                           |
+| border      | #E5E7EB   | card borders, dividers, input borders    |
 
 ## Status palette
 | Token          | Hex       |
 |----------------|-----------|
-| status-success | #dcfce7   |
-| status-warning | #fef3c7   |
-| status-danger  | #fecaca   |
-| status-info    | #dbeafe   |
+| status-success | #166534   |
+| status-warning | #92400E   |
+| status-danger  | #B91C1C   |
+| status-info    | #1D4ED8   |
 
 ## Negatives (HARD RULES)
 - ✗ No pill buttons — use standard radius
 - ✗ No bold colors outside accent — keep neutral
 - ✗ No decorative illustration in UI chrome
-- ✗ No custom fonts — system-ui stack or Inter
-- ✗ No card shadows heavier than 0 1px 3px rgba(0,0,0,0.1)
+- ✗ No unloaded custom fonts — Inter (bundled) unless a font package is approved
+- ✗ No heavy card shadows — hairline `surface3` border plus subtle `shadows.sm` only
 ```
 
 ### Product
 
 ```markdown
 ## Palette
-| Token       | Hex       | Usage                   |
-|-------------|-----------|-------------------------|
-| bg          | #faf8f5   | warm cream background   |
-| surface     | #ffffff   | cards, modals           |
-| primary     | #1a1614   | headings, primary text  |
-| accent      | #7d9b76   | sage accent             |
-| text        | #1a1614   | body text               |
-| text-muted  | #8a857e   | secondary text          |
-| border      | #e8e4de   | subtle dividers         |
+| Token       | Hex       | Usage                                    |
+|-------------|-----------|------------------------------------------|
+| bg          | #FAF8F5   | warm cream background                    |
+| surface     | #FFFFFF   | cards, modals                            |
+| primary     | #4F6F48   | deep sage primary CTAs, Hero, active tab |
+| accent      | #E9EFE6   | soft sage tint (selected rows, fallbacks)|
+| text        | #292524   | body text                                |
+| text-muted  | #57534E   | secondary text                           |
+| border      | #E7E2DA   | subtle card borders and dividers         |
+
+## Status palette
+| Token          | Hex       |
+|----------------|-----------|
+| status-success | #3F6212   |
+| status-warning | #92400E   |
+| status-danger  | #B42318   |
+| status-info    | #1E5A8A   |
 
 ## Negatives (HARD RULES)
 - ✗ No chevrons on list rows — content-led, not action-led
-- ✗ No status pills — use subtle text indicators
+- ✗ No noisy status badges on every row — reserve `StatusPill` for states needing attention
 - ✗ No uppercase labels — sentence case only
-- ✗ No information density — sparse is the aesthetic
-- ✗ No system fonts — display heading must be visually distinct
-- ✗ No flat/utilitarian card styling — editorial warmth required
+- ✗ No cramped density — generous vertical rhythm
+- ✗ No unloaded display fonts — use bundled Inter weight/size contrast unless the maker approves installing a display font package
+- ✗ No cold utilitarian card styling — warm surfaces and restrained motion
 ```
 
 ## Validation rules

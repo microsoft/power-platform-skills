@@ -139,27 +139,52 @@ function parseSenders(content) {
     const route = normalizeRoute(pmm[1]);
     const params = {};
     // Parse params: { id, zone, editId } shorthand or { id: x, zone: y }
-    const paramsBlockMatch = body.match(/params\s*:\s*\{([\s\S]*?)\}/);
-    if (paramsBlockMatch) {
-      const paramsBody = paramsBlockMatch[1];
-      const keys = paramsBody.match(/\b([a-zA-Z_$][\w$]*)\b\s*[,:}]/g) || [];
-      for (const k of keys) {
-        const name = k.replace(/[,:}]/g, '').trim();
-        if (name && !['true', 'false', 'null', 'undefined'].includes(name)) {
-          params[name] = 'query';
-        }
-      }
+    const paramsAt = /params\s*:\s*\{/.exec(body);
+    if (paramsAt) {
+      for (const name of objectKeys(body.slice(paramsAt.index + paramsAt[0].length))) params[name] = 'query';
     }
     // Path params (from [id] segments)
     const pathParamMatches = route.match(/\[([^\]]+)\]/g) || [];
     for (const seg of pathParamMatches) {
-      const name = seg.slice(1, -1);
+      const name = seg.slice(1, -1).replace(/^\.\.\./, '');
       params[name] = 'path';
     }
     senders.push({ route, params });
   }
 
   return senders;
+}
+
+/**
+ * Names of an object literal's own properties, given the text after its `{`:
+ *   ` id, editId: item.id, mode: open ? 'edit' : 'new', ...rest }` gives id, editId, mode
+ * Commas inside a value's brackets or strings do not separate properties.
+ */
+function objectKeys(text) {
+  const entries = [''];
+  let depth = 0;
+  let quote = null;
+  let escaped = false;
+  for (const char of text) {
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === quote) quote = null;
+    } else if (char === '"' || char === "'" || char === '`') quote = char;
+    else if ('{[('.includes(char)) depth += 1;
+    else if ('}])'.includes(char)) {
+      if (depth === 0) break;
+      depth -= 1;
+    } else if (char === ',' && depth === 0) {
+      entries.push('');
+      continue;
+    }
+    entries[entries.length - 1] += char;
+  }
+  return entries.flatMap((entry) => {
+    const key = /^\s*["']?([A-Za-z_$][\w$]*)["']?\s*(?::|$)/.exec(entry);
+    return key ? [key[1]] : [];
+  });
 }
 
 function parseUrlPattern(rawUrl) {
@@ -206,27 +231,30 @@ function normalizeRoute(route) {
 function matchSenderToDest(senderRoute, destRoutes) {
   const sNorm = normalizeRoute(senderRoute);
   const sSegs = sNorm.split('/').filter(Boolean);
+  // Expo Router matches a fixed segment ahead of a `[param]` one, comparing from the left, so
+  // `/orders/form` is `orders/form.tsx` and `/orders/new/photos` is `orders/new/[step].tsx`, not
+  // `orders/[id]/photos.tsx`. Score each candidate as `1` for fixed and `0` for param per segment.
+  let best = null;
+  let bestScore = '';
   for (const d of destRoutes) {
     const dSegs = d.split('/').filter(Boolean);
     if (sSegs.length !== dSegs.length) continue;
-    let allMatch = true;
-    for (let i = 0; i < sSegs.length; i++) {
-      const s = sSegs[i], dseg = dSegs[i];
-      if (/^\[.+\]$/.test(dseg)) continue;     // dest is dynamic — sender can be anything
-      if (s === dseg) continue;                // exact match
-      allMatch = false;
-      break;
+    const isParam = dSegs.map((segment) => /^\[.+\]$/.test(segment));
+    if (!dSegs.every((segment, i) => isParam[i] || segment === sSegs[i])) continue;
+    const score = isParam.map((param) => (param ? '0' : '1')).join('');
+    if (best === null || score > bestScore) {
+      best = d;
+      bestScore = score;
     }
-    if (allMatch) return d;
   }
-  return null;
+  return best;
 }
 
 function destPathParams(destRoute) {
   const segs = destRoute.split('/').filter(Boolean);
   const out = [];
   for (const s of segs) {
-    const m = s.match(/^\[(.+)\]$/);
+    const m = s.match(/^\[(?:\.\.\.)?(.+)\]$/); // `[...slug]` arrives as `slug`
     if (m) out.push(m[1]);
   }
   return out;

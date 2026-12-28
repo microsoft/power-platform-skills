@@ -318,6 +318,7 @@ import { AppState, Button, Linking, StyleProp, StyleSheet, Text, View, ViewStyle
 import { useIsFocused } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import type { BarcodeScanningResult, BarcodeType } from 'expo-camera';
+import { useThemeTokens } from '@microsoft/power-apps-native-host';
 
 export type ScannerResult = {
   ok: true;
@@ -361,6 +362,7 @@ export function BarcodeScannerView({
   overlay,
   children,
 }: BarcodeScannerViewProps) {
+  const theme = useThemeTokens();
   const [permission, requestPermission, getPermission] = useCameraPermissions();
   const isFocused = useIsFocused();
   const [permissionError, setPermissionError] = React.useState<string | null>(null);
@@ -408,14 +410,20 @@ export function BarcodeScannerView({
   }, [onScanned, paused]);
 
   if (!permission) {
-    return <View style={[styles.fallback, style]}><Text accessibilityRole={permissionError ? 'alert' : undefined}>{permissionError ?? 'Checking camera permission...'}</Text></View>;
+    return (
+      <View style={[styles.fallback, { backgroundColor: theme.surface0 }, style]}>
+        <Text style={{ color: theme.text0 }} accessibilityRole={permissionError ? 'alert' : undefined}>
+          {permissionError ?? 'Checking camera permission...'}
+        </Text>
+      </View>
+    );
   }
 
   if (!permission.granted) {
     return (
-      <View style={[styles.fallback, style]}>
-        <Text>Camera access is needed to scan codes.</Text>
-        {permissionError ? <Text accessibilityRole="alert">{permissionError}</Text> : null}
+      <View style={[styles.fallback, { backgroundColor: theme.surface0 }, style]}>
+        <Text style={{ color: theme.text0 }}>Camera access is needed to scan codes.</Text>
+        {permissionError ? <Text accessibilityRole="alert" style={{ color: theme.text0 }}>{permissionError}</Text> : null}
         <Button
           title={permission.canAskAgain ? 'Grant Camera Access' : 'Open Settings'}
           onPress={() => void requestScannerPermission()}
@@ -433,16 +441,15 @@ export function BarcodeScannerView({
         barcodeScannerSettings={{ barcodeTypes }}
         onBarcodeScanned={paused ? undefined : handleBarcodeScanned}
       /> : null}
-      {permissionError ? <Text accessibilityRole="alert">{permissionError}</Text> : null}
-      {overlay || children ? <View pointerEvents="box-none" style={styles.overlay}>{overlay ?? children}</View> : null}
+      {permissionError ? <Text accessibilityRole="alert" style={{ color: theme.text0 }}>{permissionError}</Text> : null}
+      {overlay || children ? <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>{overlay ?? children}</View> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, overflow: 'hidden', position: 'relative' },
-  overlay: { ...StyleSheet.absoluteFillObject },
-  fallback: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
+  fallback: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16, gap: 12 },
 });
 ```
 

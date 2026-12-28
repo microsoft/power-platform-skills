@@ -2,6 +2,12 @@
 
 Copy-paste snippets for mobile-app screens.
 
+Read [version-matched authoring](tamagui-versioned-authoring.md) first. The
+style-prop snippets below use v2 spelling. Keep them for v2 apps; use the v3
+examples and installed Tailwind frontend for v3 apps instead of copying
+`$tokens` or legacy conditional props. Existing app-owned primitives stay owned
+by the app and are migrated through the reviewed upgrade workflow.
+
 > **Prefer `src/components/`, `src/hooks/`, `src/utils/`** — the scaffold creates:
 > - `src/components/index.tsx` — UI primitives: `StatusPill`, `StatTile`, `Hero`, `SectionHeader`, `AvatarInitials`, `InfoRow`, `ActionRow`, `Gradient`, `LoadingState`, `ErrorState`, `EmptyState`, `BottomActionBar`, `ScreenHeader`, `ModalHeader`, `FormField`, `RowPick`
 > - `src/hooks/` — `useListData`, `useSearchFilter`
@@ -114,13 +120,13 @@ export function StatTile({
 
   return (
     <YStack
-      bg="$color2" rounded="$4" p="$4" gap="$1" flex={1}
+      bg="$color2" rounded="$4" p="$3" gap="$1" flex={1} minW={0}
       {...shadows.sm}
       aria-label={`${label}: ${value}${trend ? ', trend ' + trend : ''}`}
     >
-      <XStack items="center" gap="$2">
+      <XStack items="center" gap="$1.5">
         {iconName && <Ionicons name={iconName} size={14} color={theme.color10.val} />}
-        <Text fontSize="$2" color="$color10" numberOfLines={1}>{label}</Text>
+        <Text fontSize="$2" color="$color10" flex={1} numberOfLines={2}>{label}</Text>
       </XStack>
       <Text fontSize="$8" fontWeight="700" color="$color12">{value}</Text>
       {trend && (
@@ -387,10 +393,10 @@ export default function Screen() {
 
 ## Card (with shadow + press)
 
-Cards separate from background via **fill difference**, not borders. Use `bg="$color2"` on a `$background` screen — the contrast is enough. Only add `borderWidth` if the card is on `$color2` (same as itself).
+A card is `$surface1` with a 1px `$surface3` border. `$color2` is the same colour as `$background`, so a card made from it has no visible edge.
 
 ```tsx
-<YStack bg="$color2" rounded="$4" p="$4" gap="$2" {...shadows.md}
+<YStack bg="$surface1" borderWidth={1} borderColor="$surface3" rounded="$4" p="$4" gap="$2" {...shadows.md}
   pressStyle={{ scale: 0.98 }} onPress={onPress}
   role="button" aria-label={`Open ${title}`}>
   <H5>{title}</H5>
@@ -442,6 +448,64 @@ const shadows = {
   {error && <Text color="$red10" fontSize="$2">{error}</Text>}
 </YStack>
 ```
+
+## Date field
+
+New apps have `DateField` in `@/components`. In a v2 app without it, render an editable browser `<input type="date">` on web and the installed native picker on iOS/Android:
+
+```tsx
+import React, { useState } from 'react';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { Platform } from 'react-native';
+import { Text, XStack, useTheme } from 'tamagui';
+
+const [date, setDate] = useState<Date>(new Date());
+const [open, setOpen] = useState(false);
+const theme = useTheme();
+const isoDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+if (Platform.OS === 'web') {
+  return React.createElement('input', {
+    type: 'date',
+    value: isoDate,
+    'aria-label': 'Due date',
+    onChange: (event: { target: { value: string } }) => {
+      const [y, m, d] = event.target.value.split('-').map(Number);
+      if (y && m && d) setDate(new Date(y, m - 1, d));
+    },
+    style: {
+      boxSizing: 'border-box',
+      width: '100%',
+      height: 44,
+      padding: '0 12px',
+      borderRadius: 8,
+      border: `1px solid ${theme.borderColor.val}`,
+      background: theme.background.val,
+      color: theme.color12.val,
+      fontSize: 16,
+    },
+  });
+}
+
+// iOS / Android native picker
+<XStack borderWidth={1} borderColor="$borderColor" rounded="$3" p="$3" minH={44} items="center"
+  role="button" aria-label="Due date" onPress={() => setOpen(true)}>
+  <Text flex={1}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date)}</Text>
+</XStack>
+{open && (
+  <DateTimePicker
+    value={date}
+    mode="date"
+    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+    onChange={(_event, selected) => {
+      setOpen(Platform.OS === 'ios'); // Android closes its own dialog
+      if (selected) setDate(selected);
+    }}
+  />
+)}
+```
+
+The picker returns a local-time `Date`. For a date-only field, save `new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())).toISOString().slice(0, 10)`; `date.toISOString()` alone can store the day before.
 
 ## Choice / picklist select
 
@@ -537,11 +601,11 @@ Uses tinted background + text-weight color (not fully saturated fill + white tex
 ```tsx
 function StatusBadge({ label, type }: { label: string; type: 'success' | 'warning' | 'error' | 'info' | 'neutral' }) {
   const colors = {
-    success: { bg: '$green3', text: '$green10' },
-    warning: { bg: '$yellow3', text: '$yellow10' },
-    error:   { bg: '$red3',   text: '$red10' },
-    info:    { bg: '$blue3',  text: '$blue10' },
-    neutral: { bg: '$color3', text: '$color10' },
+    success: { bg: '$statusCompleteBg',   text: '$statusComplete' },
+    warning: { bg: '$statusPendingBg',    text: '$statusPending' },
+    error:   { bg: '$statusOverdueBg',    text: '$statusOverdue' },
+    info:    { bg: '$statusInProgressBg', text: '$statusInProgress' },
+    neutral: { bg: '$statusDraftBg',      text: '$statusDraft' },
   }
   const c = colors[type]
   return (
@@ -659,8 +723,9 @@ const headingFont = createFont({
 
 const bodyFont = createFont({
   family: 'Inter',
-  size:          { 1: 11, 2: 12, 3: 13, 4: 16, 5: 18 },
-  lineHeight:    { 1: 16, 2: 18, 3: 20, 4: 24, 5: 28 },
+  // Keep every step the app uses. A font with only steps 1 to 5 leaves titles and values unsized.
+  size:          { ...defaultConfig.fonts.body.size, 4: 16, 5: 18 },
+  lineHeight:    { ...defaultConfig.fonts.body.lineHeight, 4: 24, 5: 28 },
   weight:        { 4: '400', 5: '500', 6: '600', 7: '700' },
   letterSpacing: { 1: 0.4, 2: 0.2, 3: 0, 4: 0 },
 })
@@ -690,7 +755,7 @@ For reading-oriented screens (detail body, help, onboarding). Generous spacing +
     <H3 fontFamily="$heading" letterSpacing={-0.5}>{title}</H3>
   </YStack>
 
-  <Paragraph fontFamily="$heading" fontSize="$5" lineHeight={28} color="$color12">
+  <Paragraph fontFamily="$heading" fontSize="$5" lineHeight="$6" color="$color12">
     {bodyText}
   </Paragraph>
 

@@ -69,7 +69,7 @@ Full list: https://learn.microsoft.com/en-us/power-platform/power-fx/reference/f
 | Canvas property | Maps to our token |
 |---|---|
 | varTheme.Primary | palette.primary |
-| varTheme.Secondary | palette.accent (or text-muted) |
+| Soft tint of varTheme.Primary (10% over surface) or light varTheme.Secondary | palette.accent (`accentSoft` surface tint — never a dark text/button color) |
 | varTheme.Background | palette.bg |
 | varTheme.Text | palette.text |
 | Most common Font in screens | typography.body.family |

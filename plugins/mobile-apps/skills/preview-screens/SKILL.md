@@ -119,10 +119,11 @@ Internalize:
 Also check if the project has custom brand tokens:
 
 ```text
+Glob pattern="brand/tokens*.ts" path='<working_dir>'
 Glob pattern="tamagui.config.ts" path='<working_dir>'
 ```
 
-If found, read it and extract any custom color tokens (look for `tokens: { color: { ... } }`). Add them as additional CSS custom properties in the generated HTML.
+If `brand/tokens.ts` exists, read it (and `brand/tokens.dark.ts` when present) as the authoritative light and dark brand colour palettes (`bg` → `surface0`, `surface` → `surface1`, `border` → `surface3`, `primary` → `accentBase`/`accentDeep`, `accent` → `accentSoft`, `text` → `text0`, `textMuted` → `text1`, and `status*` foregrounds). Also read `tamagui.config.ts` if present for any extra custom color tokens. Map both light and dark values into the generated HTML's `:root` and dark-mode CSS custom properties.
 
 ### Step 4 — Read and convert each screen
 
@@ -138,9 +139,9 @@ For each screen in the ordered list from Step 2:
 2. **Identify the component tree.** Walk the JSX return statement and note every Tamagui component, its props, and its children.
 
 3. **Generate equivalent HTML/CSS** using the mapping from Step 3:
-   - `YStack` → `<div style="display:flex; flex-direction:column; ...">`
-   - Map every shorthand prop to its CSS equivalent (`flex={1}` → `flex:1`, `bg="$color2"` → `background:var(--color2)`, etc.)
-   - Map token values to pixels (`p="$4"` → `padding:16px`)
+   - `YStack` / Tailwind `<View>` → `<div style="display:flex; flex-direction:column; ...">` (`flex-row` / `XStack` → `flex-direction:row`)
+   - Map every shorthand prop or `@tamagui/tailwind` `className` utility to its CSS equivalent (`flex={1}` / `flex-1` → `flex:1`, `bg="surface1"` / `bg-surface1` / `bg="$color2"` → `background:var(--surface1)`, etc.)
+   - Map Config v5 token values to their real pixels (`p-4` / `p="4"` / `p="$4"` → `padding:18px`, `gap-3` → `13px`, `gap-5` → `24px`, per [tamagui-versioned-authoring.md](../../shared/references/tamagui-versioned-authoring.md#sizes))
    - Replace `<Ionicons name="..." />` icons with Unicode equivalents (see mapping reference Section 3, Guideline 4 — the icon substitution table uses Ionicons names)
 
 4. **Handle dynamic content:**

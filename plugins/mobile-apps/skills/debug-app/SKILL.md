@@ -17,6 +17,12 @@ shared auto-proceed/default-answer guidance.
 
 # Debug App — Monitor & Fix
 
+For [custom native builds](../../shared/shared-instructions.md#custom-native-builds)
+diagnose the customer's rebuilt development client, not the Preview QR flow.
+Check whether it was rebuilt after the last plugin or SDK change. Keep the
+approved libraries intact and route native integration changes to
+`/add-native-library`; continue normal JS and Metro diagnosis.
+
 Monitor the running app through the project-local `.powernative/metro-logs/` files written by `metro.config.js`, detect runtime and bundle errors, and fix them autonomously by editing the affected files (or routing to the right skill when the fix belongs in a domain like Dataverse schema or auth registration). For silent failures, inject temporary `console.log` statements at data-path boundaries, read only newly appended log bytes, then clean the traces after the root cause is fixed. Modeled on the upstream `app-debugger.agent.md` pattern — foreground loop, bounded polling, configurable clean-check/timeout exits, and optional watch-only operation.
 
 When setup/startup or device opening is failing, first execute

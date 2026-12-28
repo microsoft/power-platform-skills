@@ -221,7 +221,7 @@ test('template preparation is delegated to the deterministic script', () => {
   assert.match(command, /req\(\) \{ node -e "process\.stdout\.write\(String\(require\('\.\/\.tmp\/requirements\.json'\)/);
   assert.match(command, /NAME=\$\(req appName\); SLUG=\$\(req slug\)/);
   // `--screens-first` adds the data layer and the web-preview override only this order uses.
-  assert.match(command, /node "\$\{PLUGIN_ROOT\}\/scripts\/prepare-mobile-template\.js" --working-dir \. --display-name "\$NAME" --slug "\$SLUG" --screens-first > \.tmp\/prepare\.json \|\| exit 34/);
+  assert.match(command, /node "\$\{PLUGIN_ROOT\}\/scripts\/prepare-mobile-template\.js" --working-dir \. --display-name "\$NAME" --slug "\$SLUG" --screens-first --require-tailwind > \.tmp\/prepare\.json \|\| exit 34/);
   assert.doesNotMatch(command, /--display-name "<displayName>"/);
   assert.match(notes, /Nothing writes under `src\/generated\/`, which only Power Apps generation commands own/);
   for (const source of [command, notes]) {
@@ -265,7 +265,7 @@ test('scaffold changed-file validation separates preparation and generator owner
   const shared = fs.readFileSync(path.resolve(__dirname, '../../shared/shared-instructions.md'), 'utf8');
 
   assert.match(notes, /`\.tmp\/prepare\.json` keeps its `writtenFiles` for Step 7's changed-file gate/);
-  assert.match(check, /`\.tmp\/prepare\.json`'s `writtenFiles`, `memory-bank\.md`/);
+  assert.match(check, /`\.tmp\/prepare\.json`'s `writtenFiles`, `\.tmp\/look\.json`'s `changedFiles`, `memory-bank\.md`/);
   assert.match(check, /never rebuild it from `git status` or a directory scan/);
   assert.match(check, /`removedPowerConfig` and `removedLegacyFiles` are removals, not `--file` targets/);
   assert.match(check, /`power\.config\.json` and `src\/generated\/` are CLI-generated and stay out/);
@@ -305,10 +305,10 @@ test('no user-authored value reaches the shell as a command argument', () => {
 });
 
 test('authentication discovers and checks registrations before writing a client ID', () => {
-  // Screens first chooses the registration at the preview gate, so the phone can sign in.
+  // Screens first configures Entra ID sign-in at Step 11, after the preview and architecture gates.
   const auth = skill.slice(
-    skill.indexOf('#### 8.0 — Sign-in for the phone'),
-    skill.indexOf('#### 8.1 — The preview gate'),
+    skill.indexOf('### Step 11 — Auth config'),
+    skill.indexOf('### Step 12 — Apply data model'),
   );
   const discovery = auth.indexOf('discover-app-registrations.js');
   const write = auth.indexOf('#### Verify and write the selected client ID');

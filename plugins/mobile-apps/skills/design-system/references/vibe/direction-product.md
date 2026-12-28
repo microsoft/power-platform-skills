@@ -1,6 +1,6 @@
 # Direction: Product
 
-For consumer-grade apps and premium employee experience. Type-led, warm or rich-dark, single muted accent, asymmetric layouts. Looks like an app you'd download by choice.
+For apps people use by choice, and employee apps that should feel like one. Type-led and warm, with a single muted accent and plenty of space.
 
 ## Reference apps
 
@@ -15,10 +15,10 @@ Linear, Notion (consumer side), Spotify, Airbnb, Headspace, Robinhood, Apple Mus
 ```yaml
 direction: product
 surface: editorial
-background: warm-cream-or-rich-dark
-palette: cream + sage    # or: dark + rust / cream + coral / dark + electric-blue
-typography: display-headings + sans-body
-heading_font: Fraunces   # or Lora, Söhne, Inter Display
+background: warm-cream
+palette: cream + sage
+typography: large-light-headings + sans-body
+heading_font: Inter
 body_font: Inter
 body_size: 16pt
 heading_letter_spacing: -0.02em
@@ -28,121 +28,86 @@ motion: liberal-tasteful
 status_saturation: monochrome-plus-accent
 empty_state: type-led
 primary_action_shape: pill
-primary_action_position: in-flow-or-bottom-center
-accent_color: sage (#7d9b76)   # or rust #b85c38, coral #e87a64, electric blue #5b6bff
+primary_action_position: in-flow
+accent_color: deep sage
 tone: conversational
 ```
+
+## Tokens
+
+The source for `brand/tokens.ts` (Light) and `brand/tokens.dark.ts` (Dark). Every text, link, button, and status colour here meets WCAG AA on its own surfaces, so check contrast again if you change one.
+
+| Key | Light | Dark | Used for |
+|---|---|---|---|
+| `bg` | `#FAF8F5` | `#171311` | Screen background |
+| `surface` | `#FFFFFF` | `#211C19` | Cards, inputs, sheets |
+| `primary` | `#4F6F48` | `#A9C6A1` | Primary buttons, links, active tab |
+| `accent` | `#E9EFE6` | `#2F3A2C` | Soft tint: selected rows, photo fallback tiles |
+| `text` | `#292524` | `#FAF8F5` | Titles and body |
+| `textMuted` | `#57534E` | `#C9C2BA` | Secondary text |
+| `border` | `#E7E2DA` | `#3A332E` | Card borders and dividers |
+| `statusSuccess` | `#3F6212` | `#BEF264` | Done, active |
+| `statusWarning` | `#92400E` | `#FCD34D` | Due soon, waiting |
+| `statusDanger` | `#B42318` | `#FDA29B` | Overdue, failed |
+| `statusInfo` | `#1E5A8A` | `#A5D0F0` | In progress |
 
 ## Visual rules
 
 ### Surface
-- **Background:**
-  - **Light variant:** warm cream (`#faf8f5` or `#f8f5ef`) — never pure white
-  - **Dark variant:** rich warm dark (`#1a1614` or `#1f1b1a`) — never pure black
-- **Cards:** flat — no border, no shadow. Elevation comes from background contrast (one step lighter/darker fill).
-- **Sections:** full-bleed (edge-to-edge images, hero blocks). Asymmetric layouts encouraged — content can be off-center.
-- **Spacing:** `gap="$8"` to `gap="$10"` between major sections (sparse rhythm)
+- **Cards:** `surface1` with a quiet `surface3` border and no shadow
+- **Sections:** `gap-6` between them. Space, not boxes, separates things
+- **Photos:** full width on the few items that have one
 
 ### Palette
-- **Light variant base:** cream (`#faf8f5`) → warm gray (`#a8a29e`) → near-black (`#292524`)
-- **Dark variant base:** rich dark (`#1a1614`) → warm gray (`#a8a29e`) → cream (`#faf8f5`)
-- **Single accent (pick ONE):**
-  - Sage `#7d9b76` (calm, organic)
-  - Rust / terracotta `#b85c38` (warm, earthy)
-  - Coral `#e87a64` (friendly, energetic)
-  - Electric blue `#5b6bff` (modern, technical)
-- **Accent usage:** primary action, hero element on landing screen, single highlight per screen. NOT pills, NOT icons, NOT borders.
-- **Status colors:** **monochrome plus accent.** Pills use grayscale background with the accent color or a single muted hue:
-  ```tsx
-  <YStack bg="$color2" px="$3" py="$1" rounded="$10">
-    <Text color="$color11" fontSize="$2" fontWeight="500">In progress</Text>
-  </YStack>
-  ```
-  Critical-only badges may use a muted red, but everything else stays grayscale.
+- **Base:** warm cream in light mode and a rich warm dark in dark mode, from [Tokens](#tokens)
+- **One accent:** the primary action and one intentional highlight per screen. Icons and borders stay neutral.
+- **Statuses:** `StatusPill`, at most one kind per screen that asks for attention. Say the rest in the row's quiet line.
 
 ### Typography
-- **Heading font:** Fraunces, Lora, Söhne, or Inter Display — distinct from body, more personality
-- **Body font:** Inter or system sans
-- **Sizes:** body 16pt, secondary 14pt, titles 22–32pt, page titles 36–48pt
-- **Tracking:** `-0.02em` on titles ≥ 24pt (negative tracking — modern feel)
-- **Weights:** 400 body, 500 medium, 600 titles. Avoid 700/800 on display fonts.
-- **Italics:** allowed for system messages, captions, attribution. Used sparingly.
-- **Line-height:** 1.7 body (reading-comfort), 1.1–1.2 titles (tight, magazine-like)
+- **Family:** Inter for everything. A display font such as Fraunces suits this look, but only when the maker approves adding the font package; until then a name the app cannot load falls back or fails.
+- **Sizes:** body 16pt, secondary 14pt, titles 18–22pt, page titles 28pt
+- **Tracking:** slightly tight on titles of 22pt or more
+- **Weights:** 400 body, 600 titles
+- **Line height:** generous on anything people read, `leading-[26px]` for 16pt text
 
-### List rows
-- **Sentence style** (Linear / Claude inbox feel):
+### Home and list rows
+
+Follow [mobile-design-philosophy.md#home-screen](../../../../shared/references/mobile-design-philosophy.md#home-screen). In this look:
+
+- Lead with spacious typography or progress that shows where the person is (what is next, how far along, or what is waiting — a large typographic metric or `ProgressBar` suits it when there is a goal).
+- Rows are a title and one quiet line, with room above and below:
+
   ```tsx
-  <YStack gap="$1" py="$3">
-    <Text fontSize="$5" fontWeight="500">{item.title}</Text>
-    <Text fontSize="$3" color="$color10" numberOfLines={1}>
-      {item.meta}
-    </Text>
-  </YStack>
+  <View className="gap-1 py-4 border-b border-surface3">
+    <Text className="text-5 font-medium text-left text-text0">{item.title}</Text>
+    <Text className="text-3 text-left text-text1" numberOfLines={1}>{item.meta}</Text>
+  </View>
   ```
-- **No icon, no avatar, no chevron, no badge** unless a badge is genuinely meaningful (overdue, requires-attention)
-- Title is the only thing your eye lands on; meta is one quiet grey line below
-- No separator between rows — the line break IS the separator. (Optional ultra-thin `borderBottomWidth={0.5} borderBottomColor="$color3"` if the list is very long.)
-- Tap target: entire row block, generous vertical padding (`py="$4"` or more)
+
+- Add an avatar, icon, or badge only where it helps someone choose
 
 ### Empty state
-- **Type-led, no icon required:**
-  ```tsx
-  <YStack items="flex-start" gap="$3" px="$5" py="$10">
-    <Text fontSize="$8" fontWeight="500" letterSpacing={-0.5}>
-      Nothing here yet.
-    </Text>
-    <Text fontSize="$5" color="$color10" lineHeight="$6">
-      Your first inspection will show up once you save it.
-    </Text>
-    <Button theme="blue" mt="$3">Start one</Button>
-  </YStack>
-  ```
-- Big quiet headline + supporting sentence + accent button
-- Optional small icon allowed if the screen genuinely needs one for context — never required
+- A large plain headline and one inviting sentence: `"Nothing here yet."` and `"Your first one will show up after you save it."`, then the action
 
 ### Error state
-- Inline, type-led, no icon:
-  > "Couldn't load this. Pull down to try again."
-- Tone is matter-of-fact and short
+- Matter-of-fact and short: `"Couldn't load this. Pull down to try again."`
 
 ### Loading
-- **Type-shaped skeleton lines** (not shimmer cards):
-  - A long grey line where the title would be
-  - A shorter grey line where the meta would be
-  - Match the populated layout exactly
-- 3 such pairs is enough — avoid filling the whole screen with skeletons
+- Lines shaped like the text to come, three pairs at most
 
 ### Primary action
-- **Shape:** pill (`rounded="$10"` or fully rounded — `borderRadius: 999`)
-- **Position:** in-flow on detail/form screens (after content, full-width with horizontal padding); bottom-center floating on landing screens
-- **Color:** accent fill on neutral text, OR cream-fill-on-dark for dark variant
-- **Label:** conversational verb + object — `"Save inspection"`, `"Create project"`, `"Send to review"`. Often slightly longer than SaaS — extra word for warmth.
+- **Shape:** pill, `accentBase` with `accentOnAccent` text
+- **Position:** in the flow, after the content it acts on, and on the Home Hero
+- **Label:** a little warmer than usual: `"Save this one"`, `"Start your first lesson"`
 
 ### Motion
-- **Liberal but tasteful:**
-  - `FadeInUp` stagger on list items (max 5 staggered, rest instant) — `delay(index * 40)`
-  - Smooth height transitions on inline-disclosure (Reanimated `LayoutAnimation` or `<AnimatePresence>`)
-  - Hero parallax on detail screens (scroll-driven `interpolate`)
-  - `pressStyle={{ scale: 0.97 }}` on tappable items
-- **Avoid:** bounce, spring with overshoot, decorative loops
-- **Page enter:** `FadeIn` with 250ms duration
-
-### Status / badges
-- Grayscale base + optional accent fill for one critical state per screen
-- Lower-case sentence-case (not ALL CAPS), weight 500, fontSize 11–12pt
-- Pills are pill-shaped (full radius) not rectangles
-
-### Imagery
-- Full-bleed photos allowed and encouraged on hero sections
-- Avatars: circle, generous size (40pt+), or use initials with warm muted background
-- Icons: thin-stroke (Ionicons outline variants — `*-outline` family), used sparingly. NEVER as decoration.
+- **Tasteful:** a 250ms fade when a screen opens, height changes that ease, and at most five rows arriving in turn the first time
+- **Avoid:** bounce, overshoot, and decorative loops
 
 ### Tone
-- **Conversational, never corporate:** `"What do you want to track?"` not `"Enter project name"`
-- **Sentences, not labels:** form fields can have sentence-style placeholders
-- **No exclamations, no emojis** (unless the brand explicitly is playful)
-- **Errors are matter-of-fact and short:** `"Couldn't save."` not `"There was an error processing your request"`
-- **Empty states feel inviting, not blank:** `"Nothing here yet."` + `"Your first one will show up after you save it."`
+- **Conversational:** `"What do you want to track?"` not `"Enter project name"`
+- **No exclamations, no emojis**, unless the brand is playful
+- **Sentence case** everywhere
 
 ## When this fits well
 

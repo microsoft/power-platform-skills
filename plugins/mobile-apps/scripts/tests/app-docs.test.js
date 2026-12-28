@@ -737,6 +737,9 @@ test('edit progress renders each operation state and settles when work completes
   assert.match(completedHtml, /data:image\/png;base64,iVBORw0KGgo=/);
   assert.match(completedHtml, /exp:\/\/192\.168\.1\.4:8081/);
   assert.match(completedHtml, /Edits hot-reload onto the device/);
+  assert.match(completedHtml, /Open Power Apps Mobile Preview and scan this code/);
+  assert.match(completedHtml, /apps\.apple\.com/);
+  assert.match(completedHtml, /play\.google\.com/);
   assert.doesNotMatch(completedHtml, /pill-phase">done</);
 
   writeEditProgress(root, {
@@ -754,6 +757,33 @@ test('edit progress renders each operation state and settles when work completes
   assert.match(unavailableHtml, /Device preview unavailable/);
   assert.doesNotMatch(unavailableHtml, /Scan to test the changes/);
   assert.doesNotMatch(unavailableHtml, /data:image\/png;base64,iVBORw0KGgo=/);
+
+  fs.mkdirSync(path.join(root, 'modules/bridge'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'modules/bridge/expo-module.config.json'), '{"platforms":["android"]}');
+  fs.writeFileSync(path.join(root, 'modules/bridge/package.json'), '{"name":"bridge","version":"1.0.0","private":true}');
+  for (const modules of [['bridge'], ['missing']]) {
+    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({
+      powerAppsCustomNative: { schemaVersion: 1, packages: {}, modules },
+    }));
+    for (const devicePreviewReady of [false, true]) {
+      writeEditProgress(root, { phase: 'done', status: 'done', devicePreviewReady, items: [] });
+      const customHtml = fs.readFileSync(progress, 'utf8');
+      assert.doesNotMatch(customHtml, /Scan to test the changes|exp:\/\/192\.168\.1\.4|apps\.apple\.com|play\.google\.com|Open Power Apps Mobile Preview|Metro did not provide a QR code/);
+      if (modules[0] === 'bridge') {
+        assert.match(customHtml, /Custom development client required/);
+        assert.match(customHtml, /Build and install a development client containing the approved native integrations/);
+      } else {
+        assert.match(customHtml, /Custom native integration needs reconciliation/);
+        assert.match(customHtml, /Reconcile with \/add-native-library/);
+      }
+    }
+  }
+  syncPlanToCurrentApp(root, { summary: 'Switch to a custom client' });
+  const phone = loadState(root).phone;
+  assert.notEqual(phone.stage, 'qr');
+  assert.equal(phone.qrImage, undefined);
+  assert.equal(phone.qrUrl, undefined);
+  assert.doesNotMatch(fs.readFileSync(outputPath(root), 'utf8'), /exp:\/\/192\.168\.1\.4/);
 
   assert.ok(EDIT_ITEM_STATUSES.has('waiting'));
   assert.throws(() => writeEditProgress(root, {
@@ -1202,6 +1232,7 @@ test('edit-app wires progress, imported-app inference, and final plan sync into 
   assert.match(skill, /phone --stage screens[\s\S]*--preview-file '<working_dir>\/preview\.html'/);
   assert.match(skill, /without opening a separate browser page/);
   assert.match(skill, /phone --stage qr/);
+  assert.match(skill, /custom-invalid`.*skip the entire Preview handoff[\s\S]*?devicePreviewReady: false[\s\S]*?Only for `nativeBuild: standard`[\s\S]*?phone --stage qr/);
   assert.match(skill, /replaces the screen carousel with the same QR code/);
   assert.match(skill, /App Store and Google Play/);
   assert.match(skill, /Run the final\s+`progress` write with `devicePreviewReady: true` after this command succeeds/);
@@ -1678,12 +1709,12 @@ test('phase order matches the order the skill actually runs them', () => {
   // agreed with the stale list it stayed green while a completed "Bring the app online" rendered
   // above three still-pending gates.
   assert.deepEqual(order, [
-    'requirements', 'scaffold', 'screen-plan', 'screens', 'auth', 'preview', 'design', 'architecture',
-    'data-model', 'dataverse', 'capabilities', 'wiring', 'run',
+    'requirements', 'scaffold', 'screen-plan', 'screens', 'preview', 'design', 'architecture',
+    'data-model', 'auth', 'dataverse', 'capabilities', 'wiring', 'run',
   ]);
-  // Power Apps Mobile Preview will not run the app without a client ID, so the registration is
-  // chosen once the screens are built and before the preview gate draws the phone QR code.
-  assert.ok(at('screens') < at('auth') && at('auth') < at('preview'), 'sign-in is set up before the phone QR');
+  // Sample-data previews run in Power Apps Mobile Preview's no-auth mode without a client ID, so
+  // Entra ID sign-in waits until Phase B Step 11 (after architecture/connectors are approved).
+  assert.ok(at('preview') < at('auth') && at('auth') < at('dataverse'), 'sign-in is configured after preview and before Dataverse wiring');
 
   assert.ok(at('requirements') < at('scaffold'), 'the brief is confirmed before anything is built');
   assert.ok(at('scaffold') < at('screens'), 'the project exists before screens are written into it');

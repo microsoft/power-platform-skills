@@ -15,7 +15,7 @@ Uber Driver, Lyft Driver, ServiceTitan, Procore, Field Service Lightning, Square
 ```yaml
 direction: inspection
 surface: strong-cards
-background: dark-slate
+background: slate
 palette: slate + safety-orange
 typography: sans-only
 heading_font: Inter
@@ -28,28 +28,40 @@ status_saturation: full
 empty_state: icon-sentence-bigbutton
 primary_action_shape: rectangular-bottom-pinned
 primary_action_min_height: 56pt
-accent_color: safety-orange (#FF6A00)
-secondary_accents: signal-green (#16A34A), warning-amber (#F59E0B), error-red (#DC2626)
+accent_color: safety-orange
 tone: direct
 ```
+
+## Tokens
+
+The source for `brand/tokens.ts` (Light) and `brand/tokens.dark.ts` (Dark). Every text, link, button, and status colour here meets WCAG AA on its own surfaces, so check contrast again if you change one.
+
+| Key | Light | Dark | Used for |
+|---|---|---|---|
+| `bg` | `#F8FAFC` | `#0F172A` | Screen background |
+| `surface` | `#FFFFFF` | `#1B2638` | Cards, inputs, sheets |
+| `primary` | `#B93A08` | `#FF9D4D` | Primary buttons, links, active tab |
+| `accent` | `#FFEDD5` | `#46301F` | Soft tint: selected rows, photo fallback tiles |
+| `text` | `#0F172A` | `#F8FAFC` | Titles and body |
+| `textMuted` | `#475569` | `#CBD5E1` | Secondary text |
+| `border` | `#CBD5E1` | `#41506A` | Card borders and dividers, stronger than other looks so edges hold in sunlight |
+| `statusSuccess` | `#166534` | `#86EFAC` | Done |
+| `statusWarning` | `#92400E` | `#FCD34D` | Open, due soon |
+| `statusDanger` | `#B91C1C` | `#FCA5A5` | Overdue, critical |
+| `statusInfo` | `#1D4ED8` | `#93C5FD` | In progress |
 
 ## Visual rules
 
 ### Surface
-- **Background:** dark slate (`#0f172a` or `#1e293b`) for outdoor contrast OR off-white (`#fafafa`) if the user explicitly requests light
-- **Cards:** raised on background with a 4px **left status stripe** (color = status meaning)
-- **No shadows** — they wash out in sunlight; use surface contrast (one step lighter) for elevation
-- **Card spacing:** `gap="$3"` (~12pt) — tight enough to fit 6+ items above the fold
+- **Background:** slate, light or dark with the phone's setting. People working in bright sun usually read light mode better, and night shifts dark
+- **Cards:** `surface1` with a `surface3` border and a 4px **left status stripe** (colour = status meaning)
+- **No shadows** — they wash out in sunlight; the border does the work
+- **Card spacing:** `gap-3` (13px) — tight enough to fit 6+ items above the fold
 
 ### Palette
-- **Base:** slate range (`#0f172a` → `#94a3b8` → `#f8fafc`)
-- **Primary accent:** safety orange `#FF6A00` (visible at 1m in sun)
-- **Status colors (fully saturated, kept on pills + stripes only):**
-  - Open / Pending: amber `#F59E0B`
-  - In progress: blue `#3B82F6`
-  - Done: green `#16A34A`
-  - Overdue / Critical: red `#DC2626`
-- **No decorative colors.** Every color carries meaning.
+- **From [Tokens](#tokens):** slate, with one safety-orange accent
+- **Statuses** use the theme's own pairs, on stripes and pills only
+- **No decorative colours.** Every colour carries meaning.
 
 ### Typography
 - **Family:** Inter only (or Roboto on Android-first apps) — never serifs, never display fonts
@@ -62,26 +74,26 @@ tone: direct
 ### List rows
 - **Card with status stripe:**
   ```tsx
-  <Card flexDirection="row" overflow="hidden">
-    <YStack width={4} bg={statusColor(item.status)} />
-    <YStack flex={1} p="$4" gap="$2">
-      <XStack justify="space-between" items="center">
-        <Text fontWeight="700" fontSize="$5">{item.title}</Text>
-        <StatusPill status={item.status} />
-      </XStack>
-      <Text color="$color10">{item.meta}</Text>
-    </YStack>
-  </Card>
+  <View className="flex-row overflow-hidden rounded-4 border bg-surface1 border-surface3">
+    <View className={`w-[4px] ${late ? 'bg-statusOverdue' : 'bg-statusInProgress'}`} />
+    <View className="flex-1 gap-2 p-4">
+      <View className="flex-row items-start gap-2">
+        <Text className="flex-1 text-5 font-bold text-left text-text0" numberOfLines={2}>{item.title}</Text>
+        <StatusPill status={late ? 'overdue' : 'in-progress'} />
+      </View>
+      <Text className="text-3 text-left text-text1">{item.meta}</Text>
+    </View>
+  </View>
   ```
 - 4px left bar = the most important affordance (color-coded status)
-- Title left, status pill right, meta on second line
+- Title left, the matching `StatusPill` right, meta on the second line
 - Tap target: entire card, 64pt+ tall
 
 ### Empty state
-- Big Ionicon (size 56) at top
+- An icon at top
 - One-line explanation in 17pt
 - Big primary action button below (full-width or near-full)
-- Example: `<Ionicons name="clipboard-outline" size={56} color={theme.color10.val} />` + "No jobs assigned today" + `<Button theme="blue" size="$5">Refresh</Button>`
+- `<EmptyState icon="clipboard-outline" title="No jobs assigned today" message="New ones show here as they are assigned." actionLabel="Refresh" onAction={refetch} />`
 
 ### Error state
 - Inline above retry button (never `Alert.alert()`)
@@ -93,22 +105,17 @@ tone: direct
 
 ### Primary action
 - Bottom-pinned (above safe-area inset)
-- Min 56pt tall, full-width with horizontal `$4` padding
-- Color: safety orange (`#FF6A00`) on dark bg, or accent fill on light bg
+- Min 56pt tall, full-width with `px-4`
+- Colour: `accentBase` with `accentOnAccent` text
 - Label: action verb + object — `"Start inspection"`, `"Mark complete"`, `"Skip job"` — never `"Submit"` / `"OK"`
 
 ### Motion
 - **None.** No fade-in, no stagger, no parallax. Cards appear instantly.
-- One exception: `pressStyle={{ scale: 0.98 }}` on tappable cards (subtle press feedback)
+- One exception: a press state on tappable cards
 
 ### Status pills
-- Saturated background, white text:
-  ```tsx
-  <YStack bg="#FF6A00" px="$2" py="$1" rounded="$2">
-    <Text color="white" fontSize="$2" fontWeight="700">URGENT</Text>
-  </YStack>
-  ```
-- ALL CAPS, weight 700, sized for readability at arm's length
+- `StatusPill` from `@/components`, whose colours stay readable in both modes
+- One or two plain words, sized for readability at arm's length
 
 ### Tone
 - **Direct, not polite:** `"Skip"` not `"Skip this one"`, `"Done"` not `"Mark as completed"`

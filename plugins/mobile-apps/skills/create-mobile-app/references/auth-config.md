@@ -1,6 +1,6 @@
 # Auth config
 
-A step both build orders of `/create-mobile-app` run: [`screens-first.md`](screens-first.md) (screens first, at the preview gate, before the phone QR code) and
+A step both build orders of `/create-mobile-app` run: [`make-it-real.md`](make-it-real.md) (screens first, at Step 11, after the architecture and data model gates) and
 [`data-model-first.md`](data-model-first.md) (data model first) each read it under their own numbered heading.
 Fix it here and both orders get the fix.
 
@@ -8,11 +8,10 @@ Steps it names, by build order:
 
 | Named here | Screens first | Data model first |
 |---|---|---|
-| this step | Step 8.0 | Step 7 |
-| `Step <n>/<total>` in progress lines | 8/17 | 7/13 |
-| the environment step | Step 3 | Step 4 |
-| the next step | the preview gate's QR code (Step 8.1) | the Apply data model step (Step 8) |
-| the sign-in re-check | Step 11 | none |
+| this step | Step 11 | Step 7 |
+| `Step <n>/<total>` in progress lines | 11/17 | 7/13 |
+| the environment step | Step 9.0 | Step 4 |
+| the next step | the Apply data model step (Step 12) | the Apply data model step (Step 8) |
 
 <!-- The step starts here; everything above is about the file. -->
 
@@ -69,7 +68,7 @@ TENANT_ID=$(node -e "const j=require('./.resolved-environment.json'); console.lo
 ```
 
 If `TENANT_ID` is still empty, STOP and ask the user to fix environment resolution before continuing. Do not guess the tenant and do not copy `msal.tenantId` from `auth.config.json`.
-In screens first this is the first step that needs Azure CLI, so the usual fix is `az login --tenant <tenant>` (the tenant from the maker portal's environment details) in the foreground; offer `Skip for now` beside it, which runs "Skip auth for later" and leaves the browser preview as it is.
+If Azure CLI sign-in is missing, ask the user to run `az login --tenant <tenant>` (the tenant from the maker portal's environment details) in the foreground, or offer `Skip for now`, which runs "Skip auth for later".
 
 #### Discover and choose an app registration
 
@@ -77,9 +76,9 @@ Read the approved `## Connectors` section in `native-app-plan.md`. Dataverse is
 part of the baseline and does not activate connector checks. If the section
 contains any non-Dataverse Power Platform connector, set
 `CONNECTOR_PERMISSION_ARG=--include-connectors`; otherwise set it to an empty
-string. In screens first the plan has no `## Connectors` section yet, because
-this step runs before the architecture gate: set it to an empty string, and the
-sign-in re-check checks the registration again once connectors are approved.
+string. Both build orders run this step after the architecture gate approves
+`## Connectors`, so never clear `CONNECTOR_PERMISSION_ARG` when approved
+non-Dataverse connectors are present.
 
 Run the read-only discovery and native-runtime permission check:
 
@@ -219,9 +218,6 @@ Write `auth.config.json` using `Edit`:
 
 Print:
 > `⚠️ Auth client ID is not configured. The app will fail to sign in until you add one. Run /set-app-registration-native later, or paste an app registration client ID into auth.config.json for tenant <tenant-guid>.`
-
-In screens first, where the sign-in re-check asks again, print this instead:
-> `↷ Phone preview skipped: the app needs an app registration to sign in on a phone. The browser preview is unaffected, and you can choose one after the architecture is approved.`
 
 Do NOT touch `src/playerConfig.ts` — auth identifiers live in `auth.config.json` only.
 

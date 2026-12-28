@@ -80,7 +80,7 @@ test('a live run\'s lessons stay fixed: plugin root, blocking wait, validator-sh
   // and write locks in the shapes it accepts.
   assert.match(lean, /validate-mobile-files\.js" --project-root '<working_dir>' --file '<target_file>'/);
   assert.match(lean, /if \(isSubmitting\) return; setIsSubmitting\(true\); try \{ \.\.\. \} finally \{ setIsSubmitting\(false\); \}/);
-  assert.match(lean, /a left stripe \(`borderLeftWidth`\) with a plain text label, or a `StatusPill`/);
+  assert.match(lean, /Status is always in words: a `StatusPill`/);
   assert.match(section(createSkillPhaseA(), '### Step 7', '### Step 8'), /a builder that has returned is finished/);
   // The orchestrator read core.ts and hook sources and messaged builders before writing the data
   // layer, which the first screen waits on.

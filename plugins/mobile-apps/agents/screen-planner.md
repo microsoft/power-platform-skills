@@ -184,10 +184,10 @@ Pick exactly one based on screen count + user role:
 |---|---|
 | **Stack** (Expo Router default) | 1–3 screens, linear flow, or single workflow (e.g., wizard) |
 | **Tabs** | 3–5 top-level destinations all roughly equal in importance |
-| **Drawer** | 5+ destinations, or admin-style apps with deep navigation. See `shared/samples/_layout-drawer.tsx` for file pattern. |
-| **Tabs + Stack** | Tabs at top level, push detail screens onto each tab's stack — most common for CRUD apps |
+| **Drawer** | 5+ destinations, or admin/multi-module apps with deep navigation (supported out of the box via Expo SDK 57's built-in `expo-router/drawer`; see `shared/samples/_layout-drawer.tsx`). |
+| **Tabs + Stack** | Tabs at top level, push detail/form screens onto each tab's stack — great default for 3–5 peer areas |
 
-Default for a typical CRUD app: **Tabs + Stack**.
+Default for multi-area apps: **Tabs + Stack** (or **Drawer** for 5+ top-level areas).
 
 ## Step 2 — List Screens
 
@@ -204,19 +204,16 @@ Every user-facing screen must map to one of seven **screen archetypes** defined 
 | **Auth** | Sign-in/up/reset | Minimal branding, one primary CTA, inline errors |
 | **Tab-root** | Top-level tab destination | Usually wraps a List or Home |
 
-**Home is a dashboard by default.** The template home at `app/(app)/home.tsx` MUST be replaced with the user's real first screen. For most mobile apps, Home is not a generic welcome page and not just the first entity list. It should answer: "What matters now, what changed recently, and what should I do next?"
+**Home is designed for this app — never one fixed template.** Replace the template home at `app/(app)/home.tsx` with the user's real first screen, following [`mobile-design-philosophy.md#home-screen`](${PLUGIN_ROOT}/shared/references/mobile-design-philosophy.md#home-screen): choose the opening and section rhythm that genuinely belong to this app's first job (a compact action strip, visual shelf, live timeline, typographic summary, search-first list, or an optional `<Hero>` card), with real content in the first viewport. Set `Operational pattern: home-dashboard`, or `visual-catalog-home` when people open the app to find things by picture.
 
-Use `Operational pattern: home-dashboard` for the Home screen whenever the app has any meaningful current state: tasks, inspections, work orders, approvals, dispatch, schedules, assignments, learning progress, requests, alerts, goals, balances, projects, bookings, recommendations, or saved activity. The Home layout delta should include:
-- A compact greeting/context header using the user's domain cue (role, date, route, team, account, goal, course, trip, project, etc.)
-- One primary current/next item card, tailored to the domain, with a clear object label and why it matters now
-- A progress, status, priority, SLA, or freshness strip when the domain has workflow, steps, goals, risk, due times, countdowns, or approvals
-- 2–4 KPI/stat/summary tiles that matter today
-- Recent, upcoming, or recommended rows limited to 3–5 items
-- One bottom primary CTA for the most common next action, plus disabled-state reason copy if prerequisites can block it
+**Home quality contract:** the Home spec's `Layout delta` names each of these in the app's own words, so the builder has nothing to invent:
+- The header title and at most one or two quiet header controls, if needed
+- The opening element that serves the main job (compact action bar, editorial banner, featured shelf, schedule/timeline, typographic stat, or `<Hero>`) and its single primary action
+- Each section in order: its heading, the fields a row shows, and what a tap opens
+- Any compact `MetricPill` filter strip, only when rows have statuses people filter by
+- Each section's empty state and what it tells the user to do next
 
-Make the dashboard generic in structure but domain-specific in content: an inspection app shows assignment/progress/defects; a learning app shows next lesson/streak/progress; a finance app shows balance/due items/recent activity; a healthcare app shows next appointment/tasks; a CRM app shows pipeline/follow-ups. Only use a simple feed/list Home when the user explicitly asks for feed-first navigation or the app has no meaningful current state, progress, or next action.
-
-**Home quality contract:** For the Home screen, the per-screen spec MUST include these concrete fields in `Layout delta`: context header cue, current/next item title, current/next item secondary context, status/progress/priority/countdown signal if applicable, 2-4 summary tile labels, 3-5 recent/upcoming row labels, visible bottom CTA label, and disabled CTA reason if the CTA can be blocked. Home must never be only a welcome screen, a sign-out screen, a generic full list, or an icon-only `+` create button when current work exists.
+Home is never only a welcome message, a sign-out screen, a full copy of another tab, or a grid of number tiles.
 
 **iOS large-title + search-bar rule (Tab-root Lists):** Every Tab-root screen that wraps a List MUST use native iOS navigation chrome instead of a custom header. In the per-screen spec, write:
 
@@ -232,16 +229,15 @@ Match options to the installed SDK; older hosts may require `headerLargeTitle`. 
 
 ### List interaction defaults
 
-When a List spec includes destructive actions, multi-select, or refresh, default to native gesture patterns. The screen-builder follows recipes in [`shared/references/mobile-gesture-recipes.md`](${PLUGIN_ROOT}/shared/references/mobile-gesture-recipes.md). Tag the per-screen spec so the builder knows which recipes apply:
+Plan each screen's gestures from the table in [`mobile-gesture-recipes.md`](${PLUGIN_ROOT}/shared/references/mobile-gesture-recipes.md), and name them in the spec so the builder adds them:
 
-| Interaction | Default pattern | Spec note to include |
-|---|---|---|
-| Delete row | Swipe-to-delete (Recipe A) | `Interactions: swipe-to-delete (Recipe A)` |
-| Multi-select entry | Long-press (Recipe B) | `Interactions: long-press multi-select (Recipe B)` |
-| Refresh | Pull-to-refresh | `Interactions: pull-to-refresh` — already mandatory, list explicitly |
-| Reorder | Long-press grip + drag | Out of v0 scope — file under plan's Open Questions if requested |
+| When the screen has | Write in the spec |
+|---|---|
+| Rows people act on without opening them | `Interactions: swipe a row to <Approve, Decline>; both are also buttons on <screen>` |
+| Several rows to act on at once | `Interactions: long-press or Select starts a selection; bar with <count, Archive, Cancel>` |
+| A photo people read detail in | `Interactions: Open photo shows it full screen with pinch to zoom` |
 
-Never default to a header trash icon as the only delete path. The swipe IS the gesture; header trash is an accessibility fallback only.
+Pull to refresh, swipe back, and scroll to dismiss the keyboard are on every screen they suit, so leave them out of the spec.
 
 ### Form / Detail-with-edits — Android back-button note
 
@@ -295,7 +291,7 @@ Keep total screen count tight — under 8 for v0 unless the requirements explici
 
 Every generated signed-in app MUST include a Profile screen and place sign-out there:
 
-- Always add exactly one Profile screen at `/(app)/profile` with file `app/(app)/profile.tsx`.
+- Always add one Profile screen at `/(app)/profile` with file `app/(app)/profile.tsx` (with tabs or a drawer it is one of the destinations, because every top-level file becomes one; in a `Stack` app it opens from an icon button in Home's header).
 - The Profile screen must be useful for the app being built, not a sign-out-only screen. Include 2-4 requirement-driven sections such as role/team/site context, assigned territory, default filters, saved preferences, contact/support info, app/environment details, or domain-specific account settings. Pick sections from the app's users and workflow; do not add generic filler.
 - Add a visible `Sign out` button on the Profile screen. The button uses `useAuth().signOut`, asks for confirmation, and returns to `/login` after sign-out.
 - Include the Profile screen in the Screen Map, Navigation Contracts, and Per-Screen Specs on every generated app, even when the user's requirements do not mention profile, account, settings, or sign-out.
@@ -340,6 +336,9 @@ Write a **Shared Conventions** subsection into `_screens_section.md` (immediatel
 - Error: inline copy + retry, raw error only to console
 - Empty: use the empty-state pattern above; per-screen specs only name the domain noun/icon/CTA when different
 
+**Tab icons** (Tabs and Drawer only)
+- `<destination>`: `<Ionicons -outline name>` for each destination: what it holds in this app, and a different icon for every one
+
 **Action placement**
 - Primary actions: `<bottom CTA | extended FAB | icon-only FAB | native header | inline row action>`
 - Home/dashboard primary actions must use a visible text label. List icon-only FABs are allowed only for a single obvious create action and must still specify the accessible label.
@@ -382,18 +381,18 @@ Pick a layout strategy per screen based on target platform:
 |---|---|
 | Phone-only | Single column, large touch targets, vertical scroll, no horizontal split |
 | Tablet | Two-column where it helps (master/detail), responsive to orientation |
-| Larger screens | Keep the same native workflow and navigation. Use Config v5 `$sm` variants only to prevent overly wide content or awkward empty space; do not introduce pointer-only affordances or split layouts that change the mobile interaction model. |
+| Larger screens | Keep the same native workflow and navigation. Use breakpoint variants only to prevent overly wide content or awkward empty space; do not introduce pointer-only affordances or split layouts that change the mobile interaction model. |
 
 **Tamagui × Expo scope rule** (mechanical — referenced in every per-screen spec so the screen-builder applies it without judgment calls):
 
 | Use **Tamagui** for | Use **Expo Router / Expo skill / RN** for |
 |---|---|
-| Layout containers: `YStack`, `XStack`, `ZStack` | Route layouts: `<Stack>`, `<NativeTabs>` in `_layout.tsx` |
-| Visual primitives: `Text`, `Button`, `Input`, `Form`, `Card`, `Separator`, `Spinner`, `Switch` | Navigation: `<Link>`, `<Link.Preview>`, `<Link.Menu>`, `router.push(...)` |
-| Tokens: `$4`, `$color12`, `$background`, `$sm` | Screen options: `presentation`, `headerSearchBarOptions`, SDK-matched large titles |
+| Layout and text: `View` and `Text` from `@tamagui/tailwind` in a new app; `YStack`, `XStack`, `Text` in a v2 app | Route layouts: `<Stack>`, `<NativeTabs>` in `_layout.tsx` |
+| Controls: `Button`, `Input`, `Sheet`, `AlertDialog`, `Spinner`, `Switch`, and the shared parts in `@/components` | Navigation: `<Link>`, `<Link.Preview>`, `<Link.Menu>`, `router.push(...)` |
+| Theme names: `text0`, `surface1`, `accentBase` in a new app; `$text0`, `$surface1`, `$accentBase` in a v2 app | Screen options: `presentation`, `headerSearchBarOptions`, SDK-matched large titles |
 | Theme switching, breakpoints (`useMedia()`) | Scroll insets: `<ScrollView contentInsetAdjustmentBehavior="automatic">` |
 |  | Platform branching: `process.env.EXPO_OS`, `useWindowDimensions` |
-|  | Capabilities: only packages/versions in the app's resolved native inventory; use release-conditional controls wrappers. In data-layer apps screens reach them only through `@/hooks/data` device actions. |
+|  | Capabilities: only packages/versions in the app's resolved native inventory or owner-supplied [custom wrapper contracts](../shared/shared-instructions.md#custom-native-builds); use release-conditional controls wrappers. In data-layer apps specify device actions and named approved custom views from `@/hooks/data`. |
 |  | Calendar management views: `react-native-calendars` (`Calendar`, `CalendarList`, `Agenda`, `ExpandableCalendar`, `AgendaList`) when the approved `JavaScript Dependencies` table includes it |
 
 Reference `${PLUGIN_ROOT}/shared/samples/_layout.tsx` for existing navigation layout patterns (tab structure, safe-area, stack options).
@@ -461,8 +460,8 @@ For each screen the user adds, provide this compact shape. Data-related fields g
 - **Domain layout decisions:** (answer the 3 questions above — required)
 - **Row style override** (List screens only, omit if Shared Conventions default applies): one of the row styles from the guide above, not "generic cards"
 - **Hero type override** (Detail screens only, omit if Shared Conventions default applies): one of the hero types from the guide above
-- **Operational pattern** (Home or workflow screens only): one of `home-dashboard`, `assignment-dashboard`, `walkaround-stepper`, `wizard-progress-stepper`, `floating-action-menu`, `scan-geofence-gate`, `severity-filtered-queue`, `dispatch-signoff-queue`, `audit-timeline`. Omit only for normal CRUD/business screens without a dashboard or workflow shape. Use `floating-action-menu` when a screen has 2-5 related quick actions behind one Create/New trigger; list the trigger label, menu item labels/icons, and route/action for each item.
-- **Calendar pattern** (Calendar/schedule/appointment screens only) — REQUIRED when the screen manages appointments, schedules, visits, availability, personal/team/POS calendars, or date-grouped work. Choose one: `month-agenda` (`Calendar` + agenda rows), `expandable-calendar-agenda` (`CalendarProvider` + `ExpandableCalendar` + `AgendaList`), `calendar-list-range` (`CalendarList` for date-range browsing), or `timeline-day-list` (date chip strip + `FlatList` when the app intentionally wants a lightweight schedule without another dependency). For TWEED-like calendar management views, default personal/team/POS calendar screens to `expandable-calendar-agenda` and appointment list screens to `month-agenda`.
+- **Operational pattern** (Home or workflow screens only): one of `visual-catalog-home`, `home-dashboard`, `assignment-dashboard`, `walkaround-stepper`, `wizard-progress-stepper`, `floating-action-menu`, `scan-geofence-gate`, `severity-filtered-queue`, `dispatch-signoff-queue`, `audit-timeline`. Omit only for normal CRUD/business screens without a dashboard or workflow shape. Choose the Home pattern from [`mobile-design-philosophy.md#home-screen`](../shared/references/mobile-design-philosophy.md#home-screen): `visual-catalog-home` when people choose items by picture, otherwise `home-dashboard`. Use `floating-action-menu` when a screen has 2-5 related quick actions behind one Create/New trigger; list the trigger label, menu item labels/icons, and route/action per item.
+- **Calendar pattern** (Calendar/schedule/appointment screens only) — REQUIRED when the screen manages appointments, schedules, visits, availability, personal/team/POS calendars, or date-grouped work. Choose one: `month-agenda` (`Calendar` + agenda rows), `expandable-calendar-agenda` (`CalendarProvider` + `ExpandableCalendar` + `AgendaList`), `calendar-list-range` (`CalendarList` for date-range browsing), or `timeline-day-list` (date chip strip + `FlatList` when the app intentionally wants a lightweight schedule without another dependency). When people switch between their own calendar and a shared one, default the calendar screens to `expandable-calendar-agenda` and appointment list screens to `month-agenda`.
 - **Control patterns** (emit only for specialized controls) — use `checkbox-field` for boolean or checklist-like toggles, `numeric-stepper` for bounded plus/minus fields, `line-item-stepper-row` for product/order/cart/inventory rows with inline quantity/count adjustment, `searchable-lookup-sheet` for reference (lookup/ComboBox) fields with many records, `segmented-control` for 2-5 bounded mutually-exclusive options, and `recurrence-rule-editor` for repeating schedules. Include the control-specific contract: checkbox boolean vs multi-select mapping; stepper min/max/step and commit behavior (`local draft until Save/Next` by default); lookup source, search/display fields, and pagination (data-layer form: the referenced entity's `use<Entity>List()` hook and the draft's `<name>Id` field; legacy form: the generated service and its `@odata.bind` key); segmented option source, selected state, optional counts, and option mapping (data-layer form: the contract's literal union; legacy form: the generated option const); recurrence pattern/start/end/date-time/weekday-mask fields, summary text, and validation rules.
 - **Archetype** — one of List / Detail / Form / Auth / Tab-root / Modal-Sheet / Empty-onboarding (see Step 2)
 - **Role** (omit if open to all signed-in users) — only when the screen is role-gated (e.g. `Supervisor only` for sign-off override, `Inspector (edit) / Supervisor (read) / Auditor (read)` for shared records). The builder uses this together with the UX contract to gate visible controls.
@@ -641,7 +640,7 @@ In the legacy form (data-model-first create and legacy `/edit-app` apps), the sa
 | List items stagger | `FadeInDown.delay(index * 50)` on each row | List screen: items fly in sequentially |
 | Scroll-driven header | `interpolate(scrollY, [0, 60], [...])` | Shrinking header, shadow fade-in |
 | Press feedback | Row background highlight; restrained scale/dim for buttons or standalone cards | Match the control's role and motion policy |
-| Swipe gesture | Installed Gesture Handler `Gesture` API + `GestureDetector`; approved shared recipe | Swipe-to-delete row; never use the removed Reanimated 4 `useAnimatedGestureHandler` |
+| Swipe gesture | `SwipeableRow` (v3 apps) or the v2 recipe in `mobile-gesture-recipes.md`; it animates itself | Swipe a row to Approve or Decline |
 | State transition | `FadeIn` / `FadeOut` between loading skeleton and data | All data-driven screens |
 | Celebration | `BounceIn` or `ZoomIn` on milestone element | Form submit success, streak |
 | Floating element | `withSpring` position interpolation | FAB, floating toolbar |
@@ -651,7 +650,7 @@ Only include animations that serve a UX purpose — don't animate for decoration
 
 In the legacy form (including data-model-first create), reference data-model entities by name as the data architect proposed them — do not invent your own entity names. In data-layer apps, reference entities by their Data Contract names and do not invent others.
 
-**Native picker rule for Form specs:** For `date`/`datetime` fields (legacy: `datetime`/`DateOnly` columns), specify `Native DateTimePicker` on iOS/Android, not a custom Sheet calendar. Use the installed `@react-native-community/datetimepicker` behind a shared platform field with editable web date entry. Have the orchestrator provide a missing wrapper before dispatching builders; builders do not edit shared files.
+**Dates in Form specs:** name `DateField` for every date or time, and two of them for a date with a time. It is the phone's own picker, with an editable browser field in the preview. A calendar people browse is a screen of its own, not a form field.
 
 ## Step 5 — Produce the `## Screens` Section
 
@@ -749,7 +748,7 @@ Section format (emit only the subsections owned by the current phase). The examp
 - `Inspection`: `[title, site, scheduledFor, status, notes, photo]`
 
 **Form controls / input ergonomics (per entity)**
-- `Inspection`: `site=searchable-lookup-sheet`, `scheduledFor=Native DateTimePicker`, `status=segmented control`, `photo=capturePhoto() action`, `Draft behavior=dirty-confirm`
+- `Inspection`: `site=searchable-lookup-sheet`, `scheduledFor=DateField`, `status=segmented control`, `photo=capturePhoto() action`, `Draft behavior=dirty-confirm`
 
 **Empty-state pattern**
 - Icon family: Ionicons `calendar-outline`
@@ -794,14 +793,14 @@ None.
 
 #### Home (`/(app)/home`)
 - **Domain layout decisions:**
-  1. Key fields: open inspection count, overdue count, upcoming scheduled date
-  2. Visual emphasis: the two stat tiles — open + overdue counts — are the first thing a field tech checks each morning
-  3. Different from generic: domain-specific stat tiles with color (overdue = red), not a generic list of recent items
+  1. Key fields: the next inspection's site and time, then each inspection's status
+  2. Visual emphasis: the Hero, because the next site to visit is the first thing a field tech needs each morning
+  3. Different from generic: the Hero names a real site and time, and the counts filter the rows below them
 - **Archetype:** Tab-root
 - **Operational pattern:** `home-dashboard`
-- **Purpose:** Today dashboard showing current inspection work, progress, open/overdue counts, and quick "new inspection" CTA
-- **Layout delta:** next inspection card at top (first upcoming item), progress/status strip, `StatTile` pair for Open/Overdue, "Upcoming today" rows capped at 3, bottom CTA "New inspection"
-- **Data:** `useInspectionStats(today)` for the Open/Overdue tiles; `useInspectionUpcoming(today)` for the upcoming rows
+- **Purpose:** The next inspection, and what is left today
+- **Layout delta:** header "Today"; `Hero` with eyebrow "Next inspection", the site, its time and address, action "Open inspection"; one `MetricPill` row Open, Overdue, Complete that filters the rows; "Today" rows with time, site, title, status, and a "See all" link
+- **Data:** `useInspectionStats(today)` for the counts; `useInspectionUpcoming(today)` for the Hero and the rows
 - **State delta:** empty `calendar-outline`, "No inspections scheduled today", CTA "Schedule one"
 
 #### Inspections list (`/(app)/inspections`)
@@ -845,10 +844,10 @@ In the legacy form (data-model-first create and legacy `/edit-app` apps), omit `
 - `Inspection`: `[site, scheduledDate, status, notes, photo]`
 
 **Form controls / input ergonomics (per entity)**
-- `Inspection`: `scheduledDate=Native DateTimePicker`, `status=segmented control`, `photo=camera/gallery action`, `Draft behavior=dirty-confirm`
+- `Inspection`: `scheduledDate=DateField`, `status=segmented control`, `photo=camera/gallery action`, `Draft behavior=dirty-confirm`
 
 #### Home (`/(app)/home`)
-- **Layout delta:** current assignment card at top, progress/status strip, `StatTile` pair for Open/Overdue, "Upcoming today" rows capped at 3, recent inspections rows capped at 3, bottom CTA "New inspection"
+- **Layout delta:** as in the data-layer example above
 - **Data:** open/overdue counts must come from a real count/aggregate/rollup source if available, not from counting a capped first page; upcoming rows use `cr123_inspectionService.getAll({ filter: "today", top: 3, orderBy: ['scheduledDate asc', 'cr123_inspectionid asc'], select: ['cr123_name', 'scheduledDate', 'status'] })`
 
 #### Inspections list (`/(app)/inspections`)
@@ -891,7 +890,7 @@ Build a coverage matrix in memory or scratch, respecting documented user-approve
 exceptions rather than silently restoring intentionally excluded screens:
 
 1. **Features** — every feature listed in the requirements brief MUST map to at least one screen (or to a documented exception in Screen Map notes, or Open Questions in legacy mode). Walk the brief feature-by-feature and confirm.
-2. **Primary entities** — every entity from the data-model architect's `## Data Model` section (legacy form, including data-model-first create) or from the Data Contract (data-layer apps) MUST have at least a List + Detail pair (or a documented exception, e.g. lookup-only entities like `User`, `Site`, `Status`, `Category`).
+2. **Primary entities — only build screens the workflow actually needs** — do NOT generate redundant boilerplate List + Detail + Form CRUD triads for every entity mechanically. Give an entity its own Detail or Form screen only when the user's requirements call for inspecting full fields or editing/creating records; prefer inline cards, quick actions, sheets, or embedded sections when an entity is secondary (e.g., lookup records, reservation items, simple status toggles, or child notes). Every primary entity the user browses or manages should still have a clear path in the screen graph.
 3. **User actions** — every verb in the brief (create, edit, assign, approve, capture, export, …) MUST have a target screen or a Form/Sheet that hosts it. A verb with no host = a missing screen.
 4. **Data Contract** (data-layer apps) — every entity a screen shows and every device action a screen triggers is in the Data Contract, and every Data Contract entity is used by at least one screen. In `phase: specs`, every hook, field, query, and device action a spec names also traces to the locked contract.
 
@@ -937,7 +936,7 @@ New: 5
 
 In the legacy form, the Data source column names the generated service (for example `InspectionService`) instead of the entity.
 
-The Hierarchy block should reflect the actual nav pattern — for `Stack`, render a flat list; for `Tabs`, render the tab roots with their pushed sub-screens nested below; for `Drawer`, render the drawer items with their stacks. Use Ionicons-name hints inline (📋 / 🔍 / 👤 / ⚙️) keyed off the screen-name → icon map in the orchestrator's Step 10b table (data model first; the same table is in [`navigation-and-skeletons.md`](../skills/create-mobile-app/references/navigation-and-skeletons.md)).
+The Hierarchy block should reflect the actual nav pattern — for `Stack`, render a flat list; for `Tabs`, render the tab roots with their pushed sub-screens nested below; for `Drawer`, render the drawer items with their stacks. Show each destination with the icon `### Shared Conventions` gives it under **Tab icons**.
 
 **Print before starting (`skip_preview: true` branch):**
 - Data model first:

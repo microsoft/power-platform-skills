@@ -190,7 +190,7 @@ test('scanner permission is user-triggered with recovery, and blur unmounts the 
   const scanner = /```tsx\n(\/\/ src\/native\/barcodeScanner\.tsx[\s\S]*?)\n```/.exec(camera)?.[1];
   assert.ok(scanner);
   assert.match(scanner, /async function requestScannerPermission\(\)[\s\S]*try[\s\S]*await requestPermission\(\);[\s\S]*catch[\s\S]*setPermissionError/);
-  assert.match(scanner, /permissionError.*<Text accessibilityRole="alert">/);
+  assert.match(scanner, /permissionError.*<Text\b[^>]*accessibilityRole="alert"[^>]*>/);
   assert.match(scanner, /Grant Camera Access.*Open Settings/);
   assert.match(scanner, /onPress=\{\(\) => void requestScannerPermission\(\)\}/);
   assert.match(scanner, /await Linking\.openSettings\(\)/);

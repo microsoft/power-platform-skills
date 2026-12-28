@@ -1,6 +1,6 @@
 # Template preparation
 
-What `scripts/prepare-mobile-template.js --screens-first` does at Step 3.2 of the screens-first build order, and why.
+What `scripts/prepare-mobile-template.js --screens-first --require-tailwind` does at Step 3.2 of the screens-first build order, and why.
 The skill only runs the script; read this when the script fails, when you change it, or when a later step needs one of the boundaries below.
 
 The script is the only owner of these mutations. It updates identity, removes

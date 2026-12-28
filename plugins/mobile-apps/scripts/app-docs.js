@@ -40,6 +40,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 const { publishAtomic, renderTemplate } = require('./lib/render-template');
+const { nativeBuildStatus } = require('./lib/mobile-release');
 const { planRefreshScript, progressVersion, versionScript } = require('./lib/plan-refresh');
 const { APP_AREA, phoneShellCss, phoneShellMarkup } = require('./lib/phone-shell');
 
@@ -125,12 +126,11 @@ const PHASES_BY_BUILD_ORDER = {
     { id: 'scaffold', title: 'Bring the app online', detail: 'Prepare the template and initialize the Power Apps project', skillSteps: '3' },
     { id: 'screen-plan', title: 'Plan the screens', detail: 'Screens, navigation, and the data each one shows', skillSteps: '4 / screen graph gate' },
     { id: 'screens', title: 'Build the screens', detail: 'Navigation, sample data, and every screen in parallel', skillSteps: '5, 6, 7' },
-    // Before the preview gate: Power Apps Mobile Preview will not run the app without a client ID.
-    { id: 'auth', title: 'Connect sign-in', detail: 'The Entra ID app registration your phone signs in with', skillSteps: '8, 11' },
     { id: 'preview', title: 'Try the running app', detail: 'Live preview in the phone on this page and on your phone, with sample data - confirm it or ask for changes', skillSteps: '8 / preview gate' },
     { id: 'design', title: 'Lock the design system', detail: 'Brand tokens, typography, and colour', skillSteps: '9' },
     { id: 'architecture', title: 'Approve the architecture', detail: 'Device capabilities, connectors, and data platform', skillSteps: '10 / architecture gate' },
     { id: 'data-model', title: 'Design the data model', detail: 'Tables, columns, and relationships', skillSteps: '10 / data model gate', dataverseOnly: true },
+    { id: 'auth', title: 'Connect sign-in', detail: 'Entra ID app registration and MSAL config', skillSteps: '11' },
     { id: 'dataverse', title: 'Build the data model', detail: 'Create tables in Dataverse and generate services', skillSteps: '12', dataverseOnly: true },
     { id: 'capabilities', title: 'Wire capabilities', detail: 'Device features and connectors', skillSteps: '13' },
     { id: 'wiring', title: 'Connect real data', detail: 'Swap the sample data for Dataverse, connectors, and device features', skillSteps: '14' },
@@ -1011,8 +1011,11 @@ function writeEditProgress(projectRoot, options = {}) {
     : `<span class="pill pill-phase">${escapeHtml(displayPhase)}</span>`;
   const nonce = crypto.randomBytes(16).toString('base64');
   const phone = state && state.phone && typeof state.phone === 'object' ? state.phone : {};
+  const nativeBuild = status === 'done' ? nativeBuildStatus(projectRoot) : { kind: 'standard' };
+  const customClientRequired = nativeBuild.kind !== 'standard';
   const qrImage = status === 'done'
     && options.devicePreviewReady === true
+    && !customClientRequired
     && phone.stage === 'qr'
     && typeof phone.qrImage === 'string'
     && phone.qrImage.startsWith('data:image/png;base64,')
@@ -1072,17 +1075,28 @@ function writeEditProgress(projectRoot, options = {}) {
       + `<div class="device-orbit"><span></span><span></span>`
       + `<img src="${brandIconDataUri()}" alt="" /></div>`
       + `<div class="device-title">${status === 'failed' ? 'Edit stopped' : status === 'done'
-        ? 'Device preview unavailable' : deviceProgress.title}</div>`
+        ? customClientRequired
+          ? nativeBuild.kind === 'custom-invalid'
+            ? 'Custom native integration needs reconciliation'
+            : 'Custom development client required'
+          : 'Device preview unavailable'
+        : deviceProgress.title}</div>`
       + `<div class="device-copy">${status === 'failed'
         ? 'Resolve the failed step before testing this edit on a device.'
         : status === 'done'
-          ? 'Metro did not provide a QR code. Run the app preview to test this edit on a device.'
+          ? customClientRequired
+            ? escapeHtml(nativeBuild.warning) + (nativeBuild.kind === 'custom'
+              ? ' Build and install a development client containing the approved native integrations before testing.'
+              : '')
+            : 'Metro did not provide a QR code. Run the app preview to test this edit on a device.'
           : deviceProgress.copy}</div>`
         + `<div class="device-progress"><span style="width:${percent}%"></span></div></div>`;
   const deviceCaption = qrImage
     ? 'Edits hot-reload onto the device while Metro is running.'
     : status === 'done'
-      ? 'The edit is complete, but no active device preview was found.'
+      ? customClientRequired
+        ? 'No Power Apps Mobile Preview handoff is available for this app.'
+        : 'The edit is complete, but no active device preview was found.'
       : status === 'failed'
         ? 'No device preview was started.'
         : activeId === 'preview'
@@ -1713,6 +1727,15 @@ function brandIconDataUri() {
 }
 
 function save(projectRoot, state) {
+  // An edit can switch clients while the living plan still holds a previous Player session.
+  const phone = state.phone;
+  if ((phone?.stage === 'qr' || phone?.qrImage || phone?.qrUrl || phone?.qrHref)
+    && nativeBuildStatus(projectRoot).kind !== 'standard') {
+    delete phone.qrImage;
+    delete phone.qrUrl;
+    delete phone.qrHref;
+    if (phone.stage === 'qr') phone.stage = 'screens';
+  }
   fs.mkdirSync(docsDir(projectRoot), { recursive: true });
   writeJsonAtomic(statePath(projectRoot), state);
   return render(projectRoot, state);

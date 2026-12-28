@@ -152,12 +152,24 @@ export function useInspectionMutations() {
 ```
 
 Hook names follow the contract: `use<Entity>List` (wrapping `useCursorListData` for `cursor` lists or `useListData` for `bounded` ones), `use<Entity>(id)`, `use<Entity><Query>`, and `use<Entity>Mutations`.
+For a **bounded** list, `useListData<T>` takes a single `() => Promise<{ data?: T[] | null; error?: unknown }>` fetcher (not `{ queryKey, fetchPage }`):
+
+```ts
+export function useCategoryList() {
+  return useListData<Category>(() =>
+    categorySource.list({ pageSize: 200, search: '' }).then(({ items }) => ({ data: items })),
+  );
+}
+```
+
+`useListData` refreshes on screen focus (`useFocusEffect`) rather than React Query cache invalidation, so after a mutation on the *same* screen call `list.refetch()` (or use `useSourceQuery` when a small lookup needs instant invalidation).
 Cursor validation follows the called exported list function through this barrel; keep that function's cursor call explicit and retain screen `onEndReached` wiring.
 Every mutation returns a `MutationResult`, so a screen branches on `result.ok` and renders `result.message` inline.
-Mutations invalidate the entity's query key, so a list the user returns to already shows the new record.
+Mutations invalidate the entity's query key, so a `useCursorListData` / `useSourceQuery` hook already shows the new record.
 A reference field is stored as `<name>Id` beside its `(from <Entity>)` display value, as `siteId` and `siteName` are above.
 Compute every `(from <Entity>)` value in the mock source's `derive`, which runs on create and on every update, so an edit that changes the reference also changes the name the screens show and search.
-`fromDraft` runs on create only; use it for create-time defaults such as a starting status.
+`fromDraft` runs on create only and has signature `(draft: Draft, id: string) => Entity`; use it for create-time defaults (if an entity also updates `status` via `update(id, patch: Partial<Draft>)`, keep `status?: Status` optional on `Draft`).
+Re-export `daysFromToday` from `src/hooks/data/index.ts` whenever a screen passes `today` to a query hook so screens never need to import `core.ts`.
 
 ## Device actions
 
@@ -180,12 +192,19 @@ export function capturePhoto(): Promise<DeviceResult<CapturedPhoto>> {
 // DEVICE ACTION END
 ```
 
-Preview implementations return a representative success, so the user can walk the whole flow in the browser: a placeholder image, a fixed coordinate, a sample barcode value.
-They never touch a device API.
+When `/add-native` has already wired a preview-safe local capability during Phase A (Step 6.2), write the block with `// DEVICE ACTION START - native <capability> <name>` calling the `src/native/` wrapper on native platforms. On `Platform.OS === 'web'`, return `previewDeviceResult(...)` **only while `Constants.expoConfig?.extra?.powerappsNative?.samplePreviewMode === true`**; once `samplePreviewMode` is `false` (or unset after Step 11), the web branch must run a real web implementation or return `{ ok: false, reason: 'unavailable', message: '...' }` so wired apps never save fake captures or scans.
+Use `// DEVICE ACTION START - preview <name>` when a device action is deferred (including auth- or Dataverse-dependent capabilities such as continuous `geolocation` tracking or `push-notifications` during Phase A) or not installed in the current host.
 
-A capability that renders its own view (today only the barcode scanner, `src/native/barcodeScanner.tsx`) is a component, not a function.
-In the preview the screen shows a clearly labelled placeholder with a **Use sample code** button that calls a `scanBarcode()` device action.
-At wiring time that one screen is rebuilt to embed the real `src/native/barcodeScanner.tsx` view; it is the only native import a screen may make, and `check-data-layer.js` allows exactly that module.
+For an approved custom native view, the orchestrator adds a named export to
+`src/hooks/data/index.ts`, e.g. `export { MapView } from '@/native/vendor-map';`.
+Use the verified platform wrapper with a web fallback, never the raw SDK or
+a wildcard export. Screens import the component from `@/hooks/data`; imperative
+operations still use device actions.
+
+The built-in barcode scanner (`src/native/barcodeScanner.tsx`) renders an embedded native camera view component rather than a pure async function.
+Once `/add-native` creates `src/native/barcodeScanner.tsx`, the screen that needs it can embed that view on iOS/Android with a browser fallback on web (returning sample scans only while `samplePreviewMode === true`); `check-data-layer.js` allows only that exact native view module.
+Async native wrappers such as `src/native/pdfViewer.ts` (`openHttpsPdf`) and `src/native/penInput.ts` (`captureSignature`) are functions, not React components — always call them through `device.ts` device actions rather than importing them in screens.
+If a view capability was deferred during preview, show a clearly labelled placeholder with a **Use sample** button backed by a device action until it is wired.
 
 A source of scheduled notifications is a hook, not a function: the screen that loads the source keeps the device's schedule in step with what it shows, rather than triggering an action.
 Its contract line names the hook, the owner screen, each group, and what produces a notification and when:
@@ -224,6 +243,22 @@ export { useScheduledNotifications, type ScheduledNotification } from '@/native/
 Fixtures read like the real app: domain-specific names, plausible values, and every status and edge the screens style (an overdue item, an empty optional field, a long title).
 Use `daysFromToday(n)` from `core.ts` for dates, so "upcoming" and "overdue" stay true whenever the preview runs.
 It returns the device's local calendar date; for a time on that day, build a local date-time such as ``new Date(`${daysFromToday(0)}T08:00:00`)``, never a UTC one.
+
+**Photos.** Fill an `image` field with a picture the maker supplied in `assets/`, or with one you have looked at yourself:
+
+1. Download a photo whose licence allows free commercial use, about 640px wide, to `src/hooks/data/fixtures/photos/<item>.jpg`.
+2. Open the file. Keep it only when it clearly shows that item, with no recognisable person and no other company's name. Otherwise delete it and try once more.
+3. Point the record at the file, so the preview needs no network and calls no other site:
+
+   ```ts
+   import { Asset } from 'expo-asset';
+   const photo = (file: number) => Asset.fromModule(file).uri;
+   // photoUri: photo(require('./photos/rowing-machine.jpg')),
+   ```
+
+With no network, or nothing that matches, leave the field unset and `MediaCard` shows the item's own icon on a brand tint. A wrong photo is worse than none.
+Never put a picture beside a named person or patient, and leave `image` off records nobody recognises by sight, such as requests, claims, and accounts.
+
 Match the contract's **Sample records** count, defaulting to 12 for cursor lists and 6 for bounded ones; enough to scroll and paginate, few enough to read.
 Reference fields point at ids that exist in the referenced entity's fixtures.
 

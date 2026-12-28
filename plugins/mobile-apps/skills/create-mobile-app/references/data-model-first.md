@@ -14,6 +14,11 @@ sample data → Mobile Offline Profile offer for Dataverse apps → native
 capabilities and connectors → navigation and screens → validation, preview,
 and summary.
 
+If the proposed Screen Map replaces an existing Home, bind that decision at
+the screen-plan gate. Use the `starterHomeSha256` from this app's acquisition;
+if unavailable or different, show the current Home and offer **Keep** or
+**Replace this Home**. Record the SHA-256 of the bytes actually approved.
+
 ---
 
 ## TypeScript Gate Policy — no quality compromise
@@ -908,6 +913,7 @@ const result = prepareMobileTemplate({
   workingDir: <JSON_STRING_OF_WORKING_DIR>,
   displayName: <JSON_STRING_OF_DISPLAY_NAME>,
   slug: <JSON_STRING_OF_SLUG>,
+  requireTailwind: true,
 });
 process.stdout.write(`${JSON.stringify(result)}\n`);
 NODE
@@ -1220,25 +1226,23 @@ node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' step --i
 ```
 
 Handle the return per the status protocol (AGENTS.md rule #10):
-- `DONE` → finish the applicable preview branch below, then continue to Step 7. Record `brand_path`, `tokens_path`, `direction` in memory-bank.
+- `DONE` → finish the applicable preview branch below, then continue to Step 7. Record `brand_path`, `tokens_path`, `dark_tokens_path`, `direction` in memory-bank, and replace the placeholder `## Design Direction: <deferred — set by /design-system>` block in `native-app-plan.md` with the approved direction's bundle (setting `tamagui-design-system: required` in `## Design` whenever `brand/tokens.ts` was written) so every Step 11 screen-builder receives it.
 - `DONE_WITH_CONCERNS` → surface concerns, ask user, continue.
 - `NEEDS_CONTEXT` → surface question, re-invoke with answer.
 - `BLOCKED` → surface error, STOP.
 
-If the user picked path (c) Skip in the cost picker, the skill returns immediately with `DONE` and no `brand/` files. Screen-builders fall back to `## Design Direction` — same as today's behavior. **But the user still needs a visual preview before code is written** — fall through to the "Skip path preview" block below.
+**After `/design-system` returns `DONE` — branch on whether `brand/tokens.ts` exists:**
 
-**After `/design-system` returns `DONE` — two branches:**
+#### Branch A — `brand/tokens.ts` exists (the default on every normal path: a, b, c, or d with defaults)
 
-#### Branch A — `brand/` files exist (user picked path a, b, or d)
+`/design-system` owns rendering of `_plan_preview.html` at its Sub-step 6.5 (or mini-preview on path c) using the locked brand tokens — no re-spawn from the orchestrator is needed, the file is fresh when the skill returns. Gate 4 was a structural-only review (markdown screen-graph, no HTML), so this is where screens first become visual. The user sees them in the build plan's phone carousel, and the rendered file is linked underneath it. Nothing opens a browser window: `/create-mobile-app` sets `CODE_APPS_NATIVE_ORCHESTRATING=1`, and every opener in `/design-system` and its style picker is gated on that, so the plan stays the single surface the user is watching.
 
-`/design-system` owns rendering of `_plan_preview.html` at its Sub-step 6.5 using the locked brand tokens — no re-spawn from the orchestrator is needed, the file is fresh when the skill returns. Gate 4 was a structural-only review (markdown screen-graph, no HTML), so this is where screens first become visual. The user sees them in the build plan's phone carousel, and the rendered file is linked underneath it. Nothing opens a browser window: `/create-mobile-app` sets `CODE_APPS_NATIVE_ORCHESTRATING=1`, and every opener in `/design-system` and its style picker is gated on that, so the plan stays the single surface the user is watching.
+#### Branch B — No `brand/tokens.ts` (explicitly skipped brand tokens)
 
-#### Branch B — Skip path preview (user picked path c — no `brand/` files)
-
-The user skipped the design system but still deserves to see their screens before code is written. Render a preview with Field/Ops defaults:
+The user skipped custom tokens but still deserves to see their screens before code is written. Render a preview with the direction that [Choosing a default](../../design-system/references/vibe/design-directions.md#choosing-a-default) gives for this brief:
 
 1. **Print:**
-   > "→ Design system skipped — rendering screen preview with Field/Ops defaults so you can validate the layout before code is written."
+   > "→ Design system skipped — rendering screen preview with a default look that fits your app so you can validate the layout before code is written."
 
 2. **Render `_plan_preview.html`** — read the screen specs from `native-app-plan.md` `## Screens` section and render key screens (one List + one Form + one Detail, first match per archetype) using the `tamagui-html-mapping.md` reference and industry-inferred defaults from `## Design Direction`. Write to `<working_dir>/_plan_preview.html`.
 
@@ -1365,7 +1369,8 @@ summary. Re-run `npx --no-install tsc --noEmit` after Tamagui config changes.
 exports `appLightTheme` and `appDarkTheme`. Map those resolved semantic values
 into the host themes so `useTheme()` and `useThemeTokens()` cannot drift:
 
-If the approved design includes a custom dark palette, apply the reference's
+If the approved design includes a custom dark palette (`/design-system` returned a
+`dark_tokens_path`, as its zero-click default does), apply the reference's
 **Approved dark palette** branch first: import `darkTokens` from
 `brand/tokens.dark.ts` in `tamagui.config.ts` and derive `appDarkTheme` from
 `darkTokens.color`. The provider mapping below then consumes that resolved theme;
@@ -1504,104 +1509,7 @@ Rules:
 
 #### Step 10b.3 — Write outer `app/(app)/_layout.tsx`
 
-Now rewrite only the `return` statement in `app/(app)/_layout.tsx`. Keep every line above the `return` untouched (auth guard, the notification hook calls Step 9 added, such as `usePushNotifications` and `useScheduledNotificationSession`, all imports).
-
-**How to build the `<Tabs>` block (Tabs / Tabs + Stack pattern):**
-
-For each entry in the Outer entries list, emit one `<Tabs.Screen>`. The `name` is the file/folder name without `.tsx`:
-
-For each tab, infer a Ionicons icon name from the screen name:
-
-| Screen name contains | Icon |
-|---|---|
-| home, dashboard, overview | `home-outline` |
-| inspect, audit, checklist, task | `clipboard-outline` |
-| profile, account, me, user | `person-outline` |
-| settings, config, preferences | `settings-outline` |
-| report, analytics, chart, stats | `bar-chart-outline` |
-| map, location, sites, field | `map-outline` |
-| message, chat, inbox, notify | `chatbubble-outline` |
-| anything else | `apps-outline` |
-
-**The Edit to apply:**
-
-Add `import { Tabs } from 'expo-router';`, `import { Ionicons } from '@expo/vector-icons';`, and `import { useThemeTokens } from '@microsoft/power-apps-native-host';` to the import block if not already present. Inside `AppLayout`, after the auth state is read, add `const theme = useThemeTokens();`. Then replace:
-
-```tsx
-return (
-  <Stack
-    screenOptions={{
-      headerShown: false,
-    }}
-  />
-);
-```
-
-with:
-
-```tsx
-return (
-  <Tabs
-    screenOptions={{
-      headerShown: false,
-      tabBarActiveTintColor: theme.accentBase,
-      tabBarInactiveTintColor: theme.text2,
-    }}
-  >
-    <Tabs.Screen
-      name="<screen-file-name>"
-      options={{
-        title: '<Screen Title>',
-        tabBarIcon: ({ color }) => <Ionicons name="<icon>" size={22} color={color} />,
-      }}
-    />
-    {/* one Tabs.Screen per top-level tab */}
-  </Tabs>
-);
-```
-
-Run `npx --no-install tsc --noEmit` after the edit. If it fails, check that the `Tabs.Screen name` values exactly match the file names under `app/(app)/` (without `.tsx`).
-
-**How to build the `<Drawer>` block (Drawer pattern only):**
-
-Same Outer-entries computation as Tabs — one entry per top-level flat file or folder root from Step 10b.1. Detail, modal, and nested routes are inside their folder's inner stack, not drawer items.
-
-Use the same icon mapping table as Tabs (above).
-
-**The Edit to apply:**
-
-Add `import { Drawer } from 'expo-router/drawer';`, `import { Ionicons } from '@expo/vector-icons';`, and `import { useThemeTokens } from '@microsoft/power-apps-native-host';` to the import block if not already present. Inside `AppLayout`, after the auth state is read, add `const theme = useThemeTokens();`. Then replace the existing `<Stack>` return with:
-
-```tsx
-return (
-  <Drawer
-    screenOptions={{
-      headerShown: true,
-      drawerType: 'front',
-      drawerActiveTintColor: theme.accentBase,
-      drawerInactiveTintColor: theme.text2,
-      drawerStyle: { width: 280 },
-    }}
-  >
-    <Drawer.Screen
-      name="<screen-file-name>"
-      options={{
-        title: '<Screen Title>',
-        drawerIcon: ({ color }) => <Ionicons name="<icon>" size={22} color={color} />,
-      }}
-    />
-    {/* one Drawer.Screen per top-level destination */}
-  </Drawer>
-);
-```
-
-**Key differences from Tabs:**
-- Import is `from 'expo-router/drawer'` (not `from 'expo-router'`)
-- `headerShown: true` — drawer needs the hamburger icon in the header; hiding it makes the drawer unreachable
-- `drawerType: 'front'` — standard mobile pattern (drawer slides over content)
-- Icon prop is `drawerIcon` (not `tabBarIcon`)
-
-Run `npx --no-install tsc --noEmit` after the edit. If it fails, check that the `Drawer.Screen name` values exactly match the file names under `app/(app)/` (without `.tsx`).
+**Shared step:** read [`tabs-and-drawer.md`](tabs-and-drawer.md) and follow it in full.
 
 ### Step 10.7 — Snapshot generated services into the plan
 
@@ -1649,6 +1557,9 @@ If the directory is empty (no data sources added yet), still write the section w
 
 This step analyzes the per-screen specs and generates **shared code that multiple screens will use** plus **typed skeleton files** for each screen. Builders then fill in the JSX rather than starting from zero. This cuts builder output by ~50% and eliminates import-path guessing errors.
 
+Style new app-specific components and screens with `className` on Tamagui
+Tailwind primitives.
+
 ---
 
 #### 10.8a — Analyze plan for cross-screen patterns
@@ -1685,6 +1596,14 @@ If no cross-screen patterns are found (e.g. only 2 screens total with no overlap
 
 #### 10.8b — Generate screen skeletons
 
+The UI imports below are for new Tamagui v3 apps. When `/edit-app` reuses a
+skeleton in an existing Tamagui v2 app, match the app's styling instead: import
+`YStack`, `XStack`, `Text`, `Input`, and `AlertDialog` from `tamagui` (never
+introduce a Tailwind dependency), omit v3-only `@/components` exports
+(`SearchField`, `DateField`, `ConfirmDialog`), and use the
+[v2 Date field recipe](${PLUGIN_ROOT}/shared/references/tamagui-component-recipes.md#date-field)
+for date inputs.
+
 For each screen in the plan's Screen Map that will be built by a screen-builder, write a **typed skeleton** file at its `target_file` path. The skeleton contains:
 
 1. All imports (components, hooks, utils, services, types) pre-resolved
@@ -1697,10 +1616,11 @@ For each screen in the plan's Screen Map that will be built by a screen-builder,
 import React from 'react';
 import { FlatList, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
-import { YStack, XStack, Text, Input, Spinner } from 'tamagui';
+import { Text, View } from '@tamagui/tailwind';
+import { Spinner } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LoadingState, ErrorState, EmptyState, ScreenHeader } from '@/components';
+import { LoadingState, ErrorState, EmptyState, ScreenHeader, SearchField } from '@/components';
 import { useCursorListData } from '@/hooks';
 import { containsFilter, formatDate, choiceLabel } from '@/utils';
 import { <Service> } from '@/generated/services/<Service>';
@@ -1736,10 +1656,10 @@ export default function <ScreenName>() {
 import React from 'react';
 import { FlatList } from 'react-native';
 import { useRouter } from 'expo-router';
-import { YStack, XStack, Text, Input } from 'tamagui';
+import { Text, View } from '@tamagui/tailwind';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LoadingState, ErrorState, EmptyState, ScreenHeader } from '@/components';
+import { LoadingState, ErrorState, EmptyState, ScreenHeader, SearchField } from '@/components';
 import { RefreshControl } from 'react-native';
 import { useListData, useSearchFilter } from '@/hooks';
 import { formatDate, choiceLabel } from '@/utils';
@@ -1768,7 +1688,8 @@ Do NOT use the bounded skeleton for a screen whose spec says `Pagination: cursor
 import React from 'react';
 import { ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { YStack, XStack, Text, Button } from 'tamagui';
+import { Text, View } from '@tamagui/tailwind';
+import { Button } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingState, ErrorState, BottomActionBar, InfoRow } from '@/components';
@@ -1795,10 +1716,11 @@ export default function <ScreenName>() {
 **Skeleton template for a Form screen:**
 ```tsx
 import React, { useState } from 'react';
-import { Alert, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { YStack, Text, Button, Input } from 'tamagui';
-import { ModalHeader, FormField, RowPick } from '@/components';
+import { Text, View } from '@tamagui/tailwind';
+import { Button, Input } from 'tamagui';
+import { DateField, FormField, ModalHeader, RowPick } from '@/components';
 import { <Service> } from '@/generated/services/<Service>';
 
 export default function <ScreenName>() {
@@ -1818,35 +1740,34 @@ export default function <ScreenName>() {
 
 **Skeleton template for the Profile screen** (`/(app)/profile`, always generated; app-specific content comes from the Profile spec):
 ```tsx
-import React from 'react';
-import { Alert } from 'react-native';
+import React, { useState } from 'react';
 import { useRouter } from 'expo-router';
-import { YStack, XStack, Text, Button } from 'tamagui';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text, View } from '@tamagui/tailwind';
+import { Button, useTheme } from 'tamagui';
 import { useAuth } from '@microsoft/power-apps-native-host';
+import { ConfirmDialog, ScreenHeader } from '@/components';
 
 export default function <ScreenName>() {
   const router = useRouter();
-  // AuthState shape (@microsoft/power-apps-native-host): { isLoading, isAuthReady, isSignedIn, error, acquireToken, signIn, signOut }
-  // There is NO `user` / `account` field. Display name comes from the ID-token claim, not from useAuth().
-  const { isSignedIn, signOut } = useAuth();
+  const theme = useTheme();
+  // `tsc` checks these against the installed host. Newer hosts also return
+  // `account` ({ username, tenantId } | null), which is null in the web preview.
+  const { signOut } = useAuth();
+  const [confirming, setConfirming] = useState(false);
 
-  const handleSignOut = React.useCallback(() => {
-    Alert.alert('Sign out?', 'You can sign in again with your work or school account.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Sign out',
-        style: 'destructive',
-        onPress: () => {
-          void Promise.resolve()
-            .then(() => signOut())
-            .finally(() => router.replace('/login'));
-        },
-      },
-    ]);
-  }, [router, signOut]);
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+    } finally {
+      router.replace('/login');
+    }
+  };
 
-  // TODO: screen-builder fills JSX here. Any visible Sign out button calls handleSignOut.
+  // TODO: screen-builder fills JSX here, ending with a visible Sign out button that opens:
+  // <ConfirmDialog open={confirming} onOpenChange={setConfirming} title="Sign out?"
+  //   message="You can sign in again with your work or school account."
+  //   confirmLabel="Sign out" onConfirm={handleSignOut} />
   return null;
 }
 ```
@@ -1856,10 +1777,10 @@ export default function <ScreenName>() {
 - If a service is NOT in the Generated Services table, still write the import but add `// TODO(connector-not-yet-added)` above it.
 - Profile skeletons may also include generated service/model imports when the Profile spec's `Profile content` or `Data` fields require persisted app-specific user context. Keep the sign-out helper regardless of whether Profile also loads data.
 - The skeleton is a **valid TypeScript file** (compiles with `return null`) — builders replace the `return null` with real JSX.
-- Do NOT write skeletons for screens that already exist in the template (e.g. `home.tsx` if it's already present).
+- Skip existing template screens except a new app's explicitly assigned Home. Immediately before writing its skeleton, compare the current Home's SHA-256 with the gate's approved digest (when the maker chose Replace). After writing the Home skeleton, persist that generated skeleton's SHA-256 to `<working_dir>/.tmp/home-skeleton.sha256`. On an interrupted screens-phase continuation, treat Home as resumable only when the maker chose Replace and the current Home's SHA-256 exactly matches either the gate's approved pre-replacement digest or the persisted `.tmp/home-skeleton.sha256` digest; marker presence (`// TODO: screen-builder fills JSX here` or `return null`) alone must never bypass customer-edit or Keep protection. Otherwise, if the digest differs or the maker chose Keep, preserve the file and do not schedule its builder. Never apply this creation exception in `/edit-app`.
 - The Profile skeleton must keep the `handleSignOut` helper and wire the planned `Sign out` button to it. Do not inline a second auth/logout path, and do not make Profile a sign-out-only screen.
 - Do not merge sign-out imports or helpers into non-Profile screen skeletons. The Profile screen is the only sign-out owner.
-- **Never destructure `user`, `account`, `profile`, or `claims` from `useAuth()`** — those fields do not exist on `AuthState`. The only fields are `isLoading`, `isAuthReady`, `isSignedIn`, `error`, `acquireToken`, `signIn`, `signOut`. If the screen needs the signed-in user's name/email, add a `// TODO: decode ID token claim` comment — do not invent a field.
+- `useAuth()` has no `user`, `profile`, or `claims`. Show the signed-in person only from `account`, when the installed host's type has it and it is not null; never invent a field.
 
 ---
 
@@ -1904,7 +1825,7 @@ Before the first wave, do a one-shot probe to confirm `Task` can spawn `mobile-a
 > "→ [Step 11/13] Building <N> screens in <W> wave(s) of up to 5 concurrent.
 > Wave 1/<W> starting: <comma-separated screen names in this wave>."
 
-Read the `## Screens` section's per-screen specs. For each screen the plan marks as new (skip baseline screens already in template), spawn a `mobile-app:screen-builder` agent via `Task` **in a single message** so they run in parallel. The `mobile-app:` plugin-name prefix is required.
+Read the `## Screens` section's per-screen specs. For each assigned screen with a skeleton (including a replaced starter Home, never a kept screen), spawn a `mobile-app:screen-builder` agent via `Task` **in a single message** so they run in parallel. The `mobile-app:` plugin-name prefix is required.
 
 ```
 Spawn N agents (parallel): mobile-app:screen-builder
@@ -1916,6 +1837,7 @@ Each prompt:
   target_file: <working_dir>/<File from Screen Map>
   plan_path: <working_dir>/native-app-plan.md
   skeleton_exists: true
+  styling_context: <inspected Tamagui version and tailwindAvailable: true>
 
   Follow screen-builder.md. Build from the user's compact per-screen spec, shared conventions, and design direction — inherited defaults are intentional, and samples are API/import references only, not layouts to copy. A typed skeleton already exists at your target_file with all imports and hook calls pre-resolved from the Generated Services table + per-screen `**Data**` field — fill in the JSX, do not discard imports. The skeleton file IS the import source of truth; the plan no longer documents per-screen imports separately. Return per AGENTS.md rule #10: literal first line is `DONE` / `DONE_WITH_CONCERNS:` / `NEEDS_CONTEXT:` / `BLOCKED:`, then a blank line, then the one-line summary.
 ```

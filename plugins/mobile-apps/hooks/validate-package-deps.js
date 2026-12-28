@@ -7,6 +7,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {
+  nativeBuildStatus,
   resolveProjectReleaseWithInventory, dependencySections, inspectInstalledPackages, isRuntimePackage, resolveInstalledDependency, npmAliasTarget,
 } = require('../scripts/lib/mobile-release');
 
@@ -182,7 +183,10 @@ function main(input) {
     }
     // Package policy still applies above, but a template-lock/native mismatch
     // must not prevent npm installation or trying the app in Dev Player.
-    process.stderr.write('WARNING: Local development does not verify Dev Player/Wrap compatibility. Use /debug-app for observed native failures.\n');
+    // A local Expo module has its own manifest, but the app owns the client choice.
+    const appRoot = input.cwd ? path.resolve(input.cwd) : projectRoot;
+    const build = nativeBuildStatus(appRoot, appRoot === projectRoot ? pkg : undefined);
+    process.stderr.write(`WARNING: ${build.warning || 'Local development does not verify Dev Player/Wrap compatibility. Use /debug-app for observed native failures.'}\n`);
     return;
   }
   if (explicit && toolInput.validation_scope === 'upgrade-only') {

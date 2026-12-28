@@ -15,7 +15,7 @@ Microsoft Teams mobile, Asana, Slack, Salesforce mobile, Notion (the trustworthy
 ```yaml
 direction: saas
 surface: subtle-depth
-background: cool-gray-light
+background: cool-gray
 palette: cool-gray + indigo
 typography: sans-only
 heading_font: Inter
@@ -27,91 +27,87 @@ motion: subtle
 status_saturation: desaturated
 empty_state: icon-explanation-ghostbutton
 primary_action_shape: rectangular
-primary_action_position: top-right-or-in-flow
-accent_color: indigo (#4f46e5)
+primary_action_position: in-flow
+accent_color: indigo
 tone: professional
 ```
+
+## Tokens
+
+The source for `brand/tokens.ts` (Light) and `brand/tokens.dark.ts` (Dark). Every text, link, button, and status colour here meets WCAG AA on its own surfaces, so check contrast again if you change one.
+
+| Key | Light | Dark | Used for |
+|---|---|---|---|
+| `bg` | `#F7F8FA` | `#0F1117` | Screen background |
+| `surface` | `#FFFFFF` | `#181B23` | Cards, inputs, sheets |
+| `primary` | `#4F46E5` | `#A5B4FC` | Primary buttons, links, active tab |
+| `accent` | `#EEF2FF` | `#272B45` | Soft tint: selected rows, photo fallback tiles |
+| `text` | `#111827` | `#F3F4F6` | Titles and body |
+| `textMuted` | `#4B5563` | `#B6BCC8` | Secondary text |
+| `border` | `#E5E7EB` | `#2F3541` | Card borders and dividers |
+| `statusSuccess` | `#166534` | `#86EFAC` | Done, active |
+| `statusWarning` | `#92400E` | `#FCD34D` | Due soon, waiting |
+| `statusDanger` | `#B91C1C` | `#FCA5A5` | Overdue, failed |
+| `statusInfo` | `#1D4ED8` | `#93C5FD` | In progress |
 
 ## Visual rules
 
 ### Surface
-- **Background:** off-white (`#fafafa` or `#f7f8fa`) — cool-gray tint
-- **Cards:** white surface (`#ffffff`) with 1px hairline border (`#e5e7eb`) AND subtle Tamagui 2 shadow on raised cards (`boxShadow="0 2px 8px rgba(17, 24, 39, 0.04)"`)
-- **Borders:** 1px hairline on cards, 0.5px separator on list rows, 1px on inputs
-- **Card spacing:** `gap="$4"` (~16pt) — comfortable, not crammed
+- **Cards:** `surface1` with a 1px `surface3` border, plus `shadows.sm` on raised ones
+- **Rows:** a hairline `surface3` divider between them, not a full border around each
+- **Spacing:** `gap-3` between cards, `gap-5` between sections
 
 ### Palette
-- **Base:** cool gray (`#f9fafb` → `#9ca3af` → `#111827`)
-- **Primary accent:** indigo `#4f46e5` (or blue `#0066cc` / violet `#7c3aed` if user prefers)
-- **Accent usage:** primary buttons, active tab indicator, links, unread badges. NOT borders, NOT icons, NOT card surfaces.
-- **Status colors (DESATURATED — pill bg at saturation 3, text at saturation 10):**
-  - Success: `bg="$green3" color="$green10"` (NOT `bg="$green9" color="white"` — that looks alarming)
-  - Warning: `bg="$amber3" color="$amber10"`
-  - Error: `bg="$red3" color="$red10"`
-  - Info: `bg="$blue3" color="$blue10"`
+- **Base:** cool gray, from [Tokens](#tokens)
+- **Accent:** primary buttons, the active tab, links, unread badges, and at most one focal highlight when a screen calls for it. Card edges and ordinary icons stay neutral.
+- **Statuses:** `StatusPill`, a soft tint with darker text of the same hue. Never white on a strong fill, which looks alarming in an office tool.
 
 ### Typography
-- **Family:** Inter or SF Pro — sans-serif system font feel
-- **Sizes:** body 15pt, secondary 13pt, titles 17–22pt, page titles 28pt
-- **Weights:** 400 body, 500 emphasised body, 600 titles, 700 page headers
-- **Tracking:** default (no negative tracking)
-- **Numerals:** proportional default, tabular only for tables/data
+- **Family:** Inter
+- **Sizes:** body 15pt, secondary 13–14pt, titles 16–22pt, page titles 28pt
+- **Weights:** 400 body, 600 titles, 700 page headers
+- **Numerals:** proportional, tabular only in tables
 
-### List rows
-- **Row with chevron** (the universal pattern):
+### Home and list rows
+
+Follow [mobile-design-philosophy.md#home-screen](../../../../shared/references/mobile-design-philosophy.md#home-screen). In this look:
+
+- Lead directly with what needs action (a clean timeline, active queue, or compact summary) and put status counts in one `MetricPill` row only when people filter by status.
+- Rows are avatar or icon, title and one line of facts, status, then a chevron, at least 56pt tall:
+
   ```tsx
-  <XStack items="center" gap="$3" px="$4" py="$3" borderBottomWidth={0.5} borderBottomColor="$borderColor">
-    <Avatar size={36} />
-    <YStack flex={1} gap="$1">
-      <Text fontSize="$5" fontWeight="500" numberOfLines={1}>{item.title}</Text>
-      <Text fontSize="$3" color="$color10" numberOfLines={1}>{item.meta}</Text>
-    </YStack>
+  <View className="flex-row items-center gap-3 py-3 border-b border-surface3">
+    <AvatarInitials name={item.requester} size="sm" />
+    <View className="flex-1 gap-1">
+      <Text className="text-5 font-medium text-left text-text0" numberOfLines={1}>{item.title}</Text>
+      <Text className="text-3 text-left text-text1" numberOfLines={1}>{item.requester} · {item.when}</Text>
+    </View>
     <StatusPill status={item.status} />
-    <Ionicons name="chevron-forward" size={16} color={theme.color10.val} />
-  </XStack>
+    <Ionicons name="chevron-forward" size={16} color={theme.text1.val} />
+  </View>
   ```
-- Avatar/icon left, title + meta middle, status pill + chevron right
-- 0.5px separator between rows (not full borders)
-- Tap target: entire row, 56pt+ tall
 
 ### Empty state
-- Medium Ionicon (size 40) at top, in `$color10` (muted but readable)
-- One-line explanation in 15pt
-- Ghost (outline) button below — `<Button variant="outlined">`; Config v5 supplies the supported outlined treatment
-- Example: `<Ionicons name="folder-open-outline" size={40} color={theme.color10.val} />` + "No projects yet" + ghost "+ Create project" button
+- `EmptyState` with a muted icon, one sentence, and an outlined button such as "Create project"
 
 ### Error state
-- Inline icon + message + retry button (subtle, not alarming)
-- Copy: `"Couldn't load projects. Try again."` — professional, not chatty
+- `ErrorState`, professional and short: `"Couldn't load projects. Try again."`
 
 ### Loading
-- Shimmer skeleton (animated gradient sweep) — feels modern in office context
-- 3–4 row skeletons matching the populated layout
+- `LoadingState`: 3–4 row skeletons that match the content
 
 ### Primary action
-- **Position:** top-right `+` icon button on list screens (matches Teams / Slack / GitHub pattern), in-flow primary button with a confirmed Config v5 theme (`theme="blue"`) or shared brand button on detail / form screens
-- **Shape:** rectangular with 8pt radius (`borderRadius: 8`)
-- **Color:** indigo accent fill, white text
-- **Label:** noun-or-verb-with-object — `"Save changes"`, `"Create project"`, `"Send for approval"`. Slightly more formal than Inspection.
+- **Position:** on the Home Hero, as a labelled button on a list, or at the end of a form
+- **Shape:** rectangular, `accentBase` with `accentOnAccent` text
+- **Label:** `"Save changes"`, `"Create project"`, `"Send for approval"`
 
 ### Motion
-- **Subtle:** `FadeIn` on screen enter (200ms), `pressStyle={{ scale: 0.98 }}` on tappable rows
+- **Subtle:** a 200ms fade when a screen opens, and a press state on rows
 - No stagger, no spring, no parallax
-- Modal sheets slide up from bottom (system default — don't override)
-
-### Status pills
-- Desaturated background with darker text:
-  ```tsx
-  <YStack bg="$green3" px="$2" py="$1" rounded="$2">
-    <Text color="$green10" fontSize="$2" fontWeight="600">Active</Text>
-  </YStack>
-  ```
-- Sentence case (NOT all caps), weight 600, sized 11pt
 
 ### Tone
-- **Professional, not stiff:** `"Save changes"` not `"Submit"`, `"Couldn't load projects"` not `"Failed to retrieve project list"`
+- **Professional, not stiff:** `"Couldn't load projects"` not `"Failed to retrieve project list"`
 - **Action-specific labels:** never `"Submit"` / `"OK"` / `"Continue"` alone
-- **Polite errors:** `"Couldn't load projects. Try again."` not `"Error: failed to load"`
 - **No emojis, no exclamations**
 
 ## When this fits well

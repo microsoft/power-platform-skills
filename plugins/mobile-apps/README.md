@@ -132,6 +132,11 @@ connector wiring.
     ```
 
     Describe the app you want to build; the skill guides you through the setup.
+    New screens use Tamagui Tailwind in either build order, without a styling
+    prompt. Creation needs a published template that includes `@tamagui/tailwind`;
+    editing or upgrading an existing app does not convert its screens to Tailwind.
+    The screen plan can replace an untouched starter Home. If you brought your
+    own template or edited Home, you can keep it or approve replacing the file you reviewed.
 
     The template includes this host package and the required Expo / React Native
     runtime dependencies. The skill updates the app in place as it designs and
@@ -368,7 +373,11 @@ For other capabilities (only those actually shipped by the template):
 > /add-native scheduled-notifications  # notifications at times the app defines (due dates, appointments, daily check-ins), scheduled on the device
 ```
 
-Native modules are allowlist-bound by the current template `package.json`. If the relevant package is present, `/add-native` can use it through the proper wrapper or host control. If the package is absent, the skill does not install it or fake support; it adds a transparency note and stops for that capability. For example, push notifications require `@react-native-firebase/messaging` and `expo-notifications`; an app whose release lacks them cannot add push notifications until `/check-updates` moves it to a verified release that includes them.
+`/add-native` uses capabilities shipped with the app's runtime. It does not install missing native modules or fake support; if the relevant package is absent, it adds a transparency note and stops for that capability. For example, push notifications require `@react-native-firebase/app`, `@react-native-firebase/messaging`, and `expo-notifications`; an app whose release lacks them needs `/check-updates` to move it to a verified release that includes them.
+
+For a third-party SDK, use `/add-native-library` with its official documentation link. Already shipped libraries use `/add-native`; additional native code needs a custom build. Later edits reuse approved wrappers. If a Host upgrade includes the library, `/check-updates` proposes cleanup of redundant custom setup for your approval.
+
+**Power Apps Mobile Preview and Wrap stop working for this project after adding custom native code.** You own native builds, signing and distribution. You need a Mac with Xcode for iOS development and distribution; a signed distribution IPA may require macOS CI/CD.
 
 ### 4. Add a connector
 
@@ -513,6 +522,7 @@ metadata alone never means the app is healthy.
 | `/setup-datamodel` | ✅ v0 | Plan and approve a scoped Dataverse/connector change. Choose data-only work or full `/edit-app` integration; `--plan-only` returns a proposal without applying it. |
 | `/add-connector` | ✅ v0 | Generic connector — runs `pa app add data-source` for any first-party or custom connector |
 | `/add-native` | ✅ v0 | Add a supported native capability/control (camera, image-picker, barcode/QR scanner, document-picker, PDF viewer/report, pen/signature, push and scheduled notifications, secure-store, file-system, sharing, haptics, etc.) — resolves the app-matched reviewed native inventory and installed closure, then writes typed wrappers under `src/native/`. The newest bundled template is not the allowlist; missing native support requires a coordinated release, not an independent package install. |
+| `/add-native-library` | Preview | Integrate an explicitly approved third-party native SDK in a customer-built app without Power Apps Mobile Preview or Wrap. |
 | `/list-connections` | ✅ v0 | Finds or creates a Power Platform connection ID, or resolves a solution connection reference, for `pa app add data-source`. Use when adding non-Dataverse connectors or re-binding after a 401. |
 | `/edit-app` | ✅ v0 | Post-generation app editor — updates affected sections of `native-app-plan.md`, applies Dataverse/native/design/connector changes, rebuilds affected screens, runs verification, updates `memory-bank.md`, and regenerates `preview.html` when UI changed. `--plan-only` preserves the old docs-only behavior. |
 | `/debug-app` | ✅ v0 | Diagnoses install/startup/QR failures before an app is loaded, then monitors live sanitized `.powernative` logs for runtime or silent failures. Same-lock restoration and Metro restart require explicit approval; it does not upgrade dependencies. `startup` returns without the runtime monitor; `--no-fix` stays non-mutating. |

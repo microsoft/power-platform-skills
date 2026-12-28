@@ -258,7 +258,7 @@ This is a focused edit workflow, not a lighter quality bar. Reuse `/create-mobil
 
 - Do not run data-source mutations if the app root/environment cannot be identified.
 - Do not launch screen-builders from broken generated services, route layouts, shared code, or skeletons.
-- Do not import native wrappers in screens before `/add-native` has generated them.
+- Do not import native wrappers before the owning skill has generated and verified them.
 - Do not hide unsupported native capabilities behind mocks or TODOs just to satisfy TypeScript.
 - Do not mark an edit successful if changed screens fail TypeScript, route contracts, or required validators.
 
@@ -281,12 +281,27 @@ Resolve the existing app, not the newest bundled template:
 ```bash
 cd -- '<working_dir>' || { echo "BLOCKED: cannot enter working_dir" >&2; exit 1; }
 node "${PLUGIN_ROOT}/scripts/resolve-mobile-release.js" --project-root '<working_dir>' --local-development
+node "${PLUGIN_ROOT}/scripts/inspect-tamagui-support.js" --project-root '<working_dir>'
 ```
 
-Keep the sanitized context, including unverified status, for every planner/builder
-handoff and native helper. Follow the shared lifecycle's local-development policy:
+Keep the sanitized release context (including unverified status) and the inspected
+styling context (`family` and `tailwindAvailable`) for every planner/builder
+handoff and native helper. Follow [tamagui-versioned-authoring.md](../../shared/references/tamagui-versioned-authoring.md):
+match the app's existing styling family rather than converting screens or
+introducing Tailwind to a v2 app. Follow the shared lifecycle's local-development policy:
 source-only work can use installed contracts without claiming preview or
 TypeScript validates a player/base. Do not force repair before local startup.
+
+Apply [custom native builds](../../shared/shared-instructions.md#custom-native-builds)
+before every native gate below. Pass reconciled custom wrapper contracts to
+planners and builders separately; reuse them without `/add-native` regeneration
+or fixed inventory admission. For explicit new third-party library requests,
+invoke `/add-native-library` in planning mode to classify the library against
+the app's Host. Follow its returned route: use `/add-native` for shipped runtime
+libraries, the JS plan for pure JS, or include its warning and exact changes in
+approval for additional native code. Only the custom route invokes it as an
+approved implementation child at Native Capabilities before wiring consumers;
+do not put custom native code in the JS plan.
 
 Native/host/Expo upgrades are a separate approved `/check-updates` migration to
 an exact verified release. Do not silently upgrade an existing app, install the
@@ -334,7 +349,7 @@ repairs in the proposed mutation scope; do not apply them before Step 3 approval
 |---|---|
 | `memory-bank.md` exists and has expected headings | If missing/corrupt, ask whether to proceed with reduced resume safety; create/update only after approval |
 | `power.config.json`, `.resolved-environment.json`, and memory bank env agree | For data-source/schema edits, STOP until the user confirms the intended environment |
-| `src/components/index.tsx`, `src/hooks/index.ts`, `src/utils/index.ts`, `src/tokens/index.ts` exist | Restore missing shared scaffold from `shared/samples/src/` before screen-builder work; do not overwrite existing files |
+| `src/components/index.tsx`, `src/hooks/index.ts`, `src/utils/index.ts`, `src/utils/choices.ts`, `src/tokens/index.ts` exist | Inspect the installed Tamagui family with `inspect-tamagui-support.js` and restore missing shared scaffold from the matching source (`shared/samples/v3/src/` when `family === 'v3'` and a v3 helper exists, otherwise `shared/samples/src/`) before screen-builder work; do not overwrite existing files |
 | `app/_layout.tsx` still wraps providers and SafeAreaProvider correctly | Patch conservatively before screen work; route/safe-area validators depend on this |
 | `src/generated/` compiles when the edit depends on generated services | Regenerate schemas/services first, or block before screen work |
 | `node_modules` and package scripts needed for verification exist | If missing, ask user to run install; do not pretend verification passed |
@@ -497,8 +512,8 @@ Loophole checks before continuing:
 - If the request is ambiguous about Dataverse vs SharePoint vs another connector,
   consult the `/add-datasource` routing table read-only and resolve the choice
   before approval. Execute the selected leaf only in Step 5.
-- If a screen requires a native wrapper, run `/add-native` before screen-builders import `src/native/*`.
-- If a native capability/version is absent from the app's resolved release, stop with a clear block; do not install native packages or fake support.
+- If a screen requires a built-in native wrapper, run `/add-native` before screen-builders import `src/native/*`.
+- If a built-in native capability/version is absent from the app's resolved release, stop with a clear block; do not install native packages or fake support.
 - If a screen requires a pure-JavaScript library, add it with an exact version to `## Screens → ### JavaScript Dependencies`, include it in the mutation preview, and install it before screen builders run. Determine JS-only status from shipped contents, not from a package-name prefix.
 - If the request changes navigation, update route layouts and navigation contracts before spawning screen-builders.
 - If the request adds a new screen, generate any needed route folder, generated-service snapshot, shared code, and skeleton before building TSX.
@@ -830,7 +845,7 @@ plan. Pass `MOBILE_APP_ORCHESTRATING=1` and the explicit implementation context
 above on each handoff, including through routers and on retries. Reuse supplied
 answers, and return to the approval gate if an unresolved choice changes scope.
 
-Before any native wrapper/control mutation, re-resolve the release if inputs
+Before any built-in native wrapper/control mutation, re-resolve the release if inputs
 changed and require the native inventory gate to pass. Forward the same
 sanitized context to all screen-builder waves. Never replace the gate with a
 package-name presence check; missing/unknown records remain a hard block.
@@ -857,7 +872,7 @@ package-name presence check; missing/unknown records remain a hard block.
    handles empty states; never report complete seed coverage.
 3. **Connector/Data Source** — read and execute `/add-datasource` when ambiguous, or `/add-sharepoint` / `/add-connector` for approved connector changes. For a retained source refresh, pass skill-only `--refresh --data-source-name "<registered-name>"` with its verified identity in `approved_scope`; do not route refreshes through addition. Use the same refresh branch for service-only Dataverse repairs without schema changes. Regenerate services and record connection notes in `memory-bank.md`.
 4. **Pure-JavaScript Dependencies** — execute the Installation Contract in [`shared/references/javascript-dependency-planning.md`](${PLUGIN_ROOT}/shared/references/javascript-dependency-planning.md) for new or changed rows in the approved `## Screens → ### JavaScript Dependencies` table. Approval is consent for those exact packages and versions. Install and validate before screen work; if final inspection finds native code/config or incompatible runtime dependencies, remove only the newly added package and stop with the exact failed criterion.
-5. **Native Capabilities** — read and execute `/add-native <capability>` for every new capability, with the same resolved release context. Do not install missing native packages or fake wrappers. If support is absent/unverified for this app's release, stop before rebuilding consuming screens and record the missing release/native evidence.
+5. **Native Capabilities** — handle custom libraries as above. For each new built-in capability execute `/add-native <capability>` with the same resolved release context. Do not install missing native packages or fake wrappers. If built-in support is absent/unverified for this app's release, stop before rebuilding consuming screens and record the missing release/native evidence.
 6. **Design** — read and execute the approved `/design-system` operation (refresh,
    reskin, theme, or rollback). Include `CODE_APPS_NATIVE_ORCHESTRATING=1` in
    the child environment to suppress intermediate browser tabs, alongside the
@@ -1022,11 +1037,11 @@ Navigation/layout algorithm:
 - For modal/formSheet/detail routes, add the correct `<Stack.Screen name="..." options={{ presentation: 'modal' | 'formSheet' }} />` in the owning folder layout.
 - For tab/root changes, patch only the route list in `app/(app)/_layout.tsx`; preserve auth/provider logic and imports not related to route registration.
 - For removed routes, delete the route file and remove layout entries only after explicit user approval in Step 3.
-- After route/layout edits and before builders, run `npm run check-routes --if-present` or `node scripts/check-routes.js` if available.
+- After route/layout edits and before builders, run `npm run check-routes --if-present` or `node "${PLUGIN_ROOT}/scripts/check-routes.js"`.
 
 Shared scaffold algorithm:
 
-- If `src/components/index.tsx`, `src/hooks/index.ts`, `src/utils/index.ts`, or `src/tokens/index.ts` is missing, copy the missing file from `shared/samples/src/`. Never overwrite an existing shared file.
+- If `src/components/index.tsx`, `src/hooks/index.ts`, `src/utils/index.ts`, `src/utils/choices.ts`, or `src/tokens/index.ts` is missing, inspect the installed Tamagui family (`scripts/inspect-tamagui-support.js --project-root '<working_dir>'`) and copy the missing file from `shared/samples/v3/src/` when `family === 'v3'` and a v3 helper exists, otherwise from `shared/samples/src/`. Never overwrite an existing shared file.
 - If affected screens share an entity card/row, choice map, cursor hook, detail hook, or save helper, create or update a focused app-specific shared file before spawning builders.
 - For brand-new screens, write a typed skeleton at the `target_file` using the relevant [navigation-and-skeletons.md](../create-mobile-app/references/navigation-and-skeletons.md) section 2.2 template (apps with `src/hooks/data/`) or [data-model-first.md](../create-mobile-app/references/data-model-first.md) Step 10.8b template (apps without it). The skeleton must compile with `return null` before screen-builder runs.
 - For existing screens, never replace the whole file with a skeleton. Patch imports/hooks only when the approved edit changes the data/native surface, then ask the builder to preserve existing behavior.
@@ -1067,6 +1082,8 @@ screen_name: <screen id>
 route: <route>
 target_file: <absolute path>
 plan_path: <absolute path>/native-app-plan.md
+styling_context: <inspected Tamagui family and tailwindAvailable from Step 0>
+plugin_root: ${PLUGIN_ROOT}
 current_file: <paste current file content if the file exists>
 
 Preserve unaffected behavior from the existing screen. Apply the approved plan diff. If this is an existing screen and no skeleton marker is present, update the screen from current_file instead of falling back to sample layout.
@@ -1112,17 +1129,18 @@ npx --no-install tsc --noEmit              # always after app mutation
 npm run check-routes --if-present
 ```
 
-If `npm run check-routes` is absent but `scripts/check-routes.js` exists, run:
+If `npm run check-routes` is absent, run the plugin's route checker directly:
 
 ```bash
 cd -- '<working_dir>' || { echo "BLOCKED: cannot enter working_dir" >&2; exit 1; }
-node scripts/check-routes.js
+node "${PLUGIN_ROOT}/scripts/check-routes.js"
 ```
 
-When screen files changed, run the mobile plugin's report-mode validators explicitly:
+When screen files changed, run the mobile plugin's validators explicitly (using `validate-mobile-files.js` for changed files — which includes `validate-tailwind-classes.js` for v3/Tailwind screens — plus the report-mode stylistic validators):
 
 ```bash
 cd -- '<working_dir>' || { echo "BLOCKED: cannot enter working_dir" >&2; exit 1; }
+node "${PLUGIN_ROOT}/scripts/validate-mobile-files.js" --project-root '<working_dir>' --local-development --file '<each changed file>'
 node "${PLUGIN_ROOT}/hooks/validate-screen-quality.js" --report <changed-screen-files-or-app-dir>
 node "${PLUGIN_ROOT}/hooks/validate-color-contrast.js" --report <changed-screen-files-or-app-dir>
 ```
@@ -1135,9 +1153,9 @@ When screen files changed, run a focused version of `/create-mobile-app` Step 15
 
 Rules:
 
-1. Run `validate-screen-quality.js --report` and `validate-color-contrast.js --report` when available.
+1. Run `validate-screen-quality.js --report` and `validate-color-contrast.js --report` when available (and `validate-mobile-files.js` for v3 Tailwind class validation).
 2. Merge issues by file and rule.
-3. Auto-fix deterministic issues: weak readable tokens, yellow/orange badges with white text, missing icon-only `aria-label`, missing `role`, tiny icon hit targets, raw hex tokens, missing safe-area padding, `allowFontScaling={false}`. Apply these web-standard accessibility props to Tamagui 2 components; raw React Native components retain their React Native accessibility props.
+3. Auto-fix deterministic issues: weak readable tokens, yellow/orange badges with white text, missing icon-only `aria-label`, missing `role` / `tabIndex`, tiny icon hit targets, raw hex tokens, unpainted or missing safe-area padding, unknown Tailwind classes, `allowFontScaling={false}`. Apply web-standard WAI-ARIA props to Tamagui components; raw React Native components retain their React Native accessibility props.
 4. Treat judgement calls as concerns, not infinite loops: complex safe-area restructuring, ambiguous brand color choices, large hierarchy redesigns, or empty-state rewrites that require large JSX movement.
 5. Re-run the same report validators for touched files. Cap retries at 2 per file per validator.
 6. Run `npx --no-install tsc --noEmit` after style fixes. Style concerns may remain, but TypeScript may not.
@@ -1189,8 +1207,17 @@ keeps the living `docs/create-app-plan.html` in sync through the same phone stat
 If the preview was skipped or generation failed, leave the phone on its current progress state and
 report the concern.
 
-Unless this is `--plan-only`, finish with a real-device handoff. Read
-`/create-mobile-app` Step 12 from **Launch command** through **Put the QR in the plan** and execute
+Unless this is `--plan-only`, finish with a real-device handoff. Re-run the
+local release resolver after edits because this may be the first custom library.
+For `nativeBuild: custom` or `custom-invalid`, skip the entire Preview handoff
+below (Metro reuse/start, QR and store links). Set `devicePreviewReady: false`
+in the final progress write. Give the rebuilt development-client instructions
+for `custom`, or the resolver's reconciliation warning for `custom-invalid`.
+The completed progress page reads the local custom-build status and shows the
+same custom-client or reconciliation guidance instead of a missing-Metro message.
+
+Only for `nativeBuild: standard`, read
+`/create-mobile-app` Step 12 ([`dev-server.md`](../create-mobile-app/references/dev-server.md)) from **Launch command** through **Put the QR in the plan** and execute
 that sequence from the same `<working_dir>`. Before launching, apply `/debug-app` Phase 0.0's
 project-local log, PID, and port-ownership checks to every
 `<working_dir>/.powernative/metro-logs/metro-*-pid-*-port-*.log` candidate.
@@ -1202,10 +1229,12 @@ project-local log, PID, and port-ownership checks to every
 - When several sessions are live, or the PID, port, log, and URL disagree, show the sessions and
   ask which one to use. Do not start another server while the choice is unresolved.
 
-Generate `.expo/metro-qr.png` from the selected URL with the pinned
-`npx --no-install qrcode`. Then update both documents through the existing phone command:
+Generate `.expo/metro-qr.png` from the selected URL with the plugin's built-in
+QR renderer (uses only Node built-ins — no template `qrcode` package needed),
+then update both documents through the existing phone command:
 
 ```bash
+node "${PLUGIN_ROOT}/scripts/render-qr.js" --text "<metro-url>" --output '<working_dir>/.expo/metro-qr.png'
 node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' phone --stage qr \
   --qr-image '<working_dir>/.expo/metro-qr.png' --qr-url "<metro-url>"
 ```

@@ -46,6 +46,9 @@ The bundled `template/` is retained for existing preparation/source tests. Runti
 
 Preparation preserves `app.json` compatibility metadata and customer extras byte-for-byte, together with scaffolded or customer-owned `AGENTS.md`, `CLAUDE.md`, and `.github/copilot-instructions.md`. Never synthesize runtime IDs from semver. Existing app instruction updates require a separately reviewed merge.
 
+Use `nativeBuildStatus` for [custom native builds](shared/shared-instructions.md#custom-native-builds).
+Only `standard` apps get a Power Apps Mobile Preview handoff.
+
 Only finalized published host/template packages authorize creation or native
 upgrades. The former diagnostic artifact mode is retired; do not substitute a
 local archive, a bundled template or a Git checkout for a missing publication.
@@ -92,10 +95,10 @@ Do not add preparation rewrites for `scheme`, `package`, `bundleIdentifier`, `sr
      work. One `npm run dev` server, started at Step 3.5, serves that preview and,
      through the QR code the preview gate draws, the same app on a phone; it runs
      to the end of the run, so connecting real data reloads the app in place.
-     The app registration is chosen at the preview gate (Step 8.0), before the QR:
-     Power Apps Mobile Preview shows "Missing auth client ID" instead of the app
-     once `power.config.json` names an environment and `auth.config.json` has no
-     `msal.clientId`. Step 11 only re-checks it for connector permissions. The architecture gate (`architecture-planner`) then derives native
+     Phase A previews on sample data with `samplePreviewMode: true` in `app.json`
+     so a phone can try the preview immediately; Step 11 configures the Entra ID
+     app registration once (with approved connectors) and resets `samplePreviewMode`
+     to `false` before real data is wired. The architecture gate (`architecture-planner`) then derives native
      capabilities, connectors, and the data platform from the approved screens,
      and the data model gate maps their Data Contract to Dataverse. Gates are
      named, not numbered. Phase A (up to the preview gate) lives in
@@ -230,6 +233,16 @@ Do not add preparation rewrites for `scheme`, `package`, `bundleIdentifier`, `sr
     owns explicit same-lock restoration/restart approval and original-symptom
     verification. Upgrades remain with the separate dependency-update workflow;
     no lock deletion, automatic dependency updates, or host/MSAL patches.
+27. **Styling is app-version-matched** — Use
+    `scripts/inspect-tamagui-support.js` and
+    `shared/references/tamagui-versioned-authoring.md` for UI generation and
+    migration. New apps use the installed Tamagui v3 Tailwind frontend in both
+    build orders; existing apps retain their styling. The Host owns config,
+    platform animation drivers and dependency migration. The skill migrates
+    app-owned UI in the approved rehearsal copy. Do not
+    duplicate providers, infer native counters from Tamagui versions, or add
+    the beta native registry. Preview placeholders and seeded helpers must
+    match the selected app's styling family.
     Creation reuses this workflow on an observed startup failure instead of
     launching another repair loop. Runtime monitoring still requires live logs.
 
