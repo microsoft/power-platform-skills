@@ -65,6 +65,11 @@ test('faint text is caught in every spelling', () => {
     ['a bare v3 token', '<Text color="color8">Late</Text>', /low-contrast/],
     ['a class', '<Text className="text-3 text-text3">Late</Text>', /low-contrast/],
     ['readable classes', '<Text className="text-3 text-text1">Late</Text>', null],
+    ['unannotated raw hex stays blocked', '<View bg="#123456" />', /hex-on-color-prop/],
+    ['explicit brand-exception allows intentional hex', '<View bg="#123456" /> // brand-exception', null],
+    ['unannotated low-alpha border stays blocked', '<View borderColor="rgba(255,255,255,0.2)" />', /low-alpha border/],
+    ['explicit decorative-border allows subtle hairline', '<View borderColor="rgba(255,255,255,0.2)" /> // decorative-border', null],
+    ['low-alpha text is never exempted by decorative-border', '<Text color="rgba(255,255,255,0.5)">Hi</Text> // decorative-border', /low-alpha text/],
   ]);
 });
 

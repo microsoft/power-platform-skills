@@ -105,13 +105,30 @@ function extractContent(toolName, toolInput) {
 
 // Strip out shadowColor lines (legitimate RN pattern — '#000' is the standard
 // shadow color and isn't a contrast concern since shadows aren't perceptible
-// as colored content).
-function stripShadowColor(content) {
-  return content.replace(/shadowColor\s*[:=]\s*['"]\s*#[0-9a-fA-F]{3,8}\s*['"]/g, '');
+// as colored content), plus explicit opt-out annotations matching
+// `validate-screen-quality.js`:
+//   - `// brand-exception` allows intentional raw hex on brand illustrations/charts/gradients.
+//   - `// decorative-border` allows subtle low-alpha decorative hairlines/glass rims where
+//     the border does not carry interactive UI state (WCAG 1.4.11 applies to active UI boundaries).
+function stripExemptLines(content) {
+  return content
+    .replace(/shadowColor\s*[:=]\s*['"]\s*#[0-9a-fA-F]{3,8}\s*['"]/g, '')
+    .split('\n')
+    .map((line) => {
+      let next = line;
+      if (/\/\/\s*brand-exception\b|\/\*\s*brand-exception\s*\*\//.test(next)) {
+        next = next.replace(HEX_ON_COLOR_PROP, '').replace(TERNARY_HEX_ON_COLOR_PROP, '');
+      }
+      if (/\/\/\s*decorative-border\b|\/\*\s*decorative-border\s*\*\//.test(next)) {
+        next = next.replace(LOW_ALPHA_BORDER_RE, '');
+      }
+      return next;
+    })
+    .join('\n');
 }
 
 function findIssues(content) {
-  const cleaned = stripShadowColor(content);
+  const cleaned = stripExemptLines(content);
   const issues = [];
 
   // Hex on color props

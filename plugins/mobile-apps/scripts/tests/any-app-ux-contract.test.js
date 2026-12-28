@@ -124,4 +124,31 @@ test('shared v3 components keep AA contrast, 44pt touch targets, and aligned car
 
   const chips = src.slice(src.indexOf('export function FilterChipRow'), src.indexOf('// ─── SearchField'));
   assert.match(chips, /minH=\{44\}/);
+
+  // LoadingState provides reduced-motion-aware animation plus all three variants including form.
+  const loading = src.slice(src.indexOf('function usePulseOpacity'), src.indexOf('// ─── ErrorState'));
+  assert.match(loading, /isReduceMotionEnabled/);
+  assert.match(loading, /variant === 'form'/);
+
+  // ErrorState retry uses the branded accent button rather than an unstyled default button.
+  const err = src.slice(src.indexOf('export function ErrorState'), src.indexOf('// ─── EmptyState'));
+  assert.match(err, /bg="accentBase"[\s\S]*?<Button\.Text color="accentOnAccent"/);
+
+  // Modern mobile primitives and pure-RN data-viz components are exported from the shared v3 kit.
+  for (const name of [
+    'AvatarGroup',
+    'BottomSheet',
+    'SelectSheet',
+    'SegmentedControl',
+    'SwitchRow',
+    'ToastBanner',
+    'Stepper',
+    'OfflineBanner',
+    'TimelineItem',
+    'Sparkline',
+    'BarStrip',
+    'ProgressRing',
+  ]) {
+    assert.match(src, new RegExp(`export function ${name}\\b`), `missing v3 component export: ${name}`);
+  }
 });

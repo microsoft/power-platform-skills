@@ -6,16 +6,28 @@
  *   import { LoadingState, ErrorState, EmptyState, ScreenHeader,
  *            ModalHeader, BottomActionBar, FloatingActionButton, FilterChipRow, FormField, RowPick,
  *            StatusPill, StatTile, MetricPill, ScrollRow, ProgressBar, MediaCard, Hero,
- *            SectionHeader, AvatarInitials, InfoRow, ActionRow, SearchField, DateField,
- *            SwipeableRow, ConfirmDialog, Gradient } from '@/components';
+ *            SectionHeader, AvatarInitials, AvatarGroup, InfoRow, ActionRow, SearchField, DateField,
+ *            SwipeableRow, ConfirmDialog, BottomSheet, SelectSheet, SegmentedControl, SwitchRow,
+ *            ToastBanner, Stepper, OfflineBanner, TimelineItem, Sparkline, BarStrip, ProgressRing,
+ *            Gradient } from '@/components';
  */
 
-import React, { useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, useWindowDimensions } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Animated,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Switch,
+  View as RNView,
+  useWindowDimensions,
+} from 'react-native';
 import { Image } from 'expo-image';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
-import { AlertDialog, YStack, XStack, ZStack, Text, Button, Input, useTheme, useThemeName } from 'tamagui';
+import { AlertDialog, YStack, XStack, ZStack, Text, Button, Input, Spinner, useTheme, useThemeName } from 'tamagui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,14 +44,27 @@ const selectedState = (selected: boolean) =>
 export function Gradient({
   name,
   style,
+  horizontal = false,
+  start,
+  end,
   children,
 }: {
   name: GradientName;
   style?: object;
+  horizontal?: boolean;
+  start?: { x: number; y: number };
+  end?: { x: number; y: number };
   children?: React.ReactNode;
 }) {
+  const resolvedStart = start ?? (horizontal ? { x: 0, y: 0.5 } : { x: 0, y: 0 });
+  const resolvedEnd = end ?? (horizontal ? { x: 1, y: 0.5 } : { x: 0, y: 1 });
   return (
-    <LinearGradient colors={[...gradients[name]]} style={[{ borderRadius: 12 }, style]}>
+    <LinearGradient
+      colors={[...gradients[name]]}
+      start={resolvedStart}
+      end={resolvedEnd}
+      style={[{ borderRadius: 12 }, style]}
+    >
       {children}
     </LinearGradient>
   );
@@ -94,12 +119,14 @@ export function StatTile({
   trend,
   trendUp,
   iconName,
+  onPress,
 }: {
   label: string;
   value: string | number;
   trend?: string;
   trendUp?: boolean;
   iconName?: IoniconName;
+  onPress?: () => void;
 }) {
   const theme = useTheme();
 
@@ -113,6 +140,10 @@ export function StatTile({
       gap="1"
       flex={1}
       minW={0}
+      scale={onPress ? 'press:0.98' : undefined}
+      onPress={onPress}
+      role={onPress ? 'button' : undefined}
+      tabIndex={onPress ? 0 : undefined}
       {...shadows.sm}
       aria-label={`${label}: ${value}${trend ? ', trend ' + trend : ''}`}
     >
@@ -120,7 +151,9 @@ export function StatTile({
         {iconName && <Ionicons name={iconName} size={14} color={theme.text1.val} />}
         <Text fontSize="2" color="text1" flex={1} numberOfLines={2}>{label}</Text>
       </XStack>
-      <Text fontSize="8" fontWeight="700" color="text0">{String(value)}</Text>
+      <Text fontSize="8" fontWeight="700" color="text0" style={{ fontVariant: ['tabular-nums'] }}>
+        {String(value)}
+      </Text>
       {trend && (
         <Text fontSize="1" color={`${trendUp ? "statusComplete" : "statusOverdue"}`} fontWeight="600">
           {trend}
@@ -179,7 +212,12 @@ export function MetricPill({
         rounded={4}
         bg={selected ? 'accentOnAccent' : METRIC_DOT_COLORS[tone]}
       />
-      <Text fontSize="3" fontWeight="700" color={selected ? 'accentOnAccent' : 'text0'}>
+      <Text
+        fontSize="3"
+        fontWeight="700"
+        color={selected ? 'accentOnAccent' : 'text0'}
+        style={{ fontVariant: ['tabular-nums'] }}
+      >
         {String(count)}
       </Text>
       <Text fontSize="3" fontWeight="500" color={selected ? 'accentOnAccent' : 'text1'}>
@@ -443,6 +481,7 @@ export function Hero({
             borderColor={variant === 'card' ? 'surface1' : 'rgba(255,255,255,0.7)'}
             borderWidth={1.5}
             variant={variant === 'card' ? undefined : 'quiet'}
+            scale="press:0.97"
             onPress={action.onPress}
           >
             <XStack items="center" gap="1.5">
@@ -505,23 +544,47 @@ export function SectionHeader({
 
 export function AvatarInitials({
   name,
+  imageUri,
   size = 'md',
   statusDot,
 }: {
   name: string;
+  imageUri?: string;
   size?: 'sm' | 'md' | 'lg';
   statusDot?: 'online' | 'away' | 'offline';
 }) {
   const dim = { sm: 28, md: 36, lg: 48 }[size];
   const fontSizes = { sm: '1', md: '2', lg: '4' } as const;
   const fontSize = fontSizes[size];
-  const initials = name.split(' ').map(word => word[0]).slice(0, 2).join('').toUpperCase();
+  const initials = name.split(' ').filter(Boolean).map(word => word[0]).slice(0, 2).join('').toUpperCase();
   const dotColors = { online: 'statusComplete', away: 'statusPending', offline: 'statusDraft' } as const;
+  const [failedUri, setFailedUri] = useState<string | undefined>(undefined);
+  const showImage = Boolean(imageUri) && failedUri !== imageUri;
 
   return (
     <ZStack width={dim} height={dim}>
-      <YStack width={dim} height={dim} rounded={dim / 2} bg="accentSoft" items="center" justify="center" aria-label={name}>
-        <Text fontSize={fontSize} fontWeight="600" color="text0">{initials}</Text>
+      <YStack
+        width={dim}
+        height={dim}
+        rounded={dim / 2}
+        bg="accentSoft"
+        overflow="hidden"
+        items="center"
+        justify="center"
+        aria-label={name}
+      >
+        {showImage ? (
+          <Image
+            source={{ uri: imageUri }}
+            style={{ width: dim, height: dim }}
+            contentFit="cover"
+            alt={name}
+            accessibilityLabel={name}
+            onError={() => setFailedUri(imageUri)}
+          />
+        ) : (
+          <Text fontSize={fontSize} fontWeight="600" color="text0">{initials}</Text>
+        )}
       </YStack>
       {statusDot && (
         <YStack
@@ -575,12 +638,16 @@ export function ActionRow({
   iconName,
   label,
   subtitle,
+  badge,
+  rightElement,
   onPress,
   destructive,
 }: {
   iconName?: IoniconName;
   label: string;
   subtitle?: string;
+  badge?: string | number;
+  rightElement?: React.ReactNode;
   onPress: () => void;
   destructive?: boolean;
 }) {
@@ -593,7 +660,8 @@ export function ActionRow({
       py="3"
       px="4"
       minH={48}
-      bg="press:accentSoft"
+      bg="surface1"
+      opacity="press:0.75"
       onPress={onPress}
       role="button"
       tabIndex={0}
@@ -606,16 +674,50 @@ export function ActionRow({
           color={destructive ? theme.statusOverdue.val : theme.text1.val}
         />
       )}
-      <YStack flex={1} gap="0-5">
-        <Text fontSize="4" color={`${destructive ? "statusOverdue" : "text0"}`}>{label}</Text>
-        {subtitle && <Text fontSize="2" color="text1">{subtitle}</Text>}
+      <YStack flex={1} gap="0-5" minW={0}>
+        <Text fontSize="4" color={`${destructive ? "statusOverdue" : "text0"}`} numberOfLines={1}>{label}</Text>
+        {subtitle && <Text fontSize="2" color="text1" numberOfLines={2}>{subtitle}</Text>}
       </YStack>
-      <Ionicons name="chevron-forward" size={16} color={theme.text1.val} />
+      {badge !== undefined && (
+        <YStack px="2" py="0.5" rounded="10" bg="accentSoft">
+          <Text fontSize="1" fontWeight="600" color="text0" style={{ fontVariant: ['tabular-nums'] }}>
+            {String(badge)}
+          </Text>
+        </YStack>
+      )}
+      {rightElement ?? <Ionicons name="chevron-forward" size={16} color={theme.text1.val} />}
     </XStack>
   );
 }
 
 // ─── LoadingState ────────────────────────────────────────────────────────────
+
+function usePulseOpacity() {
+  const opacity = useRef(new Animated.Value(0.5)).current;
+
+  useEffect(() => {
+    let active = true;
+    let loop: Animated.CompositeAnimation | null = null;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduced) => {
+        if (!active || reduced) return;
+        loop = Animated.loop(
+          Animated.sequence([
+            Animated.timing(opacity, { toValue: 0.95, duration: 700, useNativeDriver: Platform.OS !== 'web' }),
+            Animated.timing(opacity, { toValue: 0.45, duration: 700, useNativeDriver: Platform.OS !== 'web' }),
+          ]),
+        );
+        loop.start();
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      loop?.stop();
+    };
+  }, [opacity]);
+
+  return opacity;
+}
 
 export function LoadingState({
   rows = 6,
@@ -624,28 +726,59 @@ export function LoadingState({
   rows?: number;
   variant?: 'list' | 'detail' | 'form';
 }) {
+  const theme = useTheme();
+  const pulse = usePulseOpacity();
+  const block = (width: number | `${number}%`, height: number, borderRadius = 6) => (
+    <Animated.View
+      style={{
+        width,
+        height,
+        borderRadius,
+        backgroundColor: theme.surface3.val,
+        opacity: pulse,
+      }}
+    />
+  );
+
   if (variant === 'detail') {
     return (
-      <YStack flex={1} gap="3" p="4">
-        <YStack bg="surface3" height={22} width="55%" rounded="2" />
-        <YStack bg="surface3" height={14} width="35%" rounded="2" />
+      <YStack flex={1} gap="3" p="4" aria-label="Loading details">
+        {block('55%', 24, 6)}
+        {block('35%', 14, 6)}
         <YStack bg="surface3" height={1} width="100%" my="2" />
         {Array.from({ length: rows }).map((_, i) => (
-          <XStack key={i} justify="space-between" py="2">
-            <YStack bg="surface3" height={14} width="30%" rounded="2" />
-            <YStack bg="surface3" height={14} width="45%" rounded="2" />
+          <XStack key={i} justify="space-between" items="center" py="2">
+            {block('30%', 14, 6)}
+            {block('45%', 14, 6)}
           </XStack>
         ))}
       </YStack>
     );
   }
 
+  if (variant === 'form') {
+    return (
+      <YStack flex={1} gap="4" p="4" aria-label="Loading form">
+        {Array.from({ length: Math.min(rows, 5) }).map((_, i) => (
+          <YStack key={i} gap="2">
+            {block('32%', 13, 5)}
+            {block('100%', 46, 10)}
+          </YStack>
+        ))}
+        <YStack mt="2">{block('100%', 48, 12)}</YStack>
+      </YStack>
+    );
+  }
+
   return (
-    <YStack gap="3" p="4">
+    <YStack gap="3" p="4" aria-label="Loading list">
       {Array.from({ length: rows }).map((_, i) => (
         <XStack key={i} items="center" gap="3" py="3" borderBottomWidth={0.5} borderBottomColor="surface3">
-          <YStack height={14} flex={1} bg="surface3" rounded="2" />
-          <YStack height={22} width={48} bg="surface3" rounded="10" />
+          <YStack flex={1} gap="2">
+            {block(i % 2 === 0 ? '72%' : '58%', 15, 6)}
+            {block('42%', 12, 5)}
+          </YStack>
+          {block(56, 24, 12)}
         </XStack>
       ))}
     </YStack>
@@ -668,9 +801,11 @@ export function ErrorState({
   return (
     <YStack flex={1} items="center" justify="center" p="6" gap="3">
       <Ionicons name="alert-circle" size={48} color={theme.statusOverdue.val} />
-      <Text fontSize="6" fontWeight="700" color="text0">{title}</Text>
+      <Text fontSize="6" fontWeight="700" color="text0" text="center">{title}</Text>
       <Text color="text1" text="center">{message}</Text>
-      <Button minH={44} onPress={onRetry}>Try again</Button>
+      <Button bg="accentBase" minH={44} px="5" rounded="10" scale="press:0.97" onPress={onRetry}>
+        <Button.Text color="accentOnAccent" fontWeight="600">Try again</Button.Text>
+      </Button>
     </YStack>
   );
 }
@@ -911,21 +1046,42 @@ export function ModalHeader({
   onCancel,
   onSave,
   saveLabel = 'Save',
+  savingLabel = 'Saving…',
   saving = false,
 }: {
   title: string;
   onCancel: () => void;
   onSave?: () => void;
   saveLabel?: string;
+  savingLabel?: string;
   saving?: boolean;
 }) {
+  const theme = useTheme();
   return (
-    <XStack px="4" pt="5" pb="3" items="center" justify="space-between">
-      <Button variant="quiet" minH={44} onPress={onCancel}>Cancel</Button>
-      <Text fontSize={17} fontWeight="700">{title}</Text>
+    <XStack
+      px="4"
+      pt="4"
+      pb="3"
+      bg="surface1"
+      borderBottomWidth={1}
+      borderBottomColor="surface3"
+      items="center"
+      justify="space-between"
+    >
+      <Button variant="quiet" minH={44} onPress={onCancel} disabled={saving}>
+        <Button.Text color="text1">Cancel</Button.Text>
+      </Button>
+      <Text fontSize={17} lineHeight="22px" fontWeight="700" color="text0" numberOfLines={1} flex={1} text="center">
+        {title}
+      </Text>
       {onSave ? (
         <Button variant="quiet" minH={44} onPress={onSave} disabled={saving}>
-          <Text fontWeight="600">{saveLabel}</Text>
+          <XStack items="center" gap="1.5">
+            {saving && <Spinner size="small" color={theme.accentDeep.val} />}
+            <Button.Text fontWeight="600" color="accentDeep">
+              {saving ? savingLabel : saveLabel}
+            </Button.Text>
+          </XStack>
         </Button>
       ) : (
         <YStack width={56} />
@@ -938,15 +1094,29 @@ export function ModalHeader({
 
 export function FormField({
   label,
+  required = false,
+  error,
+  helperText,
   children,
 }: {
   label: string;
+  required?: boolean;
+  error?: string;
+  helperText?: string;
   children: React.ReactNode;
 }) {
   return (
-    <YStack gap="2">
-      <Text fontSize="3" fontWeight="600" color="text0">{label}</Text>
+    <YStack gap="1.5">
+      <XStack items="center" gap="1">
+        <Text fontSize="3" fontWeight="600" color="text0">{label}</Text>
+        {required && <Text fontSize="3" fontWeight="700" color="statusOverdue" aria-label="required">*</Text>}
+      </XStack>
       {children}
+      {error ? (
+        <Text fontSize="2" color="statusOverdue" role="alert">{error}</Text>
+      ) : helperText ? (
+        <Text fontSize="2" color="text1">{helperText}</Text>
+      ) : null}
     </YStack>
   );
 }
@@ -1193,6 +1363,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = 'Cancel',
   destructive = false,
+  loading = false,
   onConfirm,
 }: {
   open: boolean;
@@ -1203,6 +1374,7 @@ export function ConfirmDialog({
   cancelLabel?: string;
   /** Marks a loss, such as deleting or discarding. Signing out is not one. */
   destructive?: boolean;
+  loading?: boolean;
   onConfirm: () => void;
 }) {
   const tone = destructive ? ROW_ACTION_TONES.danger : { bg: 'accentBase', fg: 'accentOnAccent' } as const;
@@ -1225,16 +1397,718 @@ export function ConfirmDialog({
           <AlertDialog.Description fontSize="4" lineHeight="22px" color="text1">{message}</AlertDialog.Description>
           <XStack gap="2" mt="2">
             <AlertDialog.Cancel asChild>
-              <Button flex={1} minH={44} variant="outlined" borderColor="surface3">{cancelLabel}</Button>
+              <Button flex={1} minH={44} variant="outlined" borderColor="surface3" disabled={loading}>
+                {cancelLabel}
+              </Button>
             </AlertDialog.Cancel>
             <AlertDialog.Action asChild>
-              <Button flex={1} minH={44} bg={tone.bg} onPress={onConfirm}>
-                <Button.Text color={tone.fg}>{confirmLabel}</Button.Text>
+              <Button flex={1} minH={44} bg={tone.bg} onPress={onConfirm} disabled={loading}>
+                <Button.Text color={tone.fg}>{loading ? 'Working…' : confirmLabel}</Button.Text>
               </Button>
             </AlertDialog.Action>
           </XStack>
         </AlertDialog.Content>
       </AlertDialog.Portal>
     </AlertDialog>
+  );
+}
+
+// ─── AvatarGroup ─────────────────────────────────────────────────────────────
+
+export function AvatarGroup({
+  people,
+  max = 4,
+  size = 'sm',
+}: {
+  people: Array<{ name: string; imageUri?: string }>;
+  max?: number;
+  size?: 'sm' | 'md';
+}) {
+  const visible = people.slice(0, max);
+  const overflow = Math.max(0, people.length - visible.length);
+  const dim = size === 'sm' ? 28 : 36;
+  const overlap = Math.round(dim * 0.28);
+
+  return (
+    <XStack items="center" aria-label={people.map((p) => p.name).join(', ')}>
+      {visible.map((person, index) => (
+        <YStack
+          key={`${person.name}-${index}`}
+          style={{ marginLeft: index === 0 ? 0 : -overlap }}
+          rounded={dim / 2}
+          borderWidth={2}
+          borderColor="surface1"
+        >
+          <AvatarInitials name={person.name} imageUri={person.imageUri} size={size} />
+        </YStack>
+      ))}
+      {overflow > 0 && (
+        <YStack
+          style={{ marginLeft: -overlap }}
+          width={dim}
+          height={dim}
+          rounded={dim / 2}
+          bg="surface3"
+          borderWidth={2}
+          borderColor="surface1"
+          items="center"
+          justify="center"
+        >
+          <Text fontSize="1" fontWeight="700" color="text0" style={{ fontVariant: ['tabular-nums'] }}>
+            +{overflow}
+          </Text>
+        </YStack>
+      )}
+    </XStack>
+  );
+}
+
+// ─── BottomSheet ─────────────────────────────────────────────────────────────
+
+/**
+ * Interactive bottom sheet for filters, quick actions, and pickers. Works across iOS, Android,
+ * and web preview without requiring a dedicated full-screen modal route.
+ */
+export function BottomSheet({
+  open,
+  onOpenChange,
+  title,
+  subtitle,
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+}) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const close = () => onOpenChange(false);
+
+  return (
+    <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
+      <YStack flex={1} justify="flex-end" bg="rgba(0,0,0,0.45)">
+        <Pressable
+          style={{ flex: 1 }}
+          onPress={close}
+          accessibilityRole="button"
+          accessibilityLabel={`Dismiss ${title}`}
+        />
+        <YStack
+          bg="surface1"
+          borderTopWidth={1}
+          borderTopColor="surface3"
+          borderTopLeftRadius={20}
+          borderTopRightRadius={20}
+          maxH="85%"
+          pb={Math.max(insets.bottom, 16)}
+        >
+          <YStack items="center" pt="2.5" pb="1">
+            <YStack width={38} height={4} rounded={2} bg="surface3" />
+          </YStack>
+          <XStack px="4" py="2.5" items="center" justify="space-between" gap="3" borderBottomWidth={1} borderBottomColor="surface3">
+            <YStack flex={1} gap="0.5" minW={0}>
+              <Text fontSize="5" lineHeight="22px" fontWeight="700" color="text0" numberOfLines={1}>
+                {title}
+              </Text>
+              {subtitle && (
+                <Text fontSize="2" color="text1" numberOfLines={1}>{subtitle}</Text>
+              )}
+            </YStack>
+            <Button
+              variant="quiet"
+              width={44}
+              height={44}
+              rounded={22}
+              onPress={close}
+              aria-label={`Close ${title}`}
+              icon={<Ionicons name="close" size={20} color={theme.text1.val} />}
+            />
+          </XStack>
+          <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }} keyboardShouldPersistTaps="handled">
+            {children}
+          </ScrollView>
+        </YStack>
+      </YStack>
+    </Modal>
+  );
+}
+
+// ─── SelectSheet ─────────────────────────────────────────────────────────────
+
+export type SelectSheetOption = {
+  value: string;
+  label: string;
+  subtitle?: string;
+};
+
+/** Trigger button + searchable BottomSheet picker for lookup, choice, or category fields. */
+export function SelectSheet({
+  label,
+  value,
+  options,
+  placeholder = 'Choose an option',
+  searchable = false,
+  onChange,
+}: {
+  label: string;
+  value?: string;
+  options: SelectSheetOption[];
+  placeholder?: string;
+  searchable?: boolean;
+  onChange: (value: string) => void;
+}) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const current = options.find((opt) => opt.value === value);
+  const filtered = searchable && query.trim()
+    ? options.filter((opt) => `${opt.label} ${opt.subtitle ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()))
+    : options;
+
+  return (
+    <>
+      <XStack
+        minH={44}
+        px="3"
+        rounded="3"
+        bg="surface1"
+        borderWidth={1}
+        borderColor={open ? 'accentBase' : 'surface3'}
+        items="center"
+        justify="space-between"
+        gap="2"
+        opacity="press:0.8"
+        role="button"
+        tabIndex={0}
+        aria-label={`${label}: ${current?.label ?? placeholder}`}
+        onPress={() => {
+          setQuery('');
+          setOpen(true);
+        }}
+      >
+        <Text fontSize="4" color={current ? 'text0' : 'text1'} flex={1} numberOfLines={1}>
+          {current?.label ?? placeholder}
+        </Text>
+        <Ionicons name="chevron-down" size={18} color={theme.text1.val} />
+      </XStack>
+      <BottomSheet open={open} onOpenChange={setOpen} title={label}>
+        {searchable && (
+          <SearchField value={query} onChangeText={setQuery} placeholder={`Search ${label.toLowerCase()}…`} />
+        )}
+        {filtered.length === 0 ? (
+          <Text fontSize="3" color="text1" text="center" py="4">No matching options</Text>
+        ) : (
+          filtered.map((opt) => (
+            <RowPick
+              key={opt.value}
+              label={opt.label}
+              subtitle={opt.subtitle}
+              selected={opt.value === value}
+              onPress={() => {
+                onChange(opt.value);
+                setOpen(false);
+              }}
+            />
+          ))
+        )}
+      </BottomSheet>
+    </>
+  );
+}
+
+// ─── SegmentedControl ────────────────────────────────────────────────────────
+
+export function SegmentedControl({
+  options,
+  selectedKey,
+  onChange,
+  label = 'View selector',
+}: {
+  options: Array<{ key: string; label: string; count?: number }>;
+  selectedKey: string;
+  onChange: (key: string) => void;
+  label?: string;
+}) {
+  return (
+    <XStack
+      p="1"
+      gap="1"
+      rounded="4"
+      bg="surface3"
+      role="tablist"
+      aria-label={label}
+    >
+      {options.map((opt) => {
+        const selected = opt.key === selectedKey;
+        const text = typeof opt.count === 'number' ? `${opt.label} (${opt.count})` : opt.label;
+        return (
+          <XStack
+            key={opt.key}
+            flex={1}
+            minH={44}
+            px="2.5"
+            rounded="3"
+            items="center"
+            justify="center"
+            bg={selected ? 'surface1' : 'transparent'}
+            {...(selected ? shadows.sm : null)}
+            opacity="press:0.8"
+            role="button"
+            tabIndex={0}
+            {...selectedState(selected)}
+            aria-label={text}
+            onPress={() => onChange(opt.key)}
+          >
+            <Text
+              fontSize="3"
+              fontWeight={selected ? '700' : '500'}
+              color={selected ? 'text0' : 'text1'}
+              numberOfLines={1}
+            >
+              {text}
+            </Text>
+          </XStack>
+        );
+      })}
+    </XStack>
+  );
+}
+
+// ─── SwitchRow ───────────────────────────────────────────────────────────────
+
+export function SwitchRow({
+  label,
+  subtitle,
+  iconName,
+  value,
+  onValueChange,
+  disabled = false,
+}: {
+  label: string;
+  subtitle?: string;
+  iconName?: IoniconName;
+  value: boolean;
+  onValueChange: (next: boolean) => void;
+  disabled?: boolean;
+}) {
+  const theme = useTheme();
+  return (
+    <XStack
+      items="center"
+      justify="space-between"
+      gap="3"
+      px="4"
+      py="3"
+      minH={52}
+      bg="surface1"
+      opacity={disabled ? 0.55 : 1}
+    >
+      {iconName && <Ionicons name={iconName} size={20} color={theme.text1.val} />}
+      <YStack flex={1} gap="0.5" minW={0}>
+        <Text fontSize="4" fontWeight="500" color="text0">{label}</Text>
+        {subtitle && <Text fontSize="2" color="text1">{subtitle}</Text>}
+      </YStack>
+      <Switch
+        value={value}
+        onValueChange={onValueChange}
+        disabled={disabled}
+        accessibilityLabel={label}
+        trackColor={{ false: theme.surface3.val, true: theme.accentBase.val }}
+        thumbColor={theme.surface1.val}
+      />
+    </XStack>
+  );
+}
+
+// ─── ToastBanner ─────────────────────────────────────────────────────────────
+
+const TOAST_TONES = {
+  success: { bg: 'statusCompleteBg', fg: 'statusComplete', icon: 'checkmark-circle' as IoniconName },
+  info:    { bg: 'statusInProgressBg', fg: 'statusInProgress', icon: 'information-circle' as IoniconName },
+  warning: { bg: 'statusPendingBg', fg: 'statusPending', icon: 'warning' as IoniconName },
+  danger:  { bg: 'statusOverdueBg', fg: 'statusOverdue', icon: 'alert-circle' as IoniconName },
+} as const;
+
+export function ToastBanner({
+  visible,
+  message,
+  tone = 'success',
+  action,
+  durationMs = 3500,
+  onDismiss,
+}: {
+  visible: boolean;
+  message: string;
+  tone?: keyof typeof TOAST_TONES;
+  action?: { label: string; onPress: () => void };
+  durationMs?: number;
+  onDismiss?: () => void;
+}) {
+  const theme = useTheme();
+
+  useEffect(() => {
+    if (!visible || !onDismiss || durationMs <= 0) return undefined;
+    const timer = setTimeout(onDismiss, durationMs);
+    return () => clearTimeout(timer);
+  }, [visible, onDismiss, durationMs]);
+
+  if (!visible) return null;
+  const style = TOAST_TONES[tone];
+
+  return (
+    <XStack
+      px="3.5"
+      py="3"
+      rounded="4"
+      bg={style.bg}
+      borderWidth={1}
+      borderColor={style.fg}
+      items="center"
+      gap="2.5"
+      role="status"
+      aria-live="polite"
+      {...shadows.md}
+    >
+      <Ionicons name={style.icon} size={18} color={theme[style.fg].val} />
+      <Text fontSize="3" fontWeight="600" color={style.fg} flex={1}>{message}</Text>
+      {action && (
+        <Button variant="quiet" minH={44} px="2" onPress={action.onPress}>
+          <Button.Text fontWeight="700" color={style.fg}>{action.label}</Button.Text>
+        </Button>
+      )}
+    </XStack>
+  );
+}
+
+// ─── Stepper ─────────────────────────────────────────────────────────────────
+
+export function Stepper({
+  label,
+  value,
+  min = 0,
+  max = 999,
+  step = 1,
+  onChange,
+}: {
+  label?: string;
+  value: number;
+  min?: number;
+  max?: number;
+  step?: number;
+  onChange: (next: number) => void;
+}) {
+  const theme = useTheme();
+  const canDec = value - step >= min;
+  const canInc = value + step <= max;
+
+  return (
+    <XStack items="center" justify="space-between" gap="3">
+      {label && <Text fontSize="4" fontWeight="500" color="text0" flex={1}>{label}</Text>}
+      <XStack items="center" gap="2">
+        <Button
+          width={44}
+          height={44}
+          rounded={22}
+          bg="surface1"
+          borderWidth={1}
+          borderColor="surface3"
+          disabled={!canDec}
+          opacity={canDec ? 1 : 0.4}
+          scale="press:0.95"
+          aria-label={`Decrease ${label ?? 'value'}`}
+          onPress={() => onChange(Math.max(min, value - step))}
+          icon={<Ionicons name="remove" size={18} color={theme.text0.val} />}
+        />
+        <Text
+          fontSize="5"
+          fontWeight="700"
+          color="text0"
+          minW={36}
+          text="center"
+          style={{ fontVariant: ['tabular-nums'] }}
+        >
+          {String(value)}
+        </Text>
+        <Button
+          width={44}
+          height={44}
+          rounded={22}
+          bg="accentBase"
+          disabled={!canInc}
+          opacity={canInc ? 1 : 0.4}
+          scale="press:0.95"
+          aria-label={`Increase ${label ?? 'value'}`}
+          onPress={() => onChange(Math.min(max, value + step))}
+          icon={<Ionicons name="add" size={18} color={theme.accentOnAccent.val} />}
+        />
+      </XStack>
+    </XStack>
+  );
+}
+
+// ─── OfflineBanner ───────────────────────────────────────────────────────────
+
+/** Communicates offline state and queued local mutations without blocking screen interaction. */
+export function OfflineBanner({
+  offline = false,
+  pendingCount = 0,
+  onRetry,
+}: {
+  offline?: boolean;
+  pendingCount?: number;
+  onRetry?: () => void;
+}) {
+  const theme = useTheme();
+  if (!offline && pendingCount <= 0) return null;
+
+  const tone = offline ? TOAST_TONES.warning : TOAST_TONES.info;
+  const text = offline
+    ? pendingCount > 0
+      ? `Offline — ${pendingCount} change${pendingCount === 1 ? '' : 's'} queued to sync`
+      : 'Offline — showing cached data'
+    : `Syncing ${pendingCount} pending change${pendingCount === 1 ? '' : 's'}…`;
+
+  return (
+    <XStack
+      px="4"
+      py="2.5"
+      bg={tone.bg}
+      borderBottomWidth={1}
+      borderBottomColor="surface3"
+      items="center"
+      justify="space-between"
+      gap="2"
+      role="status"
+      aria-live="polite"
+    >
+      <XStack items="center" gap="2" flex={1}>
+        <Ionicons name={offline ? 'cloud-offline-outline' : 'sync-outline'} size={17} color={theme[tone.fg].val} />
+        <Text fontSize="2" fontWeight="600" color={tone.fg} flex={1}>{text}</Text>
+      </XStack>
+      {onRetry && !offline && (
+        <Button variant="quiet" minH={44} px="2" onPress={onRetry}>
+          <Button.Text fontSize="2" fontWeight="700" color={tone.fg}>Sync now</Button.Text>
+        </Button>
+      )}
+    </XStack>
+  );
+}
+
+// ─── TimelineItem ────────────────────────────────────────────────────────────
+
+export function TimelineItem({
+  title,
+  subtitle,
+  timestamp,
+  status = 'in-progress',
+  isLast = false,
+}: {
+  title: string;
+  subtitle?: string;
+  timestamp?: string;
+  status?: StatusVariant;
+  isLast?: boolean;
+}) {
+  const dotColor = STATUS_STYLES[status].text;
+  return (
+    <XStack gap="3">
+      <YStack items="center" width={16} pt="1.5">
+        <YStack width={10} height={10} rounded={5} bg={dotColor} />
+        {!isLast && <YStack width={2} flex={1} minH={28} bg="surface3" my="1" />}
+      </YStack>
+      <YStack flex={1} pb={isLast ? '1' : '4'} gap="0.5" minW={0}>
+        <XStack items="center" justify="space-between" gap="2">
+          <Text fontSize="4" fontWeight="600" color="text0" flex={1} numberOfLines={2}>{title}</Text>
+          {timestamp && (
+            <Text fontSize="1" color="text1" style={{ fontVariant: ['tabular-nums'] }}>{timestamp}</Text>
+          )}
+        </XStack>
+        {subtitle && <Text fontSize="2" color="text1">{subtitle}</Text>}
+      </YStack>
+    </XStack>
+  );
+}
+
+// ─── Data Visualization Primitives (Pure RN — Zero Chart Library Needed) ─────
+
+/** Compact column sparkline for dashboards and KPI drill-downs. */
+export function Sparkline({
+  values,
+  label,
+  height = 40,
+  tone = 'neutral',
+}: {
+  values: number[];
+  label: string;
+  height?: number;
+  tone?: MetricPillTone;
+}) {
+  if (values.length === 0) return null;
+  const max = Math.max(...values, 1);
+  const barColor = METRIC_DOT_COLORS[tone];
+
+  return (
+    <XStack
+      height={height}
+      items="flex-end"
+      gap="1"
+      width="100%"
+      role="img"
+      aria-label={label}
+    >
+      {values.map((val, idx) => {
+        const barHeight = Math.max(4, Math.round((Math.max(0, val) / max) * height));
+        const isLatest = idx === values.length - 1;
+        return (
+          <YStack
+            key={idx}
+            flex={1}
+            height={barHeight}
+            rounded="1"
+            bg={barColor}
+            opacity={isLatest ? 1 : 0.45}
+          />
+        );
+      })}
+    </XStack>
+  );
+}
+
+/** Segmented horizontal breakdown bar with compact legend for status/budget distributions. */
+export function BarStrip({
+  segments,
+  label,
+  height = 10,
+}: {
+  segments: Array<{ label: string; value: number; tone: MetricPillTone }>;
+  label: string;
+  height?: number;
+}) {
+  const total = segments.reduce((sum, seg) => sum + Math.max(0, seg.value), 0);
+  if (total <= 0) return null;
+
+  return (
+    <YStack gap="2" aria-label={label}>
+      <XStack height={height} width="100%" rounded={height / 2} overflow="hidden" bg="surface3" gap={2}>
+        {segments
+          .filter((seg) => seg.value > 0)
+          .map((seg) => (
+            <YStack
+              key={seg.label}
+              flex={seg.value}
+              height={height}
+              bg={METRIC_DOT_COLORS[seg.tone]}
+            />
+          ))}
+      </XStack>
+      <XStack flexWrap="wrap" gap="3">
+        {segments.map((seg) => (
+          <XStack key={seg.label} items="center" gap="1.5">
+            <YStack width={8} height={8} rounded={4} bg={METRIC_DOT_COLORS[seg.tone]} />
+            <Text fontSize="2" color="text1">{seg.label}</Text>
+            <Text fontSize="2" fontWeight="700" color="text0" style={{ fontVariant: ['tabular-nums'] }}>
+              {String(seg.value)}
+            </Text>
+          </XStack>
+        ))}
+      </XStack>
+    </YStack>
+  );
+}
+
+/** Circular completion ring built with clipped RN arcs (no SVG dependency; works on iOS, Android, and web). */
+export function ProgressRing({
+  value,
+  label,
+  centerValue,
+  size = 76,
+  strokeWidth = 8,
+  tone = 'neutral',
+}: {
+  value: number;
+  label: string;
+  centerValue?: string;
+  size?: number;
+  strokeWidth?: number;
+  tone?: MetricPillTone;
+}) {
+  const theme = useTheme();
+  const clamped = Math.min(1, Math.max(0, value));
+  const percent = Math.round(clamped * 100);
+  const half = size / 2;
+  const activeColor = theme[METRIC_DOT_COLORS[tone]].val;
+  const trackColor = theme.surface3.val;
+  // In CSS/RN circular borders, top+right borders span -45deg..+135deg (not 0..180deg), so rotating
+  // from -135deg (fully clipped) to +45deg (full 180deg semicircle) gives exact 0%..50% and 50%..100% arcs.
+  const rightDeg = `${Math.min(clamped, 0.5) * 360 - 135}deg`;
+  const leftDeg = `${Math.max(0, clamped - 0.5) * 360 - 135}deg`;
+
+  return (
+    <YStack
+      width={size}
+      height={size}
+      position="relative"
+      items="center"
+      justify="center"
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+    >
+      <RNView
+        style={{
+          position: 'absolute',
+          width: size,
+          height: size,
+          borderRadius: half,
+          borderWidth: strokeWidth,
+          borderColor: trackColor,
+        }}
+      />
+      {/* Right semicircle (0%..50%) */}
+      <RNView style={{ position: 'absolute', top: 0, right: 0, width: half, height: size, overflow: 'hidden' }}>
+        <RNView
+          style={{
+            position: 'absolute',
+            top: 0,
+            right: 0,
+            width: size,
+            height: size,
+            borderRadius: half,
+            borderWidth: strokeWidth,
+            borderColor: 'transparent',
+            borderTopColor: activeColor,
+            borderRightColor: activeColor,
+            transform: [{ rotate: rightDeg }],
+          }}
+        />
+      </RNView>
+      {/* Left semicircle (50%..100%) */}
+      {clamped > 0.5 && (
+        <RNView style={{ position: 'absolute', top: 0, left: 0, width: half, height: size, overflow: 'hidden' }}>
+          <RNView
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: size,
+              height: size,
+              borderRadius: half,
+              borderWidth: strokeWidth,
+              borderColor: 'transparent',
+              borderBottomColor: activeColor,
+              borderLeftColor: activeColor,
+              transform: [{ rotate: leftDeg }],
+            }}
+          />
+        </RNView>
+      )}
+      <Text fontSize="4" fontWeight="700" color="text0" style={{ fontVariant: ['tabular-nums'] }}>
+        {centerValue ?? `${percent}%`}
+      </Text>
+    </YStack>
   );
 }
