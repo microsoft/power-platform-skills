@@ -61,6 +61,21 @@ const summed = (run) => ({ ...run, requests: requestDigest(run.requests) });
 const PIN_FORM_RECHECK = { count: 219, sha256: 'd3f4c24ea3be1a30aad2a51c0b97630363294b988fbbeadc768fa174589d4f06' };
 const FORM_LOOKUP = 'GET /systemforms(G)?$select=formid';
 const FORM_SAVED = 'GET /systemforms(G)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber';
+// The plain-table route does the same form work before the publish it refuses, several forms and views side by side. Any write clears the SDK's note of
+// which saved copies are current, so one that lands between a form's read and its use makes the SDK read that form again before it relies on it: right,
+// and only reads. Allowed in any run of that route: the baseline and those three reads, nothing less and nothing else. Every write, publish, wait and
+// credential is compared as ever.
+const RECHECK = [FORM_LOOKUP, FORM_LOOKUP, FORM_SAVED];
+function withoutRecheck(requests) {
+  const left = [...requests];
+  for (const read of RECHECK) {
+    const at = left.indexOf(read);
+    if (at === -1) return null;
+    left.splice(at, 1);
+  }
+  return left;
+}
+const rechecked = (requests, baseline) => { const left = withoutRecheck(requests); return left !== null && util.isDeepStrictEqual(requestDigest(left), baseline); };
 const brief = (run) => JSON.stringify({ published: run.published, credential: run.credential, ended: run.ended }).slice(0, 600);
 async function sameAsBefore(route, run) {
   for (const mode of MODES) {
@@ -70,10 +85,17 @@ async function sameAsBefore(route, run) {
       const baseline = PARENT[route][mode];
       const recheck = route === 'pinnedApp' && mode === 'its second refresh unavailable';
       const want = recheck && util.isDeepStrictEqual(got.requests, PIN_FORM_RECHECK)
-        ? { ...baseline, requests: PIN_FORM_RECHECK } : baseline;
+        ? { ...baseline, requests: PIN_FORM_RECHECK }
+        : route === 'plainTables' && rechecked(actual.requests, baseline.requests) ? { ...baseline, requests: got.requests } : baseline;
       if (recheck && body === BODY_NAMES[0] && util.isDeepStrictEqual(got.requests, baseline.requests)) {
         assert.deepEqual(requestDigest([...actual.requests, FORM_LOOKUP, FORM_LOOKUP, FORM_SAVED].sort()), PIN_FORM_RECHECK);
         assert.notDeepEqual(requestDigest([...actual.requests, FORM_LOOKUP, FORM_SAVED, 'POST /PublishXml'].sort()), PIN_FORM_RECHECK);
+      }
+      if (route === 'plainTables' && body === BODY_NAMES[0] && util.isDeepStrictEqual(got.requests, baseline.requests)) {
+        assert.ok(rechecked([...actual.requests, ...RECHECK].sort(), baseline.requests), 'one more read of a saved form is the baseline and its reads');
+        for (const other of [[...RECHECK.slice(1), 'POST /PublishXml'], [...RECHECK, FORM_SAVED], RECHECK.slice(1)]) {
+          assert.ok(!rechecked([...actual.requests, ...other].sort(), baseline.requests), `not a recheck: ${other.join(', ')}`);
+        }
       }
       // A thrown envelope uses the parallel fallback; the SDK's resolved refusals retry in sequence.
       const lastRefusal = want.published.findLastIndex((scope) => scope.startsWith('!'));
