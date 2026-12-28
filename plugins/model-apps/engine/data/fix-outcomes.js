@@ -295,4 +295,41 @@ function onSeam(options, journal) {
   });
 }
 
-module.exports = { ROW_STATUSES, PLAN_SOURCE, withBatchJournal, DataFixRunnerError, canonical, pad, resultSummary, textInParts, operationStatus, isVerifiedUnchanged, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText, refusedBeforeWrite, rowIdsOf, interruptedSend, refuseUnknownOutcome, unjournaledRevertState };
+// WHERE A RECORD COULD NOT BE MADE PRIVATE. The module that makes a file private (host/private-folder.js, code PRIVATE_FOLDER) says what it could not check, and nothing of the rows: it does not know
+// whether any were sent. The caller does, so what happened to them, and what to do, is added here. `late`: the check had no answer in time, so the same step can be made again; `left`: an empty file
+// of this run that has to go first.
+const SLOW = 'If this keeps happening, find out what slows Windows PowerShell down, such as antivirus or a busy machine.';
+const AGAIN = 'run the same command again';
+const REVIEW_REVERT = 'run `revert` with the same options but without --approve: it reads the recorded outcomes and says what is left';
+const RESUME = 'run `resume` with the same options: it reads the recorded outcomes and never sends a row twice';
+const step = (err, what) => `${err.left ? `Remove the empty file ${err.left} from the plan's folder, then ${what}` : `${what[0].toUpperCase()}${what.slice(1)}`}.${err.late ? ` ${SLOW}` : ''}`;
+const isPrivateFolder = (err) => !!err && err.code === 'PRIVATE_FOLDER';
+// `write()`, its PRIVATE_FOLDER failure given `words(err)` after its own.
+function sayingRows(write, words) {
+  try {
+    return write();
+  } catch (err) {
+    if (isPrivateFolder(err)) {
+      const said = words(err);
+      if (said) err.publicMessage = `${err.publicMessage} ${said}`;
+    }
+    throw err;
+  }
+}
+const planWords = (err) => (err.late ? `No row was changed, and this plan was not finished. ${step({ late: true }, AGAIN)}` : '');
+// Before a send: none was sent - or, for a later part of a revert, only the earlier parts were. A send is given the one that is true of it (fix-runner.js sendJournaled `unsent`).
+const unsentWords = (err) => `No row was sent.${err.late ? ` ${step(err, AGAIN)}` : ''}`;
+const laterPartWords = (err) => `An earlier part of this revert was sent and recorded; this part was not sent. ${step(err, REVIEW_REVERT)}`;
+// What the SDK's refusal of a send was for, where it was the batch journal's first record: that one could not be made private. A refused revert is approved anew: its digest names the journal
+// position it goes on from. `unsent` is what the send was given to say.
+const refusalWords = (err, phase, unsent) => (isPrivateFolder(err.cause)
+  ? ` ${err.cause.publicMessage} ${phase === 'revert' && unsent === unsentWords ? `No row was sent. ${step(err.cause, REVIEW_REVERT)}` : unsent(err.cause)}` : '');
+const unsentUnrecordedWords = (phase) => () => `This ${phase} sent no row, but that could not be recorded. Plan again.`;
+// After a send. `recorded`: its batch journal is there, which the SDK's callbacks write beside every batch (fix-batch-log.js); without it nothing says how the rows came out.
+const sentWords = (phase, recorded) => (err) => (recorded
+  ? `The ${phase} was sent, and the outcome of each batch is recorded; only the result of the run is not. ${step(err, phase === 'revert' ? REVIEW_REVERT : RESUME)}`
+  : `The ${phase} was sent and its outcome is not recorded: its rows may or may not have been written. Plan again \u2014 a fresh plan reads the rows as they are now.`);
+// While an EARLIER run's send is settled from its batch journal. `verb` is what this run was asked to do, `sent` the phase that send was of.
+const settleWords = (verb, sent) => (err) => `This run sent no row. An earlier run did, and the outcomes it recorded could not be put into its result. ${step(err, sent === 'revert' ? REVIEW_REVERT : verb === 'apply' ? RESUME : AGAIN)}`;
+
+module.exports = { isPrivateFolder, sayingRows, planWords, unsentWords, laterPartWords, refusalWords, unsentUnrecordedWords, sentWords, settleWords, ROW_STATUSES, PLAN_SOURCE, withBatchJournal, DataFixRunnerError, canonical, pad, resultSummary, textInParts, operationStatus, isVerifiedUnchanged, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText, refusedBeforeWrite, rowIdsOf, interruptedSend, refuseUnknownOutcome, unjournaledRevertState };

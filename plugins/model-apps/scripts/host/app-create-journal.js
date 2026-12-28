@@ -241,11 +241,11 @@ function readLines(fd) {
 /**
  * A LATER run's record, which lookup() found: the folder made private, the lock taken, the file opened without following a link, checked against
  * the folder and against the name, and read. `{ journal, lines }`, or `{ stop: reason }` - another run holds it, or it cannot be trusted -
- * with `unusable: true` when its first line cannot be read.
+ * with `unusable: true` when its first line cannot be read, and `late: true` when only a check of it ran out of time.
  */
 async function openJournal(file) {
   const made = privateFolder(path.dirname(file));
-  if (made.unavailable) return { stop: made.unavailable };
+  if (made.unavailable) return { stop: made.unavailable, ...(made.late ? { late: true } : {}) };
   const owner = await takeOwnership(file);
   if (owner.contended) return { stop: 'another run of this create holds its record' };
   if (owner.unavailable) return { stop: `its lock could not be taken (${owner.unavailable})` };
@@ -263,6 +263,8 @@ async function openJournal(file) {
     journal.check();
   } catch (e) {
     journal.close();
+    // No answer in time says nothing about the file.
+    if (e && e.late) return { stop: `whether it is a private file of this user's could not be checked (${codeOf(e)})`, late: true };
     return { stop: `it is not a private file of this user's (${codeOf(e)})` };
   }
   const read = readLines(fd);

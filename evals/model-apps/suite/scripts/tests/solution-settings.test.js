@@ -1627,9 +1627,12 @@ test('a plugin folder that will not take the work folder does not fail the impor
 });
 
 test('a copy whose protection cannot be set or verified — the private-copy step refuses — is the same failure, however it words the reason: pac is not run and the folder is removed', async () => {
-  for (const [what, refused, reason] of [
+  for (const [what, refused, reason, then = ''] of [
     ['an error with a system code', Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' }), 'EPERM'],
     ['an error with a reason of the plugin\'s own words', Object.assign(new Error('icacls failed'), { code: 'PRIVATE_FOLDER', reason: 'icacls exited 5 restricting the folder to the current user' }), 'icacls exited 5 restricting the folder to the current user'],
+    ['a check that had no answer in time: nothing was imported, and the same command goes on', Object.assign(new Error('x'), { code: 'PRIVATE_FOLDER', late: true, reason: 'Windows PowerShell did not answer in time when the new file\'s access list was read back' }),
+      'Windows PowerShell did not answer in time when the new file\'s access list was read back',
+      ' Nothing was imported. Run the same command again. If this keeps happening, find out what slows Windows PowerShell down, such as antivirus or a busy machine.'],
     ['an error with neither', new TypeError('x'), 'TypeError'],
   ]) {
     const { request } = importFiles(withFeature(filled()));
@@ -1638,7 +1641,7 @@ test('a copy whose protection cannot be set or verified — the private-copy ste
     const privateFile = (dir) => { folder = dir; throw refused; };
     await assert.rejects(ss.runImport(request, { sdkFirst: stubSdkFirst(toPac()), pac, privateFile }), (err) => {
       assert.strictEqual(err.code, 'PAC_SETTINGS_COPY_FAILED', what);
-      assert.strictEqual(err.message, COPY_FAILED(reason), what);
+      assert.strictEqual(err.message, COPY_FAILED(reason) + then, what);
       assert.strictEqual(err.fallback.code, 'INVALID_ARGUMENT', what);
       assert.ok(!('importJobId' in ss.describeFailure(err)), what);
       return true;

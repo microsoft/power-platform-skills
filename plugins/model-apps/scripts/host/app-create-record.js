@@ -64,6 +64,10 @@ function ingressConflict(m, env, input) {
 // that is not theirs (ingressConflict) is neither read from nor sent to.
 async function recover(make, file, env, input) {
   const opened = await openJournal(file);
+  // Nothing is wrong with a record that could not be checked in time, so nobody is sent to clear it: that would make the second app it is there to prevent.
+  if (opened.late) {
+    return { ok: false, code: 'APP_CREATE_UNRESOLVED', error: `The record of an earlier run of this create could not be used: ${opened.stop}. This run sent nothing and kept the record (${file}). Run the same command again.`, record: file };
+  }
   if (opened.stop !== undefined) return unresolved(file, `The record of an earlier run of this create could not be used: ${opened.stop}.`, 'present');
   const { journal, lines } = opened;
   let m;

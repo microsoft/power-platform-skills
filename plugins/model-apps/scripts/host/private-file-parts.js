@@ -128,7 +128,7 @@ function appendPrivateFile(file, text, deps) {
     const target = path.join(folder.dir, path.basename(file));
     const fd = fsx.openSync(target, 'wx', 0o600);
     try {
-      folder.verifyFile(target, fd);
+      folder.verifyFile(target, fd, true);
       deps.made.set(key, identityOf(fsx.fstatSync(fd, { bigint: true })));
       writeWhole(fsx, fd, bytes);
       fsx.fsyncSync(fd);
