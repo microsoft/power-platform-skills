@@ -73,7 +73,7 @@ test('download: an app name that spells the bearer another way is used as the se
   const lookups = run.requests.map((request) => request.line).filter((line) => line.includes('/appmodules?'));
   assert.equal(lookups.length, 5, lookups.join('\n'));
   assert.match(lookups[4], /^GET \/api\/data\/v9\.0\/appmodules\?\$select=uniquename&\$filter=appmoduleid%20eq%20/);
-  assert.equal(run.requests.length, 10);
+  assert.equal(run.requests.length, 8);
   assert.equal(run.exit, 1);
   assert.match(run.stderr.join('\n'), /APP_IDENTITY_CHANGED: app 'contoso_memoryreview' was read as 'contoso_/);
 });

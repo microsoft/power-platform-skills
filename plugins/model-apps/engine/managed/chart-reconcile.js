@@ -51,6 +51,7 @@ const {
   bindingRecord,
   bindsUnchanged,
   pushIfChanged,
+  pushRefusalText,
   pushChecked,
   commitPublication,
   normalizeGuid,
@@ -333,7 +334,7 @@ async function applyChartPlan(plan, sdk, ctx) {
     if (plan.bindUnchanged) result.managedBindings.push(record());
     return result;
   }
-  const rejected = (rules) => ({ ...refusal(plan.key, 'chart-rejected', 'the SDK refused the chart edit before anything was sent'), rules });
+  const rejected = (message, rules) => ({ ...refusal(plan.key, 'chart-rejected', message), rules });
   try {
     const current = await familiesOf(sdk).session.getArtifact('chart', id);
     const it = plan.intent;
@@ -352,7 +353,7 @@ async function applyChartPlan(plan, sdk, ctx) {
       else if (part === 'title') await sdk.updateElement('chart', id, '/presentation', { ...(current.presentation || {}), title: it.title });
     }
   } catch (err) {
-    result.refused.push(rejected(rulesOf(err)));
+    result.refused.push(rejected('the SDK refused the chart edit before anything was sent', rulesOf(err)));
     return result;
   }
   const pushed = await pushIfChanged(sdk, 'chart', id);
@@ -384,7 +385,7 @@ async function applyChartPlan(plan, sdk, ctx) {
     result.pendingPublish.push({ key: plan.key, scope: { type: 'chart', id, table: plan.intent.entity } });
     result.managedBindings.push(record());
   } else if (pushed.outcome === 'refused') {
-    result.refused.push(rejected(pushed.rules || []));
+    result.refused.push(rejected(pushRefusalText(pushed, 'the chart edit'), pushed.rules || []));
   } else {
     // The write may have been stored: recorded (withheld) for the publication barrier.
     result.pendingPublish.push({ key: plan.key, scope: { type: 'chart', id, table: plan.intent.entity } });

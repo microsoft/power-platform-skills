@@ -14,26 +14,37 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { diffContents } = require('./helpers/lifecycle-harness.js');
-const { skipWithoutPrevious } = require('./helpers/previous-bundle.js');
+const { PREVIOUS_RELEASES, skipWithoutPrevious } = require('./helpers/previous-bundle.js');
 const { startFrom, stage, withoutIds, appUniqueName, kitchenSinkSpec } = require('./helpers/workspace-upgrade.js');
 
-const SKIP = skipWithoutPrevious();
 const WORKSPACES = [[false, 'the previous release\'s workspace'], [true, 'a workspace whose copies are all one projection version older']];
 
-const downloadCache = {};
-const downloadPaths = (staleProjection) => downloadCache[staleProjection] || (downloadCache[staleProjection] = (async () => {
-  const run = async (which, options) => {
-    const s = await startFrom(which, options);
-    // Into the app folder itself, beside the old workspace: the download's baseline goes into that workspace.
-    s.download = await s.next.measure(() => s.next.download(appUniqueName(kitchenSinkSpec()), s.next.appDir));
-    s.afterDownload = s.org.inventory();
-    return s;
+// Each run is made once: the control, beside this release's own workspace, is every release's.
+const once = (run) => {
+  const made = new Map();
+  return (which, staleProjection = false) => {
+    const key = `${which} ${staleProjection}`;
+    if (!made.has(key)) made.set(key, run(which, staleProjection));
+    return made.get(key);
   };
-  return { upgrade: await run('previous', { staleProjection }), control: await run('current') };
-})());
+};
+const downloaded = once(async (which, staleProjection) => {
+  const s = await startFrom(which, { staleProjection });
+  // Into the app folder itself, beside the old workspace: the download's baseline goes into that workspace.
+  s.download = await s.next.measure(() => s.next.download(appUniqueName(kitchenSinkSpec()), s.next.appDir));
+  s.afterDownload = s.org.inventory();
+  return s;
+});
+const tornDown = once(async (which, staleProjection) => {
+  const s = await startFrom(which, { staleProjection });
+  s.teardown = await s.next.measure(() => s.next.teardown(kitchenSinkSpec()));
+  s.afterTeardown = s.org.inventory();
+  s.afterTeardownContents = s.org.contents();
+  return s;
+});
 
-for (const [staleProjection, workspace] of WORKSPACES) test(`upgrade: a first download beside ${workspace} writes nothing to the environment and gives the spec a current workspace gives`, { skip: SKIP }, async () => {
-  const { upgrade, control } = await downloadPaths(staleProjection);
+for (const release of PREVIOUS_RELEASES) for (const [staleProjection, workspace] of WORKSPACES) test(`upgrade from ${release}: a first download beside ${workspace} writes nothing to the environment and gives the spec a current workspace gives`, { skip: skipWithoutPrevious(release) }, async () => {
+  const [upgrade, control] = [await downloaded(release, staleProjection), await downloaded('current')];
   stage(upgrade.build, 'previous release\'s build');
   const download = stage(upgrade.download, 'download').value;
   const current = stage(control.download, 'control download').value;
@@ -45,20 +56,8 @@ for (const [staleProjection, workspace] of WORKSPACES) test(`upgrade: a first do
   assert.ok(fs.existsSync(path.join(upgrade.next.workspaceDir, 'last-applied.json')), 'its baseline is written into the old workspace');
 });
 
-const teardownCache = {};
-const teardownPaths = (staleProjection) => teardownCache[staleProjection] || (teardownCache[staleProjection] = (async () => {
-  const run = async (which, options) => {
-    const s = await startFrom(which, options);
-    s.teardown = await s.next.measure(() => s.next.teardown(kitchenSinkSpec()));
-    s.afterTeardown = s.org.inventory();
-    s.afterTeardownContents = s.org.contents();
-    return s;
-  };
-  return { upgrade: await run('previous', { staleProjection }), control: await run('current') };
-})());
-
-for (const [staleProjection, workspace] of WORKSPACES) test(`upgrade: a first teardown over ${workspace} deletes what it deletes after a current build, and leaves the environment as it was`, { skip: SKIP }, async () => {
-  const { upgrade, control } = await teardownPaths(staleProjection);
+for (const release of PREVIOUS_RELEASES) for (const [staleProjection, workspace] of WORKSPACES) test(`upgrade from ${release}: a first teardown over ${workspace} deletes what it deletes after a current build, and leaves the environment as it was`, { skip: skipWithoutPrevious(release) }, async () => {
+  const [upgrade, control] = [await tornDown(release, staleProjection), await tornDown('current')];
   stage(upgrade.build, 'previous release\'s build');
   const { value: { result } } = stage(upgrade.teardown, 'teardown');
   assert.equal(result.ok, true, JSON.stringify(result));

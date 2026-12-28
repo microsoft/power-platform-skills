@@ -296,6 +296,7 @@ function createLegacyRequest(host, shared) {
       // merge above, which keeps one Content-Type of two - and its bytes, for the one reader of a change set's answer (dataverse-requests.js toldOf).
       if (call && call.method === 'POST' && /\/\$batch(?:\?|$)/.test(call.url)) {
         const lines = Object.fromEntries(Object.entries(outcome.headers).map(([name, values]) => [name, Object.freeze([...values])]));
+        if (!flags.binary && answer.body.includes('\uFFFD')) answer.body = require('./grouped-answer.js').groupedBody(toHostBytes(outcome.body), answer.body, lines);
         Object.defineProperty(answer, RAW_ANSWER, { value: Object.freeze({ headers: Object.freeze(lines), bytes: outcome.body }) });
       }
       return answer;

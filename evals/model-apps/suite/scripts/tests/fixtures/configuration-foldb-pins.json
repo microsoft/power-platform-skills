@@ -1508,21 +1508,7 @@
         ],
         [
           "GET",
-          "/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-          200,
-          null,
-          {}
-        ],
-        [
-          "GET",
           "/solutions?$select=solutionid&$filter=uniquename eq 'ContosoSol'&$top=1",
-          200,
-          null,
-          {}
-        ],
-        [
-          "GET",
-          "/EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName",
           200,
           null,
           {}
@@ -3174,21 +3160,7 @@
         ],
         [
           "GET",
-          "/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-          200,
-          null,
-          {}
-        ],
-        [
-          "GET",
           "/solutions?$select=solutionid&$filter=uniquename eq 'ContosoSol'&$top=1",
-          200,
-          null,
-          {}
-        ],
-        [
-          "GET",
-          "/EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName",
           200,
           null,
           {}
@@ -6286,21 +6258,7 @@
         ],
         [
           "GET",
-          "/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-          200,
-          null,
-          {}
-        ],
-        [
-          "GET",
           "/solutions?$select=solutionid&$filter=uniquename eq 'ContosoSol'&$top=1",
-          200,
-          null,
-          {}
-        ],
-        [
-          "GET",
-          "/EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName",
           200,
           null,
           {}
@@ -9644,21 +9602,7 @@
         ],
         [
           "GET",
-          "/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-          200,
-          null,
-          {}
-        ],
-        [
-          "GET",
           "/solutions?$select=solutionid&$filter=uniquename eq 'ContosoSol'&$top=1",
-          200,
-          null,
-          {}
-        ],
-        [
-          "GET",
-          "/EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName",
           200,
           null,
           {}
@@ -10855,21 +10799,7 @@
         ],
         [
           "GET",
-          "/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-          200,
-          null,
-          {}
-        ],
-        [
-          "GET",
           "/solutions?$select=solutionid&$filter=uniquename eq 'ContosoSol'&$top=1",
-          200,
-          null,
-          {}
-        ],
-        [
-          "GET",
-          "/EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName",
           200,
           null,
           {}
@@ -12244,21 +12174,7 @@
         ],
         [
           "GET",
-          "/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-          200,
-          null,
-          {}
-        ],
-        [
-          "GET",
           "/solutions?$select=solutionid&$filter=uniquename eq 'ContosoSol'&$top=1",
-          200,
-          null,
-          {}
-        ],
-        [
-          "GET",
-          "/EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName",
           200,
           null,
           {}

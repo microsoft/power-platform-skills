@@ -209,8 +209,8 @@ test('REAL BUNDLE: the mapped rule reaches the wire as WfomJson naming the autho
 // that exists is never fetched or pushed again by a build (sdk-build.js: it is reused, and only its state is set, by a record update),
 // so that copy is never refused; what this release's SDK does on that same workspace is create the next rule — and it does so exactly
 // as on a workspace it wrote, sending nothing for the old rule.
-const { skipWithoutPrevious, requirePrevious } = require('./helpers/previous-bundle.js');
-test('REAL BUNDLES: on a workspace holding a rule the previous release created, this release creates the next rule as on its own', { skip: skipWithoutPrevious() }, async () => {
+const { PREVIOUS_RELEASES, skipWithoutPrevious, requirePrevious } = require('./helpers/previous-bundle.js');
+for (const release of PREVIOUS_RELEASES) test(`REAL BUNDLES: on a workspace holding a rule release ${release} created, this release creates the next rule as on its own`, { skip: skipWithoutPrevious(release) }, async () => {
   const run = async (creatorBundle) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'br-upgrade-'));
     dirs.push(dir);
@@ -244,7 +244,7 @@ test('REAL BUNDLES: on a workspace holding a rule the previous release created, 
     const next = await author(await open(require(BUNDLE)), { ...RULE, name: 'Hide notes when closed' });
     return { saved: next.saved, wire: calls.map((c) => ({ url: c.url, body: c.body })) };
   };
-  const upgrade = await run(requirePrevious());
+  const upgrade = await run(requirePrevious(release));
   const control = await run(require(BUNDLE));
   assert.strictEqual(upgrade.saved, true);
   // The first rule was answered the id 55555551-…: nothing this release sends names it.

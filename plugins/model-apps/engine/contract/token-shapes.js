@@ -118,6 +118,9 @@ const FORMS = {
 const EXACT_WORDS = ['eyJ', 'Bearer', 'bearer', 'BEARER', ...FORM_KEYS.split('|').map((key) => `${key}=`)];
 const FOLDED_WORDS = ['authorization', ...[...CS_DISTINCT_NAMES, ...CS_GENERIC_NAMES].map((name) => `${name.toLowerCase()}=`)];
 
+// A credential's name as a JSON member in serialised text, up to its last letter: `"sig":` for a member of the text itself, `\"sig\":` for one quoted in a string.
+const MEMBER_WORDS = FORM_KEYS.split('|').map((key) => `"${key}`);
+
 const VALUE_GROUPS = ['jwt', 'sharedKey', 'auth', 'bearer', 'adq', 'asq', 'abr', 'aun', 'bdq', 'bsq', 'bbr', 'bun', 'lone', 'form', 'lead', 'json'];
 const isSpace = (unit) => unit === 0x20 || unit === 0x09;
 
@@ -184,6 +187,20 @@ function mayHoldShape(text, form) {
   const lower = text.toLowerCase();
   for (const word of FOLDED_WORDS) if (lower.includes(word)) return true;
   return false;
+}
+
+/**
+ * Whether resultReplacer could change anything in the value JSON.stringify made `json` of, with no replacer: false only for a text that holds none of the words
+ * mayHoldShape looks for and no member a credential's name begins (MEMBER_WORDS). Every string the replacer reads, in any of the three forms, stands in `json` in
+ * full, and JSON escapes none of the characters a word is made of (letters, digits, `_` and `=`; RFC 8259 section 7: only `"`, `\`, a control character and,
+ * by JSON.stringify, a lone surrogate): what holds a word there holds it here. The one word with a quote of its own begins after that quote, escaped or not. A
+ * word found here may be data the replacer leaves alone, so `true` says only that the value has to be read. It reads; it masks nothing.
+ * See https://www.rfc-editor.org/rfc/rfc8259#section-7
+ * @param {unknown} json
+ * @returns {boolean}
+ */
+function mayHoldInResult(json) {
+  return mayHoldShape(json, 'data') || MEMBER_WORDS.some((word) => json.includes(word));
 }
 
 // The names of a member whose value is a credential, whatever it looks like: the exact names (case and all) the JSON-member grammar above reads, so a value the
@@ -277,4 +294,4 @@ function diagnosticText(text) {
   return redactShapes(withoutQueryStrings(String(text)));
 }
 
-module.exports = { shapeSpans, redactShapes, mayHoldShape, shapeReplacer, resultReplacer, resultReading, diagnosticText, urlWithoutQuery, withoutQueryStrings, requestErrorText };
+module.exports = { shapeSpans, redactShapes, mayHoldShape, mayHoldInResult, shapeReplacer, resultReplacer, resultReading, diagnosticText, urlWithoutQuery, withoutQueryStrings, requestErrorText };

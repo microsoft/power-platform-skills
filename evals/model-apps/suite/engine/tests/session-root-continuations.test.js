@@ -86,7 +86,9 @@ function sdkFactory({ swallowed = null, pagers = null, api = API } = {}) {
   return { create };
 }
 
-function rootOver(host, { http = host.ports.http, sdk = sdkFactory(), operation } = {}) {
+// A deadline no clock reaches, as the command line's run has; a hosting run's is a time. Only the first can do without a read.
+const NO_DEADLINE = Number.MAX_SAFE_INTEGER;
+function rootOver(host, { http = host.ports.http, sdk = sdkFactory(), operation, deadlineMs = host.time.now() + 600_000 } = {}) {
   const tokens = [];
   const transport = createRunTransport({
     http,
@@ -99,7 +101,7 @@ function rootOver(host, { http = host.ports.http, sdk = sdkFactory(), operation 
     dataverseOrigin: (text) => (text.replace(/\/+$/, '') === ORIGIN ? ORIGIN : null),
     target: ORIGIN,
     makeError: refusal,
-    deadlineMs: host.time.now() + 600_000,
+    deadlineMs,
     maxResponseBytes: 1024 * 1024,
   });
   const port = host.ports.storage;
@@ -222,12 +224,12 @@ test('a declared chain the operation leaves holding a page fails the run, even w
 });
 
 // A whole list read as its callers read one (managed/later-pages.js): the first page read and folded here, the rest by foldPages.
-async function readAll(reader, path, label, fold) {
+async function readAll(reader, path, label, fold, shorter) {
   const { foldPages, foldPage } = require('../../../../../plugins/model-apps/engine/managed/later-pages.js');
   let res = await reader.get(path);
   const link = foldPage(res.body, fold);
   res = undefined;
-  return foldPages(reader, path, link, label, fold);
+  return foldPages(reader, path, link, label, fold, shorter);
 }
 
 // foldPages (managed/later-pages.js) stops at its page limit with a link it was handed unread, and says so: through a chain it calls
@@ -256,6 +258,112 @@ test('a pager that stops at its page limit and releases its chain keeps its rows
     }
     host.assertDone();
   }
+});
+
+// A caller that can name the rows it keeps (the download's typed columns) gives foldPages a shorter read of its own, over a chain of its
+// own. Taken, the unread link is let go - an issue left unread would fault the session; not taken, the pages are followed as ever, on the
+// chain the link was given to. With a list of one page, or a link that ends the read, it is not asked.
+const NARROW = `${SET}&$filter=appmoduleid%20eq%2012`;
+const narrowUrl = `${ORIGIN}${API}/${NARROW}`;
+const TOO_DEEP = JSON.parse(`${'['.repeat(1100)}${']'.repeat(1100)}`);
+async function shortened(host, take = null, deadlineMs = NO_DEADLINE) {
+  const { root, tokens } = rootOver(host, { deadlineMs });
+  const rows = [];
+  const fold = (row) => { rows.push(row.appmoduleid); };
+  const outcome = await root.run(declare(), async ({ app }) => readAll(app.dataverse.chain(), `/${SET}`, 'apps', fold, take && (async () => {
+    const own = app.dataverse.chain({ optional: true });
+    if (own === null) return false;
+    try { return take(await own.get(`/${NARROW}`), fold); } catch { return false; } finally { own.release(); }
+  })));
+  assert.equal(outcome.status, 'ok', outcome.error && `${outcome.error.code}: ${outcome.error.message}`);
+  assert.equal(root.fault(), null);
+  assert.deepEqual(tokens.filter(Boolean), [], 'no fresh token was asked for');
+  host.assertDone();
+  return { rows, incomplete: outcome.value, sent: sent(host) };
+}
+const expectNarrow = (host, reply) => host.http.expect({ method: 'GET', path: `${API}/${NARROW}`, reply });
+const takeAll = (res, fold) => { res.body.value.forEach(fold); return true; };
+
+test('a list that goes on is finished by its caller\'s one shorter read, however many pages it has, and the session is not faulted', async () => {
+  const host = createMemoryHost({ credentials: 'engine' });
+  expectPage(host, 1, 40);
+  expectNarrow(host, { status: 200, body: { value: [{ appmoduleid: 'row-12' }] } });
+  assert.deepEqual(await shortened(host, takeAll), { rows: ['row-1', 'row-12'], incomplete: null, sent: [pageUrl(1), narrowUrl] });
+  // The same list with no such read is read page by page.
+  const whole = createMemoryHost({ credentials: 'engine' });
+  for (let n = 1; n <= 40; n += 1) expectPage(whole, n, 40);
+  assert.equal((await shortened(whole)).sent.length, 40);
+});
+
+test('a list of one page, and a link that ends the read, send nothing for the shorter read', async () => {
+  const one = createMemoryHost({ credentials: 'engine' });
+  expectPage(one, 1, 1);
+  assert.deepEqual(await shortened(one, takeAll), { rows: ['row-1'], incomplete: null, sent: [pageUrl(1)] });
+  for (const [link, why] of [[pageUrl(1), /repeated @odata\.nextLink/], ['https://contoso.crm.dynamics.com/api/other/x?$skiptoken=2', /outside the Web API root/], [`${pageUrl(1)}&$count=true&$skiptoken=2`, /not a read this session sends/]]) {
+    const host = createMemoryHost({ credentials: 'engine' });
+    expectPage(host, 1, 3, { link });
+    const read = await shortened(host, takeAll);
+    assert.match(read.incomplete, why);
+    assert.deepEqual([read.rows, read.sent], [['row-1'], [pageUrl(1)]], link);
+  }
+});
+
+test('a shorter read that is refused, or that its caller does not take, leaves the read where it was: the first page\'s link is followed to the end', async () => {
+  const replies = [
+    { status: 403, body: { error: { code: '0x80040220', message: 'denied' } } },
+    { status: 200, body: { value: [] } },
+    // Not data the session hands out, which ends it for any other read (below): no body at all, and one nested past the copier's depth.
+    { status: 200 },
+    { status: 200, body: { value: TOO_DEEP } },
+    // A refused token: sent once, and no fresh one asked for (`shortened` checks that no read of its session asked).
+    { status: 401, body: { error: { code: '0x80072560', message: 'Unauthorized' } } },
+    { status: 503 },
+    { status: 200, body: { value: [{ appmoduleid: 'row-12' }], '@odata.nextLink': `${narrowUrl}&$skiptoken=2` } },
+  ];
+  for (const reply of replies) {
+    const host = createMemoryHost({ credentials: 'engine' });
+    expectPage(host, 1, 3);
+    expectNarrow(host, reply);
+    expectPage(host, 2, 3);
+    expectPage(host, 3, 3);
+    assert.deepEqual(await shortened(host, () => false), { rows: ['row-1', 'row-2', 'row-3'], incomplete: null, sent: [pageUrl(1), narrowUrl, pageUrl(2), pageUrl(3)] });
+  }
+});
+// A slow shorter read would spend the time of a run that has a deadline, and the pages after it would be cut off: their rows are the answer.
+test('a run with a deadline is offered no shorter read: its pages are asked for as ever, with all the time it has', async () => {
+  const host = createMemoryHost({ credentials: 'engine' });
+  for (const n of [1, 2, 3]) expectPage(host, n, 3);
+  assert.deepEqual(await shortened(host, takeAll, host.time.now() + 600_000), { rows: ['row-1', 'row-2', 'row-3'], incomplete: null, sent: [1, 2, 3].map(pageUrl) });
+});
+
+test('an answer that is no plain data still ends the session for every read that is not optional, and a caller that catches it cannot undo that', async () => {
+  for (const reply of [{ status: 200 }, { status: 200, body: { value: TOO_DEEP } }]) {
+    for (const options of [undefined, {}, { optional: 'yes' }, { optional: true }]) {
+      const host = createMemoryHost({ credentials: 'engine' });
+      host.http.expect({ method: 'GET', path: `${API}/${SET}`, reply });
+      const { root } = rootOver(host, { deadlineMs: NO_DEADLINE });
+      const outcome = await root.run(declare(), async ({ app }) => app.dataverse.chain(options).get(`/${SET}`).then(() => 'handed out', (error) => error.code));
+      if (options && options.optional === true) assert.deepEqual([outcome.status, outcome.value], ['ok', 'SESSION_RESULT_UNAPPROVED'], 'refused to its caller, and the session goes on');
+      else assert.deepEqual([outcome.status, outcome.error.code], ['failed', 'SESSION_RESULT_UNAPPROVED']);
+      host.assertDone();
+    }
+  }
+});
+
+// The original pages keep the ordinary rule: refused with a 401, their token is renewed and the page asked for again.
+test('a token refused on the shorter read is renewed by the read of the next page alone', async () => {
+  const host = createMemoryHost({ credentials: 'engine' });
+  const refused = { status: 401, body: { error: { code: '0x80072560', message: 'Unauthorized' } } };
+  expectPage(host, 1, 2);
+  expectNarrow(host, refused);
+  host.http.expect({ method: 'GET', path: pagePath(2), reply: refused });
+  expectPage(host, 2, 2);
+  const { root, tokens } = rootOver(host, { deadlineMs: NO_DEADLINE });
+  const outcome = await root.run(declare(), async ({ app }) => readAll(app.dataverse.chain(), `/${SET}`, 'apps', () => {}, () => app.dataverse.chain({ optional: true }).get(`/${NARROW}`).then(() => true, () => false)));
+  assert.deepEqual([outcome.status, outcome.value], ['ok', null]);
+  assert.deepEqual(sent(host), [pageUrl(1), narrowUrl, pageUrl(2), pageUrl(2)]);
+  assert.equal(tokens.filter(Boolean).length, 1);
+  host.assertDone();
 });
 
 // The first page's own URL counts as read: a page that links back to it is a repeat, caught before it is sent — a chain would

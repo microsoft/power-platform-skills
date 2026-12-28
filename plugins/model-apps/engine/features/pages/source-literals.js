@@ -3437,11 +3437,14 @@ function blankLiterals(code, opts) {
   // in "https://..." for one. Optional: the blanked output is the same either way.
   const onComment = opts && typeof opts.onComment === 'function' ? opts.onComment : null;
   const onRegexEnd = opts && typeof opts.onRegexEnd === 'function' ? opts.onRegexEnd : null;
+  // Hears every place the lexer guessed (see blankNonCodePreservingTemplateExpressions, whose listener this is), so a caller that needs
+  // this view and the guesses (griffel-styles.js) reads the source once. It only listens: the blanked output is the same either way.
+  const onAmbiguity = opts && typeof opts.onAmbiguity === 'function' ? opts.onAmbiguity : null;
   // split('') and NOT [...src]: the spread iterates by CODE POINT, so an astral character (an emoji
   // in a label, which generated pages do use) makes array indices drift out of step with the UTF-16
   // offsets everything else here uses, corrupting the output.
   const out = src.split('');
-  lexInto(src, out, 0, { onComment, onRegexEnd });
+  lexInto(src, out, 0, { onComment, onRegexEnd, onAmbiguity });
   return out.join('');
 }
 

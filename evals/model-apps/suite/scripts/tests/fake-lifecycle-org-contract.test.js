@@ -33,6 +33,30 @@ function refused(res, names) {
   assert.match(res.unexpected[0], names);
   assert.match(res.body.error.message, /does not model/);
 }
+// Measured on a live environment in December 2026, with a role made and changed by plain Web API requests in the root business unit: what
+// it held after its create, after a replacement with the app read alone, after a Note read was added, and after the same replacement again.
+test('a role holds what the platform puts there by itself: nine privileges after its create, four of them after every replacement', async () => {
+  const org = createLifecycleOrg();
+  const role = 'aaaaaaaa-0000-4000-8000-0000000000aa';
+  const held = async () => {
+    const rows = (await send(org, 'GET', `/roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq ${role}`)).body.value;
+    const names = new Map((await send(org, 'GET', '/privileges?$select=privilegeid,name')).body.value.map((p) => [p.privilegeid, p.name]));
+    return rows.map((r) => `${names.get(r.privilegeid)} ${r.privilegedepthmask}`).sort();
+  };
+  const grant = (table, Depth) => ({ Privileges: [{ PrivilegeId: org.metadata.tables.get(table).Privileges.find((p) => p.PrivilegeType === 'Read').PrivilegeId, Depth }] });
+  const act = (action, body) => send(org, 'POST', `/roles(${role})/Microsoft.Dynamics.CRM.${action}`, body);
+  const KEPT = ['prvCreateSharePointData 8', 'prvReadSharePointData 8', 'prvReadSharePointDocument 8', 'prvWriteSharePointData 8'];
+  assert.equal((await send(org, 'POST', '/roles', { roleid: role, name: 'Plain', 'businessunitid@odata.bind': '/businessunits(11111111-0000-4000-8000-000000000002)' })).status, 204);
+  assert.deepEqual(await held(), [...KEPT, 'prvReadPluginAssembly 8', 'prvReadPluginType 8', 'prvReadSdkMessage 8', 'prvReadSdkMessageProcessingStep 8', 'prvReadSdkMessageProcessingStepImage 8'].sort());
+  await act('ReplacePrivilegesRole', grant('appmodule', 'Global'));
+  const replaced = [...KEPT, 'prvReadappmodule 8'].sort();
+  assert.deepEqual(await held(), replaced);
+  await act('AddPrivilegesRole', grant('team', 'Basic'));
+  assert.deepEqual(await held(), [...replaced, 'prvReadteam 1'].sort());
+  await act('ReplacePrivilegesRole', grant('appmodule', 'Global'));
+  assert.deepEqual(await held(), replaced);
+});
+
 const answered = (res) => { assert.equal(res.status, 200, JSON.stringify(res.body)); assert.deepEqual(res.unexpected, []); return res.body; };
 
 test('draft visibility: plain collection reads find a new type-0 dashboard and a new Main form, whose create publishes its identity', async () => {

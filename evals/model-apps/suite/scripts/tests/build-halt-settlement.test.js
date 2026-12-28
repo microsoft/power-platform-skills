@@ -416,6 +416,7 @@ async function pinHaltRun(t, { before = async () => {}, inject = null } = {}) {
     r.owed.lengths.set('contoso_tag', { ...tagDebt });
     const real = r.owed.commandStateObserver;
     r.owed.commandStateObserver = Object.freeze({
+      declaredTables: () => real ? real.declaredTables() : [],
       attachFailure(err) {
         if (real) real.attachFailure(err);
         Object.defineProperty(err, 'commandStates', { value: STATES, enumerable: false, configurable: true, writable: true });
@@ -463,7 +464,7 @@ const expectedFacts = (out) => ({
   commandStates: ['hidden', true],
   settled: [],
 });
-const PIN_WORDS = 'App Kitchen Sink: the build could not confirm all intended app components. App publication and the remaining steps were withheld. Earlier changes may remain. Keep this workspace and rerun the full build after checking the app and connection.';
+const PIN_WORDS = "App Kitchen Sink: the build could not confirm all intended app components. App publication and the remaining steps were withheld. Diagnosis: the repair push's pin answer was lost too. Earlier changes may remain. Keep this workspace and rerun the full build after checking the app and connection.";
 const REMEDY = 'table contoso_tag, which this build created, may not have its name column contoso_label at 150 characters: the environment may have given it another length, and this run did not check (it sends nothing more); a later build leaves the column of a table it finds as it is, so check contoso_label in Maker and set it to 150 characters if it differs';
 
 test('the writer\'s own pin halt on a first attempt carries the attempt\'s incomplete work, debts and cleanup, and nothing is sent after it', { timeout: 240000 }, async (t) => {

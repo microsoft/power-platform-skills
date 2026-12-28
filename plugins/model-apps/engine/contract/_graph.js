@@ -55,4 +55,32 @@ function entityByLogical(spec, logical) {
   return (spec.entities || []).find((e) => e.schemaName.toLowerCase() === l);
 }
 
-module.exports = { topoOrderEntities, entityByLogical };
+// The relationship rules the data-model phase and the plan share, made over the App Spec contract's lookup label rules: handed in, because
+// app-spec.js requires this module.
+function relationshipRules({ lookupLabelFor, localizedLabelLcids }) {
+  // The lookups whose label the build owns - the spec sets none (ADO 6691205). One predicate shared by
+  // the repair pass and planFor, so the steps the pass emits are exactly the steps the plan budgets.
+  function lookupsWithDefaultLabel(spec) {
+    return ((spec && spec.relationships) || []).filter((rel) => rel && rel.type === 'OneToMany' && rel.lookup && rel.lookup.schemaName
+      && lookupLabelFor(spec, rel).source !== 'explicit');
+  }
+
+  // The relationships, in the order the data-model phase creates them: those whose lookup label is LOCALIZED -
+  // an LCID map, authored or inherited from a localized parent table - first, every other relationship after
+  // them, each group in declared order. A label that needs a read of the parent's name is never localized (it is
+  // the environment's one string), so the reads that precede a create all belong to the second group - see the
+  // loop in provisionDataModel for why that matters. planFor lists the relationships in this order too, so the
+  // plan shows what the build does.
+  function relationshipsInCreateOrder(spec) {
+    const relationships = ((spec && spec.relationships) || []).filter((rel) => rel && (rel.type === 'OneToMany' || rel.type === 'ManyToMany'));
+    const localized = (rel) => {
+      const lookupLabel = rel.type === 'OneToMany' ? lookupLabelFor(spec, rel) : null;
+      return !!lookupLabel && localizedLabelLcids(lookupLabel.label).length > 0;
+    };
+    return [...relationships.filter(localized), ...relationships.filter((rel) => !localized(rel))];
+  }
+
+  return Object.freeze({ lookupsWithDefaultLabel, relationshipsInCreateOrder });
+}
+
+module.exports = { topoOrderEntities, entityByLogical, relationshipRules };

@@ -10,6 +10,7 @@
 //                                                                               MetadataId when the read's $select names it, and
 //                                                                               IsBPFEntity (true for a table made with `bpf: true`, a business
 //                                                                               process flow's backing table) when it names that
+//   GET  EntityDefinitions?$select=LogicalName,MetadataId,Privileges&$filter=LogicalName eq '<t>' or ...   those of the named tables it has
 //   GET  EntityDefinitions?$select=LogicalName,Privileges                      every fake table's privileges and MetadataId, as seen in the
 //                                                                               captured response
 //   GET  privilegeobjecttypecodeses?...                                        404 for the previously requested spelling in live verification
@@ -17,7 +18,8 @@
 //   GET  WhoAmI()                                                               the caller (a role it reuses must be created by it)
 //   GET  businessunits?$filter=_parentbusinessunitid_value eq null             the root business unit
 //   GET  roles?$filter=name eq '<n>' and _businessunitid_value eq <bu>          the role rows, each with its creator (_createdby_value), and its
-//                                                                               last modifier (_modifiedby_value) when the read's $select names it
+//                                                                               last modifier (_modifiedby_value) when the read's $select names it;
+//                                                                               several names as (name eq '<n>' and ...) or (name eq '<m>' and ...)
 //   POST roles {name, description, businessunitid@odata.bind}                  a new unmanaged role (201 + OData-EntityId)
 //   POST roles(<id>)/Microsoft.Dynamics.CRM.ReplacePrivilegesRole {Privileges} the role's privileges become exactly these
 //   POST roles(<id>)/Microsoft.Dynamics.CRM.AddPrivilegesRole {Privileges}     added; a privilege held deeper keeps its depth
@@ -101,7 +103,7 @@ function withRoles(wire, { solution = 'BP', appId } = {}) {
     }
     return out;
   }
-  const matches = (row, filter) => terms(filter).every(([field, value]) => (value === 'null' ? row[field] == null : lcName(row[field]) === value));
+  const matches = (row, filter) => String(filter || '').split(/\s+or\s+/i).some((group) => terms(group).every(([field, value]) => (value === 'null' ? row[field] == null : lcName(row[field]) === value)));
   // The row answers the same columns whatever the read selects, except the last modifier: it comes back only when the read's
   // `$select` names it, so a read that does not ask for it is answered exactly as before the column was modelled.
   const roleRow = (r, select) => ({ roleid: r.roleid, name: r.name, description: r.description, ismanaged: r.ismanaged, _businessunitid_value: r._businessunitid_value, _createdby_value: r._createdby_value, ...(String(select || '').split(',').map((s) => s.trim()).includes('_modifiedby_value') ? { _modifiedby_value: r._modifiedby_value } : {}) });
@@ -117,6 +119,7 @@ function withRoles(wire, { solution = 'BP', appId } = {}) {
       if (name === 'roleprivileges') return json(200, { LogicalName: name, EntitySetName: 'roleprivilegescollection' });
       return null;
     }
+    if (/^EntityDefinitions$/i.test(p) && method === 'GET' && /Privileges/.test(q.get('$select') || '') && q.get('$filter')) return json(200, { value: [...tables.keys()].sort().filter((name) => matches({ logicalname: name }, q.get('$filter'))).map((name) => tablesRow(name, q.get('$select'))) });
     if (/^EntityDefinitions$/i.test(p) && method === 'GET' && /Privileges/.test(q.get('$select') || '')) return json(200, { value: [...tables.keys()].sort().map((name) => tablesRow(name, 'MetadataId')) });
     if (/^WhoAmI(\(\))?$/i.test(p) && method === 'GET') return json(200, { UserId: CALLER, BusinessUnitId: ROOT_BU, OrganizationId: 'a0000000-0000-4000-8000-0000000000f1' });
     if (/^businessunits$/i.test(p) && method === 'GET') {

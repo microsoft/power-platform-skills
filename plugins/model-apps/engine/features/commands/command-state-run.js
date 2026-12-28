@@ -20,55 +20,17 @@
 // Node's parser, with the one-argument createCommandStateRun its callers use.
 
 const {
-  usesCommandStates, normalizeCommandStates, diffCommandFlags, codeForReasons, CommandStateError, validateCommandStates, serviceAnswerText, SPEC_FLAG,
+  normalizeCommandStates, diffCommandFlags, codeForReasons, CommandStateError, serviceAnswerText, SPEC_FLAG, CODES, REMEDY, fail,
+  withApprovalDisplay, commandStateRulesOver,
 } = require('../../contract/command-state-contract.js');
 const approvalKeys = require('../../contract/command-state-approvals.js');
 const { resolveCommandStateContext, readCommandStateRow, decodeCommandStateRow, errorCode, NOT_FOUND, readFailureText } = require('./command-state-read.js');
 const { PHASES, STAGES } = require('../../support/stages.js');
 const { takePorts } = require('../../support/required-ports.js');
 
-const CODES = Object.freeze({
-  transport: 'command-state-transport-unavailable',
-  publishRequired: 'command-state-publish-required',
-  phaseUnsupported: 'command-state-phase-unsupported',
-  keyedUnsupported: 'command-state-keyed-unsupported',
-  legacyCreateConflict: 'command-state-legacy-create-conflict',
-  approvalRequired: 'command-state-approval-required',
-  approvalStale: 'command-state-approval-stale',
-  publicationApprovalRequired: 'command-state-publication-approval-required',
-  rowNotFound: 'command-state-row-not-found',
-  rowUnreadable: 'command-state-row-unreadable',
-  versionUnavailable: 'command-state-version-unavailable',
-  versionConflict: 'command-state-version-conflict',
-  updateRejected: 'command-state-update-rejected',
-  writeUnknown: 'command-state-write-unknown',
-  notConfirmed: 'command-state-not-confirmed',
-  publishUnconfirmed: 'command-state-publish-unconfirmed',
-});
-
-// What to do next, one fixed sentence per code: never a service's own words, which can quote a record value.
-const REMEDY = Object.freeze({
-  [CODES.transport]: 'this build has no way to read and write command rows; run it through build-model-app.js',
-  [CODES.publishRequired]: 'run the build with --publish: a command state is applied only by a build that also publishes its table',
-  [CODES.phaseUnsupported]: 'run a full build (or exactly --stage data, which leaves command states alone)',
-  [CODES.keyedUnsupported]: 'a build cannot use commandStates together with keyed commands[] (key) yet: remove one of them',
-  [CODES.legacyCreateConflict]: 'commands[] would create a new command bar on a table whose existing button commandStates edits: create the button in one build, then add its state in a later one',
-  [CODES.approvalRequired]: 'review each change above and run the build again with every --authorize it printed',
-  [CODES.approvalStale]: 'the row changed after it was approved: run a dry run to see what it holds now, and approve the new token',
-  [CODES.publicationApprovalRequired]: 'run the build again with every --authorize publish:command-state-table:... it printed; it publishes ALL saved customizations on that table',
-  [CODES.rowNotFound]: 'no such row in this environment: list the app\'s buttons with list-command-states.js and correct rowId (a row is never created)',
-  [CODES.rowUnreadable]: 'the row could not be read, so nothing about it is assumed: check access and the environment, then run the build again',
-  [CODES.versionUnavailable]: 'the row has no usable version to make a conditional write against, so it is not written',
-  [CODES.versionConflict]: 'someone changed the row after it was read; nothing was overwritten. Run a dry run, review the row and approve its new token',
-  [CODES.updateRejected]: 'the platform refused the write; nothing was changed by it. Check access to the row, then run the build again',
-  [CODES.writeUnknown]: 'the write may still complete; nothing was sent again. Read the row (list-command-states.js) before running the build again',
-  [CODES.notConfirmed]: 'the declared flags are not confirmed on the row. Read the row (list-command-states.js) before running the build again',
-  [CODES.publishUnconfirmed]: 'run the build again with publishing',
-  'command-state-context-unverified': 'the app or its tables could not be confirmed: check app.uniqueName and that each table is in the app',
-  'command-state-target-mismatch': 'the row is not the declared table\'s button on the declared bar: list the app\'s buttons and correct the entry',
-  'command-state-target-unsupported': 'this kind of button is not edited in this version (only active, unmanaged, top-level plain buttons with no visibility formula are)',
-  'command-state-app-scope-unverified': 'app-scoped command rows are not edited in this version; only table-scoped rows are',
-  'command-state-spec-invalid': 'correct the commandStates entries named above (or leave commandStates out)',
+const { commandStateMode, commandStateHalt, commandStateSpecHalt } = commandStateRulesOver({
+  PHASES, STAGES,
+  halts: () => ({ BuildHalt: require('../../transport/halt.js').BuildHalt, RETRY: require('../../transport/retry-policy.js').RETRY }),
 });
 
 // The approval display: each change and the exact token that approves it, e.g.
@@ -77,31 +39,7 @@ const REMEDY = Object.freeze({
 //       --authorize overwrite:command-state:new_ticket/MainTab/<rowId>/<sha256>
 const approvalDisplayOf = (lines) => `commandStates \u2014 approve to apply (pass every --authorize back to the build):\n${lines.map(([what, token]) => `  ${what}\n    --authorize ${token}`).join('\n')}`;
 
-const sameSet = (a, b) => Array.isArray(a) && a.length === b.length && a.every((x, i) => x === b[i]);
 const flagWords = (flags) => Object.entries(flags).map(([key, value]) => `${SPEC_FLAG[key]} ${value}`).join(', ');
-
-/**
- * How a build treats the spec's command states:
- *   off          the feature is not used (absent or []): nothing below runs, nothing is read
- *   plan         a dry run: read-only planning when the commands phase is selected
- *   data-stage   exactly --stage data: command states are not applied, needs no approval, reads nothing
- *   apply        a full build with --publish
- * or an error: { code, message } for any other apply - refused before the build writes anything.
- */
-function commandStateMode(spec, { apply = false, publish = false, phases = PHASES, changedOnlyFast = false } = {}) {
-  if (!usesCommandStates(spec)) return { mode: 'off' };
-  if (!apply) return { mode: 'plan' };
-  if (!changedOnlyFast && sameSet(phases, STAGES.data)) return { mode: 'data-stage' };
-  if (changedOnlyFast || !sameSet(phases, PHASES)) {
-    return { mode: 'error', code: CODES.phaseUnsupported, message: `commandStates: a partial apply (${(phases || []).join(',')}) cannot apply command states. ${REMEDY[CODES.phaseUnsupported]}` };
-  }
-  if (!publish) return { mode: 'error', code: CODES.publishRequired, message: `commandStates: ${REMEDY[CODES.publishRequired]}.` };
-  const keyed = (c) => !!(c && (c.key !== undefined || (Array.isArray(c.children) && c.children.some(keyed))));
-  if ((Array.isArray(spec.commands) ? spec.commands : []).some(keyed)) {
-    return { mode: 'error', code: CODES.keyedUnsupported, message: `commandStates: ${REMEDY[CODES.keyedUnsupported]}.` };
-  }
-  return { mode: 'apply' };
-}
 
 // The remedy of a row that no longer holds its flags at the final proof: no write of this build is claimed, and none is undone.
 const LATE_MISMATCH_REMEDY = 'this build did not overwrite that change and rolls nothing back. Read the row (list-command-states.js), find out what changed it, then run the build again';
@@ -340,52 +278,6 @@ function checkRowRecord(patch, facts) {
  */
 function createCommandStateRowStore() {
   return { attempt: 0, rows: new Map() };
-}
-
-function fail(code, message, detail) {
-  return new CommandStateError(code, `${message} \u2014 ${REMEDY[code] || 'see the message above'}`, detail);
-}
-
-/**
- * The build halt for a command-state refusal or unknown outcome: never retried automatically (host/retry-policy.js RETRY.NEVER), with its code
- * and the CommandStateError as its cause. Any other error is returned as it is.
- */
-function commandStateHalt(error, phase) {
-  if (!(error instanceof CommandStateError)) return error;
-  // Loaded only when a halt is made, so a dry run or a run that succeeds never loads them (the transport's halt and retry policy, which
-  // host/entity-provision.js and host/retry-policy.js re-export as these very values).
-  const { BuildHalt } = require('../../transport/halt.js');
-  const { RETRY } = require('../../transport/retry-policy.js');
-  const halt = new BuildHalt(`${error.code}: ${error.message}`, { phase, code: error.code, recoverable: false, retry: RETRY.NEVER, cause: error });
-  if (error.approvalDisplay) withApprovalDisplay(halt, error.approvalDisplay);
-  return halt;
-}
-
-/**
- * The exact --authorize tokens an approval halt asks for, kept OFF the error's message: a halt's message reaches the generic build journal
- * (build-log.jsonl, build-status.json), where an exact approval token or row digest must not be stored. They ride on the error as a
- * non-enumerable `approvalDisplay` (so no serialization carries them either), which build-model-app.js prints to the maker with the halt, on
- * the console only; a direct caller reads it there. A dry run prints the same tokens.
- */
-function withApprovalDisplay(error, text) {
-  try {
-    Object.defineProperty(error, 'approvalDisplay', { value: text, enumerable: false, configurable: true, writable: true });
-  } catch { /* a frozen error keeps its message; a dry run still prints every token */ }
-  return error;
-}
-
-/**
- * The offline check of the spec's commandStates (host/command-state-contract.js validateCommandStates), as the build halt the engine throws
- * before it does anything else, or null when the declaration is absent, empty or valid. The engine runs it itself because a direct caller
- * (or the CLI with a structural profile, where these findings are only warnings) never passed through the App Spec validator: a supplied
- * value that is not valid (null, an object, an entry with a commands[] field or app scope) is refused, never treated as absent. Any
- * malformed entry makes it command-state-spec-invalid; app scope alone is command-state-app-scope-unverified.
- */
-function commandStateSpecHalt(spec) {
-  const { findings, errors } = validateCommandStates(spec);
-  if (!findings.length) return null;
-  const code = findings.some((f) => f.code === 'command-state-spec-invalid') ? 'command-state-spec-invalid' : 'command-state-app-scope-unverified';
-  return commandStateHalt(fail(code, `the App Spec's commandStates is not valid: ${errors.join('; ')}`), 'preflight');
 }
 
 /**

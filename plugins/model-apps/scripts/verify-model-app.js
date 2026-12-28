@@ -78,7 +78,7 @@ const readerHost = verifyReaderHost({ readTranslationLabels, readLiveForm, readL
 // The environment port of the engine's app.verify (engine/contract/app-verify-ports.js) over what this command took from its modules, as it took them: its path module, the HTTP client
 // and transport, the throwaway SDK workspaces (an SDK never on the app folder's own `.maker-workspace`: host/verify-node.js says why), the page backend, the workspace's records and the
 // comparison pass. The maker SDK is loaded through this command's own require, at the first SDK it opens, as it always was.
-const { environment: verifyEnvironment, isWorkspaceRefusal, throwawayReaderFor } = nodeVerifyEnvironment(module, {
+const { environment: verifyEnvironment, isWorkspaceRefusal, throwawayReaderFor, overlapSignIn } = nodeVerifyEnvironment(module, {
   fs, path, createAzHttpClient, nodeTransport, standaloneClient, isTranslationExport, dataverseOrigin, readBaseline, readVerifyManifest, makeGenpageSdk, verifySpec,
   makeTempWorkspace, sdkWorkspace, assertSafeOutputDir, loadMakerSdk: () => require('./host/maker-sdk.js'), readerHost,
 });
@@ -160,8 +160,8 @@ async function main() {
   // The engine judges a spec's `minimumPluginVersion` against the version it is handed: this plugin's own as the engine compares it, '0' when
   // the manifest cannot be read (host/app-spec.js enginePluginVersion), and a refusal made with that stand-in is put back in this plugin's own
   // words (ownVersionWords) - so the command answers a spec as it did when it judged the spec itself.
-  // The request is held in a holder the host opens at the call (host/engine-node-core.js heldRequest): no frame here holds the spec beside the engine's copy.
-  const envelope = await createNodeVerifyEngine({ env: process.env, pluginVersion: enginePluginVersion(), environment: verifyEnvironment }, ownCheck)
+  require.main === module && require('./host/temp-workspace.js').askUserEarly(); // Ask Windows who owns the throwaway workspace while the rest loads.
+  /* this run signs in while its SDK and these modules load (host/verify-node.js overlapSignIn) */ overlapSignIn([() => require('./host/verify-spec.js'), () => require('./host/deployed-baseline.js'), () => require('./host/genpage-sdk.js')]); const envelope = await createNodeVerifyEngine({ env: process.env, pluginVersion: enginePluginVersion(), environment: verifyEnvironment }, ownCheck)
     .run(request, { onWarning });
   const warnings = envelope.warnings;
   if (!envelope.ok && envelope.error.code === 'SPEC_INVALID') {

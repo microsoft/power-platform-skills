@@ -25,6 +25,15 @@
 // on a row sends the requests it sent when it gathered every page before it looked at one, and the caller throws the error
 // (`failed`, `error`) where it threw it then.
 //
+// SHORTENED: a caller that keeps a few rows it can name (the download's authored columns, engine/features/tables/download-column-options.js)
+// may give a read of its own that asks the service for those rows alone (`shorter`). It is asked only when the first page names a page
+// after it, and only once that link has passed every check below, so a list of one page sends what it always sent and a link that would
+// end the read ends it the same way. It answers true when it has folded every row the caller keeps: then the pages after the first are
+// not read, and a session's chain is told that the link it was given is let go (`release`), as an issued page left unread is a fault
+// otherwise (transport/continuation-chain.js). Any other answer means it folded nothing, and the read follows the link it was given as if
+// nothing had been asked: what the shorter read could not have is reported only if the pages do not have it either. It reads through a
+// reader of its own, so the link stays this chain's to follow.
+//
 // A link is response-controlled, and the engine signs every request it sends, so every link must name the collection the first page
 // was read from, under the same Web API root - the exact origin and `/api/data/v9.N`, then the same path segments; only the query
 // differs (the service's `$skiptoken`) - by the lexical rule the read-only session judges a continuation by
@@ -107,9 +116,11 @@ function deferredFold(each) {
  * @param {*} link the first page's `@odata.nextLink`
  * @param {string} label what is being read, for a message
  * @param {(row: any) => void} fold
+ * @param {(() => Promise<boolean>) | null} [shorter] folds every row the caller keeps of the pages after the first and answers true, or
+ *   folds none and answers false; never rejects (see SHORTENED)
  * @returns {Promise<string | null>}
  */
-async function foldPages(reader, path, link, label, fold) {
+async function foldPages(reader, path, link, label, fold, shorter = null) {
   if (link === undefined) return null;
   const stop = (why) => {
     if (typeof reader.release === 'function') reader.release();
@@ -143,6 +154,10 @@ async function foldPages(reader, path, link, label, fold) {
     const refusal = typeof reader.refusalOf === 'function' ? reader.refusalOf(url) : null;
     if (refusal) return stop(diagnosticText(`@odata.nextLink is not a read this session sends (${refusal})`).slice(0, 200));
     seen.add(url);
+    if (page === 2 && shorter !== null && await shorter()) {
+      if (typeof reader.release === 'function') reader.release();
+      return null;
+    }
     // The request is awaited here, as the gathering read awaited it (see the header: no other turn per page), and the answer is
     // cleared before the next one is sent: `response` once its body is taken, `body` once foldPage has folded its rows and answered
     // its link. Both live outside the loop, so a register of the iteration before cannot still hold a page while this one waits.

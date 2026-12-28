@@ -31,6 +31,27 @@ const PLUGIN = path.join(PLUGIN_ROOT);
 // dispatcher's plan, not verify's, and is left out of what is compared.
 const PLAN_FILES_PORT = 'scripts/host/build-plan-ports.js#';
 const notThePlanFilesPort = (event) => !event.includes(PLAN_FILES_PORT);
+// Since then, too, the command asks who its user is before its engine runs, and each throwaway workspace first looks for that answer
+// (host/temp-workspace.js askUserEarly, userAnswer). Those are compared by themselves: exactly these, each right before what it is for.
+const EARLY = 'scripts/host/temp-workspace.js#';
+const isEarly = (event) => event.includes(`${EARLY}askUserEarly`) || event.includes(`${EARLY}userAnswer`);
+const splitEarly = (events) => [events.filter((event) => !isEarly(event)), events.filter(isEarly)];
+const pair = (name) => [`read ${EARLY}${name} call`, `call ${EARLY}${name} module 0`];
+const earlyOf = { 'themed-app': [...pair('askUserEarly'), ...pair('userAnswer'), ...pair('userAnswer')], 'dispatch-themed-app': [...pair('userAnswer'), ...pair('userAnswer')], 'refused-spec': pair('askUserEarly') };
+function assertEarly(scenario, events) {
+  assert.deepEqual(splitEarly(events)[1], earlyOf[scenario]);
+  const made = 'call scripts/host/temp-workspace.js#makeTempWorkspace bare 1';
+  const waits = events.flatMap((event, i) => (event === pair('userAnswer')[1] ? [events[i + 1]] : []));
+  assert.deepEqual(waits, waits.map(() => made), 'each look is right before the workspace it is for');
+  assert.equal(waits.length, events.filter((event) => event === made).length, 'and no workspace is made without one');
+}
+
+// Since the recording the command line's own run (its main() alone: not a dispatched verify, and not a refused one) signs in while it loads: it
+// reads and calls signInAhead (host/verify-node.js overlapSignIn) after the workspace check, where it is about to make its client. That is
+// all it takes that it did not take then, in one place and once, and the client's factory is handed one argument more: what to call once the client
+// is made. Every other event, and the order, is the recording's.
+const signingIn = (scenario, events, reader = '') => (scenario !== 'themed-app' ? events : events.map((event) => event.replace(/(?<=#createAzHttpClient bare )2$/, '3')).flatMap((event) => (event !== 'call scripts/host/standalone-read.js#standaloneClient bare 3' ? [event]
+  : [`${reader}read scripts/host/node/engine-node-tokens.js#signInAhead call`, 'call scripts/host/node/engine-node-tokens.js#signInAhead module 1', event])));
 
 // The command line's own run with the theme lookup (its lazy require and method call), the dispatcher's, and a refused spec.
 for (const scenario of ['themed-app', 'dispatch-themed-app', 'refused-spec']) {
@@ -39,8 +60,10 @@ for (const scenario of ['themed-app', 'dispatch-themed-app', 'refused-spec']) {
     try {
       assert.ok(scenarios[scenario].length > 0 && extended[scenario].length > 0, `the fixture has ${scenario}`);
       const { events, extended: wider } = captureScenario(PLUGIN, scenario, scratch);
-      assert.deepEqual(events, scenarios[scenario]);
-      assert.deepEqual(wider.filter(notThePlanFilesPort), extended[scenario]);
+      assertEarly(scenario, events);
+      assertEarly(scenario, wider.map((event) => event.replace(/^command (?=read )/, ''))); // the wider record says whose read it is
+      assert.deepEqual(splitEarly(events)[0], signingIn(scenario, scenarios[scenario]));
+      assert.deepEqual(splitEarly(wider)[0].filter(notThePlanFilesPort), signingIn(scenario, extended[scenario], 'command '));
     } finally {
       fs.rmSync(scratch, { recursive: true, force: true });
     }

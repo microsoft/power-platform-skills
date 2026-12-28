@@ -31,6 +31,7 @@ const {
   readFailure,
   isAuthorized,
   pushIfChanged,
+  pushRefusalText,
   commitPublication,
   withWriteReceipt,
 } = require('../../contract/declared-reconcile.js');
@@ -186,8 +187,9 @@ async function applyQuickFindPlan(plan, sdk) {
     result.pendingPublish.push({ key: plan.key, scope: { type: 'view', id: plan.viewId, table: plan.entity } });
   } else if (pushed.outcome === 'refused') {
     // e.g. view-find-column-type-unsupported (a NEW decimal/identifier column has no search
-    // template) or view-find-column-unresolved (no such column): nothing was sent.
-    result.refused.push({ ...refusal(plan.key, 'quick-find-rejected', 'the SDK refused the find list before anything was sent'), rules: pushed.rules || [] });
+    // template) or view-find-column-unresolved (no such column), thrown before a request is made;
+    // or a push the SDK answered as not saved, which does not say whether one was (pushRefusalText).
+    result.refused.push({ ...refusal(plan.key, 'quick-find-rejected', pushRefusalText(pushed, 'the find list')), rules: pushed.rules || [] });
   } else {
     // The write may have been stored: recorded (withheld) for the publication barrier.
     result.pendingPublish.push({ key: plan.key, scope: { type: 'view', id: plan.viewId, table: plan.entity } });

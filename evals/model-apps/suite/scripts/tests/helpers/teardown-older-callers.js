@@ -38,6 +38,7 @@ const OLDER_CALLERS = Object.freeze({
   'lifecycle-scenarios-real-bundle.test.js': { kind: 'older', reason: HARNESS },
   'prototype-member-names-real-bundle.test.js': { kind: 'older', reason: HARNESS },
   'publish-once-build.test.js': { kind: 'older', reason: `${HARNESS}; it tears down to show a reset publish whose answer was lost is read back, not sent again` },
+  'teardown-chunked-refusal-real-bundle.test.js': { kind: 'older', reason: HARNESS },
   'teardown-dangling-sitemap-real-bundle.test.js': { kind: 'older', reason: HARNESS },
   'workspace-upgrade-entry-real-bundle.test.js': { kind: 'older', reason: HARNESS },
   'download-rebuild-teardown.test.js': { kind: 'older', reason: BODY },
@@ -76,24 +77,26 @@ const WHY = Object.freeze({
   'helpers/publish-once-env.js': 'the publish-once build environment (helpers/publish-once-env.js, over the lifecycle harness); it builds and never tears down',
   'helpers/cli-sdk-host-probe.js': 'the command line\'s SDK-connection probe (helpers/cli-sdk-host-probe.js): a download over the lifecycle harness and a teardown plan, in a process of its own',
   'helpers/publish-refresh-runs.js': 'the refused-refresh publish runs (helpers/publish-refresh-runs.js, over the publish-once build environment): a build, an app create and a teardown\'s reset publish',
+  'helpers/publish-fault-world.js': 'the builds with one answer spoiled (helpers/publish-fault-world.js, over the lifecycle harness\'s spec and organisation); it builds and never tears down',
 });
 const IMPORTED = {
   'helpers/lifecycle-harness.js': [
-    'ambient-reach.test.js', 'app-access-unlink-real-bundle.test.js', 'app-component-recovery-build.test.js', 'build-halt-settlement.test.js', 'dashboard-route-lock.test.js', 'download-command-inventory-real-bundle.test.js',
+    'ambient-reach.test.js', 'app-access-unlink-real-bundle.test.js', 'app-component-recovery-build.test.js', 'bpf-security-roles.test.js', 'build-halt-settlement.test.js', 'dashboard-route-lock.test.js', 'download-command-inventory-real-bundle.test.js',
     'download-engine-route.test.js', 'download-file-image-columns-real-bundle.test.js', 'download-label-language-real-bundle.test.js',
     'download-lookup-label-language-real-bundle.test.js', 'download-managed-lifecycle.test.js', 'download-model-app.test.js', 'download-on-demand.test.js', 'download-option-label-language-real-bundle.test.js',
     'download-outcome-words.test.js', 'download-page-keys.test.js', 'download-partial-list-real-bundle.test.js', 'download-plural-name-real-bundle.test.js', 'download-portable-detail-real-bundle.test.js',
     'download-prior-spec.test.js', 'download-retry-parity.test.js', 'download-schema-options-real-bundle.test.js',
     'download-sign-in.test.js', 'fake-lifecycle-org-contract.test.js', 'feature-verify.test.js',
     'fresh-table-read-lag-real-bundle.test.js', 'genpage-app-edit-real-bundle.test.js', 'helpers/app-component-recovery-build.js', 'helpers/app-read-replay.js',
-    'helpers/cli-sdk-host-probe.js', 'helpers/download-oracle.js', 'helpers/publish-once-env.js', 'helpers/publish-refresh-runs.js', 'helpers/read-closure-driver.js', 'helpers/replay-lifecycle.js',
+    'helpers/cli-sdk-host-probe.js', 'helpers/download-oracle.js', 'helpers/publish-fault-world.js', 'helpers/publish-once-env.js', 'helpers/publish-refresh-runs.js', 'helpers/read-closure-driver.js', 'helpers/replay-lifecycle.js',
     'helpers/teardown-plan-oracle.js', 'helpers/workspace-upgrade.js', 'lifecycle-trail-golden-real-bundle.test.js',
-    'lock-refused-page-publish-real-bundle.test.js', 'metadata-create-settlement.test.js', 'push-preview.test.js', 'returned-ids-real-bundle.test.js', 'role-grant-approval.test.js',
+    'lock-refused-page-publish-real-bundle.test.js', 'metadata-create-settlement.test.js', 'offline-plan-composition.test.js', 'push-preview.test.js', 'returned-ids-real-bundle.test.js', 'role-grant-approval.test.js',
     'role-grant-approval-keyed.test.js', 'role-grant-boundary.test.js', 'role-grant-lost-create.test.js', 'sample-insert-once-real-bundle.test.js', 'sample-row-keys.test.js', 'sdk-options-real-bundle.test.js',
     'sdk-publication-real-bundle.test.js', 'table-create-lost-answer.test.js', 'teardown-apply-page-readers.test.js', 'teardown-apply-routes.test.js',
     'teardown-managed-debt.test.js', 'transport-entry-socket.test.js', 'unfinished-app-build.test.js', 'verify-theme-root.test.js', 'unkeyed-sample-rows.test.js', 'verify-theme-spec.test.js', 'view-key-refusal.test.js',
     'workspace-upgrade-format.test.js', 'workspace-upgrade-real-bundle.test.js',
   ],
+  'helpers/publish-fault-world.js': ['app-pin-damaged-answer-real-bundle.test.js', 'publish-completeness-real-bundle.test.js'],
   'helpers/app-read-replay.js': [
     'app-read-business-rules.test.js', 'app-read-cancel.test.js', 'app-read-chain-settlement.test.js',
     'app-read-fault-commit.test.js', 'app-read-fault-sink.test.js', 'app-read-first-fault.test.js',
@@ -184,10 +187,12 @@ function markersOf(text) {
 // Given the importing file (`from`, relative to scripts/tests), a relative path is resolved from it and dropped when it leaves
 // scripts/tests: a test helper that requires a product module sharing a helper's base name does not import that helper.
 //   from helpers/lifecycle-harness.js, require('../../host/node/workspace-upgrade.js') → (none: scripts/host/node, not a helper)
+// So is a module of the plugin named by its path in the plugin, as the tests that measure the plugin's modules name them:
+//   'scripts/host/node/workspace-upgrade.js', 'engine/state/workspace-upgrade.js' → (none: not under scripts/tests)
 function importedNames(code, from) {
   const names = new Set();
-  const outside = (spec) => from !== undefined && spec.startsWith('.')
-    && path.posix.join(path.posix.dirname(from), spec.replace(/\\/g, '/')).startsWith('../');
+  const outside = (spec) => /^(?:engine|scripts\/(?!tests\/)[^/]+)\//.test(spec) || (from !== undefined && spec.startsWith('.')
+    && path.posix.join(path.posix.dirname(from), spec.replace(/\\/g, '/')).startsWith('../'));
   for (const [, spec] of code.matchAll(/require(?:\.resolve)?\(\s*['"`]([^'"`\n]+)['"`]\s*\)/g)) if (!outside(spec)) names.add(path.posix.basename(spec.replace(/\\/g, '/'), '.js'));
   for (const [, spec, file] of code.matchAll(/['"`]((?:[^'"`\s]*[\\/])?([^'"`\s\\/]+)\.js)['"`]/g)) if (!outside(spec)) names.add(file);
   return names;

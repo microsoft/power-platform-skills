@@ -92,7 +92,7 @@ for (const [what, stop, says] of [
   ['killed before the first publish', { when: publishesApp, how: 'killed before' }],
   ['whose create lost its answer', { when: creates('appmodules'), how: 'lost' }],
   ['whose first publish, and the removal of the app after it, met the customization lock', { when: publishesApp, how: LOCKED, after: LOCKED }, /; the app is not published\. When the other customization has finished, run the same command again: it publishes that and goes on with the rest of the build\./],
-  ['whose first publish, and the removal of the app after it, was answered 503', { when: publishesApp, how: UNAVAILABLE, after: UNAVAILABLE }, /It is not sent again\. Once the cause is cleared, run the same command again: it finishes the app this build created, or makes it when it is not there\. If that write made the app live after all, .* unless it is given --allow-destructive\./],
+  ['whose first publish, and the removal of the app after it, was answered 503', { when: publishesApp, how: UNAVAILABLE, after: UNAVAILABLE }, /it may still take effect; it was not sent again, and the build stopped\..*Check the app once the cause is cleared, then publish it/],
   ['whose components, and the removal of the app after them, were refused', { when: creates('AddAppComponents'), how: REFUSED, after: REFUSED }, /\. The app was kept as it is\. Once the cause is cleared, run the same command again: it finishes that app\./],
 ]) {
   test(`the run after a build ${what} finishes that app`, async () => {
@@ -103,6 +103,11 @@ for (const [what, stop, says] of [
     assert.deepEqual([live, others], [false, []], 'it left one app, never published');
     if (says) {
       for (const text of [says, NEEDS_ACCESS]) assert.match(first.halt.message, text);
+      if (stop.how === UNAVAILABLE) {
+        assert.equal(first.halt.code, 'publish-owed');
+        assert.equal(first.sent.filter(publishesApp).length, 1, 'an uncertain publish is not sent again');
+        assert.ok(first.halt.message.indexOf('Check the app once the cause is cleared') < first.halt.message.indexOf('re-run the build'), 'checking the app comes before any advice to rerun');
+      }
       assert.doesNotMatch(first.halt.message, NOT_FOR_A_MAKER);
       assert.equal(refusedBy(await w.run(undefined, { ...UNATTENDED, authorize: [] })).code, 'refused', 'the access of the roles is asked for, as said');
       assert.deepEqual(w.apps(), [[id, false]]);

@@ -155,6 +155,39 @@ test('a result written whole before the stop, with no journal entry for it, is t
   assert.equal(review.rows, 2);
 });
 
+test('a repair whose result fails the Windows spelling check recovers through icacls without sending another write', async () => {
+  const { machine, spellingProbe, spellingProbeSteps, E } = require('./helpers/windows-access-stand-in.js');
+  const { createPrivateFileInParts } = require('../../../../../plugins/model-apps/scripts/host/private-file-parts.js');
+  const { org, base } = setup({ rows: 2 });
+  const planned = await runner.planDataFix({ ...base, request: filterFix });
+  const approve = { ...base, planId: planned.planId, approve: planned.planDigest };
+  const port = operationsPort();
+  const sid = 'S-1-5-21-1111111111-2222222222-3333333333-500';
+  const rejected = spellingProbe({ trustee: 'LG', folderAcl: E('LA') });
+  const accepted = spellingProbe();
+  let probe = rejected;
+  let spells = 0;
+  const m = machine({ sid, writes: () => 'LA', lists: { [planned.folder]: E('LA') }, fail: (...args) => probe.run(...args) });
+  const deps = m.deps({ helper: { ...m.helper, spell: () => { spells += 1; return null; }, failure: () => 'timeout' } });
+  const local = runnerWith({ createPrivate(dir, name, value) {
+    return name === 'result-002-apply.json' ? createPrivateFileInParts(dir, name, value, deps) : port.createPrivate(dir, name, value);
+  } });
+  const sent = sentBy(org);
+  await assert.rejects(local.applyApprovedPlan({ ...approve, options: { batchSize: 1 } }), { code: 'PRIVATE_FOLDER' });
+  assert.equal(sent.length, 2);
+  assert.ok(!fs.existsSync(path.join(planned.folder, 'result-002-apply.json')));
+  const mark = org.requests.length;
+  probe = accepted;
+  const recovered = await local.resumeRemaining(approve);
+  assert.equal(recovered.nothingRemaining, true);
+  assert.equal(recovered.operation.status, 'repaired');
+  assert.deepEqual(nonGets(org, mark), []);
+  assert.equal(spells, 4, 'the failed spelling was not cached');
+  for (const attempt of [rejected, accepted]) assert.deepEqual(attempt.calls.map((args) => args[1]), spellingProbeSteps);
+  const entry = JSON.parse(fs.readFileSync(path.join(planned.folder, 'journal-002-apply-result.json'), 'utf8'));
+  assert.deepEqual(entry.reconciled, { from: LOG });
+});
+
 // --- the format, and what is not guessed ---------------------------------------------------------------------------------------------------
 
 test('a journal from before the batch journal (a send with no result, and no batch journal) is refused as it always was', async () => {

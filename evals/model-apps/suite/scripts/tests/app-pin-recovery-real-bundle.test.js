@@ -158,7 +158,9 @@ for (const [collection, malformed] of [
     const result = await reconcileUnconfirmedPin({ provision: sdk, appId: APP, intent, pushed, push: async () => { pushes += 1; return repairPush(sdk, main)(); } });
     assert.equal(result.outcome, 'incomplete', JSON.stringify(result.pushed && result.pushed.warnings));
     assert.equal(result.error.code, 'APP_PIN_UNCONFIRMED');
-    assert.match(result.error.message, /established \(APP_PIN_UNCONFIRMED\); nothing more was sent/, 'stopped at the first read, before any repair');
+    const collectionName = { savedqueries: 'views', savedqueryvisualizations: 'charts', systemforms: 'Main forms' }[collection];
+    assert.equal(result.diagnosis, `the ${collectionName} of 'contoso_item' hold a row it cannot place (row 1)`);
+    assert.equal(result.error.message, `app '${APP}': whether its components were pinned could not be established (${result.diagnosis}); nothing more was sent. Re-run the build to finish the app's membership.`);
     assert.equal(pushes, 0);
     assert.deepEqual(writesAfter(state, mark), [], 'no repair write of any kind');
   });

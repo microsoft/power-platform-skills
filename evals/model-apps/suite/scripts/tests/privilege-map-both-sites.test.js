@@ -40,8 +40,9 @@ const messageOf = (run) => String((haltOf(run) && (haltOf(run).message || haltOf
 // `rewriteFrom`: 'security' rewrites only the reads the security phase makes after admission (the write boundary's); 'admission' every one.
 // `ownTable` rewrites new_ticket's own definition as admission and the write boundary each read it to check the map against, e.g.
 //   GET EntityDefinitions(LogicalName='new_ticket')?$select=LogicalName,MetadataId,Privileges
+//   GET EntityDefinitions?$select=LogicalName,MetadataId,Privileges&$filter=LogicalName eq 'new_ticket' or LogicalName eq 'appmodule'
 // and not the SDK's own read of the privileges it compiles (`?$select=LogicalName,Privileges`, which holds every id to a GUID itself).
-const OWN_DEFINITION = /\/EntityDefinitions\(LogicalName='new_ticket'\)\?\$select=LogicalName,MetadataId,Privileges$/;
+const OWN_DEFINITION = /\/EntityDefinitions(\(LogicalName='new_ticket'\)\?\$select=LogicalName,MetadataId,Privileges$|\?\$select=LogicalName,MetadataId,Privileges&\$filter=.*'new_ticket')/;
 async function run(rewrite, rewriteFrom, { ownTable } = {}) {
   let security = false;
   let admitted = false;
@@ -50,7 +51,10 @@ async function run(rewrite, rewriteFrom, { ownTable } = {}) {
     failing: { provision: { withTransport: (real) => (wrap) => { security = true; return real(wrap); } } },
     transport: (request) => async (req) => {
       const res = await request(req);
-      if (ownTable && admitted && req.method === 'GET' && OWN_DEFINITION.test(decodeURIComponent(req.url))) return { ...res, body: JSON.stringify(ownTable(JSON.parse(res.body))) };
+      if (ownTable && admitted && req.method === 'GET' && OWN_DEFINITION.test(decodeURIComponent(req.url))) {
+        const body = JSON.parse(res.body);
+        return { ...res, body: JSON.stringify(Array.isArray(body.value) ? { ...body, value: body.value.map((row) => (row.LogicalName === 'new_ticket' ? ownTable(row) : row)) } : ownTable(body)) };
+      }
       if (!(admitted && req.method === 'GET' && ALL_TABLES.test(decodeURIComponent(req.url)))) return res;
       hits[security ? 'boundary' : 'admission'] += 1;
       if (rewriteFrom === 'security' && !security) return res;

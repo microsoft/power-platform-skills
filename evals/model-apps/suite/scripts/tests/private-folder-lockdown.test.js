@@ -339,16 +339,22 @@ test('Windows: the same RID proves nothing — a folder that reads back `LA` is 
   assert.strictEqual(mine.state.get(own), E('LA'), 'which the machine writes its own way, and which reads back the user\'s alone');
 });
 
-test('Windows: the machine\'s answer is taken only when it is the list that was asked about, unchanged, or with the ONE name the table gives for that SID — any other answer is not kept, nothing is changed, and the next lock-down asks again', { skip: NEEDS_ASCII }, () => {
+test('Windows: an inexact helper spelling is not kept, and an unavailable probe leaves the target unchanged', { skip: NEEDS_ASCII }, () => {
   for (const [sid, name] of TWO_LETTER) {
     const others = TWO_LETTER.map(([, other]) => other).filter((other) => other !== name);
     const answers = [...others.map((other) => E(other)), E('ZZ'), E('BA'), `${E(name)}(A;;FA;;;WD)`, `${E(name)} `, E(name).toLowerCase(), `D:(A;;FA;;;${name})`, EF(name), E(`${MACHINE}-1001`), '', null];
     for (const answer of answers) {
       const dir = there();
       let wrong = true;
-      const m = machine({ sid, writes: () => name, lists: { [dir]: FROM_PARENT }, fail: (program) => (program === 'helper.spell' && wrong ? answer : undefined) });
+      const m = machine({ sid, writes: () => name, lists: { [dir]: FROM_PARENT }, fail: (program) => {
+        if (program === 'helper.spell' && wrong) return answer;
+        if (program === 'icacls') return notStarted('icacls');
+        return undefined;
+      } });
       assert.throws(() => lockDownFolder(dir, m.deps()), refused(NOT_ASKED), `${name}: ${JSON.stringify(answer)}`);
-      assert.deepStrictEqual(m.calls, [WHOAMI, read(dir), ['helper.spell', E(sid)]], `${name}: ${JSON.stringify(answer)}: nothing changed`);
+      assert.deepStrictEqual(m.calls.slice(0, 3), [WHOAMI, read(dir), ['helper.spell', E(sid)]]);
+      assert.deepStrictEqual(m.calls.slice(3).map(([program, , flag]) => [program, flag]), [['icacls', '/reset']]);
+      assert.strictEqual(m.state.get(dir), FROM_PARENT, `${name}: ${JSON.stringify(answer)}: nothing changed`);
       wrong = false;
       m.calls.length = 0;
       lockDownFolder(dir, m.deps());

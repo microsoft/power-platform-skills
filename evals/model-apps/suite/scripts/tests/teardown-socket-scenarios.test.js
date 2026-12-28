@@ -28,6 +28,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { ENVIRONMENT, runOn } = require('./helpers/teardown-socket-run.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { withoutKnownLookups, callsWithoutKnownLookups } = require('./helpers/known-lookups.js');
 const { recordingsDir, recordingsSkip } = require('./helpers/recordings-dir.js');
 const { scenarios, API, ID, RULE, SWEPT_PARENT } = require('./helpers/teardown-socket-scenarios.js');
 
@@ -140,7 +141,9 @@ describe('teardown scenarios on the engine route', { concurrency: 2, skip }, () 
       assert.equal(expected.scenario, name);
       assert.equal(Object.hasOwn(expected.source, 'sha'), false, `${name}: the recording carries no source revision`);
       assert.equal(Object.hasOwn(expected, 'sha'), false, `${name}: the recording carries no top-level revision`);
-      assert.deepEqual(differences(expected.run, portable(run)), [], `${name}: the run differs from its expected run`);
+      // Recorded before the engine knew the platform tables' collection names, so read without those lookups (helpers/known-lookups.js).
+      const recorded = { ...expected.run, requests: withoutKnownLookups(expected.run.requests), calls: callsWithoutKnownLookups(expected.run.calls) };
+      assert.deepEqual(differences(recorded, portable(run)), [], `${name}: the run differs from its expected run`);
     });
   }
 

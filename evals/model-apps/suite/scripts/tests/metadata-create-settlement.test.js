@@ -2146,6 +2146,7 @@ const PROVED_REFUSALS = [
     ['could not create the 2 ordinary column(s) of table contoso_ticket in one request (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of 2 column(s) on \'contoso_ticket\' was rolled back: the change set reported HTTP 500) \u2014 creating them one by one']],
   ['an outer 200 whose two operations were each refused', () => multipart([REFUSED_PART(1, '403 Forbidden'), REFUSED_PART(2, '403 Forbidden')], { status: 200 }), 'B C C', [],
     ['could not create the 2 ordinary column(s) of table contoso_ticket in one request (HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of 2 column(s) on \'contoso_ticket\' was rolled back: the change set reported HTTP 403) \u2014 creating them one by one']],
+  ['an outer 200 whose one part refuses the change set', () => multipart([REFUSED_PART(1, '403 Forbidden')], { status: 200 }), 'B C C', [], null],
   ['an outer 400 whose change set header is folded', () => folded(multipart([REFUSED_PART(1)]), 'Content-Type: multipart/mixed; boundary=changesetresponse_m', 'Content-Type: multipart/mixed;\r\n boundary=changesetresponse_m'), 'B C C', [], [BASE_REFUSED]],
   ['the table\'s lag, then a resend that commits', (n) => (n === 1 ? LAG() : undefined), 'B L B L', [1000], [BASE_LAG]],
   ['the table\'s lag, then a deadlock on the resend', (n) => (n === 1 ? LAG() : n === 2 ? deadlockJson() : undefined), 'B L B L C C', [1000], [BASE_LAG, BASE_DEADLOCK]],
@@ -2155,7 +2156,8 @@ const PROVED_REFUSALS = [
 const UNPROVED_REFUSALS = [
   ['an outer 408', () => json(408, { error: { code: '0x80040203', message: 'Invalid argument.' } })],
   ['an outer 200 that names one of its two operations', () => multipart([THROTTLED_PART(1)], { status: 200 })],
-  ['an outer 200 that names one of its two operations as refused', () => multipart([REFUSED_PART(1, '403 Forbidden')], { status: 200 })],
+  ['an outer 200 whose one refused part names no operation sent', () => multipart([REFUSED_PART(3, '403 Forbidden')], { status: 200 })],
+  ['an outer 200 whose one refused part comes after a send left in doubt', () => multipart([REFUSED_PART(1, '403 Forbidden')], { status: 200 }), 'ambiguous'],
   ['an outer 201 whose operations were throttled', () => multipart([THROTTLED_PART(1), THROTTLED_PART(2)], { status: 201 })],
   ['a service protection 429 after a send left in doubt', () => json(429, { error: { code: '0x80072322', message: SERVICE_LIMIT } }), 'ambiguous'],
   ['a service protection 429 with no account of its sends', () => json(429, { error: { code: '0x80072322', message: SERVICE_LIMIT } }), 'absent'],
@@ -2182,7 +2184,8 @@ decision('a change set falls back to one column at a time only on a refusal the 
     assert.equal(run.error, null, label + ': ' + (run.error && run.error.stack));
     assert.equal(shapeOf(run), shape, label + ': the requests');
     assert.deepEqual(run.waits, waits, label + ': the waits');
-    assert.deepEqual(run.warnings, warnings, label + ': the warnings');
+    if (warnings) assert.deepEqual(run.warnings, warnings, label + ': the warnings');
+    else assert.ok(run.warnings.length === 1 && run.warnings[0].endsWith(' \u2014 creating them one by one'), label + ': ' + run.warnings.join(' | '));
     assert.deepEqual(okColumns(run), ['column contoso_ticket.contoso_title (Text)', 'column contoso_ticket.contoso_size (Integer)'], label);
   }
   for (const [label, answer, history = 'kept'] of UNPROVED_REFUSALS) {
@@ -2572,7 +2575,7 @@ test('write evidence has one issuer, and one strict reading of a change set feed
   const eager = requires.filter((n) => ownerOf('dvr', n) === '<module>');
   assert.deepEqual(eager.map((n) => n.arguments[0].text), ['../context/request-scope.js', './change-set-answer.js'],
     'the request module takes the change-set reader eagerly from its own module');
-  assert.deepEqual(requires.filter((n) => !eager.includes(n)).map((n) => ownerOf('dvr', n)), ['toldOf', 'bodiesUtf8', 'bodiesUtf8', 'evidence'],
+  assert.deepEqual(requires.filter((n) => !eager.includes(n)).map((n) => ownerOf('dvr', n)), ['toldOf', 'evidence'],
     'the lazy dependencies are still loaded only where they are used');
   const bind = eager[1].parent.parent;
   assert.ok(ts.isCallExpression(bind) && ts.isPropertyAccessExpression(bind.expression)
@@ -2844,6 +2847,7 @@ for (const [label, wellFormed] of [
   ['as the service gives it', (res) => res],
   ['with each operation\'s Content-Length', COUNTED],
   ['with a quoted outer boundary', outerHeaders({ 'content-type': 'multipart/mixed; boundary="batchresponse_m"' })],
+  ['with every delimiter padded', (res) => ({ ...res, body: res.body.replace(/^--(?:batch|changeset)response_m(?:--)?(?=\r\n)/gm, '$& \t') })],
   ['de-chunked by the HTTP layer', outerHeaders({ 'content-type': 'multipart/mixed; boundary=batchresponse_m', 'transfer-encoding': 'chunked' })],
 ]) {
   decision(`a change set whose two operations were each refused, answered ${label}, falls back one column at a time as before`, async () => {
@@ -3351,14 +3355,14 @@ test('no answer the fallback table admits, through a host client with or without
 });
 
 // === The command line's own answer is read as it was received ======================================================================================
-// An answer whose framing is not intact as received - a coding stated twice, a header line whose name is no token, white space after the closing
+// An answer whose framing is not intact as received - a coding stated twice, a header line whose name is no token, a control character after the closing
 // delimiter, an outer Content-Length other than its bytes, a multipart declaration over a plain JSON body - proves no refusal, after a change
 // set that was applied: its columns are read by key, none is created on its own, and nothing is sent again.
 const CT_M = 'multipart/mixed; boundary=batchresponse_m';
 const NOT_INTACT = [
   ['a transfer coding stated twice', outerHeaders({ 'content-type': CT_M, 'transfer-encoding': ['chunked', 'chunked'] })],
   ['a header line whose name is no token', outerHeaders({ 'content-type': CT_M, 'x bad name': '1' })],
-  ['white space after the closing delimiter', (res) => ({ ...res, body: res.body + ' \t' })],
+  ['a vertical tab after the closing delimiter', (res) => ({ ...res, body: res.body.replace(/\r\n$/, '\u000b\r\n') })],
   ['an outer Content-Length other than its bytes', outerHeaders({ 'content-type': CT_M, 'content-length': String(TWO_REFUSED().body.length + 7) })],
   ['a multipart declaration over a plain JSON body', () => ({ statusCode: 400, headers: { 'content-type': CT_M }, body: REFUSED_JSON })],
 ];
@@ -3454,6 +3458,12 @@ async function throughSocket(answer, { apply }) {
     await socket.close();
   }
 }
+// What a maker reads: the answer could not be read, and the table has every column - never that the columns were refused, rolled back or are created again. The
+// warning quotes the SDK's own reading in parentheses, "unknown" for each: an answer whose text is not UTF-8 reaches it as bytes (grouped-answer.js groupedBody).
+const UNREAD = 'cannot be confirmed: the $batch response could not be parsed as a change set, so the outcome is unknown)';
+const UNREAD_BYTES = "cannot be confirmed: the $batch response had no readable body, so the change set's outcome is unknown)";
+const READ_BACK = /^the answer to the request that creates the 2 ordinary column\(s\) of table contoso_ticket was lost or could not be read \(.*\), but the table has every one of them/;
+const NOT_TOLD = /refused|rolled back|not created|one by one|HTTP 403/;
 const FF = Buffer.from([0xff]);
 const REPLACEMENT = Buffer.from([0xef, 0xbf, 0xbd]);
 for (const [label, malformed] of MALFORMED_BYTES) {
@@ -3473,7 +3483,10 @@ for (const [label, malformed] of MALFORMED_BYTES) {
       [['contoso_title', columnIdOf(env, TABLE, 'contoso_title')], ['contoso_size', columnIdOf(env, TABLE, 'contoso_size')]], `${label}: adopted with the ids the change set committed`);
     assert.ok(!run.warnings.some(NO_FALLBACK), `${label}: no fallback, no lag recovery: ${run.warnings.join(' | ')}`);
     assert.equal(shapeOf(run), shapeOf(oracle.run), `${label}: the oracle's requests`);
-    assert.deepEqual([run.waits, run.warnings, okColumns(run)], [oracle.run.waits, oracle.run.warnings, okColumns(oracle.run)], `${label}: the oracle's waits, warnings and outcome`);
+    assert.deepEqual([run.waits, okColumns(run)], [oracle.run.waits, okColumns(oracle.run)], `${label}: the oracle's waits and outcome`);
+    const unread = malformed === INVALID_OCTET ? UNREAD_BYTES : UNREAD;
+    assert.deepEqual(run.warnings, oracle.run.warnings.map((w) => w.replace(UNREAD, unread)), `${label}: the oracle's warnings`);
+    assert.ok(run.warnings.length === 1 && READ_BACK.test(run.warnings[0]) && run.warnings[0].includes(unread) && !NOT_TOLD.test(run.warnings[0]), `${label}: ${run.warnings.join(' | ')}`);
   });
   decision(`through the command line's own socket, a change set not applied and answered with ${label} stops after its columns are read by key three times`, async () => {
     const oracle = await throughSocket(UNREADABLE_ORACLE(TWO_REFUSED()), { apply: false });

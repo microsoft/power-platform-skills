@@ -521,7 +521,7 @@ const RECONCILED_SDK = 'sdk publishArtifacts [view {view contoso_task}, view {vi
 const RECONCILED_SDK_REVERSED = 'sdk publishArtifacts [view {view contoso_project}, view {view contoso_task}]';
 // On a lapsed sign-in both SDK view lookups fail before a send. The build reports whichever failure
 // the SDK surfaces from the batch; the comparison still pins both attempted reads and each table's warning.
-const LAPSED_VIEW_LOG = /^(log\s+\[\d+\/\d+\] ✗ app "Kitchen Sink" — Transport failure reaching https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/savedqueries\(\{view contoso_)project(\}\)\?\$select=savedqueryid: Failed to get Azure CLI token for https:\/\/contoso\.crm\.dynamics\.com\. Run 'az login' first\.)$/;
+const LAPSED_VIEW_LOG = /^(log\s+\[\d+\/\d+\] ✗ app "Kitchen Sink" — Transport failure reaching https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/savedqueries\(\{view contoso_)project(\}\): Failed to get Azure CLI token for https:\/\/contoso\.crm\.dynamics\.com\. Run 'az login' first\.)$/;
 const reconciledLine = (line) => {
   if (line === RECONCILED_SDK_REVERSED) return RECONCILED_SDK;
   if (line === `try POST /PublishXml ${PROJECT_FIRST}`) return `try POST /PublishXml ${TASK_FIRST}`;

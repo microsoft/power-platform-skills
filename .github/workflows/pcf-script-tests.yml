@@ -37,6 +37,8 @@ on:
             - "plugins/model-apps/scripts/host/contract-host.js"
             - "plugins/model-apps/engine/transport/http-client.js"
             - "plugins/model-apps/engine/transport/answer-evidence.js"
+            - "plugins/model-apps/engine/transport/grouped-answer.js"
+            - "plugins/model-apps/engine/transport/change-set-answer.js"
             - "plugins/model-apps/engine/context/request-scope.js"
             - "plugins/model-apps/engine/context/mark-join.js"
             - "plugins/model-apps/engine/transport/send-hooks.js"

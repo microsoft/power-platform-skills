@@ -314,7 +314,9 @@ async function runScenario(root, scenario, spec) {
       fs.writeFileSync(path.join(app, 'request.json'), JSON.stringify({ env: ENV, workspaceDir: ws, spec: s, options: { appDir: app, livePlan: false, profile: 'plan' } }));
       args = ['-r', __filename, path.join(root, 'scripts', 'modelapps.js'), 'app.plan', '--input', '@request.json'];
     } else {
-      args = ['-r', __filename, path.join(root, 'scripts', 'build-model-app.js'), '--env', ENV, '--spec', '@app-spec.json', '--non-interactive', '--no-live-plan', '--workspace', ws];
+      // `--spec=@file`: the whole composition, whose bindings this probe replaces. `--spec @file` is the same plan over the command's own
+      // offline composition, which takes none of them (offline-plan-composition.test.js holds the two to one output).
+      args = ['-r', __filename, path.join(root, 'scripts', 'build-model-app.js'), '--env', ENV, '--spec=@app-spec.json', '--non-interactive', '--no-live-plan', '--workspace', ws];
     }
     const r = await spawnAsync(args, { cwd: app, env: penv });
     return {

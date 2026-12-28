@@ -1,9 +1,6 @@
-# 154 requests, 0 publishes
+# 145 requests, 0 publishes
 ## after the last publish
   4x GET /EntityDefinitions(<id>)?$select=LogicalName,IsCustomEntity -> 200
-  1x GET /EntityDefinitions(LogicalName='appaction')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName -> 200
   1x GET /EntityDefinitions(LogicalName='appsetting')?$select=EntitySetName -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=TrueOption,FalseOption) -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.DateTimeAttributeMetadata?$select=LogicalName,DateTimeBehavior,CanChangeDateTimeBehavior -> 200
@@ -76,13 +73,7 @@
   1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=IsDuplicateDetectionEnabled,ChangeTrackingEnabled,SyncToExternalSearchIndex,CanEnableSyncToExternalSearchIndex -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,Description,DisplayName,DisplayCollectionName,IconVectorName&$expand=Keys($select=SchemaName,DisplayName,KeyAttributes,IsManaged) -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,SchemaName,DisplayName,Description,EntitySetName,IsCustomEntity,PrimaryNameAttribute,PrimaryIdAttribute,PrimaryImageAttribute&$expand=Attributes($select=LogicalName,DisplayName,Description,AttributeType,AttributeTypeName,IsCustomAttribute,IsValidForUpdate,IsValidForRead,AttributeOf,IsSecured) -> 200
-  1x GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='savedqueryvisualization')?$select=EntitySetName -> 200
   1x GET /EntityDefinitions(LogicalName='settingdefinition')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='solution')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='systemform')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='webresource')?$select=EntitySetName -> 200
   1x GET /GlobalOptionSetDefinitions?$select=Name,Description,IsManaged,MetadataId -> 200
   1x GET /RetrieveSetting(SettingName='CustomThemeDefinition') -> 200
   1x GET /RetrieveSetting(SettingName='CustomThemeDefinition',AppUniqueName='contoso_kitchensink') -> 200

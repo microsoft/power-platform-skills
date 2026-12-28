@@ -647,6 +647,26 @@ test('each member is called only with the argument shapes it takes: a frozen own
 
 // A managed restore's session adds two members to app.read's: the workspace copy of a declaration it fetched (getArtifact) and a
 // table's privileges (getEntityPrivileges, a persona's role proof). Each takes only its texts and answers only plain data.
+test('an optional read is refused what is no plain data without a getter of it run, and is not the session\'s fault; where none can be promised there is no chain for one', async () => {
+  let ran = 0;
+  const answer = { status: 200, body: undefined };
+  Object.defineProperty(answer, 'headers', { enumerable: true, get() { ran += 1; return {}; } });
+  const sdk = { fetchArtifact() {}, fetchArtifactList() {}, fetchEntityMetadata() {}, getSolution() {}, queryRecords() {}, dataverse: { apiUrl: (path) => path, get: async () => answer, getAbsolute: async () => answer } };
+  const facadeOver = (optional) => {
+    const faults = [];
+    const opened = [];
+    const calls = { optional, open: (once) => { opened.push(once); return { sdk, end() {} }; } };
+    return { faults, opened, dataverse: readOnlyFacade(sdk, { makeError, calls, refused: (error) => { faults.push(error.code); } }).facade.dataverse };
+  };
+  const over = facadeOver(true);
+  await assert.rejects(over.dataverse.chain({ optional: true }).get('/x'), { code: SESSION_RESULT_UNAPPROVED });
+  assert.deepEqual([ran, over.faults, over.opened], [0, [], [true]]);
+  await assert.rejects(over.dataverse.chain().get('/x'), { code: SESSION_RESULT_UNAPPROVED });
+  assert.deepEqual([ran, over.faults, over.opened], [0, [SESSION_RESULT_UNAPPROVED], [true, false]]);
+  assert.equal(facadeOver(false).dataverse.chain({ optional: true }), null);
+  assert.equal(readOnlyFacade(sdk, { makeError }).facade.dataverse.chain({ optional: true }), null);
+});
+
 test('a managed restore\'s surface adds getArtifact and getEntityPrivileges, called with their texts alone and answering plain data; app.read\'s has neither', async () => {
   const PRIVILEGES = [{ privilegeId: ID, name: 'prvReadcontoso_item', privilegeType: 1 }];
   const made = (answers) => {

@@ -72,3 +72,14 @@ for (const maker of MAKERS) {
     assert.deepEqual(reads, maker[2] === 'raw' ? RAW_READS : NODE_READS);
   });
 }
+
+for (const maker of MAKERS.filter(([, , kind]) => kind === 'node')) {
+  test(`${maker[0]}: the options beside its deps may be absent, empty or without a callback, and only a callback that was given is called, once`, { skip: !fs.existsSync(maker[1]) && 'not in this checkout' }, () => {
+    const { createAzHttpClient } = require(maker[1]);
+    const make = (...options) => createAzHttpClient(ORG, { getToken: () => TOKEN, request: async () => ({ statusCode: 200, headers: {}, body: '{}' }) }, ...options);
+    for (const options of [[], [undefined], [null], [{}], [{ beginSignIn: undefined }], [{ beginSignIn: null }]]) assert.equal(typeof make(...options).get, 'function', JSON.stringify(options));
+    let begun = 0;
+    make({ beginSignIn: () => { begun += 1; } });
+    assert.equal(begun, 1);
+  });
+}

@@ -16,7 +16,7 @@
 // apply -> FeatureResult, verify -> Check[]. Results name operations, tables and columns, never values, tokens or raw errors.
 
 const { odataLit } = require('../../contract/odata.js');
-const { SCHEMA_FEATURES_MIN_VERSION, COLUMN_FEATURE_KEYS, ENTITY_FEATURE_KEYS, CHOICE_OPTION_KEYS, FIELD_SECURITY_PROFILE_KEYS, FIELD_PERMISSION_KEYS, ASSIGN_TO_KEYS, DATE_TIME_BEHAVIORS, CHOICE_VALUE_BASE, CHOICE_VALUE_MAX, SYSTEM_ADMIN_PROFILE_NAME, GUID_RE, has, isPlainObject, lower, compareVersions, isChoiceOptionObject, normalizeChoiceOptions, hasExplicitChoiceValues, choiceOptionErrors, usesSchemaFeatures, validateSchemaFeatures } = require('../../contract/schema-feature-contract.js');
+const { SCHEMA_FEATURES_MIN_VERSION, COLUMN_FEATURE_KEYS, ENTITY_FEATURE_KEYS, CHOICE_OPTION_KEYS, FIELD_SECURITY_PROFILE_KEYS, FIELD_PERMISSION_KEYS, ASSIGN_TO_KEYS, DATE_TIME_BEHAVIORS, CHOICE_VALUE_BASE, CHOICE_VALUE_MAX, SYSTEM_ADMIN_PROFILE_NAME, GUID_RE, has, isPlainObject, lower, compareVersions, isChoiceOptionObject, normalizeChoiceOptions, hasExplicitChoiceValues, choiceOptionErrors, usesSchemaFeatures, validateSchemaFeatures, declaredTableFlags } = require('../../contract/schema-feature-contract.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const SPEC_FEATURE_KEYS = Object.freeze(['fieldSecurityProfiles']);
 
@@ -153,12 +153,6 @@ function columnTypeChecks(entity, deployed) {
 // ---------------------------------------------------------------------------------------------------------------- table flags
 
 const TABLE_FLAGS_SELECT = 'IsDuplicateDetectionEnabled,ChangeTrackingEnabled,SyncToExternalSearchIndex,CanEnableSyncToExternalSearchIndex';
-
-function declaredTableFlags(entity) {
-  const out = {};
-  for (const k of ENTITY_FEATURE_KEYS) if (entity && entity[k] !== undefined) out[k] = entity[k];
-  return out;
-}
 
 // One scalar read of a table's three flags and the managed property that gates search, e.g.
 //   { "IsDuplicateDetectionEnabled": { "Value": true, "CanBeChanged": true }, "ChangeTrackingEnabled": false,

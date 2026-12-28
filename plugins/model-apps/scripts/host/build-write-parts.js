@@ -75,6 +75,10 @@ const MANAGED_CREATE = Object.freeze({
 // (workflow-effect-kit-once.test.js).
 const EFFECT_GATES = Object.freeze({ createRunWorkflowEffectGate: (options) => workflowEffectContext.createRunWorkflowEffectGate(options) });
 
+// The process's sign-in, which a run's token reader is made over (host/build-apply-ports.js heldToOneAccount), for the run's reads before
+// this root as for the root: `auth` is this module's own, so no caller's stand-in for the entry's module is asked instead.
+const SIGN_IN = Object.freeze({ read: (origin, options) => auth.getAuthToken(origin, options), accounts: () => require('./node/engine-node-tokens.js').ACCOUNTS });
+
 const reservesCompat = (input) => {
   const roles = input.roles;
   return roles !== null && typeof roles === 'object' && roles.connectivity === true;
@@ -115,9 +119,10 @@ function writeRootOver(host) {
     });
     // An operation's own tokens (engine/build/host-select.js engineInput `tokens`), when the input holds some, sign both credentials
     // of the root in place of the process's sign-in: a host serving several callers builds as each caller. The command line's input
-    // holds none, and both are read as they always were.
+    // holds none, and both are read as they always were, the Dataverse one through the run's own reader (input `getToken`), which is held to
+    // the account the run signed in as (host/build-apply-ports.js heldToOneAccount); a root made with no reader holds one of its own.
     const tokens = input.tokens;
-    const dataverse = Object.freeze({ audience: 'dataverse', getToken: tokens ? require('./node/engine-node-tokens.js').legacyTokenGetter(tokens) : (origin, options) => auth.getAuthToken(origin, options) });
+    const dataverse = Object.freeze({ audience: 'dataverse', getToken: tokens ? require('./node/engine-node-tokens.js').legacyTokenGetter(tokens) : input.getToken || require('./build-apply-ports.js').heldToOneAccount(SIGN_IN).getToken });
     const parts = { transport, evidence, sources: Object.freeze({ dataverse }), barrier: publicationBarrier.createPublicationBarrier(), dispatch: DISPATCH, managedCreate: MANAGED_CREATE };
     if (reservesCompat(input)) {
       // ONE credential reader per invocation, shared by the compat GET and the availability check, so the check never starts a
@@ -226,4 +231,4 @@ function availabilityOver(getToken) {
   });
 }
 
-module.exports = { writeRootOver, compatRequest };
+module.exports = { writeRootOver, compatRequest, SIGN_IN };

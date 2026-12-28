@@ -7,6 +7,7 @@ All notable changes to the pcf plugin are documented here.
 ### Changed
 
 - PCF now uses the updated SDK shared with model-apps. Publishing still uses PAC.
+- A retried publish answered with an error under a success status is reported as failed, not as published.
 - Output masks credentials by their shape (tokens, connection-string secrets, secret URL and form parameters), and error text shows request addresses without their query.
 
 ## [1.1.0]

@@ -1951,12 +1951,6 @@
     [
      "request",
      "GET",
-     "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-     ""
-    ],
-    [
-     "request",
-     "GET",
      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
      ""
     ],
@@ -1964,12 +1958,6 @@
      "request",
      "GET",
      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-     ""
-    ],
-    [
-     "request",
-     "GET",
-     "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
      ""
     ],
     [
@@ -2140,7 +2128,7 @@
     [
      "call",
      "host/output-redaction.js:makeWritesBlocking",
-     "run+110",
+     "run+108",
      "module",
      2
     ]
@@ -3848,12 +3836,6 @@
     [
      "request",
      "GET",
-     "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-     ""
-    ],
-    [
-     "request",
-     "GET",
      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
      ""
     ],
@@ -3861,12 +3843,6 @@
      "request",
      "GET",
      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-     ""
-    ],
-    [
-     "request",
-     "GET",
-     "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
      ""
     ],
     [
@@ -4045,7 +4021,7 @@
     [
      "call",
      "host/output-redaction.js:makeWritesBlocking",
-     "run+105",
+     "run+103",
      "module",
      2
     ]
@@ -4838,12 +4814,6 @@
     [
      "request",
      "GET",
-     "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-     ""
-    ],
-    [
-     "request",
-     "GET",
      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
      ""
     ],
@@ -4851,12 +4821,6 @@
      "request",
      "GET",
      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-     ""
-    ],
-    [
-     "request",
-     "GET",
-     "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
      ""
     ],
     [
@@ -4940,14 +4904,14 @@
     [
      "call",
      "host/genpage-base.js:writeMarker",
-     "run+124",
+     "run+122",
      "module",
      2
     ],
     [
      "call",
      "host/safe-fs.js:writeFileSafe",
-     "run+125",
+     "run+123",
      "module",
      3
     ],
@@ -5063,7 +5027,7 @@
     [
      "call",
      "host/output-redaction.js:makeWritesBlocking",
-     "run+137",
+     "run+135",
      "module",
      2
     ]
@@ -5429,13 +5393,13 @@
     [
      "request",
      "GET",
-     "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
      ""
     ],
     [
      "request",
      "GET",
-     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+     "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
      ""
     ],
     [
@@ -5886,12 +5850,6 @@
     [
      "request",
      "GET",
-     "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-     ""
-    ],
-    [
-     "request",
-     "GET",
      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
      ""
     ],
@@ -5899,12 +5857,6 @@
      "request",
      "GET",
      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-     ""
-    ],
-    [
-     "request",
-     "GET",
-     "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
      ""
     ],
     [
@@ -6075,7 +6027,7 @@
     [
      "call",
      "host/output-redaction.js:makeWritesBlocking",
-     "run+140",
+     "run+138",
      "module",
      2
     ]
@@ -6443,13 +6395,13 @@
     [
      "request",
      "GET",
-     "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
      ""
     ],
     [
      "request",
      "GET",
-     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+     "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
      ""
     ],
     [
@@ -6975,13 +6927,13 @@
     [
      "request",
      "GET",
-     "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
+     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
      ""
     ],
     [
      "request",
      "GET",
-     "/appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value%20eq%20<id-1>%20and%20componenttype%20eq%2062",
+     "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
      ""
     ],
     [
@@ -7402,12 +7354,6 @@
     [
      "request",
      "GET",
-     "/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName",
-     ""
-    ],
-    [
-     "request",
-     "GET",
      "/savedqueries?$select=savedqueryid&$filter=returnedtypecode%20eq%20'account'%20and%20querytype%20eq%200%20and%20isdefault%20eq%20true&$top=1",
      ""
     ],
@@ -7415,12 +7361,6 @@
      "request",
      "GET",
      "/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq 22222222-2222-4222-8222-222222222222",
-     ""
-    ],
-    [
-     "request",
-     "GET",
-     "/EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName",
      ""
     ],
     [
@@ -7592,7 +7532,7 @@
     [
      "call",
      "host/output-redaction.js:makeWritesBlocking",
-     "run+136",
+     "run+134",
      "module",
      2
     ]

@@ -321,7 +321,7 @@ for (const root of ['main', 'apply']) {
       const conditions = /<DisplayConditions[\s\S]*?<\/DisplayConditions>/i.exec(String(projectForm && projectForm.published && projectForm.published.formxml));
       assert.ok(conditions && conditions[0].toLowerCase().includes(role), `${HEALTHY}: the published Project form is restricted to the new role`);
       const features = deployedFeatures(world.org);
-      assert.deepEqual(features.personaRole, ['prvCreatecontoso_project 2', 'prvReadappmodule 8', 'prvReadcontoso_project 2', 'prvReadcontoso_task 1', 'prvWritecontoso_project 2'], `${HEALTHY}: the role holds its granted privileges`);
+      assert.deepEqual(features.personaRole, ['prvCreateSharePointData 8', 'prvCreatecontoso_project 2', 'prvReadSharePointData 8', 'prvReadSharePointDocument 8', 'prvReadappmodule 8', 'prvReadcontoso_project 2', 'prvReadcontoso_task 1', 'prvWriteSharePointData 8', 'prvWritecontoso_project 2'], `${HEALTHY}: the role holds its granted privileges`);
       assert.deepEqual(features.basicUserGrants, ['prvReadcontoso_tag 8'], `${HEALTHY}: the Basic User grant is made`);
       assert.deepEqual(features.settings, { NewLookAlwaysOn: 'true', HeaderAndNavigationRefresh: '1' }, `${HEALTHY}: the app's settings are written`);
       assert.equal(features.app.published, true, `${HEALTHY}: the app is published`);

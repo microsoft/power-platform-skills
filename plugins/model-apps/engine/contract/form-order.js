@@ -189,6 +189,22 @@ function compareServedOrder(planned, served) {
   return { ok: true, missing };
 }
 
+// The 'app-main-forms-removal' ops of app.mainFormsOnUpdate "exact", one per table listed in app.mainForms, whether or
+// not the app exists: the caller knows that (op-diff.js classifyOps from its collision probe, the build's dry run from its live plan).
+function exactMainFormsRemovals(spec) {
+  const app = spec && spec.app;
+  if (!app || app.mainFormsOnUpdate !== 'exact' || !app.mainForms || typeof app.mainForms !== 'object') return [];
+  return Object.keys(app.mainForms).map((table) => {
+    const logical = table.toLowerCase();
+    return {
+      kind: 'app-main-forms-removal',
+      key: `app.mainForms.${logical}`,
+      label: `app Main forms of ${logical}`,
+      detail: `removes other Main forms of ${logical} from the app's membership; no form is deleted`,
+    };
+  });
+}
+
 module.exports = {
   isDeclaredFormOn,
   formOrderForms,
@@ -202,4 +218,5 @@ module.exports = {
   plannedMainFormSequence,
   displayConditionsOrder,
   compareServedOrder,
+  exactMainFormsRemovals,
 };

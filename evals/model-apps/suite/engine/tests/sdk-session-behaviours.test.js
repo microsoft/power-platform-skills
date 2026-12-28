@@ -14,6 +14,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createMakerSdkFactory } = require('../../../../../plugins/model-apps/engine/transport/sdk-facade.js');
 const { openSdkSession, CONNECTION } = require('../../../../../plugins/model-apps/engine/transport/sdk-session.js');
+const { KNOWN_SET_NAMES } = require('../../../../../plugins/model-apps/engine/transport/dataverse-shim.js');
 const { wordedClient } = require('../../../../../plugins/model-apps/engine/transport/dataverse-shim.js');
 const { requestClientOf } = require('../../../../../plugins/model-apps/engine/transport/dataverse-requests.js');
 const { guardedDeletesOf, answersTypedOutcomes, sendsWritesOnce, createPushResultAdapter } = require('../../../../../plugins/model-apps/engine/transport/push-result.js');
@@ -381,6 +382,34 @@ eachHome('a table\'s collection name is read once for the session and its views;
     `get ${API}/EntityDefinitions(LogicalName='contact')?$select=EntitySetName`,
   ]);
   assert.deepEqual(wrapped, [`post ${API}/accounts`]);
+});
+
+// The switch-off: with KNOWN_SET_NAMES empty (or its line in `remembered` taken out), every table below is asked first and this fails.
+eachHome('a platform table\'s collection name is known, so a read or write of its rows is the only request, through the session and its views; a name not listed is asked', async (open) => {
+  const { client, sent } = hostClient();
+  const h = open({ httpClient: client });
+  const wrapped = [];
+  const view = h.withTransport((transport) => ({ ...Object.fromEntries(VERBS.filter((verb) => typeof transport[verb] === 'function').map((verb) => [verb, (url, ...rest) => { wrapped.push(`${verb} ${url}`); return transport[verb](url, ...rest); }])) }));
+  for (const [table, set] of Object.entries(KNOWN_SET_NAMES)) {
+    const read = `get ${API}/${set}?$select=${table}id&$top=1`;
+    sent.length = 0;
+    await h.member('records', 'queryRecords')(table, { select: [`${table}id`], top: 1 });
+    await view.member('records', 'queryRecords')(table, { select: [`${table}id`], top: 1 });
+    assert.deepEqual(sentOf(sent), [read, read], table);
+    assert.equal(wrapped.pop(), read, 'the view\'s wrap sees the read itself');
+  }
+  assert.deepEqual(wrapped, []);
+  // A name an object inherits and a custom table's are not in the list: each is asked as it always was.
+  for (const table of ['constructor', 'contoso_task']) {
+    sent.length = 0;
+    await h.member('records', 'queryRecords')(table, { select: ['name'], top: 1 });
+    assert.deepEqual(sentOf(sent), [`get ${API}/EntityDefinitions(LogicalName='${table}')?$select=EntitySetName`, `get ${API}/${table}s?$select=name&$top=1`], table);
+  }
+});
+
+test('every collection name the session knows is the one recorded from an environment or documented for that table', () => {
+  const { entitySets } = require('../../scripts/tests/fixtures/dataverse-route-names.json');
+  for (const [table, set] of Object.entries(KNOWN_SET_NAMES)) assert.equal(entitySets[set] && entitySets[set].table, table, `${table} -> ${set}`);
 });
 
 eachHome('a typed bundle\'s every write (POST, PATCH, DELETE) is marked send-once; a read is not', async (open) => {

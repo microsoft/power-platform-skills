@@ -259,7 +259,9 @@ function queryProblem(first, rest, query, names) {
   }
   const select = pairs.find(([key]) => key === '$select');
   const selected = select ? decodeURIComponent(select[1]).split(',') : [];
-  if (first.name === 'EntityDefinitions' && !first.keyed && !rest.length && selected.includes('Privileges')) return privilegeMapProblem(`/${first.name}?${query}`, names);
+  if (first.name === 'EntityDefinitions' && !first.keyed && !rest.length && selected.includes('Privileges')) {
+    return selected.includes('MetadataId') ? tableDefinitionsProblem(`/${first.name}?${query}`) : privilegeMapProblem(`/${first.name}?${query}`, names);
+  }
   return null;
 }
 
@@ -272,6 +274,17 @@ function privilegeMapProblem(route, names) {
   let decoded;
   try { decoded = decodeURIComponent(route); } catch { decoded = route; }
   return decoded === exact ? null : `the all-tables privilege read must be exactly ?$select=${names.privilegeMap.select.join(',')}`;
+}
+
+// The build's read of several tables' own definitions, the source the map is compared with, held to its one shape: the fields a definition
+// read by name selects, and a filter that names each table whole. Anything wider or narrower than named tables is not this read.
+//   /EntityDefinitions?$select=LogicalName,MetadataId,Privileges&$filter=LogicalName eq 'contoso_a' or LogicalName eq 'contoso_b'
+// See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query-metadata-web-api
+const TABLE_DEFINITIONS = /^\/EntityDefinitions\?\$select=LogicalName,MetadataId,Privileges&\$filter=LogicalName eq '\w+'(?: or LogicalName eq '\w+')+$/;
+function tableDefinitionsProblem(route) {
+  let decoded;
+  try { decoded = decodeURIComponent(route); } catch { decoded = route; }
+  return TABLE_DEFINITIONS.test(decoded) ? null : 'the read of several tables\' definitions must be exactly ?$select=LogicalName,MetadataId,Privileges&$filter=LogicalName eq \'<table>\' or ...';
 }
 
 // Check a fake's logical-name and entity-set pair against the fixture. Custom sets require recorded create and replay evidence.
