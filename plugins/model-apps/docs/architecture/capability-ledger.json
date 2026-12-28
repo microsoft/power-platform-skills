@@ -834,13 +834,14 @@
         "remove-from-app --page-id": "scripts/tests/genpage.test.js",
         "remove-from-app --allow-empty-navigation": "scripts/tests/genpage.test.js",
         "remove-from-app --draft": "scripts/tests/genpage-draft-lease-real-bundle.test.js",
+        "remove-from-app --app-dir": "scripts/tests/page-republish-rule.test.js",
         "types": "scripts/tests/genpage.test.js",
         "types --env": "scripts/tests/genpage.test.js",
         "types --data-sources": "scripts/tests/genpage.test.js",
         "types --output-file": "scripts/tests/genpage.test.js",
         "types --detail": "scripts/tests/genpage.test.js"
       },
-      "untestedFlags": ["prepare-compiler-refresh --expected-base-sha256", "remove-from-app --app-dir"]
+      "untestedFlags": ["prepare-compiler-refresh --expected-base-sha256"]
     },
     "get-lookup-metadata.js": {
       "servedBy": ["op:table.lookupMetadata", "script:get-lookup-metadata.js"],
