@@ -222,6 +222,45 @@ for (const surface of Object.keys(SURFACES)) {
   });
 }
 
+// A push member taken from the holder BEFORE the writer installs the veto - by name, as own data or through the session family - is a push of the same
+// attempt: its final answer is recorded and its table blocked as any other's, and a healthy one sends the very request.
+for (const [how, take] of Object.entries({
+  'by name': (holder, member) => holder[member], 'as own data': (holder, member) => Object.getOwnPropertyDescriptor(holder, member).value,
+  'through the family': (holder, member) => familiesOf(holder).session[member],
+})) {
+  test(`a push member taken before the veto is installed reports to it (${how})`, async () => {
+    for (const member of PUSHES) {
+      let call;
+      const ctx = await onRoot(() => 'lost', async (lease, c) => {
+        await S.editViews(lease.provisionSdk, [A]);
+        const taken = take(lease.provisionSdk, member);
+        const provision = install(lease, c.barrier, c);
+        const input = member === 'pushPrepared' ? [await provision.preparePush('view', A)] : member === 'pushArtifact' ? ['view', A] : [];
+        call = await firstCallback(taken(...input), c.barrier);
+      });
+      assert.equal(ctx.svc.log.filter((e) => e.method === 'PATCH').length, 1, `${member}: sent once`);
+      assert.ok(call.error ? neverResend(call.error) : call.value.some((row) => neverResend(row) || neverResend(row.error)), `${member}: a final answer`);
+      assert.deepEqual(call.first, { registry: [[A, 'PUSH_OUTCOME_UNKNOWN', TASK]], task: true, contact: false }, `${member}: noted and blocked before the caller sees it`);
+    }
+  });
+}
+test('a healthy push through a member taken before the veto is installed sends the request one taken after it sends, and notes nothing', async () => {
+  const sent = [];
+  for (const early of [false, true]) {
+    const ctx = await onRoot(() => 'ok', async (lease, c) => {
+      await S.editViews(lease.provisionSdk, [A]);
+      const taken = early ? lease.provisionSdk.pushArtifact : null;
+      const provision = install(lease, c.barrier, c);
+      c.before = c.svc.log.length;
+      c.saved = await (taken || provision.pushArtifact)('view', A);
+    });
+    assert.equal(ctx.saved.saved, true);
+    assert.deepEqual([registry(ctx.barrier), ctx.barrier.blocks('new_task')], [[], false]);
+    sent.push(ctx.svc.log.slice(ctx.before));
+  }
+  assert.deepEqual(sent[1], sent[0]);
+});
+
 test('one invocation installs once without violating proxy invariants', async () => {
   for (const surface of Object.keys(SURFACES)) {
     const second = createPublicationBarrier();
