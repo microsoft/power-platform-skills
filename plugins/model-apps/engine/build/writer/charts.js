@@ -5,7 +5,7 @@
 const { requireSuccessfulPush } = require('../../features/tables/entity-provision.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
 const { appUniqueName } = require('../../contract/app-unique-name.js');
-const { savedArtifacts, madeByDataModel } = require('../../managed/named-artifacts.js');
+const { savedArtifacts, madeByDataModel } = require('../../support/lazy-functions.js').lazyFunctions(() => require('../../managed/named-artifacts.js'));
 const { approvalKey } = require('../../contract/declared-reconcile.js');
 const { isDeclaredChart, declaredChartKey, planChartReconcile, applyChartReconcile } = require('../../managed/chart-reconcile.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of

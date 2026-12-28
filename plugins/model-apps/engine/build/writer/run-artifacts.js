@@ -7,7 +7,7 @@ const { requireSuccessfulPush } = require('../../features/tables/entity-provisio
 const { resolveMainForms } = require('../../managed/app-components.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
-const { savedArtifacts, madeByDataModel } = require('../../managed/named-artifacts.js');
+const { savedArtifacts, madeByDataModel } = require('../../support/lazy-functions.js').lazyFunctions(() => require('../../managed/named-artifacts.js'));
 const { approvalKey } = require('../../contract/declared-reconcile.js');
 const { declaredViewKey, planViewReconcile, applyViewReconcile } = require('../../managed/view-reconcile.js');
 const { attemptProvenUnsent } = require('../../managed/binding-facts.js');
