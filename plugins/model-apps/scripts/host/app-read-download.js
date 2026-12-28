@@ -1,7 +1,6 @@
 'use strict';
-// The download command line's read of an app (scripts/download-model-app.js), run as the engine's `app.read` through this Node host:
-// the composition of its invocation, and the translation of what the run says back into the words, payloads and errors the command
-// line printed before the engine read for it.
+// The download command line's read of an app (scripts/download-model-app.js), run as the engine's `app.read` through this Node host: the
+// composition of its invocation, and the translation of what the run says back into the words, payloads and errors it printed before.
 //
 // What is composed (engine/native-views.js reads each port):
 //   sources   the earlier app-spec.json, read ONCE, before sign-in, from the output folder (node/sources.js) - the run captures it
@@ -9,8 +8,8 @@
 //   http      the command line's Node socket for the environment (node-transport.js nodeEngineHttp), the run signing each request
 //             with an Azure CLI token (host/node/engine-node-tokens.js, the sign-in probe's token reused for its first read, and every run
 //             of the command held to the principal that token was issued to - read from its claims: a token for another account
-//             stops the run, where the older read went on as that account); or, under a
-//             caller's own `{ request, getToken }` transport (the lifecycle harness's fake environment), that transport (request-http.js);
+//             stops the run, where the older read went on as that account); or, under a caller's own `{ request, getToken }` transport
+//             (the lifecycle harness's fake environment), that transport (request-http.js, loaded only then);
 //   reading   how the older route's client read that socket (node-transport.js NODE_SOCKET_READING, request-http.js requestReading):
 //             its failure words, so a reset or a timeout is sent again as before, its date reader, and a caller transport's own
 //             backoff `sleep` (no throttle budget, as before, is the session's setting on this local profile: read-policy.js);
@@ -49,7 +48,6 @@ const path = require('node:path');
 const { constants: bufferConstants } = require('node:buffer');
 const { createNodeEngine } = require('./engine-node-core.js');
 const { nodeEngineHttp, LOCAL_ANSWER_LIMITS } = require('./node-transport.js');
-const { requestHttp, requestReading } = require('./request-http.js');
 const { SOCKET_READING, vendoredSdk, commandTokens, hostPorts, localInvocation } = require('./node-command-run.js');
 const { createNodeSources } = require('./node/sources.js');
 const { createNodeStaging } = require('./node/staging.js');
@@ -61,7 +59,7 @@ const { dataverseOrigin } = require('./dataverse-auth.js');
 const { writeBaseline } = require('./deployed-baseline.js');
 const { makeWritesBlocking } = require('./output-redaction.js');
 const { enginePluginVersion, ownVersionWords, validateAppSpec } = require('./app-spec.js');
-const { loadPageParser } = require('./download-read.js');
+require('./lexer-alone.js'); // MODEL_APPS_LEXER_ALONE is sampled as this file loads, as when it loaded the page parser's module (see vendoredCompiler)
 const { capturePriorSpec, priorSnapshotReaders, priorPinnedLanguageCode, PRIOR_SPEC_UNSAFE_NOT_PRESERVED, LOCAL_PRIOR_SPEC_MAX_BYTES } = require('../../engine/read/prior-snapshot.js');
 const { pageKeysRead } = require('../../engine/read/prior-spec.js');
 const { navigationLanguageRefusal } = require('../../engine/read/navigation-language.js');
@@ -180,8 +178,9 @@ function vendoredCompiler() {
   return Object.freeze({
     identity: provenanceIdentity() || COMPILER_UNIDENTIFIED,
     async load() {
-      // The command line's own loader: it refuses when the lexer-alone switch is on, and a refusal or a parser that cannot be
-      // loaded leaves the lexer's reading standing.
+      // The command line's loader, loaded at the first page that needs it: its refusal (the lexer-alone switch) or a parser that
+      // cannot be loaded leaves the lexer's reading standing; a loader that cannot itself be loaded is no refusal and throws.
+      const { loadPageParser } = require('./download-read.js');
       try {
         return loadPageParser();
       } catch {
@@ -485,7 +484,8 @@ async function readForDownload({ env, appArg, outDir, prior, options, managedMan
     // faults the run's session, so nothing more is sent and nothing is published.
     socket = nodeEngineHttp(env, source);
   }
-  // One http port per run over a caller's transport: its token reads keep the run's count of what it holds (request-http.js).
+  // One http port per run over a caller's transport, whose token reads keep the run's count; request-http.js loads for it alone, before staging.
+  const { requestHttp, requestReading } = transport ? require('./request-http.js') : {};
   const httpOfRun = () => { openRun(); return socket || requestHttp(transport, tokens ? { tokens } : {}); };
   // How the older route's client read that socket, so the run reads, waits and resends as it did (engine/transport/legacy-request.js takeReading).
   const reading = transport ? requestReading(transport, { answerLimits: LOCAL_ANSWER_LIMITS }) : SOCKET_READING;
