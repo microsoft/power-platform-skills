@@ -201,15 +201,4 @@ function provedUnapplied(failure) {
   return (envelope !== null && PROTECTION_CODES.has(envelope.code)) || classify(answered.status, answered.body, answered.res, history, () => NaN) === 'victim';
 }
 
-// Whether a publish the session did not govern, which failed with `cause` (undefined: its answer did not account for it), may have been applied, so that it is
-// neither sent again nor said not to be live. Not one proved unapplied, nor a failure that never was the publish's answer and that no run again can
-// change - a file error on the maker's machine, a refusal the SDK or the plugin typed - which is said as it is.
-function maybeApplied(cause) {
-  if (provedUnapplied(cause)) return false;
-  if (cause === undefined) return true;
-  const { RETRY, retryPolicyFor, causeChain, isConnectionError } = require('./retry-policy.js');
-  const { outcomeLeftOpen } = require('./write-outcome.js');
-  return retryPolicyFor(cause) !== RETRY.NEVER || causeChain(cause).some((e) => isConnectionError(e) || outcomeLeftOpen(e));
-}
-
-module.exports = { rule, classOf, leftOpen, lockHeld, provedUnapplied, maybeApplied, envelopeOf, LOCK_ADVICE, PUBLISH_RESPONSE, VICTIM_TRAILER };
+module.exports = { rule, classOf, leftOpen, lockHeld, provedUnapplied, envelopeOf, LOCK_ADVICE, PUBLISH_RESPONSE, VICTIM_TRAILER };
