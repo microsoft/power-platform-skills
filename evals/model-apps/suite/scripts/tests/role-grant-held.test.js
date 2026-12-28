@@ -241,7 +241,10 @@ for (const mask of [0, -1, 16, 24, 2.5, '8', null]) test(`a depth of ${JSON.stri
   const note = privilegeIdOf(org, 'new_note', 'read').toLowerCase();
   const role = dispatcherId(org);
   state.answer = (req, res) => (isRoleRead(req, role) ? json(res, (b) => ({ ...b, value: b.value.map((row) => (row.privilegeid.toLowerCase() === note ? { ...row, privilegedepthmask: mask } : row)) })) : undefined);
-  refusedWith(await run(appSpec()), [NOTE_KEY]);
+  const refused = await run(appSpec());
+  refusedWith(refused, [NOTE_KEY]);
+  assert.match(refused.refusal.message, /^Could not be checked, .*: Persona role 'Dispatcher' \(new_note\)\. /m);
+  assert.doesNotMatch(refused.refusal.message, /Does not hold/);
 });
 
 test('a role whose privileges come in several pages is read to the last one', async () => {
@@ -264,11 +267,11 @@ test('a role whose privileges come in several pages is read to the last one', as
 // --- what a maker is told when an earlier build's access is asked for again -------------------------------------------------------------
 
 const flagsIn = (text) => /run the same command again with these flags added: (.+)$/m.exec(text)[1].split(' ').filter((x) => x !== '--authorize');
-const GONE = /^Not in this environment now, so it holds none of this access: Persona role 'Dispatcher'\. /m;
+const GONE = /^Not in this environment now, so it holds none of this access: Persona role 'Dispatcher' \(new_ticket, new_note\)\. /m;
 for (const [what, before, says, keys] of [
   ['the persona\'s role was deleted', async ({ org }) => { await org.request({ url: `${org.origin}/api/data/v9.2/roles(${dispatcherId(org)})`, method: 'DELETE', headers: {} }); }, GONE, [TICKET_KEY, NOTE_KEY]],
-  ['the persona\'s role was stripped', ({ org }) => setRoleAccess(org, 'Dispatcher'), /^Does not hold this access now, whatever an earlier build gave it: Persona role 'Dispatcher'\.$/m, [TICKET_KEY, NOTE_KEY]],
-  ['the role grant\'s role was stripped', ({ org }) => setRoleAccess(org, 'PM'), /^Does not hold this access now, whatever an earlier build gave it: Role 'PM'\.$/m, [PM_KEY]],
+  ['the persona\'s role was stripped', ({ org }) => setRoleAccess(org, 'Dispatcher'), /^Does not hold this access now, whatever an earlier build gave it: Persona role 'Dispatcher' \(new_ticket, new_note\)\.$/m, [TICKET_KEY, NOTE_KEY]],
+  ['the role grant\'s role was stripped', ({ org }) => setRoleAccess(org, 'PM'), /^Does not hold this access now, whatever an earlier build gave it: Role 'PM' \(new_ticket\)\.$/m, [PM_KEY]],
 ]) {
   test(`${what}: the refusal says what the role holds now and gives the flags to add, and with exactly those the build succeeds`, async () => {
     const app = await built();
@@ -278,6 +281,30 @@ for (const [what, before, says, keys] of [
     assert.match(refused.refusal.message, says);
     assert.deepEqual(flagsIn(refused.refusal.message), keys);
     succeeded(await app.run(appSpec(), { authorize: flagsIn(refused.refusal.message) }));
+  });
+}
+
+test('a table that does not answer: its access is said to be unchecked, never missing, and what the role does lack is said beside it', async () => {
+  const { org, run, state } = await built();
+  state.answer = (req, res) => (/EntityDefinitions\(LogicalName='new_note'\)/.test(decodeURIComponent(req.url)) ? { ...res, statusCode: 503, body: '' } : undefined);
+  const refused = await run(appSpec());
+  refusedWith(refused, [NOTE_KEY]);
+  assert.match(refused.refusal.message, /^Could not be checked, so this build cannot tell whether the access is new: Persona role 'Dispatcher' \(new_note\)\. /m);
+  assert.doesNotMatch(refused.refusal.message, /Does not hold/);
+  await setRoleAccess(org, 'Dispatcher');
+  const both = await run(appSpec());
+  assert.match(both.refusal.message, /^Does not hold this access now, .*: Persona role 'Dispatcher' \(new_ticket\)\.$/m);
+  assert.match(both.refusal.message, /^Could not be checked, .*: Persona role 'Dispatcher' \(new_note\)\. /m);
+});
+
+for (const [how, target] of [['by name', { role: 'PM' }], ['by id', { roleId: PM }]]) {
+  test(`a role that roleGrants names ${how}, deleted while the build runs: the stop says to restore it or name another`, async () => {
+    const named = appSpec((s) => { s.roleGrants[0] = { ...target, privileges: s.roleGrants[0].privileges }; });
+    const { org, run, state } = await built(named);
+    afterAdmission(state, PM, () => org.request({ url: `${org.origin}/api/data/v9.2/roles(${PM})`, method: 'DELETE', headers: {} }));
+    const { error } = await run(named);
+    assert.equal(error && error.code, 'role-grant-unresolved', String(error && error.message));
+    assert.match(error.message, /If the role was deleted, restore it first or name another role/);
   });
 }
 
