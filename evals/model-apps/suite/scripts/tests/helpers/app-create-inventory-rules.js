@@ -3,7 +3,7 @@
 // with its occurrence, concrete path, mutation - with the exact plan it has instead of its boundary's, and the reason (its precondition and
 // why the plan is right). No patterns: a cell no rule names has its boundary's plan, or the inventory fails.
 module.exports = {
-  CELLS: 21138,
+  CELLS: 20236,
   REASONS: {
     "guid-case": {
       precondition: "the value is a GUID (or holds one) with its hex letters upper-cased",
@@ -239,33 +239,6 @@ module.exports = {
     },
   },
   RULES: [
-    { reason: "sdk-only-read", boundary: "read-request", call: "GET /EntityDefinitions(LogicalName='solution')?$select=EntitySetName#0", plan: "same", histories: ["h1","h2","h3","h4","h5","h6","h7"],
-      cells: {
-        "/url/{url}/origin": "substitute",
-        "/url/{url}/path[0]": "substitute remove",
-        "/url/{url}/path[1]": "substitute remove",
-        "/url/{url}/path[2]": "substitute remove",
-        "/url/{url}/path[3]": "substitute remove",
-        "/url/{url}/query[0]": "substitute remove duplicate",
-        "/body": "remove null add",
-        "/body/headers": "remove null add",
-        "/body/headers/Consistency": "substitute retype remove wrap null duplicate",
-      } },
-    { reason: "sdk-only-read", boundary: "answer", call: "GET /EntityDefinitions(LogicalName='solution')?$select=EntitySetName#0", plan: "same", histories: ["h1","h2","h3","h4","h5","h6","h7"],
-      cells: {
-        "/answered/answer": "remove null add",
-        "/answered/answer/status": "substitute retype remove wrap null",
-        "/answered/answer/headers": "remove null add",
-        "/answered/answer/headers/content-type": "substitute retype remove wrap null duplicate",
-        "/answered/answer/body": "remove null add",
-        "/answered/answer/body/LogicalName": "substitute retype remove wrap null",
-        "/answered/answer/body/MetadataId": "substitute retype remove wrap null",
-        "/answered/answer/body/EntitySetName": "substitute retype remove wrap null",
-      } },
-    { reason: "guid-case", boundary: "answer", call: "GET /EntityDefinitions(LogicalName='solution')?$select=EntitySetName#0", plan: "same", histories: ["h1","h2","h3","h4","h5","h6","h7"],
-      cells: {
-        "/answered/answer/body/MetadataId": "case",
-      } },
     { reason: "fact-read-address", boundary: "read-request", call: "GET /solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1#0", plan: "same", histories: ["h1","h2","h3","h4","h5","h6","h7"],
       cells: {
         "/url/{url}/path[0]": "substitute remove",
@@ -415,33 +388,6 @@ module.exports = {
         "/answered/answer/headers/content-type": "substitute retype remove wrap null duplicate",
         "/answered/answer/body": "remove null add continuation",
         "/answered/answer/body/value": "remove null add",
-      } },
-    { reason: "sdk-only-read", boundary: "read-request", call: "GET /EntityDefinitions(LogicalName='organization')?$select=EntitySetName#0", plan: "same", histories: ["h1","h2","h3","h4","h5","h6","h7"],
-      cells: {
-        "/url/{url}/origin": "substitute",
-        "/url/{url}/path[0]": "substitute remove",
-        "/url/{url}/path[1]": "substitute remove",
-        "/url/{url}/path[2]": "substitute remove",
-        "/url/{url}/path[3]": "substitute remove",
-        "/url/{url}/query[0]": "substitute remove duplicate",
-        "/body": "remove null add",
-        "/body/headers": "remove null add",
-        "/body/headers/Consistency": "substitute retype remove wrap null duplicate",
-      } },
-    { reason: "sdk-only-read", boundary: "answer", call: "GET /EntityDefinitions(LogicalName='organization')?$select=EntitySetName#0", plan: "same", histories: ["h1","h2","h3","h4","h5","h6","h7"],
-      cells: {
-        "/answered/answer": "remove null add",
-        "/answered/answer/status": "substitute retype remove wrap null",
-        "/answered/answer/headers": "remove null add",
-        "/answered/answer/headers/content-type": "substitute retype remove wrap null duplicate",
-        "/answered/answer/body": "remove null add",
-        "/answered/answer/body/LogicalName": "substitute retype remove wrap null",
-        "/answered/answer/body/MetadataId": "substitute retype remove wrap null",
-        "/answered/answer/body/EntitySetName": "substitute retype remove wrap null",
-      } },
-    { reason: "guid-case", boundary: "answer", call: "GET /EntityDefinitions(LogicalName='organization')?$select=EntitySetName#0", plan: "same", histories: ["h1","h2","h3","h4","h5","h6","h7"],
-      cells: {
-        "/answered/answer/body/MetadataId": "case",
       } },
     { reason: "fact-read-address", boundary: "read-request", call: "GET /organizations?$select=languagecode&$top=1#0", plan: "same", histories: ["h1","h2","h3","h4","h5","h6","h7"],
       cells: {
@@ -2360,7 +2306,7 @@ module.exports = {
       } },
     { reason: "lookup-error-text", boundary: "answer", call: "GET /roles?$select=roleid%2C_parentrootroleid_value&$filter=_roletemplateid_value%20eq%20<id>#0", plan: "recorded outcome:role", histories: ["h7"],
       cells: {
-        "/answered/error/message": "substitute retype remove null case",
+        "/answered/error/message": "substitute retype remove null",
       } },
     { reason: "error-text-list", boundary: "answer", call: "GET /roles?$select=roleid%2C_parentrootroleid_value&$filter=_roletemplateid_value%20eq%20<id>#0", plan: "same", histories: ["h7"],
       cells: {
@@ -2376,10 +2322,6 @@ module.exports = {
         "/manifest/report/dataSources[0]": "substitute remove duplicate",
         "/manifest/report/dataSources[1]": "substitute remove duplicate",
         "/manifest/report/pinWarnings": "add",
-      } },
-    { reason: "report-not-reached", boundary: "journal", call: "outcome:role#0", plan: "same", histories: ["h7"],
-      cells: {
-        "/warning": "substitute case",
       } },
     { reason: "keyless-setting-post-then-stop", boundary: "journal", call: "settle:setting#0", plan: "stop resume", histories: ["h7"],
       cells: {

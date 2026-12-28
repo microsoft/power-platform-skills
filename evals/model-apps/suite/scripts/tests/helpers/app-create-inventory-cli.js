@@ -167,7 +167,6 @@ const AFTER_REFUSAL = [
 const notTo = (url) => String(url).split('?')[0];
 // A read the SDK cannot use ends it there, before its first write: no record, nothing else sent, its own line printed.
 const readEnding = (why, printed) => ({ why, printed });
-const SOLUTION_META = "GET /EntityDefinitions(LogicalName='solution')?$select=EntitySetName#0";
 const SOLUTION_ROW = "GET /solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1#0";
 const otherOrigin = (k, step) => ({
   ok: false,
@@ -183,10 +182,8 @@ const noAnswer = (what) => () => ({ ok: false, error: `Cannot read properties of
  * printed line. Keyed by the cell (history, boundary, call, key, operation).
  */
 const SDK_ENDINGS = {
-  [`h1 read-request ${SOLUTION_META} /url/{url}/origin substitute`]: readEnding('the client refuses to send the token to another origin', otherOrigin),
-  [`h1 read-request ${SOLUTION_META} /url/{url}/path[0] remove`]: readEnding('the fake org answers an address it does not serve 404', notAnswered("/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName")),
-  [`h1 answer ${SOLUTION_META} /answered/answer remove`]: readEnding('the SDK reads the status of an answer that is not there', noAnswer('undefined')),
-  [`h1 answer ${SOLUTION_META} /answered/answer null`]: readEnding('the SDK reads the status of a null answer', noAnswer('null')),
+  [`h1 read-request ${SOLUTION_ROW} /url/{url}/path[0] substitute`]: readEnding('the fake org refuses the changed API path', notAnswered("/api~/data/v9.0/solutions?$select=solutionid,uniquename,friendlyname,ismanaged&$filter=uniquename eq 'ContosoCore'&$top=1")),
+  [`h1 read-request ${SOLUTION_ROW} /url/{url}/path[0] remove`]: readEnding('the fake org refuses the missing API path', notAnswered("/data/v9.0/solutions?$select=solutionid,uniquename,friendlyname,ismanaged&$filter=uniquename eq 'ContosoCore'&$top=1")),
   [`h1 read-request ${SOLUTION_ROW} /url/{url}/origin substitute`]: readEnding('the client refuses to send the token to another origin', otherOrigin),
   [`h1 read-request ${SOLUTION_ROW} /url/{url}/path[3] remove`]: readEnding('the fake org answers an address it does not serve 404', notAnswered("?$select=solutionid,uniquename,friendlyname,ismanaged&$filter=uniquename eq 'ContosoCore'&$top=1")),
   [`h1 answer ${SOLUTION_ROW} /answered/answer remove`]: readEnding('the SDK reads the status of an answer that is not there', noAnswer('undefined')),
