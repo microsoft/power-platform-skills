@@ -551,7 +551,7 @@ test('a reach marker that names the wrong producer or witness fails', { skip }, 
   assert.throws(() => proveMarker({ ...retry, scenario: 'build/cold-representative' }), /0 stderr writes hold/);
   assert.throws(() => proveMarker({ ...marker('workflow.undeclared.pending-stop'), producer: 'engine/build/writer/business-rules.js:411', code: /runner\.skip\('business-rules'/ }), /does not print/);
   assert.throws(() => proveMarker({ ...marker('workflow.legacy.fenced-skip'), scenario: 'build/workflow-rule-undeclared-pending' }), /0 stderr writes hold/);
-  assert.throws(() => proveMarker({ ...marker('workflow.legacy.fenced-skip'), producer: 'engine/build/writer/business-process-flows.js:260', code: /runner\.skip\('business-process-flows'/ }), /does not print/);
+  assert.throws(() => proveMarker({ ...marker('workflow.legacy.fenced-skip'), producer: 'engine/build/writer/business-process-flows.js:266', code: /runner\.skip\('business-process-flows'/ }), /does not print/);
 });
 
 // A page-only app through the build's real entry, three runs over one organisation: the cold build takes the page-first route (the
