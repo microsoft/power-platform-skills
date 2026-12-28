@@ -50,7 +50,7 @@ const requireAdmission = (spec, opts, where, invocation) => {
 };
 const { setupFeatureState } = require('./run-feature-state.js');
 const { setupFormRetirement } = require('./run-form-retirement.js');
-const { setupPublishAndApp } = require('./run-publish-app.js');
+const { setupPublishAndApp, finishPinHalt } = require('./run-publish-app.js');
 const { setupNotes } = require('./run-notes.js');
 const { setupFormGrids } = require('./run-form-grids.js');
 const { setupFormFields } = require('./run-form-fields.js');
@@ -392,7 +392,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   setupArtifacts(run);
   const { pendingAiReconfirm, attemptState } = run;
   requireAdmission(spec, opts, 'the build steps', invocation); // the driver's own check of the same verdict (engine/build/grant-admission.js)
-  await driveBuildSteps(BUILD_STEPS, callInputs, attemptState);
+  try { await driveBuildSteps(BUILD_STEPS, callInputs, attemptState); } catch (err) { finishPinHalt(run, err); throw err; }
 
   // 8b. AI feature re-issue + re-confirmation. An app-scope setting write lands in the app's UNPUBLISHED
   //     layer, which the published `appsettings` projection cannot show: measured live on two different
