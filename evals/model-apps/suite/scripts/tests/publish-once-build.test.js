@@ -12,7 +12,7 @@
 // fake's socket: what reached the wire is recorded there, whatever a layer above made of the answer.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { kitchenSinkSpec } = require('./helpers/lifecycle-harness.js');
+const { kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS } = require('./helpers/lifecycle-harness.js');
 const { createApp } = require('../../../../../plugins/model-apps/scripts/apps.js');
 const { DEADLOCK_RESENDS } = require('../../../../../plugins/model-apps/engine/transport/http-client.js');
 const { createMakerSdk: createVendoredMakerSdk } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
@@ -162,6 +162,33 @@ for (const [label, fault, published, owed] of [
     if (label === 'refused by the customization lock') assert.ok(made.error.includes(LOCK_ADVICE), made.error);
   });
 }
+
+// The run after the one that made the app finds it there, and one without prompts refuses to update an existing app: a stop that says to run again names what
+// that takes. One text, whichever publish is owed; not when the app was there before, nor when none was made yet.
+test('build: a stop on an owed publish after this run created the app names what the next run without prompts needs, and that run then finishes', async () => {
+  const NEEDS = /This build created the app, so the next run updates an app that exists: a run without prompts \(--non-interactive\) refuses that unless it is given --allow-destructive\..* the next run also asks for approval of that access, and lists the --authorize keys\.$/;
+  const stopAt = async (env, which) => { env.arm({ at: which, answer: async () => UNAVAILABLE() }); const { halt } = await build(env); assert.equal(halt && halt.code, 'publish-owed', halt && halt.message); return halt.message; };
+  assert.doesNotMatch(await stopAt(environment(), ORDER.plainTables), NEEDS, 'before the app was made');
+  const env = environment();
+  assert.match(await stopAt(env, ORDER.pinnedApp), NEEDS);
+  assert.match(await stopAt(environment(), ORDER.envelope), NEEDS);
+  // The same command without prompts is refused as the stop said, and finishes with what it named: the flag, and the keys of the roles' access.
+  env.arm();
+  const unattended = { nonInteractive: true, authorize: KITCHEN_SINK_GRANT_KEYS };
+  assert.equal((await build(env, { nonInteractive: true })).out.result.code, 'ROLE_GRANT_UNAUTHORIZED');
+  const refused = await build(env, unattended);
+  assert.equal(refused.out.result.ok, false);
+  assert.match(refused.out.result.errors.join(' '), /refusing to overwrite an existing app\. Re-run with --allow-destructive/);
+  const done = await build(env, { ...unattended, allowDestructive: true });
+  assert.equal(done.halt, null, done.halt && done.halt.message);
+  assert.equal(done.out.result.ok, true);
+  // An app an earlier run made is not this run's: a rebuild stopped at its last publish, the envelope of its tables and the app.
+  const mark = env.arm();
+  assert.equal((await build(env)).halt, null);
+  const last = publishesSince(env, mark).length - 1;
+  assert.match(scopes(publishesSince(env, mark)[last].xml), /<appmodule>/);
+  assert.doesNotMatch(await stopAt(env, last), NEEDS);
+});
 
 // What the create says of a lost publish is its status and code, whatever words the service answered with, and an app that is not there when it is read
 // back is not said to be saved.
