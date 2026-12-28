@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
 // Collects design evidence for /design-eval: every route at desktop (1440x900) and mobile (390x844),
-// with screenshots, measurements, an axe-core audit, and focus, hover, reduced-motion and layout-shift
-// probes. One call per evaluation run.
+// with screenshots, measurements, the /audit-accessibility checks, and focus, hover, reduced-motion and
+// layout-shift probes. One call per evaluation run.
 //
 // Usage (values only ever arrive as JSON on stdin, inside a quoted heredoc):
 //   node collect.js --input - <<'REQUEST'
@@ -10,25 +10,27 @@
 //   REQUEST
 //
 // Writes <project>/docs/design-eval/<run>/{evidence.json, shots/*.jpg}. Playwright comes only from the
-// plugin's pinned package and axe-core only when it matches the committed hash; nothing is loaded from
-// the project. Output: JSON on stdout. Exit 0 when collection ran (gaps are data), 1 on usage or launch errors.
+// plugin's pinned package. axe-core is the version /audit-accessibility pins, so both skills run the same rules: from
+// that skill's install when present, otherwise downloaded and checked against the hash committed in a11y-run.js.
+// Nothing is loaded from the project. Output: JSON on stdout. Exit 0 when collection ran (gaps are data), 1 on usage
+// or launch errors.
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { detectBrowser } = require('../../../scripts/lib/detect-browser');
 const { loadPlaywright } = require('../../../scripts/lib/load-playwright');
-const { loadAxeSource } = require('../../../scripts/axe-audit');
+const { downloadPinned } = require('../../../scripts/lib/pinned-download');
+const { candidateRoots, loadAxeSource: loadPinnedAxe } = require('../../../scripts/lib/a11y/deps');
+const { ENGINE_AXE_SCRIPT } = require('../../../scripts/lib/design-grade/a11y-run');
 const {
   gotoSettled, isString, isStringList, normalizeSiteUrl, parseRequest, parseRouteList, redactUrl, redactUrlsInMarkup,
 } = require('../../../scripts/lib/review-navigation');
 const { measureLoadedPage, emptyRecord } = require('../../../scripts/lib/design-grade/collect-page');
-const { CLS_INIT_SCRIPT, waitForStableLayout, reducedMotionProbe, reflowProbe } = require('../../../scripts/lib/design-grade/interactions');
+const { CLS_INIT_SCRIPT, waitForStableLayout, reducedMotionProbe } = require('../../../scripts/lib/design-grade/interactions');
 const { parseSteps, runSetup, runFlow, samePath } = require('../../../scripts/lib/design-grade/flows');
-const { crawlSite } = require('../../../scripts/lib/design-grade/navmap');
+const { crawlSite, routeShape } = require('../../../scripts/lib/design-grade/navmap');
 
 const VIEWPORTS = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } };
-// WCAG 1.4.10 Reflow: 320 CSS px is 400% zoom on a 1280px-wide screen.
-const REFLOW_VIEWPORT = { width: 320, height: 640 };
 // Pages captured at the same time. Kept low so a busy machine does not distort timing-sensitive measurements.
 const CAPTURE_CONCURRENCY = 3;
 // Users whose navigation is mapped at the same time, alongside the page captures.
@@ -42,7 +44,7 @@ async function inPool(items, limit, fn) {
 }
 const MAX_ROUTES = 10;
 const MAX_ROLES = 4;
-const MAX_PAGES = 16;
+const MAX_PAGES = 20;
 const MAX_FLOWS = 6;
 const MAX_EXCLUDE = 10;
 const SETTLE_MS = 800;
@@ -69,6 +71,10 @@ function parseRoles(list, defaultRoutes) {
     if (r.routes !== undefined && !isStringList(r.routes)) return { error: `${at}: routes must be a list of paths.` };
     const routes = parseRouteList(r.routes && r.routes.length ? r.routes : defaultRoutes);
     if (routes.length > MAX_ROUTES) return { error: `${at}: at most ${MAX_ROUTES} routes per role.` };
+    // One real example per detail route: more records of the same route add time, not coverage.
+    const shapes = routes.map(routeShape);
+    const dup = routes.find((r, i) => shapes[i] !== r && shapes.indexOf(shapes[i]) !== i);
+    if (dup) return { error: `${at}: ${dup} is a second example of ${shapes[routes.indexOf(dup)]}; evaluate one record per detail route.` };
     roles.push({ name: r.name.trim(), about: r.about || null, setup: setup.steps, routes });
   }
   const total = roles.reduce((n, r) => n + r.routes.length, 0);
@@ -227,9 +233,9 @@ async function collect({ playwright, channel, url, routes, runDir, axeSource, ex
       }
     }));
     // Pages are captured a few at a time, each in its own browser contexts, so users and their stored state never mix.
-    // Each page is loaded twice: desktop (measurements, then the probes) and mobile, which is then narrowed to 320px
-    // for the reflow check instead of loading the page a third time. Reduced motion needs its own load: switching the
-    // setting after the page has started would leave script-driven animations as they were.
+    // Each page is loaded at desktop and mobile width (measurements, then the accessibility checks, which narrow the page
+    // to 320px themselves for reflow). Reduced motion needs its own load: switching the setting after the page has
+    // started would leave script-driven animations as they were.
     const capture = async (p) => {
       for (const [width, viewport] of Object.entries(VIEWPORTS)) {
         const context = await browser.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: 'block' });
@@ -247,26 +253,13 @@ async function collect({ playwright, channel, url, routes, runDir, axeSource, ex
               sizes.push(r.request().sizes().then((s) => ({ type: r.request().resourceType(), bytes: s.responseBodySize + s.responseHeadersSize })).catch(() => ({ type: 'other', bytes: 0 })));
             });
           }
-          let loaded = false;
           try {
             await openAs(page, url, p);
-            loaded = true;
             if (exclude.length && width === 'desktop') p.excluded = await countExcluded(page, exclude, (e) => { p.excludeWarnings = (p.excludeWarnings || []).concat(e); });
             await measureLoadedPage(page, { record: p, width, viewport, shotsDir, rootDir: runDir, axeSource });
           } catch (error) {
             if (!p.viewports[width]) p.viewports[width] = { error: String(error.message).split('\n')[0] };
             else gap(p, width, 'post-measure', error);
-          }
-          if (width === 'mobile') {
-            try {
-              if (!loaded) throw new Error('the page did not load at mobile width');
-              await page.setViewportSize(REFLOW_VIEWPORT);
-              await waitForStableLayout(page);
-              p.a11y = p.a11y || {};
-              p.a11y.reflow = await reflowProbe(page);
-            } catch (error) {
-              gap(p, 'reflow', 'a11y-reflow', error);
-            }
           }
           await page.close();
         } finally {
@@ -375,13 +368,24 @@ function scopeOf(args) {
   };
 }
 
+// The axe-core version /audit-accessibility pins: from its install when present, otherwise downloaded and checked
+// against the committed hash. Nothing is installed and nothing is asked; without a network the accessibility result
+// is incomplete.
+async function loadAxe({ roots = candidateRoots(), loadPinned = loadPinnedAxe, download = downloadPinned } = {}) {
+  try {
+    return loadPinned(roots).source;
+  } catch {
+    return (await download(ENGINE_AXE_SCRIPT)).toString('utf8');
+  }
+}
+
 async function main(argv = process.argv.slice(2), {
   write = (s) => process.stdout.write(s),
   writeError = (s) => process.stderr.write(s),
   readStdin,
   loadPlaywrightFn = loadPlaywright,
   channel = detectBrowser,
-  loadAxeSourceFn = loadAxeSource,
+  loadAxeSourceFn = loadAxe,
   now,
 } = {}) {
   const args = parseArgs(argv, { readStdin });
@@ -409,7 +413,7 @@ async function main(argv = process.argv.slice(2), {
     const loaded = evidence.pages.filter((p) => p.viewports.desktop && !p.viewports.desktop.error);
     write(`${JSON.stringify({
       runDir,
-      candidates: { count: cands.count, keys: cands.keys, recheck: cands.recheck, sharedPages: cands.sharedPages, prefilledAnswers: cands.prefilledAnswers },
+      candidates: { count: cands.count, keys: cands.keys, pageJudges: cands.pageJudges, recheck: cands.recheck, sharedPages: cands.sharedPages, prefilledAnswers: cands.prefilledAnswers },
       routes: evidence.pages.map((p) => ({ route: p.route, loaded: loaded.includes(p), error: (p.viewports.desktop || {}).error || null })),
       screenshots: evidence.pages.flatMap((p) => Object.values(p.screenshots).flatMap((s) => [s.fold, s.full]).map((f) => path.join(runDir, f))),
       gaps: evidence.pages.flatMap((p) => p.collectionErrors.map((g) => `${p.route} ${g.viewport} ${g.step}: ${g.error}`)),
@@ -431,4 +435,4 @@ if (require.main === module) {
   main().then((code) => process.exit(code));
 }
 
-module.exports = { main, parseArgs, scopeOf, parseExclude, excludeScript, createRunDir, sanitizeDeep, resolveBeforeRedaction, inPool, VIEWPORTS, MAX_ROUTES, CAPTURE_CONCURRENCY, NAV_CONCURRENCY };
+module.exports = { main, loadAxe, parseArgs, scopeOf, parseExclude, excludeScript, createRunDir, sanitizeDeep, resolveBeforeRedaction, inPool, VIEWPORTS, MAX_ROUTES, CAPTURE_CONCURRENCY, NAV_CONCURRENCY };

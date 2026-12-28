@@ -90,4 +90,10 @@ async function crawlSite({ openPage, baseUrl, setup = [], start = '/', max = MAX
   return { start, pages, truncated: queue.length > 0, limit: max };
 }
 
-module.exports = { crawlSite, sitePath, MAX_PAGES };
+// The route a path is an example of: segments that hold a record id (any digit) become ":id", so /cases/CS-1042 and
+// /cases/CS-1051/notes are /cases/:id and /cases/:id/notes.
+function routeShape(path) {
+  return String(path).split('?')[0].split('/').map((seg) => (/\d/.test(seg) ? ':id' : seg)).join('/');
+}
+
+module.exports = { crawlSite, sitePath, routeShape, MAX_PAGES };

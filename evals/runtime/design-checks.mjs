@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const pluginRoot = fileURLToPath(new URL('../../plugins/power-pages/', import.meta.url));
 const lib = name => require(path.join(pluginRoot, 'scripts/lib/design-grade', name));
-const { waitForStableLayout, CLS_INIT_SCRIPT, reducedMotionProbe, reflowProbe } = lib('interactions.js');
+const { waitForStableLayout, CLS_INIT_SCRIPT, reducedMotionProbe } = lib('interactions.js');
 const { buildAccessibility } = lib('accessibility.js');
 const { crawlSite } = lib('navmap.js');
 const { analyzePlatformFit } = lib('platform-fit.js');
@@ -60,27 +60,6 @@ export async function collectDesignEvidence({ newContext, routes, evidenceDir, s
     } finally {
       await context.close();
     }
-  }
-  // WCAG 1.4.10 Reflow: 320 CSS px wide.
-  const narrow = await newContext({ viewport: { width: 320, height: 640 } });
-  try {
-    for (const p of pages) {
-      signal?.throwIfAborted();
-      const page = await narrow.newPage();
-      page.setDefaultTimeout(15_000);
-      try {
-        await page.goto(`https://eval.invalid${p.route}`, { waitUntil: 'load' });
-        await waitForStableLayout(page);
-        p.a11y = p.a11y ?? {};
-        p.a11y.reflow = await reflowProbe(page);
-      } catch (error) {
-        gap(p, 'reflow', 'a11y-reflow', error);
-      } finally {
-        await page.close();
-      }
-    }
-  } finally {
-    await narrow.close();
   }
   // Navigation map from the home page (same-site links only), for the navigation and layout checks.
   const navigation = [];
@@ -205,7 +184,7 @@ export async function gradeDesign({ evidence, judge, model, reasoningEffort, evi
   return grade;
 }
 
-// WCAG 2.2 AA from the collected evidence only (axe-core and probes); no judge is involved.
+// WCAG 2.2 AA from the collected evidence only (the /audit-accessibility checks); no judge is involved.
 export async function gradeAccessibility({ evidence, evidenceDir }) {
   const result = buildAccessibility(evidence);
   await writeFile(path.join(evidenceDir, 'accessibility.json'), JSON.stringify(result, null, 2));
@@ -220,8 +199,9 @@ export async function gradePlatformFit({ projectDir, evidenceDir }) {
   return result;
 }
 
+// Confirmed WCAG violations only: as in /audit-accessibility, heuristic findings and needs-review items never fail.
 export function accessibilityFailures(result, failOn) {
-  return result.findings.filter(f => failOn.includes(f.impact));
+  return result.findings.filter(f => !f.heuristic && failOn.includes(f.impact));
 }
 
 export function accessibilitySummary(result, failOn) {

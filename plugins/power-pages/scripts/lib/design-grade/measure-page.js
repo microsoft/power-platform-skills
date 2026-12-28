@@ -392,6 +392,64 @@ function measurePage() {
     return true;
   }).slice(0, 10).map((el) => ({ selector: cssPath(el), height: Math.round(el.getBoundingClientRect().height) }));
 
+  // ---------- Short labels and navigation that break onto extra lines ----------
+  // A label (a link, button, tab, or a letter-spaced uppercase label) of 2 to 4 words that wraps, and a navigation menu
+  // whose items sit side by side but no longer fit on one row. Vertical menus (one item per row) and footers are not
+  // counted; text broken on purpose with <br> is not counted.
+  const lineTops = (el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const tops = [];
+    for (const r of range.getClientRects()) {
+      if (r.width < 1 || r.height < 1) continue;
+      if (!tops.some((t) => Math.abs(t.top - r.top) < Math.max(4, Math.min(t.h, r.height) * 0.5))) tops.push({ top: r.top, h: r.height });
+    }
+    return tops.length;
+  };
+  const INLINE = /^(SPAN|STRONG|EM|B|I|SMALL|SVG|IMG|ABBR|CODE|MARK|SUB|SUP|TIME|U|S)$/;
+  const wrappedLabels = [];
+  const labelSeen = new Set();
+  for (const el of all) {
+    if (wrappedLabels.length >= 20) break;
+    if (el.closest('footer, [role="contentinfo"]')) continue;
+    const interactive = /^(A|BUTTON|SUMMARY)$/.test(el.tagName) || /^(button|tab|menuitem|link)$/.test(el.getAttribute('role') || '');
+    const s = cs(el);
+    const capsText = (el.textContent || '').trim();
+    const looksLikeLabel = s.textTransform === 'uppercase' || (px(s.letterSpacing) > 0 && /[A-Z]{2}/.test(capsText) && capsText === capsText.toUpperCase());
+    const label = !interactive && looksLikeLabel && [...el.children].every((c) => INLINE.test(c.tagName));
+    if (!interactive && !label) continue;
+    if (el.querySelector('br, p, div, h1, h2, h3, h4, h5, h6, li, ul, ol')) continue;
+    // Parts laid out as their own blocks (a logo name over its subtitle) are separate labels, checked on their own.
+    if ([...el.querySelectorAll('*')].some((c) => /^(block|flex|grid|table|list-item)$/.test(cs(c).display))) continue;
+    if (!isVisible(el)) continue;
+    const text = (el.innerText || '').replace(/\s+/g, ' ').trim();
+    const words = text ? text.split(' ').length : 0;
+    if (words < 2 || words > 4 || text.length > 32) continue;
+    if (/nowrap|pre/.test(s.whiteSpace)) continue;
+    const lines = lineTops(el);
+    if (lines < 2) continue;
+    // One finding per label: an uppercase span inside a recorded label is the same text.
+    if ([...labelSeen].some((x) => x.contains(el))) continue;
+    labelSeen.add(el);
+    const sel = cssPath(el);
+    wrappedLabels.push({ selector: sel, text, lines, inNav: !!el.closest('header, nav, [role="navigation"], aside'), aboveFold: el.getBoundingClientRect().top < vh });
+  }
+  const wrappedNavs = [];
+  for (const nav of all.filter((el) => (el.tagName === 'NAV' || el.getAttribute('role') === 'navigation') && isVisible(el))) {
+    if (nav.closest('footer, [role="contentinfo"]') || /breadcrumb/i.test(`${nav.getAttribute('aria-label') || ''} ${nav.className}`)) continue;
+    const items = [...nav.querySelectorAll('a, button')].filter((x) => isVisible(x) && !x.closest('[hidden], [aria-hidden="true"]'));
+    if (items.length < 3) continue;
+    const rows = [];
+    for (const it of items) {
+      const r = it.getBoundingClientRect();
+      const row = rows.find((w) => Math.abs(w.top - r.top) < Math.min(w.h, r.height) * 0.5);
+      if (row) row.n += 1; else rows.push({ top: r.top, h: r.height, n: 1 });
+    }
+    if (rows.length >= 2 && rows.some((w) => w.n >= 2)) {
+      wrappedNavs.push({ selector: cssPath(nav), rows: rows.length, items: items.length, aboveFold: nav.getBoundingClientRect().top < vh });
+    }
+  }
+
   const meta = (name) => { const m = document.querySelector(`meta[name="${name}"]`); return m ? m.getAttribute('content') : null; };
 
   return {
@@ -424,6 +482,7 @@ function measurePage() {
     layout,
     fixedBars,
     emptySections,
+    wraps: { labels: wrappedLabels, navs: wrappedNavs },
   };
 }
 

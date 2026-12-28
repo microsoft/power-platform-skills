@@ -22,6 +22,9 @@ test('catalog: the new items exist with plain impact lines, and task items are a
     assert.ok(i && i.impact && i.fix.length, id);
   }
   assert.equal(cat.byId.get('FLOW-01').severity, 'major');
+  const j32 = cat.byId.get('J-32');
+  assert.match(j32.trigger, /does not show the wizard's step indicator, even when that page has a link back/, 'a step on a page without the indicator has left the wizard');
+  assert.match(j32.trigger, /lands on an earlier step's screen/, 'being sent back to an earlier step fails');
   assert.equal(cat.byId.get('NAV-01').severity, 'major');
   assert.deepEqual(flowJudgmentIds(), ['J-30', 'J-31', 'J-32']);
   const copy = loadCatalog().issues.find((i) => i.id === 'J-33');
@@ -61,6 +64,17 @@ test('navigation: unreachable, deep, no way back, and navigation that changes be
   assert.ok(!found.some((x) => x.endsWith(' /')), 'the home page is the start');
   const truncated = siteChecks({ pages, navigation: [{ ...navigation[0], truncated: true }], flows: [] });
   assert.ok(!truncated.some((i) => i.id === 'NAV-01'), 'no unreachable finding when the crawl stopped early');
+  const otherRecord = ids(siteChecks({ pages: [...pages, { route: '/cases/CS-9', path: '/cases/CS-9', role: null, viewports: {} }], navigation, flows: [] }));
+  assert.ok(!otherRecord.includes('NAV-01 /cases/CS-9'), 'a record the list does not show is fine when its route is reachable through another record');
+  const asOfficer = { route: '/assessments/assignment-noah (Officer)', path: '/assessments/assignment-noah', role: 'Officer', viewports: {} };
+  const teamPage = { route: '/help/team (Officer)', path: '/help/team', role: 'Officer', viewports: {} };
+  const twoUsers = [
+    { role: 'Reviewer', start: '/', truncated: false, pages: { '/': rec('/', 0, ['/assessments/assignment-elena']), '/assessments/assignment-elena': rec('/assessments/assignment-elena', 1, ['/']) } },
+    { role: 'Officer', start: '/', truncated: false, pages: { '/': rec('/', 0, ['/help']), '/help': rec('/help', 1, ['/']) } },
+  ];
+  const crossUser = ids(siteChecks({ pages: [asOfficer, teamPage], navigation: twoUsers, flows: [] }));
+  assert.ok(!crossUser.includes('NAV-01 /assessments/assignment-noah (Officer)'), 'another user reached a record of the same route');
+  assert.ok(crossUser.includes('NAV-01 /help/team (Officer)'), 'a page that is not a record is still unreachable');
 });
 
 test('navigation: a menu link to a section of the home page that other pages drop is found; one on every page is not', () => {

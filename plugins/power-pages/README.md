@@ -540,7 +540,7 @@ Scores for Message & Persuasion, Usability & Accessibility, and Visual Craft & B
 
 - Opens an HTML report and shows the top major issues with the source file and line to change
 - Fixes only the issues you pick, then offers to evaluate again and shows the scores before and after
-- Offered at the end of `/create-site`, and available any time; reports are kept under `docs/design-eval/`
+- Offered by `/create-site` right after the site is built, before you review and deploy it, and available any time; reports are kept under `docs/design-eval/`
 
 #### `/exceptional-web-design`
 

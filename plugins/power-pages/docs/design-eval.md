@@ -5,7 +5,8 @@ shows the most important problems, fixes the ones the user picks, and offers to 
 The skill is [`../skills/design-eval/SKILL.md`](../skills/design-eval/SKILL.md); the judge is
 [`../agents/design-judge.md`](../agents/design-judge.md); the checklist is
 [`../references/design-rubric-catalog.json`](../references/design-rubric-catalog.json), readable as
-[`../references/design-rubric-checks.md`](../references/design-rubric-checks.md), with the method in
+[`../references/design-rubric-checks.md`](../references/design-rubric-checks.md) (each judge reads only its part:
+[`design-judge-pages.md`](../references/design-judge-pages.md) or [`design-judge-tasks.md`](../references/design-judge-tasks.md)), with the method in
 [`../references/design-rubric.md`](../references/design-rubric.md).
 
 This file records shipped behaviour only.
@@ -14,7 +15,7 @@ This file records shipped behaviour only.
 
 | Entry point | How |
 |---|---|
-| After `create-site` | Phase 8 asks *"Would you like to run a design evaluation of your site before setting up the data model?"* (gate `create-site:8.design-eval`). On yes, `create-site` invokes `/design-eval` with the project and dev server URL, then continues. |
+| After `create-site` | Right after the site is built and the accessibility audit passes (Phase 6.5), before the user's review and the deploy question, `create-site` asks *"Your site is built. Do you want to check the quality of its design?"* (gate `create-site:6.design-eval`). On yes, it invokes `/design-eval` with the project and dev server URL; the evaluation opens the report, summarizes it, and offers to fix the top issues. `create-site` then re-audits any changed routes and shows the verdict in its review summary. |
 | Any time | The user asks for a design evaluation, design validation, design or UI quality check, or design audit, or types `/design-eval`. |
 
 `/design-eval` evaluates code sites only. For a non-SPA (classic) site it points to `/exceptional-web-design`.
@@ -25,7 +26,7 @@ This file records shipped behaviour only.
 
 - The project folder (it must contain `powerpages.config.json`).
 - A running dev server. The skill reuses one already running, otherwise starts `npm run dev`, and asks only if neither works.
-- The static routes from the site's router, up to 10 per run.
+- The static routes from the site's router, plus one real example of each detail page (a route with a parameter), up to 10 per user.
 - A short brief (purpose, audience, primary action), read from `docs/create-site-plan.html` when `create-site` produced one, otherwise inferred from the home page.
 - Optional `exclude` selectors for development tooling that is not part of the site, such as a local preview or persona toolbar. They are hidden before the first paint, so they affect neither screenshots, measurements, nor layout shift.
 
@@ -74,8 +75,8 @@ flowchart TD
 1. **Resolve the site** - project, dev server, routes, and brief.
 2. **Collect** - [`collect.js`](../skills/design-eval/scripts/collect.js) opens every route at 1440x900 and 390x844 and, for each page:
    takes a first-screen screenshot; scrolls through so lazy content loads; freezes animations; measures type, color,
-   spacing, images, overflow, overlaps, links, and fonts; takes a full-page screenshot; and runs an axe-core WCAG 2.2 AA
-   audit. On desktop it also checks keyboard focus visibility, hover feedback, and layout shift. A second pass with
+   spacing, images, overflow, overlaps, links, and fonts; takes a full-page screenshot; and runs the `/audit-accessibility`
+   checks (see Accessibility). On desktop it also checks keyboard focus visibility, hover feedback, and layout shift. A second pass with
    reduced motion requested checks which animations ignore it.
 3. **List candidates** - [`grade.js`](../skills/design-eval/scripts/grade.js) `candidates` turns the measurements into
    candidate issues using the catalog's fixed thresholds.
@@ -101,10 +102,10 @@ Three scored categories cover the ten design areas the plugin's critique rubric 
 | Category | The visitor's question | Sub-dimensions (checklist items) |
 |---|---|---|
 | **Message & Persuasion** | Do I understand it, believe it, and want to act? | First impression & clarity (3) · Attention & hierarchy (3) · Narrative & page flow (2) · Copy & value communication (6) · Trust & proof (3) |
-| **Usability & Accessibility** | Can I use it easily, on my device, whatever my abilities? | Cognitive fluency & usability (20) · Responsive & accessible design (23) · Interaction & motion craft (5) |
+| **Usability & Accessibility** | Can I use it easily, on my device, whatever my abilities? | Cognitive fluency & usability (20) · Responsive & accessible design (24) · Interaction & motion craft (5) |
 | **Visual Craft & Brand** | Does it look deliberate, polished, and like *this* organization? | Brand & visual coherence (18) · Detail & memorable finish (13) |
 
-The catalog (v2.7.0) has **96 items**: 62 **measured** items with fixed thresholds, 33 **judgment** items
+The catalog (v2.9.0) has **97 items**: 63 **measured** items with fixed thresholds, 33 **judgment** items
 (`J-01`…`J-33`; J-30 to J-32 are answered once per task), each with a trigger, a PASS example, and a FAIL example, and 1 **derived** item (`DS-01`) that the
 grader counts from other findings. Every item also has an `impact` line: what a visitor experiences, in plain words.
 The report and the chat summary lead with it, so people who are not designers or accessibility specialists can judge
@@ -117,8 +118,9 @@ and dashboard pages, and fails when two or more buttons on the same screen get t
 
 Mobile layout is split by severity so a borderline call cannot flip the verdict: J-06 (major, gate G5) fails only on
 concrete breakage, meaning content cut off, overlapping or unreadable, the headline pushed off the first mobile screen, or
-a navigation that cannot be used. J-26 (minor, no gate) covers layouts that are readable but cramped or out of order,
-such as stat cards whose labels wrap one word per line, or table values that break across lines.
+a navigation that cannot be used. J-26 (no gate) covers layouts that are readable but cramped or out of order,
+such as stat cards whose labels wrap one word per line, or table values that break across lines. It is minor on one
+page and major when it fails on 2 or more different pages, so one borderline call still cannot flip the verdict.
 
 ### Changes from human review (v2.4.0)
 
@@ -149,6 +151,32 @@ Two designers reviewed the issues raised on two generated sites. Their feedback 
 | Do a copy audit; task pages should not read like a story | **J-33 "Copy in the wrong voice, or internal wording shown"** (minor), and J-11's fix suggests a full copy audit. |
 | Mobile form actions, cramped layouts, and the mobile menu should be major | Not changed yet: reviewers disagree (one rated the mobile menu minor). |
 
+### Changes from the before-and-after runs (v2.8.0)
+
+| Finding | Change |
+|---|---|
+| Fixing text sizes made a menu spill onto a second row on phones and short labels break across lines ("SUPPORT / CENTER"), and the re-run did not flag it | **RES-07 "Navigation or short labels break onto extra lines"** (major, measured, at either width): a menu whose items sit side by side spills onto another row, or a link, button, tab, or uppercase label of 2 to 4 words wraps. Vertical menus, footer menus, breadcrumbs, deliberate line breaks, and logos laid out as separate lines are not counted. J-29 is counted once under it on the same page. |
+| The Grants application wizard was walked to the end but J-32 passed: its documents step opens on a page without the step indicator, and "Return to application" reopens step 1 | J-32 names both cases as failures: a step on a page without the wizard's step indicator (even with a link back), and landing on an earlier step's screen after finishing a step. |
+| One evaluation opened the site in its own browser tool, which asked for a permission | The skill no longer opens the site with a browser tool at any step; `collect.js` opens every page. |
+| A cut-off order table and a hidden "Start an application" button, both on mobile detail pages, stopped being reported once evaluations chose routes per user, because routes with parameters were skipped | Each detail page (a route with a parameter) is evaluated through one real example per user, a record the list shows by default, such as `/purchase-orders/PO-2026-1042`; the page limit rose from 16 to 20. `collect.js` rejects a second record of the same route (path segments with a digit are record ids), so a run cannot grow by repeating one page type. NAV-01 does not report a record's page (its path holds an id or ends in a hyphenated slug) when any user's navigation map reached another record of the same route, since the crawl follows links and cannot reach a record that appears only after choosing something on a page. |
+
+### Changes from the third round of review (v2.9.0)
+
+Palak's review of Harbor Supplier Hub agreed with the verdict and called all 12 issues legitimate. Items raised in
+earlier rounds as well were changed:
+
+| Feedback | Change |
+|---|---|
+| Cramped mobile layouts should be major (3 of 4 labels across rounds) | **J-26** counts as major when it fails on 2 or more different pages. |
+| Font-size sprawl should be major (third time); the reviewed site had 14 sizes, but on only a third of its pages | **TYP-08** is also major on any page with 14 or more distinct font sizes; the 60% site-wide rule stays. |
+| An unclear or misplaced form action should be major (second time) | **J-25** is major. |
+| 14px is fine for body text and 12px for captions (fifth time); the fix still said 16px | The fix text for **RES-05** and **TYP-03** says 14px (or 16px) body, 12px captions, and a 12px floor. RES-05 now shows first the page and text that make it major (text below 12px), so 12-14px text no longer looks like the reason. |
+| Keep secondary content available but out of the way: accordions, progressive disclosure (second time) | **J-27** and **J-26** fixes suggest progressive disclosure. |
+| Separate sections with break units; not every section needs its own background (second time) | **AES-03**'s fix names dividers, white space, and alternating backgrounds; it stays minor. |
+
+Not changed: J-17 (a page that ends without a next step) as major, because only one reviewer asked for it and an
+earlier review called it minor.
+
 ### Severity and critical gates
 
 - **major** - a clear defect a visitor would notice, or one that blocks some visitors.
@@ -173,8 +201,8 @@ tagged with a gate always counts as major:
 Per category, from its confirmed issues:
 
 ```
-load  = majors + 0.25 * minors
-score = 5 - 4 * tanh(0.2 * load)      # 1 to 5, rounded to 2 decimals
+issue weight = majors + 0.25 * minors
+score = 5 - 4 * tanh(0.2 * issue weight)      # 1 to 5, rounded to 2 decimals
 ```
 
 | Issues in the category | Score |
@@ -207,7 +235,7 @@ Beyond single pages, a run can cover how different users move through the site.
 - **Users (`roles`).** Up to 4 kinds of user, for example a visitor, a customer, and an agent. Each has `setup` steps
   that switch to it after every page load (usually the dev server's preview user selector; when the selector jumps to
   the home page, the collector returns to the page inside the app, so the user stays switched) and the pages that user
-  uses, at most 16 pages in total. A page is keyed by its path and user, for example `/cases (Agent)`, and is judged as
+  uses, at most 20 pages in total, including one real example of each detail page (a route with a parameter, such as `/cases/CS-1042`). A page is keyed by its path and user, for example `/cases (Agent)`, and is judged as
   that user sees it.
 - **Tasks (`flows`).** The 2 to 4 tasks that matter most, written as steps: `click`, `fill`, `select`, `check`,
   `press`, `expect`, and `goto`. The collector walks each task at desktop width with a screenshot after every step and
@@ -237,26 +265,43 @@ and the layout check run as part of `site.design`; users and tasks are `/design-
 ## Accessibility (WCAG 2.2 AA)
 
 Every run also produces a separate accessibility result against all 55 Level A and AA success criteria of
-[WCAG 2.2](https://www.w3.org/TR/WCAG22/), listed in [`../references/wcag22-aa.json`](../references/wcag22-aa.json).
-It is built only from measurements, with no judge, so the same evidence always gives the same result. It is shown
-near the top of the report and in its own section, and it never changes the design verdict.
+[WCAG 2.2](https://www.w3.org/WAI/WCAG22/quickref/?versions=2.2&levels=aaa). It uses the **same engine as
+`/audit-accessibility`** (`scripts/lib/a11y/`): the same pinned axe-core, rule tags, extended checks, finding groups,
+blocking rule, and per-criterion statuses, so the two skills report the same thing for the same page.
+[`scripts/lib/design-grade/a11y-run.js`](../scripts/lib/design-grade/a11y-run.js) runs the engine's checks on each
+page that `collect.js` has already loaded and switched to the right user, at both widths; `a11y-audit.js` itself is
+not called, because it loads every URL fresh and would lose the preview user. The result is built only from
+measurements, with no judge, so the same evidence always gives the same result. It is shown near the top of the
+report and in its own section, and it never changes the design verdict.
 
-| Test | What it checks | Success criteria |
-|---|---|---|
-| axe-core (WCAG 2.0, 2.1, 2.2 A and AA rules) at 1440px and 390px | Contrast, names and labels, language, titles, ARIA, target size, and more; grouped by the criterion each rule is tagged with | 1.1.1, 1.3.1, 1.4.3, 2.4.2, 2.5.8, 4.1.2, and others |
-| Keyboard walk (both widths) | Pressing Tab reaches the controls, does not get stuck, shows visible focus, and does not land behind a fixed or sticky header or footer | 2.1.1, 2.1.2, 2.4.7, 2.4.11 |
-| Reflow at 320px | The page does not scroll sideways at 320 CSS px (400% zoom on a 1280px screen); a data table that scrolls is reported as moderate | 1.4.10, and 1.4.4 in part |
-| Text spacing | With the 1.4.12 spacing applied, no text becomes cut off | 1.4.12 |
-| Form field boundaries | Text fields and selects have a border or fill with 3:1 contrast against their surroundings | 1.4.11 (form fields) |
+| Check (engine) | Success criteria |
+|---|---|
+| axe-core WCAG 2.0, 2.1 and 2.2 A and AA rules, including the items axe cannot decide (needs review) | 1.1.1, 1.3.1, 1.4.3, 2.4.2, 2.5.8, 4.1.2, and others |
+| Keyboard walk: traps, visible focus, focus hidden behind a sticky header or moved off screen | 2.1.2, 2.4.7, 2.4.11 |
+| Reflow at 320 px | 1.4.10 |
+| Text at 200% | 1.4.4 |
+| Text spacing | 1.4.12 |
+| Forced colors (Windows High Contrast) | 1.4.11 |
+| Motion that ignores reduced motion, and autoplaying video | 1.4.2, 2.2.2 |
+| Page titles, compared across pages (once per path, so the same page seen as another user is not a duplicate) | 2.4.2 |
 
-- **Result.** **Fails** when any finding is critical or serious (the same bar as `create-site`'s own axe-core gate);
-  **Incomplete** when a test could not run; otherwise **Passes automated checks**.
-- **Per criterion.** Fails, moderate or minor issues, no failures found by automated tests, or manual review only.
-- **Manual review.** 27 criteria cannot be tested automatically (for example 3.3.7 Redundant Entry, 3.3.8 Accessible
-  Authentication, 3.2.6 Consistent Help), and others need a person as well; the report says what to check for each.
-  Passing the automated checks is not a conformance claim.
-- **Best practice.** axe-core best-practice rules (landmarks, heading order) are listed separately and never fail the check.
-- The design checklist keeps its own accessibility items (ACC-01 to ACC-12, gate G3), which feed the design score.
+- **Groups.** As in `/audit-accessibility`: **Must fix** (confirmed critical or serious violations), **Should fix**
+  (moderate or minor), **Verify** (heuristic findings and items axe could not decide), and **Best practice**.
+- **Result.** **Fails** when anything is Must fix; **Incomplete** when a check errored or a page did not load;
+  otherwise **Passes automated checks**. Each criterion is Failed, Needs review, Incomplete, Not tested, No automated
+  failures, or Manual check. Passing the automated checks is not a conformance claim.
+- **No install, no question.** design-eval needs only the engine's axe-core (it already has Playwright). It uses
+  `/audit-accessibility`'s pinned install when present; otherwise `collect.js` downloads the same version (4.13.0) from
+  cdnjs and refuses it unless it matches the hash committed in `a11y-run.js` (`ENGINE_AXE_SCRIPT`), the way
+  create-site's axe-core is fetched. A test keeps that pin equal to `/audit-accessibility`'s. Without a network the
+  accessibility result is Incomplete; the design grade is unaffected.
+- **What only `/audit-accessibility` does.** Hidden menus, dialogs and tabs, crawling beyond the evaluated pages,
+  signed-in pages, and before-and-after re-audits. The report points there for a full audit.
+- **Differences in how it runs.** Pages are measured at design-eval's widths (1440 and 390 px instead of 1280 and 375),
+  and without `/audit-accessibility`'s write guard, because the run targets the local dev server, where its tasks
+  already submit forms.
+- The design checklist keeps its own accessibility items (ACC-01 to ACC-12, gate G3), fed by the same axe run, which
+  count toward the design score.
 - In the eval runtime, a `site.accessibility` block adds the same check to a site grade (see `evals/README.md`).
 
 ## Platform fit (AI summaries)
@@ -285,9 +330,19 @@ grader (see `evals/README.md`).
 
 Collection runs three things at once, each in its own browser contexts: the page captures (three pages at a time),
 the tasks, and then the navigation map (two users at a time). Each page is loaded three times (desktop, mobile,
-reduced motion) instead of four: the 320px reflow check narrows the mobile page instead of loading it again. The user
+reduced motion); the accessibility checks run on the desktop and mobile loads and narrow the page to 320px themselves
+for reflow. The user
 switches are checked for all users at once before anything is measured. `evidence.json` records when each part ran
 (`timing.pages`, `timing.tasks`, `timing.navigation`).
+
+Judges work at the same time, and each looks at about 32 screenshots at most: a host caps the images in one model request
+(GitHub Copilot CLI keeps the newest 50), and a judge given more cannot see them all and keeps re-reading. A larger run is
+split into **batches**, listed in `judge-plan.json` (pages: 4 screenshots per page, 2 for a page that repeats another
+user's page) and `task-plan.json` (tasks: one screenshot per step). Batches are balanced, and may go up to 36 screenshots rather than leave one or two pages for a judge of their own. Each batch has its own judge, which answers only its
+pages or tasks and the measured problems assigned to it (each goes to the batch holding most of its pages), and writes
+`judgments-pages-<n>.json` or `judgments-tasks-<n>.json`. Grading merges every file, names the file that must answer
+each missing item, and saves the merged answers as `judgments-all.json` for the next run's re-check. A run that fits in
+one batch has one page judge and one task judge, as below.
 
 Two judges work at the same time: the task judge (task items and the measured task problems, from `tasks.json`,
 `candidates-tasks.json`, and the step screenshots, into `judgments-tasks.json`) and the page judge (everything else,
@@ -338,7 +393,9 @@ The judge is a language model, so the design keeps its job narrow and checks its
 
 - The dev server URL, routes, and project path reach the scripts only as JSON on stdin in a quoted heredoc, never as
   command-line arguments; the URL is validated by the shared `normalizeSiteUrl`.
-- Playwright comes only from the plugin's pinned package and axe-core only when it matches the committed hash; no code
+- Playwright comes only from the plugin's pinned package, and axe-core from `/audit-accessibility`'s pinned install
+  (installed with `npm ci` against the committed lock file) or a download checked against the hash committed in
+  `a11y-run.js`; no code
   is loaded from the project. The project is read for source hints, never run, apart from the user's own dev server.
 - Every string written to `evidence.json` has URLs cut to origin and path. Facts that depend on a query string (Google
   Fonts `display=`, dead links) are decided before redaction.
@@ -358,11 +415,12 @@ The judge is a language model, so the design keeps its job narrow and checks its
 | `scripts/lib/design-grade/` | Engine shared with the evaluation runtime: `measure-page`, `interactions`, `collect-page`, `checks`, `catalog`, `grade`, `scoring`, `locate-source`, `render-report`, `render-rubric`, `color` |
 | `references/design-rubric-catalog.json` | The checklist: items, thresholds, severities, gates, fix steps, review profiles |
 | `references/design-rubric-checks.md` | Generated readable checklist |
+| `references/design-judge-pages.md`, `design-judge-tasks.md` | Generated per-judge checklists: only the judgment items each judge answers, word for word, small enough to read in one call (a test keeps each under 40 KB) |
 | `references/design-rubric.md` | The method |
-| `references/wcag22-aa.json` | WCAG 2.2 A and AA success criteria: how each is tested and what to check manually |
-| `scripts/lib/design-grade/accessibility.js` | Builds the WCAG 2.2 AA result from axe-core and the probes |
+| `scripts/lib/design-grade/a11y-run.js` | Runs the `/audit-accessibility` engine's checks on a page design-eval has loaded |
+| `scripts/lib/design-grade/accessibility.js` | Builds the WCAG 2.2 AA result with the engine's report builder and conformance table |
 | `scripts/lib/design-grade/platform-fit.js` | Platform fit: requested AI summaries planned or integrated through the Power Pages APIs |
-| `scripts/lib/design-grade/judge-plan.js` | Shared pages and pre-filled answers, so the judge skips what the evidence settles |
+| `scripts/lib/design-grade/judge-plan.js` | Shared pages and pre-filled answers, so the judge skips what the evidence settles, and the judge batches |
 | `scripts/lib/design-grade/report-shell.js` | Verbatim copy of the `audit-permissions` report styles; a test fails when the two differ |
 
 The same engine powers the `site.design` check in the offline evaluation runtime (see `evals/README.md`, Design grade),
@@ -374,7 +432,7 @@ and `/exceptional-web-design` use (`references/design-critique.md`), which it do
 - Edit items, thresholds, severities, gates, and `coveredBy` only in `design-rubric-catalog.json` and
   `scripts/lib/design-grade/checks.js`, and bump the catalog `version`. Grades record the version; compare scores only
   within one version.
-- Regenerate the readable checklist with `node scripts/lib/design-grade/render-rubric.js` (CI checks it is current).
+- Regenerate the readable checklist and the judges' checklists with `node scripts/lib/design-grade/render-rubric.js` (CI checks they are current).
 - Keep item counts per category roughly balanced: a category with more items has more chances to collect issues.
 - Add a test for every new threshold in `scripts/tests/design-grade-thresholds.test.js`.
 
@@ -397,7 +455,7 @@ node --test design-eval-skill.test.js design-grade-engine.test.js design-grade-t
 ## Known limitations
 
 - Pages that need sign-in, and data that loads only from a live Power Pages environment, are not evaluated.
-- At most 10 routes per run; the rest are listed as not evaluated.
+- At most 10 routes per user and 20 pages per run; the rest are listed as not evaluated.
 - Screenshots cannot show that a region scrolls, so a deliberately scrollable wide table can still be judged as cut off
   on mobile; stacking columns on small screens avoids both the measured and the judged problem.
 - Collection requires the plugin's pinned Playwright, which needs npm beside the running Node installation.

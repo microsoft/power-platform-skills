@@ -20,7 +20,7 @@ const { isBoolean, isString, parseRequest } = require('../../../scripts/lib/revi
 const { openInDefaultBrowser } = require('../../../scripts/lib/default-browser');
 const { buildGrade, validateJudgments, candidateIssues } = require('../../../scripts/lib/design-grade/grade');
 const { loadCatalog } = require('../../../scripts/lib/design-grade/catalog');
-const { judgePlan } = require('../../../scripts/lib/design-grade/judge-plan');
+const { judgePlan, pageBatches, taskBatches } = require('../../../scripts/lib/design-grade/judge-plan');
 const { locate } = require('../../../scripts/lib/design-grade/locate-source');
 const { render } = require('../../../scripts/lib/design-grade/render-report');
 const { validateUsage, buildRunInfo, activeDurationMs, formatDuration } = require('../../../scripts/lib/design-grade/run-info');
@@ -76,7 +76,8 @@ function previousFails(runDir, routes) {
   const prevDir = previousRunDir(runDir);
   if (!prevDir) return [];
   try {
-    const j = JSON.parse(fs.readFileSync(path.join(prevDir, 'judgments.json'), 'utf8'));
+    const merged = path.join(prevDir, 'judgments-all.json');
+    const j = JSON.parse(fs.readFileSync(fs.existsSync(merged) ? merged : path.join(prevDir, 'judgments.json'), 'utf8'));
     return Object.entries(j.pages || {}).filter(([route]) => routes.includes(route)).flatMap(([route, items]) =>
       Object.entries(items).filter(([, a]) => a && a.result === 'fail').map(([id, a]) => ({ route, id, evidence: a.evidence })));
   } catch {
@@ -84,15 +85,43 @@ function previousFails(runDir, routes) {
   }
 }
 
-// The page judge's answers (judgments.json) with the task judge's (judgments-tasks.json): its task answers and its
-// decisions on the measured task issues. The task judge's own entries win for tasks.
-function mergeJudgments(pages, tasks) {
-  return {
-    ...pages,
-    candidates: { ...(pages.candidates || {}), ...(tasks.candidates || {}) },
-    flows: { ...(pages.flows || {}), ...(tasks.flows || {}) },
-    extra: (pages.extra || []).concat(tasks.extra || []),
+// The judges' answers in one set: the page judges' pages, the task judges' tasks, and everyone's decisions on the
+// measured problems and extra findings. A later file's entries win (task files come after page files).
+function mergeAll(list) {
+  const out = { candidates: {}, pages: {}, flows: {}, extra: [] };
+  for (const j of list) {
+    for (const [k, v] of Object.entries(j)) if (!(k in out)) out[k] = v;
+    Object.assign(out.candidates, j.candidates || {});
+    for (const [route, a] of Object.entries(j.pages || {})) out.pages[route] = { ...(out.pages[route] || {}), ...a };
+    Object.assign(out.flows, j.flows || {});
+    out.extra = out.extra.concat(j.extra || []);
+  }
+  return out;
+}
+const mergeJudgments = (pages, tasks) => mergeAll([pages, tasks]);
+
+// Every judge's file in the run folder: judgments.json and judgments-pages-<n>.json (pages), then
+// judgments-tasks.json and judgments-tasks-<n>.json (tasks).
+const JUDGMENT_FILE = /^judgments(-pages-\d+|-tasks(-\d+)?)?\.json$/;
+function judgmentFiles(runDir) {
+  const order = (f) => (/-tasks/.test(f) ? 1 : 0);
+  return fs.readdirSync(runDir).filter((f) => JUDGMENT_FILE.test(f)).sort((a, b) => order(a) - order(b) || a.localeCompare(b, 'en', { numeric: true }));
+}
+
+// Names the judge's file that answers each problem, from the batches in judge-plan.json and task-plan.json.
+function withOwner(errors, runDir) {
+  const read = (f) => { try { return JSON.parse(fs.readFileSync(path.join(runDir, f), 'utf8')).batches || []; } catch { return []; } };
+  const batches = read('judge-plan.json').concat(read('task-plan.json'));
+  if (batches.length <= 2 && !batches.some((b) => b.batch)) return errors;
+  const owner = (e) => {
+    for (const b of batches) {
+      if ((b.routes || []).some((r) => e.startsWith(`${r}:`) || e === `Missing judgments for page ${r}.`)) return b.file;
+      if ((b.tasks || []).some((k) => e.includes(`task "${k}"`))) return b.file;
+      if ((b.candidates || []).some((k) => new RegExp(`(^|\\s)${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|\\.|$)`).test(e.replace(/^candidates: /, ' ')))) return b.file;
+    }
+    return null;
   };
+  return errors.map((e) => { const f = owner(e); return f ? `${e} [${f}]` : e; });
 }
 
 // A previous fail may only turn into a pass with evidence of what visibly changed.
@@ -133,7 +162,7 @@ function judgeTiming(runDir, usage) {
   try {
     const mtime = (f) => (fs.existsSync(path.join(runDir, f)) ? fs.statSync(path.join(runDir, f)).mtime.getTime() : null);
     const starts = ['candidates-tasks.json', 'candidates.json'].map(mtime).filter((x) => x != null);
-    const ends = ['judgments.json', 'judgments-tasks.json'].map(mtime).filter((x) => x != null);
+    const ends = judgmentFiles(runDir).filter((f) => f !== 'judgments-all.json').map(mtime).filter((x) => x != null);
     const startedAt = new Date(Math.min(...starts)).toISOString();
     const finishedAt = new Date(Math.max(...ends)).toISOString();
     return Date.parse(finishedAt) >= Date.parse(startedAt) ? { startedAt, finishedAt, source: 'files' } : null;
@@ -153,7 +182,9 @@ const listOf = (issues) => issues.map((i) => ({
 function writeTaskCandidates(runDir, tasks) {
   const list = listOf(candidateIssues({ pages: [], navigation: [], flows: tasks.flows || [] }).filter((i) => isTaskKey(i.key)));
   fs.writeFileSync(path.join(runDir, 'candidates-tasks.json'), JSON.stringify(list, null, 2));
-  return { candidatesFile: path.join(runDir, 'candidates-tasks.json'), count: list.length, keys: list.map((c) => c.key), tasks: (tasks.flows || []).map((f) => f.key) };
+  const batches = taskBatches(tasks.flows || [], list);
+  fs.writeFileSync(path.join(runDir, 'task-plan.json'), JSON.stringify({ batches }, null, 2));
+  return { candidatesFile: path.join(runDir, 'candidates-tasks.json'), count: list.length, keys: list.map((c) => c.key), tasks: (tasks.flows || []).map((f) => f.key), taskJudges: batches.map((b) => ({ batch: b.batch, file: b.file, tasks: b.tasks })) };
 }
 
 // The page judge's list, the judge plan, and the re-check list, from the finished evidence.
@@ -162,14 +193,18 @@ function writeCandidates(runDir, evidence) {
   // The task list may already be written (the task judge can start early); it is the same list either way.
   const taskList = path.join(runDir, 'candidates-tasks.json');
   if (!fs.existsSync(taskList)) fs.writeFileSync(taskList, JSON.stringify(listOf(all.filter((i) => isTaskKey(i.key))), null, 2));
+  if (!fs.existsSync(path.join(runDir, 'task-plan.json'))) {
+    fs.writeFileSync(path.join(runDir, 'task-plan.json'), JSON.stringify({ batches: taskBatches(evidence.flows || [], JSON.parse(fs.readFileSync(taskList, 'utf8'))) }, null, 2));
+  }
   const list = listOf(all.filter((i) => !isTaskKey(i.key)));
   fs.writeFileSync(path.join(runDir, 'candidates.json'), JSON.stringify(list, null, 2));
   const recheck = previousFails(runDir, evidence.pages.map((p) => p.route));
   if (recheck.length) fs.writeFileSync(path.join(runDir, 'recheck.json'), JSON.stringify(recheck, null, 2));
   const plan = judgePlan(evidence);
+  plan.batches = pageBatches(evidence, plan, list);
   fs.writeFileSync(path.join(runDir, 'judge-plan.json'), JSON.stringify(plan, null, 2));
   const prefilled = Object.values(plan.prefilled).reduce((n, a) => n + Object.keys(a).length, 0);
-  return { candidatesFile: path.join(runDir, 'candidates.json'), count: list.length, keys: list.map((c) => c.key), recheck: recheck.map((f) => `${f.route} ${f.id}`), sharedPages: Object.entries(plan.shared).map(([r, x]) => `${r} = ${x.sameAs}`), prefilledAnswers: prefilled };
+  return { candidatesFile: path.join(runDir, 'candidates.json'), count: list.length, keys: list.map((c) => c.key), recheck: recheck.map((f) => `${f.route} ${f.id}`), sharedPages: Object.entries(plan.shared).map(([r, x]) => `${r} = ${x.sameAs}`), prefilledAnswers: prefilled, pageJudges: plan.batches.map((b) => ({ batch: b.batch, file: b.file, routes: b.routes })) };
 }
 
 function run(args, { open = openInDefaultBrowser, now = () => new Date() } = {}) {
@@ -177,19 +212,17 @@ function run(args, { open = openInDefaultBrowser, now = () => new Date() } = {})
   if (args.action === 'task-candidates') return { code: 0, out: writeTaskCandidates(args.runDir, JSON.parse(fs.readFileSync(path.join(args.runDir, 'tasks.json'), 'utf8'))) };
   const evidence = JSON.parse(fs.readFileSync(path.join(args.runDir, 'evidence.json'), 'utf8'));
   if (args.action === 'candidates') return { code: 0, out: writeCandidates(args.runDir, evidence) };
-  const judgmentsFile = path.join(args.runDir, 'judgments.json');
-  if (!fs.existsSync(judgmentsFile)) return { code: 1, err: `No judgments.json in ${args.runDir}. Run the design-judge agent first.\n` };
-  let judgments;
-  try { judgments = JSON.parse(fs.readFileSync(judgmentsFile, 'utf8')); } catch (error) { return { code: 1, err: `judgments.json is not valid JSON: ${error.message}\n` }; }
-  // The task judge writes its answers separately; they are merged with the page judge's.
-  const tasksFile = path.join(args.runDir, 'judgments-tasks.json');
-  if (fs.existsSync(tasksFile)) {
-    let t;
-    try { t = JSON.parse(fs.readFileSync(tasksFile, 'utf8')); } catch (error) { return { code: 1, err: `judgments-tasks.json is not valid JSON: ${error.message}\n` }; }
-    judgments = mergeJudgments(judgments, t);
+  const files = judgmentFiles(args.runDir).filter((f) => f !== 'judgments-all.json');
+  if (!files.some((f) => !/-tasks/.test(f))) return { code: 1, err: `No page judgments in ${args.runDir}. Run the design-judge agents first (judge-plan.json lists one file per page judge).\n` };
+  const answers = [];
+  for (const f of files) {
+    try { answers.push(JSON.parse(fs.readFileSync(path.join(args.runDir, f), 'utf8'))); } catch (error) { return { code: 1, err: `${f} is not valid JSON: ${error.message}\n` }; }
   }
-  const errors = validateJudgments(evidence, judgments).concat(recheckErrors(previousFails(args.runDir, evidence.pages.map((p) => p.route)), judgments));
+  // The judges write their answers separately (pages and tasks, in batches); they are merged into one set.
+  const judgments = answers.length === 1 ? answers[0] : mergeAll(answers);
+  const errors = withOwner(validateJudgments(evidence, judgments).concat(recheckErrors(previousFails(args.runDir, evidence.pages.map((p) => p.route)), judgments)), args.runDir);
   if (errors.length) return { code: 1, err: `Judgments are incomplete or invalid:\n- ${errors.join('\n- ')}\n` };
+  if (files.length > 1) fs.writeFileSync(path.join(args.runDir, 'judgments-all.json'), JSON.stringify(judgments, null, 2));
   const grade = buildGrade(evidence, judgments, { platformFit: analyzePlatformFit(args.project) });
   locate(grade, args.project);
   try {
@@ -229,13 +262,16 @@ function run(args, { open = openInDefaultBrowser, now = () => new Date() } = {})
         standard: grade.accessibility.standard,
         result: grade.accessibility.result,
         summary: grade.accessibility.summary,
-        counts: grade.accessibility.counts,
-        failing: grade.accessibility.findings.filter((f) => grade.accessibility.failOn.includes(f.impact)).map((f) => ({
+        groups: grade.accessibility.groups,
+        axeVersion: grade.accessibility.engine.axeVersion,
+        matchesAuditAccessibility: grade.accessibility.engine.matchesAudit,
+        failing: grade.accessibility.findings.filter((f) => f.blocking).map((f) => ({
           criteria: f.criteria, title: f.title, impact: f.impact, rule: f.rule, pages: f.routes, viewports: f.viewports,
           where: f.instances.slice(0, 3).map((x) => `${x.route} ${x.target} - ${x.detail}`), helpUrl: f.helpUrl,
         })),
         notChecked: grade.accessibility.coverage.missing,
-        manualReview: grade.accessibility.criteria.filter((c) => c.status === 'manual' || c.status === 'passed-automated-review-manually').map((c) => `${c.id} ${c.name}`),
+        verify: grade.accessibility.findings.filter((f) => f.group === 'verify').map((f) => `${f.criteria.join(', ') || 'WCAG'} ${f.title} (${f.rule})`),
+        manualReview: grade.accessibility.criteria.filter((c) => c.status !== 'failed').map((c) => `${c.id} ${c.name}`),
       },
       platformFit: { result: grade.platformFit.result, summary: grade.platformFit.summary, notes: grade.platformFit.notes },
       runInfo: {
@@ -274,4 +310,4 @@ if (require.main === module) {
   process.exit(main());
 }
 
-module.exports = { main, parseArgs, run, writeCandidates, writeTaskCandidates, mergeJudgments, topIssues, previousRun, previousFails, recheckErrors, resolveRun, TOP_ISSUES };
+module.exports = { main, parseArgs, run, writeCandidates, writeTaskCandidates, mergeJudgments, mergeAll, judgmentFiles, withOwner, topIssues, previousRun, previousFails, recheckErrors, resolveRun, TOP_ISSUES };

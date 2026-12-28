@@ -84,6 +84,16 @@ test('LAY-01 spacing: >30% off the 4px grid, or >24 values; values >160px ignore
   assert.ok(find(sp(Array.from({ length: 25 }, (_, i) => (i + 1) * 4)), 'LAY-01'));
 });
 
+test('RES-07 a menu that spills onto another row or a short label that breaks across lines is major', () => {
+  const wraps = (vp, w) => page((p) => { p.viewports[vp].wraps = { labels: [], navs: [], ...w }; });
+  const nav = find(wraps('mobile', { navs: [{ selector: 'nav', rows: 2, items: 3, aboveFold: true }] }), 'RES-07');
+  assert.deepEqual([nav.severity, nav.gate, nav.viewports], ['major', null, ['mobile']]);
+  const label = find(wraps('desktop', { labels: [{ selector: 'p.nav-label', text: 'YOUR SUPPORT HUB', lines: 2, aboveFold: true }] }), 'RES-07');
+  assert.equal(label.severity, 'major');
+  assert.match(label.instances[0].detail, /"YOUR SUPPORT HUB" on 2 lines/);
+  assert.equal(find(wraps('mobile', {}), 'RES-07'), undefined, 'no wraps, no issue');
+});
+
 test('RES-06 mobile fixed header taller than 20% of the viewport', () => {
   const bar = (h) => page((p) => { p.viewports.mobile.fixedBars = [{ selector: 'header', height: h, position: 'sticky' }]; });
   assert.ok(find(bar(163), 'RES-06'));

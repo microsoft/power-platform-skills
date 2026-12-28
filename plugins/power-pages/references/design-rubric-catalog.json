@@ -1,12 +1,12 @@
 {
-  "version": "2.7.0",
+  "version": "2.9.0",
   "severities": {
     "major": {
-      "load": 1.0,
+      "weight": 1.0,
       "definition": "A clear defect a visitor would notice, or one that blocks some visitors, that a design reviewer would ask to fix before shipping. Examples: text too faint to read, a layout that breaks on phones, no clear main action, placeholder text left on the page."
     },
     "minor": {
-      "load": 0.25,
+      "weight": 0.25,
       "definition": "A polish or consistency problem that makes the site feel less finished but does not stop anyone using it. Examples: too many corner styles, a missing favicon, slightly uneven section spacing."
     }
   },
@@ -470,8 +470,9 @@
       "impact": "On phones some paragraphs are printed so small that most visitors have to zoom or squint to read them.",
       "trigger": "At the mobile viewport, at least one paragraph-like text block (at least 40 characters) is rendered below 14px.",
       "fix": [
-        "Set the base body size to at least 16px and do not scale it down at small breakpoints.",
-        "Use clamp() for fluid sizes with a readable minimum, for example font-size: clamp(1rem, 0.95rem + 0.3vw, 1.125rem)."
+        "Use 14px as the minimum for body text on mobile (16px is also fine), and keep 12px for captions, labels, and small metadata only.",
+        "Raise anything below 12px to at least 12px: that is the floor for any text.",
+        "Use clamp() for fluid sizes with a readable minimum, for example font-size: clamp(0.875rem, 0.8rem + 0.3vw, 1rem)."
       ],
       "escalation": "major when any such paragraph is below 12px."
     },
@@ -487,6 +488,21 @@
       "fix": [
         "Collapse navigation into a menu button on small screens.",
         "Reduce header padding and logo size at small breakpoints, or make the header non-sticky on mobile."
+      ]
+    },
+    {
+      "id": "RES-07",
+      "dimension": "RA",
+      "detection": "auto",
+      "severity": "major",
+      "effort": "S",
+      "title": "Navigation or short labels break onto extra lines",
+      "impact": "A menu that no longer fits on one row, or a short label or button split across two lines, looks broken and makes the page harder to scan, especially on phones.",
+      "trigger": "At either width: a navigation menu whose items sit side by side spills onto a second row (vertical menus, footer menus, and breadcrumbs are not counted), or a link, button, tab, or uppercase label of 2 to 4 words wraps onto two or more lines. Text broken on purpose with a line break, and parts of a label laid out as separate blocks (such as a logo name over its subtitle), are not counted.",
+      "fix": [
+        "On mobile, collapse the navigation into a menu button, or keep one short row of key links and move the rest into the menu.",
+        "Give short labels room: shorten the text, reduce the letter-spacing of uppercase labels, or let the container grow. Use white-space: nowrap only where the label can never overflow its container.",
+        "After changing text sizes or spacing, check every menu and label at 390px and 1440px for new wrapping."
       ]
     },
     {
@@ -700,7 +716,8 @@
       "impact": "The main reading text on desktop is smaller than comfortable, so reading longer passages is tiring.",
       "trigger": "At the desktop viewport, the dominant paragraph text size is below 14px.",
       "fix": [
-        "Set body text to 16–18px (1rem–1.125rem). Use smaller sizes only for captions and metadata."
+        "Set body text to 14px or 16px (0.875rem or 1rem); 18px suits longer reading pages.",
+        "Use 12px only for captions and metadata, and round every size to whole pixels."
       ]
     },
     {
@@ -774,11 +791,12 @@
       "effort": "M",
       "title": "Font-size sprawl",
       "impact": "Text comes in many slightly different sizes, so the page looks inconsistent and the hierarchy is unclear.",
-      "trigger": "At the desktop viewport, more than 10 distinct font sizes render visible text. When it is found on at least 60% of the evaluated pages (and at least 3), it is a site-wide problem and counts as major.",
+      "trigger": "At the desktop viewport, more than 10 distinct font sizes render visible text. When it is found on at least 60% of the evaluated pages (and at least 3), it is a site-wide problem and counts as major. A page with 14 or more distinct sizes counts as major on its own.",
       "fix": [
         "Define a type scale of 6–8 sizes as tokens and map every text style onto it.",
         "Replace one-off pixel sizes with the nearest scale step."
-      ]
+      ],
+      "escalation": "major when any page renders 14 or more distinct font sizes, or when it is found on at least 60% of the evaluated pages (and at least 3)."
     },
     {
       "id": "TYP-10",
@@ -1092,8 +1110,8 @@
       "impact": "Every section sits on the same plain background, so the page feels flat and monotonous, with nothing to separate or highlight sections.",
       "trigger": "At the desktop viewport, every large section (200px or taller) shares one solid background color and no element uses a background image or gradient.",
       "fix": [
-        "Create depth: alternate tinted surface sections, layer subtle gradients, or add a pattern or texture to the hero.",
-        "Use background changes to separate content sections."
+        "Separate sections with break units: a divider, generous white space, or a change of background.",
+        "Alternate tinted surface sections, or add a subtle gradient or texture to the hero; not every section needs its own background."
       ]
     },
     {
@@ -1545,7 +1563,7 @@
       "id": "J-25",
       "dimension": "UX",
       "detection": "judgment",
-      "severity": "minor",
+      "severity": "major",
       "effort": "S",
       "title": "Form's main action is unclear or misplaced",
       "impact": "On a form page it is unclear which button submits the form, or it is not where visitors expect it.",
@@ -1573,8 +1591,15 @@
       "fix": [
         "Collapse card and stat grids to one or two columns below about 640px.",
         "Keep short values such as dates and scores on one line (white-space: nowrap), or stack table rows as labeled blocks on mobile.",
-        "Reorder with flex order or grid areas so the key summary comes before long secondary content."
-      ]
+        "Reorder with flex order or grid areas so the key summary comes before long secondary content.",
+        "Fold long secondary content on mobile (accordions or \"Show more\") so the key content stays near the top."
+      ],
+      "siteWide": {
+        "minShare": 0,
+        "minPages": 2,
+        "severity": "major"
+      },
+      "escalation": "major when it fails on 2 or more different pages."
     },
     {
       "id": "J-27",
@@ -1590,7 +1615,8 @@
       "fix": [
         "Remove eyebrow labels except where they add information the heading does not (for example a step number).",
         "Cut subtitles that restate their heading, and keep one instance of each notice or disclaimer.",
-        "Replace decorative badges with plain text, or remove them when they carry no information."
+        "Replace decorative badges with plain text, or remove them when they carry no information.",
+        "Move secondary detail behind progressive disclosure (an accordion, a \"Show more\" link, or a details page), so it is there when the visitor asks for it instead of on every screen."
       ]
     },
     {
@@ -1625,6 +1651,9 @@
       "fix": [
         "Collapse the navigation into a menu button (disclosure or drawer) below about 640px.",
         "Keep at most one short row of key links visible on mobile, and move the rest into the menu."
+      ],
+      "coveredBy": [
+        "RES-07"
       ]
     },
     {
@@ -1670,9 +1699,9 @@
       "effort": "M",
       "title": "Task flow is broken or split up",
       "impact": "Partway through the task the flow falls apart: a step sends visitors out of it, a step cannot be reached, or one job is split into separate paths, so visitors get lost or give up.",
-      "trigger": "FAIL only if a task's step screenshots show the flow breaking, even when the task technically finished: a multi-step form or wizard (numbered steps or a step indicator) where a step leaves for an unrelated page instead of the next step; a step in the indicator that the screens never reach; a multi-step wizard with no visible way back to the previous step (only the browser's Back button); or one job split across separate entry points, so the visitor must go back to a list or dashboard and start a different path to finish it (for example reading an application, adding notes, and scoring it each behind its own button).",
-      "pass_anchor": "The task moves forward on one path: each screen leads to the next, a wizard shows which step the visitor is on with Back and Next, and the visitor never has to leave and come back to finish.",
-      "fail_example": "Step 2 of a 3-step application wizard opens a separate documents page, the step indicator never reaches step 3, and the only way back is the browser's Back button.",
+      "trigger": "FAIL only if a task's step screenshots show the flow breaking, even when the task technically finished. For a multi-step form or wizard (numbered steps, a step indicator, or buttons such as \"Save and continue\"), any of these fails: (a) a step opens on a page that does not show the wizard's step indicator, even when that page has a link back to the wizard; (b) after finishing a step, the visitor lands on an earlier step's screen (for example \"Return to application\" reopens the first step's form) instead of the next step; (c) a step in the indicator that the screens never show as the current step; (d) no visible way back to the previous step (only the browser's Back button). Also fail when one job is split across separate entry points, so the visitor must go back to a list or dashboard and start a different path to finish it (for example reading an application, adding notes, and scoring it each behind its own button).",
+      "pass_anchor": "The task moves forward on one path: every step shows the same step indicator with the current step marked, each step leads to the next with Back and Next, and the visitor never has to leave the wizard or return to an earlier step to finish.",
+      "fail_example": "A 3-step application wizard shows its step indicator on the details form; \"Save and add supporting metadata\" opens a separate documents page with no step indicator, and its \"Return to application\" button reopens the details form instead of moving on to step 3, Submit.",
       "fix": [
         "Keep every step of a task inside one flow: show the steps in order with a step indicator, and Back and Next on every step.",
         "Bring the parts of one job (for example reading, notes, and scoring) together on one screen or one wizard instead of separate buttons and pages.",

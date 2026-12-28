@@ -151,13 +151,18 @@ function mergeAcrossPages(issues) {
     if (!m.routes.includes(i.route)) m.routes.push(i.route);
     m.viewports = [...new Set(m.viewports.concat(i.viewports))];
     m.aboveFold = m.aboveFold || i.aboveFold;
-    m.summaries.push({ route: i.route, text: i.summary });
-    m.instances.push(...i.instances.map((x) => ({ route: i.route, ...x })));
+    m.summaries.push({ route: i.route, text: i.summary, severity: i.severity });
+    m.instances.push(...i.instances.map((x) => ({ route: i.route, ...x, severity: i.severity })));
     m.instanceCount += i.instanceCount;
     if (Object.keys(i.metrics || {}).length) m.metrics[i.route] = i.metrics;
     if (i.screenshot) m.screenshots.push({ route: i.route, path: i.screenshot });
   }
   for (const m of map.values()) {
+    // The pages that set the severity come first, so the evidence shows why it is major (for example the one page with
+    // text below 12px), not a page that would only be minor. The sort is stable, so page order is kept otherwise.
+    const first = (x) => (x.severity === m.severity ? 0 : 1);
+    m.summaries = m.summaries.sort((a, b) => first(a) - first(b)).map(({ severity, ...x }) => x);
+    m.instances = m.instances.sort((a, b) => first(a) - first(b)).map(({ severity, ...x }) => x);
     m.instances = m.instances.slice(0, 15);
     m.routes.sort();
     const vpOrder = ['mobile', 'tablet', 'desktop'];
@@ -166,8 +171,8 @@ function mergeAcrossPages(issues) {
   return [...map.values()];
 }
 
-// A measured item with `siteWide` in the catalog (for example LAY-01) counts at a higher severity when it is found on
-// most of the evaluated pages: then it is a site-wide problem, not a local one. Pages are counted by path, so a page
+// An item with `siteWide` in the catalog counts at a higher severity when it is found on enough of the evaluated pages:
+// most of them for LAY-01 and TYP-08 (a site-wide problem), or 2 or more for J-26 (a pattern, not a one-off). Pages are counted by path, so a page
 // evaluated as several users counts once.
 function siteWide(issues, pages) {
   const cat = loadCatalog();
@@ -177,9 +182,14 @@ function siteWide(issues, pages) {
     const rule = (cat.byId.get(i.id) || {}).siteWide;
     if (!rule || !total) return i;
     const found = new Set(i.routes.map(pathOf)).size;
-    if (found < rule.minPages || found / total < rule.minShare || severityRank(i.severity) <= severityRank(rule.severity)) return i;
+    if (found < rule.minPages || found / total < rule.minShare) return i;
+    // Already at that severity (for example TYP-08 on a page with 14 sizes): still a site-wide problem, which keeps DS-01
+    // from counting the same cause again.
+    if (severityRank(i.severity) <= severityRank(rule.severity)) return { ...i, siteWide: { found, total } };
     return { ...i, severity: rule.severity, siteWide: { found, total },
-      summaries: [{ route: 'Site-wide', text: `Found on ${found} of ${total} pages, so it is a site-wide problem and counts as ${rule.severity}.` }, ...i.summaries] };
+      summaries: [{ route: 'Site-wide', text: rule.minShare > 0
+        ? `Found on ${found} of ${total} pages, so it is a site-wide problem and counts as ${rule.severity}.`
+        : `Found on ${found} different pages, so it is a pattern rather than a one-off and counts as ${rule.severity}.` }, ...i.summaries] };
   });
 }
 

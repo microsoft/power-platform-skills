@@ -1,15 +1,16 @@
 'use strict';
 
-// One route at one width: screenshots, measurements, axe, and (desktop) focus and hover probes.
+// One route at one width: screenshots, measurements, the /audit-accessibility engine (a11y-run.js), and (desktop) focus
+// and hover probes.
 // Shared by skills/design-eval/scripts/collect.js and the evaluation runtime (evals/runtime/design-checks.mjs).
 // The caller navigates and owns network rules; every probe here is isolated so a failure becomes a
 // coverage gap instead of losing the page.
 
 const path = require('node:path');
 const { measurePage } = require('./measure-page');
-const { waitForStableLayout, freezeMotion, focusCheck, hoverCheck, readCls, keyboardProbe, textSpacingProbe, inputBoundaryProbe } = require('./interactions');
+const { waitForStableLayout, freezeMotion, focusCheck, hoverCheck, readCls, inputBoundaryProbe } = require('./interactions');
+const { runEarlyChecks, runLateChecks } = require('./a11y-run');
 
-const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 const FULL_PAGE_MAX = 4000;
 
 const slugOf = (route) => (route === '/' ? 'home' : route.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'page');
@@ -23,20 +24,6 @@ async function scrollThrough(page) {
   });
 }
 
-async function runAxe(page, axeSource) {
-  await page.addScriptTag({ content: axeSource });
-  return page.evaluate(async (tags) => {
-    const res = await window.axe.run(document, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] });
-    return res.violations.map((v) => ({
-      id: v.id, impact: v.impact, tags: v.tags, help: v.help, helpUrl: v.helpUrl, nodeCount: v.nodes.length,
-      nodes: v.nodes.slice(0, 15).map((n) => {
-        const data = (n.any && n.any[0] && n.any[0].data) || {};
-        return { target: n.target.join(' '), html: n.html.slice(0, 200), contrastRatio: data.contrastRatio, fgColor: data.fgColor, bgColor: data.bgColor, fontSize: data.fontSize };
-      }),
-    }));
-  }, AXE_TAGS);
-}
-
 // `record` is the evidence page entry ({ viewports, axe, screenshots, collectionErrors, cls, focus, hover }).
 // `rootDir` is the evidence directory that screenshot paths are made relative to.
 async function measureLoadedPage(page, { record, width, viewport, shotsDir, rootDir, axeSource }) {
@@ -47,6 +34,7 @@ async function measureLoadedPage(page, { record, width, viewport, shotsDir, root
   const base = `${slugOf(record.route)}-${width}`;
   const fold = path.join(shotsDir, `${base}-fold.jpg`);
   await page.screenshot({ path: fold, type: 'jpeg', quality: 70 });
+  await runEarlyChecks(page, { record, width }).catch((error) => { gap('a11y-motion', error); });
   await scrollThrough(page);
   await freezeMotion(page);
   record.viewports[width] = await page.evaluate(measurePage);
@@ -59,23 +47,17 @@ async function measureLoadedPage(page, { record, width, viewport, shotsDir, root
     record.screenshots[width] = { fold: rel(fold), full: rel(fold) };
     gap('screenshot', error);
   }
-  if (axeSource) {
-    try { record.axe[width] = await runAxe(page, axeSource); } catch (error) { gap('axe', error); }
-  } else {
-    gap('axe', 'accessibility audit unavailable (axe-core could not be loaded)');
-  }
   if (width === 'desktop') {
     record.focus = await focusCheck(page).catch((error) => { gap('focus', error); return null; });
     record.hover = await hoverCheck(page).catch((error) => { gap('hover', error); return null; });
-  }
-  // WCAG probes (see wcag22-aa.json). Text spacing changes styles, so it runs last and is undone.
-  record.a11y = record.a11y || {};
-  record.a11y.keyboard = record.a11y.keyboard || {};
-  record.a11y.keyboard[width] = await keyboardProbe(page).catch((error) => { gap('a11y-keyboard', error); return null; });
-  if (width === 'desktop') {
+    // Form fields on the page as loaded; the judge plan uses the count.
+    record.a11y = record.a11y || {};
     record.a11y.inputs = await inputBoundaryProbe(page).catch((error) => { gap('a11y-inputs', error); return null; });
-    record.a11y.textSpacing = await textSpacingProbe(page).catch((error) => { gap('a11y-text-spacing', error); return null; });
   }
+  // The /audit-accessibility checks restore what they change, so they run after everything design-eval measures.
+  const axe = await runLateChecks(page, { record, width, axeSource }).catch((error) => { gap('a11y-checks', error); return null; });
+  if (axe) record.axe[width] = axe;
+  else gap('axe', axeSource ? 'axe-core did not run on this page' : 'accessibility audit unavailable (axe-core could not be loaded)');
 }
 
 function emptyRecord(route) {

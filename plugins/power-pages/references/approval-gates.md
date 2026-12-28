@@ -486,9 +486,9 @@ When **removing** a gate, also remove its catalog row in the same PR.
 | `create-site:3.requirements` | gate | plan | 3 | *"Which features? / Aesthetic / Mood / Brand"* — shared SPA planning prompt, with a brand URL/colors/logo follow-up only when missing; shapes the rendered Phase 4 plan | nothing |
 | `create-site:4.7.plan-approval` | gate | plan | 4.7 | HTML plan rendered — *"Approve and start building / I'd like to make changes"* | nothing |
 | `create-site:5.7.critique-blocked` | gate | progress | 5.7 | A critical design gate still fails after three critique rounds - *"Keep fixing / Continue and record it as a known issue / Stop here"* | nothing |
+| `create-site:6.design-eval` | gate | plan | 6.5 | Site built and Phase 6 passed — *"Do you want to check the quality of its design?"* (**Check design quality (Recommended)** / **Skip for now**) — dispatches `/design-eval`, which opens the report and offers fixes through its own gates | nothing |
 | `create-site:7.review` | gate | plan | 7 | Live site ready — *"Would you like any changes?"* | nothing |
 | `create-site:8.deploy` | gate | plan | 8 | *"Deploy now (Recommended) / Skip for now"* — invokes `/deploy-site` on Yes; remaining `SAMPLE CONTENT` is listed and counted first, with Skip recommended | nothing |
-| `create-site:8.design-eval` | gate | plan | 8 (step 7) | After the final summary — *"Run design evaluation (Recommended) / Skip for now"* — dispatches `/design-eval`, whose own gates approve any site change | nothing |
 | `create-site:non-spa-1-select-model` | gate | plan | Non-SPA 1 | Confirm Enhanced data model with Bootstrap 5; Standard new-site creation is unavailable | nothing |
 | `create-site:non-spa-1-confirm-environment` | gate | consent | Non-SPA 1 | Confirm the exact Dataverse environment before non-SPA planning or provisioning | nothing |
 | `create-site:non-spa-1-confirm-capability` | gate | progress | Non-SPA 1 | Open the environment's direct admin URL and confirm **Switch to Enhanced Data Model** is on because no public read API exists | nothing |

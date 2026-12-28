@@ -1,160 +1,132 @@
 'use strict';
 
-// WCAG 2.2 Level A and AA result for a design-eval run, built only from measured evidence (axe-core plus the
-// probes in interactions.js). No judge is involved, so the result is deterministic for a given evidence file.
-// It is reported next to the design grade and never changes the design verdict.
+// WCAG 2.2 Level A and AA result for a design-eval run. The evidence comes from the /audit-accessibility engine
+// (a11y-run.js runs its checks on every page and width), and the result is built with that engine's report builder,
+// so findings, grouping, blocking rules, and the status of all 55 criteria match what /audit-accessibility reports.
+// No judge is involved, so the result is deterministic for a given evidence file. It is reported next to the design
+// grade and never changes the design verdict.
 
-const fs = require('fs');
-const path = require('path');
-const { parseColor } = require('./color');
+const { ReportBuilder, isBlocking } = require('../a11y/report');
+const { groupOf, GROUPS } = require('../a11y/review-data');
+const { analyzeTitles } = require('../a11y/checks/titles');
+const { CHECK_LABELS } = require('../a11y/wcag-coverage');
+const { QUICKREF } = require('../a11y/wcag-quickref');
+const { PINNED } = require('../a11y/deps');
+const { CHECKS } = require('./a11y-run');
 
-const REF_PATH = path.join(__dirname, '..', '..', '..', 'references', 'wcag22-aa.json');
 const IMPACTS = ['critical', 'serious', 'moderate', 'minor'];
 const FAIL_ON = ['critical', 'serious'];
-let cachedRef = null;
+const VIEWPORTS = ['desktop', 'mobile'];
+const MAX_INSTANCES = 12;
 
-function loadWcag() {
-  if (!cachedRef) cachedRef = JSON.parse(fs.readFileSync(REF_PATH, 'utf8'));
-  return cachedRef;
-}
-
-// axe tags success criteria as "wcag" + digits, for example wcag143 -> 1.4.3, wcag1410 -> 1.4.10, wcag2411 -> 2.4.11.
-function criteriaFromTags(tags) {
-  const out = [];
-  for (const t of tags || []) {
-    const m = /^wcag(\d)(\d)(\d{1,2})$/.exec(t);
-    if (m) out.push(`${m[1]}.${m[2]}.${m[3]}`);
-  }
-  return out;
-}
-
-function luminance({ r, g, b }) {
-  const ch = (v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
-  return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
-}
-function blend(fg, bg) {
-  const a = fg.a == null ? 1 : fg.a;
-  return { r: fg.r * a + bg.r * (1 - a), g: fg.g * a + bg.g * (1 - a), b: fg.b * a + bg.b * (1 - a), a: 1 };
-}
-function contrast(c1, c2) {
-  const [l1, l2] = [luminance(c1), luminance(c2)].sort((x, y) => y - x);
-  return Math.round(((l1 + 0.05) / (l2 + 0.05)) * 100) / 100;
+// Which check produced a finding (the same prefixes as the engine's checkForFinding).
+function checkOf(f) {
+  if (f.source === 'axe') return 'axe';
+  const id = f.id || '';
+  if (id.startsWith('pp-keyboard-') || id.startsWith('pp-focus-')) return 'keyboard';
+  if (id.startsWith('pp-text-clipped-')) return 'zoom';
+  if (id.startsWith('pp-reflow-') || id.startsWith('pp-target-size-')) return 'reflow';
+  if (id.startsWith('pp-motion-') || id.startsWith('pp-autoplay-')) return 'motion';
+  if (id.startsWith('pp-page-title-')) return 'titles';
+  if (id.startsWith('pp-text-spacing-')) return 'text-spacing';
+  if (id.startsWith('pp-forced-colors-')) return 'forced-colors';
+  return null;
 }
 
-// The best contrast any visible edge of a form field has against its surroundings: a border side or the fill of the
-// field itself, or of a wrapper that tightly encloses it. Older evidence has a single frame on the field.
-function fieldBoundary(f) {
-  const frames = f.frames || [{ borders: f.borders, fill: f.fieldBg, outerBg: f.outerBg }];
-  const parts = [];
-  frames.forEach((fr, depth) => {
-    const who = depth === 0 ? 'field' : 'wrapper';
-    const outer = parseColor(fr.outerBg) || { r: 255, g: 255, b: 255, a: 1 };
-    const solidOuter = blend(outer, { r: 255, g: 255, b: 255 });
-    for (const b of fr.borders || []) { const c = parseColor(b); if (c && c.a > 0) parts.push([`${who} border`, contrast(blend(c, solidOuter), solidOuter)]); }
-    const fill = parseColor(fr.fill);
-    if (fill && fill.a > 0) parts.push([`${who} background`, contrast(blend(fill, solidOuter), solidOuter)]);
-  });
-  const best = parts.reduce((m, p) => (p[1] > m[1] ? p : m), ['no border or fill', 1]);
-  return { best: best[1], via: best[0], parts };
+function toFinding(f) {
+  const occ = f.nodes.flatMap((n) => n.occurrences.map((o) => ({ route: o.route, viewport: o.viewport, target: n.target, detail: n.summary || n.html || '' })));
+  const check = checkOf(f);
+  return {
+    key: `${f.kind}:${f.id}`,
+    rule: f.id,
+    source: check === 'axe' ? 'axe-core' : (CHECK_LABELS[check] || 'extended check'),
+    kind: f.kind,
+    group: groupOf(f),
+    blocking: isBlocking(f),
+    heuristic: f.heuristic,
+    bestPractice: f.bestPractice,
+    title: f.description,
+    helpUrl: f.helpUrl || null,
+    impact: f.impact,
+    criteria: f.wcag,
+    routes: [...new Set(occ.map((o) => o.route))],
+    viewports: [...new Set(occ.map((o) => o.viewport))],
+    count: occ.length,
+    instances: occ.slice(0, MAX_INSTANCES),
+  };
 }
 
 function buildAccessibility(evidence) {
-  const ref = loadWcag();
-  const findings = new Map();
-  const bestPractice = new Map();
-  const missing = [];
-  const add = (map, key, base, route, viewport, instances) => {
-    let f = map.get(key);
-    if (!f) { f = { ...base, routes: [], viewports: [], instances: [], count: 0 }; map.set(key, f); }
-    if (IMPACTS.indexOf(base.impact) < IMPACTS.indexOf(f.impact)) f.impact = base.impact;
-    if (!f.routes.includes(route)) f.routes.push(route);
-    if (viewport && !f.viewports.includes(viewport)) f.viewports.push(viewport);
-    f.count += instances.length || 1;
-    for (const i of instances) if (f.instances.length < 12) f.instances.push({ route, viewport, ...i });
-  };
-
-  for (const p of evidence.pages || []) {
-    const errs = p.collectionErrors || [];
-    for (const vp of ['desktop', 'mobile']) {
-      const list = p.axe && p.axe[vp];
-      if (!Array.isArray(list)) { missing.push(`${p.route} ${vp}: axe-core audit`); continue; }
-      for (const v of list) {
-        const scs = criteriaFromTags(v.tags);
-        const nodes = (v.nodes || []).map((n) => ({ target: Array.isArray(n.target) ? n.target.join(' ') : n.target, detail: n.contrastRatio ? `contrast ${n.contrastRatio}:1 (${n.fgColor} on ${n.bgColor})` : (n.html || '').slice(0, 120) }));
-        const base = { key: `axe:${v.id}`, rule: v.id, source: 'axe-core', title: v.help, helpUrl: v.helpUrl || null, impact: v.impact || 'minor', criteria: scs };
-        if (scs.length) add(findings, base.key, base, p.route, vp, nodes);
-        else if ((v.tags || []).some((t) => /^wcag2/.test(t))) add(findings, base.key, { ...base, criteria: [] }, p.route, vp, nodes);
-        else add(bestPractice, base.key, base, p.route, vp, nodes);
-      }
-    }
-    const a = p.a11y || {};
-    for (const vp of ['desktop', 'mobile']) {
-      const k = (a.keyboard || {})[vp];
-      if (!k) { missing.push(`${p.route} ${vp}: keyboard walk`); continue; }
-      if (k.trap) add(findings, 'probe:keyboard-trap', { key: 'probe:keyboard-trap', rule: 'keyboard-trap', source: 'keyboard walk', title: 'Keyboard focus gets stuck and cannot reach the rest of the page', impact: 'critical', criteria: ['2.1.2'] }, p.route, vp, [{ target: `focus cycles among ${k.trap.cycle} element(s)`, detail: `${k.trap.focusable} focusable elements on the page` }]);
-      if (k.focusable > 0 && k.distinct === 0) add(findings, 'probe:keyboard-unreachable', { key: 'probe:keyboard-unreachable', rule: 'keyboard-unreachable', source: 'keyboard walk', title: 'Pressing Tab does not reach any link or control', impact: 'critical', criteria: ['2.1.1'] }, p.route, vp, [{ target: 'page', detail: `${k.focusable} focusable elements, none reached with Tab` }]);
-      for (const o of k.obscured || []) add(findings, 'probe:focus-obscured', { key: 'probe:focus-obscured', rule: 'focus-obscured', source: 'keyboard walk', title: 'A focused element is completely hidden behind a fixed or sticky element', impact: 'serious', criteria: ['2.4.11'] }, p.route, vp, [{ target: o.selector, detail: `covered by ${o.coveredBy}` }]);
-    }
-    if (p.focus && Array.isArray(p.focus.invisible)) {
-      for (const f of p.focus.invisible) add(findings, 'probe:focus-not-visible', { key: 'probe:focus-not-visible', rule: 'focus-not-visible', source: 'keyboard walk', title: 'Keyboard focus is not visible', impact: 'serious', criteria: ['2.4.7'] }, p.route, 'desktop', [{ target: f.selector, detail: f.label ? `"${f.label}" shows no visible change when focused` : 'no visible change when focused' }]);
-    } else missing.push(`${p.route} desktop: visible-focus check`);
-    if (a.reflow) {
-      if (a.reflow.overflow) {
-        const allTables = a.reflow.culprits.length > 0 && a.reflow.culprits.every((c) => c.inTable);
-        add(findings, 'probe:reflow', { key: 'probe:reflow', rule: 'reflow', source: 'reflow at 320px', title: 'At 320px wide the page scrolls sideways', impact: allTables ? 'moderate' : 'serious', criteria: ['1.4.10'] }, p.route, '320px',
-          (a.reflow.culprits.length ? a.reflow.culprits : [{ selector: 'page', right: a.reflow.scrollWidth }]).map((c) => ({ target: c.selector, detail: `extends to ${c.right}px of ${a.reflow.width}px${c.inTable ? ' (inside a data table, which may scroll in two directions)' : ''}` })));
-      }
-    } else missing.push(`${p.route}: reflow at 320px`);
-    if (a.textSpacing) {
-      if (a.textSpacing.clippedCount > 0) add(findings, 'probe:text-spacing', { key: 'probe:text-spacing', rule: 'text-spacing', source: 'text spacing', title: 'Text is cut off when users increase text spacing', impact: 'serious', criteria: ['1.4.12'] }, p.route, 'desktop', a.textSpacing.clipped.map((t) => ({ target: t, detail: 'text no longer fits its box' })));
-    } else missing.push(`${p.route} desktop: text spacing`);
-    if (Array.isArray(a.inputs)) {
-      for (const f of a.inputs) {
-        const b = fieldBoundary(f);
-        if (b.best < 3) add(findings, 'probe:field-boundary', { key: 'probe:field-boundary', rule: 'field-boundary-contrast', source: 'form field boundaries', title: 'A form field\'s outline is too faint to see where to type', impact: 'serious', criteria: ['1.4.11'] }, p.route, 'desktop', [{ target: f.selector, detail: `best boundary contrast ${b.best}:1 (${b.via}); needs 3:1` }]);
-      }
-    } else missing.push(`${p.route} desktop: form field boundaries`);
-    for (const e of errs) if (/^a11y/.test(e.step) || e.step === 'axe') missing.push(`${p.route} ${e.viewport}: ${e.step} failed (${e.error})`);
-  }
-
-  const list = [...findings.values()].sort((x, y) => IMPACTS.indexOf(x.impact) - IMPACTS.indexOf(y.impact) || x.key.localeCompare(y.key));
-  const counts = Object.fromEntries(IMPACTS.map((i) => [i, list.filter((f) => f.impact === i).length]));
-  const blocking = list.filter((f) => FAIL_ON.includes(f.impact));
-  const criteria = ref.criteria.map((c) => {
-    const fs_ = list.filter((f) => f.criteria.includes(c.id));
-    const status = fs_.some((f) => FAIL_ON.includes(f.impact)) ? 'fail'
-      : fs_.length ? 'issues'
-        : c.automated.length ? (c.manual ? 'passed-automated-review-manually' : 'passed-automated')
-          : 'manual';
-    return { id: c.id, name: c.name, level: c.level, status, automated: c.automated, manual: c.manual, findings: fs_.map((f) => f.key) };
+  const builder = new ReportBuilder({
+    baseUrl: evidence.baseUrl || null, viewports: VIEWPORTS, checks: [...CHECKS], bestPractice: true,
+    tool: { name: 'power-pages a11y engine (design-eval)', axeVersion: null },
   });
-  const failing = criteria.filter((c) => c.status === 'fail');
+  const missing = [];
+  const titles = [];
+  const titledPaths = new Set();
+  for (const p of evidence.pages || []) {
+    for (const vp of VIEWPORTS) {
+      const run = (p.a11yAudit || {})[vp];
+      const loadError = ((p.viewports || {})[vp] || {}).error || null;
+      if (!run) {
+        builder.addPage({ route: p.route, viewport: vp, url: p.route, error: loadError || 'the accessibility checks did not run' });
+        missing.push(`${p.route} ${vp}: ${loadError ? 'the page did not load' : 'the accessibility checks did not run'}`);
+        continue;
+      }
+      if (run.axeVersion) builder.meta.tool.axeVersion = run.axeVersion;
+      builder.addPage({ route: p.route, viewport: vp, url: p.route, title: run.title || null, checkErrors: run.checkErrors || [] });
+      builder.addFindings(run.findings || [], { route: p.route, viewport: vp });
+      for (const e of run.checkErrors || []) missing.push(`${p.route} ${vp}: ${CHECK_LABELS[e.check] || e.check} (${e.message})`);
+    }
+    for (const e of p.collectionErrors || []) if (/^a11y-(motion|checks)$/.test(e.step)) missing.push(`${p.route} ${e.viewport}: ${e.step} failed (${e.error})`);
+    // Titles are compared once per path: the same path seen as another user is the same page, not a duplicate title.
+    const title = ((p.a11yAudit || {}).desktop || {}).title;
+    const pathKey = p.path || p.route;
+    if (title !== undefined && !titledPaths.has(pathKey)) { titledPaths.add(pathKey); titles.push({ route: p.route, title }); }
+  }
+  // axe ran on the same pages, and its document-title rule already reports an empty <title>.
+  for (const { route, finding } of analyzeTitles(titles, { includeMissing: false })) builder.addFindings([finding], { route, viewport: 'desktop' });
+  const report = builder.build();
+
+  const all = [...report.violations, ...report.needsReview].map(toFinding);
+  const findings = all.filter((f) => f.group !== 'best-practice');
+  const bestPractice = all.filter((f) => f.group === 'best-practice');
+  const wcagViolations = findings.filter((f) => f.kind === 'violation');
+  const counts = Object.fromEntries(IMPACTS.map((i) => [i, wcagViolations.filter((f) => f.impact === i).length]));
+  const groups = Object.fromEntries(Object.keys(GROUPS).map((g) => [g, all.filter((f) => f.group === g).length]));
+  const blocking = findings.filter((f) => f.blocking);
+  const criteria = report.conformance.rows.map((r) => ({
+    id: r.sc, name: r.name, level: r.level, url: r.url, status: r.status, statusLabel: r.statusLabel,
+    testedBy: r.coveredBy.map((c) => CHECK_LABELS[c] || c), findings: r.findings,
+  }));
+  const failedCriteria = criteria.filter((c) => c.status === 'failed').length;
   const result = blocking.length ? 'fail' : missing.length ? 'incomplete' : 'pass';
-  const unmapped = list.filter((f) => !f.criteria.length);
+  const axeVersion = report.tool.axeVersion;
+  const engineAxe = PINNED['axe-core'];
+  const versionNote = axeVersion && axeVersion !== engineAxe
+    ? ` Checked with axe-core ${axeVersion}, not ${engineAxe} as /audit-accessibility uses, so results can differ.`
+    : '';
+  const reviewCount = groups.verify;
   return {
-    standard: `${ref.standard} Level ${ref.level}`,
-    source: ref.source,
+    standard: 'WCAG 2.2 Level AA',
+    source: QUICKREF.url,
+    engine: { name: '/audit-accessibility', axeVersion, engineAxeVersion: engineAxe, matchesAudit: !axeVersion || axeVersion === engineAxe },
     failOn: FAIL_ON,
     result,
-    summary: result === 'fail'
-      ? `Fails WCAG 2.2 AA automated checks: ${blocking.length} critical or serious finding(s) across ${failing.length} success criteria${unmapped.some((f) => FAIL_ON.includes(f.impact)) ? ' (some not tied to one criterion)' : ''}.`
+    summary: (result === 'fail'
+      ? `Fails WCAG 2.2 AA automated checks: ${blocking.length} critical or serious violation(s) across ${failedCriteria} success criteria.`
       : result === 'incomplete'
-        ? `No critical or serious finding, but ${missing.length} check(s) could not run, so the result is incomplete.`
-        : `Passes WCAG 2.2 AA automated checks: no critical or serious finding. ${criteria.filter((c) => c.status === 'manual' || c.status === 'passed-automated-review-manually').length} criteria still need a manual review.`,
+        ? `No critical or serious violation, but ${missing.length} check(s) could not run, so the result is incomplete.`
+        : `Passes WCAG 2.2 AA automated checks: no critical or serious violation.${reviewCount ? ` ${reviewCount} finding(s) to verify.` : ''}`) + versionNote,
     counts,
-    criteriaCounts: {
-      total: criteria.length,
-      fail: failing.length,
-      issues: criteria.filter((c) => c.status === 'issues').length,
-      passedAutomated: criteria.filter((c) => c.status.startsWith('passed')).length,
-      manualOnly: criteria.filter((c) => c.status === 'manual').length,
-    },
+    groups,
+    criteriaCounts: report.conformance.summary,
     criteria,
-    findings: list,
-    bestPractice: [...bestPractice.values()],
+    findings,
+    bestPractice,
     coverage: { complete: missing.length === 0, missing: [...new Set(missing)] },
-    probes: ref.probes,
+    checks: CHECKS.map((c) => CHECK_LABELS[c] || c),
   };
 }
 
-module.exports = { buildAccessibility, criteriaFromTags, fieldBoundary, contrast, loadWcag, FAIL_ON };
+module.exports = { buildAccessibility, FAIL_ON };

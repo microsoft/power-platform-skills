@@ -4,11 +4,11 @@ const { loadCatalog, severityRank, EFFORT_ORDER } = require('./catalog');
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
-// load = majors + 0.25 * minors; score = 5 - 4 * tanh(0.2 * load)
+// issue weight = majors + 0.25 * minors; score = 5 - 4 * tanh(0.2 * issue weight)
 function scoreFromIssues(issues) {
   const cat = loadCatalog();
-  const load = issues.reduce((a, i) => a + cat.severities[i.severity].load, 0);
-  return round2(5 - 4 * Math.tanh(cat.scoring.penaltySteepness * load));
+  const weight = issues.reduce((a, i) => a + cat.severities[i.severity].weight, 0);
+  return round2(5 - 4 * Math.tanh(cat.scoring.penaltySteepness * weight));
 }
 
 function counts(issues) {

@@ -4,6 +4,7 @@
 // Every threshold lives here and is documented in references/catalog.json. No randomness, no I/O.
 
 const { loadCatalog } = require('./catalog');
+const { routeShape } = require('./navmap');
 const { parseColor, extractColors, toHsl, isChromatic, isNearWhite, clusterColors, toHex } = require('./color');
 
 const AXE_MAP = {
@@ -259,6 +260,26 @@ function checkPage(page, ctx) {
     });
   }
 
+  // RES-07 a navigation menu that spills onto another row, or a short label that breaks across lines
+  const wrapNavs = okVps.flatMap(([n, v]) => ((v.wraps || {}).navs || []).map((x) => ({ ...x, vp: n })));
+  const wrapLabels = okVps.flatMap(([n, v]) => ((v.wraps || {}).labels || []).map((x) => ({ ...x, vp: n })));
+  if (wrapNavs.length || wrapLabels.length) {
+    const both = [...wrapNavs, ...wrapLabels];
+    add('RES-07', {
+      viewports: [...new Set(both.map((x) => x.vp))],
+      aboveFold: both.some((x) => x.aboveFold),
+      summary: [
+        wrapNavs.length ? `${wrapNavs.length} navigation menu(s) spill onto ${Math.max(...wrapNavs.map((x) => x.rows))} rows` : null,
+        wrapLabels.length ? `${wrapLabels.length} short label(s) break across lines` : null,
+      ].filter(Boolean).join('; ') + '.',
+      instances: [
+        ...wrapNavs.map((x) => ({ selector: x.selector, detail: `${x.vp}: ${x.items} menu items on ${x.rows} rows` })),
+        ...wrapLabels.map((x) => ({ selector: x.selector, detail: `${x.vp}: "${x.text}" on ${x.lines} lines` })),
+      ],
+      metrics: { navs: wrapNavs.length, labels: wrapLabels.length },
+    });
+  }
+
   // RES-05 small text on mobile: below 14px is small; below 12px (the floor for any text) is major.
   if (m) {
     const small = paragraphBlocks(m).filter((b) => b.fontSize < 14 && !b.inFooter);
@@ -269,7 +290,7 @@ function checkPage(page, ctx) {
         viewports: ['mobile'],
         aboveFold: small.some((b) => b.aboveFold),
         summary: `${small.length} paragraph(s) render below 14px on mobile (smallest ${smallest}px${smallest < 12 ? ', below the 12px minimum for any text' : ''}).`,
-        instances: small.map((b) => ({ selector: b.selector, detail: `${b.fontSize}px: "${b.text.slice(0, 40)}"` })),
+        instances: [...small].sort((a, b) => a.fontSize - b.fontSize).map((b) => ({ selector: b.selector, detail: `${b.fontSize}px: "${b.text.slice(0, 40)}"` })),
       });
     }
     // RES-06 fixed header height
@@ -400,7 +421,8 @@ function checkPage(page, ctx) {
 
   // TYP-08 font-size sprawl
   const sizes = [...new Set(d.textBlocks.map((b) => Math.round(b.fontSize * 2) / 2))].sort((a, b) => a - b);
-  if (sizes.length > 10) add('TYP-08', { viewports: ['desktop'], summary: `${sizes.length} distinct font sizes: ${sizes.join(', ')}px.`, metrics: { sizes } });
+  // 14 or more sizes (40% over the limit) is severe sprawl on its own page; fewer counts as major only site-wide.
+  if (sizes.length > 10) add('TYP-08', { severity: sizes.length >= 14 ? 'major' : 'minor', viewports: ['desktop'], summary: `${sizes.length} distinct font sizes: ${sizes.join(', ')}px${sizes.length >= 14 ? ', far more than a type scale needs' : ''}.`, metrics: { sizes } });
 
   // TYP-10 in-between font sizes in the body range (fluid heading sizes are not counted)
   const inBetween = {};
@@ -556,11 +578,19 @@ const LONG_TASK_CLICKS = 6;
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
 const ancestors = (p) => { const parts = p.split('/').filter(Boolean); return parts.slice(0, -1).map((_, i) => `/${parts.slice(0, i + 1).join('/')}`); };
 const taskRoute = (f) => `Task: ${f.key}`;
+const segs = (p) => String(p).split('/').filter(Boolean);
+// A record's own page (a detail page): its last path segment holds an id (a digit) or a hyphenated slug, as in
+// /cases/CS-1042 or /assessments/assignment-noah. Two such paths are the same route when they differ only in that record.
+const isRecordPath = (p) => segs(p).length >= 2 && segs(p).some((seg, i) => /\d/.test(seg) || (i === segs(p).length - 1 && /-/.test(seg)));
+const sameRoute = (a, b) => routeShape(a) === routeShape(b) || (segs(a).length === segs(b).length && segs(a).slice(0, -1).join('/') === segs(b).slice(0, -1).join('/'));
 
 function siteChecks(evidence) {
   const issues = [];
   const add = (id, route, f) => issues.push(makeIssue(id, route, f));
   const roleKey = (r) => r || null;
+  // Pages any user's crawl reached: a record no list shows by default (another user's list may) is not unreachable
+  // when another record of the same route was reached.
+  const reachedByAnyone = (evidence.navigation || []).flatMap((n) => Object.keys((n && n.pages) || {}));
   for (const nav of evidence.navigation || []) {
     if (!nav || nav.error || !nav.pages) continue;
     const crawled = nav.pages;
@@ -598,7 +628,10 @@ function siteChecks(evidence) {
         continue;
       }
       if (!rec) {
-        if (!nav.truncated && !(inbound[path] || []).length) {
+        // A detail page whose route is reachable through another record (the list shows other records by default) is
+        // not unreachable; only that record is not listed.
+        const shapeReachable = isRecordPath(path) && reachedByAnyone.some((c) => c !== path && sameRoute(c, path));
+        if (!nav.truncated && !(inbound[path] || []).length && !shapeReachable) {
           add('NAV-01', p.route, { summary: `No link on the ${Object.keys(crawled).length} pages reachable from the home page leads to ${path}.`, instances: [{ selector: path, detail: 'not linked from any page reachable from home' }] });
         }
         continue;

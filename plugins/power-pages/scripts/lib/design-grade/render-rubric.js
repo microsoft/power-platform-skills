@@ -1,13 +1,22 @@
 'use strict';
 
-// Generates references/design-rubric-checks.md from references/design-rubric-catalog.json.
+// Generates, from references/design-rubric-catalog.json:
+//   - references/design-rubric-checks.md: the readable checklist, every item;
+//   - references/design-judge-pages.md and design-judge-tasks.md: what each design-judge agent reads, only the
+//     judgment items it answers with their exact wording. Each stays small enough to read in one call: a host caps the
+//     size of one file read (GitHub Copilot CLI refuses files over about 50 KB), and a judge that has to read a file
+//     in parts spends calls and time on it.
 // Usage: node scripts/lib/design-grade/render-rubric.js [--check]
 
 const fs = require('fs');
 const path = require('path');
 const { loadCatalog } = require('./catalog');
 
-const OUT = path.join(__dirname, '..', '..', '..', 'references', 'design-rubric-checks.md');
+const REF = path.join(__dirname, '..', '..', '..', 'references');
+const OUT = path.join(REF, 'design-rubric-checks.md');
+const JUDGE_OUT = { pages: path.join(REF, 'design-judge-pages.md'), tasks: path.join(REF, 'design-judge-tasks.md') };
+// Well under the host's single-read limit, so a judge always reads its checklist in one call.
+const JUDGE_MAX_BYTES = 40 * 1024;
 const cell = (s) => String(s || '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
 function render() {
@@ -21,7 +30,7 @@ function render() {
     '',
     '## Severities',
     '',
-    ...Object.entries(cat.severities).map(([k, v]) => `- **${k}** (load ${v.load}): ${v.definition}`),
+    ...Object.entries(cat.severities).map(([k, v]) => `- **${k}** (weight ${v.weight}): ${v.definition}`),
     '',
     '## Critical gates',
     '',
@@ -47,16 +56,62 @@ function render() {
   return lines.join('\n');
 }
 
-if (require.main === module) {
-  const md = render();
-  if (process.argv.includes('--check')) {
-    const cur = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
-    if (cur !== md) { console.error('design-rubric-checks.md is stale. Run: node scripts/lib/design-grade/render-rubric.js'); process.exit(1); }
-    console.log('design-rubric-checks.md is up to date.');
-  } else {
-    fs.writeFileSync(OUT, md);
-    console.log(OUT);
+// One judge's checklist: the judgment items of its part, grouped by sub-dimension, with every field the judge applies.
+// Measured items are not listed: they reach the judge as candidates (candidates.json), each with its own trigger.
+function renderJudge(part) {
+  const cat = loadCatalog();
+  const mine = (i) => i.detection === 'judgment' && (part === 'tasks' ? i.scope === 'flow' : i.scope !== 'flow');
+  const lines = [
+    `# Design judge checklist: ${part}`,
+    '',
+    `<!-- Generated from design-rubric-catalog.json v${cat.version} by scripts/lib/design-grade/render-rubric.js. Do not edit by hand. -->`,
+    '',
+    part === 'tasks'
+      ? 'The judgment items you answer once per task, from its step screenshots, under `flows["<task key>"]`. Severity is fixed; never assign one.'
+      : 'The judgment items you answer for every page, under `pages["<route>"]`. Severity is fixed; never assign one. Measured problems are not listed here: decide them from `candidates.json`, where each has its own trigger. Items marked *Not counted where* are skipped by the grader on a page where that measured item is confirmed; still answer them.',
+    '',
+    'For each item: **FAIL only** under its trigger, applying the PASS and FAIL examples literally; **n/a** only where *Applies to* excludes the page. When in doubt, pass.',
+    '',
+  ];
+  for (const c of cat.categories) {
+    const dims = c.dimensions.filter((d) => cat.issues.some((i) => i.dimension === d && mine(i)));
+    if (!dims.length) continue;
+    lines.push(`## ${c.name}`, '');
+    for (const d of dims) {
+      lines.push(`### ${d} — ${cat.dimensions[d].name}`, '');
+      for (const i of cat.issues.filter((x) => x.dimension === d && mine(x))) {
+        lines.push(`**${i.id} ${i.title}** (${i.severity}${i.gate ? `, gate ${i.gate}` : ''})`, '');
+        lines.push(`- Trigger: ${i.trigger}`);
+        if (i.applies) lines.push(`- Applies to: ${i.applies}`);
+        if (i.pass_anchor) lines.push(`- PASS example: ${i.pass_anchor}`);
+        if (i.fail_example) lines.push(`- FAIL example: ${i.fail_example}`);
+        if (i.coveredBy) lines.push(`- Not counted where: ${i.coveredBy.join(', ')} is confirmed on the same page.`);
+        lines.push('');
+      }
+    }
   }
+  return lines.join('\n');
 }
 
-module.exports = { render, OUT };
+function outputs() {
+  return [[OUT, render()], [JUDGE_OUT.pages, renderJudge('pages')], [JUDGE_OUT.tasks, renderJudge('tasks')]];
+}
+
+if (require.main === module) {
+  const check = process.argv.includes('--check');
+  let stale = false;
+  for (const [file, md] of outputs()) {
+    const name = path.basename(file);
+    if (Buffer.byteLength(md) > JUDGE_MAX_BYTES && file !== OUT) { console.error(`${name} is ${Buffer.byteLength(md)} bytes; keep it under ${JUDGE_MAX_BYTES} so a judge reads it in one call.`); process.exit(1); }
+    if (check) {
+      const cur = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+      if (cur !== md) { console.error(`${name} is stale. Run: node scripts/lib/design-grade/render-rubric.js`); stale = true; } else console.log(`${name} is up to date.`);
+    } else {
+      fs.writeFileSync(file, md);
+      console.log(file);
+    }
+  }
+  if (stale) process.exit(1);
+}
+
+module.exports = { render, renderJudge, outputs, OUT, JUDGE_OUT, JUDGE_MAX_BYTES };

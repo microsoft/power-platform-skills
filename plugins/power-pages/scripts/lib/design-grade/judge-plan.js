@@ -109,4 +109,68 @@ function completeJudgments(evidence, judgments, profile = 'full') {
   return { ...judgments, pages };
 }
 
-module.exports = { judgePlan, completeJudgments, sharedPages, prefilledAnswers, PER_USER_ITEMS };
+// ---------- Batches: how many judges, and what each one judges ----------
+// A judge looks at every screenshot it is given, and the host caps the images in one model request (GitHub Copilot CLI
+// keeps the newest 50 and drops the rest), so a judge given more cannot see them all and keeps re-reading. Each batch
+// stays at about BATCH_IMAGES screenshots; a run that fits in one batch has one judge, exactly as before.
+const BATCH_IMAGES = 32;
+
+// Splits items, in order, into the fewest batches of about equal weight. A batch may go a little over `cap` (up to
+// BATCH_SLACK) rather than leave a remainder of one or two pages for a judge of its own.
+const BATCH_SLACK = 4;
+function splitByWeight(items, weightOf, cap = BATCH_IMAGES) {
+  const greedy = (limit) => {
+    const out = [];
+    let w = 0;
+    for (const x of items) {
+      const wx = weightOf(x);
+      if (!out.length || (out[out.length - 1].length && w + wx > limit)) { out.push([]); w = 0; }
+      out[out.length - 1].push(x);
+      w += wx;
+    }
+    return out;
+  };
+  const total = items.reduce((n, x) => n + weightOf(x), 0);
+  const n = Math.max(1, Math.ceil(total / cap));
+  for (let limit = Math.ceil(total / n); limit <= cap + BATCH_SLACK; limit++) {
+    const groups = greedy(limit);
+    if (groups.length <= n) return groups;
+  }
+  return greedy(cap);
+}
+
+// Each measured problem goes to the batch that holds most of the pages (or tasks) it was found on.
+function assign(candidates, groups, keyOf) {
+  const out = groups.map(() => []);
+  for (const c of candidates) {
+    const where = (c.routes || []).map(keyOf);
+    let best = 0;
+    let most = -1;
+    groups.forEach((g, i) => { const n = where.filter((k) => g.includes(k)).length; if (n > most) { most = n; best = i; } });
+    out[best].push(c.key);
+  }
+  return out;
+}
+
+// Page batches: 4 screenshots per page (desktop and mobile, first screen and full page), 2 for a page that repeats
+// another user's page (only its first screens are opened).
+function pageBatches(evidence, plan, candidates) {
+  const routes = (evidence.pages || []).map((p) => p.route);
+  const groups = splitByWeight(routes, (r) => (plan.shared[r] ? 2 : 4));
+  const owned = assign(candidates, groups, (r) => r);
+  if (groups.length === 1) return [{ part: 'pages', batch: null, file: 'judgments.json', routes: groups[0], candidates: owned[0] }];
+  return groups.map((g, i) => ({ part: 'pages', batch: i + 1, file: `judgments-pages-${i + 1}.json`, routes: g, candidates: owned[i] }));
+}
+
+// Task batches: one screenshot per step.
+function taskBatches(flows, candidates) {
+  const keys = (flows || []).map((f) => f.key);
+  if (!keys.length) return [];
+  const shots = Object.fromEntries((flows || []).map((f) => [f.key, Math.max(1, (f.steps || []).filter((s) => s.shot).length)]));
+  const groups = splitByWeight(keys, (k) => shots[k]);
+  const owned = assign(candidates, groups, (r) => String(r).replace(/^Task: /, ''));
+  if (groups.length === 1) return [{ part: 'tasks', batch: null, file: 'judgments-tasks.json', tasks: groups[0], candidates: owned[0] }];
+  return groups.map((g, i) => ({ part: 'tasks', batch: i + 1, file: `judgments-tasks-${i + 1}.json`, tasks: g, candidates: owned[i] }));
+}
+
+module.exports = { judgePlan, completeJudgments, sharedPages, prefilledAnswers, pageBatches, taskBatches, splitByWeight, PER_USER_ITEMS, BATCH_IMAGES };

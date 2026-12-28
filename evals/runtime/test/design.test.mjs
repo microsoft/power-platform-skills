@@ -140,23 +140,82 @@ test('a clean page passes the WCAG 2.2 AA checks without a judge', { timeout: 24
   assert.ok(result.details.some(d => d.name === 'site accessibility: no critical or serious WCAG 2.2 AA finding' && d.passed));
 });
 
-test('the keyboard, reflow, text-spacing, and field-contrast probes catch what axe-core cannot', { timeout: 240_000 }, async t => {
+test('the /audit-accessibility checks catch what axe-core cannot, grouped as that skill groups them', { timeout: 240_000 }, async t => {
   const workDir = await reactSite(t, inaccessible);
   const evidenceDir = path.join(workDir, 'evidence');
   const result = await gradeArtifacts({ contract: a11yContract(), workDir, suiteDir: workDir, evidenceDir });
   const a11y = JSON.parse(await readFile(path.join(evidenceDir, 'accessibility.json'), 'utf8'));
   const byRule = Object.fromEntries(a11y.findings.map(f => [f.rule, f]));
-  assert.deepEqual(byRule['keyboard-trap']?.criteria, ['2.1.2']);
-  assert.equal(byRule['keyboard-trap'].impact, 'critical');
-  assert.deepEqual(byRule['focus-obscured']?.criteria, ['2.4.11'], JSON.stringify(Object.keys(byRule)));
-  assert.match(byRule['focus-obscured'].instances[0].target, /Hidden link/);
-  assert.deepEqual(byRule.reflow?.criteria, ['1.4.10']);
-  assert.deepEqual(byRule['text-spacing']?.criteria, ['1.4.12']);
-  assert.deepEqual(byRule['field-boundary-contrast']?.criteria, ['1.4.11']);
+  assert.deepEqual(byRule['pp-keyboard-trap']?.criteria, ['2.1.2'], JSON.stringify(Object.keys(byRule)));
+  assert.equal(byRule['pp-keyboard-trap'].group, 'must-fix');
+  assert.deepEqual(byRule['pp-reflow-horizontal-scroll']?.criteria, ['1.4.10']);
+  assert.equal(byRule['pp-reflow-horizontal-scroll'].group, 'must-fix');
+  // Heuristic findings are possible failures to check, as in /audit-accessibility: they never fail the result.
+  assert.deepEqual(byRule['pp-focus-obscured']?.criteria, ['2.4.11']);
+  assert.equal(byRule['pp-focus-obscured'].group, 'verify');
+  assert.deepEqual(byRule['pp-text-spacing-clipped']?.criteria, ['1.4.12']);
+  assert.equal(byRule['pp-text-spacing-clipped'].group, 'verify');
   assert.equal(a11y.result, 'fail');
-  for (const sc of ['1.4.10', '1.4.11', '1.4.12', '2.1.2', '2.4.11']) assert.equal(a11y.criteria.find(c => c.id === sc).status, 'fail', sc);
+  for (const sc of ['1.4.10', '2.1.2']) assert.equal(a11y.criteria.find(c => c.id === sc).status, 'failed', sc);
+  for (const sc of ['1.4.12', '2.4.11']) assert.equal(a11y.criteria.find(c => c.id === sc).status, 'review', sc);
   assert.equal(result.passed, false);
-  assert.match(result.evidence, /accessibility: no critical or serious WCAG 2\.2 AA finding: .*2\.1\.2 keyboard-trap \(critical\)/);
+  assert.match(result.evidence, /accessibility: no critical or serious WCAG 2\.2 AA finding: .*2\.1\.2 pp-keyboard-trap \(critical\)/);
+  assert.doesNotMatch(result.evidence, /pp-focus-obscured/, 'a heuristic finding does not fail the contract');
+});
+
+test('the wrap measurement finds menus that spill onto another row and short labels that break, and nothing else', { timeout: 240_000 }, async t => {
+  const { buildSite } = await import('../site-build.mjs');
+  const { siteContext } = await import('../browser-checks.mjs');
+  const { createRequire } = await import('node:module');
+  const { measurePage } = createRequire(import.meta.url)('../../../plugins/power-pages/scripts/lib/design-grade/measure-page.js');
+  const row = { display: 'flex', flexWrap: 'wrap', gap: 12, width: 260 };
+  const workDir = await reactSite(t, `<main>
+    <nav aria-label="Main" style={${JSON.stringify(row)}}><a href="/a">Our clinics</a><a href="/b">How it works</a><a href="/c">My requests</a><a href="/d">Request an appointment</a></nav>
+    <nav aria-label="Side" style={{ display: 'flex', flexDirection: 'column', width: 160 }}><a href="/a">Help center</a><a href="/b">My cases</a><a href="/c">Submit a case</a></nav>
+    <p style={{ width: 90, textTransform: 'uppercase', letterSpacing: '.1em' }}>Your support hub</p>
+    <a href="/x" style={{ display: 'inline-block', width: 70 }}>Start an application</a>
+    <a href="/" style={{ display: 'inline-block', width: 140 }}><span style={{ display: 'block' }}>northstar</span><span style={{ display: 'block' }}>Support center</span></a>
+    <p style={{ textTransform: 'uppercase' }}>Two lines<br />on purpose</p>
+    <h1>Contoso Repairs</h1>
+    <footer><nav style={${JSON.stringify(row)}}><a href="/1">Privacy notice</a><a href="/2">Terms of use</a><a href="/3">Accessibility</a><a href="/4">Contact us</a></nav></footer>
+  </main>`);
+  const built = await buildSite({ workDir, root: 'site' });
+  assert.ok(built.ok, built.error);
+  t.after(() => built.cleanup());
+  const ctx = await siteContext({ distDir: built.distDir });
+  t.after(() => ctx.close());
+  const page = await ctx.newPage();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto('https://eval.invalid/');
+  const { wraps } = await page.evaluate(measurePage);
+  assert.equal(wraps.navs.length, 1, JSON.stringify(wraps.navs));
+  assert.match(wraps.navs[0].selector, /nav/);
+  assert.ok(wraps.navs[0].rows >= 2);
+  assert.deepEqual(wraps.labels.map(l => l.text).sort(), ['Start an application', 'YOUR SUPPORT HUB'].sort(), JSON.stringify(wraps.labels));
+});
+
+test('the keyboard walk passes through date and time fields and still catches a field that blocks Tab', { timeout: 240_000 }, async t => {
+  const { buildSite } = await import('../site-build.mjs');
+  const { siteContext } = await import('../browser-checks.mjs');
+  const { createRequire } = await import('node:module');
+  const req = createRequire(import.meta.url);
+  const { runKeyboardCheck } = req('../../../plugins/power-pages/scripts/lib/a11y/checks/keyboard.js');
+  const { ensureHelpers } = req('../../../plugins/power-pages/scripts/lib/a11y/page-helpers.js');
+  const block = `onKeyDown={e => { if (e.key === 'Tab') e.preventDefault(); }}`;
+  const walk = async (fields) => {
+    const workDir = await reactSite(t, `<main><h1>Book a visit</h1><button>Start</button>${fields}<button>Send</button></main>`);
+    const built = await buildSite({ workDir, root: 'site' });
+    assert.ok(built.ok, built.error);
+    t.after(() => built.cleanup());
+    const ctx = await siteContext({ distDir: built.distDir });
+    t.after(() => ctx.close());
+    const page = await ctx.newPage();
+    await page.goto('https://eval.invalid/');
+    await ensureHelpers(page);
+    return (await runKeyboardCheck(page)).findings.filter(f => f.id === 'pp-keyboard-trap');
+  };
+  assert.deepEqual(await walk('<input type="date" aria-label="Date" /><input type="datetime-local" aria-label="When" /><input type="time" aria-label="Time" />'), [], 'date and time fields are not traps');
+  assert.equal((await walk(`<input type="date" aria-label="Date" ${block} />`)).length, 1, 'a date field that blocks Tab is a trap');
 });
 
 test('the hover probe records which buttons change state instantly and which animate the change', { timeout: 240_000 }, async t => {

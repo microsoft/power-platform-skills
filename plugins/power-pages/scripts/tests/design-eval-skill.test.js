@@ -64,7 +64,9 @@ test('collect accepts users with setup steps and tasks written as data, and reje
   bad({ roles: [{ name: 'A', script: 'x' }] }, /unexpected field "script"/);
   bad({ roles: [{ name: 'A', setup: [{ eval: 'document.cookie' }] }] }, /use one of click, fill/);
   bad({ roles: [{ name: 'A', setup: [{ click: 'x', fill: 'y' }] }] }, /unexpected field/);
-  bad({ roles: [{ name: 'A', routes: Array.from({ length: 9 }, (_, i) => `/a${i}`) }, { name: 'B', routes: Array.from({ length: 9 }, (_, i) => `/b${i}`) }] }, /At most 16 pages/);
+  bad({ roles: [{ name: 'A', routes: ['/', '/cases/CS-1001', '/cases/CS-1002'] }] }, /second example of \/cases\/:id/);
+  const letters = (prefix, n) => Array.from({ length: n }, (_, i) => `/${prefix}${String.fromCharCode(97 + i)}`);
+  bad({ roles: [{ name: 'A', routes: letters('a', 9) }, { name: 'B', routes: letters('b', 9) }, { name: 'C', routes: letters('c', 3) }] }, /At most 20 pages/);
   bad({ roles, flows: [{ name: 'x', role: 'Nobody', start: '/', steps: [{ click: 'Go' }] }] }, /role must be one of/);
   bad({ flows: [{ name: 'x', role: 'Customer', start: '/', steps: [{ click: 'Go' }] }] }, /role is only used together with roles/);
   bad({ flows: [{ name: 'x', start: 'https://evil.example', steps: [{ click: 'Go' }] }] }, /start must be a path/);
@@ -146,7 +148,7 @@ test('candidates, incomplete judgments, then a graded report that opens, with to
   assert.deepEqual(cands.json.keys, ['CON-03', 'RES-05']);
   assert.ok(fs.existsSync(path.join(runDir, 'candidates.json')));
 
-  assert.match(call(grade.main, { action: 'grade', dir: runDir }).err, /No judgments\.json/);
+  assert.match(call(grade.main, { action: 'grade', dir: runDir }).err, /No page judgments/);
   fs.writeFileSync(path.join(runDir, 'judgments.json'), JSON.stringify({ candidates: {}, pages: { '/': {} } }));
   const invalid = call(grade.main, { action: 'grade', dir: runDir });
   assert.equal(invalid.code, 1);
@@ -196,22 +198,28 @@ test('the skill, agent, and create-site offer stay wired together', () => {
   assert.match(skill, /^name: design-eval$/m);
   assert.match(skill, /allowed-tools: .*AskUserQuestion.*Agent/);
   assert.match(skill, /skills\/design-eval\/scripts\/collect\.js" --input - <<'REQUEST'/);
-  assert.match(skill, /Two \*\*design-judge\*\* agents work at the same time/);
-  assert.match(skill, /candidates-tasks\.json` exists \(check with `Glob` or `Read`, not a shell command\)/);
+  assert.match(skill, /\*\*design-judge\*\* agents work at the same time/);
+  assert.match(skill, /one judge per batch/);
+  assert.match(skill, /task-plan\.json` exists \(check with `Glob` or `Read`, not a shell command\)/);
   assert.match(skill, /\*\*Runs to the end without stopping\.\*\*/);
+  assert.match(skill, /do not open the site with a browser tool/, 'collect.js opens the pages; a browser tool would ask for a permission');
   assert.match(skill, /\*\*Each user's main journey, from its start\.\*\*/);
   assert.match(skill, /\*\*Every multi-step form or wizard, all the way\.\*\*/);
   assert.match(skill, /\*\*Reuse the scope on later runs\.\*\* `collect\.js` saves .* `PROJECT_ROOT\/docs\/design-eval\/scope\.json`/);
   assert.equal((skill.match(/^node "\$\{PLUGIN_ROOT\}\/skills\/design-eval\/scripts\/(collect|grade)\.js"/gm) || []).length, 2, 'one collect and one grade command per run');
   assert.match(skill, /Judge part `tasks`/);
   assert.match(skill, /Judge part `pages`/);
+  assert.match(skill, /Your checklist is `\$\{PLUGIN_ROOT\}\/references\/design-judge-pages\.md`/);
+  assert.match(skill, /Your checklist is `\$\{PLUGIN_ROOT\}\/references\/design-judge-tasks\.md`/);
   assert.match(skill, /<!-- gate: design-eval:6\.fix-select/);
   assert.match(skill, /<!-- gate: design-eval:7\.rerun/);
   const agent = read('agents/design-judge.md');
   assert.match(agent, /^name: design-judge$/m);
   assert.doesNotMatch(agent.split('---')[1], /AskUserQuestion|Bash|Edit/, 'the judge is headless and cannot run commands or edit the site');
   const createSite = read('skills/create-site/SKILL.md');
-  assert.match(createSite, /<!-- gate: create-site:8\.design-eval/);
+  assert.match(createSite, /<!-- gate: create-site:6\.design-eval/);
+  assert.doesNotMatch(createSite, /create-site:8\.design-eval/, 'offered once, right after the build');
+  assert.ok(createSite.indexOf('### 6.5 Design Quality Check') < createSite.indexOf('## Phase 7: Review & User Testing'), 'before the review and the deploy question');
   assert.match(createSite, /invoke the `\/design-eval` skill/);
 });
 
@@ -242,6 +250,19 @@ test('end to end against a real page (opt-in: set DESIGN_GRADE_PLAYWRIGHT to a p
   } finally {
     server.close();
   }
+});
+
+test('collect runs /audit-accessibility\'s axe-core version without installing or asking anything', async () => {
+  const { ENGINE_AXE_SCRIPT } = require('../lib/design-grade/a11y-run');
+  const { PINNED } = require('../lib/a11y/deps');
+  assert.equal(ENGINE_AXE_SCRIPT.version, PINNED['axe-core'], 'the downloaded axe-core is the version /audit-accessibility pins');
+  assert.ok(ENGINE_AXE_SCRIPT.url.includes(`/axe-core/${ENGINE_AXE_SCRIPT.version}/`), 'the URL names the pinned version');
+  assert.match(ENGINE_AXE_SCRIPT.integrity, /^sha512-/);
+  assert.equal(await collect.loadAxe({ roots: [], loadPinned: () => ({ source: 'installed' }), download: async () => { throw new Error('not used'); } }), 'installed');
+  let requested;
+  const missing = () => { throw new Error('axe-core was not found.'); };
+  assert.equal(await collect.loadAxe({ roots: [], loadPinned: missing, download: async (spec) => { requested = spec; return Buffer.from('downloaded'); } }), 'downloaded');
+  assert.equal(requested, ENGINE_AXE_SCRIPT, 'downloaded with the committed hash, through downloadPinned');
 });
 
 test('re-runs must re-check previous judgment fails, and report resolved and new issues', (t) => {

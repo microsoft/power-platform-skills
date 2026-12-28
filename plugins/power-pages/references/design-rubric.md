@@ -52,8 +52,8 @@ Severity is fixed per item; a few items have a documented escalation applied by 
 Per category, from its confirmed issues:
 
 ```
-load  = majors + 0.25 * minors          # a major counts four times as much as a minor
-score = 5 - 4 * tanh(0.2 * load)        # 1 to 5, rounded to 2 decimals
+issue weight = majors + 0.25 * minors          # a major counts four times as much as a minor
+score = 5 - 4 * tanh(0.2 * issue weight)        # 1 to 5, rounded to 2 decimals
 ```
 
 No issues scores 5.00; one minor 4.80; one major (or four minors) 4.21; two majors 3.48; three majors 2.85. There is no overall score.
@@ -72,4 +72,4 @@ Issues are ranked by gate, severity, pages affected, above the fold, effort, sub
 
 ## Changing the rubric
 
-Change items, thresholds, severities, and gates only in `design-rubric-catalog.json` and `scripts/lib/design-grade/checks.js`, bump the catalog `version`, and regenerate the readable table with `node scripts/lib/design-grade/render-rubric.js`. Grades record the catalog version; compare scores only within one version.
+Change items, thresholds, severities, and gates only in `design-rubric-catalog.json` and `scripts/lib/design-grade/checks.js`, bump the catalog `version`, and regenerate the readable table and the judges' checklists (`design-judge-pages.md`, `design-judge-tasks.md`) with `node scripts/lib/design-grade/render-rubric.js`. Grades record the catalog version; compare scores only within one version.

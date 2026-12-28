@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 
-const { TRAP_REPEAT, analyzeFocusSequence } = require('../lib/a11y/checks/keyboard');
+const { TRAP_REPEAT, SEGMENTED_TRAP_REPEAT, analyzeFocusSequence } = require('../lib/a11y/checks/keyboard');
 const { analyzeReflow } = require('../lib/a11y/checks/reflow');
 const { runKeyboardCheck } = require('../lib/a11y/checks/keyboard');
 const { analyzeZoom } = require('../lib/a11y/checks/zoom');
@@ -24,6 +24,13 @@ test('analyzeFocusSequence detects a keyboard trap once', () => {
   assert.deepEqual(traps[0].wcag, ['2.1.2']);
   assert.equal(traps[0].heuristic, false);
   assert.equal(traps[0].nodes[0].target, 'input#t');
+});
+
+test('analyzeFocusSequence gives date and time fields one Tab stop per part before calling it a trap', () => {
+  const date = (n) => Array.from({ length: n }, () => el('input#when', { tag: 'input', segmented: true }));
+  const traps = (seq) => analyzeFocusSequence(seq).filter((f) => f.id === 'pp-keyboard-trap');
+  assert.equal(traps([el('a1'), ...date(7), el('a2')]).length, 0, 'datetime-local has 7 parts in Chrome');
+  assert.equal(traps([el('a1'), ...date(SEGMENTED_TRAP_REPEAT)]).length, 1, 'a date field that never lets go is still a trap');
 });
 
 test('analyzeFocusSequence does not treat an iframe holding focus as a trap', () => {

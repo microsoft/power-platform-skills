@@ -30,6 +30,10 @@ const { makeFinding } = require('../report');
 
 const MAX_TABS = 250;
 const TRAP_REPEAT = 5;
+// A date or time field holds focus for one Tab stop per part (Chrome: date 4, time 4,
+// datetime-local 7, month and week 3; locales add parts), so it gets more room.
+const SEGMENTED_TRAP_REPEAT = 12;
+const trapLimit = (step) => (step.segmented ? SEGMENTED_TRAP_REPEAT : TRAP_REPEAT);
 
 // Runs in the page. Describes document.activeElement after a Tab press.
 function describeActiveElementInPage() {
@@ -45,12 +49,24 @@ function describeActiveElementInPage() {
   };
   const read = () => [snap(el), snap(el, '::before'), snap(el, '::after')].join('#');
 
-  const focused = read();
   // Compare against the unfocused look, then restore focus without scrolling so the
-  // next Tab continues from the same element.
-  el.blur();
-  const blurred = read();
-  el.focus({ preventScroll: true });
+  // next Tab continues from the same element. Only on the first of consecutive stops on
+  // one element: a date or time field takes several Tab stops (month, day, year, ...),
+  // and focus() puts the cursor back on its first part, so re-focusing on every stop
+  // would keep Tab inside the field forever and report a trap the user never meets.
+  const walk = window.__ppA11yFocusWalk;
+  const repeat = Boolean(walk && walk.last && walk.last.el === el);
+  let focused;
+  let blurred;
+  if (repeat) {
+    ({ focused, blurred } = walk.last);
+  } else {
+    focused = read();
+    el.blur();
+    blurred = read();
+    el.focus({ preventScroll: true });
+    if (walk) walk.last = { el, focused, blurred };
+  }
 
   // An outline with width 0 or style none is not a visible indicator even though
   // the style string changed (for example 'outline: none' replaced on focus).
@@ -95,7 +111,6 @@ function describeActiveElementInPage() {
   // Per-walk element identity: cssPath() truncates deep trees to 6 ancestors, so two
   // distinct controls in repeated cards can share a selector. A WeakMap gives each DOM
   // node a stable numeric id for the duration of the walk.
-  const walk = window.__ppA11yFocusWalk;
   let elementId;
   if (walk) {
     if (!walk.ids.has(el)) walk.ids.set(el, ++walk.nextId);
@@ -111,6 +126,8 @@ function describeActiveElementInPage() {
     html: h.snippet(el),
     inIframe: el.tagName === 'IFRAME',
     inModal: Boolean(el.closest('[role="dialog"], [role="alertdialog"], dialog[open]')),
+    // Date and time fields move Tab through their own parts before leaving.
+    segmented: el.tagName === 'INPUT' && /^(date|time|datetime-local|month|week)$/.test(el.type),
     indicator: focused !== blurred || outlineVisible,
     offscreen,
     obscuredBy,
@@ -191,8 +208,8 @@ async function walkFocus(page, { maxTabs = MAX_TABS } = {}) {
       // Stopping on an iframe would skip every control after it and, because iframe
       // repeats aren't reported as traps, hide that gap. Keep walking instead: focus
       // either leaves the frame or the cap marks the walk incomplete.
-      const tail = sequence.slice(-TRAP_REPEAT);
-      if (!info.inIframe && tail.length === TRAP_REPEAT && tail.every((s) => stepIdentity(s) === stepIdentity(info))) {
+      const tail = sequence.slice(-trapLimit(info));
+      if (!info.inIframe && tail.length === trapLimit(info) && tail.every((s) => stepIdentity(s) === stepIdentity(info))) {
         return { sequence, complete: true };
       }
     }
@@ -222,8 +239,8 @@ function analyzeFocusSequence(sequence) {
     // which this walk cannot see into. An open modal/alertdialog with a single
     // tabbable control (for example, a Close button with Escape dismissal) also
     // intentionally keeps Tab inside the dialog while open.
-    if (run === TRAP_REPEAT && !cur.inIframe && !cur.inModal) {
-      const node = { target: cur.selector, html: cur.html, summary: `Focus stayed on this element for ${TRAP_REPEAT} Tab presses` };
+    if (run === trapLimit(cur) && !cur.inIframe && !cur.inModal) {
+      const node = { target: cur.selector, html: cur.html, summary: `Focus stayed on this element for ${trapLimit(cur)} Tab presses` };
       if (cur.runtimeOwned) node.runtimeOwned = true;
       findings.push(makeFinding({
         id: 'pp-keyboard-trap',
@@ -323,6 +340,7 @@ async function runKeyboardCheck(page, opts = {}) {
 module.exports = {
   MAX_TABS,
   TRAP_REPEAT,
+  SEGMENTED_TRAP_REPEAT,
   analyzeFocusSequence,
   runKeyboardCheck,
 };

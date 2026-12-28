@@ -80,3 +80,47 @@ test('merging: task judge answers its tasks and task decisions; page answers and
   assert.deepEqual(m.extra.map((x) => x.title), ['a', 'b']);
   assert.deepEqual(flowJudgmentIds(), ['J-30', 'J-31', 'J-32']);
 });
+
+test('a large run is split into page and task judges of at most 32 screenshots; grading merges every batch', (t) => {
+  const { BATCH_IMAGES } = require('../lib/design-grade/judge-plan');
+  const root = project(t);
+  const runDir = collect.createRunDir(root, new Date('2026-01-02T10:00:00Z'));
+  const pages = Array.from({ length: 12 }, (_, i) => page((p) => { p.route = `/p${String.fromCharCode(97 + i)}`; p.path = p.route; p.viewports.desktop.document.hasFavicon = i % 2 === 0; }));
+  const task = (n) => ({ ...longTask, key: `Task ${n} (Visitor)`, name: `Task ${n}`, steps: Array.from({ length: 12 }, (_, i) => ({ n: i, label: `step ${i}`, ok: true, path: '/', shot: `shots/task-${n}-${i}.jpg` })) });
+  const flows = [task('a'), task('b'), task('c')];
+  fs.writeFileSync(path.join(runDir, 'tasks.json'), JSON.stringify({ flows }));
+  assert.equal(call({ action: 'task-candidates', dir: runDir }).code, 0);
+  fs.writeFileSync(path.join(runDir, 'evidence.json'), JSON.stringify({ baseUrl: 'http://localhost:5173', viewports: { desktop: {}, mobile: {} }, pages, navigation: [], flows }));
+  const c = call({ action: 'candidates', dir: runDir });
+  assert.equal(c.code, 0, c.err);
+
+  const plan = JSON.parse(fs.readFileSync(path.join(runDir, 'judge-plan.json'), 'utf8'));
+  const taskPlan = JSON.parse(fs.readFileSync(path.join(runDir, 'task-plan.json'), 'utf8'));
+  assert.ok(plan.batches.length >= 2, '12 pages need more than one page judge');
+  assert.ok(plan.batches.every((b) => b.routes.length * 4 <= BATCH_IMAGES && /^judgments-pages-\d+\.json$/.test(b.file)));
+  assert.deepEqual(plan.batches.flatMap((b) => b.routes), pages.map((p) => p.route), 'every page in exactly one batch');
+  assert.deepEqual(plan.batches.flatMap((b) => b.candidates).sort(), [...c.json.keys].sort(), 'every measured problem decided by exactly one judge');
+  assert.ok(taskPlan.batches.length >= 2 && taskPlan.batches.every((b) => /^judgments-tasks-\d+\.json$/.test(b.file)), '36 task screenshots need more than one task judge');
+  assert.deepEqual(c.json.pageJudges.map((b) => b.file), plan.batches.map((b) => b.file));
+
+  const pass = Object.fromEntries(judgmentIds().map((id) => [id, { result: 'pass' }]));
+  const flowPass = Object.fromEntries(flowJudgmentIds().map((id) => [id, { result: 'pass' }]));
+  const taskCands = JSON.parse(fs.readFileSync(path.join(runDir, 'candidates-tasks.json'), 'utf8')).map((x) => x.key);
+  plan.batches.forEach((b, i) => {
+    const routes = i === 0 ? b.routes.slice(1) : b.routes;
+    fs.writeFileSync(path.join(runDir, b.file), JSON.stringify({ candidates: Object.fromEntries(b.candidates.map((k) => [k, { decision: 'confirm' }])), pages: Object.fromEntries(routes.map((r) => [r, pass])), extra: [] }));
+  });
+  taskPlan.batches.forEach((b, i) => fs.writeFileSync(path.join(runDir, b.file), JSON.stringify({ candidates: Object.fromEntries((i === 0 ? taskCands : []).map((k) => [k, { decision: 'confirm' }])), flows: Object.fromEntries(b.tasks.map((k) => [k, flowPass])) })));
+  const missing = call({ action: 'grade', dir: runDir });
+  assert.equal(missing.code, 1);
+  assert.ok(missing.err.includes(`Missing judgments for page ${plan.batches[0].routes[0]}. [${plan.batches[0].file}]`), missing.err);
+
+  const first = JSON.parse(fs.readFileSync(path.join(runDir, plan.batches[0].file), 'utf8'));
+  first.pages[plan.batches[0].routes[0]] = pass;
+  fs.writeFileSync(path.join(runDir, plan.batches[0].file), JSON.stringify(first));
+  const graded = call({ action: 'grade', dir: runDir });
+  assert.equal(graded.code, 0, graded.err);
+  const all = JSON.parse(fs.readFileSync(path.join(runDir, 'judgments-all.json'), 'utf8'));
+  assert.deepEqual(Object.keys(all.pages).sort(), pages.map((p) => p.route).sort(), 'the merged answers are saved for the next run');
+  assert.deepEqual(Object.keys(all.flows).sort(), flows.map((f) => f.key).sort());
+});

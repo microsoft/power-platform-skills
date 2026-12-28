@@ -13,14 +13,21 @@ const { SHELL_CSS } = require('./report-shell');
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const VERDICT_COLOR = { 'Not ready': 'var(--critical)', Incomplete: 'var(--warning)', Ready: 'var(--pass)', 'First impression fails': 'var(--critical)', 'First impression passes': 'var(--pass)' };
 const A11Y_RESULT = { fail: ['var(--critical)', 'Fails'], incomplete: ['var(--warning)', 'Incomplete'], pass: ['var(--pass)', 'Passes automated checks'] };
+// The /audit-accessibility statuses for a success criterion (lib/a11y/wcag-coverage.js).
 const A11Y_STATUS = {
-  fail: ['severity-major', 'Fails'],
-  issues: ['severity-minor', 'Lesser issues'],
-  'passed-automated': ['severity-pass', 'No failures found'],
-  'passed-automated-review-manually': ['severity-pass', 'No automated failures'],
-  manual: ['severity-info', 'Manual review'],
+  failed: 'severity-major',
+  review: 'severity-minor',
+  incomplete: 'severity-minor',
+  'not-tested': 'severity-info',
+  'no-failures': 'severity-pass',
+  manual: 'severity-info',
 };
-const FAIL_IMPACT = new Set(['critical', 'serious']);
+// The /audit-accessibility groups (lib/a11y/review-data.js).
+const A11Y_GROUPS = [
+  ['must-fix', 'Must fix', 'severity-major'],
+  ['should-fix', 'Should fix', 'severity-minor'],
+  ['verify', 'Verify', 'severity-info'],
+];
 
 const ICON_PATH = path.join(__dirname, '..', '..', '..', 'skills', 'create-site', 'assets', 'shared', 'power-pages-icon.png');
 let iconCache;
@@ -156,16 +163,16 @@ function issueCard(i, cat) {
 }
 
 function a11yCard(f) {
-  const fail = FAIL_IMPACT.has(f.impact);
-  return `<div class="finding-card" data-filters="all ${fail ? 'fail' : 'lesser'}">
+  const [, label, cls] = A11Y_GROUPS.find(([g]) => g === f.group) || [null, f.group, 'severity-info'];
+  return `<div class="finding-card" data-filters="all ${esc(f.group)}">
   <div class="finding-header">
-    <span class="severity severity-${fail ? 'major' : 'minor'}">${esc(f.impact)}</span>
+    <span class="severity ${cls}">${esc(label)}</span>
     <span class="finding-title">${esc(f.title)}</span>
-    <span class="finding-table">${esc(f.criteria.join(', ') || 'WCAG')}</span>
+    <span class="finding-table">${esc(f.impact)} · ${esc(f.criteria.join(', ') || 'WCAG')}</span>
     <span class="finding-chevron">&#9654;</span>
   </div>
   <div class="finding-body">
-    <div class="finding-meta">Tested by ${esc(f.source)}${f.rule ? ` · rule <code>${esc(f.rule)}</code>` : ''} · pages ${f.routes.map((r) => `<code>${esc(r)}</code>`).join(' ')} · ${esc(f.viewports.join(', '))} · ${plural(f.count, 'instance')}</div>
+    <div class="finding-meta">Tested by ${esc(f.source)}${f.rule ? ` · rule <code>${esc(f.rule)}</code>` : ''}${f.kind === 'needsReview' ? ' · axe-core could not decide' : f.heuristic ? ' · possible failure, check the evidence' : ''} · pages ${f.routes.map((r) => `<code>${esc(r)}</code>`).join(' ')} · ${esc(f.viewports.join(', '))} · ${plural(f.count, 'instance')}</div>
     <div class="field-label">Where</div>
     ${instancesTable(f.instances.map((x) => ({ page: `${x.route} ${x.viewport || ''}`, element: x.target, detail: x.detail || '' })))}
     ${f.helpUrl ? `<div class="fix-block"><strong>How to fix:</strong> <a href="${esc(f.helpUrl)}" target="_blank" rel="noopener">${esc(f.helpUrl)}</a></div>` : ''}
@@ -211,7 +218,7 @@ function overviewTab(grade, cat, siteName) {
   ${(grade.tasks || []).length ? `<h3>Tasks</h3>
   <div class="card" style="padding:0"><table class="inv-table" style="margin:0"><thead><tr><th>Task</th><th>Result</th><th>Effort</th></tr></thead><tbody>${grade.tasks.map((t) => `<tr><td><b>${esc(t.name)}</b>${t.role ? ` <span class="muted">as ${esc(t.role)}</span>` : ''}</td><td>${t.setupError ? '<span class="severity severity-info">not run</span> <span class="muted">could not switch to this user</span>' : t.completed ? `<span class="severity severity-pass">completed</span>${t.back && !t.back.ok ? ' <span class="muted">Back button breaks afterwards</span>' : ''}` : `<span class="severity severity-major">stopped</span> <span class="muted">at step ${t.failedAt}${t.failedStep ? `: ${esc(t.failedStep.label)}` : ''}</span>`}</td><td class="muted">${t.setupError ? '' : `${plural(t.clicks, 'click')}, ${t.inputs} form ${t.inputs === 1 ? 'entry' : 'entries'}, ${plural(t.screens, 'screen')}`}</td></tr>`).join('')}</tbody></table></div>` : ''}
   ${a ? `<h3>Accessibility · ${esc(a.standard)}</h3>
-  <div class="card" style="line-height:1.7;"><span style="font-size:18px;font-weight:800;color:${aColor}">${aLabel}</span><br>${esc(a.summary)}<br><span class="muted">${a.counts.critical} critical · ${a.counts.serious} serious · ${a.counts.moderate} moderate · ${a.counts.minor} minor finding(s). <a href="#tab-accessibility">Details by success criterion</a>. This result does not change the design verdict.</span></div>` : ''}
+  <div class="card" style="line-height:1.7;"><span style="font-size:18px;font-weight:800;color:${aColor}">${aLabel}</span><br>${esc(a.summary)}<br><span class="muted">${a.groups['must-fix']} must fix · ${a.groups['should-fix']} should fix · ${a.groups.verify} to verify. Same checks as <code>/audit-accessibility</code>. <a href="#tab-accessibility">Details by success criterion</a>. This result does not change the design verdict.</span></div>` : ''}
   ${grade.coverage.pagesFailed.length || (grade.coverage.gaps || []).length || (grade.coverage.notes || []).length ? `<h3>Coverage</h3>
   <div class="card" style="line-height:1.7;">
     ${grade.coverage.pagesFailed.length ? `<div style="color:var(--critical)">Could not grade: ${grade.coverage.pagesFailed.map((p) => `<code>${esc(p.route)}</code> (${esc(p.error)})`).join(', ')}</div>` : ''}
@@ -251,47 +258,40 @@ function issuesTab(grade, cat) {
 function accessibilityTab(a) {
   if (!a) return '';
   const [aColor, aLabel] = A11Y_RESULT[a.result];
-  const byKey = Object.fromEntries(a.findings.map((f) => [f.key, f]));
-  const fails = a.findings.filter((f) => FAIL_IMPACT.has(f.impact)).length;
-  const rows = a.criteria.map((c) => {
-    const [cls, label] = A11Y_STATUS[c.status];
-    const group = c.status === 'fail' ? 'fail' : c.status === 'issues' ? 'issues' : c.status === 'manual' ? 'manual' : 'passed';
-    const methods = c.automated.map((m) => (m === 'axe' ? 'axe-core' : (a.probes[m] || {}).name || m)).join(', ');
-    return `<tr class="criteria-row" data-filters="all ${group}${c.manual ? ' needs-manual' : ''}"><td><b>${esc(c.id)}</b> ${esc(c.name)}</td><td>${esc(c.level)}</td><td><span class="severity ${cls}">${label}</span>${c.findings.length ? `<div class="muted" style="font-size:11px;margin-top:3px">${c.findings.map((k) => esc((byKey[k] || {}).rule || k)).join(', ')}</div>` : ''}</td><td class="muted">${esc(methods || '—')}</td><td class="muted">${esc(c.manual || '')}</td></tr>`;
-  }).join('');
-  const group = (g) => a.criteria.filter((c) => (g === 'passed' ? c.status.startsWith('passed') : c.status === g)).length;
+  const byKey = Object.fromEntries(a.findings.concat(a.bestPractice).map((f) => [f.rule, f]));
+  const rows = a.criteria.map((c) => `<tr class="criteria-row" data-filters="all ${esc(c.status)}"><td><a href="${esc(c.url)}" target="_blank" rel="noopener"><b>${esc(c.id)}</b></a> ${esc(c.name)}</td><td>${esc(c.level)}</td><td><span class="severity ${A11Y_STATUS[c.status] || 'severity-info'}">${esc(c.statusLabel)}</span>${c.findings.length ? `<div class="muted" style="font-size:11px;margin-top:3px">${c.findings.map((k) => esc((byKey[k] || {}).rule || k)).join(', ')}</div>` : ''}</td><td class="muted">${esc(c.testedBy.join(', ') || 'manual check only')}</td></tr>`).join('');
+  const cc = a.criteriaCounts;
+  const status = (s) => a.criteria.filter((c) => c.status === s).length;
   return `<div class="section" id="tab-accessibility">
   <h2 id="accessibility">Accessibility — ${esc(a.standard)}</h2>
-  <p class="section-desc">Measured with axe-core and keyboard, reflow, text-spacing, and form-field probes against every WCAG 2.2 Level A and AA success criterion. No judge is involved. This result does not change the design verdict.</p>
+  <p class="section-desc">The same checks as <code>/audit-accessibility</code>: axe-core${a.engine.axeVersion ? ` ${esc(a.engine.axeVersion)}` : ''} rules plus ${esc(a.checks.filter((c) => !/axe/.test(c)).join(', '))}, on every evaluated page at desktop and mobile width, against all ${cc.total} WCAG 2.2 Level A and AA success criteria. No judge is involved. This result does not change the design verdict. For hidden menus, dialogs, more pages, or signed-in pages, run <code>/audit-accessibility</code>.</p>
   <h3>Result</h3>
   <div style="margin:4px 0 2px;"><span class="verdict-big" style="color:${aColor}">${aLabel}</span></div>
-  <div style="font-size:12px;color:var(--text-dim);margin-bottom:10px;">${esc(a.summary)} Fails on any ${esc(a.failOn.join(' or '))} finding. Automated checks find many but not all failures, so passing them is not a conformance claim.</div>
+  <div style="font-size:12px;color:var(--text-dim);margin-bottom:10px;">${esc(a.summary)} Fails on any confirmed ${esc(a.failOn.join(' or '))} violation. Automated checks find many but not all failures, so passing them is not a conformance claim.</div>
   <div class="stats-grid">
-    <div class="stat-card"><div class="stat-num" style="color:var(--critical)">${a.counts.critical}</div><div class="stat-label">Critical</div></div>
-    <div class="stat-card"><div class="stat-num" style="color:var(--critical)">${a.counts.serious}</div><div class="stat-label">Serious</div></div>
-    <div class="stat-card"><div class="stat-num" style="color:var(--warning)">${a.counts.moderate}</div><div class="stat-label">Moderate</div></div>
-    <div class="stat-card"><div class="stat-num" style="color:var(--warning)">${a.counts.minor}</div><div class="stat-label">Minor</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:var(--critical)">${a.groups['must-fix']}</div><div class="stat-label">Must fix</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:var(--warning)">${a.groups['should-fix']}</div><div class="stat-label">Should fix</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:var(--text-dim)">${a.groups.verify}</div><div class="stat-label">Verify</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:var(--text-dim)">${a.groups['best-practice']}</div><div class="stat-label">Best practice</div></div>
   </div>
   ${a.coverage.missing.length ? `<div class="card" style="color:var(--warning)">Not checked: ${a.coverage.missing.map(esc).join('; ')}</div>` : ''}
   <h3>Findings (${a.findings.length})</h3>
   ${a.findings.length ? `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">${filterBar('a11yFilter', [
     { key: 'all', label: 'All', count: a.findings.length },
-    { key: 'fail', label: 'Critical or serious', count: fails },
-    { key: 'lesser', label: 'Moderate or minor', count: a.findings.length - fails },
-  ])}</div><div style="margin-top:12px;">${a.findings.map(a11yCard).join('\n')}</div>` : '<div class="card">No WCAG findings from axe-core or the probes.</div>'}
-  <h3>By success criterion (${a.criteriaCounts.total})</h3>
-  <p class="section-desc" style="margin-bottom:8px;">${a.criteriaCounts.fail} fail · ${a.criteriaCounts.issues} with lesser issues · ${a.criteriaCounts.passedAutomated} with no automated failure · ${a.criteriaCounts.manualOnly} manual only. Criteria marked for manual review need a person to check them.</p>
+    ...A11Y_GROUPS.map(([g, label]) => ({ key: g, label, count: a.groups[g] })),
+  ])}</div><div style="margin-top:12px;">${a.findings.map(a11yCard).join('\n')}</div>` : '<div class="card">No WCAG findings.</div>'}
+  <h3>By success criterion (${cc.total})</h3>
+  <p class="section-desc" style="margin-bottom:8px;">${cc.failed} failed · ${cc.review} need review · ${cc['no-failures']} with no automated failures · ${cc.manual} manual check only${cc.incomplete ? ` · ${cc.incomplete} incomplete` : ''}${cc['not-tested'] ? ` · ${cc['not-tested']} not tested` : ''}. Every criterion that did not fail still needs a person to confirm it.</p>
   ${filterBar('criteriaFilter', [
     { key: 'all', label: 'All', count: a.criteria.length },
-    { key: 'fail', label: 'Fails', count: group('fail') },
-    { key: 'issues', label: 'Lesser issues', count: group('issues') },
-    { key: 'passed', label: 'No automated failures', count: group('passed') },
-    { key: 'needs-manual', label: 'Needs manual review', count: a.criteria.filter((c) => c.manual).length },
+    { key: 'failed', label: 'Failed', count: status('failed') },
+    { key: 'review', label: 'Needs review', count: status('review') },
+    { key: 'incomplete', label: 'Incomplete', count: status('incomplete') },
+    { key: 'no-failures', label: 'No automated failures', count: status('no-failures') },
+    { key: 'manual', label: 'Manual check', count: status('manual') },
   ])}
-  <div class="card" style="padding:0;margin-top:12px;"><table class="inv-table" id="criteriaTable" style="margin:0"><thead><tr><th>Success criterion</th><th>Level</th><th>Result</th><th>Tested by</th><th>Check manually</th></tr></thead><tbody>${rows}</tbody></table></div>
-  ${a.bestPractice.length ? `<h3>axe-core best practice (${a.bestPractice.length})</h3><p class="section-desc">Recommendations that are not WCAG requirements; they never fail the check.</p><div class="card"><ul style="padding-left:20px;font-size:13px">${a.bestPractice.map((b) => `<li><code>${esc(b.rule)}</code> ${esc(b.title)} — ${esc(b.impact)}, ${plural(b.count, 'instance')} on ${b.routes.map(esc).join(', ')}</li>`).join('')}</ul></div>` : ''}
-  <h3>How the probes work</h3>
-  <div class="card"><ul style="padding-left:20px;font-size:13px">${Object.values(a.probes).map((p) => `<li><b>${esc(p.name)}:</b> ${esc(p.what)}</li>`).join('')}</ul></div>
+  <div class="card" style="padding:0;margin-top:12px;"><table class="inv-table" id="criteriaTable" style="margin:0"><thead><tr><th>Success criterion</th><th>Level</th><th>Result</th><th>Tested by</th></tr></thead><tbody>${rows}</tbody></table></div>
+  ${a.bestPractice.length ? `<h3>Best practice (${a.bestPractice.length})</h3><p class="section-desc">Recommendations that are not WCAG requirements; they never fail the check.</p><div class="card"><ul style="padding-left:20px;font-size:13px">${a.bestPractice.map((b) => `<li><code>${esc(b.rule)}</code> ${esc(b.title)} — ${esc(b.impact)}, ${plural(b.count, 'instance')} on ${b.routes.map(esc).join(', ')}</li>`).join('')}</ul></div>` : ''}
 </div>`;
 }
 
@@ -366,7 +366,7 @@ function render(grade, { siteName } = {}) {
   const passed = cat.issues.filter((c) => !triggered.has(c.id) && inProfile(c));
   const name = siteName || grade.siteName || grade.baseUrl;
   const a = grade.accessibility;
-  const a11yFails = a ? a.findings.filter((f) => FAIL_IMPACT.has(f.impact)).length : 0;
+  const a11yFails = a ? a.groups['must-fix'] : 0;
   const icon = iconDataUri();
   const nav = [
     ['overview', '&#9673;', 'Overview', ''],
