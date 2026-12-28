@@ -422,8 +422,46 @@ test('no label, description, formula, help text or page source of the repository
   assert.deepEqual(changed, []);
 });
 
+// A credential in a text that was serialised: every quote around it carries backslashes, more at each depth of JSON inside JSON.
+test('a header, a quoted connection-string value and a named member are read between escaped quotes at any depth, and the JSON around them stays the JSON it was', () => {
+  const nested = (text, depth) => { let out = text; for (let i = 0; i < depth; i += 1) out = JSON.stringify({ e: out, ok: true }); return out; };
+  const innermost = (text, depth) => { let out = text; for (let i = 0; i < depth; i += 1) { const read = JSON.parse(out); assert.deepEqual(Object.keys(read), ['e', 'ok']); out = read.e; } return out; };
+  const SHARED = `acct:${'A'.repeat(42)}A=`;
+  const every = ['text', 'data', 'stream'];
+  const cases = [
+    ['{"Authorization":"Basic dXNlcjpwYXNz","x":1}', '{"Authorization":"Basic <token>","x":1}', every],
+    ['{"headers":{"authorization" : "Bearer abc123"}}', '{"headers":{"authorization" : "Bearer <token>"}}', every],
+    [`Authorization: "SharedKey ${SHARED}" sent`, 'Authorization: "SharedKey <token>" sent', every],
+    ['Server=x;Password="se;c""r3t";Encrypt=true', 'Server=x;Password="<token>";Encrypt=true', every],
+    ['PWD="s3cr et";Server=y', 'PWD="<token>";Server=y', every],
+    ["Server=x;Password='se\"cr\\3t';T=1", "Server=x;Password='<token>';T=1", every],
+    ['Server=x;Pwd={se"cr\\3t};T=1', 'Server=x;Pwd={<token>};T=1', every],
+    ['{"client_secret":"syn\\"the\\\\tic","n":1}', '{"client_secret":"<token>","n":1}', ['text']],
+    ['{"password" : "synthetic\\\\"}', '{"password" : "<token>"}', ['text']],
+  ];
+  for (const [text, expected, forms] of cases) for (const form of forms) for (let depth = 1; depth <= 6; depth += 1) {
+    const out = rule.redactShapes(nested(text, depth), form);
+    assert.equal(innermost(out, depth).replace('=<token>}', '={<token>}'), expected, `${form} ${depth}: ${text}`);
+    assert.equal(rule.redactShapes(out, form), out, 'a second pass');
+  }
+  // (An unquoted value may begin at the `{`: that brace goes too.) A quote spelled `\u0022`, and a serialised text as util.inspect prints it.
+  for (const [text, expected] of cases.filter(([, , forms]) => forms === every)) {
+    const spelled = (value) => JSON.stringify({ e: value }).replaceAll('\\"', '\\u0022');
+    if (!/^[^"]*'/.test(text) && !text.includes('{se')) assert.equal(rule.redactShapes(spelled(text), 'stream'), spelled(expected));
+  }
+  assert.equal(rule.redactShapes("{ body: '{\"e\":\"{\\\\\"Authorization\\\\\":\\\\\"Basic dXNlcjpwYXNz\\\\\"}\"}' }", 'stream'), "{ body: '{\"e\":\"{\\\\\"Authorization\\\\\":\\\\\"Basic <token>\\\\\"}\"}' }");
+  // Code, prose and columns, serialised: a string that ends after the name, a sentence, a plain word, a member of another string. Each stays, at every depth.
+  for (const text of [
+    'const cs = "Server=x;Password=" + pwd + ";";', 'const cs = "Server=x;Password="+pwd+";";', '{"message":"Server=S;Password=","ok":true}', '["a;Password=","b;c"]', 'f("a;Pwd=");g("x;y=1")', '<input title="a;Password="/>',
+    'headers: { "Authorization": "Bearer " + token }', '{"Authorization":"Basic auth is required"}', '{ "Authorization": "Bearer token" }', '{"Authorization":"Bearer ${token}"}', '{"Authorization":"Basic <token>"}', '{"label":"Authorization","kind":"Basic"}',
+    'Password="${pwd}";Server=y', 'a;Password="";b=1', '{"password_hint":"none"}', '{"columns":{"password":{"type":"string"}}}',
+  ]) for (const form of every) for (let depth = 1; depth <= 5; depth += 1) assert.equal(rule.redactShapes(nested(text, depth), form), nested(text, depth), `${form} ${depth}: ${text}`);
+  // A member's NAME is read in the tool's own text only: in a write a column a query aliased `sig` is the caller's.
+  for (const text of ['{"sig":"approved"}', 'x="a;Pwd=\'"+p+"\'";']) assert.equal(rule.redactShapes(nested(text, 2), 'stream'), nested(text, 2));
+});
+
 test('a text read twice is changed once, in every form: values inside values, unclosed quotes, a shape that another one completes', () => {
-  const pieces = ['Pwd=', 'Pwd={', 'Password="', ";Password='", ';', '}', '"', "'", '\\"', '\\', '\n', ' ', ';S=1', 'AccountKey=aaaaaaaaaa', 'Bearer a1b2c3d4e5f6a7b8c9', 'Authorization: Basic abc', '?sig=', '&sig=ab', '&x=1', 'client_secret=', 'client_secret: "', '"access_token":"',
+  const pieces = ['"Authorization":"Basic ', '\\"Authorization\\":\\"Basic abc1', ';Password=\\"', '\\\\\\"', '\\u0022', '\\"password\\":\\"', 'Pwd=', 'Pwd={', 'Password="', ";Password='", ';', '}', '"', "'", '\\"', '\\', '\n', ' ', ';S=1', 'AccountKey=aaaaaaaaaa', 'Bearer a1b2c3d4e5f6a7b8c9', 'Authorization: Basic abc', '?sig=', '&sig=ab', '&x=1', 'client_secret=', 'client_secret: "', '"access_token":"',
     'refresh_token=', '--clientSecret ', '=', '@', '://u:', 'http://user:pass@host/p', 'a', '<', '<token>', '{', 'eyJhbGciOiJub25lIn0.', SHAPED_JWT, OPAQUE, 'a'.repeat(1030), 'a b;'.repeat(300), 'x}'.repeat(520), 'b"'.repeat(520), ...Object.values(ISSUED)];
   let state = 11;
   const next = (n) => { state = (Math.imul(state, 1103515245) + 12345) >>> 0; return Math.floor((state / 4294967296) * n); };
@@ -438,7 +476,9 @@ test('a text read twice is changed once, in every form: values inside values, un
 // Each of these begins what a rule reads, over and over, and never ends as the rule needs it to: a rule that looked at the rest of the text again at every name would
 // take minutes on 1 MB. Four times the text may take no more than a few times the time.
 test('1 MB of near misses of a name and its value, a password and a signature is read in time that grows with the text', () => {
-  const units = ['access_token=', 'access_token   =   ', 'client_secret=aB1x2y3', '--clientSecret ', 'password=abcdefgh ', 'Pwd=a ', 'Pwd={a ', ';Pwd={', ';Password={a ', 'AccountKey=abcdefgh( ', "Pwd='a Pwd=\"b ", '&sig=a ', '://a:', '://:', 'aB1', 'aaa8Q~', 'npm_', 'JQQJ9', 'ghs_1_eyJaaaaaaaa.a'];
+  const units = ['access_token=', 'access_token   =   ', 'client_secret=aB1x2y3', '--clientSecret ', 'password=abcdefgh ', 'Pwd=a ', 'Pwd={a ', ';Pwd={', ';Password={a ', 'AccountKey=abcdefgh( ', "Pwd='a Pwd=\"b ", '&sig=a ', '://a:', '://:', 'aB1', 'aaa8Q~', 'npm_', 'JQQJ9', 'ghs_1_eyJaaaaaaaa.a',
+    '\\', '"', '\\"', '\\\\\\"', 'Authorization\\\\\\"', '\\"Authorization\\":\\"Basic a', ';Password=\\"a', ';Password=\\"a\\\\\\"', '\\"password\\":\\"a', '\\u0022password\\u0022:\\u0022a', ';Pwd={a\\\\', ";Pwd='a\\\"b", 'client_secret=\\\\"',
+    `;Password=${'\\'.repeat(1023)}"a`, Array.from({ length: 200 }, (_, i) => `;Password=${'\\'.repeat(i + 1)}"a`).join('')];
   const timed = (text, form) => {
     const started = process.hrtime.bigint();
     rule.shapeSpans(text, form);

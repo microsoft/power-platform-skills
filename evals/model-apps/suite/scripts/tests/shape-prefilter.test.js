@@ -40,7 +40,7 @@ function internals(file) {
   const copy = new Module(file, null);
   copy.filename = file;
   copy.paths = Module._nodeModulePaths(path.dirname(file));
-  const names = ['FORMS', 'EXACT_WORDS', 'FOLDED_WORDS', 'CS_KEYS', 'CS_DISTINCT', 'FORM_KEYS', 'OAUTH_NAMES', 'FORMATS', 'ISSUED'];
+  const names = ['FORMS', 'EXACT_WORDS', 'FOLDED_WORDS', 'CS_KEYS', 'CS_DISTINCT', 'FORM_KEYS', 'OAUTH_NAMES', 'FORMATS', 'ISSUED', 'ESCAPED'];
   copy._compile(`${fs.readFileSync(file, 'utf8')}\n;module.exports = { ${names.map((n) => `${n}: typeof ${n} === 'undefined' ? undefined : ${n}`).join(', ')} };`, file);
   return copy.exports;
 }
@@ -160,7 +160,7 @@ test('every rule of the data and stream forms needs one of the words mayHoldShap
     for (const shapes of [grammar, ...long]) assert.doesNotMatch(shapes.flags, /[iu]/);
     const rules = alternatives(grammar.source);
     assert.equal(rules.length, 8, `${form}: the eight rules`);
-    for (const rule of [...rules, ...long.map((shapes) => shapes.source), ...alternatives(INTERNALS.FORMATS), INTERNALS.ISSUED.oauth.source]) assert.ok(needs(rule, WORDS), `${form}: no word is needed by ${rule.slice(0, 160)}`);
+    for (const rule of [...rules, ...long.map((shapes) => shapes.source), ...alternatives(INTERNALS.FORMATS), INTERNALS.ISSUED.oauth.source, ...alternatives(INTERNALS.ESCAPED[form].source)]) assert.ok(needs(rule, WORDS), `${form}: no word is needed by ${rule.slice(0, 160)}`);
   }
   // A look finds each of the words, wherever it stands and however often its beginning stands before it; a URL's password has a look of its own.
   for (const word of [...WORDS.exact, ...WORDS.folded]) {
