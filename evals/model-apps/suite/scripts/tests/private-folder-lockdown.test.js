@@ -1357,6 +1357,26 @@ test('Windows, the real tools: a folder named outside ASCII — `caf\u00e9`, and
   }
 });
 
+test('Windows, the real tools: a path of 260 characters or more, which `cacls` refuses, is made private and written in by its literal name — the folder, or only the file in it — as the releases before did', { skip: NOT_REAL }, (t) => {
+  const root = makeTempDir('private-long-');
+  const long = (dir) => path.toNamespacedPath(dir);
+  t.after(() => fs.rmSync(long(root), { recursive: true, force: true }));
+  let parent = root;
+  while (parent.length < 200) { parent = path.join(parent, 'x'.repeat(30)); fs.mkdirSync(long(parent)); }
+  for (const length of [259, 260, 300]) {
+    for (const make of [(dir) => fs.mkdirSync(long(dir)), (dir) => makePrivateFolder(dir)]) {
+      const dir = path.join(parent, 'y'.repeat(length - parent.length - 1));
+      assert.strictEqual(dir.length, length);
+      make(dir);
+      const file = createPrivateFile(dir, 'plan.json', 'data');
+      assert.strictEqual(fs.readFileSync(long(file), 'utf8'), 'data');
+      const access = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'windows-access-helper.js')).read(long(dir)).access;
+      assert.strictEqual(access, privateList(), `${length} characters: the user's alone`);
+      fs.rmSync(long(dir), { recursive: true });
+    }
+  }
+});
+
 test('Windows, the real tools: of two files named `review` and `review.` in an ordinary folder — which cacls takes for one — the one that is named is the one made, private, and the other is as it was; the file\'s list is read by the literal path', { skip: NOT_REAL }, () => {
   const dir = there();
   createPrivateFile(dir, 'review', Buffer.from('the sibling'));

@@ -127,7 +127,7 @@ const { spawnResultSync, envValue } = require('./process-runner.js');
 // How long a tool may take. `whoami`, `cacls` and `icacls` answer in milliseconds; this is the bound of a machine that is not answering, not an expected wait. (The helper has its own bounds.)
 const TOOL_TIMEOUT_MS = 20 * 1000;
 
-/** An error whose `reason` is the plugin's own words - a tool, a step, a number - so that it can be shown as it is. */
+/** An error whose `reason` is the plugin's own words - a tool, a step, a number - so that it can be shown as it is: what THIS module could not do. What became of anything else, and what to do, is the caller's. */
 function privateError(reason) {
   const error = new Error(`could not make a private folder: ${reason}`);
   error.code = 'PRIVATE_FOLDER';
@@ -136,9 +136,6 @@ function privateError(reason) {
   error.publicMessage = `Could not make a private folder: ${reason}.`;
   return error;
 }
-
-// What is added to a reason when the helper's last request had no answer in time: that says nothing about the folder, and running the command again is what helps. Nothing is in the folder by then.
-const TOO_SLOW = 'Windows PowerShell did not answer in time, so nothing was written there. Run the same command again. If this keeps happening, find out what slows Windows PowerShell down, such as antivirus or a busy machine';
 
 /**
  * The SID in the output of `whoami /user /fo csv /nh` - one CSV line, the account's name and its SID, whatever the account (a domain's, a local one, an Azure AD one):
@@ -189,12 +186,12 @@ function windowsTools(deps) {
   // A helper that printed more than its bounds is not a helper without an answer: that request FAILS (host/windows-access-helper.js), and the lock-down ends with it - a folder is not taken
   // for "not the user's alone" on the strength of it, so nothing is replaced and no file is made.
   const failure = () => (typeof given.failure === 'function' ? given.failure() : null);
-  // Whether the last request ran out of time - of THIS lock-down: a time-out of one before it is not why this one failed.
+  // Whether a request of the step being made ran out of time: each step clears it first.
   tools.late = false;
   const asked = (request) => {
     try {
       const answer = request();
-      tools.late = failure() === 'timeout';
+      if (failure() === 'timeout') tools.late = true;
       return answer;
     } catch (error) {
       if (error && error.code === 'HELPER_OVERFLOW') throw privateError('the access helper printed more than an answer can be');
@@ -210,8 +207,15 @@ function toolFailure(tool, result) {
   if (!result || result.error) return privateError(`${tool} could not be started: ${(result && result.error && (result.error.code || result.error.name)) || 'Error'}`);
   return privateError(`${tool} exited ${result.status}`);
 }
-// A step of the lock-down that failed, in its own words, and why it did where that was time.
-const lateError = (tools, reason) => privateError(tools.late ? `${reason}: ${TOO_SLOW}` : reason);
+// A step of the lock-down that failed, in its own words - or, where a request of it had no answer in time, what was asked: a list that was not read is not a list that is wrong.
+function stepError(tools, reason, asked) {
+  if (!tools.late) return privateError(reason);
+  const error = privateError(`Windows PowerShell did not answer in time when ${asked}`);
+  error.publicMessage = `A private folder could not be checked: ${error.reason}.`;
+  error.late = true;
+  return error;
+}
+const REPLACING = "it was asked to replace the folder's access list";
 const failed = (result) => !result || Boolean(result.error) || result.status !== 0;
 
 function currentUserSid(tools) {
@@ -233,7 +237,9 @@ function win32Respells(dir) {
 // Whether `target` - the folder, or a file in it - may be named to `cacls` and `icacls`: Win32 spells it as Node does, AND it is ASCII. A name outside ASCII does not come back from `cacls` as it
 // went in: a program started here writes in the console's code page (measured, code page 437: `caf\u00e9` comes back as the bytes 63 61 66 82, and a name outside the Latin range as `??`), so its reply
 // cannot be compared with the path that was asked. Asked before EVERY call of those programs, for the path that call names.
-const namedForFastPath = (target) => !/[^\x20-\x7e]/.test(String(target)) && !win32Respells(target);
+// AND it is short enough: `cacls` refuses a path of 260 characters or more (status 123) whatever the machine allows; its literal name has no such limit.
+// https://learn.microsoft.com/windows/win32/fileio/maximum-file-path-limitation (MAX_PATH)
+const namedForFastPath = (target) => String(target).length < 260 && !/[^\x20-\x7e]/.test(String(target)) && !win32Respells(target);
 
 // What the machine was found to be, per runner and per helper (a process has one of each): that `cacls` cannot be started, and how the machine writes E for a SID. Nothing about a folder or a file.
 const machines = new WeakMap();
@@ -310,11 +316,13 @@ function writtenAs(tools, sid, name, fsx) {
   if (!known.has(sid)) {
     const full = folderList(sid);
     const alias = folderList(name);
+    const before = tools.late;
     let answer = tools.helper.spell(full);
     if (answer === null && tools.helper.failure() === 'timeout') answer = tools.helper.spell(full);
     if (answer !== full && answer !== alias) answer = probeSpelling(tools, sid, name, fsx);
-    if (answer !== full && answer !== alias) throw lateError(tools, "how this machine writes the current user's account could not be asked");
-    tools.late = false;
+    if (answer !== full && answer !== alias) throw stepError(tools, "how this machine writes the current user's account could not be asked", "it was asked how this machine writes the current user's account");
+    // A time-out made good by icacls is not why a later comparison fails.
+    tools.late = before;
     known.set(sid, answer === full ? sid : name);
   }
   return known.get(sid);
@@ -416,7 +424,7 @@ function lockDownWindows(dir, deps, creation = null) {
     // Its list lets the user in nowhere, so no list is narrower: the folder is given the user's list whole - looked at through its parent once more, right before - and can then be looked
     // at as any folder is. What follows is what follows for any folder: its identity from here on, and the read-back.
     if (!listedAsPlainFolder(fsx, dir)) throw unseen;
-    if (!tools.helper.replace(path.toNamespacedPath(path.resolve(dir)), folderList(sid))) throw lateError(tools, "the folder's access list could not be replaced");
+    if (!tools.helper.replace(path.toNamespacedPath(path.resolve(dir)), folderList(sid))) throw stepError(tools, "the folder's access list could not be replaced", REPLACING);
     first = plainFolder(fsx, dir);
     if (creation) creation.identity = first;
   }
@@ -431,7 +439,10 @@ function lockDownWindows(dir, deps, creation = null) {
     same();
     return answer;
   };
-  const is = (target, list) => userAlone(tools, sid, target, list, read, fsx);
+  const is = (target, list) => {
+    tools.late = false;
+    return userAlone(tools, sid, target, list, read, fsx);
+  };
   // What the one call ended with, kept for the failure's text should the replacement not work either: `icacls exited 5`, `icacls could not be started: ENOENT`.
   let refused = null;
   // The programs are named the path in its absolute form (see certified).
@@ -443,14 +454,16 @@ function lockDownWindows(dir, deps, creation = null) {
   }
   if (!is(dir, folderList)) {
     // THE EXACT REPLACEMENT (see the top of this file). What is written is made here, from the SID, and is the same whatever the folder held: nothing a program replied is in it.
-    same();
-    if (!tools.helper.replace(path.toNamespacedPath(named), folderList(sid))) throw lateError(tools, `the folder's access list could not be replaced${refused ? `: ${refused}` : ''}`);
-    if (!is(dir, folderList)) throw lateError(tools, "the folder's access list is not the current user's alone");
+    same(); tools.late = false;
+    if (!tools.helper.replace(path.toNamespacedPath(named), folderList(sid))) throw stepError(tools, `the folder's access list could not be replaced${refused ? `: ${refused}` : ''}`, `${REPLACING}${refused ? `, after ${refused}` : ''}`);
+    if (!is(dir, folderList)) throw stepError(tools, "the folder's access list is not the current user's alone", "the folder's access list was read back");
   }
   return {
-    // The access list of a file made in the folder, read back: the one entry the folder hands down, or the file is refused.
-    verifyFile: (target) => {
-      if (!is(target, fileList)) throw lateError(tools, "the file's access list is not the current user's alone");
+    // The access list of a file made in the folder, read back: the one entry the folder hands down, or the file is refused. `takeBack`: a file whose check had no answer in time goes again (private-file-check.js).
+    verifyFile: (target, fd, takeBack = false) => {
+      if (is(target, fileList)) return;
+      const error = stepError(tools, "the file's access list is not the current user's alone", "the new file's access list was read back");
+      throw error.late && takeBack ? require('./private-file-check.js').takenBack(error, fsx, target, fd) : error;
     },
   };
 }
@@ -647,7 +660,7 @@ function makePrivateTempFolder(start, deps = {}) {
 function writeExclusive(fsx, folder, file, bytes) {
   const fd = fsx.openSync(file, 'wx', 0o600);
   try {
-    folder.verifyFile(file, fd);
+    folder.verifyFile(file, fd, true);
     fsx.writeFileSync(fd, bytes);
   } finally {
     fsx.closeSync(fd);

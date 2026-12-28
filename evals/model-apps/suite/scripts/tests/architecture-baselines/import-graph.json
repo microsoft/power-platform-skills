@@ -974,6 +974,7 @@
       "scripts/host/plugin-version.js": 1,
       "scripts/host/power-apps-service-client.js": 4,
       "scripts/host/prepare-genpage.js": 3,
+      "scripts/host/private-file-check.js": 0,
       "scripts/host/private-file-parts.js": 3,
       "scripts/host/private-folder.js": 3,
       "scripts/host/process-owner.js": 2,

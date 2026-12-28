@@ -133,7 +133,7 @@ function writeChecked(folder, target, fd, bytes) {
 
 const recordText = (record) => `${JSON.stringify(record, null, 2)}\n`;
 
-/** The `<kind>` folder `dir`, made the user's alone (once per invocation): `{ folder }` (host/private-folder.js), or `{ unavailable: reason }`. */
+/** The `<kind>` folder `dir`, made the user's alone (once per invocation): `{ folder }` (host/private-folder.js), or `{ unavailable: reason }`, with `late: true` when only time ran out. */
 function privateFolder(dir, deps = {}) {
   try {
     // The containers above the private folder are ordinary ones (the config root may hold other plugins' state); only `<kind>` is private.
@@ -145,7 +145,7 @@ function privateFolder(dir, deps = {}) {
       return { folder: lockDownFolder(dir, deps) };
     }
   } catch (e) {
-    return { unavailable: `its folder could not be made private (${codeOf(e)})` };
+    return { unavailable: `its folder could not be made private (${codeOf(e)})`, ...(e && e.late ? { late: true } : {}) };
   }
 }
 

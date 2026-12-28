@@ -358,8 +358,8 @@ test('a helper that overflows while it is ended after a time-out fails the reque
 const ADMIN = 'S-1-5-21-8888888888-7777777777-6666666666-500';
 const AS_LA = { value: E('LA') };
 const NOT_ASKED = 'how this machine writes the current user\'s account could not be asked';
-// What a maker reads when the time is up: what happened, and what to do. No parentheses: the settings import puts the reason in some.
-const TOO_SLOW = 'Windows PowerShell did not answer in time, so nothing was written there. Run the same command again. If this keeps happening, find out what slows Windows PowerShell down, such as antivirus or a busy machine';
+// What the lock-down says when the time was up: what was asked, and that it had no answer - never what to do, which only the command knows (private-folder-late.test.js).
+const noAnswer = (asked) => `Windows PowerShell did not answer in time when ${asked}`;
 const ASCII_TEMP = !/[^\x20-\x7e]/.test(os.tmpdir());
 const NEEDS_ASCII = !ASCII_TEMP && 'the temporary folder\'s path is not ASCII: the lock-down reads such a path through its helper, which other tests pin';
 function adminFolder(t, { fail, sid = ADMIN, written = 'LA' } = {}) {
@@ -424,7 +424,7 @@ test('two spelling time-outs and a missing, slow or different icacls answer refu
       const threads = helperThreads(st, [...twiceSlow, { answers: [AS_LA] }], [SHORT_REQUEST, SHORT_REQUEST, {}]);
       const probe = spellingProbe(options);
       const { dir, m, deps } = adminFolder(st, { fail: probe.run });
-      assert.throws(() => lockDownFolder(dir, deps), { code: 'PRIVATE_FOLDER', reason: `${NOT_ASKED}: ${TOO_SLOW}` });
+      assert.throws(() => lockDownFolder(dir, deps), { code: 'PRIVATE_FOLDER', reason: noAnswer('it was asked how this machine writes the current user\'s account'), late: true });
       assert.strictEqual(threads.starts(), 2);
       assert.deepStrictEqual(probe.calls.map((args) => args[1]), probeSteps.slice(0, steps));
       assert.ok(!fs.existsSync(probe.calls[0][0]));
@@ -533,7 +533,7 @@ test('the lock-down\'s REPLACEMENT of a list, timed out, is not made again by th
   fs.mkdirSync(dir);
   const m = machine({ lists: { [dir]: 'D:(A;OICI;FA;;;WD)' } });
   assert.throws(() => lockDownFolder(dir, m.deps({ helper: { read: m.helper.read, replace: helper.replace, spell: helper.spell, failure: helper.failure } })),
-    { code: 'PRIVATE_FOLDER', reason: `the folder's access list could not be replaced: ${TOO_SLOW}` });
+    { code: 'PRIVATE_FOLDER', reason: noAnswer('it was asked to replace the folder\'s access list'), late: true });
   assert.deepStrictEqual(threads.log, ['start 1', 'end 1'], 'the replacement is asked of one helper, once: the one that timed out is ended, and no other is started');
 });
 
@@ -548,22 +548,13 @@ test('only the request that ended the lock-down gives its reason: a time-out the
   assert.throws(() => folder.verifyFile(file), { code: 'PRIVATE_FOLDER', reason: 'the file\'s access list is not the current user\'s alone' });
 });
 
-test('a command that withholds an error\'s own text still says why a private folder could not be made, and what to do', { skip: NEEDS_ASCII }, (t) => {
-  const { findingOf } = require(path.join(PLUGIN_ROOT, 'engine', 'support', 'readonly-operations.js'));
-  helperThreads(t, [{ answers: ['silent'] }], [SHORT_REQUEST]);
-  const dir = path.join(scratch(t, 'replace-timeout-'), 'plan');
-  fs.mkdirSync(dir);
-  const m = machine({ lists: { [dir]: 'D:(A;OICI;FA;;;WD)' } });
-  const deps = m.deps({ helper: { read: m.helper.read, replace: helper.replace, spell: helper.spell, failure: helper.failure } });
-  let error;
-  try { lockDownFolder(dir, deps); } catch (e) { error = e; }
-  assert.deepStrictEqual(findingOf(error, 'FALLBACK'), { code: 'PRIVATE_FOLDER', message: `Could not make a private folder: the folder's access list could not be replaced: ${TOO_SLOW}.` });
-});
-
 test('a maker who is kept waiting for Windows PowerShell is told so, once, on stderr — and one who is not is told nothing', (t) => {
   const said = [];
   t.mock.method(process.stderr, 'write', (text) => { said.push(text); return true; });
-  helperThreads(t, [{ answers: ['echo', 'silent'] }, { answers: ['silent'] }], [{ requestMs: 400, noticeMs: 100 }]);
+  helperThreads(t, [{ answers: ['echo', 'echo', 'silent'] }, { answers: ['silent'] }], [{ requestMs: 2000, noticeMs: 60000 }, { requestMs: 60, noticeMs: 1 }]);
+  // The thread is started first, and not timed: how long that takes is the machine's.
+  assert.strictEqual(helper.spell(LIST), LIST);
+  helper.limits.noticeMs = 1000;
   assert.strictEqual(helper.spell(LIST), LIST);
   assert.deepStrictEqual(said, [], 'an answer in time is no wait');
   assert.strictEqual(helper.spell(LIST), null);

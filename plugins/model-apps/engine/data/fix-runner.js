@@ -46,7 +46,7 @@ const { sha256 } = require('../support/hash.js');
 const { GUID_RE, readOnlyHttpClient, isNonEmptyString, findingOf } = require('../support/readonly-operations.js');
 const { takePorts } = require('../support/required-ports.js');
 const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
-const { ROW_STATUSES, PLAN_SOURCE, withBatchJournal, DataFixRunnerError, canonical, pad, resultSummary, textInParts, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText, refusedBeforeWrite, rowIdsOf, interruptedSend, refuseUnknownOutcome, unjournaledRevertState } = require('./fix-outcomes.js');
+const { ROW_STATUSES, PLAN_SOURCE, withBatchJournal, DataFixRunnerError, canonical, pad, resultSummary, textInParts, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText, refusedBeforeWrite, rowIdsOf, interruptedSend, refuseUnknownOutcome, unjournaledRevertState, isPrivateFolder, sayingRows, planWords, unsentWords, laterPartWords, refusalWords, unsentUnrecordedWords, sentWords, settleWords } = require('./fix-outcomes.js');
 // The batch journal's modules (data/fix-batch-log.js and what it loads, data/fix-revert-state.js) are NOT loaded here: a run that neither
 // writes nor reads a batch journal - a plan, an approval, a revert's review of a folder written before the journal existed, every
 // command that is not a data fix - loads the modules it loaded before the journal existed, and no more (batchModules below loads them on
@@ -226,9 +226,11 @@ function createDataFixRunner(ports) {
     const planDigest = digestOf({ ...identity, plan });
     const dir = operationDir(appDir, plan.planId);
     files.mkdirp(files.dirname(dir));
-    operations.mkdirNew(dir);
-    writePrivateJson(dir, PLAN_FILE, { kind: 'dataFixOperation', version: 1, planDigest, ...identity, request: recorded, plan });
-    const review = operations.createPrivate(dir, REVIEW_FILE, reviewText(plan, `Data fix plan ${plan.planId}`));
+    const review = sayingRows(() => {
+      operations.mkdirNew(dir);
+      writePrivateJson(dir, PLAN_FILE, { kind: 'dataFixOperation', version: 1, planDigest, ...identity, request: recorded, plan });
+      return operations.createPrivate(dir, REVIEW_FILE, reviewText(plan, `Data fix plan ${plan.planId}`));
+    }, planWords);
     return { planId: plan.planId.toLowerCase(), planDigest, folder: dir, review, summary: planSummary(plan), gets: readOnly.stats.gets };
   }
 
@@ -258,7 +260,7 @@ function createDataFixRunner(ports) {
       if (prior.planDigest !== record.planDigest) throw new DataFixRunnerError('DATA_FIX_APPROVAL_MISMATCH', 'A different approval is already recorded for this plan.', { field: 'digest' });
       return { approval: files.join(dir, APPROVAL_FILE), alreadyApproved: true };
     }
-    const approval = writePrivateJson(dir, APPROVAL_FILE, { planDigest: record.planDigest, ...identity, rows: record.plan.rows.length, approvedAt: isoNow() });
+    const approval = sayingRows(() => writePrivateJson(dir, APPROVAL_FILE, { planDigest: record.planDigest, ...identity, rows: record.plan.rows.length, approvedAt: isoNow() }), unsentWords);
     return { approval, alreadyApproved: false };
   }
 
@@ -299,12 +301,12 @@ function createDataFixRunner(ports) {
   // or refused when the folder's listing holds no batch journal of that send, as a send with no result always was - and then held
   // to the lease scope of the operation's first write. A send with no batch journal is refused before the lease scope is read, in
   // the order the build before the batch journal refused it.
-  async function settledJournal(dir, record, scope) {
+  async function settledJournal(dir, record, scope, verb) {
     let journal = journalOf(dir);
     const send = interruptedSend(journal);
     if (send && !journal.batches.has(batchLogNameOf(send))) refuseUnknownOutcome(journal);
     checkLeaseScope(dir, journal, scope);
-    if (send) journal = await batchModules().batchLog.settleInterrupted(dir, journal, send, record);
+    if (send) journal = sayingRows(() => batchModules().batchLog.settleInterrupted(dir, journal, send, record), settleWords(verb, send.phase));
     return journal;
   }
   // Sends one plan through the SDK with a journal entry on each side of it. The send entry carries the binding the caller
@@ -321,12 +323,12 @@ function createDataFixRunner(ports) {
   // batchJournal, made at the SDK's first batch callback: fix-outcomes.js withBatchJournal). `source` names the plan sent (fix-batch-log.js
   // sourcePlan), and the journal's header carries it and the send entry's own time: the clock is read once for both. What each row writes
   // is taken from the plan then (writesOf), held for the journal in place of the plan, and let go of once the SDK has answered.
-  async function sendJournaled({ dir, journal, phase, sdk, held, options, binding, source }) {
+  async function sendJournaled({ dir, journal, phase, sdk, held, options, binding, source, unsent = unsentWords }) {
     const seq = journal.next;
     const at = isoNow();
     const planId = held.plan.planId;
     const rows = held.plan.rows.length;
-    writePrivateJson(dir, `journal-${pad(seq)}-${phase}-send.json`, { seq, phase, ...binding, planId, rows, at });
+    sayingRows(() => writePrivateJson(dir, `journal-${pad(seq)}-${phase}-send.json`, { seq, phase, ...binding, planId, rows, at }), unsent);
     const seam = withBatchJournal(options, held.plan, (plan) => batchModules().batchLog.batchJournal(dir, { seq, phase, planId, rows, source, at }, batchModules().writesOf(plan)));
     let rendered;
     try {
@@ -337,17 +339,18 @@ function createDataFixRunner(ports) {
       // never free text standing where a code should be.
       const { code } = findingOf(err, 'DATA_FIX_REFUSED');
       const label = code !== 'DATA_FIX_REFUSED' || !/^[A-Za-z]+Error$/.test(String(err.name)) ? code : err.name;
-      writePrivateJson(dir, `journal-${pad(seq + 1)}-${phase}-result.json`, { seq: seq + 1, phase, refusedBeforeWrite: { code: label }, at: isoNow() });
-      throw new DataFixRunnerError(code, `The SDK refused the ${phase} before writing anything: ${label}.`, { refusedBeforeWrite: true });
+      sayingRows(() => writePrivateJson(dir, `journal-${pad(seq + 1)}-${phase}-result.json`, { seq: seq + 1, phase, refusedBeforeWrite: { code: label }, at: isoNow() }), unsentUnrecordedWords(phase));
+      throw new DataFixRunnerError(code, `The SDK refused the ${phase} before writing anything: ${label}.${refusalWords(err, phase, unsent)}`, { refusedBeforeWrite: true });
     } finally {
       seam.release();
     }
     if (rendered.unrendered) throw rendered.unrendered.err;
-    const resultFile = operations.createPrivate(dir, `result-${pad(seq + 1)}-${phase}.json`, textInParts(rendered.text));
+    const sent = (err) => sentWords(phase, operations.exists(files.join(dir, batchLogNameOf({ seq, phase }))))(err);
+    const resultFile = sayingRows(() => operations.createPrivate(dir, `result-${pad(seq + 1)}-${phase}.json`, textInParts(rendered.text)), sent);
     if (rendered.unsummarised) throw rendered.unsummarised.err;
     const { summary } = rendered;
     rendered = null;
-    writePrivateJson(dir, `journal-${pad(seq + 1)}-${phase}-result.json`, { seq: seq + 1, phase, result: files.basename(resultFile), summary, at: isoNow() });
+    sayingRows(() => writePrivateJson(dir, `journal-${pad(seq + 1)}-${phase}-result.json`, { seq: seq + 1, phase, result: files.basename(resultFile), summary, at: isoNow() }), sent);
     // Only the summary leaves: the caller reads the operation's results back from their files.
     return { summary, resultFile };
   }
@@ -453,9 +456,8 @@ function createDataFixRunner(ports) {
     }
     const leaseScope = leaseScopeOf({ appDir, appUniqueName, workspaceDir });
     return withOperationLease({ appDir, appUniqueName, workspaceDir, origin, table: record.plan.table.logicalName }, async () => {
-      const journal = await settledJournal(dir, record, leaseScope);
-      // Every send has its result here (settledJournal); only a result the SDK refused before writing lets the
-      // plan be applied again.
+      const journal = await settledJournal(dir, record, leaseScope, 'apply');
+      // Every send has its result here (settledJournal); only a result the SDK refused before writing lets the plan be applied again.
       if (journal.entries.some((e) => e.phase === 'apply' && e.event === 'result' && !isRefusal(dir, e))) {
         throw new DataFixRunnerError('DATA_FIX_ALREADY_APPLIED', 'This plan was already applied; use `resume` for its remaining rows or `revert`.');
       }
@@ -469,9 +471,7 @@ function createDataFixRunner(ports) {
     });
   }
 
-  function isRefusal(dir, entry) {
-    try { return !!JSON.parse(files.readText(files.join(dir, entry.name))).refusedBeforeWrite; } catch { return false; }
-  }
+  const isRefusal = (dir, entry) => { try { return !!JSON.parse(files.readText(files.join(dir, entry.name))).refusedBeforeWrite; } catch { return false; } };
 
   /**
    * Continues an applied plan with the last result's `remaining` - its notAttempted rows only (the same tokens the plan
@@ -484,7 +484,7 @@ function createDataFixRunner(ports) {
     const { record, binding } = await bindAndCheck({ origin, httpClient, dir, approve });
     const leaseScope = leaseScopeOf({ appDir, appUniqueName, workspaceDir });
     return withOperationLease({ appDir, appUniqueName, workspaceDir, origin, table: record.plan.table.logicalName }, async () => {
-      const journal = await settledJournal(dir, record, leaseScope);
+      const journal = await settledJournal(dir, record, leaseScope, 'resume');
       // A revert put rows back to their values before the fix; resuming the fix now would write over that restore.
       if (journal.entries.some((e) => e.phase === 'revert' && e.event === 'send')) {
         throw new DataFixRunnerError('DATA_FIX_REVERTED', 'A revert of this plan was sent, so it cannot be resumed. Plan again to repair the rows as they are now.');
@@ -545,7 +545,7 @@ function createDataFixRunner(ports) {
     if (field) throw new DataFixRunnerError('DATA_FIX_APPROVAL_MISMATCH', `This plan was applied in another ${field === 'actor' ? 'user\'s session' : 'environment'}.`, { field });
     const leaseScope = leaseScopeOf({ appDir, appUniqueName, workspaceDir });
     return withOperationLease({ appDir, appUniqueName, workspaceDir, origin, table: record.plan.table.logicalName }, async () => {
-      const journal = await settledJournal(dir, record, leaseScope);
+      const journal = await settledJournal(dir, record, leaseScope, 'revert');
       const forward = forwardNamed(dir, journal);
       const reverts = forward.filter((r) => r.result.revert && r.result.revert.rows.length).map((r) => ({ source: { file: r.name, member: 'revert' }, plan: r.result.revert }));
       const plans = reverts.map((e) => e.plan);
@@ -568,7 +568,7 @@ function createDataFixRunner(ports) {
       if (approve === undefined) {
         const name = `revert-review-${revertDigest.slice(0, 12)}.txt`;
         const title = state.sent ? `Continuation of the revert of data fix ${record.plan.planId}` : `Revert of data fix ${record.plan.planId}`;
-        const review = operations.exists(files.join(dir, name)) ? files.join(dir, name) : operations.createPrivate(dir, name, toSend.map((p) => reviewText(p, title)).join('\n') + unrevertibleText(unrevertibleRows));
+        const review = operations.exists(files.join(dir, name)) ? files.join(dir, name) : sayingRows(() => operations.createPrivate(dir, name, toSend.map((p) => reviewText(p, title)).join('\n') + unrevertibleText(unrevertibleRows)), unsentWords);
         return { planId: record.plan.planId, phase: 'revert', approvalNeeded: true, continuation: state.sent, revertDigest, rows, unrevertible, review, operation: withUnrevertible(state.operation, unrevertible) };
       }
       if (approve !== revertDigest) throw new DataFixRunnerError('DATA_FIX_APPROVAL_MISMATCH', 'The approved digest is not this revert\'s digest; run revert without --approve to review it.', { field: 'digest' });
@@ -576,7 +576,7 @@ function createDataFixRunner(ports) {
       const summaries = [];
       for (const { plan, source } of sending) {
         // eslint-disable-next-line no-await-in-loop
-        const { summary } = await sendJournaled({ dir, journal: journalOf(dir), phase: 'revert', sdk: makeSdk(httpClient), held: { plan }, options, binding, source });
+        const { summary } = await sendJournaled({ dir, journal: journalOf(dir), phase: 'revert', sdk: makeSdk(httpClient), held: { plan }, options, binding, source, ...(summaries.length ? { unsent: laterPartWords } : {}) });
         summaries.push(summary);
       }
       const counts = Object.fromEntries(ROW_STATUSES.map((s) => [s, summaries.reduce((n, x) => n + x.counts[s], 0)]));
