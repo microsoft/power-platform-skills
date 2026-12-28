@@ -24,12 +24,14 @@ const publishesApp = (r) => r.xml !== undefined && /<appmodule>/.test(r.xml);
 function world() {
   const env = environment();
   const forward = env.org.request;
+  const attempted = [];
   let rule = null;
   let dead = null;
   env.org.request = async (req) => {
     if (dead && dead.now) return new Promise(() => {});
     const url = new URL(req.url);
     const seen = { method: req.method, where: decodeURIComponent(url.pathname + url.search).replace(/^\/api\/data\/v9\.\d/, ''), ...(PUBLISH.test(url.pathname) ? { xml: JSON.parse(req.body).ParameterXml } : {}) };
+    attempted.push(seen);
     const met = rule && !rule.met && rule.when(seen);
     if (rule && rule.met && rule.after && req.method !== 'GET') return rule.after();
     if (!met) return forward(req);
@@ -53,12 +55,13 @@ function world() {
         for (const name of fs.readdirSync(harness.workspaceDir)) if (name.endsWith('.lock')) fs.rmSync(path.join(harness.workspaceDir, name), { recursive: true });
       }
       const mark = env.wire.length;
+      const before = attempted.length;
       const killed = new Promise((resolve) => { dead = { now: false, end() { this.now = true; resolve({ killed: true }); } }; });
       const ended = await Promise.race([killed, harness.build(spec, { sleep: async () => {}, authorize, ...options }).then((out) => ({ out }), (halt) => ({ halt }))]);
       dead = null;
       w.folder = harness;
       if (stop) assert.equal(rule.met, true, 'the case met its request');
-      return { ...ended, sent: env.wire.slice(mark), warnings: ended.out ? ended.out.warnings : [] };
+      return { ...ended, sent: env.wire.slice(mark), attempted: attempted.slice(before), warnings: ended.out ? ended.out.warnings : [] };
     },
   };
   return w;
@@ -105,7 +108,7 @@ for (const [what, stop, says] of [
       for (const text of [says, NEEDS_ACCESS]) assert.match(first.halt.message, text);
       if (stop.how === UNAVAILABLE) {
         assert.equal(first.halt.code, 'publish-owed');
-        assert.equal(first.sent.filter(publishesApp).length, 1, 'an uncertain publish is not sent again');
+        assert.equal(first.attempted.filter(publishesApp).length, 1, 'an uncertain publish is not sent again');
         assert.ok(first.halt.message.indexOf('Check the app once the cause is cleared') < first.halt.message.indexOf('re-run the build'), 'checking the app comes before any advice to rerun');
       }
       assert.doesNotMatch(first.halt.message, NOT_FOR_A_MAKER);
