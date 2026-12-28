@@ -11,6 +11,11 @@ separately from package compatibility.
 
 ## Guiding principle — **scope-aware checks, not blanket gates**
 
+The fixed-runtime rules below exclude explicitly approved
+[custom native builds](shared-instructions.md#custom-native-builds).
+Only `/add-native-library` manages these integrations and separately approved
+native checks. Missing native tools do not block unrelated edits.
+
 This plugin uses scope-aware checks based on the mobile workflow:
 
 - **Deploy** = the app's installed web/native bundle commands, staging, then `pa app push`. Follow [the deployment workflow](../skills/deploy/SKILL.md), not this file's version checks or release/base matching. Surface actual build/CLI failures; no local Xcode / Android Studio involvement.

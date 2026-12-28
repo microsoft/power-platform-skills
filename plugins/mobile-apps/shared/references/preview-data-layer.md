@@ -183,7 +183,13 @@ export function capturePhoto(): Promise<DeviceResult<CapturedPhoto>> {
 When `/add-native` has already wired a preview-safe local capability during Phase A (Step 6.2), write the block with `// DEVICE ACTION START - native <capability> <name>` calling the `src/native/` wrapper on native platforms. On `Platform.OS === 'web'`, return `previewDeviceResult(...)` **only while `Constants.expoConfig?.extra?.powerappsNative?.samplePreviewMode === true`**; once `samplePreviewMode` is `false` (or unset after Step 11), the web branch must run a real web implementation or return `{ ok: false, reason: 'unavailable', message: '...' }` so wired apps never save fake captures or scans.
 Use `// DEVICE ACTION START - preview <name>` when a device action is deferred (including auth- or Dataverse-dependent capabilities such as continuous `geolocation` tracking or `push-notifications` during Phase A) or not installed in the current host.
 
-The barcode scanner (`src/native/barcodeScanner.tsx`) renders an embedded native camera view component rather than a pure async function.
+For an approved custom native view, the orchestrator adds a named export to
+`src/hooks/data/index.ts`, e.g. `export { MapView } from '@/native/vendor-map';`.
+Use the verified platform wrapper with a web fallback, never the raw SDK or
+a wildcard export. Screens import the component from `@/hooks/data`; imperative
+operations still use device actions.
+
+The built-in barcode scanner (`src/native/barcodeScanner.tsx`) renders an embedded native camera view component rather than a pure async function.
 Once `/add-native` creates `src/native/barcodeScanner.tsx`, the screen that needs it can embed that view on iOS/Android with a browser fallback on web (returning sample scans only while `samplePreviewMode === true`); `check-data-layer.js` allows only that exact native view module.
 Async native wrappers such as `src/native/pdfViewer.ts` (`openHttpsPdf`) and `src/native/penInput.ts` (`captureSignature`) are functions, not React components — always call them through `device.ts` device actions rather than importing them in screens.
 If a view capability was deferred during preview, show a clearly labelled placeholder with a **Use sample** button backed by a device action until it is wired.

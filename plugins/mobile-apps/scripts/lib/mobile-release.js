@@ -65,6 +65,65 @@ function exactVersion(value, stable = false) {
     && (!match[4] || match[4].split('.').every((part) => !/^\d+$/.test(part) || part === '0' || part[0] !== '0')));
 }
 
+function nativeBuildStatus(projectRoot, pkg) {
+  try {
+    const manifest = path.join(projectRoot, 'package.json');
+    if (!pkg && fs.existsSync(manifest)) pkg = readJson(manifest, 'package.json');
+    const record = pkg?.powerAppsCustomNative;
+    if (record !== undefined) validateCustomNativeBuild(projectRoot, pkg);
+    // Expo still autolinks local modules if the custom-build record is removed.
+    const modules = path.join(projectRoot, 'modules');
+    if (fs.statSync(modules, { throwIfNoEntry: false })?.isDirectory()) {
+      for (const slug of fs.readdirSync(modules)) {
+        if (fs.existsSync(path.join(modules, slug, 'expo-module.config.json'))) {
+          requireValue(record?.modules.includes(slug), 'Unrecorded local Expo module in modules/.');
+        }
+      }
+    }
+    if (record === undefined) return { kind: 'standard' };
+    return { kind: 'custom', warning: 'Custom native builds require a rebuilt development client. Power Apps Mobile Preview and Wrap will not work.' };
+  } catch (error) {
+    if (error.code !== 'MOBILE_RELEASE_BLOCKED') throw error;
+    // A stale declaration is not evidence that the custom code was removed.
+    return { kind: 'custom-invalid', warning: `${error.message} Reconcile with /add-native-library before using the integration. Do not use Preview or Wrap.` };
+  }
+}
+
+function validateCustomNativeBuild(projectRoot, pkg) {
+  const record = pkg.powerAppsCustomNative;
+  requireValue(object(record) && record.schemaVersion === 1 && object(record.packages)
+    && Array.isArray(record.modules) && record.modules.every(slug => typeof slug === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(slug))
+    && (record.modules.length || Object.keys(record.packages).length)
+    && Object.entries(record.packages).every(([name, version]) => PACKAGE_NAME.test(name)
+      && !CORE.includes(name) && !name.startsWith('@microsoft/power-apps-native-')
+      && exactVersion(version) && pkg.dependencies?.[name] === version
+      && SECTIONS.every(section => section === 'dependencies' || !Object.hasOwn(pkg[section] || {}, name))),
+  'Invalid or stale powerAppsCustomNative record.');
+  if (Object.keys(record.packages).length) {
+    const profile = readJson(path.join(projectRoot, 'node_modules', HOST, 'compatibility/current.json'), 'installed Host compatibility profile');
+    requireValue(object(profile.managedDependencies)
+      && (profile.managedDevDependencies === undefined || object(profile.managedDevDependencies)),
+    'Cannot identify Host-managed dependencies.');
+    for (const name of Object.keys(record.packages)) {
+      requireValue(!Object.hasOwn(profile.managedDependencies, name)
+        && !Object.hasOwn(profile.managedDevDependencies || {}, name),
+      `Host-managed package ${name} cannot be recorded as custom.`);
+    }
+  }
+  const names = new Set(Object.keys(pkg.dependencies || {}));
+  for (const slug of record.modules) {
+    const config = `modules/${slug}/expo-module.config.json`;
+    const moduleConfig = readJson(path.join(projectRoot, config), config);
+    requireValue(Array.isArray(moduleConfig.platforms) && moduleConfig.platforms.length, `Missing platforms in ${config}.`);
+    // Expo accepts anonymous local modules, but Host bundle inventory requires a name and version.
+    const manifest = `modules/${slug}/package.json`;
+    const { name, version } = readJson(path.join(projectRoot, manifest), manifest);
+    requireValue(safePackageName(name) && !names.has(name) && exactVersion(version),
+      `Expected a unique package name and exact version in ${manifest}.`);
+    names.add(name);
+  }
+}
+
 function validHostIntegrity(value) {
   return typeof value === 'string'
     && /^(?:sha512-[A-Za-z0-9+/]{86}==|sha1-[A-Za-z0-9+/]{27}=)$/.test(value);
@@ -644,4 +703,5 @@ module.exports = {
   // Shared by the backwards-compatible write validator; not a release bypass.
   dependencySections, inspectInstalledPackages, isRuntimePackage, resolveInstalledDependency, readPlatformContext, npmAliasTarget,
   readProject, validateProjectAgainstRelease, exactVersion, declarationSpec, validHostIntegrity, safeInstallPath,
+  nativeBuildStatus,
 };

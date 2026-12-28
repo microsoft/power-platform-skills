@@ -125,6 +125,80 @@ wizard or its approval gates into setup/edit.
 
 ---
 
+## Custom native builds
+
+Before custom-build consent, classify the library using the app's installed Host
+`compatibility/current.json` (`managedDependencies` and `managedDevDependencies`),
+resolved native inventory when available, installed APIs and official docs.
+Do not maintain a skill-owned package allowlist. Host `package.json` alone is not
+runtime evidence. Host-managed runtime libraries use `/add-native`'s strict/local
+gate, including its inline wrapper route for capabilities not listed in its table.
+Development dependencies are not evidence of runtime support and must not be
+recorded as custom. Pure-JS libraries use the JS dependency plan; only additional
+native code/configuration takes the custom-build route. Report uncertain
+compatibility rather than claiming Preview/Wrap support.
+
+Only [add-native-library](../skills/add-native-library/SKILL.md) may introduce
+third-party native code or config after explicit informed approval. This is a
+customer-built app, not a change to the published Host or fixed runtime.
+Persist a project-scoped `powerAppsCustomNative` field in root `package.json`:
+
+```json
+{
+  "powerAppsCustomNative": {
+    "schemaVersion": 1,
+    "packages": { "example-native-sdk": "1.2.3" },
+    "modules": ["example-local-bridge"]
+  }
+}
+```
+
+Use only actual additions: exact **direct** runtime package pins and/or local
+`modules/<slug>` directory names; use `{}` or `[]` for the unused route.
+Never list Host, React, React Native, Expo core, or template-managed packages.
+The record documents prior consent, not permission for new changes.
+
+On existing apps, all skills and their children carry this context separately
+from the published inventory. For each requested custom capability reconcile
+the record with its wrapper, installed package and lock or local module/config
+and the approved scope. Reuse matching APIs without requiring them in the
+fixed inventory. If missing or changed, route just that integration back to
+`/add-native-library`; continue unrelated work. Preserve records, modules and
+config through upgrades unless their reconciliation is explicitly approved;
+recheck peers and rebuild afterward. If a target Host starts managing a recorded
+custom package, propose reconciliation in the upgrade rehearsal: compare the
+target API/version, platforms and native configuration, preserve compatible
+wrappers, and identify redundant pins, modules or plugins. Do not automatically
+remove the record or custom setup. After approval, retire only redundant
+app-owned setup, use the Host-owned dependency declaration, and remove only the
+reconciled record entries (remove the field only when both collections are empty).
+Retain custom status for remaining additions. Rerun local resolution, type-check
+and affected integration checks; package ownership alone does not verify the
+actual Preview/Wrap binary or authorize a fixed-client handoff.
+
+Use `--local-development` for app edits; strict release checks remain unchanged.
+The resolver's `nativeBuild` is `standard` without a record or local Expo modules, `custom` for a
+validated declaration, or `custom-invalid` when reconciliation is needed.
+Neither custom state permits Preview or Wrap. A valid record alone does not
+verify installation, linking or device readiness. For `custom-invalid`, show
+the warning and continue unrelated edits without using the affected integration.
+A custom Expo client is not Dev Player. Before device testing, verify
+`power.config.json` has a registered `appId` and `environmentId` and required
+connection metadata is published. If missing, explain the separate `/deploy`
+approval; never invent IDs or rely on sample preview. For authenticated apps,
+verify package/bundle IDs, signing and registered redirects against the
+installed Host/auth plugins' prebuild inputs. `DEV_CLIENT=true` enables the
+client plugin, not auth configuration.
+
+Replace Player QR/startup advice with a rebuilt custom client. Set
+`DEV_CLIENT=true` where required for each development command. Run
+`npm run predev --if-present` before `npx --no-install expo start --dev-client`.
+Browser screen previews remain approximations. Tenant publishing
+does not distribute custom binaries. If the record disappears, check known
+integrations in the plan and memory against remaining pins, wrappers and config
+plugins before offering Preview or Wrap. Restore fixed-runtime guidance only after
+all additions and configuration are removed and compatibility is rechecked.
+
 ## Version Check
 
 **📋 [version-check.md](./version-check.md)**
@@ -400,7 +474,7 @@ Never pass a directory or the whole project. Files with common text extensions (
 - MUST NOT run platform-native run commands if `npx --no-install tsc --noEmit` has not succeeded in the current session.
 - MUST NOT edit any file under `src/generated/` unless the step explicitly calls for it. These files are regenerated by `pa app add data-source`.
 - MUST NOT install Expo modules with `npm install <pkg>` — use `npx --no-install expo install <pkg>` so versions stay Expo-SDK-compatible.
-- MUST NOT add packages with native source, podspecs, codegen configuration, Expo modules/config plugins, or platform projects unless they already exist in the template `package.json`. The wrapped binary only contains the template's native modules.
+- Outside [custom native builds](#custom-native-builds), MUST NOT add packages with native source, podspecs, codegen configuration, Expo modules/config plugins, or platform projects unless they already exist in the template `package.json`. The wrapped binary only contains the template's native modules.
 - A package name is not evidence of native code. For explicit package requests or approved use cases, pure-JavaScript libraries, including JS-only `react-native-*` packages, may be selected and added at an exact version to app runtime `dependencies`; no Android/iOS rebuild is needed. Follow the selection, approval, and install gates in [`references/javascript-dependency-planning.md`](references/javascript-dependency-planning.md).
 - MUST NOT add browser-based runtime verification steps, React Native Web setup, screen-by-screen runtime checks, route crawling, or direct Metro/localhost HTTP probes to mobile-app skills. Runtime diagnosis, when requested, uses `/debug-app` against sanitized `.powernative/metro-logs/` files.
 - Preserve the installed Host's Babel/preset contract. Compatible Expo presets configure Worklets automatically; never append a legacy Reanimated plugin to repair symptoms. See [Expo's setup guidance](https://docs.expo.dev/versions/v55.0.0/sdk/reanimated/).
