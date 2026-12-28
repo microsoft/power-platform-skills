@@ -25,6 +25,9 @@ const { SHAPED_JWT, SHAPED_OPAQUE, SHAPED_KEY, STORAGE_SIGNATURE } = require('./
 // The helper's opaque value spells `Bearer`, one of the words; a value inside a positive must hold no word but its rule's.
 const OPAQUE = SHAPED_OPAQUE.replace('Bearer', 'Shape');
 
+// A value that looks like one a service generated, and holds no word.
+const GENERATED = 'Fak3~N0t.R3al-Va1ue_7x';
+
 const productOf = (root) => [path.join(root, 'engine', 'contract', 'token-shapes.js'), path.join(root, 'scripts', 'host', 'output-redaction.js'), path.join(root, 'engine', 'contract', 'output-redaction.js')];
 const PRODUCT = productOf(PLUGIN_ROOT);
 const PCF_PRODUCT = productOf(path.join(REPO_ROOT, 'plugins', 'pcf'));
@@ -37,7 +40,7 @@ function internals(file) {
   const copy = new Module(file, null);
   copy.filename = file;
   copy.paths = Module._nodeModulePaths(path.dirname(file));
-  const names = ['FORMS', 'EXACT_WORDS', 'FOLDED_WORDS', 'CS_KEYS', 'CS_DISTINCT', 'FORM_KEYS', 'STANDALONE_NAMES'];
+  const names = ['FORMS', 'EXACT_WORDS', 'FOLDED_WORDS', 'CS_KEYS', 'CS_DISTINCT', 'FORM_KEYS', 'OAUTH_NAMES'];
   copy._compile(`${fs.readFileSync(file, 'utf8')}\n;module.exports = { ${names.map((n) => `${n}: typeof ${n} === 'undefined' ? undefined : ${n}`).join(', ')} };`, file);
   return copy.exports;
 }
@@ -155,7 +158,7 @@ test('every rule of the data and stream forms needs one of the words mayHoldShap
   for (const form of ['data', 'stream']) {
     assert.doesNotMatch(INTERNALS.FORMS[form].flags, /[iu]/);
     const rules = alternatives(INTERNALS.FORMS[form].source);
-    assert.equal(rules.length, 11, `${form}: the eleven rules`);
+    assert.equal(rules.length, 13, `${form}: the thirteen rules`);
     for (const rule of rules) assert.ok(needs(rule, WORDS), `${form}: no word is needed by ${rule.slice(0, 160)}`);
   }
   // The deriver itself: an optional, narrowed or differently cased word is not needed; a word in a longer fixed run, or either side of a look, is.
@@ -180,8 +183,8 @@ function positives() {
   for (const key of words(INTERNALS.CS_KEYS)) for (const word of spell(key)) out.push(`Server=s;${word}=${SHAPED_KEY}`, `${word}=${SHAPED_KEY};Server=s`);
   for (const key of words(INTERNALS.CS_DISTINCT)) for (const word of spell(key)) out.push(`${word}=${SHAPED_KEY}`);
   for (const key of INTERNALS.FORM_KEYS.split('|')) out.push(`https://contoso.test/p?${key}=${OPAQUE}`, `#${key}=${OPAQUE}`, `a=1&${key}=${OPAQUE}`, `${key}=${OPAQUE}&next=1`);
-  for (const key of INTERNALS.STANDALONE_NAMES.split('|')) out.push(`sent ${key}=${OPAQUE}`, `sent ${key} : "${OPAQUE}"`);
-  out.push(`sent password=${OPAQUE}`, `sent sig=${STORAGE_SIGNATURE}`);
+  for (const key of INTERNALS.OAUTH_NAMES) out.push(`sent ${key}=${GENERATED}`, `sent ${key} : "${GENERATED}"`);
+  out.push(`--clientSecret ${GENERATED}`, `//registry.test/:_authToken=${GENERATED}`, `sent password=${GENERATED}`, `sent sig=${STORAGE_SIGNATURE}`);
   out.push(`Server=s;Password="${SHAPED_KEY}";`, `Server=s;Pwd='${SHAPED_KEY}';`, `Server=s;ClientSecret={${SHAPED_KEY}};`);
   return out;
 }
@@ -206,7 +209,7 @@ const PLAIN = ['Project 1', 'contoso_field1', '', '\u00e9 \u2014 \u00fcn\u00efco
 test('the words: one rule each, ASCII spellings only, no form but data and stream is ever skipped, and no regular expression is run to find them', () => {
   const found = (text) => [...WORDS.exact.filter((word) => text.includes(word)), ...WORDS.folded.filter((word) => text.toLowerCase().includes(word))];
   for (const text of POSITIVES) {
-    assert.equal(found(text).length, text.includes('password=') ? 2 : 1, `isolated: ${text}`);
+    assert.equal(found(text).length, text.includes('password=') || /clientsecret=/i.test(text) ? 2 : 1, `isolated: ${text}`);
     assert.notDeepEqual(shapes.shapeSpans(text, 'data'), [], `a positive: ${text}`);
     assert.equal(shapes.mayHoldShape(text, 'data'), true, text);
   }
@@ -635,9 +638,8 @@ const runs = (() => {
   ]).then(([wideBound, wideUnbound, smallBound, smallUnbound, foreignRun, hosted, pcf]) => ({ wideBound, wideUnbound, smallBound, smallUnbound, foreignRun, hosted, pcf })));
 })();
 const sorted = (list) => [...list].sort();
-// The guard goes on before the first program the command starts (host/process-runner.js). An offline plan starts one on Windows alone, where the private
-// temporary folder is secured with whoami and icacls; on Linux and macOS it starts none and has no token, so its lines are written with no guard on.
-const GUARDED = process.platform === 'win32';
+// The guard goes on as the command reads its arguments (host/output-redaction.js guardCommand), on every platform.
+const GUARDED = true;
 // Every call the probe measured on its own.
 const measured = (p) => ({ json: p.json, text: p.text, writes: p.writes, payloads: p.payloads, stateful: p.stateful, known: p.known, replay: p.replay && [p.replay, p.replay.positive],
   origin: p.origin && Object.values(p.origin), originPositive: p.originPositive && Object.values(p.originPositive) });
@@ -674,8 +676,7 @@ test('the same effects: every file opened, read or written, clock, id, port, req
   const { wideBound, wideUnbound, smallBound, smallUnbound } = await runs();
   for (const [r, twin] of [[wideBound, wideUnbound], [smallBound, smallUnbound]]) {
     assert.deepEqual(r.probed.touched, [], 'the three modules touch no file, clock, id or variable themselves');
-    assert.deepEqual([r.probed.wrapped.stdout !== null, r.probed.wrapped.stderr !== null], [GUARDED, GUARDED], 'guarded where the plan starts a program, as before');
-    assert.deepEqual(r.probed.wrapped, twin.probed.wrapped, 'the guard goes on at the same point');
+    for (const { probed: { wrapped } } of [r, twin]) assert.deepEqual([wrapped.stdout, wrapped.stderr].map((at) => at && [at.writes, at.children]), [[0, 0], [0, 0]], 'guarded from where the arguments are read: before the first write and the first program');
     // The twin loads the host module from the preload, so the ORDER of what is loaded and read differs from the command's; what, and how often, does not.
     // One module depends on the reader and not on the run: the wait for lines a pipe has not taken yet, loaded only where stderr still holds some at the end
     // (host/drain-writes.js; never on Windows). Either of the two runs may meet that, so it is left out of both, and only it.

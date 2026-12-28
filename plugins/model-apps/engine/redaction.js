@@ -167,7 +167,7 @@ function createRedactionScope(redact) {
   // The rule, for one reading of a value: `pass(form)(value, where)` answers the copy, with the tokens the run knows when it is made.
   // `form` is how texts are read for shapes (token-shapes.js): 'data' - what a caller asked for - or 'text', the tool's own words.
   function pass(form) {
-    const { prepare, redactWith, redactShapes, shapeReplacer } = rule();
+    const { prepare, redactWith, redactShapes, shapeReplacer, namesCredential } = rule();
     if (preparedFor !== secrets.length) {
       prepared = prepare([...secrets]);
       preparedFor = secrets.length;
@@ -185,8 +185,8 @@ function createRedactionScope(redact) {
       }
       return redactShapes(out, form);
     };
-    // A member named as a credential, in the tool's own words: its value is one whatever it looks like.
-    const named = (key, item) => form === 'text' && look(() => carries(item)) && (shapeReplacer(key, 1) !== 1 || NAMED.has(key.toLowerCase()));
+    // A member named as a credential: in the tool's own words its value is one whatever it looks like, in what a caller asked for when it looks like one.
+    const named = (key, item) => namesCredential(key, item) || form === 'text' && look(() => carries(item)) && (shapeReplacer(key, 1) !== 1 || NAMED.has(key.toLowerCase()));
     return (value, where) => walk(value, where, text, named);
   }
 

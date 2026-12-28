@@ -698,6 +698,7 @@ function readOrgLanguageCode(envUrl, request = dataverseRequest, failed) {
  * containing `=` (e.g. OData filters) are preserved.
  */
 function parseArgs(argv) {
+  outputRedaction.guardCommand();
   const positional = [];
   const flags = {};
   for (let i = 0; i < argv.length; i++) {
@@ -834,13 +835,12 @@ function readLanguageCodeFlag(flags) {
 
 /** Reads a JSON value either inline or from a file via @path syntax. */
 function readJsonArg(raw) {
-  if (raw == null) return null;
-  if (typeof raw !== 'string') return raw;
-  if (raw.startsWith('@')) {
-    const fs = require('fs');
-    return JSON.parse(fs.readFileSync(raw.slice(1), 'utf8'));
+  if (raw == null || typeof raw !== 'string') return raw == null ? null : raw;
+  try {
+    return JSON.parse(raw.startsWith('@') ? require('fs').readFileSync(raw.slice(1), 'utf8') : raw);
+  } catch (err) { // an error of this module's own: Node prints the source line of an error nothing catches, and for JSON.parse's that is the line of the FILE
+    const said = outputRedaction.composedText(err.message); throw err instanceof SyntaxError ? new SyntaxError(said) : said === err.message ? err : Object.assign(new Error(said), { code: err.code });
   }
-  return JSON.parse(raw);
 }
 
 /**

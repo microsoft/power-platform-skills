@@ -19,7 +19,7 @@
 // must not be walked), so the reader reads what every formatter in the plugin adds between two characters of a string - white space, the joins and colour codes of util.inspect, escapes - as a fold (see below).
 //
 // EVERY OUTPUT PATH (sink), and what covers it:
-//   - stdout and stderr: `process.stdout.write` and `process.stderr.write` are wrapped (guardStream) the moment the first token is obtained - never before, so a process that has no token is untouched. Every `console.*` call
+//   - stdout and stderr: `process.stdout.write` and `process.stderr.write` are wrapped (guardStream) the moment the first token is obtained - for a shape already as a command reads its arguments (guardCommand); a host that has no token is untouched. Every `console.*` call
 //     (in colours too), every script's result printer and warning printer, the build's progress lines, a library's own `console.warn` and the SDK bundle's end there. A text is cleaned as a STRING. BYTES (a Buffer, a
 //     Uint8Array, or a string given with an encoding the stream decodes into bytes: `write(text, 'base64')`) are read byte for byte for every needle and spelling below, and a hit is masked in a COPY with as many `*` as
 //     it has bytes - never decoded into text and encoded back, never shorter or longer: a test runner's own frames are bytes, and the length a frame declares must stay true - while bytes that hold none are the very object
@@ -48,7 +48,7 @@
 //
 // A TOKEN KNOWN BY ITS SHAPE. A token this process never obtained - the one `pac` or the Azure CLI keeps, printed in a diagnostic the plugin passes on - cannot be searched
 // for, so what has a token's SHAPE is taken out too (engine/contract/token-shapes.js: a JWT, an Authorization header's credentials, a connection string's secret field,
-// a form's secret parameter, an OAuth credential named in a sentence (`client_secret=abc123`) - each read by its own grammar), and only from TEXT THE TOOL COMPOSES - never from a maker's artifact:
+// a form's secret parameter, a value that looks generated after an OAuth name (`client_secret=8Q~aB3dE5fG7hJ9kL`) - each read by its own grammar), and only from TEXT THE TOOL COMPOSES - never from a maker's artifact:
 //   - (A) composed text: stdout and stderr, each write read on its own and passed on at once (guardShapes, below - on from before the first program the plugin starts,
 //     host/process-runner.js, and from the first token it notes; JSON stays the same JSON), a result `emitResult` prints (host/dataverse-auth.js composedJson: every string VALUE read before it is serialised; in the
 //     tool's own members and diagnostics a member NAMED as a credential masked whatever its value, in the DATA a caller asked for no name read: resultReplacer), the error that ends a process that noted a token, and the
@@ -61,8 +61,7 @@
 // of a result - `error`, each entry of `errors` and `warnings`, a fallback's `message` - is read as a backstop for text the tool did not compose (diagnosticsWithoutQueryStrings, withoutQueryStrings); a URL in a RESULT
 // is data, and keeps its query. Not covered: a credential the tool itself writes in two separate writes (each write is read on its own, and nothing is held: guardShapes says why); a child process that writes straight to
 // the terminal (`stdio: 'inherit'`: the Playwright MCP launcher); the error that ends a process that noted no token, which Node prints itself, unmasked, as it always has; in a write the tool did not compose (a child it
-// does not collect, a raw write), a `"..."`-quoted connection-string secret and a JSON member known only by its name (in JSON they are a string's quote and a caller's column: guardShapes); and the developer scripts that
-// are not part of a skill.
+// does not collect, a raw write), a `"..."`-quoted connection-string secret and a JSON member known only by its name (in JSON they are a string's quote and a caller's column: guardShapes); and the developer scripts that are not part of a skill.
 //
 // A TOKEN AS A TEXT SPELLS IT. A token is looked for as the text spells it, one character at a time: a character is itself, or an escape of it (`\u0073` for `s`, in either case of hex; `\x73`; `\/` for `/`), and between
 // two characters of the token there may be a fold - any white space, a line break and its indentation (the obsolete line folding of https://www.rfc-editor.org/rfc/rfc9112#section-5.2, a column a gateway wrapped), spelled as
@@ -97,7 +96,7 @@ const { inspect, types: { isUint8Array, isArrayBufferView } } = require('node:ut
 const { TOKEN_MARKER, MIN_TOKEN_PART_LENGTH, needlesOf } = require('../../engine/support/token-scrub.js');
 const { scrubStoredText } = require('../../engine/transport/stored-text-scrub.js');
 // The pure rule - how a text is read for a token (engine/contract/output-redaction.js), what a token is spelled as (engine/contract/token-spellings.js, re-exported by the rule) and how bytes are masked (engine/contract/token-bytes.js).
-const { MIN_TOKEN_LENGTH, spellingsOf, prepare, unfinishedEscape, openEscapeOf, finishEscape, redactWith, redactTokens, shapeSpans, redactShapes, mayHoldShape, mayHoldInResult, shapeReplacer, resultReading, withoutQueryStrings, requestErrorText } = require('../../engine/contract/output-redaction.js');
+const { MIN_TOKEN_LENGTH, spellingsOf, prepare, unfinishedEscape, openEscapeOf, finishEscape, redactWith, redactTokens, namesCredential, shapeSpans, redactShapes, mayHoldShape, mayHoldInResult, shapeReplacer, resultReading, withoutQueryStrings, requestErrorText } = require('../../engine/contract/output-redaction.js');
 const bytesRule = require('../../engine/contract/token-bytes.js');
 // Whether this process is the plugin's own command line, `node build-model-app.js` (this plugin's, the process's main module, still loading as this module is first evaluated: read ONCE, as host/command-line-build.js reads
 // it). Only there, for a write made AS its own stdout or stderr (shapeLayer: not `write.call(other, chunk)`) and a result serialised by the JSON.stringify found here (ownResult), is a write or a data string that holds no
@@ -108,7 +107,7 @@ const STRINGIFY = JSON.stringify; const readWhole = new WeakSet(); function read
 function ownResult(diagnostics, own) {
   const { replacer, readsAsData } = resultReading(diagnostics);
   let open = own;
-  return { replacer: own ? function readOwnMember(key, value) { return open && typeof value === 'string' && readsAsData(this) && !mayHoldShape(value, 'data') ? value : replacer.call(this, key, value); } : replacer, close() { open = false; } };
+  return { replacer: own ? function readOwnMember(key, value) { return open && typeof value === 'string' && readsAsData(this) && !mayHoldShape(value, 'data') && !namesCredential(key, value) ? value : replacer.call(this, key, value); } : replacer, close() { open = false; } };
 }
 
 // The rule's maskWith answers a masked copy as a plain Uint8Array; every caller here has always been handed a Buffer (a stream's write
@@ -456,7 +455,7 @@ function guardFatalErrors() {
 let streamsGuarded = false;
 /**
  * Puts the stream guards on this process: on stdout and on stderr the shape layer (guardShapes) and the token guard around it (guardStream), so a write is read for the tokens obtained, then for shapes - each write on
- * its own, passed on at once. Called by host/process-runner.js before the first program the plugin starts (pac and the Azure CLI keep tokens of their own, and print what they may be in), and by installOutputGuard. NOT
+ * its own, passed on at once. Called as a command reads its arguments (guardCommand), by host/process-runner.js before the first program the plugin starts (pac and the Azure CLI keep tokens of their own, and print what they may be in), and by installOutputGuard. NOT
  * the error that ends the process: Node prints that itself, with the line of source it quotes, and a process that noted no token prints it as it always has. Harmless to call again; never throws.
  */
 function installStreamGuard() {
@@ -470,7 +469,7 @@ function installStreamGuard() {
     }
   }
 }
-
+function guardCommand(scripts = __dirname.slice(0, -'host'.length), main = (require.main || process.mainModule || {}).filename) { if (!guardCommand.declined && typeof main === 'string' && main.startsWith(scripts) && !/[\\/]/.test(main.slice(scripts.length))) installStreamGuard(); } // as a command reads its arguments (host/dataverse-auth.js parseArgs): (`process.mainModule` where a preload loaded this module before there was a main one) a usage error, an unreadable file and a preview are printed with no program started and no token obtained; a host or a test that calls parseArgs keeps its streams as they are, and so does a command that reads its own output (`declined`: pcf-push.js)
 let installed = false;
 /**
  * Puts the guards on this process: stdout, stderr (installStreamGuard) and the error that ends the process (guardFatalErrors). Called by `noteToken` the first time
@@ -590,7 +589,7 @@ module.exports = {
   readWholeOnce, composedJson,
   composedText,
   guardShapes,
-  installStreamGuard,
+  installStreamGuard, guardCommand,
   redactFileData,
   guardStream,
   makeWritesBlocking,

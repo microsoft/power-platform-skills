@@ -6,6 +6,10 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const { REPO_ROOT } = require('./helpers/plugin-root.js');
 
 const rule = { ...require('../../../../../plugins/model-apps/engine/contract/output-redaction.js'), ...require('../../../../../plugins/model-apps/engine/contract/token-bytes.js') };
 const binding = require('../../../../../plugins/model-apps/scripts/host/output-redaction.js');
@@ -85,6 +89,10 @@ test('the rule finds a needle\'s end at the start of a write only where the need
 // A JWE of five parts whose second — the encrypted key — is EMPTY, as a token encrypted with a key agreed directly (`"alg":"dir"`) is written (RFC 7516 section 3).
 const SHAPED_JWE = `${Buffer.from('{"alg":"dir","enc":"A256GCM"}').toString('base64url')}..c3ludGhldGljSVY.c3ludGhldGljQ2lwaGVydGV4dA.c3ludGhldGljVGFn`;
 
+// A value that looks like one of Entra's secrets, and says what it is.
+const GENERATED = 'Fak3~N0t.R3al-Va1ue_7x';
+// An id: no credential after an OAuth name, but what an older npm token is.
+const ID = '00000000-0000-4000-8000-000000000001';
 // What has a token's shape, read by the grammar of what it is in, and what it becomes: only the value is the marker, the scheme, key, quotes and the rest of the text stay.
 const SHAPE_VECTORS = [
   // A JWT, by its structure.
@@ -120,27 +128,34 @@ const SHAPE_VECTORS = [
   ['client_secret=synthetic-secret&grant_type=client_credentials', 'client_secret=<token>&grant_type=client_credentials'],
   ['https://contoso.blob.core.windows.net/p/a.zip?sv=2024&sig=abc%2Bdef', 'https://contoso.blob.core.windows.net/p/a.zip?sv=2024&sig=<token>'],
   ['https://contoso.example/cb#access_token=synthetic&state=1', 'https://contoso.example/cb#access_token=<token>&state=1'],
-  // A name and its value in a sentence: each OAuth name, with white space around `=` or `:`, in each quoting, and the rest of the sentence kept.
-  ...['client_secret', 'client_assertion', 'access_token', 'refresh_token', 'id_token'].flatMap((name) => [
-    [`AADSTS7000215: ${name}=synthetic-named-1 is not valid.`, `AADSTS7000215: ${name}=<token> is not valid.`],
-    [`sent (${name} = synthetic-named-1), then stopped`, `sent (${name} = <token>), then stopped`],
-    [`sent ${name} : "synthetic-named-1 and more", then stopped`, `sent ${name} : "<token>", then stopped`],
-    [`{ ${name}: 'synthetic-named-1' }`, `{ ${name}: '<token>' }`],
+  // A name and its value, when the value looks generated: each OAuth name as a form, a command line and code spell it, with white space around `=` or `:`, in each quoting.
+  ...['client_secret', 'client_assertion', 'access_token', 'refresh_token', 'id_token', 'CLIENT_SECRET', 'AZURE_CLIENT_SECRET', 'accessToken', 'client-secret'].flatMap((name) => [
+    [`AADSTS7000215: ${name}=${GENERATED} is not valid.`, `AADSTS7000215: ${name}=<token> is not valid.`],
+    [`sent (${name} = ${GENERATED}), then stopped`, `sent (${name} = <token>), then stopped`],
+    [`sent ${name} : "${GENERATED} x", then stopped`, `sent ${name} : "<token>", then stopped`],
+    [`{ ${name}: '${GENERATED}' }`, `{ ${name}: '<token>' }`],
+    [`"${name}": "${GENERATED}", "next": 1`, `"${name}": "<token>", "next": 1`],
   ]),
-  ['client_secret=synthetic-named-1,client_id=7; retry', 'client_secret=<token>,client_id=7; retry'],
-  ['client_secret=synthetic-named-1,and-2 was refused', 'client_secret=<token> was refused'],
-  ['client_secret=notasecret', 'client_secret=<token>'],
-  ["'access_token': 'synthetic-named-1'", "'access_token': '<token>'"],
-  ['access_token=Bearer synthetic-named-1 was refused', 'access_token=Bearer <token> was refused'],
-  ['access_token: Bearer synthetic1 was refused', 'access_token: Bearer <token> was refused'],
-  ['client_secret="synthetic\\"named-1" was refused', 'client_secret="<token>" was refused'],
-  ['client_secret="synthetic-named-1', 'client_secret="<token>'],
-  ['{"message":"line\\nclient_secret=synthetic-named-1\\nnext"}', '{"message":"line\\nclient_secret=<token>\\nnext"}'],
-  ['{"message":"sent client_secret=\\"synthetic-named-1 x\\" twice"}', '{"message":"sent client_secret=\\"<token>\\" twice"}'],
-  ['{"message":"sent \\u0027client_secret=synthetic-named-1\\u0027 twice"}', '{"message":"sent \\u0027client_secret=<token>\\u0027 twice"}'],
-  // A password right after its name, and a signature that is the Base64 of 32 bytes, plain and percent-encoded.
-  ['login failed, password=synthetic-named-1! was refused', 'login failed, password=<token> was refused'],
-  ['login failed, Password="synthetic-named-1&x"; retry', 'login failed, Password="<token>"; retry'],
+  [`az --clientSecret ${GENERATED} --output json`, 'az --clientSecret <token> --output json'],
+  [`//registry.npmjs.org/:_authToken=${GENERATED}`, '//registry.npmjs.org/:_authToken=<token>'],
+  [`//registry.npmjs.org/:_authToken=${ID}`, '//registry.npmjs.org/:_authToken=<token>'],
+  // Entra writes a secret that begins with a dot or a tilde.
+  [`client_secret=.8Q~${GENERATED}, then`, 'client_secret=<token>, then'],
+  [`client_secret=~8Q.${GENERATED}`, 'client_secret=<token>'],
+  // The whole of a value or nothing of it, whatever it holds.
+  [`client_secret=${GENERATED}&t(a)il;end) was refused`, 'client_secret=<token>) was refused'],
+  [`client_secret='${GENERATED}&t(a)il' was refused`, "client_secret='<token>' was refused"],
+  [`client_secret="${GENERATED}\\"&t(a)il" was refused`, 'client_secret="<token>" was refused'],
+  [JSON.stringify({ m: `client_secret="${GENERATED}\\"&t(a)il" was refused` }), JSON.stringify({ m: 'client_secret="<token>" was refused' })],
+  [JSON.stringify({ m: `client_secret='${GENERATED}"&t(a)il' was refused` }), JSON.stringify({ m: "client_secret='<token>' was refused" })],
+  [JSON.stringify({ m: JSON.stringify({ accessToken: `${GENERATED}"tail` }) }), JSON.stringify({ m: JSON.stringify({ accessToken: '<token>' }) })],
+  [`client_secret=${GENERATED},client_id=7; retry`, 'client_secret=<token>,client_id=7; retry'],
+  [`access_token=Bearer ${GENERATED} was refused`, 'access_token=Bearer <token> was refused'],
+  [`{"message":"sent \\u0027client_secret=Fak3N0t\\u002BR3alVa1ue7x\\u0027 twice"}`, '{"message":"sent \\u0027client_secret=<token>\\u0027 twice"}'],
+  ['client_secret=abc123DEF', 'client_secret=<token>'],
+  // A password right after its name with a sign no identifier has, and a signature that is the Base64 of 32 bytes, plain and percent-encoded.
+  ['login failed, password=Synthetic2026! was refused', 'login failed, password=<token> was refused'],
+  [`login failed, Password="${GENERATED}&x"; retry`, 'login failed, Password="<token>"; retry'],
   [`the link said sig=${STORAGE_SIGNATURE}, refused`, 'the link said sig=<token>, refused'],
   [`the link said sig=${encodeURIComponent(STORAGE_SIGNATURE)} and ended`, 'the link said sig=<token> and ended'],
   // A JSON member that names a secret.
@@ -182,34 +197,42 @@ const NOT_SHAPES = [
   TOKEN,
   'Set the password in the settings file.',
   'sig is a signature',
-  // A placeholder, a call, a member, a word that says there is no value or what kind it is, a sentence, another name: after an OAuth name.
-  'client_secret=<your secret>',
-  'client_secret=${secret}',
-  'client_secret={client_secret}',
-  'client_secret=YOUR_CLIENT_SECRET',
-  'client_secret=%CLIENT_SECRET%',
-  'client_secret=$env:CLIENT_SECRET',
+  // The value decides, and in doubt it stays: a word, an identifier, a path, an address, an id, a placeholder, a call, a sentence.
+  'access_token: OAuth2 bearer credential',
+  'client_secret: app-level secret',
+  'client_secret: https://learn.microsoft.com/en-us/entra/x',
+  'client_secret=https://learn.microsoft.com/en-us/entra/x?view=1&tabs=a1b2',
+  '--client_secret=SECRET',
+  '--clientSecret --output a1b2c3d4',
+  'const access_token = token;',
+  '{ access_token: varToken }',
+  'access_token: TwoOptions',
+  'access_token=oauth2.token',
+  'access_token: OAuth2_v2',
+  'access_token=getV2Token(x1)',
+  'access_token: Text(4000)',
+  'access_token: cr4f1_name',
+  'access_token: "Recorded from the build of commit 41b4d59d, before the split"',
+  `client_secret: ${ID}`,
+  'client_secret=<your secret 1a2b3c4d5e>',
+  'client_secret=${a1b2c3d4e5}',
+  'client_secret=$env:CLIENT_SECRET_1A2B3C',
   'client_secret=********',
-  'client_secret=undefined',
-  'const access_token = await signIn2();',
-  'access_token=session.tokens.access;',
   "'client_secret=' + value1 + '&scope=x'",
   '"client_secret=".concat(value1)',
-  'if (access_token == expected1) ok();',
-  'access_token: Text(4000)',
-  'id_token: must be provided',
-  'access_token: Bearer token required',
-  'The columns are access_token, refresh_token and id_token.',
-  'contoso_access_token=abc12345',
-  '{"message":"send client_secret=","next":"abc12345"}',
-  // `password` and `sig` are words: code, prose, placeholders, short values and values with no digit stay.
+  '"accessToken": "OAuth2 bearer token of the signed-in user"',
+  '//registry.npmjs.org/:_authToken=${NPM_TOKEN}',
+  `{"message":"send client_secret=","next":"${GENERATED}"}`,
+  `["access_token:","${GENERATED}"]`,
+  'password=txtPwd1.Text',
+  'password=min8chars',
+  'password=sha256_hashed',
   'password=getSetting1()',
-  'password=form.password1',
+  'password=TextInput1!Text',
+  'password=maker@contoso1.example',
   'password = field12345',
   'password: at least 8 characters',
   'password=<your password 1>',
-  'password="must have 8 characters"',
-  'password=abc1234',
   'password=correcthorse',
   'sig=approved',
   'sig=verify_hmac_sha256_of_the_request_body_text_1()',
@@ -223,7 +246,7 @@ test('output never carries a token in any spelling: a token known only by its sh
 });
 
 test('code, prose and a value already taken out have no token shape: each comes back as the very string it was', () => {
-  withoutBuffer(() => { for (const text of NOT_SHAPES) assert.equal(rule.redactShapes(text), text, JSON.stringify(text)); });
+  withoutBuffer(() => { for (const text of NOT_SHAPES) for (const form of ['text', 'data', 'stream']) assert.equal(rule.redactShapes(text, form), text, `${form}: ${JSON.stringify(text)}`); });
   assert.equal(rule.redactShapes(42), 42, 'what is not a text is returned as it is');
 });
 
@@ -348,10 +371,70 @@ test('a large output that holds no token shape is read in one pass and comes bac
   assert.ok(ms < 2000, `4 MiB took ${ms.toFixed(0)} ms`);
 });
 
+// ---- the healthy side: what the repository itself says ----
+
+// Every file of the plugins' references, samples, skills and agents and of the evaluation fixtures that holds text people wrote, and what a key like these names in one.
+const HEALTHY_ROOTS = ['plugins/model-apps/references', 'plugins/model-apps/samples', 'plugins/model-apps/skills', 'plugins/model-apps/agents', 'plugins/model-apps/docs', 'plugins/pcf/references', 'plugins/pcf/skills', 'evals/model-apps', 'evals/pcf'];
+const TEXT_KEYS = /^(?:.*(?:label|name|title|description|text|formula|expression|help|tooltip|message|purpose|prompt|note|reason|placeholder|value|source|code|content)s?)$/i;
+function healthyTexts() {
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) { if (!['node_modules', 'vendor'].includes(entry.name)) walk(full); } else if (/\.(?:json|md|tsx?|xml|tmpl|txt|ya?ml)$/.test(entry.name)) files.push(full);
+    }
+  };
+  for (const root of HEALTHY_ROOTS) if (fs.existsSync(path.join(REPO_ROOT, root))) walk(path.join(REPO_ROOT, root));
+  const said = new Set();
+  const strings = (value, key) => {
+    if (typeof value === 'string') { if (TEXT_KEYS.test(key)) said.add(value); } else if (value !== null && typeof value === 'object') for (const [name, item] of Object.entries(value)) strings(item, Array.isArray(value) ? key : name);
+  };
+  const texts = files.map((file) => [path.relative(REPO_ROOT, file).split(path.sep).join('/'), fs.readFileSync(file, 'utf8')]);
+  for (const [name, text] of texts) {
+    if (name.endsWith('.json')) { try { strings(JSON.parse(text), ''); } catch { /* a fixture of broken JSON is read as a text above */ } } else for (const line of text.split(/\r?\n/)) said.add(line.trim());
+  }
+  return { texts, said: [...said] };
+}
+
+test('no label, description, formula, help text or page source of the repository changes: as it is, and after the name of a credential', () => {
+  const { texts, said } = healthyTexts();
+  assert.ok(texts.length > 600 && said.length > 10000, `the repository was read: ${texts.length} files, ${said.length} texts`);
+  // As they are. A file whose recording holds a planted header, key or credential is read for the names alone: nothing after one of them is masked in it but what was planted.
+  const NAME_BEFORE = /(?:client|access|refresh|id)[_-]?(?:secret|assertion|token)["'\\]*\s*[=:]?\s*["'\\]*(?:Bearer )?$/i;
+  for (const [name, text] of texts) for (const form of ['text', 'data', 'stream']) {
+    for (const [from, to] of rule.shapeSpans(text, form)) {
+      const value = text.slice(from, to);
+      assert.ok(!NAME_BEFORE.test(text.slice(Math.max(0, from - 40), from)) || /Marker|synthetic|fake|test-token/i.test(value), `${name} (${form}): ${text.slice(Math.max(0, from - 40), to)}`);
+    }
+  }
+  // After a name. A hash, a base64 text and a string of random hexadecimal digits are generated, whoever wrote them down; so is a masked text of its own.
+  const GENERATED_TEXT = /(?<![a-z0-9])[0-9a-f]{7,}(?![a-z0-9-])|[0-9a-f]{12}|sha\d+-|(?<![A-Za-z0-9])[A-Za-z0-9+/]{8,}={1,2}(?![A-Za-z0-9=])|:\/\/|&\w+=/i;
+  const changed = [];
+  for (const text of said) {
+    if (GENERATED_TEXT.test(text) || rule.redactShapes(text) !== text) continue;
+    for (const made of [`access_token: ${text}`, `client_secret=${text}`, `--clientSecret ${text}`, `{ id_token: '${text}' }`, JSON.stringify({ accessToken: text }), `:_authToken=${text}`]) {
+      for (const form of ['data', 'stream']) if (rule.redactShapes(made, form) !== made) changed.push(`${made.slice(0, 160)} -> ${rule.redactShapes(made, form).slice(0, 160)}`);
+    }
+  }
+  assert.deepEqual(changed, []);
+});
+
+test('random values of the kinds services issue are masked after a name, all but a few in a thousand', () => {
+  const bytes = (n) => crypto.randomBytes(n);
+  const from = (alphabet, n) => Array.from(bytes(n), (b) => alphabet[b % alphabet.length]).join('');
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  const kinds = { entra: () => from(`${letters}~._-`, 40), base64: () => bytes(32).toString('base64'), base64url: () => bytes(24).toString('base64url'), hex: () => bytes(16).toString('hex'), npm: () => `npm_${from(letters, 36)}` };
+  for (const [kind, make] of Object.entries(kinds)) {
+    let missed = 0;
+    for (let i = 0; i < 4000; i += 1) if (rule.redactShapes(`client_secret="${make()}" was refused`) !== 'client_secret="<token>" was refused') missed += 1;
+    assert.ok(missed < 40, `${kind}: ${missed} of 4000 were left`);
+  }
+});
+
 // Each of these begins what a rule reads, over and over, and never ends as the rule needs it to: a rule that looked at the rest of the text again at every name would
 // take minutes on 1 MB. Four times the text may take no more than a few times the time.
 test('1 MB of near misses of a name and its value, a password and a signature is read in time that grows with the text', () => {
-  const units = ['access_token=', 'access_token   =   ', 'access_token: must be ', 'client_secret=undefined ', 'client_secret=a.b ', 'client_secret=\\"', 'client_secret="', "client_secret='\\", 'id_token=your-', 'password=', 'password=abcdefgh ',
+  const units = ['access_token=', 'access_token   =   ', 'client_secret=a1,', 'client_secret=a1&', 'client_secret=\\"a ', 'client_secret=\\"a id_token=\\\\\\"b ', 'client_secret=\\u0022a ', 'client_secret="', "client_secret='a\\", "client_secret='a\" , ", '--clientSecret ', 'client_secret=(', 'password=', 'password=abcdefgh ',
     'password=abcdefg1( ', 'Password=a ', 'Password={a ', ';Password={', 'AccountKey=abcdefgh( ', 'sig=', `sig=${'A'.repeat(42)} `];
   const timed = (text, form) => {
     const started = process.hrtime.bigint();

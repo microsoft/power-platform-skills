@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 // The structural gate is shared with promote-intent-pages.js (see host/page-structure.js).
 const { pageStructureProblems: structuralProblems } = require('./host/page-structure.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedJson } = require('./host/output-redaction.js');
 
 // The sidecar's suffix: `.<name>.dispatch-stamp.json` beside the page.
 const { STAMP_SUFFIX } = require('../engine/features/pages/worker-output.js');
@@ -51,7 +51,7 @@ function main() {
   // The result quotes the path it was given and the page's problems, and the process exits right after it:
   // the write is made blocking first, or a pipe on Linux and macOS takes only what fits at once (host/output-redaction.js).
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stdout.write(JSON.stringify(result) + '\n');
+  process.stdout.write(composedJson(result) + '\n');
   process.exit(result.ok ? 0 : 3);
 }
 

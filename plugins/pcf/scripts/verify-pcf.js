@@ -4,7 +4,9 @@
 // Asked before this command loads any module of its own (lib/pcf-entry.js says why): was the output guard's module loaded already?
 const GUARD_LOADED_BEFORE_ENTRY = require('./lib/pcf-entry.js').guardLoadedBeforeEntry();
 const { parseArgs, validateFlags, readJsonArg } = require('./host/dataverse-auth.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, guardCommand } = require('./host/output-redaction.js');
+// This command reads what it prints itself (lib/pcf-report.js), so the stream guard goes on where it always did: at the first token, or before the first program.
+guardCommand.declined = true;
 const {
   makePcfSdk,
   findCustomControl,

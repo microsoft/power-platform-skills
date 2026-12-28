@@ -36,15 +36,11 @@ const { urlWithoutQuery, withoutQueryStrings, requestErrorText } = require('../s
 //         https://x.blob.core.windows.net/p?sv=2024&sig=abc%2Bdef      -> https://x.blob.core.windows.net/p?sv=2024&sig=<token>
 //         grant_type=client_credentials&client_secret=abc&scope=x       -> grant_type=client_credentials&client_secret=<token>&scope=x
 //   - a JSON member that names a secret, by the same names: {"access_token": "abc"} -> {"access_token": "<token>"}
-//   - a name and its value in a sentence, with nothing else around them (a service's error, a description):
-//         AADSTS7000215: client_secret=abc123 is not valid             -> AADSTS7000215: client_secret=<token> is not valid
-//         sent client_secret : "abc 123", then stopped                 -> sent client_secret : "<token>", then stopped
-//     The five OAuth names (STANDALONE_NAMES) name nothing but a credential, so what follows `=` or `:` is one, quoted or not, unless it is a placeholder, a call or
-//     a member (`access_token=signIn()`, `=result.token`), a word that says there is none or what kind it is (NOT_VALUES), or - after `:` - the first word of a
-//     sentence (`id_token: must be provided`). `password` and `sig` are ordinary words too, so they are read only with `=` right after them:
-//         login failed, password=Synthetic2026! was refused            -> login failed, password=<token> was refused
-//     a password of 8 characters or more, a digit and a letter among them, that is no call and no member; a `sig` only when it is spelled as the Base64 of an
-//     HMAC-SHA256, which is what a shared access signature is. `password: at least 8 characters`, `password = field12345` and `sig=approved` stay.
+//   - a name and its value in a sentence, a listing, a command line or a member (a service's error, a description), when the VALUE looks like a credential. In doubt
+//     it stays: see "A name and its value in a sentence" below.
+//         AADSTS7000215: client_secret=8Q~aB3dE5fG7hJ9kL is not valid  -> AADSTS7000215: client_secret=<token> is not valid
+//         {"accessToken": "a1b2c3d4e5"} --clientSecret a1b2c3d4e5      -> {"accessToken": "<token>"} --clientSecret <token>
+//         access_token: OAuth2 bearer credential                       -> the same: a description
 // Only the value becomes TOKEN_MARKER: the scheme, the key, the quotes and the white space stay, so a reader still sees what stood there. A value that begins with `<`
 // (a marker, `<token>`, or a placeholder another scrubber put there) is not read, so a text read twice is changed once. A JWT, a Bearer and an Authorization value may
 // follow a JSON escape's letter (`\nBearer ...`, as a serialised diagnostic spells a line break) as well as a character that is not part of a token. Every pattern is
@@ -78,42 +74,157 @@ const FORM_KEYS = 'sig|client_secret|client_assertion|access_token|refresh_token
 const FORM_VALUE = String.raw`(?!\$\{)[^&#\s"'<>\\\x00-\x1f]+`;
 
 // ---- A name and its value in a sentence ----
-const STANDALONE_NAMES = 'client_secret|client_assertion|access_token|refresh_token|id_token';
-// Where such a name may begin: not inside another name (`contoso_access_token`), or right after an escape of a serialised text (`\n`, and `\u0027`, how .NET
-// writes a quote in JSON) or a terminal's escape sequence. A `-` before it is a command line's (`--client_secret=`).
-const NAME_START = String.raw`(?:(?<![A-Za-z0-9_])|(?<=\\[nrtbf])|(?<=\\u00[0-9A-Fa-f]{2})|(?<=\x1b\[[0-9;]{0,16}[A-Za-z]))`;
-// What a value cannot begin with: white space, a quote, a backslash, punctuation, and the first character of a placeholder (`<`, `{`, `[`, `*`). In serialised
-// JSON a bare quote after `=` is the one that CLOSES the string - {"message":"send client_secret=","ok":true} - and a comma, a colon, a bracket, white space or
-// nothing follows it: none of them begins a value, so a quote is read as an opening one only where the text cannot be such JSON.
-const VALUE_START = String.raw`(?![\s"'\x60\\<>,;:&|=?.(){}\[\]*\x00-\x1f])`;
-// The same after a quote, where a `+` is code that builds the text (`'client_secret=' + value`).
-const QUOTED_START = String.raw`(?!\+)${VALUE_START}`;
-// The characters of a value with no quotes. A comma or a semicolon is one only when more of a value follows, and not the next name: `client_secret=abc,client_id=x`.
-const VALUE_CHAR = String.raw`[^\s"'\x60\\<>,;&|\x00-\x1f]`;
-const VALUE_RUN = String.raw`${VALUE_CHAR}+(?:[,;](?=[A-Za-z0-9+/_~-])(?![A-Za-z_][A-Za-z0-9_.-]{0,63}[ \t]{0,8}[=:])${VALUE_CHAR}+)*`;
-// Where a word, a name or a placeholder ends: no character of a longer value follows, nor a dot and more of it.
-const WORD_END = String.raw`(?![A-Za-z0-9+/_~%=$-]|\.[A-Za-z0-9_])`;
-// Words that stand where a value would and are none: there is no value, what kind it is, code before a call, a header the rules above read. Whole, in any case.
-const NOT_VALUES = ['undefined', 'null', 'none', 'nil', 'true', 'false', 'empty', 'missing', 'required', 'optional', 'invalid', 'expired', 'unset', 'redacted',
-  'hidden', 'string', 'text', 'memo', 'number', 'integer', 'boolean', 'object', 'any', 'unknown', 'lookup', 'choice', 'await', 'new', 'authorization'].map(ci).join('|');
-// Every look below is bounded, so a name whose value is refused costs no more than that however long the text after it is (`name=name=name=...` stays linear).
-const PLACEHOLDER = String.raw`\$[{(]|\$(?:env:)?[A-Za-z_][A-Za-z0-9_]{0,63}${WORD_END}|%[A-Za-z_][A-Za-z0-9_]{0,63}%|[Xx]{3,64}${WORD_END}|${ci('your')}[A-Za-z_-]{0,64}${WORD_END}`;
-const CALL = String.raw`[A-Za-z_$][A-Za-z0-9_$]{0,63}(?:\??\.[A-Za-z_$][A-Za-z0-9_$]{0,63}){0,8}(?:\?\.)?[(\[]`;
-const MEMBER = (rest) => String.raw`[A-Za-z_$]{1,64}(?:\??\.[A-Za-z_$]${rest}{0,63}){1,8}${WORD_END}`;
-// What a value has to look like. After an OAuth name: none of the above (a dotted name with a digit in it is a token's, `ya29.a0Af`, not a member's).
-const OAUTH_VALUE = String.raw`(?!(?:${NOT_VALUES}|${SCHEMES})${WORD_END}|${PLACEHOLDER}|${CALL}|${MEMBER('[A-Za-z_$]')})`;
-// After `:` a plain word with another after it is a sentence, not a value: `id_token: must be provided`, `access_token: Bearer token required`.
-const SENTENCE = String.raw`[ \t]*(?:(?:${SCHEMES})[ \t]+|(?!(?:${SCHEMES})[ \t]))[A-Za-z]{1,15}[ \t]+[A-Za-z0-9(]`;
-const PASSWORD_VALUE = String.raw`(?!${PLACEHOLDER}|${CALL}|${MEMBER('[A-Za-z0-9_$]')})(?=${VALUE_CHAR}{8})(?=[^0-9\s"'\x60\\<>,;&|]{0,127}[0-9])(?=[^A-Za-z\s"'\x60\\<>,;&|]{0,127}[A-Za-z])`;
-// A value that looks like `is`: to its closing quote - `"`, or escaped once or twice where a string holds JSON (`\"`, `\\\"`), or as .NET spells it (`\u0022`) -
-// or, with no closing quote or no quote at all, VALUE_RUN. A quoted value holds no character of `not`.
-const NAMED_VALUE = (n, is, not = '') => String.raw`(?:"${QUOTED_START}${is}(?<${n}dq>[^"\\\x00-\x1f${not}]+(?:\\[^\x00-\x1f${not}][^"\\\x00-\x1f${not}]*)*)"`
-  + String.raw`|'${QUOTED_START}${is}(?<${n}sq>[^"'\\\x00-\x1f${not}]+)'`
-  + String.raw`|\\{1,3}(?:["']|u002[27])${QUOTED_START}${is}(?<${n}eq>[^"'\\\x00-\x1f${not}]+)(?=\\{1,3}(?:["']|u002[27]))`
-  + String.raw`|(?:(?:\\{0,3}["'\x60]|\\{1,2}u002[27])(?!\+))?${VALUE_START}${is}(?<${n}un>${VALUE_RUN}))`;
+//
+// THE VALUE DECIDES, NOT THE NAME; IN DOUBT, IT STAYS. A result is read back and used to write specs, so a label, a description, a formula or a page's code that is
+// changed does more harm than a rare credential that is missed. The name only says where to look: a value is masked when it LOOKS like something a machine
+// generated (looksGenerated), and one that could be a word, an identifier, a path, an address or an id is left as it is, whatever its name says.
+//
+// The names (OAuth 2.0: https://www.rfc-editor.org/rfc/rfc6749), each as its words are joined in a form, on a command line and in code, in any ASCII case.
+const OAUTH_NAMES = ['client secret', 'client assertion', 'access token', 'refresh token', 'id token'].flatMap((name) => ['_', '-', ''].map((joint) => name.replace(' ', joint)));
+const NAMED = OAUTH_NAMES.map(ci).join('|');
+// Where a name may begin: not in the middle of a word (`AZURE_CLIENT_SECRET` ends in one, `myaccesstoken` does not), or right after an escape of a serialised
+// text (`\n`, and `\u0027`, how .NET writes a quote in JSON) or a terminal's escape sequence.
+const NAME_START = String.raw`(?:(?<![A-Za-z0-9])|(?<=\\[nrtbf])|(?<=\\u00[0-9A-Fa-f]{2})|(?<=\x1b\[[0-9;]{0,16}[A-Za-z]))`;
+// A quote around a name or before a value: as it is, as JSON inside a string escapes it (once, twice), or as .NET does.
+const QUOTE = String.raw`(?:\\{0,7}["'\x60]|\\{1,2}u002[27])`;
 // The Base64 of 32 bytes, plain, URL-safe or percent-encoded: 43 characters, the low two bits of the last one zero, and its padding or none.
 // https://learn.microsoft.com/rest/api/storageservices/create-service-sas (the signature of a service SAS)
 const SAS_SIGNATURE = String.raw`(?:[A-Za-z0-9+/_-]|%2[BbFf]){42}[AEIMQUYcgkosw048](?:=|%3[Dd])?(?![A-Za-z0-9+/_=%(-]|\.[A-Za-z_])`;
+
+// What is no generated value however mixed its characters are: an address, a number, a date, a variable or a colour (`$env:X1`, `%X1%`, `@{x1}`, `#0F6CBD`), hex, a file, code or markup (a brace, a
+// square bracket, `()`, `="`).
+const NOT_GENERATED = /^(?:[a-z][a-z0-9+.-]*:(?:[a-z]+:)?\/\/|\$|%[a-z_]|@|#|--|0x|xn--|-?[\d.]+(?:e[+-]?\d+)?$|\d{4}-\d\d-\d\d|\S*(?:[[{`]|\(\)|=\\?["'])|\S*\.(?:json|jsx?|tsx?|cs|md|xml|html?|css|svg|png|txt|log|csv|ya?ml|resx|zip|dll|exe|pfx|pem|cer)$)/i;
+// Read as a space before the characters are looked at: an id, a date, an escape, the prefix Dataverse makes for a publisher (`cr4f1_name`), and the names
+// of algorithms, versions and standards (`w3c`, `i18n`), which mix letters and digits as words do.
+const NEUTRAL = /\d{4}-\d\d-\d\d(?:T[\d:.]+Z?)?|\d{8}T\d{6}Z?|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|%[0-9a-f]{2}|\\+u[0-9a-f]{4}|(?:(?<![a-z0-9])|(?<=%[0-9a-f]{2}))(?:cr[0-9a-z]{3}(?=_)|[a-z]\d{1,2}[a-z]|oauth2?|v\d+|sha\d+|md5|[ehpr]s\d{3}k?|a\d{3}(?:gcm|cbc|kw)|x509(?:v3)?|tls\d|base64(?:url)?|utf\d+)(?![a-z0-9])/gi;
+const HEX_RUN = /(?<![A-Za-z0-9])(?=[a-f]*[0-9])(?=[0-9]*[a-f])[0-9a-f]{16,}(?![A-Za-z0-9])/i;
+// The parts a name is made of: `txtPwd` is `txt` and `Pwd`, `UIText` is `UI` and `Text`.
+const PARTS = /[A-Z]+(?![a-z])|[A-Z]?[a-z]+/g;
+// Two letters that are a word, a language or a usual abbreviation; two others side by side (`Qx`, `Jh`) are rare in names and common in noise.
+const PAIRS = new Set(('on is by to in of id ok no up do go at as an or if it us we my me be he hi so ui ux am pm db js ts vs io os ip tx rx px en de fr es eu uk ai ml pr re un co ex qa hr dv '
+  + 'bg fg pt nl zh ja ko ru da sv nb fi tr cs hu el').split(' '));
+const oddPart = (part) => part.length === 1 || (part.length === 2 && !PAIRS.has(part.toLowerCase())) || (part.length >= 4 && !/[aeiouy]/i.test(part) && /[a-z]/.test(part))
+  || /[bcdfghjklmnpqrstvwxz]{5}|q(?!u)/i.test(part) || (part.length >= 6 && part === part.toUpperCase() && !/[AEIOUY]/.test(part));
+
+/**
+ * Whether `value`, one run with no white space, looks like something a machine generated: how often it breaks where a word would not. Each part of a name that is no
+ * part of a word counts one (oddPart), a run of digits inside a word one and at its end a half, a `~` (only Entra's secrets have it) one.
+ *   8Q~aB3dE5fG7hJ9kL   a1b2c3d4e5   3f9a0c7be1d2...                                            generated
+ *   OAuth2   varToken   txtPwd1.Text   min8chars   sha256_hashed   app-level   contoso_field12     a word, an identifier, a path
+ * Of random values it misses about 1 in 2000 at 32 characters and 1 in 200 at 20; shorter ones more often. Only the first 256 characters are looked at.
+ */
+function looksGenerated(value) {
+  if (NOT_GENERATED.test(value)) return false;
+  // A call is code whatever it is given (`getV2Token(x1)`), unless what stands before the bracket is no name.
+  const call = /^\.?([A-Za-z_$][\w$.?]{0,127})\(/.exec(value);
+  if (call !== null) return looksGenerated(call[1]);
+  const text = value.slice(0, 256).replace(NEUTRAL, ' ').trim();
+  if (text.length < 6 || !/[A-Za-z]/.test(text) || (!/[0-9]/.test(text) && (text.length < 16 || !/[a-z]/.test(text) || !/[A-Z]/.test(text)))) return false;
+  // `abc123`, `abc123DEF`: too short to break anywhere, and nothing's name.
+  if (HEX_RUN.test(text) || /^(?!row|col|txt|lbl|btn|var|tab|min|max|new|opt|key|val|app|int|num|str|img|frm|tbl|ctx)[a-z]{3}\d{3,}[A-Za-z]{0,3}$/.test(text)) return true;
+  let breaks = 0;
+  for (const run of text.split(/[^A-Za-z0-9]+/)) {
+    for (const [part] of run.matchAll(PARTS)) if (oddPart(part)) breaks += 1;
+    for (const { 0: digits, index } of run.matchAll(/\d+/g)) breaks += (index > 0 ? 0.5 : 0) + (index + digits.length < run.length ? 0.5 : 0);
+  }
+  for (const c of text) if (c === '~') breaks += 1;
+  return (breaks >= 2.5 && breaks / text.length >= 0.14) || (breaks >= 4 && text.length >= 24 && breaks / text.length >= 0.1);
+}
+
+// A password people choose is no noise; it has a sign no identifier, path or address has: 8 characters or more, a digit, a letter and one of `! @ ^ ~ # $ %` after the
+// first. `maker@contoso.com` is an address and `TextInput1!Text` a formula's property. A word and a number (`Contoso2026`) could be a name: it stays.
+const looksLikePassword = (value) => looksGenerated(value) || (!NOT_GENERATED.test(value) && value.length >= 8 && value.length <= 128 && /[0-9]/.test(value) && /[A-Za-z]/.test(value)
+  && /.[!@^~#$%]/.test(value) && !/[=(){}[\]\\/]|^[^@]+@[\w-]+(?:\.[\w-]+)+$|^\w+![A-Za-z_]\w*$|%[0-9A-Fa-f]{2}/.test(value));
+// npm's `//registry.npmjs.org/:_authToken=` stands before nothing but a token, and an older one is a GUID: https://docs.npmjs.com/cli/configuring-npm/npmrc
+const looksLikeNpmToken = (value) => looksGenerated(value) || /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+const JUDGES = { oauth: looksGenerated, password: looksLikePassword, npm: looksLikeNpmToken };
+
+// The content of quotes with white space in it is a sentence before it is a credential: one only when it is a few words and one of them is long and generated, so a
+// description that names a commit or a version stays.
+const quotedLooks = (content, looks) => { const words = content.trim().split(/\s+/); return words.length === 1 ? looks(words[0]) : words.length <= 4 && words.some((word) => word.length >= 16 && looks(word)); };
+
+const SCHEME_BEFORE = new RegExp(`(?:${SCHEMES})[ \\t]+`, 'y');
+const NEXT_NAME = /[A-Za-z_][A-Za-z0-9_.-]{0,63}[ \t]{0,8}[=:]/y;
+const DOTNET_QUOTE = /\\{1,2}u002[27]/y;
+// `name=` where a value would begin: the value is that name's (`access_token=refresh_token=a1b2c3d4e5`), and is read there.
+const ANOTHER_NAME = /[A-Za-z_-]{1,64}=(?=[A-Za-z0-9+/_~.-])/y;
+const SPELLED_CHARACTER = /\\{1,2}u00(?:2[BbFf]|3[Dd])/y;
+const matchAt = (pattern, text, at) => { pattern.lastIndex = at; const match = pattern.exec(text); return match === null ? 0 : match[0].length; };
+// What stands right after the quote that CLOSES a string of JSON, and begins no value: {"message":"send client_secret=","ok":true}. A `"` with one of these after it
+// is never read as an opening one, and in a `stream` never as one inside a value, so what is masked in JSON always lies inside one string of it.
+const closesJson = (text, at) => at >= text.length || /[\s,:}\]]/.test(text[at]);
+
+// Where a value quoted by `quote` with `escapes` backslashes before it ends, from `from`: at the same quote with as many (JSON inside JSON escapes an inner one more
+// deeply: `\"a\\\"b\"`), or -1 - the line ends, or the string of JSON around it does. Reads each character once.
+function closingQuote(text, from, quote, escapes, stream) {
+  let run = 0;
+  for (let i = from; i < text.length; i += 1) {
+    const c = text[i];
+    if (c === '\\') { run += 1; continue; }
+    if (text.charCodeAt(i) < 0x20 && c !== '\t') return -1;
+    if (c === quote && run % (2 * (escapes + 1)) === escapes) return i - escapes;
+    if (c === '"' && run % 2 === 0 && (escapes > 0 || (stream && closesJson(text, i + 1)))) return -1;
+    run = 0;
+  }
+  return -1;
+}
+
+// Where a value with no quotes ends, from `from`: at white space, a quote, a backslash, an angle bracket or a `|`, and at a `,`, `;` or `&` unless more of the value
+// follows it and not the next name (`client_secret=abc,client_id=x`).
+function endOfRun(text, from) {
+  let i = from;
+  for (; i < text.length; i += 1) {
+    const c = text[i];
+    if (c === '\\') { const spelledAs = matchAt(SPELLED_CHARACTER, text, i); if (spelledAs === 0) break; i += spelledAs - 1; continue; }
+    if (/[\s"'`<>|\x00-\x1f]/.test(c)) break;
+    if ((c === ',' || c === ';' || c === '&') && (!/[A-Za-z0-9+/_~%.-]/.test(text[i + 1] || ' ') || matchAt(NEXT_NAME, text, i + 1) > 0)) break;
+  }
+  return i;
+}
+
+// A run's end without what ends the sentence, the list or the bracket around it. A closing bracket that was opened inside the value is the value's.
+function withoutClosing(text, from, end) {
+  const depth = { ')': 0, ']': 0, '}': 0 };
+  for (let i = from; i < end; i += 1) { const at = '([{'.indexOf(text[i]); if (at >= 0) depth[')]}'[at]] += 1; else if (text[i] in depth) depth[text[i]] -= 1; }
+  let to = end;
+  for (; to > from; to -= 1) {
+    const c = text[to - 1];
+    if (c in depth) { if (depth[c] >= 0) break; depth[c] += 1; } else if (!'.,:;?'.includes(c)) break;
+  }
+  return to;
+}
+
+/**
+ * The value that begins at `at`, right after a name, as `[from, to)` when it looks like a credential of `kind` (JUDGES), and null when it does not. A quoted value is
+ * taken to its closing quote and masked WHOLE or not at all (quotedLooks). `runs` keeps where the last run ended for the names inside it, so
+ * `name=name=name=...` is read once and not once for every name.
+ */
+function namedValue(text, at, kind, stream, runs) {
+  const looks = JUDGES[kind];
+  let from = at + matchAt(SCHEME_BEFORE, text, at);
+  let escapes = 0;
+  while (escapes < 8 && text[from + escapes] === '\\') escapes += 1;
+  const quote = text[from + escapes];
+  const spelledQuote = matchAt(DOTNET_QUOTE, text, from);
+  if (spelledQuote > 0 || ((quote === '"' || quote === "'" || quote === '`') && [0, 1, 3, 7].includes(escapes))) {
+    from += spelledQuote || escapes + 1;
+    if (closesJson(text, from)) return null;
+    let close = -1;
+    if (spelledQuote > 0) {
+      const next = text.indexOf(text.slice(from - spelledQuote, from), from);
+      const line = /["\r\n]/.exec(text.slice(from, next < 0 ? from : next));
+      close = line === null ? next : -1;
+    } else close = closingQuote(text, from, quote, escapes, stream);
+    if (close >= 0) {
+      from += matchAt(SCHEME_BEFORE, text, from);
+      return text[from] !== '<' && quotedLooks(text.slice(from, Math.min(close, from + 2048)), looks) ? [from, close] : null;
+    }
+  }
+  if (/[\s"'`\\<>,;:&|=?(){}[\]*]/.test(text[from] || ' ') || matchAt(ANOTHER_NAME, text, from) > 0) return null;
+  if (from >= runs.end) runs.end = endOfRun(text, from);
+  if (!looks(text.slice(from, Math.min(runs.end, from + 256)))) return null;
+  return [from, withoutClosing(text, from, runs.end)];
+}
 
 const AUTH_GAP = String.raw`[ \t]+["']?(?!\$\{)`;
 const AUTH_VALUE = '[A-Za-z0-9._~/%-][A-Za-z0-9._~+/%&=-]*';
@@ -140,12 +251,15 @@ const rules = (value, member) => [
   // A form or query parameter after `?`, `#` or one `&`.
   String.raw`(?:[?#]|(?<!&)&)(?:${FORM_KEYS})=(?!=)(?<form>${FORM_VALUE})`,
   // The first form parameter, with another after it.
-  String.raw`(?<![^\s"'])(?:${FORM_KEYS})=(?!=)(?<lead>${FORM_VALUE})(?=&[A-Za-z_][A-Za-z0-9_.-]*=)`,
-  // An OAuth name and its value in a sentence; a scheme before the value stays.
-  String.raw`${NAME_START}(?:${STANDALONE_NAMES})'?[ \t]*(?::?=(?![=>])|:(?![:=]|${SENTENCE}))[ \t]*(?:(?:${SCHEMES})[ \t]+)?${NAMED_VALUE('n', OAUTH_VALUE)}`,
-  // A password, and a shared access signature, right after its name and `=`.
-  String.raw`${NAME_START}${ci('password')}=(?![=>])${NAMED_VALUE('p', PASSWORD_VALUE, '\\s')}`,
-  String.raw`${NAME_START}sig=(?:\\{0,3}["'\x60]|\\{1,2}u002[27])?(?<sas>${SAS_SIGNATURE})`,
+  String.raw`(?<![^\s"'])(?:${FORM_KEYS})=(?![=]|[a-z]+:\/\/)(?<lead>${FORM_VALUE})(?=&[A-Za-z_][A-Za-z0-9_.-]*=)`,
+  // A name and what stands between it and its value; the value itself is read by namedValue, from the empty group on: an OAuth name with `=` or `:`, one on a command
+  // line with white space, npm's, a password with `=` right after it.
+  String.raw`${NAME_START}(?:${NAMED})(?:${QUOTE})?[ \t]*(?::?=(?![=>])|:(?![:=]))[ \t]*(?<oauth>)`,
+  String.raw`--(?:${NAMED})[ \t]+(?<option>)`,
+  String.raw`:${ci('_authToken')}[ \t]*=[ \t]*(?<npm>)`,
+  String.raw`${NAME_START}${ci('password')}=(?![=>])(?<password>)`,
+  // A shared access signature right after its name and `=`.
+  String.raw`${NAME_START}sig=(?:${QUOTE})?(?<sas>${SAS_SIGNATURE})`,
   // A JSON member that names a secret.
   ...(member ? [String.raw`"(?:${FORM_KEYS})"[ \t]*:[ \t]*"(?<json>(?:[^"\\\x00-\x1f]|\\[^\x00-\x1f])+)"`] : []),
 ].join('|');
@@ -158,7 +272,7 @@ const rules = (value, member) => [
 //           (CS_STREAM_VALUE). Every value the remaining rules mask is a run of characters with no `"`, no `\` and no control character, which begins after a
 //           character the rule names (`=`, a space, a scheme, a quote, an escape's letter) - so in JSON it lies inside ONE string and never splits an escape, and
 //           `<token>` (or as many `*`) in its place leaves the JSON valid, with the same members (tests/output-shape-sinks.test.js generates the objects).
-//           The one value that may hold a `\` stands between bare quotes after an OAuth name or `password=`, which no JSON can hold (VALUE_START says why).
+//           A value namedValue reads may hold either, and in JSON it still lies inside one string (closesJson, closingQuote).
 const FORMS = {
   text: new RegExp(rules(CS_VALUE, true), 'gd'),
   data: new RegExp(rules(CS_VALUE, false), 'gd'),
@@ -167,21 +281,21 @@ const FORMS = {
 
 // The words a `data` or `stream` rule cannot match without, one per rule, spelled from the same lists and in the same case as the rules above (no `i` flag:
 // `eyj`, `SIG=` and `bEaReR` match no rule, so they are no word here either): a JWT's `eyJ`; the header's name, in any ASCII case; `Bearer` in prose, in its three
-// spellings; a connection-string key and its `=` (a key that names nothing but a credential is one of them); an OAuth name, exactly, whatever
-// stands between it and its value; `sig` and `password`, exactly, and their `=`. A string with
+// spellings; a connection-string key and its `=` (a key that names nothing but a credential is one of them); an OAuth name in
+// any spelling, whatever stands between it and its value; `_authToken`; `sig` and `password`, exactly, and their `=`. A string with
 // none of them holds no shape of those forms. The JSON member that NAMES a secret is read in the `text` form only, which this list is never asked for.
 // EXACT_WORDS are looked for as they are spelled; FOLDED_WORDS, the case-insensitive ones, in lower case in the string lowered. Lowering maps each ASCII letter
 // to one ASCII letter, so a word spelled in any ASCII case is still found; a character outside ASCII may lower to an ASCII one (`\u212A`, the Kelvin sign, to
 // `k`), which can only find a word the grammar then reads in full - never miss one.
-const EXACT_WORDS = ['eyJ', 'Bearer', 'bearer', 'BEARER', ...STANDALONE_NAMES.split('|'), 'sig=', 'password='];
-const FOLDED_WORDS = ['authorization', ...[...CS_DISTINCT_NAMES, ...CS_GENERIC_NAMES].map((name) => `${name.toLowerCase()}=`)];
+const EXACT_WORDS = ['eyJ', 'Bearer', 'bearer', 'BEARER', 'sig=', 'password='];
+const FOLDED_WORDS = ['authorization', '_authtoken', ...OAUTH_NAMES, ...[...CS_DISTINCT_NAMES, ...CS_GENERIC_NAMES].map((name) => `${name.toLowerCase()}=`)];
 
 // A credential's name as a JSON member in serialised text, up to its last letter: `"sig":` for a member of the text itself, `\"sig\":` for one quoted in a string.
 const MEMBER_WORDS = FORM_KEYS.split('|').map((key) => `"${key}`);
 
-const VALUE_GROUPS = ['jwt', 'sharedKey', 'auth', 'bearer', 'adq', 'asq', 'abr', 'aun', 'bdq', 'bsq', 'bbr', 'bun', 'lone', 'form', 'lead', 'ndq', 'nsq', 'neq', 'nun', 'pdq', 'psq', 'peq', 'pun', 'sas', 'json'];
-// What ends the sentence, the list or the bracket a value with no quotes stands in, and is not the value's.
-const CLOSING = '.,:;?)]}';
+const VALUE_GROUPS = ['jwt', 'sharedKey', 'auth', 'bearer', 'adq', 'asq', 'abr', 'aun', 'bdq', 'bsq', 'bbr', 'bun', 'lone', 'form', 'lead', 'sas', 'json'];
+// A group that says where a value begins, and the kind it is judged as (JUDGES).
+const NAME_GROUPS = [['oauth', 'oauth'], ['option', 'oauth'], ['npm', 'npm'], ['password', 'password']];
 const isSpace = (unit) => unit === 0x20 || unit === 0x09;
 
 /**
@@ -197,8 +311,16 @@ function shapeSpans(text, form = 'text') {
   if (typeof text !== 'string' || text === '') return spans;
   const shapes = Object.hasOwn(FORMS, form) ? FORMS[form] : FORMS.text;
   shapes.lastIndex = 0;
+  const runs = { end: 0 };
   for (let match = shapes.exec(text); match !== null; match = shapes.exec(text)) {
     const groups = match.indices.groups;
+    const named = NAME_GROUPS.find(([key]) => groups[key] !== undefined);
+    if (named !== undefined) {
+      // The pattern ends where the value begins: a value that is masked is passed over, one that stays is read on for a shape of its own.
+      const span = namedValue(text, shapes.lastIndex, named[1], form === 'stream', runs);
+      if (span !== null) { spans.push(span); shapes.lastIndex = span[1]; }
+      continue;
+    }
     const name = VALUE_GROUPS.find((key) => groups[key] !== undefined);
     if (name === undefined) continue;
     let [from, to] = groups[name];
@@ -206,7 +328,6 @@ function shapeSpans(text, form = 'text') {
     // unquoted connection-string value is the text's, not the value's.
     if (name === 'bearer') while (to > from && text.charCodeAt(to - 1) === 0x2e) to -= 1;
     if (name === 'aun' || name === 'bun') while (to > from && isSpace(text.charCodeAt(to - 1))) to -= 1;
-    if (name === 'nun' || name === 'pun') while (to > from && CLOSING.includes(text[to - 1])) to -= 1;
     if (to > from && text.charCodeAt(from) !== 0x3c) spans.push([from, to]);
   }
   return spans;
@@ -267,6 +388,19 @@ function mayHoldInResult(json) {
 // The names of a member whose value is a credential, whatever it looks like: the exact names (case and all) the JSON-member grammar above reads, so a value the
 // tool serialises itself is masked by its name as the same value inside a text would be by its shape.
 const SECRET_MEMBER = new Set(FORM_KEYS.split('|'));
+const OAUTH_MEMBER = new Set(OAUTH_NAMES);
+
+/**
+ * Whether a member `key` that holds `value` holds a credential by the rule of a name and its value: an OAuth name in any of its spellings (`accessToken`), and a text that
+ * looks generated (quotedLooks). So `{"accessToken": "a1b2c3d4e5"}` is masked in the data a caller asked for as it is in a text that holds it, and a column of that
+ * name with a word in it stays.
+ * @param {string} key
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function namesCredential(key, value) {
+  return typeof value === 'string' && value.length >= 6 && OAUTH_MEMBER.has(key.toLowerCase()) && quotedLooks(value.slice(0, 2048), looksGenerated);
+}
 
 // A value a credential-named member can carry a credential in: a non-empty string, a number, an object or array with something in it. `null`, a boolean, `''`,
 // `[]` and `{}` carry nothing (and say that nothing was there); a function, `undefined` and a symbol are left out by JSON, and a BigInt makes it throw, as before.
@@ -285,7 +419,7 @@ const carries = (value) => (typeof value === 'string' && value !== '') || typeof
  * @returns {unknown}
  */
 function shapeReplacer(key, value) {
-  if (SECRET_MEMBER.has(key) && carries(value)) return TOKEN_MARKER;
+  if ((SECRET_MEMBER.has(key) && carries(value)) || namesCredential(key, value)) return TOKEN_MARKER;
   return typeof value === 'string' ? redactShapes(value) : value;
 }
 
@@ -295,7 +429,7 @@ function shapeReplacer(key, value) {
  *   the tool's own   the result's own members (`ok`, `code`, a count) and everything inside a member named in `diagnostics` (`error`, `errors`, `warnings`, ...):
  *                    read as shapeReplacer reads them - a credential-named member masked whatever its value;
  *   data             everything else inside the result - the rows of a read, the answer of a request, a spec, a listing (a result that is itself an array is
- *                    all data): no member is read by its NAME - a query may alias a column `sig`, and `columns: { password: {...} }` describes a column - and a
+ *                    all data): no member is read by its NAME alone (namesCredential asks the value) - a query may alias a column `sig`, and `columns: { password: {...} }` describes a column - and a
  *                    string value only by the grammar's `data` form (a JWT, a header, a connection string's secret field, a URL's `sig=`).
  *   { "ok": false, "access_token": 7, "error": { "message": "...", "password": 4242 }, "data": { "value": [{ "sig": "approved" }] } }
  *   -> { "ok": false, "access_token": "<token>", "error": { "message": "...", "password": "<token>" }, "data": { "value": [{ "sig": "approved" }] } }
@@ -336,6 +470,7 @@ function resultReading(diagnostics) {
       if (read === value && isObject(value)) (this === envelope && !named.has(key) ? data : own).add(value);
       return read;
     }
+    if (namesCredential(key, value)) return TOKEN_MARKER;
     if (isObject(value)) data.add(value);
     return typeof value === 'string' ? redactShapes(value, 'data') : value;
   };
@@ -355,4 +490,4 @@ function diagnosticText(text) {
   return redactShapes(withoutQueryStrings(String(text)));
 }
 
-module.exports = { shapeSpans, redactShapes, mayHoldShape, mayHoldInResult, shapeReplacer, resultReplacer, resultReading, diagnosticText, urlWithoutQuery, withoutQueryStrings, requestErrorText };
+module.exports = { namesCredential, shapeSpans, redactShapes, mayHoldShape, mayHoldInResult, shapeReplacer, resultReplacer, resultReading, diagnosticText, urlWithoutQuery, withoutQueryStrings, requestErrorText };
