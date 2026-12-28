@@ -55,14 +55,4 @@ async function unconfirmedCreate(sdk, type, id) {
   return root && !more.length && root.pointer === '' && root.type === 'added' && root.newValue && typeof root.newValue === 'object' ? root.newValue : null;
 }
 
-// The copies the workspace holds, as the SDK's manifest lists them - one file, one local read:
-//   { artifacts: [{ type: 'form', id: '<id>', name: 'Ticket', entityLogicalName: 'new_ticket' }, ...] }
-// Not `listArtifacts`, which also says of each whether it is edited and so opens every one. Fails closed as above.
-async function workspaceCopies(sdk) {
-  if (!sdk || typeof familiesOf(sdk).session.getManifest !== 'function') return [];
-  const manifest = await familiesOf(sdk).session.getManifest();
-  if (!manifest || !Array.isArray(manifest.artifacts)) throw new Error('the manifest of the workspace lists no copies');
-  return manifest.artifacts.filter(Boolean);
-}
-
-module.exports = { hasUnsyncedEdits, unconfirmedCreate, workspaceCopies };
+module.exports = { hasUnsyncedEdits, unconfirmedCreate };

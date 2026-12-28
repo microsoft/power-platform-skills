@@ -379,27 +379,34 @@ async function stops(a, kind, spec, id) {
   return words[1];
 }
 
-// Off (the spec's text written whenever it differs): the maker's text is gone after a build of a spec nobody changed.
-test('build command: a form description edited in Power Apps outlives a rebuild of an unchanged spec, and gives way to one the spec changes', async () => {
+const KEPT = /its description in the environment is neither the spec's nor the one last built from this workspace, so it was left as it is/;
+const described = (description) => appSpec({ form: { description } });
+
+// Off (the spec's text written whenever it differs, or whenever the spec's changed): a maker's text is gone after a build.
+test('build command: a form description is written only over the text this workspace last applied; a maker\'s, a cleared one and one a stale record does not know are kept and said once', async () => {
   const a = app();
-  const spec = appSpec({ form: { description: 'From the spec.' } });
-  ok(await a.build(spec));
+  const record = path.join(a.folder.workspaceDir, 'last-applied.json');
+  ok(await a.build(described('One.')));
   const row = a.row('form');
-  a.change(row, { description: 'Typed by a maker.' });
-  const kept = ok(await a.build(spec));
-  assert.equal(row.data.description, 'Typed by a maker.');
-  assert.ok(!kept.writes.includes('PATCH form'), kept.writes.join());
-  assert.equal(kept.said(/its description in the environment differs from the spec's, which has not changed since the last build, so it was left as it is/), 1);
-  // No record of what was applied: another text is kept, and said once; the record itself is not needed where there is no text.
-  fs.rmSync(path.join(a.folder.workspaceDir, 'last-applied.json'));
-  const unknown = ok(await a.build(appSpec({ form: { description: 'Changed in the spec, unknown to the record.' } })));
-  assert.equal(row.data.description, 'Typed by a maker.');
-  assert.equal(unknown.said(/this workspace has no record of what was last built, so it was left as it is/), 1);
-  const changed = ok(await a.build(appSpec({ form: { description: 'Changed again.' } })));
-  assert.deepEqual([row.data.description, changed.writes.filter((w) => w === 'PATCH form').length, changed.said(/its description in the environment/)], ['Changed again.', 1, 0]);
-  a.change(row, { description: null });
-  ok(await a.build(appSpec({ form: { description: 'Changed again.' } })));
-  assert.equal(row.data.description, 'Changed again.', 'a form with none gets the spec\'s');
+  const recordOfOne = fs.readFileSync(record);
+  const gives = async (spec, live, text, said) => {
+    if (live !== undefined) a.change(row, { description: live });
+    const run = ok(await a.build(described(spec)));
+    assert.deepEqual([row.data.description, run.writes.filter((w) => w === 'PATCH form').length, run.said(KEPT)], [text, said ? 0 : 1, said], `${spec} over ${live}`);
+  };
+  await gives('Two.', undefined, 'Two.', 0);
+  for (const spec of ['One.', 'Three.']) { // the workspace of the first build, copied back over the second's
+    fs.writeFileSync(record, recordOfOne);
+    await gives(spec, undefined, 'Two.', 1);
+  }
+  fs.writeFileSync(record, recordOfOne);
+  await gives('One.', 'Typed by a maker.', 'Typed by a maker.', 1);
+  await gives('Four.', undefined, 'Typed by a maker.', 1);
+  await gives('Four.', null, null, 1);
+  fs.rmSync(record);
+  await gives('Five.', 'Typed by a maker.', 'Typed by a maker.', 1);
+  fs.rmSync(record);
+  await gives('Five.', null, 'Five.', 0);
 });
 
 test('build command: a form taken after a kill keeps a description typed since, when its create sent none', async () => {
@@ -409,36 +416,18 @@ test('build command: a form taken after a kill keeps a description typed since, 
   const next = ok(await a.build(appSpec({ form: { description: 'Added to the spec.' } })));
   assert.equal(a.row('form').data.formid, id);
   assert.equal(row.data.description, 'Typed by a maker.');
-  assert.equal(next.said(/its description in the environment differs from the spec's/), 1);
+  assert.equal(next.said(KEPT), 1);
 });
 
-// Off (the drafts not looked at before a create): the name is not found, and the build makes a second one and ends 0.
 for (const kind of ['form', 'view']) {
-  const { name } = KINDS[kind];
-  test(`build command: a ${kind} renamed in Power Apps after the kill is not made a second time, and either name puts it right`, async () => {
-    for (const renamed of ['spec', 'environment']) {
-      const a = app();
-      const { row, id } = await a.killed(kind, appSpec());
-      a.change(row, { name: 'Renamed' });
-      const words = await stops(a, kind, appSpec(), id);
-      assert.match(words, new RegExp(`it differs from what that build sent, in its name: .*To keep it, give it the name '${name}' in Power Apps, or give the spec's ${kind} the name it has there, because the build finds a ${kind} by its name`));
-      if (renamed === 'environment') a.change(row, { name });
-      fs.rmSync(a.file(kind, id));
-      ok(await a.build(appSpec(renamed === 'spec' ? { [kind]: { name: 'Renamed' } } : {})));
-      assert.equal(a.row(kind).data[KINDS[kind].id], id);
-    }
-  });
-
-  test(`build command: a ${kind} renamed in the spec after the kill is not made a second time under the new name`, async () => {
+  // A build finds a form or view by its name, after a killed build as after any other. Off (the draft's id looked for too): the rerun stops here.
+  test(`build command: a ${kind} renamed in Power Apps after the kill is left alone, and the spec's is made beside it, as for any renamed ${kind}`, async () => {
     const a = app();
     const { row, id } = await a.killed(kind, appSpec());
-    const spec = appSpec({ [kind]: { name: 'Elsewhere' } });
-    const words = await stops(a, kind, spec, id);
-    assert.ok(words.includes(`the spec has no ${kind} of that name now, and the spec's ${kind} 'Elsewhere' is not there.`), words.slice(-2500));
-    a.change(row, { name: 'Elsewhere' });
-    fs.rmSync(a.file(kind, id));
-    ok(await a.build(spec));
-    assert.equal(a.row(kind).data[KINDS[kind].id], id);
+    a.change(row, { name: 'Renamed' });
+    ok(await a.build(appSpec()));
+    assert.deepEqual(a.rowsOf(kind).map((r) => r.data.name).sort(), ['Renamed', KINDS[kind].name].sort());
+    assert.deepEqual([row.data[KINDS[kind].id], row.data.name], [id, 'Renamed']);
   });
 
   // Off (a failed read taken for "no draft"): the reconcile edits the draft first, and the stop then says the workspace is as it was.
@@ -480,6 +469,21 @@ for (const kind of ['form', 'view']) {
     if (kind === 'form') assert.equal(a.row(kind).data.isdefault, true, 'the default the spec asks for is set on the new form');
   });
 }
+
+// Off (the stop silent on the pin): the maker deletes the form as told, and every build after that stops at the formId.
+test('build command: the stop at a form the spec pins says to take its formId out before the form is made again', async () => {
+  const a = app();
+  const { row, id } = await a.killed('form', described('From the spec.'));
+  a.change(row, { description: 'Typed by a maker.' });
+  assert.doesNotMatch(await stops(a, 'form', described('From the spec.'), id), /formId/);
+  const pinned = appSpec({ form: { description: 'From the spec.', formId: id } });
+  assert.match(await stops(a, 'form', pinned, id), /Take its formId out of the spec too: a build stops at a formId that is not there\./);
+  a.remove('form', id);
+  const refused = await a.build(pinned);
+  assert.deepEqual([refused.exit, a.rowsOf('form').length], [1, 0]);
+  ok(await a.build(described('From the spec.')));
+  assert.notEqual(a.row('form').data.formid, id);
+});
 
 // Off (texts compared as they are, or one that is not text turned into one): a needless save, or every translation replaced.
 test('build command: line ends make no form description different, and one held in several languages is left as it is', async () => {

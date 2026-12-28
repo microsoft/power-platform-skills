@@ -6665,11 +6665,12 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   any other row, an edited draft, a Quick Create, Quick View or Card form, or a check with no usable answer stops with
   `already-exists`, the row and the draft as they were, and two ways out a maker has: delete the one draft file (the row
   is then updated like any existing one, so the stop first says what to copy into the spec), or delete the row in Power
-  Apps (it is made again). No SDK call is named. A row renamed since, there or in the spec, is found by the draft's id
-  before anything is created (`createLeftBehind`: one read by id, only when such a draft is there), so no second one is
-  made. A local copy that cannot be read stops the build before any edit (`workspace-copy-unreadable`).
-  A form's description is written over another text only when the spec's changed since `last-applied.json`, or a form has
-  none (`formDescriptionChange`, `view-defs.js`); a view's as it always was.
+  Apps (it is made again). No SDK call is named. Without that push an unchanged spec ends the same way, but a spec changed
+  after the kill edits the draft, which then matches no row, and every build stops there. A row renamed since is a new
+  one to the build, as it always was. A local copy that cannot be read stops the build before any edit
+  (`workspace-copy-unreadable`).
+  A form's description is written only over the text `last-applied.json` holds for it (none, when it holds nothing); any
+  other text is kept and said (`formDescriptionChange`, `view-defs.js`). A view's is written as it always was.
   Without such a draft nothing more is sent or read from the service (`rebuild-writes-real-bundle.test.js`,
   `unfinished-app-build.test.js`; through the build command, `form-create-recovery-real-bundle.test.js`).
   The header-carrying `sdk` does not get the option: it does no workspace I/O, so it never creates forms.

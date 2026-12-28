@@ -287,8 +287,8 @@ const viewUnconfirmed = (name, id, reason, cause) => new BuildHalt(`The build co
 //
 // A process killed while its create was under way leaves the draft it sent in the workspace, under the id the create carried, with no
 // record that the row exists. When the service did carry the create out, the next build finds the row by its name
-// (build/writer/run-form-reconcile.js). Whose row it is, is not known from the name or the id alone: someone may have changed it since. So the draft is pushed FIRST, before this
-// build edits it: the service refuses a create at a taken id (412), and the SDK (`createRecovery: 'adoptExact'`) then reads the saved
+// (build/writer/run-form-reconcile.js). Whether it is still what was sent is not known from the name or the id alone: someone may have
+// changed it since. So the draft is pushed FIRST, before this build edits it: the service refuses a create at a taken id (412), and the SDK (`createRecovery: 'adoptExact'`) then reads the saved
 // row once and takes it only when every column the create sent is what the row holds. Edits made before that push would make the draft
 // something no build ever sent, and a row nobody touched would no longer match it.
 //
@@ -305,21 +305,17 @@ const COLUMN_WORDS = {
 };
 const FORM_TYPE_WORDS = { QuickCreate: 'Quick Create', QuickView: 'Quick View' };
 
-// How each stop below starts and where the one file is that keeps the build at it.
-const leftBehind = (type, name, table, id) => `${type} '${name}' on ${table} (${id}): an earlier build was stopped while it created this ${type}.`;
-const draftFile = (type, id) => `the one file ${type}s/${id}.json in the app's .maker-workspace folder (the --workspace folder, if you gave one; keep a copy if you edited it)`;
 // Power Apps refuses to delete what something still uses, and what is made again is a new row: it holds no place the old one had. The App Spec can
 // make a form the table's default (forms[].isDefault, entities[].mainFormOrder), which the build then does again; it has no such field for a view.
-const deleteSteps = (type) => (type === 'form'
-  ? 'Power Apps does not delete a form that is in use: first take it out of the apps that list it and out of the forms that show it as a quick view, and if it is the table\'s only or default main form, make another one the default. The build makes the new form the default again if the spec sets isDefault on it or names it first in mainFormOrder.'
+const deleteSteps = (type, pinned) => (type === 'form'
+  ? `Power Apps does not delete a form that is in use: first take it out of the apps that list it and out of the forms that show it as a quick view, and if it is the table's only or default main form, make another one the default.${pinned ? ' Take its formId out of the spec too: a build stops at a formId that is not there.' : ''} The build makes the new form the default again if the spec sets isDefault on it or names it first in mainFormOrder.`
   : 'Power Apps does not delete a view that is in use: first take it out of the apps, sub-grids and dashboards that show it, and if it is the table\'s default view, set another view as the default. The spec cannot name a default view, so set the new one as the default in Power Apps after the build if this one was.');
 // What the next build writes over a row that is kept, so that it is copied into the spec before, not missed after.
 const keepSteps = (type) => (type === 'form'
-  ? 'first copy into the spec what was changed in it: the build adds the spec\'s fields, puts back the tabs and sections of a layout the spec gives, and replaces its description if the spec\'s changed since the last build'
+  ? 'first copy into the spec what was changed in it: the build adds the spec\'s fields, puts back the tabs and sections of a layout the spec gives, and leaves a description that was changed'
   : 'first copy its description into the spec, if the spec has one, because the build replaces it with the spec\'s; it also adds the spec\'s columns, and leaves filters and sorting');
 
-// `misnamed`: the row was found by the draft's id, not by its name, so the next build would not find it by its name either.
-function interruptedCreateHalt(type, id, def, error, { misnamed = false } = {}) {
+function interruptedCreateHalt(type, id, def, error) {
   const said = String((error && error.message) || error);
   const reason = diagnosticText((REFUSED_REASON.exec(said) || [])[1] || said).slice(0, 300);
   const columns = (DIFFERS_IN.exec(reason) || [])[1];
@@ -340,26 +336,15 @@ function interruptedCreateHalt(type, id, def, error, { misnamed = false } = {}) 
     found = `it could not be shown to be what that build sent (${reason})`;
     if (UNREAD.test(reason)) again = 'Run the build again; it checks the same ID. If it stops here again: ';
   }
-  const rename = misnamed || /\bname\b/.test(columns || '') ? `give it the name '${def.name}' in Power Apps, or give the spec's ${type} the name it has there, because the build finds a ${type} by its name; then ` : '';
-  return new BuildHalt(`${leftBehind(type, def.name, def.entityLogicalName, id)} The ${type} is in the environment, but ${found}. `
-    + `This build changed nothing of it, there or in the workspace. ${again}Look at the ${type} in Power Apps. To keep it, ${rename}${keepSteps(type)}. Then delete ${draftFile(type, id)} `
-    + `and run the build again: it updates that ${type} from the spec, as it does any existing one. To have it made again from the spec instead, delete the ${type} in Power Apps and run the build again. ${deleteSteps(type)}`,
+  return new BuildHalt(`${type} '${def.name}' on ${def.entityLogicalName} (${id}): an earlier build was stopped while it created this ${type}. The ${type} is in the environment, but ${found}. `
+    + `This build changed nothing of it, there or in the workspace. ${again}Look at the ${type} in Power Apps. To keep it, ${keepSteps(type)}. Then delete the one file ${type}s/${id}.json in the app's .maker-workspace folder (the --workspace folder, if you gave one; keep a copy if you edited it) `
+    + `and run the build again: it updates that ${type} from the spec, as it does any existing one. To have it made again from the spec instead, delete the ${type} in Power Apps and run the build again. ${deleteSteps(type, def.formId)}`,
   { phase: 'push', recoverable: true, cause: error, code: 'already-exists', retry: RETRY.NEVER });
-}
-
-// The spec no longer names what the interrupted create made, and what the spec names is not there: the maker may have renamed it in the spec, or
-// dropped the one and added the other. Nothing here can tell, and making the new one would leave two.
-function renamedCreateHalt(type, id, name, def) {
-  return new BuildHalt(`${leftBehind(type, name, def.entityLogicalName, id)} It is in the environment, the spec has no ${type} of that name now, and the spec's ${type} '${def.name}' is not there. `
-    + `This build made and changed neither. If '${def.name}' is that ${type} under a new name, give it that name in Power Apps. If it is another one, delete '${name}' in Power Apps, or leave it there. `
-    + `Then delete ${draftFile(type, id)} and run the build again. ${deleteSteps(type)}`,
-  { phase: 'push', recoverable: true, code: 'already-exists', retry: RETRY.NEVER });
 }
 
 // The workspace's own copy cannot be read, so whether it is a draft that was sent is not known: stopped before anything edits it.
 function unreadableCopyHalt(type, id, def, error) {
-  const which = id ? `copy of it, ${type}s/${id}.json,` : `copies of the ${type}s of that table`;
-  return new BuildHalt(`${type} '${def.name}' on ${def.entityLogicalName}${id ? ` (${id})` : ''}: the workspace's ${which} could not be read (${diagnosticText(String((error && error.message) || error)).slice(0, 300)}), `
+  return new BuildHalt(`${type} '${def.name}' on ${def.entityLogicalName} (${id}): the workspace's copy of it, ${type}s/${id}.json, could not be read (${diagnosticText(String((error && error.message) || error)).slice(0, 300)}), `
     + `so whether an earlier build left its create unfinished is not known. This build stopped before it changed anything of this ${type}, there or in the workspace. `
     + 'Make sure that the files in the .maker-workspace folder can be read and that no other program holds them, then run the build again.',
   { phase: 'push', recoverable: true, cause: error, code: 'workspace-copy-unreadable', retry: RETRY.NEVER });
@@ -470,4 +455,4 @@ async function pushWithPublishProof(push, onUnknown) {
   return result;
 }
 
-module.exports = { pushFailed, requireSuccessfulPush, reportPartialPush, sdkErrorOf, sdkWordsOf, createPushOutcomeReaders, viewRerunHalt, viewUnrecordedHalt, viewContinuationRefused, viewProofUnsaved, viewUnconfirmed, interruptedCreateHalt, renamedCreateHalt, unreadableCopyHalt, pushWithPublishProof, RESET_WORKSPACE };
+module.exports = { pushFailed, requireSuccessfulPush, reportPartialPush, sdkErrorOf, sdkWordsOf, createPushOutcomeReaders, viewRerunHalt, viewUnrecordedHalt, viewContinuationRefused, viewProofUnsaved, viewUnconfirmed, interruptedCreateHalt, unreadableCopyHalt, pushWithPublishProof, RESET_WORKSPACE };

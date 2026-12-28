@@ -151,14 +151,12 @@ async function todays(spec) {
 // The build then came to ask whether a table is empty before it adds sample rows without a key (unkeyed-sample-rows.js): with none here it asks
 // nothing, and the step that would makes 2 turns more, with the same requests, reads, order and rows.
 // Known platform collection names now save one lookup (nine turns) per artifact type.
-// A build that takes views or forms then came to read the workspace's manifest once before its steps, for a create an earlier build left unanswered
-// (run-form-reconcile.js noteWorkspaceCopies): 21 turns more, the same on Node 20, 22 and 26, with the same requests, reads, order and rows.
 const EARLIER_NODE_TURNS = Number(process.versions.node.split('.')[0]) >= 26 ? 0 : 244;
 const TODAY = Object.freeze({
-  'two views on one table': { reads: '69deb2c45b808eb1', turns: 4006, order: '9bd7e746b7b1a965', requests: 'e98696d3d5c4a510', rows: 'e546e3de0224b5dd' },
-  'two views on two tables': { reads: '69deb2c45b808eb1', turns: 4029, order: '9bd7e746b7b1a965', requests: 'b8feff1934d1097b', rows: 'c17f7f2b1987eeba' },
-  'a view and a chart': { reads: '8fd334e3bf1b823c', turns: 3801, order: '6c0211b2596bdd31', requests: '529460da0f45c7ee', rows: '3e2500b410ea29fb' },
-  'two charts on two tables': { reads: 'b5335f0f9a9d59c9', turns: 3719, order: '73c1e67012b6cd2e', requests: '38b301b47a6629bf', rows: '318fe525a83cb9de' },
+  'two views on one table': { reads: '69deb2c45b808eb1', turns: 3985, order: '9bd7e746b7b1a965', requests: 'e98696d3d5c4a510', rows: 'e546e3de0224b5dd' },
+  'two views on two tables': { reads: '69deb2c45b808eb1', turns: 4008, order: '9bd7e746b7b1a965', requests: 'b8feff1934d1097b', rows: 'c17f7f2b1987eeba' },
+  'a view and a chart': { reads: '8fd334e3bf1b823c', turns: 3780, order: '6c0211b2596bdd31', requests: '529460da0f45c7ee', rows: '3e2500b410ea29fb' },
+  'two charts on two tables': { reads: 'b5335f0f9a9d59c9', turns: 3698, order: '73c1e67012b6cd2e', requests: '38b301b47a6629bf', rows: '318fe525a83cb9de' },
 });
 
 for (const [name, spec] of Object.entries(FIXTURES)) {
