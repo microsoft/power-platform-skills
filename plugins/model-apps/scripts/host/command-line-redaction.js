@@ -49,6 +49,46 @@ function kindOf(value) {
 // An Error's fields that are kept apart from its own enumerable ones: `stack` is dropped (it names the host's files and repeats the
 // message - a diagnostic of the host, not data of the answer), and the others are written in this order.
 const ERROR_FIELDS = new Set(['name', 'message', 'stack', 'cause', 'errors']);
+function errorFields(v) {
+  const own = (key) => Object.prototype.hasOwnProperty.call(v, key);
+  return [
+    ['name', String(v.name)],
+    ['message', String(v.message)],
+    ...Object.entries(v).filter(([key]) => !ERROR_FIELDS.has(key)),
+    ...(own('cause') ? [['cause', v.cause]] : []),
+    ...(own('errors') ? [['errors', v.errors]] : []),
+  ];
+}
+
+const notPlain = (at, kind) => Object.assign(new Error(`${at} is ${kind}, not plain data: an operation answers JSON-serializable data only, so it is not handed back`), { code: CODES.NOT_PLAIN_DATA });
+
+// The scope's walk of a value it will hand back as it is (scrub, below, with nothing to take out): it reads what the copying walk reads, in the same order, and
+// refuses what that one refuses, in the same words, and makes nothing - a large app's plan holds tens of thousands of objects, each of which was copied to be
+// dropped. The path to a value is kept as its keys, and spelled only for a refusal.
+function assertPlain(value, where) {
+  const keys = [];
+  const ancestors = [];
+  const refuse = (kind) => { throw notPlain(keys.reduce((at, key) => (typeof key === 'number' ? `${at}[${key}]` : `${at}.${key}`), where), kind); };
+  const member = (key, item) => {
+    keys.push(key);
+    walk(item);
+    keys.pop();
+  };
+  const fields = (entries) => { for (const [key, item] of entries) member(key, item); };
+  function walk(v) {
+    if (v === null || v === undefined || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') return;
+    if (typeof v !== 'object') refuse(kindOf(v));
+    if (ancestors.includes(v)) refuse('a cycle');
+    ancestors.push(v);
+    if (Array.isArray(v)) for (let i = 0; i < v.length; i += 1) member(i, v[i]);
+    else if (isPlainObject(v)) fields(Object.entries(v));
+    else if (isError(v)) fields(errorFields(v));
+    else refuse(kindOf(v));
+    ancestors.pop();
+  }
+  walk(value);
+}
+
 /** @param {(text: string, secrets: string[]) => string} [redact] */
 function createRedactionScope(redact) {
   const replace = typeof redact === 'function' ? redact : plainReplace;
@@ -71,6 +111,10 @@ function createRedactionScope(redact) {
   // built, never one an operation or a port made (which could still be changed, or read through, by whoever holds it).
   function scrub(value, where = 'the value', { copy: always = false } = {}) {
     const list = [...secrets];
+    if (!list.length && !always) {
+      assertPlain(value, where);
+      return value;
+    }
     // The host's redactor must answer a string: anything else (an Error, an object) would be handed back as the scrubbed value or used
     // as a key, carrying whatever it holds. That is a broken contract, not an answer - it throws, and a safe run answers its fixed
     // failure (create-with-profile.js run) without the value.
@@ -80,9 +124,7 @@ function createRedactionScope(redact) {
       if (typeof out !== 'string') throw Object.assign(new Error('the host redactor answered something that is not a string'), { code: 'REDACTOR_CONTRACT' });
       return out;
     };
-    const refuse = (at, kind) => {
-      throw Object.assign(new Error(`${at} is ${kind}, not plain data: an operation answers JSON-serializable data only, so it is not handed back`), { code: CODES.NOT_PLAIN_DATA });
-    };
+    const refuse = (at, kind) => { throw notPlain(at, kind); };
     // `ancestors` is the path from the root: a value met again on it is a cycle. The same object twice side by side is not one.
     const walk = (v, at, ancestors) => {
       if (typeof v === 'string') return clean(v);
@@ -106,17 +148,9 @@ function createRedactionScope(redact) {
       };
       if (isPlainObject(v)) return fields(Object.entries(v));
       if (!isError(v)) return refuse(at, kindOf(v));
-      const own = (key) => Object.prototype.hasOwnProperty.call(v, key);
-      return fields([
-        ['name', String(v.name)],
-        ['message', String(v.message)],
-        ...Object.entries(v).filter(([key]) => !ERROR_FIELDS.has(key)),
-        ...(own('cause') ? [['cause', v.cause]] : []),
-        ...(own('errors') ? [['errors', v.errors]] : []),
-      ]);
+      return fields(errorFields(v));
     };
-    const copy = walk(value, where, []);
-    return list.length || always ? copy : value;
+    return walk(value, where, []);
   }
 
   return Object.freeze({ note, scrub, secrets: () => [...secrets] });

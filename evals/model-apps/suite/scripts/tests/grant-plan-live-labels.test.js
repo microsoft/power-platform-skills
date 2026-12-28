@@ -13,6 +13,8 @@ const { runSdkBuild: runSdkBuildInPlace } = require('../../../../../plugins/mode
 const { SDK_ROLE_MARKER } = require('../../../../../plugins/model-apps/engine/build/grant-admission.js');
 const { declarationProblems, INLINE_ROUTES } = require('./helpers/fake-routes.js');
 
+const { SERVICE_ROLE_PRIVILEGES } = require('./helpers/fake-lifecycle-org.js');
+
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 
 const CALLER = '11111111-0000-4000-8000-000000000003';
@@ -54,12 +56,14 @@ const ownedRole = { roleid: ROLE, description: SDK_ROLE_MARKER, ismanaged: false
 //   businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value%20eq%20null&$top=1
 //   roles?$select=roleid%2Cdescription%2C…&$filter=name%20eq%20'Dispatcher'%20and%20_businessunitid_value%20eq%20<bu>
 //   EntityDefinitions(LogicalName='account')?$select=LogicalName%2CMetadataId%2CPrivileges
+//   EntityDefinitions?$select=LogicalName%2CMetadataId%2CPrivileges&$filter=LogicalName%20eq%20'account'%20or%20...    the named tables that exist
 //   EntityDefinitions?$select=LogicalName%2CPrivileges    every table, each with its MetadataId (which tables each privilege applies to)
 //   roleprivilegescollection?$select=roleid%2Cprivilegeid%2Cprivilegedepthmask&$filter=roleid%20eq%20<role>    what one role holds
 //   privilegeobjecttypecodeses?...                       404 for the previously requested spelling in live verification
 // `env` says what is there: `persona` the Dispatcher rows, `salesManager` the Sales Manager rows, `present` the tables that exist,
 // `unreadable` the paths (by prefix) that answer 500, `shared` a privilege id -> the extra table whose `Privileges` also list it,
-// `holds` a role id -> what it holds, as [table, type, mask] (nothing, for a role not named).
+// `holds` a role id -> what it holds, as [table, type, mask] (nothing, for a role not named), or [the platform's privilege, null, mask].
+//   privileges?$select=privilegeid%2Cname&$filter=privilegeid%20eq%20<id>%20or%20...    what privileges no table read here lists are called
 function environment(env = {}) {
   const { persona = [], salesManager = [{ roleid: ROLE, ismanaged: false, _businessunitid_value: ROOT_BU }], present = ['appmodule', 'account', 'contact'], unreadable = [], shared = {}, holds = {} } = env;
   const requests = [];
@@ -80,12 +84,19 @@ function environment(env = {}) {
     if (/^businessunits\?/.test(apiPath)) return { status: 200, body: { value: [{ businessunitid: ROOT_BU }] } };
     if (/^roles\?/.test(apiPath)) return { status: 200, body: { value: /'Dispatcher'/.test(apiPath) ? persona : salesManager } };
     const held = /^roleprivilegescollection\?.*roleid eq ([0-9a-f-]{36})$/.exec(apiPath);
-    if (held) return { status: 200, body: { value: (holds[held[1]] || []).map(([t, type, privilegedepthmask]) => ({ roleid: held[1], privilegeid: privilegeId(t, type), privilegedepthmask })) } };
+    if (held) return { status: 200, body: { value: (holds[held[1]] || []).map(([t, type, privilegedepthmask]) => ({ roleid: held[1], privilegeid: type ? privilegeId(t, type) : t.id, privilegedepthmask })) } };
+    if (/^privileges\?/.test(apiPath)) return { status: 200, body: { value: SERVICE_ROLE_PRIVILEGES.filter((p) => apiPath.includes(p.id)).map((p) => ({ privilegeid: p.id, name: p.name })) } };
     const table = /^EntityDefinitions\(LogicalName='([^']+)'\)/.exec(apiPath);
     if (table) {
       const t = table[1];
       if (!present.includes(t)) return { status: 404, body: {} };
       return { status: 200, body: definitionOf(t) };
+    }
+    // One read of several tables fails whole when one of them cannot be read.
+    const asked = [...apiPath.matchAll(/LogicalName eq '([^']+)'/g)].map((m) => m[1]);
+    if (/^EntityDefinitions\?/.test(apiPath) && asked.length) {
+      if (unreadable.some((prefix) => asked.some((t) => `EntityDefinitions(LogicalName='${t}')`.startsWith(prefix)))) return { status: 500, body: {} };
+      return { status: 200, body: { value: present.filter((t) => asked.includes(t)).map(definitionOf) } };
     }
     if (/^EntityDefinitions\?/.test(apiPath) && /Privileges/.test(apiPath)) return { status: 200, body: { value: [...present.map(definitionOf), { LogicalName: 'contoso_unrelated', MetadataId: '22222222-0000-4000-8000-0000000000ff', Privileges: [] }] } };
     if (/^privilegeobjecttypecodeses\?/.test(apiPath)) return { status: 404, body: { error: { code: '0x80060888', message: "Resource not found for the segment 'privilegeobjecttypecodeses'." } } };
@@ -162,6 +173,13 @@ test('live: grants the roles already hold are marked as needing no approval, wit
   assert.strictEqual(requests.filter(([, apiPath]) => /roleprivilegescollection/.test(apiPath)).length, 2, 'one read for each role');
 });
 
+test('live: a role that holds its set and what the platform keeps in every role is not replaced; one that holds anything more is', async () => {
+  const kept = SERVICE_ROLE_PRIVILEGES.filter((p) => p.kept).map((p) => [p, null, 8]);
+  const line = async (more) => (await dryRun(spec({ flow: false }), { env: { ...REBUILT, holds: { [ROLE]: [...WHOLE, ...more] } } })).lines[0];
+  assert.match(await line(kept), /it already holds exactly these privileges, so they are not replaced/);
+  assert.match(await line([...kept.slice(1), [SERVICE_ROLE_PRIVILEGES.find((p) => !p.kept), null, 8]]), /its complete privilege set is replaced/);
+});
+
 test('live: a persona a process flow is given to is said to be replaced only when it holds more than its set and its flows\' access, which a plan does not read', async () => {
   const { lines } = await dryRun(spec({ roleGrants: false }), { env: { ...REBUILT, holds: { [ROLE]: [...WHOLE, ['contact', 'Read', 8]] } } });
   assert.match(lines[1], /its complete privilege set is replaced, unless it holds exactly these and its process flows' own access\./);
@@ -230,7 +248,10 @@ test('live: a plan with privilege IDs sends one map request with Consistency: St
   const { requests, lines } = await dryRun(spec());
   assert.ok(!lines.some((l) => /could not be read completely/.test(l)), lines.join('\n'));
   const map = requests.filter(([, apiPath]) => /^\/?EntityDefinitions\?/.test(apiPath)).map(([method, apiPath, options]) => [method, apiPath.replace(/^\//, ''), options && options.headers]);
-  assert.deepStrictEqual(map, [['GET', 'EntityDefinitions?$select=LogicalName%2CPrivileges', { Consistency: 'Strong' }]]);
+  assert.deepStrictEqual(map.filter(([, apiPath]) => !/MetadataId/.test(apiPath)), [['GET', 'EntityDefinitions?$select=LogicalName%2CPrivileges', { Consistency: 'Strong' }]]);
+  // A role is there and no key was given, so the tables it is compared with are each read by name, once, and not together before that.
+  assert.deepStrictEqual(map.filter(([, apiPath]) => /MetadataId/.test(apiPath)), []);
+  assert.deepStrictEqual(requests.map(([, apiPath]) => /EntityDefinitions\(LogicalName='([^']+)'\).*Privileges/.exec(apiPath)).filter(Boolean).map((m) => m[1]), ['contoso_ticket', 'account', 'contact', 'appmodule']);
   assert.ok(!requests.some(([, apiPath]) => /privilegeobjecttypecodes/i.test(apiPath)), 'the private set is never asked for');
   const free = spec({ roleGrants: false, flow: false });
   delete free.personas;
@@ -260,9 +281,9 @@ test('a write planted in the live dry run\'s fact reading sends no write: the re
   assert.ok(requests.some(([method, path]) => method === 'GET' && /AddPrivilegesRole/.test(path)), 'the planted path went out as a GET');
 });
 
-// The reader forwards one request header, on one read: `Consistency: Strong` on the privilege map's own path. Headers handed with any
+// The reader forwards one request header, on two reads: `Consistency: Strong` on the privilege map's own path and on a read of several tables' definitions. Headers handed with any
 // other path, or beside that one, never reach the client, so a reading that asks for more cannot change the request sent.
-test('the live dry run\'s reader sends Consistency: Strong on the map read alone, and no other header it is handed', async (t) => {
+test('the live dry run\'s reader sends Consistency: Strong on the map read and the definitions read alone, and no other header it is handed', async (t) => {
   const admission = require('../../../../../plugins/model-apps/engine/build/grant-admission.js');
   const planPath = require.resolve('../../../../../plugins/model-apps/engine/build/grant-plan.js');
   const real = admission.readGrantFacts;

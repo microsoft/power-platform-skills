@@ -46,7 +46,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { constants: bufferConstants } = require('node:buffer');
-const { createNodeEngine } = require('./engine-node-core.js');
+const { createNodeEngine, prepareNodeRun } = require('./engine-node-core.js');
 const { nodeEngineHttp, LOCAL_ANSWER_LIMITS } = require('./node-transport.js');
 const { SOCKET_READING, vendoredSdk, commandTokens, hostPorts, localInvocation } = require('./node-command-run.js');
 const { createNodeSources } = require('./node/sources.js');
@@ -54,8 +54,8 @@ const { createNodeStaging } = require('./node/staging.js');
 const { removeStalePageStages } = require('./node/page-tree-swap.js');
 const { probeProcess } = require('./process-owner.js');
 const { createNodeClock } = require('./node/clock.js');
-const { commandSignIn } = require('./node/engine-node-tokens.js');
-const { dataverseOrigin } = require('./dataverse-auth.js');
+const { commandSignIn, signInLoading } = require('./node/engine-node-tokens.js');
+const { dataverseOrigin, preflightAuth } = require('./dataverse-auth.js');
 const { writeBaseline } = require('./deployed-baseline.js');
 const { makeWritesBlocking } = require('./output-redaction.js');
 const { enginePluginVersion, ownVersionWords, validateAppSpec } = require('./app-spec.js');
@@ -300,9 +300,9 @@ function managedParts() {
  * changed: the seven families of lib/declared-*-io.js in the same order, each reading through the session's reads (the managed
  * read policy admits exactly theirs: engine/transport/read-policy.js MANAGED_READS), with the same lines on stderr and the
  * same result keys, so a managed download prints, writes and answers what it did before its read moved onto the engine.
- * @param {{ env: string, file: string, outDir: string, connections?: Function, write: (text: string) => void }} context
+ * @param {{ env: string, file: string, outDir: string, connections?: Function, callerId?: Function, write: (text: string) => void }} context
  */
-function managedRestore({ env, file, outDir, connections, write }) {
+function managedRestore({ env, file, outDir, connections, callerId, write }) {
   const { restoreManagedForms, restoreManagedDashboards, restoreManagedRules, restoreManagedBpfs, restoreManagedViews, restoreManagedCharts,
     restoreManagedConfiguration, storeRevision, assertStoreUnchanged, settleFragments, readConnections } = managedParts();
   // The proved items the restore leaves out only for what the download cannot bring (host/managed-fragments.js).
@@ -328,7 +328,7 @@ function managedRestore({ env, file, outDir, connections, write }) {
         appUniqueName,
         solutionUniqueName: spec.solution && spec.solution.uniqueName,
         validate: (s) => validateAppSpec(s, { profile: 'plan', reconstructed: true }),
-        fragments,
+        fragments, callerId, // the account a persona's role is judged by (signInCheck)
         publisher,
         // The environment's connections, read as a build reads them (list-connections.js readConnections), and only when a page names a
         // connection reference whose row holds a connection: such a reference is restored only when they prove it bound to its
@@ -464,13 +464,13 @@ async function runOnce({ env, outDir, prior, selection, input, http, reading, on
  * @param {object} options.prior         capturePrior(outDir)
  * @param {{ languageCode?: number, allowLossy: boolean, resetPageKeys: boolean, includeCapabilities: boolean, includeManaged?: boolean }} options.options
  * @param {string} [options.managedManifestFile] with `includeManaged`, the binding store the restore proves from
- * @param {Function} [options.connections] with `includeManaged`, the environment's connections (tests); else read as a build reads them
+ * @param {Function} [options.connections] with `includeManaged`, the environment's connections (tests); else read as a build reads them; `options.callerId` likewise answers the account's id (signInCheck)
  * @param {{ request: Function, getToken?: Function }} [options.transport] a caller's transport (tests); else the Node socket
  * @param {object} [options.tokens] with a transport, a tokens port to sign with instead of its getToken (tests only)
  * @param {object} [options.source] without a transport, the command's token source the sign-in check read through (signInCheck)
  * @param {{ write: (text: string) => void }} options.stderr
  */
-async function readForDownload({ env, appArg, outDir, prior, options, managedManifestFile, connections, transport, tokens, source: signedIn, stderr }) {
+async function readForDownload({ env, appArg, outDir, prior, options, managedManifestFile, connections, callerId, transport, tokens, source: signedIn, stderr }) {
   if (options.includeManaged === true) managedParts(); // a direct caller meets a damaged managed module before the stale stages go
   const specOnDisk = path.join(outDir, SPEC);
   let socket = null;
@@ -492,7 +492,7 @@ async function readForDownload({ env, appArg, outDir, prior, options, managedMan
   const onWarning = warningPrinter({ outDir, capture: prior.capture, seen: prior.seen, write: (text) => stderr.write(text) });
   const includeManaged = options.includeManaged === true;
   const input = { app: appArg, options: { ...(options.languageCode === undefined ? {} : { languageCode: options.languageCode }), allowLossy: options.allowLossy, resetPageKeys: options.resetPageKeys, includeCapabilities: options.includeCapabilities, ...(includeManaged ? { includeManaged: true } : {}) } };
-  const managed = includeManaged ? () => managedRestore({ env, file: managedManifestFile, outDir, connections, write: (text) => stderr.write(text) }) : null;
+  const managed = includeManaged ? () => managedRestore({ env, file: managedManifestFile, outDir, connections, callerId, write: (text) => stderr.write(text) }) : null;
   // Before this download stages anything: the staging folders a stopped download left in <out> (page-tree-swap.js removeStalePageStages).
   removeStalePageStages(outDir, { probe: probeProcess, clock: createNodeClock() });
   let ran = await runOnce({ env, outDir, prior, selection: { uniqueName: appArg }, input, http: httpOfRun(), reading, onWarning, stderr, managed });
@@ -576,18 +576,18 @@ async function engineRoutePrior(deps, outDir, io, { managed = false } = {}) {
 }
 
 /**
- * The download's sign-in check (host/dataverse-auth.js preflightAuth, a WhoAmI), answering `{ auth, source }`. On the engine route over
+ * The download's sign-in check (host/dataverse-auth.js preflightAuth, a WhoAmI), answering `{ auth, source, callerId }`; `callerId()` is the account's id the check read, or that of one more check when it read none. On the engine route over
  * the Node socket the check reads its token, and the fresh one a 401 asks for, through the command's token source (commandSignIn), made
  * here so the check's token is the command's first and pins the principal every run then signs as: the Azure CLI handing out another
  * account's token on that 401 stops the command here, with nothing more sent - where the check used to accept that token and the
- * download went on as that account. The older route, and a caller's transport, keep the check as every other command runs it.
+ * download went on as that account. The older route, and a caller's transport, keep the check as every other command runs it. The run's modules load while the token is read (node/engine-node-tokens.js signInLoading).
  */
 async function signInCheck({ io, env, transport, engineRoute }) {
-  if (!engineRoute) return { auth: await io.preflightAuth(env, { identityOnSuccess: false, transport }), source: null };
-  const signIn = commandSignIn({ env: process.env });
-  const auth = await io.preflightAuth(env, { identityOnSuccess: false, getToken: signIn.getToken, transport: { ...transport, getToken: signIn.getToken } });
-  const changed = signIn.changed();
-  return { auth: changed ? { ok: false, code: 'IDENTITY_CHANGED', error: changed } : auth, source: signIn.source };
+  const signIn = !engineRoute ? null : io.preflightAuth === preflightAuth ? await signInLoading(env, () => { prepareNodeRun('app.read'); vendoredSdk(); }) : commandSignIn({ env: process.env });
+  const options = { identityOnSuccess: false, ...(signIn ? { getToken: signIn.getToken, transport: { ...transport, getToken: signIn.getToken } } : { transport }) };
+  const check = async () => { const auth = await io.preflightAuth(env, options), changed = signIn && signIn.changed(); return changed ? { ok: false, code: 'IDENTITY_CHANGED', error: changed } : auth; };
+  const auth = await check();
+  return { auth, source: signIn && signIn.source, callerId: async () => auth.userId || (await check()).userId };
 }
 
 /** The engine route's end: read (readForDownload), its lines still queued handed on (drain-writes.js), then the run's last writes, the result and the exit, with no turn of the event loop between them (host/output-redaction.js). */

@@ -1,6 +1,5 @@
-# 426 requests, 5 publishes
+# 403 requests, 5 publishes
 ## up to publish 1: importexportxml(entities(entity=contoso_project))
-  1x GET /EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName -> 200
   1x GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,MetadataId,Privileges -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project') -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) -> 200
@@ -23,8 +22,6 @@
   1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=EntitySetName,PrimaryIdAttribute -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,MetadataId,Privileges -> 200
-  1x GET /EntityDefinitions(LogicalName='solution')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='webresource')?$select=EntitySetName -> 200
   1x GET /GlobalOptionSetDefinitions(Name='contoso_stage')?$select=MetadataId -> 200
   1x GET /WhoAmI -> 200
   2x GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <id> and componenttype eq 62 -> 200
@@ -49,16 +46,10 @@
   1x PUT /EntityDefinitions(<id>) #2fc48a34 -> 204
   1x PUT /EntityDefinitions(<id>) #61dedffe -> 204
 ## up to publish 2: importexportxml(entities(entity=contoso_project entity=contoso_tag entity=contoso_task))
-  1x GET /EntityDefinitions(LogicalName='appaction')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName -> 200
   1x GET /EntityDefinitions(LogicalName='contact')?$select=MetadataId,EntitySetName -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId,EntitySetName -> 200
   2x GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,AttributeType,DisplayName&$filter=LogicalName eq 'contoso_start' -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=MetadataId,EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='savedqueryvisualization')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='systemform')?$select=EntitySetName -> 200
   1x GET /appactions?$select=appactionid,buttonlabeltext&$filter=contextvalue eq 'contoso_project'&$top=1 -> 200
   1x GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 59 -> 200
   1x GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 60 -> 200
@@ -107,7 +98,6 @@
   1x GET /EntityDefinitions(LogicalName='contoso_project')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencedAttribute -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,SchemaName,DisplayName,Description,EntitySetName,IsCustomEntity,PrimaryNameAttribute,PrimaryIdAttribute,PrimaryImageAttribute&$expand=Attributes($select=LogicalName,DisplayName,Description,AttributeType,AttributeTypeName,IsCustomAttribute,IsValidForUpdate,IsValidForRead,AttributeOf,IsSecured) -> 200
-  1x GET /EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName -> 200
   1x GET /EntityDefinitions(LogicalName='uxagentproject')?$select=EntitySetName -> 200
   1x GET /EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode -> 200
   1x GET /EntityDefinitions(LogicalName='uxagentprojectfile')?$select=EntitySetName -> 200
@@ -182,18 +172,6 @@
   1x POST /AddAppComponents #55bd8832 -> 204
   1x POST /PublishXml #1b71745d -> 204
 ## up to publish 5: importexportxml(appmodules(appmodule=#id) entities(entity=contoso_project entity=contoso_tag entity=contoso_task))
-  1x GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,MetadataId,Privileges -> 200
-  1x GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,Privileges -> 200
-  1x GET /EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='businessunit')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,MetadataId,Privileges -> 200
-  1x GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,Privileges -> 200
-  1x GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,MetadataId,Privileges -> 200
-  1x GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,Privileges -> 200
-  1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,MetadataId,Privileges -> 200
-  1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,Privileges -> 200
-  1x GET /EntityDefinitions(LogicalName='role')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName -> 200
   1x GET /WhoAmI() -> 200
   4x GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <id> and componenttype eq 62 -> 200
   1x GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 26 -> 200
@@ -201,7 +179,8 @@
   5x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <id> -> 200
   2x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,aiappdescription&$filter=appmoduleid eq <id>&$top=1 -> 200
   1x GET /appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appsettingid,value&$filter=_parentappmoduleid_value eq <id> and _settingdefinitionid_value eq <id> -> 200
-  2x GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 -> 200
+  1x GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 -> 200
+  1x GET /privileges?$select=privilegeid,name&$filter=privilegeid eq <id> or privilegeid eq <id> or privilegeid eq <id> or privilegeid eq <id> -> 200
   2x GET /roleprivilegescollection?$select=roleid,privilegeid,privilegedepthmask&$filter=roleid eq <id> -> 200
   1x GET /roles?$select=roleid,description,ismanaged,_createdby_value,_modifiedby_value&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq <id> -> 200
   1x GET /roles?$select=roleid,name,ismanaged&$filter=name eq 'Basic User' and _businessunitid_value eq <id>&$top=5 -> 200
@@ -240,7 +219,6 @@
   1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,Privileges -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_task')?$select=MetadataId -> 200
   1x GET /EntityDefinitions(LogicalName='entity')?$select=MetadataId -> 404
-  1x GET /EntityDefinitions(LogicalName='roleprivileges')?$select=EntitySetName -> 200
   1x GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity -> 200
   1x GET /WhoAmI -> 200
   1x GET /appactions?$select=appactionid,buttonlabeltext&$filter=contextvalue eq 'contoso_project'&$top=1 -> 200

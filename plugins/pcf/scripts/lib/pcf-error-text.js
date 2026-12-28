@@ -14,7 +14,7 @@
 //
 // The text is not reshaped: it goes through the output guard's `redactOutput` (host/output-redaction.js), which takes out every access
 // token this process obtained in any spelling the guard reads, and nothing else, so pcf-inventory.js and verify-pcf.js print what they
-// printed before, character for character. pcf-push.js passes `scrub: scrubSecrets` (below), the pattern scrubber it applies to
+// printed before, but for the address's query, which is left out as the message leaves it out. pcf-push.js passes `scrub: scrubSecrets` (below), the pattern scrubber it applies to
 // everything it reports — a JWT-shaped string, a bearer value, a `key=value` secret, and a URL cut to its host — so its reasons read as
 // they always have.
 //
@@ -157,10 +157,12 @@ function hiddenTransportText(err, message) {
     const { code, url, statusCode } = err;
     if (code !== 'CONNECTION_ERROR' || typeof url !== 'string' || statusCode > 0) return '';
     const lead = `Transport failure reaching ${url}`;
-    if (message !== `${lead}.` && message !== `Transport failure reaching ${url.replace(/^([^?#]*)\?[^#]*/, '$1')}.`) return '';
+    const shown = `Transport failure reaching ${url.replace(/^([^?#]*)\?[^#]*/, '$1')}`;
+    if (message !== `${lead}.` && message !== `${shown}.`) return '';
     const descriptor = Object.getOwnPropertyDescriptor(err, 'diagnosticMessage');
     const text = descriptor && descriptor.value;
-    return typeof text === 'string' && text.startsWith(`${lead}: `) ? text : '';
+    // The address is printed as the message has it, without its query (a `$filter` carries names a maker looked for); the reason is kept as it is.
+    return typeof text === 'string' && text.startsWith(`${lead}: `) ? shown + text.slice(lead.length) : '';
   } catch {
     return '';
   }

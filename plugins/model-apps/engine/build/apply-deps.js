@@ -24,7 +24,7 @@
 // refused typed PORT_MISSING with nothing wired: keepPrimary(primary, key, secondary), which keeps a run's first failure and records a
 // later one beside it (scripts/host/keep-primary.js on Node, reporting to stderr).
 
-const { ROOT_OWNED_OPTS, BUILD_ENTRY_CODES } = require('./entry-pair.js');
+const { withoutRootOwned, BUILD_ENTRY_CODES } = require('./entry-pair.js');
 const { encodeBase64 } = require('../support/base64.js');
 const { portsOnUse } = require('../support/required-ports.js');
 
@@ -57,14 +57,6 @@ function verifyReaders(lease = {}) {
   const isolateOnly = (reader) => (lease.isolatedReader ? reader
     : Object.assign(reader, { dashboardComponents: async () => { throw new Error('the dashboard reader needs an isolated reader'); } }));
   return Object.freeze({ themeRunFor: typeof lease.themeRunFor === 'function' ? lease.themeRunFor : () => undefined, translationExportClient, isolateOnly });
-}
-
-// The command's per-attempt options without the keys the root hands the body itself (engine/build/entry-pair.js refuses an option that owns one,
-// even an undefined one, so they are left out rather than cleared).
-function withoutRootOwned(opts) {
-  const rest = {};
-  for (const key of Object.keys(opts)) if (!ROOT_OWNED_OPTS.includes(key)) rest[key] = opts[key];
-  return rest;
 }
 
 // Page work on this route has only the lease's backend: a lease that has none to hand, or hands none, refuses the work (typed) rather

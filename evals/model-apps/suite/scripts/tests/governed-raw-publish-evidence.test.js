@@ -49,6 +49,7 @@ appComponents.publishAppComponents = async (...args) => {
   }
 };
 
+const { KITCHEN_SINK_GRANT_KEYS } = require('./helpers/lifecycle-harness.js');
 const { environment, publishesSince, sendsInARow, scopes, build, ORDER, SHAPES } = require('./helpers/publish-once-env.js');
 
 // A 401 in each form its body may take: an OData error, nothing, plain text, a JSON string, JSON null.
@@ -104,6 +105,27 @@ for (const [label, answer] of Object.entries(BODIES)) {
     assert.deepEqual(evidenceOf(response), { value: 'definitive', writable: false, enumerable: false, configurable: false }, 'the answer under the error is marked itself');
     assert.equal(classOf(response), 'definitive', 'the answer under the error reads as a refusal before it ran on its own, without the error around it');
   });
+}
+
+// An answer whose status says done and whose body is an OData error proves neither, so the publish is unknown: sent once, owed, and nothing after it.
+for (const [which, what] of [['plainTables', 'the tables\' raw publish'], ['pinnedApp', 'the app\'s raw publish after its pins']]) {
+  for (const envelope of ['error', 'Error']) {
+    test(`${what} answered HTTP 200 with an OData error under ${envelope} is not taken for done: the build stops owed, and the next build publishes`, async () => {
+      const env = environment();
+      const body = JSON.stringify({ [envelope]: { code: '0x80040216', message: 'An unexpected error occurred.' } });
+      const mark = env.arm({ at: ORDER[which], every: true, answer: async () => ({ statusCode: 200, headers: { 'content-type': 'application/json' }, body }) });
+      const run = await build(env);
+      const sent = publishesSince(env, mark);
+      assert.match(scopes(sent[ORDER[which]].xml), SHAPES[which]);
+      assert.equal(run.halt && run.halt.code, 'publish-owed', `${run.halt && run.halt.message} (sent: ${listed(sent)})`);
+      assert.match(run.halt.message, /HTTP 200.*so it may still take effect; it was not sent again/);
+      assert.equal(sent.length, ORDER[which] + 1, `sent once, and nothing is published after it: ${listed(sent)}`);
+      const again = env.arm({ at: -1, answer: async () => { throw new Error('nothing is spoiled'); } });
+      const next = await build(env, { authorize: KITCHEN_SINK_GRANT_KEYS });
+      assert.equal(next.out && next.out.result.ok, true, next.halt ? next.halt.message : JSON.stringify(next.out.result).slice(0, 400));
+      assert.ok(publishesSince(env, again).some((r) => scopes(r.xml) === scopes(sent[ORDER[which]].xml)), 'the next build sends the publish that was owed');
+    });
+  }
 }
 
 for (const label of PRIMITIVE) {

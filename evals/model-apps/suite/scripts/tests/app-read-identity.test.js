@@ -65,7 +65,7 @@ test('the saved layer naming another unique name for the bound id refuses before
   const { at, replayed } = altered(sent, isSavedApp, (body) => { body.value[0].uniquename = 'contoso_other'; });
   // The saved layer is one read of the SDK's app artifact (its sitemap with it); the name is checked when that artifact is answered,
   // before the first read of the app's component inventory, and long before its page manifest.
-  const inventory = sent.findIndex((x, i) => i > at && /EntityDefinitions\(LogicalName='appmodulecomponent'\)/.test(x.url));
+  const inventory = sent.findIndex((x, i) => i > at && /\/appmodulecomponents\?\$select=objectid(?:,|%2C)componenttype/.test(x.url));
   const manifest = sent.findIndex((x) => /_pagemanifest/.test(x.url));
   assert.ok(inventory > at && manifest > inventory, 'the command line read the inventory and then the manifest after it');
   await refusedAt(replayed, at, app, { readsBefore: inventory });

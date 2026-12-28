@@ -22,4 +22,7 @@ function outcomeAsItIs(outcome) { if (outcome.thrown) throw outcome.thrown.error
 // The create port of a plan's lease: a plan creates nothing.
 const REFUSING_CREATES = Object.freeze({ run: async () => { throw makeError(PLAN_READ_ONLY, 'A plan or a preview creates nothing.'); } });
 
-module.exports = { PLAN_READ_ONLY, makeError, UNSIGNED, admitPlanSend, SETTLED_OK, outcomeAsItIs, REFUSING_CREATES };
+// What is told on stderr of a clean-up step of the session that failed (a cancel listener that threw).
+const stepFailed = (e) => `\u26a0 ${e.step} failed: ${e.because}\n`;
+
+module.exports = { PLAN_READ_ONLY, stepFailed, makeError, UNSIGNED, admitPlanSend, SETTLED_OK, outcomeAsItIs, REFUSING_CREATES };

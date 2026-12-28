@@ -73,7 +73,7 @@
 // read back from the source at the same offsets. The lexer is a lexer, not a parser, and where it guesses what a `/` or `<` is it says so (`onAmbiguity`): the checker
 // takes the earliest such offset as a frontier - the trust frontier the navigation oracle uses (pageref-resolver.js) - and does not trust a call that reaches it, or
 // a `makeStyles(` in the raw text at or after it that the mask shows as text, which a wrong guess may have blanked: see `unverifiable-style-call` below.
-const { blankLiterals, blankNonCodePreservingTemplateExpressions, isTrivia, trimTrivia, WS } = require('./source-literals.js');
+const { blankLiterals, isTrivia, trimTrivia, WS } = require('./source-literals.js');
 
 // Griffel's UNSUPPORTED_CSS_PROPERTIES, each with the longhands to write instead. The logical-property shorthands expand to the width, style and colour of
 // each side, because those are the longhands CSS defines for them (border-block-start-width, ...); `all` is every property, so it has no longhand list.
@@ -1294,11 +1294,10 @@ function unreadMessage(kind, name, value) {
 function griffelStyleProblems(source) {
   // A byte order mark is not a column of line 1 in an editor.
   const src = String(source == null ? '' : source).replace(/^\uFEFF/, '');
-  // Two views of one lexing pass: the literal mask the checker reads (templates blanked whole, so nothing in one is a key and no call is read inside one), and the
-  // ambiguity listener, which only the other entry point offers. The tokenization is the same with or without a listener (source-literals.js).
-  const mask = blankLiterals(src);
+  // One lexing pass gives both: the literal mask the checker reads (templates blanked whole, so nothing in one is a key and no call is read inside one), and the
+  // earliest guess, from the ambiguity listener. The tokenization is the same with or without a listener (source-literals.js).
   let guess = null;
-  blankNonCodePreservingTemplateExpressions(src, { onAmbiguity: (at, kind) => { if (!guess || at < guess.at) guess = { at, kind }; } });
+  const mask = blankLiterals(src, { onAmbiguity: (at, kind) => { if (!guess || at < guess.at) guess = { at, kind }; } });
   const match = matchBrackets(mask);
   const angles = matchAngles(mask);
   const { local, helpers, helperNamespaces } = styleFunctionBindings(mask, src);

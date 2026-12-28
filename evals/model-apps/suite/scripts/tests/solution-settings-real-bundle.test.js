@@ -1718,6 +1718,43 @@ test('REAL BUNDLE: the copy is created exclusively with mode 0600 — as its own
   assert.deepStrictEqual(made, [['open', 'wx', '600']]);
 });
 
+test('REAL BUNDLE: after two spelling time-outs PAC runs only if icacls proves the spelling and the private copy is made', async (t) => {
+  const { machine, spellingProbe, spellingProbeSteps, E, EF } = require('./helpers/windows-access-stand-in.js');
+  for (const trustee of ['LG', 'LA']) {
+    await t.test(trustee === 'LA' ? 'proved' : 'different', async () => {
+      const { http } = world();
+      const f = files({ Workflows: [{ WorkflowId: 'x' }] });
+      const probe = spellingProbe({ trustee, folderAcl: E('LA') });
+      let calls = 0;
+      let spells = 0;
+      let copy;
+      const sid = 'S-1-5-21-1111111111-2222222222-3333333333-500';
+      const m = machine({ sid, writes: () => 'LA', fail: probe.run, fileList: EF('LA') });
+      const privateFile = (dir, name, bytes) => {
+        // Stand in for setting the workspace up, not for the lock-down or file read-back.
+        m.state.set(dir, E('LA'));
+        copy = path.join(dir, name);
+        return plainPrivateFile.realCreatePrivateFile(dir, name, bytes, m.deps({ helper: {
+          ...m.helper, spell: () => { spells += 1; return null; }, failure: () => 'timeout',
+        } }));
+      };
+      const pac = { spawn: (program, args) => {
+        calls += 1;
+        assert.strictEqual(args[args.indexOf('--settings-file') + 1], copy);
+        assert.strictEqual(JSON.parse(fs.readFileSync(copy, 'utf8')).EnvironmentVariables[0].Value, SECRET);
+        return { status: 0, stdout: 'Solution Imported successfully.', stderr: '' };
+      } };
+      const result = ss.runImport(importRequest(f), { http, pac, importJobId: JOB, privateFile });
+      if (trustee === 'LA') assert.strictEqual((await result).source, 'pac');
+      else await assert.rejects(result, { code: 'PAC_SETTINGS_COPY_FAILED' });
+      assert.strictEqual(calls, trustee === 'LA' ? 1 : 0);
+      assert.strictEqual(spells, 2);
+      assert.deepStrictEqual(probe.calls.map((args) => args[1]), spellingProbeSteps);
+      assert.ok(copy && !fs.existsSync(copy), 'the copy does not remain');
+    });
+  }
+});
+
 // What a scanner does to a folder that was just written: every removal of it fails (`holdingWorkFolders`, above). The copy holds the settings file's values, so what cannot be removed is at least EMPTIED, and the folder is said.
 test('REAL BUNDLE: a copy of the settings that cannot be removed is emptied and said — its path, and that it can hold secrets — as a warning on a pac run that succeeded, and the note is not withheld whatever value the file holds', async (t) => {
   const held = holdingWorkFolders(t);

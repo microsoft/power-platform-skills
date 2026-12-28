@@ -280,7 +280,9 @@ test('the spec decides the mode: no createIdentity and no new feature intents is
 // when a part calls them: the stable creates only from the branch a spec with createIdentity takes, the rule and process-flow helpers only
 // for a declared rule or flow, the protected configuration hookup only behind the configuration gate. Those edges are gated as the parts' own requires were. The refused view creates' store (WRITER_PORTS
 // stores.refusedViewCreates) is likewise a set of forwarders there (sdk-build.js nodeWriterPorts) that require stable-view-refusal.js
-// only when a stable view create calls them, so that edge is gated too.
+// only when a stable view create calls them, so that edge is gated too. The command line's offline plan is made over ports and a receipt guard
+// of its own (scripts/host/build-plan-ports.js offlineWriterPorts, offlineCreateGuard), which hold the same forwarders: the refused view
+// creates' store, and the three create modules the guard's binding loads for a workspace that holds a receipt.
 const GATED_EDGES = [['verify-spec.js', 'creates-stable-build.js'],
   ['sdk-build.js', 'creates-stable-build.js'], ['sdk-build.js', 'rule-settlement.js'], ['sdk-build.js', 'bpf-settlement.js'], ['sdk-build.js', 'stable-view-refusal.js'],
   ['engine/build/writer/forms.js', 'creates-catalog.js'], ['engine/build/writer/dashboards.js', 'creates-catalog.js'], ['engine/build/writer/business-rules.js', 'creates-catalog.js'], ['engine/build/writer/business-process-flows.js', 'creates-catalog.js'],
@@ -289,7 +291,8 @@ const GATED_EDGES = [['verify-spec.js', 'creates-stable-build.js'],
   ['engine/build/writer/call-inputs.js', 'final-outcome-veto.js'],
   ['configuration-build.js', 'configuration-create-writer.js'], ['configuration-build.js', 'configuration-create-state.js'], ['configuration-build.js', 'configuration-create-plan.js'], ['configuration-build.js', 'configuration-create-recovery.js'],
   ['configuration-artifacts.js', 'configuration-create-plan.js'], ['configuration-artifacts.js', 'configuration-create-state.js'],
-  ['configuration-create-guard.js', 'configuration-create-recovery.js'], ['configuration-create-guard.js', 'configuration-create-state.js'], ['configuration-create-guard.js', 'configuration-create-plan.js']];
+  ['configuration-create-guard.js', 'configuration-create-recovery.js'], ['configuration-create-guard.js', 'configuration-create-state.js'], ['configuration-create-guard.js', 'configuration-create-plan.js'],
+  ['build-plan-ports.js', 'stable-view-refusal.js'], ['build-plan-ports.js', 'configuration-create-recovery.js'], ['build-plan-ports.js', 'configuration-create-state.js'], ['build-plan-ports.js', 'configuration-create-plan.js']];
 const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
 // A module as GATED_EDGES names an importer: a build-writer part by its path under the plugin (engine/build/writer/..., or under scripts/
 // as lib/build-writer/... where a record from before the writer moved names it), and any other module by its file name. A moved part keeps a path of its own, so its gated
@@ -416,11 +419,10 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // which adds sample rows without a key only to an empty table - no stable-identity module.
 // 776 with engine/build/writer/grant-flows.js, which reads what access a process flow gives, moved out of writer/grant-boundary.js
 // (already on the route) - no stable-identity module.
-// 777 with engine/features/app/unpublished-views.js, whether a view saved in an app is published, reached by the page backend's lazy edge for
-// `add-to-app --views-only` alone: no build loads it - no stable-identity module.
-// 779 with engine/features/app/unfinished-app.js, which finishes an app an earlier run created and did not publish, and create-canonical.js, whose XML comparison it uses. Reached by lazy edges alone:
-// loaded only when the workspace holds such an app, or when an app's create was refused or cut off, so a healthy build loads neither - no stable-identity module.
-const TODAYS_ROUTE = { modules: 779, sha256: '6a53030457e832029498bf357d4bdafc029af8d690a7f66501b91e42d18a08b3' };
+// The combined closure also includes the plan/apply split, early sign-in, grouped answers and shared grant reads.
+// `unpublished-views.js` is a lazy edge for `add-to-app --views-only`; an ordinary build does not load it.
+// The unfinished-app check adds two lazy candidates: unfinished-app.js and its navigation comparison, create-canonical.js.
+const TODAYS_ROUTE = { modules: 791, sha256: 'c598515a4763ba447e0513f3720f2df37f33129d992288aafe532dbca48b5ff3' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

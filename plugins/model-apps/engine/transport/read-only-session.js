@@ -320,8 +320,7 @@ function createCheckedTransport(client, { makeError, policy, refusedRead, refuse
 // the sdk port's realm rule requires (ports/sdk.js) - the SDK's results are JSON-shaped, and an adapter marshals into ordinary
 // objects. Only here: the clone keeps a null-prototype object everywhere else.
 const RESULT_BOUND = Object.freeze({ ...READ_RESULT_LIMITS, ownRealm: true, nullPrototype: false });
-// The one own property besides its items a read's array carries: queryRecords marks a page that stopped before the last row with a
-// non-enumerable boolean `hasMore` (the SDK's query helper; support/query-completeness.js reads it), which a plain copy would drop.
+// The one own property besides its items a read's array carries: queryRecords marks a page that stopped before the last row with a non-enumerable boolean `hasMore` (the SDK's query helper; support/query-completeness.js reads it), which a plain copy would drop.
 const PAGE_MARK = 'hasMore';
 // The Dataverse client's raw reads: the only answers `answerMarks` are left out of (a delivered HTTP failure), and copied by `parsed`.
 const [RAW_GETS, NOT_RAW] = [Object.freeze(['get', 'getAbsolute']), Object.freeze({ marks: Object.freeze([]), bound: RESULT_BOUND })];
@@ -431,11 +430,9 @@ function ownedCall(invoke, makeError, onSettle = null, refused = (error) => erro
   });
 }
 
-// Whether a member's answer says it stopped before the last row: queryRecords' page mark (support/query-completeness.js). A call that
-// says so may leave a link it was handed unread; one that does not, may not.
+// Whether a member's answer says it stopped before the last row: queryRecords' page mark (support/query-completeness.js). A call that says so may leave a link it was handed unread; one that does not, may not.
 const saysMore = (copy) => Array.isArray(copy) && copy.hasMore === true;
-// Whether a page a raw pager read answers a continuation link (the pager decides whether to follow it).
-const answersLink = (copy) => {
+const answersLink = (copy) => { // whether a page a raw pager read answers a continuation link (the pager decides whether to follow it)
   const body = copy !== null && typeof copy === 'object' ? copy.body : undefined;
   const link = body !== null && typeof body === 'object' ? body['@odata.nextLink'] : undefined;
   return typeof link === 'string' && link !== '';
@@ -491,7 +488,7 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
   // surface, which declares neither, marks to leave out or argument rules. The marks are left out of a raw GET's answer only
   // (RAW_GETS): a member such as queryRecords hands rows to its caller, which would read a failure seen as data as "no rows".
   const [rawRead, calledWith] = [Object.freeze({ marks: ownValue(surface, 'answerMarks') || NOT_RAW.marks, bound: Object.freeze({ ...RESULT_BOUND, parsed: recordOf(arguments[1]) }) }), ownValue(surface, 'calledWith')];
-  const run = (target, args, onSettle, how) => tracker.run(() => ownedCall(() => Reflect.apply(target[0], target[1], args), makeError, onSettle, no, how));
+  const run = (target, args, onSettle, how, refusal = no) => tracker.run(() => ownedCall(() => Reflect.apply(target[0], target[1], args), makeError, onSettle, refusal, how));
   // One call in a logical call of its own, ended as `verdictOf(copy)` says when it succeeds.
   const inCall = ([pick, bound], name, given, verdictOf) => {
     if (revoked) return Promise.reject(closed());
@@ -544,11 +541,14 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
     reader.apiUrl = apiUrl;
   }
   // A raw pager's declared chain (surfaces that can follow a link only): its reads share one logical call while the pages it reads
-  // answer links; the call ends with the first page that answers none, or the first read that fails, and a read after that starts a
-  // new one. Not a member of the SDK: the facade makes it.
+  // answer links; the call ends with the first page that answers none, or the first read that fails, and a read after that starts a new one. Not a member of the SDK: the facade makes it.
+  // `chain({ optional: true })`: for a read its caller can do without (features/tables/download-column-options.js), so nothing about its answer may change the run. Its requests are sent once: no resend,
+  // no wait and no fresh token, which could be another account's (gates/read-calls.js). An answer that is no plain data is refused to it as to any other, but is not the session's fault. Null where that
+  // cannot be promised: a run its host signs, one with a deadline (run-transport.js `optionalReads`), and a facade with no logical calls, which cannot mark one.
   if (surface.dataverse.includes('getAbsolute')) {
-    reader.chain = () => {
+    reader.chain = (options = {}) => {
       if (revoked) throw closed();
+      const optional = options.optional === true; if (optional && (calls === null || calls.optional !== true)) return null;
       let opened = null;
       const follow = (name) => {
         const pick = readerOf(name);
@@ -561,7 +561,7 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
           let target;
           let mine = opened;
           try {
-            if (mine === null) mine = calls.open();
+            if (mine === null) mine = calls.open(optional);
             opened = mine;
             target = pick(mine.sdk);
           } catch (error) {
@@ -573,7 +573,7 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
             const verdict = failed ? 'release' : answersLink(copy) ? 'open' : 'complete';
             if (verdict !== 'open' && opened === mine) opened = null;
             mine.end(verdict);
-          }, rawRead);
+          }, rawRead, optional ? (error) => error : no);
         };
       };
       // `release()`: the pager stopped before the end and says so (managed/later-pages.js); its open call ends as one that did.

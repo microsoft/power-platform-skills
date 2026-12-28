@@ -45,7 +45,7 @@ for (const [label, command, direct, workspace] of [['a workspace beside the spec
     const [want, got] = await Promise.all([runs[command], runs[direct]]);
     assert.equal(want.exit, 0, want.stderr);
     assert.equal(got.exit, 0, got.stderr || got.stdout);
-    assert.equal(want.sends.length, 80);
+    assert.equal(want.sends.length, 73);
     assert.equal(want.writes, 27);
     assert.deepEqual(got.sends, want.sends);
     assert.deepEqual(got.marks, want.marks);

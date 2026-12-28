@@ -26,7 +26,7 @@
 // ({ parse(text) -> URL facts | null }, the parser a publish the customization lock refused is read with).
 // The apply half (build-model-app.js buildModelAppHeld) keeps its own copy of the attempt loop until it is folded here too.
 
-const { PHASES } = require('../support/stages.js');
+const { PHASES, STAGES } = require('../support/stages.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
 const { cliEmit, printDryRunSummary, reportCommandStatesOfHalt } = require('./build-console.js');
 const { BuildHalt } = require('../transport/halt.js');
@@ -35,10 +35,12 @@ const { RETRY, retryPolicyFor, throttleAskOf, publishLockRefusalOf, causeChain }
 const { makeThrottleBudget, waitDoesNotFit } = require('../transport/throttle-budget.js');
 const { finalOutcomesOf } = require('../support/push-facts.js');
 const { describeWithheld } = require('../support/publication-withheld-text.js');
+const { commandStateRulesOver } = require('../contract/command-state-contract.js');
 // Loaded at the first call that needs them, as the entry loaded them: a plan that never halts never loads the publication writer.
-const { commandStateMode, createCommandStatePublicationObserver } = lazyFunctions(() => require('../features/commands/command-state-run.js'));
+const { createCommandStatePublicationObserver } = lazyFunctions(() => require('../features/commands/command-state-run.js'));
 const { collectOwedPublishes, settleOwedPublishes } = lazyFunctions(() => require('./writer/publication.js'));
 const { settleOwedLengths } = lazyFunctions(() => require('../features/tables/entity-provision.js'));
+const { commandStateMode } = commandStateRulesOver({ PHASES, STAGES, halts: () => ({ BuildHalt, RETRY }) });
 
 /**
  * @param {object} spec the validated App Spec
@@ -66,7 +68,7 @@ async function planBody(spec, opts, deps, v, node) {
   // The run's id, drawn where a build draws it at its start (an apply binds its approval record to it): unused by a plan, drawn so
   // the ids drawn after it are the ones a dry run has always drawn.
   node.runId();
-  // commandStates (engine/features/commands/command-state-run.js commandStateMode): refused here, before anything is read.
+  // commandStates (engine/contract/command-state-contract.js commandStateMode, the rule features/commands/command-state-run.js makes for a build): refused here, before anything is read.
   const commandStateModeOfRun = commandStateMode(spec, { apply: !!opts.apply, publish: !!opts.publish, phases: opts.phases || PHASES, changedOnlyFast: !!(opts.changedOnly && opts.changedOnly.fastApply) });
   if (commandStateModeOfRun.mode === 'error') {
     const msg = `${commandStateModeOfRun.code}: ${commandStateModeOfRun.message}`;

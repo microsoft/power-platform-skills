@@ -39,14 +39,14 @@ const grantsOf = (seen) => seen.filter((r) => r.method !== 'GET' && GRANT.test(r
 // The reads of the cold apply that are in flight together, so they reach the fake in either order (indexes into EXPECTED). Each chain
 // keeps its order: its later read is sent only once the earlier one is answered. Found by recording which requests were open when
 // each was sent, with every answer held back, and confirmed in the code:
-//   - engine/build/apply-discovery.js checkCollisions looks the solution and the app up under one Promise.all, and each lookup (the
-//     SDK's queryRecords) first resolves its table's entity set name: two chains of two reads;
+//   - engine/build/apply-discovery.js checkCollisions looks the solution and the app up under one Promise.all, one read each (the
+//     collection names of both tables are known to the session: engine/transport/dataverse-shim.js KNOWN_SET_NAMES);
 //   - the vendored SDK's app-asset enumeration (scripts/vendor/cds-maker-sdk.core.cjs) reads a table's Main forms, public views
 //     and charts under one Promise.all, before AddAppComponents.
 // Every other request is sent only after the one before it was answered, so its place, and every write's, is compared exactly.
 const CONCURRENT = Object.freeze([
-  { why: 'checkCollisions', chains: [[7, 8], [9, 10]] },
-  { why: 'app-asset enumeration', chains: [[41], [42], [43]] },
+  { why: 'checkCollisions', chains: [[7], [8]] },
+  { why: 'app-asset enumeration', chains: [[37], [38], [39]] },
 ]);
 
 // `lines` with each concurrent group put in the recorded order when, and only when, its place holds exactly the group's reads, each
@@ -76,11 +76,9 @@ test('the concurrent groups of the cold apply are its side-by-side reads, and ev
     assert.ok(members.every((i) => EXPECTED[i].startsWith('GET ')), 'a group holds reads only');
     assert.equal(new Set(members.map((i) => EXPECTED[i])).size, members.length, 'a group holds each read once');
   }
-  assert.match(EXPECTED[7], /EntityDefinitions\(LogicalName='solution'\)\?\$select=EntitySetName$/);
-  assert.match(EXPECTED[8], /^GET \/api\/data\/v9\.0\/solutions\?/);
-  assert.match(EXPECTED[9], /EntityDefinitions\(LogicalName='appmodule'\)\?\$select=EntitySetName$/);
-  assert.match(EXPECTED[10], /^GET \/api\/data\/v9\.0\/appmodules\?/);
-  assert.deepEqual([41, 42, 43].map((i) => EXPECTED[i].split('?')[0]), ['GET /api/data/v9.0/systemforms', 'GET /api/data/v9.0/savedqueries', 'GET /api/data/v9.0/savedqueryvisualizations']);
+  assert.match(EXPECTED[7], /^GET \/api\/data\/v9\.0\/solutions\?/);
+  assert.match(EXPECTED[8], /^GET \/api\/data\/v9\.0\/appmodules\?/);
+  assert.deepEqual([37, 38, 39].map((i) => EXPECTED[i].split('?')[0]), ['GET /api/data/v9.0/systemforms', 'GET /api/data/v9.0/savedqueries', 'GET /api/data/v9.0/savedqueryvisualizations']);
 
   // Every order a group can arrive in is accepted.
   const orders = (chains) => (chains.every((c) => !c.length) ? [[]] : chains.flatMap((c, k) => (c.length
@@ -88,8 +86,8 @@ test('the concurrent groups of the cold apply are its side-by-side reads, and ev
   for (const first of orders(CONCURRENT[0].chains)) {
     for (const second of orders(CONCURRENT[1].chains)) {
       const lines = [...EXPECTED];
-      lines.splice(7, 4, ...first.map((i) => EXPECTED[i]));
-      lines.splice(41, 3, ...second.map((i) => EXPECTED[i]));
+      lines.splice(7, 2, ...first.map((i) => EXPECTED[i]));
+      lines.splice(37, 3, ...second.map((i) => EXPECTED[i]));
       assert.deepEqual(inDeclaredOrder(lines), EXPECTED, `${first} ${second}`);
     }
   }
@@ -144,25 +142,26 @@ test('the stock command line\'s cold apply of a persona sends the accepted reque
   assert.match(grants[0].body, /"Depth":"Local"/, 'the persona\'s business-unit read is granted at that depth');
 });
 
-test('the stock command line\'s cold apply of a persona sends the accepted requests when its side-by-side lookups arrive in another order', { timeout: 300000 }, async () => {
-  // The solution's entity set name is answered only once the app's lookup has arrived, so the app's two reads reach the fake before
-  // the solution's query: the other order the collision check's two lookups can take on a loaded machine.
+test('the stock command line\'s cold apply of a persona sends the accepted requests when the first of its side-by-side lookups is answered last', { timeout: 300000 }, async () => {
+  // The solution's lookup is answered only once the app's has arrived: the two are in flight together, and what follows them is the
+  // same whichever is answered first. Were the app looked up only after the solution's answer, it could not arrive while that is held.
   let appArrived;
-  const appLookup = new Promise((resolve) => { appArrived = resolve; });
+  const appLookup = new Promise((resolve) => { appArrived = () => resolve(true); });
   const { seen, observe } = recorder();
   const watch = (a) => { observe(a); if (/^\/api\/data\/v9\.0\/appmodules\?\$select=appmoduleid&/.test(a.url)) appArrived(); };
   let held = false;
+  let together = false;
   const answer = async (request) => {
-    if (!held && /\/api\/data\/v9\.0\/EntityDefinitions\(LogicalName='solution'\)\?\$select=EntitySetName$/.test(request.url)) {
+    if (!held && /\/api\/data\/v9\.0\/solutions\?/.test(request.url)) {
       held = true;
-      await Promise.race([appLookup, new Promise((resolve) => setTimeout(resolve, 20000).unref())]);
+      together = await Promise.race([appLookup, new Promise((resolve) => setTimeout(resolve, 20000, false).unref())]);
     }
     return undefined;
   };
   const result = await measure({ command: 'cold', input: 'persona', traceGc: false, observe: watch, answer });
   assert.equal(result.status, 0, result.stderr.slice(-2000));
   const lines = seen.map((r) => r.line);
-  assert.ok(lines.findIndex((l) => l.startsWith('GET /api/data/v9.0/appmodules?')) < lines.findIndex((l) => l.startsWith('GET /api/data/v9.0/solutions?')), 'the app was looked up before the solution');
+  assert.equal(together, true, 'the app was looked up while the solution\'s answer was held');
   assert.deepEqual(inDeclaredOrder(lines), EXPECTED);
 });
 
@@ -197,6 +196,34 @@ test('the stock command line\'s rebuild of a persona whose role lost its access,
   const result = await measure({ command: rebuild('--authorize', KEY), input: 'persona', traceGc: false, observe, prepare: withdraw });
   assert.equal(result.status, 0, result.stderr.slice(-2000));
   assert.deepEqual(grantsOf(seen).map((r) => r.line), ['POST /api/data/v9.0/roles(<id>)/Microsoft.Dynamics.CRM.ReplacePrivilegesRole']);
+});
+
+// A token in the shape the Azure CLI answers (not a credential), issued on each fetch to another user of one tenant: the number of the fetch
+// is one character of the payload's base64url text, and so one letter of the user's id.
+const part = (text) => Buffer.from(text).toString('base64url');
+const NEW_ACCOUNT_EACH_FETCH = `${part('{"alg":"none"}')}.${part('{ "tid": "t1",  "oid": "')}dHR{{generation}}${part('" }')}.not-a-credential`;
+for (const [read, url] of [
+  ['its sign-in check', /\/api\/data\/v9\.2\/WhoAmI$/],
+  ['its language read', /\/api\/data\/v9\.2\/organizations$/],
+  ['a read of its admission', /\/api\/data\/v9\.2\/EntityDefinitions$/],
+]) test(`the stock command line, its token refused once at ${read} and renewed as another account: it stops, says only that, and sends nothing more`, { timeout: 300000 }, async () => {
+  const user = (n) => JSON.parse(Buffer.from(NEW_ACCOUNT_EACH_FETCH.replace('{{generation}}', String(n)).split('.')[1], 'base64url').toString()).oid;
+  assert.notEqual(user(1), user(2), 'the first two fetches are for two users');
+  const { seen, observe } = recorder();
+  let refused = false;
+  const answer = async (request) => {
+    if (refused || !url.test(request.url.split('?')[0])) return undefined;
+    refused = true;
+    return { statusCode: 401, headers: { 'content-type': 'application/json' }, body: { error: { code: '0x80040220', message: 'The token has expired.' } } };
+  };
+  const result = await measure({ command: 'cold', input: 'persona', traceGc: false, observe, answer, tokenText: NEW_ACCOUNT_EACH_FETCH });
+  assert.ok(refused, 'the read was refused');
+  assert.equal(result.status, 1, result.stderr.slice(-2000));
+  const said = `${result.stdout}\n${result.stderr}`;
+  assert.match(said, /The signed-in account changed while this operation was running/);
+  assert.doesNotMatch(said, /could not (be read|reach)|LANGUAGE_UNRESOLVED/);
+  assert.match(seen.at(-1).path, url, 'nothing was sent after the refused read');
+  assert.deepEqual(seen.filter((r) => r.method !== 'GET').map((r) => r.line), []);
 });
 
 test('the native entry\'s apply of a persona admits over its own binding and replaces the persona\'s privileges once', { timeout: 300000 }, async () => {

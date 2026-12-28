@@ -16,7 +16,7 @@ const { RETRY, retryPolicyFor, refusal } = require('../../transport/retry-policy
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { personaRoleSpecFor } = require('../../features/app/persona-role-spec.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../../features/security/role-lookup.js');
-const { BuildHalt } = require('./common.js');
+const { BuildHalt, roleGrantLabel } = require('./common.js');
 const { assignFieldSecurityProfiles } = require('./field-security-steps.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 // A grant step the boundary withheld ends as `withheld` (shown "\u2298 ... (withheld)", journalled so), not as done.
@@ -82,13 +82,6 @@ async function ensureAppNotAvailableToRole(sdk, appId, roleId) {
   }
 }
 
-// A stable, human-readable name for a `roleGrants[]` entry, used in plan lines, progress labels and
-// errors. Prefers the display name the author wrote; falls back to the pinned id.
-function roleGrantLabel(g) {
-  const name = g && typeof g.role === 'string' ? g.role.trim() : '';
-  return name ? `"${name}"` : `${(g && g.roleId) || '?'}`;
-}
-
 // Resolve the EXISTING role a `roleGrants[]` entry extends. AB#6686429.
 //
 // Fail-closed on every ambiguity, because the write is a privilege grant: granting on the wrong role is
@@ -133,6 +126,13 @@ async function resolveRoleGrantTarget(provision, grant, buCache) {
   return { roleId: String(matches[0].roleid), name: matches[0].name || name, managed: matches[0].ismanaged === true };
 }
 
+// What the grants of a later attempt still hold to: the tables this invocation made, and the table each of its flows was read back with.
+const ofInvocation = (createdTables) => {
+  if (!(createdTables instanceof Set)) return {};
+  const { createdTableIdentities, flowBackingTables } = require('../../features/tables/created-table-identities.js');
+  return { createdTableIds: createdTableIdentities(createdTables), frozenFlows: flowBackingTables(createdTables) };
+};
+
 // The security phase.
 //
 // An apply's grants keep to what admission decided (engine/build/grant-admission.js): each persona call, additive call and flow grant
@@ -144,7 +144,7 @@ async function resolveRoleGrantTarget(provision, grant, buCache) {
 async function securityPhase(callInputs, attemptState) {
   const { spec, provision } = callInputs;
   const boundary = callInputs.apply && ((spec.personas || []).length || (spec.roleGrants || []).length)
-    ? require('./grant-boundary.js').createGrantBoundary({ spec, verdict: callInputs.opts.grantAdmission, createdTableIds: attemptState.createdTables instanceof Set ? require('../../features/tables/created-table-identities.js').createdTableIdentities(attemptState.createdTables) : undefined, provision, flowIdOf: (f) => attemptState.result.created.businessProcessFlows[`${f.entity}|${f.name}`], flowTableOf: (f) => attemptState.result.created.bpfBackingTables[`${f.entity}|${f.name}`], flowPhaseRan: callInputs.has('business-process-flows') })
+    ? require('./grant-boundary.js').createGrantBoundary({ spec, verdict: callInputs.opts.grantAdmission, ...ofInvocation(attemptState.createdTables), provision, flowIdOf: (f) => attemptState.result.created.businessProcessFlows[`${f.entity}|${f.name}`], flowTableOf: (f) => attemptState.result.created.bpfBackingTables[`${f.entity}|${f.name}`], flowPhaseRan: callInputs.has('business-process-flows') })
     : null;
   try {
     await securitySteps(callInputs, attemptState, boundary);

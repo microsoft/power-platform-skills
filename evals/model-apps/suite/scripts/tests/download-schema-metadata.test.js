@@ -73,6 +73,109 @@ test('a typed-column projection the service answers a page at a time is read to 
   assert.deepEqual(outside.calls.map(([m]) => m), ['get', 'get'], 'nothing is sent for a link outside the root');
 });
 
+// A service whose text columns are `count` rows, two to a page, read through a session's reader (`chain`, whose `release` lets an unread
+// link go). Asked for columns by name it answers those rows alone, or what `named` makes of them. Every request is in `sent`, below the API root.
+function longTextList(count, named = (body) => ({ status: 200, body })) {
+  const API_ROOT = 'https://contoso.crm.dynamics.com/api/data/v9.0';
+  const rows = Array.from({ length: count }, (_, i) => ({ LogicalName: `contoso_c${i}`, MaxLength: 200 + i, FormatName: { Value: 'Text' }, AutoNumberFormat: null }));
+  const sent = [];
+  const answer = (path) => {
+    sent.push(path);
+    const filter = /&\$filter=([^&]*)$/.exec(path);
+    if (filter) {
+      const names = [...decodeURIComponent(filter[1]).matchAll(/LogicalName eq '([^']*)'/g)].map((m) => m[1]);
+      return named({ value: rows.filter((r) => names.includes(r.LogicalName)) }, `${API_ROOT}${path}`);
+    }
+    const skip = /&\$skiptoken=(\d+)$/.exec(path);
+    const from = skip ? Number(skip[1]) : 0;
+    const next = `${API_ROOT}${path.replace(/&\$skiptoken=\d+$/, '')}&$skiptoken=${from + 2}`;
+    return { status: 200, body: { value: rows.slice(from, from + 2), ...(from + 2 < count ? { '@odata.nextLink': next } : {}) } };
+  };
+  const reader = { apiUrl: (p) => `${API_ROOT}${p}`, get: async (path) => answer(path), getAbsolute: async (url) => answer(url.slice(API_ROOT.length)), release() {} };
+  return { sent, sdk: { dataverse: { apiUrl: reader.apiUrl, get: reader.get, getAbsolute: reader.getAbsolute, chain: () => reader } } };
+}
+const lengths = (got) => Object.fromEntries([...got.rows].map(([name, row]) => [name, row.MaxLength]));
+const TEXT_LIST = "/EntityDefinitions(LogicalName='contoso_item')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=LogicalName,MaxLength,FormatName,AutoNumberFormat";
+
+test('a typed-column list of 40 pages is read in two requests: its first page, then the authored columns by name', async () => {
+  const authored = [attr('contoso_c79', 'String'), attr('contoso_c0', 'String')];
+  const { sdk, sent } = longTextList(80);
+  const got = await readColumnOptions(sdk, 'contoso_item', authored, 1);
+  assert.deepEqual(sent, [TEXT_LIST, `${TEXT_LIST}&$filter=LogicalName%20eq%20'contoso_c79'%20or%20LogicalName%20eq%20'contoso_c0'`]);
+  assert.deepEqual(got.failures, []);
+  assert.deepEqual(lengths(got), { contoso_c79: 279, contoso_c0: 200 });
+  // A column the service does not have is still named, as it is at the end of the whole list.
+  const absent = await readColumnOptions(longTextList(80).sdk, 'contoso_item', [...authored, attr('contoso_gone', 'String')], 1);
+  assert.deepEqual([absent.failures, lengths(absent)], [['Text contoso_gone: its row was missing'], lengths(got)]);
+  // One page: the request it always was.
+  const short = longTextList(2);
+  await readColumnOptions(short.sdk, 'contoso_item', [attr('contoso_c0', 'String')], 1);
+  assert.deepEqual(short.sent, [TEXT_LIST]);
+});
+
+// The read by name is a shorter way and never the last word. Refused, or with anything wrong in its answer, it is dropped and every page is
+// read from the link the first page gave: the same options and the same reports as a client that never asks by name.
+test('an answer by name that is refused or not whole is dropped, and the pages are read from the first page\'s link: the same options, nothing reported', async () => {
+  const authored = [attr('contoso_c5', 'String'), attr('contoso_c0', 'String'), attr('contoso_c3', 'String')];
+  const row = (body, change) => ({ value: [change({ ...body.value[0] }), ...body.value.slice(1)] });
+  const ok = (body) => ({ status: 200, body });
+  const wrong = {
+    'refused with 400': () => ({ status: 400, body: { error: { code: '0x80060888', message: 'The filter is not supported.' } } }),
+    'refused with 403': () => ({ status: 403, body: {} }),
+    'a connection that is cut': () => { throw new Error('socket hang up'); },
+    'no answer': () => undefined,
+    'one column missing': (body) => ok({ value: body.value.slice(1) }),
+    'no column': () => ok({ value: [] }),
+    'one column twice, another not at all': (body) => ok({ value: [body.value[0], ...body.value.slice(0, -1)] }),
+    'one row too many': (body) => ok({ value: [...body.value, body.value[0]] }),
+    'a column nobody asked for': (body) => ok(row(body, (r) => ({ ...r, LogicalName: 'contoso_other' }))),
+    'an option missing': (body) => ok(row(body, ({ MaxLength: _MaxLength, ...r }) => r)),
+    'an option of another shape': (body) => ok(row(body, (r) => ({ ...r, FormatName: 'Text' }))),
+    'a name that is no string': (body) => ok(row(body, (r) => ({ ...r, LogicalName: { toString: null, valueOf: null } }))),
+    'a name under another key alone': (body) => ok(row(body, ({ LogicalName, ...r }) => ({ ...r, logicalName: LogicalName }))),
+    'two names that differ': (body) => ok(row(body, (r) => ({ ...r, logicalName: 'contoso_other' }))),
+    'a property nobody asked for': (body) => ok(row(body, (r) => ({ ...r, isCustomAttribute: false }))),
+    'a name in a list': (body) => ok(row(body, (r) => ({ ...r, LogicalName: [r.LogicalName] }))),
+    'a row that is no row': (body) => ok(row(body, () => null)),
+    'no list': () => ok({ value: 'none' }),
+    'no body': () => ok(null),
+    'text': () => ok('<html></html>'),
+    'a link of its own': (body, url) => ok({ ...body, '@odata.nextLink': `${url}&$skiptoken=2` }),
+  };
+  for (const [name, named] of Object.entries(wrong)) {
+    const { sdk, sent } = longTextList(6, named);
+    const got = await readColumnOptions(sdk, 'contoso_item', authored, 1);
+    assert.deepEqual([got.failures, lengths(got)], [[], { contoso_c5: 205, contoso_c0: 200, contoso_c3: 203 }], name);
+    assert.deepEqual(sent.map((path) => path.slice(TEXT_LIST.length).replace(/^&\$filter=.*$/, 'by name')), ['', 'by name', '&$skiptoken=2', '&$skiptoken=4'], name);
+  }
+  // What the pages do not have either is reported, in the words it always was.
+  const absent = await readColumnOptions(longTextList(6, wrong['refused with 400']).sdk, 'contoso_item', [...authored, attr('contoso_gone', 'String')], 1);
+  assert.deepEqual([absent.failures, absent.rows.size], [['Text contoso_gone: its row was missing'], 3]);
+  // A session's client says first which reads it refuses, as such a read would end the session: nothing is sent for one of those.
+  const { sdk, sent } = longTextList(6);
+  const reader = sdk.dataverse.chain();
+  sdk.dataverse.chain = () => ({ ...reader, refusalOf: (url) => (/filter/.test(url) ? 'a query option it does not send' : null) });
+  assert.deepEqual([lengths(await readColumnOptions(sdk, 'contoso_item', authored, 1)), sent.length], [{ contoso_c5: 205, contoso_c0: 200, contoso_c3: 203 }, 3]);
+  // Nor by a client that can promise no optional read.
+  const none = longTextList(6);
+  const plain = none.sdk.dataverse.chain();
+  none.sdk.dataverse.chain = (options) => (options && options.optional ? null : plain);
+  assert.deepEqual([lengths(await readColumnOptions(none.sdk, 'contoso_item', authored, 1)), none.sent.length], [{ contoso_c5: 205, contoso_c0: 200, contoso_c3: 203 }, 3]);
+});
+test('more authored columns than one request names, or a name that is not a plain logical name: every page is read, with the same rows', async () => {
+  const names = (count) => Array.from({ length: count }, (_, i) => attr(`contoso_c${i}`, 'String'));
+  const most = longTextList(80);
+  assert.equal((await readColumnOptions(most.sdk, 'contoso_item', names(40), 1)).rows.size, 40);
+  assert.equal(most.sent.length, 2, '40 names are asked for in one request');
+  const over = longTextList(80);
+  const got = await readColumnOptions(over.sdk, 'contoso_item', names(41), 1);
+  assert.deepEqual([got.rows.size, got.failures, over.sent.length], [41, [], 40]);
+  const odd = longTextList(6);
+  const withOdd = await readColumnOptions(odd.sdk, 'contoso_item', [attr('contoso_c5', 'String'), attr("contoso_o'dd", 'String')], 1);
+  assert.deepEqual([withOdd.failures, lengths(withOdd), odd.sent.length], [["Text contoso_o'dd: its row was missing"], { contoso_c5: 205 }, 3]);
+  for (const path of [...over.sent, ...odd.sent]) assert.doesNotMatch(path, /\$filter=/);
+});
+
 test('a DateTime column whose settings are on a later page keeps them: DateOnly is written, not the default', async () => {
   const ORIGIN = 'https://contoso.crm.dynamics.com/api/data/v9.0';
   const sdk = { dataverse: {

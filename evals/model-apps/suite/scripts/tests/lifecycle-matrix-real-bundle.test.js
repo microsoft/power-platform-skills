@@ -297,7 +297,8 @@ const BUILT = {
   settings: { NewLookAlwaysOn: 'true', HeaderAndNavigationRefresh: '1' },
   page: { name: 'Kitchen Page', published: true },
   // The persona's jobs, unioned: businessUnit is Local (2), user Basic (1), and the app's read (Global, 8) for appAccess.
-  personaRole: ['prvCreatecontoso_project 2', 'prvReadappmodule 8', 'prvReadcontoso_project 2', 'prvReadcontoso_task 1', 'prvWritecontoso_project 2'],
+  // Among them the four privileges the platform itself keeps in every role (helpers/fake-lifecycle-org.js SERVICE_ROLE_PRIVILEGES).
+  personaRole: ['prvCreateSharePointData 8', 'prvCreatecontoso_project 2', 'prvReadSharePointData 8', 'prvReadSharePointDocument 8', 'prvReadappmodule 8', 'prvReadcontoso_project 2', 'prvReadcontoso_task 1', 'prvWriteSharePointData 8', 'prvWritecontoso_project 2'],
   basicUserGrants: ['prvReadcontoso_tag 8'],
   records: { projects: ['Apollo status 100000000'], tasks: ['Kickoff -> Apollo'] },
   unpublished: [],

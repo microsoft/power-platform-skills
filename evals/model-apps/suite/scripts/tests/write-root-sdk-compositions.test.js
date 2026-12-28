@@ -60,13 +60,13 @@ test('(a) SUPPORTED BY DESIGN: that SDK re-transported through the view\'s bind 
     const top = root.views((_clients, bind) => ({ sdk: base.withTransport((t) => bind(t, 'dataverse')) }));
     assert.deepEqual(ids(await top.sdk.queryRecords('solution', PAGED)), ['a', 'b']);
     assert.deepEqual(ids(await root.command(top, (v) => v.sdk.queryRecords('solution', PAGED))), ['a', 'b']);
-    // Five sends: the table's metadata once (the SDK remembers the set name it was answered), then two pages per query.
-    assert.equal(server.seen.length, 5);
+    // Four sends: two pages per query (the solution table's collection name is known, so it is not asked for).
+    assert.equal(server.seen.length, 4);
     assert.ok(server.seen.every((s) => s.auth === `Bearer ${TOKEN}`));
     const named = offers(root);
-    assert.equal(named.length, 5);
+    assert.equal(named.length, 4);
     assert.ok(named.every((o) => o !== null), 'every attempt names a logical send');
-    assert.equal(new Set(named).size, 5, 'five calls, five sends: none shares another\'s');
+    assert.equal(new Set(named).size, 4, 'four calls, four sends: none shares another\'s');
     assert.equal((await root.end()).status, 'ok');
   } finally {
     await server.close();
@@ -101,9 +101,9 @@ test('(c) WORKS BY ACCIDENT: the SDK over a mutable spread copy of a view member
     const sdk = sdkOver(server.origin, { ...root.views().dataverse });
     assert.deepEqual(ids(await sdk.queryRecords('solution', PAGED)), ['a', 'b']);
     const named = offers(root);
-    assert.equal(named.length, 3);
+    assert.equal(named.length, 2);
     assert.ok(named.every((o) => o !== null));
-    assert.equal(new Set(named).size, 3);
+    assert.equal(new Set(named).size, 2);
     assert.equal((await root.end()).status, 'ok');
   } finally {
     await server.close();
@@ -122,17 +122,15 @@ test('the real SDK pager through the root: page 2 answered 503 then 200 — both
     const top = root.views((_clients, bind) => ({ sdk: base.withTransport((t) => bind(t, 'dataverse')) }));
     assert.deepEqual(ids(await top.sdk.queryRecords('solution', PAGED)), ['a', 'b']);
     assert.deepEqual(server.seen.map((s) => s.path.replace(/\?.*/, (q) => (/skiptoken=page2/.test(q) ? '?page2' : '?page1'))), [
-      "/api/data/v9.0/EntityDefinitions(LogicalName='solution')?page1",
       '/api/data/v9.0/solutions?page1',
       '/api/data/v9.2/solutions?page2',
       '/api/data/v9.2/solutions?page2',
     ]);
-    const [metadata, page1, page2, page2Again] = offers(root);
-    assert.equal(root.attempts().length, 4);
-    assert.ok([metadata, page1, page2, page2Again].every((o) => o !== null));
+    const [page1, page2, page2Again] = offers(root);
+    assert.equal(root.attempts().length, 3);
+    assert.ok([page1, page2, page2Again].every((o) => o !== null));
     assert.equal(page2Again, page2, 'the retry of page 2 is the same logical send');
     assert.notEqual(page1, page2, 'page 1 and page 2 are two sends');
-    assert.notEqual(metadata, page1);
     assert.equal((await root.end()).status, 'ok');
   } finally {
     await server.close();

@@ -99,6 +99,16 @@ const REAUTH_REQUIRED = 'SESSION_REAUTH_REQUIRED';
 const UINT32_RANGE = 0x100000000;
 const THROTTLE_MEMBERS = ['fits', 'spend', 'announce', 'decline', 'note'];
 
+// The two lists of all a table's columns the SDK reads for itself alone, its text lengths and its lookup targets: no copy of them is ever made for a mark to shorten, while marking walks every page. The hook is told a body, not its URL, so they are known by the end of the context
+// the service names them with: "@odata.context": "https://contoso.crm.dynamics.com/api/data/v9.0/$metadata#EntityDefinitions('contoso_item')/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata(LogicalName,MaxLength)"
+// A mark only spares a later copy its slot probes (support/clone.js, PARSED HERE): a page wrongly left out costs time, never a check.
+const NEVER_HANDED_OUT = Object.freeze(['StringAttributeMetadata(LogicalName,MaxLength)', 'LookupAttributeMetadata(LogicalName,Targets)'].map((cast) => `)/Attributes/Microsoft.Dynamics.CRM.${cast}`));
+const [ownKey, endsWith, apply] = [Object.hasOwn, String.prototype.endsWith, Reflect.apply]; // taken as this module loads, so nothing replaced since runs on an answer
+function neverHandedOut(body) {
+  const context = body !== null && typeof body === 'object' && ownKey(body, '@odata.context') ? body['@odata.context'] : null;
+  return typeof context === 'string' && (apply(endsWith, context, [NEVER_HANDED_OUT[0]]) || apply(endsWith, context, [NEVER_HANDED_OUT[1]]));
+}
+
 // The request as it leaves, as frozen own data. The HTTP client builds a fresh headers object per attempt
 // ({ Authorization, Accept, OData-*, ...the caller's }); only own text values are kept, so nothing read later can differ from
 // what was checked. The request scope (request-scope.js) is carried over before the copy is frozen.
@@ -518,7 +528,7 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
         resendSafeReads,
         throttleBudget,
         ...(gated ? { hooks: { ...gated.hooks, noteIssued: (token, scope) => { if (scope !== null && typeof scope === 'object') issuedTo.set(scope, typeof token === 'string' ? token : null); gated.note(token, scope); } } } : {}),
-      }, parsed ? (value) => { markParsed(parsed, value); } : null);
+      }, parsed ? (value) => { if (!neverHandedOut(value)) markParsed(parsed, value); } : null);
       // A gated session's client is handed out behind its run's entry check (scope-lineage.js `frontClient`): only a call a
       // view of the run stamped, its claim held, enters it - one with no claim is refused before its URL is parsed, a policy
       // is asked or its body is read, and an SDK made over it unbound opens no call. An ungated client is handed out as made.
@@ -589,10 +599,10 @@ function makeRunTransport(parts, writes, writeSettings = undefined, deferGate = 
 
   // A write transport opens write connections only: no ordinary session, which could send a write with no gate and no store.
   const claimGateIssuer = () => gateBinding.claimIssuer();
-  const tokenCount = () => tokens.size;
+  const tokenCount = () => tokens.size; /* whether a read of this run may be one it can do without (gates/read-calls.js `optional`): a slow one spends no time of the reads it needs, as no clock reaches the run's deadline (a Date ends at 8.64e15 ms; the command line's is past it), and no answer to it ends the run, as it does where the host signs */ const optionalReads = !hostSigns && deadlineMs > 8.64e15;
   // `settledOf(outcome, call)`: how the attempt `call` settled, by the ONE reading its session's request reads too (legacy-request.js
   // readingOf) - a write root's drain judges a send it found in flight by it, never otherwise than its consumer did.
-  return Object.freeze(writes ? { origin, throttle, claimGateIssuer, redact, tokenCount, openWriteSession: deferGate === undefined ? openWriteSession : openBuildSession, settledOf: reader.settledOf } : { origin, throttle, openSession, claimGateIssuer, redact, tokenCount, ...(hostSigns ? { signing: host.signing } : {}) });
+  return Object.freeze(writes ? { origin, throttle, claimGateIssuer, redact, tokenCount, openWriteSession: deferGate === undefined ? openWriteSession : openBuildSession, settledOf: reader.settledOf } : { origin, throttle, openSession, claimGateIssuer, redact, tokenCount, ...(optionalReads ? { optionalReads } : {}), ...(hostSigns ? { signing: host.signing } : {}) });
 }
 
 // The run transport of a read operation (its sessions are opened by openSession alone), and of a write operation's root

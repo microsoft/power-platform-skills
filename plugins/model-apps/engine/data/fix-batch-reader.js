@@ -357,7 +357,7 @@ function createLogReader({ name, send, planOf, keepDigests = false, onFinal = nu
     if (!Array.isArray(ids) || ids.length !== open.ids.length || !ids.every((id, i) => id === open.ids[i])) refuse('an outcome is not the open batch\'s');
     if (!Array.isArray(rows) || rows.length !== ids.length || !rows.every((row, i) => isRecord(row) && own(row, 'id') && row.id === ids[i])) refuse('an outcome does not give every row of its batch');
     const sorted = classifyOutcome(record, (i) => rowOf(plan.rows[open.positions[i]]).after);
-    if (!sorted) refuse('an outcome is not one the SDK gives');
+    if (!sorted) refuse('an outcome is not supported by this build');
     if (sorted.cell.mode !== 'any') modes.add(sorted.cell.mode);
     if (modes.size > 1) refuse('its batches are not those of one kind of send');
     const again = [];

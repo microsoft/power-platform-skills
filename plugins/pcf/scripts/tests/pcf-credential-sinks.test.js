@@ -148,7 +148,7 @@ test('pcf-inventory.js, the listing refused: of the credentials the service repe
   const result = resultOf(ran);
   assert.equal(ran.status, 1);
   assert.deepEqual({ ok: result.ok, controls: result.controls }, { ok: false, controls: [] });
-  assert.match(result.error, /^HTTP 403 from https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/customcontrols\?\S+: /, 'the reason still names the request, query and all');
+  assert.ok(result.error.startsWith('HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/customcontrols: '), `the reason still names the request, without its query: ${result.error.slice(0, 200)}`);
   assert.equal(afterLead(result.error), ALL_SHOWN);
   assert.equal(ran.stderr, `${result.error}\n`, 'stderr says what the result says');
   // STATED LIMITS: the kinds no rule reads are in what was printed, whole.
@@ -160,7 +160,7 @@ test('pcf-inventory.js, the host not reached: a credential in the network failur
   assertNothingPlanted(ran, 'host not reached');
   const result = resultOf(ran);
   assert.equal(ran.status, 1);
-  const lead = "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customcontrol')?$select=EntitySetName";
+  const lead = "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customcontrol')";
   assert.equal(result.error, `${lead}: Request failed: getaddrinfo ENOTFOUND contoso.crm.dynamics.com ${ALL_SHOWN}`);
   assert.equal(ran.stderr, `${result.error}\n`);
 });

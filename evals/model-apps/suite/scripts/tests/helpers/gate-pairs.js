@@ -471,6 +471,11 @@ function recordedAmbient(scenario, options, fixture = AMBIENT_FIXTURE) {
   return decodeAmbient(sides[key]);
 }
 
+// The ambient sides were recorded while the SDK asked for every table's collection name, and they cannot be recorded again. So the
+// explicit side of a pair over the real SDK asks for them too: the platform tables' known names (transport/dataverse-shim.js
+// KNOWN_SET_NAMES) are set aside for it, and the lookups stay among the requests the gates are compared on.
+const NAMES_ASKED = { file: 'transport/sdk-session.js', after: 'Object.hasOwn(KNOWN_SET_NAMES, asked[1])', insert: ' && false' };
+
 /**
  * Run `scenario(mode)` in the explicit mode, and answer it beside the ambient side recorded for it (recordedAmbient).
  * Answers { ambient, explicit, lookups }: each side's result with its trace, and what
@@ -480,7 +485,7 @@ function recordedAmbient(scenario, options, fixture = AMBIENT_FIXTURE) {
  */
 async function pair(scenario, { marks = 'plain', sdk = 'fake', plant = null, changes = [], scan = true, themeReads = false, managedCreate = false } = {}) {
   const ambient = recordedAmbient(scenario, { marks, sdk, themeReads, managedCreate });
-  const e = explicitMode({ marks, sdk, plant, changes, scan, themeReads, managedCreate });
+  const e = explicitMode({ marks, sdk, plant, changes: sdk === 'real' ? [NAMES_ASKED, ...changes] : changes, scan, themeReads, managedCreate });
   const from = denied.length;
   const events = e.realm.events.length;
   const result = await countingProcessStores(() => scenario(e));

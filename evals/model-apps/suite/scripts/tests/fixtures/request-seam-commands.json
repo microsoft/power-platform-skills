@@ -1,11 +1,9 @@
 {
  "apps.js create, the unique-name lookup continues outside the Web API root": {
-  "requests": 28,
+  "requests": 26,
   "writes": 8,
   "exit": 0,
   "reads": [
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20<id>&$orderby=createdon%20asc%2Cversionnumber%20asc",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cname%2Cappmoduleidunique&$filter=uniquename%20eq%20%27contoso_reviewpaged%27&$top=1",
@@ -37,19 +35,13 @@
   ]
  },
  "build, a next-page link ending in a space": {
-  "requests": 48,
+  "requests": 42,
   "writes": 17,
   "exit": 0,
   "reads": [
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<id>)?$select=LogicalName%2CEntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId%2CEntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='webresource')?$select=EntitySetName",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id>%20and%20componenttype%20eq%201",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(<id>)?$select=appmoduleid",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<id>",
@@ -94,19 +86,13 @@
   ]
  },
  "build, a next-page link with a fragment": {
-  "requests": 48,
+  "requests": 42,
   "writes": 17,
   "exit": 0,
   "reads": [
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<id>)?$select=LogicalName%2CEntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId%2CEntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='webresource')?$select=EntitySetName",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id>%20and%20componenttype%20eq%201",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(<id>)?$select=appmoduleid",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<id>",
@@ -151,19 +137,13 @@
   ]
  },
  "build, a next-page link with the default port written out": {
-  "requests": 48,
+  "requests": 42,
   "writes": 17,
   "exit": 0,
   "reads": [
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<id>)?$select=LogicalName%2CEntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId%2CEntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='webresource')?$select=EntitySetName",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id>%20and%20componenttype%20eq%201",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(<id>)?$select=appmoduleid",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<id>",
@@ -208,19 +188,13 @@
   ]
  },
  "build, a web resource name with a \"#\"": {
-  "requests": 47,
+  "requests": 41,
   "writes": 17,
   "exit": 0,
   "reads": [
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<id>)?$select=LogicalName%2CEntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId%2CEntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='webresource')?$select=EntitySetName",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id>%20and%20componenttype%20eq%201",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(<id>)?$select=appmoduleid",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<id>",
@@ -264,19 +238,13 @@
   ]
  },
  "build, a web resource name with a line break": {
-  "requests": 47,
+  "requests": 41,
   "writes": 17,
   "exit": 0,
   "reads": [
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<id>)?$select=LogicalName%2CEntitySetName%2CPrimaryIdAttribute%2CPrimaryNameAttribute",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId%2CEntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='sitemap')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName",
-   "GET https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='webresource')?$select=EntitySetName",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents?$select=objectid%2Ccomponenttype&$filter=_appmoduleidunique_value%20eq%20<id>%20and%20componenttype%20eq%201",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules(<id>)?$select=appmoduleid",
    "GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid%2Cappmoduleidunique%2Ccomponentstate&$filter=appmoduleid%20eq%20<id>",

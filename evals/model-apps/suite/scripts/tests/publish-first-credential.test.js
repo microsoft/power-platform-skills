@@ -29,7 +29,8 @@ const { createAzHttpClient } = require(`${PLUGIN}/scripts/host/sdk-http-client.j
 const { createMakerSdk, createNodeWorkspaceStorage } = require(`${PLUGIN}/scripts/host/sdk-bundle.js`);
 const { requestClientOf } = require(`${PRODUCT}/transport/dataverse-requests.js`);
 const answers = () => require(`${PRODUCT}/transport/governed-answer.js`);
-const PARENT = require('./fixtures/publish-first-credential/parent.json');
+const { withoutLeadQuery } = require('./helpers/lead-query.js');
+const PARENT = withoutLeadQuery(require('./fixtures/publish-first-credential/parent.json'));
 
 const GP = Symbol.for('power-platform-skills.model-apps.governed-publish');
 const GA = hooks.GOVERNED_ANSWER;
@@ -43,19 +44,34 @@ const TASK = '<entities><entity>contoso_task</entity></entities>';
 // form or view worker finishes first, it can re-read that copy. These alternatives are the full
 // baseline multiset plus the exact saved-form (3 reads) or saved-view (2 reads) lookup observed
 // in the parallel run. Every other read count and every write still contributes to the digest.
-const FORM_RECHECK = { count: 360, sha256: 'acdb571f46f1588262a6f326aca6676d3900aea9aae7cdc47c9447172db2825d' };
-const VIEW_RECHECK = { count: 138, sha256: '70e026c53c374f5b88584b3b4855fad684433190958ac2d7e2e53ccd81f01eff' };
-const withRecheck = (want, actual, alternative) => (alternative && isDeepStrictEqual(actual.requests, alternative)
-  ? { ...want, requests: alternative } : want);
 const FORM_LOOKUP = 'GET /systemforms(G)?$select=formid';
 const FORM_SAVED = 'GET /systemforms(G)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber';
 const VIEW_LOOKUP = 'GET /savedqueries(G)?$select=savedqueryid';
 const VIEW_SAVED = 'GET /savedqueries(G)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault';
 const requestDigest = (requests) => ({ count: requests.length, sha256: crypto.createHash('sha256').update(JSON.stringify(requests)).digest('hex') });
-function assertRecheckControl(requests, baseline, alternative, reads) {
-  if (!isDeepStrictEqual(requestDigest(requests), baseline)) return;
-  assert.deepEqual(requestDigest([...requests, ...reads].sort()), alternative, 'the alternative adds exactly these read-only requests');
-  assert.notDeepEqual(requestDigest([...requests, ...reads.slice(1), 'POST /PublishXml'].sort()), alternative, 'an extra publish does not qualify as a recheck');
+const FORM_RECHECK = [FORM_LOOKUP, FORM_LOOKUP, FORM_SAVED];
+const VIEW_RECHECK = [VIEW_LOOKUP, VIEW_SAVED];
+function withoutRecheck(requests, reads) {
+  const left = [...requests];
+  for (const read of reads) {
+    const at = left.indexOf(read);
+    if (at < 0) return null;
+    left.splice(at, 1);
+  }
+  return left;
+}
+const matchesRecheck = (requests, baseline, reads) => {
+  const left = withoutRecheck(requests, reads);
+  return left !== null && isDeepStrictEqual(requestDigest(left), baseline);
+};
+const withRecheck = (want, actual, requests, reads) => reads && matchesRecheck(requests, want.requests, reads)
+  ? { ...want, requests: actual.requests } : want;
+function assertRecheckControl(requests, baseline, reads) {
+  const original = isDeepStrictEqual(requestDigest(requests), baseline) ? requests : withoutRecheck(requests, reads);
+  assert.ok(original && matchesRecheck([...original, ...reads].sort(), baseline, reads), 'the alternative adds exactly those reads');
+  for (const wrong of [reads.slice(1), [...reads, reads[0]], [...reads, 'POST /PublishXml']]) {
+    assert.ok(!matchesRecheck([...original, ...wrong].sort(), baseline, reads), 'missing or duplicate reads and extra publishes still fail');
+  }
 }
 
 // --- 1: the build's routes, against the build before the change -------------------------------------------------------------------------
@@ -108,12 +124,12 @@ async function sameAsBefore(route, run, modes = [LAPSED, FIRST_REFUSED]) {
       const actual = summed(got);
       const parent = PARENT[route][mode];
       // Pairing changes only the fallback; every route with this exact request baseline shares the form work before it.
-      const allowFormRecheck = isDeepStrictEqual(parent.requests, PARENT.rejecting[LAPSED].requests);
-      const want = withRecheck(parent, actual, allowFormRecheck ? FORM_RECHECK : null);
+      const formRecheck = [PARENT.rejecting[LAPSED], PARENT.pinnedApp[LAPSED]].some((run) => isDeepStrictEqual(parent.requests, run.requests)) ? FORM_RECHECK : null;
+      const want = withRecheck(parent, actual, got.requests, formRecheck);
       if (!isDeepStrictEqual(summed(mirrored(got)), want)) {
         assert.deepEqual(actual, want, `${route}, ${body}, ${mode}: as the build before the change (got ${brief(got)})`);
       }
-      if (allowFormRecheck && body === BODY_NAMES[0]) assertRecheckControl(got.requests, parent.requests, FORM_RECHECK, [FORM_LOOKUP, FORM_LOOKUP, FORM_SAVED]);
+      if (formRecheck && body === BODY_NAMES[0]) assertRecheckControl(got.requests, parent.requests, formRecheck);
       seen.push({ mode, body, got });
     }
   }
@@ -220,11 +236,15 @@ test('a teardown\'s reset publish and its retries end as before', async () => {
 // but for the role grants: this rebuild reads what its two roles hold and, finding all of it, sends neither privilege write nor the
 // all-tables privilege read);
 // the witnesses below are read on this build, from its trace in the order things happened.
-const RECONCILED = require('./fixtures/publish-first-credential/reconciled-parent.json');
+const RECONCILED = withoutLeadQuery(require('./fixtures/publish-first-credential/reconciled-parent.json'));
 const RESUMED = 'its refresh unavailable for a moment';
 const EDITED = 'view {view contoso_project:Open Projects}';
 const PLAIN_TABLES = '<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>';
 const TABLES_BEFORE_APP = /^wire POST \/PublishXml <entities>(?:<entity>contoso_project<\/entity><entity>contoso_task<\/entity>|<entity>contoso_task<\/entity><entity>contoso_project<\/entity>)<\/entities>$/;
+
+// The two edited views are read at the same time, and the app's line names the one whose credential was refused first: either one.
+const FIRST_VIEW = /(^log .* app "Kitchen Sink" — Transport failure reaching \S+\/savedqueries\(\{view )contoso_(?:project|task)(\}\): Failed to get Azure CLI token )/;
+const eitherView = (view) => ({ ...view, afterRefusal: view.afterRefusal.map((line) => line.replace(FIRST_VIEW, '$1<either>$2')) });
 
 test('a refused refresh preserves the nonempty reconciled-table fallback before the app', async (t) => {
   for (const mode of [LAPSED, RESUMED]) {
@@ -262,10 +282,11 @@ test('a refused refresh preserves the nonempty reconciled-table fallback before 
         assert.deepEqual(run.ended, { ok: true, code: null }, label);
       }
       // 5. As the build before the change: its halt, retry, warnings, credential requests, sends, waits and what followed the refusal.
-      const actual = runs.reconciledView(run);
-      const expected = withRecheck(RECONCILED[mode], actual, mode === LAPSED ? VIEW_RECHECK : null);
+      const actual = eitherView(runs.reconciledView(run));
+      // A sibling can invalidate the saved-view copy before the refresh outcome is known, in either sign-in case.
+      const expected = withRecheck(eitherView(RECONCILED[mode]), actual, run.requests, VIEW_RECHECK);
       assert.deepEqual(actual, expected, `${label}: as the build before the change`);
-      if (mode === LAPSED && body === BODY_NAMES[0]) assertRecheckControl(run.requests, RECONCILED[mode].requests, VIEW_RECHECK, [VIEW_LOOKUP, VIEW_SAVED]);
+      if (body === BODY_NAMES[0]) assertRecheckControl(run.requests, RECONCILED[mode].requests, VIEW_RECHECK);
       if (mode === RESUMED && body === BODY_NAMES[0]) {
         const index = runs.REBUILD_PLAIN + 1;
         const published = run.published;
@@ -273,7 +294,7 @@ test('a refused refresh preserves the nonempty reconciled-table fallback before 
           [...published.slice(0, index), published[index], ...published.slice(index)],
           [...published.slice(0, index), published[index].replace(/<entity>contoso_task<\/entity>/, ''), ...published.slice(index + 1)],
           [...published.slice(0, index - 1), published[index], published[index - 1], ...published.slice(index + 1)],
-        ]) assert.notDeepEqual(runs.reconciledView({ ...run, published: wrong }), expected, 'duplicate, missing table, or early publish still differs');
+        ]) assert.notDeepEqual(eitherView(runs.reconciledView({ ...run, published: wrong })), expected, 'duplicate, missing table, or early publish still differs');
       }
       if (body === BODY_NAMES[0]) t.diagnostic(`${mode}: refused at ${refused}, SDK handed ${trace[fallback]}; ended ${JSON.stringify(run.ended)}`);
     }

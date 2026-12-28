@@ -5,10 +5,14 @@
 // Written by the table create (entity-provision.js) and read by the grant boundary (build/writer/security.js, writer/grant-boundary.js),
 // both only for a spec that grants: a build that grants nothing does not load this module.
 const TABLE_IDENTITIES = Symbol('created table identities');
+// The table each process flow was first read back with, kept the same way: a build that is run again whole may not take another one.
+const FLOW_TABLES = Symbol('flow backing tables');
 
-function createdTableIdentities(set) {
-  if (!Object.prototype.hasOwnProperty.call(set, TABLE_IDENTITIES)) Object.defineProperty(set, TABLE_IDENTITIES, { value: new Map() });
-  return set[TABLE_IDENTITIES];
+function keptOn(set, key) {
+  if (!Object.prototype.hasOwnProperty.call(set, key)) Object.defineProperty(set, key, { value: new Map() });
+  return set[key];
 }
+const createdTableIdentities = (set) => keptOn(set, TABLE_IDENTITIES);
+const flowBackingTables = (set) => keptOn(set, FLOW_TABLES);
 
-module.exports = { createdTableIdentities };
+module.exports = { createdTableIdentities, flowBackingTables };
