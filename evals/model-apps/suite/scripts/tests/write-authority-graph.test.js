@@ -63,6 +63,8 @@ const SITES = Object.freeze({
   // Handed on to the views the engine derives over its own layers (the build's `bind(t, 'dataverse')`). The route oracle's recorder
   // observes that derivation where it observes `withTransport`; it calls the session's own, and mints, installs and holds nothing.
   'AUTHORIZED_VIEW': {
+    [`${MA}engine/features/app/app-sent-record.js`]: 3,
+    [`${SUITE}unfinished-app-build.test.js`]: 2,
     [`${MA}engine/transport/write-outcome.js`]: 2, [`${MA}engine/transport/sdk-session.js`]: 3, [`${MA}engine/transport/sdk-facade.js`]: 3,
     [`${MA}engine/build/apply-root-leases.js`]: 1, [`${SUITE}helpers/route-oracle-recorder.js`]: 3,
   },
@@ -321,6 +323,7 @@ function opsOf(srcs) {
 const OPS_PINNED = Object.freeze({
   AUTHORIZED_VIEW: {
     [`${MA}engine/build/apply-root-leases.js`]: ['ref(. _ ])'],
+    [`${MA}engine/features/app/app-sent-record.js`]: ['ref({ _ })', 'ref([ _ ])', 'ref([ _ ])'],
     [`${MA}engine/transport/sdk-facade.js`]: ['ref(, _ })', 'ref(, _ ,) in Object.defineProperty()', 'ref([ _ ])'],
     [`${MA}engine/transport/sdk-session.js`]: ['ref(, _ })', 'ref(, _ ,) in Object.defineProperty()', 'export'],
     [`${MA}engine/transport/write-outcome.js`]: ['decl', 'export'],
@@ -406,9 +409,11 @@ const IMPORTS_PINNED = Object.freeze([
   `${SUITE}helpers/sdk-read-guard-exceptions.js sdk-session text(: _ ,)`,
   `${SUITE}metadata-create-settlement.test.js sdk-session text(: _ ,)`,
   `${SUITE}sdk-build-entry.test.js write-outcome text(, _ ,)`,
+  `${SUITE}unfinished-app-build.test.js write-outcome {AUTHORIZED_VIEW}`,
   `${MA}engine/build/apply-root-leases.js write-outcome .AUTHORIZED_VIEW`,
   `${MA}engine/build/apply-root-leases.js write-outcome .INSTALL_WRITE_PERMISSION`,
   `${MA}engine/build/apply-root.js write-outcome .inputPermission`,
+  `${MA}engine/features/app/app-sent-record.js write-outcome {AUTHORIZED_VIEW}`,
   `${MA}engine/transport/dataverse-requests.js write-outcome .writeAuthorized`,
   `${MA}engine/transport/sdk-facade.js sdk-session keys = use(, _ )) {CONNECTION,AUTHORIZED_VIEW} flat(keys)→other(> _ ,) flat(keys)→other(> _ ,) .openCheckedSession flat(keys)→root = Object.defineProperty(root)→other(; _ ;) .dispose use(return _ ;) .INSTALL_WRITE_PERMISSION .INSTALL_WRITE_PERMISSION`,
   `${MA}engine/transport/sdk-session.js write-outcome {refusedWrite,holdsWritePermission,writeAuthorized,INSTALL_WRITE_PERMISSION,AUTHORIZED_VIEW}`,

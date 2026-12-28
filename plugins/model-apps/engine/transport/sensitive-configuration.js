@@ -285,7 +285,6 @@ function holdAppRecords(workspaceStorage) {
   let settling = null;
   const settled = (run) => (settling ? settling.then(run) : run());
   let held = null; // key -> { key, text, rest }, in the order of the last write of each; `text` null: deleted
-  const noted = new Set(); // the apps whose record of what was sent this storage was given
   const sentKey = (id) => [METADATA_FOLDER, APP_FOLDER, `${String(id).toLowerCase()}.sent.json`];
   const put = (key, text, rest) => { const at = key.join('/'); held.delete(at); held.set(at, { key: [...key], text, rest }); };
   const entry = (key) => (held && ofAnApp(key) ? held.get(key.join('/')) : undefined);
@@ -323,6 +322,7 @@ function holdAppRecords(workspaceStorage) {
   const forSession = () => {
     let last = null; // what this session began to hold
     let disposed = false;
+    const noted = new Set(); // a later session must not clear this session's evidence
     const letGo = (kept) => { if (kept !== null && held === kept) held = null; };
     async function sent(op, id, text) {
       if (disposed) throw new Error('The app record session has ended.');

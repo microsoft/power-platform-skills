@@ -202,6 +202,10 @@ function nameWhatRerunNeeds(halted, createdTables, spec) {
       : ` ${RUN_AGAIN}: it reads the app and writes what is missing.`;
   } else if (lost && made === 'sent') {
     halted.message += CHANGED;
+  } else if (halted.code === 'metadata-not-ready' && made === 'sent') {
+    halted.message += CHANGED;
+  } else if (halted.code === 'metadata-not-ready' && made === 'live') {
+    halted.message += ' The app is already published. An unattended rerun updates an existing app and needs --allow-destructive; pass it only with the maker\u2019s approval.';
   } else if (!(halted.code === 'app-name-taken' || halted.code === 'metadata-not-ready' || (lost && made) || (made === 'sent' && halted.message.includes(RUN_AGAIN)))) return;
   if ((made || halted.code === 'app-name-taken' || halted.code === 'metadata-not-ready') && ((spec.personas || []).length || (spec.roleGrants || []).length)) halted.message += ' If this build stopped before it gave the spec\u2019s roles their access, the next run also asks for approval of that access, and lists the --authorize keys.';
 }
