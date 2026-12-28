@@ -1630,9 +1630,9 @@ test('a copy whose protection cannot be set or verified — the private-copy ste
   for (const [what, refused, reason, then = ''] of [
     ['an error with a system code', Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' }), 'EPERM'],
     ['an error with a reason of the plugin\'s own words', Object.assign(new Error('icacls failed'), { code: 'PRIVATE_FOLDER', reason: 'icacls exited 5 restricting the folder to the current user' }), 'icacls exited 5 restricting the folder to the current user'],
-    ['a check that had no answer in time: nothing was imported, and the same command goes on', Object.assign(new Error('x'), { code: 'PRIVATE_FOLDER', late: true, reason: 'Windows PowerShell did not answer in time when the new file\'s access list was read back' }),
-      'Windows PowerShell did not answer in time when the new file\'s access list was read back',
-      ' Nothing was imported. Run the same command again. If this keeps happening, find out what slows Windows PowerShell down, such as antivirus or a busy machine.'],
+    ['a check that had no answer in time: the same command goes on', Object.assign(new Error('x'), { code: 'PRIVATE_FOLDER', late: true, reason: 'Windows PowerShell did not answer in time when a file\'s access list was read' }),
+      'Windows PowerShell did not answer in time when a file\'s access list was read',
+      ' Run the same command again.'],
     ['an error with neither', new TypeError('x'), 'TypeError'],
   ]) {
     const { request } = importFiles(withFeature(filled()));

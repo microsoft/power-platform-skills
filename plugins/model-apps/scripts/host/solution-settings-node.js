@@ -266,7 +266,7 @@ async function importThroughPac({ env, packagePath, settingsBytes }, redact, ref
   // plugin's sentence, and this message is marked as composed, so no sanitizer looks at it again.
   const copyFailed = (err) => {
     const reason = (err && err.code === 'PRIVATE_FOLDER' && typeof err.reason === 'string' && err.reason) || (err && (err.code || err.name)) || 'Error';
-    const error = pacError('PAC_SETTINGS_COPY_FAILED', `\`${label}\` was not run: a private copy of the settings file could not be made (${reason}).${err && err.late ? ' Nothing was imported. Run the same command again. If this keeps happening, find out what slows Windows PowerShell down, such as antivirus or a busy machine.' : ''}`, refusal);
+    const error = pacError('PAC_SETTINGS_COPY_FAILED', `\`${label}\` was not run: a private copy of the settings file could not be made (${reason}).${err && err.late ? ' Run the same command again.' : ''}`, refusal);
     COMPOSED_MESSAGE.add(error);
     return error;
   };

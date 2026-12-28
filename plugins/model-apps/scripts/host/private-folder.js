@@ -132,8 +132,6 @@ function privateError(reason) {
   const error = new Error(`could not make a private folder: ${reason}`);
   error.code = 'PRIVATE_FOLDER';
   error.reason = reason;
-  // What a command that withholds an error's own text shows instead (engine/support/readonly-operations.js): a data fix would otherwise say only that it failed.
-  error.publicMessage = `Could not make a private folder: ${reason}.`;
   return error;
 }
 
@@ -211,6 +209,7 @@ function toolFailure(tool, result) {
 function stepError(tools, reason, asked) {
   if (!tools.late) return privateError(reason);
   const error = privateError(`Windows PowerShell did not answer in time when ${asked}`);
+  // Shown by a command that withholds an error's own text (engine/support/readonly-operations.js), with what its caller knows.
   error.publicMessage = `A private folder could not be checked: ${error.reason}.`;
   error.late = true;
   return error;
@@ -456,14 +455,12 @@ function lockDownWindows(dir, deps, creation = null) {
     // THE EXACT REPLACEMENT (see the top of this file). What is written is made here, from the SID, and is the same whatever the folder held: nothing a program replied is in it.
     same(); tools.late = false;
     if (!tools.helper.replace(path.toNamespacedPath(named), folderList(sid))) throw stepError(tools, `the folder's access list could not be replaced${refused ? `: ${refused}` : ''}`, `${REPLACING}${refused ? `, after ${refused}` : ''}`);
-    if (!is(dir, folderList)) throw stepError(tools, "the folder's access list is not the current user's alone", "the folder's access list was read back");
+    if (!is(dir, folderList)) throw stepError(tools, "the folder's access list is not the current user's alone", "the folder's access list was read");
   }
   return {
-    // The access list of a file made in the folder, read back: the one entry the folder hands down, or the file is refused. `takeBack`: a file whose check had no answer in time goes again (private-file-check.js).
-    verifyFile: (target, fd, takeBack = false) => {
-      if (is(target, fileList)) return;
-      const error = stepError(tools, "the file's access list is not the current user's alone", "the new file's access list was read back");
-      throw error.late && takeBack ? require('./private-file-check.js').takenBack(error, fsx, target, fd) : error;
+    // The access list of a file in the folder, read back: the one entry the folder hands down, or the file is refused.
+    verifyFile: (target) => {
+      if (!is(target, fileList)) throw stepError(tools, "the file's access list is not the current user's alone", "a file's access list was read");
     },
   };
 }
@@ -660,7 +657,7 @@ function makePrivateTempFolder(start, deps = {}) {
 function writeExclusive(fsx, folder, file, bytes) {
   const fd = fsx.openSync(file, 'wx', 0o600);
   try {
-    folder.verifyFile(file, fd, true);
+    folder.verifyFile(file, fd);
     fsx.writeFileSync(fd, bytes);
   } finally {
     fsx.closeSync(fd);
