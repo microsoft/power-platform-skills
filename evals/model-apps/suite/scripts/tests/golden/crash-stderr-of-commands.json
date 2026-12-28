@@ -1,152 +1,152 @@
 {
   "about": "Recorded by running preview-app.js, preview-form.js and lint-app-spec.js, as they were before spec.render and spec.lint moved into the engine, on every App Spec in the contract corpus that crashed them; one case per distinct report. See scripts/tests/cli-crash-stderr.test.js. The preview's cases were recorded again when spec.render came to refuse an App Spec its view cannot draw (SPEC_INVALID, the validator's errors in its details) before the renderer reads it: each now prints the findings preview-app.js reports for an invalid App Spec (\"Invalid App Spec:\" and one line per error) and exits 1, where it printed the renderer's TypeError.",
   "cases": {
-    "preview-app/corpus-55": {
+    "preview-app/corpus-56": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - entities must be an array\n  - form references unknown entity 'new_customer'\n  - form new_customer: subgrid references unknown childEntity 'new_ticket'\n  - form references unknown entity 'new_ticket'\n  - form new_ticket: subgrid references unknown childEntity 'new_comment'\n  - form references unknown entity 'new_comment'\n  - chart references unknown entity 'new_ticket'\n  - chart references unknown entity 'new_ticket'\n  - view references unknown entity 'new_customer'\n  - view references unknown entity 'new_ticket'\n  - view references unknown entity 'new_comment'\n  - sitemap subArea references unknown entity 'new_customer'\n  - sitemap subArea references unknown entity 'new_ticket'\n  - sitemap subArea references unknown entity 'new_comment'\n"
     },
-    "preview-app/corpus-56": {
+    "preview-app/corpus-57": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - entity.schemaName is required\n  - form references unknown entity 'new_customer'\n  - view references unknown entity 'new_customer'\n  - sitemap subArea references unknown entity 'new_customer'\n"
     },
-    "preview-app/corpus-58": {
+    "preview-app/corpus-59": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - entity.schemaName must be a non-empty string (got 42)\n  - form references unknown entity 'new_customer'\n  - view references unknown entity 'new_customer'\n  - sitemap subArea references unknown entity 'new_customer'\n"
     },
-    "preview-app/corpus-65": {
+    "preview-app/corpus-66": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - entity new_customer: primaryAttribute.schemaName required\n"
     },
-    "preview-app/corpus-67": {
+    "preview-app/corpus-68": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - entity new_customer: primaryAttribute.schemaName required\n"
     },
-    "preview-app/corpus-70": {
+    "preview-app/corpus-71": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - entities[0].columns must be an array\n"
     },
-    "preview-app/corpus-73": {
+    "preview-app/corpus-74": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - relationships must be an array\n  - form new_customer: no OneToMany or ManyToMany relationship between 'new_customer' and subgrid childEntity 'new_ticket'\n  - form new_ticket: no OneToMany or ManyToMany relationship between 'new_ticket' and subgrid childEntity 'new_comment'\n"
     },
-    "preview-app/corpus-103": {
+    "preview-app/corpus-104": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - forms[0].subgrids must be an array\n"
     },
-    "preview-app/corpus-106": {
+    "preview-app/corpus-107": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - views must be an array\n"
     },
-    "preview-app/corpus-115": {
+    "preview-app/corpus-116": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - views[0].columns must be an array\n"
     },
-    "preview-app/corpus-124": {
+    "preview-app/corpus-125": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - charts must be an array\n"
     },
-    "preview-app/corpus-145": {
+    "preview-app/corpus-146": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - appShell.areas must be an array\n"
     },
-    "preview-app/corpus-911": {
+    "preview-app/corpus-912": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - form 'Order': tab 'G' column #1 has a non-array 'sections' — it must be a list of sections\n  - form 'Order': tab 'G' has no sections — add at least one section with fields, or drop the tab.\n"
     },
-    "preview-app/corpus-912": {
+    "preview-app/corpus-913": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - forms[0].tabs[0] must be an object\n  - form 'Order': tab #1 has no sections — add at least one section with fields, or drop the tab.\n"
     },
-    "preview-app/corpus-914": {
+    "preview-app/corpus-915": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - forms[0].tabs[0].sections[0] must be an object\n"
     },
-    "preview-app/corpus-915": {
+    "preview-app/corpus-916": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - form 'Order': tab 'G' column #1 must be an object, got null\n  - form 'Order': tab 'G' has no sections — add at least one section with fields, or drop the tab.\n"
     },
-    "preview-app/corpus-963": {
+    "preview-app/corpus-964": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - form 'O': a section's fields must be an array of column logical names\n"
     },
-    "preview-app/corpus-1021": {
+    "preview-app/corpus-1022": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - personas[0] must be an object\n  - solution.uniqueName is required\n  - solution.publisherPrefix is required\n  - app.name is required\n  - at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)\n  - persona: persona (the role name) is required and cannot be blank/whitespace-only\n  - persona \"?\": at least one job (jobs[]) is required\n"
     },
-    "preview-app/corpus-1022": {
+    "preview-app/corpus-1023": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - personas[0].jobs[0] must be an object\n  - solution.uniqueName is required\n  - solution.publisherPrefix is required\n  - app.name is required\n  - at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)\n  - persona \"P\": a job is missing name\n  - persona \"P\" job \"?\": privileges[] is required\n"
     },
-    "preview-app/corpus-1184": {
+    "preview-app/corpus-1185": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - entities[0].columns[0] must be an object\n  - entity new_t: a column is missing schemaName\n"
     },
-    "preview-app/corpus-1186": {
+    "preview-app/corpus-1187": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - appShell.areas[0].groups must be an array\n"
     },
-    "preview-app/corpus-1187": {
+    "preview-app/corpus-1188": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - appShell.areas[0].groups[0].subAreas must be an array\n"
     },
-    "preview-app/corpus-1188": {
+    "preview-app/corpus-1189": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - appShell.areas[0] must be an object\n"
     },
-    "preview-app/corpus-1189": {
+    "preview-app/corpus-1190": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - personas[0].jobs must be an array\n  - persona \"P\": at least one job (jobs[]) is required\n"
     },
-    "preview-app/corpus-1190": {
+    "preview-app/corpus-1191": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - personas[0].jobs[0].privileges must be an array\n  - persona \"P\" job \"j\": privileges must be a non-empty array\n"
     },
-    "preview-app/corpus-1197": {
+    "preview-app/corpus-1198": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - pages[0].navigatesTo must be an array\n"
     },
-    "preview-app/corpus-1414": {
+    "preview-app/corpus-1415": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - entities[2] must be an object\n  - entity.schemaName is required\n  - entity undefined: primaryAttribute.schemaName required\n  - entity.schemaName is required\n  - entity undefined: primaryAttribute.schemaName required\n  - entity.schemaName is required\n  - entity undefined: primaryAttribute.schemaName required\n"
     },
-    "preview-app/corpus-1415": {
+    "preview-app/corpus-1416": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - personas[0].jobs[0].privileges[0] must be an object\n  - personas[0].additionalPrivileges must be an array\n  - persona \"P\" job \"j\": privilege.entity (a table logical name) is required\n  - persona \"P\" job \"j\": privilege on '?' needs a non-empty access[]\n  - persona \"P\" job \"j\": privilege on 'contoso_baseline' needs a non-empty access[]\n"
     },
-    "preview-app/corpus-1713": {
+    "preview-app/corpus-1714": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - forms[0] must be an object\n  - solution.uniqueName is required\n  - solution.publisherPrefix is required\n  - app.name is required\n  - at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)\n  - form references unknown entity 'undefined'\n"
     },
-    "preview-app/corpus-1763": {
+    "preview-app/corpus-1764": {
       "exit": 1,
       "stdout": "",
       "stderr": "Invalid App Spec:\n  - entity new_customer: a column is missing schemaName\n  - column undefined: MultiChoice needs options[] or a globalChoice reference\n  - entity new_customer: a column is missing schemaName\n"
