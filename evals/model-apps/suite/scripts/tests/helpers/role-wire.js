@@ -21,7 +21,7 @@
 //   POST roles {name, description, businessunitid@odata.bind}                  a new unmanaged role (201 + OData-EntityId)
 //   POST roles(<id>)/Microsoft.Dynamics.CRM.ReplacePrivilegesRole {Privileges} the role's privileges become exactly these
 //   POST roles(<id>)/Microsoft.Dynamics.CRM.AddPrivilegesRole {Privileges}     added; a privilege held deeper keeps its depth
-//   GET  roleprivilegescollection?$filter=roleid eq <id>                       {privilegeid, privilegedepthmask} rows
+//   GET  roleprivilegescollection?$filter=roleid eq <id>                       {roleid, privilegeid, privilegedepthmask} rows
 //   GET  privileges?$filter=privilegeid eq <id> or …                           privilege names, table or not
 //   GET  solutions?$filter=uniquename eq '<n>' / solutioncomponents?…          the solution and its role members
 //   GET  appmodules(<id>)/appmoduleroles_association                           the roles the app is associated with
@@ -148,7 +148,7 @@ function withRoles(wire, { solution = 'BP', appId } = {}) {
     if (/^roleprivilegescollection$/i.test(p) && method === 'GET') {
       const t = terms(q.get('$filter')).find(([field]) => field === 'roleid');
       const r = t && roles.get(t[1]);
-      return json(200, { value: r ? [...r.held].map(([privilegeid, privilegedepthmask]) => ({ privilegeid, privilegedepthmask })) : [] });
+      return json(200, { value: r ? [...r.held].map(([privilegeid, privilegedepthmask]) => ({ roleid: t[1], privilegeid, privilegedepthmask })) : [] });
     }
     if (/^privilegeobjecttypecodeses$/i.test(p) && method === 'GET') return json(404, { error: { code: '0x80060888', message: "Resource not found for the segment 'privilegeobjecttypecodeses'." } });
     if (/^privileges$/i.test(p) && method === 'GET') {

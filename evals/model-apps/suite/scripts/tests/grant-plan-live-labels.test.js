@@ -55,7 +55,7 @@ const ownedRole = { roleid: ROLE, description: SDK_ROLE_MARKER, ismanaged: false
 //   roles?$select=roleid%2Cdescription%2C…&$filter=name%20eq%20'Dispatcher'%20and%20_businessunitid_value%20eq%20<bu>
 //   EntityDefinitions(LogicalName='account')?$select=LogicalName%2CMetadataId%2CPrivileges
 //   EntityDefinitions?$select=LogicalName%2CPrivileges    every table, each with its MetadataId (which tables each privilege applies to)
-//   roleprivilegescollection?$select=privilegeid%2Cprivilegedepthmask&$filter=roleid%20eq%20<role>    what one role holds
+//   roleprivilegescollection?$select=roleid%2Cprivilegeid%2Cprivilegedepthmask&$filter=roleid%20eq%20<role>    what one role holds
 //   privilegeobjecttypecodeses?...                       404 for the previously requested spelling in live verification
 // `env` says what is there: `persona` the Dispatcher rows, `salesManager` the Sales Manager rows, `present` the tables that exist,
 // `unreadable` the paths (by prefix) that answer 500, `shared` a privilege id -> the extra table whose `Privileges` also list it,
@@ -80,7 +80,7 @@ function environment(env = {}) {
     if (/^businessunits\?/.test(apiPath)) return { status: 200, body: { value: [{ businessunitid: ROOT_BU }] } };
     if (/^roles\?/.test(apiPath)) return { status: 200, body: { value: /'Dispatcher'/.test(apiPath) ? persona : salesManager } };
     const held = /^roleprivilegescollection\?.*roleid eq ([0-9a-f-]{36})$/.exec(apiPath);
-    if (held) return { status: 200, body: { value: (holds[held[1]] || []).map(([t, type, privilegedepthmask]) => ({ privilegeid: privilegeId(t, type), privilegedepthmask })) } };
+    if (held) return { status: 200, body: { value: (holds[held[1]] || []).map(([t, type, privilegedepthmask]) => ({ roleid: held[1], privilegeid: privilegeId(t, type), privilegedepthmask })) } };
     const table = /^EntityDefinitions\(LogicalName='([^']+)'\)/.exec(apiPath);
     if (table) {
       const t = table[1];

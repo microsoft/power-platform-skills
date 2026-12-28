@@ -10,7 +10,7 @@
   "buildWaits": [],
   "requests": {
    "count": 136,
-   "sha256": "05440dd66b60308212a3bdc55d245521aa4d6ab7dbacfc93d7e206056762e2ff"
+   "sha256": "15731b1bfd24a322b5f8494a9f6f18757399fe2ad2d2156d4cedfe4ed73f154c"
   },
   "warnings": [
    "the build stopped before its publish phase; publish default views of contoso_project, form Project, form Project Card, view Open Projects FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(G)?$select=savedqueryid: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first. — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared",
@@ -74,7 +74,7 @@
   "buildWaits": [],
   "requests": {
    "count": 343,
-   "sha256": "935161ee192ea63ca65213cb380edd630c8764651b8dd01ed2bf021daa88a39a"
+   "sha256": "bc23496456445e58adea8e892537bf7cc1c7d59d2356bad380e192dff9ed8753"
   },
   "warnings": [
    "could not publish table contoso_tag before the app (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: az: refresh unavailable), so the app's publish will come first and the protection the build gives what is saved on it did not apply. The app holds forms of contoso_tag: a label someone saved on a form there and did not publish may stay unpublished once the app is published (Dataverse leaves it out of the published form, and a later publish of the table does not release it, as measured for forms), so it may have to be saved again and then published with its table before the app. Publish that table in Power Apps before the app is next published, or run the build again once the cause is cleared: it sends this request first again.",
@@ -195,9 +195,9 @@
    "try GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1",
    "try GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1",
    "try GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq {#2}",
-   "try GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq {#2}",
    "try GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq {#3}",
-   "try GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq {#3}",
+   "try GET /roleprivilegescollection?$select=roleid,privilegeid,privilegedepthmask&$filter=roleid eq {#2}",
+   "try GET /roleprivilegescollection?$select=roleid,privilegeid,privilegedepthmask&$filter=roleid eq {#3}",
    "try GET /roles?$select=roleid,description,ismanaged&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq {#1}&$top=5",
    "try GET /roles?$select=roleid,description,ismanaged,_createdby_value,_modifiedby_value&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq {#1}",
    "try GET /roles?$select=roleid,name&$filter=name eq 'Basic User' and _businessunitid_value eq {#1}&$top=5",
@@ -391,9 +391,9 @@
    "wire GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1",
    "wire GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1",
    "wire GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq {#2}",
-   "wire GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq {#2}",
    "wire GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq {#3}",
-   "wire GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq {#3}",
+   "wire GET /roleprivilegescollection?$select=roleid,privilegeid,privilegedepthmask&$filter=roleid eq {#2}",
+   "wire GET /roleprivilegescollection?$select=roleid,privilegeid,privilegedepthmask&$filter=roleid eq {#3}",
    "wire GET /roles?$select=roleid,description,ismanaged&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq {#1}&$top=5",
    "wire GET /roles?$select=roleid,description,ismanaged,_createdby_value,_modifiedby_value&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq {#1}",
    "wire GET /roles?$select=roleid,name&$filter=name eq 'Basic User' and _businessunitid_value eq {#1}&$top=5",
