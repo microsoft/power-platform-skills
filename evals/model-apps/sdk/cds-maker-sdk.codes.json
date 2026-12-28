@@ -1,5 +1,5 @@
 {
-  "sdkCommit": "67e8ded7d776a4711484606716f1ba5615a272ab",
+  "sdkCommit": "506b020700f9611adfdb8c45d3a96052df5722cd",
   "codes": {
     "AMBIGUOUS_ARTIFACT": {
       "message": "More than one row matches the name; resolve the artifact by id or alternate key.",

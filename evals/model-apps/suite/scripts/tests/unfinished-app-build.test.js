@@ -288,6 +288,78 @@ test('a rebuild whose write of the app\u2019s navigation has no answer says to r
   assert.match(mapsOf(w)[0].published.sitemapxml, /Title="Steps"/);
 });
 
+// A list of a page's files or of a command bar's rows that says it is not whole: answered 202, counting more rows than it lists, or marking one removed.
+// What was read of it proves no version, so nothing may be written over it. Off (the rows taken as the whole): the page is written or deleted over it.
+const NOT_WHOLE = {
+  'answered 202': (a) => ({ ...a, statusCode: 202 }),
+  'counting more than it lists': (a) => { const list = JSON.parse(a.body); return { ...a, body: JSON.stringify({ ...list, '@odata.count': list.value.length + 1 }) }; },
+  'with a removed row': (a) => { const list = JSON.parse(a.body); return { ...a, body: JSON.stringify({ ...list, value: list.value.map((row, i) => (i ? row : { ...row, '@removed': { reason: 'deleted' } })) }) }; },
+};
+test('a page or a command bar whose list is not whole: its update, its download and its delete stop, say why, and write nothing of it', { timeout: 6 * 60 * 1000 }, async () => {
+  const w = world();
+  const inner = w.env.org.request;
+  let armed = null;
+  let wrote = [];
+  w.env.org.request = async (req) => {
+    const where = decodeURIComponent(new URL(req.url).pathname + new URL(req.url).search).replace(/^\/api\/data\/v9\.\d/, '');
+    if (armed && req.method !== 'GET' && /uxagentproject|appactions/.test(`${where} ${req.body || ''}`)) wrote.push(`${req.method} ${where}`);
+    const answer = await inner(req);
+    return armed && req.method === 'GET' && where.startsWith(armed.list) && answer.statusCode === 200 ? armed.as(answer) : answer;
+  };
+  const spec = kitchenSinkSpec();
+  await w.run(spec, { authorize: [] });
+  const [page] = [...w.env.org.pageServer.state.projects.values()].filter((p) => p.name === 'Kitchen Page');
+  const WHY = { 'answered 202': /HTTP 202: it is not a completed read/, 'counting more than it lists': /it counts \d+ row\(s\) but lists \d+/, 'with a removed row': /as removed or with an error|no readable row or list/ };
+  for (const [how, as] of Object.entries(NOT_WHOLE)) {
+    armed = { list: '/uxagentprojectfiles?', as };
+    wrote = [];
+    fs.appendFileSync(path.join(w.folder.appDir, 'KitchenPage.tsx'), '\n// edited\n');
+    const update = await w.run(spec, { ...UNATTENDED, authorize: [], allowDestructive: true });
+    assert.ok(update.halt, `${how}: the build stops`);
+    assert.equal(update.halt.code, 'GENPAGE_UNREADABLE', `${how}: ${update.halt.message}`);
+    assert.match(update.halt.message, WHY[how]);
+    assert.match(update.halt.message, /nothing was changed/);
+    const download = await w.folder.download(UNIQUE, makeTempDir('not-whole-'));
+    assert.equal(download.emitted.ok, false, how);
+    assert.match(download.emitted.payload.error, WHY[how]);
+    if (how === 'with a removed row') { // last: a teardown takes the app before it reaches the page
+      const kept = await w.folder.teardown(spec, { apply: true });
+      assert.deepEqual([kept.result.ok, kept.result.survivors.map((s) => s.id)], [false, [page.id]], how);
+      assert.match(kept.result.errors[0].message, WHY[how]);
+    }
+    assert.deepEqual(wrote, [], `${how}: nothing of the page is written`);
+    assert.ok(w.env.org.pageServer.state.projects.has(page.id));
+    armed = null;
+  }
+  // The page's own row, read just before its delete: an answer that is no completed read of it proves no version either.
+  const NOT_READ = {
+    'answered 202': (a) => ({ ...a, statusCode: 202 }), 'answered 206': (a) => ({ ...a, statusCode: 206 }), 'answered 204': (a) => ({ ...a, statusCode: 204, body: '' }),
+    'marked removed': (a) => { const read = JSON.parse(a.body); const gone = { '@removed': { reason: 'deleted' } }; return { ...a, body: JSON.stringify(Array.isArray(read.value) ? { ...read, value: read.value.map((row) => ({ ...row, ...gone })) } : { ...read, ...gone }) }; },
+  };
+  for (const [how, as] of Object.entries(NOT_READ)) {
+    armed = { list: '/uxagentprojects', as };
+    wrote = [];
+    const kept = await w.folder.teardown(spec, { apply: true });
+    // One survivor: the page, or - where the lookup that finds it is no completed read - its step.
+    assert.deepEqual([kept.result.ok, kept.result.survivors.length], [false, 1], how);
+    assert.match(kept.result.errors[0].message, /could not be read|not a completed read|no readable row|no readable result set|without completing|was not deleted|answered HTTP 20\d|HTTP 20\d/, how);
+    assert.deepEqual([wrote, w.env.org.pageServer.state.projects.has(page.id)], [[], true], `${how}: the page is kept`);
+    armed = null;
+  }
+  const bars = w.env.org.rowsOf('appactions').size;
+  for (const [how, as] of Object.entries(NOT_WHOLE)) {
+    armed = { list: '/appactions?', as };
+    wrote = [];
+    const kept = await w.folder.teardown(spec, { apply: true });
+    assert.equal(kept.result.ok, false, how);
+    // An SDK that holds the lookup of the bar to a completed read stops there, before the bar's own list is read.
+    assert.deepEqual(kept.result.survivors.map((s) => s.step), ['command bar for contoso_project'], how);
+    assert.match(kept.result.errors[0].message, how === 'answered 202' ? /HTTP 202/ : WHY[how]);
+    assert.deepEqual(wrote.filter((r) => r.includes('appactions')), [], how);
+    assert.equal(w.env.org.rowsOf('appactions').size, bars, how);
+  }
+});
+
 // The skill tells its caller to act on these by their code. Off (the halt handed on as an error): stdout is empty.
 test('a stop on a publish that is owed, or that failed, is printed as a result with its code', async () => {
   const w = world();

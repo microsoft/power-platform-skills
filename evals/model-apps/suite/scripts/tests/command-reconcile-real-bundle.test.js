@@ -143,6 +143,26 @@ test('a command bar that cannot be read completely is not written, and the findi
   assert.deepStrictEqual(result.unknown, [{ key: 'account', code: 'command-bar-unreadable', message: 'the table\'s command bar could not be read completely, so nothing on it was changed' }]);
 });
 
+test('a command bar whose list is not whole - answered 202, counting more than it lists, or with a removed row - is not written', async () => {
+  for (const [how, as] of Object.entries({
+    'answered 202': (a) => ({ ...a, status: 202 }),
+    'counting more than it lists': (a) => ({ ...a, body: { ...a.body, '@odata.count': a.body.value.length + 1 } }),
+    'with a removed row': (a) => ({ ...a, body: { value: a.body.value.map((row, i) => (i ? row : { ...row, '@removed': { reason: 'deleted' } })) } }),
+  })) {
+    const srv = createCommandBarServer();
+    const ports = { managed: fakeManaged(), creates: fakeCreates() };
+    await reconcile(srv, baseCommands(), ports);
+    srv.clearLog();
+    const { get } = srv.httpClient;
+    srv.httpClient.get = async (url) => { const answer = await get(url); return /\/appactions\?/.test(url) ? as(answer) : answer; };
+    const edited = baseCommands();
+    edited[0].label = 'Approve now';
+    const { result } = await reconcile(srv, edited, ports);
+    assert.deepStrictEqual(result.unknown.map((u) => u.code), ['command-bar-unreadable'], how);
+    assert.deepStrictEqual(nonGet(srv), [], how);
+  }
+});
+
 test('a foreign control on the bar is kept (never deleted, its caption untouched)', async () => {
   const srv = createCommandBarServer();
   srv.seed({ appactionid: 'f0f0f0f0-0000-4000-8000-000000000001', buttonlabeltext: 'Theirs', location: 0, sequence: 0 });

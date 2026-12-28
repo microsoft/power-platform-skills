@@ -6189,7 +6189,7 @@ Before the build tool (`scripts/_vendor-build/build.js`) runs, a maintainer need
 - **To build from the checkout's `lib/` instead** (no `--from-src`): the SDK built and tested first, from
   the SDK package's folder in the checkout, with `npm run build`, `npm test` and `npm run lint` (Node 20). A `lib/` older than
   the newest `.ts` under `src/` is refused (exit 3).
-- **The committed bundle (SDK commit 67e8ded7d776a4711484606716f1ba5615a272ab)** also needs
+- **The committed bundle (SDK commit 506b020700f9611adfdb8c45d3a96052df5722cd)** also needs
   `--adapter-private-copy hostCapabilities`: its Node adapters import that core module, and the functions they use from
   it are stateless. The flag names the module by its file name alone; the build resolves it to the one module the core and the
   adapters both bundle under that name, and refuses a path, a name that matches no such module, or one that matches several. The provenance does not record that flag, so give it to every rebuild and `--check` of that commit.
