@@ -46,7 +46,7 @@
 
 const { scopeOf, refuseEnded } = require('../context/request-scope.js');
 const { joinMarks } = require('../context/mark-join.js');
-const { grantsOnce, markRawPostCapture, stampRetryAfter, answerRetryAfter } = require('./answer-evidence.js');
+const { grantsOnce, markRawPostCapture, stampRetryAfter, answerRetryAfter, RAW_REQUEST } = require('./answer-evidence.js');
 
 // A rejected promise refused here is never awaited by anyone, so it is marked handled: a refusal must not also surface
 // later as an unhandled rejection. Promise.prototype.then only accepts a real promise (of any realm) and never runs a
@@ -532,12 +532,12 @@ function unsentAccount(watch, outcome, failed) {
   return { unsent: slots.map((slot) => slot.rejection), outcome, failed };
 }
 // The answer whose delay the client waits by, once the classifier has proved it: a delay stamped as the reply's one Retry-After line but
-// past the view the caller is handed (a reply of more than 1000 header lines) is put in that view's place, so the wait is the one proved.
-function dueOf(res) {
-  const stamped = answerRetryAfter(res);
-  const headers = res.headers !== null && typeof res.headers === 'object' ? res.headers : {};
-  if (stamped === null || stamped.length !== 1 || Object.keys(headers).some((name) => name.toLowerCase() === 'retry-after')) return res;
-  return { ...res, headers: { ...headers, 'retry-after': stamped[0] } };
+// past the view the caller is handed (a reply of more than 1000 header lines) is put in that view's place, so the wait is the one proved. So is an obsolete date's, in whole seconds from `now()`, by the parser that proved it: the host's reader, every other request's, takes asctime as local time.
+function dueOf(res, now) {
+  const stamped = answerRetryAfter(res), headers = res.headers !== null && typeof res.headers === 'object' ? res.headers : {};
+  const name = Object.keys(headers).find((key) => key.toLowerCase() === 'retry-after');
+  const due = name !== undefined ? String([].concat(headers[name])[0]).trim() : stamped !== null && stamped.length === 1 ? stamped[0] : null, ms = due === null ? null : RAW_REQUEST.obsoleteDateWait(due, now);
+  return due === null || (name !== undefined && ms === null) ? res : { ...res, headers: { ...headers, [name || 'retry-after']: ms === null ? due : String(Math.ceil(ms / 1000)) } };
 }
 
 // What the session knows of a governed publish that failed, whatever its answer's body was (sdk-session.js `settled`): a non-enumerable
