@@ -724,6 +724,32 @@ test('a role that holds anything beyond the persona\'s set and its flow\'s acces
   assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole', 'AddPrivilegesRole']);
 });
 
+test('a flow that reads back with another table at its grant than at the comparison: nothing is granted on the second, and the run says so', async () => {
+  const OTHER = 'contoso_otherprocess';
+  let swapped = false;
+  let reads = 0;
+  const route = flowRoute({ transport: (request) => async (req) => {
+    const res = await request(req);
+    if (!swapped || req.method !== 'GET' || !/\/workflows\?/.test(req.url) || !/filter=workflowid eq/.test(decodeURIComponent(req.url)) || !/businessprocesstype/.test(req.url)) return res;
+    reads += 1;
+    const body = JSON.parse(res.body);
+    return reads === 1 ? res : { ...res, body: JSON.stringify({ ...body, value: body.value.map((row) => ({ ...row, uniquename: OTHER })) }) };
+  } });
+  seedFlow(route.org, 'contoso_ticketprocess');
+  route.org.seedProcessFlowTable(OTHER);
+  const run = () => route.apply(base({ securityRoles: { personas: ['Dispatcher'] } }), { phases: FLOW_PHASES, emit: () => undefined, warn: () => undefined });
+  const first = await run();
+  assert.ok(first.result && first.result.ok, String((first.error || first.refusal || {}).message));
+  swapped = true;
+  const again = await run();
+  assert.strictEqual(reads, 2, 'the flow was read at the comparison and at its grant');
+  assert.ok(again.error, 'the run must not finish as if the flow were granted');
+  assert.match(again.error.message, /Access to the backing table of flow 'Ticket Handling' for persona 'Dispatcher' was not granted/);
+  assert.deepStrictEqual(privilegeWrites(again), []);
+  const other = new Set(route.org.metadata.tables.get(OTHER).Privileges.map((p) => String(p.PrivilegeId).toLowerCase()));
+  assert.deepStrictEqual(route.org.find('roleprivilegescollection', (r) => other.has(String(r.privilegeid).toLowerCase())), []);
+});
+
 test('a persona no longer given the flow loses its access, as before', async () => {
   const app = await flowBuilt();
   const again = await app.run(base());
