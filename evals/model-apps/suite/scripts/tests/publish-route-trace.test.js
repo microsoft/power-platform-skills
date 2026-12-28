@@ -15,7 +15,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { ROUTES, PCF_ROUTES, LAZY, traceRoutes, traceRoute, lazyLoadOf, differences } = require('./helpers/publish-route-trace.js');
+const { ROUTES, PCF_ROUTES, LAZY, traceRoutes, traceRoute, lazyLoadOf, differences, normalizeOwnerStart } = require('./helpers/publish-route-trace.js');
 const receipts = require('./helpers/pcf-receipt-span.js');
 // The base, recorded on Windows: its paths keep that system's separators, so on another system there is no base to compare with.
 const fixture = require('./fixtures/publish-route-trace.base.json')[process.platform];
@@ -124,6 +124,19 @@ test('a route traced and the same route untraced send, write, print and end the 
   const plain = await traceRoute(route, makeTempDir('publish-route-untraced-'), { preload: false });
   assert.deepEqual(plain.stream, tip[route.name].stream);
   assert.deepEqual(plain.exit, tip[route.name].exit);
+});
+
+test('only a well-formed Linux start on the traced process owner record is normalized', () => {
+  const token = '11111111-2222-3333-4444-555555555555';
+  const event = (start, rest = {}) => ({ ev: 'mark', op: 'writeFileSync', path: '<tempdir-1>/.owner.json.<pid>.tvfby7bag2.tmp',
+    data: { text: JSON.stringify({ v: 1, pid: '<pid>', at: 10, host: 'oracle-host', platform: 'linux', ns: 'pid:[42]', start, ...rest }) } });
+  const valid = normalizeOwnerStart(event(`${token}:123`));
+  assert.deepEqual(valid, event('<start>'));
+  assert.deepEqual(normalizeOwnerStart(event(`${token}:456`)), valid);
+  for (const bad of [event(undefined), event(`${token}:123x`), event(`${token}:123`, { pid: 17 }),
+    event(`${token}:123`, { host: 'another-host' }), { ...event(`${token}:123`), path: '<tempdir-1>/other.json' }]) {
+    assert.notDeepEqual(normalizeOwnerStart(bad), valid);
+  }
 });
 
 // The pcf comparison digests the Node version a push records as a placeholder in one place only: the verified `tool.node` value of the
