@@ -244,9 +244,9 @@ const preflighting = (session, sending) => {
   const send = async (items) => {
     try {
       await sending.client.post(`${sending.instanceUrl}/api/data/v9.2/PublishXml`, { ParameterXml: xmlOf(items) });
-      return items.map(() => ({ shipped: false, publish: { kind: 'submitted' } }));
+      return items.map(({ type, id }) => ({ type, id, shipped: false, publish: { kind: 'submitted' } }));
     } catch (error) {
-      return items.map(() => ({ publish: { kind: 'failed', error } }));
+      return items.map(({ type, id }) => ({ type, id, shipped: false, publish: { kind: 'failed', error } }));
     }
   };
   for (const [member, items] of [['publishArtifacts', (list) => list], ['publishArtifact', (type, id) => [{ type, id }]]]) {
