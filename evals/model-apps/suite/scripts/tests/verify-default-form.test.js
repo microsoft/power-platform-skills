@@ -74,11 +74,11 @@ test('readerFor supplies sibling form default state through the real reader seam
     queryRecords: async (set, opts) => {
       calls.push({ set, opts });
       if (set !== 'systemform') return [];
-      if (/name eq 'Operations'/.test(opts.filter)) return [{ formid: 'form-ops' }];
-      if (/name eq 'Manager'/.test(opts.filter)) return [{ formid: 'form-manager' }];
-      if (/name eq 'Quick'/.test(opts.filter)) return [{ formid: 'form-quick' }];
-      if (/formid eq form-manager/.test(opts.filter)) return [{ formid: 'form-manager', isdefault: true }];
-      if (/formid eq form-ops/.test(opts.filter)) return [{ formid: 'form-ops', isdefault: true }];
+      if (/name eq 'Operations'/.test(opts.filter)) return [{ formid: '00000000-0000-4000-8000-000000000102' }];
+      if (/name eq 'Manager'/.test(opts.filter)) return [{ formid: '00000000-0000-4000-8000-000000000103' }];
+      if (/name eq 'Quick'/.test(opts.filter)) return [{ formid: '00000000-0000-4000-8000-000000000104' }];
+      if (/formid eq 00000000-0000-4000-8000-000000000103/.test(opts.filter)) return [{ formid: '00000000-0000-4000-8000-000000000103', isdefault: true }];
+      if (/formid eq 00000000-0000-4000-8000-000000000102/.test(opts.filter)) return [{ formid: '00000000-0000-4000-8000-000000000102', isdefault: true }];
       return [];
     },
     fetchEntityMetadata: async () => ({ Relationships: [] }),
@@ -90,5 +90,5 @@ test('readerFor supplies sibling form default state through the real reader seam
 
   assert.strictEqual(result.ok, false);
   assert.ok(result.missing.some((m) => m.kind === 'form-default-unique' && /also default/.test(m.detail)), JSON.stringify(result.missing));
-  assert.ok(calls.some((c) => c.set === 'systemform' && /formid eq form-ops/.test(c.opts.filter) && c.opts.select.includes('isdefault')), 'sibling default proof reads systemform by id');
+  assert.ok(calls.some((c) => c.set === 'systemform' && /formid eq 00000000-0000-4000-8000-000000000102/.test(c.opts.filter) && c.opts.select.includes('isdefault')), 'sibling default proof reads systemform by id');
 });
