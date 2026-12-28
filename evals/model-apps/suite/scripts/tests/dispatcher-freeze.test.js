@@ -320,8 +320,8 @@ function defineTests() {
   // V8 writes each as (src/heap/gc-tracer.cc, heap.cc): the collector, its sizes and times, then why it ran. A reason not listed is no trace line,
   // so an unknown one fails the comparison rather than hide what the program printed.
   const TRACE = new RegExp([
-    /^\[\d+:(?:0x)?[0-9a-f]+\]\s+\d+ ms: (?:Incremental |Minor )?(?:Scavenge|Mark-Compact|Mark-Sweep)(?: \([a-z ]+\))* [\d.]+ \([\d.]+\) -> [\d.]+ \([\d.]+\) MB, (?:pooled: [\d.]+ MB, )?/,
-    /[\d.]+ \/ [\d.]+ ms(?:\s+\(\+ [\d.]+ ms in \d+ steps since start of marking, biggest step [\d.]+ ms, walltime since start of marking [\d.]+ ms\))?(?: \(average mu = [\d.]+, current mu = [\d.]+\))? /,
+    /^\[\d+:(?:0x)?[0-9a-fA-F]+\]\s+\d+ ms: (?:Incremental |Minor )?(?:Scavenge|Mark-Compact|Mark-Sweep)(?: \([a-z ]+\))* [\d.]+ \([\d.]+\) -> [\d.]+ \([\d.]+\) MB, (?:pooled: [\d.]+ MB, )?/,
+    /[\d.]+ \/ [\d.]+ ms(?:\s+\(\+ [\d.]+ ms in \d+ steps since start of marking, biggest step [\d.]+ ms, walltime since start of marking [\d.]+ ms\))?(?:\s+\(average mu = [\d.]+, current mu = [\d.]+\))? /,
     /(?:(?:background |CppHeap )?allocation failure|(?:global )?allocation limit|(?:idle )?context disposal|external memory (?:pressure|limit)|finalize (?:incremental marking via (?:stack guard|task)|concurrent minor mark-sweep)|heap profiler|last resort|low memory notification|make heap iterable|measure memory|memory (?:pressure|reducer)|runtime|snapshot creator|task|testing|unknown);?/,
     /\s*(?:GC in old space (?:requested|forced by flags)|scavenge might not succeed)?\s*$/,
   ].map((part) => part.source).join(''));
@@ -367,11 +367,13 @@ function defineTests() {
   test('the release control reads past V8\u2019s own trace lines, whole or cut in two, and past nothing else on stdout', () => {
     const json = JSON.stringify({ ok: true, planItems: ['create table'] });
     const scavenge = '[4242:0x1d4e0b9f000]       33 ms: Scavenge (during sweeping) 4.1 (5.0) -> 3.9 (6.0) MB, pooled: 0.0 MB, 0.52 / 0.00 ms (average mu = 1.000, current mu = 1.000) allocation failure; ';
+    // As Node 20 and 22 write one on Windows: the address in capitals with no 0x, and two spaces before the averages.
+    const older = '[4242:0000021C6F0A1000]       52 ms: Scavenge (interleaved) 4.1 (5.0) -> 3.9 (6.0) MB, 0.52 / 0.00 ms  (average mu = 1.000, current mu = 1.000) task; ';
     const [head, tail] = ['[4242:0x1d4e0b9f000]      310 ms: Mark-Compact (reduce) 18.2 (21.0) -> 17.9 (19.0) MB, pooled: 0 MB, 9.1 / 0.0 ms  (+ 4.4 ms in 2 steps since start of marking, biggest step 3.1 ms, walltime since start of marking 14 ms) (average mu = 0.48, current mu = 0.35) fin', 'alize incremental marking via stack guard; GC in old space requested'];
     const of = (...lines) => printed({ run: 'C:\\run-1', stdoutBytes: Buffer.from(`${lines.join('\n')}\n`) });
     const alone = of(json);
     assert.deepEqual(alone, [JSON.parse(json)]);
-    for (const [what, lines] of [['a trace line before and after', [scavenge, json, head + tail]], ['one cut around the program\u2019s line', [head + json, tail]], ['one with no line end of its own', [scavenge + json]]]) assert.deepEqual(of(...lines), alone, what);
+    for (const [what, lines] of [['a trace line before and after', [scavenge, json, head + tail]], ['the older form', [older, json, older.replace('0.52', '0.61')]], ['one cut around the program\u2019s line', [head + json, tail]], ['one with no line end of its own', [scavenge + json]]]) assert.deepEqual(of(...lines), alone, what);
     for (const [what, lines] of [
       ['text before the JSON', [`debug: ${json}`]], ['a line before it', ['debug', json]], ['a line after it', [json, 'debug']], ['text in a cut trace line', [`${head}debug: ${json}`, tail]],
       ['text after a trace line', [`${scavenge}debug`, json]], ['the second half of a trace line alone', [json, tail]],
