@@ -294,9 +294,9 @@ function openIdentityTap(family, taken) {
 // no other create of this invocation was given that id. The id is taken for `intent`
 // ('column:contoso_ticket.contoso_size') in the invocation's ledger (write-outcome.js takeId), and a later attempt is held to it. Otherwise the create ran and what it made is not known, and another attempt of this invocation cannot settle that: the build
 // stops as it does on a create whose answer was uncertain (settledStop), whatever the SDK made of the answer - it can throw on it. Any other failure
-// is thrown as it is. A facade with no request port of the engine's (a test double) hands over no answer to hear, so its create is made as it is; an
+// is thrown as it is. `afterRerun`: what a re-run does not finish of it, for the stop's words. A facade with no request port of the engine's (a test double) hands over no answer to hear, so its create is made as it is; an
 // engine session that does not bind the tap is not trusted without it.
-async function acknowledgedCreate(sdk, { family, target, intent, claims }, send) {
+async function acknowledgedCreate(sdk, { family, target, intent, claims, afterRerun = '' }, send) {
   const { REQUEST_PORT } = require('./dataverse-requests.js');
   if (sdk[REQUEST_PORT] === undefined) return send();
   const { settledStop, takeId } = require('./write-outcome.js');
@@ -310,7 +310,7 @@ async function acknowledgedCreate(sdk, { family, target, intent, claims }, send)
   const answer = said() || (failure ? {} : { fault: 'it was not seen' });
   if (answer.fault) {
     throw settledStop(refusal(`the create of ${target} was answered as done, but the answer does not name what it made (${answer.fault}), so the build stops here, uses nothing of it and does not send the create again in this run. `
-      + 'Run the build again: it looks for it by name before it creates anything', failure ? { cause: failure.error } : {}), failure ? { createFailure: failure.error } : {}, claims);
+      + `Run the build again: it looks for it by name before it creates anything${afterRerun}`, failure ? { cause: failure.error } : {}), failure ? { createFailure: failure.error } : {}, claims);
   }
   if (failure) throw failure.error;
   takeId(claims, answer.id, intent);
