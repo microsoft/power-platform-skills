@@ -656,7 +656,9 @@ test('the genpage skill gives the advice for a page write whose answer was lost,
   assert.match(skill, /An update of a page that is not in the app's navigation is refused, and a second create makes a duplicate — so neither is the way on while the page is unaccounted for\./);
   // A create that wrote the page and could not publish or place it is finished by the same command with --page-id, never created twice.
   assert.match(skill, /\*\*A create that did not finish\.\*\* A create reports `ok: false` \*\*with the page's `pageId`\*\* when the page was written but its publish failed, or — with `--add-to-sitemap` — when it could not be placed in the app\./);
-  assert.match(skill, /Run the \*\*same command again with `--page-id '<page-id>'` added\*\* and nothing else changed \(keep `--add-to-sitemap` if it was given\): that publishes the page and places it, without the check of the app's navigation an ordinary update makes — for that page only/);
+  // A publish that may have been applied: the published page is looked at first, since publishing again puts live whatever was saved to the page since.
+  assert.match(skill, /When `error` says that whether the page is live is not known — an update can end so too — open the published page first and follow what `error` says for each case: publishing again also puts live whatever anyone saved to the page since\./);
+  assert.match(skill, /Otherwise run the \*\*same command again with `--page-id '<page-id>'` added\*\* and nothing else changed \(keep `--add-to-sitemap` if it was given\): that publishes the page and places it, without the check of the app's navigation an ordinary update makes — for that page only/);
   assert.match(skill, /Never create the page a second time\./);
   assert.match(skill, /`--add-to-sitemap` is \*\*refused\*\* together with `--page-id` — an update cannot add a sitemap entry, and the page it names is already placed\. The one exception is finishing a page this script created and did not finish/);
   // What the pac wrapper's advice said is gone with the wrapper: its time limits, its two-step page write, the `Page ID` it printed, and the rules about names it stored.
