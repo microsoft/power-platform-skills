@@ -4,6 +4,7 @@
 // From the engine half directly: host/entity-provision.js re-exports it unchanged.
 const { requireSuccessfulPush } = require('../../features/tables/entity-provision.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
+const { findNamedArtifact, madeByDataModel } = require('../../managed/named-artifacts.js');
 const { approvalKey } = require('../../contract/declared-reconcile.js');
 const { isDeclaredChart, declaredChartKey, planChartReconcile, applyChartReconcile } = require('../../managed/chart-reconcile.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
@@ -67,7 +68,7 @@ async function chartsPhase(callInputs, attemptState) {
         });
       }
       // Read through readFresh: this lookup runs outside runner.run, so its failure reaches the build's retry check as it is.
-      const existingId = await readFresh(def.entityLogicalName, () => familiesOf(provision).discovery.findArtifact('chart', { name: def.name, entity: def.entityLogicalName }));
+      const existingId = await readFresh(def.entityLogicalName, () => findNamedArtifact(provision, 'chart', { name: def.name, entity: def.entityLogicalName }, { madeHere: madeByDataModel(attemptState.dataModel, def.entityLogicalName) }));
       if (existingId) {
         // The chart DEFINITION is still not reconciled - but its description is (#496), because a
         // description is the one thing an AI agent inspecting this app later reads, and it reached

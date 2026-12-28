@@ -25,7 +25,7 @@ const { lazyFunctions } = require('../support/lazy-functions.js');
 const { PHASES, STAGES } = require('../support/stages.js');
 const { cliEmit, printDryRunSummary, printCommandStateResult, reportCommandStatesOfHalt } = require('./build-console.js');
 const { BuildHalt } = require('../transport/halt.js');
-const { offerPublicationRisk, acceptPublicationRiskAtStart, stoppedAfterEarlierAttempts, nameWhatRerunNeeds, isTransientHalt, backoffMs, lockWaitMs } = require('./build-halts.js');
+const { sayRunAgainAfterLock, offerPublicationRisk, acceptPublicationRiskAtStart, stoppedAfterEarlierAttempts, nameWhatRerunNeeds, isTransientHalt, backoffMs, lockWaitMs } = require('./build-halts.js');
 const { RETRY, retryPolicyFor, throttleAskOf, publishLockRefusalOf, causeChain, runStopped } = require('../transport/retry-policy.js');
 const { makeThrottleBudget, waitDoesNotFit } = require('../transport/throttle-budget.js');
 const { finalOutcomesOf } = require('../support/push-facts.js');
@@ -417,6 +417,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       // is recorded here: an approval is accepted only as a run starts (acceptPublicationRiskAtStart). The halt stands.
       offerPublicationRisk(halted, { say: deps.warn || log });
       reportCommandStatesOfHalt(err, halted, deps.warn || log);
+      sayRunAgainAfterLock(halted, err);
       if (journal) journal.close({ status: 'halt', phase: halted && halted.phase, code: halted && halted.code, recoverable: !!(halted && halted.recoverable), message: String((halted && halted.message) || halted), ...counts });
       if (rooted) await deps.complete({ r: null, thrown: { error: halted } }); // the root ends; a failed end is recorded on the halt
       throw halted;

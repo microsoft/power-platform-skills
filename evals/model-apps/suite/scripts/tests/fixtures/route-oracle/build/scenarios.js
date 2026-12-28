@@ -395,7 +395,7 @@ const scenarios = {
     facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: VIEW_CREATE, count: 1 }],
   },
   'interrupted-rerun-applied': {
-    summary: 'the same rerun, the service having carried out the view create whose answer the interrupt cut off, in an environment whose plain reads do not show a view never published (a scripted branch: whether a new SavedQuery is visible before a publish is not established here): the rerun mints a new id and creates the view again (pinned as it is)',
+    summary: 'the same rerun, the service having carried out the view create whose answer the interrupt cut off, in an environment whose plain reads do not show a view never published (a scripted branch: whether a new SavedQuery is visible before a publish is not established here): the rerun finds the view in the saved layer, sends the first create again at its id and adopts the row there',
     argv: APPLY,
     idsFrom: CHAINED_IDS,
     cwd: '<run>/app',
