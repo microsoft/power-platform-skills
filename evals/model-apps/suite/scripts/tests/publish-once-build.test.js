@@ -178,7 +178,7 @@ test('app create --publish: a publish the lock refused is said without the servi
   };
   const locked = await make({ gone: false, answer: () => answer(429, '0x80071151', 'Cannot start the requested operation [Publish] because there is another [PrivateProject] running at this moment.') });
   assert.equal(locked.code, 'publish-owed', locked.error);
-  assert.match(locked.error, /HTTP 429, Dataverse error 0x80071151 \(the customization lock was held: HTTP 429 0x80071151\)/);
+  assert.match(locked.error, /HTTP 429, Dataverse error 0x80071151 \(the customization lock was held: HTTP 429 0x80071151; another customization was running\)/);
   assert.doesNotMatch(locked.error, /PrivateProject/);
   const absent = await make({ gone: true, answer: UNAVAILABLE });
   assert.deepEqual([absent.code, absent.written, absent.left.app], ['publish-owed', false, false], JSON.stringify(absent));
