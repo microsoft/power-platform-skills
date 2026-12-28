@@ -679,6 +679,58 @@ test('#513 verify checks a DECLARED flow\'s grants on the table of the row its b
   }
 });
 
+// --- a rebuild whose role holds the persona's set and its flow's access ------------------------------------------------------------------
+
+const privilegeWrites = (run) => run.sent.filter((r) => r.method === 'POST' && /PrivilegesRole$/.test(r.path)).map((r) => r.path.replace(/^.*\./, ''));
+async function flowBuilt() {
+  const route = flowRoute();
+  seedFlow(route.org, 'contoso_ticketprocess');
+  const run = (s = base({ securityRoles: { personas: ['Dispatcher'] } })) => route.apply(s, { phases: FLOW_PHASES, emit: () => undefined, warn: () => undefined });
+  const first = await run();
+  assert.ok(first.result && first.result.ok, String((first.error || first.refusal || {}).message));
+  const held = () => route.org.find('roleprivilegescollection', (r) => r.roleid === route.roleOf('Dispatcher')).map((r) => `${r.privilegeid}=${r.privilegedepthmask}`).sort();
+  return { ...route, run, first, held };
+}
+const heldAfter = async (app, run) => { assert.ok(run.result && run.result.ok, String((run.error || run.refusal || {}).message)); return app.held(); };
+
+test('an unchanged rebuild of a persona with a process flow sends no privilege write: the flow\'s access is not taken away and added again', async () => {
+  const app = await flowBuilt();
+  assert.deepStrictEqual(privilegeWrites(app.first), ['ReplacePrivilegesRole', 'AddPrivilegesRole']);
+  const before = app.held();
+  const again = await app.run();
+  assert.deepStrictEqual(await heldAfter(app, again), before);
+  assert.deepStrictEqual(privilegeWrites(again), []);
+  assert.ok(again.result.created.bpfRoleGrants[FLOW.name], 'the flow is still reported as given to the persona');
+});
+
+test('a role that holds the persona\'s set but not its flow\'s access is only given that access, with no key', async () => {
+  const app = await flowBuilt();
+  const before = app.held();
+  const flowTable = new Set(app.org.metadata.tables.get('contoso_ticketprocess').Privileges.map((p) => String(p.PrivilegeId).toLowerCase()));
+  const rows = app.org.rowsOf('roleprivilegescollection');
+  for (const [id, row] of [...rows]) if (flowTable.has(String(row.data.privilegeid).toLowerCase())) rows.delete(id);
+  const again = await app.run();
+  assert.deepStrictEqual(await heldAfter(app, again), before);
+  assert.deepStrictEqual(privilegeWrites(again), ['AddPrivilegesRole']);
+});
+
+test('a role that holds anything beyond the persona\'s set and its flow\'s access is replaced and given the flow\'s access again, as before', async () => {
+  const app = await flowBuilt();
+  const before = app.held();
+  const extra = app.org.metadata.tables.get('contoso_ticket').Privileges.find((p) => p.PrivilegeType === 'Share').PrivilegeId;
+  app.org.seedRow('roleprivilegescollection', { roleid: app.roleOf('Dispatcher'), privilegeid: String(extra).toLowerCase(), privilegedepthmask: 8 });
+  const again = await app.run();
+  assert.deepStrictEqual(await heldAfter(app, again), before);
+  assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole', 'AddPrivilegesRole']);
+});
+
+test('a persona no longer given the flow loses its access, as before', async () => {
+  const app = await flowBuilt();
+  const again = await app.run(base());
+  assert.ok(again.result && again.result.ok, String((again.error || again.refusal || {}).message));
+  assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole']);
+});
+
 // --- the flow is shown to be that flow's definition, and its table that flow's backing table, before anything is granted on it ------
 
 // The fake's answers changed on their way back once the security phase has begun (its first persona privilege replacement): `workflow`

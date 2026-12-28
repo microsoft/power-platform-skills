@@ -144,7 +144,7 @@ async function resolveRoleGrantTarget(provision, grant, buCache) {
 async function securityPhase(callInputs, attemptState) {
   const { spec, provision } = callInputs;
   const boundary = callInputs.apply && ((spec.personas || []).length || (spec.roleGrants || []).length)
-    ? require('./grant-boundary.js').createGrantBoundary({ spec, verdict: callInputs.opts.grantAdmission, createdTableIds: attemptState.createdTables instanceof Set ? require('../../features/tables/created-table-identities.js').createdTableIdentities(attemptState.createdTables) : undefined, provision })
+    ? require('./grant-boundary.js').createGrantBoundary({ spec, verdict: callInputs.opts.grantAdmission, createdTableIds: attemptState.createdTables instanceof Set ? require('../../features/tables/created-table-identities.js').createdTableIdentities(attemptState.createdTables) : undefined, provision, flowIdOf: (f) => attemptState.result.created.businessProcessFlows[`${f.entity}|${f.name}`] })
     : null;
   try {
     await securitySteps(callInputs, attemptState, boundary);

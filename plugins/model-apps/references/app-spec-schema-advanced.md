@@ -606,7 +606,8 @@ process. Three things measured live before this surface was designed:
 - `securityRoles` on a **Draft** flow — the backing table is created by *activation*, so there is
   nothing to grant on yet.
 
-Applied in the **security** phase, after `personas[]` roles exist. If the flow was not built in the
+Applied in the **security** phase, after `personas[]` roles exist. A rebuild whose role still holds exactly the persona's privileges
+and its flows' access sends neither again. If the flow was not built in the
 same invocation the grant is **skipped with a stated reason**, never applied blind.
 `verify-model-app` proves each persona holds the privileges on the backing table (`bpf-roles`) and
 fails closed when that table cannot be read — which also catches a flow that never activated.
