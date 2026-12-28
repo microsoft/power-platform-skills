@@ -624,11 +624,14 @@ class FakeGenPageServer {
 //   state.xml / state.publishedXml   the saved and the published sitemap XML (a page is in the app that runs only when publishedXml names it)
 //   state.publishAttempts            `PublishXml` calls made for the app
 //   state.writes                     the sitemap, app-row and component writes, in order: { kind: 'sitemap' | 'app' | 'components', body }
-//   state.views                      the view ids now in the app's components
+//   state.views                      the view ids now in the app's components, in its SAVED layer
+//   state.publishedViews             those of the PUBLISHED layer while they differ from the saved ones, else null: a write of the components makes a layer of its own,
+//                                    under another layer key, and `PublishXml` makes it the published one
 // The shapes are the raw Web API ones the SDK parses, as the SDK's own fake answers them: a row set is `{ value: [...] }`, a single row is the row, and every
 // answer carries the etag the SDK echoes back as `If-Match`.
 const APP_ID = '22222222-2222-4222-8222-222222222222';
 const APP_LAYER_ID = '33333333-3333-4333-8333-333333333333';
+const APP_PUBLISHED_LAYER_ID = '33333333-3333-4333-8333-333333333334'; // the published row's key while a saved change of the components is pending
 const APP_SITEMAP_ID = '44444444-4444-4444-8444-444444444444';
 const APP_EXISTING_PAGE_ID = '55555555-5555-4555-8555-555555555555';
 const APP_VIEW_ID = '66666666-6666-4666-8666-666666666666';
@@ -638,7 +641,7 @@ function appTransport(server, { publishFailures = 0, appId = APP_ID, existingPag
   const initial = `<SiteMap><Area Id="a"><Titles><Title LCID="1033" Title="Main"/></Titles><Group Id="g"><Titles><Title LCID="1033" Title="Pages"/></Titles><SubArea Id="old" GenPageId="${existingPageId}"><Titles><Title LCID="1033" Title="Existing"/></Titles></SubArea></Group></Area></SiteMap>`;
   // The app row and the sitemap row are two rows, with a version each: a sitemap write does not move the app row's token. MEASURED: a push that wrote the app row (its
   // echo kept as the token held) and then the sitemap read the app row under that same token after the sitemap write, and a change set guarded by it committed.
-  const state = { xml: initial, publishedXml: initial, version: 1, appVersion: 1, publishAttempts: 0, failures: publishFailures, views: new Set(), writes: [] };
+  const state = { xml: initial, publishedXml: initial, version: 1, appVersion: 1, publishAttempts: 0, failures: publishFailures, views: new Set(), publishedViews: null, writes: [] };
   const reply = (body, status = 200, version = state.version) => ({ status, headers: { ETag: `W/"${version}"` }, body });
   const mapRow = (xml) => ({ sitemapid: APP_SITEMAP_ID, sitemapname: 'Review', sitemapnameunique: 'contoso_review', sitemapxml: xml, '@odata.etag': `W/"${state.version}"` });
   const appRow = () => ({
@@ -662,10 +665,11 @@ function appTransport(server, { publishFailures = 0, appId = APP_ID, existingPag
         // componenttype 26 = savedquery (a view), 1 = entity, 62 = sitemap.
         const filter = parsed.searchParams.get('$filter') || '';
         const rows = filter.includes('componenttype eq 26')
-          ? [...state.views].map((objectid) => ({ objectid, componenttype: 26 }))
+          ? [...(filter.includes(APP_PUBLISHED_LAYER_ID) ? state.publishedViews || state.views : state.views)].map((objectid) => ({ objectid, componenttype: 26 }))
           : filter.includes('componenttype eq 1') ? [] : [{ objectid: APP_SITEMAP_ID, componenttype: 62 }];
         return reply({ value: rows });
       }
+      if (route === '/appmodules' && state.publishedViews) return reply({ value: [{ ...appRow(), appmoduleidunique: APP_PUBLISHED_LAYER_ID }] }, 200, state.appVersion);
       if (/^\/appmodules\b/.test(route)) return reply(route === `/appmodules(${appId})` ? appRow() : { value: [appRow()] }, 200, state.appVersion);
       if (/^\/sitemaps\b/.test(route)) {
         // The saved layer is read through RetrieveUnpublished…; without it the PUBLISHED one.
@@ -686,10 +690,12 @@ function appTransport(server, { publishFailures = 0, appId = APP_ID, existingPag
         state.publishAttempts += 1;
         if (state.failures > 0) { state.failures -= 1; return reply({ error: { message: 'PublishXml unavailable' } }, 503); }
         state.publishedXml = state.xml;
+        state.publishedViews = null;
         return reply({}, 204);
       }
       if (url.endsWith('/AddAppComponents')) {
         state.writes.push({ kind: 'components', body });
+        if (state.publishedViews === null) state.publishedViews = new Set(state.views);
         for (const component of body.Components || []) if (component.savedqueryid) state.views.add(component.savedqueryid.toLowerCase());
         return reply({}, 204);
       }
