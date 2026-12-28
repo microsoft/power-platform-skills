@@ -8,7 +8,7 @@
 // they are made by createPushOutcomeReaders over the host's `url` port (engine/ports/url.js). Its Node binding,
 // scripts/host/push-outcome.js, makes them over Node's WHATWG URL (scripts/host/node/url.js), the parse `new URL` gave them before.
 
-const { RETRY, retryPolicyFor, refusal, failureWords } = require('../transport/retry-policy.js');
+const { RETRY, retryPolicyFor, refusal, failureWords, publishedCopy } = require('../transport/retry-policy.js');
 const { unansweredCreateOf } = require('../transport/unanswered-create.js');
 const { BuildHalt } = require('../transport/halt.js');
 const pushFacts = require('../support/push-facts.js');
@@ -220,7 +220,7 @@ function reportPartialPush(result, what, warn, ownCreate = false) {
       : `${label} was already created by an earlier attempt whose answer was lost, and the row is exactly what this build would have written, so it was adopted \u2014 nothing was written again`);
   }
   if (st && st.kind === 'failed') {
-    warn(`publish ${label} FAILED: ${(st.error && st.error.message) || 'unknown error'} \u2014 the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared`);
+    warn(`publish ${label} FAILED: ${(st.error && st.error.message) || 'unknown error'} \u2014 the change is SAVED ${publishedCopy(st.error)}; the build is idempotent, so re-run it once the cause is cleared`);
   } else if (st && st.kind === 'unverifiable') {
     warn(`publish ${label} could not be CONFIRMED (${st.reason}) \u2014 the publish call succeeded but the published projection was not read back, so treat "live" as unproven`);
   }
@@ -445,8 +445,8 @@ function createPushOutcomeReaders(ports) {
 //   { saved: true, publish: { kind: 'unknown', error: <the publish's own failure> }, warnings: [...] }
 // The app is then saved and not known to be live, so this never answers it as made: `onKept(result)` first puts the workspace back so that the next
 // run finishes that app instead of creating it again, and then the build stops for good, in the words it says of an app the SDK removed: owed when that
-// publish may have been applied; else - the customization lock refused it, the service stayed busy for all of the client's own waits (HTTP 429), or it
-// was never sent - as a push that is not sent again. It is not the build's to run again: the client has already waited as long as the service asked.
+// publish may have been applied; else - the customization lock answered it, the service stayed busy for all of the client's own waits (HTTP 429), or it
+// was never sent - as a push that is not sent again; only a proof (transport/governed-answer.js, the rule) says that nothing of it was applied. It is not the build's to run again: the client has already waited as long as the service asked.
 async function pushWithPublishProof(push, onUnknown, onKept) {
   let result;
   try { result = await push(); } catch (error) {
@@ -460,8 +460,9 @@ async function pushWithPublishProof(push, onUnknown, onKept) {
     const { error } = result.publish;
     await onKept(result);
     const proof = require('../transport/governed-answer.js');
-    if (!proof.lockHeld(error) && !proof.provedUnapplied(error)) onUnknown(error);
-    throw refusal(`push ${result.type} ${result.id}: it was saved, and its publish was refused before anything of it was applied (${failureWords(error)}). It is not sent again.`, { code: 'PUSH_OUTCOME_UNKNOWN', cause: error });
+    const proved = proof.provedUnapplied(error);
+    if (!proved && !proof.lockHeld(error)) onUnknown(error);
+    throw refusal(`push ${result.type} ${result.id}: it was saved, and its publish ${proved ? 'was refused before anything of it was applied' : `was answered by the customization lock, so ${require('../support/publication-withheld-text.js').NOT_CONFIRMED}`} (${failureWords(error)}). It is not sent again.`, { code: 'PUSH_OUTCOME_UNKNOWN', cause: error });
   }
   return result;
 }

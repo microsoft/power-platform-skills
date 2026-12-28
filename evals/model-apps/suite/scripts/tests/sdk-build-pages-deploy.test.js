@@ -4652,7 +4652,7 @@ async function buildThroughTransientFailure(spec, appDir, server, genpage, { sen
     if (type === 'app') appPublishes += 1;
     if (type === 'app' && refusedAt === null) {
       refusedAt = { changeSets: requestsOf(server).changeSets };
-      if (sent) throw Object.assign(new Error('Service Unavailable'), { statusCode: 503 });
+      if (sent) throw Object.assign(new Error('Service Unavailable'), { code: 'CONNECTION_ERROR', statusCode: 503 });
       if (tap) tap[WRITE_TAP](null);
       throw Object.assign(new Error('getaddrinfo EAI_AGAIN contoso.crm.dynamics.com'), { code: 'EAI_AGAIN' });
     }

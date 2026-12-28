@@ -419,9 +419,9 @@ function createDashboardPlainPublication(ports) {
       }
       // Refused by the customization lock, the maker's next step is known: the same command, once the other customization has finished.
       if (require('../../transport/governed-answer.js').lockHeld(failure || answer)) {
-        const { LOCK_REFUSED, RUN_AGAIN_AFTER_LOCK } = require('../../support/publication-withheld-text.js');
+        const { LOCK_REFUSED, RUN_AGAIN_AFTER_LOCK, NOT_CONFIRMED } = require('../../support/publication-withheld-text.js');
         barrier.blockScope(scope, `${label(e)} ${LOCK_REFUSED}`);
-        incomplete('dashboard-publication-unconfirmed', `${label(e)} (${e.id}) is saved and not published ${LOCK_REFUSED}. ${RUN_AGAIN_AFTER_LOCK}`);
+        incomplete('dashboard-publication-unconfirmed', `${label(e)} (${e.id}) is saved ${LOCK_REFUSED}, and ${NOT_CONFIRMED}. ${RUN_AGAIN_AFTER_LOCK}`);
         return { entry: current, unconfirmed: true };
       }
       barrier.blockScope(scope, `${label(e)} (its publish was sent and is not confirmed: it may have been applied \u2014 and may still take effect)`);

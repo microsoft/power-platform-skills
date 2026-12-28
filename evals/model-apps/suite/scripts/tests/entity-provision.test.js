@@ -1527,7 +1527,11 @@ test('a FAILED publish is reported, not swallowed', () => {
   assert.strictEqual(warnings.length, 1, 'a failed publish must produce exactly one warning');
   assert.match(warnings[0], /publish form Contact Main FAILED/);
   assert.match(warnings[0], /PublishXml 503/, 'the underlying cause is named');
-  assert.match(warnings[0], /SAVED but/, 'it must say the write survived — this is not a lost edit');
+  assert.match(warnings[0], /SAVED and whether it was published is not confirmed/, 'it must say the write survived — this is not a lost edit');
+  // Only the service's own refusal shows that the published copy is still the old one.
+  const refused = Object.assign(new Error('HTTP 403'), { code: 'CONNECTION_ERROR', statusCode: 403, cause: { error: { code: '0x80040220', message: 'Missing privilege.' } } });
+  reportPartialPush({ ...result, publish: { kind: 'failed', error: refused } }, 'form Contact Main', (m) => warnings.push(m));
+  assert.match(warnings[1], /SAVED but the runtime still serves the previously published copy/);
 });
 
 test('an UNVERIFIABLE publish is reported as unproven rather than as success', () => {

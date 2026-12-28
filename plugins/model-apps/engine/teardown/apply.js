@@ -104,9 +104,9 @@ const { diagnosticText } = require('../contract/token-shapes.js'); const { famil
 const odataStr = odataLit;
 
 
-// The HTTP status of the answer an SDK error carries (its ConnectionError keeps it as `statusCode`), or 0 when the error is no
-// answer of the platform's - an SDK check that failed before any request was sent, such as a lookup that found nothing.
+// The HTTP status of the answer an SDK error carries (its ConnectionError keeps it as `statusCode`), or 0 for an SDK check that failed before any request was sent, such as a lookup that found nothing.
 function httpStatus(err) {
+  if (err && err.code === 'CONNECTION_ERROR') return err.statusCode || 0; // at 0 no answer proves anything: a status beneath it is no answer's (transport/governed-answer.js, the rule)
   return (err && (err.statusCode || err.status || (err.cause && (err.cause.statusCode || err.cause.status)))) || 0;
 }
 

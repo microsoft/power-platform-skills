@@ -44,20 +44,21 @@ const scopeLabel = (scope) => (scope.type === 'table' ? `table ${scope.table}` :
 // leaves the maker: a run of the same command publishes it and does the steps this one did not reach. The governed publish's own stop names
 // what was not published, so the instruction is added to its words; the SDK's words for its push of the app ("fetch the app and reconcile it
 // before the next push") are another instruction and are replaced - the halt's cause keeps them. Only a refused PublishXml: a create the lock
-// refused has its own words. Changes the halt's message; answers the halt.
+// refused has its own words. The lock can answer after the publish ran, so what it was to publish is said to be unconfirmed, never not published
+// (transport/governed-answer.js, the rule). Changes the halt's message; answers the halt.
 function sayRunAgainAfterLock(halted, err) {
   // Told by the code first, so no other halt's chain of causes is read here: the governed publish's own stop, or the app's push, whose request
   // its cause names. (A web resource's and a page's publish the lock refused already say to run the command again.)
   const publish = halted.code === 'publish-owed'
     || (halted.code === 'PUSH_OUTCOME_UNKNOWN' && causeChain(err).some((e) => typeof e.url === 'string' && /\/PublishXml$/.test(e.url)));
   if (publish && require('../transport/governed-answer.js').lockHeld(err)) {
-    const { RUN_AGAIN_AFTER_LOCK } = require('../support/publication-withheld-text.js');
+    const { RUN_AGAIN_AFTER_LOCK, notConfirmed, lookAt } = require('../support/publication-withheld-text.js');
     // e.g. "app-shell failed: push app 55555555-...: a write was sent and its answer was lost or ambiguous, ..."
     const pushed = halted.code === 'PUSH_OUTCOME_UNKNOWN' ? /\bpush (\w+) /.exec(halted.message) : null;
     halted.message = halted.code === 'publish-owed'
-      ? `${halted.message} Everything saved before that publish stays saved; count what it was to publish as not published. ${RUN_AGAIN_AFTER_LOCK}`
+      ? `${halted.message}${/[.!?]$/.test(halted.message) ? '' : '.'} Everything saved before that publish stays saved; whether it took effect is not confirmed. ${RUN_AGAIN_AFTER_LOCK}`
       : `${halted.phase ? `${halted.phase} failed: ` : ''}the publish of the ${pushed ? pushed[1] : 'change'} was refused by the customization lock (HTTP 429) and was not sent again, and the build stopped. `
-        + `Everything saved before it stays saved; the ${pushed ? pushed[1] : 'change'} is not published. ${RUN_AGAIN_AFTER_LOCK}`;
+        + `Everything saved before it stays saved; ${notConfirmed(`the ${pushed ? pushed[1] : 'change'}`)}. ${lookAt(`the ${pushed ? pushed[1] : 'change'}`)} ${RUN_AGAIN_AFTER_LOCK}`;
   }
   return halted;
 }
@@ -196,6 +197,8 @@ function nameWhatRerunNeeds(halted, createdTables, spec) {
     halted.message += made === 'sent'
       ? ` ${RUN_AGAIN}: it finishes the app this build created, or makes it when it is not there. If that write made the app live after all, the next run updates an app that exists: a run without prompts (--non-interactive) refuses that unless it is given --allow-destructive.`
       : ` ${RUN_AGAIN}: it reads the app and writes what is missing.`;
+  } else if (lost && made === 'sent') {
+    halted.message += ' If the app is published by then, the next run updates an app that exists: a run without prompts (--non-interactive) refuses that unless it is given --allow-destructive.';
   } else if (!(halted.code === 'app-name-taken' || (lost && made) || (made === 'sent' && halted.message.includes(RUN_AGAIN)))) return;
   if ((made || halted.code === 'app-name-taken') && ((spec.personas || []).length || (spec.roleGrants || []).length)) halted.message += ' If this build stopped before it gave the spec\u2019s roles their access, the next run also asks for approval of that access, and lists the --authorize keys.';
 }

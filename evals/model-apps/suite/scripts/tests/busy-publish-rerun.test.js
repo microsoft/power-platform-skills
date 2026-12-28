@@ -26,6 +26,8 @@ const MADE = ['publishers', 'solutions', 'savedqueries', 'savedqueryvisualizatio
 const RUN_AGAIN = 'When the other customization has finished, run the same command again: it publishes that and goes on with the rest of the build.';
 // What that command needs besides, after a stop that left an app this run made: the next run finds it there (build-halts.js nameWhatRerunNeeds).
 const APP_IS_THERE = ' This build created the app, so the next run updates an app that exists: a run without prompts (--non-interactive) refuses that unless it is given --allow-destructive. Pass that flag only when the maker has approved updating this app, or run the build interactively.';
+// What it says of an app whose own first publish the lock answered: it can have gone live all the same.
+const APP_MAY_BE_LIVE = ' If the app is published by then, the next run updates an app that exists: a run without prompts (--non-interactive) refuses that unless it is given --allow-destructive.';
 // The other instructions a stop on a publish may give, none of which holds for one the lock refused.
 const OTHER_ADVICE = /repair and rerun|fetch the app|reconcile it before/i;
 const TABLE = '<entities><entity>contoso_log</entity></entities>';
@@ -62,8 +64,8 @@ for (const [what, publish, at, refused, appThere] of CASES) {
     assert.ok(halt, 'the build stops');
     assert.equal(halt.retry, 'never', 'and is not run again by itself');
     assert.ok(halt.message.endsWith(refused === APP
-      ? `app-shell failed: the publish of the app was refused by the customization lock (HTTP 429) and was not sent again, and the build stopped. Everything saved before it stays saved; the app is not published. ${RUN_AGAIN}`
-      : `Everything saved before that publish stays saved; count what it was to publish as not published. ${RUN_AGAIN}${appThere ? APP_IS_THERE : ''}`), halt.message);
+      ? `app-shell failed: the publish of the app was refused by the customization lock (HTTP 429) and was not sent again, and the build stopped. Everything saved before it stays saved; whether the app was published is not confirmed. Look in Power Apps whether the app is published. ${RUN_AGAIN}${APP_MAY_BE_LIVE}`
+      : `Everything saved before that publish stays saved; whether it took effect is not confirmed. ${RUN_AGAIN}${appThere ? APP_IS_THERE : ''}`), halt.message);
     assert.doesNotMatch(halt.message, OTHER_ADVICE);
     // An app whose own first publish was refused is removed again by an SDK that takes it for failed, and kept by one that does not.
     const left = env.org.find('appmodules', () => true).length;
@@ -118,7 +120,7 @@ test('a dashboard\'s publish refused by the lock: the stop names the dashboard a
   const { halt } = await build(env, true, spec);
   assert.equal(scopes(publishesSince(env, from).find((r) => r.faulted).xml), DASHBOARD);
   assert.ok(halt, 'the build stops');
-  assert.match(halt.message, /^app-shell failed: the app was not written or published: it goes live only after dashboard "Overview" \(its publish was refused by the customization lock, HTTP 429, and was not sent again\)\. Everything saved stays saved; that dashboard and the app are not published\. /);
+  assert.match(halt.message, /^app-shell failed: the app was not written or published: it goes live only after dashboard "Overview" \(its publish was refused by the customization lock, HTTP 429, and was not sent again\)\. Everything saved stays saved\. The app is not published, and whether that dashboard was published is not confirmed\. /);
   assert.ok(halt.message.endsWith(RUN_AGAIN), halt.message);
   assert.doesNotMatch(halt.message, OTHER_ADVICE);
   from = env.arm();

@@ -40,7 +40,10 @@ async function findDescribedChart(provision, by) {
 
 // Whether the service answered that it did not take a write: a 4xx, but for the three that can follow an earlier send of it (408, 425, 429). The
 // SDK reports a 412 by its code alone.
-const refusedWrite = (err) => causeChain(err).some((e) => e.code === 'VERSION_CONFLICT' || (e.statusCode >= 400 && e.statusCode < 500 && ![408, 425, 429].includes(e.statusCode)));
+const refusedWrite = (err) => {
+  const status = require('../../transport/governed-answer.js').answeredStatusOf(err); // of an answer, not of an error that ended the request
+  return causeChain(err).some((e) => e.code === 'VERSION_CONFLICT') || (status >= 400 && status < 500 && ![408, 425, 429].includes(status));
+};
 
 // The charts phase.
 async function chartsPhase(callInputs, attemptState) {

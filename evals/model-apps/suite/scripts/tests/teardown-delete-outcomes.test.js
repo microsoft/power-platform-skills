@@ -1165,6 +1165,7 @@ test('REAL BUNDLE: a dashboard another app still uses is kept — its in-use ref
       delete: async (url, options) => {
         if (!url.includes(DASH)) return fake.httpClient.delete(url, options);
         sent.push(['DELETE', url.replace(/^.*\/api\/data\/v[\d.]+/, '')]);
+        if (refusal instanceof Error) throw refusal;
         return refusal;
       },
     };
@@ -1203,6 +1204,16 @@ test('REAL BUNDLE: a dashboard another app still uses is kept — its in-use ref
   // Another code on the same status, and this code on another kind: today's answer, and no dependency read is sent.
   const other = await run({ refusal: inUse('0x80040237') });
   assert.deepStrictEqual([other.out.skipped.map((s) => [s.reason, s.cause]), other.stopped, other.sent], [[['unresolved', 'ambiguous']], true, [DELETE('systemforms')]]);
+  // The code in an answer that is no refusal - a gateway's, or a success that holds an error, a 400 written inside it included - says nothing of the dashboard.
+  for (const [status, extra] of [[504, {}], [200, {}], [200, { status: 400, statusCode: 400 }]]) {
+    const { body } = inUse('0x8004f01f');
+    const unclear = await run({ refusal: { status, headers: {}, body: { ...body, ...extra } } });
+    assert.deepStrictEqual([unclear.out.skipped.map((s) => [s.reason, s.cause]), unclear.stopped], [[['unresolved', 'ambiguous']], true], `HTTP ${status} ${JSON.stringify(extra)}`);
+    assert.deepStrictEqual(unclear.sent, [DELETE('systemforms')]);
+  }
+  // Nor is a delete that ended without an answer a row that is gone, whatever number its error carries.
+  const ended = await run({ kind: 'view', refusal: Object.assign(new Error('socket hang up'), { code: 'ECONNRESET', statusCode: 404 }) });
+  assert.deepStrictEqual([ended.out.skipped.map((s) => [s.reason, s.cause]), ended.out.deletedIds, ended.stopped, ended.sent], [[['unresolved', 'ambiguous']], [], true, [DELETE('savedqueries')]]);
   const view = await run({ kind: 'view' });
   assert.deepStrictEqual([view.out.skipped.map((s) => [s.reason, s.cause]), view.stopped, view.sent], [[['unresolved', 'ambiguous']], true, [DELETE('savedqueries')]]);
 });

@@ -552,10 +552,6 @@ const answersEachTarget = (answers, targets) => Array.isArray(answers) && answer
   const answer = answers[i];
   return answer !== null && typeof answer === 'object' && answer.type === type && typeof answer.id === 'string' && idOf(answer.id) === idOf(id);
 });
-const statusOf = (error) => {
-  for (const e of causeChain(error)) for (const s of [e.statusCode, e.status]) if (Number.isInteger(s) && s > 0) return s;
-  return 0;
-};
 // What a failure says of the send, in the build's own words: its status and Dataverse code, or the system code of a failure that got no
 // answer, each only in the shape the platform gives it (contract/command-state-contract.js serviceAnswerText) - never the service's text,
 // which can quote a name - and the customization lock, named when it refused it (lockRefusalText).
@@ -563,7 +559,7 @@ const statusOf = (error) => {
 function failureWords(error) {
   const { serviceAnswerText } = require('../contract/command-state-contract.js');
   const chain = causeChain(error);
-  const status = statusOf(error);
+  const status = require('./governed-answer.js').answeredStatusOf(error); // never a number on an error that ended the request
   const dataverseCode = chain.map((e) => serviceCodeOf(e) || (e && typeof e.dataverseCode === 'string' ? e.dataverseCode : null)).find(Boolean);
   const systemCode = chain.map((e) => (e && typeof e.code === 'string' ? e.code : null)).filter(Boolean).pop();
   return `${serviceAnswerText({ problem: 'publish-refused', status: status || undefined, dataverseCode, systemCode })}${lockRefusalText(error)}`;
@@ -579,6 +575,12 @@ function maybeApplied(cause) {
   return retryPolicyFor(cause) !== RETRY.NEVER || causeChain(cause).some((e) => isConnectionError(e) || outcomeLeftOpen(e));
 }
 
+// The failure of a publish its own witness (witnessPublish) showed was not applied - refused by its answer, or never sent, which the error alone does not say - marked so (not enumerable) for who reports it.
+const NOT_APPLIED = Symbol('a publish its witness showed was not applied');
+const witnessedUnapplied = (error) => { if (isObject(error) && Object.isExtensible(error)) Object.defineProperty(error, NOT_APPLIED, { value: true, configurable: true }); };
+// What a line says of the published copy after a failed publish, following "the change is SAVED": that the old one is still served only when that is proved.
+const publishedCopy = (cause) => (!causeChain(cause).some((e) => e[NOT_APPLIED] === true) && maybeApplied(cause) ? `and ${require('../support/publication-withheld-text.js').NOT_CONFIRMED}` : 'but the runtime still serves the previously published copy');
+
 module.exports = {
   RETRY, TRANSIENT_STATUSES, TRANSIENT_SERVICE_CODES, TRANSPORT_CODES, isTransientStatus, refusal, neverRetry, serviceFailure, withCause, judgeFailure, retryPolicyFor, retryFrom, throttleAskOf, markFreshTable, isFreshTableReadLag, freshTableLagAnswer, causeChain, runStopped,
   // A publish the customization lock refused: the codes, and the reader the build's wait is chosen by (#848).
@@ -586,7 +588,7 @@ module.exports = {
   // A governed publish: made witnessed, and said when it failed (build/writer/publication.js, teardown/reset-publishes.js).
   witnessPublish, failureWords, answersEachTarget,
   // A publish the session did not govern (a page's, an app's through the SDK): whether it may have been applied.
-  maybeApplied,
+  maybeApplied, publishedCopy, witnessedUnapplied,
   // The code of the build's stop before a default view whose copy names no table, and the error it stops with (the SDK's enrichDefaultViews, answered by sdk-build.js defaultViewStop).
   DEFAULT_VIEW_NO_TABLE_CODE, unsentDefaultView,
   // Also the reader of an answer's code for host/entity-provision.js, which recognises an "already exists" refusal by it (isAlreadyExists).

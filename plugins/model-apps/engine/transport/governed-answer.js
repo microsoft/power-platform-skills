@@ -153,17 +153,36 @@ function classOf(failure, owner) {
   const { classed, answered } = answerIn(failure);
   return classed || (answered ? classify(answered.status, answered.body, answered.res, null, () => NaN) : 'unknown');
 }
-// What a failure holds of its answer, down its chain of causes, bodies and carried answers: the class it was given (`classed`), else the first
+// WHAT PROVES A REFUSAL, stated here for every place that says a write was refused, was not applied or is not published, or that sends it again:
+// a status and a body the service ANSWERED with, never a number found on something else. Three things are such an answer:
+//   { status: 403, headers, body }                                                 a raw one, as the HTTP client or a host's port hands it over
+//   { code: 'CONNECTION_ERROR', statusCode: 403, url, cause: <the parsed body> }   the SDK's error for one (an empty body leaves no `cause`)
+//   an error that carries a raw one under PUBLISH_RESPONSE                         the plugin's own, for a publish it sent itself
+// and these are not, whatever number they hold:
+//   Object.assign(new Error('socket hang up'), { code: 'ECONNRESET', statusCode: 403 })   a request that ended without a whole answer
+//   { code: 'CONNECTION_ERROR', statusCode: 0, cause }                             the SDK's error for no answer (`cause`: the error above), or
+//                                                                                  for a success that holds an error (`cause`: that body)
+//   { error: { message: '...', status: 403 } }                                     a status written INSIDE an answer
+// So below an answer, or an SDK error that says there was none, only the marks the client and the session put there are read.
+function wholeAnswerOf(item) {
+  const status = [item.statusCode, item.status].find((s) => Number.isInteger(s) && s > 0);
+  if (item.code === 'CONNECTION_ERROR') return { status: status || 0, body: item.cause, res: item };
+  return status && !(item instanceof Error) && 'body' in item ? { status, body: item.body, res: item } : null;
+}
+// What a failure holds of its answer, down its chain of causes and carried answers: the class it was given (`classed`), else the first
 // answer (`answered`: `{ status, body, res }`, null for none) and the client's account of its sends (`history`, null for none).
 function answerIn(failure) {
   const seen = new Set();
   const queue = [failure];
   let answered = null;
   let history = null;
+  let ended = false;
   while (queue.length) {
     const item = queue.shift();
     if (!isObject(item) || seen.has(item)) continue;
     seen.add(item);
+    const whole = ended ? null : wholeAnswerOf(item);
+    if (whole) { ended = true; if (whole.status) answered = whole; }
     if (item[Symbol.for('power-platform-skills.model-apps.sdk-unknown-publish')] === true) return { classed: 'unknown', answered, history };
     const account = item[HTTP_SEND_HISTORY];
     if (isObject(account) && typeof account[CLASSED] === 'string') return { classed: account[CLASSED], answered, history };
@@ -171,13 +190,12 @@ function answerIn(failure) {
     // The session's own account of the one send that failed this publish (sdk-session.js `settled`), whatever its body was.
     const told = Object.getOwnPropertyDescriptor(item, GOVERNED_EVIDENCE);
     if (told && typeof told.value === 'string') return { classed: told.value, answered, history };
-    // A raw answer is `{ status, headers, body }`; the SDK's ConnectionError holds the status and, as its `cause`, the parsed body.
-    const status = [item.statusCode, item.status].find((s) => Number.isInteger(s) && s > 0);
-    if (!answered && status) answered = { status, body: item.body !== undefined ? item.body : item.cause, res: item };
     for (const next of [item[PUBLISH_RESPONSE], item.cause, item.body, item.thrown, item.error]) if (isObject(next)) queue.push(next);
   }
   return { classed: null, answered, history };
 }
+/** The status the service answered this failure with, or 0 when it holds no answer (the rule above). */
+const answeredStatusOf = (failure) => (answerIn(failure).answered || { status: 0 }).status;
 
 // Whether a governed publish that failed with `failure` may still have been applied, and so is owed: the customization lock's refusal and
 // every answer that proves nothing. A deadlock victim, a service protection refusal and a definitive refusal take the path they always took.
@@ -202,4 +220,4 @@ function provedUnapplied(failure) {
   return (envelope !== null && PROTECTION_CODES.has(envelope.code)) || classify(answered.status, answered.body, answered.res, history, () => NaN) === 'victim';
 }
 
-module.exports = { rule, classOf, leftOpen, lockHeld, provedUnapplied, envelopeOf, LOCK_ADVICE, PUBLISH_RESPONSE, VICTIM_TRAILER };
+module.exports = { rule, classOf, answeredStatusOf, leftOpen, lockHeld, provedUnapplied, envelopeOf, LOCK_ADVICE, PUBLISH_RESPONSE, VICTIM_TRAILER };

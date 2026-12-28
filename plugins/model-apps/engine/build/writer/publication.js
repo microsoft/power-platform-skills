@@ -4,7 +4,7 @@
 
 const { makeRunner, reportPartialPush } = require('../../features/tables/entity-provision.js');
 const { publishTablesXml, readSavedNotPublished, describeSavedNotPublished } = require('../../managed/table-publish.js');
-const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, lockRefusalText, witnessPublish, runStopped, failureWords, answersEachTarget } = require('../../transport/retry-policy.js');
+const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, lockRefusalText, witnessPublish, runStopped, failureWords, publishedCopy, witnessedUnapplied, answersEachTarget } = require('../../transport/retry-policy.js');
 const { serviceAnswerText, withCheckedDisplay } = require('../../contract/command-state-contract.js');
 const { BuildHalt } = require('./common.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
@@ -118,6 +118,7 @@ async function publishWitnessed(send, label, stop) {
     stop.owed([[label, failure]], []);
     return OWED;
   }
+  if (failure !== null) witnessedUnapplied(failure);
   if (witnessed.thrown) throw witnessed.error;
   return value;
 }
@@ -176,6 +177,7 @@ async function publishTargets(provision, runner, concurrency, entityTargets, ask
     } catch (e) {
       if (!keepGoing) throw e;
       const why = checked ? serviceAnswerText(publishFailureFacts(e)) : (e && e.message) || e;
+      // Thrown on by publishWitnessed, so this failure is one the witness showed was not applied: the old copy is served.
       if (typeof warn === 'function') warn(`publish ${label} FAILED: ${why} \u2014 the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared`);
       return undefined;
     }
@@ -301,7 +303,7 @@ function targetLabel([type, id, label]) {
 // (a 0x code, an upper-case system code); no message is, since every one of them can carry the service's text.
 function publishFailureFacts(error) {
   const e = error && typeof error === 'object' ? error : {};
-  const status = [e.statusCode, e.status].find((s) => Number.isInteger(s) && s >= 100 && s <= 599);
+  const status = answerOf().answeredStatusOf(error); // only of an answer, never a number on an error that ended the request
   const body = e.cause && typeof e.cause === 'object' && e.cause.error && typeof e.cause.error === 'object' ? e.cause.error : {};
   return {
     problem: 'publish-refused',
@@ -319,7 +321,7 @@ function publishFailureFacts(error) {
 function reportTablePush(result, label, warn, checked) {
   if (!checked || !result || !result.publish || (result.publish.kind !== 'failed' && result.publish.kind !== 'unverifiable')) return reportPartialPush(result, label, warn);
   const publish = result.publish.kind === 'failed'
-    ? { kind: 'failed', error: { message: serviceAnswerText(publishFailureFacts(result.publish.error)) } }
+    ? { kind: 'failed', error: { message: serviceAnswerText(publishFailureFacts(result.publish.error)), cause: result.publish.error } }
     : { kind: 'unverifiable', reason: 'the published layer was not read back' };
   reportPartialPush({ ...result, publish }, label, warn);
   return result;
@@ -502,7 +504,7 @@ async function settleOwedPublishes(provision, owed, warn, { tables, checked = fa
       const settle = createTablePublication({ observer: null, provision, runner: makeRunner({ emit: () => undefined, total: 0 }), concurrency: 1, warn: say, checked });
       await settle.sdk(targets, null, { keepGoing: true });
     } catch (e) {
-      say(`publishing the views and forms it had already saved FAILED: ${checked ? serviceAnswerText(publishFailureFacts(e)) : (e && e.message) || e} \u2014 the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared`);
+      say(`publishing the views and forms it had already saved FAILED: ${checked ? serviceAnswerText(publishFailureFacts(e)) : (e && e.message) || e} \u2014 the change is SAVED ${publishedCopy(e)}; the build is idempotent, so re-run it once the cause is cleared`);
     }
   }
   // An SDK with no raw client to read with is a test double: the real one always has it, so there is nothing to say about its absence.
