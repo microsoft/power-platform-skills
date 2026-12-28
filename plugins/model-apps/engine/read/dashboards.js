@@ -1,11 +1,11 @@
 'use strict';
-const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
 // The app download's dashboards: the system dashboards the app's sitemap and membership name, read through the SDK and written
 // as dashboards[] entries, with what a dashboard holds that the spec cannot state reported rather than dropped silently.
 const { withDescription } = require('../features/app/hydrate-spec.js');
 const { dashboardNameKey } = require('../contract/app-spec.js');
 const { hostsCustomControl } = require('../features/dashboards/tiles.js');
 const { lazyFunctions, PREPARE } = require('../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
+const { odataGuid, [PREPARE]: loadGuid } = lazyFunctions(() => require('../contract/odata-guid.js'));
 
 // Reconstruct the app's dashboards (declared as DashBoard sitemap subareas) into app-spec
 // dashboards[] entries. Each tile is reconstructed with ID PASSTHROUGH - it carries the deployed
@@ -144,6 +144,6 @@ async function readDashboards(sdk, app, warn) {
 
 // Loads the family selector this file takes lazily (and the files its reads reach), ahead of a read's first call, so the read loads nothing
 // while it runs: an entry that hands a read out calls it when the read is acquired (engine/support/lazy-functions.js PREPARE).
-function prepareReads() { loadFamilies(); }
+function prepareReads() { loadFamilies(); loadGuid(); }
 
 module.exports = { readDashboards, prepareReads };

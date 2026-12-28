@@ -20,6 +20,7 @@ const { withCause } = require('../../support/with-cause.js');
 const { diagnosticText } = require('../../contract/token-shapes.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { lazyFunctions, PREPARE } = require('../../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
+const { odataGuid, [PREPARE]: loadGuid } = lazyFunctions(() => require('../../contract/odata-guid.js'));
 
 // Match a <SubArea ...> START TAG carrying a GenPageId, capturing the id and (optionally) the Title.
 // Attributes are order-independent, so scan each start tag and pull GenPageId + Title separately.
@@ -244,7 +245,6 @@ async function fetchSitemap(sdk, appUnique, { currentLayer, includeSitemapId, qu
 
   let sms;
   try {
-    const { odataGuid } = require('../../contract/odata-guid.js');
     if (currentLayer !== undefined) {
       const response = await requestClientOf(sdk).get(
         `/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapxml,componentstate&$filter=sitemapid eq ${odataGuid(smId)}`);
@@ -744,6 +744,6 @@ async function sitemapLinkedByName(sdk, appUnique) {
 
 // Loads the family selector this file takes lazily (and the files its reads reach), ahead of a read's first call, so the read loads nothing
 // while it runs: an entry that hands a read out calls it when the read is acquired (engine/support/lazy-functions.js PREPARE).
-function prepareReads() { loadFamilies(); prepareComponentReads(); }
+function prepareReads() { loadFamilies(); prepareComponentReads(); loadGuid(); }
 
 module.exports = { currentSitemapRows, liveNavEntries, navigationGenPageIds, appNavigationMatchesSitemap, sitemapGenPages, sitemapGenPageIds, decodeXmlEntities, fetchSitemap, navigationProof, fetchAppsForPages, rescanWhileUnreadable, UNREADABLE_RESCAN_WAITS_MS, XML_TAG, XML_ATTR, prepareReads };

@@ -1,5 +1,4 @@
 'use strict';
-const odataLit = (value) => require('../contract/odata.js').odataLit(value);
 
 // Resolve `--app` to an app GUID. Accepts the app's id, its immutable `uniquename`, or - as a convenience - its DISPLAY name.
 // Identity order matters: an id and a uniquename are unique and authoritative, so they are tried first and a display-name query is
@@ -14,6 +13,7 @@ const odataLit = (value) => require('../contract/odata.js').odataLit(value);
 
 const { exactOne, distinctRows } = require('../support/query-completeness.js');
 const { lazyFunctions, PREPARE } = require('../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
+const { odataLit, [PREPARE]: loadOData } = lazyFunctions(() => require('../contract/odata.js'));
 
 async function resolveAppId(sdk, appArg) {
   if (/^[0-9a-fA-F-]{36}$/.test(appArg)) return { appId: appArg };
@@ -42,6 +42,6 @@ const displayNameResolved = (appArg, uniqueName) => `(resolved display name '${a
 
 // Loads the family selector this file takes lazily (and the files its reads reach), ahead of a read's first call, so the read loads nothing
 // while it runs: an entry that hands a read out calls it when the read is acquired (engine/support/lazy-functions.js PREPARE).
-function prepareReads() { loadFamilies(); }
+function prepareReads() { loadFamilies(); loadOData(); }
 
 module.exports = { resolveAppId, displayNameResolved, prepareReads };

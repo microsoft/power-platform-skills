@@ -6,6 +6,7 @@ const { descriptionFromDataverse } = require('../features/app/hydrate-spec.js');
 const { normalizeLanguageCode, isLocalizedLabelMap } = require('../contract/app-spec.js');
 const { compareText } = require('../contract/compare-text.js');
 const { lazyFunctions, PREPARE } = require('../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
+const { odataGuid, [PREPARE]: loadGuid } = lazyFunctions(() => require('../contract/odata-guid.js'));
 
 // How a download orders every list it writes. Dataverse promises no order for a query that has no `$orderby`, and a directory
 // listing (`fs.readdirSync`) is in the file system's order - name order on NTFS, hash order on ext4 - so a list written in the
@@ -45,7 +46,6 @@ function compareNotes(a, b) {
 }
 
 async function rowsByIds(sdk, set, idField, ids, select, mapRow) {
-  const { odataGuid } = require('../contract/odata-guid.js');
   const out = [];
   const clean = [...new Set((ids || []).filter((id) => id != null && id !== '').map(odataGuid))];
   for (let i = 0; i < clean.length; i += 20) {
@@ -138,6 +138,6 @@ function columnDisplayName(a, languageCode) {
 
 // Loads the family selector this file takes lazily (and the files its reads reach), ahead of a read's first call, so the read loads nothing
 // while it runs: an entry that hands a read out calls it when the read is acquired (engine/support/lazy-functions.js PREPARE).
-function prepareReads() { loadFamilies(); }
+function prepareReads() { loadFamilies(); loadGuid(); }
 
 module.exports = { comparePages, comparePageIds, compareArtifacts, compareNotes, metadataEntityPath, validatedDownloadConcurrency, labelFromDataverse, singleLanguageText, columnDisplayName, rowsByIds, prepareReads };

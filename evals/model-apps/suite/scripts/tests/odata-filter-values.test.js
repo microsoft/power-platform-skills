@@ -9,6 +9,7 @@ const engine = path.join(PLUGIN_ROOT, 'engine');
 const { odataGuid } = require(path.join(engine, 'contract', 'odata-guid.js'));
 const { readPublishedIds } = require(path.join(engine, 'features', 'app', 'app-list.js'));
 const { rowsByIds } = require(path.join(engine, 'read', 'download-basics.js'));
+const { readAppShellSettings } = require(path.join(engine, 'read', 'app-inventory.js'));
 const { findPublisher } = require(path.join(engine, 'features', 'solution', 'provision.js'));
 
 // The SDK encodes a complete filter passed as an option. A raw URL has no such layer.
@@ -124,6 +125,16 @@ test('an invalid default publisher ID refuses the request rather than choosing a
     return [{ _publisherid_value: 'not a GUID' }];
   }), /Expected a GUID/);
   assert.deepEqual(calls, ['solution']);
+});
+
+test('an invalid shell setting ID is not reported as an inherited setting', async () => {
+  const calls = [];
+  const sdk = { queryRecords: async (set) => {
+    calls.push(set);
+    return [{ settingdefinitionid: 'not a GUID', uniquename: 'NewLookAlwaysOn' }];
+  } };
+  await assert.rejects(readAppShellSettings(sdk, 'abcd1234-1111-4222-8333-444455556666'), /Expected a GUID/);
+  assert.deepEqual(calls, ['settingdefinition']);
 });
 
 test('filter scan detects unproved values, including later members of the same URL filter', () => {

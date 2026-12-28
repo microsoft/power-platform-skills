@@ -1,6 +1,4 @@
 'use strict';
-const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
-const odataLit = (value) => require('../contract/odata.js').odataLit(value);
 // The app download's assets besides pages and tables: the icon web resources its sitemap names (iconWebResources), the theme's
 // logo (classifyThemeLogo), the sitemap entries a spec cannot hold, and the app's solution and publisher prefix, recovered from
 // the app's components when the app does not name them.
@@ -10,6 +8,8 @@ const { compareText } = require('../contract/compare-text.js');
 const { rowsByIds, prepareReads: prepareBasicReads } = require('./download-basics.js');
 const { diagnosticText } = require('../contract/token-shapes.js');
 const { lazyFunctions, PREPARE } = require('../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
+const { odataGuid, [PREPARE]: loadGuid } = lazyFunctions(() => require('../contract/odata-guid.js'));
+const { odataLit, [PREPARE]: loadOData } = lazyFunctions(() => require('../contract/odata.js'));
 
 // webresourcetype (int) -> app-spec web-resource type.
 const WR_TYPE = { 1: 'html', 2: 'css', 3: 'js', 4: 'xml', 5: 'png', 6: 'jpg', 7: 'gif', 8: 'xap', 9: 'xsl', 10: 'ico', 11: 'svg', 12: 'resx' };
@@ -271,6 +271,6 @@ function downloadPublisherPrefix(recovered, appUnique) {
 
 // Loads the family selector this file takes lazily (and the files its reads reach), ahead of a read's first call, so the read loads nothing
 // while it runs: an entry that hands a read out calls it when the read is acquired (engine/support/lazy-functions.js PREPARE).
-function prepareReads() { loadFamilies(); prepareBasicReads(); }
+function prepareReads() { loadFamilies(); prepareBasicReads(); loadGuid(); loadOData(); }
 
 module.exports = { iconWebResources, classifyThemeLogo, droppedSubareaCount, recoverAppSolution, downloadPublisherPrefix, prepareReads };

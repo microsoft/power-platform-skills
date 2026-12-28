@@ -1,5 +1,4 @@
 'use strict';
-const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
 // The reader a verify pass reads the deployed app through (engine/verify/verify-spec.js `read`), and the app's sitemap XML. Pure: every
 // read goes to the SDK, the page backend and the clients the caller hands in, and the little Node work the reader needs - the translation
 // export's request, the declared artifacts' live reads, the configuration and theme modules loaded where they are first needed, the
@@ -36,6 +35,7 @@ const singleFlight = require('./single-flight-reads.js'); // its scheduler is ta
 const { takePorts } = require('../support/required-ports.js');
 const { READER_HOST_MEMBERS } = require('../contract/app-verify-ports.js');
 const { lazyFunctions, lazyExport, PREPARE } = require('../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
+const { odataGuid, [PREPARE]: loadGuid } = lazyFunctions(() => require('../contract/odata-guid.js'));
 
 const READER_PORTS = Object.freeze(Object.fromEntries(READER_HOST_MEMBERS.map((member) => [member, null])));
 
@@ -584,7 +584,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
 
 // Loads the family selector sitemapXmlFor takes lazily (and that of the files it reaches), ahead of its first call, so the read loads nothing
 // while it runs. sitemapXmlFor is handed out through a getter that calls it when the read is acquired (engine/support/lazy-functions.js).
-function prepareReads() { loadFamilies(); prepareComponentReads(); }
+function prepareReads() { loadFamilies(); prepareComponentReads(); loadGuid(); }
 // What a reader is built with beyond this file (the scheduler, the sitemap and manifest functions), taken ONCE when createVerifyReader is obtained
 // (its getter, below) with every selector they and this file take lazily loaded then, so constructing a reader loads nothing. A failed load takes nothing.
 const readerParts = (() => { let parts = null; return () => { // the same module functions for every caller, so no per-call state is kept here

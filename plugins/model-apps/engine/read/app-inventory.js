@@ -1,5 +1,4 @@
 'use strict';
-const odataLit = (value) => require('../contract/odata.js').odataLit(value);
 // What the app download reads about the app itself besides its pages and tables: the tables, icons and links its sitemap names
 // (collectSitemap), its command bar, shell settings and the descriptions of its components, and the field security profiles a
 // rebuild would not bring. Each read goes through the SDK it is handed; what cannot be read is reported, not left out quietly.
@@ -15,6 +14,7 @@ const { compareText } = require('../contract/compare-text.js');
 const { compareArtifacts, rowsByIds, prepareReads: prepareBasicReads } = require('./download-basics.js');
 const { diagnosticText } = require('../contract/token-shapes.js');
 const { lazyFunctions, PREPARE } = require('../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../support/sdk-families.js')); // the SDK's members where the SDK places them
+const { odataLit, [PREPARE]: loadOData } = lazyFunctions(() => require('../contract/odata.js'));
 
 // The distinct entity logical names + icon web-resource NAMES referenced by the app's sitemap. Returns
 // TWO name sets:
@@ -158,7 +158,8 @@ async function readAppShellSettings(sdk, appId) {
       const decoded = spec.decode(r.value);
       if (decoded !== undefined) out[spec.field] = decoded;
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof InvalidODataGuid) throw error;
     // Best-effort, like every other capture here: a tenant without these setting definitions, or a
     // caller without read access to appsettings, still gets a usable spec. Losing an optional shell
     // setting must never fail a download.
@@ -479,6 +480,6 @@ function isRoleRestrictedFormXml(formxml) {
 
 // Loads the family selector this file takes lazily (and the files its reads reach), ahead of a read's first call, so the read loads nothing
 // while it runs: an entry that hands a read out calls it when the read is acquired (engine/support/lazy-functions.js PREPARE).
-function prepareReads() { loadFamilies(); prepareComponentReads(); prepareBasicReads(); }
+function prepareReads() { loadFamilies(); prepareComponentReads(); prepareBasicReads(); loadOData(); }
 
 module.exports = { collectSitemap, readAppShellSettings, readDescriptionInventory, fieldSecurityProfileOmissions, fieldSecurityProfilesNote, isRoleRestrictedFormXml, prepareReads };
