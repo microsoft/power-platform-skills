@@ -390,34 +390,33 @@ function rawRequestRules() {
     const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100)), mp = Math.floor((5 * doy + 2) / 153), m = mp < 10 ? mp + 3 : mp - 9;
     return [yoe + era * 400 + (m <= 2 ? 1 : 0), m, doy - Math.floor((153 * mp + 2) / 5) + 1];
   }
-  // The instant of a civil date and time, or null when it is no real one or falls on another weekday (`day`, 0 Sunday; -1 unchecked).
-  // 1970-01-01 was a Thursday (4).
+  // The instant of a civil date and time, or null when it is no real one or falls on another weekday (`day`, 0 Sunday; -1 unchecked; 1970-01-01 was a Thursday, 4).
   function instant([y, m, d, hh, mm, ss], day) {
     if (d < 1 || d > daysInMonth(y, m) || hh > 23 || mm > 59 || ss > 60 || (ss === 60 && (hh !== 23 || mm !== 59))) return null;
     const days = daysFromCivil(y, m, d);
     if (day >= 0 && (((days % 7) + 11) % 7) !== day) return null;
     return days * MS_PER_DAY + hh * 3600000 + mm * 60000 + ss * 1000;
   }
-  // Whether the Retry-After `value` (its first field value) asks for a wait; `now()` answers the host's time, called at most once here.
-  function asksWait(value, now) {
-    if (typeof value !== 'string') return false;
+  // The wait the Retry-After `value` (its first field value) asks for, in ms, 0 for none; `now()` answers the host's time, called at most once here.
+  function waitOf(value, now) {
+    if (typeof value !== 'string') return 0;
     const raw = value.replace(/^[ \t]+|[ \t]+$/g, '');
-    if (/^[0-9]+$/.test(raw)) return /[1-9]/.test(raw);
+    if (/^[0-9]+$/.test(raw)) return Number(raw) * 1000;
     const month = (name) => MONTH_NAMES.indexOf(name) + 1;
     // The clock is read only for a date that is a real one (`at` not null).
-    const ahead = (at, t = at === null ? undefined : now()) => typeof t === 'number' && Number.isFinite(t) && at > t;
+    const ahead = (at, t = at === null ? undefined : now()) => (typeof t === 'number' && Number.isFinite(t) && at > t ? at - t : 0);
     let f = IMF_FIXDATE.exec(raw);
     if (f) return ahead(instant([Number(f[4]), month(f[3]), Number(f[2]), Number(f[5]), Number(f[6]), Number(f[7])], DAYS.indexOf(f[1])));
     f = ASCTIME_DATE.exec(raw);
     if (f) return ahead(instant([Number(f[7]), month(f[2]), Number(f[3].trim()), Number(f[4]), Number(f[5]), Number(f[6])], DAYS.indexOf(f[1])));
     f = RFC850_DATE.exec(raw);
-    if (!f) return false;
+    if (!f) return 0;
     const [yy, rest] = [Number(f[4]), [month(f[3]), Number(f[2]), Number(f[5]), Number(f[6]), Number(f[7])]];
     // The century needs the time; it is asked only when some century makes the date a real one on its weekday. The calendar repeats
     // every 400 years, so the four centuries a two-digit year can name decide that without a clock.
-    if (![2000, 2100, 2200, 2300].some((c) => instant([c + yy, ...rest], LONG_DAYS.indexOf(f[1])) !== null)) return false;
+    if (![2000, 2100, 2200, 2300].some((c) => instant([c + yy, ...rest], LONG_DAYS.indexOf(f[1])) !== null)) return 0;
     const t = now();
-    if (typeof t !== 'number' || !Number.isFinite(t)) return false;
+    if (typeof t !== 'number' || !Number.isFinite(t)) return 0;
     const nowDays = Math.floor(t / MS_PER_DAY);
     const [nowYear, nowMonth, nowDay] = civilFromDays(nowDays);
     const upcoming = nowYear + ((((yy - nowYear) % 100) + 100) % 100);
@@ -425,8 +424,10 @@ function rawRequestRules() {
     const unchecked = instant([upcoming, ...rest], -1);
     const year = unchecked !== null && unchecked > fiftyOn ? upcoming - 100 : upcoming;
     const at = instant([year, ...rest], LONG_DAYS.indexOf(f[1]));
-    return at !== null && at > t;
+    return at !== null && at > t ? at - t : 0;
   }
+  const asksWait = (value, now) => waitOf(value, now) > 0;
+  const obsoleteDateWait = (value, now) => (ASCTIME_DATE.test(value) || RFC850_DATE.test(value) ? waitOf(value, now) : null); // null for any other text: a host's own date reader takes an asctime date, which names no zone, as local time
 
   // The read that settles a POST whose outcome is unknown, named by the shape of the path sent (`rest`, after the Web API root) alone.
   // A metadata create names its definition read; a known collection (KNOWN_COLLECTIONS) names its row read; anything else - another
@@ -537,7 +538,7 @@ function rawRequestRules() {
     return handBack;
   }
 
-  return Object.freeze({ SERVICE_PROTECTION_CODES, UNREADABLE, resendableBy, isExempt, isProtectionRefusal, asksWait, settlingRead, unknownOutcomeWords, factsOf, judgeAttempt });
+  return Object.freeze({ SERVICE_PROTECTION_CODES, UNREADABLE, resendableBy, isExempt, isProtectionRefusal, asksWait, obsoleteDateWait, settlingRead, unknownOutcomeWords, factsOf, judgeAttempt });
 }
 const RAW_REQUEST = rawRequestRules();
 
