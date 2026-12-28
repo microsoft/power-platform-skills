@@ -437,7 +437,7 @@ async function main() {
 
 // The end of main(), for an apply and a dry run alike: skill_completed for an apply (completionRun), then the result.
 async function finishBuild(outcome) {
-  await reportCompletion(completionRun, { ok: outcome.ok, payload: outcome.payload }); emitResult(outcome.ok, outcome.payload);
+  await reportCompletion(completionRun, { ok: outcome.ok, payload: outcome.payload }); if (process.stderr.writableLength) await require('./host/drain-writes.js').drainWrites(process.stderr); /* the lines still queued: emitResult exits */ emitResult(outcome.ok, outcome.payload);
 }
 
 // The apply this process is running, for skill_completed telemetry; null for a dry run or before an apply starts.
@@ -457,7 +457,7 @@ function planFiles() {
 }
 // main()'s failure: skill_completed telemetry for an apply that ran, then the error printed (haltDisplay) and exit 1 (emitResult).
 async function reportMainFailure(err, { emit = emitResult } = {}) {
-  await reportCompletion(completionRun, { ok: false, error: err });
+  await reportCompletion(completionRun, { ok: false, error: err }); if (process.stderr.writableLength) await require('./host/drain-writes.js').drainWrites(process.stderr);
   emit(false, haltDisplay(err));
 }
 
