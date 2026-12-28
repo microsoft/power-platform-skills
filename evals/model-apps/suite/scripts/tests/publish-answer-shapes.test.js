@@ -316,7 +316,7 @@ const NO_TOKEN = "Failed to get Azure CLI token for https://contoso.crm.dynamics
 const PUBLISH_URL = 'https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml';
 const BUILT = '\u2713 build complete \u2014 12 created, 1 skipped, 0 failed (13 steps)';
 const PLAIN_NOT_PUBLISHED = `\u26a0 could not publish table contoso_project before the app (Transport failure reaching ${PUBLISH_URL}: ${NO_REFRESH}), so the app's publish will come first and the protection the build gives what is saved on it did not apply. This build saved view Open Projects, form Project on contoso_project; they go out with the build's final publish, after the app's. The app holds, or this build's write of it adds, forms of contoso_project: a label someone saved on a form there and did not publish may stay unpublished once the app is published (Dataverse leaves it out of the published form, and a later publish of the table does not release it, as measured for forms), so it may have to be saved again and then published with its table before the app. Publish that table in Power Apps before the app is next published, or run the build again once the cause is cleared: it sends this request first again.`;
-const APP_PUSH_LOST = 'push app dec0de00-0000-4000-8000-000000000018: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push.';
+const APP_PUSH_LOST = 'push app dec0de00-0000-4000-8000-000000000018: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.';
 const targetNoToken = (what) => `\u26a0 publish ${what} FAILED: Transport failure reaching ${PUBLISH_URL}: ${NO_TOKEN} \u2014 ${SAVED_NOT_LIVE}`;
 // `first fallback credential refused`: after the refused refresh, the next token request - the first target of the fallback - is refused
 // too, and every later one is answered. That target is never sent and warns; the next target is sent once, as before this change.
@@ -334,7 +334,7 @@ const REFRESH_ROWS = [
     `  [11/13] \u2717 app "Oracle Build" \u2014 ${APP_PUSH_LOST}`,
     `\u26a0 the build stopped before its publish phase; publish default views of contoso_project FAILED: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(f0e00000-0000-4000-8000-0000000008c6)?$select=savedqueryid: ${NO_TOKEN} \u2014 ${SAVED_NOT_LIVE}`,
     `\u26a0 the build stopped before its publish phase; which forms, views and charts on the spec's tables are saved but not published could not be read (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple(): ${NO_TOKEN}). Run the build again with --publish, or publish these tables in Power Apps: contoso_project.`,
-    `app-shell failed: ${APP_PUSH_LOST}`,
+    `app-shell failed: ${APP_PUSH_LOST} Once the cause is cleared, run the same command again: it finishes the app this build created, or makes it when it is not there. If that write made the app live after all, the next run updates an app that exists: a run without prompts (--non-interactive) refuses that unless it is given --allow-destructive.`,
   ]],
   ['combined falls back to TA \u2014 refresh unavailable: DWTAETA, exit 0, three credentials', AT.combined, [], 'unavailable for a moment', 'D W T A E T A', 0, 3, [BUILT]],
   ['combined falls back to TA \u2014 lapsed: exit 0, four credentials, both target warnings', AT.combined, [], 'lapsed', 'D W T A E', 0, 4, TA_WARNINGS],
