@@ -78,6 +78,8 @@
 //   - a read BY ID answers the saved row with its current token (the SDK reads a form it just created that way), except an app module,
 //     whose read by id is its published projection — a draft app answers 404 (helpers/fake-apps-org.js) — and a type-0 dashboard with
 //     a published layer, and a form of a table with one, whose read by id is that layer (live-verified; see `records` above);
+//   - an app never published is in the saved layer alone, and its unique name is taken all the same: a second app of that name is refused
+//     (live-verified; createRow);
 //   - a publish rotates the token of every row it names, changed or not (helpers/fake-dataverse.js, helpers/fake-genpage-server.js);
 //   - one default form per table and form type: making one the default takes the flag off the other;
 //   - an N:N link that exists is refused as a duplicate; an app's settings, and a role's grants, go with it when it is deleted;
@@ -814,6 +816,9 @@ function createLifecycleOrg(options = {}) {
     if (set === 'systemforms' && Number(data.type) === 0 && !data.objecttypecode) data.objecttypecode = 'none';
     const id = bare(data[info.id] || randomUUID());
     if (rowsOf(set).has(id)) return failure(412, '0x80040237', 'A record with matching key values already exists.');
+    // A second app under a unique name another app has - a draft no publish has shown yet included - is refused; one under another unique name is
+    // made, whatever its display name (live-verified: HTTP 400 with this code, its message the number alone).
+    if (set === 'appmodules' && [...rowsOf(set).values()].some((other) => lc(other.data.uniquename) === lc(data.uniquename))) return failure(400, '0x80050135', '-2147155681');
     // A role of the root business unit is its own `parentrootroleid` (the stock roles are seeded so); a row of a table with a state
     // starts Active (statecode 0) with that state's default status (1) unless the request names another.
     // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/role#BKMK_ParentRootRoleId
