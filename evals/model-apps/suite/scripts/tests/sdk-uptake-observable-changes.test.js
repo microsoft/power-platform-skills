@@ -1,6 +1,6 @@
 'use strict'; // @test area=hosts layer=root kind=behaviour
 // What a caller can observe of the SDK uptake, measured on BOTH SDKs: the parent's (SDK commit 4e3a1001250e, read from git history by
-// helpers/uptake-parent-bundle.js) and the vendored one (SDK commit 506b020700f9611adfdb8c45d3a96052df5722cd). Each data-repair case
+// helpers/uptake-parent-bundle.js) and the vendored one. Each data-repair case
 // runs one fixture - the same plan, rows, replies and scheduling - on each side (helpers/uptake-paired.js, whose header says what
 // one observation holds: each request the plugin's client was asked to send, recorded before any fault, with its query, headers,
 // body and answer status; the runner's whole answer or throw; each file left in the app folder by content; each row's fields; the
@@ -77,15 +77,42 @@ const PAIRED = {
   },
   envelope429: {
     label: 'plugin (the reply to the data-fix command\'s own client)',
-    admits: [],
+    // The newer SDK decodes the unframed JSON before it judges the reply, so it recognizes the service-protection refusal.
+    admits: [
+      '/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/counts/notAttempted',
+      '/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/counts/unknown',
+      '/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/remaining',
+      '/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/stoppedBy/code',
+      '/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/stoppedBy/httpStatus',
+      '/files/.data-fix~1plan~1result-002-apply.json/json/counts/notAttempted',
+      '/files/.data-fix~1plan~1result-002-apply.json/json/counts/unknown',
+      '/files/.data-fix~1plan~1result-002-apply.json/json/outcomes/0/httpStatus',
+      '/files/.data-fix~1plan~1result-002-apply.json/json/outcomes/0/status',
+      '/files/.data-fix~1plan~1result-002-apply.json/json/remaining',
+      '/files/.data-fix~1plan~1result-002-apply.json/json/stoppedBy/code',
+      '/files/.data-fix~1plan~1result-002-apply.json/json/stoppedBy/httpStatus',
+      '/files/.data-fix~1plan~1result-002-apply.json/json/stoppedBy/message',
+      '/outcome/answer/operation/counts/notAttempted', '/outcome/answer/operation/counts/unknown', '/outcome/answer/operation/status',
+      '/outcome/answer/summary/counts/notAttempted', '/outcome/answer/summary/counts/unknown', '/outcome/answer/summary/remaining',
+      '/outcome/answer/summary/stoppedBy/code', '/outcome/answer/summary/stoppedBy/httpStatus',
+      '/outcome/result/counts/notAttempted', '/outcome/result/counts/unknown', '/outcome/result/outcomes/0/httpStatus',
+      '/outcome/result/outcomes/0/status', '/outcome/result/remaining', '/outcome/result/stoppedBy/code',
+      '/outcome/result/stoppedBy/httpStatus', '/outcome/result/stoppedBy/message',
+    ],
     check(pair) {
       // The fixture answers the write in place of the org (a 429 batch envelope); the recorder sits outside it, so the one batch
       // the client was asked to send is recorded with that answer on either side, and no other write follows it.
       for (const side of [pair.old, pair.new]) {
-        assert.deepEqual(side.outcome.answer.summary.stoppedBy, { code: 'DATA_FIX_REQUEST_UNKNOWN_OUTCOME', httpStatus: 429 });
-        assert.deepEqual(statuses(side), ['unknown']);
         assert.deepEqual(writes(side).map((r) => [r.method, r.target, r.status]), [['POST', '/api/data/v9.0/$batch', 429]]);
       }
+      assert.deepEqual(pair.old.outcome.answer.summary.stoppedBy, { code: 'DATA_FIX_REQUEST_UNKNOWN_OUTCOME', httpStatus: 429 });
+      assert.deepEqual(statuses(pair.old), ['unknown']);
+      assert.deepEqual(pair.new.outcome.answer.summary.stoppedBy, { code: 'DATA_FIX_THROTTLE_WAIT_FAILED' });
+      assert.deepEqual(statuses(pair.new), ['notAttempted']);
+      assert.equal(P.valueAt(pair.old, BATCH_JOURNAL), undefined);
+      const last = P.valueAt(pair.new, BATCH_JOURNAL).text.trimEnd().split('\n').at(-1);
+      assert.deepEqual(JSON.parse(last), { event: 'outcome', index: 0, outcome: 'refused', httpStatus: 429,
+        ids: ['row0'], rows: [{ id: 'row0', status: 'notAttempted' }] });
     },
   },
   stopNoCode: {

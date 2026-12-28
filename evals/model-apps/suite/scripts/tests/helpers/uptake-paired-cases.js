@@ -84,7 +84,7 @@ const copy = (value) => (value === undefined ? P.toPin(value) : JSON.parse(JSON.
 const CASES = {
   // A throttled part, and the host's wait rejects.
   waitRejects: { rows: 1, onPatch: () => throttleFirst(), host: () => ({ sleep: () => Promise.reject(new Error('the host cannot wait')) }) },
-  // The unchanged control: the whole $batch answered 429 (not one part), the same rejecting wait.
+  // The whole $batch answered a service-protection 429 (not one part), with the same rejecting wait.
   envelope429: {
     rows: 1,
     request: (send) => async (req) => (req.method === 'POST' ? THROTTLED : send(req)),

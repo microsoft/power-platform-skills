@@ -35,8 +35,206 @@
     "/files/.data-fix~1plan~1batches-001-apply.jsonl": [
       "<absent>",
       {
-        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":1,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\"],\"bytes\":628,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"unknown\",\"httpStatus\":429,\"ids\":[\"row0\"],\"rows\":[{\"id\":\"row0\",\"status\":\"unknown\",\"httpStatus\":429}]}\n"
+        "text": "{\"kind\":\"dataFixBatchLog\",\"version\":1,\"seq\":1,\"phase\":\"apply\",\"planId\":\"plan\",\"rows\":1,\"source\":{\"file\":\"plan.json\",\"member\":\"plan\"},\"at\":\"<time>\"}\n{\"event\":\"intent\",\"index\":0,\"ids\":[\"row0\"],\"bytes\":628,\"digest\":\"<sha256:1>\"}\n{\"event\":\"outcome\",\"index\":0,\"outcome\":\"refused\",\"httpStatus\":429,\"ids\":[\"row0\"],\"rows\":[{\"id\":\"row0\",\"status\":\"notAttempted\"}]}\n"
       }
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/counts/notAttempted": [
+      0,
+      1
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/counts/unknown": [
+      1,
+      0
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/remaining": [
+      0,
+      1
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/stoppedBy/code": [
+      "DATA_FIX_REQUEST_UNKNOWN_OUTCOME",
+      "DATA_FIX_THROTTLE_WAIT_FAILED"
+    ],
+    "/files/.data-fix~1plan~1journal-002-apply-result.json/json/summary/stoppedBy/httpStatus": [
+      429,
+      "<absent>"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/counts/notAttempted": [
+      0,
+      1
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/counts/unknown": [
+      1,
+      0
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/outcomes/0/httpStatus": [
+      429,
+      "<absent>"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/outcomes/0/status": [
+      "unknown",
+      "notAttempted"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/remaining": [
+      null,
+      {
+        "kind": "dataFixPlan",
+        "version": 1,
+        "planId": "<guid:0>",
+        "createdAt": "2023-11-14T22:13:20.000Z",
+        "instanceUrl": "https://contoso.crm.dynamics.com",
+        "table": {
+          "logicalName": "contoso_ticket",
+          "entitySetName": "contoso_tickets",
+          "primaryIdAttribute": "contoso_ticketid",
+          "primaryNameAttribute": "contoso_name"
+        },
+        "selection": {
+          "by": "filter",
+          "filter": "contoso_status eq 'open'",
+          "maxRows": 10,
+          "matched": 1
+        },
+        "columns": [
+          {
+            "logicalName": "contoso_note",
+            "kind": "string"
+          }
+        ],
+        "rows": [
+          {
+            "id": "row0",
+            "etag": "W/\"101\"",
+            "name": "Ticket 0",
+            "before": {
+              "contoso_note": "SENTINEL-c0ffee-business-value-0"
+            },
+            "after": {
+              "contoso_note": "fixed"
+            }
+          }
+        ],
+        "unchanged": [],
+        "excluded": [],
+        "missing": [],
+        "staleSinceRead": []
+      }
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/stoppedBy/code": [
+      "DATA_FIX_REQUEST_UNKNOWN_OUTCOME",
+      "DATA_FIX_THROTTLE_WAIT_FAILED"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/stoppedBy/httpStatus": [
+      429,
+      "<absent>"
+    ],
+    "/files/.data-fix~1plan~1result-002-apply.json/json/stoppedBy/message": [
+      "A request ended without a readable answer, so whether its rows were written is unknown; the rest was not sent. Plan again: rows that did apply read back at their target values.",
+      "The wait before retrying the throttled rows failed. The apply issued no further write requests."
+    ],
+    "/outcome/answer/operation/counts/notAttempted": [
+      0,
+      1
+    ],
+    "/outcome/answer/operation/counts/unknown": [
+      1,
+      0
+    ],
+    "/outcome/answer/operation/status": [
+      "unknown",
+      "partial"
+    ],
+    "/outcome/answer/summary/counts/notAttempted": [
+      0,
+      1
+    ],
+    "/outcome/answer/summary/counts/unknown": [
+      1,
+      0
+    ],
+    "/outcome/answer/summary/remaining": [
+      0,
+      1
+    ],
+    "/outcome/answer/summary/stoppedBy/code": [
+      "DATA_FIX_REQUEST_UNKNOWN_OUTCOME",
+      "DATA_FIX_THROTTLE_WAIT_FAILED"
+    ],
+    "/outcome/answer/summary/stoppedBy/httpStatus": [
+      429,
+      "<absent>"
+    ],
+    "/outcome/result/counts/notAttempted": [
+      0,
+      1
+    ],
+    "/outcome/result/counts/unknown": [
+      1,
+      0
+    ],
+    "/outcome/result/outcomes/0/httpStatus": [
+      429,
+      "<absent>"
+    ],
+    "/outcome/result/outcomes/0/status": [
+      "unknown",
+      "notAttempted"
+    ],
+    "/outcome/result/remaining": [
+      null,
+      {
+        "kind": "dataFixPlan",
+        "version": 1,
+        "planId": "<guid:0>",
+        "createdAt": "2023-11-14T22:13:20.000Z",
+        "instanceUrl": "https://contoso.crm.dynamics.com",
+        "table": {
+          "logicalName": "contoso_ticket",
+          "entitySetName": "contoso_tickets",
+          "primaryIdAttribute": "contoso_ticketid",
+          "primaryNameAttribute": "contoso_name"
+        },
+        "selection": {
+          "by": "filter",
+          "filter": "contoso_status eq 'open'",
+          "maxRows": 10,
+          "matched": 1
+        },
+        "columns": [
+          {
+            "logicalName": "contoso_note",
+            "kind": "string"
+          }
+        ],
+        "rows": [
+          {
+            "id": "row0",
+            "etag": "W/\"101\"",
+            "name": "Ticket 0",
+            "before": {
+              "contoso_note": "SENTINEL-c0ffee-business-value-0"
+            },
+            "after": {
+              "contoso_note": "fixed"
+            }
+          }
+        ],
+        "unchanged": [],
+        "excluded": [],
+        "missing": [],
+        "staleSinceRead": []
+      }
+    ],
+    "/outcome/result/stoppedBy/code": [
+      "DATA_FIX_REQUEST_UNKNOWN_OUTCOME",
+      "DATA_FIX_THROTTLE_WAIT_FAILED"
+    ],
+    "/outcome/result/stoppedBy/httpStatus": [
+      429,
+      "<absent>"
+    ],
+    "/outcome/result/stoppedBy/message": [
+      "A request ended without a readable answer, so whether its rows were written is unknown; the rest was not sent. Plan again: rows that did apply read back at their target values.",
+      "The wait before retrying the throttled rows failed. The apply issued no further write requests."
     ]
   },
   "stopNoCode": {
