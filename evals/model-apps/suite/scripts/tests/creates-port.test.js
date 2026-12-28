@@ -407,7 +407,10 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // one line at a time. This walk follows the data.fix operation's lazy requires too; none is a stable-identity module.
 // 771 with engine/transport/change-set-answer.js, the change-set response reader moved out of engine/transport/dataverse-requests.js
 // (already on the route, which requires it); it requires nothing itself - no stable-identity module.
-const TODAYS_ROUTE = { modules: 771, sha256: '58912f25e83f505d89c63d2e9cf15a4f2b9128755552c6feab9f62e956e77ea1' };
+// 772 with engine/transport/governed-answer.js, the one reading of an unsuccessful answer to a publish the build governs. Reached by one
+// lazy edge: the SDK session's callback (transport/sdk-session.js `governAnswer`) requires it only once such a publish has an unsuccessful
+// answer, so a build whose publishes succeed does not load it (publish-route-trace.test.js) - no stable-identity module.
+const TODAYS_ROUTE = { modules: 772, sha256: 'ac982634ba7bf0dec176ce1798da5b22ce133276fb3afd19a5030a524fd2ea79' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

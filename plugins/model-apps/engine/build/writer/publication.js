@@ -4,10 +4,118 @@
 
 const { makeRunner, reportPartialPush } = require('../../features/tables/entity-provision.js');
 const { publishTablesXml, readSavedNotPublished, describeSavedNotPublished } = require('../../managed/table-publish.js');
-const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, lockRefusalText } = require('../../transport/retry-policy.js');
+const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, lockRefusalText, witnessPublish, runStopped, failureWords } = require('../../transport/retry-policy.js');
 const { serviceAnswerText, withCheckedDisplay } = require('../../contract/command-state-contract.js');
 const { BuildHalt } = require('./common.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+
+// PublishXml is not idempotent in what it shows the maker: each one ships every saved layer of its scope live, and one the service is still
+// running when its answer is lost, cut or refused by the customization lock may yet complete. Sending it again - per target after a failed
+// envelope, from the cleanup after a halt, or from another attempt of the build - can publish a layer twice, or publish what another maker
+// saved meanwhile. So every governed publish of the build is made with a write recorder's tap (retry-policy.js witnessPublish; sdk-session.js
+// binds it), or, raw, as the session's governed publish (sdk-session.js GOVERNED_PUBLISH); either way the HTTP client classes each of its
+// unsuccessful answers once (transport/governed-answer.js), and the class decides both whether the client sends it again and what the build
+// does next. One that was SENT and whose answer is the customization lock's or proves nothing (governed-answer.js leftOpen: no answer, a cut
+// or malformed one, a 408, a 5xx that is not a deadlock victim, a 429 that is not the service protection refusal) may have published its
+// scope, and one the service is still running may yet do so: it is OWED, never sent again - not per target, not by the halt cleanup, not by
+// another attempt of the build (owedPublishHalt). Only a publish refused before anything was sent (publishUnstarted) or refused by an
+// answer that proves nothing was applied (a definitive 4xx; a deadlock victim, which the HTTP client already sent again within its bound; a
+// service protection refusal the run's budget would not wait for) takes the path it always took.
+const OWED = Symbol('owed');
+// The key of a view's governed raw publish (transport/sdk-session.js GOVERNED_PUBLISH; registered, so nothing is loaded for it). A client
+// without one - a test double, a view of the public `withTransport` - sends the publish as it always did.
+const GOVERNED_PUBLISH = Symbol.for('power-platform-skills.model-apps.governed-publish');
+const governed = (provision, send) => (provision && typeof provision[GOVERNED_PUBLISH] === 'function' ? provision[GOVERNED_PUBLISH](send) : send());
+// How a failed publish is read (transport/governed-answer.js), and whether it was refused before anything was sent (transport/write-outcome.js):
+// both taken by name only once a governed publish has failed, so a build whose publishes are answered loads neither.
+const answerOf = () => require('../../transport/governed-answer.js');
+const owe = {
+  leftOpen: (failure, owner) => answerOf().leftOpen(failure, owner),
+  lockHeld: (failure) => answerOf().lockHeld(failure),
+  failureWords,
+  publishUnstarted: (witnessed) => require('../../transport/write-outcome.js').publishUnstarted(witnessed),
+  rawUnstarted: (error) => require('../../transport/write-outcome.js').rawUnstarted(error),
+};
+const LOCK_WORDS = 'was refused by the customization lock (HTTP 429)';
+const sentAndOpen = (witnessed, failure) => owe.leftOpen(failure, witnessed.recorder.tap) && !owe.publishUnstarted(witnessed);
+// A plain publish's failure (managed/table-publish.js publishTablesXml: `{ ok: false, reason }`, not enumerably carrying the error it threw,
+// `thrown`, or the answer it got, under PUBLISH_RESPONSE, and its status and code, `answered`), as the error the stop reads and words.
+const plainFailure = (outcome) => (outcome.thrown !== undefined ? outcome.thrown : Object.defineProperty(
+  { statusCode: (outcome.answered || {}).status, dataverseCode: (outcome.answered || {}).dataverseCode }, answerOf().PUBLISH_RESPONSE, { value: outcome[answerOf().PUBLISH_RESPONSE] }));
+// The stop of the governed publishes of one call site. `owed(open, proved)`: publishes left owed, `[label, error]` each (`proved`: the
+// labels the same request proved published) - the publish phase stops on them, registered on the claims of `createdTables` (the
+// invocation's set, or a function answering it: write-outcome.js invocationClaims), so no later attempt or cleanup sends them; the halt
+// cleanup (`keepGoing`) only says each. `before(labels)`, asked before each publish: once the invocation is stopped (runStopped - by an
+// owed publish or any other decision), no governed publish is sent, so a step that caught the stop and went on cannot send the scope again.
+function owedPublishes({ keepGoing = false, warn, phase = 'publish', createdTables } = {}) {
+  const held = () => (typeof createdTables === 'function' ? createdTables() : createdTables);
+  // A lock's refusal is said in the same words whatever else its answer carried (its envelope's casing, its headers, its other fields).
+  const words = (error) => (error === undefined ? 'its answer did not account for it' : owe.lockHeld(error) ? LOCK_WORDS : owe.failureWords(error));
+  return {
+    before(labels) {
+      if (runStopped(held())) throw stoppedPublishHalt({ phase, owed: labels, createdTables: held() });
+    },
+    owed(open, proved) {
+      if (!keepGoing) {
+        throw owedPublishHalt({
+          phase, owed: open.map(([label]) => label), why: [...new Set(open.map(([, error]) => words(error)))].join('; '), locked: open.some(([, error]) => error !== undefined && owe.lockHeld(error)),
+          proved, cause: open.map(([, error]) => error).find((error) => error !== undefined), createdTables: held(),
+        });
+      }
+      for (const [label, error] of open) {
+        if (typeof warn === 'function') warn(`publish ${label} was sent and ${words(error)}, so it may still take effect; it was not sent again \u2014 the change is SAVED; ${error !== undefined && owe.lockHeld(error) ? `${answerOf().LOCK_ADVICE} Re-running the build publishes it again.` : 'check the app once the cause is cleared, and re-run the build, which publishes it again'}`);
+      }
+    },
+  };
+}
+// The stop after a publish whose scopes are owed: `owed` the labels of what it was to publish (a table's saved views and forms, the
+// app), `why` what the failure said (failureWords), `proved` the labels of the targets of the same request whose own answers proved
+// them published, `locked` that the customization lock refused one (governed-answer.js lockHeld; its advice is LOCK_ADVICE). Never run again: a
+// later attempt would send the publish again (markLostWriteStopped), and it is registered on the claims of the invocation's
+// `createdTables` (write-outcome.js invocationClaims), so the build neither retries nor settles what an earlier attempt deferred
+// (build/apply-body.js runStopped): nothing more is sent.
+function owedPublishHalt({ phase, owed, why, locked = false, proved = [], cause, createdTables }) {
+  const names = owed.join('; ');
+  const kept = proved.length ? ` What the same request proved published stays published: ${proved.join('; ')}.` : '';
+  const halt = new BuildHalt(`publish of ${names} was sent and ${why}, so it may still take effect; it was not sent again, and the build stopped.${kept} `
+    + 'No read in this build can show whether it went live: a table\'s publish also ships its table and column labels and its charts, and an app\'s publish its navigation, and none of them is read back. '
+    + (locked ? `The changes are saved. ${answerOf().LOCK_ADVICE} Re-running the build publishes them again.`
+      : 'The changes are saved. Check the app once the cause is cleared, then publish it or re-run the build, which publishes it again.'), {
+    phase, code: 'publish-owed', recoverable: true, retry: RETRY.NEVER, ...(cause !== undefined ? { cause } : {}),
+  });
+  const { markLostWriteStopped, settledStop, invocationClaims } = require('../../transport/write-outcome.js');
+  markLostWriteStopped(halt);
+  return settledStop(halt, {}, invocationClaims(typeof createdTables === 'function' ? createdTables() : createdTables));
+}
+
+// The stop of a governed publish asked for after the invocation stopped (write-outcome.js runStopped): a step that caught the stop and went
+// on, or a later publish of the same scope, sends nothing. `owed` the labels of what it was to publish.
+function stoppedPublishHalt({ phase, owed, createdTables }) {
+  const halt = new BuildHalt(`publish of ${owed.join('; ')} was not sent: the build had already stopped on a publish it could not account for, and sends no publish after it. `
+    + 'The changes are saved. Check the app once the cause is cleared, then publish it or re-run the build, which publishes it again.', {
+    phase, code: 'publish-owed', recoverable: true, retry: RETRY.NEVER,
+  });
+  const { markLostWriteStopped, settledStop, invocationClaims } = require('../../transport/write-outcome.js');
+  markLostWriteStopped(halt);
+  return settledStop(halt, {}, invocationClaims(createdTables));
+}
+
+// The SDK's publish of one artifact (`send(tap)`: the SDK's publishArtifact with the tap as its last argument), witnessed: its own answer,
+// or its own error thrown - but one sent and left open by its answer is handed to `stop` (owedPublishes) under `label`, and answers OWED
+// when that returns.
+const sdkPublish = (provision, [type, id]) => (tap) => provision.publishArtifact(type, id, undefined, tap);
+async function publishWitnessed(send, label, stop) {
+  stop.before([label]);
+  const witnessed = await witnessPublish(send);
+  const { value } = witnessed;
+  const failure = witnessed.thrown ? witnessed.error : value && value.publish && value.publish.kind === 'failed' ? value.publish.error : null;
+  if (failure !== null && sentAndOpen(witnessed, failure)) {
+    stop.owed([[label, failure]], []);
+    return OWED;
+  }
+  if (witnessed.thrown) throw witnessed.error;
+  return value;
+}
 
 // Publish `entityTargets` (one artifact per table, `[type, id]`) and then the app, in ONE PublishXml
 // envelope when the SDK offers `publishArtifacts`. MEASURED by the SDK: a PublishXml costs ~2-2.5 s
@@ -15,9 +123,11 @@ const { requestClientOf } = require('../../transport/dataverse-requests.js'); //
 // 10-19 s, one envelope 3.6-3.8 s, and folding the app into it saved ~2 s more.
 //
 // A failed envelope fails every target with the shared error and may already have published some
-// scopes, so each failed target is published again on its own, which is what the SDK prescribes. A
-// preflight refusal (a target the workspace does not hold) throws before anything is published; the
-// per-target path then runs exactly as it did before this opt-in, and reports what it always did.
+// scopes. A target refused by an answer that proves nothing was applied is published again on its own,
+// which is what the SDK prescribes; any other failure after the envelope was sent leaves its targets
+// owed, and nothing publishes them again (publishTargets). A preflight refusal (a target the workspace
+// does not hold) throws before anything is published; when the session witnessed that nothing was sent,
+// the per-target path then runs exactly as it did before this opt-in, and reports what it always did.
 //
 // `keepGoing` is for the halt path (settleOwedPublishes): there a target whose own publish THROWS is
 // reported and the others are still published, because nothing else will publish them. The publish
@@ -47,18 +157,21 @@ const { requestClientOf } = require('../../transport/dataverse-requests.js'); //
 // the checked facts of the answer (reportTablePush), never its text. Without it every line is the one 2.23.0 printed. `onProven(target,
 // answer)`: told of each table target as soon as its answer proves its publication (createTablePublication's observer), so a later throw
 // cannot take back what was proven; it is only told, and never changes a request, an answer or what is thrown.
-async function publishTargets(provision, runner, concurrency, entityTargets, appTarget, warn, { keepGoing = false, checked = false, onProven = null } = {}) {
+async function publishTargets(provision, runner, concurrency, entityTargets, appTarget, warn, { keepGoing = false, checked = false, onProven = null, phase = 'publish', createdTables } = {}) {
   const labelOf = targetLabel;
   const report = (result, label) => reportTablePush(result, label, warn, checked);
-  const publishOne = async ([type, id], label) => {
-    if (!keepGoing) return report(await provision.publishArtifact(type, id), label);
+  const stop = owedPublishes({ keepGoing, warn, phase, createdTables });
+  const publishOne = async (target, label) => {
+    let value;
     try {
-      return report(await provision.publishArtifact(type, id), label);
+      value = await publishWitnessed(sdkPublish(provision, target), label, stop);
     } catch (e) {
+      if (!keepGoing) throw e;
       const why = checked ? serviceAnswerText(publishFailureFacts(e)) : (e && e.message) || e;
       if (typeof warn === 'function') warn(`publish ${label} FAILED: ${why} \u2014 the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared`);
       return undefined;
     }
+    return value === OWED ? undefined : report(value, label);
   };
   // A publish that was not refused. `unverifiable` still means PublishXml answered 2xx; only the read-back that
   // would confirm it was not possible. An outcome that says nothing about publishing proves nothing.
@@ -81,13 +194,17 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
     if (typeof onProven === 'function' && !isApp(target) && !refused(outcome) && proves(outcome)) onProven(target, outcome);
   };
   if (all.length > 1 && typeof provision.publishArtifacts === 'function') {
-    let results = null;
-    try {
-      results = await provision.publishArtifacts(all.map(([type, id]) => ({ type, id })));
-    } catch {
-      results = null;
-    }
-    if (Array.isArray(results) && results.length === all.length) {
+    // One envelope fails every target with the shared error and may already have published some of their scopes, so a target the envelope
+    // left open is owed, not published again on its own. Its targets each answered: those refused by an answer that proves nothing was
+    // applied are published again one at a time, as the SDK prescribes. It threw or answered short: only an envelope refused before
+    // anything was sent, or one whose thrown answer proves nothing was applied, falls back to the per-target path below.
+    stop.before(all.map(labelOf));
+    const witnessed = await witnessPublish((tap) => provision.publishArtifacts(all.map(([type, id]) => ({ type, id })), undefined, tap));
+    const results = witnessed.thrown ? null : witnessed.value;
+    const whole = Array.isArray(results) && results.length === all.length;
+    const anyOpen = whole && results.some((outcome) => refused(outcome) && owe.leftOpen(outcome.publish.error, witnessed.recorder.tap));
+    const settled = whole ? !anyOpen || owe.publishUnstarted(witnessed) : witnessed.thrown ? !sentAndOpen(witnessed, witnessed.error) : owe.publishUnstarted(witnessed);
+    if (whole && settled) {
       const retry = [];
       let appResult;
       results.forEach((outcome, i) => {
@@ -108,6 +225,27 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
         else if (refused(retried)) failed.push({ target, error: retried.publish.error });
         else if (proves(retried)) publishedTargets.push(target);
       }
+      return { appPublished: published(appResult), appResult, failed, publishedTargets, answers };
+    }
+    if (!settled) {
+      // Sent and left open: what a whole answer proves stays proved (and told), and every other target is owed. A short answer is no
+      // answer: which target each of its entries is for is not known, so nothing in it is read.
+      const open = [];
+      let appResult;
+      all.forEach((target, i) => {
+        const outcome = whole ? results[i] : undefined;
+        if (outcome && !refused(outcome)) {
+          report(outcome, labelOf(target));
+          answers.set(target, outcome);
+          prove(target, outcome);
+          if (isApp(target)) appResult = outcome;
+          else if (proves(outcome)) publishedTargets.push(target);
+        } else {
+          open.push([labelOf(target), outcome && refused(outcome) ? outcome.publish.error : witnessed.error]);
+          answers.set(target, undefined);
+        }
+      });
+      stop.owed(open, publishedTargets.map(labelOf));
       return { appPublished: published(appResult), appResult, failed, publishedTargets, answers };
     }
   }
@@ -187,7 +325,7 @@ function reportTablePush(result, label, warn, checked) {
 // publication is said by its checked facts (host/command-state-contract.js
 // serviceAnswerText), never the service's text. `observed` names the call site in the observer's snapshot (`path`). The observer only
 // records; what it does or throws never changes a publication or a halt.
-function createTablePublication({ observer = null, checked = !!observer, provision, runner, concurrency = 1, managedTables = null, warn } = {}) {
+function createTablePublication({ observer = null, checked = !!observer, provision, runner, concurrency = 1, managedTables = null, warn, createdTables } = {}) {
   const tell = (fn) => {
     if (!observer) return;
     try { fn(observer); } catch { /* told only */ }
@@ -213,9 +351,20 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
   };
   return {
     checked,
+    // A plain publish, sent as the session's governed publish, that was sent and left open by its answer (governed-answer.js leftOpen; not one
+    // that had no client to go out with, nor one proved never to have left: write-outcome.js rawUnstarted) stops the build owed: the caller
+    // does not send its tables again through the SDK.
     async plain(client, tables, { observed = 'plain-before-app' } = {}) {
-      const outcome = await publishTablesXml(client, tables, checked ? { facts: true } : undefined);
+      const labels = (tables || []).map((logical) => `table ${logical}`);
+      const stop = owedPublishes({ warn, createdTables });
+      if (labels.length) stop.before(labels);
+      // `send` is this publish's own: the session keeps by it what it knows of the failure (governed-answer.js leftOpen's owner).
+      const send = () => publishTablesXml(client, tables, { facts: checked });
+      const outcome = await governed(provision, send);
       tell((o) => o.observePlain(tables, outcome, observed));
+      if (labels.length && !outcome.ok && outcome.unsent !== true && !(outcome.thrown !== undefined && owe.rawUnstarted(outcome.thrown)) && owe.leftOpen(outcome, send)) {
+        stop.owed(labels.map((label) => [label, plainFailure(outcome)]), []);
+      }
       return outcome;
     },
     async managed(tables, { phase, path, observed = 'managed-before-app' } = {}) {
@@ -225,17 +374,36 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
       tell((o) => o.observeManaged(flushed, observed));
       return flushed;
     },
-    async sdk(targets, appTarget, { tableOf = () => null, observed = 'sdk-before-app', keepGoing = false } = {}) {
+    async sdk(targets, appTarget, { tableOf = () => null, observed = 'sdk-before-app', keepGoing = false, phase } = {}) {
       // Each table is told as its answer proves it (publishTargets' onProven), not once the call returns: a later target that throws
       // ends the call, and the tables already proven stay told.
       const onProven = (target, answer) => {
         const table = tableOf(target);
         if (names(answer, table)) tell((o) => o.observeSdk([table], observed));
       };
-      return thrown(() => publishTargets(provision, runner, concurrency, targets, appTarget, warn, { keepGoing, checked, onProven }));
+      return thrown(() => publishTargets(provision, runner, concurrency, targets, appTarget, warn, { keepGoing, checked, onProven, createdTables, ...(phase ? { phase } : {}) }));
     },
-    async one(type, id, table, label, { observed } = {}) {
-      const answer = reportTablePush(await thrown(() => provision.publishArtifact(type, id)), label, warn, checked);
+    // The app's own publish (run-publish-app.js appWriters.publish), witnessed as the tables' are; its answer is its caller's to report.
+    app(label, send) {
+      return publishWitnessed(send, label, owedPublishes({ warn, createdTables }));
+    },
+    // A raw PublishXml through the engine's request client (`send`: publishAppComponents), sent as the session's governed publish: one that
+    // threw after it may have been sent and applied (governed-answer.js leftOpen, and not write-outcome.js rawUnstarted) stops the build owed
+    // instead of being thrown on as it came.
+    async raw(labels, send) {
+      const stop = owedPublishes({ warn, createdTables });
+      stop.before(labels);
+      try {
+        return await governed(provision, send);
+      } catch (error) {
+        if (owe.leftOpen(error, send) && !owe.rawUnstarted(error)) stop.owed(labels.map((label) => [label, error]), []);
+        throw error;
+      }
+    },
+    // One artifact's publish, witnessed as publishTargets' are: one sent and left open by its answer stops the build owed.
+    async one(type, id, table, label, { observed, phase } = {}) {
+      const stop = owedPublishes({ warn, createdTables, ...(phase ? { phase } : {}) });
+      const answer = reportTablePush(await thrown(() => publishWitnessed(sdkPublish(provision, [type, id]), label || `${type} ${id}`, stop)), label, warn, checked);
       if (names(answer, table)) tell((o) => o.observeSdk([table], observed));
       return answer;
     },

@@ -4494,30 +4494,55 @@ test('deploy: an unchanged rebuild records no prompt however often it runs — a
 
 // The build runs itself again, from its first phase, when a failure it takes for transient comes after the pages were written: a 503 on a later write, say. That run reads every page again and finds it
 // holding what the spec asks for, so it writes none of them and gives none a second turn; the record of what was published (host/page-publish-records.js) spares them a second publish too.
-// The build here is the real one, through its own retry loop, with the first publish of the app — after both pages are written, in the sitemap finalize — refused once with a 503. It answers what the
-// build returned, what it logged, and how many change sets the page service had received when the app's publish was refused.
-async function buildThroughTransientFailure(spec, appDir, server, genpage) {
+// The build here is the real one, through its own retry loop, with the first publish of the app — after both pages are written, in the sitemap finalize — failing once before anything
+// was sent: the name lookup failed, so the session bound the publish's tap (its last argument) and its client was handed no write. It answers what the build returned (or the halt it
+// stopped on), what it logged, how many change sets the page service had received when the app's publish failed, and how many publishes of the app the SDK was asked for. `sent`: the
+// publish was sent instead and answered 503, so it may still take effect (publish-once-build.test.js).
+const WRITE_TAP = Symbol.for('power-platform-skills.model-apps.write-recorder');
+async function buildThroughTransientFailure(spec, appDir, server, genpage, { sent = false } = {}) {
   const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const { sdk } = mockSdk();
   const publishArtifact = sdk.publishArtifact;
   let refusedAt = null;
-  sdk.publishArtifact = async (type, id, options) => {
+  let appPublishes = 0;
+  sdk.publishArtifact = async (type, id, options, tap) => {
+    if (type === 'app') appPublishes += 1;
     if (type === 'app' && refusedAt === null) {
       refusedAt = { changeSets: requestsOf(server).changeSets };
-      throw Object.assign(new Error('Service Unavailable'), { statusCode: 503 });
+      if (sent) throw Object.assign(new Error('Service Unavailable'), { statusCode: 503 });
+      if (tap) tap[WRITE_TAP](null);
+      throw Object.assign(new Error('getaddrinfo EAI_AGAIN contoso.crm.dynamics.com'), { code: 'EAI_AGAIN' });
     }
     return publishArtifact(type, id, options);
   };
   const lines = [];
   let result;
+  let halt = null;
   try {
     result = await buildModelApp(spec, { apply: true, env: 'https://contoso.crm.dynamics.com', appDir, workspaceDir: path.join(appDir, '.maker-workspace'), retryDelayMs: 0 }, {
       sdk, provisionSdk: sdk, genpage, sleep: async () => {}, log: (m) => lines.push(m),
       discoverOpDiffState: async () => ({ collision: { appExists: false, solutionExists: false }, forms: [], sitemap: null }),
     });
-  } finally { await genpage.dispose(); }
-  return { result, lines, refusedAt };
+  } catch (e) { halt = e; } finally { await genpage.dispose(); }
+  if (halt && !sent) throw halt;
+  return { result, halt, lines, refusedAt, appPublishes };
 }
+// The same failure after the publish was SENT: a 503 does not show that it was not applied, so the build stops with the app's publish owed - it runs no second time, and
+// sends neither the publish nor a page again.
+test('deploy: an app publish answered 503 after the pages were written stops the build owed — no re-run, and the publish is not sent again', async () => {
+  const { appDir, spec } = twoPageApp();
+  const server = new FakeGenPageServer();
+  try {
+    const { halt, lines, refusedAt, appPublishes } = await buildThroughTransientFailure(spec, appDir, server, realPageBackend(server), { sent: true });
+    assert.ok(halt && halt.code === 'publish-owed' && halt.retry === 'never', String(halt));
+    assert.match(halt.message, /publish of app .* was sent and PublishXml answered HTTP 503, so it may still take effect; it was not sent again, and the build stopped/);
+    assert.deepStrictEqual(refusedAt, { changeSets: 2 });
+    assert.ok(!lines.some((l) => /retrying/.test(l)), 'the build did not run again');
+    assert.strictEqual(appPublishes, 1, 'the app\u2019s publish was asked for once');
+    const all = requestsOf(server);
+    assert.deepStrictEqual([all.changeSets, all.publishes, all.otherWrites], [2, 2, 0], 'each page written and published once');
+  } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
+});
 test('deploy: the build\'s automatic re-run after a transient failure later in the same run sends no page again — each is written once, published once, and has its turn once', async () => {
   const { appDir, spec } = twoPageApp();
   const server = new FakeGenPageServer();

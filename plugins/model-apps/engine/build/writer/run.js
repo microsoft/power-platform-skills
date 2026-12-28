@@ -460,7 +460,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
             for (const f of (retry && retry.applied) || []) retryApplied.add(f);
             for (const o of (retry && retry.outcomes) || []) if (o && o.status === 'pendingPublish') retryPending.set(o.feature, o.reason);
           }
-        } catch { /* leave the original verdict standing; it is reported below */ }
+        } catch (e) { if (e && e.stopsServiceWrites === true) throw e; /* a publish sent and not accounted for stops the build (publication.js owedPublishHalt); anything else leaves the original verdict standing, reported below */ }
       }
     }
     const app = await resolveAppModuleId(provision, appUnique);

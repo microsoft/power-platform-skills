@@ -11,7 +11,12 @@ const { loadCli } = require('./cli-harness.js');
 const { installDouble } = require('./scoped-double.js');
 
 const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
-const realHttp = require(path.join(SCRIPTS, 'host', 'sdk-http-client.js'));
+// The plugin this suite sits beside is today's layout, or — when the suite is copied into an older release's checkout for the publish
+// route trace (helpers/publish-route-trace.js) — that release's, whose host modules are under scripts/lib/ and which has no engine
+// host and no request port (helpers/plugin-layout.js). In today's layout every name below is the one it always was.
+const LAYOUT = require('./plugin-layout.js').layoutOf(PLUGIN_ROOT);
+const hostName = (file) => `./${LAYOUT.rel(`scripts/host/${file}`).slice('scripts/'.length)}`;
+const realHttp = require(LAYOUT.file('scripts/host/sdk-http-client.js'));
 // A token long enough for the client's scrubber, never sent anywhere: the transport is the fake.
 const TOKEN = 'fake-token-0123456789abcdef';
 
@@ -32,18 +37,18 @@ const TOKEN = 'fake-token-0123456789abcdef';
  *   host/dataverse-auth.js wrote to stderr; `processStderr` is what the other modules wrote to this process's stderr meanwhile.
  */
 async function runEntry(script, { argv, request, requires = {}, env = {}, auth: authOverrides = {}, deps, enter, until }) {
-  const auth = loadCli(path.join(SCRIPTS, 'host', 'dataverse-auth.js'));
+  const auth = loadCli(LAYOUT.file('scripts/host/dataverse-auth.js'));
   // The build runs on the host its invocation chooses, and the hosts' own sends reach `request` too (engineRouteOver), unless the
-  // caller names a host module of its own.
+  // caller names a host module of its own. A release has no engine host: every send it makes is Node's https.request (releaseRouteOver).
   const ownHost = ['../engine/build/host-select.js', './host/engine-build-host.js', './host/build-plan-host.js'].some((name) => Object.hasOwn(requires, name));
-  const route = script === 'build-model-app.js' && !ownHost ? engineRouteOver(request) : null;
+  const route = !LAYOUT.modern ? releaseRouteOver(request) : script === 'build-model-app.js' && !ownHost ? engineRouteOver(request) : null;
   const cli = loadCli(path.join(SCRIPTS, script), {
     argv,
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', ...env },
     requires: {
-      './host/dataverse-auth.js': { ...auth.exports, ...authOverrides },
-      './host/node-transport.js': { nodeTransport: () => ({ request }), processSocket: unsuppliedSocket },
-      './host/sdk-http-client.js': { ...realHttp, createAzHttpClient: (environment, options = {}) => realHttp.createAzHttpClient(environment, { ...options, getToken: () => TOKEN, sleep: async () => {} }) },
+      [hostName('dataverse-auth.js')]: { ...auth.exports, ...authOverrides },
+      ...(LAYOUT.modern ? { './host/node-transport.js': { nodeTransport: () => ({ request }), processSocket: unsuppliedSocket } } : {}),
+      [hostName('sdk-http-client.js')]: { ...realHttp, createAzHttpClient: (environment, options = {}) => realHttp.createAzHttpClient(environment, { ...options, getToken: () => TOKEN, sleep: async () => {} }) },
       ...(route ? route.requires : {}),
       ...requires,
     },
@@ -129,6 +134,40 @@ function engineRouteOver(request) {
       open = false;
       for (const double of doubles) double.release();
       bridge.close();
+    },
+  };
+}
+
+// An older release's route (helpers/plugin-layout.js): its one sender, scripts/lib/dataverse-auth.js makeRequest, calls Node's
+// `https.request({ method, headers, hostname, port, path, timeout }, cb)` itself when it sends, so that call is answered by `request`
+// (helpers/release-node-request.js) while the route is open, and Node's global agent refuses every connection as above. Its tokens are
+// TOKEN: the HTTP client's through the entry's stub, every other through the exports doubled here and the fake Azure CLI the set-up
+// child puts on its PATH (route-oracle-recorder.js seedInputs). A release has no engine host, so `reached` says null: not the question.
+function releaseRouteOver(request) {
+  const https = require('node:https');
+  const realAuth = require(LAYOUT.file('scripts/host/dataverse-auth.js'));
+  const { createReleaseRequest } = require('./release-node-request.js');
+  const refuse = () => { throw new Error('reach-cli: the release sent a request in a form its sender never uses'); };
+  const serve = async (req) => {
+    const res = await request(req);
+    if (res && res.error) return res;
+    const body = res.body === undefined || res.body === null ? '' : Buffer.isBuffer(res.body) || typeof res.body === 'string' ? res.body : JSON.stringify(res.body);
+    return { statusCode: res.statusCode, headers: res.headers || {}, body };
+  };
+  const doubles = [
+    installDouble(https, 'request', () => createReleaseRequest({ origin: null, serve, refuse })),
+    installDouble(https.globalAgent, 'createConnection', () => () => { throw new Error('reach-cli: the build opened a connection on Node\'s global agent'); }),
+    ...['getAuthToken', 'getAuthTokenAsync', 'getPowerAppsToken', 'getPowerAppsTokenAsync'].filter((name) => typeof realAuth[name] === 'function')
+      .map((name) => installDouble(realAuth, name, () => (name.endsWith('Async') ? async () => TOKEN : () => TOKEN))),
+  ];
+  let open = true;
+  return {
+    requires: {},
+    reached: () => null,
+    close() {
+      if (!open) return;
+      open = false;
+      for (const double of doubles) double.release();
     },
   };
 }
