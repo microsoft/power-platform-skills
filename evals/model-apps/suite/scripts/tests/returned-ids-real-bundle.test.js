@@ -20,7 +20,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../p
 const { makeRunner, provisionDataModel, provisionSampleData, provisionSolution } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 const { sampleInsertStep, acknowledgedCreate } = require('../../../../../plugins/model-apps/engine/transport/insert-outcome.js');
 const { foldedKeyAnswers, keyFoldOf } = require('../../../../../plugins/model-apps/engine/features/tables/sample-key-answers.js');
-const { runStopped } = require('../../../../../plugins/model-apps/engine/transport/write-outcome.js');
+const { runStopped, mintWritePermission, INSTALL_WRITE_PERMISSION } = require('../../../../../plugins/model-apps/engine/transport/write-outcome.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -414,6 +414,58 @@ test('an id stays taken for the attempts of one run, and only for them', async (
     const next = await phase(env, modelSpec([RATING, other]), sameRun ? { createdTables: first.createdTables } : {});
     if (sameRun) assert.match(String(next.error && next.error.message), /it states the id of another thing this run made or found \(contoso_ticket\.contoso_rating\)/);
     else assert.equal(next.error, null, next.error && next.error.stack);
+  }
+});
+
+const isColumnList = (where) => /\/Attributes\?\$select=(?:LogicalName,RequiredLevel|MetadataId,LogicalName)$/.test(where);
+const listed = (env, change) => env.on('GET', isColumnList, async (req) => { const res = await env.org.request(req); const body = JSON.parse(res.body); return { ...res, body: JSON.stringify({ ...body, value: change(body.value) }) }; });
+const refusedJson = (statusCode, code) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code, message: 'An unexpected error occurred.' } }) });
+
+test('a column has one id in one run: another one, answered or read back on a later attempt, stops the build', async () => {
+  for (const how of ['answered', 'read back']) {
+    for (const sameRun of [true, false]) {
+      const env = await modelEnv();
+      const first = await phase(env, modelSpec([RATING]));
+      assert.equal(first.error, null, first.error && first.error.stack);
+      listed(env, (rows) => rows.filter((r) => r.LogicalName !== 'contoso_rating'));
+      env.on('POST', KINDS.column.is, () => (how === 'answered' ? { statusCode: 204, headers: { 'odata-entityid': `${ORIGIN}/api/data/v9.0/EntityDefinitions(LogicalName='${TICKET}')/Attributes(${ID(9)})` }, body: '' } : refusedJson(503, '0x80040216')));
+      if (how === 'read back') env.on('GET', (where) => where.startsWith(`/EntityDefinitions(LogicalName='${TICKET}')/Attributes(LogicalName='contoso_rating')`), async (req) => { const res = await env.org.request(req); return { ...res, body: JSON.stringify({ ...JSON.parse(res.body), MetadataId: ID(9) }) }; });
+      const again = await phase(env, modelSpec([RATING]), sameRun ? { createdTables: first.createdTables } : {});
+      if (sameRun) {
+        assert.match(String(again.error && again.error.message), new RegExp(`is not the one already found for it \\(${KINDS.column.id(env)}\\)|it states another id than the one this run already has for it \\(${KINDS.column.id(env)}\\)`), how);
+        assert.equal(runStopped(again.createdTables), true, how);
+        assert.equal(again.wire.filter((r) => r.method === 'POST' && KINDS.column.is(r.path)).length, 1, how);
+      } else assert.equal(again.error, null, again.error && again.error.stack);
+    }
+  }
+});
+
+// Both ways a column refused with its new table's lag is found on the table: after its own create, and after the request that creates them all.
+test('a column refused just after its table was made and then read under the table\'s id is not used', async () => {
+  const lagged = ['--batchresponse_1', 'Content-Type: multipart/mixed; boundary=changesetresponse_1', '', '--changesetresponse_1', 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', 'Content-ID: 1', '',
+    'HTTP/1.1 400 Bad Request', 'Content-Type: application/json; odata.metadata=minimal', 'OData-Version: 4.0', '', JSON.stringify({ error: { code: '0x80040216', message: 'An unexpected error occurred.' } }), '--changesetresponse_1--', '--batchresponse_1--', ''].join('\r\n');
+  for (const inlineColumns of [false, true]) {
+    for (const wrong of [true, false]) {
+      const env = await modelEnv();
+      // A refusal of the one request is taken as one only when the session is the build's own (write-outcome.js); without it, each column is read by its key.
+      env.sdk[INSTALL_WRITE_PERMISSION](mintWritePermission());
+      const columns = [{ schemaName: 'contoso_size', displayName: 'Size', type: 'Integer' }];
+      let refused = 0;
+      // The refused create ran.
+      env.on('POST', (where) => where === '/$batch', async (req) => { refused += 1; await env.org.request(req); return { statusCode: 400, headers: { 'content-type': 'multipart/mixed; boundary=batchresponse_1' }, body: lagged }; });
+      env.on('POST', KINDS.column.is, async (req) => { refused += 1; await env.org.request(req); return refusedJson(400, '0x80040216'); });
+      listed(env, (rows) => rows.map((r) => (wrong && r.LogicalName === 'contoso_size' && 'MetadataId' in r ? { ...r, MetadataId: env.org.metadata.tables.get(TICKET).MetadataId } : r)));
+      const run = await phase(env, modelSpec(columns), { inlineColumns });
+      assert.equal(refused, 1);
+      if (!wrong) {
+        assert.equal(run.error, null, run.error && run.error.stack);
+        assert.match(run.warnings.join('\n'), /column contoso_ticket\.contoso_size was refused \(HTTP 400 0x80040216\) and then found on the table, so it is reused/);
+        continue;
+      }
+      assert.match(String(run.error && run.error.message), /column contoso_ticket\.contoso_size was refused \(HTTP 400 0x80040216\), and the id it reads back with \([0-9a-f-]{36}\) is the one already found for contoso_ticket, so it is not used/);
+      assert.equal(runStopped(run.createdTables), true);
+      assert.doesNotMatch(run.warnings.join('\n'), /so it is reused/);
+    }
   }
 });
 
