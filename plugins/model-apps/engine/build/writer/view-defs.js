@@ -62,15 +62,36 @@ function viewReconcileEdits(current, def) {
     merged.push({ name: n, width: col.width || 100, order: merged.length });
   }
   const edits = [{ op: 'update', pointer: '/columns', value: merged }];
-  const description = descriptionToWrite(String(cur.description || ''), def);
-  if (description) edits.push({ op: 'update', pointer: '/description', value: description });
+  const wantDescription = typeof def.description === 'string' ? def.description.trim() : '';
+  if (wantDescription && wantDescription !== String(cur.description || '')) edits.push({ op: 'update', pointer: '/description', value: wantDescription });
   return edits;
 }
 
-// The description to write to an existing view or form under the two guards above, or '' for none. `deployed` is what its fetched copy holds.
-function descriptionToWrite(deployed, def) {
-  const wanted = typeof def.description === 'string' ? def.description.trim() : '';
-  return wanted !== deployed ? wanted : '';
+// What the build does with the description of a form that already exists: { write: text }, { kept: why } (left as it is, and said), or {}.
+// A form's description was written at its create only, so a maker may have changed it since in Power Apps, and a build of a spec nobody changed must
+// not put the old text back. So the spec's text is written only where the maker's cannot be meant: the form has none, or the spec's own
+// text changed since this workspace last applied it.
+//   live     what the fetched form holds: a string, none, or something else (a text per language, { "1033": "...", "1036": "..." }), which one
+//            string would replace;
+//   applied  the text the last recorded apply had, '' when it had none, undefined when there is no record of this form.
+// Compared by lines and without outer blanks: the service and an editor may hand back CRLF where the spec has LF.
+const plainText = (text) => String(text === undefined || text === null ? '' : text).replace(/\r\n?/g, '\n').trim();
+function formDescriptionChange(def, live, applied) {
+  const wanted = plainText(def.description);
+  if (!wanted) return {};
+  if (live !== undefined && live !== null && typeof live !== 'string') return { kept: 'is not one plain text (it holds several languages), and one text would replace them all' };
+  const there = plainText(live);
+  if (there === wanted) return {};
+  if (!there || (applied !== undefined && plainText(applied) !== wanted)) return { write: def.description.trim() };
+  return { kept: applied === undefined ? 'differs from the spec\'s, and this workspace has no record of what was last built' : 'differs from the spec\'s, which has not changed since the last build' };
+}
+
+// The description of the form `def` in the spec last applied from this workspace (state/deployed-baseline.js), as `applied` above.
+function appliedFormDescription(baseline, def) {
+  const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
+  const found = ((baseline && Array.isArray(baseline.forms) && baseline.forms) || []).filter((f) => f && same(f.entity, def.entityLogicalName)
+    && same(f.name || `${f.entity} form`, def.name) && same(f.formType || 'Main', def.formType || 'Main') && same(f.formId, def.formId));
+  return found.length === 1 ? String(found[0].description || '') : undefined;
 }
 
 // The raw-client readers every view-label check shares. `read` is null with no client to ask (a test double), and
@@ -276,4 +297,4 @@ function chartDef(spec, ch) {  const entityLogical = ch.entity.toLowerCase();
     categories: [{ attribute: String(ch.groupBy).toLowerCase() }], presentation: { showLegend: true, title: ch.name } };
 }
 
-module.exports = { artifactIdentityQuery, chartDef, defaultViewStop, descriptionToWrite, existingViewLabelNote, preflightViewLabels, resolveViewLabelsOrHalt, subgridLabel, subgridViewId, viewLabelReaders, viewReconcileEdits };
+module.exports = { artifactIdentityQuery, chartDef, appliedFormDescription, defaultViewStop, existingViewLabelNote, formDescriptionChange, preflightViewLabels, resolveViewLabelsOrHalt, subgridLabel, subgridViewId, viewLabelReaders, viewReconcileEdits };

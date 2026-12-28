@@ -6656,14 +6656,19 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   count it as a failure and `reportPartialPush` says it happened. An inexact row, a Quick Create form,
   or an environment that answers a replayed create with 404 halts as before, now with the SDK's reason.
   A build KILLED as a form or view create was on its way leaves the draft it sent, never confirmed, and the next
-  build finds the row by its name. `takeInterruptedCreate` (`engine/build/writer/run-form-reconcile.js`) then pushes
+  build finds the row by its name. `fetchExisting` (`engine/build/writer/run-form-reconcile.js`) then pushes
   that draft before the reconcile edits it, so the same SDK check decides (a view's push also asks for
   `recoverLostView: 'adoptExact'`): an exact row is taken and the reconcile goes on over it, a changed spec included;
   any other row, an edited draft, a Quick Create, Quick View or Card form, or a check with no usable answer stops with
   `already-exists`, the row and the draft as they were, and two ways out a maker has: delete the one draft file (the row
-  is then updated like any existing one), or delete the row in Power Apps (it is made again). No SDK call is named.
+  is then updated like any existing one, so the stop first says what to copy into the spec), or delete the row in Power
+  Apps (it is made again). No SDK call is named. A row renamed since, there or in the spec, is found by the draft's id
+  before anything is created (`createLeftBehind`: one read by id, only when such a draft is there), so no second one is
+  made. A local copy that cannot be read stops the build before any edit (`workspace-copy-unreadable`).
+  A form's description is written over another text only when the spec's changed since `last-applied.json`, or a form has
+  none (`formDescriptionChange`, `view-defs.js`); a view's as it always was.
   Without such a draft nothing more is sent or read from the service (`rebuild-writes-real-bundle.test.js`,
-  `unfinished-app-build.test.js`).
+  `unfinished-app-build.test.js`; through the build command, `form-create-recovery-real-bundle.test.js`).
   The header-carrying `sdk` does not get the option: it does no workspace I/O, so it never creates forms.
 - **An AI override saved but not yet published is `pendingPublish`** — see the AI features note above.
 - **A form or dashboard is read and written only as its own kind**

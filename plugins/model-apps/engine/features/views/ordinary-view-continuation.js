@@ -167,6 +167,12 @@ function createViewContinuations(ports) {
 
     // Where the build drafted the view: the id of the kept create, which is sent instead of a new draft, or null.
     const keptId = (def) => { const at = states.get(def); return at && at.kept && at.kept.phase === 'sent' ? { id: at.kept.viewId } : null; };
+    // Whether the create of another view, one this build does not name, is recorded: that stop named its id and how to go on with it, so a
+    // build of a spec without it leaves it alone. A record that cannot be read counts as one: it is not this view's to judge.
+    const recorded = (other) => {
+      const at = scopeOf(dir, env, app, solution, other);
+      try { return Boolean(at && readRecord(dir, at.file)); } catch { return true; }
+    };
     // What createArtifact returned, fingerprinted as this invocation drafted it.
     const drafted = (def, made) => { const at = states.get(def); if (at && !at.kept) at.draftSha256 = fingerprintOf(made); return made; };
     // What the workspace holds at the id. A listed view whose file is gone, with no synced baseline to differ from, diffs empty, which
@@ -265,7 +271,7 @@ function createViewContinuations(ports) {
       }
     }
 
-    return { resolve, kept: keptId, drafted, push, lost };
+    return { resolve, kept: keptId, recorded, drafted, push, lost };
   }
 
   return { forBuild };

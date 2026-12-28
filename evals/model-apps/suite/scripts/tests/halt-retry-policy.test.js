@@ -91,6 +91,8 @@ const POLICY = {
   'publication-risk-record-unconfirmed': { kinds: ['never'], via: 'sdk-build-declared-forms.test.js' },
   'app-header-unpublished': { kinds: ['never'] },
   'app-copy-unpushed-edits': { kinds: ['never'] },
+  // The workspace's own copy of a form or view that cannot be read, before a build edits it (engine/managed/push-outcome.js unreadableCopyHalt): the maker frees the file.
+  'workspace-copy-unreadable': { kinds: ['never'] },
   'sitemap-removal-unapproved': { kinds: ['never'] },
   'reconciled-publish-failed': { kinds: ['by-failure'] },
   // A governed publish that was sent and left open by its answer (engine/build/writer/publication.js owedPublishHalt): it may still take effect, so it is
@@ -455,6 +457,7 @@ const ROWS = {
   'already-exists': () => haltOf(() => requireSuccessfulPush({ saved: false, error: Object.assign(new Error('permanent refusal'), { code: 'ARTIFACT_ALREADY_EXISTS' }) }, `view ${LABEL}`)),
   'ARTIFACT_CREATE_OUTCOME_UNKNOWN': () => haltOf(async () => { throw require('../../../../../plugins/model-apps/scripts/host/push-outcome.js').unansweredCreateHalt(new ConnectionError(`${ENV}/api/data/v9.0/savedqueries?$select=savedqueryid`, 503, 'Service Unavailable', 'Service Unavailable'), { type: 'view', id: ROLE, name: LABEL }); }),
   'view-continuation-refused': () => haltOf(async () => { throw require('../../../../../plugins/model-apps/scripts/host/push-outcome.js').viewContinuationRefused(LABEL, ROLE, 'its record of that create cannot be read'); }),
+  'workspace-copy-unreadable': () => haltOf(async () => { throw require('../../../../../plugins/model-apps/engine/managed/push-outcome.js').unreadableCopyHalt('view', ROLE, { name: LABEL, entityLogicalName: 'contoso_project' }, new Error(LABEL)); }),
   'version-conflict': () => haltOf(() => requireSuccessfulPush({ saved: false, error: Object.assign(new Error('permanent refusal'), { code: 'VERSION_CONFLICT' }) }, `view ${LABEL}`)),
   'app-header-unpublished': () => haltOf(() => haltOnUnpublishedAppHeader({ fetchArtifact: async () => ({}) }, APP, { saved: false, error: Object.assign(new Error('publish first'), { code: 'APP_DRAFT_HEADER_NOT_WRITABLE' }) }, LABEL)),
   'app-copy-unpushed-edits': () => haltOf(() => refuseUnpushedAppCopy({ listArtifacts: async () => [{ id: APP, isDirty: true }] }, APP, LABEL)),
