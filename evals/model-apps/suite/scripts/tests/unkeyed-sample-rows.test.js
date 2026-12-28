@@ -94,7 +94,23 @@ test('a table that is there and empty takes the rows, after one read of its rows
   assert.deepEqual(r.sent.slice(asked + 1, r.sent.indexOf(inserts(r.sent)[0])).filter((l) => !l.startsWith('GET ')), [], 'asked right before the insert, nothing written in between');
 });
 
-test('rows another run adds while this one builds are seen: the table is asked again right before the first insert, also when other rows bind to it', { timeout: 240000 }, async () => {
+test('each table is asked right before its own insert: rows another run adds to the second while the first is filled are seen', { timeout: 240000 }, async () => {
+  const env = environment();
+  const both = spec({ contoso_log: NO_KEY, contoso_entry: [{ contoso_note: 'entry' }] });
+  await env.build(both, { sampleData: false });
+  let other = null;
+  const r = await env.build(both, {}, (req) => {
+    if (!other && /contoso_logs\/Microsoft\.Dynamics\.CRM\.CreateMultiple/.test(req.url)) other = env.org.request({ method: 'POST', url: `${env.org.origin}/api/data/v9.2/contoso_entrys`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ contoso_note: 'theirs' }) });
+    return null;
+  });
+  assert.equal((await other).statusCode, 204);
+  assert.equal(r.result && r.result.ok, true, JSON.stringify(r.thrown || r.result).slice(0, 800));
+  assert.deepEqual([inserts(r.sent).length, env.rows('contoso_entrys').length, r.said], [1, 1, [added('contoso_log', 2), left('contoso_entry', 1, '1 row')]]);
+  assert.deepEqual(looks(r.sent), [LOOK_AT('contoso_log'), COUNT_OF('contoso_log'), LOOK_AT('contoso_entry'), COUNT_OF('contoso_entry')], 'two reads a table, as before');
+  assert.ok(r.sent.indexOf(COUNT_OF('contoso_entry')) > r.sent.indexOf(inserts(r.sent)[0]));
+});
+
+test('rows another run adds while this one builds are seen: the table is asked again right before its insert, also when other rows bind to it', { timeout: 240000 }, async () => {
   for (const [what, rows] of [['no row binds to the table', { contoso_log: NO_KEY }], ['rows of another table bind to it', { contoso_log: NO_KEY, contoso_entry: [{ contoso_name: 'E', ...ofLog('first') }] }]]) {
     const env = environment();
     await env.build(spec(rows), { sampleData: false });
@@ -219,7 +235,7 @@ test('a table that cannot be read stops the build before a row is added, whether
   for (const [what, match, answer] of [['its rows refused', '$count=true', refused], ['its rows a sign-in page', '$count=true', signIn], ['the table refused', 'PrimaryIdAttribute', refused]]) {
     const r = await env.build(s, {}, (req) => (decodeURIComponent(req.url).includes(match) && /contoso_log/.test(req.url) ? answer : null));
     assert.deepEqual([r.thrown && r.thrown.code, inserts(r.sent)], ['SAMPLE_DATA_STATE_UNREAD', []], `${what}: ${JSON.stringify(r.result || r.thrown.message)}`);
-    assert.match(r.thrown.message, /^could not read whether contoso_log already has rows \(.+\)\. Its sample rows have no key, so adding them could add them a second time\. No sample row was written\. /, what);
+    assert.match(r.thrown.message, /^could not read whether contoso_log already has rows \(.+\)\. Its sample rows have no key, so adding them could add them a second time\. No sample row of contoso_log was written\. /, what);
     // Rows of another table bind to it: that is asked before the first write, and stops the build there.
     const bound = await env.build(child(BOUND), {}, (req) => (decodeURIComponent(req.url).includes(match) && /contoso_log\b|contoso_logs/.test(decodeURIComponent(req.url)) ? answer : null));
     assert.deepEqual([bound.thrown && bound.thrown.code, bound.writes], ['SAMPLE_DATA_STATE_UNREAD', []], what);
@@ -288,7 +304,7 @@ test('an answer that does not show the table is empty adds no row: the build say
   assert.deepEqual([inserts(r.sent), r.said], [[], [`WARNING: the 2 sample row(s) for contoso_log were not added: the table may already have rows (its answer does not show that it is empty), and sample rows without a key cannot be matched to them. ${ADVICE}\n`]]);
 });
 
-test('a table is asked right before the first insert: not when this run made it, inserted its rows already, or read rows in it before its first write', async () => {
+test('a table is asked right before its insert: not when this run made it, inserted its rows already, or read rows in it before its first write', async () => {
   const quiet = () => reader(page(1, { '@odata.count': 1 }));
   for (const [what, options, expected] of [
     ['made by this run', { made: () => true }, { state: 'add' }],
