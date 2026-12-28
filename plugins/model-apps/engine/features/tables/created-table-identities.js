@@ -14,12 +14,16 @@ function keptOn(set, key) {
 }
 const createdTableIdentities = (set) => keptOn(set, TABLE_IDENTITIES);
 
+// Whether a grant names `table` and it was not there when the grants were decided (`verdict`, the admission's).
+const grantedUnseen = (verdict, table) => ((verdict && verdict.tables && verdict.tables.get(String(table).toLowerCase())) || {}).presence === 'absent';
+
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /**
  * The identity of a table the platform makes with something this invocation just made: a process flow's backing table with its activation
  * (`flag` IsBPFEntity), an N:N relationship's table with the relationship (IsIntersect). Its id is in no answer to that write, so it is read
  * once, right after it, and only where it is needed: when a grant names the table and it was not there when the grants were decided
- * (`verdict`, the admission's). The caller vouches that the write was this invocation's own and was acknowledged.
+ * (`verdict`, the admission's). Only the place that sent that write may call this, once the service answered it as made by this very request:
+ * never for something found, adopted, recovered or already active, nor after an answer that was lost.
  *   GET EntityDefinitions(LogicalName='new_ticketflow')?$select=LogicalName,MetadataId,IsBPFEntity
  *   -> { "LogicalName": "new_ticketflow", "MetadataId": "<guid>", "IsBPFEntity": true }
  * A table made a moment ago can still be missing from the metadata cache, so it is asked for again twice. One that does not read back is not
@@ -27,8 +31,7 @@ const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  */
 async function rememberMadeWith({ createdTables, verdict, sdk, table, flag, sleep }) {
   const name = String(table).toLowerCase();
-  const before = verdict && verdict.tables && verdict.tables.get(name);
-  if (!(createdTables instanceof Set) || !before || before.presence !== 'absent' || createdTableIdentities(createdTables).has(name)) return;
+  if (!(createdTables instanceof Set) || !grantedUnseen(verdict, name) || createdTableIdentities(createdTables).has(name)) return;
   const { requestClientOf } = require('../../transport/dataverse-requests.js');
   for (const wait of [0, 2000, 4000]) {
     if (wait) await sleep(wait);
@@ -41,4 +44,4 @@ async function rememberMadeWith({ createdTables, verdict, sdk, table, flag, slee
 }
 const flowBackingTables = (set) => keptOn(set, FLOW_TABLES);
 
-module.exports = { createdTableIdentities, rememberMadeWith, flowBackingTables };
+module.exports = { createdTableIdentities, grantedUnseen, rememberMadeWith, flowBackingTables };

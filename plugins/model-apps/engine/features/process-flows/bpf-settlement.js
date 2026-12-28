@@ -431,13 +431,15 @@ function wholeBodyErrors(flow, view) {
  *                     attempt's own create as well as the edit path. Without them no activation is sent
  *   sendObserver      the build's createAttemptSendObserver, installed on the transport sdk and httpClient send through
  *                     (runManagedFeature): an attempt whose window shows nothing sent is continued under its own token
+ *   onActivated       called when this run's own activation of the flow was answered as made: the platform made the flow's table with that
+ *                     write. Never for a flow found Active, adopted or recovered, nor for an activation with no answer
  * @param {Function} [runFeature] the lease's bound runner the managed lifecycle runs on (workflowLifecycleRunner); today's route hands none
  * @returns {{ committed?: true, recovered?: boolean, noop?: true, id: string, uniqueName: string|null }} where
  *   `uniqueName` is the backing table the platform STORED for the flow (read back, never recomputed from its name):
  *   what security-role grants and the app's components must use.
  */
 async function settleBpf(hands, input, runFeature = null) {
-  const { flow, sdk, store, catalog, approvals = null, opts = {}, halt, phase = 'business-process-flows', barrier, httpClient = null, instanceUrl = null, sendObserver = null, freshTable = null, retryFreshRead = null, workflowEffect = null } = input || {};
+  const { flow, sdk, store, catalog, approvals = null, opts = {}, halt, phase = 'business-process-flows', barrier, httpClient = null, instanceUrl = null, sendObserver = null, freshTable = null, retryFreshRead = null, workflowEffect = null, onActivated = null } = input || {};
   const ensureMembership = (input && input.ensureMembership) || (async () => {});
   if (!isDeclaredBpf(flow)) throw coded(CODES.notSettled, 'settleDeclaredBpf takes a flow with reconcile: "declared"');
   if (!store || typeof store.snapshot !== 'function') throw coded(CODES.notSettled, 'settleDeclaredBpf needs the managed binding store');
@@ -456,6 +458,7 @@ async function settleBpf(hands, input, runFeature = null) {
   const { readVersion, versionUnmoved, attemptOf, effectOf, sendOnce, driveState, activateOwnCreate, refuseRecordedEdits, within, writer } = (0, hands.createWorkflowDriver)({ // called bare, as the released module called it
     store, sdk, httpClient, instanceUrl, family: FAMILY, key, label, noun: 'process flow', driftCode: 'bpf-drift',
     conditionalEdits: switchOn, editRefusedRemedy: EDIT_REFUSED_REMEDY, effect: workflowEffect, claimed: Boolean(runFeature),
+    ...(onActivated ? { onStateSent: (state) => { if (state === ACTIVE) onActivated(); } } : {}),
   });
   // The local SDK copy is checked before anything reads over it, reseeds or deletes it (an unsent edit stops the build).
   const guard = createCopyGuard({ sdk, artifact: ARTIFACT, label, noun: 'process flow' });

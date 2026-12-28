@@ -851,7 +851,7 @@ function createLifecycleOrg(options = {}) {
     // A business process flow's create makes its backing table, named by the flow's unique name, organization-owned, with its
     // privileges — modelled only when a test asks for it (`processFlowTables`), as a test that grants a persona the right to run the
     // flow needs that table's privileges. See: https://learn.microsoft.com/en-us/power-automate/business-process-flows-code
-    if (set === 'workflows' && options.processFlowTables && Number(row.data.category) === 4 && row.data.uniquename) processFlowTable(String(row.data.uniquename).toLowerCase());
+    if (set === 'workflows' && options.processFlowTables && Number(row.data.statecode) === 1 && Number(row.data.category) === 4 && row.data.uniquename) processFlowTable(String(row.data.uniquename).toLowerCase());
     // A type-0 dashboard's create publishes its identity and token (live-verified on 9.2.26102.148 and 9.2.26115.1: right after the POST
     // both reads answered one token), its captions blank in the modelled window unless a test asks for none (see the header). The
     // create's version is the published one; no second version is taken, so every token after it reads as before.

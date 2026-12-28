@@ -18,6 +18,7 @@ const assert = require('node:assert/strict');
 const { runSdkBuild, personaRoleSpecFor } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { validateAppSpec, BPF_ROLE_ACCESS } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 const { JOB_NAME } = require('../../../../../plugins/model-apps/engine/features/app/persona-restore.js');
+const { directWriterRoute } = require('./helpers/direct-writer-route.js');
 const { withRoles, CHILD_BU, ORG_OWNED, USER_OWNED, CALLER } = require('./helpers/role-wire.js');
 const OTHER = 'a0000000-0000-4000-8000-0000000000c2'; // an account other than the one that builds and downloads
 const { openManagedBindings, attemptProvenUnsent } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
@@ -791,6 +792,121 @@ test('access to the backing table of a declared flow this build creates and acti
     const [role] = [...roles.roles.values()].filter((x) => x.name === 'Dispatcher');
     assert.equal(role.held.get(made.get('new_ticketprocess').read), 8);
   });
+});
+
+// A table made with something else a build makes counts as this build's own only when the build itself sent the write that makes it and the service
+// answered that very write as made (engine/features/tables/created-table-identities.js rememberMadeWith). Every place that says so is here, each
+// with a build nobody disturbs, one in which someone else did it a moment before, and one whose answer was lost: only the first may give the
+// access its approval was given for before the table was there.
+const ACTIVATES = (req) => req.method === 'PATCH' && /\/workflows\(/.test(req.url) && /"statecode":1/.test(String(req.body));
+const LOST = () => { throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }); };
+const odata = (statusCode, code, message) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code, message } }) });
+const quiet = { emit: () => undefined, warn: () => undefined };
+
+// A build over the lifecycle fake: `start(route)` is what is there before it; `write` picks the write that makes the table; `first(route, req)` is
+// someone else doing it just before, and may answer the build's own write.
+async function overLifecycle(how, { spec, table, start = async () => {}, write, first, phases }) {
+  let route;
+  const state = { armed: false, met: false };
+  route = directWriterRoute({ orgOptions: { processFlowTables: true }, transport: (request) => async (req) => {
+    if (!state.armed || state.met || how === 'undisturbed' || !write(req)) return request(req);
+    state.met = true;
+    if (how === 'lost') { await request(req); return LOST(); }
+    return (await first(route, req)) || request(req);
+  } });
+  await start(route);
+  state.armed = true;
+  const run = await route.apply(spec, { phases, authorize: [`grant:role:runner@root/${table}/read=organization`], ...quiet });
+  const id = String(((route.org.metadata.tables.get(table) || { Privileges: [] }).Privileges.find((p) => p.PrivilegeType === 'Read') || {}).PrivilegeId).toLowerCase();
+  return { ok: !!(run.result && run.result.ok), said: String((run.error || run.refusal || {}).message), met: state.met, there: route.org.metadata.tables.has(table), held: route.org.find('roleprivilegescollection', (r) => String(r.privilegeid).toLowerCase() === id).length };
+}
+const RUNNER = (entity) => [{ persona: 'Runner', jobs: [{ name: 'Run', privileges: [{ entity, access: ['read'], scope: 'organization' }] }] }];
+const lifecycleSpec = (table, extra) => ({
+  schemaVersion: 2, solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' }, app: { name: 'Contoso' },
+  entities: ['ticket', 'note'].map((n) => ({ schemaName: `contoso_${n}`, displayName: n, primaryAttribute: { schemaName: 'contoso_name' }, columns: [{ schemaName: 'contoso_text', type: 'Text' }] })),
+  personas: RUNNER(table), appShell: { areas: [{ label: 'Main', groups: [{ label: 'Main', subAreas: [] }] }] }, ...extra,
+});
+const HANDLING = (status, steps) => ({ name: 'Handling', entity: 'contoso_ticket', status, stages: [{ name: 'Triage', steps: steps.map((name) => ({ name, field: 'contoso_text' })) }] });
+const FLOW_RUN = ['solution', 'data-model', 'business-process-flows', 'security'];
+const built = async (route, spec) => { const first = await route.apply(spec, { phases: FLOW_RUN, ...quiet }); assert.ok(first.result && first.result.ok, String((first.error || first.refusal || {}).message)); };
+const draftThere = (steps) => async (route) => { await built(route, lifecycleSpec('new_handling', { personas: [], businessProcessFlows: [HANDLING('Draft', steps)] })); assert.ok(!route.org.metadata.tables.has('new_handling'), 'a draft has no table'); };
+const activatedByOther = async (route, req) => { await route.org.request({ ...req, headers: { 'content-type': 'application/json' } }); };
+
+// The declared flow, over the workflow wire: created Draft, then activated by a write of its own.
+async function overWorkflowWire(how, { adopted = false } = {}) {
+  return withBpf(true, async () => {
+    const wire = createWorkflowWire();
+    const roles = withRoles(wire, { solution: SOLUTION, appId: APP_ID });
+    roles.table('new_ticket');
+    roles.table('appmodule', ORG_OWNED);
+    const under = wire.request;
+    const state = { met: false, made: null };
+    let wait = adopted;
+    if (adopted) assert.equal((await build(wire, makeTempDir('declared-bpf-'), specWith([FLOW]))).err, undefined);
+    const makeTables = () => { for (const row of wire.rows.values()) if (!wait && !state.made && row.kind === 'bpf' && Number(row.statecode) === 1) state.made = roles.table(row.uniquename, { ...ORG_OWNED, bpf: true }); };
+    wire.request = async (req) => {
+      // The adopted flow becomes active once the grants were decided: its first read by this build shows it so.
+      if (wait && /\/workflows/.test(req.url)) { wait = false; state.met = true; }
+      if (!adopted && how !== 'undisturbed' && !state.met && ACTIVATES(req)) {
+        state.met = true;
+        const { 'If-Match': _held, ...headers } = req.headers || {};
+        await under(how === 'other' ? { ...req, headers } : req);
+        makeTables();
+        if (how === 'lost') return LOST();
+      }
+      const answer = await under(req);
+      makeTables();
+      return answer;
+    };
+    const table = 'new_ticketprocess';
+    const r = await build(wire, makeTempDir('declared-bpf-'), { ...specWith([FLOW]), personas: RUNNER(table) }, { phases: ['business-process-flows', 'security'], authorize: [`grant:role:runner@root/${table}/read=organization`, ...(adopted ? [`adopt:${APPROVAL}`] : [])], ...(adopted ? { authorizedAdoption: new Set([APPROVAL]) } : {}) });
+    const held = [...roles.roles.values()].filter((x) => state.made && x.held.has(state.made.read)).length;
+    return { ok: !r.err, said: chainText(r.err), met: state.met, there: !!state.made, held };
+  });
+}
+
+const refusedAsTaken = (code) => async (route, req) => { await route.org.request({ ...req, headers: { 'content-type': 'application/json' } }); return odata(400, code, 'It exists already.'); };
+const MADE_HERE = [
+  ['a flow the build creates, activated by the same push', ['undisturbed', 'other', 'lost'], (how) => overLifecycle(how, {
+    table: 'new_handling', phases: FLOW_RUN, spec: lifecycleSpec('new_handling', { businessProcessFlows: [HANDLING('Active', ['Notes'])] }),
+    write: ACTIVATES, first: activatedByOther,
+  })],
+  ['a draft found and activated', ['undisturbed', 'other', 'lost'], (how) => overLifecycle(how, {
+    table: 'new_handling', phases: FLOW_RUN, spec: lifecycleSpec('new_handling', { businessProcessFlows: [HANDLING('Active', ['Notes'])] }),
+    start: draftThere(['Notes']), write: ACTIVATES, first: activatedByOther,
+  })],
+  ['a draft whose steps are edited, then activated', ['undisturbed', 'other', 'lost'], (how) => overLifecycle(how, {
+    table: 'new_handling', phases: FLOW_RUN, spec: lifecycleSpec('new_handling', { businessProcessFlows: [HANDLING('Active', ['Notes', 'More'])] }),
+    start: draftThere(['Notes']), write: ACTIVATES, first: activatedByOther,
+  })],
+  ['a declared flow the build creates and activates', ['undisturbed', 'other', 'lost'], (how) => overWorkflowWire(how)],
+  ['a declared flow found active and adopted', ['other'], (how) => overWorkflowWire(how, { adopted: true })],
+  ['the table of an N:N relationship', ['undisturbed', 'other', 'lost'], (how) => overLifecycle(how, {
+    table: 'contoso_ticket_note', phases: ['solution', 'data-model', 'security'], spec: lifecycleSpec('contoso_ticket_note', { relationships: [{ type: 'ManyToMany', entity1: 'contoso_ticket', entity2: 'contoso_note', schemaName: 'contoso_ticket_note' }] }),
+    write: (req) => req.method === 'POST' && /\/RelationshipDefinitions$/.test(req.url), first: refusedAsTaken('0x80044363'),
+  })],
+];
+const HOW = { undisturbed: 'with nobody else there', other: 'when someone else did it a moment before', lost: 'when the answer was lost' };
+for (const [place, hows, go] of MADE_HERE) {
+  for (const how of hows) {
+    test(`${place}, ${HOW[how]}: ${how === 'undisturbed' ? 'the approved access is given' : 'its table is not this build\'s, so nothing is given'}`, async () => {
+      const r = await go(how);
+      assert.equal(r.there, true, 'the table is there');
+      if (how === 'undisturbed') { assert.equal(r.ok, true, r.said); assert.equal(r.held, 1); return; }
+      assert.equal(r.met, true, 'the build met it');
+      assert.equal(r.held, 0, r.said);
+      assert.equal(r.ok, false);
+    });
+  }
+}
+
+test('no other place says that a table was made with something this build made', () => {
+  const root = path.join(__dirname, '..', '..', '..', '..', '..', 'plugins', 'model-apps', 'engine');
+  const calls = (file, name) => fs.readFileSync(path.join(root, file), 'utf8').split(/\r?\n/).filter((l) => !/^\s*(\/\/|\*)/.test(l) && l.includes(name)).length;
+  const users = fs.readdirSync(root, { recursive: true }).map((f) => String(f).replace(/\\/g, '/')).filter((f) => f.endsWith('.js') && calls(f, 'rememberMadeWith(') > 0).sort();
+  assert.deepEqual(users, ['build/writer/business-process-flows.js', 'features/tables/created-table-identities.js', 'features/tables/entity-provision.js']);
+  assert.equal(calls('build/writer/business-process-flows.js', 'await activatedHere('), 3, 'the declared flow, the draft activated and the flow created');
+  assert.equal(calls('features/tables/entity-provision.js', 'rememberMadeWith('), 1, 'the N:N relationship');
 });
 
 // Answers the GETs `match` picks with `answer(req, prior)` in place of the wire's own (`prior` is the wire's own, to edit).
