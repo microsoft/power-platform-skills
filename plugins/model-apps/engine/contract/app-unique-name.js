@@ -7,7 +7,7 @@
 // A DOWNLOADED/edit spec carries the app's REAL, immutable uniquename in `spec.app.uniqueName` - return it VERBATIM so the build's
 // existing-app lookup (findArtifact) AND teardown resolve the SAME deployed app even after a display-name RENAME. A Dataverse
 // appmodule uniquename never changes once created, so deriving it from the MUTABLE display name would miss the existing app on a
-// rebuild and CREATE A DUPLICATE. An AUTHORED create-fresh spec has no `app.uniqueName`, so derive it deterministically from the
+// rebuild and create a second one under the new name (the service refuses only a second app of the SAME unique name). An AUTHORED create-fresh spec has no `app.uniqueName`, so derive it deterministically from the
 // publisher prefix + display name - the exact rule the builder creates with:
 //   { solution: { publisherPrefix: 'contoso' }, app: { name: 'Stable Ids' } }  ->  'contoso_stableids'
 function appUniqueName(spec) {
