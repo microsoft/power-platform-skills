@@ -20,11 +20,11 @@ const { partsOf, weightsOf, checkedRecord, RECORD_NAME } = require('./test-shard
 // The record and the test files it names are the suite's: both are read under TESTS_ROOT, where the runner finds its test files.
 const RECORD_FILE = path.join(TESTS_ROOT, ...RECORD_NAME.split('/'));
 
-// When the record is due. The CI job runs one of four parts in 30 minutes, of which set-up takes up to 4; a part runs its files a
+// When the record is due. The Windows CI job runs one of six parts in 30 minutes, of which set-up takes up to 4; a part runs its files a
 // few at a time on the runner's cores. The record's seconds are on the common scale of the six cells; the slowest cell measured,
 // Windows on Node 20, runs at 1.61 times that scale, with 3 files at a time (4 cores, one left to the runner).
 const DRIFT = {
-  parts: 4,
+  parts: 6,
   slots: 3,
   slowestFactor: 1.61,
   // The slowest part's predicted minutes may not pass this: 6 minutes under the job's limit after its set-up, for runner noise.

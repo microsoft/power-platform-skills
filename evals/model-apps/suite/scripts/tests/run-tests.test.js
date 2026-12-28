@@ -183,7 +183,7 @@ test('each freshness check of the durations record can fail, and says what to do
   assert.match(recordDrift(renamed, seconds).join('\n'), /names 20 files that are gone \(10%\).*refresh/);
   assert.match(recordDrift(names, { ...seconds, 'scripts/tests/f007.test.js': 600 }).join('\n'), /scripts\/tests\/f007\.test\.js takes about 16\.1 minutes on the slowest system/);
   const slow = Object.fromEntries(names.map((name) => [name, 70]));
-  assert.match(recordDrift(names, slow).join('\n'), /the slowest of 4 parts is predicted at 31\.9 minutes .* over 20/);
+  assert.match(recordDrift(names, slow).join('\n'), /the slowest of 6 parts is predicted at 22\.5 minutes .* over 20/);
 });
 
 test('the refresh reads a job log\'s top-level test times into seconds per file, and leaves out a log cut short', () => {
@@ -212,7 +212,7 @@ test('the refresh reads the record and each test file\'s titles from the suite, 
   const check = spawnSync(process.execPath, [path.join(__dirname, 'helpers', 'test-durations-refresh.js'), '--check'], { cwd: TESTS_ROOT, encoding: 'utf8', timeout: 60000 });
   assert.ifError(check.error);
   assert.deepStrictEqual([check.status, check.stderr], [0, ''], check.stdout);
-  assert.match(check.stdout, /^predicted minutes of each of 4 parts on the slowest system: .*\nthe record is fresh\n$/);
+  assert.match(check.stdout, /^predicted minutes of each of 6 parts on the slowest system: .*\nthe record is fresh\n$/);
 });
 
 test('--shard takes one <index>/<total> with the index from 1 to the total, and anything else that names it is a usage error', () => {
