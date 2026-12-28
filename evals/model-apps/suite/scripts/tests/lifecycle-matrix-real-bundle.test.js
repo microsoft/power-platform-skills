@@ -40,7 +40,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
-const { kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS, createLifecycleHarness, seedForeignWork, deployedFeatures, publishesOf, diffContents, appUniqueName, PAGE_SOURCE } = require('./helpers/lifecycle-harness.js');
+const { kitchenSinkSpec, createLifecycleHarness, seedForeignWork, deployedFeatures, publishesOf, diffContents, appUniqueName, PAGE_SOURCE } = require('./helpers/lifecycle-harness.js');
 const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 
 // ------------------------------------------------------------------------------------------------------------------------------------
@@ -76,8 +76,8 @@ async function runLifecycle() {
     chart: (one('savedqueryvisualizations', (c) => c.name === 'Projects by Priority') || {}).savedqueryvisualizationid,
     page: ([...org.pageServer.state.projects.values()].find((p) => p.name === 'Kitchen Page') || {}).id,
   };
-  // The rebuild grants on tables the first build created, so it needs the maker's approval of each grant.
-  await stage('rebuild', () => harness.build(spec, { authorize: KITCHEN_SINK_GRANT_KEYS }));
+  // The same command again: its roles hold what the first build gave them, so it needs no approval key.
+  await stage('rebuild', () => harness.build(spec));
   out.afterRebuild = org.inventory();
   await stage('download', () => harness.download(appUniqueName(spec), path.join(harness.appDir, '..', 'download')));
   await stage('verify', () => harness.verify(spec));
@@ -165,9 +165,7 @@ const REBUILD_WRITES = {
   'PATCH sitemaps': 1, // the sitemap of an existing app is rewritten by the pages finalize, byte for byte
   'POST AddAppComponents': 1, // ...and the push re-adds the app's components
   'POST SaveSettingValue': 1, // the new look setting is saved again
-  'POST roles/Microsoft.Dynamics.CRM.ReplacePrivilegesRole': 1, // a persona role converges with replace semantics on every build
   'POST appmodules/appmoduleroles_association/$ref': 1, // re-associated; the platform refuses the duplicate and the build reads that as "already linked"
-  'POST roles/Microsoft.Dynamics.CRM.AddPrivilegesRole': 1, // a role grant is additive and re-sent
   'POST PublishXml': 4, // see REBUILD_PUBLISHES
 };
 const REBUILD_PUBLISHES = [

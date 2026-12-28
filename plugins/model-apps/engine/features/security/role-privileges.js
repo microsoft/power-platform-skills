@@ -168,4 +168,20 @@ function compileRolePrivileges(requests, entityPrivileges) {
   return new Map([...byId].map(([id, v]) => [id, { name: v.name, depth: SCOPE_DEPTH[v.scope] }]));
 }
 
-module.exports = { declaredPrivileges, compareRolePrivileges, compileRolePrivileges, depthFromMask, SCOPE_DEPTH, ACCESS_TYPE, DEPTH_RANK };
+const depthNameOf = (v) => (v !== null && typeof v === 'object' ? v.depth : v);
+// The comparison a build makes before it asks for an approval or sends a grant: what of `wanted` a role does not already hold.
+//   `wanted`: Map<privilegeId(lowercased), { depth } | depthName>, as compileRolePrivileges answers it or as a request carries it.
+//   `held`:   Map<privilegeId(lowercased), depthName> of the whole role, or null/undefined when it could not be read completely, which is
+//             no evidence of anything held: every privilege is then beyond it.
+// Answers the Set of the ids the role lacks or holds at a shallower depth. A depth that did not decode ('' from depthFromMask) ranks 0,
+// so it never counts as held.
+function privilegesBeyond(wanted, held) {
+  return new Set([...wanted].filter(([id, v]) => !held || rankOf(held.get(id)) < (rankOf(depthNameOf(v)) || Infinity)).map(([id]) => id));
+}
+// Whether the role holds exactly `wanted`: the same privileges, each at the same depth, and nothing else. This one is equality, unlike
+// compareRolePrivileges above, because it decides whether replacing the whole set would change anything.
+function samePrivileges(wanted, held) {
+  return !!held && held.size === wanted.size && [...wanted].every(([id, v]) => rankOf(depthNameOf(v)) > 0 && rankOf(held.get(id)) === rankOf(depthNameOf(v)));
+}
+
+module.exports = { privilegesBeyond, samePrivileges, declaredPrivileges, compareRolePrivileges, compileRolePrivileges, depthFromMask, SCOPE_DEPTH, ACCESS_TYPE, DEPTH_RANK };

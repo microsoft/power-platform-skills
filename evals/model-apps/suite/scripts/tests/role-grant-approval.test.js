@@ -1,7 +1,7 @@
 'use strict'; // @test area=features layer=root kind=behaviour
 // A grant on a table the build did not create in THIS run needs the maker's exact approval key (`--authorize grant:role:…`), for a
 // persona role and a `roleGrants` role alike. Without every key it needs, an apply sends no write at all and leaves the workspace's files
-// as they were: the admission that decides it only reads, and runs before the build opens the workspace (engine/build/apply-run.js,
+// as they were (access the role already holds is not a new grant: role-grant-held.test.js): the admission that decides it only reads, and runs before the build opens the workspace (engine/build/apply-run.js,
 // engine/build/grant-admission.js). These run the real vendored SDK over the stateful fake environment (helpers/fake-lifecycle-org.js),
 // as a maker's apply runs it (helpers/lifecycle-harness.js), and one runs the writer directly, as a caller that skipped admission would.
 // The rebuild with every key is role-grant-approval-keyed.test.js; a create this run could not confirm is role-grant-lost-create.test.js.
@@ -18,6 +18,7 @@ const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { runSdkBuild: runSdkBuildInPlace } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { directWriterRoute, writesOf } = require('./helpers/direct-writer-route.js');
+const { setRoleAccess } = require('./helpers/role-access.js');
 
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const REFUSED = 'ROLE_GRANT_UNAUTHORIZED';
@@ -40,13 +41,16 @@ function filesOf(dir) {
 }
 
 // A built kitchen-sink app: its first build created every table it grants on, so it needed no key (role-grant-approval-keyed.test.js
-// holds that first build's grants too).
+// holds that first build's grants too). An administrator has since taken from both roles what the build gave them, so a rebuild would
+// grant all of it anew, on tables that now exist.
 async function builtApp(prefix) {
   const org = createLifecycleOrg();
   const harness = createLifecycleHarness(org, makeTempDir(prefix));
   const spec = kitchenSinkSpec();
   const first = await harness.build(spec);
   assert.equal(first.result.ok, true, `the first build creates its tables, so it needs no key: ${JSON.stringify(first.result.errors || first.result.error)}`);
+  await setRoleAccess(org, 'Kitchen Planner');
+  await setRoleAccess(org, 'Basic User');
   return { org, harness, spec };
 }
 
