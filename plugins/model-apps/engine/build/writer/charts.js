@@ -5,15 +5,22 @@
 const { requireSuccessfulPush } = require('../../features/tables/entity-provision.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
 const { appUniqueName } = require('../../contract/app-unique-name.js');
-const { savedArtifacts, madeByDataModel } = require('../../support/lazy-functions.js').lazyFunctions(() => require('../../managed/named-artifacts.js'));
+const { savedArtifacts, readingSaved, madeByDataModel } = require('../../support/lazy-functions.js').lazyFunctions(() => require('../../managed/named-artifacts.js'));
 const { approvalKey } = require('../../contract/declared-reconcile.js');
 const { isDeclaredChart, declaredChartKey, planChartReconcile, applyChartReconcile } = require('../../managed/chart-reconcile.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { chartDef } = require('./view-defs.js');
+const { causeChain, outcomeLeftOpen } = require('../../transport/write-outcome.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
+
+// Whether the service answered that it did not take the write: a 4xx that leaves nothing open. 408, 425 and 429 can follow an earlier send.
+const refusedWrite = (err) => {
+  const chain = causeChain(err);
+  return !chain.some(outcomeLeftOpen) && chain.some((e) => e.statusCode >= 400 && e.statusCode < 500 && ![408, 425, 429].includes(e.statusCode));
+};
 
 // The charts phase.
 async function chartsPhase(callInputs, attemptState) {
@@ -76,6 +83,7 @@ async function chartsPhase(callInputs, attemptState) {
       const recorded = !existingId && !madeByDataModel(attemptState.dataModel, def.entityLogicalName) ? savedIds().find('chart', def) : null;
       if (recorded) existingId = await recorded;
       const unpublished = Boolean(recorded && existingId);
+      const maker = readingSaved(provision, 'chart', existingId, unpublished);
       if (existingId) {
         // The chart DEFINITION is still not reconciled - but its description is (#496), because a
         // description is the one thing an AI agent inspecting this app later reads, and it reached
@@ -93,6 +101,8 @@ async function chartsPhase(callInputs, attemptState) {
         // `|| ''`, and writing that would blank a maker's text), and only when it DIFFERS.
         const wantDescription = typeof def.description === 'string' ? def.description.trim() : '';
         let reconciled = false;
+        let owed = unpublished || (publish && savedIds().owesDescription('chart', def, existingId));
+        let takeBack = null;
         if (wantDescription && typeof provision.updateRecord === 'function') {
           try {
             // Read through the SDK's artifact surface, NOT `queryRecords`. Measured live: a chart
@@ -105,10 +115,10 @@ async function chartsPhase(callInputs, attemptState) {
             //   PATCH description -> plain GET: old value | RetrieveUnpublished(): new value
             // fetchArtifact only READS (it populates the local workspace); the chart is still never
             // pushed, so its definition is not exposed to a serialize round trip.
-            await familiesOf(provision).session.fetchArtifact('chart', existingId);
-            const current = await familiesOf(provision).session.getArtifact('chart', existingId) || {};
+            await familiesOf(maker).session.fetchArtifact('chart', existingId);
+            const current = await familiesOf(maker).session.getArtifact('chart', existingId) || {};
             if (String(current.description || '') !== wantDescription) {
-              savedIds().note('chart', def, existingId, 'description');
+              takeBack = savedIds().note('chart', def, existingId, 'description');
               await provision.updateRecord('savedqueryvisualization', existingId, { description: wantDescription });
               reconciled = true;
               // The PATCH writes the UNPUBLISHED layer, so the entity must be published for the new
@@ -119,6 +129,9 @@ async function chartsPhase(callInputs, attemptState) {
               noteDescribed(def.entityLogicalName, def.name);
             }
           } catch (err) {
+            // A write the service clearly refused saved nothing, so it owes no publish: only what an earlier run left still does. One whose
+            // outcome is open may be saved.
+            if (takeBack && refusedWrite(err)) takeBack(); else if (takeBack) owed = true;
             // Best-effort - a description is an inspection aid and must not fail a build. But it must
             // not be SILENT either: the skip line below says "chart edits aren't applied on rebuild",
             // so an operator whose write was rejected would read that as expected and never look.
@@ -131,8 +144,8 @@ async function chartsPhase(callInputs, attemptState) {
         }
         // A chart an earlier run saved whose table's publish never came - its create, or a description it wrote - still owes that publish,
         // though nothing about it changed now; the fetch puts it in the workspace, as publishArtifact requires.
-        if (publish && !reconciled && (unpublished || savedIds().owesDescription('chart', def, existingId))) {
-          await familiesOf(provision).session.fetchArtifact('chart', existingId);
+        if (publish && !reconciled && owed) {
+          await familiesOf(maker).session.fetchArtifact('chart', existingId);
           chartsToPublish.set(String(def.entityLogicalName || '').toLowerCase(), existingId);
           noteSaved(def.entityLogicalName, `chart ${def.name}`);
         }

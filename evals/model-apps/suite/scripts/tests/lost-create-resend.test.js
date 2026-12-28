@@ -5,6 +5,9 @@
 // route, helpers/engine-entry-route.js). The run stops with the create owed and says so ("The create did not return a usable answer.
 // The row may exist; no second create was sent."); a reopen reads the row by the id the build reserved and binds it only with the
 // maker's adoption, never by sending the create again over a row the organisation may already hold.
+// The older model of the fake, in which a view or chart read back by id before its first publish answers its saved row (the service answers
+// 404): what these tests follow a create through rests on that read (helpers/fake-lifecycle-org.js, `neverPublishedReads`).
+process.env.FAKE_NEVER_PUBLISHED_READS = 'saved';
 const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
