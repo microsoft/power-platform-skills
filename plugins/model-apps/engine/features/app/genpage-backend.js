@@ -876,10 +876,11 @@ function createGenpageBackend(host) {
     };
 
     // Keep the failure as a non-enumerable cause. A contradictory answer leaves publication owed, not refused.
-    // `through` lets the build's guarded app publisher send in place of this session.
+    // `through` can send in place of this session, or wrap its publish to give the maker notice.
     async function publish(sdk, type, id, options, through) {
       try {
-        const outcome = await (through ? through() : sdk.publishArtifact(type, id, options));
+        const send = () => sdk.publishArtifact(type, id, options);
+        const outcome = await (through ? through(send) : send());
         const state = (outcome && outcome.publish) || {};
         const proved = state.kind === 'verified' || state.kind === 'submitted' || require('../../managed/publish-answer.js').publishAnswerProvesPublication(outcome);
         const owed = state.kind === 'unknown' || state.error?.code === 'publish-owed';
@@ -1453,12 +1454,10 @@ function createGenpageBackend(host) {
             finishing = wantedPages.some((p) => !showing.has(String(p.pageId).toLowerCase()));
           }
         }
-        // A draft's state is said apart from the publish: `pendingPublish` is true for what it saved, and not known (null) when it saved nothing - an earlier save may be unpublished.
-        // `published: !draft` is the page placement's state, not an app definition: no app is created here (see sdk-opt-ins.test.js, which scans for draft app creates).
+        // `pendingPublish` is true for what a draft saved, otherwise unknown: it might have been saved by an earlier run.
         const draftState = (saved) => (draft ? { published: !draft, pendingPublish: saved ? true : null, placementState: saved ? 'saved' : 'unchanged' } : {});
         if (!edited && !finishing && !finishingViews) return { added: [], alreadyPlaced, pinnedViews: [], warnings, appEdited: false, ...draftState(false) };
 
-        // The first thing sent to the app is below: the caller's word comes before it (see `beforeAppWrite`, above), and it is told what the write is.
         if (typeof options.beforeAppWrite === 'function') {
           const limited = madeHere.has(sdk);
           await options.beforeAppWrite({ pushes: edited, entityTables: limited ? [] : entityTablesOfSiteMap(app.siteMap), mainFormsByTable: app.components && app.components.mainFormsByTable });
@@ -1486,9 +1485,6 @@ function createGenpageBackend(host) {
         if (draft) {
           warnings.push(`app ${appId} was saved and not published, as asked: ${added.length ? 'the pages show in the app once it is published' : "the default views take effect once it is published"}`);
           return { added: added.map((p) => String(p.pageId)), alreadyPlaced, pinnedViews, warnings, appEdited: edited, ...draftState(true) };
-        }
-        if (typeof options.beforePublish === 'function') {
-          try { options.beforePublish(); } catch { /* Advisory only: reporting cannot stop the publish. */ }
         }
         const published = await publish(sdk, 'app', appId, undefined, typeof options.publishApp === 'function' ? options.publishApp : undefined);
         // What the app's publish answered ({ kind, detail }, its failure as `cause`) rides every answer and failure from here on as `appPublish`, not enumerable so that

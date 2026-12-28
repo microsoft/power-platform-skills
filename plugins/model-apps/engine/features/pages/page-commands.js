@@ -135,7 +135,11 @@ async function addToApp({ appId, pageId, title, publish, viewsOnly }, ports) {
     // refuses the two together, and a draft asks only for the save.
     ...(draft ? { publish: false } : { finishIfUnpublished: true }),
     ...(viewsOnly && !draft && typeof ports.warn === 'function' ? {
-      beforePublish: () => ports.warn(`Publishing app ${appId} for --views-only also publishes every other change saved in the app. Use --draft to save the views without publishing.`),
+      publishApp: (send) => {
+        // Advisory only: reporting cannot stop the publish.
+        try { ports.warn(`Publishing app ${appId} for --views-only also publishes every other change saved in the app. Use --draft to save the views without publishing.`); } catch { /* keep publishing */ }
+        return send();
+      },
     } : {}),
   });
   const warnings = [...(placed.warnings || [])];

@@ -74,7 +74,7 @@ function declaredClient(out) {
     getWebResource: method('getWebResource'),
     addSolutionComponent: method('addSolutionComponent'),
     setEntityIcon: method('setEntityIcon'),
-    dataverse: { get: method('dataverse.get'), getAbsolute: method('dataverse.getAbsolute') },
+    dataverse: { get: method('dataverse.get'), getAbsolute: method('dataverse.getAbsolute'), post: method('dataverse.post') },
   };
   return { provision, declare: (name, answer) => { declared.push({ name, answer }); }, left: () => declared.map((d) => d.name) };
 }
@@ -159,6 +159,7 @@ function ordinary(modules, host) {
       c.declare('queryRecords', rows(GUID(7), LF_B64));
       c.declare('queryRecords', rows(GUID(8), null));
       c.declare('setEntityIcon', () => ({}));
+      c.declare('dataverse.post', () => ({ status: 204 }));
     },
   });
 }

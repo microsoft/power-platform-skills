@@ -2376,7 +2376,6 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
         // read by its key again and never created (lost-table-read-back.js settleTable).
         if (adoptedTable(claims, e)) {
           result.entities[e.schemaName] = await settleTable(refusal(`an earlier attempt of this run found table ${e.schemaName} after its create, and this attempt's lookup reads it as missing`), { provision, entity: e, sleep, warn, claims });
-          warnKeptSchemaText(warn, `table ${e.schemaName}`, 'description', e.description, undefined, resolvedLanguageCode, 'the table properties');
           foundAfterCreate = true;
           unprovenTables.add(logical);
           return;
@@ -2438,7 +2437,6 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           // created it or whether the SDK retried.
           if (uncertainCreate(err, 'table', claims)) {
             result.entities[e.schemaName] = await settleTable(err, { provision, entity: e, sleep, warn, claims });
-            warnKeptSchemaText(warn, `table ${e.schemaName}`, 'description', e.description, undefined, resolvedLanguageCode, 'the table properties');
             foundAfterCreate = true;
             unprovenTables.add(logical);
             return;
@@ -2458,7 +2456,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           if (!found) throw lost ? markLostWriteStopped(err) : err;
           takeFound(claims, found.metadataId, `table:${logical}`);
           result.entities[e.schemaName] = { logicalName: logical, entitySetName: found.entitySetName };
-          warnKeptSchemaText(warn, `table ${e.schemaName}`, 'description', e.description, found.description, resolvedLanguageCode, 'the table properties');
+          if (!lost) warnKeptSchemaText(warn, `table ${e.schemaName}`, 'description', e.description, found.description, resolvedLanguageCode, 'the table properties');
           foundAfterCreate = true;
           unprovenTables.add(logical);
         }
@@ -2597,7 +2595,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
         // A stop on an uncertain create holds, whatever its words say (write-outcome.js ownSettled).
         if (ownSettled(err) || !isAlreadyExists(err, ALREADY_EXISTS_CODES.column)) return false;
         skippedExisting.add(c.schemaName.toLowerCase());
-        if (c.displayName) warnKeptSchemaText(warn, `column ${e.schemaName}.${c.schemaName}`, 'display name', c.displayName, undefined, resolvedLanguageCode, 'the column properties');
+        if (!createdTable && !foundAfterCreate && c.displayName) warnKeptSchemaText(warn, `column ${e.schemaName}.${c.schemaName}`, 'display name', c.displayName, undefined, resolvedLanguageCode, 'the column properties');
         return true;
       } }));
     // Only an explicit behaviour is reconciled, through the same cached read the existing-table guard uses (at most one per table).

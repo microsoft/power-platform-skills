@@ -382,8 +382,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
   const leaseWarnings = [];
   const stderr = deps.stderr || ((text) => process.stderr.write(text));
   try {
-    const ports = require('./host/page-command-node.js').pageCommandPorts(genpage, CAPTURED, command.env, () => require('./host/page-create-record.js'));
-    ports.warn = (warning) => stderr(`\u26a0 ${warning}\n`);
+    const ports = require('./host/page-command-node.js').pageCommandPorts(genpage, CAPTURED, command.env, () => require('./host/page-create-record.js'), (warning) => stderr(`\u26a0 ${warning}\n`));
     const args = command.verb === 'types' ? { ...command.args, detailLevel: DETAILS[command.args.detail] } : command.args;
     const run = () => pageCommands().runPageCommand(command.verb, args, ports);
     const leased = ({ appUniqueName } = {}) => {
