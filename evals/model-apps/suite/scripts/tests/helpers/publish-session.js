@@ -28,7 +28,7 @@ function publishSession({ answers = {}, now } = {}) {
   const turn = {};
   const request = async (req) => {
     requests.push({ method: req.method, url: req.url, headers: { ...req.headers }, body: req.body });
-    if (!/\/Publish(?:All)?Xml$/.test(req.url)) return { statusCode: 200, headers: {}, body: '{"value":[]}' };
+    if (!/\/(?:Microsoft\.Dynamics\.CRM\.)?Publish(?:All)?Xml$/.test(req.url)) return { statusCode: 200, headers: {}, body: '{"value":[]}' };
     const xml = (JSON.parse(req.body || '{}') || {}).ParameterXml;
     const what = xml === undefined ? '(everything)' : [...String(xml).matchAll(/<entity>([^<]+)<\/entity>/g)].map((m) => m[1]).join('+');
     sent.push(what);
