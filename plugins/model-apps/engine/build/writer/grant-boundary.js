@@ -95,7 +95,8 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
   const serviceKept = new Map(); // the ids answered as what the service keeps in every role (grant-standing.js holdsExactly)
   const prepare = preparationReads((url) => canonicalEnvironment(url) === verdict.environment);
   // A member whose table admission did not read there. An approval counts only for a table this build checked or made, so, with its key or
-  // without, its table must be the one this invocation's own create was answered with.
+  // without, its table must be the one this invocation's own create was answered with, or the one read back right after this invocation made
+  // what the platform makes it with, a process flow or an N:N relationship (created-table-identities.js).
   const needsProof = (m) => !m.injected && !m.contribution;
   const unproven = (members) => members.filter((m) => needsProof(m) && !created.has(m.table));
 
@@ -530,6 +531,11 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
     if (!records.length) return;
     if (said && after === said) throw said;
     const lines = records.flatMap((r) => r.lines);
+    // Another run finds the tables this one made there already, and access to them that was not given is then new access on a table that is
+    // there. So neither "run the same command again" nor the key asked for here is the whole of it then.
+    const keys = new Set(records.flatMap((r) => r.keys));
+    const later = [...new Set(verdict.grants.filter((g) => keys.has(g.key) && !verdict.approved.has(g.key) && created.has(g.table)).map((g) => g.table))];
+    if (later.length) lines.push(`The next run may ask you to approve access to ${later.length === 1 ? 'a table' : 'tables'} this run already made: ${later.map((t) => `'${t}'`).join(', ')}.`);
     const stop = after === undefined ? halt(lines)
       : new BuildHalt([...lines, `After that, the build stopped: ${after && after.message ? after.message : after}`].join('\n'), { phase: 'security', code: ROLE_GRANT_UNAUTHORIZED, recoverable: false, retry: RETRY.NEVER, cause: after });
     stop.withheld = Object.freeze([...records]);

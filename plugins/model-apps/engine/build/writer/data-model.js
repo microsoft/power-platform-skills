@@ -14,7 +14,7 @@ async function dataModelPhase(callInputs, attemptState) {
   const { spec, opts, sdk, apply, provision } = callInputs;
   const { createdTables, owed, runner, checkLabelLanguagesEarly, result } = attemptState;
   {
-    attemptState.dataModel = await provisionDataModel({ sdk, provision, runner, spec, apply, languageCode: opts.languageCode, warn: opts.warn, provisionedLanguages: opts.provisionedLanguages, preResolvedLanguageCode: opts.preResolvedLanguageCode, reconcileLookupLabels: true, owedLengths: owed.lengths, createdTables, dateBehaviorPreflight: true, now, sleep, random, authorizedDestructive: opts.authorizedDestructive, publicationBarrier: owed.barrier, localizedLabelsChecked: checkLabelLanguagesEarly });
+    attemptState.dataModel = await provisionDataModel({ sdk, provision, runner, spec, apply, languageCode: opts.languageCode, warn: opts.warn, provisionedLanguages: opts.provisionedLanguages, preResolvedLanguageCode: opts.preResolvedLanguageCode, reconcileLookupLabels: true, owedLengths: owed.lengths, createdTables, dateBehaviorPreflight: true, now, sleep, random, authorizedDestructive: opts.authorizedDestructive, publicationBarrier: owed.barrier, localizedLabelsChecked: checkLabelLanguagesEarly, ...(opts.grantAdmission ? { grantAdmission: opts.grantAdmission } : {}) });
     Object.assign(result.created.entities, attemptState.dataModel.entities);
   }
 }

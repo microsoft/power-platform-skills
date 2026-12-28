@@ -770,6 +770,29 @@ async function rolesBuilt({ persona = DISPATCHER, grants = true, member = true, 
   return { wire, roles, backing, roleId, appRead, role: roles.roles.get(roleId), flags: ['--include-managed', '--managed-manifest', storeFileOf(dir)] };
 }
 
+test('access to the backing table of a declared flow this build creates and activates, approved before it was there: the persona\'s role is given it', async () => {
+  await withBpf(true, async () => {
+    const wire = createWorkflowWire();
+    const roles = withRoles(wire, { solution: SOLUTION, appId: APP_ID });
+    roles.table('new_ticket');
+    roles.table('appmodule', ORG_OWNED);
+    // The table is there once the flow is active.
+    const under = wire.request;
+    const made = new Map();
+    wire.request = async (req) => {
+      const answer = await under(req);
+      for (const row of wire.rows.values()) if (row.kind === 'bpf' && Number(row.statecode) === 1 && !made.has(row.uniquename)) made.set(row.uniquename, roles.table(row.uniquename, { ...ORG_OWNED, bpf: true }));
+      return answer;
+    };
+    const persona = { persona: 'Dispatcher', jobs: [{ name: 'Run', privileges: [{ entity: 'new_ticketprocess', access: ['read'], scope: 'organization' }] }] };
+    const r = await build(wire, makeTempDir('declared-bpf-'), { ...specWith([FLOW]), personas: [persona] }, { phases: ['business-process-flows', 'security'], authorize: ['grant:role:dispatcher@root/new_ticketprocess/read=organization'] });
+    assert.equal(r.err, undefined, chainText(r.err));
+    assert.deepEqual([...made.keys()], ['new_ticketprocess']);
+    const [role] = [...roles.roles.values()].filter((x) => x.name === 'Dispatcher');
+    assert.equal(role.held.get(made.get('new_ticketprocess').read), 8);
+  });
+});
+
 // Answers the GETs `match` picks with `answer(req, prior)` in place of the wire's own (`prior` is the wire's own, to edit).
 function answerGets(r, match, answer) {
   const prior = r.wire.request;

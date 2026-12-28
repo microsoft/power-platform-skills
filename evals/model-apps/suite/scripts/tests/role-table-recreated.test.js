@@ -210,6 +210,34 @@ test('a table whose create got no usable answer, its access approved: the build 
   exact(r.org);
 });
 
+// The other table a build makes without a create of its own that a grant can name: the one that holds the links of an N:N relationship. (Its
+// having privileges a role can be given is the fake's; the platform's own were not measured.) A spec cannot ask for an activity or a virtual
+// table, so a grant that names one names a table that is there already.
+for (const [what, extra] of [['under its own name', { intersectEntityName: 'new_ticketnotes' }], ['under the relationship\'s name', {}]]) {
+  const name = extra.intersectEntityName || 'new_ticket_new_note_nn';
+  const linked = (more) => appSpec({ relationships: [{ type: 'ManyToMany', entity1: 'new_ticket', entity2: 'new_note', schemaName: 'new_ticket_new_note_nn', ...extra }], ...more });
+  const privileges = [{ entity: name, access: ['read'], scope: 'user' }];
+  for (const [who, spec, key, role] of [
+    ['a new persona role', linked({ personas: [{ persona: 'Dispatcher', jobs: [{ name: 'Work', privileges }] }] }), `grant:role:dispatcher@root/${name}/read=user`, 'Dispatcher'],
+    ['a role someone else made', linked({ personas: [], roleGrants: [{ role: 'PM', privileges }] }), `grant:role:pm@root/${name}/read=user`, 'PM'],
+  ]) {
+    test(`access to the table of an N:N relationship this build makes, ${what}, approved before it was there, for ${who}: it is given; to another table of that name it is not`, async () => {
+      for (const replaced of [false, true]) {
+        const r = directWriterRoute({ transport: (request) => async (req) => {
+          const res = await request(req);
+          if (replaced && /MetadataId,IsIntersect$/.test(decodeURIComponent(req.url))) r.org.metadata.tables.get(name).MetadataId = '99999999-0000-4000-8000-000000000092';
+          return res;
+        } });
+        seedPm(r.org);
+        const again = await r.apply(spec, { phases: ALL, authorize: [key], ...quiet });
+        if (!replaced) succeeded(again);
+        else incomplete(again, new RegExp(`the table '${name}' is not the one this build checked: it was deleted and made again since\\. Run the same command again\\.`));
+        assert.deepEqual(roleAccess(r.org, role, [name]), replaced ? {} : { [`${name}/read`]: 1 });
+      }
+    });
+  }
+}
+
 // Every place that adds privileges to a role hands the id of their table to the last read. helpers/direct-writer-route.js holds every run that
 // ends well to that (helpers/tracked-grants.js), in this file and in every other that uses it:
 //   a persona's role: tables there before, tables this run makes    the tests above and role-grant-held.test.js
