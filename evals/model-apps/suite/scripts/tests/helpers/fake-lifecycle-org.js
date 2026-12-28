@@ -15,8 +15,10 @@
 //              every write changes and which `RetrieveUnpublished` / `RetrieveUnpublishedMultiple` read (`componentstate` 1 while it
 //              holds a change no publish has copied, 0 once one has), and the PUBLISHED one, which a plain read of the COLLECTION
 //              normally answers and which a `PublishXml` that names the row — or its table, or its app — copies the saved one to.
-//              Views and charts that were never published are absent from a plain collection read (measured;
-//              helpers/fake-app-build-org.js). A form of a table (systemforms of any type but 0; live-verified for a Main form,
+//              A view, a chart and a site map are published by their create: with no publish sent, a plain read by id and a plain filtered
+//              list both find the row at once, with `componentstate` 0, also on a table that was never published (live-verified on
+//              2026-12-27, five kinds created directly over the Web API; a saved edit of a row already published was not measured). Of
+//              the layered kinds only an app module stays hidden until its first publish. A form of a table (systemforms of any type but 0; live-verified for a Main form,
 //              type 2, on 9.2.26115.1, and modelled alike for the other types, which this fake stores the same way) is not:
 //                - a create publishes its identity, its token and `publishedon` with each tab's and section's caption BLANK
 //                  (platform-labels.js withBlankContainerCaptions): the plain reads, by id and listed, find it at once, at its token, with
@@ -74,8 +76,7 @@
 //
 // The platform rules it keeps, and where each comes from. MEASURED or DOCUMENTED (the plugin's code or another fake records it):
 //   - a read BY ID answers the saved row with its current token (the SDK reads a form it just created that way), except an app module,
-//     whose read by id is its published projection — a draft app answers 404 (helpers/fake-apps-org.js) —, a view or chart that was
-//     never published, which answers 404 too (live-verified; `neverPublishedReads` in `records` below), and a type-0 dashboard with
+//     whose read by id is its published projection — a draft app answers 404 (helpers/fake-apps-org.js) — and a type-0 dashboard with
 //     a published layer, and a form of a table with one, whose read by id is that layer (live-verified; see `records` above);
 //   - a publish rotates the token of every row it names, changed or not (helpers/fake-dataverse.js, helpers/fake-genpage-server.js);
 //   - one default form per table and form type: making one the default takes the flag off the other;
@@ -688,9 +689,8 @@ function createLifecycleOrg(options = {}) {
     };
     const items = candidates
       // The plain systemforms lookup finds a new standard dashboard even without a published layer.
-      // `newRowsVisible` remains the opt-in for scenarios that exercise visibility of other new layered rows.
       .map((row) => ({ row, data: layered && !saved
-        ? (row.published || (options.newRowsVisible || (set === 'systemforms' && row.data.type === 0) ? row.data : null))
+        ? (row.published || (set === 'systemforms' && row.data.type === 0 ? row.data : null))
         : row.data }))
       .filter((x) => x.data)
       .map((x) => ({ ...x, read: layered ? { ...x.data, componentstate: saved && x.row.publishedVersion !== x.row.version ? 1 : 0 } : x.data }));
@@ -836,6 +836,11 @@ function createLifecycleOrg(options = {}) {
       row.data.publishedon = publishedStamp();
       row.published = clone(row.data);
       if (!(options.createPublishesDashboardCaptions ?? CREATE_PUBLISHES_DASHBOARD_CAPTIONS)) { row.published.formxml = withBlankCaptions(row.published.formxml); row.createdContent = clone(row.data); }
+      row.publishedVersion = row.version;
+    }
+    // A view's, a chart's and a site map's create publishes the row as it is (see the header).
+    if (['savedqueries', 'savedqueryvisualizations', 'sitemaps'].includes(set)) {
+      row.published = clone(row.data);
       row.publishedVersion = row.version;
     }
     // A form of a table's create publishes its identity, token and `publishedon` with its captions blank until its table is
@@ -1349,17 +1354,13 @@ function createLifecycleOrg(options = {}) {
         // A read by id answers most rows as saved, with their current version — the SDK reads a form right after it creates it
         // (`systemforms(<id>)?$select=formid`, for the token of its next write) and the platform answers it (fake-dataverse.js models the
         // same). A plain collection read normally reads the published layer; type-0 dashboard identity is visible in both.
-        // Not a view or chart that was never published: only the saved layer holds one, and its plain read by id answers 404 as its plain
-        // collection read leaves it out (live-verified; helpers/fake-app-build-org.js and engine/managed/savedquery-published.js say the
-        // same). The SDK reads a row so, for its version, before it loads or pushes it. `neverPublishedReads: 'saved'`, or the same in
-        // FAKE_NEVER_PUBLISHED_READS for the processes a test starts, keeps the older model, in which that read answers the saved row:
-        // tests of what follows a create that is read back at once (declared views and charts, a kept create sent again) rest on it.
+        // Views and charts included: their create publishes them (createRow), and what this read answers between a later saved edit and
+        // its publish has not been measured - this fake answers the saved row.
         const row = rowsOf(set).get(bare(key));
         if (!row) return failure(404, '0x80040217', `${info.logical} With Id = ${key} Does Not Exist`);
         // An app module is the exception: its read by id is the PUBLISHED projection, so a draft that was never published answers 404
         // (measured; helpers/fake-apps-org.js) — which is why the download tells the maker to publish a new app first.
-        const savedAnswers = set !== 'appmodules' && (options.newRowsVisible || (options.neverPublishedReads || process.env.FAKE_NEVER_PUBLISHED_READS) === 'saved');
-        if (['appmodules', 'savedqueries', 'savedqueryvisualizations'].includes(set) && !row.published && !savedAnswers) return failure(404, '0x80040217', `${info.logical} With Id = ${key} Does Not Exist`);
+        if (set === 'appmodules' && !row.published) return failure(404, '0x80040217', `appmodule With Id = ${key} Does Not Exist`);
         // So is a type-0 dashboard with a published layer (live-verified): after a saved-only edit its read by id answered the OLD content
         // and the unmoved token. And so is a form of a table (live-verified for a Main form on 9.2.26115.1): right after its create the
         // read by id answered the tab and section captions blank, and after a saved-only edit the old content and token — the same

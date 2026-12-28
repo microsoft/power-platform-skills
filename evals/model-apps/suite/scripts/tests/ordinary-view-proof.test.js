@@ -267,18 +267,21 @@ test('a proved record another build replaced while the two reads ran is not reti
   }
 });
 
-test('a proved view that is still saved but unpublished is reconciled at its id; a create that lands late while kept never gets a second id', async () => {
+test('a proved view the name does not find while the saved layer holds it is reconciled at its id; a create that lands late while kept never gets a second id', async () => {
   for (const [route, rerun] of [['engine', 'today'], ['today', 'engine']]) {
-    // The rerun proves the view but stops before it is in the solution or published; the next build finds no name and reads the saved row.
+    // The rerun proves the view but stops before it is in the solution; the next build's lookup by name answers nothing (scripted: the
+    // service lists a view at once), and it reads the saved row.
     const at = await stop(route, true);
     let refused = 0;
     const half = await build(at, rerun, { answer: async (req) => (req.method === 'POST' && /AddSolutionComponent/.test(req.url) && String(req.body || '').toLowerCase().includes(at.id) && !refused++
       ? json(400, { error: { code: '0x80040203', message: 'Invalid argument.' } }) : LANGUAGES(req)) });
     assert.strictEqual(half.exit, 1, `${at.what} → a rerun refused its membership: ${half.stderr.slice(-1500)}`);
     assert.strictEqual(record(at.folder).phase, 'proved', `${at.what} → a rerun refused its membership: proved`);
-    assert.deepStrictEqual(await views(at.orgOf), { saved: [at.id], published: [] }, `${at.what}: saved, unpublished`);
-    const next = await build(at, route);
-    const what = `${at.what} → proved, unpublished → a build on ${route}`;
+    assert.deepStrictEqual(await views(at.orgOf), { saved: [at.id], published: [at.id] }, `${at.what}: the one view`);
+    let missed = 0;
+    const next = await build(at, route, { answer: async (req) => (req.method === 'GET' && /\/savedqueries\?/.test(req.url) && /name eq '/.test(decodeURIComponent(req.url)) && !missed++ ? json(200, { value: [] }) : LANGUAGES(req)) });
+    const what = `${at.what} → proved, not found by name → a build on ${route}`;
+    assert.ok(missed, `${what}: looked up by name`);
     assert.strictEqual(next.exit, 0, `${what}: ${next.stderr.slice(-1500)}`);
     assert.deepStrictEqual(next.creates, [], `${what}: nothing created`);
     assert.deepStrictEqual(await views(at.orgOf), { saved: [at.id], published: [at.id] }, `${what}: the one view, at its id`);
@@ -310,7 +313,7 @@ async function unsaved(route, rerun, applied) {
   assert.doesNotMatch(next.stderr, /retrying \(attempt/, `${what}: no whole-run retry`);
   assert.deepStrictEqual(next.creates, [at.id], `${what}: the kept create, once`);
   assert.strictEqual(record(at.folder).phase, 'sent', `${what}: still sent`);
-  assert.deepStrictEqual(await views(at.orgOf), { saved: [at.id], published: [] }, `${what}: the one view, at its id`);
+  assert.deepStrictEqual(await views(at.orgOf), { saved: [at.id], published: [at.id] }, `${what}: the one view, at its id`);
   assert.deepStrictEqual(local(at.folder), { drafts: [at.id], listed: [at.id] }, `${what}: the one draft`);
   return { ...at, what };
 }
@@ -323,7 +326,9 @@ const confirmedBy = async (at, route, opts, adds = 1) => {
   assert.deepStrictEqual(next.creates, [], `${what}: nothing created`);
   assert.deepStrictEqual(next.writes.filter((w) => /savedqueries/.test(w) && w.includes(at.id)), [], `${what}: the view is not written`);
   assert.strictEqual(next.adds, adds, `${what}: added to the solution ${adds ? 'once' : 'by no later build'}`);
-  assert.strictEqual(record(at.folder).phase, 'proved', `${what}: proved`);
+  // The build that confirms the view keeps its record as proved; a later one finds the view by its name and is done with the record.
+  if (adds) assert.strictEqual(record(at.folder).phase, 'proved', `${what}: proved`);
+  else assert.strictEqual(record(at.folder), null, `${what}: found by its name, the record done with`);
   assert.deepStrictEqual(await views(at.orgOf), { saved: [at.id], published: [at.id] }, `${what}: one view, at its id`);
   assert.deepStrictEqual(local(at.folder), { drafts: [at.id], listed: [at.id] }, `${what}: the one draft`);
   return next;

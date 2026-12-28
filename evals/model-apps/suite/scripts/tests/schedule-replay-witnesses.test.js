@@ -6,9 +6,6 @@
 //
 // A witness marked KNOWN HAZARD records what the code does today in an interleaving that is not safe, so that a change to it is
 // seen; it is pinned, not endorsed, and the test changes with the fix.
-// The older model of the fake, in which a view or chart read back by id before its first publish answers its saved row (the service answers
-// 404): what these tests follow a create through rests on that read (helpers/fake-lifecycle-org.js, `neverPublishedReads`).
-process.env.FAKE_NEVER_PUBLISHED_READS = 'saved';
 require('./helpers/replay-determinism.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -146,8 +143,8 @@ test('witness c: a refused bulk publish falls back to one publish per target, wh
 // and the last halt is that instance carrying the LAST attempt's debts (sdk-build.js settleHaltDebts keys its ledger by attempt, not by
 // error, for exactly this case).
 //
-// The first chart is created once. A chart that was never published is not in a plain read of the collection, so the next attempt's lookup
-// by name does not find the one the attempt before it created; its recorded id does (engine/managed/named-artifacts.js).
+// The first chart is created once: a chart's create is published at once, so the next attempt's lookup by name finds the one the attempt
+// before it made.
 test('witness e: a whole-attempt retry halts on the very same error object in every attempt, and creates the first chart once', async () => {
   const unavailable = new ConnectionError(`https://contoso.crm.dynamics.com/api/data/v9.2/savedqueryvisualizations`, 503, 'Service Unavailable', {});
   let lookups = 0;
