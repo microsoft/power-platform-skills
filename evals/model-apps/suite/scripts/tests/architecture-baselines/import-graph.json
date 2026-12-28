@@ -76,6 +76,7 @@
       "engine/build/writer/grant-boundary.js": 0,
       "engine/build/writer/grant-flows.js": 0,
       "engine/build/writer/grant-outcomes.js": 0,
+      "engine/build/writer/grant-recreated.js": 0,
       "engine/build/writer/grant-requests.js": 0,
       "engine/build/writer/halt-debts.js": 0,
       "engine/build/writer/page-checks.js": 0,

@@ -135,16 +135,45 @@ async function readTableDefinitions(read, tables) {
   return rows;
 }
 
+// The ids of tables as they are now, in one GET: those named, or of every table when they are more than one filter takes.
+//   GET EntityDefinitions?$select=LogicalName%2CMetadataId&$filter=LogicalName%20eq%20'contoso_a'%20or%20LogicalName%20eq%20'contoso_b'
+//   -> { "value": [ { "LogicalName": "contoso_a", "MetadataId": "<guid>" }, ... ] }
+// A table made again under the same name has another MetadataId.
+const IDS_PATH = `EntityDefinitions?$select=${encodeURIComponent('LogicalName,MetadataId')}`;
+/**
+ * The ids of the `tables` that are there, by name (lower case), or null when the answer says nothing: refused, partial or malformed, or one
+ * that names a table or an id twice.
+ * @returns {Promise<Map<string, string>|null>}
+ */
+async function readTableIds(read, tables) {
+  if (!tables.every((t) => LOGICAL_NAME_RE.test(t))) return null;
+  const filter = tables.length <= TABLES_PER_READ ? `&$filter=${encodeURIComponent(tables.map((t) => `LogicalName eq '${t}'`).join(' or '))}` : '';
+  let answer;
+  try { answer = await read(`${IDS_PATH}${filter}`, { headers: { Consistency: 'Strong' } }); } catch { return null; }
+  const data = answer && answer.status === 200 ? answer.data : null;
+  if (!isObject(data) || !Array.isArray(data.value) || !listIsWhole(data, 'value', data.value.length)) return null;
+  if (!data.value.every((r) => isObject(r) && typeof r.LogicalName === 'string' && typeof r.MetadataId === 'string' && GUID_RE.test(r.MetadataId))) return null;
+  const ids = new Map(data.value.map((r) => [lower(r.LogicalName), lower(r.MetadataId)]));
+  return ids.size === data.value.length && new Set(ids.values()).size === ids.size ? ids : null;
+}
+
+/**
+ * One table's own definition, read by its name (grant-tables.js readTableFacts), as the service has it now: a cached one can still be the
+ * definition of a table deleted since.
+ */
+const NAMED_PATH = /^EntityDefinitions\(LogicalName='[^']+'\)\?\$select=LogicalName%2CMetadataId%2CPrivileges(?:%2CIsBPFEntity)?$/;
+const readTableDefinition = (read, path) => read(path, { headers: { Consistency: 'Strong' } });
+
 /**
  * Filter caller-supplied extra headers for the admission, live-plan, and write-boundary readers. Return a fresh
- * `{ Consistency: 'Strong' }` when requested on the map path or on a read of several tables' definitions; return `undefined` otherwise.
+ * `{ Consistency: 'Strong' }` when requested on the map path or on a read of tables' definitions or ids; return `undefined` otherwise.
  * @param {string} apiPath
  * @param {unknown} options what the read was handed beside its path
  * @returns {{ Consistency: 'Strong' }|undefined}
  */
 function forwardedHeaders(apiPath, options) {
   const asked = options !== null && typeof options === 'object' && options.headers !== null && typeof options.headers === 'object' ? options.headers : undefined;
-  const metadata = apiPath === PRIVILEGE_MAP_PATH || (typeof apiPath === 'string' && apiPath.startsWith(DEFINITIONS_PATH));
+  const metadata = apiPath === PRIVILEGE_MAP_PATH || (typeof apiPath === 'string' && (apiPath.startsWith(DEFINITIONS_PATH) || apiPath === IDS_PATH || apiPath.startsWith(`${IDS_PATH}&`) || NAMED_PATH.test(apiPath)));
   return metadata && asked && asked.Consistency === 'Strong' ? { Consistency: 'Strong' } : undefined;
 }
 
@@ -238,4 +267,4 @@ function privilegeTablesOf(answer, ids, sources) {
   return { tables, disagreeing };
 }
 
-module.exports = { privilegeMapReadNeeded, readPrivilegeMap, privilegeTablesOf, readTableDefinitions, forwardedHeaders, listIsWhole, rowPrivileges, PRIVILEGE_MAP_PATH };
+module.exports = { privilegeMapReadNeeded, readPrivilegeMap, privilegeTablesOf, readTableDefinitions, readTableDefinition, readTableIds, forwardedHeaders, listIsWhole, rowPrivileges, PRIVILEGE_MAP_PATH };

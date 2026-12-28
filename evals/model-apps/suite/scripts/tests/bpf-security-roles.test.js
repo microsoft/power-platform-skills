@@ -702,8 +702,9 @@ test('an unchanged rebuild of a persona with a process flow sends no privilege w
   assert.deepStrictEqual(privilegeWrites(again), []);
   assert.ok(again.result.created.bpfRoleGrants[FLOW.name], 'the flow is still reported as given to the persona');
   // The tables read by name at admission, and the flow's read back by its id, are what the SDK works its requests out from, and are not read
-  // once more for a role that holds it all: with two tables, as many reads as 2.30.0 made of the same rebuild.
-  assert.strictEqual(again.sent.filter((r) => r.method === 'GET').length, 24, again.sent.map((r) => `${r.method} ${r.path}`).join('\n'));
+  // once more for a role that holds it all: with two tables, as many reads as 2.30.0 made of the same rebuild, and the one of the tables' ids
+  // when the grants end.
+  assert.strictEqual(again.sent.filter((r) => r.method === 'GET').length, 25, again.sent.map((r) => `${r.method} ${r.path}`).join('\n'));
 });
 
 test('a role that holds the persona\'s set but not its flow\'s access is only given that access, with no key', async () => {
@@ -984,6 +985,18 @@ test('access of the flow that the replacement kept and someone took away before 
   assert.match(String(again.error && again.error.message), /for persona 'Dispatcher': the definition of process flow 'Ticket Handling' could not be read, so only the part of that access this role held before was given back/);
   assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole', 'AddPrivilegesRole']);
   assert.deepStrictEqual(app.held(), before.filter((p) => p !== `${write}=8`));
+});
+
+// The tables' ids are read once when the grants end (engine/build/writer/grant-recreated.js; role-table-recreated.test.js).
+// The last read of the flow's grant is what the role holds, the third time in a rebuild (admission, the role's own comparison, the grant): the
+// table is made again once that was answered.
+const afterFlowGrant = (then) => { let reads = 0; return (url) => { if (/\/roleprivilegescollection\?.*filter=roleid eq/.test(url) && (reads += 1) === 3) then(); return false; }; };
+test('a flow\'s own table made again after its access was given: the run is incomplete and names it, and nothing more is sent', async () => {
+  const app = await flowRefusing();
+  app.state.refuse = afterFlowGrant(() => { app.org.metadata.tables.get('contoso_ticketprocess').MetadataId = '99999999-0000-4000-8000-000000000095'; });
+  const again = await app.run();
+  assert.match(String(again.error && again.error.message), /Role 'Dispatcher': its access to 'contoso_ticketprocess' is not confirmed: the table 'contoso_ticketprocess' was deleted and made again while this build ran\..*Run the same command again\./);
+  assert.deepStrictEqual(privilegeWrites(again), []);
 });
 
 test('a role that lacks part of the flow\'s access, with the definition refused, is given nothing', async () => {

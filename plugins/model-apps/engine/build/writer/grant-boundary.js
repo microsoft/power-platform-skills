@@ -28,6 +28,7 @@ const { checkPrivilegeScope, isAdmitted, personaDeclaration, roleGrantDeclaratio
 const { BuildHalt } = require('./common.js');
 const { createFlowTables, sameFlowRequests } = require('./grant-flows.js');
 const { RETRY } = require('../../transport/retry-policy.js');
+const { tableCheck, notAsRead, RERUN } = require('./grant-recreated.js');
 const { is2xx, PARTIAL, LOST_CREATE, outcomeText, answerOutcome, thrownOutcome, createText, unheldReason } = require('./grant-outcomes.js');
 const { privilegeMapReadNeeded, readPrivilegeMap, privilegeTablesOf } = require('../privilege-map.js');
 const { GUID, lower, snapshotBody, snapshotOptions, WRITE_VERBS, apiPathOf, acknowledgedRoleId, apiRootOf, readOver, ROOT_BUSINESS_UNIT_READ, CALLER_READ, preparationReads, exactRoleCreate, exactMembership, exactPrivileges, privilegeIdOf, vectorOf, sameVector, compileOne, sameContribution, compiledOver } = require('./grant-requests.js');
@@ -90,6 +91,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
   const spentFlowCalls = new Map();
   const taken = new Map(); // persona name (lower case) -> the flow privileges its role held and this run's own replacement left out
   const calls = verdict.calls;
+  const tablesEnd = tableCheck({ recordWithheld, incomplete: () => records.length > 0 }); // every settled call, and the last look at its tables
   const admittedDefinition = (table) => { const f = verdict.tables.get(table); return f && f.presence === 'present' && verdict.readByName.has(table) ? definitionOf(table, f.privileges) : undefined; };
   const serviceKept = new Map(); // the ids answered as what the service keeps in every role (grant-standing.js holdsExactly)
   const prepare = preparationReads((url) => canonicalEnvironment(url) === verdict.environment);
@@ -98,13 +100,15 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
   const unproven = (members) => members.filter((m) => needsProof(m) && !created.has(m.table));
 
   // What one privilege request may carry, decided from the call's recorded members (verdict.calls) and read immediately before it is let
-  // through. A member admission read present must still be that incarnation (its MetadataId) and must still compile to the privilege ids
+  // through. A member admission read present must still be that incarnation (its MetadataId), since an approval counts only for the table that
+  // was checked, and must still compile to the privilege ids
   // and depths admission recorded for it; a member whose table this run creates must be this invocation's own acknowledged create of it,
   // unless its key was approved up front; every needed table is read now, the privilege scope proved on this moment's metadata, and the
   // vector is the members' compiled union. Nothing in it comes from the spec object the SDK was handed: a spec changed after admission
   // makes a request that does not match, which is refused. `bpfTables` are flow backing tables, which must be process-flow tables.
   // `roleId` is the role the request is on when that role existed before this call; what it holds is then read after the tables, and the
   // answer says which privileges of the vector are beyond it (`beyond`) and whether the role holds exactly the vector (`same`).
+  const replaced = (table) => `the table '${table}' is not the one this build checked: it was deleted and made again since. ${RERUN.slice(0, -1)}`;
   async function expectation(members, read, facts, { bpfTables = [], roleId } = {}) {
     const tables = [...facts.keys()];
     const bpf = new Set(bpfTables.map(lower));
@@ -117,11 +121,11 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
     // A flow's backing table must still be the incarnation the build read back as a process-flow table: the flag alone does not show
     // that another process-flow table has not taken its name since.
     const moved = members.find((m) => m.injected && bpf.has(m.table) && (!m.metadataId || facts.get(m.table).metadataId !== m.metadataId));
-    if (moved) return { problem: `the table '${moved.table}' is not the one this build checked` };
+    if (moved) return { problem: replaced(moved.table) };
     for (const m of members) {
       if (!m.contribution) continue;
       const now = facts.get(m.table);
-      if (now.metadataId !== m.metadataId) return { problem: `the table '${m.table}' is not the one this build checked` };
+      if (now.metadataId !== m.metadataId) return { problem: replaced(m.table) };
       let mine;
       try {
         mine = compileOne(m.table, m.accesses, now.privileges);
@@ -158,7 +162,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
     const mapping = privilegeMapReadNeeded(ids) ? privilegeTablesOf(await readPrivilegeMap(read), ids, new Map(tables.filter((t) => facts.get(t).presence === 'present').map((t) => [t, facts.get(t)]))) : { tables: new Map(), disagreeing: new Set() };
     const scopeProblem = checkPrivilegeScope(requests, covered, privilegesOf, (id) => mapping.tables.get(id) || null, mapping.disagreeing, live);
     if (scopeProblem) return { problem: scopeProblem };
-    return { vector: new Map([...compiled].map(([id, v]) => [id, v.depth])), beyond, live };
+    return { vector: new Map([...compiled].map(([id, v]) => [id, v.depth])), beyond, live, ids: new Map(members.map((m) => [m.table, facts.get(m.table).metadataId])) };
   }
   // What a privilege request the SDK proposed (`snap`) may become: the `expectation` of this moment, with the `body` to send when the two
   // agree. The tables are read from the service for this one request, whatever the SDK's preparation was answered with (grant-requests.js
@@ -185,14 +189,15 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
   }
   // What the role holds now, when the SDK proposed exactly what this build checked on each table's own definition and the role holds all of it;
   // else null. The role is read now, by its id. Deleting a table removes its own privilege IDs from every role; IDs shared by several tables can
-  // remain. A role with no declared grant is not compared (expectation).
+  // remain. So this does not show that a table is still the one that was read: that is looked at once, for every role, when the grants
+  // end (grant-recreated.js). A role with no declared grant is not compared (expectation).
   async function standing(members, read, proposed, roleId) {
     if (!roleId || !members.some((m) => !m.injected || m.checked) || !members.every((m) => m.checked || (m.contribution && verdict.readByName.has(m.table)))) return null;
     const vector = new Map(members.flatMap((m) => [...(m.checked || m.contribution)]));
     if (!sameVector(proposed, vector)) return null;
     const live = await readRolePrivileges(read, roleId);
     const beyond = privilegesBeyond(vector, live);
-    return live && !beyond.size ? { vector, beyond, live } : null;
+    return live && !beyond.size ? { vector, beyond, live, ids: new Map(members.map((m) => [m.table, m.metadataId])) } : null;
   }
   // A call's first outcome is kept: what it says is decided by the first request that did not complete, not by a later one.
   const close = (state, outcome, why) => {
@@ -217,7 +222,9 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
       throw e;
     }
     const failed = answerOutcome(res);
-    if (failed) close(state, failed, failed.message ? `${what}: ${failed.message}` : what);
+    // A 400 or 404 can say that a privilege of a table replaced since it was read is not there: then the table is named too.
+    const over = failed && state.settles && [400, 404].includes(failed.status) ? await notAsRead(state.settles) : [];
+    if (failed) close(state, failed, [failed.message ? `${what}: ${failed.message}` : what, ...over.map(({ table, why }) => `the table '${table}' ${why}. ${RERUN.slice(0, -1)}`)].join('; '));
     return res;
   }
 
@@ -378,6 +385,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
           if (exp.unheld) { state.lost = exp.unheld; refuse(unheldReason(exp)); }
           if (exp.lost) { state.lost = exp.lost; refuse(`this build could not confirm it created ${exp.lost.map((g) => `'${g.table}'`).join(', ')} in this run`); }
           if (exp.problem) refuse(exp.problem);
+          state.settles = { read, ids: exp.ids };
           // The role holds exactly this set: replacing it would change nothing. Anything else, a removal or a narrower depth included, is
           // the whole replacement, as the SDK compiled it.
           if (binding.kind !== 'reuse') return exp.body;
@@ -430,6 +438,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
         return withhold(state.reason);
       }
       boundPersonaIds.set(lower(roleName), state.boundId);
+      tablesEnd.note({ call: 'persona', name: roleName, members, ...state.settles });
       return { roleId: state.boundId };
     };
     // The app access the phase reconciles for this role is the admitted record's, not the spec object's.
@@ -461,11 +470,13 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
       if (!add || state.sent) refuse(`a request this call may not send (${p.split('?')[0]})`);
       if (lower(add[1]) !== lower(roleId)) refuse('a different role than this build checked');
       const res = await forward(state, transport, path, body, options, async (snap) => {
-        const exp = await agreed(state, members, readOver(transport, apiRootOf(path)), snap, { bpfTables, roleId: compare ? roleId : undefined });
+        const read = readOver(transport, apiRootOf(path));
+        const exp = await agreed(state, members, read, snap, { bpfTables, roleId: compare ? roleId : undefined });
         if (exp.unheld) { state.lost = exp.unheld; state.unheld = unheldReason(exp); refuse(state.unheld); }
         if (exp.lost) { state.lost = exp.lost; refuse('this build could not confirm it created the table in this run'); }
         if (exp.problem) refuse(exp.problem);
         state.sent = true;
+        state.settles = { read, ids: exp.ids };
         // Only what the role does not hold: a privilege it holds deeper than declared must not be sent again at the declared depth.
         // On a grant that may only find the access there (`onlyHeld`), what it lacks is not given, but for what this run's replacement took.
         const give = new Set([...exp.beyond].filter((id) => !onlyHeld || takenHere.has(id)));
@@ -486,6 +497,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
       if (err) return { error: err };
       if (!state.ok) { close(state, { kind: 'blocked' }, 'no privilege request was sent for it'); return withhold(undefined, state.reason); }
       if (state.short) { state.outcome = { kind: 'short' }; return withhold(undefined, state.short); }
+      tablesEnd.note({ call, name, persona, members, ...state.settles });
       return true;
     };
     return { sdk: preparedView(state, wrap, 'addEntityPrivilegesToRole'), settle };
@@ -558,7 +570,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
   }
 
   return {
-    personaCall, roleGrantCall, flowCall, flowBackingTable, flowWithheld, flowPersonaWithheld, haltIfWithheld,
+    personaCall, roleGrantCall, flowCall, flowBackingTable, flowWithheld, flowPersonaWithheld, haltIfWithheld, checkTables: tablesEnd.check,
     isWithheldPersona: (name) => withheldPersonas.has(lower(name)),
   };
 }

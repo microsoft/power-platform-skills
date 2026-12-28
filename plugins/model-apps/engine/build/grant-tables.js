@@ -5,7 +5,7 @@
 // and a refusal that rests on one is decided again on the tables' own definitions (readTablesAlone). Anything else is read by name.
 const { query } = require('./grant-standing.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
-const { readTableDefinitions, rowPrivileges } = lazyFunctions(() => require('./privilege-map.js')); // loaded only when a table is read
+const { readTableDefinitions, readTableDefinition, rowPrivileges } = lazyFunctions(() => require('./privilege-map.js')); // loaded only when a table is read
 
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const lower = (v) => String(v).trim().toLowerCase();
@@ -27,7 +27,7 @@ const entityPrivilegesOf = (privileges) => privileges.map((p) => ({ name: p.Name
  * process-flow table by the same definition from which its privileges are compiled.
  */
 async function readTableFacts(read, table, { bpf = false } = {}) {
-  return tableFactsOf(await read(`EntityDefinitions(LogicalName='${odataString(table)}')${query([['$select', `LogicalName,MetadataId,Privileges${bpf ? ',IsBPFEntity' : ''}`]])}`), table, bpf);
+  return tableFactsOf(await readTableDefinition(read, `EntityDefinitions(LogicalName='${odataString(table)}')${query([['$select', `LogicalName,MetadataId,Privileges${bpf ? ',IsBPFEntity' : ''}`]])}`), table, bpf);
 }
 
 // Whether a row of the shared read shows one table's privileges beyond doubt: each depth flag a boolean (entityPrivilegesOf reads only
