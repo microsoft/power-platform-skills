@@ -434,8 +434,8 @@ function aiBatchSdk({ envelope, single } = {}) {
   sdk.fetchArtifact = async (type, id, ...rest) => { calls.push(['fetchArtifact', type, id]); return fetched(type, id, ...rest); };
   const query = sdk.queryRecords;
   sdk.queryRecords = async (entity, ...rest) => {
-    if (entity === 'appmodule') return [{ appmoduleid: 'APPID' }];
-    if (entity === 'settingdefinition') return [{ settingdefinitionid: 'DEFID' }];
+    if (entity === 'appmodule') return [{ appmoduleid: '00000000-0000-4000-8000-000000000012' }];
+    if (entity === 'settingdefinition') return [{ settingdefinitionid: '00000000-0000-4000-8000-000000000013' }];
     if (entity === 'appsetting') return state.inForce ? [{ value: '2' }] : [];
     return query(entity, ...rest);
   };
