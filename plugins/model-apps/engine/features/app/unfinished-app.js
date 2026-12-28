@@ -19,6 +19,7 @@ const { envelopeOf } = require('../../transport/governed-answer.js');
 const { causeChain, RETRY } = require('../../transport/retry-policy.js');
 const { BuildHalt } = require('../../transport/halt.js');
 const { canonicalXml, parseXml } = require('./create-canonical.js');
+const { currentSitemapRows } = require('./sitemap-pages.js');
 
 const NAME_TAKEN = '0x80050135';
 const DUPLICATE = '0x80040237';
@@ -46,9 +47,10 @@ async function recordedCreate(provision, id) {
 const sameXml = (a, b) => { try { return a === b || canonicalXml(a, 'saved') === canonicalXml(b, 'recorded'); } catch { return false; } };
 
 /**
- * The app of `uniqueName` a create the workspace holds unconfirmed (`unsent`, ids) made, or null: `{ id, map, changes, foreign }`. `map` is its
- * navigation's saved row, null when it was never made; `changes` what is not as the create left it, in words; `foreign` the id of a navigation
- * that stands where this app's belongs and is not the one the create recorded. Four reads, and no write.
+ * The app of `uniqueName` a create the workspace holds unconfirmed (`unsent`, ids) made, or null: `{ id, map, changes, foreign, linked }`.
+ * `map` is its navigation's saved row, null when it was never made; `changes` what is not as the create left it, in words; `foreign` the id of
+ * a navigation that stands where this app's belongs and is not the one the create recorded (an earlier version of the build recorded none);
+ * `linked` whether the app is linked to a navigation. Four reads, and no write.
  */
 async function unfinishedApp(provision, uniqueName, unsent) {
   const app = (await savedApps(provision, uniqueName)).find((row) => unsent.has(lower(row.appmoduleid)));
@@ -57,12 +59,11 @@ async function unfinishedApp(provision, uniqueName, unsent) {
   const client = requestClientOf(provision);
   const sent = await recordedCreate(provision, id);
   const own = lower(sent.map && sent.map.sitemapid);
-  // A navigation is in a plain read from its create on, published or not (live-verified). An edit that was saved and not published may not be: a
-  // plain read answers the published copy where the two differ.
-  const maps = await collectionRows(client, `/sitemaps?$select=sitemapid,sitemapname,sitemapxml&$filter=sitemapnameunique eq '${literal(uniqueName)}'`, 'the navigation of this unique name');
+  // The saved copy, the one a maker's edit is in before it is published: a plain read answers the published copy, on which such an edit does not show.
+  const maps = await collectionRows(client, saved('sitemaps', 'sitemapid,sitemapname,sitemapxml,componentstate', `sitemapnameunique eq '${literal(uniqueName)}'`), 'the navigation of this unique name');
   const links = await collectionRows(client, `/appmodulecomponents?$select=objectid,_appmoduleidunique_value&$filter=componenttype eq 62 and (_appmoduleidunique_value eq ${lower(app.appmoduleidunique)} or objectid eq ${own || id})`, `the navigation of app ${id}`);
   const [live] = await collectionRows(client, `/appmodules?$select=appmoduleid&$filter=appmoduleid eq ${id}`, `the published app ${id}`);
-  const [map = null] = maps;
+  const [map = null] = currentSitemapRows(maps);
   const foreign = [...maps.map((row) => row.sitemapid), ...links.map((row) => row.objectid)].map(lower).find((value) => value !== own) || null;
   const text = (value) => String(value === undefined || value === null ? '' : value);
   const differs = (field) => !sent.app || text(app[field]) !== text(sent.app[field]);
@@ -73,7 +74,7 @@ async function unfinishedApp(provision, uniqueName, unsent) {
     ...(map && !foreign && (!sameXml(map.sitemapxml, sent.map.sitemapxml) || (sent.map.sitemapname !== undefined && text(map.sitemapname) !== sent.map.sitemapname)) ? ['its navigation was changed'] : []),
     ...(links.some((row) => lower(row._appmoduleidunique_value) !== lower(app.appmoduleidunique)) ? ['another app uses its navigation'] : []),
   ];
-  return { id, map, changes, foreign };
+  return { id, map, changes, foreign, linked: links.some((row) => lower(row._appmoduleidunique_value) === lower(app.appmoduleidunique)) };
 }
 
 /** The entries of a saved navigation as the overwrite guard compares them (features/app/op-diff.js sitemapTargets): its tables and its links. */
@@ -97,8 +98,14 @@ function navigationOf(map) {
 async function finishUnfinishedApp(provision, uniqueName, unsent, { approved, push }) {
   const found = await unfinishedApp(provision, uniqueName, unsent);
   if (!found) return null;
-  const { id, map, changes, foreign } = found;
-  if (foreign) throw stopOf(`the app '${uniqueName}' (app id ${id}) this build created is not finished, and the navigation ${foreign} in its place is not the one this build recorded for it. Nothing of either was changed. In Power Apps, check whose the navigation is and what uses it; delete the unfinished app only when it is this build's leftover, then run the build again, or give the spec another unused app.uniqueName, which leaves both where they are.`);
+  const { id, map, changes, foreign, linked } = found;
+  if (foreign) {
+    // Each way out was run from here. Publishing helps only an app that is linked to a navigation: the build does not update one without.
+    const way = linked
+      ? 'if the app and that navigation are yours, publish the app in Power Apps, which also makes its unpublished edits live, and run the build again: it is then an app that exists, and a run without prompts needs --allow-destructive to update it and that navigation'
+      : 'once you have checked whose that navigation is and that nothing uses it, delete that navigation, not the app, and run the build again: it then finishes the app with a navigation of its own';
+    throw stopOf(`the app '${uniqueName}' (app id ${id}) this build created is not finished, and this build has no record of making the navigation ${foreign} in its place (an earlier version of the build did not record it). Nothing of either was changed. Either ${way}; or give the spec another unused app.uniqueName and run the build again, which makes a new app and leaves both of these where they are.`);
+  }
   if (changes.length && !approved) throw stopOf(`the app '${uniqueName}' (app id ${id}) this build created is no longer as it left it: ${changes.join(', ')}. Nothing of it was changed. Run the build again: it is then an app that exists, which a run without prompts updates only with --allow-destructive.`);
   const post = async (transport, url, body, options) => {
     if (/\/appmodules$/.test(pathOf(url))) return created(url, id);
