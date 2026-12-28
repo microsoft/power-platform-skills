@@ -30,7 +30,7 @@
 // "changed", so the caller writes exactly as it did before this check existed. A skipped write has to be
 // proven unnecessary; a doubtful one is made. `rethrow(error)` names the errors a caller must see as they are instead
 // (a refusal that says itself what the maker should do, which "changed" would hide).
-const { lazyFunctions, lazyExport, PREPARE } = require('./lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('./sdk-families.js')); // the SDK's members where the SDK places them
+const { lazyFunctions, PREPARE } = require('./lazy-functions.js'); const { familiesOf, [PREPARE]: prepareUnsyncedReads } = lazyFunctions(() => require('./sdk-families.js')); // the SDK's members where the SDK places them
 async function hasUnsyncedEdits(sdk, type, id, { rethrow } = {}) {
   if (!sdk || typeof familiesOf(sdk).session.diffArtifact !== 'function') return true;
   try {
@@ -68,5 +68,4 @@ async function unconfirmedApps(sdk, liveId) {
   return new Set(live && ids.length && !(await unconfirmedWork(sdk, 'app', liveId)).draft ? [] : ids);
 }
 
-module.exports = { hasUnsyncedEdits, unconfirmedWork, unconfirmedApps: undefined };
-lazyExport(module.exports, 'unconfirmedApps', () => { loadFamilies(); return unconfirmedApps; });
+module.exports = { hasUnsyncedEdits, unconfirmedWork, unconfirmedApps, prepareUnsyncedReads };

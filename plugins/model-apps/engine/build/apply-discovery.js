@@ -21,7 +21,7 @@ const HOST = Object.freeze({ appUniqueName: null, compileFormIntent: null, resol
 function createOpDiffDiscovery(host) {
 const take = portsOnUse('createOpDiffDiscovery', host, HOST);
 const { sitemapTargets } = lazyFunctions(() => require('../features/app/op-diff.js'));
-const { unconfirmedApps, [PREPARE]: loadUnconfirmedApps } = lazyFunctions(() => require('../support/unsynced-edits.js'));
+const { unconfirmedApps, prepareUnsyncedReads } = lazyFunctions(() => require('../support/unsynced-edits.js'));
 
 // Pre-flight collision check: does an app (by deterministic unique name) or the solution already
 // exist? A match is NOT an error - the build idempotently UPDATES it - but the user should know they
@@ -119,7 +119,7 @@ async function discoverOpDiffState(spec, provision) {
 
 // The collision check loads the selector it takes lazily when a caller takes it off the factory's answer, so its first call loads nothing
 // (engine/support/lazy-functions.js PREPARE); the function taken is the check itself.
-return Object.freeze({ get checkCollisions() { loadFamilies(); loadUnconfirmedApps(); return checkCollisions; }, discoverOpDiffState });
+return Object.freeze({ get checkCollisions() { loadFamilies(); prepareUnsyncedReads(); return checkCollisions; }, discoverOpDiffState });
 }
 
 module.exports = { createOpDiffDiscovery };
