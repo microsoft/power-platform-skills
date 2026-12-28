@@ -132,8 +132,13 @@ function privateError(reason) {
   const error = new Error(`could not make a private folder: ${reason}`);
   error.code = 'PRIVATE_FOLDER';
   error.reason = reason;
+  // What a command that withholds an error's own text shows instead (engine/support/readonly-operations.js): a data fix would otherwise say only that it failed.
+  error.publicMessage = `Could not make a private folder: ${reason}.`;
   return error;
 }
+
+// What is added to a reason when the helper's last request had no answer in time: that says nothing about the folder, and running the command again is what helps. Nothing is in the folder by then.
+const TOO_SLOW = 'Windows PowerShell did not answer in time, so nothing was written there. Run the same command again. If this keeps happening, find out what slows Windows PowerShell down, such as antivirus or a busy machine';
 
 /**
  * The SID in the output of `whoami /user /fo csv /nh` - one CSV line, the account's name and its SID, whatever the account (a domain's, a local one, an Azure AD one):
@@ -183,16 +188,20 @@ function windowsTools(deps) {
   const given = deps.helper || own;
   // A helper that printed more than its bounds is not a helper without an answer: that request FAILS (host/windows-access-helper.js), and the lock-down ends with it - a folder is not taken
   // for "not the user's alone" on the strength of it, so nothing is replaced and no file is made.
+  const failure = () => (typeof given.failure === 'function' ? given.failure() : null);
+  // Whether the last request ran out of time - of THIS lock-down: a time-out of one before it is not why this one failed.
+  tools.late = false;
   const asked = (request) => {
     try {
-      return request();
+      const answer = request();
+      tools.late = failure() === 'timeout';
+      return answer;
     } catch (error) {
       if (error && error.code === 'HELPER_OVERFLOW') throw privateError('the access helper printed more than an answer can be');
       throw error;
     }
   };
-  tools.helper = { read: (literal) => asked(() => given.read(literal, env)), replace: (literal, list) => asked(() => given.replace(literal, list, env)), spell: (list) => asked(() => given.spell(list, env)), key: given,
-    failure: () => (typeof given.failure === 'function' ? given.failure() : null) };
+  tools.helper = { read: (literal) => asked(() => given.read(literal, env)), replace: (literal, list) => asked(() => given.replace(literal, list, env)), spell: (list) => asked(() => given.spell(list, env)), key: given, failure };
   return tools;
 }
 
@@ -201,6 +210,8 @@ function toolFailure(tool, result) {
   if (!result || result.error) return privateError(`${tool} could not be started: ${(result && result.error && (result.error.code || result.error.name)) || 'Error'}`);
   return privateError(`${tool} exited ${result.status}`);
 }
+// A step of the lock-down that failed, in its own words, and why it did where that was time.
+const lateError = (tools, reason) => privateError(tools.late ? `${reason}: ${TOO_SLOW}` : reason);
 const failed = (result) => !result || Boolean(result.error) || result.status !== 0;
 
 function currentUserSid(tools) {
@@ -302,7 +313,8 @@ function writtenAs(tools, sid, name, fsx) {
     let answer = tools.helper.spell(full);
     if (answer === null && tools.helper.failure() === 'timeout') answer = tools.helper.spell(full);
     if (answer !== full && answer !== alias) answer = probeSpelling(tools, sid, name, fsx);
-    if (answer !== full && answer !== alias) throw privateError("how this machine writes the current user's account could not be asked");
+    if (answer !== full && answer !== alias) throw lateError(tools, "how this machine writes the current user's account could not be asked");
+    tools.late = false;
     known.set(sid, answer === full ? sid : name);
   }
   return known.get(sid);
@@ -404,7 +416,7 @@ function lockDownWindows(dir, deps, creation = null) {
     // Its list lets the user in nowhere, so no list is narrower: the folder is given the user's list whole - looked at through its parent once more, right before - and can then be looked
     // at as any folder is. What follows is what follows for any folder: its identity from here on, and the read-back.
     if (!listedAsPlainFolder(fsx, dir)) throw unseen;
-    if (!tools.helper.replace(path.toNamespacedPath(path.resolve(dir)), folderList(sid))) throw privateError("the folder's access list could not be replaced");
+    if (!tools.helper.replace(path.toNamespacedPath(path.resolve(dir)), folderList(sid))) throw lateError(tools, "the folder's access list could not be replaced");
     first = plainFolder(fsx, dir);
     if (creation) creation.identity = first;
   }
@@ -432,13 +444,13 @@ function lockDownWindows(dir, deps, creation = null) {
   if (!is(dir, folderList)) {
     // THE EXACT REPLACEMENT (see the top of this file). What is written is made here, from the SID, and is the same whatever the folder held: nothing a program replied is in it.
     same();
-    if (!tools.helper.replace(path.toNamespacedPath(named), folderList(sid))) throw privateError(`the folder's access list could not be replaced${refused ? `: ${refused}` : ''}`);
-    if (!is(dir, folderList)) throw privateError("the folder's access list is not the current user's alone");
+    if (!tools.helper.replace(path.toNamespacedPath(named), folderList(sid))) throw lateError(tools, `the folder's access list could not be replaced${refused ? `: ${refused}` : ''}`);
+    if (!is(dir, folderList)) throw lateError(tools, "the folder's access list is not the current user's alone");
   }
   return {
     // The access list of a file made in the folder, read back: the one entry the folder hands down, or the file is refused.
     verifyFile: (target) => {
-      if (!is(target, fileList)) throw privateError("the file's access list is not the current user's alone");
+      if (!is(target, fileList)) throw lateError(tools, "the file's access list is not the current user's alone");
     },
   };
 }
