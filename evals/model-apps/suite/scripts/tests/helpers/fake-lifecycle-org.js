@@ -78,6 +78,7 @@
 //   - a read BY ID answers the saved row with its current token (the SDK reads a form it just created that way), except an app module,
 //     whose read by id is its published projection — a draft app answers 404 (helpers/fake-apps-org.js) — and a type-0 dashboard with
 //     a published layer, and a form of a table with one, whose read by id is that layer (live-verified; see `records` above);
+//   - a site map is in the plain reads from its create on, and RetrieveUnpublished of one is refused (live-verified; createRow);
 //   - an app never published is in the saved layer alone, and its unique name is taken all the same: a second app of that name is refused
 //     (live-verified; createRow);
 //   - a publish rotates the token of every row it names, changed or not (helpers/fake-dataverse.js, helpers/fake-genpage-server.js);
@@ -843,11 +844,9 @@ function createLifecycleOrg(options = {}) {
       if (!(options.createPublishesDashboardCaptions ?? CREATE_PUBLISHES_DASHBOARD_CAPTIONS)) { row.published.formxml = withBlankCaptions(row.published.formxml); row.createdContent = clone(row.data); }
       row.publishedVersion = row.version;
     }
-    // A view's, a chart's and a site map's create publishes the row as it is (see the header).
-    if (['savedqueries', 'savedqueryvisualizations', 'sitemaps'].includes(set)) {
-      row.published = clone(row.data);
-      row.publishedVersion = row.version;
-    }
+    // A site map's create is in the plain reads, by id and in a list, at once, `componentstate` 0 (live-verified). What a plain read answers after a saved
+    // edit was not measured: the published layer, as for the other layered rows.
+    if (set === 'sitemaps') { row.published = clone(row.data); row.publishedVersion = row.version; }
     // A form of a table's create publishes its identity, token and `publishedon` with its captions blank until its table is
     // published (live-verified for a Main form, 9.2.26115.1: the plain read, the collection read and RetrieveUnpublished
     // answered one token, the first two with every tab and section caption `description=""`, a cell's kept). See the header.
@@ -1181,6 +1180,8 @@ function createLifecycleOrg(options = {}) {
     if (method === 'GET' && unpublished) {
       const { info } = checkRead(unpublished[1], query, 'unpublished', p).schema;
       if (!info.layered) throw new Unmodelled(`${unpublished[1]} has no unpublished layer (${p})`);
+    // Live-verified: HTTP 400 for a site map (its RetrieveUnpublishedMultiple is answered). The code was not recorded.
+    if (unpublished[1] === 'sitemaps') return failure(400, '0x80040216', 'RetrieveUnpublished is not answered for a site map.');
       const row = rowsOf(unpublished[1]).get(idOf(unpublished[2], p));
       if (!row) return failure(404, '0x80040217', `${unpublished[1]} With Id = ${unpublished[2]} Does Not Exist`);
       const shaped = shape(row, row.data, query, info, { saved: true });
