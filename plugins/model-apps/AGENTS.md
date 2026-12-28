@@ -6667,7 +6667,8 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   one to the build, as it always was. A local copy that cannot be read stops the build before any edit
   (`workspace-copy-unreadable`).
   A form's description is written only over the text `last-applied.json` holds for it (none, when it holds nothing); any
-  other text is kept and said (`formDescriptionChange`, `view-defs.js`). A view's is written as it always was.
+  other text is kept and said (`formDescriptionChange`, `view-defs.js`). A text a stopped build left unsent in the copy is
+  taken back before the fetch, so the rule judges the environment's. A view's is written as it always was.
   Without such a draft nothing more is sent or read from the service (`rebuild-writes-real-bundle.test.js`,
   `unfinished-app-build.test.js`; through the build command, `form-create-recovery-real-bundle.test.js`).
   The header-carrying `sdk` does not get the option: it does no workspace I/O, so it never creates forms.

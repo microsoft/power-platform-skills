@@ -32,6 +32,7 @@ const { appFolder } = require('./helpers/build-command-harness.js');
 const { PROJECT } = require('./helpers/engine-entry-route.js');
 const routeOrg = require('./helpers/route-oracle-org.js');
 const { inProcess } = require('./helpers/ordinary-view-processes.js');
+const { appliedFormDescription } = require('../../../../../plugins/model-apps/engine/build/writer/view-defs.js');
 
 const scriptsDir = path.join(PLUGIN_ROOT, 'scripts');
 const BUNDLE = path.join(scriptsDir, 'host', 'sdk-bundle.js');
@@ -357,6 +358,15 @@ function app() {
       const row = a.row(kind);
       return { row, id: row.data[KINDS[kind].id] };
     },
+    // Killed as it sends a form's new text, which the service never gets: the workspace copy has it, the row does not.
+    async killedAtText(spec) {
+      const text = spec.forms[0].description;
+      await assert.rejects(inProcess({ kind: 'build', route: 'engine', spec, folder }, { orgOf, answer: async (req) => {
+        if (req.method === 'PATCH' && /\/systemforms\(/.test(req.url) && String(req.body).includes(text)) throw new Error('killed');
+        return languages(req);
+      } }), /killed/);
+      assert.notEqual(a.row('form').data.description, text);
+    },
     remove: (kind, id) => orgOf.rowsOf(KINDS[kind].set).delete(id),
   };
   return a;
@@ -407,6 +417,40 @@ test('build command: a form description is written only over the text this works
   await gives('Five.', 'Typed by a maker.', 'Typed by a maker.', 1);
   fs.rmSync(record);
   await gives('Five.', null, 'Five.', 0);
+});
+
+// Off (the copy's unsent text left in): it is taken for the environment's, said to be kept, and sent.
+test('build command: a description a killed build wrote into its copy and never sent goes nowhere unless the spec still has it', async () => {
+  const a = app();
+  ok(await a.build(described('One.')));
+  const row = a.row('form');
+  const gives = async (spec, text, patches, said) => {
+    const run = ok(await a.build(spec));
+    assert.deepEqual([row.data.description, run.writes.filter((w) => w === 'PATCH form').length, run.said(KEPT)], [text, patches, said]);
+  };
+  await a.killedAtText(described('Two.'));
+  await gives(described('One.'), 'One.', 0, 0);
+  await a.killedAtText(described('Two.'));
+  await gives(appSpec(), 'One.', 0, 0);
+  await gives(described('One.'), 'One.', 0, 0);
+  await a.killedAtText(described('Two.'));
+  await gives(described('Two.'), 'Two.', 1, 0);
+  await a.killedAtText(described('Three.'));
+  a.change(row, { description: 'Typed by a maker.' });
+  await gives(described('Three.'), 'Typed by a maker.', 0, 1);
+});
+
+// Off (the pin compared too): the record is not found, and the workspace's own text counts as a maker's.
+test('build command: a formId added to the spec, or taken out, does not lose the text last applied to the form', async () => {
+  const a = app();
+  ok(await a.build(described('One.')));
+  const row = a.row('form');
+  for (const [description, pin] of [['Two.', { formId: row.data.formid }], ['Three.', {}]]) {
+    const run = ok(await a.build(appSpec({ form: { description, ...pin } })));
+    assert.deepEqual([row.data.description, run.said(KEPT)], [description, 0]);
+  }
+  const twins = { forms: [{ entity: TABLE, name: 'Twin', formId: 'a', description: 'A' }, { entity: TABLE, name: 'Twin', formId: 'b', description: 'B' }] };
+  assert.deepEqual(['b', 'c'].map((formId) => appliedFormDescription(twins, { entityLogicalName: TABLE, name: 'Twin', formId })), ['B', undefined], 'it tells several of one name apart');
 });
 
 test('build command: a form taken after a kill keeps a description typed since, when its create sent none', async () => {
@@ -483,6 +527,22 @@ test('build command: the stop at a form the spec pins says to take its formId ou
   assert.deepEqual([refused.exit, a.rowsOf('form').length], [1, 0]);
   ok(await a.build(described('From the spec.')));
   assert.notEqual(a.row('form').data.formid, id);
+});
+
+// Off (the stop silent on a namesake): the formId is taken out as told, and the build updates the other form.
+test('build command: the stop at a pinned form with a namesake says to give it a new name, and the namesake is then left alone', async () => {
+  const a = app();
+  const { row, id } = await a.killed('form', described('From the spec.'));
+  const other = '7b1d2c3e-0a4f-4c55-9e66-1f2a3b4c5d6e';
+  a.orgOf.rowsOf('systemforms').set(other, { ...structuredClone(row), data: { ...structuredClone(row.data), formid: other, description: 'The other one.' } });
+  a.change(row, { description: 'Typed by a maker.' });
+  const pinned = appSpec({ form: { description: 'From the spec.', formId: id } });
+  assert.match(await stops(a, 'form', pinned, id), /If the table has another form of that name, give this one a new name in the spec as well, or the build takes the other one for it\./);
+  a.remove('form', id);
+  const before = JSON.stringify(a.rowsOf('form')[0].data.formxml);
+  ok(await a.build(appSpec({ form: { name: 'Project main 2', description: 'From the spec.' } })));
+  const [namesake, made] = [KINDS.form.name, 'Project main 2'].map((name) => a.rowsOf('form').find((r) => r.data.name === name));
+  assert.deepEqual([a.rowsOf('form').length, namesake.data.formid, namesake.data.description, JSON.stringify(namesake.data.formxml), made.data.description], [2, other, 'The other one.', before, 'From the spec.']);
 });
 
 // Off (texts compared as they are, or one that is not text turned into one): a needless save, or every translation replaced.

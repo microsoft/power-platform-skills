@@ -84,11 +84,13 @@ function formDescriptionChange(def, live, applied) {
   return { kept: 'is neither the spec\'s nor the one last built from this workspace' };
 }
 
-// The description of the form `def` in the spec last applied from this workspace (state/deployed-baseline.js), as `applied` above.
+// The description of the form `def` in the spec last applied from this workspace (state/deployed-baseline.js), as `applied` above. The form is
+// known by its table, name and type; a formId only tells several such apart, since adding one to the spec or taking it out makes no other form.
 function appliedFormDescription(baseline, def) {
   const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
-  const found = ((baseline && Array.isArray(baseline.forms) && baseline.forms) || []).filter((f) => f && same(f.entity, def.entityLogicalName)
-    && same(f.name || `${f.entity} form`, def.name) && same(f.formType || 'Main', def.formType || 'Main') && same(f.formId, def.formId));
+  const named = ((baseline && Array.isArray(baseline.forms) && baseline.forms) || []).filter((f) => f && same(f.entity, def.entityLogicalName)
+    && same(f.name || `${f.entity} form`, def.name) && same(f.formType || 'Main', def.formType || 'Main'));
+  const found = named.length > 1 ? named.filter((f) => same(f.formId, def.formId)) : named;
   return found.length === 1 ? found[0].description : undefined;
 }
 
