@@ -127,7 +127,10 @@ function assertNothingSent(m, second, what, before) {
   assert.deepEqual(second.log.pages.map((p) => p.id).sort(), m.pages.map((p) => p.id).sort(), `${what}: no page made`);
   assert.equal(second.log.app.xml, before.xml, `${what}: the navigation is as it was`);
   assert.equal(second.log.app.publishAttempts, 0, `${what}: nothing published`);
-  assert.deepEqual(readMarker(path.join(m.work, 'page.tsx')), before.marker, `${what}: the base marker is as it was`);
+  // The way the refusal gives finishes the page with the base marker (`finishes`: the page's id), which it makes say so; nothing else touches the marker.
+  const marker = readMarker(path.join(m.work, 'page.tsx'));
+  if (before.finishes) assert.deepEqual([marker.pageId, marker.appId, marker.unfinished], [before.finishes, APP_ID.toLowerCase(), 'place'], `${what}: the base marker says the page is unfinished`);
+  else assert.deepEqual(marker, before.marker, `${what}: the base marker is as it was`);
   assert.equal(records(m).length, 1, `${what}: the record is kept`);
 }
 
@@ -145,7 +148,8 @@ for (const route of ['script', 'dispatch']) {
       if (between) between(m);
       const marker = readMarker(path.join(m.work, 'page.tsx'));
       const second = await run(m, route, rerun);
-      assertNothingSent(m, second, what, { xml: NAVIGATION, marker });
+      const drafted = first.includes(draftFlag) || rerun.includes(draftFlag);
+      assertNothingSent(m, second, what, { xml: NAVIGATION, marker, finishes: drafted ? null : page.id.toLowerCase() });
       assertRecordedAtDispatch(m, m.firstRun.first, m.firstRun.batch, page.id, first);
       assert.equal(second.result.code, 'page-create-pending', `${what}: ${second.stdout}`);
       assert.equal(second.result.outcome, 'nothing', what);
@@ -153,7 +157,6 @@ for (const route of ['script', 'dispatch']) {
       assert.equal(page.name, 'Accounts', 'under the name it was given');
       assert.ok(second.result.error.includes(page.id.toLowerCase()) && second.result.error.includes('"Accounts"'), `${what}: ${second.result.error}`);
       // A placement it suggests is a draft when either run asked for one.
-      const drafted = first.includes(draftFlag) || rerun.includes(draftFlag);
       assert.equal(/--page-id [0-9a-f-]+ --draft\./.test(second.result.error), drafted, `${what}: ${second.result.error}`);
     });
   }
@@ -226,7 +229,7 @@ for (const route of ['script', 'dispatch']) {
       m.pages = [...SEEDED, ...made];
       const marker = readMarker(path.join(m.work, 'page.tsx'));
       const second = await run(m, route, PLACED);
-      assertNothingSent(m, second, what, { xml: NAVIGATION, marker });
+      assertNothingSent(m, second, what, { xml: NAVIGATION, marker, finishes: made[0].id.toLowerCase() });
       assert.equal(second.result.code, 'page-create-pending', `${what}: ${second.stdout}`);
       assert.equal(second.result.existingPageId, made[0].id.toLowerCase(), what);
     });

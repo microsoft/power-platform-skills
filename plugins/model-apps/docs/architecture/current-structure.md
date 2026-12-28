@@ -23,7 +23,7 @@ orchestration still lives in entry scripts rather than in the engine.
 
 | Folder | Modules | Lines |
 |---|---:|---:|
-| `scripts/host/` | 198 | ~20,600 |
+| `scripts/host/` | 198 | ~20,700 |
 | `scripts/host/build-writer/` | 3 | ~50 |
 | `scripts/host/node/` | 32 | ~5,400 |
 | `scripts/host/node/ports/` | 15 | ~350 |
