@@ -21,7 +21,6 @@ function outcomeText(outcome, call) {
     case 'unconfirmed': return `The request was sent but its result could not be confirmed; it may have been applied. ${tail}`;
     case 'uncertain': return `The request may have been sent; its result could not be confirmed. ${tail}`;
     case 'invalid': return `The request was sent, but its result did not match what this build checked; it may have been applied. ${tail}`;
-    case 'short': return 'What it did not hold was not sent. Changes already sent may remain; the run is incomplete.';
     default: return call === 'persona' ? PARTIAL : 'The refused request was not sent. Changes already sent may remain; the run is incomplete.';
   }
 }
