@@ -544,6 +544,23 @@ function dueOf(res, now) {
 // property under this unregistered symbol on the failure the publish was handed back with, read by the classifier (governed-answer.js classOf).
 const GOVERNED_EVIDENCE = Symbol('governed publish evidence');
 
+// What one send leaves in doubt when its answer does not say whether it ran (`leaves`), and what an earlier one must have left for this one to
+// be doubted (`meets`): keys of the client's ledger (http-client.js `ambiguousSends`). A request is its verb and URL. A publish is what it
+// publishes - every publish has one URL, and a lost publish of one table says nothing of another's - read from its body (`published`, the text
+// sent; null for any other request), each target by its kind and name:
+//   { "ParameterXml": "<importexportxml><entities><entity>contoso_task</entity></entities><appmodules><appmodule>{GUID}</appmodule></appmodules></importexportxml>" }
+//   -> 'publish entity contoso_task', 'publish appmodule guid'
+// so a publish is doubted when any target of it is. One whose targets cannot all be read this way (PublishAllXml, whose body is {}, an
+// attribute, a target with no name) publishes everything: it is doubted by any publish left in doubt, and leaves every later one in doubt.
+function sendKeys(method, url, published) {
+  if (published === null) { const key = `${method} ${url}`; return { meets: [key], leaves: [key] }; }
+  let xml;
+  try { xml = JSON.parse(published).ParameterXml; } catch { xml = undefined; }
+  const names = [];
+  const rest = typeof xml === 'string' ? xml.replace(/<([A-Za-z]+)>([^<>]+)<\/\1>/g, (_, kind, name) => { names.push(`publish ${kind} ${name.replace(/[{}]/g, '').trim()}`.toLowerCase()); return ''; }).replace(/<\/?[A-Za-z]+>/g, '').trim() : null;
+  return rest === '' && names.length ? { meets: ['publish *', ...names], leaves: ['publish', ...names] } : { meets: ['publish'], leaves: ['publish', 'publish *'] };
+}
+
 // The codes that say the CUSTOMIZATION LOCK is held - another solution import or removal, another publish, another entity customization - and
 // not that SQL or a single record was busy (the build's retry policy, retry-policy.js, and the governed publish's classifier, governed-answer.js,
 // both read them; they live here, beside the classifier's callback, so that the classifier loads nothing the client has not). Each is documented at
@@ -555,4 +572,4 @@ const CUSTOMIZATION_LOCK_CODES = Object.freeze(new Set([
   '0x8004f077', // RACCannotAcquireCustomizationLock
 ]));
 
-module.exports = { createSendHooks, composeAdmission, dispatching, leaving, answered, refuseDisagreeingSpellings, DISPATCH_RECEIPT, told, GOVERNED_ANSWER, answerClass, governCapture, governedAttempts, closeAttempt, attemptProved, ownRefusal, refusedFor, notDispatchedFor, armPreflight, disarmPreflight, firstTokenFailed, seatWrite, fillSeats, unsentAccount, dueOf, GOVERNED_EVIDENCE, CUSTOMIZATION_LOCK_CODES };
+module.exports = { createSendHooks, composeAdmission, dispatching, leaving, answered, refuseDisagreeingSpellings, DISPATCH_RECEIPT, told, GOVERNED_ANSWER, answerClass, governCapture, governedAttempts, closeAttempt, attemptProved, ownRefusal, refusedFor, notDispatchedFor, armPreflight, disarmPreflight, firstTokenFailed, seatWrite, fillSeats, unsentAccount, dueOf, sendKeys, GOVERNED_EVIDENCE, CUSTOMIZATION_LOCK_CODES };
