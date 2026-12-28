@@ -15,8 +15,11 @@ const row = (fields) => ({ uxagentprojectid: H.PAGE_A, name: 'Overview', compone
 const oneApp = (state) => state.apps.filter((a) => a.name === H.NAME);
 const sitemapXml = (state) => String((state.sitemaps[0] || {}).sitemapxml || '');
 
-/** A first run that must refuse its page evidence before any write: no app POST, no write at all, and no record claimed. */
-async function refusesBeforeWriting(rows, what) {
+/**
+ * A first run that must refuse its page evidence before any write: no app POST, no write at all, and no record claimed. `code`: who refuses it -
+ * the record, as it is about to be made, or a check of the create's own before that.
+ */
+async function refusesBeforeWriting(rows, what, code = 'APP_CREATE_REFUSED') {
   const m = H.machine();
   const r = await H.run(m, H.createArgs({ pages: 1 }), { faults: [pageRows(rows)] });
   assert.equal(r.code, 1, `${what}: ${r.stdout}${r.stderr}`);
@@ -26,8 +29,9 @@ async function refusesBeforeWriting(rows, what) {
   assert.deepEqual(H.records(m), [], `${what}: no record is left`);
   assert.equal(r.result.record, undefined, `${what}: no record is claimed`);
   assert.ok(!/record of the earlier run/i.test(r.result.error || ''), `${what}: the message claims no record: ${r.result.error}`);
-  assert.deepEqual([r.result.code, r.result.written], ['APP_CREATE_REFUSED', false], `${what}: refused here, nothing written: ${r.stdout}`);
-  assert.match(r.result.error, /^The create stopped before its app was sent: .+\. Nothing was written\.$/, `${what}: the message claims no send`);
+  assert.deepEqual([r.result.code, r.result.written], [code, false], `${what}: refused here, nothing written: ${r.stdout}`);
+  assert.doesNotMatch(r.result.error, /a write was sent/, `${what}: the message claims no send`);
+  if (code === 'APP_CREATE_REFUSED') assert.match(r.result.error, /^The create stopped before its app was sent: .+\. Nothing was written\.$/, what);
 }
 
 /** A first run killed after its sitemap was applied, then a rerun with the same command line: one app, finished. */
@@ -49,9 +53,10 @@ test('a page row the first run cannot read as one page refuses before anything i
     ['two current rows for one page', [row({ componentstate: 1 }), row({ name: 'Overview 2', componentstate: 1 })]],
     ['two published rows for one page', [row({}), row({ name: 'Overview 2' })]],
     ['a row with no state beside a published row', [row({}), row({ name: 'Overview 2', componentstate: undefined })]],
-    ['a row for a page that was not asked for', [row({ uxagentprojectid: H.PAGE_B })]],
+    ['a row for a page that was not asked for, beside the page asked for', [row({}), row({ uxagentprojectid: H.PAGE_B })]],
+    ['a row for a page that was not asked for, alone', [row({ uxagentprojectid: H.PAGE_B })], 'PAGE_NOT_FOUND'],
   ];
-  await Promise.all(cases.map(([what, rows]) => t.test(what, () => refusesBeforeWriting(rows, what))));
+  await Promise.all(cases.map(([what, rows, code]) => t.test(what, () => refusesBeforeWriting(rows, what, code))));
 });
 
 test('a page with no name is listed under its id, and the rerun of an interrupted create keeps that title', { concurrency: 4 }, async (t) => {
@@ -241,27 +246,29 @@ test('a header setting row the record does not bind stops the rerun, which write
 
 // The publish is a create's last write. Refused by the service's own limit it was proved not made: the SDK says what failed, and the rerun
 // publishes once. An answer that proves nothing leaves it unknown, and an app still a draft on the rerun does not prove it will stay one: the
-// rerun sends nothing. Either way one run sends it once.
+// rerun sends nothing. Either way the create asks for its publish once, and its record holds one announcement of it; the host's client waits out
+// the service's own limit (engine/transport/http-client.js, six tries in all), and that answer proves that none of those tries ran.
 test('an app publish that is throttled is made once by the rerun, and one answered by a server error is not sent again', { concurrency: 2 }, async (t) => {
   const published = (r) => r.writes.filter((w) => w === 'POST /PublishXml').length;
-  const failing = async (answer) => {
+  const failing = async (answer, tries) => {
     const m = H.machine();
     const first = await H.run(m, H.createArgs(), { faults: [{ ...PUBLISH, answer }] });
     assert.equal(first.code, 1, `${first.stdout}${first.stderr}`);
-    assert.equal(published(first), 1, `sent once: ${JSON.stringify(first.writes)}`);
-    assert.equal(H.records(m).length, 1, 'the record is kept');
+    assert.equal(published(first), tries, JSON.stringify(first.writes));
+    assert.deepEqual(H.lines(H.recordFile(m)).filter((l) => l.key === 'publish').map((l) => [l.kind, l.disposition]),
+      [['announce', undefined], ...(tries > 1 ? [['settle', 'N']] : [])], 'the record is kept, with one publish in it');
     return { m, rerun: await H.run(m, H.createArgs()) };
   };
   await Promise.all([
     t.test('HTTP 429 with the service\'s limit code', async () => {
-      const { m, rerun } = await failing({ status: 429, code: '0x80072322', message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.', retryAfter: 1 });
+      const { m, rerun } = await failing({ status: 429, code: '0x80072322', message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.', retryAfter: 1 }, 6);
       assert.equal(rerun.code, 0, `${rerun.stdout}${rerun.stderr}`);
       assert.deepEqual(rerun.writes, ['POST /PublishXml']);
       H.assertOneFinishedApp(rerun.state);
       assert.deepEqual(H.records(m), [], 'the record is retired');
     }),
     t.test('HTTP 503', async () => {
-      const { m, rerun } = await failing({ status: 503, code: '0x80040265', message: 'The service is unavailable.' });
+      const { m, rerun } = await failing({ status: 503, code: '0x80040265', message: 'The service is unavailable.' }, 1);
       H.assertUnresolved(m, rerun, 'a publish whose outcome is not known');
     }),
   ]);
