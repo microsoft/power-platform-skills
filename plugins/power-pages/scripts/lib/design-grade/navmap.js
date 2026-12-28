@@ -90,10 +90,15 @@ async function crawlSite({ openPage, baseUrl, setup = [], start = '/', max = MAX
   return { start, pages, truncated: queue.length > 0, limit: max };
 }
 
-// The route a path is an example of: segments that hold a record id (any digit) become ":id", so /cases/CS-1042 and
+// A segment holds a record id when it has a digit, unless it is a lowercase word with a short number, the way static
+// pages are numbered (step-1, page2, v2). So /cases/CS-1042, /cases/1042 and a GUID are records; /apply/step-2 is not.
+const STATIC_NUMBERED = /^[a-z]+(?:-[a-z]+)*-?\d{1,2}$/;
+const isRecordId = (seg) => /\d/.test(seg) && !STATIC_NUMBERED.test(seg);
+
+// The route a path is an example of: segments that hold a record id become ":id", so /cases/CS-1042 and
 // /cases/CS-1051/notes are /cases/:id and /cases/:id/notes.
 function routeShape(path) {
-  return String(path).split('?')[0].split('/').map((seg) => (/\d/.test(seg) ? ':id' : seg)).join('/');
+  return String(path).split('?')[0].split('/').map((seg) => (isRecordId(seg) ? ':id' : seg)).join('/');
 }
 
 module.exports = { crawlSite, sitePath, routeShape, MAX_PAGES };

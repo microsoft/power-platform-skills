@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { gradeArtifacts, validateContract } from '../artifacts.mjs';
 import { closeBrowser } from '../browser-checks.mjs';
-import { judgeMessages } from '../design-checks.mjs';
+import { accessibilityFailures, judgeMessages } from '../design-checks.mjs';
 import { assertVisionSupport } from '../design-judge.mjs';
 
 after(closeBrowser);
@@ -54,12 +54,15 @@ test('site.design contracts accept only gate/major failure policies', () => {
   assert.throws(() => validateContract({ site: { root: 'site', routes: [{ path: '/' }], design: { minScore: 4 } } }), /Unknown|unknown|site design/);
 });
 
-test('the design judge requires a vision model and keeps first screens within image limits', () => {
+test('the design judge requires a vision model and every screenshot within its image limits', () => {
   const img = (name, bytes = 10) => ({ name, mimeType: 'image/jpeg', data: Buffer.alloc(bytes).toString('base64') });
-  const images = [img('design/home-desktop-full.jpg'), img('design/home-desktop-fold.jpg'), img('design/home-mobile-fold.jpg', 5000)];
+  const images = [img('design/home-desktop-full.jpg'), img('design/home-desktop-fold.jpg'), img('design/about-mobile-fold.jpg')];
+  const vision = limits => [{ id: 'm', capabilities: { supports: { vision: true }, limits: { vision: { supported_media_types: ['image/jpeg'], ...limits } } } }];
   assert.throws(() => assertVisionSupport([{ id: 'm', capabilities: { supports: { vision: false } } }], 'm', images), /cannot read images/);
-  const limited = assertVisionSupport([{ id: 'm', capabilities: { supports: { vision: true }, limits: { vision: { max_prompt_images: 2, max_prompt_image_size: 1000, supported_media_types: ['image/jpeg'] } } } }], 'm', images);
-  assert.deepEqual(limited.map(i => i.name), ['design/home-desktop-fold.jpg', 'design/home-desktop-full.jpg']);
+  assert.equal(assertVisionSupport(vision({ max_prompt_images: 3, max_prompt_image_size: 1000 }), 'm', images).length, 3);
+  // A dropped screenshot would leave its page judged unseen, so the judge refuses instead of truncating.
+  assert.throws(() => assertVisionSupport(vision({ max_prompt_images: 2 }), 'm', images), /accepts 2 images per request, but the design review needs 3/);
+  assert.throws(() => assertVisionSupport(vision({ max_prompt_image_size: 1000 }), 'm', [...images, img('design/big-desktop-full.jpg', 5000)]), /cannot read 1 of 4 screenshots.*big-desktop-full/);
 });
 
 test('judge prompts carry the closed checklist, measured candidates, and screenshot names, never scores', () => {
@@ -87,7 +90,8 @@ test('a generated site is measured, judged from screenshots, and scored by formu
   const evidence = JSON.parse(await readFile(path.join(evidenceDir, 'design-evidence.json'), 'utf8'));
   assert.ok(Array.isArray(evidence.pages[0].axe.desktop) && Array.isArray(evidence.pages[0].axe.mobile), 'axe ran offline at both widths');
   await readFile(path.join(evidenceDir, 'design-report.html'));
-  await readFile(path.join(evidenceDir, 'design/home-mobile-fold.jpg'));
+  assert.match(evidence.pages[0].screenshots.mobile.fold, /^design\/home-[0-9a-f]{8}-mobile-fold\.jpg$/);
+  await readFile(path.join(evidenceDir, evidence.pages[0].screenshots.mobile.fold));
   const gate = result.details.find(d => d.name === 'site design: no critical gate fails');
   assert.ok(gate, 'design gate check is reported');
   assert.match(gate.evidence, /Message & Persuasion \d\.\d\d/);
@@ -126,6 +130,12 @@ test('site.accessibility contracts accept only axe impact levels', () => {
   validateContract(a11yContract());
   validateContract(a11yContract(['critical']));
   assert.throws(() => validateContract(a11yContract(['blocker'])), /failOn/);
+});
+
+test('only confirmed WCAG violations fail the accessibility contract; needs-review and heuristic findings never do', () => {
+  const f = (rule, kind, heuristic = false) => ({ rule, kind, heuristic, impact: 'serious', criteria: [], routes: ['/'] });
+  const result = { findings: [f('color-contrast', 'violation'), f('color-contrast-review', 'needsReview'), f('keyboard-trap', 'violation', true)] };
+  assert.deepEqual(accessibilityFailures(result, ['serious']).map(x => x.rule), ['color-contrast']);
 });
 
 test('a clean page passes the WCAG 2.2 AA checks without a judge', { timeout: 240_000 }, async t => {

@@ -117,8 +117,18 @@ code{font-family:var(--mono);font-size:12px;background:var(--surface2);padding:1
 .inv-table td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .criteria-row.hidden{display:none;}
 .finding-card:target{box-shadow:var(--shadow-8);}
+button.finding-header{width:100%;background:none;border:0;font:inherit;color:inherit;text-align:left;}
+.finding-header:focus-visible,.nav-btn:focus-visible,.filter-btn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
 @media(max-width:900px){.cat-grid,.stats-grid.three{grid-template-columns:1fr;}.passed-grid{columns:1;}}
-@media print{.sidebar,.filter-bar,#expandAllBtn,footer{display:none!important;}.section{display:block!important;}.finding-body{display:block!important;}}
+/* The shared shell hides the sidebar on small screens; here it becomes a scrollable row of tabs instead. */
+@media(max-width:768px){
+  .layout{flex-direction:column;}
+  .sidebar{display:flex;width:auto;overflow-x:auto;padding:0;border-right:0;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5;}
+  .nav-btn{width:auto;flex-shrink:0;white-space:nowrap;padding:12px 14px;border-left:0;border-bottom:2px solid transparent;}
+  .nav-btn.active{border-bottom-color:var(--accent);}
+  .nav-badge{position:static;}
+}
+@media print{.sidebar,.filter-bar,.expand-all,footer{display:none!important;}.section{display:block!important;}.finding-body{display:block!important;}}
 `;
 
 function instancesTable(rows) {
@@ -139,14 +149,14 @@ function issueCard(i, cat) {
   const shots = (i.screenshots || []).map((s) => `<figure><a href="${esc(s.path)}" target="_blank" rel="noopener"><img src="${esc(s.path)}" alt="Screenshot of ${esc(s.route)}" loading="lazy"></a><figcaption>${esc(s.route)}</figcaption></figure>`).join('');
   const filters = ['all', i.severity, category ? `cat-${category.id}` : null].filter(Boolean).join(' ');
   return `<div class="finding-card" id="issue-${esc(i.key)}" data-filters="${esc(filters)}">
-  <div class="finding-header">
+  <button type="button" class="finding-header" aria-expanded="false" aria-controls="issue-body-${esc(i.key)}">
     ${sevBadge(i)}
     <span class="finding-title">${esc(i.title)}</span>
     <span class="rc rc-upstream">${esc(category ? category.name : dim.name)}</span>
     <span class="finding-table">${esc(i.key)}</span>
-    <span class="finding-chevron">&#9654;</span>
-  </div>
-  <div class="finding-body">
+    <span class="finding-chevron" aria-hidden="true">&#9654;</span>
+  </button>
+  <div class="finding-body" id="issue-body-${esc(i.key)}">
     ${i.impact ? `<div class="field-label">What visitors experience</div><div class="impact-block">${esc(i.impact)}</div>` : ''}
     <div class="finding-meta">${i.routes.length ? `Pages: ${i.routes.map((r) => `<code>${esc(r)}</code>`).join(' ')}` : 'Site files'}${i.viewports.length ? ` · ${esc(i.viewports.join(', '))}` : ''}${i.aboveFold ? ' · above the fold' : ''} · ${esc(dim.name)} · effort ${esc(i.effort)}${i.quickWin ? ' · <b>quick win</b>' : ''}${i.uncatalogued ? ' · <i>uncatalogued</i>' : ''} · ${how} · rank #${i.rank}</div>
     <div class="field-label">What the evaluation found</div>
@@ -162,16 +172,16 @@ function issueCard(i, cat) {
 </div>`;
 }
 
-function a11yCard(f) {
+function a11yCard(f, n) {
   const [, label, cls] = A11Y_GROUPS.find(([g]) => g === f.group) || [null, f.group, 'severity-info'];
   return `<div class="finding-card" data-filters="all ${esc(f.group)}">
-  <div class="finding-header">
+  <button type="button" class="finding-header" aria-expanded="false" aria-controls="a11y-body-${n}">
     <span class="severity ${cls}">${esc(label)}</span>
     <span class="finding-title">${esc(f.title)}</span>
     <span class="finding-table">${esc(f.impact)} · ${esc(f.criteria.join(', ') || 'WCAG')}</span>
-    <span class="finding-chevron">&#9654;</span>
-  </div>
-  <div class="finding-body">
+    <span class="finding-chevron" aria-hidden="true">&#9654;</span>
+  </button>
+  <div class="finding-body" id="a11y-body-${n}">
     <div class="finding-meta">Tested by ${esc(f.source)}${f.rule ? ` · rule <code>${esc(f.rule)}</code>` : ''}${f.kind === 'needsReview' ? ' · axe-core could not decide' : f.heuristic ? ' · possible failure, check the evidence' : ''} · pages ${f.routes.map((r) => `<code>${esc(r)}</code>`).join(' ')} · ${esc(f.viewports.join(', '))} · ${plural(f.count, 'instance')}</div>
     <div class="field-label">Where</div>
     ${instancesTable(f.instances.map((x) => ({ page: `${x.route} ${x.viewport || ''}`, element: x.target, detail: x.detail || '' })))}
@@ -223,7 +233,7 @@ function overviewTab(grade, cat, siteName) {
   <div class="card" style="line-height:1.7;">
     ${grade.coverage.pagesFailed.length ? `<div style="color:var(--critical)">Could not grade: ${grade.coverage.pagesFailed.map((p) => `<code>${esc(p.route)}</code> (${esc(p.error)})`).join(', ')}</div>` : ''}
     ${(grade.coverage.gaps || []).length ? `<div>Some evidence could not be collected, so issues in these areas may be missing:</div><ul style="padding-left:20px">${grade.coverage.gaps.map((g) => `<li><code>${esc(g.route)}</code> · ${esc(g.viewport)} · ${esc(g.step)}: ${esc(g.error)}</li>`).join('')}</ul>` : ''}
-    ${(grade.coverage.notes || []).length ? `<div class="muted">Not measured: ${grade.coverage.notes.map((n) => `<code>${esc(n.route)}</code> ${esc(n.note)}`).join('; ')}</div>` : ''}
+    ${(grade.coverage.notes || []).length ? `<div class="muted">Limits: ${grade.coverage.notes.map((n) => `<code>${esc(n.route)}</code> ${esc(n.note)}`).join('; ')}</div>` : ''}
   </div>` : ''}
   ${run ? `<p class="run-line">${run}</p>` : ''}
 </div>`;
@@ -239,14 +249,14 @@ function issuesTab(grade, cat) {
   ];
   return `<div class="section" id="tab-issues">
   <h2>Issues</h2>
-  <p class="section-desc">${plural(grade.issues.length, 'issue')} — ${grade.counts.major} major, ${grade.counts.minor} minor. Most important first. Click an issue to see the evidence and the fix.</p>
+  <p class="section-desc">${plural(grade.issues.length, 'issue')} — ${grade.counts.major} major, ${grade.counts.minor} minor. Most important first. Open an issue to see the evidence and the fix.</p>
   <div class="sev-legend" style="margin-bottom:14px;">
     <div><b style="color:var(--critical)">Major</b> &mdash; ${esc(cat.severities.major.definition)}</div>
     <div><b style="color:var(--warning)">Minor</b> &mdash; ${esc(cat.severities.minor.definition)}</div>
   </div>
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
     ${filterBar('issueFilter', entries)}
-    <button class="filter-btn" id="expandAllBtn" style="white-space:nowrap;">Expand All</button>
+    <button type="button" class="filter-btn expand-all" id="expandAllBtn" data-cards="#issuesContainer .finding-card" style="white-space:nowrap;">Expand All</button>
   </div>
   <div id="issuesContainer" style="margin-top:16px;">${grade.issues.map((i) => issueCard(i, cat)).join('\n') || '<div class="card">No issues found.</div>'}</div>
   ${(grade.merged || []).length ? `<h3>Counted once (${grade.merged.length})</h3>
@@ -279,7 +289,7 @@ function accessibilityTab(a) {
   ${a.findings.length ? `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">${filterBar('a11yFilter', [
     { key: 'all', label: 'All', count: a.findings.length },
     ...A11Y_GROUPS.map(([g, label]) => ({ key: g, label, count: a.groups[g] })),
-  ])}</div><div style="margin-top:12px;">${a.findings.map(a11yCard).join('\n')}</div>` : '<div class="card">No WCAG findings.</div>'}
+  ])}<button type="button" class="filter-btn expand-all" data-cards="#a11yContainer .finding-card" style="white-space:nowrap;">Expand All</button></div><div id="a11yContainer" style="margin-top:12px;">${a.findings.map(a11yCard).join('\n')}</div>` : '<div class="card">No WCAG findings.</div>'}
   <h3>By success criterion (${cc.total})</h3>
   <p class="section-desc" style="margin-bottom:8px;">${cc.failed} failed · ${cc.review} need review · ${cc['no-failures']} with no automated failures · ${cc.manual} manual check only${cc.incomplete ? ` · ${cc.incomplete} incomplete` : ''}${cc['not-tested'] ? ` · ${cc['not-tested']} not tested` : ''}. Every criterion that did not fail still needs a person to confirm it.</p>
   ${filterBar('criteriaFilter', [
@@ -316,16 +326,21 @@ const SCRIPT = `
   });
   document.addEventListener('click', function (e) {
     var head = e.target.closest('.finding-header');
-    if (head) { head.parentElement.classList.toggle('expanded'); return; }
+    if (head) { setOpen(head.parentElement, !head.parentElement.classList.contains('expanded')); return; }
     var link = e.target.closest('a[href^="#"]');
     if (link && go(link.getAttribute('href').slice(1))) e.preventDefault();
   });
+  function setOpen(card, open) {
+    card.classList.toggle('expanded', open);
+    var head = card.querySelector('.finding-header');
+    if (head) head.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
   function go(id) {
     var el = id && document.getElementById(id);
     if (!el) return false;
     var section = el.classList.contains('section') ? el : el.closest('.section');
     if (section) show(section.id.replace(/^tab-/, ''));
-    if (el.classList.contains('finding-card')) el.classList.add('expanded');
+    if (el.classList.contains('finding-card')) setOpen(el, true);
     if (el.classList.contains('section')) window.scrollTo(0, 0); else el.scrollIntoView({ block: 'start' });
     history.replaceState(null, '', '#' + id);
     return true;
@@ -344,14 +359,14 @@ const SCRIPT = `
     });
   }
   filters('issueFilter', '#issuesContainer .finding-card');
-  filters('a11yFilter', '#tab-accessibility .finding-card');
+  filters('a11yFilter', '#a11yContainer .finding-card');
   filters('criteriaFilter', '#criteriaTable .criteria-row');
-  var expand = document.getElementById('expandAllBtn');
-  if (expand) expand.addEventListener('click', function () {
-    var cards = document.querySelectorAll('#issuesContainer .finding-card');
-    var open = expand.textContent === 'Expand All';
-    cards.forEach(function (c) { c.classList.toggle('expanded', open); });
-    expand.textContent = open ? 'Collapse All' : 'Expand All';
+  document.querySelectorAll('.expand-all').forEach(function (expand) {
+    expand.addEventListener('click', function () {
+      var open = expand.textContent === 'Expand All';
+      document.querySelectorAll(expand.dataset.cards).forEach(function (c) { setOpen(c, open); });
+      expand.textContent = open ? 'Collapse All' : 'Expand All';
+    });
   });
   window.addEventListener('hashchange', function () { go(location.hash.slice(1)); });
   if (location.hash) go(location.hash.slice(1));
@@ -392,7 +407,7 @@ function render(grade, { siteName } = {}) {
   </div>
   <div class="layout">
     <div class="sidebar">
-      ${nav.map(([id, glyph, label, badge], n) => `<button class="nav-btn${n === 0 ? ' active' : ''}" data-tab="${id}"><span class="nav-icon">${glyph}</span> ${label}${badge}</button>`).join('\n      ')}
+      ${nav.map(([id, glyph, label, badge], n) => `<button type="button" class="nav-btn${n === 0 ? ' active' : ''}" data-tab="${id}"><span class="nav-icon">${glyph}</span> ${label}${badge}</button>`).join('\n      ')}
     </div>
     <div class="content">
 ${overviewTab(grade, cat, name)}

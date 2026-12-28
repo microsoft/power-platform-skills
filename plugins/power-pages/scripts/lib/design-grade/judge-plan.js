@@ -73,11 +73,21 @@ function prefilledAnswers(evidence) {
     // A task can open a form the loaded page does not show (for example an "Add" button), so pages a task visits as
     // this user are judged.
     const visitedByTask = (evidence.flows || []).some((f) => (f.role || null) === (p.role || null) && (f.steps || []).some((st) => st.path && st.path.split('#')[0] === pathOf(p)));
-    if (!visitedByTask && p.a11y && Array.isArray(p.a11y.inputs) && p.a11y.inputs.length === 0) a['J-25'] = NA('No form fields on this page as loaded, and no task visits it (measured).');
+    // formControls counts every control (checkboxes, radios, file inputs, forms); the text-field probe alone cannot
+    // show a page has no form.
+    if (!visitedByTask && p.a11y && p.a11y.formControls === 0) a['J-25'] = NA('No form or form control on this page as loaded, and no task visits it (measured).');
     const nav = (evidence.navigation || []).find((n) => (n.role || null) === (p.role || null));
     const rec = nav && nav.pages && nav.pages[pathOf(p)];
     if (rec && !rec.error && Array.isArray(rec.nav) && rec.nav.length < 2) a['J-29'] = NA(`The menu has ${rec.nav.length + 1} or fewer links for this user (measured).`);
     if (paths.size <= 1) a['J-13'] = NA('The site has a single page (measured).');
+    // Section order and how the page ends need its bottom; when every full-page screenshot stops before the end, the
+    // judge cannot see it.
+    const cuts = ['desktop', 'mobile'].map((w) => ((p.screenshots || {})[w] || {}).fullCut);
+    if (cuts.every(Boolean)) {
+      const seen = `The full-page screenshots show only the top ${cuts[0].shownPx}px of a ${Math.max(...cuts.map((c) => c.pageHeightPx))}px page, so its lower sections and ending are not visible (measured).`;
+      a['J-16'] = NA(seen);
+      a['J-17'] = NA(seen);
+    }
     if (Object.keys(a).length) out[p.route] = a;
   }
   return out;

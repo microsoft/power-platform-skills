@@ -65,6 +65,11 @@ test('collect accepts users with setup steps and tasks written as data, and reje
   bad({ roles: [{ name: 'A', setup: [{ eval: 'document.cookie' }] }] }, /use one of click, fill/);
   bad({ roles: [{ name: 'A', setup: [{ click: 'x', fill: 'y' }] }] }, /unexpected field/);
   bad({ roles: [{ name: 'A', routes: ['/', '/cases/CS-1001', '/cases/CS-1002'] }] }, /second example of \/cases\/:id/);
+  const wizard = parse({ roles: [{ name: 'A', routes: ['/', '/apply/step-1', '/apply/step-2', '/reports/q4-2026', '/cases/1042', '/cases/3f2a9c1e-55b0-4d7e-9a61-0c2f8e4b7d10/notes'] }] });
+  assert.equal(wizard.error, undefined, 'numbered static pages are distinct routes; a long id, a number and a GUID are records');
+  const { routeShape } = require('../lib/design-grade/navmap');
+  assert.deepEqual(['/apply/step-2', '/page2', '/v2/help', '/cases/CS-1042', '/orders/7', '/reports/q4-2026', '/cases/3f2a9c1e-55b0-4d7e-9a61-0c2f8e4b7d10/notes'].map(routeShape),
+    ['/apply/step-2', '/page2', '/v2/help', '/cases/:id', '/orders/:id', '/reports/:id', '/cases/:id/notes']);
   const letters = (prefix, n) => Array.from({ length: n }, (_, i) => `/${prefix}${String.fromCharCode(97 + i)}`);
   bad({ roles: [{ name: 'A', routes: letters('a', 9) }, { name: 'B', routes: letters('b', 9) }, { name: 'C', routes: letters('c', 3) }] }, /At most 20 pages/);
   bad({ roles, flows: [{ name: 'x', role: 'Nobody', start: '/', steps: [{ click: 'Go' }] }] }, /role must be one of/);

@@ -126,6 +126,40 @@ test('missing evidence can never produce "Ready"', () => {
   assert.equal(g.coverage.complete, false);
 });
 
+test('a failed capture at either width, or a failed page beside a clean one, makes the result Incomplete', () => {
+  const { page } = require('./design-grade-synthetic');
+  const { buildGrade } = require('../lib/design-grade/grade');
+  const pass = Object.fromEntries(judgmentIds().map((id) => [id, { result: 'pass' }]));
+  const grade = (pages) => buildGrade({ baseUrl: 'http://x', viewports: { desktop: {}, mobile: {} }, pages }, { candidates: {}, pages: Object.fromEntries(pages.map((p) => [p.route, pass])) }, {});
+  assert.equal(grade([page()]).verdict.verdict, 'Ready');
+  const mobileFailed = grade([page((p) => { p.viewports.mobile = { error: 'Timeout 30000ms exceeded' }; })]);
+  assert.equal(mobileFailed.verdict.verdict, 'Incomplete');
+  assert.equal(mobileFailed.coverage.complete, false);
+  assert.ok(mobileFailed.coverage.gaps.some((g) => g.route === '/' && g.viewport === 'mobile' && /Timeout/.test(g.error)));
+  const failed = page((p) => { p.route = '/about'; p.viewports = { desktop: { error: 'net::ERR_ABORTED' }, mobile: { error: 'net::ERR_ABORTED' } }; });
+  const onePageFailed = grade([page(), failed]);
+  assert.equal(onePageFailed.verdict.verdict, 'Incomplete');
+  assert.deepEqual(onePageFailed.coverage.pagesFailed.map((f) => f.route), ['/about']);
+});
+
+test('a cut full-page screenshot is listed under coverage limits without making the result Incomplete', () => {
+  const { page } = require('./design-grade-synthetic');
+  const { buildGrade } = require('../lib/design-grade/grade');
+  const pass = Object.fromEntries(judgmentIds().map((id) => [id, { result: 'pass' }]));
+  const tall = page((p) => { p.screenshots = { mobile: { fold: 'shots/m-fold.jpg', full: 'shots/m-full.jpg', fullCut: { shownPx: 4000, pageHeightPx: 9100 } } }; });
+  const g = buildGrade({ baseUrl: 'http://x', viewports: { desktop: {}, mobile: {} }, pages: [tall] }, { candidates: {}, pages: { '/': pass } }, {});
+  assert.equal(g.verdict.verdict, 'Ready');
+  assert.deepEqual(g.coverage.notes, [{ route: '/', note: 'mobile full-page screenshot shows the top 4000px of 9100px; the rest was measured but not seen by the visual review' }]);
+});
+
+test('page screenshot names stay unique when readable slugs collide', () => {
+  const { shotBase } = require('../lib/design-grade/collect-page');
+  const names = ['/help/contact', '/help-contact', '/ayuda/áé', '/ayuda/íó', '/cases (Agent)', '/cases (Customer)'].map(shotBase);
+  assert.equal(new Set(names).size, names.length);
+  assert.match(shotBase('/help/contact'), /^help-contact-[0-9a-f]{8}$/);
+  assert.equal(shotBase('/help/contact'), shotBase('/help/contact'), 'stable across runs');
+});
+
 
 test('design-rubric-checks.md is generated from the current catalog', () => {
   const fs = require('fs');
@@ -311,6 +345,12 @@ test('DS-01 is derived from three or more confirmed consistency issues and adds 
   const { render } = require('../lib/design-grade/render-report');
   assert.match(render(g), /What visitors experience<\/div><div class="impact-block">/);
   assert.match(render(g), /combined from other checks/);
+  // Cards open from the keyboard: a native button header that names the body it controls.
+  const html = render(g);
+  assert.match(html, /<button type="button" class="finding-header" aria-expanded="false" aria-controls="issue-body-DS-01">[\s\S]*?<\/button>\s*<div class="finding-body" id="issue-body-DS-01">/);
+  assert.doesNotMatch(html, /<div class="finding-header"/);
+  // On phones the shared shell hides the sidebar; the report shows it as a row of tabs instead.
+  assert.match(html, /@media\(max-width:768px\)\{\s*\.layout\{flex-direction:column;\}\s*\.sidebar\{display:flex;/);
 });
 
 test('accessibility: built with the /audit-accessibility engine, so groups, blocking, and the 55 criteria match it', () => {
@@ -378,6 +418,10 @@ test('the accessibility result is reported next to the design verdict and never 
   assert.match(html, /Accessibility · WCAG 2\.2 Level AA/);
   assert.match(html, /<h2 id="accessibility">/);
   assert.match(html, /This result does not change the design verdict/);
+  if (g.accessibility.findings.length) {
+    assert.match(html, /class="filter-btn expand-all" data-cards="#a11yContainer \.finding-card"/, 'accessibility findings can all be opened at once');
+    assert.match(html, /aria-controls="a11y-body-0">[\s\S]*?<div class="finding-body" id="a11y-body-0">/);
+  }
 });
 
 test('reviewer feedback v2.9: J-26 on 2 pages, 14 font sizes on one page, and the evidence that sets the severity first', () => {
@@ -424,7 +468,7 @@ test('the report uses the same shell as the audit-permissions report: tabs, stat
   const g = buildGrade(evidence, { candidates: { 'CON-03': { decision: 'confirm' } }, pages: { '/': { ...pass, 'J-02': { result: 'fail', evidence: 'No primary button.', screenshot: 'shots/home-desktop-fold.jpg' } } } }, {});
   const html = render(g, { siteName: 'Contoso <Repairs>' });
   for (const tab of ['overview', 'issues', 'accessibility', 'checks']) {
-    assert.match(html, new RegExp(`<button class="nav-btn[^"]*" data-tab="${tab}">`), `${tab} nav button`);
+    assert.match(html, new RegExp(`<button type="button" class="nav-btn[^"]*" data-tab="${tab}">`), `${tab} nav button`);
     assert.match(html, new RegExp(`<div class="section[^"]*" id="tab-${tab}">`), `${tab} section`);
   }
   assert.equal((html.match(/class="section active"/g) || []).length, 1, 'one tab is open at a time');

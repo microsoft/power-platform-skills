@@ -201,7 +201,7 @@ export async function gradePlatformFit({ projectDir, evidenceDir }) {
 
 // Confirmed WCAG violations only: as in /audit-accessibility, heuristic findings and needs-review items never fail.
 export function accessibilityFailures(result, failOn) {
-  return result.findings.filter(f => !f.heuristic && failOn.includes(f.impact));
+  return result.findings.filter(f => f.kind === 'violation' && !f.heuristic && failOn.includes(f.impact));
 }
 
 export function accessibilitySummary(result, failOn) {

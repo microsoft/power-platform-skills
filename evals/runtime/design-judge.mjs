@@ -18,11 +18,12 @@ export function assertVisionSupport(models, model, images) {
   if (!entry?.capabilities?.supports?.vision) throw new Error(`Judge model ${model} cannot read images; choose a vision-capable --judge-model for design grading`);
   const limits = entry.capabilities.limits?.vision ?? {};
   const types = limits.supported_media_types ?? ['image/jpeg', 'image/png'];
-  const usable = images.filter(image => types.includes(image.mimeType) &&
-    (!limits.max_prompt_image_size || Buffer.byteLength(image.data, 'base64') <= limits.max_prompt_image_size));
-  // First screens carry the most judgment weight, so they are kept before full pages.
-  usable.sort((a, b) => Number(/-full\./.test(a.name)) - Number(/-full\./.test(b.name)));
-  return limits.max_prompt_images ? usable.slice(0, limits.max_prompt_images) : usable;
+  // Every route is judged, so every screenshot must reach the judge: dropping one would let an unseen page pass.
+  const rejected = images.filter(image => !types.includes(image.mimeType) ||
+    (limits.max_prompt_image_size && Buffer.byteLength(image.data, 'base64') > limits.max_prompt_image_size));
+  if (rejected.length) throw new Error(`Judge model ${model} cannot read ${rejected.length} of ${images.length} screenshots (type or size limit): ${rejected.slice(0, 3).map(i => i.name).join(', ')}`);
+  if (limits.max_prompt_images && images.length > limits.max_prompt_images) throw new Error(`Judge model ${model} accepts ${limits.max_prompt_images} images per request, but the design review needs ${images.length}; choose a --judge-model with a higher image limit or evaluate fewer routes`);
+  return images;
 }
 
 export function createDesignJudge({ token, useLoggedInUser = false, clientFactory = options => new CopilotClient(options) } = {}) {

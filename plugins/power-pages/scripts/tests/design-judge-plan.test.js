@@ -12,7 +12,7 @@ const { recheckErrors } = require('../../skills/design-eval/scripts/grade');
 const { inPool } = require('../../skills/design-eval/scripts/collect');
 
 const TEXT = 'Contoso Repairs Book a repair in minutes Track your repair Call us Our technicians Opening hours Contact';
-const userPage = (role, path, { extra = '', height = 2000, mobileHeight = 3000, inputs = [], images = [] } = {}) => page((p) => {
+const userPage = (role, path, { extra = '', height = 2000, mobileHeight = 3000, inputs = [], formControls = inputs.length, images = [] } = {}) => page((p) => {
   p.route = `${path} (${role})`;
   p.path = path;
   p.role = role;
@@ -23,7 +23,7 @@ const userPage = (role, path, { extra = '', height = 2000, mobileHeight = 3000, 
   p.viewports.mobile.document.scrollHeight = mobileHeight;
   p.viewports.mobile.images = images;
   p.viewports.mobile.backgrounds.bgImageEls = 0;
-  p.a11y = { inputs };
+  p.a11y = { inputs, formControls };
 });
 const nav = (role, pages) => ({ role, start: '/', truncated: false, pages });
 const rec = (path, navLinks) => ({ path, depth: 0, links: navLinks, nav: navLinks, error: null });
@@ -58,6 +58,17 @@ test('answers the measurements settle are pre-filled: no imagery, no form fields
   assert.deepEqual(Object.keys(prefilled['/about (Visitor)']).sort(), ['J-07', 'J-12', 'J-25', 'J-29']);
   assert.ok(prefilled['/about (Visitor)']['J-25'].evidence && prefilled['/about (Visitor)']['J-25'].result === 'n/a');
   assert.ok(!prefilled['/contact (Visitor)']['J-25'], 'a page a task visits may open a form later, so the judge decides');
+  const checkboxOnly = judgePlan({ ...evidence, pages: [userPage('Visitor', '/prefs', { inputs: [], formControls: 3 })], flows: [] }).prefilled['/prefs (Visitor)'] || {};
+  assert.ok(!checkboxOnly['J-25'], 'a form of checkboxes has no text fields but still has a main action to judge');
+  const older = userPage('Visitor', '/old');
+  delete older.a11y.formControls;
+  assert.ok(!(judgePlan({ ...evidence, pages: [older], flows: [] }).prefilled['/old (Visitor)'] || {})['J-25'], 'without a control count the judge decides');
+  const tall = () => userPage('Visitor', '/long', { images: [{ src: 'a.jpg' }] });
+  const cut = (pg, widths) => { pg.screenshots = Object.fromEntries(['desktop', 'mobile'].map((w) => [w, { fold: `shots/${w}-fold.jpg`, full: `shots/${w}-full.jpg`, ...(widths.includes(w) ? { fullCut: { shownPx: 4000, pageHeightPx: w === 'mobile' ? 9100 : 5200 } } : {}) }])); return pg; };
+  const endOf = (pg) => judgePlan({ ...evidence, pages: [pg], flows: [] }).prefilled['/long (Visitor)'] || {};
+  assert.match(endOf(cut(tall(), ['desktop', 'mobile']))['J-17'].evidence, /top 4000px of a 9100px page/);
+  assert.equal(endOf(cut(tall(), ['desktop', 'mobile']))['J-16'].result, 'n/a');
+  assert.ok(!endOf(cut(tall(), ['mobile']))['J-17'], 'the desktop screenshot shows the end, so the judge decides');
   const one = { pages: [userPage('Visitor', '/')], navigation: [nav('Visitor', { '/': rec('/', []) })], flows: [] };
   assert.ok(judgePlan(one).prefilled['/ (Visitor)']['J-13'], 'a single-page site has no current page to mark');
 });

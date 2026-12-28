@@ -254,7 +254,11 @@ function buildGrade(evidence, judgments, opts = {}) {
   const failedPages = scoped.pages.filter((p) => !graded.includes(p)).map((p) => ({ route: p.route, error: (p.viewports.desktop || {}).error || 'not collected' }));
   const gaps = [];
   for (const p of scoped.pages) {
-    for (const vp of Object.keys(evidence.viewports || {})) if (!p.viewports[vp]) gaps.push({ route: p.route, viewport: vp, step: 'measure', error: 'not collected' });
+    // A failed capture is stored as { error }, so it is missing evidence just like a viewport that was never collected.
+    for (const vp of Object.keys(evidence.viewports || {})) {
+      const v = p.viewports[vp];
+      if (!v || v.error) gaps.push({ route: p.route, viewport: vp, step: 'measure', error: (v && v.error) || 'not collected' });
+    }
     // Accessibility probe failures are reported in the accessibility result, not as design coverage gaps.
     for (const e of p.collectionErrors || []) if (e.step !== 'screenshot' && !/^a11y/.test(e.step)) gaps.push({ route: p.route, ...e });
   }
@@ -277,7 +281,9 @@ function buildGrade(evidence, judgments, opts = {}) {
       complete: gaps.length === 0 && graded.length > 0,
       notes: scoped.pages.flatMap((p) => {
         const c = (p.viewports.desktop && p.viewports.desktop.coverage) || {};
-        return c.iframes ? [{ route: p.route, note: `${c.iframes} iframe(s) not measured; review them in the screenshots` }] : [];
+        const cut = Object.entries(p.screenshots || {}).filter(([, s]) => s && s.fullCut)
+          .map(([w, s]) => ({ route: p.route, note: `${w} full-page screenshot shows the top ${s.fullCut.shownPx}px of ${s.fullCut.pageHeightPx}px; the rest was measured but not seen by the visual review` }));
+        return (c.iframes ? [{ route: p.route, note: `${c.iframes} iframe(s) not measured; review them in the screenshots` }] : []).concat(cut);
       }),
       autoChecks: cat.issues.filter((i) => i.detection === 'auto' && measuredAllowed(profile)(i.id)).length,
       judgmentChecks: judgmentMode === 'full' ? judgmentIds(profile).length : 0,

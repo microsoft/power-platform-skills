@@ -170,7 +170,7 @@ From the grade output, write a short summary:
 6. **AI summaries** - only when `platformFit.result` is not `not-requested`: one line with `platformFit.summary`, and the preview `notes` once. Its findings (PF-...) are already among the issues: a requested AI summary that is missing or not working is a minor usability issue; an outside AI service called from the browser, or "AI summary" text that no AI produces, is a major trust issue.
 7. Only when `runInfo.reviewTime` or `runInfo.judgeUsage` is present: one line with the review's working time and the judge's credits or tokens (for example `The review took 4m 10s and used 1 premium request`). Leave out whatever is missing; never estimate a time or cost, and never report a time that includes waiting.
 
-When the verdict is **Ready** and there are no top issues, say so, mention the minor issues in the report, and finish with the summary in step 7's last bullet.
+When the verdict is **Ready**, there are no top issues, and the accessibility result is not **Fails**, say so, mention the minor issues in the report, and finish with the summary in step 7's last bullet. When the accessibility result is **Fails**, go on to step 6 even with a Ready verdict, so the accessibility fix is offered.
 
 ## 6. Fix
 
@@ -182,7 +182,7 @@ When the verdict is **Ready** and there are no top issues, say so, mention the m
 > **Why we ask:** Fixing edits the site's theme and components; the user decides which design changes to make.
 > **Cancel leaves:** Nothing - the report and run folder stay in `docs/design-eval/`; no site files change.
 
-Use `AskUserQuestion` with `multiSelect: true`, question *"Which issues should I fix?"*, one option per top issue (label: its short title; description: the one-line fix), plus **None for now**. When the accessibility result is **Fails**, add one option **Accessibility failures (WCAG 2.2 AA)** that covers every critical and serious accessibility finding, and drop the lowest-ranked top issue so there are still at most four options besides **None for now**.
+Use `AskUserQuestion` with `multiSelect: true`, question *"Which issues should I fix?"*, one option per top issue (label: its short title; description: the one-line fix), plus **None for now**. When the accessibility result is **Fails**, add one option **Accessibility failures (WCAG 2.2 AA)** that covers every must-fix accessibility finding, and drop the lowest-ranked top issue so there are still at most four options besides **None for now**.
 
 For each selected issue, in rank order:
 

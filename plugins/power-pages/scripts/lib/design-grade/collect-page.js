@@ -6,6 +6,7 @@
 // The caller navigates and owns network rules; every probe here is isolated so a failure becomes a
 // coverage gap instead of losing the page.
 
+const crypto = require('node:crypto');
 const path = require('node:path');
 const { measurePage } = require('./measure-page');
 const { waitForStableLayout, freezeMotion, focusCheck, hoverCheck, readCls, inputBoundaryProbe } = require('./interactions');
@@ -14,6 +15,9 @@ const { runEarlyChecks, runLateChecks } = require('./a11y-run');
 const FULL_PAGE_MAX = 4000;
 
 const slugOf = (route) => (route === '/' ? 'home' : route.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'page');
+// Readable slugs can collide (/help/contact and /help-contact, or two non-Latin routes), so file names add a hash of
+// the full route key, which includes the user.
+const shotBase = (routeKey) => `${slugOf(routeKey).slice(0, 60)}-${crypto.createHash('sha256').update(String(routeKey)).digest('hex').slice(0, 8)}`;
 
 async function scrollThrough(page) {
   await page.evaluate(async () => {
@@ -31,7 +35,7 @@ async function measureLoadedPage(page, { record, width, viewport, shotsDir, root
   const rel = (file) => path.relative(rootDir, file).split(path.sep).join('/');
   await waitForStableLayout(page);
   if (width === 'desktop') record.cls = await readCls(page);
-  const base = `${slugOf(record.route)}-${width}`;
+  const base = `${shotBase(record.route)}-${width}`;
   const fold = path.join(shotsDir, `${base}-fold.jpg`);
   await page.screenshot({ path: fold, type: 'jpeg', quality: 70 });
   await runEarlyChecks(page, { record, width }).catch((error) => { gap('a11y-motion', error); });
@@ -42,7 +46,8 @@ async function measureLoadedPage(page, { record, width, viewport, shotsDir, root
   try {
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
     await page.screenshot({ path: full, type: 'jpeg', quality: 60, fullPage: true, ...(height > FULL_PAGE_MAX ? { clip: { x: 0, y: 0, width: viewport.width, height: FULL_PAGE_MAX } } : {}) });
-    record.screenshots[width] = { fold: rel(fold), full: rel(full) };
+    // Very tall pages are cut so the image stays readable; the cut is recorded so nothing below it is judged as seen.
+    record.screenshots[width] = { fold: rel(fold), full: rel(full), ...(height > FULL_PAGE_MAX ? { fullCut: { shownPx: FULL_PAGE_MAX, pageHeightPx: height } } : {}) };
   } catch (error) {
     record.screenshots[width] = { fold: rel(fold), full: rel(fold) };
     gap('screenshot', error);
@@ -53,6 +58,9 @@ async function measureLoadedPage(page, { record, width, viewport, shotsDir, root
     // Form fields on the page as loaded; the judge plan uses the count.
     record.a11y = record.a11y || {};
     record.a11y.inputs = await inputBoundaryProbe(page).catch((error) => { gap('a11y-inputs', error); return null; });
+    // Every kind of form control, including the checkboxes, radios, file inputs and buttons the probe above leaves out.
+    record.a11y.formControls = await page.evaluate(() => document.querySelectorAll('form, input:not([type=hidden]), select, textarea, [role=checkbox], [role=radio], [role=switch], [role=combobox], [role=listbox], [role=textbox], [contenteditable=""], [contenteditable=true]').length)
+      .catch((error) => { gap('a11y-form-controls', error); return null; });
   }
   // The /audit-accessibility checks restore what they change, so they run after everything design-eval measures.
   const axe = await runLateChecks(page, { record, width, axeSource }).catch((error) => { gap('a11y-checks', error); return null; });
@@ -67,4 +75,4 @@ function emptyRecord(route) {
   };
 }
 
-module.exports = { measureLoadedPage, emptyRecord, slugOf, FULL_PAGE_MAX };
+module.exports = { measureLoadedPage, emptyRecord, slugOf, shotBase, FULL_PAGE_MAX };

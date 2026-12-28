@@ -291,13 +291,14 @@ async function collect({ playwright, channel, url, routes, runDir, axeSource, ex
     const timing = {};
     const site = async () => {
       timing.tasks = { startedAt: stamp() };
-      for (const flow of flows) {
+      for (const [index, flow] of flows.entries()) {
         const role = roles.find((r) => r.name === flow.role) || roles[0];
         const ctx = await browser.newContext({ viewport: VIEWPORTS.desktop, deviceScaleFactor: 1, serviceWorkers: 'block' });
         if (hide) await ctx.addInitScript(hide);
         try {
           const page = await ctx.newPage();
-          const slug = flowSlug(flow.key);
+          // The task number keeps names unique when two task keys share a slug or its 60-character prefix.
+          const slug = `${index + 1}-${flowSlug(flow.key)}`;
           const shot = async (pg, n) => {
             const file = path.join(shotsDir, `task-${slug}-${n}.jpg`);
             try { await pg.screenshot({ path: file, type: 'jpeg', quality: 70 }); return path.relative(runDir, file).split(path.sep).join('/'); } catch { return null; }
