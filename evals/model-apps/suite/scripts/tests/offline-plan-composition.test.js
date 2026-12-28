@@ -14,6 +14,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { deadPid, tempEnv } = require('./helpers/kill-target-client.js');
 const { envWithOnlyOnPath } = require('./helpers/fake-pac.js');
 const { generate } = require('./helpers/memory-budget.js');
 const { kitchenSinkSpec } = require('./helpers/lifecycle-harness.js');
@@ -57,7 +58,8 @@ function filesUnder(dir) {
 
 let runs = 0;
 // One command line in a fresh process, against the fake Power Platform and with no Azure CLI or pac on PATH. `merged`: stdout and stderr
-// written to one file, so that the order the two were written in is what is compared.
+// written to one file, so that the order the two were written in is what is compared. Each child gets its own temp root, so a
+// sweep in one run cannot find another test's abandoned workspace or change what the paired run will see.
 function run(dir, args, { env = {}, merged = false } = {}) {
   runs += 1;
   const side = makeTempDir('offline-plan-side-');
@@ -69,7 +71,7 @@ function run(dir, args, { env = {}, merged = false } = {}) {
     cwd: path.join(dir, 'app'), encoding: 'utf8', timeout: 120000, maxBuffer: 1 << 28, stdio: ['ignore', both ?? 'pipe', both ?? 'pipe'],
     env: envWithOnlyOnPath(base, path.join(dir, 'bin'), {
       NODE_OPTIONS: PRELOADS.map((file) => `--require "${file}"`).join(' '), MODULE_COUNT_FILE: count, FAKE_PLATFORM: path.join(side, 'platform.json'),
-      FAKE_PLATFORM_LOG: path.join(side, 'log.json'), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', ...env,
+      FAKE_PLATFORM_LOG: path.join(side, 'log.json'), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', ...env, ...tempEnv(side),
     }),
   });
   assert.equal(r.error, undefined, String(r.error));
@@ -174,6 +176,18 @@ test('a name in the spec that has a credential\'s shape is masked in the plan\'s
 test('what the offline plan writes to stdout and to stderr comes in the order the whole composition writes it', () => {
   const answer = both('a small app, one stream', appFolder(generated('small')), { merged: true });
   assert.match(answer.seen.stdout, /\u25a2 dry run[\s\S]*"ok":true|"ok":true[\s\S]*\u25a2 dry run/, 'both streams are in the one file (control)');
+});
+
+test('neither offline plan sweeps a workspace left in their inherited temp folder', () => {
+  const { makeTempWorkspace, OWNER_FILE } = at('scripts/host/temp-workspace.js');
+  const shared = makeTempDir('offline-plan-shared-');
+  const orphan = makeTempWorkspace('model-app-', { os: { tmpdir: () => shared }, owner: { pid: deadPid() } });
+  const marker = path.join(orphan, OWNER_FILE);
+  const before = fs.readFileSync(marker, 'utf8');
+  const { seen, whole } = both('a workspace left by another test', appFolder(generated('small')), { env: tempEnv(shared) });
+  assert.equal(seen.status, 0, seen.stderr);
+  for (const result of [seen, whole.seen]) assert.doesNotMatch(result.stderr, /removed \d+ temporary workspaces? left in/);
+  assert.equal(fs.readFileSync(marker, 'utf8'), before, 'neither child touched the abandoned workspace');
 });
 
 test('an earlier apply\'s snapshot in the workspace is diffed as the whole composition diffs it', () => {
