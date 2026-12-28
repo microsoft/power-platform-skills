@@ -313,9 +313,12 @@ function releaseHold(file, deps) {
 
 // A folder this process made that cannot be made private is not used: it is removed - it is empty, and this process made it - and the workspace goes in the plain temp folder, where it always
 // went. The answer is about the folder that is at the path now; a folder swapped for another between the mkdir and the icacls is not the one that was made, and nothing that was said about it counts.
+// One that is a link by the time it is first looked at was swapped already: icacls is not started for it at all.
 function protectNewParent(parent, deps) {
   const fsx = deps.fs || fs;
-  const before = identityOf(parent, lstatExact(fsx, parent));
+  const found = lstatExact(fsx, parent);
+  if (!found.isDirectory()) throw new Error(`${parent} was replaced by something that is not a folder before it was made private`);
+  const before = identityOf(parent, found);
   const answer = (deps.folderProtect || makeWindowsFolderPrivate)(parent);
   let same = false;
   try { same = identityOf(parent, lstatExact(fsx, parent)) === before; } catch { /* gone: another process that ended with nothing in it removed it */ }

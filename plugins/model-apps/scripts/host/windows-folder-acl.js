@@ -8,7 +8,7 @@
 // the folder - each workspace, each owner record, which the sweep believes - takes the access list of the folder by inheritance, so a grant to someone else that only applies to what is
 // inside the folder (an inherit-only entry) is as much a grant over every record as one on the folder itself.
 //
-// HOW A FOLDER IS JUDGED (windowsFolderIsPrivate). Its access list (its DACL) is saved with `icacls <folder> /save <file>` - Windows' own tool, so nothing is installed - which writes it as SDDL, in UTF-16:
+// HOW A FOLDER IS JUDGED (windowsFolderIsPrivate). Its access list (its DACL) is saved with `icacls <folder> /save <file> /L` - Windows' own tool, so nothing is installed - which writes it as SDDL, in UTF-16:
 //     parent
 //     D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;S-1-5-21-1111111111-2222222222-3333333333-1001)
 // Each entry is `(type;flags;rights;object guid;inherited object guid;trustee)`, and the trustee is a SID, or a two-letter alias for a well-known one (SY: the system, BA: the
@@ -28,8 +28,13 @@
 // too long is the one failure that is not an answer, and is neither final nor remembered: the judgement is made once more (judge), and two time-outs are a "no" the caller does not keep.
 //
 // HOW A FOLDER IS MADE PRIVATE (makeWindowsFolderPrivate). A folder that this process has just made takes whatever the temp folder it is in gives it, and Node's `mode` means nothing on Windows. Before
-// anything is put in it, its list is REPLACED: `icacls <folder> /inheritance:r /grant:r *<user>:(OI)(CI)F *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F` - inheritance removed, and full control for the
+// anything is put in it, its list is REPLACED: `icacls <folder> /inheritance:r /grant:r *<user>:(OI)(CI)F *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F /L` - inheritance removed, and full control for the
 // user, the system and the administrators, inherited by what is made inside - and then READ BACK (the same save and the same parse) and checked: protected, and nothing in it but those three.
+//
+// A LINK IN THE FOLDER'S PLACE. In a temp folder others can write to, somebody can put a link where the folder was between the caller's look at it and the start of icacls. Without `/L` icacls goes through a
+// symbolic link to a folder: it read the TARGET's list, and gave the target, and what is in it, the list meant for the plugin's folder (measured on Windows 11; a junction it does not go through). `/L` is "on
+// the link itself": the target is neither read nor changed, and on a folder that is no link it changes nothing. That the folder judged or changed is the one the caller looked at is the caller's to
+// prove, by its place and file id after the call (host/temp-workspace.js checkParent, protectNewParent).
 //
 // ONE-SIDED, like everything that decides whether the plugin may remove something: what cannot be read, run or understood is NOT private. A caller that is told no uses the ordinary
 // temp folder, as it did before it had a folder of its own, so a "no" costs a courtesy to the next run and never fails one. One "no" is marked `unreadable`: icacls ran and could not save
@@ -302,7 +307,7 @@ function readDacl(folder, tool, deps) {
     // icacls started and could not save the list: the folder is being removed by another process (Windows marks it for deletion, and it goes when the last handle on it closes - until
     // then it cannot be opened), or is gone, or is somebody's. That is no answer about who may change it, so the answer says so (`unreadable`) and the caller - which can wait for the
     // folder to go and make it again - asks again. A program that could not be started at all is not that: it is no one's doing but the system's, and the answer stays no.
-    const saved = tool.run('icacls', [folder, '/save', file], tool.options, tool.lookup);
+    const saved = tool.run('icacls', [folder, '/save', file, '/L'], tool.options, tool.lookup);
     if (!saved || saved.error) return { verdict: { ok: false, reason: 'its access list could not be saved (icacls could not be run)' } };
     if (saved.status !== 0) return { verdict: { ok: false, unreadable: true, reason: 'its access list could not be saved (icacls /save)' } };
     let buffer;
@@ -392,9 +397,10 @@ function protect(folder, deps) {
   if (!sid) return { ok: false, reason: 'the user\'s SID could not be read (whoami /user)' };
   // `*<SID>` is a SID rather than a name, so that nothing depends on the language of the machine; `(OI)(CI)F` is full control, inherited by the files and folders made inside.
   // `/inheritance:r` removes every entry the folder took from the one above and `/grant:r` replaces what was granted to those principals before: what is left is these three.
+  // `/L`: never through a link to the folder it leads to (A LINK IN THE FOLDER'S PLACE, above).
   // https://learn.microsoft.com/windows-server/administration/windows-commands/icacls
   const grants = [...new Set([sid.toUpperCase(), SYSTEM, ADMINISTRATORS])].map((who) => `*${who}:(OI)(CI)F`);
-  const set = tool.run('icacls', [folder, '/inheritance:r', '/grant:r', ...grants], tool.options, tool.lookup);
+  const set = tool.run('icacls', [folder, '/inheritance:r', '/grant:r', ...grants, '/L'], tool.options, tool.lookup);
   if (!set || set.error) return { ok: false, reason: 'its access list could not be set (icacls could not be run)' };
   // icacls ran and said no: as for the saving of a list (readDacl), a folder that is being removed - which it was never going to be able to open - may say it, and the caller asks again.
   if (set.status !== 0) return { ok: false, unreadable: true, reason: 'its access list could not be set (icacls /inheritance:r /grant:r)' };

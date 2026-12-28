@@ -1632,6 +1632,28 @@ test('(Windows) an access list that cannot be set for a moment — icacls cannot
   assert.strictEqual(triesB, 6, 'not asked again by this process');
 });
 
+test('REAL ICACLS (Windows): a link put in the place of the plugin\'s folder just before its list is set, or before it is even looked at, changes nothing in the folder it leads to, and no workspace is made there', { skip: process.platform !== 'win32' }, (t) => {
+  const { makeWindowsFolderPrivate } = require('../../../../../plugins/model-apps/scripts/host/windows-folder-acl.js');
+  const listOf = (at) => { const saved = path.join(os.tmpdir(), `list-${process.pid}-${Math.random().toString(36).slice(2)}`); try { spawnSync(systemTool('icacls'), [at, '/save', saved], { windowsHide: true }); return fs.readFileSync(saved, 'utf16le'); } finally { fs.rmSync(saved, { force: true }); } };
+  for (const kind of ['junction', 'dir']) for (const when of ['before the list is set', 'before the first look']) {
+    const { root, deps } = tempRoot(t);
+    const elsewhere = fs.mkdtempSync(path.join(root, 'elsewhere-'));
+    fs.writeFileSync(path.join(elsewhere, 'kept.txt'), 'x');
+    const before = [elsewhere, path.join(elsewhere, 'kept.txt')].map(listOf);
+    let refused = false;
+    const swap = (parent) => { fs.rmdirSync(parent); try { fs.symlinkSync(elsewhere, parent, kind); } catch (e) { if (e.code !== 'EPERM') throw e; refused = true; fs.mkdirSync(parent); } };
+    const asked = [];
+    const swapping = { ...deps, uid: null, pause: () => {}, folderProtect: (parent) => { asked.push(parent); if (when === 'before the list is set' && asked.length === 1) swap(parent); return makeWindowsFolderPrivate(parent); } };
+    if (when === 'before the first look') swapping.fs = Object.assign(Object.create(fs), { mkdirSync: (at, ...more) => { fs.mkdirSync(at, ...more); if (at === workspaceParent(deps)) swap(at); } });
+    const dir = makeTempWorkspace('genpage-', swapping);
+    if (refused) continue; // this account may not make a symbolic link
+    assert.deepStrictEqual([elsewhere, path.join(elsewhere, 'kept.txt')].map(listOf), before, `${kind}, ${when}: the lists of the folder it leads to`);
+    assert.deepStrictEqual(fs.readdirSync(elsewhere), ['kept.txt'], 'nothing was made there');
+    assert.strictEqual(path.dirname(dir), root, 'the workspace is in the plain temp folder');
+    if (when === 'before the first look') assert.deepStrictEqual(asked, [], 'icacls is not started for a link');
+  }
+});
+
 test('(Windows) a folder that is replaced between its making and the setting of its list is not the folder that was made: what was said about it counts for nothing, and the folder that is there now is judged like any that was already there', (t) => {
   for (const [what, private_] of [['private', true], ['not private', false]]) {
     const { root, deps } = tempRoot(t);
