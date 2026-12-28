@@ -333,7 +333,7 @@ async function writeApp(sdk, args, plan, sitemapId) {
 // (transport/governed-answer.js leftOpen, as the build reads its own). It was not sent again, and a run again would send it again, so the create
 // says so rather than pass the SDK's code on; the app exists, so the create is not the way to publish it. What is left to do is what the read-back
 // (`left`: readLeftovers) shows: an app that reads published with no change pending has nothing to publish, and any other is to be published once
-// it was checked. The failure is said by its status and code (transport/retry-policy.js failureWords), never the service's text. A deadlock victim (SQL rolled it
+// it was checked; one that is not there at all is not said to be saved. The failure is said by its status and code (transport/retry-policy.js failureWords), never the service's text. A deadlock victim (SQL rolled it
 // back), an answered 4xx and a failure that shows no send keep the SDK's own code and words.
 function owedPublish(err, send, left) {
   const { causeChain, isConnectionError, failureWords } = require('../../transport/retry-policy.js');
@@ -343,6 +343,9 @@ function owedPublish(err, send, left) {
   const words = `the app's publish was sent and failed (${failureWords(err)})`;
   if (left.published === true && left.unpublishedChanges === false) {
     return { code: 'publish-owed', error: `${words}, and it was not sent again. The app reads published, with no change pending, so there is nothing left to publish: check the app, and do not run the create again.` };
+  }
+  if (left.left && left.left.app === false) {
+    return { code: 'publish-owed', error: `${words}, and it was not sent again. The app was not found when it was read back: it may have been deleted since. Check whether it is there in Power Apps before you publish it or run the create again.` };
   }
   return {
     code: 'publish-owed',
