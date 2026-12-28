@@ -56,7 +56,7 @@ const { checkedDisplay } = require('../../contract/command-state-contract.js');
 // The build's retry policy (see the header of retry-policy.js): every halt below says what a run again may do, decided where it is raised, and every failure this engine raises itself is made by
 // refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service) - never a bare `new Error`, whose message the build's retry would read.
 const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = require('../../transport/retry-policy.js');
-const { sampleInsertStep, insertedIds, acknowledgedCreate, reuseSeededThisRun, isBulkInsertUrl } = require('../../transport/insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
+const { choiceId, sampleInsertStep, insertedIds, acknowledgedCreate, reuseSeededThisRun, isBulkInsertUrl } = require('../../transport/insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
 // What the run's throttle budget says when it refuses a wait (the words of the build's own halt for it), for the step guard in makeRunner.
 const { waitDoesNotFit } = require('../../transport/throttle-budget.js');
 const { BuildHalt } = require('../../transport/halt.js');
@@ -2296,7 +2296,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
   for (const gc of spec.globalChoices || []) {
     await runner.run('data-model', `global choice ${gc.name}`, async () => {
       const r = await sdk.createGlobalOptionSet({ name: gc.name, displayName: gc.displayName || gc.name, languageCode: resolvedLanguageCode, ...(gc.description ? { description: gc.description } : {}), options: choiceOptionsForSdk(gc.options) });
-      globalChoiceIds[gc.name] = r.metadataId;
+      globalChoiceIds[gc.name] = choiceId(sdk, gc.name, r.metadataId, claims);
     });
   }
 
