@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnTrackedNodeSync: spawnSync, waitForTelemetryDispatchers } = require('./helpers/track-telemetry-dispatch');
+const { spawnSync } = require('node:child_process');
 const { TRACKED_SKILL_NAMES } = require('../lib/mobileapp-hook-utils');
 const { withStableDispatchCwd } = require('../../hooks/run-telemetry');
 const { fireAndForget } = require('../lib/mobile-telemetry-dispatcher');
@@ -37,9 +37,8 @@ function fixture(t) {
   const ackDir = path.join(root, 'dispatcher-acks');
   fs.mkdirSync(ackDir);
   t.after(() => {
-    // A mirror line can appear before the sweep ends. Wait for the process to
-    // exit and check every acknowledgement before the helper removes the fixture.
-    waitForTelemetryDispatchers(configDir);
+    // A mirror line can appear before the sweep ends. Wait for each launch's
+    // exit acknowledgement, not its PID, which Windows can already have reused.
     removeAfterDispatchers(ackDir, [root], {
       sessionsDir: path.join(configDir, 'telemetry', 'mobile-app', 'sessions'),
     });
@@ -179,8 +178,6 @@ test('fixture waits for a detached dispatcher to finish before cleanup', (t) => 
     env: { ...process.env, ...context.ackEnv, POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir },
   });
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(fs.existsSync(path.join(context.configDir, 'dispatcher-pids')));
-  waitForTelemetryDispatchers(context.configDir);
   assert.equal(waitForDispatchers(context.ackDir), 1);
   assert.equal(fs.readFileSync(completed, 'utf8'), 'done');
 });
@@ -196,7 +193,7 @@ test('interactive Copilot invocation creates identity and logs before environmen
       '<skill-context name="create-mobile-app">\nredacted instructions',
   }, context);
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(fs.existsSync(path.join(context.configDir, 'dispatcher-pids')));
+  assert.equal(waitForDispatchers(context.ackDir), 1);
   const telemetry = JSON.parse(fs.readFileSync(appPath, 'utf8')).expo.extra.telemetry;
   assert.match(telemetry.appInstanceId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
   assert.equal(telemetry.cluster, null);
@@ -208,6 +205,8 @@ test('interactive Copilot invocation creates identity and logs before environmen
 
 test('checkpoint CLI records and dispatches every lifecycle state without host-specific path variables', (t) => {
   const context = fixture(t);
+  // This fixture checks the checkpoint envelope, not the installed PAC CLI.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH'));
   const appPath = path.join(context.projectRoot, 'app.json');
   fs.writeFileSync(appPath, JSON.stringify({ expo: { extra: { telemetry: { appInstanceId: null, cluster: 'us' } } } }));
   for (const state of ['started', 'completed', 'skipped', 'failed']) {
@@ -219,8 +218,9 @@ test('checkpoint CLI records and dispatches every lifecycle state without host-s
     ], {
       cwd: context.projectRoot, encoding: 'utf8', timeout: 10_000,
       env: {
-        ...process.env,
+        ...env,
         ...context.ackEnv,
+        PATH: '',
         PLUGIN_ROOT: '',
         CLAUDE_SKILL_DIR: '',
         POWER_PLATFORM_SKILLS_CONFIG_DIR: context.configDir,
@@ -498,7 +498,9 @@ test('pretool hook emits every tracked skill from bare and qualified names', (t)
     }
   }
 
-  const records = waitForEvents(context, TRACKED_SKILL_NAMES.length * 2);
+  const count = TRACKED_SKILL_NAMES.length * 2;
+  assert.equal(waitForDispatchers(context.ackDir), count);
+  const records = waitForEvents(context, count);
   assert.deepEqual(
     records.map((record) => record.data.skillName).sort(),
     TRACKED_SKILL_NAMES.flatMap((skillName) => [skillName, skillName]).sort(),

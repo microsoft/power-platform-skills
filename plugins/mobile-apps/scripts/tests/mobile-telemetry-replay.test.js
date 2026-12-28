@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnTrackedNodeSync: spawnSync, waitForTelemetryDispatchers } = require('./helpers/track-telemetry-dispatch');
+const { spawnSync } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
 const { appendLocal } = require('../lib/telemetry/lib/local-log');
 const { readPriorEvents } = require('../lib/mobile-telemetry-dispatcher');
@@ -59,7 +59,6 @@ test('first resolution replays this app across sessions without duplicating logs
   t.after(() => {
     // The replay dispatcher resolution starts is detached; a timeout fails the test
     // and leaves the folder in place rather than racing it.
-    waitForTelemetryDispatchers(configDir);
     removeAfterDispatchers(acks, [root]);
   });
   const probe = path.join(root, 'probe.json');
