@@ -97,6 +97,20 @@ test('business text that looks like an id is kept as written, and an interrupted
   assert.equal(rerun.result.ok, true);
 });
 
+test('pages the service answers in parts make the app like any others', async () => {
+  const m = H.machine();
+  const answer = (value, more = {}) => ({ status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value, ...more }) });
+  const next = `${H.ENV}/api/data/v9.0/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$skiptoken=2`;
+  const r = await H.run(m, H.createArgs(), { faults: [
+    { method: 'GET', path: `${PAGE_READ}\\?\\$skiptoken=2$`, answer: answer([row({ uxagentprojectid: H.PAGE_B, name: 'Details' })]) },
+    { method: 'GET', path: `${PAGE_READ}\\?\\$select=uxagentprojectid,name,componentstate&`, answer: answer([row({})], { '@odata.nextLink': next }) },
+  ] });
+  assert.equal(r.code, 0, `${r.stdout}${r.stderr}`);
+  H.assertOneFinishedApp(r.state);
+  assert.deepEqual(r.result.navigation.pages.map((p) => p.title), ['Overview', 'Details']);
+  assert.deepEqual(H.records(m), [], 'the record is retired');
+});
+
 test('a page id typed in upper case on the first run and lower case on the rerun names the same page', async () => {
   const m = H.machine();
   const upper = H.createArgs({ pages: 1 }).map((a) => (a === H.PAGE_A ? H.PAGE_A.toUpperCase() : a));
@@ -224,6 +238,35 @@ test('one view answered for two tables in two letter cases is linked once, and t
   assert.deepEqual(r.result.pinnedViews, [H.VIEW_ACCOUNT]);
   H.assertOneFinishedApp(r.state, { views: [H.VIEW_ACCOUNT] });
   assert.deepEqual(H.records(m), [], 'the record is retired');
+});
+
+// The SDK's create looks for the app's header setting row when it comes to it and, when one is there with another value, updates it to "2" -
+// whoever made it: engine/features/app/create-resume.js lookupLine binds that update for a rerun as the SDK decides it for a first run. A rerun
+// that goes on from that very step does the same, so the app ends as it would have.
+// Off (a row found there not taken for the value before the write in create-observe.js observeSetting): the rerun stops instead.
+test('a header setting row found at the setting\'s own step is updated by the rerun as by a create nobody interrupted', { concurrency: 2 }, async (t) => {
+  const settingWrites = (m) => H.lines(m.journal).filter((w) => /\/appsettings/.test(w.url)).map((w) => w.method);
+  await Promise.all([
+    t.test('a create nobody interrupted', async () => {
+      const m = H.machine({ autoSetting: '1' });
+      const r = await H.run(m, H.createArgs());
+      assert.equal(r.code, 0, `${r.stdout}${r.stderr}`);
+      H.assertOneFinishedApp(r.state);
+      assert.deepEqual(settingWrites(m), ['PATCH']);
+    }),
+    t.test('a create stopped right before it looked, and a row made since', async () => {
+      const m = H.machine();
+      await H.run(m, H.createArgs(), { faults: [{ method: 'POST', path: '^/appmodules\\([^)]+\\)/appmoduleroles_association', answer: 'a-point' }] });
+      const record = H.lines(H.recordFile(m));
+      assert.deepEqual([record.at(-1).kind, record.at(-1).key], ['settle', 'role'], 'stopped after its role, before its setting');
+      const made = { appsettingid: OTHER, parentappmoduleid: record[0].manifest.app.id, settingdefinitionid: H.SETTING, value: '1', published: false };
+      const r = await H.run(m, H.createArgs(), { org: { ...m.org, appSettings: [made] } });
+      assert.equal(r.code, 0, `${r.stdout}${r.stderr}`);
+      H.assertOneFinishedApp(r.state);
+      assert.deepEqual(settingWrites(m), ['PATCH']);
+      assert.deepEqual(r.state.appSettings.map((s) => s.appsettingid), [OTHER], 'the row that was there');
+    }),
+  ]);
 });
 
 // The create was stopped before it looked for the app's header setting, so its record binds no row, and a row is there on the rerun. Here

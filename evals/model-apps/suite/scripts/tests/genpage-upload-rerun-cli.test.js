@@ -45,11 +45,11 @@ const NAVIGATION = fakeWorld({ app: true }).app.state.xml;
 const writesOf = (r) => r.attempts.filter((a) => a.method !== 'GET').map((a) => `${a.method} ${new URL(a.url).pathname.replace(/^\/api\/data\/v[0-9.]+/, '')}`);
 
 // One run of the command line by `route`, over a world that holds `m.pages` (the seeded pages and what earlier runs committed).
-function run(m, route, argv, { killAfterWrite, loseAnswerAtWrite, readAs, cwd = m.work, execArgv = [], extraEnv = {} } = {}) {
+function run(m, route, argv, { killAfterWrite, loseAnswerAtWrite, sigintAtWrite, refuseFirstBatch, readAs, cwd = m.work, execArgv = [], extraEnv = {} } = {}) {
   m.runs += 1;
   const casefile = path.join(m.dir, `run-${m.runs}.case.json`);
   const log = path.join(m.dir, `run-${m.runs}.log.json`);
-  fs.writeFileSync(casefile, JSON.stringify({ route, argv, world: { pages: m.pages, app: true }, killAfterWrite, loseAnswerAtWrite, readAs }));
+  fs.writeFileSync(casefile, JSON.stringify({ route, argv, world: { pages: m.pages, app: true }, killAfterWrite, loseAnswerAtWrite, sigintAtWrite, refuseFirstBatch, readAs }));
   const tmp = path.join(m.dir, 'tmp');
   fs.mkdirSync(tmp, { recursive: true });
   const env = { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', POWER_PLATFORM_SKILLS_CONFIG_DIR: m.config, TMP: tmp, TEMP: tmp, TMPDIR: tmp, ...extraEnv };
@@ -232,21 +232,20 @@ for (const route of ['script', 'dispatch']) {
     });
   }
 
-  // A healthy placed create run from a folder this user cannot write, the code file and the app folder named by absolute paths: it finishes as
-  // before, its record is made and retired under the config folder alone, and nothing else on the machine names the record or its folder.
-  test(`${route}: a healthy placed create keeps its record under the config folder alone, from a read-only working folder`, async () => {
+  // A healthy placed create, the code file and the app folder named by absolute paths: it finishes as before, its record is made and retired
+  // under the config folder alone, nothing else on the machine names the record or its folder, and no call that can write names a path in the
+  // folder it is run from. On Linux and macOS that folder is read-only as well, so the create does not need it. (On Windows an administrator
+  // writes through a denied access list, and CI runs as one, so there the calls are the proof.)
+  // Off (the config folder read as the working folder in create-intent-store.js rootDir): the record's own calls are named.
+  test(`${route}: a healthy placed create keeps its record under the config folder alone, and writes nothing in the folder it is run from`, async () => {
     const m = machine();
     const cwd = path.join(m.dir, 'read-only');
     fs.mkdirSync(cwd);
-    const who = `${process.env.USERDOMAIN}\\${process.env.USERNAME}`;
-    const lock = () => (process.platform === 'win32'
-      ? spawnSync('icacls', [cwd, '/deny', `${who}:(OI)(CI)(WD,AD,WEA,WA)`], { windowsHide: true }).status
-      : (fs.chmodSync(cwd, 0o555), 0));
-    const unlock = () => (process.platform === 'win32' ? spawnSync('icacls', [cwd, '/remove:d', who], { windowsHide: true }) : fs.chmodSync(cwd, 0o755));
-    assert.equal(lock(), 0);
+    const posix = process.platform !== 'win32';
+    if (posix) fs.chmodSync(cwd, 0o555);
     const log = path.join(m.dir, 'paths.txt');
     try {
-      assert.throws(() => fs.writeFileSync(path.join(cwd, 'probe'), 'x'), /EPERM|EACCES/, 'the working folder cannot be written');
+      if (posix) assert.throws(() => fs.writeFileSync(path.join(cwd, 'probe'), 'x'), /EPERM|EACCES/, 'the working folder cannot be written');
       const argv = PLACED.map((arg) => (arg === 'page.tsx' ? path.join(m.work, 'page.tsx') : arg === 'app' ? path.join(m.work, 'app') : arg));
       const out = await run(m, route, argv, { cwd, execArgv: ['--require', path.join(__dirname, 'helpers', 'path-access-preload.js')], extraEnv: { PATH_ACCESS_LOG: log, POWER_PLATFORM_SKILLS_TELEMETRY_PCF_OPTOUT: '1' } });
       assert.equal(out.code, 0, `${out.stdout}${out.stderr}`);
@@ -254,7 +253,15 @@ for (const route of ['script', 'dispatch']) {
       assert.equal(out.log.recordsAtFirstBatch.length, 1, 'recorded before the first send');
       assert.deepEqual(records(m), [], 'and retired once placed');
       const name = out.log.recordsAtFirstBatch[0].name;
-      const touched = fs.readFileSync(log, 'utf8').split('\n').filter(Boolean);
+      const calls = fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+      const touched = calls.map(([, p]) => p);
+      // A write's second argument can be text that is no path: only what lies in the folder counts, and a relative path is one there.
+      const WRITES = /^(open for writing|(write|append)File|mkdir|mkdtemp|rm|unlink|rename|copyFile|cp$|cpSync|link|symlink|truncate|chmod|chown|lchown|utimes|lutimes)/;
+      const at = (p) => path.resolve(cwd, p).toLowerCase();
+      const inCwd = (p) => at(p) === cwd.toLowerCase() || at(p).startsWith(cwd.toLowerCase() + path.sep);
+      assert.ok(calls.some(([call]) => WRITES.test(call)), 'the calls that write are noted');
+      assert.deepEqual(calls.filter(([call, p]) => WRITES.test(call) && path.isAbsolute(p) && inCwd(p)), [], 'nothing that can write names a path in the working folder');
+      assert.deepEqual(calls.filter(([call, p]) => /^(open for writing|mkdir|unlink|rm)/.test(call) && !path.isAbsolute(p)), [], 'nor by a relative path');
       const inside = (p) => path.resolve(p).toLowerCase().startsWith(recordsDir(m).toLowerCase());
       const named = touched.filter((p) => /[\\/]page-create([\\/]|$)/.test(p) || p.includes(name));
       assert.ok(named.length > 0, 'the record was touched');
@@ -266,7 +273,7 @@ for (const route of ['script', 'dispatch']) {
         assert.ok(!text.includes(name) && !/[\\/]page-create([\\/]|$)/m.test(text), `${file} names the record`);
       }
     } finally {
-      unlock();
+      if (posix) fs.chmodSync(cwd, 0o755);
     }
   });
 }
@@ -302,6 +309,37 @@ for (const route of ['script', 'dispatch']) {
       assert.equal(fs.readFileSync(file, 'utf8'), text, 'the record is not touched');
     });
   }
+}
+
+for (const route of ['script', 'dispatch']) {
+  // Off (the record not removed for a create that wrote nothing in page-create-record.js recordedPageCreate): it stays, and stops the next run.
+  test(`${route}: a placed create the service refuses before it writes makes its record, removes it and says nothing of it, so the next run creates`, async () => {
+    const m = machine();
+    const first = await run(m, route, PLACED, { refuseFirstBatch: true });
+    assert.equal(first.code, 1, `${first.stdout}${first.stderr}`);
+    assert.deepEqual(writesOf(first), ['POST /$batch'], 'sent once');
+    assert.equal(first.log.recordsAtFirstBatch.length, 1, 'recorded before it was sent');
+    assert.deepEqual(records(m), [], 'and removed once it was refused');
+    assert.doesNotMatch(`${first.stdout}${first.stderr}`, /record/i, 'nothing is said of it');
+    const second = await run(m, route, PLACED);
+    assert.equal(second.code, 0, `${second.stdout}${second.stderr}`);
+    assert.equal(second.log.pages.length, SEEDED.length + 1, 'one page');
+    assert.deepEqual(records(m), []);
+  });
+
+  // Off (the record made after the send in recordedPageCreate): an interrupt at the send leaves nothing for the next run to find.
+  test(`${route}: a placed create interrupted as its page is sent keeps its record, and the next run stops on it and sends nothing`, async () => {
+    const m = machine();
+    const marker = readMarker(path.join(m.work, 'page.tsx'));
+    const first = await run(m, route, PLACED, { sigintAtWrite: true });
+    assert.notEqual(first.code, 0, 'interrupted');
+    const [name] = records(m);
+    const kept = fs.readFileSync(path.join(recordsDir(m), name), 'utf8');
+    const second = await run(m, route, PLACED);
+    assertNothingSent(m, second, 'after an interrupt', { xml: NAVIGATION, marker });
+    assert.equal(second.result.code, 'page-create-unresolved', 'the page it names is not there, and may still come');
+    assert.equal(fs.readFileSync(path.join(recordsDir(m), name), 'utf8'), kept, 'the record is not touched');
+  });
 }
 
 // An update (--page-id) of a page the app has: a file that is the deployed page is not written again, a changed one is written by one change

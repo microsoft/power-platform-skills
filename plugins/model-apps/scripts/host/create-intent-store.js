@@ -24,9 +24,13 @@
 //   * Every byte is written (private-file-parts.js writeWhole), the size read back, and the file flushed before it is closed. A record that
 //     was opened and could not be written in full is removed, so no half-written file is ever read as a record; when even that removal fails,
 //     the caller is told (`stuck`) and stops: the file left there would stop the next run with a record it cannot read.
-//   * A removal (removeOwned) removes the file THIS run made, identified by its device and file id read from the descriptor right after the
-//     exclusive open, and - once written - only while it holds the bytes written: a file put in its place, changed or linked is kept, and
-//     so is one whose identity could not be read. Nothing is ever removed by its name alone.
+//   * A removal removes the file THIS run made and no other: a file put in its place, changed or linked is kept, and so is one whose identity
+//     could not be read. Nothing is ever removed by its name alone, and the file id alone is no proof either: Linux gives a new file the id of
+//     one just removed, so a file put in the record's place can have it, and some network drives answer 0 for every file. So a finished record
+//     is compared (removeOwned) on its device and id, its size, the times it was made and last written, and every byte - the id of the page
+//     in it is drawn once per run. The time of its last change (ctime) is not compared: on Windows a scanner or an indexer moves it on a file
+//     nobody wrote. A file this run has not finished is compared with the descriptor it still holds (removeHeld), and while that is open the
+//     system gives its id to no other file.
 // Records are never expired: a record is removed when its create is confirmed finished, or proved to have written nothing, and kept otherwise.
 const fs = require('node:fs');
 const os = require('node:os');
@@ -65,24 +69,36 @@ function readRecord(file) {
 
 const codeOf = (e) => (e && (e.code === 'PRIVATE_FOLDER' ? e.reason : e.code)) || (e && e.message) || String(e);
 
-// A file's identity from a bigint stat - { dev, ino } - or null when it cannot be read or names no one file: a stat that throws, is missing, is
-// not bigint, or answers file id 0 (a file system that has no file ids).
-function identityOf(stat) {
+// What tells one file from another in a bigint stat, or null when it cannot be read: a stat that throws, is missing, or is not bigint. File id
+// 0 is read as any other: a file system without file ids answers it for every file, and the rest then tells them apart.
+const MARKS = ['dev', 'ino', 'birthtimeNs', 'size', 'mtimeNs'];
+function marksOf(stat) {
   try {
     const st = stat();
-    return st && typeof st.dev === 'bigint' && typeof st.ino === 'bigint' && st.ino !== 0n ? { dev: st.dev, ino: st.ino } : null;
+    return st && MARKS.every((name) => typeof st[name] === 'bigint') ? Object.fromEntries(MARKS.map((name) => [name, st[name]])) : null;
   } catch {
     return null;
   }
 }
+/**
+ * Why the file a bigint stat `st` is of is not the one of `marks` - 'EREPLACED': a link, no plain file, a file with another name, or another file;
+ * 'ECHANGED': that file, written since - or null when it is that file as it was.
+ */
+function notTheFile(st, marks) {
+  if (!st.isFile() || st.isSymbolicLink() || st.nlink !== 1n || ['dev', 'ino', 'birthtimeNs'].some((name) => st[name] !== marks[name])) return 'EREPLACED';
+  return st.size !== marks.size || st.mtimeNs !== marks.mtimeNs ? 'ECHANGED' : null;
+}
 
 // Every byte of `text` into the exclusively opened `fd`, checked against the folder first and read back after: a write the disk cut short
-// is never taken for the record.
+// is never taken for the record. Answers what tells the finished file from any other (marksOf), read once it is on the disk.
 function writeChecked(folder, target, fd, bytes) {
   folder.verifyFile(target, fd);
   writeWhole(fs, fd, bytes);
   if (fs.fstatSync(fd).size !== bytes.length) throw Object.assign(new Error('the record was not written in full'), { code: 'ESHORT' });
   fs.fsyncSync(fd);
+  const marks = marksOf(() => fs.fstatSync(fd, { bigint: true }));
+  if (!marks) throw Object.assign(new Error('the record\'s file identity could not be read'), { code: 'EIDENTITY' });
+  return marks;
 }
 
 const recordText = (record) => `${JSON.stringify(record, null, 2)}\n`;
@@ -128,18 +144,18 @@ function openStore(file, deps = {}) {
         } catch (e) {
           return e && e.code === 'EEXIST' ? { state: 'contended' } : { state: 'unrecorded', reason: codeOf(e) };
         }
-        // Which file this run made, read from the descriptor before anything else: a later removal removes that file or nothing, never whatever
-        // has the name by then. A file whose identity cannot be read is one this run cannot tell from another, so it is never removed.
-        const identity = identityOf(() => fs.fstatSync(fd, { bigint: true }));
+        // Whether this run can tell the file it made from another, asked of the descriptor before anything else: a later removal removes that
+        // file or nothing, never whatever has the name by then. A file whose identity cannot be read is never removed.
+        const readable = marksOf(() => fs.fstatSync(fd, { bigint: true })) !== null;
         const bytes = Buffer.from(recordText(record), 'utf8');
         try {
-          if (!identity) throw Object.assign(new Error('the record\'s file identity could not be read'), { code: 'EIDENTITY' });
-          writeChecked(folder, target, fd, bytes);
+          if (!readable) throw Object.assign(new Error('the record\'s file identity could not be read'), { code: 'EIDENTITY' });
+          const marks = writeChecked(folder, target, fd, bytes);
           fs.closeSync(fd);
-          return { state: 'created', owned: Object.freeze({ file: target, ...identity, bytes }) };
+          return { state: 'created', owned: Object.freeze({ file: target, ...marks, bytes }) };
         } catch (e) {
+          const removal = readable ? removeHeld(target, fd) : { removed: false, reason: 'EIDENTITY' };
           try { fs.closeSync(fd); } catch { /* already closed, or never usable */ }
-          const removal = identity ? removeOwned({ file: target, ...identity }) : { removed: false, reason: 'EIDENTITY' };
           if (removal.removed) return { state: 'unrecorded', reason: codeOf(e) };
           return { state: 'stuck', reason: `it could not be written (${codeOf(e)}) and could not be removed (${removal.reason})` };
         }
@@ -155,36 +171,50 @@ function createRecord(file, record, deps) {
 }
 
 /**
- * Removes the record file `owned` names (store.create's `owned`, or { file, dev, ino } of a file this run made and has not finished): only
- * while the name is still that file - a plain file, not a link, with one name, of the same device and file id - and, when `owned.bytes` is
- * given, still holding exactly those bytes, read through a descriptor that is itself checked to be that file, with the name checked again
- * after. A file that is not that one (replaced, changed, linked) or whose identity cannot be read is left where it is. Answers
- * `{ removed: true }` (also when the name is gone already) or `{ removed: false, reason }`. Between the last check and the removal the folder
- * is the user's alone (private-folder.js), so nothing but the user's own processes can swap the file there.
+ * Removes the unfinished record at `file` that this run made and still holds open as `fd`: only while the name is the descriptor's own file.
+ * Answers as removeOwned does.
+ */
+function removeHeld(file, fd) {
+  try {
+    const held = marksOf(() => fs.fstatSync(fd, { bigint: true }));
+    if (!held) return { removed: false, reason: 'EIDENTITY' };
+    const other = notTheFile(fs.lstatSync(file, { bigint: true }), held);
+    if (other) return { removed: false, reason: other };
+    fs.unlinkSync(file);
+    return { removed: true };
+  } catch (e) {
+    return e && e.code === 'ENOENT' ? { removed: true } : { removed: false, reason: codeOf(e) };
+  }
+}
+
+/**
+ * Removes the record file `owned` names (store.create's `owned`): only while the name is still that file, as it was when it was finished - a
+ * plain file, not a link, with one name, and every mark of it the same (notTheFile) - holding exactly `owned.bytes`, read through a descriptor
+ * that is itself checked to be that file, with the name checked again after. A file that is not that one (replaced, changed, linked) or whose
+ * identity cannot be read is left where it is. Answers `{ removed: true }` (also when the name is gone already) or `{ removed: false, reason }`.
+ * Between the last check and the removal the folder is the user's alone (private-folder.js), so nothing but the user's own processes can swap
+ * the file there.
  */
 function removeOwned(owned) {
-  const same = (st) => st.isFile() && !st.isSymbolicLink() && st.nlink === 1n && st.dev === owned.dev && st.ino === owned.ino;
-  const nameIsOwned = () => {
+  const nameIs = () => {
     const st = fs.lstatSync(owned.file, { bigint: true });
-    if (!identityOf(() => st)) return 'EIDENTITY';
-    return same(st) ? null : 'EREPLACED';
+    return marksOf(() => st) ? notTheFile(st, owned) : 'EIDENTITY';
   };
   try {
-    if (typeof owned.dev !== 'bigint' || typeof owned.ino !== 'bigint' || owned.ino === 0n) return { removed: false, reason: 'EIDENTITY' };
-    const before = nameIsOwned();
+    if (!marksOf(() => owned)) return { removed: false, reason: 'EIDENTITY' };
+    const before = nameIs();
     if (before) return { removed: false, reason: before };
-    if (owned.bytes) {
-      const fd = fs.openSync(owned.file, 'r');
-      try {
-        const st = fs.fstatSync(fd, { bigint: true });
-        if (!identityOf(() => st) || !same(st)) return { removed: false, reason: 'EREPLACED' };
-        if (!fs.readFileSync(fd).equals(owned.bytes)) return { removed: false, reason: 'ECHANGED' };
-      } finally {
-        fs.closeSync(fd);
-      }
-      const again = nameIsOwned();
-      if (again) return { removed: false, reason: again };
+    const fd = fs.openSync(owned.file, 'r');
+    try {
+      const st = fs.fstatSync(fd, { bigint: true });
+      const other = marksOf(() => st) ? notTheFile(st, owned) : 'EREPLACED';
+      if (other) return { removed: false, reason: other };
+      if (!fs.readFileSync(fd).equals(owned.bytes)) return { removed: false, reason: 'ECHANGED' };
+    } finally {
+      fs.closeSync(fd);
     }
+    const again = nameIs();
+    if (again) return { removed: false, reason: again };
     fs.unlinkSync(owned.file);
     return { removed: true };
   } catch (e) {
@@ -202,4 +232,4 @@ function checkBeforeClearing(file, known) {
   throw new TypeError(`checkBeforeClearing: known must be 'present' or 'unconfirmed', not ${String(known)}`);
 }
 
-module.exports = { recordPath, readRecord, privateFolder, openStore, createRecord, removeOwned, checkBeforeClearing };
+module.exports = { recordPath, readRecord, privateFolder, openStore, createRecord, removeOwned, marksOf, notTheFile, checkBeforeClearing };
