@@ -245,7 +245,7 @@ function unjournaledRevertState(entries, reverts, read) {
 // The Proxy's target is an empty object of its own, not the caller's: a Proxy must answer a frozen target's own value for a property
 // (ECMAScript [[Get]] invariants), so a frozen options object would make the journal's answer a TypeError. Each read is made of the
 // caller's object itself (Reflect.get with it as the receiver), so a getter of the caller's sees the object it always saw.
-function withBatchJournal(options, plan, open) {
+function withBatchJournal(options, plan, open, run = {}) {
   let held = plan;
   let made = null;
   const opened = () => {
@@ -256,7 +256,11 @@ function withBatchJournal(options, plan, open) {
     return made;
   };
   const journal = {
-    beforeBatch: async (batch) => opened().beforeBatch(batch),
+    // The SDK sends a batch once this has returned, and not before (sayingLate).
+    beforeBatch: async (batch) => {
+      await opened().beforeBatch(batch);
+      run.sent = true;
+    },
     afterBatch: async (batch) => opened().afterBatch(batch),
     refuse: async () => (made ? made.refuse() : undefined),
   };
@@ -295,41 +299,40 @@ function onSeam(options, journal) {
   });
 }
 
-// WHERE A RECORD COULD NOT BE MADE PRIVATE. The module that makes a file private (host/private-folder.js, code PRIVATE_FOLDER) says what it could not check, and nothing of the rows: it does not know
-// whether any were sent. The caller does, so what happened to them, and what to do, is added here. `late`: the check had no answer in time, so the same step can be made again; `left`: an empty file
-// of this run that has to go first.
-const SLOW = 'If this keeps happening, find out what slows Windows PowerShell down, such as antivirus or a busy machine.';
-const AGAIN = 'run the same command again';
-const REVIEW_REVERT = 'run `revert` with the same options but without --approve: it reads the recorded outcomes and says what is left';
-const RESUME = 'run `resume` with the same options: it reads the recorded outcomes and never sends a row twice';
-const step = (err, what) => `${err.left ? `Remove the empty file ${err.left} from the plan's folder, then ${what}` : `${what[0].toUpperCase()}${what.slice(1)}`}.${err.late ? ` ${SLOW}` : ''}`;
-const isPrivateFolder = (err) => !!err && err.code === 'PRIVATE_FOLDER';
-// `write()`, its PRIVATE_FOLDER failure given `words(err)` after its own.
-function sayingRows(write, words) {
+const batchLogNameOf = (entry) => `batches-${pad(entry.seq)}-${entry.phase}.jsonl`;
+// RECORDS A RUN BEGAN AND DID NOT WRITE. A private file is made empty and checked before its first byte, so a check with no answer in time leaves an empty one. It is never removed and never written
+// into, but read past where what it stood for is known: an approval or a review is made under the next number, and a send's result entry is what the order of writing makes it. The result's own file
+// comes first, so with it the entry stands for that result, and without it for a refusal: that send sent nothing. An empty send entry stands for nothing known, and is refused by its name.
+function unwrittenResult(name, exists) {
+  const entry = /^journal-(\d+-[a-z]+)-result\.json$/.exec(name);
+  if (!entry) return null;
+  const result = `result-${entry[1]}.json`;
+  return exists(result) ? { result } : { refusedBeforeWrite: {} };
+}
+// Where a record is, or is to be made: `base`, then base-2, base-3, ... while the one before is there and unwritten.
+function usableName(base, isThere, isUnwritten, n = 1) {
+  const name = n === 1 ? base : base.replace(/(\.[a-z]+)$/, `-${n}$1`);
+  const there = isThere(name);
+  return there && isUnwritten(name) ? usableName(base, isThere, isUnwritten, n + 1) : { name, there };
+}
+
+// WHERE A CHECK OF A PRIVATE FILE HAD NO ANSWER IN TIME (host/private-folder.js: `late`). That module says which check it was; what it means for the rows is said here, once for every verb and phase, and
+// only from what this run has seen: `run.sent` is false until a batch was handed to the SDK to send, or an earlier run's send was met. The one command named finds out the rest: it reads what is
+// recorded, never sends a row twice, and gets past a record this run began and did not write (above). Any other failure keeps its own words.
+const nextCommand = (verb, sent) => {
+  if (verb === 'revert') return '`revert` with the same options but without --approve';
+  return sent ? '`resume` with the same options' : 'the same command again';
+};
+const sayingLate = (verb, work) => async (args) => {
+  const run = { sent: false };
   try {
-    return write();
+    return await work(args, run);
   } catch (err) {
-    if (isPrivateFolder(err)) {
-      const said = words(err);
-      if (said) err.publicMessage = `${err.publicMessage} ${said}`;
-    }
+    if (err && err.late) err.publicMessage = `${err.publicMessage} ${run.sent ? 'Some rows may have been sent.' : 'This run sent no row.'} Run ${nextCommand(verb, run.sent)}.`;
     throw err;
   }
-}
-const planWords = (err) => (err.late ? `No row was changed, and this plan was not finished. ${step({ late: true }, AGAIN)}` : '');
-// Before a send: none was sent - or, for a later part of a revert, only the earlier parts were. A send is given the one that is true of it (fix-runner.js sendJournaled `unsent`).
-const unsentWords = (err) => `No row was sent.${err.late ? ` ${step(err, AGAIN)}` : ''}`;
-const laterPartWords = (err) => `An earlier part of this revert was sent and recorded; this part was not sent. ${step(err, REVIEW_REVERT)}`;
-// What the SDK's refusal of a send was for, where it was the batch journal's first record: that one could not be made private. A refused revert is approved anew: its digest names the journal
-// position it goes on from. `unsent` is what the send was given to say.
-const refusalWords = (err, phase, unsent) => (isPrivateFolder(err.cause)
-  ? ` ${err.cause.publicMessage} ${phase === 'revert' && unsent === unsentWords ? `No row was sent. ${step(err.cause, REVIEW_REVERT)}` : unsent(err.cause)}` : '');
-const unsentUnrecordedWords = (phase) => () => `This ${phase} sent no row, but that could not be recorded. Plan again.`;
-// After a send. `recorded`: its batch journal is there, which the SDK's callbacks write beside every batch (fix-batch-log.js); without it nothing says how the rows came out.
-const sentWords = (phase, recorded) => (err) => (recorded
-  ? `The ${phase} was sent, and the outcome of each batch is recorded; only the result of the run is not. ${step(err, phase === 'revert' ? REVIEW_REVERT : RESUME)}`
-  : `The ${phase} was sent and its outcome is not recorded: its rows may or may not have been written. Plan again \u2014 a fresh plan reads the rows as they are now.`);
-// While an EARLIER run's send is settled from its batch journal. `verb` is what this run was asked to do, `sent` the phase that send was of.
-const settleWords = (verb, sent) => (err) => `This run sent no row. An earlier run did, and the outcomes it recorded could not be put into its result. ${step(err, sent === 'revert' ? REVIEW_REVERT : verb === 'apply' ? RESUME : AGAIN)}`;
+};
+// `error`, for a refusal of the SDK's whose cause was such a check: the batch journal's first record.
+const lateFrom = (cause, error) => (cause && cause.late ? Object.assign(error, { late: true, publicMessage: cause.publicMessage }) : error);
 
-module.exports = { isPrivateFolder, sayingRows, planWords, unsentWords, laterPartWords, refusalWords, unsentUnrecordedWords, sentWords, settleWords, ROW_STATUSES, PLAN_SOURCE, withBatchJournal, DataFixRunnerError, canonical, pad, resultSummary, textInParts, operationStatus, isVerifiedUnchanged, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText, refusedBeforeWrite, rowIdsOf, interruptedSend, refuseUnknownOutcome, unjournaledRevertState };
+module.exports = { sayingLate, lateFrom, batchLogNameOf, unwrittenResult, usableName, ROW_STATUSES, PLAN_SOURCE, withBatchJournal, DataFixRunnerError, canonical, pad, resultSummary, textInParts, operationStatus, isVerifiedUnchanged, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText, refusedBeforeWrite, rowIdsOf, interruptedSend, refuseUnknownOutcome, unjournaledRevertState };
