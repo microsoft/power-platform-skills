@@ -176,6 +176,25 @@ test('a description written on a chart of a table nothing else publishes: refuse
   assert.deepEqual(env.wire.slice(from).filter((r) => LOOKUPS.test(r.where)).map((r) => r.where.replace(/&.*/, '')), ['/savedqueryvisualizations?$select=savedqueryvisualizationid'], 'a chart the spec does not describe is looked up as before');
 });
 
+// The lookup's answer says what is published only by a text or by null: a row that leaves the column out, or answers something else, says nothing.
+for (const [what, change] of [['leaves the description out', ({ description, ...row }) => row], ['answers the description as no text', (row) => ({ ...row, description: 7 })]]) {
+  test(`a chart whose lookup ${what} is not taken as one with nothing published: an unchanged rebuild publishes nothing for it`, { timeout: 240000 }, async () => {
+    const env = environment();
+    assert.equal((await build(env, true)).ok, true);
+    assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
+    let changed = 0;
+    const from = env.arm(null, null, { shape: (where, res) => {
+      if (!LOOKUPS.test(where)) return res;
+      const body = JSON.parse(res.body);
+      changed += body.value.length;
+      return { ...res, body: JSON.stringify({ ...body, value: body.value.map(change) }) };
+    } });
+    assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
+    assert.equal(changed, 1, 'the lookup was answered so');
+    assert.equal(firstWith(env, from, KINDS), -1);
+  });
+}
+
 test('a description change whose answer is lost is warned about and publishes nothing, so another maker\'s saved work on the table stays private; the next run publishes the change', { timeout: 240000 }, async () => {
   const env = environment();
   assert.equal((await build(env, true)).ok, true);
