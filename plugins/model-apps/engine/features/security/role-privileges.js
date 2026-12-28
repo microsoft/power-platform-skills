@@ -32,6 +32,10 @@ const DEPTH_RANK = { basic: 1, local: 2, deep: 3, global: 4 };
 // is the cry-wolf outcome this whole check exists to avoid.
 const ACCESS_TYPE = { read: 'Read', create: 'Create', write: 'Write', delete: 'Delete', append: 'Append', appendto: 'AppendTo', assign: 'Assign', share: 'Share' };
 
+// An id as Dataverse writes it, lower case and without ONE pair of braces around the whole of it. Braces anywhere else are left where they
+// are, so a malformed id stays malformed and can never be read as the valid one it would become without them.
+const bareGuid = (v) => (typeof v === 'string' ? v.toLowerCase().replace(/^\{([^{}]*)\}$/, '$1') : '');
+
 const rankOf = (depth) => DEPTH_RANK[String(depth == null ? '' : depth).trim().toLowerCase()] || 0;
 
 // `roleprivileges.privilegedepthmask` -> the depth NAME the comparison speaks in.
@@ -155,7 +159,7 @@ function compileRolePrivileges(requests, entityPrivileges) {
       const p = privs.find((x) => x && x.privilegeType === type);
       if (!p) throw new Error(`'${entity}' does not support '${a}' access`);
       if (!Array.isArray(p.scopes) || !p.scopes.includes(scope)) throw new Error(`privilege '${p.name}' on '${entity}' does not support the '${scope}' scope`);
-      const id = String(p.privilegeId || '').replace(/[{}]/g, '').trim().toLowerCase();
+      const id = bareGuid(String(p.privilegeId || '').trim());
       const prev = byId.get(id);
       if (!prev) { byId.set(id, { name: p.name, scope, entities: new Set([entity]) }); continue; }
       if (prev.scope === scope) { prev.entities.add(entity); continue; }
@@ -187,4 +191,4 @@ function samePrivileges(wanted, held, added = new Map()) {
   return !!held && [...wanted.keys(), ...held.keys()].every((id) => at(wanted, id) || at(added, id));
 }
 
-module.exports = { privilegesBeyond, samePrivileges, declaredPrivileges, compareRolePrivileges, compileRolePrivileges, depthFromMask, SCOPE_DEPTH, ACCESS_TYPE, DEPTH_RANK };
+module.exports = { bareGuid, privilegesBeyond, samePrivileges, declaredPrivileges, compareRolePrivileges, compileRolePrivileges, depthFromMask, SCOPE_DEPTH, ACCESS_TYPE, DEPTH_RANK };
