@@ -88,19 +88,32 @@ test('a file put in the record\'s place is never written to or removed, and neit
   assert.ok(fs.existsSync(linked), 'a record with a second name is not removed');
 });
 
-// The record this run holds is moved aside, or removed, and a file with the same bytes made under its name: while the run holds its record, the
-// system gives the record's number to no other file. Windows may keep the name of a removed file until it is closed (Node 20 asks for no
-// other way), so there nothing can be made in its place, and the record is moved aside only.
+// The record this run holds is moved aside, or replaced, and a file with the same bytes given its name: while the run holds its record, the
+// system gives the record's number to no other file. Windows may refuse to give another file the name of one that is
+// open, so there the record is moved aside only.
 test('a copy put in the record\'s place is neither written to nor removed', async () => {
-  for (const removed of process.platform === 'win32' ? [false] : [false, true]) {
+  for (const replaced of process.platform === 'win32' ? [false] : [false, true]) {
     const file = fresh();
     const made = await createJournal(file, HEADER);
     const bytes = fs.readFileSync(file);
-    replaceFile(file, bytes, removed ? {} : { aside: `${file}.aside` });
+    replaceFile(file, bytes, replaced ? {} : { aside: `${file}.aside` });
     assert.throws(() => made.journal.append({ set: { app: { state: 'A' } } }), { code: 'RECORD_IDENTITY' });
     assert.equal(made.journal.retire().ok, false);
     assert.deepEqual(fs.readFileSync(file), bytes);
   }
+});
+
+// A network drive may answer the size and times by name from a cache. Off (isHeldFile and notTheFile comparing them for a
+// file that has a number too): the record can be neither added to nor removed, and the create stops.
+test('a record whose name answers another size and other times than its descriptor is still the record', async (t) => {
+  const { lstatSync } = fs;
+  const file = fresh();
+  t.mock.method(fs, 'lstatSync', (p, ...rest) => (p === file ? Object.assign(lstatSync(p, ...rest), { size: 0n, mtimeNs: 1n, birthtimeNs: 1n }) : lstatSync(p, ...rest)));
+  const made = await createJournal(file, HEADER);
+  assert.ok(made.journal, made.stop || made.unrecorded);
+  made.journal.append({ set: { app: { state: 'A' } } });
+  assert.deepEqual(made.journal.retire(), { ok: true });
+  assert.deepEqual(lookup(file), { state: 'absent' });
 });
 
 // Some network drives answer file number 0 for every file. Off (the size and times, or the content, compared for a number of 0 in isHeldFile):
