@@ -48,6 +48,33 @@ function candidates(source) {
   function closesCall(expr) {
     return expr.findIndex((token, i) => i > 1 && token.depth === expr[0].depth && token.value === ')') === expr.length - 1;
   }
+  // Follow a nearby const used as a raw filter, e.g. `const filter = rows.map(...).join(' or '); get(${filter})`.
+  // A whole-filter encoder is as valid here as encoding each text operand; SDK-only escaping is not.
+  function initializer(expr, before) {
+    const id = expr[0];
+    if (expr.length !== 1 || id.type !== 'name') return expr;
+    let depth = tokens[before].depth;
+    for (let i = before - 1; i >= 0; i--) {
+      const t = tokens[i];
+      if (t.type === 'punct' && t.value === '{' && t.depth < depth) depth = t.depth;
+      if (t.depth > depth || t.value !== 'const' || tokens[i + 1]?.value !== id.value || tokens[i + 2]?.value !== '=') continue;
+      let end = i + 3;
+      while (end < before && !(tokens[end].depth <= t.depth && [';', '}'].includes(tokens[end].value))) end++;
+      return tokens.slice(i + 3, end);
+    }
+    return expr;
+  }
+  function unencodedFilterText(expr) {
+    const quoted = (t) => t.type === 'template-head' && comparison.exec(t.value)?.[1];
+    for (let i = 0; i < expr.length; i++) {
+      const t = expr[i];
+      if (t.value === 'encodeURIComponent' && expr[i + 1]?.value === '(') {
+        const end = expr.findIndex((x, j) => j > i + 1 && x.depth === t.depth && x.value === ')');
+        if (end > i) i = end;
+      } else if (quoted(t) && expr[i + 1]?.value === 'odataLit') return t;
+    }
+    return null;
+  }
   function inspectTemplate(index, sdk) {
     let active = sdk;
     let j = index;
@@ -59,6 +86,10 @@ function candidates(source) {
       if (!sdk && /[&#]/.test(left)) active = false;
       if (!active) continue;
       const expr = tokens.slice(j + 1, nextChunk(j));
+      if (!sdk) {
+        const unsafe = unencodedFilterText(initializer(expr, j));
+        if (unsafe) found.push([unsafe.line, 'URL', unsafe.value, 'odataLit needs URL encoding']);
+      }
       if (!protectedValue(expr, sdk, left)) found.push([chunk.line, sdk ? 'SDK' : 'URL', left, expr.map((t) => t.value).join('')]);
     }
     if (active && tokens[j]?.type === 'template' && (sdk || !(/[&#]/.test(tokens[j].value) || endsFilter(tokens[j + 2]))) && tokens[j + 1]?.value === '+') {
@@ -153,6 +184,15 @@ test('filter scan detects unproved values, including later members of the same U
   assert.equal(candidates('query({ filter: `id eq ${odataGuid(id)}` + extra });').length, 1);
   assert.equal(candidates('get(`/?$filter=id eq ${odataGuid(id)}` + extra);').length, 1);
   assert.equal(candidates("get(`/?$filter=id eq ${odataGuid(id)}` + '&$top=1');").length, 0);
+});
+
+test('a separate raw URL filter builder still needs URL encoding', () => {
+  const build = "const filter = names.map((name) => `name eq '${odataLit(name)}'`).join(' or ');";
+  const raw = 'get(`/apps?$filter=${filter}`);';
+  assert.ok(candidates(build + raw).some((row) => row[3] === 'odataLit needs URL encoding'));
+  assert.ok(!candidates(build + "get(`/apps?$filter=${encodeURIComponent(filter)}`);").some((row) => row[3] === 'odataLit needs URL encoding'));
+  assert.ok(!candidates(build + 'query({ filter });').some((row) => row[3] === 'odataLit needs URL encoding'));
+  assert.ok(!candidates(build.replace("'${odataLit(name)}'", '${odataFilterLiteral(name)}') + raw).some((row) => row[3] === 'odataLit needs URL encoding'));
 });
 
 const skip = new Set(['vendor', '_vendor-build', 'node_modules', 'tests']);

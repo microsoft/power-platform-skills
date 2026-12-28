@@ -155,7 +155,7 @@ async function dropsEntry(provision, map, spec) {
   const names = new Map();
   for (const [kind, set, column] of [['DashBoard:', 'systemforms', 'formid'], ['GenPage:', 'uxagentprojects', 'uxagentprojectid']]) {
     const ids = entries.filter((key) => key.startsWith(kind)).map((key) => key.slice(kind.length));
-    const rows = ids.length ? await collectionRows(requestClientOf(provision), `/${set}?$select=${column},name&$filter=${ids.map((id) => `${column} eq ${id}`).join(' or ')}`, 'the entries of the navigation') : [];
+    const rows = ids.length ? await collectionRows(requestClientOf(provision), `/${set}?$select=${column},name&$filter=${ids.map((id) => `${column} eq ${odataGuid(id)}`).join(' or ')}`, 'the entries of the navigation') : [];
     for (const row of rows) names.set(kind + lower(row[column]), kind + row.name);
   }
   const pages = new Map((spec.pages || []).map((page) => [page.key || page.name, page.name]));

@@ -13,7 +13,7 @@
 // a form, view or chart it holds in its workspace, and a table the build did not change has none.
 const { collectionRows, readAppComponentInventory, TABLE_NAME } = require('./app-components.js');
 const { sitemapEntityTables } = require('../contract/app-spec.js');
-const { odataLit } = require('../contract/odata.js');
+const { odataFilterLiteral } = require('../contract/odata.js');
 const { postPublishXml, saysPublished } = require('../codec/publish-xml.js');
 // The key a failed publish's answer rides under (transport/governed-answer.js PUBLISH_RESPONSE): registered, so this loads nothing for it.
 const PUBLISH_RESPONSE = Symbol.for('power-platform-skills.model-apps.publish-response');
@@ -253,7 +253,7 @@ async function readSavedNotPublished(client, tables, { facts = false } = {}) {
     for (const layer of LAYERED) {
       reading = layer.label;
       for (let start = 0; start < wanted.length; start += TABLES_PER_READ) {
-        const filter = wanted.slice(start, start + TABLES_PER_READ).map((table) => `${layer.tableField} eq '${odataLit(table)}'`).join(' or ');
+        const filter = wanted.slice(start, start + TABLES_PER_READ).map((table) => `${layer.tableField} eq ${odataFilterLiteral(table, { preserveSpelling: true })}`).join(' or ');
         failure = null;
         const rows = await collectionRows(reader,
           `/${layer.collection}/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${layer.idField},name,${layer.tableField},componentstate&$filter=${filter}`,

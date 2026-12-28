@@ -57,8 +57,10 @@ module.exports = {
     ["SDK","filter:","shown.map((id)=>privilegeid eq odataGuid(id)).join( or )"],
     ["SDK","'","roleBuClause(bu)"],
   ] },
-  "engine/features/app/unfinished-app.js": { why: "saved receives a complete filter; its callers use the text and GUID helpers.", sites: [
+  "engine/features/app/unfinished-app.js": { why: "The complete filters use the text and GUID helpers before joining the terms.", sites: [
     ["URL","","filter"],
+    ["URL","","sent.declared.map((name)=>uniquename eq odataFilterLiteral(name,{preserveSpelling:true})).join( or )"],
+    ["URL","","ids.map((id)=>column eq odataGuid(id)).join( or )"],
   ] },
   "engine/features/configuration/configuration-artifacts.js": { why: "A complete duplicate-rule filter is quoted and encoded before URL assembly.", sites: [
     ["URL","","filter"],
@@ -125,7 +127,7 @@ module.exports = {
   "engine/managed/stable-view-refusal.js": { why: "Both names are quoted before encoding the complete filter once.", sites: [
     ["URL","","encodeURIComponent(returnedtypecode eq 'odataLit(intent.entity)' and name eq 'odataLit(intent.name)')"],
   ] },
-  "engine/managed/table-publish.js": { why: "A complete publication filter built from escaped table names.", sites: [
+  "engine/managed/table-publish.js": { why: "The filter builder URL-encodes each quoted table name before joining the terms.", sites: [
     ["URL","","filter"],
   ] },
   "engine/read/app-inventory.js": { why: "Complete table, column and shell-definition clauses use the boundary helpers; shell setting keys come from constants.", sites: [
