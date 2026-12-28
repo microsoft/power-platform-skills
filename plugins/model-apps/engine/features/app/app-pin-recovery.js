@@ -24,7 +24,7 @@
 
 const { collectionRows, currentAppLayer, tableRefs, applyAppMainForms, pinDeclaredArtifacts } = require('../../managed/app-components.js');
 const { entityTablesOfSiteMap } = require('./genpage-sdk.js');
-const { odataLit } = require('../../contract/odata.js');
+const { odataFilterLiteral } = require('../../contract/odata.js');
 const { neverResend } = require('../../support/push-facts.js');
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { FORM_GUID_RE } = require('../../contract/app-spec.js');
@@ -141,15 +141,14 @@ async function intendedKeys(client, intent, viewNames) {
   const refs = await tableRefs(client, intent.tables);
   for (const table of intent.tables) {
     add(TYPE.table, [refs.get(table).metadataId]);
-    const lit = odataLit(table);
     const allowList = intent.mainFormsByTable && intent.mainFormsByTable[table];
     add(TYPE.form, allowList || await idsRead(client,
-      `/systemforms?$select=formid&$filter=objecttypecode eq '${lit}' and type eq 2 and formactivationstate eq 1`, 'formid', `Main forms of '${table}'`));
+      `/systemforms?$select=formid&$filter=objecttypecode eq ${odataFilterLiteral(table, { preserveSpelling: true })} and type eq 2 and formactivationstate eq 1`, 'formid', `Main forms of '${table}'`));
     add(TYPE.view, await idsRead(client,
-      `/savedqueries?$select=savedqueryid${viewNames ? ',name' : ''}&$filter=returnedtypecode eq '${lit}' and querytype eq 0 and statecode eq 0`,
+      `/savedqueries?$select=savedqueryid${viewNames ? ',name' : ''}&$filter=returnedtypecode eq ${odataFilterLiteral(table, { preserveSpelling: true })} and querytype eq 0 and statecode eq 0`,
       'savedqueryid', `views of '${table}'`, viewNames));
     add(TYPE.chart, await idsRead(client,
-      `/savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode eq '${lit}'`, 'savedqueryvisualizationid', `charts of '${table}'`));
+      `/savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode eq ${odataFilterLiteral(table, { preserveSpelling: true })}`, 'savedqueryvisualizationid', `charts of '${table}'`));
   }
   add(TYPE.form, intent.forms);
   add(TYPE.form, intent.dashboards);

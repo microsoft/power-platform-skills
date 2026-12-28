@@ -7,7 +7,7 @@ const { withDescription } = require('../features/app/hydrate-spec.js');
 const { omission } = require('../contract/managed-restore-report.js');
 const { isRestrictedSolution } = require('../managed/system-solutions.js');
 const { isPlatformIconRef, webResourceNameFromRef } = require('../contract/app-spec.js');
-const { odataGuid } = require('../contract/odata-guid.js');
+const { odataGuid, idComparisonKey } = require('../contract/odata-guid.js');
 const { APP_COMPONENT_ENTITY_SOURCES, appComponentRows, currentAppLayer, prepareReads: prepareComponentReads } = require('../managed/app-components.js');
 const { SYSTEM_ADMIN_PROFILE_ID, SYSTEM_ADMIN_PROFILE_NAME } = require('../features/tables/schema-feature-contract.js');
 const { compareText } = require('../contract/compare-text.js');
@@ -83,7 +83,7 @@ const INVENTORY_KIND_BY_SET = { savedquery: 'views', savedqueryvisualization: 'c
 // See https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appaction and
 // https://learn.microsoft.com/power-apps/maker/model-driven-apps/commanding-scopes
 async function readCommandInventory(sdk, appId, tables) {
-  const app = odataGuid(appId).toLowerCase();
+  const app = idComparisonKey(appId).toLowerCase();
   const names = [...new Set((tables || []).map((t) => String(t || '').toLowerCase()).filter(Boolean))].sort(compareText);
   const out = [];
   for (let i = 0; i < names.length; i += 20) {
@@ -95,7 +95,7 @@ async function readCommandInventory(sdk, appId, tables) {
     });
     for (const r of rows || []) {
       if (!r || !r.appactionid) continue;
-      const owner = odataGuid(r._appmoduleid_value).toLowerCase();
+      const owner = idComparisonKey(r._appmoduleid_value).toLowerCase();
       if ((owner && owner !== app) || Number(r.type) === 3 || Number(r.statecode) === 1) continue;
       const label = typeof r.buttonlabeltext === 'string' && r.buttonlabeltext.trim() ? r.buttonlabeltext : r.name;
       out.push({ id: r.appactionid, name: label, entity: String(r.contextvalue || '').toLowerCase() });
@@ -140,7 +140,7 @@ async function readAppShellSettings(sdk, appId) {
     // round-trip without its override and rebuild into the classic shell, silently, which is the exact
     // loss this function exists to stop. Filtering server-side makes the result at most one row per
     // definition, so no number of unrelated settings on the app can push the shell rows off the page.
-    const defFilter = [...byId.keys()].map((id) => `_settingdefinitionid_value eq ${id}`).join(' or ');
+    const defFilter = [...byId.keys()].map((id) => `_settingdefinitionid_value eq ${odataGuid(id)}`).join(' or ');
     const rows = await familiesOf(sdk).records.queryRecords('appsetting', {
       select: ['value', '_settingdefinitionid_value'],
       filter: `_parentappmoduleid_value eq ${odataGuid(appId)} and (${defFilter})`,
@@ -151,7 +151,7 @@ async function readAppShellSettings(sdk, appId) {
       // `continue`s and the setting vanishes from the spec. Measured live, Dataverse returns both
       // `settingdefinitionid` and `_settingdefinitionid_value` as bare lower-case GUIDs, so this is
       // belt-and-braces on a fail-quiet path rather than a fix for an observed mismatch.
-      const name = byId.get(odataGuid(r && r._settingdefinitionid_value).toLowerCase());
+      const name = byId.get(idComparisonKey(r && r._settingdefinitionid_value).toLowerCase());
       const spec = name && SHELL_SETTINGS[name];
       if (!spec) continue;
       const decoded = spec.decode(r.value);
@@ -332,7 +332,7 @@ async function readDescriptionInventory(sdk, appId, solutionScope, referencedGlo
     const owned = new Set();
     for (const solId of solIds) {
       const comps = await familiesOf(sdk).records.queryRecords('solutioncomponent', { select: ['objectid'], filter: `_solutionid_value eq ${solId} and componenttype eq 9`, paginate: true });
-      for (const r of comps || []) if (r && r.objectid) owned.add(odataGuid(r.objectid).toLowerCase());
+      for (const r of comps || []) if (r && r.objectid) owned.add(idComparisonKey(r.objectid).toLowerCase());
     }
     const referenced = new Set([...(referencedGlobalChoices || [])].map((n) => String(n).toLowerCase()));
     // Nothing in scope - no solution that could own a set, and no emitted column binding one - means
@@ -345,7 +345,7 @@ async function readDescriptionInventory(sdk, appId, solutionScope, referencedGlo
       inventory.globalChoices.push(
         ...res.body.value
           .filter((r) => r && r.IsManaged !== true)
-          .filter((r) => owned.has(odataGuid(r.MetadataId).toLowerCase()) || referenced.has(String(r.Name || '').toLowerCase()))
+          .filter((r) => owned.has(idComparisonKey(r.MetadataId).toLowerCase()) || referenced.has(String(r.Name || '').toLowerCase()))
           .map((r) => withDescription({ name: r.Name }, r.Description))
       );
     }

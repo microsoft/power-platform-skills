@@ -2995,8 +2995,8 @@ test('full round-trip via runDownload → hydrateSpec → validateAppSpec ok, pa
         if (logical === 'webresource') return []; // no manifest → fresh keys
         // The app belongs to a real unmanaged solution — recoverAppSolution returns its uniquename, but the
         // publisher PREFIX must still come from the app uniquename ('test'), NOT this solution.
-        if (logical === 'solutioncomponent') return [{ _solutionid_value: 'sol-x' }];
-        if (logical === 'solution') return [{ solutionid: 'sol-x', uniquename: 'ContosoSln', ismanaged: false, description: 'The Contoso field-operations solution.' }];
+        if (logical === 'solutioncomponent') return [{ _solutionid_value: '00000000-0000-4000-8000-000000000001' }];
+        if (logical === 'solution') return [{ solutionid: '00000000-0000-4000-8000-000000000001', uniquename: 'ContosoSln', ismanaged: false, description: 'The Contoso field-operations solution.' }];
         return [];
       },
       fetchEntityMetadata: async (logical) => ({
@@ -3146,16 +3146,16 @@ test('recoverAppSolution enumerates ALL memberships and returns the real unmanag
         assert.match(opts.filter, new RegExp(`objectid eq ${APP}`), 'filters components by the app id');
         assert.notStrictEqual(opts.top, 1, 'must NOT cap at top:1 — an app belongs to multiple solutions');
         return [
-          { _solutionid_value: 'sol-default' },
-          { _solutionid_value: 'sol-active' },
-          { _solutionid_value: 'sol-real' },
+          { _solutionid_value: '00000000-0000-4000-8000-000000000002' },
+          { _solutionid_value: '00000000-0000-4000-8000-000000000003' },
+          { _solutionid_value: '00000000-0000-4000-8000-000000000004' },
         ];
       }
       if (logical === 'solution') {
         return [
-          { solutionid: 'sol-default', uniquename: 'Default', ismanaged: false },
-          { solutionid: 'sol-active', uniquename: 'Active', ismanaged: false },
-          { solutionid: 'sol-real', uniquename: 'NucleoLive2', ismanaged: false },
+          { solutionid: '00000000-0000-4000-8000-000000000002', uniquename: 'Default', ismanaged: false },
+          { solutionid: '00000000-0000-4000-8000-000000000003', uniquename: 'Active', ismanaged: false },
+          { solutionid: '00000000-0000-4000-8000-000000000004', uniquename: 'NucleoLive2', ismanaged: false },
         ];
       }
       if (logical === 'publisher') { publisherQueried = true; return [{ customizationprefix: 'crba3' }]; }
@@ -3170,11 +3170,11 @@ test('recoverAppSolution enumerates ALL memberships and returns the real unmanag
 test('recoverAppSolution ignores managed solutions and returns null when only system/managed remain', async () => {
   const sdk = {
     queryRecords: async (logical) => {
-      if (logical === 'solutioncomponent') return [{ _solutionid_value: 'sol-default' }, { _solutionid_value: 'sol-mgd' }];
+      if (logical === 'solutioncomponent') return [{ _solutionid_value: '00000000-0000-4000-8000-000000000002' }, { _solutionid_value: '00000000-0000-4000-8000-000000000005' }];
       if (logical === 'solution') {
         return [
-          { solutionid: 'sol-default', uniquename: 'Default', ismanaged: false },
-          { solutionid: 'sol-mgd', uniquename: 'SomeManagedPack', ismanaged: true },
+          { solutionid: '00000000-0000-4000-8000-000000000002', uniquename: 'Default', ismanaged: false },
+          { solutionid: '00000000-0000-4000-8000-000000000005', uniquename: 'SomeManagedPack', ismanaged: true },
         ];
       }
       return [];
@@ -3197,14 +3197,15 @@ test('recoverAppSolution never throws — a failed membership read is reported a
 // #587 item 9: an app in several unmanaged solutions used to resolve to whichever row the server returned
 // first, from a capped first page — so two downloads of one app could name different solutions. That is
 // not cosmetic: a rebuild adds to the spec's solution and teardown deletes it.
+const solutionIdOf = (id) => `00000000-0000-4000-8000-0000000000${id}0`;
 const twoSolutionSdk = (order, prefixOf) => ({
   queryRecords: async (set, opts) => {
     if (set === 'solutioncomponent') {
       assert.strictEqual(opts.paginate, true, 'every membership page must be read');
       assert.strictEqual(opts.top, undefined, 'a $top is a hard cap with no nextLink, so it cannot be combined with paging');
-      return order.map((id) => ({ _solutionid_value: id }));
+      return order.map((id) => ({ _solutionid_value: solutionIdOf(id) }));
     }
-    if (set === 'solution') return order.map((id) => ({ solutionid: id, uniquename: { a: 'ContosoRelease', b: 'ContosoApp' }[id], ismanaged: false }));
+    if (set === 'solution') return order.map((id) => ({ solutionid: solutionIdOf(id), uniquename: { a: 'ContosoRelease', b: 'ContosoApp' }[id], ismanaged: false }));
     return [];
   },
   getSolution: async (uniqueName) => {
@@ -3417,8 +3418,8 @@ test('a downloaded entity WITH real metadata validates as an App Spec entity', (
 test('recoverAppSolution recovers the publisher prefix from the SOLUTION, not the app name', async () => {
   const sdk = {
     queryRecords: async (set) => {
-      if (set === 'solutioncomponent') return [{ _solutionid_value: 'sol-1' }];
-      if (set === 'solution') return [{ solutionid: 'sol-1', uniquename: 'ContosoCustomerManagement', ismanaged: false, description: 'Customer management assets.' }];
+      if (set === 'solutioncomponent') return [{ _solutionid_value: '00000000-0000-4000-8000-000000000006' }];
+      if (set === 'solution') return [{ solutionid: '00000000-0000-4000-8000-000000000006', uniquename: 'ContosoCustomerManagement', ismanaged: false, description: 'Customer management assets.' }];
       return [];
     },
     getSolution: async (uniqueName) => ({ uniqueName, publisherPrefix: 'contoso' }),
@@ -3429,8 +3430,8 @@ test('recoverAppSolution recovers the publisher prefix from the SOLUTION, not th
 test('recoverAppSolution reports no prefix when none can be used, and names a publisher read that failed', async () => {
   const base = {
     queryRecords: async (set) => {
-      if (set === 'solutioncomponent') return [{ _solutionid_value: 'sol-1' }];
-      if (set === 'solution') return [{ solutionid: 'sol-1', uniquename: 'ContosoCustomerManagement', ismanaged: false }];
+      if (set === 'solutioncomponent') return [{ _solutionid_value: '00000000-0000-4000-8000-000000000006' }];
+      if (set === 'solution') return [{ solutionid: '00000000-0000-4000-8000-000000000006', uniquename: 'ContosoCustomerManagement', ismanaged: false }];
       return [];
     },
   };
@@ -3979,21 +3980,21 @@ test('#514: readAppShellSettings decodes the header tri-state, where 1 means DIS
     queryRecords: async (entity) => {
       if (entity === 'settingdefinition') {
         return [
-          { settingdefinitionid: 'd1', uniquename: 'NewLookAlwaysOn' },
-          { settingdefinitionid: 'd2', uniquename: 'HeaderAndNavigationRefresh' },
+          { settingdefinitionid: '00000000-0000-4000-8000-0000000000d1', uniquename: 'NewLookAlwaysOn' },
+          { settingdefinitionid: '00000000-0000-4000-8000-0000000000d2', uniquename: 'HeaderAndNavigationRefresh' },
         ];
       }
       return [
-        { _settingdefinitionid_value: 'd1', value: newLookValue },
-        { _settingdefinitionid_value: 'd2', value: headerValue },
+        { _settingdefinitionid_value: '00000000-0000-4000-8000-0000000000d1', value: newLookValue },
+        { _settingdefinitionid_value: '00000000-0000-4000-8000-0000000000d2', value: headerValue },
       ];
     },
   });
 
-  assert.deepStrictEqual(await readAppShellSettings(sdk('2', 'true'), 'app-1'), { newLook: true, headerNavigationRefresh: true }, '2 = on');
-  assert.deepStrictEqual(await readAppShellSettings(sdk('1', 'false'), 'app-1'), { newLook: false, headerNavigationRefresh: false }, '1 = DISABLED, not enabled');
+  assert.deepStrictEqual(await readAppShellSettings(sdk('2', 'true'), '00000000-0000-4000-8000-000000000012'), { newLook: true, headerNavigationRefresh: true }, '2 = on');
+  assert.deepStrictEqual(await readAppShellSettings(sdk('1', 'false'), '00000000-0000-4000-8000-000000000012'), { newLook: false, headerNavigationRefresh: false }, '1 = DISABLED, not enabled');
   // 0 is "platform default", which is not an override at all — it must not be emitted either way.
-  assert.deepStrictEqual(await readAppShellSettings(sdk('0', 'false'), 'app-1'), { newLook: false }, '0 = platform default, so no header key');
+  assert.deepStrictEqual(await readAppShellSettings(sdk('0', 'false'), '00000000-0000-4000-8000-000000000012'), { newLook: false }, '0 = platform default, so no header key');
 });
 
 test('#514: the appsetting read is bound by setting DEFINITION, so $top cannot decide the answer', async () => {
@@ -4008,18 +4009,18 @@ test('#514: the appsetting read is bound by setting DEFINITION, so $top cannot d
     queryRecords: async (entity, opts) => {
       if (entity === 'settingdefinition') {
         return [
-          { settingdefinitionid: 'D1', uniquename: 'NewLookAlwaysOn' },
-          { settingdefinitionid: 'D2', uniquename: 'HeaderAndNavigationRefresh' },
+          { settingdefinitionid: '00000000-0000-4000-8000-0000000000D1', uniquename: 'NewLookAlwaysOn' },
+          { settingdefinitionid: '00000000-0000-4000-8000-0000000000D2', uniquename: 'HeaderAndNavigationRefresh' },
         ];
       }
       appsettingOpts = opts;
-      return [{ _settingdefinitionid_value: 'd1', value: 'true' }];
+      return [{ _settingdefinitionid_value: '00000000-0000-4000-8000-0000000000d1', value: 'true' }];
     },
   };
-  assert.deepStrictEqual(await readAppShellSettings(sdk, 'app-1'), { newLook: true });
-  assert.match(appsettingOpts.filter, /_parentappmoduleid_value eq app-1/);
-  assert.match(appsettingOpts.filter, /_settingdefinitionid_value eq d1/, 'the read must name the NewLookAlwaysOn definition');
-  assert.match(appsettingOpts.filter, /_settingdefinitionid_value eq d2/, 'and the HeaderAndNavigationRefresh one');
+  assert.deepStrictEqual(await readAppShellSettings(sdk, '00000000-0000-4000-8000-000000000012'), { newLook: true });
+  assert.match(appsettingOpts.filter, /_parentappmoduleid_value eq 00000000-0000-4000-8000-000000000012/);
+  assert.match(appsettingOpts.filter, /_settingdefinitionid_value eq 00000000-0000-4000-8000-0000000000d1/, 'the read must name the NewLookAlwaysOn definition');
+  assert.match(appsettingOpts.filter, /_settingdefinitionid_value eq 00000000-0000-4000-8000-0000000000d2/, 'and the HeaderAndNavigationRefresh one');
 });
 
 test('#514: a brace-wrapped id on either side of the join still resolves the setting', async () => {
@@ -4031,12 +4032,12 @@ test('#514: a brace-wrapped id on either side of the join still resolves the set
   let appsettingOpts = null;
   const sdk = {
     queryRecords: async (entity, opts) => {
-      if (entity === 'settingdefinition') return [{ settingdefinitionid: '{D1}', uniquename: 'NewLookAlwaysOn' }];
+      if (entity === 'settingdefinition') return [{ settingdefinitionid: '{00000000-0000-4000-8000-0000000000D1}', uniquename: 'NewLookAlwaysOn' }];
       appsettingOpts = opts;
-      return [{ _settingdefinitionid_value: '{d1}', value: 'true' }];
+      return [{ _settingdefinitionid_value: '{00000000-0000-4000-8000-0000000000d1}', value: 'true' }];
     },
   };
-  assert.deepStrictEqual(await readAppShellSettings(sdk, '{app-1}'), { newLook: true });
+  assert.deepStrictEqual(await readAppShellSettings(sdk, '{00000000-0000-4000-8000-000000000012}'), { newLook: true });
   assert.ok(!/[{}]/.test(appsettingOpts.filter), `no braces reach the OData filter: ${appsettingOpts.filter}`);
 });
 
@@ -5054,7 +5055,7 @@ test('complete reads use SDK pagination where truncation would change download d
       calls.push({ set, opts });
       if (set === 'appmodule') return [{ appmoduleidunique: COMPONENT_LAYER_ID }];
       if (set === 'appmodulecomponent') return [];
-      if (set === 'solution') return [{ solutionid: 'sol-1' }];
+      if (set === 'solution') return [{ solutionid: '00000000-0000-4000-8000-000000000006' }];
       if (set === 'solutioncomponent') return [];
       return [];
     },

@@ -368,16 +368,18 @@ async function applyFieldSecurity(plan, ctx) {
 }
 
 function associationPath(profileId, which, principalId) {
+  const { odataGuid } = require('../../contract/odata-guid.js');
   const a = ASSIGNEES[which];
-  return `/fieldsecurityprofiles(${profileId})/${a.relationshipName}?$select=${a.key}&$filter=${a.key} eq ${principalId}`;
+  return `/fieldsecurityprofiles(${odataGuid(profileId)})/${a.relationshipName}?$select=${a.key}&$filter=${a.key} eq ${odataGuid(principalId)}`;
 }
 
 // Whether the principal already holds the profile: true / false, or null when the read does not say. One read per assignment.
 async function holdsProfile(provision, profileId, which, principalId) {
+  const url = associationPath(profileId, which, principalId);
   const raw = provision && requestClientOf(provision);
   if (!raw || typeof raw.get !== 'function') return null;
   try {
-    const res = await raw.get(associationPath(profileId, which, principalId));
+    const res = await raw.get(url);
     if (!res || !(res.status >= 200 && res.status < 300) || !res.body || !Array.isArray(res.body.value)) return null;
     return res.body.value.some((row) => row && lower(row[ASSIGNEES[which].key]) === lower(principalId));
   } catch (_) { return null; }

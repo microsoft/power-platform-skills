@@ -5,7 +5,7 @@
 // name and whether the app is published, so this reads the collection itself - the saved layer, then the published one. Shared by
 // the app.list operation and `apps.js create`, which looks with the same reads for what a failed create left.
 const { collectionRows, currentLayerRow } = require('../../managed/app-components.js');
-const { odataLit } = require('../../contract/odata.js');
+const { odataFilterLiteral } = require('../../contract/odata.js');
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -27,7 +27,7 @@ const idOf = (row) => lower(row && row.appmoduleid);
 const stateOf = (row) => (typeof row.componentstate === 'number' ? row.componentstate : null);
 const text = (value) => (typeof value === 'string' ? value : '');
 // Narrows a read of the apps to the one of that unique name (how a failed create looks for what it left); nothing without one.
-const byUniqueName = (uniqueName) => (uniqueName === undefined ? '' : `&$filter=uniquename eq '${odataLit(uniqueName)}'`);
+const byUniqueName = (uniqueName) => (uniqueName === undefined ? '' : `&$filter=uniquename eq ${odataFilterLiteral(uniqueName, { preserveSpelling: true })}`);
 
 // The saved layer's rows, by app: id (lower-case) -> its rows. A row with no id fails the read: an app that cannot be told from another can neither be listed
 // nor be said to be, or not to be, the one a create made.

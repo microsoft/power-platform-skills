@@ -41,6 +41,7 @@ const runSdkBuild = (spec, opts = {}) => runSdkBuildWithRealWaits(spec, { proofD
 // through the GenPageId/GUID extractors in a test MUST be real 36-char GUIDs.
 const APP_ID = 'a1b2c3d4-0000-4000-8000-000000000001';
 const SELF_UNIQUE_VALUE = 'c0ffee00-0000-4000-8000-00000000dddd';
+const otherSitemapId = (i) => `00000000-0000-4000-8000-${String(i + 100).padStart(12, '0')}`;
 const SELF_SITEMAP_ID = '5111e0f2-0000-4000-8000-0000000000aa';
 // A never-published app (mockSdk opts.draftApps) has a layer key and a sitemap id of its own, both real GUIDs: the layer key goes into a Dataverse filter, so the scan refuses one that is not.
 const draftLayerKey = (j) => `c0ffee00-0000-4000-8000-0000000000d${j}`;
@@ -140,7 +141,7 @@ function mockSdk(opts = {}) {
       const filter = (o && o.filter) || '';
       // The organization's base language: the build resolves it before any label is written and refuses when none is reported.
       if (e === 'organization') return [{ languagecode: 1033 }];
-      if (e === 'solution') return opts.solutionMembers ? [{ solutionid: MEMBER_SOLUTION_ID }] : opts.solutionExists ? [{ solutionid: 's' }] : [];
+      if (e === 'solution') return opts.solutionMembers ? [{ solutionid: MEMBER_SOLUTION_ID }] : opts.solutionExists ? [{ solutionid: MEMBER_SOLUTION_ID }] : [];
       // The components the solution is proven to hold, `[componenttype, objectid]` pairs — the one
       // read the build makes (solution-membership.js) before it re-adds anything it reuses.
       // A row may carry a third element, the table's `rootcomponentbehavior` (0 Include Subcomponents).
@@ -190,14 +191,14 @@ function mockSdk(opts = {}) {
           return opts.draftApps[dj].noSitemapComponent ? [] : [{ objectid: draftSitemapId(dj), componenttype: 62 }];
         }
         const idx = (opts.otherApps || []).findIndex((_, i) => `uv-${i + 2}` === uv);
-        return [{ objectid: `sm-${idx + 2}`, componenttype: 62 }];
+        return [{ objectid: otherSitemapId(idx), componenttype: 62 }];
       }
       if (e === 'sitemap') {
         // ensureSitemapInSolution queries by sitemapnameunique → sitemapid; fetchSitemap queries by sitemapid → sitemapxml.
         if (/sitemapnameunique eq/.test(filter)) return [{ sitemapid: 'sm-1' }];
         const smId = (filter.match(/sitemapid eq (\S+)/) || [])[1];
         if (smId === SELF_SITEMAP_ID) return [{ sitemapxml: opts.liveSitemapXml || EMPTY_SITEMAP_XML }];
-        const idx = Number(String(smId).replace('sm-', '')) - 2;
+        const idx = (opts.otherApps || []).findIndex((_, i) => otherSitemapId(i) === smId);
         // `readPlan`: what each of the app's published sitemap reads does, in order — 'ok' answers, 'fail' throws (a 5xx while another build changes the app), and a
         // function is called with the app (to change what it holds from then on) and throws. Reads past the plan answer.
         const planned = opts.otherApps && opts.otherApps[idx] && opts.otherApps[idx].readPlan;
@@ -510,7 +511,7 @@ function mockSdk(opts = {}) {
       if (opts.savedNavigationError) return { status: 503, body: null };
       const value = [];
       (opts.otherApps || []).forEach((a, i) => {
-        const sitemapid = `sm-${i + 2}`;
+        const sitemapid = otherSitemapId(i);
         const sitemapnameunique = a.uniquename;
         if (a.savedRows) value.push(...a.savedRows.map((r) => ({ sitemapid, sitemapnameunique, ...r })));
         else if (a.savedSitemapXml !== undefined) value.push({ sitemapid, sitemapnameunique, sitemapxml: a.sitemapxml, componentstate: 0 }, { sitemapid, sitemapnameunique, sitemapxml: a.savedSitemapXml, componentstate: 1 });
@@ -3135,8 +3136,8 @@ test('dashboards: several dashboards matching the name halt the build unless the
   spec.dashboards = [{ name: 'Ops', tiles: [{ type: 'list', view: 'Active Tickets', name: 'Recent' }] }];
   const halts = [
     ['no solution to ask', { existingDashboards: ['Ops', 'Ops'] }, /cannot say which is its own/],
-    ['none in the solution', { existingDashboards: [{ id: 'd-1', name: 'Ops' }, { id: 'd-2', name: 'Ops' }], solutionExists: true, dashboardsInSolution: [] }, /none of them is in this app's solution/],
-    ['two in the solution', { existingDashboards: [{ id: 'd-1', name: 'Ops' }, { id: 'd-2', name: 'Ops' }], solutionExists: true, dashboardsInSolution: ['d-1', 'd-2'] }, /2 of them are in this app's solution/],
+    ['none in the solution', { existingDashboards: [{ id: '00000000-0000-4000-8000-000000000021', name: 'Ops' }, { id: '00000000-0000-4000-8000-000000000022', name: 'Ops' }], solutionExists: true, dashboardsInSolution: [] }, /none of them is in this app's solution/],
+    ['two in the solution', { existingDashboards: [{ id: '00000000-0000-4000-8000-000000000021', name: 'Ops' }, { id: '00000000-0000-4000-8000-000000000022', name: 'Ops' }], solutionExists: true, dashboardsInSolution: ['00000000-0000-4000-8000-000000000021', '00000000-0000-4000-8000-000000000022'] }, /2 of them are in this app's solution/],
   ];
   for (const [what, opts, why] of halts) {
     const { sdk, calls } = mockSdk(opts);
@@ -3149,9 +3150,9 @@ test('dashboards: among several same-named dashboards the build reuses the one i
   const spec = makeSpec();
   spec.dashboards = [{ name: 'Ops', tiles: [{ type: 'list', view: 'Active Tickets', name: 'Recent' }] }];
   // The foreign one is returned FIRST, so the old "reuse existing[0]" would have adopted it.
-  const { sdk, calls } = mockSdk({ existingDashboards: [{ id: 'd-foreign', name: 'Ops' }, { id: 'd-ours', name: 'Ops' }], solutionExists: true, dashboardsInSolution: ['d-ours'] });
+  const { sdk, calls } = mockSdk({ existingDashboards: [{ id: '00000000-0000-4000-8000-000000000024', name: 'Ops' }, { id: '00000000-0000-4000-8000-000000000023', name: 'Ops' }], solutionExists: true, dashboardsInSolution: ['00000000-0000-4000-8000-000000000023'] });
   const result = await runSdkBuild(spec, { sdk, apply: true });
-  assert.strictEqual(result.created.dashboards.Ops, 'd-ours');
+  assert.strictEqual(result.created.dashboards.Ops, '00000000-0000-4000-8000-000000000023');
   assert.ok(!find(calls, 'createArtifact').some((c) => c.args[0] === 'dashboard'), 'reused, not duplicated');
 });
 
@@ -3162,10 +3163,10 @@ test('dashboards: among several same-named dashboards the build reuses the one i
 test('dashboards: a lone same-named dashboard outside the solution is reused, with a warning', async () => {
   const spec = makeSpec();
   spec.dashboards = [{ name: 'Ops', tiles: [{ type: 'list', view: 'Active Tickets', name: 'Recent' }] }];
-  const lone = [{ id: 'd-1', name: 'Ops' }];
+  const lone = [{ id: '00000000-0000-4000-8000-000000000021', name: 'Ops' }];
   for (const [what, opts, warned, failRead] of [
     ['outside the solution', { existingDashboards: lone, solutionExists: true, dashboardsInSolution: [] }, true],
-    ['in the solution', { existingDashboards: lone, solutionExists: true, dashboardsInSolution: ['d-1'] }, false],
+    ['in the solution', { existingDashboards: lone, solutionExists: true, dashboardsInSolution: ['00000000-0000-4000-8000-000000000021'] }, false],
     ['no solution to ask', { existingDashboards: lone }, false],
     ['a membership read that fails', { existingDashboards: lone, solutionExists: true, dashboardsInSolution: [] }, false, true],
   ]) {
@@ -3176,7 +3177,7 @@ test('dashboards: a lone same-named dashboard outside the solution is reused, wi
     }
     const warnings = [];
     const result = await runSdkBuild(spec, { sdk, apply: true, warn: (m) => warnings.push(m) });
-    assert.strictEqual(result.created.dashboards.Ops, 'd-1', `${what}: reused`);
+    assert.strictEqual(result.created.dashboards.Ops, '00000000-0000-4000-8000-000000000021', `${what}: reused`);
     assert.ok(!find(calls, 'createArtifact').some((c) => c.args[0] === 'dashboard'), `${what}: not duplicated`);
     assert.strictEqual(warnings.some((w) => /dashboard "Ops": the one dashboard with this name is not in this app's solution/.test(w)), warned, `${what}: ${JSON.stringify(warnings)}`);
   }
@@ -3187,8 +3188,8 @@ test('dashboards: a lone same-named dashboard outside the solution is reused, wi
 // page is re-read in full, and membership is then asked in bounded chunks.
 test('dashboards: a full lookup page is re-read in full, so the app\'s own cannot hide beyond it', async () => {
   const { findDashboardsByName, dashboardsInSolution } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
-  const foreign = Array.from({ length: 10 }, (_, i) => ({ id: `d-foreign-${i}`, name: 'Ops' }));
-  const all = [...foreign, { id: 'd-ours', name: 'Ops' }];
+  const foreign = Array.from({ length: 10 }, (_, i) => ({ id: `00000000-0000-4000-8000-00000000003${i}`, name: 'Ops' }));
+  const all = [...foreign, { id: '00000000-0000-4000-8000-000000000023', name: 'Ops' }];
   const asRows = () => all.map((d) => ({ formid: d.id, name: d.name }));
   const reads = [];
   const sdkWith = (page) => ({
@@ -3210,7 +3211,7 @@ test('dashboards: a full lookup page is re-read in full, so the app\'s own canno
   const chunks = [];
   const members = await dashboardsInSolution({
     queryRecords: async (set, q) => {
-      if (set === 'solution') return [{ solutionid: 'sol-1' }];
+      if (set === 'solution') return [{ solutionid: MEMBER_SOLUTION_ID }];
       chunks.push((q.filter.match(/objectid eq /g) || []).length);
       return [ids[3], ids[27]].filter((id) => q.filter.includes(`objectid eq ${id}`)).map((objectid) => ({ objectid }));
     },
@@ -3220,11 +3221,11 @@ test('dashboards: a full lookup page is re-read in full, so the app\'s own canno
 
   const spec = makeSpec();
   spec.dashboards = [{ name: 'Ops', tiles: [{ type: 'list', view: 'Active Tickets', name: 'Recent' }] }];
-  const { sdk } = mockSdk({ existingDashboards: foreign, solutionExists: true, dashboardsInSolution: ['d-ours'] });
+  const { sdk } = mockSdk({ existingDashboards: foreign, solutionExists: true, dashboardsInSolution: ['00000000-0000-4000-8000-000000000023'] });
   const query = sdk.queryRecords;
   sdk.queryRecords = async (set, q) => (set === 'systemform' && q && q.paginate ? asRows() : query(set, q));
   const result = await runSdkBuild(spec, { sdk, apply: true });
-  assert.strictEqual(result.created.dashboards.Ops, 'd-ours', 'the build reuses its own from beyond the first page');
+  assert.strictEqual(result.created.dashboards.Ops, '00000000-0000-4000-8000-000000000023', 'the build reuses its own from beyond the first page');
 });
 
 test('dashboards: a new dashboard is still created + pushed + added to the solution', async () => {
@@ -6441,8 +6442,8 @@ test('ai-features phase: the recovery reason names the path that actually recove
   };
   // ...but the override row IS present, so the proof recovers it.
   sdk.queryRecords = async (logical) => {
-    if (logical === 'appmodule') return [{ appmoduleid: 'app-guid' }];
-    if (logical === 'settingdefinition') return [{ settingdefinitionid: 'def-guid' }];
+    if (logical === 'appmodule') return [{ appmoduleid: APP_ID }];
+    if (logical === 'settingdefinition') return [{ settingdefinitionid: '00000000-0000-4000-8000-000000000013' }];
     // '2' is ENABLED for the form-fill family ('1' is DISABLED, '0' the platform default), so this
     // is what a successful `formFill: true` actually writes.
     if (logical === 'appsetting') return [{ value: '2' }];
@@ -6497,8 +6498,8 @@ test('ai-features phase: a feature the SDK mis-reports is RE-PROVEN against the 
   // is re-proved here against the identical oracle the verifier uses.
   const { sdk } = withAiResult({ applied: [], skipped: [], notPersisted: ['formFill'], unverified: [], failed: [], outcomes: [{ feature: 'formFill', status: 'notPersisted', reason: 'no override observed' }] });
   sdk.queryRecords = async (set) => {
-    if (set === 'appmodule') return [{ appmoduleid: 'APPID' }];
-    if (set === 'settingdefinition') return [{ settingdefinitionid: 'DEFID' }];
+    if (set === 'appmodule') return [{ appmoduleid: APP_ID }];
+    if (set === 'settingdefinition') return [{ settingdefinitionid: '00000000-0000-4000-8000-000000000013' }];
     if (set === 'appsetting') return [{ value: '2' }]; // the row IS there, holding ENABLED for this family
     return [];
   };
@@ -6513,8 +6514,8 @@ test('ai-features phase: re-proving does NOT mask a feature that genuinely did n
   // absent the warning has to survive, or the fix would reinstate the false PASS.
   const { sdk } = withAiResult({ applied: [], skipped: [], notPersisted: ['formFill'], unverified: [], failed: [], outcomes: [{ feature: 'formFill', status: 'notPersisted', reason: 'no override observed for FormFillBarUXEnabled' }] });
   sdk.queryRecords = async (set) => {
-    if (set === 'appmodule') return [{ appmoduleid: 'APPID' }];
-    if (set === 'settingdefinition') return [{ settingdefinitionid: 'DEFID' }];
+    if (set === 'appmodule') return [{ appmoduleid: APP_ID }];
+    if (set === 'settingdefinition') return [{ settingdefinitionid: '00000000-0000-4000-8000-000000000013' }];
     return []; // no override row
   };
   const events = [];
@@ -6528,8 +6529,8 @@ test('ai-features phase: re-proving does NOT mask a feature that genuinely did n
 test('ai-features phase: an override holding the WRONG value is not treated as proven', async () => {
   const { sdk } = withAiResult({ applied: [], skipped: [], notPersisted: ['formFill'], unverified: [], failed: [], outcomes: [] });
   sdk.queryRecords = async (set) => {
-    if (set === 'appmodule') return [{ appmoduleid: 'APPID' }];
-    if (set === 'settingdefinition') return [{ settingdefinitionid: 'DEFID' }];
+    if (set === 'appmodule') return [{ appmoduleid: APP_ID }];
+    if (set === 'settingdefinition') return [{ settingdefinitionid: '00000000-0000-4000-8000-000000000013' }];
     if (set === 'appsetting') return [{ value: '0' }]; // requested true -> '1'
     return [];
   };
@@ -6551,8 +6552,8 @@ const pendingResult = (features) => ({ applied: [...features], skipped: [], notP
 const inForceResult = (features) => ({ applied: [...features], skipped: [], notPersisted: [], unverified: [], failed: [], outcomes: features.map((feature) => ({ feature, status: 'applied', appOverrideExists: true })) });
 const withOverrideRow = (sdk, rows) => {
   sdk.queryRecords = async (set) => {
-    if (set === 'appmodule') return [{ appmoduleid: 'APPID' }];
-    if (set === 'settingdefinition') return [{ settingdefinitionid: 'DEFID' }];
+    if (set === 'appmodule') return [{ appmoduleid: APP_ID }];
+    if (set === 'settingdefinition') return [{ settingdefinitionid: '00000000-0000-4000-8000-000000000013' }];
     if (set === 'appsetting') return rows;
     return [];
   };
@@ -6727,8 +6728,8 @@ test('ai-features phase: after the publish the override is read back, and one st
 // An override row that becomes readable on the `visibleOn`th read of it (never, when omitted); `reads.count` is how often it was read.
 const withLateOverrideRow = (sdk, reads, visibleOn = Infinity) => {
   sdk.queryRecords = async (set) => {
-    if (set === 'appmodule') return [{ appmoduleid: 'APPID' }];
-    if (set === 'settingdefinition') return [{ settingdefinitionid: 'DEFID' }];
+    if (set === 'appmodule') return [{ appmoduleid: APP_ID }];
+    if (set === 'settingdefinition') return [{ settingdefinitionid: '00000000-0000-4000-8000-000000000013' }];
     if (set === 'appsetting') { reads.count += 1; return reads.count >= visibleOn ? [{ value: '2' }] : []; }
     return [];
   };
@@ -6789,8 +6790,8 @@ for (const [what, fail, readError] of READ_FAILURES) {
     const { sdk } = withAiResults([{ applied: [], skipped: [], notPersisted: ['formFill'], unverified: [], failed: [], outcomes: [{ feature: 'formFill', status: 'notPersisted', reason: sdkSaid }] }]);
     sdk.queryRecords = async (set) => {
       fail(set);
-      if (set === 'appmodule') return [{ appmoduleid: 'APPID' }];
-      if (set === 'settingdefinition') return [{ settingdefinitionid: 'DEFID' }];
+      if (set === 'appmodule') return [{ appmoduleid: APP_ID }];
+      if (set === 'settingdefinition') return [{ settingdefinitionid: '00000000-0000-4000-8000-000000000013' }];
       return [];
     };
     const events = [];
@@ -6808,8 +6809,8 @@ test('ai-features phase: the same holds for a feature the re-issue saved but cou
   const { sdk, calls } = withAiResults([notPersistedResult(['formFill']), pendingResult(['formFill'])]);
   withAppPublishes(sdk, calls, [failedPublish]);
   sdk.queryRecords = async (set) => {
-    if (set === 'appmodule') return [{ appmoduleid: 'APPID' }];
-    if (set === 'settingdefinition') return [{ settingdefinitionid: 'DEFID' }];
+    if (set === 'appmodule') return [{ appmoduleid: APP_ID }];
+    if (set === 'settingdefinition') return [{ settingdefinitionid: '00000000-0000-4000-8000-000000000013' }];
     if (set === 'appsetting') throw new Error('429 Too Many Requests'); // the override row cannot be read
     return [];
   };
@@ -8108,10 +8109,10 @@ test('pages: another app whose sitemap read fails for a moment makes the scan ru
       'appmodule (all)',
       'appmodule uniquename eq \'contoso_secondapp\'',
       'appmodulecomponent _appmoduleidunique_value eq uv-2 and componenttype eq 62',
-      'sitemap sitemapid eq sm-2',
+      `sitemap sitemapid eq ${otherSitemapId(0)}`,
       'appmodule uniquename eq \'contoso_thirdapp\'',
       'appmodulecomponent _appmoduleidunique_value eq uv-3 and componenttype eq 62',
-      'sitemap sitemapid eq sm-3',
+      `sitemap sitemapid eq ${otherSitemapId(1)}`,
     ].sort());
   } finally { fs.rmSync(s.appDir, { recursive: true, force: true }); }
 });

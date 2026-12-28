@@ -37,7 +37,7 @@
 //
 // NOTHING IS PERSISTED. The raw XML is dropped once each form is parsed; the answer lives in memory for one stop's message.
 const { normalizeGuid } = require('../contract/declared-reconcile.js');
-const { odataLit } = require('../contract/odata.js');
+const { odataFilterLiteral } = require('../contract/odata.js');
 const { utf8ByteLength } = require('../support/utf8.js');
 const { captionSharingNoteOf } = require('../contract/reconcile-common.js'); // the note's lookup, which the failure display shares
 
@@ -177,7 +177,7 @@ function layerReason(error) {
 // as the page arrives, so no byte is measured here.
 async function readInventory(client, table, lim, budget) {
   const { readSystemFormLayer, formKey } = require('./systemform-inventory.js');
-  const filter = `$filter=objecttypecode eq '${odataLit(table)}'`;
+  const filter = `$filter=objecttypecode eq ${odataFilterLiteral(table, { preserveSpelling: true })}`;
   const paths = {
     published: `/systemforms?$select=${SELECT}&${filter}`,
     saved: `/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${SELECT}&${filter}`,

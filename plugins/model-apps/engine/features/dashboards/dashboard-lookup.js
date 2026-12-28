@@ -25,7 +25,9 @@ async function dashboardsInSolution(sdk, solutionUniqueName, ids) {
   const sols = await familiesOf(sdk).records.queryRecords('solution', { select: ['solutionid'], filter: `uniquename eq '${odataLit(solutionUniqueName)}'`, top: 1 });
   const solId = sols && sols[0] && sols[0].solutionid;
   if (!solId) return null;
-  const wanted = [...new Set((ids || []).map(bare).filter(Boolean))];
+  const { odataGuid } = require('../../contract/odata-guid.js');
+  const solutionId = odataGuid(solId).toLowerCase();
+  const wanted = [...new Set((ids || []).filter((id) => id != null && id !== '').map((id) => odataGuid(id).toLowerCase()))];
   const members = new Set();
   // In chunks, so the OR-list - and the URL - stays bounded however many name matches there are
   // (findDashboardsByName reads them all). A component appears once per solution, so a chunk of 25
@@ -34,7 +36,7 @@ async function dashboardsInSolution(sdk, solutionUniqueName, ids) {
     const chunk = wanted.slice(i, i + 25);
     const rows = await familiesOf(sdk).records.queryRecords('solutioncomponent', {
       select: ['objectid'],
-      filter: `_solutionid_value eq ${bare(solId)} and componenttype eq ${COMPONENT_TYPE.dashboard} and (${chunk.map((id) => `objectid eq ${id}`).join(' or ')})`,
+      filter: `_solutionid_value eq ${solutionId} and componenttype eq ${COMPONENT_TYPE.dashboard} and (${chunk.map((id) => `objectid eq ${id}`).join(' or ')})`,
       top: 50,
     });
     for (const r of rows || []) {

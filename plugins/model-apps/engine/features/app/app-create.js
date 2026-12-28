@@ -16,7 +16,7 @@ const { collectionRows, currentLayerRow, savedPageRows } = require('../../manage
 const { isRestrictedSolution } = require('../../managed/system-solutions.js');
 const { readTargetSolution, readPageComponentType, pageComponent } = require('../pages/solution.js');
 const { unescapePacName } = require('../pages/page-folder.js');
-const { odataLit } = require('../../contract/odata.js');
+const { odataFilterLiteral } = require('../../contract/odata.js');
 const { genPageSubArea } = require('./genpage-subarea.js');
 const { GUID, lower, readSavedApps, readPublishedIds, describeApp, deletedBetweenReads } = require('./app-list.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
@@ -122,7 +122,7 @@ async function readPages(sdk, ids) {
 // The site maps named `uniqueName`, in either layer. An app's unique name is its site map's name (the SDK writes the two rows under one name),
 // which is what makes the site map the place to look for a name an app was deleted without.
 const sitemapsNamed = (sdk, uniqueName) => readRows(sdk,
-  `/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapnameunique&$filter=sitemapnameunique eq '${odataLit(uniqueName)}'`,
+  `/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapnameunique&$filter=sitemapnameunique eq ${odataFilterLiteral(uniqueName, { preserveSpelling: true })}`,
   'the site maps');
 
 // A unique name is spent by an app (found in either layer, as a draft is) and by a SITEMAP: the two rows share it, and a sitemap that an app was

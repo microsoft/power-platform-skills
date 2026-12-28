@@ -99,7 +99,7 @@ const { restoreStockMainForm } = require('./stock-main-form.js');
 
 // OData v4 string-literal escaping lives in ./odata.js. `odataStr` is kept as a backward-compatible
 // alias because it is part of this module's exported (and unit-tested) surface.
-const { odataLit } = require('../contract/odata.js');
+const { odataLit, odataFilterLiteral } = require('../contract/odata.js');
 const { diagnosticText } = require('../contract/token-shapes.js'); const { familiesOf } = require('../support/sdk-families.js');
 const odataStr = odataLit;
 
@@ -237,8 +237,7 @@ async function describeBlockingDependencies(sdk, schemaName) {
   const client = requestClientOf(sdk);
   if (!client || typeof client.get !== 'function') return null;
   try {
-    const lit = String(schemaName).replace(/'/g, "''");
-    const rel = await client.get(`/RelationshipDefinitions?$select=MetadataId&$filter=SchemaName eq '${lit}'`);
+    const rel = await client.get(`/RelationshipDefinitions?$select=MetadataId&$filter=SchemaName eq ${odataFilterLiteral(schemaName, { preserveSpelling: true })}`);
     const metadataId = rel && rel.body && Array.isArray(rel.body.value) && rel.body.value[0] && rel.body.value[0].MetadataId;
     if (!metadataId) return null;
     // ComponentType 10 = EntityRelationship, matching the component named in the platform's message.

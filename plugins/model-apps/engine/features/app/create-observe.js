@@ -8,6 +8,7 @@
 // answer { status, body (parsed) } and throws when no answer came back.
 const C = require('./create-canonical.js');
 const K = require('./create-contract.js');
+const odataFilterLiteral = (v, options) => require('../../contract/odata.js').odataFilterLiteral(v, options);
 
 const { Stop } = C;
 // The SDK percent-encodes the spaces of its filters; the reads here are spelled the same way.
@@ -23,7 +24,7 @@ const READS = {
   definitions: () => q(`/settingdefinitions?$select=settingdefinitionid,uniquename&$filter=uniquename eq '${K.SETTING_NAME}'`),
   settings: (m, definitionId) => q(`/appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appsettingid,value,_settingdefinitionid_value,_parentappmoduleid_value&$filter=_parentappmoduleid_value eq ${m.app.id} and _settingdefinitionid_value eq ${definitionId}`),
   member: (m, type, id) => q(`/solutioncomponents?$select=solutioncomponentid,componenttype,objectid&$filter=_solutionid_value eq ${m.solution.id} and componenttype eq ${type} and objectid eq ${id}`),
-  solution: (m) => q(`/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq '${m.solution.uniqueName.replace(/'/g, "''")}'`),
+  solution: (m) => q(`/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq ${odataFilterLiteral(m.solution.uniqueName, { preserveSpelling: true })}`),
   pageType: () => '/EntityDefinitions(LogicalName=\'uxagentproject\')?$select=ObjectTypeCode',
 };
 

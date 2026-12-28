@@ -385,7 +385,7 @@ async function listCommandStateRows(reader, context, { location } = {}) {
   const seen = new Set();
   for (const table of context.tables.values()) {
     const rows = await as(ROW_UNREADABLE, `the modern commands of table '${table.entity}'`, reader, (r) => collectionRows(r,
-      `/appactions?$select=${ROW_SELECT.join(',')}&$filter=contextvalue eq '${odataLit(table.entity)}'`,
+      `/appactions?$select=${ROW_SELECT.join(',')}&$filter=contextvalue eq ${odataFilterLiteral(table.entity, { preserveSpelling: true })}`,
       `the modern commands of table '${table.entity}'`, { code: ROW_UNREADABLE }));
     for (const body of rows) {
       if (!isObject(body)) throw new CommandStateError(ROW_UNREADABLE, `the modern commands of table '${table.entity}': an answer row is not a record`);

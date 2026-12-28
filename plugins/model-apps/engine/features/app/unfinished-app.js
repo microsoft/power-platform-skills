@@ -30,10 +30,11 @@ const { currentSitemapRows } = require('./sitemap-pages.js');
 const NAME_TAKEN = '0x80050135';
 const DUPLICATE = '0x80040237';
 const lower = (value) => String(value || '').toLowerCase();
-const literal = (value) => String(value).replace(/'/g, "''");
+const { odataFilterLiteral } = require('../../contract/odata.js');
+const odataGuid = (id) => require('../../contract/odata-guid.js').odataGuid(id);
 const pathOf = (url) => String(url).split('?')[0];
 const saved = (set, select, filter) => `/${set}/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${select}&$filter=${filter}`;
-const savedApps = (provision, uniqueName) => collectionRows(requestClientOf(provision), saved('appmodules', 'appmoduleid,appmoduleidunique,name,description,aiappdescription,webresourceid', `uniquename eq '${literal(uniqueName)}'`), 'the apps of this unique name, unpublished ones included');
+const savedApps = (provision, uniqueName) => collectionRows(requestClientOf(provision), saved('appmodules', 'appmoduleid,appmoduleidunique,name,description,aiappdescription,webresourceid', `uniquename eq ${odataFilterLiteral(uniqueName, { preserveSpelling: true })}`), 'the apps of this unique name, unpublished ones included');
 const created = (url, id) => ({ status: 204, headers: { 'odata-entityid': `${pathOf(url)}(${id})` }, body: '' });
 const refused = async () => ({ status: 403, headers: {}, body: { error: { code: '0x80040220', message: 'not sent: an app this build took over is not removed' } } });
 const stopOf = (message, cause) => new BuildHalt(message, { phase: 'app-shell', code: 'app-name-taken', recoverable: true, retry: RETRY.NEVER, ...(cause ? { cause } : {}) });
@@ -56,9 +57,9 @@ const sameXml = (a, b) => { try { return a === b || canonicalXml(a, 'saved') ===
 // Whether the SDK can read it, which it must to update the app: it refuses a declaration, a comment and the like, whoever wrote them.
 const plain = (xml) => { try { return Boolean(parseXml(xml, 'navigation')); } catch { return false; } };
 const PUBLISHED = 'it was published';
-const linksOf = async (client, app) => (await collectionRows(client, `/appmodulecomponents?$select=objectid&$filter=componenttype eq 62 and _appmoduleidunique_value eq ${lower(app.appmoduleidunique)}`, `the navigation of app ${lower(app.appmoduleid)}`)).map((row) => lower(row.objectid));
+const linksOf = async (client, app) => (await collectionRows(client, `/appmodulecomponents?$select=objectid&$filter=componenttype eq 62 and _appmoduleidunique_value eq ${odataGuid(app.appmoduleidunique).toLowerCase()}`, `the navigation of app ${lower(app.appmoduleid)}`)).map((row) => lower(row.objectid));
 // Whether one of those links is to a navigation that is there: an existing app is updated only when it has one (features/app/sitemap-pages.js fetchSitemap).
-const usable = async (client, links) => links.length > 0 && (await collectionRows(client, saved('sitemaps', 'sitemapid', links.map((link) => `sitemapid eq ${link}`).join(' or ')), 'the linked navigation')).length > 0;
+const usable = async (client, links) => links.length > 0 && (await collectionRows(client, saved('sitemaps', 'sitemapid', links.map((link) => `sitemapid eq ${odataGuid(link)}`).join(' or ')), 'the linked navigation')).length > 0;
 
 /**
  * The app of `uniqueName` a create the workspace holds unconfirmed (`unsent`, ids) made, or null: `{ id, map, changes, foreign, links, shared, sent }`.
@@ -70,14 +71,14 @@ const usable = async (client, links) => links.length > 0 && (await collectionRow
 async function unfinishedApp(provision, uniqueName, unsent, recorded) {
   const app = (await savedApps(provision, uniqueName)).find((row) => unsent.has(lower(row.appmoduleid)));
   if (!app) return null;
-  const id = lower(app.appmoduleid);
+  const id = odataGuid(app.appmoduleid).toLowerCase();
   const client = requestClientOf(provision);
   const sent = recorded || await recordedCreate(provision, id);
   const own = lower(sent.map && sent.map.sitemapid);
   // The saved copy, the one a maker's edit is in before it is published: a plain read answers the published copy, on which such an edit does not show.
-  const maps = await collectionRows(client, saved('sitemaps', 'sitemapid,sitemapname,sitemapxml,componentstate', `sitemapnameunique eq '${literal(uniqueName)}'`), 'the navigation of this unique name');
+  const maps = await collectionRows(client, saved('sitemaps', 'sitemapid,sitemapname,sitemapxml,componentstate', `sitemapnameunique eq ${odataFilterLiteral(uniqueName, { preserveSpelling: true })}`), 'the navigation of this unique name');
   const links = await linksOf(client, app);
-  const [live] = await collectionRows(client, `/appmodules?$select=appmoduleid&$filter=appmoduleid eq ${id}`, `the published app ${id}`);
+  const [live] = await collectionRows(client, `/appmodules?$select=appmoduleid&$filter=appmoduleid eq ${odataGuid(id)}`, `the published app ${id}`);
   const [map = null] = currentSitemapRows(maps);
   const foreign = [...maps.map((row) => lower(row.sitemapid)), ...links].find((value) => value !== own) || null;
   const text = (value) => String(value === undefined || value === null ? '' : value).trim();

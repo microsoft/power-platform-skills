@@ -641,6 +641,7 @@
     "scripts/tests/nested-test-run.test.js": "",
     "scripts/tests/new-metadata-lag-real-bundle.test.js": "",
     "scripts/tests/no-tests-in-plugin.test.js": "engine hooks scripts",
+    "scripts/tests/odata-filter-values.test.js": "engine scripts",
     "scripts/tests/odata.test.js": "",
     "scripts/tests/offline-plan-composition.test.js": "",
     "scripts/tests/old-path-esm-exports.test.js": "",

@@ -45,8 +45,9 @@ function compareNotes(a, b) {
 }
 
 async function rowsByIds(sdk, set, idField, ids, select, mapRow) {
+  const { odataGuid } = require('../contract/odata-guid.js');
   const out = [];
-  const clean = [...new Set((ids || []).map((id) => String(id || '').replace(/[{}]/g, '')).filter(Boolean))];
+  const clean = [...new Set((ids || []).filter((id) => id != null && id !== '').map(odataGuid))];
   for (let i = 0; i < clean.length; i += 20) {
     const filter = clean.slice(i, i + 20).map((id) => `${idField} eq ${id}`).join(' or ');
     const rows = await familiesOf(sdk).records.queryRecords(set, { select, filter, paginate: true });

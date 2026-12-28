@@ -34,7 +34,10 @@ function canonicalODataString(v) {
 // Throws a URIError for text that is not well-formed (an unpaired surrogate): such text is never sent.
 // See https://docs.oasis-open.org/odata/odata/v4.01/os/part2-url-conventions/odata-v4.01-os-part2-url-conventions.html#sec_URLComponents
 // and https://www.rfc-editor.org/rfc/rfc3986#section-3.4
-function odataFilterLiteral(v) {
+function odataFilterLiteral(v, { preserveSpelling = false } = {}) {
+  // Existing raw URLs are recorded before the URL layer encodes spaces and Unicode. Preserve those bytes, and
+  // the doubled quotes, while escaping characters that alter query parsing (RFC 3986, section 3.4).
+  if (preserveSpelling) return `'${odataLit(v).replace(/[&#%+\u0000-\u001f\u007f]/g, encodeURIComponent)}'`;
   return `'${encodeURIComponent(odataLit(canonicalODataString(v))).replace(/%2F/g, '/')}'`;
 }
 
