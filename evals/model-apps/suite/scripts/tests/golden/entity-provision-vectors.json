@@ -459,10 +459,7 @@
      "total": 99
     }
    ],
-   "warnings": [
-    "column contoso_ticket.contoso_name: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.",
-    "column contoso_ticket.contoso_title: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps."
-   ],
+   "warnings": [],
    "waits": [],
    "stderr": []
   },
@@ -509,10 +506,7 @@
      "total": 99
     }
    ],
-   "warnings": [
-    "column contoso_ticket.contoso_name: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.",
-    "column contoso_ticket.contoso_title: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps."
-   ],
+   "warnings": [],
    "waits": [],
    "stderr": []
   },
@@ -566,11 +560,7 @@
      "total": 99
     }
    ],
-   "warnings": [
-    "column contoso_ticket.contoso_name: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.",
-    "column contoso_ticket.contoso_title: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.",
-    "column contoso_ticket.contoso_priority: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps."
-   ],
+   "warnings": [],
    "waits": [],
    "stderr": []
   },
@@ -925,10 +915,7 @@
      "total": 99
     }
    ],
-   "warnings": [
-    "column contoso_ticket.contoso_name: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.",
-    "column contoso_ticket.contoso_title: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps."
-   ],
+   "warnings": [],
    "waits": [],
    "stderr": []
   },
@@ -5909,11 +5896,7 @@
      "total": 99
     }
    ],
-   "warnings": [
-    "column contoso_project.contoso_name: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.",
-    "column contoso_project.contoso_due: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.",
-    "column contoso_project.contoso_salary: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps."
-   ],
+   "warnings": [],
    "waits": [],
    "stderr": []
   },
@@ -6220,12 +6203,7 @@
      "total": 99
     }
    ],
-   "warnings": [
-    "column contoso_customer.contoso_name: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.",
-    "column contoso_customer.contoso_tier: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.",
-    "column contoso_ticket.contoso_name: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.",
-    "column contoso_ticket.contoso_title: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps."
-   ],
+   "warnings": [],
    "waits": [],
    "stderr": []
   },
@@ -6355,10 +6333,6 @@
     }
    ],
    "warnings": [
-    "column contoso_customer.contoso_name: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.",
-    "column contoso_customer.contoso_tier: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.",
-    "column contoso_ticket.contoso_name: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.",
-    "column contoso_ticket.contoso_title: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.",
     "the new lookup label(s) on table contoso_ticket are saved but not published (PublishXml answered HTTP 400: An unexpected error occurred.), so the app still shows the old ones: publish that table in Power Apps"
    ],
    "waits": [],
@@ -6483,10 +6457,6 @@
     }
    ],
    "warnings": [
-    "column contoso_customer.contoso_name: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.",
-    "column contoso_customer.contoso_tier: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.",
-    "column contoso_ticket.contoso_name: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.",
-    "column contoso_ticket.contoso_title: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.",
     "the new lookup label(s) on table contoso_ticket are saved but not published (no client to publish with), so the app still shows the old ones: publish that table in Power Apps"
    ],
    "waits": [],

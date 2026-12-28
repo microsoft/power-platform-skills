@@ -15,6 +15,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { makeTempDir } = require('./helpers/temp-dirs.js');
 let { makeRunner, provisionDataModel, BuildHalt } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 const { hash } = require('./helpers/read-probe.js');
 // A stop on an uncertain create is marked on the error or one of its causes, so nothing resends that create in this run.
@@ -251,7 +252,7 @@ function fakeDataverse({
         const t = tables.get(m[1]);
         if (t && t.lagReads > 0) { t.lagReads -= 1; return reply(404, { error: { message: `no table ${m[1]} yet` } }); }
         return t ? reply(200, {
-          LogicalName: t.logical, EntitySetName: `${t.logical}s`, Description: t.description ?? null,
+          LogicalName: t.logical, EntitySetName: `${t.logical}s`,
           // The no-op key proof carries identity scalars only, never labels ahead of a create.
           ...(m[2] ? { Keys: [...t.keys.values()].map((k) => ({ SchemaName: k.body.SchemaName, KeyAttributes: clone(k.body.KeyAttributes) })) } : {}),
         }) : reply(404, { error: { message: `no table ${m[1]}` } });
@@ -290,7 +291,7 @@ function fakeDataverse({
         const override = columnListRead && columnListRead(columnListReadCount);
         if (override) return override;
         const t = tables.get(m[1]);
-        return t ? reply(200, { value: [...t.columns.values()].map((c) => ({ LogicalName: c.row.LogicalName, RequiredLevel: c.body.RequiredLevel, DisplayName: c.body.DisplayName })) }) : reply(404, { error: { message: 'no such table' } });
+        return t ? reply(200, { value: [...t.columns.values()].map((c) => ({ LogicalName: c.row.LogicalName, RequiredLevel: c.body.RequiredLevel })) }) : reply(404, { error: { message: 'no such table' } });
       }
       // The build's one read of the Date and Time behaviours of a table it did not create, before it adds a column to it (entity-provision,
       // guardExistingTableDates): the table's DateTime columns with the behaviour each was created with (UserLocal when the create named none).
@@ -383,7 +384,7 @@ function fakeDataverse({
         if (tables.has(logical)) return refuse(p, reply(400, { error: { message: `Entities already exist: ${body.SchemaName}` } }));
         const table = {
           id: tableId(body.SchemaName), logical, primaryName: String(body.Attributes[0].SchemaName).toLowerCase(), columns: new Map(), keys: new Map(),
-          reserved: new Set([`${logical}id`, ...SYSTEM_COLUMNS]), lagReads: lookupLag, description: body.Description,
+          reserved: new Set([`${logical}id`, ...SYSTEM_COLUMNS]), lagReads: lookupLag,
           // What the platform makes of the primary name column's length in a create that carries only that column (measured on two
           // environments): one keeps the length asked, the other makes a plain text column 850 whatever length was asked and keeps
           // the length asked of an auto-numbered one.
@@ -3301,7 +3302,7 @@ test('a fresh primary name length PUT retries only its own cache refusal, and an
       if (scenario === 'wrong-id') return fail('00000000-0000-4000-8000-000000000001');
       return fail(id, scenario === 'wrong-code' ? '0x80041102' : undefined);
     } });
-    const dir = require('./helpers/temp-dirs.js').makeTempDir('primary-length-receipt-');
+    const dir = makeTempDir('primary-length-receipt-');
     const open = () => require('../../../../../plugins/model-apps/scripts/host/primary-length-receipts.js').openPrimaryLengthReceipts({ workspaceDir: dir, environment: ORG, solution: spec.solution.uniqueName });
     const first = await provisionAgain(dv, spec, { lengthReceipts: open(), random: () => 0, sleep: async (ms) => waits.push(ms) });
     assert.ifError(first.error);
@@ -3813,10 +3814,9 @@ test('owedLengths: a debt is paid only as recorded — a spec that asks another 
     assert.deepStrictEqual(lengths(), [850, 700], `${what}: neither the name column nor another column changed`);
     assert.deepStrictEqual([...debts], [], `${what}: the debt is dropped`);
     assert.deepStrictEqual(lengthEvents(run).map((e) => [e.status, e.label]), step ? [step] : [], `${what}: one step the plan has, or none where the plan has none`);
-    const warnings = run.warnings.filter((w) => !w.includes('live display name stays as it is'));
-    assert.strictEqual(warnings.length, 1, `${what}: and one length warning`);
-    assert.match(warnings[0], /^did not set the length of the primary name column new_ticket\.new_name to 120 — /, what);
-    assert.match(warnings[0], why, what);
+    assert.strictEqual(run.warnings.length, 1, `${what}: and one warning`);
+    assert.match(run.warnings[0], /^did not set the length of the primary name column new_ticket\.new_name to 120 — /, what);
+    assert.match(run.warnings[0], why, what);
   }
 });
 

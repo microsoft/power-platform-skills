@@ -487,7 +487,7 @@ test('columns refused in Spanish because they exist (0x80060304, 0x80047013) are
   assert.strictEqual(english.error, undefined, english.error && english.error.message);
   assert.ok(english.steps.includes('skip column contoso_Project.contoso_Code (Text) (exists)'), english.steps.join(' | '));
   assert.ok(english.steps.includes('skip column contoso_Project.contoso_Customer (Customer) (exists)'), english.steps.join(' | '));
-  assert.deepStrictEqual(english.warnings, ['column contoso_Project.contoso_Customer: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.']);
+  assert.deepStrictEqual(english.warnings, [], 'a read of the columns that answers is not warned about');
   const spanish = await build(COLUMNED, columnsRefusedWith(
     refused('0x80060304', 'El atributo contoso_code ya existe para la entidad contoso_project.'),
     refused('0x80047013', 'Ya existe un atributo con el nombre especificado contoso_customer.'),

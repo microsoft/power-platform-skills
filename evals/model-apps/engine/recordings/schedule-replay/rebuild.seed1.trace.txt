@@ -72,25 +72,8 @@ log   [2/58] ✓ global choice contoso_stage
 s28 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName&$expand=Keys($select=SchemaName,KeyAttributes) #-
   <- s28 200 #52b9c94f1ae2
 log   [3/58] ⊘ table contoso_project (exists — reuse)
-warn table contoso_project: a rebuild does not apply the requested description; the live description stays as it is. To change it, edit the table properties in Power Apps.
 s29 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,RequiredLevel #-
   <- s29 200 #ca8ce3ec6ad5
-warn column contoso_project.contoso_name: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
-warn column contoso_project.contoso_email: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
-warn column contoso_project.contoso_notes: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
-warn column contoso_project.contoso_priority: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
-warn column contoso_project.contoso_stage: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
-warn column contoso_project.contoso_labels: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
-warn column contoso_project.contoso_billable: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
-warn column contoso_project.contoso_budget: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
-warn column contoso_project.contoso_due: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
-warn column contoso_project.contoso_headcount: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
-warn column contoso_project.contoso_bytes: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
-warn column contoso_project.contoso_rate: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
-warn column contoso_project.contoso_score: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
-warn column contoso_project.contoso_ref: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
-warn column contoso_project.contoso_contract: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
-warn column contoso_project.contoso_logo: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
 log   [4/58] ⊘ column contoso_project.contoso_email (exists)
 log   [5/58] ⊘ column contoso_project.contoso_notes (exists)
 log   [6/58] ⊘ column contoso_project.contoso_priority (exists)
@@ -110,7 +93,6 @@ log   [19/58] ⊘ alt key contoso_project.contoso_emailkey (exists)
 s30 GET /EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,EntitySetName #-
   <- s30 200 #df38a1227495
 log   [20/58] ⊘ table contoso_task (exists — reuse)
-warn table contoso_task: a rebuild does not apply the requested description; the live description stays as it is. To change it, edit the table properties in Power Apps.
 s31 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,RequiredLevel #-
   <- s31 200 #4753b0abd588
 s32 GET /EntityDefinitions(LogicalName='contoso_task') #-
@@ -118,20 +100,14 @@ s32 GET /EntityDefinitions(LogicalName='contoso_task') #-
 s33 PUT /EntityDefinitions(094a9ba2-71f1-48e7-9cf1-7e62ab8131e0) #86d5f84857b8 solution=ContosoKitchen
   <- s33 204 #01ba4719c80b
 log   [21/58] ✓ enable quick create on contoso_task
-warn column contoso_task.contoso_title: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
-warn column contoso_task.contoso_hours: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
-warn column contoso_task.contoso_done: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
-warn column contoso_task.contoso_customer: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
 log   [22/58] ⊘ column contoso_task.contoso_hours (exists)
 log   [23/58] ⊘ column contoso_task.contoso_done (exists)
 log   [24/58] ⊘ column contoso_task.contoso_customer (exists)
 s34 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,EntitySetName #-
   <- s34 200 #3d908214ed52
 log   [25/58] ⊘ table contoso_tag (exists — reuse)
-warn table contoso_tag: a rebuild does not apply the requested description; the live description stays as it is. To change it, edit the table properties in Power Apps.
 s35 GET /EntityDefinitions(LogicalName='contoso_tag')/Attributes?$select=LogicalName,RequiredLevel #-
   <- s35 200 #204ac6d263bc
-warn column contoso_tag.contoso_label: a rebuild does not apply the requested display name; the live display name stays as it is. To change it, edit the column properties in Power Apps.
 s36 GET /EntityDefinitions(LogicalName='contoso_project')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute #-
   <- s36 200 #260e87cce3a5
 log   [26/58] ⊘ relationship contoso_project_contoso_task (exists)
@@ -900,4 +876,4 @@ file create app/.maker-workspace/apply-snapshot.lock #4b115a11194f
 file remove app/.maker-workspace/apply-snapshot.lock
 file remove app/.maker-workspace/app-build.<hash1>.lock
 settled: returned
-end value ok=true #09ff5d671e09
+end value ok=true #7c19ab002fef

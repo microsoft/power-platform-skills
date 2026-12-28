@@ -748,7 +748,7 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "819199fea9982169f3ccf66ee129fb5c9c4bf9c7746d0b7c4641391452d43bde"
+  "digest": "92e41464967a0d9ad415fa954871e420b8e7af4267721b1c79241762cf18de82"
  },
  "entity~reset": {
   "end": {

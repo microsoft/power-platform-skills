@@ -39,7 +39,7 @@ const {
   maxLengthSent,
   PRIMARY_NAME_MAX_LENGTH,
 } = require('../../contract/app-spec.js');
-const { readColumnLabels, makeTableLabelReader, lookupKey, labelsByLcid, warnKeptSchemaText } = require('./lookup-labels.js');
+const { readColumnLabels, makeTableLabelReader, lookupKey, labelsByLcid, schemaTextWarnings } = require('./lookup-labels.js');
 const { topoOrderEntities, entityByLogical, relationshipRules } = require('../../contract/_graph.js');
 // Which lookups' labels the build owns, and the order the relationships are created in: the contract's, because planFor lists both.
 const { lookupsWithDefaultLabel, relationshipsInCreateOrder } = relationshipRules({ lookupLabelFor, localizedLabelLcids });
@@ -1766,7 +1766,7 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
 // it cannot replace the error that stopped the phase.
 // Every option the phase reads, here and in its steps (provisionDataModelSteps, lagContext, payOwedLengths, createWaitingKeys,
 // applyStatusReasons, drainLagStatuses): each is read once, then the steps share that copy (engine/support/options-once.js).
-const DATA_MODEL_OPTIONS = ['owedLengths', 'now', 'sleep', 'random', 'sdk', 'provision', 'runner', 'spec', 'apply', 'languageCode', 'warn', 'provisionedLanguages', 'preResolvedLanguageCode', 'reconcileLookupLabels', 'inlineColumns', 'dateBehaviorPreflight', 'authorizedDestructive', 'publicationBarrier', 'createdTables', 'localizedLabelsChecked', 'lengthReceipts'];
+const DATA_MODEL_OPTIONS = ['owedLengths', 'now', 'sleep', 'random', 'sdk', 'provision', 'runner', 'spec', 'apply', 'languageCode', 'warn', 'provisionedLanguages', 'preResolvedLanguageCode', 'reconcileLookupLabels', 'inlineColumns', 'dateBehaviorPreflight', 'authorizedDestructive', 'publicationBarrier', 'createdTables', 'localizedLabelsChecked', 'lengthReceipts', 'priorSchemaText'];
 const readLengthReceipts = (receipts, spec, owed, apply) => receipts && apply
   ? require('./primary-length-lag.js').readLengthReceipts(receipts, spec, owed, askedPrimaryNameLength) : new Set();
 async function provisionDataModel(options) {
@@ -2269,7 +2269,7 @@ async function settleOwedLengths(options) {
 // `owed` is the Map provisionDataModel keeps (see there): this attempt's tables whose length is to be set, and those an earlier attempt
 // left unset. `carriedIn` is the set of the second kind as the phase found them; `waitingKeys` collects the alternate keys that wait for
 // a length step, for createWaitingKeys to make once the steps have run.
-async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, languageCode, warn, provisionedLanguages, preResolvedLanguageCode, sleep, reconcileLookupLabels = false, inlineColumns = true, dateBehaviorPreflight = false, authorizedDestructive, publicationBarrier, createdTables, localizedLabelsChecked = false }, { owed, carriedIn, waitingKeys, waitingStatuses, lag, claims: held }) {
+async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, languageCode, warn, provisionedLanguages, preResolvedLanguageCode, sleep, reconcileLookupLabels = false, inlineColumns = true, dateBehaviorPreflight = false, authorizedDestructive, publicationBarrier, createdTables, localizedLabelsChecked = false, priorSchemaText }, { owed, carriedIn, waitingKeys, waitingStatuses, lag, claims: held }) {
   // `lookupLabels` records the label each spec lookup column carries once this phase is done
   // (`<referencing>|<lookup logical>` -> { label }), so a later phase that repairs something derived
   // from it - an existing form's cell label - repairs it to what the column now says.
@@ -2328,6 +2328,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
   // 2b. Tables -> columns (all types + customer) -> status reasons -> alternate keys.
   for (const e of spec.entities) {
     const logical = e.schemaName.toLowerCase();
+    const textWarnings = schemaTextWarnings(warn, e, priorSchemaText?.[logical], resolvedLanguageCode);
     // Whether THIS entity carries any localized label. It decides whether an inconclusive existence
     // probe may be resolved by the broad `findTables` read - safe for a plain-label entity, poisoning
     // for a localized one. See findExistingTable.
@@ -2361,7 +2362,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     if (existingTable) {
       takeFound(claims, existingTable.metadataId, `table:${logical}`);
       runner.skip('data-model', `table ${e.schemaName} (exists \u2014 reuse)`);
-      warnKeptSchemaText(warn, `table ${e.schemaName}`, 'description', e.description, existingTable.description, resolvedLanguageCode, 'the table properties');
+      textWarnings.table(existingTable.description);
       reusedTables.add(logical);
       unprovenTables.add(logical);
       result.entities[e.schemaName] = { logicalName: logical, entitySetName: existingTable.entitySetName };
@@ -2453,7 +2454,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           if (!found) throw lost ? markLostWriteStopped(err) : err;
           takeFound(claims, found.metadataId, `table:${logical}`);
           result.entities[e.schemaName] = { logicalName: logical, entitySetName: found.entitySetName };
-          if (!lost) warnKeptSchemaText(warn, `table ${e.schemaName}`, 'description', e.description, found.description, resolvedLanguageCode, 'the table properties');
+          if (!lost) textWarnings.table(found.description);
           foundAfterCreate = true;
           unprovenTables.add(logical);
         }
@@ -2555,7 +2556,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     const existingColMeta = new Map(existingColRows.map((c) => [String(c.logicalName || c.schemaName || '').toLowerCase(), c]));
     for (const c of [e.primaryAttribute, ...buildable]) {
       const live = c && c.schemaName && existingColMeta.get(c.schemaName.toLowerCase());
-      if (live && c.displayName) warnKeptSchemaText(warn, `column ${e.schemaName}.${c.schemaName}`, 'display name', c.displayName, live.displayName, resolvedLanguageCode, 'the column properties');
+      if (live) textWarnings.column(c, live.displayName);
     }
     for (const c of buildable) if (existingCols.has(c.schemaName.toLowerCase())) runner.skip('data-model', `column ${e.schemaName}.${c.schemaName} (exists)`);
     const toCreate = buildable.filter((c) => !existingCols.has(c.schemaName.toLowerCase()));
@@ -2592,7 +2593,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
         // A stop on an uncertain create holds, whatever its words say (write-outcome.js ownSettled).
         if (ownSettled(err) || !isAlreadyExists(err, ALREADY_EXISTS_CODES.column)) return false;
         skippedExisting.add(c.schemaName.toLowerCase());
-        if (!createdTable && !foundAfterCreate && c.displayName) warnKeptSchemaText(warn, `column ${e.schemaName}.${c.schemaName}`, 'display name', c.displayName, undefined, resolvedLanguageCode, 'the column properties');
+        if (!createdTable && !foundAfterCreate) textWarnings.column(c);
         return true;
       } }));
     // Only an explicit behaviour is reconciled, through the same cached read the existing-table guard uses (at most one per table).
