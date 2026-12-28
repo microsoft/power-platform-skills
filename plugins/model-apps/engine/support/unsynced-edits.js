@@ -42,17 +42,20 @@ async function hasUnsyncedEdits(sdk, type, id, { rethrow } = {}) {
   }
 }
 
-// The draft the workspace holds at `id` when its create was never confirmed, or null. The SDK's difference is then the whole artifact, once -
+// What the workspace holds at `id` that the server never confirmed: { draft, edits }. `draft` is the whole artifact when its create was never
+// confirmed, or null; `edits` are the changes made since the last sync. The SDK's difference is one or the other -
 //   { changes: [{ pointer: '', type: 'added', newValue: { id: '<id>', name: 'Ticket', ... } }] }
+//   { changes: [{ pointer: '/description', type: 'modified', oldValue: 'One.', newValue: 'Two.' }, ...] }   (oldValue absent on an 'added' one)
 // (engine/managed/creates-local.js has every shape). A local read, no request. FAILS CLOSED, unlike the check above: a read that throws, or
 // answers no list of changes, throws - an edit made over a draft nobody could read would change what was sent, and nothing could then prove
-// the row is that create's. An SDK without the method has no such drafts to tell, so the build goes on as it did.
-async function unconfirmedCreate(sdk, type, id) {
-  if (!sdk || typeof familiesOf(sdk).session.diffArtifact !== 'function') return null;
+// the row is that create's. An SDK without the method has no such work to tell, so the build goes on as it did.
+async function unconfirmedWork(sdk, type, id) {
+  if (!sdk || typeof familiesOf(sdk).session.diffArtifact !== 'function') return { draft: null, edits: [] };
   const diff = await familiesOf(sdk).session.diffArtifact(type, id);
   if (!diff || !Array.isArray(diff.changes)) throw new Error('the SDK answered no list of changes');
   const [root, ...more] = diff.changes;
-  return root && !more.length && root.pointer === '' && root.type === 'added' && root.newValue && typeof root.newValue === 'object' ? root.newValue : null;
+  const draft = root && !more.length && root.pointer === '' && root.type === 'added' && root.newValue && typeof root.newValue === 'object' ? root.newValue : null;
+  return { draft, edits: draft ? [] : diff.changes };
 }
 
-module.exports = { hasUnsyncedEdits, unconfirmedCreate };
+module.exports = { hasUnsyncedEdits, unconfirmedWork };

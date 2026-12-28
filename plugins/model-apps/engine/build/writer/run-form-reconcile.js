@@ -10,7 +10,7 @@ const { neverResend } = require('../../support/push-facts.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const { formFieldLogicals, findFieldCellPointer, findFieldCellLocation, declaredSectionByField } = require('../../features/forms/artifact-intent.js');
 const { odataLit } = require('../../contract/odata.js');
-const { hasUnsyncedEdits, unconfirmedCreate } = require('../../support/unsynced-edits.js');
+const { hasUnsyncedEdits, unconfirmedWork } = require('../../support/unsynced-edits.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
@@ -53,10 +53,10 @@ function setupFormReconcile(run) {
     if (pushed && pushed.error && pushed.error.code === 'ARTIFACT_ALREADY_EXISTS' && pushFailed(pushed)) throw interruptedCreateHalt(type, id, def, pushed.error);
     return requireSuccessfulPush(pushed, `${type} ${def.name}`, opts.warn, own);
   };
-  // The draft an earlier build sent as this row's create and never saw answered, or null. Read before the row is fetched: the fetch reads the
-  // local copy too, and says less of one that cannot be read.
-  const unconfirmedDraft = async (type, id, def) => {
-    try { return await unconfirmedCreate(provision, type, id); } catch (error) { throw unreadableCopyHalt(type, id, def, error); }
+  // The draft an earlier build sent as this row's create and never saw answered, or null, and the edits one left unsent. Read before the row is
+  // fetched: the fetch reads the local copy too, and says less of one that cannot be read.
+  const leftUnconfirmed = async (type, id, def) => {
+    try { return await unconfirmedWork(provision, type, id); } catch (error) { throw unreadableCopyHalt(type, id, def, error); }
   };
   // That draft is pushed right after the fetch, before any edit of this build, so that what the row is held against is what was sent. With no such
   // draft nothing is sent. Answers the draft it took, or null.
@@ -75,7 +75,11 @@ function setupFormReconcile(run) {
   };
 
   const reconcileForm = async (formId, def) => {
-    const draft = await unconfirmedDraft('form', formId, def);
+    const { draft, edits } = await leftUnconfirmed('form', formId, def);
+    // A description a build wrote into the copy and was stopped before it sent. It is taken back, so that the fetch brings the environment's and the
+    // rule below judges that one, by the spec as it is now; left in, it would be taken for the environment's and ride the next push.
+    const unsent = edits.find((change) => change && change.pointer === '/description');
+    if (unsent) await (unsent.oldValue === undefined ? provision.removeElement('form', formId, '/description') : provision.addElement('form', formId, '', { description: unsent.oldValue }));
     await familiesOf(provision).session.fetchArtifact('form', formId);
     const taken = await takeInterruptedCreate('form', formId, def, draft);
     // The def's field cells are already push-ready ({ control: { fieldName, isRequired? } }); index by
@@ -268,7 +272,7 @@ function setupFormReconcile(run) {
   // manual column add in Maker is preserved AND the spec's new lookup columns land), set, push when that
   // changed anything, publish. Editing a view's column set (e.g. to surface a parent lookup) now takes effect.
   const reconcileView = async (viewId, def, authoredQuery) => {
-    const draft = await unconfirmedDraft('view', viewId, def);
+    const { draft } = await leftUnconfirmed('view', viewId, def);
     await familiesOf(provision).session.fetchArtifact('view', viewId);
     await takeInterruptedCreate('view', viewId, def, draft);
     const current = await familiesOf(provision).session.getArtifact('view', viewId) || {};
