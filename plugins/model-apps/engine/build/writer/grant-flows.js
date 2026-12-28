@@ -11,6 +11,7 @@
 const { compileRolePrivileges } = require('../../features/security/role-privileges.js');
 const { readTableFacts, canonicalEnvironment } = require('../grant-admission.js');
 const { familiesOf } = require('../../support/sdk-families.js');
+const { hasMoreOf } = require('../../support/query-completeness.js');
 const { GUID_RE, lower, WRITE_VERBS, apiRootOf, readOver } = require('./grant-requests.js');
 // A flow's backing-table grant: these accesses, at organization depth (the only depth the platform allows on that org-owned table). The
 // list is frozen where it is defined (contract/app-spec.js), so the privileges a flow call may carry are always those four, whenever and
@@ -78,6 +79,8 @@ function createFlowTables({ verdict, checkedView, flowIdOf, flowTableOf, flowPha
       return noDefinition;
     }
     if (!Array.isArray(rows)) return noDefinition;
+    // An answer that names a next page is not the whole of it: no row in it does not say that the flow is not there, nor one that it is the only one.
+    if (workflowId === undefined && hasMoreOf(rows) === true) return { why: `the lookup of process flow '${flow}' was cut short`, unread: true };
     if (workflowId === undefined && !rows.length) return { rows: 0 };
     if (workflowId === undefined && rows.length > 1) return { why: `more than one process flow '${flow}' is on table '${entity}'` };
     const row = rows[0] || {};
