@@ -317,4 +317,20 @@ async function acknowledgedCreate(sdk, { family, target, intent, claims }, send)
   return value;
 }
 
-module.exports = { sampleInsertStep, insertedIds, acknowledgedCreate, reuseSeededThisRun, bulkInsertOutcomeUnknown, isBulkInsertUrl, SAMPLE_DATA_OUTCOME_UNKNOWN };
+// The id of a global choice the SDK answered as made, or found by its name: the columns of the spec are bound to it by that id, so it is taken in the
+// ledger, and used, only when it is one and no other thing's. Else the build stops before any column is made: `/GlobalOptionSetDefinitions(<id>)` of
+// the empty GUID binds a column to no choice, and with no id at all the column would get a list of its own. The SDK's own answer is judged, not the
+// create's: it looks the choice up by its name before the create, and again after one it could not read. A facade with no request port is a test double.
+function choiceId(sdk, name, id, claims) {
+  const { REQUEST_PORT } = require('./dataverse-requests.js');
+  if (sdk[REQUEST_PORT] === undefined) return id;
+  const { settledStop, takeId } = require('./write-outcome.js');
+  const own = usableId(unbraced(id));
+  const clash = own ? takeId(claims, own, `choice:${String(name).toLowerCase()}`) : null;
+  if (own && !clash) return id;
+  const why = !own ? 'the answer states no usable id for it' : clash.owner ? `the answer states the id of another thing this run made or found (${clash.owner})` : `the answer states another id than the one this run already has for it (${clash.had})`;
+  throw settledStop(refusal(`global choice ${name} was created or found by its name, but ${why}, so no column is bound to it and the build stops here. `
+    + 'Check the choice in Maker, then run the build again: it looks for it by name before it creates anything'), {}, claims);
+}
+
+module.exports = { choiceId, sampleInsertStep, insertedIds, acknowledgedCreate, reuseSeededThisRun, bulkInsertOutcomeUnknown, isBulkInsertUrl, SAMPLE_DATA_OUTCOME_UNKNOWN };
