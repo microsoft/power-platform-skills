@@ -7,7 +7,7 @@ const { dashboardNameKey } = require('../../contract/app-spec.js');
 const { FOLD_WORDS } = require('../../contract/sample-row-key.js');
 const { refusal } = require('../../support/refusal.js');
 
-// `foldedKeyAnswers(keyFold)` is a transport view, composed over entity-provision's countingWrites (whose verbs and other properties
+// `foldedKeyAnswers(keyFold)` is a transport view, composed over countingWrites (below, whose verbs and other properties
 // it reads through). The SDK looks a group's rows up with ONE paged query, `<matchOn> eq '<v>' or ...`, reads every page, and then
 // matches what came back to each row by `String(v).toLowerCase()` only, the last returned row winning
 // (vendor/cds-maker-sdk.core.cjs, seedRecordGraph):
@@ -110,6 +110,7 @@ function keyFoldOf(group, table) {
   const column = group.matchOn.toLowerCase();
   const byFold = new Map();
   const byValue = new Map();
+  const valueOfRow = [];
   const keys = group.records.map((r, row) => {
     const v = r && r.body ? r.body[column] : undefined;
     if (v === null || v === undefined || v === '') return null;
@@ -119,8 +120,31 @@ function keyFoldOf(group, table) {
     byValue.set(entry.value, entry);
     return entry.value.toLowerCase();
   });
-  return { column, table, byFold, byValue, keys, found: new Map(), refused: null };
+  return { column, table, byFold, byValue, valueOfRow, keys, found: new Map(), refused: null };
 }
+
+// `countingWrites(onWrite)` is a transport wrapper for `sdk.withTransport`: each verb is handed on as it is (called on the
+// transport, at call time), and a write first calls `onWrite(verb, path)`. Every other property, symbol-keyed ones included (a gate run's
+// call entry, engine/context/scope-lineage.js), is read through from the transport by the prototype. A listener `onWrite` answers hears that
+// write's answer before whoever sent it does (it is told first), and changes nothing of it. A verb is looked up when
+// it is read, so one the transport does not have reads as undefined. The view is a plain object, never the transport or a Proxy
+// over it: the SDK puts its own guard Proxy around what `wrap` returns, and that may not answer for a frozen property.
+const WRITE_VERBS = ['post', 'patch', 'delete', 'put', 'postRaw', 'patchRaw'];
+const countingWrites = (onWrite) => (transport) => {
+  const view = Object.create(transport);
+  for (const v of ['get', ...WRITE_VERBS]) {
+    Object.defineProperty(view, v, {
+      enumerable: true,
+      configurable: true,
+      get: () => (typeof transport[v] === 'function' ? (...args) => {
+        const listener = v !== 'get' && onWrite(v, args[0]), sent = transport[v](...args);
+        if (listener) Promise.resolve(sent).then(listener, () => {});
+        return sent;
+      } : transport[v]),
+    });
+  }
+  return view;
+};
 
 // The SDK a sample-data phase seeds through: a view of `sdk` whose transport is `wrap(transport)` (sdk.withTransport), so the step can
 // count its writes and read its lookup (above). The view is part of the seeding path - without it a re-run cannot match a row stored
@@ -143,4 +167,4 @@ function sampleSeedingView(sdk, wrap) {
   return { seeder, live };
 }
 
-module.exports = { foldedKeyAnswers, keyFoldOf, sampleSeedingView, SAMPLE_DATA_MATCH_AMBIGUOUS, SAMPLE_DATA_VIEW_UNAVAILABLE };
+module.exports = { countingWrites, foldedKeyAnswers, keyFoldOf, sampleSeedingView, SAMPLE_DATA_MATCH_AMBIGUOUS, SAMPLE_DATA_VIEW_UNAVAILABLE };

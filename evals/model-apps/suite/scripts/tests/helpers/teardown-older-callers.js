@@ -91,7 +91,7 @@ const IMPORTED = {
     'lock-refused-page-publish-real-bundle.test.js', 'metadata-create-settlement.test.js', 'push-preview.test.js', 'returned-ids-real-bundle.test.js', 'role-grant-approval.test.js',
     'role-grant-approval-keyed.test.js', 'role-grant-boundary.test.js', 'role-grant-lost-create.test.js', 'sample-insert-once-real-bundle.test.js', 'sample-row-keys.test.js', 'sdk-options-real-bundle.test.js',
     'sdk-publication-real-bundle.test.js', 'table-create-lost-answer.test.js', 'teardown-apply-page-readers.test.js', 'teardown-apply-routes.test.js',
-    'teardown-managed-debt.test.js', 'transport-entry-socket.test.js', 'verify-theme-root.test.js', 'unkeyed-sample-rows.test.js', 'verify-theme-spec.test.js', 'view-key-refusal.test.js',
+    'teardown-managed-debt.test.js', 'transport-entry-socket.test.js', 'unfinished-app-build.test.js', 'verify-theme-root.test.js', 'unkeyed-sample-rows.test.js', 'verify-theme-spec.test.js', 'view-key-refusal.test.js',
     'workspace-upgrade-format.test.js', 'workspace-upgrade-real-bundle.test.js',
   ],
   'helpers/app-read-replay.js': [
