@@ -590,9 +590,9 @@ async function signInCheck({ io, env, transport, engineRoute }) {
   return { auth: changed ? { ok: false, code: 'IDENTITY_CHANGED', error: changed } : auth, source: signIn.source };
 }
 
-/** The engine route's end: read (readForDownload), then the run's last writes, the result and the exit, with no turn of the event loop between them (host/output-redaction.js). */
+/** The engine route's end: read (readForDownload), its lines still queued handed on (drain-writes.js), then the run's last writes, the result and the exit, with no turn of the event loop between them (host/output-redaction.js). */
 async function downloadThroughEngine({ io, ...read }) {
-  const answered = await readForDownload({ ...read, stderr: io.stderr });
+  const answered = await readForDownload({ ...read, stderr: io.stderr }); if (io.stderr.writableLength) await require('./drain-writes.js').drainWrites(io.stderr);
   makeWritesBlocking(process.stdout, io.stderr);
   io.emitResult(...answered);
 }
