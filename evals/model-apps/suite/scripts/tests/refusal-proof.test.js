@@ -77,7 +77,7 @@ test('a dashboard the lock may have published is not said to be unpublished', ()
   assert.doesNotMatch(describeWithheldApp({ dashboards: ['d'], blockedBy: ['dashboard "Overview" (its publish was sent and is not confirmed: it may have been applied)'] }), /unpublished; repair/);
 });
 
-// A place that claims it must ask for the proof first, so a new one is met here. Where each asks: publication.js after publishWitnessed (leftOpen), page-upload.js and
+// A place that claims it must ask for the proof first, so a new one is met here. Where each asks: publication.js after publishWitnessed (leftOpen), page-upload-ways.js and
 // pages-deployment.js after maybeApplied, retry-policy.js publishedCopy itself; build-halts.js names publishes this run never sent.
 test('the places that say the published copy is the old one, or that a write was refused before it was applied, are the ones that ask', () => {
   const found = {};
@@ -86,7 +86,7 @@ test('the places that say the published copy is the old one, or that a write was
     if (lines.length) found[file.replace(/\\/g, '/')] = lines.length;
   }
   assert.deepEqual(found, {
-    'build/build-halts.js': 1, 'build/writer/pages-deployment.js': 1, 'build/writer/publication.js': 1, 'features/pages/page-upload.js': 1, 'managed/push-outcome.js': 1, 'transport/retry-policy.js': 1,
+    'build/build-halts.js': 1, 'build/writer/pages-deployment.js': 1, 'build/writer/publication.js': 1, 'features/pages/page-upload-ways.js': 1, 'managed/push-outcome.js': 1, 'transport/retry-policy.js': 1,
   });
 });
 

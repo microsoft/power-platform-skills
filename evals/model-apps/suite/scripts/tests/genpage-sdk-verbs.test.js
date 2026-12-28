@@ -259,18 +259,32 @@ test('removeFromApp: a navigation whose last entry is the page, still named by t
   assert.strictEqual(writes(sdk), 0);
 });
 
-test('removeFromApp: a publish that fails says the removal WAS saved — and one that is accepted and has not taken effect is not a finished removal: the page is named, nothing is proved', async () => {
+for (const [name, error, owed] of [
+  ['a reset carrying a status', Object.assign(new Error('connection reset'), { code: 'ECONNRESET', statusCode: 403 }), true],
+  ['the customization lock', { status: 429, body: { error: { code: '0x80071151', message: 'Customization lock' } }, message: 'Customization lock' }, true],
+  ['HTTP 500', connectionError(500), true],
+  ['HTTP 400', connectionError(400), false],
+  ['HTTP 403', connectionError(403, 'PublishXml refused'), false],
+]) test(`removeFromApp: ${name} reports the saved removal and only what is known of its publish`, async () => {
   const failing = appWorld(oneGroup(entityEntry, pageEntry(P1, 'One')), { published: [P1] });
-  failing.sdk.script('publish', { publish: { kind: 'failed', error: connectionError(403, 'PublishXml refused') } });
+  failing.sdk.script('publish', { publish: { kind: 'failed', error } });
   await assert.rejects(backend(failing.sdk).removeFromApp(APP, P1), (e) => {
-    assert.strictEqual(e.code, 'GENPAGE_APP_PUBLISH_FAILED');
-    assert.strictEqual(e.saved, true);
-    assert.deepStrictEqual([e.appId, e.pageId], [APP, P1]);
-    assert.match(e.message, /was taken out of the saved navigation of app .*, but publishing the app failed \(.*PublishXml refused\) — it still shows in the app that runs until the app is published/);
+    assert.deepStrictEqual([e.code, e.saved, e.appId, e.pageId], [owed ? 'publish-owed' : 'GENPAGE_APP_PUBLISH_FAILED', true, APP, P1]);
+    assert.match(e.message, /was taken out of the saved navigation of app .*but publishing the app failed/);
+    if (owed) {
+      assert.match(e.message, /may still take effect, so it is not known whether the page still shows/);
+      assert.doesNotMatch(e.message, /it still shows in the app that runs/);
+    } else {
+      assert.match(e.message, /it still shows in the app that runs until the app is published/);
+      assert.doesNotMatch(e.message, /not known whether/);
+    }
     return true;
   });
+  assert.strictEqual(failing.sdk.count('publishArtifact'), 1, 'the publish was not sent again');
   assert.strictEqual(failing.sdk.of('queryRecords').filter((c) => c.args[0] === 'sitemap').length, 0, 'a publish that failed proves nothing and is not read back');
+});
 
+test('removeFromApp: a gateway timeout may have applied, and an accepted publish that has not taken effect is not a finished removal', async () => {
   // A publish whose answer proves nothing may have been applied. Off (mayHaveApplied in removalPublishFailure): it says that the page still shows.
   const owed = appWorld(oneGroup(entityEntry, pageEntry(P1, 'One')), { published: [P1] });
   owed.sdk.script('publish', { publish: { kind: 'failed', error: connectionError(504, 'gateway timeout') } });
