@@ -262,6 +262,51 @@ test('image bytes use the modern File API and propagate read errors', async () =
   await assert.rejects(read('file:///missing.jpg'), /Unreadable image/);
 });
 
+test('takePhoto propagates canAskAgain=false for permanent-denial Settings recovery', async () => {
+  const warnings = [];
+  const fns = cameraFunctions({
+    requestCameraPermissionsAsync: async () => ({ status: 'denied', canAskAgain: false }),
+    launchCameraAsync: async () => ({ canceled: true }),
+  }, warnings);
+  const result = await fns.takePhoto();
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'permission-denied');
+  assert.equal(result.canAskAgain, false);
+  assert.deepEqual(warnings, []);
+});
+
+test('scanner provides web fallback, torch toggle, reticle, manual entry, and haptic feedback', () => {
+  const scanner = /```tsx\n(\/\/ src\/native\/barcodeScanner\.tsx[\s\S]*?)\n```/.exec(camera)?.[1];
+  assert.ok(scanner);
+  assert.match(scanner, /if \(Platform\.OS === 'web'\)/);
+  assert.match(scanner, /enableTorch=\{torchOn\}/);
+  assert.match(scanner, /onManualEntry\?:\s*\(\) => void/);
+  assert.match(scanner, /import\('expo-haptics'\)/);
+  assert.match(scanner, /Align barcode or QR code within the frame/);
+});
+
+test('screens-first native discovery, architecture mapping, and declined-wrapper cleanup stay wired', () => {
+  const read = (rel) => fs.readFileSync(path.resolve(__dirname, '../..', rel), 'utf8').replace(/\r\n?/g, '\n');
+  const discovery = read('skills/create-mobile-app/references/requirements-discovery.md');
+  assert.match(discovery, /barcode-scanner/);
+  assert.match(discovery, /expo-local-authentication/);
+  assert.match(discovery, /expo-haptics/);
+
+  const arch = read('agents/architecture-planner.md');
+  assert.match(arch, /\| `secure-store` \| `expo-secure-store` \| `\/add-native secure-store` \|/);
+  assert.match(arch, /\| `file-system` \| `expo-file-system` \| `\/add-native file-system` \|/);
+  assert.match(arch, /\| `sharing` \| `expo-sharing` \| `\/add-native sharing` \|/);
+  assert.match(arch, /\/add-native-library/);
+
+  const capStep = read('skills/create-mobile-app/references/native-capabilities.md');
+  assert.match(capStep, /Reconcile declined Phase A preview wrappers/);
+  assert.match(capStep, /delete that orphaned `src\/native\/<wrapper>\.ts\(x\)`/);
+
+  const addNative = read('skills/add-native/SKILL.md');
+  assert.match(addNative, /## Permission & recovery UX/);
+  assert.match(addNative, /Linking\.openSettings\(\)/);
+});
+
 test('camera summary reports only fulfilled requested artifacts and conditional examples', () => {
   const summary = camera.slice(camera.indexOf('### Step 7 — Summary'), camera.indexOf('## Notes'));
   assert.match(summary, /<fulfilled requested capabilities only>/);

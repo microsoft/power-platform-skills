@@ -80,16 +80,23 @@ export async function getCurrentLocation() {
 
 Refine permission/error results only from the installed public contract. Do not
 guess fields or classify errors by matching arbitrary native error text. Screens
-show an appropriate denied/unsupported/failure state without exposing raw errors.
+show an appropriate in-context rationale before requesting access, render an
+`Open Settings` (`Linking.openSettings()`) recovery CTA when permission is
+permanently denied (`canAskAgain === false`), and avoid exposing raw errors.
 If the capability gate instead selects installed `expo-location`, use its
-one-shot contract with the same platform and result guards, not tracking setup.
+one-shot contract with the same platform, permission-recovery, and result guards,
+not tracking setup.
 
 ## 3. Continuous tracking — permissions and ownership first
 
 For background-location **0.2.3**, `startTracking` uses background permissions
 even with `trackInBackground: false`. Do not promise foreground-only tracking
 permissions. Missing OS declarations require another verified base, not a
-runtime fallback or per-customer wrapping option.
+runtime fallback or per-customer wrapping option. Explain why background
+location is needed before starting a session, offer an `Open Settings` recovery
+action (`Linking.openSettings()`) if OS permission is denied, and pair durable
+offline location queues with a visible tracking/sync status banner on the owning
+screen so field users can see when points are queued offline vs. synced.
 
 Tracking is shared. `stopTracking()` and `isTracking()` have no `app_id`
 parameter. Before code generation, record a single app-level tracking owner,

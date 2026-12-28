@@ -200,9 +200,9 @@ separately approved release migration.
 | `native-pdf-viewer` | Resolved controls `/pdf` or matching legacy PDF leaf | `/add-native pdf-viewer` |
 | `pen-input` | Resolved controls `/pen` or matching legacy pen leaf | `/add-native pen-input` |
 | `geolocation` | Resolved controls `/geolocation` or matching background-location leaf | `/add-native geolocation` |
-| `secure-store` | `expo-secure-store` | — |
-| `file-system` | `expo-file-system` | — |
-| `sharing` | `expo-sharing` | — |
+| `secure-store` | `expo-secure-store` | `/add-native secure-store` |
+| `file-system` | `expo-file-system` | `/add-native file-system` |
+| `sharing` | `expo-sharing` | `/add-native sharing` |
 | `location` | Resolved controls `/geolocation` or matching leaf; independently verified `expo-location` | `/add-native location` (one-shot) |
 | `biometrics` / `local-authentication` | `expo-local-authentication` | `/add-native biometrics` |
 | `clipboard` | `expo-clipboard` | `/add-native clipboard` |
@@ -272,6 +272,7 @@ If the requirements or a Data Contract device action imply one of these, DROP th
 ```
 
 One transparency line per excluded capability, capped at three lines. If more than three were dropped, list the top three and roll up the rest as `> Additionally excluded: <comma-separated list>.`
+When a dropped capability needs a third-party native SDK outside the verified Host release, note that the maker can add an approved custom native library later with `/add-native-library` (and push notifications separately via `/add-native` once Firebase setup is ready).
 When a dropped capability backs a Data Contract device action, name the action and its screen in the note: the screen already shows that control in the preview, and the orchestrator removes it at Step 14 unless the user changes the decision at the architecture gate.
 
 ### Step 3.1 — Build the matrix
