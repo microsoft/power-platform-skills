@@ -365,7 +365,7 @@ async function preflightAuth(envUrl, deps = {}) {
  * @returns {Promise<{statusCode: number, body: string|Buffer, headers?: object} | {error: string, code?: string, incompleteResponse?: boolean, statusCode?: number}>}
  */
 function makeRequest({ url, method = 'GET', headers = {}, body = null, includeHeaders = false, timeout = 60000, binary = false }) {
-  const capture = rawPostCapture(headers); // a raw POST's attempt alone: a private mark on its headers (host/raw-post-send.js)
+  const capture = rawPostCapture(headers); // a raw POST's or governed publish's attempt: a private mark on its headers (answer-evidence.js)
   return new Promise((resolve) => {
     const https = require('https');
     const http = require('http');

@@ -7,7 +7,7 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 
 ## [Unreleased]
 
-- Except when adding a solution component, a raw POST with an uncertain outcome stops and names a read to check, or says none can. The build stops if a table's existing columns are unreadable.
+- Uncertain raw POSTs (except solution component adds) stop, naming a read. A publish the customization lock refuses is not sent again, nor one with an invalid retry delay. Unreadable columns stop builds.
 - **Sample rows need a key:** a unique text alternate key or primary name, no repeated complete alternate key, or the build refuses before writing.
 - **Stops say when nothing changed:** a command that stops before it touches anything now says nothing changed; a design document saved just before the signed-in account changed now says the result is not known.
 - **Private work folder and stale locks:** Permissions never widen while securing the folder, and failures are reported. Data fixes reclaim locks from dead local runs.
