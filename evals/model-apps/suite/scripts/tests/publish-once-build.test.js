@@ -149,6 +149,13 @@ for (const [label, fault, published, owed] of [
     if (owed) {
       assert.equal(made.code, 'publish-owed', made.error);
       assert.match(made.error, /it was not sent again/);
+      // What to do next is what the read-back shows: an app that reads published with nothing pending is not to be published again.
+      assert.equal(made.unpublishedChanges, !published, JSON.stringify(made).slice(0, 400));
+      assert.equal(/there is nothing left to publish/.test(made.error), published, made.error);
+      assert.equal(/then publish (?:it|them)/.test(made.error), !published, made.error);
+      // The failure is said by its status and code, never the service's own text.
+      assert.match(made.error, /sent and failed \(PublishXml (?:answered HTTP \d{3}, Dataverse error 0x[0-9a-f]{8}|got no usable answer \(ECONNRESET\))/);
+      assert.doesNotMatch(made.error, /An unexpected error occurred|Bad gateway|Cannot start another/);
     } else {
       assert.notEqual(made.code, 'publish-owed', made.error);
     }
