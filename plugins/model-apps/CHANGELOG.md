@@ -5,29 +5,12 @@ All notable changes to the **model-apps** plugin.
 Entries are deliberately short: what changed and why it matters to you. The reasoning,
 evidence and trade-offs behind a change live in its PR, in `docs/`, or in the linked issue.
 
-## [Unreleased]
+## [2.31.0]
 
-- **Unconfirmed app components stop the build:** after checking the app and trying one repair when possible, the build stops before publishing the app or changing later settings. Earlier changes may remain: keep the workspace and rerun the full build.
-- **Busy publish:** when another customization holds the lock, the build now stops with exit 1 (a generated icon's publish is still retried). Changes are saved; run the same command again to publish and finish.
-- Uncertain raw POSTs (except solution component adds) stop, naming a read. Unreadable columns and publishes with invalid retry delays stop builds.
-- **Unclear grouped replies:** cut or contradictory answers are checked against saved changes when possible. They never justify another send or a publish on their own.
-- **Sample rows without a key** (a unique text alternate key or primary name) are added only to an empty table; others are left alone, with a warning. Repeated keys, and new rows whose parent is left out, stop the build before it writes.
-- **Role access needs approval:** new or wider access to an existing table needs the `--authorize` key the build prints; access already held does not.
-- **Stops say when nothing changed**, and that the result is not known when a design document was saved just before the signed-in account changed.
-- **Private work folder:** permissions never widen while securing it, and failures are reported.
-- **Windows account checks:** if PowerShell cannot verify the account spelling, the plugin checks it on a disposable private file and reports when identity cannot be verified. A slow PowerShell is announced, and its failure says what to do.
-- **Custom HTTP clients** without a needed GET, POST, PATCH or DELETE get `CLIENT_VERB_MISSING`, or `PUSH_OUTCOME_UNKNOWN` when a write is left unconfirmed.
-- **Output masks credentials by shape**; error text shows request addresses without their query.
-- **Long previews** no longer lose steps when piped on Linux or macOS.
-- **Less memory:** verifying app roles and downloading column details (long lists), downloading an app, and rebuilding a large one.
-- Paused edits keep their record. After a compiler change, `/genpage` checks the page and navigation before offering a new edit.
-- **Repairs** never resend throttled rows after a failed wait, keep confirmed results if the clock or ID service fails, mark rows with unreadable replies uncertain, and reject invalid batch callbacks.
-- If you edit during or after push preparation, prepare again.
-- Internal: no `--v2` SDK build switch.
-- Data fixes record each batch and reclaim locks from dead local runs, so an interrupted fix resumes without reapplying, or says to plan again.
-- **Unconfirmed app components stop the build:** If a build cannot confirm the app's components after checking the app and, when possible, trying one repair, it now stops before making the app live or changing later settings and permissions. Earlier changes may remain. Keep the workspace and rerun the full build after resolving the problem.
-- A build stopped after creating its app, before publishing it, now finishes that app when run again. If someone else's app has the unique name, the build names it and leaves it alone.
-- Retrying an interrupted unnamed app creation or placed page upload avoids duplicates; an uncertain role or navigation-setting change stops that creation unpublished.
+- **Lost or unclear answers:** The plugin checks what went through before calling it done or trying again. If it cannot tell, it stops instead of reporting success or risking duplicate writes, including when repairing data.
+- **Unconfirmed app components stop the build.** Earlier changes may remain. Keep the workspace and rerun the full build with the same command after resolving the problem. If the run left a new app unpublished, it finishes that app instead of creating another.
+- **Faster plans and downloads:** Offline plans start faster, and downloading apps with long column lists makes fewer requests. Large rebuilds and app downloads use less memory.
+- **Approval before wider access:** New or wider role access to an existing table needs the approval key the build prints. Access the role already has does not need approval.
 
 ## [2.30.0]
 

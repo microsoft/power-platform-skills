@@ -12,7 +12,7 @@
 // exemption. The cost: an edit above an excepted line moves it, and its exception's line number is updated in the same change. The
 // exceptions are:
 //   - the engine's stored-identity key list and the suite's one name for that key, once each;
-//   - the build's refusal of its retired switch, and the release note that announced the switch's removal;
+//   - the build's refusal of its retired switch;
 //   - the suite's negative assertions that the build refuses the switch, with the exact refusal it prints;
 //   - historical inputs: the retired paths the recorded module history, the recorded workspace's provenance, the ungated trace and
 //     the recorded route trail name, each on its recorded line;
@@ -63,8 +63,6 @@ const FIXED = [
     why: 'the suite names that key once' },
   { file: 'plugins/model-apps/scripts/_vendor-build/build.js', rule: 'switch', line: 29, text: `const RETIRED_SWITCH = '${SWITCH}';`, count: 1,
     why: 'the build refuses its retired switch in one place' },
-  { file: 'plugins/model-apps/CHANGELOG.md', rule: 'switch', line: 26, count: 1,
-    text: `- Internal: no \`${SWITCH}\` SDK build switch.`, why: 'the release note that announces the switch is gone' },
   { file: T('vendor-build-check.test.js'), rule: 'switch', line: 579, text: `  for (const args of [['${SWITCH}', '--check'], ['--check', '${SWITCH}']]) {`,
     count: 2, why: 'a negative assertion: the switch, before and after --check' },
   { file: T('vendor-build-check.test.js'), rule: 'switch', line: 582, count: 1, why: 'a negative assertion: the refusal the build prints',
@@ -177,8 +175,9 @@ test('a label planted anywhere is found: a path, a NUL-holding or binary file, a
   assert.deepEqual(failures([[core, bytesOf(core)]]), [], 'the vendored core holds no label');
   assert.equal(plant(core, `${read(core)}\nvar retiredV${1}Identity = 1;\n`).length, 1);
   const changelog = 'plugins/model-apps/CHANGELOG.md';
-  assert.equal(plant(changelog, read(changelog).replace('## [Unreleased]\n', `## [Unreleased]\n\n- The SDK is now cds-maker-sdk.v${V}.core.cjs.\n`)).length, 3,
-    'the planted note, and the excepted note that moved and so is not admitted');
+  const withNote = `${read(changelog)}\n- The SDK is now cds-maker-sdk.v${V}.core.cjs.\n`;
+  assert.equal(plant(changelog, withNote).length, 1, 'a planted bundle name in the Model Apps changelog');
+  assert.equal(plant(changelog, `${read(changelog)}\n- Built with ${SWITCH}.\n`).length, 1, 'the retired switch is no longer excepted in the changelog');
   assert.equal(plant(changelog.replace('model-apps', 'pcf'), `${read(changelog.replace('model-apps', 'pcf'))}\n- Built with ${SWITCH}.\n`).length, 1);
   assert.equal(plant('evals/model-apps/genpage/lib/tsx-structure.js', `${read('evals/model-apps/genpage/lib/tsx-structure.js')}\nconst SDKV${V} = 1;\n`).length, 1);
   const engine = 'plugins/model-apps/engine/features/pages/compiler-identity.js';
@@ -226,15 +225,6 @@ test('an exception admits its occurrences on its line with its text, and nothing
     ['a sibling', (t) => t.replace(`const RETIRED_SWITCH = '${SWITCH}';`, `const RETIRED_SWITCH = '${SWITCH}';\nconst OLD = '${SWITCH}';`)],
     ['duplicated on its line', (t) => t.replace(`const RETIRED_SWITCH = '${SWITCH}';`, `const RETIRED_SWITCH = '${SWITCH}'; // ${SWITCH}`)],
   ]) assert.ok(fails(build, edit).length > 0, `the retired switch: ${what}`);
-
-  const changelog = 'plugins/model-apps/CHANGELOG.md';
-  const note = `- Internal: no \`${SWITCH}\` SDK build switch.`;
-  for (const [what, edit] of [
-    ['moved under a released version', (t) => t.replace(`${note}\n`, '').replace('## [2.30.0]\n', `## [2.30.0]\n\n${note}\n`)],
-    ['duplicated on its line', (t) => t.replace(note, `${note} (${SWITCH})`)],
-    ['a sibling', (t) => t.replace(note, `${note}\n${note}`)],
-    ['removed (stale)', (t) => t.replace(`${note}\n`, '')],
-  ]) assert.ok(fails(changelog, (t) => edit(t.replace(/\r\n/g, '\n'))).length > 0, `the release note: ${what}`);
 
   const helper = T('helpers/shipped-compiler-identity.js');
   assert.ok(fails(helper, (t) => t.replace(`[LABEL_KEY]: 'v${V}'`, `${LABEL}: 'v${V}'`)).length > 0, 'the suite\'s key written into the identity');
