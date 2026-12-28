@@ -125,9 +125,12 @@ test('shared v3 components keep AA contrast, 44pt touch targets, and aligned car
   const chips = src.slice(src.indexOf('export function FilterChipRow'), src.indexOf('// ─── SearchField'));
   assert.match(chips, /minH=\{44\}/);
 
-  // LoadingState provides reduced-motion-aware animation plus all three variants including form.
-  const loading = src.slice(src.indexOf('function usePulseOpacity'), src.indexOf('// ─── ErrorState'));
-  assert.match(loading, /isReduceMotionEnabled/);
+  // LoadingState uses Reanimated UI-thread shimmer with reduced-motion handling plus all three variants including form.
+  assert.match(src, /from 'react-native-reanimated'/);
+  const loading = src.slice(src.indexOf('function useShimmerStyle'), src.indexOf('// ─── ErrorState'));
+  assert.match(loading, /useReducedMotion\(\)/);
+  assert.match(loading, /withRepeat\(/);
+  assert.match(loading, /cancelAnimation\(/);
   assert.match(loading, /variant === 'form'/);
 
   // ErrorState retry uses the branded accent button rather than an unstyled default button.
@@ -152,17 +155,31 @@ test('shared v3 components keep AA contrast, 44pt touch targets, and aligned car
     assert.match(src, new RegExp(`export function ${name}\\b`), `missing v3 component export: ${name}`);
   }
 
-  // Review regression checks: BottomSheet avoids keyboard, SegmentedControl uses role="group",
-  // ToastBanner restarts timer on message changes, and Stepper normalizes fractional step precision.
+  // Reanimated native motion & accessibility regression checks:
+  // BottomSheet avoids keyboard, uses Gesture.Pan() + GestureHandlerRootView on native with web guard,
+  // and checks `finished` before dismissing; SegmentedControl uses role="group" + sliding spring pill;
+  // ToastBanner restarts timer on message changes; ProgressRing animates on native and renders static on web.
   const sheet = src.slice(src.indexOf('export function BottomSheet'), src.indexOf('// ─── SelectSheet'));
   assert.match(sheet, /<KeyboardAvoidingView/);
+  assert.match(sheet, /Gesture\.Pan\(\)/);
+  assert.match(sheet, /GestureHandlerRootView/);
+  assert.match(sheet, /Platform\.OS === 'web'/);
+  assert.match(sheet, /if \(finished\) runOnJS\(finishClose\)\(\)/);
+  assert.match(sheet, /\.onFinalize\(/);
 
   const segmented = src.slice(src.indexOf('export function SegmentedControl'), src.indexOf('// ─── SwitchRow'));
   assert.match(segmented, /role="group"/);
   assert.doesNotMatch(segmented, /role="tablist"/);
+  assert.match(segmented, /withSpring\(/);
 
   const toast = src.slice(src.indexOf('export function ToastBanner'), src.indexOf('// ─── Stepper'));
   assert.match(toast, /\[visible,\s*message,\s*tone,\s*onDismiss,\s*durationMs\]/);
+  assert.match(toast, /withSpring\(/);
+
+  const ring = src.slice(src.indexOf('export function ProgressRing'));
+  assert.match(ring, /useReducedMotion\(\)/);
+  assert.match(ring, /withTiming\(/);
+  assert.match(ring, /Platform\.OS === 'web'/);
 
   const helperBlock = src.slice(src.indexOf('function decimalPlaces('), src.indexOf('export function Stepper('));
   const normalizeStepValue = new Function(

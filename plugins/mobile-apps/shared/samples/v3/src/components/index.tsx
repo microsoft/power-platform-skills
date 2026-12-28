@@ -12,10 +12,8 @@
  *            Gradient } from '@/components';
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AccessibilityInfo,
-  Animated,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -27,7 +25,20 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { AlertDialog, YStack, XStack, ZStack, Text, Button, Input, Spinner, useTheme, useThemeName } from 'tamagui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -141,6 +152,7 @@ export function StatTile({
       gap="1"
       flex={1}
       minW={0}
+      transition={onPress ? 'quicker' : undefined}
       scale={onPress ? 'press:0.98' : undefined}
       onPress={onPress}
       role={onPress ? 'button' : undefined}
@@ -200,6 +212,7 @@ export function MetricPill({
       bg={selected ? 'accentBase' : 'surface1'}
       borderWidth={1}
       borderColor={selected ? 'accentBase' : 'surface3'}
+      transition={onPress ? 'quicker' : undefined}
       scale="press:0.97"
       onPress={onPress}
       role={onPress ? 'button' : undefined}
@@ -274,8 +287,25 @@ export function ProgressBar({
   label: string;
   onAccent?: boolean;
 }) {
+  const theme = useTheme();
+  const reducedMotion = useReducedMotion();
   const percent = Math.round(Math.min(1, Math.max(0, value)) * 100);
   const color = onAccent ? 'accentOnAccent' : 'accentBase';
+  const fill = useSharedValue(Platform.OS === 'web' || reducedMotion ? percent : 0);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' || reducedMotion) {
+      fill.value = percent;
+      return;
+    }
+    fill.value = withTiming(percent, { duration: 340, easing: Easing.out(Easing.cubic) });
+    return () => cancelAnimation(fill);
+  }, [fill, percent, reducedMotion]);
+
+  const fillStyle = useAnimatedStyle(() => ({
+    width: `${fill.value}%`,
+  }));
+
   return (
     <YStack
       // Tamagui v3 renders web views unpositioned, so without this the track would cover the page.
@@ -291,8 +321,17 @@ export function ProgressBar({
       aria-valuenow={percent}
     >
       <YStack position="absolute" t={0} b={0} l={0} r={0} bg={onAccent ? 'accentOnAccent' : 'surface3'} opacity={onAccent ? 0.3 : 1} />
-      {/* Explicit height={8} and position="relative": percentage height inside a column stack collapses to 0px on web. */}
-      <YStack position="relative" height={8} width={`${percent}%`} rounded={4} bg={color} />
+      {Platform.OS === 'web' || reducedMotion ? (
+        /* Explicit height={8} and position="relative": percentage height inside a column stack collapses to 0px on web. */
+        <YStack position="relative" height={8} width={`${percent}%`} rounded={4} bg={color} />
+      ) : (
+        <Animated.View
+          style={[
+            { position: 'relative', height: 8, borderRadius: 4, backgroundColor: theme[color].val },
+            fillStyle,
+          ]}
+        />
+      )}
     </YStack>
   );
 }
@@ -333,6 +372,7 @@ export function MediaCard({
   const headerAndBody = (
     <YStack
       width="100%"
+      transition={onPress ? 'quicker' : undefined}
       scale={onPress ? 'press:0.98' : undefined}
       onPress={onPress}
       role={onPress ? 'button' : undefined}
@@ -482,6 +522,7 @@ export function Hero({
             borderColor={variant === 'card' ? 'surface1' : 'rgba(255,255,255,0.7)'}
             borderWidth={1.5}
             variant={variant === 'card' ? undefined : 'quiet'}
+            transition="quicker"
             scale="press:0.97"
             onPress={action.onPress}
           >
@@ -693,31 +734,29 @@ export function ActionRow({
 
 // ─── LoadingState ────────────────────────────────────────────────────────────
 
-function usePulseOpacity() {
-  const opacity = useRef(new Animated.Value(0.5)).current;
+function useShimmerStyle() {
+  const reducedMotion = useReducedMotion();
+  const opacity = useSharedValue(reducedMotion ? 0.7 : 0.45);
 
   useEffect(() => {
-    let active = true;
-    let loop: Animated.CompositeAnimation | null = null;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((reduced) => {
-        if (!active || reduced) return;
-        loop = Animated.loop(
-          Animated.sequence([
-            Animated.timing(opacity, { toValue: 0.95, duration: 700, useNativeDriver: Platform.OS !== 'web' }),
-            Animated.timing(opacity, { toValue: 0.45, duration: 700, useNativeDriver: Platform.OS !== 'web' }),
-          ]),
-        );
-        loop.start();
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-      loop?.stop();
-    };
-  }, [opacity]);
+    if (reducedMotion) {
+      opacity.value = 0.7;
+      return;
+    }
+    opacity.value = withRepeat(
+      withSequence(
+        withTiming(0.95, { duration: 680, easing: Easing.inOut(Easing.ease) }),
+        withTiming(0.45, { duration: 680, easing: Easing.inOut(Easing.ease) }),
+      ),
+      -1,
+      false,
+    );
+    return () => cancelAnimation(opacity);
+  }, [opacity, reducedMotion]);
 
-  return opacity;
+  return useAnimatedStyle(() => ({
+    opacity: opacity.value,
+  }));
 }
 
 export function LoadingState({
@@ -728,16 +767,18 @@ export function LoadingState({
   variant?: 'list' | 'detail' | 'form';
 }) {
   const theme = useTheme();
-  const pulse = usePulseOpacity();
+  const shimmerStyle = useShimmerStyle();
   const block = (width: number | `${number}%`, height: number, borderRadius = 6) => (
     <Animated.View
-      style={{
-        width,
-        height,
-        borderRadius,
-        backgroundColor: theme.surface3.val,
-        opacity: pulse,
-      }}
+      style={[
+        {
+          width,
+          height,
+          borderRadius,
+          backgroundColor: theme.surface3.val,
+        },
+        shimmerStyle,
+      ]}
     />
   );
 
@@ -804,7 +845,7 @@ export function ErrorState({
       <Ionicons name="alert-circle" size={48} color={theme.statusOverdue.val} />
       <Text fontSize="6" fontWeight="700" color="text0" text="center">{title}</Text>
       <Text color="text1" text="center">{message}</Text>
-      <Button bg="accentBase" minH={44} px="5" rounded="10" scale="press:0.97" onPress={onRetry}>
+      <Button bg="accentBase" minH={44} px="5" rounded="10" transition="quicker" scale="press:0.97" onPress={onRetry}>
         <Button.Text color="accentOnAccent" fontWeight="600">Try again</Button.Text>
       </Button>
     </YStack>
@@ -897,6 +938,7 @@ export function FloatingActionButton({
       rounded="10"
       bg="accentBase"
       boxShadow="0 4px 16px rgba(0, 0, 0, 0.12)"
+      transition="quicker"
       scale="press:0.96"
       onPress={onPress}
       role="button"
@@ -941,6 +983,7 @@ export function FilterChipRow({
             bg={`${selected ? "accentBase" : "surface1"}`}
             borderWidth={1}
             borderColor={selected ? 'accentBase' : 'surface3'}
+            transition="quicker"
             scale="press:0.98"
             onPress={() => onChange(option.key)}
             role="button"
@@ -1466,9 +1509,15 @@ export function AvatarGroup({
 
 // ─── BottomSheet ─────────────────────────────────────────────────────────────
 
+const SHEET_HIDDEN_OFFSET = 420;
+const SHEET_DISMISS_DISTANCE = 100;
+const SHEET_DISMISS_VELOCITY = 700;
+
 /**
- * Interactive bottom sheet for filters, quick actions, and pickers. Works across iOS, Android,
- * and web preview without requiring a dedicated full-screen modal route.
+ * Interactive bottom sheet for filters, quick actions, and pickers. On iOS/Android uses
+ * `react-native-reanimated` + `Gesture.Pan()` for UI-thread spring presentation, independent
+ * backdrop dimming, and swipe-down-to-dismiss; on web uses a clean fade fallback with no pan
+ * conflict against browser scroll.
  */
 export function BottomSheet({
   open,
@@ -1485,56 +1534,165 @@ export function BottomSheet({
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const close = () => onOpenChange(false);
+  const reducedMotion = useReducedMotion();
+  const isClosing = useSharedValue(false);
+  const translateY = useSharedValue(Platform.OS === 'web' || reducedMotion ? 0 : SHEET_HIDDEN_OFFSET);
+  const backdropOpacity = useSharedValue(Platform.OS === 'web' || reducedMotion ? 1 : 0);
 
-  return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'web' ? undefined : 'padding'}
-        style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' }}
-      >
-        <Pressable
-          style={{ flex: 1 }}
+  const finishClose = useCallback(() => {
+    onOpenChange(false);
+  }, [onOpenChange]);
+
+  const close = useCallback(() => {
+    if (Platform.OS === 'web' || reducedMotion) {
+      onOpenChange(false);
+      return;
+    }
+    if (isClosing.value) return;
+    isClosing.value = true;
+    backdropOpacity.value = withTiming(0, { duration: 160 });
+    translateY.value = withTiming(SHEET_HIDDEN_OFFSET, { duration: 180, easing: Easing.in(Easing.cubic) }, (finished) => {
+      if (finished) runOnJS(finishClose)();
+      else isClosing.value = false;
+    });
+  }, [backdropOpacity, finishClose, isClosing, onOpenChange, reducedMotion, translateY]);
+
+  useEffect(() => {
+    if (!open) {
+      isClosing.value = false;
+      return;
+    }
+    isClosing.value = false;
+    if (Platform.OS === 'web' || reducedMotion) {
+      translateY.value = 0;
+      backdropOpacity.value = 1;
+      return;
+    }
+    translateY.value = SHEET_HIDDEN_OFFSET;
+    backdropOpacity.value = 0;
+    backdropOpacity.value = withTiming(1, { duration: 200 });
+    translateY.value = withSpring(0, { damping: 24, stiffness: 280, mass: 0.9 });
+    return () => {
+      cancelAnimation(translateY);
+      cancelAnimation(backdropOpacity);
+    };
+  }, [backdropOpacity, isClosing, open, reducedMotion, translateY]);
+
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: backdropOpacity.value,
+  }));
+
+  const sheetStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.value }],
+  }));
+
+  const dragGesture = Gesture.Pan()
+    .enabled(Platform.OS !== 'web')
+    .onUpdate((event) => {
+      if (isClosing.value) return;
+      const dragY = Math.max(0, event.translationY);
+      translateY.value = dragY;
+      backdropOpacity.value = Math.max(0.15, 1 - dragY / SHEET_HIDDEN_OFFSET);
+    })
+    .onEnd((event) => {
+      if (isClosing.value) return;
+      if (event.translationY > SHEET_DISMISS_DISTANCE || event.velocityY > SHEET_DISMISS_VELOCITY) {
+        isClosing.value = true;
+        backdropOpacity.value = withTiming(0, { duration: 150 });
+        translateY.value = withTiming(
+          SHEET_HIDDEN_OFFSET,
+          { duration: 170, easing: Easing.in(Easing.cubic) },
+          (finished) => {
+            if (finished) runOnJS(finishClose)();
+            else isClosing.value = false;
+          },
+        );
+      } else {
+        backdropOpacity.value = withTiming(1, { duration: 160 });
+        translateY.value = withSpring(0, { damping: 24, stiffness: 300, mass: 0.9 });
+      }
+    })
+    .onFinalize((_event, success) => {
+      // Snap cleanly back if the OS interrupts a drag (e.g. notification shade or incoming call).
+      if (!success && !isClosing.value) {
+        backdropOpacity.value = withTiming(1, { duration: 160 });
+        translateY.value = withSpring(0, { damping: 24, stiffness: 300, mass: 0.9 });
+      }
+    });
+
+  const handleHeader = (
+    <YStack>
+      <YStack items="center" pt="2.5" pb="1">
+        <YStack width={38} height={4} rounded={2} bg="surface3" />
+      </YStack>
+      <XStack px="4" py="2.5" items="center" justify="space-between" gap="3" borderBottomWidth={1} borderBottomColor="surface3">
+        <YStack flex={1} gap="0.5" minW={0}>
+          <Text fontSize="5" lineHeight="22px" fontWeight="700" color="text0" numberOfLines={1}>
+            {title}
+          </Text>
+          {subtitle && (
+            <Text fontSize="2" color="text1" numberOfLines={1}>{subtitle}</Text>
+          )}
+        </YStack>
+        <Button
+          variant="quiet"
+          width={44}
+          height={44}
+          rounded={22}
           onPress={close}
-          accessibilityRole="button"
-          accessibilityLabel={`Dismiss ${title}`}
+          aria-label={`Close ${title}`}
+          icon={<Ionicons name="close" size={20} color={theme.text1.val} />}
         />
+      </XStack>
+    </YStack>
+  );
+
+  const modalBody = (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'web' ? undefined : 'padding'}
+      style={[
+        { flex: 1, justifyContent: 'flex-end' },
+        // On web, RN Modal portals to document.body outside the root font wrapper.
+        Platform.OS === 'web' ? ({ fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif' } as object) : null,
+      ]}
+    >
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
+          backdropStyle,
+        ]}
+      />
+      <Pressable
+        style={{ flex: 1 }}
+        onPress={close}
+        accessibilityRole="button"
+        accessibilityLabel={`Dismiss ${title}`}
+      />
+      <Animated.View style={[{ maxHeight: '85%' }, sheetStyle]}>
         <YStack
           bg="surface1"
           borderTopWidth={1}
           borderTopColor="surface3"
           borderTopLeftRadius={20}
           borderTopRightRadius={20}
-          maxH="85%"
+          maxH="100%"
           pb={Math.max(insets.bottom, 16)}
         >
-          <YStack items="center" pt="2.5" pb="1">
-            <YStack width={38} height={4} rounded={2} bg="surface3" />
-          </YStack>
-          <XStack px="4" py="2.5" items="center" justify="space-between" gap="3" borderBottomWidth={1} borderBottomColor="surface3">
-            <YStack flex={1} gap="0.5" minW={0}>
-              <Text fontSize="5" lineHeight="22px" fontWeight="700" color="text0" numberOfLines={1}>
-                {title}
-              </Text>
-              {subtitle && (
-                <Text fontSize="2" color="text1" numberOfLines={1}>{subtitle}</Text>
-              )}
-            </YStack>
-            <Button
-              variant="quiet"
-              width={44}
-              height={44}
-              rounded={22}
-              onPress={close}
-              aria-label={`Close ${title}`}
-              icon={<Ionicons name="close" size={20} color={theme.text1.val} />}
-            />
-          </XStack>
+          {Platform.OS === 'web' ? handleHeader : <GestureDetector gesture={dragGesture}>{handleHeader}</GestureDetector>}
           <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }} keyboardShouldPersistTaps="handled">
             {children}
           </ScrollView>
         </YStack>
-      </KeyboardAvoidingView>
+      </Animated.View>
+    </KeyboardAvoidingView>
+  );
+
+  return (
+    <Modal visible={open} transparent animationType="none" onRequestClose={close}>
+      {/* On Android/iOS, React Native Modal mounts a separate native window outside PowerAppsProvider's
+          GestureHandlerRootView, so the pan-to-dismiss handle needs its own root inside the Modal. */}
+      {Platform.OS === 'web' ? modalBody : <GestureHandlerRootView style={{ flex: 1 }}>{modalBody}</GestureHandlerRootView>}
     </Modal>
   );
 }
@@ -1624,6 +1782,9 @@ export function SelectSheet({
 
 // ─── SegmentedControl ────────────────────────────────────────────────────────
 
+const SEGMENT_PADDING = 4;
+const SEGMENT_GAP = 4;
+
 export function SegmentedControl({
   options,
   selectedKey,
@@ -1635,29 +1796,83 @@ export function SegmentedControl({
   onChange: (key: string) => void;
   label?: string;
 }) {
+  const theme = useTheme();
+  const reducedMotion = useReducedMotion();
+  const [containerWidth, setContainerWidth] = useState(0);
+  const selectedIndex = Math.max(0, options.findIndex((opt) => opt.key === selectedKey));
+  const segmentWidth = containerWidth > 0 && options.length > 0
+    ? (containerWidth - SEGMENT_PADDING * 2 - SEGMENT_GAP * Math.max(0, options.length - 1)) / options.length
+    : 0;
+  const indicatorX = useSharedValue(0);
+  const hasMeasuredRef = useRef(false);
+
+  useEffect(() => {
+    if (segmentWidth <= 0) return;
+    const target = selectedIndex * (segmentWidth + SEGMENT_GAP);
+    if (!hasMeasuredRef.current || reducedMotion) {
+      hasMeasuredRef.current = true;
+      indicatorX.value = target;
+      return;
+    }
+    indicatorX.value = withSpring(target, { damping: 22, stiffness: 320, mass: 0.8 });
+    return () => cancelAnimation(indicatorX);
+  }, [indicatorX, reducedMotion, segmentWidth, selectedIndex]);
+
+  const indicatorStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: indicatorX.value }],
+  }));
+
   return (
     <XStack
-      p="1"
-      gap="1"
+      position="relative"
+      p={SEGMENT_PADDING}
+      gap={SEGMENT_GAP}
       rounded="4"
       bg="surface3"
       role="group"
       aria-label={label}
+      onLayout={(event) => {
+        const nextWidth = event.nativeEvent.layout.width;
+        if (nextWidth > 0 && Math.abs(nextWidth - containerWidth) > 0.5) {
+          setContainerWidth(nextWidth);
+        }
+      }}
     >
+      {segmentWidth > 0 && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              zIndex: 0,
+              top: SEGMENT_PADDING,
+              bottom: SEGMENT_PADDING,
+              left: SEGMENT_PADDING,
+              width: segmentWidth,
+              borderRadius: 8,
+              backgroundColor: theme.surface1.val,
+            },
+            shadows.sm,
+            indicatorStyle,
+          ]}
+        />
+      )}
       {options.map((opt) => {
         const selected = opt.key === selectedKey;
         const text = typeof opt.count === 'number' ? `${opt.label} (${opt.count})` : opt.label;
         return (
           <XStack
             key={opt.key}
+            position="relative"
+            z={1}
             flex={1}
             minH={44}
             px="2.5"
             rounded="3"
             items="center"
             justify="center"
-            bg={selected ? 'surface1' : 'transparent'}
-            {...(selected ? shadows.sm : null)}
+            bg={segmentWidth === 0 && selected ? 'surface1' : 'transparent'}
+            {...(segmentWidth === 0 && selected ? shadows.sm : null)}
             opacity="press:0.8"
             role="button"
             tabIndex={0}
@@ -1751,6 +1966,26 @@ export function ToastBanner({
   onDismiss?: () => void;
 }) {
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
+  const enterY = useSharedValue(reducedMotion ? 0 : 14);
+  const enterOpacity = useSharedValue(reducedMotion ? 1 : 0);
+
+  useEffect(() => {
+    if (!visible) return;
+    if (reducedMotion) {
+      enterY.value = 0;
+      enterOpacity.value = 1;
+      return;
+    }
+    enterY.value = 14;
+    enterOpacity.value = 0;
+    enterOpacity.value = withTiming(1, { duration: 180 });
+    enterY.value = withSpring(0, { damping: 20, stiffness: 300, mass: 0.8 });
+    return () => {
+      cancelAnimation(enterY);
+      cancelAnimation(enterOpacity);
+    };
+  }, [enterOpacity, enterY, message, reducedMotion, tone, visible]);
 
   useEffect(() => {
     if (!visible || !onDismiss || durationMs <= 0) return undefined;
@@ -1758,31 +1993,38 @@ export function ToastBanner({
     return () => clearTimeout(timer);
   }, [visible, message, tone, onDismiss, durationMs]);
 
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: enterOpacity.value,
+    transform: [{ translateY: enterY.value }],
+  }));
+
   if (!visible) return null;
   const style = TOAST_TONES[tone];
 
   return (
-    <XStack
-      px="3.5"
-      py="3"
-      rounded="4"
-      bg={style.bg}
-      borderWidth={1}
-      borderColor={style.fg}
-      items="center"
-      gap="2.5"
-      role="status"
-      aria-live="polite"
-      {...shadows.md}
-    >
-      <Ionicons name={style.icon} size={18} color={theme[style.fg].val} />
-      <Text fontSize="3" fontWeight="600" color={style.fg} flex={1}>{message}</Text>
-      {action && (
-        <Button variant="quiet" minH={44} px="2" onPress={action.onPress}>
-          <Button.Text fontWeight="700" color={style.fg}>{action.label}</Button.Text>
-        </Button>
-      )}
-    </XStack>
+    <Animated.View style={animatedStyle}>
+      <XStack
+        px="3.5"
+        py="3"
+        rounded="4"
+        bg={style.bg}
+        borderWidth={1}
+        borderColor={style.fg}
+        items="center"
+        gap="2.5"
+        role="status"
+        aria-live="polite"
+        {...shadows.md}
+      >
+        <Ionicons name={style.icon} size={18} color={theme[style.fg].val} />
+        <Text fontSize="3" fontWeight="600" color={style.fg} flex={1}>{message}</Text>
+        {action && (
+          <Button variant="quiet" minH={44} px="2" onPress={action.onPress}>
+            <Button.Text fontWeight="700" color={style.fg}>{action.label}</Button.Text>
+          </Button>
+        )}
+      </XStack>
+    </Animated.View>
   );
 }
 
@@ -1842,6 +2084,7 @@ export function Stepper({
           borderColor="surface3"
           disabled={!canDec}
           opacity={canDec ? 1 : 0.4}
+          transition="quicker"
           scale="press:0.95"
           aria-label={`Decrease ${label ?? 'value'}`}
           onPress={() => onChange(Math.max(min, nextDec))}
@@ -1864,6 +2107,7 @@ export function Stepper({
           bg="accentBase"
           disabled={!canInc}
           opacity={canInc ? 1 : 0.4}
+          transition="quicker"
           scale="press:0.95"
           aria-label={`Increase ${label ?? 'value'}`}
           onPress={() => onChange(Math.min(max, nextInc))}
@@ -2044,7 +2288,7 @@ export function BarStrip({
   );
 }
 
-/** Circular completion ring built with clipped RN arcs (no SVG dependency; works on iOS, Android, and web). */
+/** Circular completion ring built with clipped RN arcs and Reanimated UI-thread sweep on native (no SVG dependency; works on iOS, Android, and web). */
 export function ProgressRing({
   value,
   label,
@@ -2061,15 +2305,36 @@ export function ProgressRing({
   tone?: MetricPillTone;
 }) {
   const theme = useTheme();
+  const reducedMotion = useReducedMotion();
   const clamped = Math.min(1, Math.max(0, value));
   const percent = Math.round(clamped * 100);
   const half = size / 2;
   const activeColor = theme[METRIC_DOT_COLORS[tone]].val;
   const trackColor = theme.surface3.val;
+  const progress = useSharedValue(Platform.OS === 'web' || reducedMotion ? clamped : 0);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' || reducedMotion) {
+      progress.value = clamped;
+      return;
+    }
+    progress.value = withTiming(clamped, { duration: 480, easing: Easing.out(Easing.cubic) });
+    return () => cancelAnimation(progress);
+  }, [clamped, progress, reducedMotion]);
+
   // In CSS/RN circular borders, top+right borders span -45deg..+135deg (not 0..180deg), so rotating
   // from -135deg (fully clipped) to +45deg (full 180deg semicircle) gives exact 0%..50% and 50%..100% arcs.
+  const rightArcStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${Math.min(progress.value, 0.5) * 360 - 135}deg` }],
+  }));
+  const leftArcStyle = useAnimatedStyle(() => ({
+    opacity: progress.value > 0.5 ? 1 : 0,
+    transform: [{ rotate: `${Math.max(0, progress.value - 0.5) * 360 - 135}deg` }],
+  }));
+
   const rightDeg = `${Math.min(clamped, 0.5) * 360 - 135}deg`;
   const leftDeg = `${Math.max(0, clamped - 0.5) * 360 - 135}deg`;
+  const useStaticWeb = Platform.OS === 'web' || reducedMotion;
 
   return (
     <YStack
@@ -2096,39 +2361,81 @@ export function ProgressRing({
       />
       {/* Right semicircle (0%..50%) */}
       <RNView style={{ position: 'absolute', top: 0, right: 0, width: half, height: size, overflow: 'hidden' }}>
-        <RNView
-          style={{
-            position: 'absolute',
-            top: 0,
-            right: 0,
-            width: size,
-            height: size,
-            borderRadius: half,
-            borderWidth: strokeWidth,
-            borderColor: 'transparent',
-            borderTopColor: activeColor,
-            borderRightColor: activeColor,
-            transform: [{ rotate: rightDeg }],
-          }}
-        />
-      </RNView>
-      {/* Left semicircle (50%..100%) */}
-      {clamped > 0.5 && (
-        <RNView style={{ position: 'absolute', top: 0, left: 0, width: half, height: size, overflow: 'hidden' }}>
+        {useStaticWeb ? (
           <RNView
             style={{
               position: 'absolute',
               top: 0,
-              left: 0,
+              right: 0,
               width: size,
               height: size,
               borderRadius: half,
               borderWidth: strokeWidth,
               borderColor: 'transparent',
-              borderBottomColor: activeColor,
-              borderLeftColor: activeColor,
-              transform: [{ rotate: leftDeg }],
+              borderTopColor: activeColor,
+              borderRightColor: activeColor,
+              transform: [{ rotate: rightDeg }],
             }}
+          />
+        ) : (
+          <Animated.View
+            style={[
+              {
+                position: 'absolute',
+                top: 0,
+                right: 0,
+                width: size,
+                height: size,
+                borderRadius: half,
+                borderWidth: strokeWidth,
+                borderColor: 'transparent',
+                borderTopColor: activeColor,
+                borderRightColor: activeColor,
+              },
+              rightArcStyle,
+            ]}
+          />
+        )}
+      </RNView>
+      {/* Left semicircle (50%..100%) */}
+      {useStaticWeb ? (
+        clamped > 0.5 && (
+          <RNView style={{ position: 'absolute', top: 0, left: 0, width: half, height: size, overflow: 'hidden' }}>
+            <RNView
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: size,
+                height: size,
+                borderRadius: half,
+                borderWidth: strokeWidth,
+                borderColor: 'transparent',
+                borderBottomColor: activeColor,
+                borderLeftColor: activeColor,
+                transform: [{ rotate: leftDeg }],
+              }}
+            />
+          </RNView>
+        )
+      ) : (
+        <RNView style={{ position: 'absolute', top: 0, left: 0, width: half, height: size, overflow: 'hidden' }}>
+          <Animated.View
+            style={[
+              {
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: size,
+                height: size,
+                borderRadius: half,
+                borderWidth: strokeWidth,
+                borderColor: 'transparent',
+                borderBottomColor: activeColor,
+                borderLeftColor: activeColor,
+              },
+              leftArcStyle,
+            ]}
           />
         </RNView>
       )}
