@@ -263,17 +263,20 @@ function holdAppRecords(workspaceStorage) {
   let held = null; // key -> { key, text, rest }, in the order of the last write of each; `text` null: deleted
   const put = (key, text, rest) => { const at = key.join('/'); held.delete(at); held.set(at, { key: [...key], text, rest }); };
   const entry = (key) => (held && ofAnApp(key) ? held.get(key.join('/')) : undefined);
+  async function replaceHeld(key, expected, text, rest) {
+    if (await own.readText(key) !== expected) return false;
+    put(key, String(text), rest);
+    return true;
+  }
+  const writeHeld = async (key, text, rest) => { put(key, String(text), rest); };
+  const deleteHeld = async (key, rest) => { put(key, null, rest); };
+  // Do not wrap a storage answer in a promise: outside the hold even its promise identity and synchronous throws belong to the storage.
   const own = {
-    async readText(key, ...rest) { const kept = entry(key); return kept ? kept.text : workspaceStorage.readText(key, ...rest); },
-    async exists(key, ...rest) { const kept = entry(key); return kept ? kept.text !== null : workspaceStorage.exists(key, ...rest); },
-    async writeTextAtomic(key, text, ...rest) { if (!held || !ofAnApp(key)) return workspaceStorage.writeTextAtomic(key, text, ...rest); put(key, String(text), rest); return undefined; },
-    async deleteFile(key, ...rest) { if (!held || !ofAnApp(key)) return workspaceStorage.deleteFile(key, ...rest); put(key, null, rest); return undefined; },
-    async replaceTextIf(key, expected, text, ...rest) {
-      if (!held || !ofAnApp(key)) return workspaceStorage.replaceTextIf(key, expected, text, ...rest);
-      if (await own.readText(key) !== expected) return false;
-      put(key, String(text), rest);
-      return true;
-    },
+    readText(key, ...rest) { const kept = entry(key); return kept ? Promise.resolve(kept.text) : workspaceStorage.readText(key, ...rest); },
+    exists(key, ...rest) { const kept = entry(key); return kept ? Promise.resolve(kept.text !== null) : workspaceStorage.exists(key, ...rest); },
+    writeTextAtomic(key, text, ...rest) { return held && ofAnApp(key) ? writeHeld(key, text, rest) : workspaceStorage.writeTextAtomic(key, text, ...rest); },
+    deleteFile(key, ...rest) { return held && ofAnApp(key) ? deleteHeld(key, rest) : workspaceStorage.deleteFile(key, ...rest); },
+    replaceTextIf(key, expected, text, ...rest) { return held && ofAnApp(key) ? replaceHeld(key, expected, text, rest) : workspaceStorage.replaceTextIf(key, expected, text, ...rest); },
   };
   // A method runs ON the storage, which may keep private state, and an optional one is there only when the storage has it (as above).
   const onStorage = new Map();

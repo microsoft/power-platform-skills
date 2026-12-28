@@ -170,6 +170,50 @@ test('at no write of the workspace after its first publish does an app read as f
   }
 });
 
+test('the app record hold leaves calls to storage untouched unless it owns their key', async () => {
+  const { holdAppRecords } = require('../../../../../plugins/model-apps/engine/transport/sensitive-configuration.js');
+  const promise = Promise.resolve(null);
+  const failure = new Error('storage threw before returning');
+  const calls = [];
+  const methods = ['readText', 'exists', 'writeTextAtomic', 'deleteFile', 'replaceTextIf'];
+  const original = Object.fromEntries(methods.map((method) => [method, function (...args) {
+    assert.equal(this, original);
+    calls.push([method, ...args]);
+    if (args.at(-1) === failure) throw failure;
+    return promise;
+  }]));
+  const { storage, hold } = holdAppRecords(original);
+  const app = ['apps', 'a.json'];
+  const other = ['tables', 'a.json'];
+  const unchanged = (key) => {
+    for (const method of methods) {
+      const args = [key, ...({ writeTextAtomic: ['text'], replaceTextIf: ['draft', 'text'] }[method] || [])];
+      assert.equal(storage[method](...args, 123), promise);
+      assert.throws(() => storage[method](...args, failure), (error) => error === failure);
+      assert.deepEqual(calls.splice(0), [[method, ...args, 123], [method, ...args, failure]]);
+    }
+  };
+  unchanged(app);
+  const record = hold();
+  unchanged(other);
+  assert.equal(storage.readText(app), promise, 'an app key not yet written still reads the storage');
+  assert.deepEqual(calls.splice(0), [['readText', app]]);
+  const write = storage.writeTextAtomic(app, 'draft', 321);
+  assert.ok(write instanceof Promise);
+  await write;
+  assert.equal(await storage.readText(app), 'draft');
+  assert.equal(await storage.exists(app), true);
+  assert.equal(await storage.replaceTextIf(app, 'not the draft', 'wrong'), false);
+  assert.equal(await storage.replaceTextIf(app, 'draft', 'published'), true);
+  assert.equal(await storage.readText(app), 'published');
+  await storage.deleteFile(app, 456);
+  assert.equal(await storage.exists(app), false);
+  assert.equal(await storage.readText(app), null);
+  assert.deepEqual(calls, []);
+  await record.confirm();
+  assert.deepEqual(calls, [['deleteFile', app, 456]]);
+});
+
 test('an app that is live and cannot be recorded so in the workspace stops the build, which says what the next run needs', async () => {
   const { pushWithPublishProof } = require('../../../../../plugins/model-apps/engine/managed/push-outcome.js');
   const { holdAppRecords } = require('../../../../../plugins/model-apps/engine/transport/sensitive-configuration.js');
