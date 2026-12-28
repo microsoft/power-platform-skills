@@ -158,3 +158,46 @@ test('errorText never throws, and an error that is not the SDK\'s hidden-reason 
   const http = Object.assign(new Error(`HTTP 500 from ${ORG}/x: boom`), { code: 'CONNECTION_ERROR', url: `${ORG}/x`, statusCode: 500, cause: new Error('boom') });
   assert.equal(errorText(http), http.message);
 });
+
+// From SDK commit 49ea472bb2626ceda10de0094d0ad38d578b72b0 on, the SDK writes its bare transport sentence with the url WITHOUT its query (everything from the first `?` up to a `#`), while `url` and
+// the diagnostic keep it whole:
+//   message            Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customcontrol').
+//   diagnosticMessage  Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customcontrol')?$select=EntitySetName: <the reason>
+// pcf prints the reason it printed before for that sentence too; the errors below are made as that SDK makes them, so this holds on any bundle.
+test('the SDK\'s bare sentence written without the url\'s query prints the same reason; nothing that only resembles it does', () => {
+  const url = `${ORG}/api/data/v9.0/EntityDefinitions(LogicalName='customcontrol')?$select=EntitySetName`;
+  const shown = `Transport failure reaching ${ORG}/api/data/v9.0/EntityDefinitions(LogicalName='customcontrol')`;
+  const SIGN_IN = `Failed to get Azure CLI token for ${ORG}. Run 'az login' first.`;
+  const sdkShaped = (message, extra) => Object.assign(new Error(message), { code: 'CONNECTION_ERROR', url, statusCode: 0 }, extra);
+  const hidden = (message, diagnostic, extra) => Object.defineProperty(sdkShaped(message, extra), 'diagnosticMessage', { value: diagnostic, enumerable: false });
+  for (const reason of [SIGN_IN, 'Request failed: getaddrinfo ENOTFOUND contoso.crm.dynamics.com']) {
+    const err = hidden(`${shown}.`, `${LEAD}: ${reason}`);
+    assert.equal(errorText(err), `${LEAD}: ${reason}`, reason);
+    assert.equal(errorText(err), errorText(hidden(`${LEAD}.`, `${LEAD}: ${reason}`)), 'the same text as for the sentence with the whole url');
+  }
+  assert.equal(errorText(hidden(`${shown}.`, `${LEAD}: ${SIGN_IN}`), { scrub: scrubSecrets }), `Transport failure reaching ${ORG}/…'customcontrol')?$select=EntitySetName: Failed to get Azure CLI token for ${ORG}./… Run 'az login' first.`);
+  // A fragment stays in the shorter spelling.
+  const fragment = `${ORG}/x?a=1#f`;
+  assert.equal(errorText(hidden(`Transport failure reaching ${ORG}/x#f.`, `Transport failure reaching ${fragment}: why`, { url: fragment })), `Transport failure reaching ${fragment}: why`);
+  // Not the SDK's bare sentence in either spelling, or not its diagnostic for this url: the message, as it is.
+  const why = `${LEAD}: planted reason`;
+  for (const message of [`${shown}?other=2.`, `${shown}/y.`, `${shown}x.`, `${shown}#f.`, `${shown}. More.`, `${shown}`, `${shown}..`, `Before. ${shown}.`, `${shown}: planted reason`,
+    `Transport failure reaching ${ORG}/other.`, `HTTP 0 from ${ORG}/api/data/v9.0/EntityDefinitions(LogicalName='customcontrol').`]) {
+    assert.equal(errorText(hidden(message, why)), message, JSON.stringify(message));
+  }
+  for (const [what, err] of [
+    ['a diagnostic for another url', hidden(`${shown}.`, `Transport failure reaching ${ORG}/other: planted reason`)],
+    ['a diagnostic that opens with the shorter spelling', hidden(`${shown}.`, `${shown}: planted reason`)],
+    ['a diagnostic with no separator', hidden(`${shown}.`, `${LEAD}planted reason`)],
+    ['an HTTP status', hidden(`${shown}.`, why, { statusCode: 500 })],
+    ['another code', hidden(`${shown}.`, why, { code: 'OTHER' })],
+    ['a url that is not a string', hidden(`${shown}.`, why, { url: undefined })],
+    ['no diagnostic', sdkShaped(`${shown}.`)],
+    ['an inherited diagnostic', Object.assign(Object.create(Object.assign(Object.create(Error.prototype), { diagnosticMessage: why })), { message: `${shown}.`, code: 'CONNECTION_ERROR', url, statusCode: 0 })],
+    ['an accessor', Object.defineProperty(sdkShaped(`${shown}.`), 'diagnosticMessage', { get: () => why })],
+    ['a diagnostic that is not a string', Object.defineProperty(sdkShaped(`${shown}.`), 'diagnosticMessage', { value: { toString: () => why } })],
+  ]) assert.equal(errorText(err), `${shown}.`, what);
+  // An HTTP failure in the shorter spelling is its message: nothing puts the query back.
+  const http = Object.assign(new Error(`HTTP 500 from ${ORG}/x: boom`), { code: 'CONNECTION_ERROR', url: `${ORG}/x?a=1`, statusCode: 500, cause: new Error('boom') });
+  assert.equal(errorText(http), http.message);
+});
