@@ -105,7 +105,8 @@ test('REAL BUNDLE: a page upload stopped by a contradictory publish reports publ
     const publishes = contradictPublish(t, world.http);
     const file = path.join(tmp(), 'page.tsx');
     fs.writeFileSync(file, SOURCE);
-    const out = await upload(['--env', INSTANCE, '--app-id', APP_ID, '--code-file', file, '--name', 'Fresh page', '--prompt', 'p', '--agent-message', 'm', '--add-to-sitemap'], {
+    // This case leaves a recovery record; another fake shares the environment and app IDs but owns a different page.
+    const out = await upload(['--env', INSTANCE, '--app-id', APP_ID, '--code-file', file, '--name', 'Page with unconfirmed publish', '--prompt', 'p', '--agent-message', 'm', '--add-to-sitemap'], {
       makeGenpageSdk: makeBackend, emit: (ok, payload) => ({ ok, ...payload }),
     });
     assert.equal(out.code, 'publish-owed', JSON.stringify(out));
