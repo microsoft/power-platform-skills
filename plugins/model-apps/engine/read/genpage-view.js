@@ -12,7 +12,15 @@ const { withCause } = require('../support/with-cause.js');
 // evaluating this module (it requires the page content rules).
 const { GUID_RE } = require('../contract/operation-inputs.js');
 const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
-const messageOf = (error) => String((error && error.message) || error);
+function messageOf(error) {
+  // A file response with no HTTP status can carry the page source as the new SDK's error text.
+  // The file did not complete; its bytes are not a diagnostic.
+  if (error?.code === 'CONNECTION_ERROR' && !(error.statusCode > 0) && typeof error.url === 'string'
+    && /\/filecontent\/\$value(?:\?|$)/.test(error.url)) {
+    return `Transport failure reaching ${error.url.split('?')[0]}: request failed`;
+  }
+  return String((error && error.message) || error);
+}
 const codeOf = (error) => (error && typeof error.code === 'string' && error.code ? { code: error.code } : {});
 
 // Every page of the environment - drafts included, and with the name the page's own row holds. One SDK list (paged); a listing

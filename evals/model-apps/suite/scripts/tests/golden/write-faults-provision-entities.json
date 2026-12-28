@@ -1201,7 +1201,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "solution failed: HTTP 200 from https://contoso.crm.dynamics.com/api/data/v9.0/solutions: queryRecords: read returned a malformed page — expected an OData 'value' array but got undefined (missing); refusing to read it as rows.\n",
+    "stderr": "solution failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/solutions: the answer (HTTP 200) is cut-off JSON or no valid UTF-8, so it was damaged on its way and whether the request was carried out is unknown\n",
     "files": {},
     "requests": [
       {

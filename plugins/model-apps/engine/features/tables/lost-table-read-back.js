@@ -31,18 +31,18 @@ async function readBackLostTable(readTable, { sleep, attempts = 3 } = {}) {
 // What the maker is told when the read-back cannot find the table: the build stops rather than send the create a second time.
 const lostTableStopNote = (schemaName) => `the answer to the create of table ${schemaName} was lost and the table cannot be read back yet, so the build stops here rather than send the create again \u2014 run the build again: it reads the table first and creates it only if it is not there`;
 
-// The words of the one-by-one fallback after a refusal its own answer proved (afterRefusedBatch), as the build has always said them: the status
-// and the platform's message when the failure's words carry one, else those words, each made safe to show (diagnosticText), e.g.
-//   HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: {"error":{"code":"0x80040203","message":"Invalid argument."}}   ->   HTTP 400: Invalid argument.
-// Only the fallback and an answer decideBatch found lost are said this way; every other diagnostic of a settlement is said in a closed form
-// (decideBatch's `said`, transport/dataverse-requests.js summaryOf), which names no words of the failure at all.
-function briefReason(err) {
+// Display only: the SDK can give `HTTP 400 from .../$batch: {"error":{"message":"Invalid argument."}}`
+// or the decoded message directly. Keep `HTTP 400: Invalid argument.` for proved refusals, not unreadable replies.
+function briefReason(err, { refused = false } = {}) {
   const text = String((err && err.message) || err);
   const status = /^HTTP (\d{3})\b/.exec(text);
   const platform = /"message"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(text);
   let reason = text;
   if (platform) {
     try { reason = `${status ? `HTTP ${status[1]}: ` : ''}${JSON.parse(platform[1])}`; } catch { /* keep the whole text */ }
+  } else if (refused && err?.code === 'CONNECTION_ERROR' && typeof err.url === 'string' && /\/\$batch$/.test(err.url)) {
+    const lead = `HTTP ${err.statusCode} from ${err.url}: `;
+    if (err.statusCode >= 400 && text.startsWith(lead)) reason = `HTTP ${status[1]}: ${text.slice(lead.length)}`;
   }
   reason = diagnosticText(reason).replace(/\s+/g, ' ').trim();
   return reason.length > 300 ? `${reason.slice(0, 297)}...` : reason;
@@ -551,9 +551,10 @@ async function afterRefusedBatch(sent, { provision, table, tableSchemaName, colu
     }
   }
   if (typeof warn === 'function') {
+    const reason = briefReason(sent.keep(), { refused: true });
     warn(decision.wording === 'throttled'
-      ? `table ${tableSchemaName} was throttled (${briefReason(sent.keep())}), so its ${columns.length} ordinary column(s) are created one by one instead of in one request`
-      : `could not create the ${columns.length} ordinary column(s) of table ${tableSchemaName} in one request (${briefReason(sent.keep())}) \u2014 creating them one by one`);
+      ? `table ${tableSchemaName} was throttled (${reason}), so its ${columns.length} ordinary column(s) are created one by one instead of in one request`
+      : `could not create the ${columns.length} ordinary column(s) of table ${tableSchemaName} in one request (${reason}) \u2014 creating them one by one`);
   }
   return { map: new Map() };
 }

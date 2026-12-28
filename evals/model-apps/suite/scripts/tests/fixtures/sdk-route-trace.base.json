@@ -313,7 +313,7 @@
     }
    ],
    "waits": [],
-   "outcome": "thrown D CONNECTION_ERROR 400 HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: {\"error\":{\"code\":\"0x80040203\",\"message\":\"Invalid argument.\"}}",
+   "outcome": "thrown D CONNECTION_ERROR 400 HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: Invalid argument.",
    "counts": {
     "now": 2,
     "random": 0,

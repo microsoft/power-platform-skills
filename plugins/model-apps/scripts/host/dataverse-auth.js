@@ -590,11 +590,7 @@ function ensureOk(res, context, deps = {}) {
   throw new Error(`${context} failed: HTTP ${res.status} \u2014 ${msg}`);
 }
 
-/**
- * Builds a Dataverse verbose Label object.
- * @param {string} text
- * @param {number} [lang=1033]
- */
+/** Builds a Dataverse verbose Label object. */
 function label(text, lang = 1033) {
   return {
     '@odata.type': 'Microsoft.Dynamics.CRM.Label',
@@ -602,10 +598,7 @@ function label(text, lang = 1033) {
   };
 }
 
-/**
- * Standard RequiredLevel block.
- * @param {'None'|'ApplicationRequired'|'Recommended'|'SystemRequired'} level
- */
+/** Standard RequiredLevel block. */
 function requiredLevel(level = 'None') {
   return {
     Value: level,

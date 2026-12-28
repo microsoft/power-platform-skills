@@ -638,14 +638,12 @@ for (const wholeChangeSet of [true, false]) {
       assert.match(result.error, /KEPT — its rollback deleted nothing, because the environment's customization lock refused it/);
       assert.match(result.error, /Once the lock frees .*check that the rows exist and are this create's own before removing them/);
     } else {
-      // postRaw preserves response TEXT, including a JSON error outside a change set. The SDK cannot
-      // prove that answer refused an atomic rollback: keep its unknown verdict and cause, not KEPT. The push's outcome is the typed
-      // unknown, and the SDK's own account of the rollback follows its words (apps.js wordsOf).
+      // The SDK now reads a JSON error outside a change set and names the lock, but still cannot
+      // prove that the rollback was refused whole. The push remains unknown and is not replayed.
       assert.strictEqual(result.code, 'PUSH_OUTCOME_UNKNOWN');
       assert.match(result.error, /^push app [0-9a-f-]+: a write was sent and its answer was lost or ambiguous/);
-      assert.match(result.error, /could not be confirmed, because its delete was sent but its outcome is unknown/);
-      assert.match(result.error, /0x80071151.*EntityCustomization/);
-      assert.match(result.error, /once you have confirmed the rows are this create's own/);
+      assert.match(result.error, /could not be confirmed, because the environment's customization lock refused or interrupted its rollback, so it may not have run/);
+      assert.match(result.error, /Once the lock frees .*check that the rows exist and are this create's own before removing them/);
       assert.doesNotMatch(result.error, /KEPT|rollback deleted nothing/);
     }
     assert.strictEqual(result.appId, org.state.apps[0].appmoduleid);

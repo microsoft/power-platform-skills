@@ -73,6 +73,7 @@ const SEED = {
 const PLAN_ARGS = ['--table', 'contoso_ticket', '--filter', "contoso_status eq 'open'", '--set', JSON.stringify({ contoso_note: 'fixed' }), '--max-rows', '10'];
 const FORBIDDEN = odataError(403, '0x80040220', 'Principal user is missing a privilege.');
 const THROTTLED = odataError(429, '0x80072322', 'Number of requests exceeded the limit.');
+const THROTTLED_APPLY = 'an apply: one send, a throttled batch waited for';
 
 // One place on the disk for every run of a case: the folder's path is printed and written, so each run of a case is given the same one.
 function world() {
@@ -229,9 +230,8 @@ const CASES = {
     make: (base, w) => dataFix(w, 'apply', [...plan(base, w).approve, '--batch-size', '0']),
   },
   'no batch journal: another command line (solution-settings.js), its usage': { trace: true, make: () => ({ script: 'solution-settings.js', args: [] }) },
-  // An apply is the one run the journal changes: the same single send, requests, waits, output and exit; the files the older build
-  // writes byte for byte; and the batch journal beside them - nothing else.
-  'an apply: one send, a throttled batch waited for': {
+  // The older SDK stopped unknown at the outer 429. The new SDK recognizes the refusal and waits before retrying it.
+  [THROTTLED_APPLY]: {
     journal: true,
     make: (base, w) => {
       const p = plan(base, w);
@@ -294,6 +294,7 @@ function sameTrace(candidate, base) {
 }
 // This build's run against the record of the build before the journal's.
 function sameRun(what, c, seen, recorded) {
+  if (what === THROTTLED_APPLY) return checkThrottledApply(seen, recorded);
   assert.equal(seen.stdout, recorded.stdout);
   assert.equal(seen.stderr, recorded.stderr);
   assert.equal(seen.status, recorded.status);
@@ -310,6 +311,30 @@ function sameRun(what, c, seen, recorded) {
   // Loading and looking: retain the order of file operations outside a runner's ACL read-backs.
   if (c.trace) sameTrace(seen.trace, recorded.trace);
   if (c.code) assert.equal(JSON.parse(recorded.stdout).code, c.code);
+}
+
+function checkThrottledApply(seen, recorded) {
+  assert.equal(recorded.status, 1);
+  assert.deepEqual(JSON.parse(recorded.stdout).summary.stoppedBy, { code: 'DATA_FIX_REQUEST_UNKNOWN_OUTCOME', httpStatus: 429 });
+  const { summary, operation } = JSON.parse(seen.stdout);
+  assert.equal(seen.status, 0);
+  assert.equal(seen.stderr, '');
+  assert.deepEqual(summary.counts, { applied: 3, conflict: 0, gone: 0, failed: 0, unknown: 0, notAttempted: 0 });
+  assert.deepEqual(summary.verification, { asPlanned: 3, notAsPlanned: 0, unverified: 0 });
+  assert.deepEqual(summary.throttle, { waits: 1, waitedMs: 5000 });
+  assert.equal(operation.status, 'repaired');
+  assert.equal(summary.complete, true);
+  assert.equal(summary.remaining, 0);
+  const before = recorded.requests.trimEnd().split('\n');
+  const after = seen.requests.trimEnd().split('\n');
+  assert.deepEqual(after.slice(0, before.length), before, 'the original reads and two batch sends are unchanged');
+  assert.deepEqual(after.slice(before.length).map((row) => row.split(' ').slice(0, 3)), [
+    ['POST', '/api/data/v9.0/$batch', '-'], ['POST', '/api/data/v9.0/$batch', '-'],
+  ], 'retry the refused batch, then send the remaining batch');
+  assert.notEqual(seen.org, recorded.org, 'the remaining rows were written');
+  const journals = Object.keys(seen.files).filter((name) => /\/batches-\d{3}-apply\.jsonl$/.test(name));
+  assert.equal(journals.length, 1);
+  assert.deepEqual(Object.keys(seen.files).filter((name) => !journals.includes(name)).sort(), Object.keys(recorded.files).sort());
 }
 
 // A case on the build before the journal itself: its input made by that build, then that build's measured run of the input made again.
@@ -452,7 +477,8 @@ if (WRITE) {
     assert.throws(() => parityRecord.blockOf(platform, node, { cases: { x: facts.folders.home }, probes: {} }), /holds the home folder.* of this machine: not printed/);
   });
   for (const [what, c] of Object.entries(CASES)) {
-    test(`${what} - the same output, exit, requests and bytes as the build before the journal${c.trace ? ', the same modules loaded and looks at the disk' : ''}`, (t) => {
+    const claim = what === THROTTLED_APPLY ? 'only the proved refusal is retried' : `the same output, exit, requests and bytes as the build before the journal${c.trace ? ', the same modules loaded and looks at the disk' : ''}`;
+    test(`${what} - ${claim}`, (t) => {
       // A system with no entry compares against the build before the journal, run here: it FAILS in a clone without BASE_COMMIT, or
       // with another tree under it, never skips. Its run is kept for the entry printed below before it is compared.
       let input;

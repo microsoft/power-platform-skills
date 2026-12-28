@@ -283,8 +283,10 @@ for (const route of ['script', 'dispatch']) {
           if (!fs.statSync(file).isFile()) continue;
           text = fs.readFileSync(file, 'utf8');
         } catch (error) {
-          // The detached telemetry process can retire its prune lock between listing and reading the files it left.
-          if (error.code === 'ENOENT' && path.basename(file) === '.prune.lock') continue;
+          // The detached telemetry process can retire its lock or rename an atomic prune write after we list it.
+          const sessions = path.join(m.config, 'telemetry', 'model-apps', 'sessions');
+          if (error.code === 'ENOENT' && path.dirname(file) === sessions
+            && /^(?:\.prune\.lock|(?:\.prune-state\.json|\.prune-queue|\.prune\.lock)\.[0-9a-f]{16}\.tmp)$/.test(path.basename(file))) continue;
           throw error;
         }
         assert.ok(!text.includes(name) && !/[\\/]page-create([\\/]|$)/m.test(text), `${file} names the record`);
