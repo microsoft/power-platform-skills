@@ -753,8 +753,10 @@ const nameLengthMayBeIgnored = (createOpts, askedLength) => askedLength !== unde
   && !createOpts.primaryColumnAutoNumberFormat;
 
 async function createNewTable(sdk, createOpts, { warn, askedLength, claims } = {}) {
+  // The one setting of the create a re-run does not see to: it finds the table, and sets the level the spec asks of its name column, not the length.
+  const afterRerun = nameLengthMayBeIgnored(createOpts, askedLength) ? `. It does not finish the name column: the spec asks for a length of ${askedLength}, which may not have been applied (some environments make a name column created this way ${PRIMARY_NAME_MAX_LENGTH} characters long), and a re-run leaves an existing table's name column length as it is, so check the maximum length of ${String(createOpts.primaryColumnSchemaName).toLowerCase()} in Maker and set it to ${askedLength} there` : '';
   try {
-    return await acknowledgedCreate(sdk, { family: 'table', target: `table ${createOpts.schemaName}`, intent: `table:${createOpts.schemaName.toLowerCase()}`, claims }, (...tap) => sdk.createTable(createOpts, ...tap));
+    return await acknowledgedCreate(sdk, { family: 'table', target: `table ${createOpts.schemaName}`, intent: `table:${createOpts.schemaName.toLowerCase()}`, claims, afterRerun }, (...tap) => sdk.createTable(createOpts, ...tap));
   } catch (err) {
     if (typeof warn === 'function') {
       const primaryLogical = String(createOpts.primaryColumnSchemaName).toLowerCase();
