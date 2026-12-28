@@ -371,4 +371,20 @@ function createPushOutcomeReaders(ports) {
   return { unansweredCreateHalt, lostViewAnswer, viewCreatesIn };
 }
 
-module.exports = { pushFailed, requireSuccessfulPush, reportPartialPush, sdkErrorOf, sdkWordsOf, createPushOutcomeReaders, viewRerunHalt, viewUnrecordedHalt, viewContinuationRefused, viewProofUnsaved, viewUnconfirmed, RESET_WORKSPACE };
+async function pushWithPublishProof(push, onUnknown) {
+  let result;
+  try { result = await push(); } catch (error) {
+    if (pushFacts.pushFactsOf(error)?.publish?.kind === 'unknown') {
+      const proof = require('../transport/governed-answer.js');
+      if (!proof.lockHeld(error) && !proof.provedUnapplied(error)) onUnknown(error);
+    }
+    throw error;
+  }
+  if (result?.publish?.kind === 'unknown') {
+    const proof = require('../transport/governed-answer.js');
+    if (!proof.lockHeld(result.publish.error) && !proof.provedUnapplied(result.publish.error)) onUnknown(result.publish.error);
+  }
+  return result;
+}
+
+module.exports = { pushFailed, requireSuccessfulPush, reportPartialPush, sdkErrorOf, sdkWordsOf, createPushOutcomeReaders, viewRerunHalt, viewUnrecordedHalt, viewContinuationRefused, viewProofUnsaved, viewUnconfirmed, pushWithPublishProof, RESET_WORKSPACE };

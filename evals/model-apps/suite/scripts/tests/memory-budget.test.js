@@ -107,13 +107,15 @@ for (const kind of Object.keys(PAGE_KINDS)) {
 // invocation's binding, and written in the security phase, after the pages phase this measures.
 const KITCHEN_PLANNER = { persona: 'Kitchen Planner', jobs: [{ name: 'Plan projects', surfaces: ['Projects'], privileges: [{ entity: 'contoso_project', access: ['read'], scope: 'businessUnit' }] }] };
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
-async function commandLinePageRetention(t, sourceOf, { personas = null, nodeFlags = [], env = {} } = {}) {
+// `scanned`: the readings go on through the scan that follows the check, which reads each page again, to the last page but one.
+async function commandLinePageRetention(t, sourceOf, { personas = null, nodeFlags = [], env = {}, scanned = false } = {}) {
   const pages = 40;
+  const reads = scanned ? 2 * pages - 1 : pages;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'page-read-sampler-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
   const record = path.join(dir, 'readings.json');
   const preload = path.join(dir, 'preload.js');
-  fs.writeFileSync(preload, `require(${JSON.stringify(path.join(__dirname, 'helpers', 'page-read-sampler.js'))})(process.env.PAGE_READ_RECORD, ${pages});\n`);
+  fs.writeFileSync(preload, `require(${JSON.stringify(path.join(__dirname, 'helpers', 'page-read-sampler.js'))})(process.env.PAGE_READ_RECORD, ${reads});\n`);
   let chars = 0;
   const seen = [];
   const result = await measure({
@@ -141,7 +143,7 @@ async function commandLinePageRetention(t, sourceOf, { personas = null, nodeFlag
   });
   assert.equal(result.status, 0, result.stderr.slice(-2000));
   const readings = JSON.parse(fs.readFileSync(record, 'utf8'));
-  assert.equal(readings.length, pages, 'every page source was read once before any was read again');
+  assert.equal(readings.length, reads, 'every page source was read once before any was read again');
   const ratio = Math.max(...readings.slice(-10)) / chars;
   t.diagnostic(`late reads: ${readings.slice(-10).map((r) => (r / chars).toFixed(3)).join(' ')}x of ${(chars / 1048576).toFixed(1)} MiB`);
   return { ratio, chars, seen };
@@ -162,7 +164,7 @@ for (const [kind, sourceOf] of Object.entries(PAGE_KINDS)) {
   test(`the command line's pages check retains less than 40% of the decoded sources on the route that admits a grant: ${kind}`, { timeout: 300000 }, async (t) => {
     const { ratio, chars, seen } = await commandLinePageRetention(t, sourceOf, { personas: [KITCHEN_PLANNER] });
     assert.ok(seen.some((line) => /^GET \S*\/roles\?/.test(line)), 'the admission read the persona role');
-    assert.ok(seen.some((line) => /^GET \S*EntityDefinitions\(LogicalName='contoso_project'\)\?\$select=LogicalName%2CMetadataId%2CPrivileges/.test(line)), 'the admission read the granted table');
+    assert.ok(seen.some((line) => /^GET \S*EntityDefinitions\?\$select=LogicalName%2CMetadataId%2CPrivileges&\$filter=\S*contoso_project/.test(line)), 'the admission read the granted table');
     assert.ok(seen.some((line) => !line.startsWith('GET ')), 'the admitted build wrote before its pages phase');
     assert.ok(ratio < 0.4, `live while the command line's check reads the pages: ${ratio.toFixed(2)}x their sources (${(chars / 1048576).toFixed(1)} MiB)`);
   });
@@ -176,6 +178,17 @@ test('the route that admits a grant fails the retention limit when its adapter c
   assert.ok(ratio >= 0.4, `the ambient check held ${ratio.toFixed(2)}x of the sources, under the limit the bound route is held to`);
 });
 
+// After that check the build scans the pages: it reads each again and keeps its decoded text for the run (pages-create.js `sourceByKey`), one copy
+// a page, and a digest of each text. Anything of a page's size kept beside that text - its bytes, a rewritten text - doubles what the run holds.
+// The same readings, taken on through the scan of 40 pages that all differ: before the last page but one is read again, 38 texts are held (1.06x of
+// all the sources, with what the build itself keeps; twice that with each page's bytes kept). The limit is about midway. The pages must differ: V8
+// keeps equal texts once, so 40 pages of the same bytes read 0.13x. And it is what a full
+// collection leaves, not the highest heap of the run, which moves with V8's own pace.
+test('the command line\'s pages scan holds one copy of each decoded source', { timeout: 300000 }, async (t) => {
+  const { ratio } = await commandLinePageRetention(t, PAGE_KINDS['ordinary pages'], { scanned: true });
+  assert.ok(ratio > 0.8, `the scan was measured: ${ratio.toFixed(2)}x the sources are held`);
+  assert.ok(ratio < 1.5, `live at the end of the pages scan: ${ratio.toFixed(2)}x the sources`);
+});
 // The lint of a large spec: the spec the command line parsed must not stay live beside the engine's copy while the operation runs. The
 // command parses it into a request held in a holder the host opens at the call (host/engine-node-core.js heldRequest; verify too):
 // the engine runs much of an operation within the call, where the command's own frames are still on the stack. Measured in the real

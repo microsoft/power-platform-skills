@@ -1180,7 +1180,9 @@ test('sdk-build.js reaches the SDK for the app only through appWriters, and each
   const writers = code.slice(begin, end);
   const definition = /async function pushAppHeader\([\s\S]*?\n}\n/.exec(code);
   assert.ok(definition, 'pushAppHeader is the one helper that pushes an app, and only a writer calls it');
-  const outside = code.replace(writers, '').replace(definition[0], '');
+  const newPush = /^[ \t]*const pushNew = [^\n]+\.pushArtifact\('app', id\)[^\n]+;$/m.exec(code);
+  assert.ok(newPush, 'one helper checks the SDK publish answer for a new or unfinished app');
+  const outside = code.replace(writers, '').replace(definition[0], '').replace(newPush[0], '');
   // Each writer, the call of the SDK it makes for the app, and whether it asks first (by awaiting the request) or hands the request to the placement to send.
   const methodOf = (name) => {
     const found = new RegExp(`\\n    (?:async )?${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n    \\},`).exec(writers);
@@ -1204,11 +1206,18 @@ test('sdk-build.js reaches the SDK for the app only through appWriters, and each
       assert.ok(/beforeAppWrite: async \(\w*\) => publishTablesBeforeApp\(/.test(method), `${name} hands the backend the request to send right before it writes: a placement that writes nothing asks for nothing`);
     }
   }
-  // The SDK's own push of an app is the create's, or the one inside pushAppHeader (which only a writer calls): no other line pushes an app.
-  assert.ok(/\.pushArtifact\(\s*'app'/.test(methodOf('create')) && !/\.pushArtifact\(\s*'app'/.test(outside), 'the SDK\u2019s push of an app is made nowhere else');
+  // Both a create and its continuation must ask before pushing; no other writer may use their helper.
+  const pushCall = /\bpushNew\(/;
+  for (const name of ['create', 'finishUnfinished']) {
+    const method = methodOf(name);
+    const asks = method.indexOf('await publishTablesBeforeApp(');
+    assert.ok(asks >= 0 && pushCall.test(method) && asks < method.search(pushCall), `${name} asks before pushing the app`);
+  }
+  assert.equal(writers.match(/\bpushNew\(/g).length, 2);
+  assert.ok(!pushCall.test(outside) && !/\.pushArtifact\(\s*'app'/.test(outside), 'the SDK\u2019s push of an app is made nowhere else');
   // The publish phase publishes the app in the envelope of the tables the build has artifacts of, and asks for the request too: a run can reach it without the app step. It adds no form, and applies no Main-form list.
   // A publish of the app the barrier refuses (an app that holds or adds a form of a withheld table) is reported and the tables are published without it.
-  assert.ok(/let appWithheld = false;\s*if \(appTarget\) \{\s*try \{\s*await publishTablesBeforeApp\(result\.created\.app, coalesced \? \{ publishPhaseAsk: coalesced \} : undefined\); if \(coalesced\) managedOut = coalesced\.out;\s*\} catch \(err\) \{\s*if \(!\(err && err\.code === 'publication-withheld'\) \|\| \(coalesced && coalesced\.taken && !coalesced\.out\)\) throw err;[\s\S]*?\}\s*\}\s*(?:\/\/[^\n]*\n\s*)*const publishedTargets = await tablePublication\.sdk\(perEntity, appWithheld \? null : appTarget/.test(code), 'the publish phase sends the request before it publishes the app');
+  assert.ok(/let appWithheld = false;\s*if \(appTarget\) \{\s*try \{\s*await publishTablesBeforeApp\(result\.created\.app, coalesced \? \{ publishPhaseAsk: coalesced \} : undefined\); if \(coalesced\) managedOut = coalesced\.out;\s*\} catch \(err\) \{\s*if \(!\(err && err\.code === 'publication-withheld'\) \|\| \(coalesced && coalesced\.taken && !coalesced\.out\)\) throw err;[\s\S]*?\}\s*\}\s*(?:\/\/[^\n]*\n\s*)*const withholdApp = async \(earlier\) => \{\s*if \(earlier\) await appPublication\.noteAppPublication\(result\.created\.app, earlier\);\s*return appPublication\.withheldByDrift\(result\.created\.app\);\s*\};\s*(?:\/\/[^\n]*\n\s*)*const publishedTargets = await tablePublication\.sdk\(perEntity, appWithheld \? null : appTarget, \{[^\n]*withholdApp \}\)/.test(code), 'the publish phase sends the request before it publishes the app, and hands on the check of an exact app\'s saved Main forms');
   // Only the writers that APPLY the spec's Main-form list — the create and the push, which write the spec's app — look its names up. The others (a publish, the placement, the publish phase) apply none, so a name that
   // went stale on the server is no reason for them to fail, and the placement sends the Main forms of the navigation it pushes, which it reads from the app it fetched.
   for (const name of ['publish', 'publishPinned', 'placeViews']) assert.ok(!/resolvedMainForms/.test(methodOf(name)), `${name} resolves no Main-form list`);

@@ -9,6 +9,8 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { directWriterRoute, writesOf } = require('./helpers/direct-writer-route.js');
 const { setRoleAccess, roleAccess, privilegeIdOf } = require('./helpers/role-access.js');
+const { SERVICE_ROLE_PRIVILEGES } = require('./helpers/fake-lifecycle-org.js');
+const { holdsExactly } = require('../../../../../plugins/model-apps/engine/build/grant-standing.js');
 
 const REFUSED = 'ROLE_GRANT_UNAUTHORIZED';
 const TEAM = 'aaaaaaaa-0000-4000-8000-00000000000a';
@@ -60,6 +62,12 @@ const succeeded = (run) => assert.equal(run.result && run.result.ok, true, said(
 // The read of what one role holds: GET roleprivilegescollection?$select=roleid,privilegeid,privilegedepthmask&$filter=roleid eq <id>
 const isRoleRead = (req, roleid) => req.method === 'GET' && /\/roleprivilegescollection\?/.test(req.url) && decodeURIComponent(req.url).includes(roleid);
 const dispatcherId = (org) => org.find('roles', (x) => x.name === 'Dispatcher')[0].roleid;
+const serviceRow = (org, name) => [...org.rowsOf('roleprivilegescollection')].find(([, row]) => row.data.roleid === dispatcherId(org) && row.data.privilegeid === SERVICE_ROLE_PRIVILEGES.find((p) => p.name === name).id);
+
+// The reads several tables, or several personas, share (engine/build/grant-tables.js readTablesFacts, grant-admission.js readSameNameRoles).
+const SHARED_TABLES = /\/EntityDefinitions\?\$select=LogicalName,MetadataId,Privileges&/;
+const SHARED_ROLES = /\/roles\?.*name eq 'Dispatcher'.*name eq 'Planner'/;
+const rowsOf = (res, change) => { const body = JSON.parse(res.body); return { ...res, body: JSON.stringify({ ...body, value: change(body.value) }) }; };
 
 test('an unchanged rebuild needs no key and sends no privilege request; the membership, the solution and the app association are as before', async () => {
   const { org, run } = await built();
@@ -72,6 +80,52 @@ test('an unchanged rebuild needs no key and sends no privilege request; the memb
   // Nothing would reach further than it does, so which other tables each privilege applies to is not asked.
   assert.deepEqual(again.sent.filter((r) => /^\/EntityDefinitions\?\$select=LogicalName,Privileges$/.test(r.path)), []);
   assert.equal(again.sent.filter((r) => /^\/roleprivilegescollection\?/.test(r.path)).length, 4, 'each role is read at admission and again before its request');
+});
+
+// The platform keeps four privileges in every role, at organization depth, whatever a replacement names (helpers/fake-lifecycle-org.js
+// SERVICE_ROLE_PRIVILEGES). Only exactly those, told by their names, are passed over when a role is compared with its persona's set.
+const NAMES = /\/privileges\?/;
+const seedHeld = (org, name, mask) => org.seedRow('roleprivilegescollection', { roleid: dispatcherId(org), privilegeid: SERVICE_ROLE_PRIVILEGES.find((p) => p.name === name).id, privilegedepthmask: mask });
+for (const [what, before, answer, asked] of [
+  ['holds one more that the platform does not keep', (org) => { org.rowsOf('roleprivilegescollection').delete(serviceRow(org, 'prvReadSharePointData')[0]); seedHeld(org, 'prvReadPluginType', 8); }, undefined, 1],
+  ['holds five beside its set', (org) => seedHeld(org, 'prvReadPluginType', 8), undefined, 0],
+  ['holds one of the four at another depth', (org) => { serviceRow(org, 'prvReadSharePointData')[1].data.privilegedepthmask = 1; }, undefined, 0],
+  ['has names that cannot be read', () => {}, (req, res) => ({ ...res, statusCode: 403, body: JSON.stringify({ error: { code: '0x80040220', message: 'no read access' } }) }), 1],
+  ['has a name left out of the answer', () => {}, (req, res) => rowsOf(res, (rows) => rows.slice(1)), 1],
+]) {
+  test(`a role that ${what} is replaced, as any role that holds something else`, async () => {
+    const { org, run, state } = await built();
+    before(org);
+    let names = 0;
+    state.answer = (req, res) => (NAMES.test(req.url) ? (names += 1, answer && answer(req, res)) : undefined);
+    const again = await run(appSpec());
+    succeeded(again);
+    assert.deepEqual(privilegeWrites(again).map((w) => w.path), [`/roles(${dispatcherId(org)})/Microsoft.Dynamics.CRM.ReplacePrivilegesRole`]);
+    assert.equal(names, asked);
+    assert.ok(again.sent.some((r) => r.method === 'GET' && SHARED_TABLES.test(r.path)), 'the tables are read again before a replacement leaves');
+  });
+}
+
+test('the names not read for one role are asked for once more for the next: only the first of two unchanged roles is replaced', async () => {
+  const two = appSpec((s) => s.personas.push({ persona: 'Planner', jobs: [{ name: 'Plan', privileges: [{ entity: 'new_ticket', access: ['read'] }] }] }));
+  const { org, run, state } = await built(two);
+  let names = 0;
+  state.answer = (req, res) => (NAMES.test(req.url) && (names += 1) === 1 ? { ...res, statusCode: 403, body: JSON.stringify({ error: { code: '0x80040220', message: 'no read access' } }) } : undefined);
+  const again = await run(two);
+  succeeded(again);
+  assert.deepEqual(privilegeWrites(again).map((w) => w.path), [`/roles(${dispatcherId(org)})/Microsoft.Dynamics.CRM.ReplacePrivilegesRole`]);
+  assert.equal(names, 2);
+});
+
+test('what the platform keeps in a role is compared as anything else once the set names it, and is never asked for of a role read in part', async () => {
+  const [a, b] = SERVICE_ROLE_PRIVILEGES;
+  const read = async () => ({ status: 200, data: { value: [a, b].map((p) => ({ privilegeid: p.id, name: p.name })) } });
+  const live = new Map([['t', 'Basic'], [a.id, 'Global'], [b.id, 'Global']]);
+  assert.equal(await holdsExactly(read, new Map([['t', 'Basic']]), live), true);
+  const none = async () => { throw new Error('asked for names'); };
+  assert.equal(await holdsExactly(none, new Map([['t', 'Basic'], [a.id, 'Basic']]), live), false, 'wanted at another depth than it is held at');
+  assert.equal(await holdsExactly(none, new Map([['t', 'Basic']]), null), false);
+  assert.equal(await holdsExactly(none, new Map([['t', 'Basic'], [a.id, 'Global'], [b.id, 'Global']]), live), true);
 });
 
 test('a rebuild still assigns the role to a team the spec now names, with no key: assigning is not a privilege grant', async () => {
@@ -241,7 +295,8 @@ test('a table that lists a malformed privilege id is not taken as listing the on
 test('the same two pages, linked by the same question and counted alike, are the whole role: no key is needed', async () => {
   const { org, run, state } = await built();
   const role = dispatcherId(org);
-  const answer = twoPages({ first: { '@odata.count': 4, '@Microsoft.Dynamics.CRM.morerecords': true }, last: { '@odata.count': 4, '@Microsoft.Dynamics.CRM.morerecords': false } });
+  const count = org.find('roleprivilegescollection', (r) => r.roleid === role).length;
+  const answer = twoPages({ first: { '@odata.count': count, '@Microsoft.Dynamics.CRM.morerecords': true }, last: { '@odata.count': count, '@Microsoft.Dynamics.CRM.morerecords': false } });
   state.answer = (req, res) => (isRoleRead(req, role) || isLater(req) ? answer(req, res) : undefined);
   const again = await run(appSpec());
   succeeded(again);
@@ -313,7 +368,12 @@ for (const [what, before, says, keys] of [
 
 test('a table that does not answer: its access is said to be unchecked, never missing, and what the role does lack is said beside it', async () => {
   const { org, run, state } = await built();
-  state.answer = (req, res) => (/EntityDefinitions\(LogicalName='new_note'\)/.test(decodeURIComponent(req.url)) ? { ...res, statusCode: 503, body: '' } : undefined);
+  // Its own definition does not answer, and the read several tables share answers without it.
+  state.answer = (req, res) => {
+    const url = decodeURIComponent(req.url);
+    if (/EntityDefinitions\(LogicalName='new_note'\)/.test(url)) return { ...res, statusCode: 503, body: '' };
+    return SHARED_TABLES.test(url) ? rowsOf(res, (rows) => rows.filter((row) => row.LogicalName !== 'new_note')) : undefined;
+  };
   const refused = await run(appSpec());
   refusedWith(refused, [NOTE_KEY]);
   assert.match(refused.refusal.message, /^Could not be checked, so this build cannot tell whether the access is new: Persona role 'Dispatcher' \(new_note\)\. /m);
@@ -322,6 +382,114 @@ test('a table that does not answer: its access is said to be unchecked, never mi
   const both = await run(appSpec());
   assert.match(both.refusal.message, /^Does not hold this access now, .*: Persona role 'Dispatcher' \(new_ticket\)\.$/m);
   assert.match(both.refusal.message, /^Could not be checked, .*: Persona role 'Dispatcher' \(new_note\)\. /m);
+});
+
+// What a role holds is compared with the privileges a table's definition lists, so a shared answer that does not show them whole may
+// neither take a held access for a new one nor a new one for held: the table's own definition decides.
+// Without a key the tables are read by name as soon as a role is there, so these runs give one, for access that is held as well (KEYED).
+const KEYED = { authorize: [NOTE_KEY] };
+const ticketRow = (change) => (rows) => rows.map((row) => (row.LogicalName === 'new_ticket' ? { ...row, ...change(row) } : row));
+const SHORT = {
+  'leaves the table out': (rows) => rows.filter((row) => row.LogicalName !== 'new_ticket'),
+  'says its privileges go on elsewhere': ticketRow(() => ({ 'Privileges@odata.nextLink': 'https://contoso.crm.dynamics.com/api/data/v9.2/next' })),
+  'lists an entry that is no privilege': ticketRow((row) => ({ Privileges: [...row.Privileges, null] })),
+  'gives a depth flag that is no boolean': ticketRow((row) => ({ Privileges: row.Privileges.map((p) => ({ ...p, CanBeLocal: 'true' })) })),
+  // The role holds the note's read, so a ticket row that named it as its own would make the ticket's access look held.
+  'lists another table\'s privileges, one of them twice': (rows) => { const note = rows.find((row) => row.LogicalName === 'new_note'); return ticketRow(() => ({ Privileges: [...note.Privileges, note.Privileges[0]] }))(rows); },
+};
+for (const [how, change] of Object.entries(SHORT)) {
+  test(`a shared read of the tables that ${how}: held access still needs no key, and access the role lacks still needs its own`, async () => {
+    const { org, run, state } = await built();
+    let shared = 0;
+    state.answer = (req, res) => (SHARED_TABLES.test(decodeURIComponent(req.url)) ? (shared += 1, rowsOf(res, change)) : undefined);
+    const again = await run(appSpec(), KEYED);
+    succeeded(again);
+    assert.deepEqual(privilegeWrites(again), []);
+    // A list that is not whole says nothing of any table: each is then read by name at admission, and a role that holds it all is not compared again.
+    assert.ok(shared >= (how.includes('elsewhere') ? 1 : 2), 'read at admission and before the persona\'s request');
+    await setRoleAccess(org, 'Dispatcher', DISPATCHER_HOLDS.filter(([t]) => t !== 'new_ticket'));
+    refusedWith(await run(appSpec(), KEYED), [TICKET_KEY]);
+  });
+}
+
+// Both tables read at one depth, so that the note's read, which the role holds, would do for the ticket's if it were taken for it.
+const bothRead = (s) => { s.personas[0].jobs[0].privileges = [{ entity: 'new_ticket', access: ['read'] }, { entity: 'new_note', access: ['read'] }]; s.roleGrants = []; };
+const TICKET_READ_KEY = 'grant:role:dispatcher@root/new_ticket/read=user';
+const readOf = (rows, name) => rows.find((row) => row.LogicalName === name).Privileges.find((p) => p.PrivilegeType === 'Read');
+const FOREIGN = '77777777-0000-4000-8000-000000000007'; // a privilege of a table no grant names, which the role holds
+const TAKEN_FOR_HELD = {
+  'lists two reads of the table, a held one of another table first': (rows) => ticketRow((row) => ({ Privileges: [{ ...readOf(rows, 'new_ticket'), PrivilegeId: FOREIGN }, ...row.Privileges] }))(rows),
+  'lists a read that is named for another table': (rows) => ticketRow((row) => ({ Privileges: row.Privileges.map((p) => (p.PrivilegeType === 'Read' ? readOf(rows, 'new_note') : p)) }))(rows),
+  'gives the table\'s read the id of another table\'s': (rows) => ticketRow((row) => ({ Privileges: row.Privileges.map((p) => (p.PrivilegeType === 'Read' ? { ...p, PrivilegeId: readOf(rows, 'new_note').PrivilegeId } : p)) }))(rows),
+};
+for (const [how, change] of Object.entries(TAKEN_FOR_HELD)) {
+  test(`a shared read of the tables that ${how}: a table's read the role lost is not taken for held`, async () => {
+    const { org, run, state } = await built(appSpec(bothRead));
+    await setRoleAccess(org, 'Dispatcher', [['new_note', 'read', 'Basic'], ['appmodule', 'read', 'Global']]);
+    org.seedRow('roleprivilegescollection', { roleid: dispatcherId(org), privilegeid: FOREIGN, privilegedepthmask: 8 });
+    state.answer = (req, res) => (SHARED_TABLES.test(decodeURIComponent(req.url)) ? rowsOf(res, change) : undefined);
+    refusedWith(await run(appSpec(bothRead), KEYED), [TICKET_READ_KEY]);
+    succeeded(await run(appSpec(bothRead), { authorize: [TICKET_READ_KEY] }));
+    assert.deepEqual(roleAccess(org, 'Dispatcher', ['new_ticket']), { 'new_ticket/read': 1 });
+  });
+}
+
+// Each is refused by what the shared read says and allowed by what the table, or the role, says itself.
+const PLANNER = (s) => s.personas.push({ persona: 'Planner', jobs: [{ name: 'Plan', privileges: [{ entity: 'new_ticket', access: ['read'] }] }] });
+const once = (change) => { let n = 0; return (rows) => ((n += 1) === 1 ? change(rows) : rows); };
+for (const [how, shared, change] of [
+  ['the tables, at admission alone, that gives two of them one id', SHARED_TABLES, once((rows) => ticketRow(() => ({ MetadataId: rows.find((row) => row.LogicalName === 'new_note').MetadataId }))(rows))],
+  ['the tables that forbids a depth the table allows', SHARED_TABLES, ticketRow((row) => ({ Privileges: row.Privileges.map((p) => ({ ...p, CanBeLocal: false })) }))],
+  ['the tables that gives a table\'s privileges ids nothing else has', SHARED_TABLES, ticketRow((row) => ({ Privileges: row.Privileges.map((p, i) => ({ ...p, PrivilegeId: `88888888-0000-4000-8000-${String(i).padStart(12, '0')}` })) }))],
+  ['the personas\' roles that leaves one out', SHARED_ROLES, (rows) => rows.filter((row) => row.name !== 'Planner')],
+  ['the personas\' roles that gives two of them one id', SHARED_ROLES, (rows) => rows.map((row) => ({ ...row, roleid: rows[0].roleid }))],
+  ['the personas\' roles that says someone else made one', SHARED_ROLES, (rows) => rows.map((row) => (row.name === 'Planner' ? { ...row, _createdby_value: PM } : row))],
+]) {
+  test(`a shared read of ${how}: the rebuild needs no key and sends nothing`, async () => {
+    const { run, state } = await built(appSpec(PLANNER));
+    let hits = 0;
+    state.answer = (req, res) => (shared.test(decodeURIComponent(req.url)) ? (hits += 1, rowsOf(res, change)) : undefined);
+    const again = await run(appSpec(PLANNER), KEYED);
+    succeeded(again);
+    assert.deepEqual(privilegeWrites(again), []);
+    assert.ok(hits > 0, 'the shared read was rewritten');
+  });
+}
+
+test('a shared read of the personas\' roles that leaves one out, its key given: the role is still the one that is there', async () => {
+  const { org, run, state } = await built(appSpec(PLANNER));
+  await setRoleAccess(org, 'Planner');
+  state.answer = (req, res) => (SHARED_ROLES.test(decodeURIComponent(req.url)) ? rowsOf(res, (rows) => rows.filter((row) => row.name !== 'Planner')) : undefined);
+  succeeded(await run(appSpec(PLANNER), { authorize: ['grant:role:planner@root/new_ticket/read=user'] }));
+  assert.deepEqual(roleAccess(org, 'Planner', ['new_ticket']), { 'new_ticket/read': 1 });
+});
+
+for (const [what, shared] of [['tables', SHARED_TABLES], ['personas\' roles', SHARED_ROLES]]) {
+  test(`a shared read of the ${what} that gets no answer at all: the build goes on with the single reads`, async () => {
+    const { run, state } = await built(appSpec(PLANNER));
+    let lost = 0;
+    state.answer = (req) => (shared.test(decodeURIComponent(req.url)) ? (lost += 1, { error: 'read ECONNRESET', code: 'ECONNRESET' }) : undefined);
+    const again = await run(appSpec(PLANNER), KEYED);
+    succeeded(again);
+    assert.deepEqual(privilegeWrites(again), []);
+    assert.ok(lost > 0);
+  });
+}
+
+test('a shared read of the personas\' roles that is short of a field: each role is asked for alone, and what it holds needs no key', async () => {
+  const two = appSpec((s) => s.personas.push({ persona: 'Planner', jobs: [{ name: 'Plan', privileges: [{ entity: 'new_ticket', access: ['read'] }] }] }));
+  const { run, state } = await built(two);
+  let alone = 0;
+  state.answer = (req, res) => {
+    const url = decodeURIComponent(req.url);
+    if (SHARED_ROLES.test(url)) return rowsOf(res, (rows) => rows.map(({ roleid, ...row }) => row));
+    if (/\/roles\?.*name eq '(Dispatcher|Planner)'/.test(url)) alone += 1;
+    return undefined;
+  };
+  const again = await run(two);
+  succeeded(again);
+  assert.deepEqual(privilegeWrites(again), []);
+  assert.ok(alone >= 2);
 });
 
 for (const [how, target] of [['by name', { role: 'PM' }], ['by id', { roleId: PM }]]) {

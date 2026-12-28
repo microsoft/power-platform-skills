@@ -7,6 +7,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { connectorKey, pagesStatingBindings, pagesMadeUnchecked, pagesLeftOutAsDeployed, bindingReads, readBindingTargets, judgeBindingTargets, definedOperations } = require('../../../../../plugins/model-apps/engine/features/pages/page-binding-targets.js');
+const { checkPageBindingsInPlan } = require('../../../../../plugins/model-apps/engine/build/writer/page-checks.js');
 
 const WEATHER = { logicalName: 'contoso_msnweather', connectorId: '/providers/Microsoft.PowerApps/apis/shared_msnweather', dataset: '', operations: ['CurrentWeather'] };
 const SHAREPOINT = { logicalName: 'contoso_sharepoint', connectorId: '/providers/Microsoft.PowerApps/apis/shared_sharepointonline', dataset: 'https://contoso.sharepoint.com/sites/x', tables: ['11111111-2222-3333-4444-555555555555'] };
@@ -174,6 +175,36 @@ test('readBindingTargets quotes a name into the filter as OData text, reads many
 
 // One attempt of a build can check bindings twice: before it writes anything, and in its pages phase for a navigation target it finds it has to make (sdk-build.js). Both go through what the
 // attempt has read (bindingReads): a name is read once per attempt, and what that read answered — a row, no row, a failure — stands for every check of the attempt.
+// The reason is shortened to 80 characters where it is said, so a query in it would both be printed and push out what the service said.
+test('a dry run says why the pages\' bindings could not be read without the query of the address it read', async () => {
+  const refused = (set) => {
+    const url = `https://contoso.crm.dynamics.com/api/data/v9.0/${set}?$select=uniquename&$filter=uniquename eq 'contoso_ApproveOrder'`;
+    return Object.assign(new Error(`HTTP 403 from ${url}: no privilege`), { url, statusCode: 403 });
+  };
+  const failing = (served = {}) => ({ queryRecords: async (entity) => { if (served[entity]) return served[entity]; throw refused(`${entity}s`); } });
+  const pages = [{ key: 'a', name: 'A', connectorBindings: [WEATHER], actionBindings: [APPROVE] }];
+  assert.deepStrictEqual((await readBindingTargets(failing(), pages)).problems, {
+    references: 'HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/connectionreferences: no privilege',
+    apis: 'HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/customapis: no privilege',
+  });
+
+  const CONNECTOR = '0f0f0f0f-1111-2222-3333-444444444444';
+  const custom = { ...reference('contoso_msnweather', 'shared_msnweather'), _customconnectorid_value: CONNECTOR };
+  const { definitions } = await readBindingTargets(failing({ connectionreference: [custom], customapi: [] }), pages);
+  assert.deepStrictEqual(definitions.get(CONNECTOR), { problem: 'HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/connectors: no privilege' });
+
+  const spec = { app: { name: 'Orders', uniqueName: 'contoso_orders' }, solution: { publisherPrefix: 'contoso' }, pages: [
+    pageOf('b', { navigatesTo: [{ targetKey: 'c' }] }),
+    pageOf('c', { actionBindings: [APPROVE] }),
+  ] };
+  const said = [];
+  await checkPageBindingsInPlan([], spec, { provision: failing(), phases: ['pages'], changedOnly: { selectedKeys: ['b'], deployedKeys: ['b', 'c'] }, warn: (text) => said.push(text) });
+  assert.strictEqual(said.length, 2, said.join('\n'));
+  assert.match(said[0], /^could not tell whether page "C", recorded as deployed, is still in this environment \(HTTP 403 from https:/);
+  assert.match(said[1], /^could not read this environment's Custom APIs \(HTTP 403 from https:/);
+  for (const text of said) assert.doesNotMatch(text, /\?/);
+});
+
 test('readBindingTargets: an attempt reads a name once — a later check of the same attempt asks only for the names it has not read', async () => {
   const seen = bindingReads();
   const { provision, calls } = readerOf({ connectionreference: [reference('contoso_msnweather', 'shared_msnweather'), reference('contoso_sharepoint', 'shared_sharepointonline')] });

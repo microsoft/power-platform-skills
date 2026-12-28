@@ -12,13 +12,13 @@
 // outcome, the pauses, the warnings, the returns and exceptions of the module's functions, and a snapshot of the folder after each step. This models,
 // not measures, the system's own retries and the end of a process (the `exit` listener is captured and called).
 //
-// The record is the golden `temp-workspace-default-path.json`. It must be what the module did before strict allocation existed: where the commit
-// before it can be read (a clone with history — CI checks out shallow, and skips this visibly), the old module is run through the same scenarios and
-// must produce the golden too. Regenerate with UPDATE_GOLDENS=1 only for an intended change of the default path, and say why in the commit.
+// The record is the golden `temp-workspace-default-path.json`. The old module is run through the same scenarios and must produce the golden too.
+// That comparison is skipped if the pinned commit is not in this clone. Regenerate with UPDATE_GOLDENS=1 only for an intended change of the
+// default path, and say why in the commit.
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { execFileSync } = require('node:child_process');
+const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -45,11 +45,31 @@ function instance(text) {
 }
 
 function baseText() {
-  try {
-    return execFileSync('git', ['cat-file', 'blob', `${BASE}:plugins/model-apps/scripts/host/temp-workspace.js`], { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-  } catch {
-    return null;
+  const options = { cwd: __dirname, encoding: 'utf8' };
+  const presenceOptions = { ...options, env: { ...process.env, GIT_NO_LAZY_FETCH: '1', LC_ALL: 'C' } };
+  const commit = `${BASE}^{commit}`;
+  const found = spawnSync('git', ['cat-file', '-e', commit], presenceOptions);
+  assert.ifError(found.error);
+  let probeStderr = '';
+  if (found.status !== null && found.status !== 0 && !found.signal) {
+    // Peeling can fail even for a present object. Require Git to report "<sha> missing" for the raw ID before skipping.
+    const probe = spawnSync('git', ['cat-file', '--batch-check'], { ...presenceOptions, input: `${BASE}\n` });
+    assert.ifError(probe.error);
+    probeStderr = probe.stderr;
+    // A damaged object store can report "missing" for an object that should be there:
+    //   error: object directory … does not exist; check .git/objects/info/alternates
+    // Fail on that error, but do not let a warning turn confirmed absence into a failure:
+    //   warning: lazy fetching disabled; some objects may not be available
+    if (probe.status === 0 && probe.stdout.trim() === `${BASE} missing` && !/^(?:error|fatal):/m.test(probeStderr)) return null;
   }
+  const signal = found.signal ? ` (signal ${found.signal})` : '';
+  const probeDetails = probeStderr ? `\nGit object probe: ${probeStderr}` : '';
+  assert.strictEqual(found.status, 0, `Could not read pinned commit ${BASE}${signal}: ${found.stderr}${probeDetails}`);
+
+  const blob = spawnSync('git', ['cat-file', 'blob', `${BASE}:plugins/model-apps/scripts/lib/temp-workspace.js`], options);
+  assert.ifError(blob.error);
+  assert.strictEqual(blob.status, 0, `Could not read the historical temp-workspace.js blob at ${BASE}: ${blob.stderr}`);
+  return blob.stdout;
 }
 
 // Paths become `<tmp>/…`, and the parts the module draws at random are masked: writeWhole's staged name (`<file>.<pid>.<random>.tmp`) and a hold's last six hex digits.
@@ -298,6 +318,6 @@ test('the default path of temp-workspace.js is the one the golden records', () =
 test('the golden is what temp-workspace.js did before strict allocation', (t) => {
   if (UPDATE) return t.skip('UPDATE_GOLDENS=1: the golden is being written by the test above');
   const text = baseText();
-  if (text === null) return t.skip(`commit ${BASE.slice(0, 8)} is not in this clone (a shallow checkout): the golden alone pins the default path here`);
+  if (text === null) return t.skip(`pinned commit ${BASE.slice(0, 8)} is not in this clone: the golden alone pins the default path here`);
   assert.strictEqual(traces(text), fs.readFileSync(path.join(GOLDEN_DIR, GOLDEN), 'utf8').replace(/\r\n/g, '\n'));
 });

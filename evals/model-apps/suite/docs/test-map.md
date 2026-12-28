@@ -11,21 +11,21 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1317 stamped files.
+1328 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 55 | 4 | 0 | 61 |
-| build | 301 | 63 | 9 | 39 | 0 | 412 |
+| build | 304 | 63 | 10 | 39 | 0 | 416 |
 | cli | 50 | 16 | 9 | 8 | 0 | 83 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
-| engine-core | 116 | 11 | 8 | 5 | 0 | 140 |
+| engine-core | 118 | 11 | 8 | 5 | 0 | 142 |
 | features | 119 | 5 | 2 | 10 | 0 | 136 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
-| genpage | 96 | 3 | 0 | 10 | 0 | 109 |
-| hosts | 133 | 4 | 16 | 8 | 0 | 161 |
-| support | 50 | 4 | 7 | 1 | 0 | 62 |
-| teardown | 33 | 7 | 5 | 2 | 0 | 47 |
+| genpage | 98 | 3 | 0 | 10 | 0 | 111 |
+| hosts | 134 | 4 | 16 | 8 | 0 | 162 |
+| support | 51 | 4 | 7 | 1 | 0 | 63 |
+| teardown | 34 | 7 | 5 | 2 | 0 | 48 |
 
 ## By area
 
@@ -197,6 +197,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/pages-phase-bare-v8.test.js`
     - `scripts/tests/pages-reader-boundary.test.js`
     - `scripts/tests/phase-diff.test.js`
+    - `scripts/tests/plan-rule-receivers.test.js`
     - `scripts/tests/post-create-lag.test.js`
     - `scripts/tests/projection.test.js`
     - `scripts/tests/provision-entities.test.js`
@@ -298,6 +299,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/app-header-text-real-bundle.test.js`
     - `scripts/tests/app-main-forms-real-bundle.test.js`
     - `scripts/tests/app-membership-verify.test.js`
+    - `scripts/tests/app-pin-damaged-answer-real-bundle.test.js`
     - `scripts/tests/app-pin-recovery.test.js`
     - `scripts/tests/app-sitemap-link-real-bundle.test.js`
     - `scripts/tests/applied-baseline.test.js`
@@ -378,6 +380,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/provision-solution.test.js`
     - `scripts/tests/publication-barrier-real-bundle.test.js`
     - `scripts/tests/publish-answer-shapes.test.js`
+    - `scripts/tests/publish-completeness-real-bundle.test.js`
     - `scripts/tests/publish-first-credential.test.js`
     - `scripts/tests/publish-once-build.test.js`
     - `scripts/tests/publish-refresh-refused.test.js`
@@ -480,6 +483,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - guard
     - `scripts/tests/build-construction.test.js`
     - `scripts/tests/build-route-edges.test.js`
+    - `scripts/tests/offline-plan-composition.test.js`
     - `scripts/tests/plan-owned-parse.test.js`
     - `scripts/tests/route-oracle-build-faults.test.js`
   - pin
@@ -780,6 +784,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/app-spec.test.js`
     - `scripts/tests/batch-request.test.js`
     - `scripts/tests/canonical-equal-parity.test.js`
+    - `scripts/tests/chunked-refusal.test.js`
     - `scripts/tests/codec-inflate.test.js`
     - `scripts/tests/dataverse-operations.test.js`
     - `scripts/tests/engine-admission-pins.test.js`
@@ -787,6 +792,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/engine-profile-agreement.test.js`
     - `scripts/tests/engine-profiles.test.js`
     - `scripts/tests/form-preview.test.js`
+    - `scripts/tests/grouped-answer-octets.test.js`
     - `scripts/tests/hash-engine-parity.test.js`
     - `scripts/tests/import-job-proof.test.js`
     - `scripts/tests/leaf-ports.test.js`
@@ -1115,6 +1121,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/page-binding-targets.test.js`
     - `scripts/tests/page-download-rebuild.test.js`
     - `scripts/tests/page-error-reference.test.js`
+    - `scripts/tests/page-lex-once.test.js`
     - `scripts/tests/page-manifest.test.js`
     - `scripts/tests/page-name-taken.test.js`
     - `scripts/tests/page-ownership-records.test.js`
@@ -1153,6 +1160,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/genpage-page-nesting.test.js`
     - `scripts/tests/genpage-paused-turn-inspection-docs.test.js`
     - `scripts/tests/genpage-prepare-compiler-refresh.test.js`
+    - `scripts/tests/genpage-remote-check-real-bundle.test.js`
     - `scripts/tests/genpage-sdk-real-bundle.test.js`
     - `scripts/tests/genpage-sdk.test.js`
     - `scripts/tests/genpage-turn-real-bundle.test.js`
@@ -1362,6 +1370,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/unreadable-collection-answers.test.js`
     - `scripts/tests/verify-host-binding.test.js`
     - `scripts/tests/windows-access-helper.test.js`
+    - `scripts/tests/windows-early-user.test.js`
     - `scripts/tests/windows-folder-acl.test.js`
     - `scripts/tests/windows-lookup-timeout.test.js`
   - guard
@@ -1409,6 +1418,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/console-event.test.js`
     - `scripts/tests/console-test-skips.test.js`
     - `scripts/tests/fake-lifecycle-org-contract.test.js`
+    - `scripts/tests/known-lookups.test.js`
     - `scripts/tests/launch-playwright-mcp.test.js`
     - `scripts/tests/left-on-disk.test.js`
     - `scripts/tests/modelapps-hook-utils.test.js`
@@ -1494,6 +1504,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/strict-teardown-plan-shapes.test.js`
     - `scripts/tests/teardown-apply-page-readers.test.js`
     - `scripts/tests/teardown-apply-routes.test.js`
+    - `scripts/tests/teardown-chunked-refusal-real-bundle.test.js`
     - `scripts/tests/teardown-dangling-sitemap-real-bundle.test.js`
     - `scripts/tests/teardown-delete-outcomes.test.js`
     - `scripts/tests/teardown-helper-reads.test.js`

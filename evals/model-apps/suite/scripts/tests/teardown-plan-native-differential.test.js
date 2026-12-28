@@ -31,6 +31,7 @@ const { recordPlan, planBuilds, runPlanInNode, wire } = require('./helpers/teard
 const { hostAnswering } = require('./helpers/app-read-replay.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { onRoute } = require('./helpers/guarded-route.js');
+const { recordWithoutKnownLookups, firstReadOf, refusedAtFirstRead } = require('./helpers/known-lookups.js');
 const { cliEmit } = require('../../../../../plugins/model-apps/scripts/teardown-model-app.js');
 
 // The cases plan over builds made once for the file (helpers/teardown-plan-replay.js planBuilds): a dry run changes nothing there.
@@ -38,7 +39,10 @@ const BUILDS = planBuilds(makeTempDir('teardown-plan-native-builds-'));
 
 const GOLDEN_DIR = path.join(__dirname, 'golden', 'teardown-plan-oracle');
 // The golden as recorded on today's route, read on the loaded bundle's (helpers/guarded-route.js: the page manifest planned last).
-const golden = (name) => onRoute.golden(JSON.parse(fs.readFileSync(path.join(GOLDEN_DIR, `${name}.json`), 'utf8')));
+// The committed records are older than the session's list of platform tables' collection names, whose lookups are no longer sent.
+const recordedGolden = (name) => JSON.parse(fs.readFileSync(path.join(GOLDEN_DIR, `${name}.json`), 'utf8'));
+// `unauthorized` was refused at a lookup that is no longer sent, so it is refused at the read the lookup was for.
+const golden = (name) => recordWithoutKnownLookups(refusedAtFirstRead(onRoute.golden(recordedGolden(name)), firstReadOf(recordedGolden('pages'))));
 const PAGES_STEP = 'generative pages proven for this app';
 const WORKSPACE = '<work>/app/.maker-workspace/';
 // The two headers below the client, which the record has last on every request.

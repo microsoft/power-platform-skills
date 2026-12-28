@@ -24,6 +24,8 @@
 // stands in for host/app-spec.js validateAppSpec for the run: the validation a restored item has to pass in the downloaded spec, so a
 // test can make a proved item fail it.
 //
+// `signIn` answers the sign-in check (host/dataverse-auth.js preflightAuth): by default the account helpers/role-wire.js serves.
+//
 // `request` is the wire's transport, `request(opts)`, at `origin`. The run's own reads of the app and of the language its titles are
 // read in are answered here, as the one app `app` names (id `appId`) in an environment whose base language is `languageCode`;
 // every other request reaches the wire, as the run's session made it. `read(options, { pageSink })` answers the app's read, its
@@ -50,6 +52,7 @@ appSpec.validateAppSpec = (...args) => {
   try { return standIn(...args); } finally { validating = standIn; }
 };
 
+const { CALLER } = require('./role-wire.js');
 const { main } = require('../../../../../../plugins/model-apps/scripts/download-model-app.js');
 const { notRoundTrippedReport, notRoundTrippedWarning } = require('../../../../../../plugins/model-apps/engine/read/omissions-report.js');
 
@@ -84,7 +87,7 @@ function clientTransport(client) {
   };
 }
 
-async function managedDownload({ request, httpClient, validateAppSpec, origin, app, appId = '00000000-0000-4000-8000-0000000000a1', languageCode = 1033, out, argv = [], read, connections, stderr: tee } = {}) {
+async function managedDownload({ request, httpClient, validateAppSpec, origin, app, appId = '00000000-0000-4000-8000-0000000000a1', languageCode = 1033, out, argv = [], read, connections, stderr: tee, signIn = async () => ({ ok: true, userId: CALLER }) } = {}) {
   const emitted = [];
   const said = [];
   let exited = null;
@@ -117,7 +120,7 @@ async function managedDownload({ request, httpClient, validateAppSpec, origin, a
       stderr: { write: (text) => { said.push(String(text)); if (tee) tee(String(text)); return true; } },
       exit: (code) => { exited = code; },
       emitResult: (ok, payload) => emitted.push({ ok, payload }),
-      preflightAuth: async () => ({ ok: true }),
+      preflightAuth: signIn,
       transport: { request: appLookups(wire, { app, appId, languageCode }), getToken: () => 'test-token-0123456789abcdef', sleep: async () => {} },
       ...(connections ? { connections } : {}),
     });

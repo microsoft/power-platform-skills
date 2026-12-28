@@ -21,8 +21,8 @@ policy.createAppPublication = (...args) => {
   return port;
 };
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
-const { membershipSpec, membershipSdk, APP, FORM_A } = require('./helpers/app-membership-sdk.js');
+const { runSdkBuild: runSdkBuildInPlace, publishTargets } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { membershipSpec, membershipSdk, APP, FORM_A, FORM_B } = require('./helpers/app-membership-sdk.js');
 
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const provenPush = { appMainForms: { mode: 'exact', published: 'matches', tables: [{ table: 'contoso_item', membership: 'exact' }] } };
@@ -78,6 +78,79 @@ async function build(phase8) {
   return { fake, port: ports.at(-1), ports, reports, result, error, appPublishes };
 }
 
+for (const [what, readLayer, why] of [
+  ['left the list since it was published', null, /\(APP_MAIN_FORM_PUBLISH_WITHHELD: its saved Main forms are no longer the listed ones: 'contoso_item' \(1 extra, 0 missing\)\)/],
+  // What the service answers once a throttle has outlasted the waits a build gives it.
+  ['could not be read', { status: 429, body: { error: { code: '0x80072322', message: 'Number of requests exceeded the limit.' } } }, /\(APP_MAIN_FORM_PUBLISH_WITHHELD: its saved Main forms could not be read \(.*HTTP 429.*\)\)/],
+]) {
+  test(`phase 8: an exact app whose saved Main forms ${what} is not published; the phase still publishes the tables, and the halt says why`, async () => {
+    const fake = membershipSdk();
+    const { get, post } = fake.sdk.dataverse;
+    const tables = [];
+    fake.sdk.dataverse.post = async (url, body) => { if (url === '/PublishXml') tables.push(body.ParameterXml); return post(url, body); };
+    // The app's one layer holds the listed form and another maker's.
+    fake.sdk.dataverse.get = async (url) => {
+      if (readLayer && url.startsWith('/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple')) return readLayer;
+      return url.startsWith('/appmodulecomponents') && /componenttype eq 60/.test(url)
+        ? { status: 200, body: { value: [FORM_A, FORM_B].map((objectid) => ({ objectid, componenttype: 60 })) } } : get(url);
+    };
+    const publishes = [];
+    const { publishArtifact } = fake.sdk;
+    fake.sdk.publishArtifact = async (kind, id) => { publishes.push(kind); return publishArtifact(kind, id); };
+    // The list is published by the time the phase starts, as an earlier publish of the run leaves it.
+    onPort = (port) => port.recordExact(APP, provenPush, { name: 'Membership', mainFormsByTable: { contoso_item: [FORM_A] } });
+    try {
+      await assert.rejects(runSdkBuild(membershipSpec({ hidden: false }), { sdk: fake.sdk, apply: true, phases: ['app-shell', 'publish'], publish: true }),
+        (error) => { assert.match(error.message, why); return error.incomplete.some((entry) => entry.code === 'APP_MAIN_FORM_PUBLISH_WITHHELD'); });
+    } finally {
+      onPort = null;
+    }
+    assert.ok(!publishes.includes('app') && !tables.some((xml) => xml.includes('<appmodule>')), JSON.stringify([publishes, tables]));
+    assert.ok(tables.some((xml) => xml.includes('<entity>contoso_item</entity>')));
+  });
+}
+
+// Another maker changes the app during the envelope. Only an answer that proves nothing was published permits fallback.
+const envelopeRefusal = (all, error) => all.map(({ type, id }) => ({ type, id, shipped: false, publish: { kind: 'failed', error } }));
+for (const [what, envelope, definitive] of [
+  ['ambiguous', (all) => envelopeRefusal(all, sdkError('CONNECTION_ERROR')), false],
+  ['lost', () => { throw sdkError('ECONNRESET'); }, false],
+  ['definitively refused', (all) => envelopeRefusal(all, Object.assign(sdkError('CONNECTION_ERROR'), { statusCode: 403, body: { error: { code: '0x80040220', message: 'Permission denied' } } })), true],
+]) {
+  test(`phase 8: an envelope that was ${what} ${definitive ? 'permits fallback, with the exact app checked again' : 'stops owed after one send'}`, async () => {
+    for (const exact of [true, false]) {
+      const forms = [FORM_A];
+      const reads = [];
+      const client = { get: async (path) => {
+        reads.push(path);
+        if (path.startsWith('/appmodules/')) return { status: 200, body: { value: [{ appmoduleid: APP, appmoduleidunique: PUBLISHED_LAYER, componentstate: 0 }] } };
+        const value = path.startsWith('/appmodulecomponents') ? forms.map((objectid) => ({ objectid, componenttype: 60 })) : forms.map((formid) => ({ formid, type: 2, objecttypecode: 'contoso_item', name: formid }));
+        return { status: 200, body: { value } };
+      } };
+      const port = createAppPublication({ client });
+      if (exact) port.recordExact(APP, provenPush, { name: 'Membership', mainFormsByTable: { contoso_item: [FORM_A] } });
+      const sent = [];
+      const provision = {
+        publishArtifacts: async (all) => { sent.push(all.map(({ type }) => type).join('+')); forms.push(FORM_B); return envelope(all); },
+        publishArtifact: async (type, id) => { sent.push(type); return { type, id, shipped: true, publish: { kind: 'submitted' } }; },
+      };
+      const withholdApp = async (earlier) => { if (earlier) await port.noteAppPublication(APP, earlier); return port.withheldByDrift(APP); };
+      const publish = () => publishTargets(provision, { mapLimit: (items, _limit, run) => Promise.all(items.map(run)) }, 1, [['view', FORM_A]], ['app', APP, 'app Membership'], () => {}, { withholdApp });
+      if (!definitive) {
+        await assert.rejects(publish, { code: 'publish-owed', retry: 'never' });
+        assert.deepEqual(sent, ['view+app'], 'no table or app is sent again');
+        continue;
+      }
+      const { appResult } = await publish();
+      assert.deepEqual(sent, exact ? ['view+app', 'view'] : ['view+app', 'view', 'app']);
+      assert.equal(appResult.publish.kind, exact ? 'failed' : 'submitted');
+      if (exact) {
+        assert.equal(appResult.publish.error.code, 'APP_MAIN_FORM_PUBLISH_WITHHELD');
+        assert.match(notExact(port)[0].reason, /may have reached the server|was not answered/, 'the envelope may have published it: the earlier proof is gone');
+      } else assert.deepEqual(reads, [], 'and nothing is read for it');
+    }
+  });
+}
 const notExact = (port) => port.unsettled().filter((entry) => entry.code === 'APP_MAIN_FORMS_NOT_EXACT');
 
 test('phase 8: an accepted app publish is reported to the port as published', async () => {

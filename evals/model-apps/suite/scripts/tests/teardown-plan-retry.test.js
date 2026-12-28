@@ -63,28 +63,28 @@ const FAULTS = Object.freeze({
     engine: () => ({ kind: 'reply', status: 503, headers: { 'content-type': ['application/json'] }, body: new Uint8Array(Buffer.from(UNAVAILABLE, 'utf8')) }),
   },
 });
-// The scenarios: the read (its index among the case's requests, see golden/teardown-plan-oracle/pages.json) and the faults its first
+// The scenarios: the read (its index among the case's requests: golden/teardown-plan-oracle/pages.json without the lookups helpers/known-lookups.js names) and the faults its first
 // attempts are answered with, and the words the preview fails with when the faults outlast the attempts. Each read is of another
 // kind: the SDK's queryRecords, a saved layer read through the Dataverse client, the paged form scan.
 const SCENARIOS = Object.freeze({
-  'a reset connection, then the answer': { at: 1, faults: ['reset'] },
-  'resets until the attempts run out': { at: 2, faults: Array(6).fill('reset'), fails: /socket hang up/ },
-  'a 429 with Retry-After, then the answer': { at: 13, faults: ['429'] },
-  'a 503, then the answer': { at: 10, faults: ['503', '503'] },
+  'a reset connection, then the answer': { at: 0, faults: ['reset'] },
+  'resets until the attempts run out': { at: 1, faults: Array(6).fill('reset'), fails: /socket hang up/ },
+  'a 429 with Retry-After, then the answer': { at: 9, faults: ['429'] },
+  'a 503, then the answer': { at: 6, faults: ['503', '503'] },
   // Throttles: the preview waits them out as the command line's dry run does, which gives its client no throttle budget.
-  'a 429 asking 90 s, then the answer': { at: 13, faults: ['429 for 90 s'] },
-  'a 429 asking 99999 s, then the answer': { at: 13, faults: ['429 for 99999 s'] },
-  'a 429 asking until an HTTP date, then the answer': { at: 1, faults: ['429 until 2100'] },
-  'a 429 asking until an asctime date, then the answer': { at: 1, faults: ['429 until 2100, asctime'] },
+  'a 429 asking 90 s, then the answer': { at: 9, faults: ['429 for 90 s'] },
+  'a 429 asking 99999 s, then the answer': { at: 9, faults: ['429 for 99999 s'] },
+  'a 429 asking until an HTTP date, then the answer': { at: 0, faults: ['429 until 2100'] },
+  'a 429 asking until an asctime date, then the answer': { at: 0, faults: ['429 until 2100, asctime'] },
   // A DECLARED DIFFERENCE, old/new pair, for a run with NO HOST READING (this file's runs, and a hosted one): a date without its
   // weekday is no HTTP-date. The command line's Date.parse reads it, and waits its minute; such a run's transport reads it as no date
   // (engine/transport/run-transport.js parseDate, the list in engine/support/time.js) and waits its own backoff — 1 s, plus a quarter
   // of it at the fixed jitter of 0.5. The plan it then answers is the same. The command line's run hands in its socket's reading
   // (scripts/host/node-command-run.js SOCKET_READING, Date.parse) and waits the minute, as the command line did.
-  'a 429 asking until a date without its weekday, then the answer': { at: 1, faults: ['429 until 2100, no weekday'], engineWaits: [1125] },
+  'a 429 asking until a date without its weekday, then the answer': { at: 0, faults: ['429 until 2100, no weekday'], engineWaits: [1125] },
   // Five waits of a minute: more, together, than a run's throttle budget would allow — the command line recovers all the same.
-  'five 429s asking 90 s each, then the answer': { at: 13, faults: Array(5).fill('429 for 90 s') },
-  'a 429 until the attempts run out': { at: 2, faults: Array(6).fill('429 for 90 s'), fails: /429|exceeded the limit/ },
+  'five 429s asking 90 s each, then the answer': { at: 9, faults: Array(5).fill('429 for 90 s') },
+  'a 429 until the attempts run out': { at: 1, faults: Array(6).fill('429 for 90 s'), fails: /429|exceeded the limit/ },
 });
 
 // One fault script, for one route: every attempt of the dry run is noted, and the scenario's read is answered with its faults first.

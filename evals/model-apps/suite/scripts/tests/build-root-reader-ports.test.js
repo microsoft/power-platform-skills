@@ -16,7 +16,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../p
 const { createPublicationBarrier, createWithholdAllBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
 const { READER_CODES } = require('../../../../../plugins/model-apps/engine/build/apply-lease-ports.js');
 const { LEASE_CODES } = require('../../../../../plugins/model-apps/engine/gates/build-ports.js');
-const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
+const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, batchType } = require('./helpers/fake-genpage-server.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { settle } = require('./helpers/write-root-probe.js');
 const { witness, answer: emptyAnswer, noDryCreate, noRootReads } = require('./helpers/build-root-witness.js');
@@ -52,7 +52,7 @@ function pageService() {
     const bytes = a.body instanceof Uint8Array;
     return {
       status: a.status,
-      headers: { ...(a.headers || {}), ...(bytes ? { 'Content-Type': 'application/octet-stream' } : {}) },
+      headers: { ...(a.headers || {}), ...(bytes ? { 'Content-Type': 'application/octet-stream' } : {}), ...batchType(a.body) },
       body: a.body === undefined || a.body === null ? undefined : text ? a.body.split(INSTANCE).join(svc.origin) : a.body,
     };
   };

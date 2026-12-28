@@ -168,7 +168,8 @@ function pageNeedingParser(pageViews, files, spec, opts, held, utf8) {
 // until the last page is read: a rebuild of a 200-page app held all 200 sources at once here. As each source is read and decoded, it is
 // read once more by a private reader (`probe`) that is the stock reader with no loader and a switch that, where the real reader would
 // parse, notes that it was asked (`parserRequested`) and answers no parse. That reader calls nothing outside the engine, loads nothing
-// and keeps nothing, and its reading is the real reader's character for character wherever the real reader would not parse
+// and keeps nothing but its reading of the last text, and what it reads is what the real reader reads, character for character, wherever the
+// real reader would not parse
 // (typescript-views.js guessedPageViews parses only where the lexer guessed, and asks the switch before its cache and its loader). So a
 // page whose read neither throws nor asks for the parser is one the real reader reads without its parser, and its text is let go:
 //   - with no canonical target the resolve rewrites (resolvePageRefs: `kind: 'pageref'`, not after the frontier), the resolved copy is

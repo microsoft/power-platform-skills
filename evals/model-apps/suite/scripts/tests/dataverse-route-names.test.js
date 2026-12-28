@@ -117,8 +117,16 @@ test('the build reads the privilege map by the documented all-tables route, exac
   for (const shape of ['EntityDefinitions?$select=LogicalName,Privileges&$top=500', 'EntityDefinitions?$select=LogicalName,Privileges,SchemaName']) {
     assert.match(String(routeProblem(`/${shape}`, names)), /must be exactly/, shape);
   }
+  // The definitions it is compared with are another read, told apart by `MetadataId` and held to named tables.
+  const named = "EntityDefinitions?$select=LogicalName,MetadataId,Privileges&$filter=LogicalName eq 'account' or LogicalName eq 'contact'";
+  assert.equal(routeProblem(`/${named}`, names), null);
+  assert.match(String(privilegeMapProblem(`/${named}`, names)), /must be exactly/);
+  for (const shape of ['EntityDefinitions?$select=LogicalName,MetadataId,Privileges', `${named}&$top=1`, `${named} or IsCustomEntity eq true`,
+    "EntityDefinitions?$select=LogicalName,MetadataId,Privileges&$filter=startswith(LogicalName,'contoso')"]) {
+    assert.match(String(routeProblem(`/${shape}`, names)), /must be exactly/, shape);
+  }
   // Check the recorded map requests against the pinned projection.
-  const sent = recordedRoutes([RECORDINGS, STOCK_CLI, GOLDEN]).filter((r) => /^\/EntityDefinitions\?/.test(r.route) && /Privileges/.test(decodeURIComponent(r.route)));
+  const sent = recordedRoutes([RECORDINGS, STOCK_CLI, GOLDEN]).filter((r) => /^\/EntityDefinitions\?/.test(r.route) && /Privileges/.test(decodeURIComponent(r.route)) && !/MetadataId/.test(r.route));
   assert.ok(sent.length > 0, 'no recorded run read the privilege map');
   assert.deepEqual(sent.map((r) => privilegeMapProblem(r.route, names)).filter(Boolean), []);
   // As records, too: every recorded GET of unkeyed EntityDefinitions selecting Privileges is the map tuple; a selection without
@@ -131,14 +139,14 @@ test('the build reads the privilege map by the documented all-tables route, exac
   }
 });
 
-test('the stock command line\'s persona apply reads the privilege map as requests 7 (v9.2, admission) and 67 (v9.0, before the replacement)', () => {
+test('the stock command line\'s persona apply reads the privilege map as requests 7 (v9.2, admission) and 59 (v9.0, before the replacement)', () => {
   const sent = recordedRoutes([STOCK_CLI]);
   // One record per request string, in order: request n (one-based) is sent[n - 1].
   assert.equal(sent.length, require(STOCK_CLI).requests.length);
   const MAP = { verb: 'GET', segments: [{ name: 'EntityDefinitions', key: null }], query: [['$select', 'LogicalName,Privileges']] };
   assert.deepEqual(recordOf(sent[6]), { ...MAP, version: 'v9.2' }, 'request 7');
-  assert.deepEqual(recordOf(sent[66]), { ...MAP, version: 'v9.0' }, 'request 67');
-  assert.deepEqual(recordOf(sent[67]).segments.map((s) => s.name), ['roles', 'Microsoft.Dynamics.CRM.ReplacePrivilegesRole'], 'request 68 replaces the privileges');
+  assert.deepEqual(recordOf(sent[58]), { ...MAP, version: 'v9.0' }, 'request 59');
+  assert.deepEqual(recordOf(sent[59]).segments.map((s) => s.name), ['roles', 'Microsoft.Dynamics.CRM.ReplacePrivilegesRole'], 'request 60 replaces the privileges');
   // The comma is accepted literally or percent-encoded, and nothing else differs.
   assert.deepEqual(recordOf({ method: 'GET', route: '/EntityDefinitions?$select=LogicalName,Privileges' }), recordOf({ method: 'GET', route: '/EntityDefinitions?$select=LogicalName%2CPrivileges' }));
 });

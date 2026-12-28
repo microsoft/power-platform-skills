@@ -701,6 +701,9 @@ test('an unchanged rebuild of a persona with a process flow sends no privilege w
   assert.deepStrictEqual(await heldAfter(app, again), before);
   assert.deepStrictEqual(privilegeWrites(again), []);
   assert.ok(again.result.created.bpfRoleGrants[FLOW.name], 'the flow is still reported as given to the persona');
+  // The tables read by name at admission, and the flow's read back by its id, are what the SDK works its requests out from, and are not read
+  // once more for a role that holds it all: with two tables, as many reads as 2.30.0 made of the same rebuild.
+  assert.strictEqual(again.sent.filter((r) => r.method === 'GET').length, 24, again.sent.map((r) => `${r.method} ${r.path}`).join('\n'));
 });
 
 test('a role that holds the persona\'s set but not its flow\'s access is only given that access, with no key', async () => {
@@ -792,7 +795,7 @@ const DEFINITION = /Persona role 'Dispatcher': the definition of process flow 'T
 test('an unchanged rebuild whose flow definition is refused finishes with every privilege in place, and sends none', async () => {
   const app = await flowRefusing();
   const before = app.held();
-  assert.strictEqual(before.length, 6);
+  assert.strictEqual(before.length, 6 + 4, 'the persona\'s two, its flow\'s four, and the four the platform keeps in every role');
   app.state.refuse = isDefinitionRead;
   const again = await app.run();
   assert.ok(app.state.reads > 0, 'the definition was asked for and refused');
@@ -884,7 +887,7 @@ test('a run without the flow phase whose flow is not there: it has no access to 
   const app = await flowRefusing();
   app.org.rowsOf('workflows').delete(flowRow(app)[0]);
   const again = await app.run(undefined, NO_FLOWS);
-  assert.strictEqual((await heldAfter(app, again)).length, 2);
+  assert.strictEqual((await heldAfter(app, again)).length, 2 + 4, 'the persona\'s two, and the four the platform keeps in every role');
   assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole']);
 });
 
@@ -943,6 +946,46 @@ test('a flow read at the comparison and refused at its grant: the role is replac
   assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole', 'AddPrivilegesRole']);
 });
 
+test('a flow read at the comparison and refused at its grant, its role short of part of the access: only what the replacement took is given back', async () => {
+  const app = await flowRefusing();
+  const write = String(app.org.metadata.tables.get('contoso_ticketprocess').Privileges.find((p) => p.PrivilegeType === 'Write').PrivilegeId).toLowerCase();
+  const rows = app.org.rowsOf('roleprivilegescollection');
+  for (const [id, row] of [...rows]) if (String(row.data.privilegeid).toLowerCase() === write) rows.delete(id);
+  const before = app.held();
+  app.giveMore();
+  let asked = 0;
+  app.state.refuse = (url) => isDefinitionRead(url) && (asked += 1) > 1;
+  const again = await app.run();
+  assert.match(String(again.error && again.error.message), /for persona 'Dispatcher': the definition of process flow 'Ticket Handling' could not be read, so only the part of that access this role held before was given back\. What it did not hold was not sent\./);
+  assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole', 'AddPrivilegesRole']);
+  assert.deepStrictEqual(app.held(), before);
+});
+
+// What the replacement itself keeps was not taken by it: gone afterwards, someone else took it, and it is not given back.
+test('access of the flow that the replacement kept and someone took away before the flow\'s own grant is not given back', async () => {
+  const app = await flowRefusing();
+  const declares = (s) => s.personas[0].jobs.push({ name: 'Correct the process', privileges: [{ entity: 'contoso_ticketprocess', access: ['write'], scope: 'organization' }] });
+  const settled = await app.run(declares);
+  assert.ok(settled.result && settled.result.ok, String((settled.error || settled.refusal || {}).message));
+  const write = String(app.org.metadata.tables.get('contoso_ticketprocess').Privileges.find((p) => p.PrivilegeType === 'Write').PrivilegeId).toLowerCase();
+  const before = app.held();
+  assert.ok(before.includes(`${write}=8`));
+  app.giveMore();
+  let asked = 0;
+  let kept = false;
+  app.state.refuse = (url) => {
+    if (!isDefinitionRead(url) || (asked += 1) < 2) return false;
+    const rows = app.org.rowsOf('roleprivilegescollection');
+    for (const [id, row] of [...rows]) if (String(row.data.privilegeid).toLowerCase() === write) { kept = true; rows.delete(id); }
+    return true;
+  };
+  const again = await app.run(declares);
+  assert.ok(kept, 'the replacement kept the access');
+  assert.match(String(again.error && again.error.message), /for persona 'Dispatcher': the definition of process flow 'Ticket Handling' could not be read, so only the part of that access this role held before was given back/);
+  assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole', 'AddPrivilegesRole']);
+  assert.deepStrictEqual(app.held(), before.filter((p) => p !== `${write}=8`));
+});
+
 test('a role that lacks part of the flow\'s access, with the definition refused, is given nothing', async () => {
   const app = await flowRefusing();
   const drop = String(app.org.metadata.tables.get('contoso_ticketprocess').Privileges.find((p) => p.PrivilegeType === 'Write').PrivilegeId).toLowerCase();
@@ -955,6 +998,78 @@ test('a role that lacks part of the flow\'s access, with the definition refused,
   assert.deepStrictEqual(privilegeWrites(again), []);
   assert.deepStrictEqual(app.held(), before);
 });
+
+// The build is run again whole when the service was unavailable for a moment. The table its first run read the flow back with holds for the
+// second run too: another one is not granted on, though by itself the second run would have found nothing wrong with it.
+test('a flow that reads back with another table once the build is run again: nothing is granted on the second, and the run says so', async () => {
+  const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
+  const { makeTempDir } = require('./helpers/temp-dirs.js');
+  const OTHER = 'contoso_otherprocess';
+  const { org } = flowRoute();
+  seedFlow(org, 'contoso_ticketprocess');
+  org.seedProcessFlowTable(OTHER);
+  const state = { armed: false, flowRead: false, attempts: 0 };
+  const request = async (req) => {
+    const url = decodeURIComponent(req.url);
+    const flowRead = req.method === 'GET' && /\/workflows\?/.test(url) && /filter=workflowid eq/.test(url) && /businessprocesstype/.test(url);
+    // Once the first run has read the flow's table for its first persona, the SDK's look for the second one's role gets no answer until the next run starts.
+    if (state.armed && state.flowRead && !state.attempts && req.method === 'GET' && /\/roles\?.*name eq 'Planner'/.test(url)) return { statusCode: 503, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040216', message: 'Service unavailable' } }) };
+    const res = await org.request(req);
+    if (state.armed && req.method === 'GET' && /EntityDefinitions\(LogicalName='contoso_ticketprocess'\)\?.*Privileges,IsBPFEntity/.test(url)) state.flowRead = true;
+    if (!flowRead || !state.attempts) return res;
+    const body = JSON.parse(res.body);
+    return { ...res, body: JSON.stringify({ ...body, value: body.value.map((row) => ({ ...row, uniquename: OTHER })) }) };
+  };
+  const harness = createLifecycleHarness({ ...org, request }, makeTempDir('flow-again-'), { observer: { attempt: () => { state.attempts += 1; } } });
+  const build = async () => { try { return (await harness.build({ ...base({ securityRoles: { personas: ['Dispatcher'] } }), personas: [PERSONA, { ...PERSONA, persona: 'Planner' }], appShell: { areas: [{ label: 'Main', groups: [{ label: 'Main', subAreas: [{ entity: 'contoso_ticket', title: 'Tickets' }] }] }] } }, { publish: false, sampleData: false, verify: false })).result; } catch (error) { return { ok: false, error }; } };
+  const first = await build();
+  assert.ok(first.ok, String(first.error || first.message));
+  state.armed = true;
+  const again = await build();
+  assert.ok(state.attempts > 0, 'the build was run again');
+  assert.strictEqual(again.ok, false, 'the run must not finish as if the flow were granted');
+  assert.match(String((again.error && again.error.message) || again.error || again.message), /Access to the backing table of flow 'Ticket Handling' for persona 'Dispatcher' was not granted|backing table of flow 'Ticket Handling'/);
+  const other = new Set(org.metadata.tables.get(OTHER).Privileges.map((p) => String(p.PrivilegeId).toLowerCase()));
+  assert.deepStrictEqual(org.find('roleprivilegescollection', (r) => other.has(String(r.privilegeid).toLowerCase())), []);
+});
+
+// The same second run, its flow's definition refused: what the first run read of the flow may show that a role holds the access, and nothing
+// more. Access taken away between the two runs is not given back on the strength of it.
+for (const [what, taken] of [['taken away in between', true], ['still held', false]]) {
+  test(`a flow whose definition is refused once the build is run again, its access ${what}: ${taken ? 'nothing is given, and the run says so' : 'the run ends well and sends nothing'}`, async () => {
+    const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
+    const { makeTempDir } = require('./helpers/temp-dirs.js');
+    const { org } = flowRoute();
+    seedFlow(org, 'contoso_ticketprocess');
+    const state = { armed: false, flowRead: false, attempts: 0, refused: 0, writes: [] };
+    const answer = (statusCode, code, message) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code, message } }) });
+    const request = async (req) => {
+      const url = decodeURIComponent(req.url);
+      if (state.armed && req.method === 'POST' && /PrivilegesRole$/.test(url)) state.writes.push(url.replace(/^.*\./, ''));
+      if (state.armed && state.flowRead && !state.attempts && req.method === 'GET' && /\/roles\?.*name eq 'Planner'/.test(url)) return answer(503, '0x80040216', 'Service unavailable');
+      if (state.attempts && req.method === 'GET' && isDefinitionRead(url)) { state.refused += 1; return answer(403, '0x80040220', 'no read access'); }
+      const res = await org.request(req);
+      if (state.armed && req.method === 'GET' && isTableRead(url) && /MetadataId/.test(url)) state.flowRead = true;
+      return res;
+    };
+    const flowIds = () => new Set(org.metadata.tables.get('contoso_ticketprocess').Privileges.map((p) => String(p.PrivilegeId).toLowerCase()));
+    const flowRows = () => { const [role] = org.find('roles', (r) => r.name === 'Dispatcher'); return [...org.rowsOf('roleprivilegescollection')].filter(([, row]) => row.data.roleid === role.roleid && flowIds().has(String(row.data.privilegeid).toLowerCase())); };
+    const attempt = () => { state.attempts += 1; if (taken) for (const [id] of flowRows()) org.rowsOf('roleprivilegescollection').delete(id); };
+    const harness = createLifecycleHarness({ ...org, request }, makeTempDir('flow-refused-'), { observer: { attempt } });
+    const spec = { ...base({ securityRoles: { personas: ['Dispatcher'] } }), personas: [PERSONA, { ...PERSONA, persona: 'Planner' }], appShell: { areas: [{ label: 'Main', groups: [{ label: 'Main', subAreas: [{ entity: 'contoso_ticket', title: 'Tickets' }] }] }] } };
+    const build = async () => { try { return (await harness.build(spec, { publish: false, sampleData: false, verify: false })).result; } catch (error) { return { ok: false, error }; } };
+    const first = await build();
+    assert.ok(first.ok, String(first.error || first.message));
+    state.armed = true;
+    const again = await build();
+    assert.ok(state.attempts > 0, 'the build was run again');
+    assert.ok(state.refused >= 2, 'the definition was asked for at the comparison and at the grant');
+    assert.deepStrictEqual(state.writes, []);
+    assert.strictEqual(flowRows().length, taken ? 0 : 4);
+    assert.strictEqual(again.ok, !taken, String((again.error && again.error.message) || again.error || again.message));
+    if (taken) assert.match(String((again.error && again.error.message) || again.error || again.message), /for persona 'Dispatcher': the definition of process flow 'Ticket Handling' could not be read, and this role does not hold that access already/);
+  });
+}
 
 test('a persona no longer given the flow loses its access, as before', async () => {
   const app = await flowBuilt();

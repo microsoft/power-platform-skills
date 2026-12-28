@@ -214,14 +214,14 @@ async function main(deps = {}) {
   // guessed primary attributes, reported as a success. That is AB#6686423's symptom, and this is the
   // gate that stops it being mistaken for a round-trip gap.
   // The socket the run's Dataverse requests go out on (host/node-transport.js): this check's, and the download SDK's.
-  const transport = deps.transport || nodeTransport(env);
-  const { auth, source } = await signInCheck({ io, env, transport, engineRoute: !deps.transport });
+  const transport = deps.transport || nodeTransport(env); if (DIRECT) require('./host/temp-workspace.js').askUserEarly(); // the run makes a throwaway workspace: ask who the user is while it signs in
+  const { auth, source, callerId } = await signInCheck({ io, env, transport, engineRoute: !deps.transport });
   if (!auth.ok && !auth.inconclusive) { io.emitResult(false, { ok: false, ...(auth.code ? { code: auth.code } : {}), error: auth.error }); return; }
   // An INCONCLUSIVE probe must not block: it goes through a client with a weaker retry policy than
   // the one the download itself uses, so a transient 5xx here would otherwise fail a run that would
   // have succeeded. Surface it and continue.
   if (auth.inconclusive) io.stderr.write(`\u26a0 ${auth.error}\n`);
-  return downloadThroughEngine({ env, appArg, outDir, prior, transport: deps.transport, source, io, options: { languageCode: languageFlag, allowLossy: allowLossyDownload, resetPageKeys, includeCapabilities, includeManaged }, ...(includeManaged ? { managedManifestFile, connections: deps.connections } : {}) });
+  return downloadThroughEngine({ env, appArg, outDir, prior, transport: deps.transport, source, io, options: { languageCode: languageFlag, allowLossy: allowLossyDownload, resetPageKeys, includeCapabilities, includeManaged }, ...(includeManaged ? { managedManifestFile, connections: deps.connections, callerId } : {}) });
 }
 
 // The page tree on disk, read with node's fs and path (parsePageTree): what the download reads back from the tree it wrote.

@@ -99,8 +99,22 @@ test('a NEW column whose type has no search template is refused by the SDK befor
   const srv = server([quickFindRow()]);
   const { result } = await run(srv, ['name', 'exchangerate']);
   assert.deepEqual(result.refused.map((r) => [r.code, r.rules]), [['quick-find-rejected', ['view-find-column-type-unsupported']]]);
+  assert.equal(result.refused[0].message, 'the SDK refused the find list before anything was sent');
   assert.equal(writesOf(srv).length, 0);
   assert.equal(srv.rowOf('savedqueries', QF_ID).fetchxml, NAME_ONLY);
+});
+
+test('a find list the SDK answers as not saved is refused without a claim that nothing was sent', async () => {
+  const srv = server([quickFindRow()]);
+  const sdk = await srv.newSdk();
+  const unsaved = new Proxy(sdk, { get(t, p) {
+    if (p === 'pushArtifact') return async (type, id) => ({ type, id, saved: false });
+    return typeof t[p] === 'function' ? t[p].bind(t) : t[p];
+  } });
+  const plan = await planQuickFind({ entity: 'account', quickFind: { findColumns: ['name', 'emailaddress1'] }, sdk }, {});
+  const result = await applyQuickFind(plan, { sdk: unsaved }, {});
+  assert.deepEqual(result.refused, [{ key: 'account/quickFind', code: 'quick-find-rejected', message: 'the SDK did not save the find list (whether a request was sent is not known)', rules: [] }]);
+  assert.deepEqual([result.saved, result.pendingPublish], [[], []]);
 });
 
 test('an empty list is destructive: refused without approval, written with it', async () => {

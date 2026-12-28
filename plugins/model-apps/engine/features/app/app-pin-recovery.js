@@ -13,7 +13,7 @@
 //   1. re-fetch the app (overwrite), so a concurrent header/navigation change is kept and no stale copy is replayed;
 //   2. read the app's CURRENT-layer membership completely and compare it with the components this push intended;
 //   3. all present  -> nothing is written (the original committed);
-//      some missing -> re-apply the Main-form directives and declared pins to the fresh copy and push ONCE, through the
+//      some missing -> (unless the answer itself reports a failed operation: OPERATION_FAILED) re-apply the Main-form directives and declared pins to the fresh copy and push ONCE, through the
 //                      caller's own app writer (the same SDK, so exact-membership and pre-app table publication hold);
 //   4. re-read; a second unknown answer, a refusal or a component still missing is an incomplete result, never a loop.
 // A read that cannot be completed writes nothing: the result is incomplete, and the caller makes the build nonzero.
@@ -28,12 +28,15 @@ const { odataLit } = require('../../contract/odata.js');
 const { neverResend } = require('../../support/push-facts.js');
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { FORM_GUID_RE } = require('../../contract/app-spec.js');
+const { diagnosticText } = require('../../contract/token-shapes.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 const guidKey = (id) => String(id || '').replace(/^\{|\}$/g, '').toLowerCase();
 const listOf = (value) => (Array.isArray(value) ? value : []);
 const idsOf = (value) => [...new Set(listOf(value).map(guidKey).filter((id) => FORM_GUID_RE.test(id)))];
+const reasonOf = (error) => String((error && error.code) || (error && error.message) || error || 'failed');
+const readReasonOf = (error) => diagnosticText(error?.message || reasonOf(error));
 
 // AddAppComponents membership types (appmodulecomponent.componenttype): 1 table (objectid = MetadataId), 26 view,
 // 59 chart, 60 form or dashboard. The same `type:objectid` key the SDK's own pin gate compares.
@@ -50,6 +53,10 @@ function recoveryError(code, message) {
 // notices (APP_PIN_REBASE_REQUIRED, APP_PIN_TOKEN_UNCONFIRMED, APP_PIN_ECHO_MISSING) say the action was acknowledged or
 // refused, so they stay reported as they are and never become a retry.
 const OUTCOME_UNKNOWN = /^APP_PIN_OUTCOME_UNKNOWN: App '([^']+)':/;
+// The one unknown outcome whose answer says an operation of the change set FAILED, under a status that failure does not explain:
+//   APP_PIN_OUTCOME_UNKNOWN: App '<app id>': the change set adding its components was sent, but its answer contradicts itself (HTTP 503, and an operation in it that disagrees); ...
+// Whether it ran is still read back, but a request the service may have refused is not sent again.
+const OPERATION_FAILED = /, but its answer contradicts itself \(HTTP \d{3}, and an operation in it that disagrees\)/;
 
 function pinWarningOf(pushed, appId) {
   if (!pushed || !Array.isArray(pushed.warnings)) return null;
@@ -98,11 +105,12 @@ function pinIntentOf(artifact) {
 // that cannot be placed is never dropped: dropping it would shrink the expectation, and a lost pin of that component would
 // read as complete. A well-formed empty `value: []` is a valid answer (the table has none).
 //   { "value": [ { "savedqueryid": "66666666-..." }, {}, { "savedqueryid": "not-a-guid" }, null ] }   <- rows 2, 3 and 4 refuse
-async function idsRead(client, path, key, label) {
+async function idsRead(client, path, key, label, nameById) {
   const rows = await collectionRows(client, path, label, { code: 'APP_PIN_UNCONFIRMED' });
   return rows.map((row, index) => {
     const id = row && typeof row === 'object' && !Array.isArray(row) && typeof row[key] === 'string' ? guidKey(row[key]) : '';
     if (!FORM_GUID_RE.test(id)) throw recoveryError('APP_PIN_UNCONFIRMED', `the ${label} hold a row it cannot place (row ${index + 1})`);
+    if (nameById && typeof row.name === 'string' && row.name.trim()) nameById.set(id, diagnosticText(row.name).replace(/[\r\n]/g, ' '));
     return id;
   });
 }
@@ -113,7 +121,7 @@ async function idsRead(client, path, key, label) {
 //   systemforms               objecttypecode eq '<t>' and type eq 2 and formactivationstate eq 1
 //   savedqueries              returnedtypecode eq '<t>' and querytype eq 0 and statecode eq 0
 //   savedqueryvisualizations  primaryentitytypecode eq '<t>'
-async function intendedKeys(client, intent) {
+async function intendedKeys(client, intent, viewNames) {
   const keys = new Set();
   const add = (type, ids) => ids.forEach((id) => keys.add(`${type}:${guidKey(id)}`));
   const refs = await tableRefs(client, intent.tables);
@@ -124,7 +132,8 @@ async function intendedKeys(client, intent) {
     add(TYPE.form, allowList || await idsRead(client,
       `/systemforms?$select=formid&$filter=objecttypecode eq '${lit}' and type eq 2 and formactivationstate eq 1`, 'formid', `Main forms of '${table}'`));
     add(TYPE.view, await idsRead(client,
-      `/savedqueries?$select=savedqueryid&$filter=returnedtypecode eq '${lit}' and querytype eq 0 and statecode eq 0`, 'savedqueryid', `views of '${table}'`));
+      `/savedqueries?$select=savedqueryid${viewNames ? ',name' : ''}&$filter=returnedtypecode eq '${lit}' and querytype eq 0 and statecode eq 0`,
+      'savedqueryid', `views of '${table}'`, viewNames));
     add(TYPE.chart, await idsRead(client,
       `/savedqueryvisualizations?$select=savedqueryvisualizationid&$filter=primaryentitytypecode eq '${lit}'`, 'savedqueryvisualizationid', `charts of '${table}'`));
   }
@@ -145,7 +154,9 @@ async function currentMembership(client, appId) {
   if (!layer.ok) throw recoveryError('APP_PIN_UNCONFIRMED', `the app's current layer could not be read (${layer.reason})`);
   const rows = await collectionRows(client,
     `/appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq ${layer.appModuleIdUnique}`,
-    'app components', { code: 'APP_PIN_UNCONFIRMED' });
+    'app components', { code: 'APP_PIN_UNCONFIRMED' }).catch((error) => {
+    throw recoveryError('APP_PIN_UNCONFIRMED', `the app component list could not be read (${readReasonOf(error)})`);
+  });
   const present = new Set();
   for (const row of rows) {
     const id = guidKey(row && row.objectid);
@@ -157,17 +168,40 @@ async function currentMembership(client, appId) {
   return present;
 }
 
-async function missingKeys(client, appId, intent) {
-  const wanted = await intendedKeys(client, intent);
+async function missingKeys(client, appId, intent, viewNames) {
+  const wanted = await intendedKeys(client, intent, viewNames);
   const present = await currentMembership(client, appId);
   return [...wanted].filter((key) => !present.has(key)).sort();
 }
 
-const reasonOf = (error) => String((error && error.code) || (error && error.message) || error || 'failed');
+// The SDK's warning that a pin failed does not list the unpinned items:
+//   App '<id>': one or more components were not pinned (<service error>). Navigation may reference ...
+// Only this warning gets an inventory for its diagnostic. An unreadable inventory must not change the result of the push.
+async function explainUnpinnedComponents(client, appId, pushed, readIntent) {
+  const prefix = `App '${appId}': one or more components were not pinned (`.toLowerCase();
+  const isUnpinned = (warning) => typeof warning === 'string' && warning.toLowerCase().startsWith(prefix);
+  if (!listOf(pushed?.warnings).some(isUnpinned)) return pushed;
+  let detail;
+  try {
+    const viewNames = new Map();
+    const missing = await missingKeys(client, appId, await readIntent(), viewNames);
+    if (!missing.length) return pushed;
+    const kinds = { [TYPE.table]: 'table', [TYPE.view]: 'view', [TYPE.chart]: 'chart', [TYPE.form]: 'form or dashboard' };
+    const labels = missing.map((key) => {
+      const [type, id] = key.split(':');
+      const name = Number(type) === TYPE.view && viewNames.get(id);
+      return `${kinds[type]} ${name ? `'${name}' (${id})` : id}`;
+    });
+    detail = `Missing app components: ${labels.join(', ')}.`;
+  } catch {
+    detail = 'The missing app components could not be identified from the current inventory.';
+  }
+  return { ...pushed, warnings: pushed.warnings.map((warning) => isUnpinned(warning) ? `${warning} ${detail}` : warning) };
+}
 
 // Settle an outcome-unknown pin. `push` is the caller's own app writer for an existing app (the build's appWriters.push
 // re-sending the fresh copy), so pre-app table publication, Main-form directives and the exact-membership guard all hold.
-// Answers { outcome, pushed, missing, error? }:
+// Answers { outcome, pushed, missing, error?, diagnosis? }:
 //   none       no APP_PIN_OUTCOME_UNKNOWN for this app: nothing was read or written
 //   confirmed  every intended component is present: no second push
 //   repaired   one more push added what was missing, and a re-read proves it
@@ -181,7 +215,7 @@ async function reconcileUnconfirmedPin({ provision, appId, intent, pushed, push 
   const incomplete = (why, missing = [], last = pushed) => {
     const error = recoveryError('APP_PIN_UNCONFIRMED',
       `app '${appId}': whether its components were pinned could not be established (${why}); nothing more was sent. Re-run the build to finish the app's membership.`);
-    return { outcome: 'incomplete', pushed: { ...last, warnings: listOf(last && last.warnings).concat([error.message]) }, missing, error };
+    return { outcome: 'incomplete', pushed: { ...last, warnings: listOf(last && last.warnings).concat([error.message]) }, missing, error, diagnosis: why };
   };
   if (!intent || !Array.isArray(intent.tables)) return incomplete('the intended components were not recorded before the push');
   let missing;
@@ -191,11 +225,12 @@ async function reconcileUnconfirmedPin({ provision, appId, intent, pushed, push 
     await familiesOf(provision).session.fetchArtifact('app', appId, { overwrite: true });
     missing = await missingKeys(requestClientOf(provision), appId, intent);
   } catch (error) {
-    return incomplete(reasonOf(error));
+    return incomplete(readReasonOf(error));
   }
   if (!missing.length) {
     return { outcome: 'confirmed', pushed: keep(pushed.warnings, `app '${appId}': its component pin's answer was lost, but every intended component is present; nothing was re-sent.`), missing };
   }
+  if (OPERATION_FAILED.test(trigger)) return incomplete('its answer reports a failed operation under another status', missing);
   let second;
   try {
     await applyAppMainForms(provision, appId, intent.mainFormsByTable, { mainFormsOnUpdate: intent.mainFormsOnUpdate });
@@ -216,9 +251,9 @@ async function reconcileUnconfirmedPin({ provision, appId, intent, pushed, push 
   try {
     still = await missingKeys(requestClientOf(provision), appId, intent);
   } catch (error) {
-    return incomplete(`the membership re-read failed: ${reasonOf(error)}`, missing, second);
+    return incomplete(`the membership re-read failed: ${readReasonOf(error)}`, missing, second);
   }
-  if (still.length) return incomplete(`${still.length} component(s) are still missing after one repair push`, still, second);
+  if (still.length) return incomplete(`${still.length} component(s) are still missing after one repair push: ${still.join(', ')}`, still, second);
   return {
     outcome: 'repaired',
     pushed: { ...second, warnings: listOf(pushed.warnings).filter((w) => w !== trigger).concat(listOf(second.warnings),
@@ -227,4 +262,4 @@ async function reconcileUnconfirmedPin({ provision, appId, intent, pushed, push 
   };
 }
 
-module.exports = { pinWarningOf, pinIntentOf, reconcileUnconfirmedPin, OUTCOME_UNKNOWN };
+module.exports = { pinWarningOf, pinIntentOf, reconcileUnconfirmedPin, explainUnpinnedComponents, OUTCOME_UNKNOWN };

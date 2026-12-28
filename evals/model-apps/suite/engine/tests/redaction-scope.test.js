@@ -52,6 +52,40 @@ test('a scope that noted no secret hands back the very value when it is plain da
   }
 });
 
+// The walk that only looks (no secret noted) and the walk that copies are two functions over one rule: what each refuses, and how it says where, is the same.
+test('a scope that noted no secret makes nothing of what it hands back, and refuses in the words of the one that copies', () => {
+  const plan = { ok: true, items: Array.from({ length: 500 }, (_, i) => ({ phase: 'data-model', label: `column ${i}` })), error: Object.assign(new Error('e', { cause: new TypeError('c') }), { status: 4 }) };
+  const { defineProperty } = Object;
+  const made = (scope) => {
+    let defined = 0;
+    Object.defineProperty = (...args) => { defined += 1; return defineProperty(...args); };
+    try { scope.scrub(plan); } finally { Object.defineProperty = defineProperty; }
+    return defined;
+  };
+  assert.equal(made(createRedactionScope()), 0, 'nothing is copied to be dropped');
+  assert.ok(made(scoped()) > 1000, 'a run that holds a token copies every member (control)');
+  const words = (scope, value) => { try { scope.scrub(value, 'result'); return null; } catch (error) { return [error.code, error.message]; } };
+  for (const value of notPlainData()) {
+    for (const at of [value, [value], { list: [1, { 'a key': value }] }, Object.assign(new Error('e'), { detail: [value] }), new Error('e', { cause: { value } }), new AggregateError([value], 'many')]) {
+      const said = words(createRedactionScope(), at);
+      assert.equal(said[0], CODES.NOT_PLAIN_DATA, kindName(value));
+      assert.deepEqual(said, words(scoped(), at), kindName(value));
+    }
+  }
+  // The reads are the same, in the same order: each member once, an object's before what they hold.
+  const reads = (scope) => {
+    const seen = [];
+    const member = (name, value) => ({ enumerable: true, get() { seen.push(name); return value; } });
+    scope.scrub(Object.defineProperties({}, { a: member('a', Object.defineProperties({}, { deep: member('deep', 1) })), b: member('b', [2]) }));
+    return seen;
+  };
+  assert.deepEqual(reads(createRedactionScope()), ['a', 'b', 'deep']);
+  assert.deepEqual(reads(scoped()), ['a', 'b', 'deep']);
+  // One object in two places is no cycle.
+  const twice = { n: 1 };
+  assert.equal(words(createRedactionScope(), [twice, twice, { twice }]), null);
+});
+
 test('strings, arrays and plain objects — of another realm too, or with no prototype — are copied with the secret taken out', () => {
   const scope = scoped();
   const other = vm.runInNewContext('(t) => ({ list: [t, { deep: t }], n: 1, ok: true, none: null })')(TOKEN);

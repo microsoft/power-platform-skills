@@ -154,7 +154,7 @@ test('route: an added or removed read is a difference unless a class lists it, f
 
   // A read whose headers change is one read changed, whether or not a class lists its target.
   const header = clone(base);
-  sendsOf(header).find((s) => s.method === 'GET' && /\/EntityDefinitions\(LogicalName='solution'\)/.test(s.url)).headers.push(['Prefer', 'string', 'odata.include-annotations="*"']);
+  sendsOf(header).find((s) => s.method === 'GET' && /\/solutions\?/.test(s.url)).headers.push(['Prefer', 'string', 'odata.include-annotations="*"']);
   assert.deepEqual(kinds(routeCompare(base, header)), ['read:changed']);
   const listedHeader = clone(base);
   sendsOf(listedHeader).find((s) => s.method === 'GET' && /\/WhoAmI$/.test(s.url)).headers.push(['Prefer', 'string', 'odata.include-annotations="*"']);

@@ -200,6 +200,16 @@ test('a host-signed 401 is sent exactly once and ends SESSION_REAUTH_REQUIRED; n
   assert.equal(recorded.calls().length, 1, 'nothing more reached the host');
 });
 
+test('a run its host signs offers no optional read: a 401 to any read ends it, so there is none it can do without', async () => {
+  const host = createMemoryHost({ credentials: 'host' });
+  const recorded = signingPort([]);
+  const { root } = rootOver(host, recorded, { deadlineMs: Number.MAX_SAFE_INTEGER }); // no deadline: the other reason there is none
+  const outcome = await root.run({ operation: 'app.read', facts: { input: 'none', profile: 'hosting', localRecordFeatures: false }, families: [{ name: 'app', role: 'scratch', purpose: 'scratch' }] },
+    async ({ app }) => [app.dataverse.chain({ optional: true }), typeof app.dataverse.chain().get]);
+  assert.deepEqual([outcome.status, outcome.value], ['ok', [null, 'function']]);
+  assert.deepEqual(recorded.bridge, []);
+});
+
 test('a host-signed GET is retried under 429, 503 and 5xx exactly as often as an engine-signed one', async () => {
   for (const status of [429, 500, 502, 503, 504]) {
     const count = async (recorded) => {

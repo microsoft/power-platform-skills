@@ -401,7 +401,7 @@ function makeRequest({ url, method = 'GET', headers = {}, body = null, includeHe
         res.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
         res.on('end', () => {
           const bytes = Buffer.concat(chunks);
-          const result = { statusCode: res.statusCode, body: binary ? bytes : bytes.toString('utf8') };
+          const result = { statusCode: res.statusCode, body: binary ? bytes : bytes.toString('utf8') }; if (!binary && /\/\$batch(?:\?|$)/.test(url) && result.body.includes('\uFFFD')) result.body = require('../../engine/transport/grouped-answer.js').groupedBody(bytes, result.body, res.headers); // text that is not UTF-8 stays bytes: decoded, a damaged answer could read as a refusal
           if (capture) capture.finish(result, res, includeHeaders, http); else if (includeHeaders) result.headers = res.headers;
           resolve(result);
         });

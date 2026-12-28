@@ -9,7 +9,8 @@
 // A flow this run did not build has no step that adds its access again. It is looked for once by its table and name, only when a role is
 // about to be replaced, and what the role holds of its access is kept in the replacement itself (`kept`).
 const { compileRolePrivileges } = require('../../features/security/role-privileges.js');
-const { readTableFacts, canonicalEnvironment } = require('../grant-admission.js');
+const { canonicalEnvironment } = require('../grant-admission.js');
+const { readTableFacts } = require('../grant-tables.js');
 const { familiesOf } = require('../../support/sdk-families.js');
 const { hasMoreOf } = require('../../support/query-completeness.js');
 const { GUID_RE, lower, WRITE_VERBS, apiRootOf, readOver } = require('./grant-requests.js');
@@ -24,13 +25,12 @@ const FLOW_SCOPE = 'organization';
  *   `flowTableOf` answer, for a recorded flow, the workflow id and the backing table this run's flow phase built or settled it with;
  *   `flowPhaseRan` is false when the run's phases leave the flow phase out
  */
-function createFlowTables({ verdict, checkedView, flowIdOf, flowTableOf, flowPhaseRan = true, Refusal }) {
+function createFlowTables({ verdict, checkedView, flowIdOf, flowTableOf, flowPhaseRan = true, frozenFlows = new Map(), Refusal }) {
   // A flow -> the one grant frozen for it: the workflow id it was read by, its table's stored unique name, that table's MetadataId, and
-  // the fixed accesses at organization depth. `why` is set on one known only by the table the flow phase recorded (byRecordedTable): it
-  // says what could not be read, and such a grant may only find the access already there. A flow is its table (lower case) and its name
+  // the fixed accesses at organization depth. `why` is set on one known only by the table the flow phase recorded (byRecordedTable) or by an
+  // earlier reading (flowGrant): it says what could not be read, and such a grant may only find the access already there. A flow is its table (lower case) and its name
   // kept as that pair (a map per table, then by name), never joined into one text: a name may hold any character a joining one would,
   // and two flows must never share a grant.
-  const frozenFlows = new Map(); // table (lower case) -> Map(flow name -> frozen grant)
   const frozenFlow = (flow, entity) => (frozenFlows.get(lower(entity)) || new Map()).get(String(flow));
   const freezeFlow = (flow, entity, workflowId, table, fact, why) => {
     if (!frozenFlows.has(lower(entity))) frozenFlows.set(lower(entity), new Map());
@@ -97,16 +97,26 @@ function createFlowTables({ verdict, checkedView, flowIdOf, flowTableOf, flowPha
   }
 
   // One flow, as this build knows it: its frozen grant, or `{ why, unread }`. The first reading holds for the build, since a persona's
-  // role may have been compared with it: a later one that names another table, or asks by another id, is refused, and a later one that
-  // gets no answer leaves the first standing (the table itself is read again before anything is sent on it).
+  // role may have been compared with it: a later one that names another table, or asks by another id, is refused. A later one that gets
+  // no answer leaves the first standing as what the flow's table was, which shows that a role holds the access and no more: the frozen
+  // grant carries `why` from then on, so its own step gives nothing a role lacks, but for what this run's replacement took from it
+  // (grant-boundary.js `taken`). The comparison is told `why` too, unless the flow was read in this run (`readHere`; `frozenFlows`
+  // outlives a run that is made again): a role is then not replaced on the strength of an earlier run's reading.
+  const readHere = new Set(); // the pairs [table, flow] as JSON text, which keeps two pairs apart whatever a name holds
   async function flowGrant(workflowId, entity, flow) {
     if (typeof workflowId !== 'string' || !GUID_RE.test(workflowId) || typeof entity !== 'string' || !entity) return { why: `process flow '${flow}' was not built in this run` };
     const other = { why: `process flow '${flow}' is not the one this build read first` };
     if ((frozenFlow(flow, entity) || { workflowId: lower(workflowId) }).workflowId !== lower(workflowId)) return other;
     const now = await readDefinition(workflowId, entity, flow);
     const first = frozenFlow(flow, entity);
-    if (!now.table) return (now.unread && first) || now;
+    const pair = JSON.stringify([lower(entity), String(flow)]);
+    if (!now.table) {
+      if (!now.unread || !first) return now;
+      const standing = freezeFlow(flow, entity, workflowId, first.table, first, now.why);
+      return readHere.has(pair) ? { ...standing, why: undefined } : standing;
+    }
     if (first && (first.table !== now.table || first.metadataId !== now.fact.metadataId)) return other;
+    readHere.add(pair);
     return freezeFlow(flow, entity, workflowId, now.table, now.fact);
   }
   const flowBackingTable = async (workflowId, entity, flow) => (await flowGrant(workflowId, entity, flow)).table;
@@ -157,4 +167,8 @@ function createFlowTables({ verdict, checkedView, flowIdOf, flowTableOf, flowPha
   return { frozenFlow, flowBackingTable, flowPrivileges };
 }
 
-module.exports = { createFlowTables };
+// Only the exact privilege request bound to the flow's first verified table may be sent.
+const sameFlowRequests = (requests, frozen) => Array.isArray(requests) && requests.length === 1 && !!requests[0] && typeof requests[0] === 'object'
+  && Object.keys(requests[0]).sort().join() === 'access,entity,scope' && lower(requests[0].entity) === frozen.table && requests[0].scope === frozen.scope
+  && Array.isArray(requests[0].access) && requests[0].access.length === frozen.accesses.length && requests[0].access.every((a, i) => a === frozen.accesses[i]);
+module.exports = { createFlowTables, sameFlowRequests };

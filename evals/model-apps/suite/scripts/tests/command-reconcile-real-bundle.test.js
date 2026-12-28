@@ -413,6 +413,35 @@ test('an unknown command bar push carries what its facts proved, on the create a
   const edit = await apply(srv, [{ ...baseCommands()[0], label: 'Approve now' }, baseCommands()[1]], ports, []);
   assert.deepStrictEqual(edit.unknown.map((u) => [u.key, u.code, u.message, u.writeReceipt.recording]), [['account/approve', 'ECONNRESET', said(''), null]]);
 });
+// A bar is written a row at a time. "nothing was written" is said of a push the service refused at its first row, and never of one it
+// refused after another row was stored: the SDK answers that one as a partial push, which is unknown here.
+test('a command bar push the service refuses says nothing was written only when no row was', async () => {
+  for (const conflictAt of [1, 2]) {
+    const srv = createCommandBarServer();
+    const ports = { managed: fakeManaged(), creates: fakeCreates() };
+    await reconcile(srv, baseCommands(), ports);
+    const labels = () => ['account/approve', 'account/more'].map((key) => srv.rows.get(ports.managed.lookup('command', key).id).buttonlabeltext);
+    const { patch } = srv.httpClient;
+    let patches = 0;
+    srv.httpClient.patch = async (...args) => {
+      patches += 1;
+      return patches === conflictAt ? { status: 412, headers: {}, body: { error: { code: '0x80060882', message: 'The row changed.' } } } : patch(...args);
+    };
+    const [approve, more] = baseCommands();
+    const { result } = await reconcile(srv, [{ ...approve, label: 'Approve now' }, { ...more, label: 'More now' }], ports);
+    assert.strictEqual(patches, conflictAt, 'the push stops at the refused row');
+    const stored = labels().filter((label) => / now$/.test(label)).length;
+    assert.strictEqual(stored, conflictAt - 1);
+    const said = [...result.refused, ...result.unknown].map((r) => r.message || '');
+    assert.strictEqual(said.length, 2, 'both edits are reported');
+    if (conflictAt === 1) {
+      assert.deepStrictEqual([result.refused.length, said[0]], [2, 'the command bar push was refused; nothing was written']);
+    } else {
+      assert.strictEqual(result.unknown.length, 2, JSON.stringify(result.refused));
+      assert.ok(said.every((message) => message.startsWith('written for certain: ')), said.join('\n'));
+    }
+  }
+});
 test('an explicit rowId that contradicts the stored binding is refused with zero writes; the same id in another form is not a conflict', async () => {
   const A = 'a4a4a4a4-0000-4000-8000-000000000001';
   const B = 'a4a4a4a4-0000-4000-8000-000000000002';

@@ -9,45 +9,16 @@ const { sampleRecordsFor } = require('../../contract/app-spec.js');
 // service's words, never a message that quotes what the maker named. tests/halt-retry-policy.test.js enumerates the halts in this file and holds each to a table.
 const { securedBeforeSeed, planFieldSecurity, applyFieldSecurity, assignFieldSecurity } = require('../../features/tables/field-security.js');
 const { refusal } = require('../../transport/retry-policy.js');
+const {
+  SEED_SECURITY_STEP, deferredAssignmentsLabel, fieldSecurityAssignmentsLabel, fieldSecurityPrincipals, fieldSecurityProfileLabel, profilesWithAssignments, seededTablesOver,
+} = require('./common.js');
 
-// What the plan, the dry run and the progress call the field security work, by the name the spec gives each profile. The design asks the
-// preview to name who will actually gain access to the secured columns, or to say that no one is named: a profile with no `assignTo`
-// is created and bound to no one (who already holds it is left as it is), so it says so rather than imply access. The ids are the spec's
-// own (users are systemuser ids, teams are team ids); a System Administrator reads every secured column whatever this says.
-function fieldSecurityPrincipals(p) {
-  const assignTo = (p && p.assignTo) || {};
-  return [...(assignTo.users || []).map((id) => `user ${String(id).toLowerCase()}`), ...(assignTo.teams || []).map((id) => `team ${String(id).toLowerCase()}`)];
-}
-function profilesWithAssignments(spec) {
-  return ((spec && spec.fieldSecurityProfiles) || []).filter((p) => fieldSecurityPrincipals(p).length);
-}
-function fieldSecurityProfileLabel(p) {
-  const n = (p.permissions || []).length;
-  const who = fieldSecurityPrincipals(p);
-  return `field security profile "${p.name}" (${n} permission${n === 1 ? '' : 's'}; ${who.length ? `to be given to ${who.join(', ')}` : 'no assignment requested'})`;
-}
-function fieldSecurityAssignmentsLabel(p) {
-  return `give field security profile "${p.name}" to ${fieldSecurityPrincipals(p).join(', ')}`;
-}
-// A run without the security phase (`--stage data`, `--phases data-model`) creates the profile and gives it to no one: the step says the
-// assignment is still to do, and the result lists it under `skipped.fieldSecurityAssignments`, so it never reads as finished security.
-function deferredAssignmentsLabel(p) {
-  return `${fieldSecurityAssignmentsLabel(p)} (deferred: this run does not include the security phase)`;
-}
+const seededSecuredTables = seededTablesOver(sampleRecordsFor);
 
 // A run with sample data and without the data-model phase (`--phases sample-data`) never secures a column: the data-model phase does that,
 // before any row is written. So before such a run seeds a table with a column the spec declares `isSecured: true`, it reads, once per
 // seeded table, whether that column is secured now, and stops before the first row when it is not, or when the read cannot say. Without
 // that check a value would be written into a column every user can read. Nothing is read for a spec that secures no column.
-const SEED_SECURITY_STEP = 'secured columns before sample data';
-function seededSecuredTables(spec) {
-  const tables = new Set();
-  for (const e of spec.entities || []) {
-    if (!(e.columns || []).some((c) => c && c.isSecured === true && c.type !== 'Customer')) continue;
-    if (sampleRecordsFor(spec, e).length) tables.add(e.schemaName.toLowerCase());
-  }
-  return tables;
-}
 async function refuseSeedIntoUnsecuredColumns({ runner, spec, provision }) {
   const tables = seededSecuredTables(spec);
   if (!tables.size) return;
