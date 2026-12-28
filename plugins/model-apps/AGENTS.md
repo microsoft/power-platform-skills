@@ -4307,6 +4307,10 @@ This plugin keeps no separate release checklist; these are the items a maintaine
   runs it). It exits 1 when a newer version is published. Adopt one in an ordinary pull request that changes the constant and
   shows a browser smoke (start the launcher, open a page, take a snapshot). The pin does not lock the package's transitive dependencies.
   The check compares with every published release, not the registry's `latest` tag.
+- **Answers to a build's creates.** Before a release that changes what a create's answer must state (`docs/architecture.md`, "What a create's
+  answer names"), run `node scripts/check-create-answers-live.js https://<environment>.crm.dynamics.com` from `evals/model-apps/suite/` against a
+  development environment. It runs the build's phases, checks the answers no documentation or capture settles, and deletes what it made; its
+  output masks ids and the address. `check-create-answers-live.test.js` runs it over the fake environment only.
 
 ## File Tree
 

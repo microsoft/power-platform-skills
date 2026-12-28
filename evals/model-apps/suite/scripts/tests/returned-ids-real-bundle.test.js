@@ -543,7 +543,7 @@ test('columns created together, answered and then read back under the id of the 
 
 // Two columns made in one request, each named by its own part of the answer:
 //   Content-ID: 2 ... HTTP/1.1 204 No Content / OData-EntityId: https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(<table id>)/Attributes(<column id>)
-test('columns created together are used only when each part of the answer names its own column', async () => {
+test('columns created together are used unless a part of the answer contradicts the read of the table that follows', async () => {
   const columns = ['contoso_size', 'contoso_weight'].map((schemaName) => ({ schemaName, displayName: schemaName, type: 'Integer' }));
   const at = /^(OData-EntityId|Location): .*$\r?\n/gim;
   const answered = async (change) => {
@@ -555,10 +555,9 @@ test('columns created together are used only when each part of the answer names 
   const inTurn = (body, one, other) => body.replaceAll(one, 'ONE').replaceAll(other, one).replaceAll('ONE', other);
   const listRead = (r) => r.method === 'GET' && r.path.endsWith('/Attributes?$select=MetadataId,LogicalName');
   for (const [what, change, why, reads] of [
-    ['no id in either part', (body) => body.replace(at, ''), /the answer does not name column contoso_size \(it states no id\)/, 0],
-    ['no id in the second part', (body, one, other) => body.replace(at, (line) => (line.includes(other) ? '' : line)), /the answer does not name column contoso_weight \(it states no id\)/, 0],
     ['the empty id in a part', (body, one, other) => body.replaceAll(other, NIL), /the answer does not name column contoso_weight \(it states an id that is not one\)/, 0],
     ['each part with the other\'s id', inTurn, /the answer states id [0-9a-f-]{36} for column contoso_size and GET .* read it under/, 1],
+    ['no id in one part and another\'s in the other', (body, one, other) => body.replace(at, (line) => (line.includes(other) ? '' : line.replace(one, other))), /the answer states id [0-9a-f-]{36} for column contoso_size and GET .* read it under/, 1],
     ['an id the table does not have', (body, one) => body.replaceAll(one, ID(9)), new RegExp(`the answer states id ${ID(9)} for column contoso_size and GET .* read it under`), 1],
   ]) {
     const { run } = await answered(change);
@@ -575,12 +574,34 @@ test('columns created together are used only when each part of the answer names 
     'in the other header': (body) => body.replace(/^OData-EntityId:/gim, 'Location:'),
     'the parts in the other order': (body, one, other) => inTurn(body.replace(/Content-ID: ([12])/g, (_, n) => `Content-ID: ${3 - n}`), one, other),
   };
+  // No id in a part, or in any: the read names the column, and the build goes on with the very requests it sends otherwise.
+  Object.assign(parts, { 'no id in the second part': (body, one, other) => body.replace(at, (line) => (line.includes(other) ? '' : line)), 'no id in any part': (body) => body.replace(at, '') });
+  const paths = (run) => run.wire.map((r) => `${r.method} ${r.path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, '<id>')}`);
+  let sound = null;
   for (const [what, change] of Object.entries(parts)) {
     const { run, own } = await answered(change);
+    sound = sound || { wire: paths(run), waits: run.waits, warnings: run.warnings, steps: run.events.map((e) => [e.label, e.status]) };
+    assert.deepEqual({ wire: paths(run), waits: run.waits, warnings: run.warnings, steps: run.events.map((e) => [e.label, e.status]) }, sound, what);
     assert.equal(run.error, null, `${what}: ${run.error && run.error.message}`);
     assert.deepEqual(run.result.columns[TICKET].map((c) => c.metadataId), columns.map((c) => own(c.schemaName)), what);
     const batch = run.wire.findIndex((r) => r.path === '/$batch');
     assert.deepEqual(run.wire.slice(batch + 1).map((r) => listRead(r)), [true], what);
+  }
+});
+
+test('columns created together with no id in the answer are not used when the read does not show one, or shows it under an id that is taken', async () => {
+  const columns = ['contoso_size', 'contoso_weight'].map((schemaName) => ({ schemaName, displayName: schemaName, type: 'Integer' }));
+  for (const [what, change, why] of [
+    ['not shown', (rows) => rows.filter((r) => r.LogicalName !== 'contoso_weight'), /columns not confirmed: contoso_weight/],
+    ['shown under the empty id', (rows) => rows.map((r) => (r.LogicalName === 'contoso_weight' ? { ...r, MetadataId: NIL } : r)), /columns not confirmed: contoso_size, contoso_weight/],
+    ['shown under the id of the table', (rows, table) => rows.map((r) => (r.LogicalName === 'contoso_weight' ? { ...r, MetadataId: table } : r)), /is the one already found for contoso_ticket, so it is not used/],
+  ]) {
+    const env = await modelEnv();
+    env.on('POST', (where) => where === '/$batch', async (req) => { const res = await env.org.request(req); return { ...res, body: res.body.replace(/^(OData-EntityId|Location): .*$\r?\n/gim, '') }; });
+    env.on('GET', (where) => /\/Attributes\?\$select=MetadataId,LogicalName$/.test(where), async (req) => { const res = await env.org.request(req); const body = JSON.parse(res.body); return { ...res, body: JSON.stringify({ ...body, value: change(body.value, env.org.metadata.tables.get(TICKET).MetadataId) }) }; });
+    const run = await phase(env, modelSpec(columns), { inlineColumns: true });
+    assert.match(String(run.error && run.error.message), why, what);
+    assert.equal(run.wire.filter((r) => r.method === 'POST' && (r.path === '/$batch' || KINDS.column.is(r.path))).length, 1, what);
   }
 });
 
