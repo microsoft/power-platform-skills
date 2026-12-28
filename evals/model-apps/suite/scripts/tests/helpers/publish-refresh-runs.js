@@ -99,9 +99,13 @@ const elide = (text) => String(text).replace(GUID, 'G');
 // What reached the socket after `mark`: each request, and the publishes among them (`!` before the one the fault met), in order. The
 // requests are compared as a SORTED list: a build reads and writes several components at once, so their order varies from run to run
 // on any tree, while which requests were sent, and how many times each, does not.
+// The lookup of a chart by its name also asks for the chart's published description, which the builds the recordings were made on did not
+// (engine/build/writer/charts.js findDescribedChart): the same one request, so it is compared as they sent it.
+const CHART_LOOKUP = '/savedqueryvisualizations?$select=savedqueryvisualizationid';
+const asRecorded = (where) => String(where).replace(`${CHART_LOOKUP},description&`, () => `${CHART_LOOKUP}&`);
 function observed(env, mark, state) {
   return {
-    requests: env.wire.slice(mark).map((r) => elide(`${r.method} ${r.where}`)).sort(),
+    requests: env.wire.slice(mark).map((r) => elide(`${r.method} ${asRecorded(r.where)}`)).sort(),
     published: publishesSince(env, mark).map((r) => `${r.faulted ? '!' : ''}${scopes(r.xml)}`),
     credential: state.calls.join(' '),
     clientWaits: state.waits,
