@@ -783,6 +783,12 @@ test('a page whose publish may have been applied is not said to be live or not: 
   assert.match(upd.payload.error, new RegExp(`If it does not show this content: run the upload again as an update \\(--page-id ${PAGE}\\)`));
   assert.match(placing.payload.error, new RegExp(`If it does, only its placement is left: node scripts/genpage\\.js add-to-app --env \\S+ --app-id \\S+ --page-id ${NEW_ID}\\.$`));
   assert.doesNotMatch(created.payload.error, /only its placement is left/);
+  // The upload also adds the default view of each table the page reads to the app, after the publish: a lost one leaves that undone, and publishing again is not the way to it.
+  const none = codeFile();
+  seedBase(none);
+  const unbound = await run([...updateArgs(none), '--clear-data-sources'], environment({ onUpdate: () => lost }));
+  assert.doesNotMatch(unbound.payload.error, /default views/, 'a page that reads no table');
+  assert.match(upd.payload.error, new RegExp(`If it does, what is left is to add the default views of the tables it reads to the app: node scripts/genpage\\.js add-to-app --env \\S+ --app-id \\S+ --page-id ${PAGE}, which adds any that are missing \\(publishing the app for them\\) and does not publish the page again\\.$`));
 });
 
 test('a page whose publish was refused is written and recorded, and reported as a failure that carries its id and the way on', async () => {
