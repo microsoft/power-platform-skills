@@ -18,11 +18,12 @@ const PROVISION_DOCUMENT = {
   relationships: [],
   sampleData: { cto_ticket: [{ cto_name: 'One' }] },
 };
-const provisionCase = (input) => ({
+// `rowCheck` is the port method only a run with sample rows without a key needs: a host that has none of it does every other run.
+const provisionCase = (input, rowCheck = []) => ({
   op: 'entities.provision',
   input,
-  methods: { environment: ['emit', 'checkLocalizedLabelLanguages', 'checkSampleRows', 'provisionSolution', 'provisionDataModel', 'provisionSampleData'] },
-  async: ['environment.checkLocalizedLabelLanguages', 'environment.checkSampleRows', 'environment.provisionSolution', 'environment.provisionDataModel', 'environment.provisionSampleData'],
+  methods: { environment: ['emit', 'checkLocalizedLabelLanguages', ...rowCheck, 'provisionSolution', 'provisionDataModel', 'provisionSampleData'] },
+  async: ['environment.checkLocalizedLabelLanguages', ...rowCheck.map((name) => `environment.${name}`), 'environment.provisionSolution', 'environment.provisionDataModel', 'environment.provisionSampleData'],
   answer: (port, name) => ({
     provisionDataModel: {
       entities: { cto_ticket: { logicalName: 'cto_ticket', entitySetName: 'cto_tickets', metadataId: '00000000-0000-4000-8000-000000000002' } },
@@ -44,11 +45,24 @@ test('entities.provision checks, then provisions the solution, the data model an
     records: { cto_ticket: ['00000000-0000-4000-8000-000000000005'] },
   });
   assert.deepEqual(calls.map(([port, name]) => `${port}.${name}`), [
-    'environment.checkLocalizedLabelLanguages', 'environment.checkSampleRows', 'environment.provisionSolution', 'environment.provisionDataModel', 'environment.provisionSampleData',
+    'environment.checkLocalizedLabelLanguages', 'environment.provisionSolution', 'environment.provisionDataModel', 'environment.provisionSampleData',
   ]);
-  assert.equal(calls[3][2].apply, true);
-  assert.equal(calls[3][2].languageCode, 1033);
-  assert.equal(calls[3][2].localizedLabelsChecked, true);
+  assert.equal(calls[2][2].apply, true);
+  assert.equal(calls[2][2].languageCode, 1033);
+  assert.equal(calls[2][2].localizedLabelsChecked, true);
+});
+
+test('sample rows without a key ask the host which of them to add, before the solution; a host that cannot say is refused by the name of the method, with nothing called', async () => {
+  const input = { document: { ...PROVISION_DOCUMENT, sampleData: { cto_ticket: [{ cto_code: 'T-1' }] } }, apply: true, sampleData: true };
+  const asked = await sameInRealmAsOnNode(provisionCase(input, ['checkSampleRows']));
+  assert.equal(asked.answer.ok, true, JSON.stringify(asked.answer.error));
+  assert.deepEqual(asked.calls.slice(0, 3).map(([, name]) => name), ['checkLocalizedLabelLanguages', 'checkSampleRows', 'provisionSolution']);
+  const lacking = await sameInRealmAsOnNode(provisionCase(input));
+  assert.equal(lacking.answer.error.code, 'CAPABILITY_UNAVAILABLE');
+  assert.match(lacking.answer.error.message, /checkSampleRows/);
+  assert.deepEqual(lacking.calls, []);
+  // Without the sample data nothing is asked of it, whatever the rows are.
+  assert.equal((await sameInRealmAsOnNode(provisionCase({ ...input, sampleData: false }))).answer.ok, true);
 });
 
 test('entities.provision plans a dry run, and refuses a document it cannot use, in the realm as on Node, calling no port', async () => {
