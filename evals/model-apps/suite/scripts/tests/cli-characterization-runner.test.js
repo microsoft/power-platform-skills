@@ -194,3 +194,16 @@ test('regenerating goldens refuses a run the system ended, and writes nothing', 
   assertCliGoldens('apps.js', { ok: run(0), refused: run(1) }, { update: true, write });
   assert.deepEqual(wrote, ['cli-apps.json']);
 });
+
+test('a Windows golden permits exactly one helper progress line on stderr, not other changes', () => {
+  const golden = require('./golden/cli-apps.json');
+  const command = golden['fake/create'];
+  const notice = 'Still working: waiting for Windows PowerShell to check that a private folder is yours alone. This can take a minute or two on a new or busy machine.\n';
+  const compare = (output, platform = 'win32') => assertCliGoldens('apps.js', { ...golden, 'fake/create': { ...command, ...output } }, { platform, update: false });
+  compare({ stderr: notice + command.stderr });
+  assert.throws(() => compare({ stderr: notice + command.stderr + 'planted extra line\n' }), /stderr differs[\s\S]*planted extra line/);
+  assert.throws(() => compare({ stderr: notice + notice + command.stderr }), /stderr differs/);
+  assert.throws(() => compare({ stderr: notice + command.stderr }, 'linux'), /stderr differs/);
+  assert.throws(() => compare({ stdout: notice + command.stdout }), /stdout differs/);
+  assert.throws(() => compare({ stderr: `prefix ${notice}${command.stderr}` }), /stderr differs/);
+});
