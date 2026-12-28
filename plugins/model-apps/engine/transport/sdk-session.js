@@ -291,13 +291,13 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // and each `post` THAT PUBLISH made is governed (send-hooks.js GOVERNED_ANSWER): its options - a copy, never the caller's object
   // (governedOptions) - are marked with the lazy callback the HTTP client asks of an unsuccessful publish answer (transport/governed-answer.js
   // rule). A post is a watched publish's when it says so (publishCallOf: one the SDK makes for it, viewOfCall), or when it is made while a raw
-  // publish's `send` is being called (`starting`: governing), or after that by one that had started nothing yet (`later`). Any other post made meanwhile - a direct publish of this session, another view's -
+  // publish's `send` is being called (`starting`: governing). Any other post made meanwhile - a direct publish of this session, another view's -
   // is sent and read as if nothing were watched; the watch only counts it, which can make a publish look started, never unstarted. The client
   // asks the callback only of a publish (http-client.js isPublishRequest) that was not answered 2xx, so every other write and every 2xx is
   // sent and read exactly as before, and the classifier is not loaded.
   const watches = new Set();
   let starting = null;
-  const publishOf = (options) => { const call = publishCallOf(options) || starting || [...watches].find((watch) => watch.later); return watches.has(call) ? call : null; };
+  const publishOf = (options) => { const call = publishCallOf(options) || starting; return watches.has(call) ? call : null; };
   const governAnswer = (...args) => require('./governed-answer.js').rule(...args);
   // `watch`: the one publish being watched, when it alone is: the callback then also keeps, on it, what the classifier answered last, and
   // closes the attempt send-hooks.js counts for it (governedAttempts: each start of a send of this post, each ruling of its answer). When
@@ -373,7 +373,6 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   const watching = (at, args, direct, held, heard, over) => {
     let bind;
     try { const own = Reflect.getOwnPropertyDescriptor(Object(args[at]), WRITE_TAP); bind = own && own.value; } catch { bind = undefined; }
-    if (starting) starting.began = true;
     if (typeof bind !== 'function') return heard && starting ? over(starting, args) : direct(...args);
     const stripped = args.slice(0, at);
     const dispatch = heard ? bind(held()) : null;
@@ -421,10 +420,10 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   };
   // The build's own RAW publishes (its tables before the app, its app after the tables are pinned: build/writer/run-publish-app.js), sent
   // through the request port rather than an SDK publish: what `send()` starts as it is called - a request, or an SDK publish - is governed,
-  // with no recorder. A `send` that starts nothing as it is called is asked no more: until it settles, a post nobody claims is taken as its own
-  // (`later`), so its publish keeps the governed send rule. No send of the build waits first. A view of the public `withTransport` governs nothing: `send()` runs as it would without this.
-  const started = (watch, send) => { const outer = starting; starting = watch; try { return send(); } finally { starting = outer; watch.later = !watch.began && watch.writes === 0; } };
-  const governing = (heard) => (send) => { const watch = { dispatch: null, owner: send }; return heard ? watchedWhile(watch, () => started(watch, send)) : send(); };
+  // with no recorder. A `send` that waits first makes its request through what it is handed, `own(() => <the request>)`, bound to this
+  // publish: a post made later and not so is nobody's. A view of the public `withTransport` governs nothing: `send()` runs as it would without this.
+  const started = (watch, send) => { const outer = starting; starting = watch; try { return send((post) => started(watch, post)); } finally { starting = outer; } };
+  const governing = (heard) => (send) => { const watch = { dispatch: null, owner: send }; return heard ? watchedWhile(watch, () => started(watch, send)) : send((post) => post()); };
   const remembered = (transport) => {
     const view = new Proxy(transport, { get(target, key) {
       const value = Reflect.get(target, key, target);
