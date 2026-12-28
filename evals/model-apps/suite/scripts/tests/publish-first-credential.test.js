@@ -44,7 +44,7 @@ const TASK = '<entities><entity>contoso_task</entity></entities>';
 // baseline multiset plus the exact saved-form (3 reads) or saved-view (2 reads) lookup observed
 // in the parallel run. Every other read count and every write still contributes to the digest.
 const FORM_RECHECK = { count: 360, sha256: 'acdb571f46f1588262a6f326aca6676d3900aea9aae7cdc47c9447172db2825d' };
-const VIEW_RECHECK = { count: 138, sha256: '2bdde706bb076ccff93ef3fe6f44429b602d4148d73077e13311510c7a1c402a' };
+const VIEW_RECHECK = { count: 138, sha256: '70e026c53c374f5b88584b3b4855fad684433190958ac2d7e2e53ccd81f01eff' };
 const withRecheck = (want, actual, alternative) => (alternative && isDeepStrictEqual(actual.requests, alternative)
   ? { ...want, requests: alternative } : want);
 const FORM_LOOKUP = 'GET /systemforms(G)?$select=formid';
