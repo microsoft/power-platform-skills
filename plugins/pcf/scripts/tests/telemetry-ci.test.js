@@ -14,6 +14,10 @@ const SHARED_SOURCES = new Set([
   'plugins/power-pages/scripts/lib/telemetry/region/**',
 ]);
 
+// scripts/run-tests.js reads the model-apps suite's selector from the checkout for --area and --changed; these are that selector.
+const SELECTOR = ['test-select.js', 'test-changed.js', 'test-impact.js', 'test-stamp.js', 'test-shard.js', 'test-durations.json',
+  'oracle-tests.js', 'architecture.js', 'write-generated.js', 'plugin-root.js', 'tree-readers.json'].map((name) => `evals/model-apps/suite/scripts/tests/helpers/${name}`);
+
 function workflow(t, name) {
   const file = path.join(REPO_ROOT, '.github', 'workflows', name);
   if (!fs.existsSync(file)) {
@@ -91,8 +95,9 @@ test('PCF script CI watches every bundled telemetry source without widening unre
   for (const glob of globs) {
     assert.ok(glob.startsWith('plugins/pcf/') || glob.startsWith('evals/pcf/')
       || /^\.github\/workflows\/pcf-[\w-]+\.yml$/.test(glob) || glob === 'scripts/validate-plugin-copies.js'
-      || SHARED_SOURCES.has(glob) || modelSources.has(glob), `unrelated CI filter: ${glob}`);
+      || SHARED_SOURCES.has(glob) || modelSources.has(glob) || SELECTOR.includes(glob), `unrelated CI filter: ${glob}`);
   }
+  for (const source of SELECTOR) assert.ok(globs.includes(source), `a change to the selector PCF's runner reads must run its tests: ${source}`);
   for (const source of modelSources) assert.ok(globs.includes(source), `existing copied source must remain watched: ${source}`);
   // PCF's script tests also check its other workflows (path filters, telemetry opt-outs), so a change
   // to one of those alone must still run them.

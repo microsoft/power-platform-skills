@@ -65,6 +65,18 @@ on:
             - "evals/model-apps/suite/scripts/tests/helpers/node-test-suite.js"
             - "evals/model-apps/suite/scripts/tests/helpers/node-entry-check.js"
             - "evals/model-apps/suite/scripts/tests/helpers/node-entry-probe.js"
+            # The test selector scripts/run-tests.js reads for --area and --changed.
+            - "evals/model-apps/suite/scripts/tests/helpers/test-select.js"
+            - "evals/model-apps/suite/scripts/tests/helpers/test-changed.js"
+            - "evals/model-apps/suite/scripts/tests/helpers/test-impact.js"
+            - "evals/model-apps/suite/scripts/tests/helpers/test-stamp.js"
+            - "evals/model-apps/suite/scripts/tests/helpers/test-shard.js"
+            - "evals/model-apps/suite/scripts/tests/helpers/test-durations.json"
+            - "evals/model-apps/suite/scripts/tests/helpers/oracle-tests.js"
+            - "evals/model-apps/suite/scripts/tests/helpers/architecture.js"
+            - "evals/model-apps/suite/scripts/tests/helpers/write-generated.js"
+            - "evals/model-apps/suite/scripts/tests/helpers/plugin-root.js"
+            - "evals/model-apps/suite/scripts/tests/helpers/tree-readers.json"
             - ".github/workflows/pcf-script-tests.yml"
             # These suites also check the other PCF workflows (path filters, telemetry opt-outs).
             - ".github/workflows/pcf-projects.yml"

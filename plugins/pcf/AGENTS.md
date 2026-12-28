@@ -143,6 +143,7 @@ The ledger reads flags and test text, not behaviour: a flag still accepted but i
 ## Testing commands
 
 - `cd plugins/pcf; node scripts/run-tests.js`.
+- While you work, from a checkout, the same selection options as model-apps' runner (`plugins/model-apps/AGENTS.md`, "Test stamps"): `--area`, `--layer`, `--kind`, `--changed [<git-ref>]`, `--why`, `--list`, `--shard`. Never the merge gate. Every test file, here and in `evals/pcf/tests`, carries a stamp on line 1 (`scripts/tests/test-stamps.test.js`).
 - `node plugins/pcf/scripts/pcf-ci-build.js --all`.
 - `node plugins/pcf/scripts/pcf-ci-build.js --package`.
 - `node plugins/pcf/scripts/pcf-ci-build.js --all --latest`.
