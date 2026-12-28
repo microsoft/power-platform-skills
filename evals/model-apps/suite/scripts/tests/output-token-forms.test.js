@@ -671,6 +671,38 @@ test('JSON written in pieces cut anywhere — inside escapes of every kind, insi
     }
   }
 });
+// The units that finish an escape can be text of their own: after an even run of backslashes nothing says which, so what either reading finds is taken out.
+test('a token that begins right after a run of backslashes the last write ended in, with a letter an escape can begin with, is taken out, as text and as bytes, the run cut anywhere; an escape one backslash began stays whole', () => {
+  const body = 'Qx7Rk2Lm9Tz4Wb8Vd3Hs6'; // 21 characters, invented
+  const written = (token, pieces, bytes) => {
+    const chunks = [];
+    const stream = { write(chunk) { chunks.push(Buffer.isBuffer(chunk) ? chunk.toString('latin1') : chunk); return true; } };
+    guardStream(stream, (chunk, options) => (typeof chunk === 'string' ? redactTokens(chunk, [token], { edges: true, ...options }) : redaction.maskTokenBytes(chunk, [token], { edges: true, ...options })));
+    for (const piece of pieces) stream.write(bytes ? Buffer.from(piece) : piece);
+    return chunks;
+  };
+  for (const lead of ['n', 'r', 't', 'b', 'f', 'v', '/', 'u0041', 'x4a', 'u00']) for (const token of [16, 20, 21 + lead.length].map((size) => (lead + body).slice(0, size))) {
+    for (const run of [1, 2, 3, 4, 5, 6]) for (const bytes of [false, true]) {
+      const slashes = '\\'.repeat(run);
+      const cuts = [[`"a${slashes}`, `${token} is"`]];
+      for (let at = 1; at < run; at += 1) cuts.push([`"a${slashes.slice(0, at)}`, slashes.slice(at), `${token} is"`], [`"a${slashes.slice(0, at)}`, `${slashes.slice(at)}${token} is"`]);
+      // What the last backslash of an odd run needs to be an escape stays before the marker; after an even run the whole token goes.
+      const escape = run % 2 === 0 ? '' : (/^(?:u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|[nrtbfv/])/.exec(token) || [''])[0];
+      const rest = token.slice(escape.length);
+      for (const pieces of cuts) assert.equal(written(token, pieces, bytes).join(''), `"a${slashes}${escape}${bytes ? stars(rest) : MARK} is"`, JSON.stringify([token, pieces, bytes]));
+    }
+  }
+  // The end of a token whose beginning an earlier write took; and, in JSON inside JSON, the same characters as one line break with the end after it.
+  const end = 'n8Zy7Xw6Vu5Ts4Rq3Po2Nm1Lk0';
+  const long = `Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9.${end}`;
+  for (const bytes of [false, true]) {
+    const mark = bytes ? stars(end) : MARK;
+    assert.equal(written(long, ['x\\\\', `${end} y`], bytes).join(''), `x\\\\${mark} y`);
+    assert.equal(written(long, ['x\\\\', `n${end} y`], bytes).join(''), `x\\\\n${mark} y`, 'one level deeper');
+    for (const pieces of [['a\\', 'nb'], ['a\\\\', 'nb'], ['\\', '\\', 'u00', '41x'], ['C:\\\\temp\\\\', 'new\\\\', 'x41'], ['\\\\\\', '/x']]) assert.deepEqual(written(long, pieces, bytes), pieces, 'no token: as it was');
+  }
+});
+
 test('a write the stream REFUSES at once — an encoding it does not know, a chunk that is no text and no bytes, bytes it will not take — leaves the memory of the escape the last written one ended inside: the writes after it are what they would have been, JSON again, and the error is the stream\'s own; a write that returns false keeps its memory, and a callback the stream calls at once reads on from it', () => {
   const token = SPLIT_ESCAPES[0].token;
   const head = `{"error":"${'A'.repeat(24)}\\`;

@@ -221,14 +221,16 @@ const isSpace = (unit) => unit === 0x20 || unit === 0x09;
 /**
  * Where `text` holds a token shape: for each, the span of its VALUE, `[from, to)` - the scheme, key or quotes around a value are not in it - in the order they
  * occur, none overlapping. An empty array for a text that holds none, and for anything that is not a text. `form` is the grammar's form (FORMS): `text`, `data`
- * or `stream`.
+ * or `stream`. `from`: where an escape the last write ended inside is finished (readOver): what follows is read as a text of its own too (`\` and `nBearer ...`).
  * @param {string} text
  * @param {'text' | 'data' | 'stream'} [form]
+ * @param {number} [from]
  * @returns {Array<[number, number]>}
  */
-function shapeSpans(text, form = 'text') {
+function shapeSpans(text, form = 'text', from = 0) {
   let spans = [];
   if (typeof text !== 'string' || text === '') return spans;
+  if (from > 0) return merged([...shapeSpans(text, form), ...shapeSpans(text.slice(from), form).map(([begin, end]) => [begin + from, end + from])]);
   // A value taken out can complete a shape around it (`Pwd={x Password="a}";S=1};T=2`), so the text is read again with `<...>` of the same length where each value stood,
   // until nothing more is found: a text read twice is changed once. (A text made to need more than MOST_READINGS is left as it then is.)
   const shapesOf = Object.hasOwn(FORMS, form) ? FORMS[form] : FORMS.text;
@@ -293,10 +295,11 @@ function grammarSpans(text, shapes) {
  * @template T
  * @param {T} text
  * @param {'text' | 'data' | 'stream'} [form]
+ * @param {number} [from]
  * @returns {T}
  */
-function redactShapes(text, form = 'text') {
-  const spans = shapeSpans(text, form);
+function redactShapes(text, form = 'text', from = 0) {
+  const spans = shapeSpans(text, form, from);
   if (spans.length === 0) return text;
   let out = '';
   let kept = 0;

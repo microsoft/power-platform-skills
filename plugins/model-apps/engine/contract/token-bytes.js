@@ -4,7 +4,8 @@
 // (contract/output-redaction.js). Nothing of Node: the masked copy is a plain Uint8Array, which the Node binding hands back as a Buffer.
 const { MIN_TOKEN_PART_LENGTH } = require('../support/token-scrub.js');
 const { encodeUtf8 } = require('../support/utf8.js');
-const { borders, endsAtStart, unfinishedEscape } = require('./output-redaction.js');
+const { borders, endsAtStart } = require('./output-redaction.js');
+const { unfinishedEscape } = require('./token-spellings.js');
 
 // Whether `haystack` holds the run `run` somewhere - Buffer#indexOf(run) >= 0. A Uint8Array's own indexOf looks for one ELEMENT equal
 // to its argument, so it would never find a run: hence this. Both are a needle's length at most (a token's), so the plain search is enough.
@@ -42,7 +43,21 @@ function bytesOf(prepared) {
 
 // `bytes` with every needle in them - and, with `edges`, a run of MIN_TOKEN_PART_LENGTH bytes or more at their end that begins a needle and at their start that ends one - masked, in a COPY: the bytes given are the
 // caller's (a frame it may write again, a pooled buffer); a plain Uint8Array here, which the Node binding hands back as a Buffer. The very bytes when nothing is found. One pass, every needle in lockstep as Knuth-Morris-Pratt does it, the start read for at most each needle's length.
-function maskWith(prepared, bytes, edges, from = 0) {
+// `again`: the start of a write, read a second way (token-spellings.js finishEscape).
+function maskWith(prepared, bytes, edges, from = 0, again = null) {
+  const spans = needleSpans(prepared, bytes, edges, from);
+  if (again !== null) {
+    const found = needleSpans(prepared, bytes, edges, again.at);
+    for (let i = 0; i < found.length; i += 2) if (found[i + 1] > again.keep) spans.push(Math.max(found[i], again.keep), found[i + 1]);
+  }
+  if (spans.length === 0) return bytes;
+  const copy = new Uint8Array(bytes);
+  for (let i = 0; i < spans.length; i += 2) copy.fill(MASK_BYTE, spans[i], spans[i + 1]);
+  return copy;
+}
+
+// Where maskWith finds the needles: begin and end of each, one after the other.
+function needleSpans(prepared, bytes, edges, from) {
   const { needles, tables, reversed, firstBytes, inNeedles, states } = bytesOf(prepared);
   const to = edges ? unfinishedEscape((i) => bytes[i], from, bytes.length) : bytes.length;
   states.fill(0);
@@ -78,10 +93,7 @@ function maskWith(prepared, bytes, edges, from = 0) {
       if (length >= MIN_TOKEN_PART_LENGTH) spans.push(from, from + length);
     }
   }
-  if (spans.length === 0) return bytes;
-  const copy = new Uint8Array(bytes);
-  for (let i = 0; i < spans.length; i += 2) copy.fill(MASK_BYTE, spans[i], spans[i + 1]);
-  return copy;
+  return spans;
 }
 
 module.exports = { maskWith };

@@ -82,7 +82,8 @@
 // EDGES. A write is read on its own and nothing is held back for the next one, so a token written in two pieces is two texts, each with a piece of it at one end. A text the process writes (redactOutput: a stream's write,
 // a file, a result) loses a run of 24 characters or more at its END that begins a needle, and one at its START that ends a needle (takeLeadingSuffix: on the first reading - an escape there is the character it stands
 // for). An escape is never cut by this: a text that ends inside one (`\`, `\u00`, `\x7`) is read up to where it begins, and a guarded stream remembers it - a few characters, not output - so that its next write, which
-// begins by finishing it, is read from after it (unfinishedEscape, finishEscape). The escape stays whole where it was written, and the pieces of the token on either side of it go each on its own: JSON written in two
+// begins by finishing it, is read from after it (contract/token-spellings.js readOver) - and
+// from its first character too, because the units that finish an escape can be text of their own (`\\` and a token that begins with `n`): what either reading finds is taken out. The escape stays whole where it was written, and the pieces of the token on either side of it go each on its own: JSON written in two
 // pieces is JSON together. A text a caller only asks about (redactTokens) is read this way when it asks for `edges` (and `from`).
 //
 // COST. Every needle (the token, each of its parts of 24 characters or more: needlesOf, and each spelling: spellingsOf) is searched in ONE pass over the characters the text spells, as Knuth-Morris-Pratt does, in lockstep, so
@@ -96,7 +97,7 @@ const { inspect, types: { isUint8Array, isArrayBufferView } } = require('node:ut
 const { TOKEN_MARKER, MIN_TOKEN_PART_LENGTH, needlesOf } = require('../../engine/support/token-scrub.js');
 const { scrubStoredText } = require('../../engine/transport/stored-text-scrub.js');
 // The pure rule - how a text is read for a token (engine/contract/output-redaction.js), what a token is spelled as (engine/contract/token-spellings.js, re-exported by the rule) and how bytes are masked (engine/contract/token-bytes.js).
-const { MIN_TOKEN_LENGTH, spellingsOf, prepare, unfinishedEscape, openEscapeOf, finishEscape, redactWith, redactTokens, namesCredential, shapeSpans, redactShapes, mayHoldShape, mayHoldInResult, shapeReplacer, resultReading, withoutQueryStrings, requestErrorText } = require('../../engine/contract/output-redaction.js');
+const { MIN_TOKEN_LENGTH, spellingsOf, prepare, readOver, redactWith, redactTokens, namesCredential, shapeSpans, redactShapes, mayHoldShape, mayHoldInResult, shapeReplacer, resultReading, withoutQueryStrings, requestErrorText } = require('../../engine/contract/output-redaction.js');
 const bytesRule = require('../../engine/contract/token-bytes.js');
 // Whether this process is the plugin's own command line, `node build-model-app.js` (this plugin's, the process's main module, still loading as this module is first evaluated: read ONCE, as host/command-line-build.js reads
 // it). Only there, for a write made AS its own stdout or stderr (shapeLayer: not `write.call(other, chunk)`) and a result serialised by the JSON.stringify found here (ownResult), is a write or a data string that holds no
@@ -112,8 +113,8 @@ function ownResult(diagnostics, own) {
 
 // The rule's maskWith answers a masked copy as a plain Uint8Array; every caller here has always been handed a Buffer (a stream's write
 // and a file writer take either, but a caller may ask Buffer.isBuffer), so the copy is handed back as a Buffer over the same memory - no second copy. The very bytes, when nothing was masked, are handed back as they came.
-function maskWith(prepared, bytes, edges, from = 0) {
-  const masked = bytesRule.maskWith(prepared, bytes, edges, from);
+function maskWith(prepared, bytes, edges, from = 0, again = null) {
+  const masked = bytesRule.maskWith(prepared, bytes, edges, from, again);
   return masked === bytes ? bytes : Buffer.from(masked.buffer, masked.byteOffset, masked.byteLength);
 }
 
@@ -125,12 +126,12 @@ function maskWith(prepared, bytes, edges, from = 0) {
  * @template T
  * @param {T} bytes
  * @param {string[]} tokens
- * @param {{ edges?: boolean, from?: number }} [options]
+ * @param {{ edges?: boolean, from?: number, again?: { at: number, keep: number } | null }} [options]
  * @returns {T | Buffer}
  */
-function maskTokenBytes(bytes, tokens, { edges = false, from = 0 } = {}) {
+function maskTokenBytes(bytes, tokens, { edges = false, from = 0, again = null } = {}) {
   const prepared = prepare(Array.isArray(tokens) ? tokens : []);
-  return prepared === null || !isUint8Array(bytes) || bytes.length === 0 ? bytes : maskWith(prepared, bytes, edges === true, edges === true ? from : 0);
+  return prepared === null || !isUint8Array(bytes) || bytes.length === 0 ? bytes : maskWith(prepared, bytes, edges === true, edges === true ? from : 0, edges === true ? again : null);
 }
 
 // ---- The tokens this process obtained -------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -227,16 +228,16 @@ function redactFileData(data, opts) {
 
 /**
  * What a guarded stream writes in place of `chunk`: a text as `redactOutput` makes it, and bytes with every token this process has obtained masked (maskTokenBytes, with the edges of the write) - the very bytes when they
- * hold none. `from`: where an escape the stream's last write ended inside is finished (guardStream). Anything else is returned as it is.
+ * hold none. `from` and `again`: how an escape the stream's last write ended inside is read (readOver). Anything else is returned as it is.
  * @template T
  * @param {T} chunk
- * @param {{ from?: number }} [options]
+ * @param {{ from?: number, again?: { at: number, keep: number } | null }} [options]
  * @returns {T | Buffer}
  */
-function redactWritten(chunk, { from = 0 } = {}) {
+function redactWritten(chunk, { from = 0, again = null } = {}) {
   if (obtained.size === 0) return chunk;
-  if (typeof chunk === 'string') return chunk === '' ? chunk : redactWith(preparedNow(), chunk, true, from);
-  return isUint8Array(chunk) && chunk.length > 0 ? maskWith(preparedNow(), chunk, true, from) : chunk;
+  if (typeof chunk === 'string') return chunk === '' ? chunk : redactWith(preparedNow(), chunk, true, from, again);
+  return isUint8Array(chunk) && chunk.length > 0 ? maskWith(preparedNow(), chunk, true, from, again) : chunk;
 }
 
 // ---- The streams, an error that ends the process, and the SDK's workspace --------------------------------------------------------------------------------------------------------------------------
@@ -250,11 +251,63 @@ const BINARY_ENCODINGS = /^(?:hex|base64|base64url)$/i;
 // Put on the function that wraps a stream's `write` for the shape layer (guardShapes), apart from the token guard's mark.
 const SHAPED = Symbol.for('power-platform-skills.output-redaction.shaped');
 
+/**
+ * `write`, a stream's own, as a function called `name` that gives it what `read` makes of each chunk: `read(chunk, encoding, over)`, where `over(unitAt, length)` says how the start of the chunk is read (readOver). The escape
+ * the last write ended inside is all that is remembered of what was written - a few characters, no output. Without it each write is read on its own, and a JSON `\/` written as `...\` and `/...` lost its `/` to the piece of
+ * the token after it: `\<token>`, which is no JSON. A chunk that could not be read writes WITHHELD instead, as text. The callback and what `write` returns are the stream's own.
+ */
+function writeReading(write, name, read) {
+  let open = null;
+  // Bumped by every write, so that a write the stream refuses can tell whether a write made inside it (a callback the stream called at once) has moved the memory on since.
+  let writes = 0;
+  const guarded = function (chunk, ...rest) {
+    const before = open;
+    let next = null;
+    let given;
+    let args = rest;
+    try {
+      given = read.call(this, chunk, rest[0], (unitAt, length) => {
+        const over = readOver(open, unitAt, length);
+        next = over.open;
+        return over;
+      });
+      open = next;
+    } catch {
+      open = null;
+      given = WITHHELD;
+      args = rest.filter((arg) => typeof arg === 'function');
+    }
+    // The memory is this write's before the stream takes it, so that a callback the stream calls at once, and writes from, reads on from it. A write the stream REFUSES - it throws (an encoding it does not know, a
+    // chunk that is no text and no bytes, a stream already ended) - wrote nothing, so the memory goes back to what the last written one left, unless a write made inside it has moved it on; the error is the
+    // stream's own. A write that returns false was taken (the stream asks the writer to wait): its memory stands. A refused write also takes back its own count: a write made inside another one that the
+    // stream refuses as well wrote nothing either, and its count left behind would read, to the outer write, as a write the stream took - the outer one would then keep a memory nothing was written with.
+    writes += 1;
+    const mine = writes;
+    try {
+      return write.call(this, given, ...args);
+    } catch (error) {
+      if (writes === mine) {
+        open = before;
+        writes = mine - 1;
+      }
+      throw error;
+    }
+  };
+  return Object.defineProperty(guarded, 'name', { value: name });
+}
+
+// The bytes a chunk given to a stream stands for - a view, or a string in a binary encoding (decoded as the stream would decode it) - or null for any other chunk.
+function chunkBytes(chunk, encoding) {
+  if (typeof chunk === 'string') return typeof encoding === 'string' && BINARY_ENCODINGS.test(encoding) ? Buffer.from(chunk, encoding) : null;
+  return isUint8Array(chunk) ? chunk : null;
+}
+
 // Where a shape is in BYTES: in the UTF-8 text they spell, read as that text is (a no-break space ends a value in both). Bytes that are not whole UTF-8 (a write
 // that ends inside a character) are read as latin1 (every shape is ASCII), and a value that ends inside a character takes the rest of it (`\u00e0` is 0xC3 0xA0; 0xA0 is a
 // no-break space to latin1), so the masked bytes stay UTF-8. `whole` false (shapeLayer) skips a text that holds no word a `stream` rule needs (mayHoldShape).
-function byteSpans(bytes, whole) {
-  const spansOf = (text) => (whole || mayHoldShape(text, 'stream') ? shapeSpans(text, 'stream') : []);
+function byteSpans(given, whole, from) {
+  const spansOf = (text) => (whole || mayHoldShape(text, 'stream') ? shapeSpans(text, 'stream', from) : []);
+  const bytes = Buffer.from(given.buffer, given.byteOffset, given.byteLength);
   const text = bytes.toString('utf8');
   if (Buffer.from(text).equals(bytes)) return spansOf(text).map((span) => span.map((at) => Buffer.byteLength(text.slice(0, at))));
   return spansOf(bytes.toString('latin1')).map(([from, to]) => {
@@ -280,29 +333,20 @@ function byteSpans(bytes, whole) {
 function guardShapes(stream) { return shapeLayer(stream, false); }
 function shapeLayer(stream, own) {
   if (!stream || typeof stream.write !== 'function' || stream.write[SHAPED]) return false;
-  const write = stream.write;
-  const guarded = function writeWithoutShapes(chunk, ...rest) {
+  const guarded = writeReading(stream.write, 'writeWithoutShapes', function withoutShapes(chunk, encoding, over) {
     const whole = !own || this !== stream;
-    let given = chunk;
-    try {
-      let bytes = null;
-      if (typeof chunk === 'string' && typeof rest[0] === 'string' && BINARY_ENCODINGS.test(rest[0])) bytes = Buffer.from(chunk, rest[0]);
-      else if (isUint8Array(chunk)) bytes = Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength);
-      if (bytes !== null) {
-        const spans = byteSpans(bytes, whole);
-        if (spans.length > 0) {
-          const masked = Buffer.from(bytes);
-          for (const [from, to] of spans) masked.fill(0x2a, from, to);
-          given = masked;
-        }
-      } else if (typeof chunk === 'string') {
-        given = !whole && !mayHoldShape(chunk, 'stream') ? chunk : redactShapes(chunk, 'stream');
-      }
-    } catch {
-      return write.call(this, WITHHELD, ...rest.filter((arg) => typeof arg === 'function'));
+    const bytes = chunkBytes(chunk, encoding);
+    if (bytes !== null) {
+      const spans = byteSpans(bytes, whole, over((i) => bytes[i], bytes.length).from);
+      if (spans.length === 0) return chunk;
+      const masked = Buffer.from(bytes);
+      for (const [from, to] of spans) masked.fill(0x2a, from, to);
+      return masked;
     }
-    return write.call(this, given, ...rest);
-  };
+    if (typeof chunk !== 'string') return chunk;
+    const { from } = over((i) => chunk.charCodeAt(i), chunk.length);
+    return !whole && !mayHoldShape(chunk, 'stream') ? chunk : redactShapes(chunk, 'stream', from);
+  });
   guarded[SHAPED] = true;
   stream.write = guarded;
   return true;
@@ -312,77 +356,22 @@ function shapeLayer(stream, own) {
  * Makes `stream.write` take the tokens out of everything it is given. The wrapper is the stream's own `write` property, put where the original was: whatever replaces it later replaces it whole, and a caller that wraps it
  * (`const write = stream.write; stream.write = ...`) wraps it with the guard inside. A text is given to `redact`; so are bytes - a Buffer or a Uint8Array, and the bytes a string in a binary encoding stands for (decoded as
  * the stream would decode it) - and where `redact` hands back other bytes, those are written in their place, with the same encoding argument (a stream ignores it for bytes): never a text made of bytes and turned back.
- * The callback and what `write` returns are the stream's own. A write that ends inside an escape is remembered (a few characters), and the next write is read from after the units that finish it, with `{ from }` given
- * to `redact`. Returns false for a stream that is already guarded or has no `write`.
+ * The callback and what `write` returns are the stream's own. A write that ends inside an escape is remembered (a few characters), and the next write is read from after the units that finish it and from its
+ * start (readOver), with `{ from, again }` given to `redact`. Returns false for a stream that is already guarded or has no `write`.
  * @param {{ write: Function }} stream
- * @param {(chunk: string | Uint8Array, options: { from: number }) => (string | Uint8Array)} [redact]
+ * @param {(chunk: string | Uint8Array, options: { from: number, again: { at: number, keep: number } | null }) => (string | Uint8Array)} [redact]
  * @returns {boolean}
  */
 function guardStream(stream, redact = redactWritten) {
   if (!stream || typeof stream.write !== 'function' || stream.write[GUARDED]) return false;
-  const write = stream.write;
-  // The escape the last write ended inside (`\`, `\u00`, ...), or null: the stream's only memory of what it wrote - a few characters, no output - so that the next write, which begins by finishing it, is read from after
-  // it. Without it each write is read on its own, and a JSON `\/` written as `...\` and `/...` lost its `/` to the piece of the token after it: `\<token>`, which is no JSON (see unfinishedEscape).
-  let open = null;
-  const escapeIn = (unitAt, length, head) => {
-    let from = 0;
-    let carried = null;
-    if (open !== null) ({ rest: from, open: carried } = finishEscape(open, head, length));
-    if (carried === null) {
-      const start = unfinishedEscape(unitAt, from, length);
-      if (start < length) carried = openEscapeOf(unitAt, start, length);
-    }
-    return { from, carried };
-  };
-  // The units a finished escape can take at the start of a write: its leading backslashes and six more.
-  const headOf = (unitAt, length, slice) => {
-    let at = 0;
-    while (at < length && unitAt(at) === 0x5c) at += 1;
-    return slice(Math.min(length, at + 6));
-  };
-  // Bumped by every write, so that a write the stream refuses can tell whether a write made inside it (a callback the stream called at once) has moved the memory on since.
-  let writes = 0;
-  const guarded = function writeWithoutTokens(chunk, ...rest) {
-    const before = open;
-    let given = chunk;
-    try {
-      let bytes = null;
-      if (typeof chunk === 'string' && typeof rest[0] === 'string' && BINARY_ENCODINGS.test(rest[0])) bytes = Buffer.from(chunk, rest[0]);
-      else if (isUint8Array(chunk)) bytes = chunk;
-      if (bytes !== null) {
-        const unitAt = (i) => bytes[i];
-        const { from, carried } = escapeIn(unitAt, bytes.length, headOf(unitAt, bytes.length, (end) => Buffer.from(bytes.buffer, bytes.byteOffset, end).toString('latin1')));
-        const masked = redact(bytes, { from });
-        open = carried;
-        if (masked !== bytes) given = masked;
-      } else if (typeof chunk === 'string') {
-        const unitAt = (i) => chunk.charCodeAt(i);
-        const { from, carried } = escapeIn(unitAt, chunk.length, headOf(unitAt, chunk.length, (end) => chunk.slice(0, end)));
-        given = redact(chunk, { from });
-        open = carried;
-      } else {
-        open = null;
-      }
-    } catch {
-      open = null;
-      given = WITHHELD;
-    }
-    // The memory is this write's before the stream takes it, so that a callback the stream calls at once, and writes from, reads on from it. A write the stream REFUSES - it throws (an encoding it does not know, a
-    // chunk that is no text and no bytes, a stream already ended) - wrote nothing, so the memory goes back to what the last written one left, unless a write made inside it has moved it on; the error is the
-    // stream's own. A write that returns false was taken (the stream asks the writer to wait): its memory stands. A refused write also takes back its own count: a write made inside another one that the
-    // stream refuses as well wrote nothing either, and its count left behind would read, to the outer write, as a write the stream took - the outer one would then keep a memory nothing was written with.
-    writes += 1;
-    const mine = writes;
-    try {
-      return write.call(this, given, ...rest);
-    } catch (error) {
-      if (writes === mine) {
-        open = before;
-        writes = mine - 1;
-      }
-      throw error;
-    }
-  };
+  const guarded = writeReading(stream.write, 'writeWithoutTokens', (chunk, encoding, over) => {
+    const bytes = chunkBytes(chunk, encoding);
+    if (bytes === null && typeof chunk !== 'string') return chunk;
+    const units = bytes === null ? chunk : bytes;
+    const { from, again } = over(bytes === null ? (i) => chunk.charCodeAt(i) : (i) => bytes[i], units.length);
+    const given = redact(units, { from, again });
+    return given === units ? chunk : given;
+  });
   guarded[GUARDED] = true;
   stream.write = guarded;
   return true;

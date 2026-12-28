@@ -382,6 +382,22 @@ test('a stream masks a complete SharedKey value in one write without holding spl
   ]);
 });
 
+test('a shape right after an escape two writes share is read: the letter that finishes the escape is not the first of a word', () => {
+  for (const [first, next, expected] of [
+    ['{"m":"x\\', `nBearer ${SHAPED_OPAQUE}"}`, '{"m":"x\\nBearer <token>"}'],
+    ['{"m":"x\\u00', `0aBearer ${SHAPED_OPAQUE}"}`, '{"m":"x\\u000aBearer <token>"}'],
+    ['x\\', 'nPassword=synthetic;Server=y', 'x\\nPassword=<token>;Server=y'],
+    ['a ', 'nPassword=synthetic;Server=y', 'a nPassword=synthetic;Server=y'],
+    ['a\\', 'nBear with me', 'a\\nBear with me'],
+  ]) for (const bytes of [false, true]) {
+    const written = [];
+    const stream = { write(chunk) { written.push(chunk.toString('latin1')); return true; } };
+    redaction.guardShapes(stream);
+    for (const piece of [first, next]) stream.write(bytes ? Buffer.from(piece) : piece);
+    assert.equal(written.join('').replace(/\*+/g, '<token>'), expected);
+  }
+});
+
 test('REAL PROCESS: a process that started a program through the runner and then fails prints what Node prints — the same bytes as one that started it directly', () => {
   const dir = makeTempDir('shape-fatal-');
   const script = path.join(dir, 'fails.js');

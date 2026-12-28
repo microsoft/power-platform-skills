@@ -6,21 +6,15 @@
 // (contract/token-spellings.js) and the masking of bytes (contract/token-bytes.js) are their own modules beside it.
 //
 // The readers below hand back three numbers besides the code they return (the width, code and start of the last character readSpelled
-// read) in a register the caller owns (`spelled`: one for each prepared set of tokens, and one for each escape finishEscape completes).
+// read) in a register the caller owns (`spelled`: one for each prepared set of tokens, and one for each escape token-spellings.js finishEscape completes).
 // They are scratch for the read in progress, set before each use and never read across reads, so the rule is the same whichever read
 // came before; and the module holds no state, so two readers can never share it.
 const { TOKEN_MARKER, MIN_TOKEN_PART_LENGTH, needlesOf } = require('../support/token-scrub.js');
-const { MIN_TOKEN_LENGTH, spellingsOf } = require('./token-spellings.js');
+const { MIN_TOKEN_LENGTH, spellingsOf, isSpace, DUAL, WIDTH, PRIMARY, LITERAL_FROM, register, readEscape, unfinishedEscape, readOver } = require('./token-spellings.js');
 // A token known only by its SHAPE, and the query string of a URL in error text: a rule of its own (token-shapes.js), re-exported here with the rest of how output is read.
 const { namesCredential, shapeSpans, redactShapes, mayHoldShape, mayHoldInResult, shapeReplacer, resultReplacer, resultReading, urlWithoutQuery, withoutQueryStrings, requestErrorText } = require('./token-shapes.js');
 
 // ---- Reading a text as it spells a token ----------------------------------------------------------------------------------------------------------------------------------------------------------
-
-// White space as a regular expression's `\s` reads it: a fold can be made of any of it, and the plugin's own tests normalize a text with that class.
-function isSpace(unit) {
-  return unit === 0x20 || (unit >= 0x09 && unit <= 0x0d) || unit === 0xa0 || unit === 0x1680 || (unit >= 0x2000 && unit <= 0x200a)
-    || unit === 0x2028 || unit === 0x2029 || unit === 0x202f || unit === 0x205f || unit === 0x3000 || unit === 0xfeff;
-}
 
 // A needle the reader cannot read: it holds white space, which the reader skips, a backslash, which it reads as the start of an escape, or an ESC, which it reads as the start of a terminal colour code. Such a token is
 // searched for literally (see redactWith).
@@ -30,57 +24,6 @@ function unreadable(needle) {
     if (unit === 0x5c || unit === 0x1b || isSpace(unit)) return true;
   }
   return false;
-}
-
-const hexValue = (unit) => (unit >= 0x30 && unit <= 0x39 ? unit - 0x30 : unit >= 0x41 && unit <= 0x46 ? unit - 0x37 : unit >= 0x61 && unit <= 0x66 ? unit - 0x57 : -1);
-
-// What the reader makes of one item: -1 nothing (a fold), a character's code, or DUAL - an escape that is read two ways, because nothing in a text says whether its backslash is an escape or a literal backslash: as the
-// escape (`out[PRIMARY]`: the character it stands for, or -1 for one that is white space or a control character) and as the letters after the backslashes (`out[LITERAL_FROM]` up to the item's end: `n`, `u0073`, `x41`).
-// A register the caller made once and not part of a result: this runs for every character of a text that may be megabytes long, and an object for each would be most of its cost.
-const DUAL = -2;
-const WIDTH = 0;
-const PRIMARY = 1;
-const LITERAL_FROM = 2;
-const register = () => new Int32Array(3);
-
-// The item at `at` that begins with a backslash. A RUN of backslashes and what follows it is ONE item, whatever the run's length (JSON inside JSON doubles every backslash), and it is always read whole, so that a match
-// never leaves half of an escape behind:
-//   `\u0073` `\\u0073` (either case of hex)     -> 's', or the letters `u0073`               width of the run + 5   (a white space it spells is nothing)
-//   `\x73` (how util.inspect escapes a control)  -> 's', or the letters `x73`                 width of the run + 3
-//   `\/`                                         -> '/'                                       width of the run + 1
-//   `\n` `\r` `\t` `\f` `\b` `\v`                -> nothing (a line break, a control), or the letter itself   width of the run + 1
-//   any other backslash run, before anything else or at the end of the text - a STRAY backslash between two characters of a token: nothing, a fold, width of the run (what follows is read on its own)
-// https://www.rfc-editor.org/rfc/rfc8259#section-7 lists the escapes of a JSON string; util.inspect adds `\x..` and `\v` for a JavaScript string. A run read as one item (and not one backslash at a time) is what keeps a
-// long run of backslashes from being read again at each of them: the reader stays linear.
-function readEscape(text, at, out) {
-  let end = at + 1;
-  while (text.charCodeAt(end) === 0x5c) end += 1;
-  const run = end - at;
-  const letter = text.charCodeAt(end);
-  const digits = letter === 0x75 ? 4 : letter === 0x78 ? 2 : 0;
-  if (digits > 0) {
-    let decoded = 0;
-    for (let i = 1; i <= digits && decoded >= 0; i += 1) {
-      const value = hexValue(text.charCodeAt(end + i));
-      decoded = value < 0 ? -1 : (decoded << 4) | value;
-    }
-    if (decoded >= 0) {
-      out[WIDTH] = run + 1 + digits;
-      out[PRIMARY] = isSpace(decoded) ? -1 : decoded;
-      out[LITERAL_FROM] = end;
-      return DUAL;
-    }
-  } else if (letter === 0x2f) {
-    out[WIDTH] = run + 1;
-    return 0x2f;
-  } else if (letter === 0x6e || letter === 0x72 || letter === 0x74 || letter === 0x66 || letter === 0x62 || letter === 0x76) {
-    out[WIDTH] = run + 1;
-    out[PRIMARY] = -1;
-    out[LITERAL_FROM] = end;
-    return DUAL;
-  }
-  out[WIDTH] = run;
-  return -1;
 }
 
 // The most parameter bytes a terminal colour code is read with: util.inspect writes two or three (`\u001b[32m`); a longer one is no code anybody prints, and a bound keeps the reader from scanning on.
@@ -316,48 +259,6 @@ function forkReadings(text, begin, end, prepared, read, spans) {
 // The most digits of the count util.inspect prints after a cut: a string's length is below 2^53, which has 16 digits; a bound keeps the look at a cut from reading on.
 const MAX_COUNT_DIGITS = 16;
 
-// ---- An escape cut between two writes ----------------------------------------------------------------------------------------------------------------------------------------------------------------
-
-// Where an escape that a write ENDS inside begins - a run of backslashes at its end, or such a run and `u` with fewer than four hex digits after it, or `x` with fewer than two (readEscape's items, cut short) - or
-// `length` when it ends on no such thing. `unitAt(i)` is unit i of the write (a character, or a byte: an escape is ASCII either way), read from `from` on. The edges of a write stop there, and the guard on a stream
-// remembers it, so that the piece of a token before it and the one after it are each taken out and the escape is never cut in two: `{"error":"...\` and `/..."}` - a JSON `\/` written in two pieces - stay `\` and `/`.
-function unfinishedEscape(unitAt, from, length) {
-  const runStart = (at) => {
-    let start = at;
-    while (start - 1 >= from && unitAt(start - 1) === 0x5c) start -= 1;
-    return start;
-  };
-  let digitsFrom = length;
-  while (digitsFrom > from && digitsFrom > length - 3 && hexValue(unitAt(digitsFrom - 1)) >= 0) digitsFrom -= 1;
-  for (let letterAt = digitsFrom - 1; letterAt < length; letterAt += 1) {
-    if (letterAt - 1 < from) continue;
-    const letter = unitAt(letterAt);
-    const digits = length - letterAt - 1;
-    if (((letter === 0x75 && digits <= 3) || (letter === 0x78 && digits <= 1)) && unitAt(letterAt - 1) === 0x5c) return runStart(letterAt - 1);
-  }
-  if (length - 1 >= from && unitAt(length - 1) === 0x5c) return runStart(length - 1);
-  return length;
-}
-
-// The escape a write ended inside, kept as the stream's only memory of it: one backslash for its whole run (a run of any length is one item to readEscape) and what followed it - at most `\u` and three digits.
-function openEscapeOf(unitAt, start, length) {
-  let at = start;
-  while (at < length && unitAt(at) === 0x5c) at += 1;
-  let open = '\\';
-  for (let i = at; i < length; i += 1) open += String.fromCharCode(unitAt(i));
-  return open;
-}
-
-// How many units at the start of a write finish the escape the last write ended inside (`open`), and the escape still open after it when the write ends inside it too. `head` is the write's first units as a string
-// (latin1 for bytes), as many as can belong to the escape: its leading backslashes and six more.
-function finishEscape(open, head, wholeLength) {
-  const joined = open + head;
-  if (head.length === wholeLength && unfinishedEscape((i) => joined.charCodeAt(i), 0, joined.length) === 0) return { rest: wholeLength, open: openEscapeOf((i) => joined.charCodeAt(i), 0, joined.length) };
-  const out = register();
-  readEscape(joined, 0, out);
-  return { rest: Math.min(wholeLength, Math.max(0, out[WIDTH] - open.length)), open: null };
-}
-
 // Whether the text says, at `at`, that what stands before it was CUT SHORT:
 //   - util.inspect prints at most `maxStringLength` (10,000) characters of a string and then, after the closing quote - in colours, after the code that ends the string's colour - how many it left out
 //     (https://nodejs.org/api/util.html#utilinspectobject-options):
@@ -452,7 +353,7 @@ function takeLeadingSuffix(text, prepared, spans, from, to) {
 // the text is one too (takeLeadingSuffix). The spans of all the needles are then merged where they overlap (a token and its parts do) and each merged span is replaced by one marker; two spans that only touch stay two,
 // as two tokens written one after the other are two. With `edges`, the text is read from `from` (where an escape the last write ended inside is finished: see unfinishedEscape) up to an escape it ends inside, so that
 // no span ever takes part of an escape.
-function takeOutSpelled(text, prepared, edges, start = 0) {
+function spelledSpans(text, prepared, edges, start) {
   const { needles, tables, longest, firstUnits, skip, starts, states, readings: all, spelled } = prepared;
   const count = needles.length;
   const stop = edges ? unfinishedEscape((i) => text.charCodeAt(i), start, text.length) : text.length;
@@ -529,6 +430,13 @@ function takeOutSpelled(text, prepared, edges, start = 0) {
     if (matching) takePrefixes(prepared, read, lastEnd, spans);
     takeLeadingSuffix(text, prepared, spans, start, stop);
   }
+  return spans;
+}
+
+// `text` with what spelledSpans finds taken out. `again`: the start of a write, read a second way (token-spellings.js finishEscape).
+function takeOutSpelled(text, prepared, edges, start, again) {
+  const spans = spelledSpans(text, prepared, edges, start);
+  if (again !== null) for (const [from, to] of spelledSpans(text, prepared, edges, again.at)) if (to > again.keep) spans.push([Math.max(from, again.keep), to]);
   if (spans.length === 0) return text;
   spans.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
   let out = '';
@@ -549,42 +457,43 @@ function takeOutSpelled(text, prepared, edges, start = 0) {
 
 // `text` with the tokens `prepared` stands for taken out: what the reader finds, and then - only for a needle the reader cannot read (white space, a backslash or an ESC in it), with the other needles of its token - a literal
 // search, as the Dataverse client's scrubber does it. The reader first, so that a token spelled in one piece is one marker: a literal search first would take out the parts of a token whose dots are inside a fold, and leave
-// `<token>.<token>` where the reader finds the whole. `edges`: the text is a whole write (see EDGES above), read from `from`; nothing before `from` is changed, by the reader or the literal search.
-function redactWith(prepared, text, edges = false, from = 0) {
+// `<token>.<token>` where the reader finds the whole. `edges`: the text is a whole write (see EDGES above), read from `from`; nothing before `from` (or, with `again`, before its `keep`) is
+// changed, by the reader or the literal search.
+function redactWith(prepared, text, edges = false, from = 0, again = null) {
   let out = text;
-  if (prepared.needles.length > 0) out = takeOutSpelled(out, prepared, edges, from);
+  if (prepared.needles.length > 0) out = takeOutSpelled(out, prepared, edges, from, again);
   if (prepared.literal.length === 0) return out;
-  // The reader leaves the units before `from` as they were, so they are the start of `out` too.
-  let rest = out.slice(from);
+  // The reader leaves the units before `kept` as they were, so they are the start of `out` too.
+  const kept = again === null ? from : again.keep;
+  let rest = out.slice(kept);
   for (const needle of prepared.literal) rest = rest.split(needle).join(TOKEN_MARKER);
-  return from === 0 ? rest : out.slice(0, from) + rest;
+  return kept === 0 ? rest : out.slice(0, kept) + rest;
 }
 
 /**
  * `text` with every token in `tokens` taken out of it - whole, by each of its parts of 24 characters or more, and by each of its other spellings (spellingsOf) - wherever the text spells it: plainly, with a fold in it, with
  * an escape in it (or a stray backslash), or printed over several lines the way `util.inspect` prints a long string, in colours or not; and the beginning of one, 24 characters or more, where the text says it was cut.
  * With `edges`, the text is read as a whole write is: a needle's beginning at its end, and a needle's end at its start, are taken out too. A text that holds none is returned as the same string. Throws a RangeError for a
- * text that holds too many ways to read a token to be checked (MAX_READINGS): a caller must then not write the text. `from` (with `edges`): where an escape the last write ended inside is finished - nothing before it is read.
+ * text that holds too many ways to read a token to be checked (MAX_READINGS): a caller must then not write the text. `from` (with `edges`): where an escape the last write ended inside is finished - nothing before it is read but by the second
+ * reading `again` (readOver).
  * @param {string} text
  * @param {string[]} tokens
- * @param {{ edges?: boolean, from?: number }} [options]
+ * @param {{ edges?: boolean, from?: number, again?: { at: number, keep: number } | null }} [options]
  * @returns {string}
  */
-function redactTokens(text, tokens, { edges = false, from = 0 } = {}) {
+function redactTokens(text, tokens, { edges = false, from = 0, again = null } = {}) {
   const prepared = prepare(Array.isArray(tokens) ? tokens : []);
-  return prepared === null || typeof text !== 'string' || text === '' ? text : redactWith(prepared, text, edges === true, edges === true ? from : 0);
+  return prepared === null || typeof text !== 'string' || text === '' ? text : redactWith(prepared, text, edges === true, edges === true ? from : 0, edges === true ? again : null);
 }
 
-// borders, endsAtStart and unfinishedEscape are also read by contract/token-bytes.js, which masks bytes with the same tables.
+// borders and endsAtStart are also read by contract/token-bytes.js, which masks bytes with the same tables.
 module.exports = {
   MIN_TOKEN_LENGTH,
   spellingsOf,
   prepare,
   borders,
   endsAtStart,
-  unfinishedEscape,
-  openEscapeOf,
-  finishEscape,
+  readOver,
   redactWith,
   redactTokens, namesCredential,
   shapeSpans,
