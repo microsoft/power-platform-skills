@@ -89,8 +89,8 @@ test('the rule finds a needle\'s end at the start of a write only where the need
 // A JWE of five parts whose second — the encrypted key — is EMPTY, as a token encrypted with a key agreed directly (`"alg":"dir"`) is written (RFC 7516 section 3).
 const SHAPED_JWE = `${Buffer.from('{"alg":"dir","enc":"A256GCM"}').toString('base64url')}..c3ludGhldGljSVY.c3ludGhldGljQ2lwaGVydGV4dA.c3ludGhldGljVGFn`;
 
-// A long opaque run: both cases, three groups of digits apart from each other, 24 characters. It says what it is.
-const OPAQUE = 'Fak3~N0t.A~R3al-Va1ue_7x';
+// A long opaque run: both cases, three groups of digits apart from each other, 25 characters, and a part that begins with a digit, as no path's or member's does.
+const OPAQUE = 'Fak3~N0t.1A~R3al-Va1ue_7x';
 // One value for each format, put together as the test runs, so that no scan for credentials takes the source for one.
 const filler = (n) => 'Fak3NotARea1Va1ue'.repeat(6).slice(0, n);
 const ISSUED = {
@@ -152,6 +152,10 @@ const SHAPE_VECTORS = [
     [`"${name}": "${OPAQUE}", "next": 1`, `"${name}": "<token>", "next": 1`],
   ]),
   [`az --clientSecret ${OPAQUE} --output json`, 'az --clientSecret <token> --output json'],
+  ...['0.', '1.', '0.AXoA/'].map((head) => [`access_token: ${head}${filler(30)} was refused`, 'access_token: <token> was refused']),
+  // One identifier, however long, is not told from a run; in quotes a chain is not either.
+  ['access_token: cr4f1_OAuth2TokenV1Field', 'access_token: <token>'],
+  ['https://maker:12345!@contoso.com and https://maker:123456,x@contoso.com', 'https://maker:<token>@contoso.com and https://maker:<token>@contoso.com'],
   [`//registry.npmjs.org/:_authToken=${OPAQUE}`, '//registry.npmjs.org/:_authToken=<token>'],
   [`client_secret=${'0a'.repeat(16)}.`, 'client_secret=<token>.'],
   [`client_secret=${OPAQUE},client_id=7; retry`, 'client_secret=<token>,client_id=7; retry'],
@@ -161,7 +165,9 @@ const SHAPE_VECTORS = [
   [`Pwd=${'a'.repeat(1025)};Server=x`, 'Pwd=<token>;Server=x'],
   [`Pwd={${'a;b'.repeat(500)}};Server=x`, 'Pwd={<token>};Server=x'],
   [`Server=x;Pwd={${'a;b'.repeat(500)}};Mode=on`, 'Server=x;Pwd=<token>};Mode=on'],
-  [`Pwd={?sig=${'a'.repeat(1030)}}tail next`, 'Pwd={<token> next'],
+  [`Pwd={?sig=${'a'.repeat(1030)}}tail next`, 'Pwd=<token>'],
+  [`Pwd={${'a b;'.repeat(300)}Password=S=1${'x}'.repeat(520)};T=2`, 'Pwd={<token>;T=2'],
+  ['refresh_token=ab&x=1', 'refresh_token=<token>&x=1'],
   ['sig=http://user:pass@host/p&grant_type=x', 'sig=<token>&grant_type=x'],
   // A JSON member that names a secret.
   ['{"client_secret":"synthetic","access_token": "syn\\"thetic"}', '{"client_secret":"<token>","access_token": "<token>"}'],
@@ -212,6 +218,12 @@ const NOT_SHAPES = [
   'npm_config_registry and ghp_not_a_token',
   'https://maker@contoso.com:8080/repo and http://localhost:3000/@scope/name',
   'https://user:${password}@host',
+  // A port, and what follows it in a list.
+  ...['https://localhost:3000,maker@contoso.com', 'https://localhost:3000;maker@contoso.com', '(https://localhost:65535)maker@contoso.com', 'https://a:1,b@c'],
+  // A path and a chain of identifiers with no quotes are a file's name and code, each part of which begins with a letter or `_`.
+  ...['accessToken', 'access_token', '--clientSecret'].flatMap((name) => ['currentUser.v1Token2Step3', 'currentUser.v1Token2Step3.', 'WebResources/new_v1/Icon2_32x32.png', '_a1B/c2D/e3F.g4H/i5J.k6L7m8']
+    .map((value) => (name.startsWith('--') ? `${name} ${value}` : `${name}: ${value}`))),
+  '{ accessToken: currentUser.v1Token2Step3, next }',
   'password=txtPwd1.Text',
   'password=min8chars',
   'login failed, password=Synthetic2026! was refused',
@@ -418,6 +430,7 @@ test('a text read twice is changed once, in every form: values inside values, un
   const texts = ['";Pwd={client_secret=refresh_token=\'a1b2c3d4e5"', 'Pwd={x Password="a}";S=1 };T=2', ...Array.from({ length: 10000 }, () => Array.from({ length: 1 + next(9) }, () => pieces[next(pieces.length)]).join(''))];
   for (const text of texts) for (const form of ['text', 'data', 'stream']) {
     const once = rule.redactShapes(text, form);
+    if (once !== text) assert.ok(rule.mayHoldShape(text, form), `${form}: looked for in ${JSON.stringify(text)}`);
     assert.equal(rule.redactShapes(once, form), once, `${form}: ${JSON.stringify(text)}`);
   }
 });

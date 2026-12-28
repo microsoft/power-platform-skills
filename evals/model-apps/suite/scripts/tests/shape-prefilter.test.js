@@ -26,7 +26,7 @@ const { SHAPED_JWT, SHAPED_OPAQUE, SHAPED_KEY, STORAGE_SIGNATURE } = require('./
 const OPAQUE = SHAPED_OPAQUE.replace('Bearer', 'Shape');
 
 // A long opaque run, which holds no word.
-const GENERATED = 'Fak3~N0t.A~R3al-Va1ue_7x';
+const GENERATED = 'Fak3~N0t.1A~R3al-Va1ue_7x';
 
 const productOf = (root) => [path.join(root, 'engine', 'contract', 'token-shapes.js'), path.join(root, 'scripts', 'host', 'output-redaction.js'), path.join(root, 'engine', 'contract', 'output-redaction.js')];
 const PRODUCT = productOf(PLUGIN_ROOT);
@@ -156,11 +156,21 @@ test('every rule of the data and stream forms needs one of the words mayHoldShap
   for (const word of [...WORDS.exact, ...WORDS.folded]) assert.match(word, /^[\x21-\x7e]+$/, 'ASCII, as every rule is');
   for (const word of WORDS.folded) assert.equal(word, word.toLowerCase(), 'a folded word is looked for in lower case');
   for (const form of ['data', 'stream']) {
-    const [grammar, long] = INTERNALS.FORMS[form];
-    for (const shapes of [grammar, long]) assert.doesNotMatch(shapes.flags, /[iu]/);
+    const [grammar, ...long] = INTERNALS.FORMS[form];
+    for (const shapes of [grammar, ...long]) assert.doesNotMatch(shapes.flags, /[iu]/);
     const rules = alternatives(grammar.source);
     assert.equal(rules.length, 8, `${form}: the eight rules`);
-    for (const rule of [...rules, long.source, ...alternatives(INTERNALS.FORMATS), ...alternatives(INTERNALS.ISSUED.source).slice(1)]) assert.ok(needs(rule, WORDS), `${form}: no word is needed by ${rule.slice(0, 160)}`);
+    for (const rule of [...rules, ...long.map((shapes) => shapes.source), ...alternatives(INTERNALS.FORMATS), INTERNALS.ISSUED.oauth.source]) assert.ok(needs(rule, WORDS), `${form}: no word is needed by ${rule.slice(0, 160)}`);
+  }
+  // A look finds each of the words, wherever it stands and however often its beginning stands before it; a URL's password has a look of its own.
+  for (const word of [...WORDS.exact, ...WORDS.folded]) {
+    for (const text of [`${`${word.slice(0, -1)} ${word}`} `.padEnd(90), `${'x'.repeat(90)}${word}`]) assert.equal(shapes.mayHoldShape(text, 'stream'), true, text);
+  }
+  const held = (text) => shapes.mayHoldShape(text, 'data');
+  for (const text of ['https://a:b@c', `https://${'u'.repeat(255)}:${'p'.repeat(255)}@h`, 'see //x and https://y then https://a:b:c@d']) assert.equal(held(text), true, text);
+  for (const text of ['{"@odata.context":"https://contoso.test/api","@odata.etag":"1"}', '{"url":"https://contoso.test:8080","mail":"maker@contoso.test"}', 'https://maker@contoso.test', 'maker@contoso.test, https://contoso.test:443/x', '://'.repeat(50)]) {
+    assert.equal(held(text), false, text);
+    assert.deepEqual(shapes.shapeSpans(text), []);
   }
   // The deriver itself: an optional, narrowed or differently cased word is not needed; a word in a longer fixed run, or either side of a look, is.
   const ci = (word) => word.replace(/[A-Za-z]/g, (c) => `[${c.toUpperCase()}${c.toLowerCase()}]`);
@@ -196,7 +206,7 @@ const NEAR_MISSES = [SHAPED_JWT.replaceAll('eyJ', 'eyj'), `SIG=${OPAQUE}&next=1`
   `AccountKey:${SHAPED_KEY}`, `sig =${OPAQUE}`, `Auth: Basic ${SHAPED_KEY}`];
 // A word, but no shape (or a placeholder): the full grammar runs and leaves them as they are. A word looked for in lower case is also found where a letter
 // outside ASCII lowers to one (the Kelvin sign to `k`), which no rule takes: the grammar then reads the string, and finds nothing.
-const FALSE_POSITIVES = ['Bearer', 'eyJ', 'password=', 'Authorization', 'AccountKey=short', 'the sig=x is fine', 'Password=${pwd};Server=s', 'Bearer <token>',
+const FALSE_POSITIVES = ['client_secret', 'Bearer', 'eyJ', 'password=', 'Authorization', 'AccountKey=short', 'the sig=x is fine', 'Password=${pwd};Server=s', 'Bearer <token>',
   `Bearer ${'a1'.repeat(7)}`, `Account\u212Aey=${SHAPED_KEY}`];
 // Several shapes, overlapping words, escapes, terminal colours and lengths around a rule's bounds.
 const MIXED = [`Bearer ${SHAPED_JWT}`, `?sig=${SHAPED_JWT}&x=1`, `Authorization: Bearer ${OPAQUE}`, `Bearer ${OPAQUE}; Password=${SHAPED_KEY};`,
@@ -211,7 +221,7 @@ test('the words: one rule each, ASCII spellings only, no form but data and strea
   // Each word once, and none that is part of another one found (`client_secret` in `client_secret=`).
   const found = (text) => [...new Set([...WORDS.exact.filter((word) => text.includes(word)), ...WORDS.folded.filter((word) => text.toLowerCase().includes(word))])].filter((word, _, all) => !all.some((other) => other !== word && other.includes(word)));
   for (const text of POSITIVES) {
-    assert.equal(found(text).length, 1, `isolated: ${text}`);
+    assert.equal(found(text).length, text.includes('@') ? 0 : 1, `isolated: ${text}`);
     assert.notDeepEqual(shapes.shapeSpans(text, 'data'), [], `a positive: ${text}`);
     assert.equal(shapes.mayHoldShape(text, 'data'), true, text);
   }
