@@ -98,7 +98,7 @@ test('rebuild is quiet for unchanged or unknown schema text, and warns once per 
   await build(undefined, ['table new_ticket', 'column new_ticket.new_known']);
 });
 
-test('plain schema edits from the last-applied spec warn without assuming a language or requesting labels', async () => {
+test('plain schema edits from the last-applied spec warn without assuming a language or requesting labels', async (t) => {
   const { sdk, provision, calls } = mockSdk();
   const { baselineForBuild } = require('../../../../../plugins/model-apps/scripts/host/deployed-baseline.js');
   const entities = [{ schemaName: 'new_ticket', description: 'New purpose', primaryAttribute: { schemaName: 'new_name', displayName: 'New title' }, columns: [] }];
@@ -127,6 +127,23 @@ test('plain schema edits from the last-applied spec warn without assuming a lang
   assert.deepStrictEqual(await build(previous), []);
   liveText = { description: { UserLocalizedLabel: { LanguageCode: 1036, Label: 'Old purpose' } }, title: 'Old title' };
   assert.deepStrictEqual(await build(spec), [], 'unchanged authored strings never warn');
+
+  await t.test('adding text to a recorded table and column warns unless the live text already matches', async () => {
+    const prior = { ...spec, entities: [{ schemaName: 'new_ticket', primaryAttribute: { schemaName: 'new_name' } }] };
+    liveText = undefined;
+    assert.deepStrictEqual(await build(prior), [
+      'table new_ticket: the description changed in the spec; a rebuild does not write it. To change it, edit the table properties in Power Apps.',
+      'column new_ticket.new_name: the display name changed in the spec; a rebuild does not write it. To change it, edit the column properties in Power Apps.',
+    ]);
+    liveText = { description: 'New purpose', title: 'New title' };
+    assert.deepStrictEqual(await build(prior), []);
+  });
+
+  await t.test('adding text without a record of the table or column stays quiet', async () => {
+    liveText = undefined;
+    assert.deepStrictEqual(await build({ ...spec, entities: [{ schemaName: 'new_other' }] }), []);
+    assert.deepStrictEqual(await build({ ...spec, entities: [{ schemaName: 'new_ticket', description: 'New purpose' }] }), []);
+  });
 });
 
 test('provisionDataModel recovers from createTable already-exists error and rediscovers entitySetName', async () => {

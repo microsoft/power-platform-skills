@@ -174,13 +174,14 @@ function baselineForBuild(baseline) {
   if (!baseline) return baseline;
   const held = Object.fromEntries(BUILD_READS.filter((key) => Object.prototype.hasOwnProperty.call(baseline, key)).map((key) => [key, baseline[key]]));
   const tables = (Array.isArray(baseline.entities) ? baseline.entities : []).filter((e) => typeof e?.schemaName === 'string');
-  // Plain labels have no recorded LCID. Keep them only as authored text for a spec-to-spec comparison.
+  // Plain labels have no recorded LCID. Only compare them as authored text; an empty string marks a
+  // recorded table or column with no text, distinct from one the baseline does not mention at all.
   const schemaText = tables.map((e) => [e.schemaName.toLowerCase(), {
-    ...(typeof e.description === 'string' ? { description: e.description } : {}),
+    description: typeof e.description === 'string' ? e.description : '',
     columns: Object.fromEntries([e.primaryAttribute, ...(Array.isArray(e.columns) ? e.columns : [])]
-      .filter((c) => typeof c?.schemaName === 'string' && (typeof c.displayName === 'string' || (c.displayName && typeof c.displayName === 'object' && !Array.isArray(c.displayName))))
-      .map((c) => [c.schemaName.toLowerCase(), c.displayName])),
-  }]).filter(([, entry]) => entry.description !== undefined || Object.keys(entry.columns).length);
+      .filter((c) => typeof c?.schemaName === 'string' && (c.displayName == null || typeof c.displayName === 'string' || (typeof c.displayName === 'object' && !Array.isArray(c.displayName))))
+      .map((c) => [c.schemaName.toLowerCase(), c.displayName ?? ''])),
+  }]);
   if (schemaText.length) held.schemaText = Object.fromEntries(schemaText);
   return held;
 }

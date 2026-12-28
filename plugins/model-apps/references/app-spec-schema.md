@@ -441,8 +441,9 @@ to Dataverse **at create time**, so it costs nothing extra and needs no backfill
 
 On a rebuild, a table's description and its columns' display names are kept in Dataverse. The build
 warns when the requested text differs from text it can already read in the same language. It also warns
-when a plain description or display name changed since the last spec, unless an existing read already
-shows the requested text. Localized spec labels are compared in the languages they name.
+when a plain description or display name changed or was added to a table or column recorded in the
+last spec, unless an existing read already shows the requested text. Localized spec labels are compared
+in the languages they name.
 Edit the table or column properties in Power Apps to change the live text.
 
 | Accepts `description` | Notes |
