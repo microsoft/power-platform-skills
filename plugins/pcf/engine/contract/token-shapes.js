@@ -59,7 +59,7 @@ const CS_KEYS = `${CS_DISTINCT}|${CS_GENERIC}`;
 // A connection-string value, in each of its quotings; group `q` is the inner value of a quoted one. A quoted value does not begin with white space, which is how
 // code that BUILDS a connection string reads (`"Server=x;Password=" + pwd + ";"`).
 // A look for the end of an unquoted or a `{...}` value goes no further than 1024 characters: without that bound `Pwd=a Pwd=a ...` reads the rest of the text again at
-// every name. A longer value is read by LONG_VALUE, whatever follows it.
+// every name. A longer value is read by longValues, whatever follows it.
 const BRACED = String.raw`[^}\x00-\x1f]`;
 const PLAIN = String.raw`[^;"'\\<>\x00-\x1f]`;
 const CS_VALUE = (n) => String.raw`(?!\$\{)(?:"(?<${n}dq>[^"\s\x00-\x1f](?:[^"\x00-\x1f]|"")*)"|'(?<${n}sq>[^'\s\x00-\x1f](?:[^'\x00-\x1f]|'')*)'|\{(?<${n}br>(?!\s)${BRACED}{1,1024})\}|(?<${n}un>(?!\s|\{<)${PLAIN}{1,1024}(?!${PLAIN})))`;
@@ -67,8 +67,9 @@ const CS_VALUE = (n) => String.raw`(?!\$\{)(?:"(?<${n}dq>[^"\s\x00-\x1f](?:[^"\x
 // follows `=` is the quote that closes a string - `{"message":"Server=S;Password=","ok":true}` holds no quoted password - and a value with a `"` or a `\` in it
 // would reach across a string's end or into an escape.
 const CS_STREAM_VALUE = (n) => String.raw`(?!\$\{)(?:'(?<${n}sq>[^'"\\\s\x00-\x1f](?:[^'"\\\x00-\x1f]|'')*)'|\{(?<${n}br>(?!["\\\s])[^}"\\\x00-\x1f]{1,1024})\}|(?<${n}un>(?!\s|\{<)${PLAIN}{1,1024}(?!${PLAIN})))`;
-// A value of more than 1024 characters, to the next `;` (or `}`) or the end of the line. Read on its own, so that a shape inside one that reaches past its end is found too.
-const longValue = (braced) => String.raw`(?:;[ \t]*|(?<![^\s"'(\[{,]))(?:${CS_KEYS})=(?![=\s]|\$\{)(?:\{(?<longBraced>(?![\s<])${braced}{1025,})|(?<long>${PLAIN}{1025,}))`;
+// A value of more than 1024 characters, to the next `;` (or `}`) or the end of the line. Each quoting is read on its own, so that a shape inside one that reaches past its end is found too.
+const LONG_KEY = String.raw`(?:;[ \t]*|(?<![^\s"'(\[{,]))(?:${CS_KEYS})=(?![=\s]|\$\{)`;
+const longValues = (braced) => [String.raw`${LONG_KEY}\{(?<longBraced>(?![\s<])${braced}{1025,})`, `${LONG_KEY}(?<long>${PLAIN}{1025,})`];
 const FORM_KEYS = 'sig|client_secret|client_assertion|access_token|refresh_token|id_token|password';
 const FORM_VALUE = String.raw`(?!\$\{)[^&#\s"'<>\\\x00-\x1f]+`;
 const AUTH_GAP = String.raw`[ \t]+["']?(?!\$\{)`;
@@ -112,26 +113,25 @@ const rules = (value, member) => [
 //     https://github.com/microsoft/security-utilities/blob/main/GeneratedRegexPatterns/HighConfidenceSecurityModels.json
 //   GitHub token            `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_` and 36, `github_pat_` and 82 (as https://github.com/gitleaks/gitleaks measures it), `ghs_<app id>_<JWT>`:
 //     https://docs.github.com/authentication/keeping-your-account-and-data-secure/about-authentication-to-github#githubs-token-formats
-//   a URL's password        https://user:<password>@host: https://www.rfc-editor.org/rfc/rfc3986#section-3.2.1
+//   a URL's password        https://user:<password>@host: https://www.rfc-editor.org/rfc/rfc3986#section-3.2.1 - not a port and what follows it in a list
+//                           (`https://localhost:3000,maker@contoso.com`)
 // After the name of an OAuth credential - as a form, a command line or code spells it, in any quoting - also a long opaque run, which is what a token with no format of
 // its own is: 24 characters or more of `A-Z a-z 0-9 + / _ ~ . -` with both cases and three groups of digits apart from each other, or 32 hexadecimal digits or more. In
-// quotes it is all that stands between them.
+// quotes it is all that stands between them. With no quotes, a run with a `.` or a `/` whose every part begins with a letter or `_` is code or a path, and stays
+// (`accessToken: currentUser.v1Token2Step3`, `access_token: WebResources/new_v1/Icon2_32x32.png`).
 //   {"accessToken": "<run>"}   --clientSecret <run>   CLIENT_SECRET=<run>   //registry.npmjs.org/:_authToken=<run>
 const OAUTH_NAMES = ['client secret', 'client assertion', 'access token', 'refresh token', 'id token'].flatMap((name) => ['_', '-', ''].map((joint) => name.replace(' ', joint))).concat('_authtoken');
 const NAMED = OAUTH_NAMES.map(ci).join('|');
 const QUOTE = String.raw`(?:\\{0,7}["'\x60]|\\{1,2}u002[27])`;
 const OPAQUE = String.raw`(?:(?=[a-z0-9+/_~.-]*[A-Z])(?=[A-Z0-9+/_~.-]*[a-z])(?=[A-Za-z+/_~.-]*[0-9]+[A-Za-z+/_~.-]+[0-9]+[A-Za-z+/_~.-]+[0-9])[A-Za-z0-9+/_~.-]{24,}|[0-9A-Fa-f]{32,})={0,2}`;
+const CHAIN = String.raw`[A-Za-z_][A-Za-z0-9+_~-]*(?:[./][A-Za-z_][A-Za-z0-9+_~-]*)+\.*(?![A-Za-z0-9+/_~.=-])`;
 // A run of letters and digits is taken to its end, so that what follows a masked value never begins in the middle of a word.
-const FORMATS = [
-  String.raw`[A-Za-z0-9_.~-]{3}[0-9]Q~[A-Za-z0-9_.~-]{31,34}[A-Za-z0-9]*`,
-  '[A-Za-z0-9]{52}JQQJ9[9DH][A-Za-z0-9][A-L][A-Za-z0-9]{16}[A-Za-z][A-Za-z0-9]{7,}={0,2}',
-  String.raw`(?:npm_|ghp_|gho_|ghu_|ghs_|ghr_)[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{82,}|ghs_[0-9]{1,20}_eyJ${B64U}{8,}\.${B64U}{2,}\.${B64U}+`,
-].join('|');
-const ISSUED = new RegExp([
-  `(?<format>${FORMATS})`,
-  String.raw`:\/\/[^\s:@/?#"'<>\\\x00-\x1f]{0,255}:(?<url>(?!\$?\{)[^\s@/?#"'<>\\\x00-\x1f]{1,255})@`,
-  String.raw`(?:(?<![A-Za-z0-9])|(?<=\\[nrtbf])|(?<=\\u00[0-9A-Fa-f]{2})|(?<=\x1b\[[0-9;]{0,16}[A-Za-z]))(?:${NAMED})(?:(?:${QUOTE})?[ \t]*(?::?=(?![=>])|:(?![:=]))[ \t]*|[ \t]+(?<=--[A-Za-z_-]{7,16}[ \t]+))(?:${QUOTE}(?!${FORMATS})(?<quoted>${OPAQUE})(?=${QUOTE}|$)|(?!${FORMATS})(?<opaque>${OPAQUE})(?![A-Za-z0-9+/_~=%($!@#^*-]|\.[A-Za-z0-9]))`,
-].join('|'), 'dg');
+const ENTRA = String.raw`[A-Za-z0-9_.~-]{3}[0-9]Q~[A-Za-z0-9_.~-]{31,34}[A-Za-z0-9]*`;
+const AZURE = '[A-Za-z0-9]{52}JQQJ9[9DH][A-Za-z0-9][A-L][A-Za-z0-9]{16}[A-Za-z][A-Za-z0-9]{7,}={0,2}';
+const PREFIXED = String.raw`(?:npm_|ghp_|gho_|ghu_|ghs_|ghr_)[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{82,}|ghs_[0-9]{1,20}_eyJ${B64U}{8,}\.${B64U}{2,}\.${B64U}+`;
+const FORMATS = [ENTRA, AZURE, PREFIXED].join('|');
+const URL_PASSWORD = String.raw`:\/\/[^\s:@/?#"'<>\\\x00-\x1f]{0,255}:(?<url>(?!\$?\{|[0-9]{1,5}[,;)])[^\s@/?#"'<>\\\x00-\x1f]{1,255})@`;
+const OAUTH_VALUE = String.raw`(?:(?<![A-Za-z0-9])|(?<=\\[nrtbf])|(?<=\\u00[0-9A-Fa-f]{2})|(?<=\x1b\[[0-9;]{0,16}[A-Za-z]))(?:${NAMED})(?:(?:${QUOTE})?[ \t]*(?::?=(?![=>])|:(?![:=]))[ \t]*|[ \t]+(?<=--[A-Za-z_-]{7,16}[ \t]+))(?:${QUOTE}(?!${FORMATS})(?<quoted>${OPAQUE})(?=${QUOTE}|$)|(?!${FORMATS}|${CHAIN})(?<opaque>${OPAQUE})(?![A-Za-z0-9+/_~=%($!@#^*-]|\.[A-Za-z0-9]))`;
 const OPAQUE_ONLY = new RegExp(`^(?:${OPAQUE})$`);
 
 // The three FORMS of the grammar (shapeSpans):
@@ -143,22 +143,74 @@ const OPAQUE_ONLY = new RegExp(`^(?:${OPAQUE})$`);
 //           character the rule names (`=`, a space, a scheme, a quote, an escape's letter) - so in JSON it lies inside ONE string and never splits an escape, and
 //           `<token>` (or as many `*`) in its place leaves the JSON valid, with the same members (tests/output-shape-sinks.test.js generates the objects).
 const FORMS = {
-  text: [rules(CS_VALUE, true), longValue(BRACED)],
-  data: [rules(CS_VALUE, false), longValue(BRACED)],
-  stream: [rules(CS_STREAM_VALUE, false), longValue(String.raw`[^}"\\\x00-\x1f]`)],
+  text: [rules(CS_VALUE, true), ...longValues(BRACED)],
+  data: [rules(CS_VALUE, false), ...longValues(BRACED)],
+  stream: [rules(CS_STREAM_VALUE, false), ...longValues(String.raw`[^}"\\\x00-\x1f]`)],
 };
 for (const form of Object.keys(FORMS)) FORMS[form] = FORMS[form].map((source) => new RegExp(source, 'gd'));
 
 // The words a `data` or `stream` rule cannot match without, one per rule, spelled from the same lists and in the same case as the rules above (no `i` flag:
 // `eyj`, `SIG=` and `bEaReR` match no rule, so they are no word here either): a JWT's `eyJ`; the header's name, in any ASCII case; `Bearer` in prose, in its three
-// spellings; a connection-string key and its `=` (a key that names nothing but a credential is one of them); a form key, exactly, and its `=`; what each format
-// of ISSUED holds (a URL's password its `@`), and an OAuth name in any ASCII case. A string with
+// spellings; a connection-string key and its `=` (a key that names nothing but a credential is one of them); `sig=`, exactly (every other form key is an OAuth name or
+// `password=`); what each format of ISSUED holds; and an OAuth name in any ASCII case. A URL's password has no word of its own: holdsUserinfo looks for it. A string with
 // none of them holds no shape of those forms. The JSON member that NAMES a secret is read in the `text` form only, which this list is never asked for.
 // EXACT_WORDS are looked for as they are spelled; FOLDED_WORDS, the case-insensitive ones, in lower case in the string lowered. Lowering maps each ASCII letter
 // to one ASCII letter, so a word spelled in any ASCII case is still found; a character outside ASCII may lower to an ASCII one (`\u212A`, the Kelvin sign, to
 // `k`), which can only find a word the grammar then reads in full - never miss one.
-const EXACT_WORDS = ['eyJ', 'Bearer', 'bearer', 'BEARER', ...FORM_KEYS.split('|').map((key) => `${key}=`), 'Q~', 'JQQJ9', 'npm_', 'ghp_', 'gho_', 'ghu_', 'ghs_', 'ghr_', 'github_pat_', '@'];
-const FOLDED_WORDS = ['authorization', ...OAUTH_NAMES, ...[...CS_DISTINCT_NAMES, ...CS_GENERIC_NAMES].map((name) => `${name.toLowerCase()}=`)];
+const PREFIXES = ['npm_', 'ghp_', 'gho_', 'ghu_', 'ghs_', 'ghr_', 'github_pat_'];
+const CS_WORDS = [...CS_DISTINCT_NAMES, ...CS_GENERIC_NAMES].map((name) => `${name.toLowerCase()}=`);
+const GRAMMAR_WORDS = ['eyJ', 'Bearer', 'bearer', 'BEARER', 'sig='];
+const EXACT_WORDS = [...GRAMMAR_WORDS, 'Q~', 'JQQJ9', ...PREFIXES];
+const FOLDED_WORDS = ['authorization', ...OAUTH_NAMES, ...CS_WORDS];
+
+// Whether a text holds one of `words`, each of which holds one of `parts`: one pass for each part, and where it stands a look at the whole word. The parts are short and
+// begin with a rare letter, which is what makes a pass fast; a pass for each word would cost more than reading the grammar does.
+function lookFor(words, parts) {
+  const looks = parts.map((part) => ({ part, whole: words.filter((word) => word.includes(part)).map((word) => ({ word, before: word.indexOf(part) })) }));
+  return (text) => {
+    for (const { part, whole } of looks) {
+      for (let at = text.indexOf(part); at !== -1; at = text.indexOf(part, at + 1)) {
+        for (const { word, before } of whole) if (at >= before && text.startsWith(word, at - before)) return true;
+      }
+    }
+    return false;
+  };
+}
+const holdsPrefix = lookFor(PREFIXES, ['pm_', 'gh', 'b_p']);
+const holdsOauthName = lookFor(OAUTH_NAMES, ['client', 'ken']);
+const holdsConnectionKey = lookFor(CS_WORDS, ['=']);
+
+// Whether a `://` is followed by a `:` and then an `@` with nothing between them that ends a URL's authority. `@odata.etag` or an e-mail address next to a URL is not.
+// The bound is URL_PASSWORD's: 255 characters, `:`, 255 characters, `@`.
+function holdsUserinfo(text) {
+  for (let at = text.indexOf('//'); at !== -1; at = text.indexOf('//', at + 1)) {
+    let colon = false;
+    for (let i = at + 2; text[at - 1] === ':' && i < text.length && i < at + 514; i += 1) {
+      const c = text[i];
+      if (c === '@' && colon) return true;
+      if (c === ':') colon = true;
+      else if (c <= ' ' || c === '@' || c === '/' || c === '?' || c === '#' || c === '"' || c === "'" || c === '<' || c === '>' || c === '\\') break;
+    }
+  }
+  return false;
+}
+
+const ISSUED = {
+  entra: `(?<format>${ENTRA})`, azure: `(?<format>${AZURE})`, prefixed: `(?<format>${PREFIXED})`, url: URL_PASSWORD, oauth: OAUTH_VALUE,
+};
+for (const name of Object.keys(ISSUED)) ISSUED[name] = new RegExp(ISSUED[name], 'dg');
+// The rules of ISSUED a text can hold, by its length (the shortest a rule can match) and by each rule's word: a text with none costs these looks alone.
+// `lower` is the text in lower case.
+function issuedIn(text, lower) {
+  const rulesOf = [];
+  if (holdsUserinfo(text)) rulesOf.push(ISSUED.url);
+  if (text.length < 32) return rulesOf;
+  if (holdsOauthName(lower)) rulesOf.push(ISSUED.oauth);
+  if (text.includes('Q~')) rulesOf.push(ISSUED.entra);
+  if (text.length >= 84 && text.includes('JQQJ9')) rulesOf.push(ISSUED.azure);
+  if (holdsPrefix(text)) rulesOf.push(ISSUED.prefixed);
+  return rulesOf;
+}
 
 // A credential's name as a JSON member in serialised text, up to its last letter: `"sig":` for a member of the text itself, `\"sig\":` for one quoted in a string.
 const MEMBER_WORDS = FORM_KEYS.split('|').map((key) => `"${key}`);
@@ -179,9 +231,13 @@ function shapeSpans(text, form = 'text') {
   if (typeof text !== 'string' || text === '') return spans;
   // A value taken out can complete a shape around it (`Pwd={x Password="a}";S=1};T=2`), so the text is read again with `<...>` of the same length where each value stood,
   // until nothing more is found: a text read twice is changed once. (A text made to need more than MOST_READINGS is left as it then is.)
+  const shapesOf = Object.hasOwn(FORMS, form) ? FORMS[form] : FORMS.text;
   let left = text;
   for (let i = 0; i < MOST_READINGS; i += 1) {
-    const found = merged([...(Object.hasOwn(FORMS, form) ? FORMS[form] : FORMS.text).flatMap((shapes) => grammarSpans(left, shapes)), ...issuedSpans(left)]);
+    let found = grammarSpans(left, shapesOf[0]);
+    const lower = left.length < 32 ? '' : left.toLowerCase();
+    if (left.length > 1024 && holdsConnectionKey(lower)) found = found.concat(...shapesOf.slice(1).map((shapes) => grammarSpans(left, shapes)));
+    for (const shapes of issuedIn(left, lower)) found = found.concat(issuedSpans(left, shapes));
     if (found.length === 0) break;
     spans = merged([...spans, ...found]);
     let kept = 0;
@@ -202,9 +258,9 @@ function merged(spans) {
   return out;
 }
 
-function issuedSpans(text) {
+function issuedSpans(text, shapes) {
   const spans = [];
-  for (const { indices: { groups } } of text.matchAll(ISSUED)) {
+  for (const { indices: { groups } } of text.matchAll(shapes)) {
     let [from, to] = Object.values(groups).find((span) => span !== undefined);
     // The dot that ends the sentence is not the value's.
     if (groups.opaque !== undefined) while (text.charCodeAt(to - 1) === 0x2e) to -= 1;
@@ -263,10 +319,9 @@ function redactShapes(text, form = 'text') {
  */
 function mayHoldShape(text, form) {
   if (typeof text !== 'string' || (form !== 'data' && form !== 'stream')) return true;
-  for (const word of EXACT_WORDS) if (text.includes(word)) return true;
+  if (GRAMMAR_WORDS.some((word) => text.includes(word))) return true;
   const lower = text.toLowerCase();
-  for (const word of FOLDED_WORDS) if (lower.includes(word)) return true;
-  return false;
+  return lower.includes('authorization') || holdsConnectionKey(lower) || holdsOauthName(lower) || issuedIn(text, lower).length > 0;
 }
 
 /**
@@ -288,7 +343,7 @@ function mayHoldInResult(json) {
 const SECRET_MEMBER = new Set(FORM_KEYS.split('|'));
 const OAUTH_MEMBER = new Set(OAUTH_NAMES);
 // Whether a member of the data a caller asked for holds a credential: an OAuth name, in any spelling, and an opaque run as in a text ({"accessToken": "<run>"}).
-const namesCredential = (key, value) => typeof value === 'string' && OAUTH_MEMBER.has(key.toLowerCase()) && OPAQUE_ONLY.test(value);
+const namesCredential = (key, value) => typeof value === 'string' && value.length >= 24 && OAUTH_MEMBER.has(key.toLowerCase()) && OPAQUE_ONLY.test(value);
 
 // A value a credential-named member can carry a credential in: a non-empty string, a number, an object or array with something in it. `null`, a boolean, `''`,
 // `[]` and `{}` carry nothing (and say that nothing was there); a function, `undefined` and a symbol are left out by JSON, and a BigInt makes it throw, as before.
