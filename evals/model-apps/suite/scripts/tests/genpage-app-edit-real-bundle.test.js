@@ -321,11 +321,27 @@ test('REAL BUNDLE: `genpage.js add-to-app --views-only` run again publishes a pi
   }
 });
 
+test('REAL BUNDLE: `genpage.js add-to-app --views-only` asks for the default views once: one that becomes another while it runs is not a view of ours left unpublished', async () => {
+  await inWorld(async ({ app, world }) => {
+    let asked = 0;
+    const get = async (url, ...rest) => {
+      if (!/\/savedqueries\?.*isdefault eq true/.test(decodeURIComponent(url))) return world.http.get(url, ...rest);
+      asked += 1;
+      return { status: 200, headers: {}, body: { value: [{ savedqueryid: asked === 1 ? APP_VIEW_ID : VIEW_EXCLUDED, isdefault: true, querytype: 0, returnedtypecode: 'account' }] } };
+    };
+    const out = await genpageVerbs(['add-to-app', '--env', INSTANCE, '--app-id', APP_ID, '--page-id', OTHER, '--views-only'], { makeGenpageSdk: () => makeGenpageSdk(INSTANCE, { httpClient: { ...world.http, get } }), emit: (ok, payload) => ({ ok, ...payload }), stderr: () => {} });
+    assert.deepStrictEqual([out.ok, out.published, app.state.publishAttempts, world.additions().length], [true, false, 0, 0], JSON.stringify(out));
+    assert.strictEqual(asked, 1);
+  });
+});
+
 test('REAL BUNDLE: `genpage.js add-to-app --views-only` whose published layer is not known publishes nothing and says so — the app row refused, cut short, or its components refused; an app never published is published', async () => {
   const UNAVAILABLE = { status: 503, headers: {}, body: { error: { code: '0x80040216', message: 'unavailable' } } };
   for (const [what, answer, why] of [
     ['the app row refused', (route) => (route === '/appmodules' ? UNAVAILABLE : null), /unavailable/],
     ['an empty page that names a next one', (route) => (route === '/appmodules' ? { status: 200, headers: {}, body: { value: [], '@odata.nextLink': `${INSTANCE}/api/data/v9.0/appmodules?$skiptoken=1` } } : null), /did not read back as one published app/],
+    ['the row of another app', (route) => (route === '/appmodules' ? { status: 200, headers: {}, body: { value: [{ appmoduleid: OTHER, appmoduleidunique: '33333333-3333-4333-8333-333333333335' }] } } : null), /did not read back as one published app/],
+    ['a row that does not name its app', (route) => (route === '/appmodules' ? { status: 200, headers: {}, body: { value: [{ appmoduleidunique: '33333333-3333-4333-8333-333333333335' }] } } : null), /did not read back as one published app/],
     ['the components refused', (route, reads) => (route === '/appmodulecomponents' && reads.includes('/appmodules') ? UNAVAILABLE : null), /unavailable/],
     ['never published', (route) => (route === '/appmodules' ? { status: 200, headers: {}, body: { value: [] } } : null), null],
   ]) {
