@@ -887,10 +887,11 @@ function createTeardownApply(ports) {
           // for the full budget - which it did, taking the suite from 28s to 242s.
           const POLL_ATTEMPTS = 16;
           const POLL_INTERVAL_MS = 15000;   // ~4 minutes total; measured worst case is well inside that
+          const filter = `workflowid eq ${odataGuid(item.id)}`;
           for (let attempt = 1; ; attempt++) {
             let rows;
             try {
-              rows = await familiesOf(sdk).records.queryRecords('workflow', { select: ['workflowid'], filter: `workflowid eq ${odataGuid(item.id)}`, top: 1 });
+              rows = await familiesOf(sdk).records.queryRecords('workflow', { select: ['workflowid'], filter, top: 1 });
             } catch {
               // A failed probe is not evidence either way; keep waiting until the budget runs out.
               rows = [{ unknown: true }];
