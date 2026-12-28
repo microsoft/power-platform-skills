@@ -1,14 +1,14 @@
 {
-  "commit": "c46595334094935b9b01d8e4a4f223f4eea621c1",
+  "commit": "67e8ded7d776a4711484606716f1ba5615a272ab",
   "dirtySdkPackage": 0,
-  "libBuiltAt": "2026-12-09T13:37:23.000Z",
-  "newestSrcAt": "2026-12-09T13:37:23.000Z",
+  "libBuiltAt": "2026-12-27T08:03:39.000Z",
+  "newestSrcAt": "2026-12-27T08:03:39.000Z",
   "libIsStale": false,
   "fromSrc": true,
   "nostub": false,
   "esbuildVersion": "0.28.1",
   "nodeVersion": "v24.21.0",
-  "builtAt": "2026-12-12T08:50:22.392Z",
+  "builtAt": "2026-12-27T08:16:10.104Z",
   "thirdPartyPackages": {
     "@xmldom/xmldom": "0.8.15",
     "compare-versions": "3.4.0",
@@ -22,7 +22,7 @@
     "uuid": "11.1.1"
   },
   "typescriptVersion": "5.8.3",
-  "rollupVersion": "4.24.0",
+  "rollupVersion": "4.59.0",
   "rollupPluginDtsVersion": "6.1.1",
   "eslintVersion": "8.57.0",
   "hostingSteps": {
@@ -33,11 +33,11 @@
       "loadTimeTimerPlugin",
       "designerUuidPlugin"
     ],
-    "inventorySha256": "750e4aaa73714e5b1267d801e37d2f2e683b75f555a54b21ec3248af4618f52e",
+    "inventorySha256": "f42863b693c67036388a92364744349e13679ed13851842ec3f5e6c203d9e8b1",
     "stepFilesSha256": "050ce468fbafcec6e7cd0c0fcf9e457e667b99cef72538feff33a3ecf6dbbec2"
   },
   "compilerEvidence": {
-    "coreSha256": "8932776dc7f86d0083124efe1e4812156961d057c119885af216043878c7361e",
+    "coreSha256": "55be4756563322cc9b81517d2089f640ff889bd6678dd62a0b096d5b9c0aa6c4",
     "nodeSha256": "31b196cff52472df85b3e027b1341a10e8c307838190f689145da8323d127307",
     "typescriptVersion": "5.8.3",
     "typescriptSha256": "6f644c10d4e37e1a09df6e0ac2db430b22e55808750207aae6ae60f448e918f1"
@@ -243,7 +243,7 @@
           "typescriptSha256": "6f644c10d4e37e1a09df6e0ac2db430b22e55808750207aae6ae60f448e918f1"
         },
         "current": {
-          "coreSha256": "8932776dc7f86d0083124efe1e4812156961d057c119885af216043878c7361e",
+          "coreSha256": "55be4756563322cc9b81517d2089f640ff889bd6678dd62a0b096d5b9c0aa6c4",
           "nodeSha256": "31b196cff52472df85b3e027b1341a10e8c307838190f689145da8323d127307",
           "typescriptVersion": "5.8.3",
           "typescriptSha256": "6f644c10d4e37e1a09df6e0ac2db430b22e55808750207aae6ae60f448e918f1"
@@ -253,8 +253,8 @@
   ],
   "files": {
     "cds-maker-sdk.core.cjs": {
-      "sha256": "8932776dc7f86d0083124efe1e4812156961d057c119885af216043878c7361e",
-      "bytes": 1539966
+      "sha256": "55be4756563322cc9b81517d2089f640ff889bd6678dd62a0b096d5b9c0aa6c4",
+      "bytes": 1550572
     },
     "cds-maker-sdk.node.cjs": {
       "sha256": "31b196cff52472df85b3e027b1341a10e8c307838190f689145da8323d127307",
