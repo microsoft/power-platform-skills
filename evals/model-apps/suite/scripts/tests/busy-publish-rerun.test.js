@@ -1,15 +1,11 @@
 'use strict'; // @test area=build layer=root kind=behaviour
 // A publish the customization lock refused (a solution import or another publish was running: HTTP 429, code 0x80071151) stops the build. The
-// same command run again once the lock is gone publishes what is owed - also for a table that only has a chart (engine/managed/chart-publish-debt.js) - and finishes the app, and
+// same command run again once the lock is gone publishes what is owed - also a chart's description on a table nothing else publishes, which the lookup of the chart by its name shows (engine/build/writer/charts.js) - and finishes the app, and
 // creates nothing a second time: a view's and a chart's create is published at once, so the lookup by name finds what the stopped run made.
 // Over the REAL vendored SDK, the plugin's HTTP client and the stateful fake environment.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const { environment, publishesSince, LOCKED, scopes } = require('./helpers/publish-once-env.js');
-const { carryToViews } = require('./helpers/sdk-views.js');
-const { createMakerSdk } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 
 const SPEC = {
   schemaVersion: 2,
@@ -143,25 +139,23 @@ const KINDS = '<entity>contoso_kind1</entity>';
 const chartOf = (env) => env.org.find('savedqueryvisualizations', (row) => row.name === 'Kinds by State');
 const firstWith = (env, from, scope) => publishesSince(env, from).findIndex((r) => r.xml.includes(scope));
 
-test('a chart on a table nothing else publishes: refused by the lock, the same command run again publishes it, and the next one does not', { timeout: 240000 }, async () => {
+const LOOKUPS = /^\/savedqueryvisualizations\?.*name eq 'Kinds by State'/;
+test('a chart the stopped run made is there and published, so the run again asks for no publish of its table', { timeout: 240000 }, async () => {
   const env = environment();
   assert.equal((await build(env, true)).ok, true);
-  let from = env.arm({ at: 0, answer: async () => LOCKED() });
+  env.arm({ at: 0, answer: async () => LOCKED() });
   assert.ok((await build(env, true, chartOnly())).halt);
-  assert.ok(publishesSince(env, from)[0].xml.includes(KINDS));
   const [made] = chartOf(env);
-  from = env.arm();
-  const again = await build(env, true, chartOnly());
-  assert.equal(again.ok, true, again.halt && again.halt.message);
-  assert.notEqual(firstWith(env, from, KINDS), -1, 'the table of the chart is published');
-  assert.deepEqual([env.org.unpublished(), chartOf(env).map((row) => row.savedqueryvisualizationid)], [[], [made.savedqueryvisualizationid]]);
-  assert.ok(!creates(env, from).includes('savedqueryvisualizations'));
-  from = env.arm();
+  const from = env.arm();
   assert.equal((await build(env, true, chartOnly())).ok, true);
-  assert.equal(firstWith(env, from, KINDS), -1);
+  assert.deepEqual([firstWith(env, from, KINDS), env.org.unpublished(), chartOf(env).map((row) => row.savedqueryvisualizationid)], [-1, [], [made.savedqueryvisualizationid]]);
+});
 
-  // The same for a description written on the chart that is there: it is saved, and only a publish of the table shows it. Also when the
-  // run again meets the lock too.
+test('a description written on a chart of a table nothing else publishes: refused by the lock, twice, the same command run again publishes it, and the next one does not', { timeout: 240000 }, async () => {
+  const env = environment();
+  assert.equal((await build(env, true)).ok, true);
+  assert.equal((await build(env, true, chartOnly())).ok, true);
+  let from;
   for (const run of ['the run that writes it', 'the run again']) {
     from = env.arm({ at: 0, answer: async () => LOCKED() });
     assert.ok((await build(env, true, chartOnly('Kinds, by state.'))).halt, run);
@@ -171,32 +165,38 @@ test('a chart on a table nothing else publishes: refused by the lock, the same c
   assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
   assert.notEqual(firstWith(env, from, KINDS), -1, 'the description is published');
   assert.deepEqual(env.org.unpublished(), []);
+  // An unchanged rebuild publishes it no more, and asks for what is published in the one lookup by name it always made.
   from = env.arm();
   assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
   assert.equal(firstWith(env, from, KINDS), -1);
+  const lookups = env.wire.slice(from).filter((r) => LOOKUPS.test(r.where)).map((r) => r.where.replace(/&.*/, ''));
+  assert.deepEqual(lookups, ['/savedqueryvisualizations?$select=savedqueryvisualizationid,description']);
+  from = env.arm();
+  assert.equal((await build(env, true, chartOnly())).ok, true);
+  assert.deepEqual(env.wire.slice(from).filter((r) => LOOKUPS.test(r.where)).map((r) => r.where.replace(/&.*/, '')), ['/savedqueryvisualizations?$select=savedqueryvisualizationid'], 'a chart the spec does not describe is looked up as before');
 });
 
-test('a chart\'s description stays owed while no answer proves its table published: the next run publishes it', { timeout: 240000 }, async () => {
-  const state = { on: false };
-  const { createMakerSdk } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
-  const env = environment({ createMakerSdk: (options) => {
-    const sdk = createMakerSdk(options);
-    const real = sdk.publishArtifacts;
-    // The table's own answer says that no request was made for it, as the SDK answers what it has nothing to publish for.
-    sdk.publishArtifacts = async (...args) => (await real(...args)).map((r) => (state.on && r.type === 'chart' ? { ...r, shipped: false, publish: { kind: 'notApplicable' } } : r));
-    return sdk;
-  } });
+test('a description change whose answer is lost is warned about and publishes nothing, so another maker\'s saved work on the table stays private; the next run publishes the change', { timeout: 240000 }, async () => {
+  const env = environment();
   assert.equal((await build(env, true)).ok, true);
   assert.equal((await build(env, true, chartOnly())).ok, true);
-  state.on = true;
-  assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
-  state.on = false;
-  let from = env.arm();
-  assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
-  assert.notEqual(firstWith(env, from, KINDS), -1, 'it is still owed');
+  const [theirs] = env.org.find('savedqueries', (row) => row.returnedtypecode === 'contoso_kind1');
+  const edited = await env.org.request({ method: 'PATCH', url: `${env.org.origin}/api/data/v9.2/savedqueries(${theirs.savedqueryid})`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ description: 'Not ready to be seen' }) });
+  assert.ok(edited.statusCode < 300, String(edited.statusCode));
+  const before = env.org.unpublished();
+  assert.equal(before.length, 1);
+  let from = env.arm(null, null, { write: async (where, req, forward) => {
+    if (!/^\/savedqueryvisualizations\(/.test(where)) return null;
+    await forward(req);
+    return { statusCode: 503, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040216', message: 'An unexpected error occurred.' } }) };
+  } });
+  const r = await build(env, true, chartOnly('Kinds, by state.'));
+  assert.equal(r.ok, true, r.halt && r.halt.message);
+  assert.equal(firstWith(env, from, KINDS), -1, 'its table is not published');
+  assert.deepEqual(env.org.unpublished().sort(), [...before, 'savedqueryvisualizations Kinds by State'].sort());
   from = env.arm();
   assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
-  assert.equal(firstWith(env, from, KINDS), -1, 'and no more once its publish was proved');
+  assert.notEqual(firstWith(env, from, KINDS), -1);
 });
 
 for (const [what, statusCode, code] of [['refuses', 403, '0x80040220'], ['refuses as another version (412)', 412, '0x80060882']]) test(`a description change the service ${what} is warned about and publishes nothing; the next run writes it`, { timeout: 240000 }, async () => {
@@ -213,46 +213,6 @@ for (const [what, statusCode, code] of [['refuses', 403, '0x80040220'], ['refuse
   assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
   assert.notEqual(firstWith(env, from, KINDS), -1);
   assert.equal(chartOf(env)[0].description, 'Kinds, by state.');
-});
-
-// The tables noted as owing a publish for a chart (engine/managed/chart-publish-debt.js).
-const noted = (env) => fs.readdirSync(env.harness.workspaceDir).filter((name) => name.startsWith('chart-publish-owed.')).map((name) => JSON.parse(fs.readFileSync(path.join(env.harness.workspaceDir, name), 'utf8')).table).sort();
-
-test('a chart\'s table owes its publish until an answer confirms it: not a publish that was not sent, or has no outcome; a healthy one always does', { timeout: 480000 }, async () => {
-  for (const publish of [{ kind: 'notApplicable' }, undefined]) {
-    let reshape = false;
-    const env = environment({ createMakerSdk: (options) => carryToViews(createMakerSdk(options), (sdk) => {
-      const real = sdk.publishArtifacts;
-      sdk.publishArtifacts = async (artifacts, ...rest) => (await real(artifacts, ...rest)).map((answer, i) => (reshape && artifacts[i].type === 'chart' ? { ...answer, publish } : answer));
-    }) });
-    assert.equal((await build(env, true)).ok, true);
-    assert.deepEqual(noted(env), [], 'a healthy build whose chart\'s table is published by its form');
-    reshape = true;
-    await build(env, true, chartOnly());
-    assert.deepEqual(noted(env), ['contoso_kind1'], JSON.stringify(publish));
-    reshape = false;
-    assert.equal((await build(env, true, chartOnly())).ok, true);
-    assert.deepEqual(noted(env), [], 'a healthy build whose table is published by its chart');
-  }
-  // A table the managed publisher publishes, for a declared view of it.
-  const env = environment();
-  const declared = { ...SPEC, views: [{ ...SPEC.views[0], reconcile: 'declared' }] };
-  assert.equal((await build(env, true, declared)).ok, true);
-  assert.deepEqual(noted(env), [], 'a healthy build whose table the managed publisher publishes');
-});
-
-test('a chart whose create is confirmed and whose place in the solution is refused still owes its table\'s publish', { timeout: 240000 }, async () => {
-  const env = environment();
-  assert.equal((await build(env, true)).ok, true);
-  let refused = 0;
-  let from = env.arm(null, null, { write: async (where, req) => (where === '/AddSolutionComponent' && JSON.parse(req.body).ComponentType === 59 && !refused++
-    ? { statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040203', message: 'Invalid argument.' } }) } : null) });
-  assert.ok((await build(env, true, chartOnly())).halt);
-  assert.deepEqual([refused, chartOf(env).length, firstWith(env, from, KINDS)], [1, 1, -1]);
-  from = env.arm();
-  assert.equal((await build(env, true, chartOnly())).ok, true);
-  assert.notEqual(firstWith(env, from, KINDS), -1, 'the table of the chart is published');
-  assert.equal(chartOf(env).length, 1);
 });
 
 test('a view and a chart a stopped run made take a change of the spec when the build is run again', { timeout: 240000 }, async () => {
