@@ -19,7 +19,7 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 - **Repairs** never resend throttled rows after a failed wait, keep confirmed results if the clock or ID service fails, mark rows with unreadable replies uncertain, and reject invalid batch callbacks.
 - If you edit during or after push preparation, prepare again.
 - Internal: the SDK build no longer has a `--v2` switch.
-- Data fixes record each batch, so an interrupted fix resumes without reapplying.
+- Data fixes record each batch, so an interrupted fix resumes without reapplying, or says to plan again.
 
 ## [2.30.0]
 

@@ -67,4 +67,16 @@ async function runDataFixOnEngine(input, session) {
   return envelope.result;
 }
 
-module.exports = { runDataFixOnEngine, dataFixInput };
+// A resume with no row left to send, of a run that ended while a batch was in flight: the batch journal settled it (the operation's status and
+// counts say what it proves), its rows stay unknown and are never sent again, so the way on is a fresh plan. Said as the failure it is, under
+// the code a resume of such a run had before the batch journal existed, and not only in the summary.
+function stoppedInFlight({ nothingRemaining, summary, operation }) {
+  if (!nothingRemaining || !summary.stoppedBy || summary.stoppedBy.code !== 'DATA_FIX_INTERRUPTED' || !operation.counts.unknown) return {};
+  return {
+    error: `The last run of this plan was stopped before the answer to its last request was recorded: ${operation.counts.unknown} row(s) may or may not have been written, and none is left to send. `
+      + 'Plan again \u2014 a fresh plan reads the rows as they are now \u2014 and do not resume this one.',
+    code: 'DATA_FIX_OUTCOME_UNKNOWN',
+  };
+}
+
+module.exports = { runDataFixOnEngine, dataFixInput, stoppedInFlight };
