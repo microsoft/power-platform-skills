@@ -600,7 +600,8 @@ So the build uses an answered create only once that answer, as the service sent 
 
 - **A table, a column, a relationship:** the `OData-EntityId` header (and `Location`, and the body's
   `MetadataId`, where they are present) each state a GUID, in braces or not and not the empty one, for
-  that kind of thing, and they agree. A column's header names its table before the column, and the SDK takes
+  that kind of thing, and they agree. An address is read in every spelling: absolute or relative, encoded, with
+  the key's name, cast to the thing's type. An address by name states no id, but has to state this name. A column's header names its table before the column, and the SDK takes
   the first id it finds, so the SDK is handed the checked one: it is what a renderer is bound to and what the
   build reports.
 - **A Customer column:** the body of `CreateCustomerRelationships` states the column's `AttributeId`, which
@@ -614,7 +615,8 @@ So the build uses an answered create only once that answer, as the service sent 
 
 No id is taken for two things in one run, and nothing has two ids, whichever way each was learned - an answer,
 a read after an uncertain or refused create, or a later attempt of the same run (`takeId` in
-`engine/transport/write-outcome.js`). The same id again is the same thing. An answer that fails any of this
+`engine/transport/write-outcome.js`). The same id again is the same thing. A table, column or relationship that a later attempt
+finds by its name is held to it too, by the id the same read states (`takeFound`). An answer that fails any of this
 stops the build: the create ran, so it is not sent again in this run, and nothing it named is used - no
 request of the same call follows it, no child row or renderer is bound to it, and the step is not reported
 as done. A metadata create stops as an uncertain one does; sample rows stop with
