@@ -879,8 +879,7 @@ function createGenpageBackend(host) {
     // `through` can send in place of this session, or wrap its publish to give the maker notice.
     async function publish(sdk, type, id, options, through) {
       try {
-        const send = () => sdk.publishArtifact(type, id, options);
-        const outcome = await (through ? through(send) : send());
+        const outcome = await (through ? through(() => sdk.publishArtifact(type, id, options)) : sdk.publishArtifact(type, id, options));
         const state = (outcome && outcome.publish) || {};
         const proved = state.kind === 'verified' || state.kind === 'submitted' || require('../../managed/publish-answer.js').publishAnswerProvesPublication(outcome);
         const owed = state.kind === 'unknown' || state.error?.code === 'publish-owed';

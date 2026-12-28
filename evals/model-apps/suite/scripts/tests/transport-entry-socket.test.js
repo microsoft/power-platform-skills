@@ -198,22 +198,16 @@ test('dataverse-request.js --include-headers prints the headers Node itself woul
   }
 });
 
-// A GET or DELETE with a body: Node's own client writes such a body with no framing at all (neither Content-Length nor
-// Transfer-Encoding: https://nodejs.org/api/http.html#httprequesturl-options-callback, `useChunkedEncodingByDefault`), where the
-// adapter always frames a body by its length. To keep what the command line sends, dataverse-request.js sends such a request on
-// the built-in socket — the whole process, which sends only this one request: one process, one socket.
-test('dataverse-request.js sends a GET or DELETE with a body on the built-in socket, unframed as before, and nothing else on the adapter', async () => {
+test('dataverse-request.js refuses a GET or DELETE with a body before either socket is used', async () => {
   const m = await spiedMachine();
   try {
     for (const method of ['GET', 'DELETE']) {
       const first = m.received.length;
       const r = await m.run(path.join(SCRIPTS, 'dataverse-request.js'), [CONTOSO, method, 'accounts(1)', '--body', '{}']);
-      assert.equal(r.code, 0, r.stderr);
-      assert.deepEqual(sockets(r.sent), ['builtin'], `${method}: ${JSON.stringify(r.sent)}`);
-      const got = m.received.slice(first);
-      assert.equal(got.length, 1);
-      assert.equal(got[0].headers['content-length'], undefined, method);
-      assert.equal(got[0].headers['transfer-encoding'], undefined, method);
+      assert.equal(r.code, 1, r.stderr);
+      assert.match(r.stderr, new RegExp(`A ${method} carries no body`));
+      assert.deepEqual(sockets(r.sent), [], `${method}: ${JSON.stringify(r.sent)}`);
+      assert.deepEqual(m.received.slice(first), []);
     }
   } finally {
     await m.close();

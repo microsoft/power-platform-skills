@@ -10,7 +10,6 @@ const { createWebResourceContent } = require('../../features/web-resources/web-r
 const { keepRowOf, writeOwnedWebResource } = require('./web-resource-writes.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
-const { publishTablesXml } = require('../../managed/table-publish.js');
 const { serviceFailure } = require('../../transport/retry-policy.js');
 
 // The web-resources phase.
@@ -19,7 +18,7 @@ async function webResourcesPhase(callInputs, attemptState) {
   // The spec's contentPath is confined and read through the captured files port (appSource, then readText as fs.readFileSync(file,
   // 'utf8') answers it), the two calls the library binding (host/web-resource-content.js) makes over the same Node helpers.
   const { webResourceOpts, webResourceContentState } = createWebResourceContent({ files: callInputs.ports.files });
-  const { sol, runner, result, featureCtx, unconfirmedWebResources, settleManagedResult } = attemptState;
+  const { sol, runner, result, featureCtx, unconfirmedWebResources, settleManagedResult, tablePublication } = attemptState;
 
   // 3b. Web resources (opt-in via spec.webResources) - JS/HTML/CSS shipped for form logic.
   //     Idempotent: an existing web resource of the same name is reused (and assumed already
@@ -130,7 +129,7 @@ async function webResourcesPhase(callInputs, attemptState) {
           await provision.setEntityIcon(logical, { vector: e.vectorIcon || undefined, medium: e.icon || undefined, publish: false });
           savedIcons.push(logical);
           publishing = true;
-          const published = await publishTablesXml(provision.dataverse, [logical]);
+          const published = await tablePublication.icon(provision.dataverse, logical);
           if (!published.ok) {
             const { status, dataverseCode } = published.answered;
             throw serviceFailure(`publishing the table icon for ${logical} was not confirmed (${published.reason}). Table icons saved: ${savedIcons.join(', ')}. Table icons confirmed published: ${publishedIcons.join(', ') || 'none'}.`, {

@@ -53,7 +53,7 @@ const MUTANT_GROUPS = Object.freeze({
     ['features/pages/page-upload-checks.js', 'function finishUpload(flags, { files, turnId }, kind) {', () => uploadCase({})],
   ]),
   command: Object.freeze([
-    ['operations/page-command.js', 'async run({ input, ports, failure, CODES }) {', () => commandCase('list', {})],
+    ['operations/page-command.js', 'async run({ input, ports, failure, CODES, warn }) {', () => commandCase('list', {})],
     ['features/pages/page-commands.js', 'function commandArgsProblems(verb, args) {', () => commandCase('list', {})],
     ['features/pages/page-commands.js', 'function runPageCommand(verb, args, ports) {', () => commandCase('list', {})],
   ]),
