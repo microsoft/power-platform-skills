@@ -44,7 +44,7 @@ const TASK = '<entities><entity>contoso_task</entity></entities>';
 // baseline multiset plus the exact saved-form (3 reads) or saved-view (2 reads) lookup observed
 // in the parallel run. Every other read count and every write still contributes to the digest.
 const FORM_RECHECK = { count: 360, sha256: 'acdb571f46f1588262a6f326aca6676d3900aea9aae7cdc47c9447172db2825d' };
-const VIEW_RECHECK = { count: 137, sha256: '4cb7a53deb2dbb37d464694b9d9d054a6033b12664c679d7dade553896ce23db' };
+const VIEW_RECHECK = { count: 138, sha256: '2bdde706bb076ccff93ef3fe6f44429b602d4148d73077e13311510c7a1c402a' };
 const withRecheck = (want, actual, alternative) => (alternative && isDeepStrictEqual(actual.requests, alternative)
   ? { ...want, requests: alternative } : want);
 const FORM_LOOKUP = 'GET /systemforms(G)?$select=formid';
@@ -216,7 +216,9 @@ test('a teardown\'s reset publish and its retries end as before', async () => {
 // A rebuild after one view was edited: the rebuild saves the edit, so it owes that table's publish before the app, and its publish of the
 // tables before the app is refused 401 with each body. The SDK is then handed the reconciled targets, and its publish of them meets the
 // credential: lapsed for good, or back after one refusal. Each run is compared with the build before the change
-// (fixtures/publish-first-credential/reconciled-parent.json, recorded on that build with helpers/publish-refresh-runs.js reconciledView);
+// (fixtures/publish-first-credential/reconciled-parent.json, recorded on that build with helpers/publish-refresh-runs.js reconciledView,
+// but for the role grants: this rebuild reads what its two roles hold and, finding all of it, sends neither privilege write nor the
+// all-tables privilege read);
 // the witnesses below are read on this build, from its trace in the order things happened.
 const RECONCILED = require('./fixtures/publish-first-credential/reconciled-parent.json');
 const RESUMED = 'its refresh unavailable for a moment';
