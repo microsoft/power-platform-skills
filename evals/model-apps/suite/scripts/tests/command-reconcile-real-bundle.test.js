@@ -126,6 +126,23 @@ test('two controls with the same caption stay two rows; editing one leaves the o
   assert.strictEqual(srv.rows.get(b).buttonlabeltext, 'Send later');
 });
 
+test('a command bar that cannot be read completely is not written, and the finding says so in words', async () => {
+  const srv = createCommandBarServer();
+  const ports = { managed: fakeManaged(), creates: fakeCreates() };
+  await reconcile(srv, baseCommands(), ports);
+  srv.clearLog();
+  const { get } = srv.httpClient;
+  srv.httpClient.get = async (url) => (/\/appactions\?/.test(url) ? { status: 403, headers: {}, body: { error: { code: '0x80040220', message: 'Principal user is missing prvReadAppAction privilege.' } } } : get(url));
+  const sdk = await srv.newSdk();
+  const edited = baseCommands();
+  edited[0].label = 'Approve now';
+  const ctx = { managed: ports.managed, creates: ports.creates, appUniqueName: 'cr_app', environmentFingerprint: 'env-1' };
+  const plan = await planCommandReconcile({ entity: 'account', commands: edited, sdk, webResources: WEB, defaultParameters: DEFAULTS }, ctx);
+  const result = await applyCommandReconcile(plan, { sdk }, ctx);
+  assert.deepStrictEqual(nonGet(srv), []);
+  assert.deepStrictEqual(result.unknown, [{ key: 'account', code: 'command-bar-unreadable', message: 'the table\'s command bar could not be read completely, so nothing on it was changed' }]);
+});
+
 test('a foreign control on the bar is kept (never deleted, its caption untouched)', async () => {
   const srv = createCommandBarServer();
   srv.seed({ appactionid: 'f0f0f0f0-0000-4000-8000-000000000001', buttonlabeltext: 'Theirs', location: 0, sequence: 0 });

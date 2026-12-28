@@ -292,7 +292,7 @@ async function planCommandReconcile({ entity, commands, sdk, webResources, defau
     await familiesOf(sdk).session.fetchArtifact(KIND, ent);
     plan.live = (await familiesOf(sdk).session.getArtifact(KIND, ent)) || { id: ent, entityLogicalName: ent, commandBars: [] };
   } catch {
-    plan.unknown.push({ key: ent, code: 'command-bar-unreadable' });
+    plan.unknown.push(refusal(ent, 'command-bar-unreadable', 'the table\'s command bar could not be read completely, so nothing on it was changed'));
     return plan;
   }
   const liveIndex = indexLive(plan.live);
@@ -482,7 +482,7 @@ async function recordAdopted(plan, sdk, ctx, childIds, result, origin = 'created
     await familiesOf(sdk).session.fetchArtifact(KIND, plan.entity);
     index = indexLive((await familiesOf(sdk).session.getArtifact(KIND, plan.entity)) || { commandBars: [] });
   } catch {
-    result.unknown.push({ key: plan.entity, code: 'command-bar-unreadable' });
+    result.unknown.push(refusal(plan.entity, 'command-bar-unreadable', 'the table\'s command bar could not be read completely, so the controls an earlier create made were not bound to the spec'));
     return result;
   }
   let missing = false;
