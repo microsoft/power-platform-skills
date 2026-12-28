@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=guard
 
 // Cross-runner eval coverage contract.
 //

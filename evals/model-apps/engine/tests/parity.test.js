@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=root kind=behaviour
 // The engine parity eval on a small subset, so a break shows in the eval tests without the runner: the two samples, one eval
 // fixture with findings, and a slice of the App Spec contract corpus that reaches refused and invalid specs. Then the comparison
 // itself is checked against planted differences, so an `agree` that passed everything could not pass here.

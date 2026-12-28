@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // The TAP reporter of the pcf eval runner (lib/reporter.js, used by run-pcf.js). An assertion is pass, fail or skip, and a skip grades nothing.
 // So a case passes only when at least one of its assertions was graded and none failed; a case whose every assertion skipped — or that has
 // none — is unscored: its line carries TAP's `# SKIP` directive, it is counted on a line of its own, and it is never counted as passed. The

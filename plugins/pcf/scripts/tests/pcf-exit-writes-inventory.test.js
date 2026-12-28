@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // A SYNTACTIC TRIPWIRE on the exits of pcf's own code — the same reader as model-apps' tests/exit-writes-inventory.test.js, kept here because this
 // plugin's suite runs on its own. A script that writes and then ends the process at once must make its writes blocking first
 // (host/output-redaction.js makeWritesBlocking), or a pipe on Linux and macOS takes only what fits at once. This scan of the source fails when

@@ -6,7 +6,7 @@
 // reads the file and passes its text), so it reaches no I/O.
 
 const LABELS = Object.freeze({
-  area: Object.freeze(['architecture', 'build', 'cli', 'download', 'engine-core', 'features', 'gates', 'genpage', 'hosts', 'support', 'teardown']),
+  area: Object.freeze(['architecture', 'build', 'cli', 'download', 'engine-core', 'features', 'gates', 'genpage', 'hosts', 'skills', 'support', 'teardown']),
   layer: Object.freeze(['unit', 'root', 'entry', 'recorded']),
   kind: Object.freeze(['behaviour', 'golden', 'guard', 'pin', 'transition']),
 });

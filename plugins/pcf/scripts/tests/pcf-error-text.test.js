@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=golden
 // lib/pcf-error-text.js and the where-used reason in lib/pcf-dataverse.js: a failed read prints what pcf printed before the bundled SDK
 // started keeping the transport's reason out of its message. Every expected text below was captured by running the earlier pcf
 // (1.0.x, whose commands printed the error's message as it was) on the same failure; none is derived from the code under test.

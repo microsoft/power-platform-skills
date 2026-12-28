@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // pcf-push.js writes a receipt, `pcf-receipt.json`, after a push — and what it says about the registration is the service's own words: when the read that confirms the push is refused, the reason is the refusal's text, which a
 // service may fill with the access token it was sent (whole, or by a part, folded onto several lines the way a gateway wraps a long header, or spelled with a JSON escape). The token is kept out of everything the process
 // writes by host/output-redaction.js: the two streams (once a token is known) and every file a script writes with a service's words in it. The receipt is such a file, and this holds it — in a REAL process, with the real SDK bundle

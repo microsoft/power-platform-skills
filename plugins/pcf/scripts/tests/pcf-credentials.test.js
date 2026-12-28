@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // lib/pcf-credentials.js and lib/pcf-report.js: what pcf-inventory.js, verify-pcf.js and pcf-push.js withhold of a credential, rule
 // by rule, without a process. tests/pcf-credential-sinks.test.js runs the three commands for real with the same tables
 // (helpers/planted-credentials.js).

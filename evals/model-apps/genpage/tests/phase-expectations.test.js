@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=recorded kind=behaviour
 
 // Unit tests for the per-eval Phase expectations graded from structured evidence (the checks under
 // "Per-eval expectations graded from structured evidence" and "Evals 3, 8, 9, 12, 14 and 16" in

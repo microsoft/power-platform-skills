@@ -7841,7 +7841,8 @@ Line 1 of every test file names what it covers: `'use strict'; // @test area=<ar
 `scripts/tests/test-stamps.test.js` fails on a new file without one, or with a label outside these lists
 (`scripts/tests/helpers/test-stamp.js` holds them and the one parser, which the runner's selection below reads too). There is no
 exception list: every test file is stamped, so every file belongs to exactly one area and the area runs together cover
-the whole suite. The stamps are mapped in
+the whole suite. The eval tests carry the same stamp and the same guard: every `*.test.js` under `evals/model-apps` outside
+the suite, and, in pcf's own suite, `plugins/pcf/scripts/tests` and `evals/pcf/tests`. The suite's stamps are mapped in
 `evals/model-apps/suite/docs/test-map.md`, regenerated with
 `node scripts/tests/helpers/test-stamps.js --write`.
 
@@ -7849,6 +7850,7 @@ the whole suite. The stamps are mapped in
   command, its root and drivers), `cli` (entry-script flags and output), `download`, `engine-core` (engine contracts,
   operations, codecs), `features` (one declared feature: dashboards, workflows, configuration, themes…), `gates`
   (the engine's gates and roots), `genpage` (generative pages), `hosts` (host adapters, sessions, transport),
+  `skills` (the text of the skills and agents, and what routes to them),
   `support` (engine support helpers and the test tooling itself), `teardown`.
 - **layer** — how it drives the code: `unit` (one module), `root` (a composed root or operation, in process),
   `entry` (an entry script or a child process), `recorded` (against committed recordings or goldens).

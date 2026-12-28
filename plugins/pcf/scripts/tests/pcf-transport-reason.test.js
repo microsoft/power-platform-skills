@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // A failed Dataverse read prints what pcf printed before the SDK update, and nothing more. These run each command that reads Dataverse —
 // pcf-inventory.js, verify-pcf.js and the read-back of pcf-push.js — as a real process, with the real SDK bundle and HTTP client, over
 // stand-ins for `az` and `pac` (helpers/fake-cli.js) and a network that only the test answers (helpers/fake-net.js: nothing leaves the

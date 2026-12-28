@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // What pcf-inventory.js, verify-pcf.js and pcf-push.js print and record of a credential a service, a proxy, `pac` or a build log repeats.
 // Three rules (lib/pcf-credentials.js), and nothing else:
 //   A   a value held as STRUCTURE under a credential's name reads `<redacted>` after its name

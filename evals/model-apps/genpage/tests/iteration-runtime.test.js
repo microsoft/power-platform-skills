@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=recorded kind=behaviour
 // Eval 26's customer choices, run the way the page is compiled. The bundled SDK compiles every page with TypeScript's
 // `transpileModule` and `{ target: ES5, module: ES2020, jsx: React, downlevelIteration: true }` — no type check. The bundles before
 // model-apps 2.20.6 compiled without `downlevelIteration`, as an older maker portal and `pac` still do, and under those options a spread

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=recorded kind=behaviour
 
 // Unit tests for the Phase 5 page checks graded from how a generated page is BUILT
 // (lib/page-checks.js, lib/tsx-structure.js and lib/column-contract.js, registered in

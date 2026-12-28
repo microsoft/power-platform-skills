@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=entry kind=behaviour
 // scripts/run-tests.js runs every test with a stand-in `az` first on PATH (tests/helpers/az-guard.js, the same file as model-apps',
 // whose own tests cover the helper). This file checks the runner around it: the run fails with the stand-in's report when a test
 // called az, keeps Node's own failure output and exit code otherwise, and removes the stand-in's folder. The runner walks the

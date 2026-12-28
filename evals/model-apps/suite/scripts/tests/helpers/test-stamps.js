@@ -35,10 +35,22 @@ function testFiles(root = TESTS_ROOT) {
   return files.map((f) => f.split(path.sep).join('/')).sort();
 }
 
+// The eval tests beside the suite (evals/model-apps/<folder>/tests, run with `node --test` by the model-apps eval job), which
+// carry the same stamp. Every *.test.js under `evalsRoot` outside the suite and the recorded fixtures, so a new folder is covered.
+function evalTestFiles(evalsRoot = path.dirname(TESTS_ROOT)) {
+  const skipped = new Set(['suite', 'fixtures', 'node_modules']);
+  const walk = (dir, rel) => fs.readdirSync(path.join(evalsRoot, dir), { withFileTypes: true }).flatMap((entry) => {
+    const name = rel ? `${rel}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) return skipped.has(entry.name) ? [] : walk(path.join(dir, entry.name), name);
+    return entry.name.endsWith('.test.js') ? [name] : [];
+  });
+  return walk('.', '').sort();
+}
+
 // Every finding, as one line naming the file and what to do. Empty when the tree is in order.
-function stampFindings({ root = TESTS_ROOT } = {}) {
+function stampFindings({ root = TESTS_ROOT, files = testFiles(root) } = {}) {
   const findings = [];
-  for (const f of testFiles(root)) {
+  for (const f of files) {
     const { stamp, problem } = readStamp(fs.readFileSync(path.join(root, f), 'utf8'));
     if (problem) findings.push(`${f}: ${problem}`);
     else if (!stamp) findings.push(`${f} has no stamp: make line 1 ${TEMPLATE}`);
@@ -111,7 +123,7 @@ function renderMap(root = TESTS_ROOT) {
   return `${out.join('\n').replace(/\n+$/, '')}\n`;
 }
 
-module.exports = { DOC, LABELS, TEMPLATE, testFiles, readStamp, stampFindings, renderMap };
+module.exports = { DOC, LABELS, TEMPLATE, testFiles, evalTestFiles, readStamp, stampFindings, renderMap };
 
 if (require.main === module) {
   const text = renderMap();

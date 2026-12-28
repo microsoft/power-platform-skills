@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=guard
 // The teaching examples a page builder copies. Each reference shows a whole PageBody (and its top-level helpers) built on
 // the page error block references/rules.md publishes ("Missing Error Handling"); here that block — copied unchanged up to
 // its own example PageBody — and the document's code are put together into the complete page a builder would write, which

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=recorded kind=behaviour
 
 // The opt-in stable-turn-retry eval (run-stable-turn-retry.js, lib/turn-retry-contract.js, fixtures/stable-turn-retry): the committed
 // evidence passes, the default runners never load it, and every check fails on the host mistake it exists for.

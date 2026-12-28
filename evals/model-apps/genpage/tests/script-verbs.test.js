@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 
 // How the graders read the plugin's scripts that take a verb — `apps.js list | create`, `genpage.js list | download | types | add-to-app | remove-from-app | delete` and
 // `solution-settings.js template | import` — in recorded command text, and what they make of the one line of JSON those scripts print. The graders read TEXT; they are not a shell

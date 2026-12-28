@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 
 // The generated-project workflow is path-filtered. Its build entry point, pcf-ci-build.js, loads
 // other plugin files at run time (copied model-apps helpers among them), so a change to any of them

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // pcf's SDK entry (scripts/lib/sdk-core.js, over pcf's byte copy of model-apps' vendored core) leaves the process alone: the same
 // check as model-apps' sdk-node-entry.test.js, through pcf's copy of the same probe (scripts/validate-plugin-copies.js), because pcf
 // loads the core through its own entry and once installed its own headless `window` there.
