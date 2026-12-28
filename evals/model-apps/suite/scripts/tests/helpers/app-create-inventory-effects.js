@@ -947,6 +947,11 @@ function expectPins(pc, m, env) {
     if (k === '/answered/answer' && m.op === 'remove') return fail(`${prefix}Cannot read properties of undefined (reading 'status')`);
     if (k === '/answered/answer' && m.op === 'null') return fail(`${prefix}Cannot read properties of null (reading 'status')`);
     if (k === '/answered/answer/status' && m.op === 'null') return fail(`${prefix}Transport failure reaching ${address(was.url)}: request failed`);
+    // A read is completed by a 200 alone (the SDK's `completedRead`): one with no status is no answer, and the list of a page's files, whose rows name the versions a
+    // write is bound to, is evidence only when it is completed and names each file once, by a GUID.
+    if (k === '/answered/answer/status' && m.op === 'remove' && read.role !== 'definition') return fail(`${prefix}Transport failure reaching ${address(was.url)}: request failed`);
+    const noEvidence = (why, status = 200) => fail(`${prefix}HTTP ${status} from /uxagentprojectfiles (page ${page.id}): the file list of the page is no evidence of its files (${why}); refusing to return partial results.`);
+    if (k === '/answered/answer/status' && read.role === 'files' && ['substitute', 'retype', 'wrap'].includes(m.op)) return noEvidence(`HTTP ${v}: it is not a completed read`, v);
     const body = /^\/answered\/answer\/body(.*)$/.exec(k);
     if (body) {
       const rest = body[1];
@@ -956,23 +961,23 @@ function expectPins(pc, m, env) {
         if ((rest === '' || rest === '/value') && (op === 'remove' || op === 'null')) return fail(prefix + malformed(was.url, rest === '/value' && op === 'null' ? 'null' : 'undefined (missing)', 'page'));
       }
       if (read.role === 'files') {
-        if (rest === '/value' && op === 'add') return fail(`${prefix}uxagentprojectfileid must be a valid GUID (got '')`);
+        const noId = (value) => noEvidence(`a row it lists has no valid id (uxagentprojectfileid: ${JSON.stringify(value ?? null)})`);
+        if (rest === '/value' && op === 'add') return noId(null);
         const row = /^\/value\[(\d+)\](.*)$/.exec(rest);
         if (row) {
           const listed = was.answered.answer.body.value[Number(row[1])];
           const file = listed.filename.replace(/^.*\//, '');
           const field = row[2];
-          if (field === '' && op === 'null') return fail(`${prefix}Cannot read properties of null (reading 'uxagentprojectfileid')`);
+          if (field === '' && op === 'null') return noEvidence('a row it lists is not a JSON row');
           if (field === '' && op === 'remove') unlisted(file);
-          if (field === '' && op === 'duplicate') { state[read.page].raw = true; modeled.push(notFound(`${env.replace(/\/$/, '')}/api/data/v9.0/uxagentprojectfiles(${listed.uxagentprojectfileid})/filecontent/$value`)); }
+          if (field === '' && op === 'duplicate') return noEvidence(`it lists file '${listed.uxagentprojectfileid}' more than once`);
           if (field === '/filename' && ['null', 'remove', 'retype', 'substitute'].includes(op)) unlisted(file);
           // The compiled row is known by its type; one that loses its type, or is renamed, leaves a layout the maker does not write.
           if (field === '/filetype' && (op === 'null' || op === 'remove') && file === 'page.compiled') state[read.page].raw = true;
           if (field === '/filename' && op === 'substitute' && file === 'page.compiled') state[read.page].raw = true;
           if (field === '/filetype' && op === 'substitute') state[read.page].raw = true;
           if (field === '/uxagentprojectfileid') {
-            if (op === 'null' || op === 'remove') return fail(`${prefix}uxagentprojectfileid must be a valid GUID (got '')`);
-            if (op === 'retype') return fail(`${prefix}uxagentprojectfileid must be a valid GUID (got '[object Object]')`);
+            if (['null', 'remove', 'retype', 'wrap'].includes(op)) return noId(op === 'remove' ? null : v);
             if (op === 'substitute') { modeled.push(notFound(`${env.replace(/\/$/, '')}/api/data/v9.0/uxagentprojectfiles(${v})/filecontent/$value`)); unreadable(file); }
           }
         }
