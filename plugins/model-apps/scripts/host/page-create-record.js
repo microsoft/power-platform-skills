@@ -15,11 +15,15 @@
 //      The id is never handed to the create as `pageId`: a create given an id is a RESUMED one, which changes how it is sent. The record is
 //      removed once the page is placed (the navigation check then speaks for it), or when the create proved it wrote nothing.
 //   3. A record: the rerun reads the page under the recorded id, drafts included, and sends nothing. Still under this title, it is refused
-//      (`page-create-pending`) and named, with the add-to-app command that places it (and publishes it, if it was saved and never published);
-//      gone, renamed or unreadable, it stops (`page-create-unresolved`) and names the record. A rerun never adopts, updates or sends that page again.
+//      (`page-create-pending`) and named, with what finishes it: the same command with --page-id added, which publishes the page, places it and
+//      adds it to the solution, as asked, or for a draft the placement that publishes nothing. The base marker beside the code file is what lets that
+//      run through, and holds what it compares the page with before it writes; a first run stopped too early to write one has it written here
+//      (markUnfinished). Gone, renamed or unreadable, it stops (`page-create-unresolved`) and names the record. A rerun never sends that page itself.
+//   4. The run that places the recorded page - that one, or `genpage.js add-to-app` - removes the record (watchedBackend).
 // The navigation check runs before all of this, as it always did, so a page already placed is refused for its title first.
 const { createHash } = require('node:crypto');
-const { recordPath, readRecord, createRecord, removeOwned, checkBeforeClearing } = require('./create-intent-store.js');
+const { recordPath, readRecord, recordsOf, createRecord, removeOwned, checkBeforeClearing } = require('./create-intent-store.js');
+const { readMarker, writeMarker, pageHash } = require('./genpage-base.js');
 const { recoveryRefusal } = require('../../engine/features/pages/page-upload.js');
 const { titleKey } = require('../../engine/features/pages/page-name-taken.js');
 
@@ -73,8 +77,46 @@ function isRecordOf(record, { env, appId, title }) {
     && (o.bindingsSha256 === null || typed(SHA256, o.bindingsSha256));
 }
 
+const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+// Makes the base marker beside the code file say what the record does: this upload created `record.pageId` and has not placed it. That is what lets the
+// same command with --page-id finish the page (engine/features/pages/page-upload-checks.js completionMarker). The marker's hash is of the text the first
+// run SENT, found in the page as it reads now or in the file as it is now; when it is in neither, the recorded hash stands for it, which no other text
+// has: a page someone changed since is then refused by that run (`deployed-changed`), never written over. A marker that is there for this page keeps its
+// hashes. Answers null, or why the marker cannot say it: one for another page is not replaced, nor is a name that is a link or in a folder that takes no file.
+function markUnfinished(codeFile, record, page, source) {
+  const marker = readMarker(codeFile);
+  if (marker && (marker.pageId !== record.pageId || (marker.appId !== undefined && marker.appId !== record.appId))) return `is for page ${marker.pageId}${marker.appId ? ` in app ${marker.appId}` : ''}`;
+  if (marker && marker.unfinished === 'place') return null;
+  const sent = [page.source, source].find((text) => typeof text === 'string' && sha256(text) === record.sourceSha256);
+  const hash = sent === undefined ? record.sourceSha256 : pageHash(sent);
+  try {
+    writeMarker(codeFile, { pageId: record.pageId, appId: record.appId, ...(marker || { deployedSha256: hash, localSha256: hash, source: sent !== undefined && sent === page.source ? 'upload' : 'upload-unverified' }), unfinished: 'place' });
+    return null;
+  } catch (e) {
+    return `could not be written (${(e && e.message) || e})`;
+  }
+}
+
+// What finishes the recorded page, for the refusal: every part of what this run asked for.
+function wayToFinish(flags, record, page, args) {
+  const { pageId } = record;
+  const solution = typeof flags.solution === 'string' && flags.solution.trim() ? flags.solution.trim() : null;
+  // A draft when either run asked for one: a publish the maker did not ask for is never suggested. The same command with --page-id would publish (or, as a
+  // draft, be refused for a page in no navigation), so a draft is placed by the page command's own draft placement.
+  if (record.options.publish === false || args.publish === false) {
+    return `Place that page instead, as a draft: node scripts/genpage.js add-to-app --env ${flags.env} --app-id ${flags['app-id']} --page-id ${pageId} --draft. `
+      + (solution ? `Then add it to the solution: node scripts/add-page-to-solution.js ${flags.env} ${solution} --page-ids ${pageId}. ` : '');
+  }
+  const held = markUnfinished(flags['code-file'], record, page, args.source);
+  const does = `publishes the page, places it in the app${solution ? `, adds it to solution ${solution}` : ''}`;
+  if (held) {
+    return `To finish that page, copy ${flags['code-file']} to a file of its own first (the base marker beside it, which has to say that this page is unfinished, ${held}) and run the same command with that file: it then says how to finish the page. `;
+  }
+  return `To finish that page, run the same command again with --page-id ${pageId} added and nothing else changed: it ${does}, and stops instead of writing over a change someone made to the page since. `;
+}
+
 /**
- * The create of a page the upload places, with its record. `flags` are the upload's (env, app-id); `args` what the upload hands the backend's
+ * The create of a page the upload places, with its record. `flags` are the upload's (env, app-id, code-file, solution); `args` what the upload hands the backend's
  * create; `warn` the upload's warning callback (it says a record this run made and could not remove).
  * @returns {Promise<object>} the create's answer
  */
@@ -107,12 +149,10 @@ async function recordedPageCreate(genpage, flags, args = {}, warn) {
     if (!page || readId !== pageId || titleKey(page.name === undefined || page.name === null ? '' : page.name) !== title) {
       throw unresolved(file, `an earlier run of this create sent page ${pageId} and did not place it, and that page is no longer named ${JSON.stringify(record.name)}.`, 'present');
     }
-    // The placement it suggests is a draft when either run asked for one: a publish the maker did not ask for is never suggested.
-    const draft = record.options.publish === false || args.publish === false ? ' --draft' : '';
+    const way = wayToFinish(flags, record, page, args);
     throw recoveryRefusal(
-      `nothing was written: an earlier run of this create already made page ${pageId} (${JSON.stringify(page.name)}) and did not place it in app ${appId}'s navigation, `
-        + `so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env ${flags.env} --app-id ${flags['app-id']} --page-id ${pageId}${draft}. `
-        + `${checkBeforeClearing(file, 'present')}`,
+      `nothing was sent: an earlier run of this create already made page ${pageId} (${JSON.stringify(page.name)}) and did not place it in app ${appId}'s navigation, `
+        + `so creating it again would make a second page. ${way}${checkBeforeClearing(file, 'present')}`,
       'page-create-pending',
       { existingPageId: pageId },
     );
@@ -163,13 +203,23 @@ function tell(entry, guidance) {
   else process.stderr.write(`WARNING: ${guidance}\n`);
 }
 
+// The record of page `pageId`'s create, whatever the page is called now: read from this machine's records, none when there is none.
+function adopt(genpage, { env: typed, appId: app, pageId: page, warn }) {
+  const [env, appId, pageId] = [canonicalEnv(typed), String(app).toLowerCase(), String(page).toLowerCase()];
+  const found = recordsOf('page-create').find(({ file, record }) => record.pageId === pageId && isRecordOf(record, { env, appId, title: record.title }) && file === recordPath('page-create', { env, appId, title: record.title }));
+  if (found) made.set(genpage, { file: found.file, pageId, owned: found.owned, warn });
+}
+
 /**
  * The backend as the upload reaches it for the placement: once this run's create made a record, its `placeInApp` removes that record when the
  * page is in the app's saved navigation - placed, or placed and its app's publish not finished (`saved`): either way the navigation check
  * now refuses a rerun for the title, so the record has nothing left to say. Otherwise the backend itself. A removal that could not be confirmed is
  * said: in the placement's own warnings when it succeeded, once on the upload's warning callback when it failed (its failure stands).
+ * `finishing` ({ env, appId, pageId, warn }): a run that places a page an earlier run may have created - the upload with --page-id, or add-to-app. The
+ * record that run left of it, if any, is then this run's to remove.
  */
-function watchedBackend(genpage) {
+function watchedBackend(genpage, finishing) {
+  if (finishing && !made.has(genpage)) adopt(genpage, finishing);
   const pending = made.get(genpage);
   if (!pending) return genpage;
   const view = Object.create(genpage);

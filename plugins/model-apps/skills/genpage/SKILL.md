@@ -1174,8 +1174,9 @@ again; never drop `--add-to-sitemap` to get past it.
 
 **A create an earlier run already sent.** A create with `--add-to-sitemap` run again after a run that was stopped,
 or lost its answer, before its page reached the app's navigation is refused, nothing written, with
-`"code": "page-create-pending"`; `existingPageId` is the page that run made. Place it with the `genpage.js add-to-app`
-command the message gives — never create it again. `"code": "page-create-unresolved"` means that page could not be
+`"code": "page-create-pending"`; `existingPageId` is the page that run made. Do what the message says — the same command
+with `--page-id` added, which publishes and places the page and adds it to the solution, or for a draft the command it
+gives — never create it again. `"code": "page-create-unresolved"` means that page could not be
 confirmed: nothing was written; show the user the message, which names the record this machine keeps of that run (or
 the path where it is expected, when the record could not be confirmed), and let them check the environment before
 clearing it. A different page needs another name.

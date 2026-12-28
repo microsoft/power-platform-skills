@@ -1059,6 +1059,19 @@ test('a create that did not finish has not joined the solution yet — the same 
   assert.strictEqual(genpage.of('create').length, 1);
 });
 
+// add-to-app places a page and joins it to nothing. Off (its half of the way left unsaid): the page followed there never joins the solution.
+test('a run given a solution that advises add-to-app says it leaves the page out of the solution, and what adds it', async () => {
+  const lost = { publish: { kind: 'failed', detail: 'the publish timed out' } };
+  const noPlacement = () => { throw new Error('the app could not be saved'); };
+  const named = (name) => NAMED.map((arg, i) => (NAMED[i - 1] === '--name' ? name : arg)); // a title of its own: each run leaves a record under it
+  const join = (solution) => new RegExp(`add-to-app .+ It does not add the page to solution ${solution}: run node scripts/add-page-to-solution\\.js \\S+ ${solution} --page-ids ${NEW_ID} after it\\.`);
+  for (const [what, options, extra] of [['placement', { placement: noPlacement }, []], ['draft placement', { placement: noPlacement }, ['--draft']], ['publish in doubt', { onCreate: () => lost }, []]]) {
+    const report = async (...solution) => (await run(createArgs(codeFile(), [...named(`Join ${what} ${solution}`), '--add-to-sitemap', ...extra, ...solution]), environment(options))).payload.error;
+    assert.match(await report('--solution', 'ContosoCore'), join('ContosoCore'), what);
+    for (const none of [await report(), await report('--solution', 'Default')]) assert.doesNotMatch(none, /add-page-to-solution/, `${what}: no solution to join`);
+  }
+});
+
 test('an upload with no --solution asks nothing of any solution, as before', async () => {
   const genpage = environment();
   const r = await run(createArgs(codeFile(), [...NAMED, '--add-to-sitemap']), genpage);

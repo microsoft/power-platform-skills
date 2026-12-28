@@ -381,7 +381,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
   let leftOnDisk = null;
   const leaseWarnings = [];
   try {
-    const ports = require('./host/page-command-node.js').pageCommandPorts(genpage, CAPTURED);
+    const ports = require('./host/page-command-node.js').pageCommandPorts(genpage, CAPTURED, command.env, () => require('./host/page-create-record.js'));
     const args = command.verb === 'types' ? { ...command.args, detailLevel: DETAILS[command.args.detail] } : command.args;
     const run = () => pageCommands().runPageCommand(command.verb, args, ports);
     const leased = ({ appUniqueName } = {}) => {

@@ -100,13 +100,14 @@ function pageOperationPorts(op, { env, input, onWarning }, hands = nodeHands()) 
   };
   const backend = () => genpage || make(null);
   const captured = { fs, path, ...h };
-  const commandPorts = () => stock || (stock = pageCommandPorts(backend(), captured));
+  const records = () => require('./page-create-record.js');
+  const commandPorts = () => stock || (stock = pageCommandPorts(backend(), captured, env, records));
   const members = upload ? Object.keys(uploadBackendPort({})) : Object.keys(pageCommandPorts({}, captured).environment);
   // The upload's own flags, as the backend port reads them (host/page-upload-node.js recordArgs: a create that places its page is handed its record and `warn`).
-  const flags = upload ? { env, 'app-id': input.appId, 'add-to-sitemap': input.addToSitemap, 'page-id': input.pageId, 'turn-id': input.turnId } : null;
+  const flags = upload ? { env, 'app-id': input.appId, 'add-to-sitemap': input.addToSitemap, 'page-id': input.pageId, 'turn-id': input.turnId, 'code-file': input.codeFile, solution: input.solution } : null;
   const environment = {};
   for (const member of members) {
-    environment[member] = upload ? (...args) => uploadBackendPort(backend(), ...recordArgs(flags, () => require('./page-create-record.js'), warn))[member](...args) : (...args) => commandPorts().environment[member](...args);
+    environment[member] = upload ? (...args) => uploadBackendPort(backend(), ...recordArgs(flags, records, warn))[member](...args) : (...args) => commandPorts().environment[member](...args);
   }
   environment.underLease = async (appId, run) => {
     let fence = null;
