@@ -60,7 +60,11 @@ const foldedKeyAnswers = (keyFold) => (transport) => {
       for (const tier of tiers) {
         const ids = [...new Map(rows.filter(tier).map((c) => [c.id.key, c])).values()];
         if (ids.length > 1) throw (k.refused = ambiguous(k, value, ids));
-        if (ids.length === 1) { chosen.push({ ...ids[0].row, [k.column]: value }); break; }
+        if (ids.length === 1) {
+          chosen.push({ ...ids[0].row, [k.column]: value });
+          k.found.set(value.toLowerCase(), ids[0].id.stated);
+          break;
+        }
       }
     }
     return { ...res, body: { ...body, value: [...passed, ...chosen] } };
@@ -83,10 +87,10 @@ function filtersOn(url, column) {
   return text.includes('$filter=') && text.includes(`${column} eq '`);
 }
 // A returned row's identity: every property but the key column and the OData annotations. The SDK selects the key column and the
-// table's primary id, so this is the id; `shown` is how the refusal names it.
+// table's primary id, so this is the id; `shown` is how the refusal names it, `stated` the values themselves.
 function idOf(row, column) {
   const rest = Object.keys(row).filter((p) => p !== column && !p.startsWith('@')).sort().map((p) => [p, row[p]]);
-  return { key: JSON.stringify(rest), shown: rest.map(([, v]) => String(v)).join(', ') };
+  return { key: JSON.stringify(rest), shown: rest.map(([, v]) => String(v)).join(', '), stated: rest.map(([, v]) => v) };
 }
 function ambiguous(k, value, candidates) {
   const { row } = k.byValue.get(value);
@@ -97,22 +101,24 @@ function ambiguous(k, value, candidates) {
 }
 // The key of a seed group for foldedKeyAnswers: the values the SDK will look the rows up by, as it reads them, each with the index of
 // its sample row (a group's records are the table's sampleData rows, in order). `table` is the sampleData key as the author wrote it.
-// The gate refuses two rows that are one under the fold, so each fold names one row. `refused` is set when the lookup was refused.
+// The gate refuses two rows that are one under the fold, so each fold names one row. `refused` is set when the lookup was refused. `keys` is each
+// row's key value as the SDK compares it (above; null for a row with none), and `found` what the lookup of the insert being made found: such a value
+// -> what the row chosen for it states beside its key, its id (insert-outcome.js joinIds). The step's caller empties it before each insert.
 function keyFoldOf(group, table) {
   if (!group || !group.matchOn) return null;
   const column = group.matchOn.toLowerCase();
   const byFold = new Map();
   const byValue = new Map();
-  const valueOfRow = [];
-  group.records.forEach((r, row) => {
+  const keys = group.records.map((r, row) => {
     const v = r && r.body ? r.body[column] : undefined;
-    if (v === null || v === undefined || v === '') return;
+    if (v === null || v === undefined || v === '') return null;
     const entry = { value: String(v), row };
     valueOfRow[row] = entry.value;
     byFold.set(dashboardNameKey(entry.value), entry);
     byValue.set(entry.value, entry);
+    return entry.value.toLowerCase();
   });
-  return { column, table, byFold, byValue, valueOfRow, refused: null };
+  return { column, table, byFold, byValue, keys, found: new Map(), refused: null };
 }
 
 // The SDK a sample-data phase seeds through: a view of `sdk` whose transport is `wrap(transport)` (sdk.withTransport), so the step can

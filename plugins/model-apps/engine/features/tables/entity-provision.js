@@ -56,7 +56,7 @@ const { checkedDisplay } = require('../../contract/command-state-contract.js');
 // The build's retry policy (see the header of retry-policy.js): every halt below says what a run again may do, decided where it is raised, and every failure this engine raises itself is made by
 // refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service) - never a bare `new Error`, whose message the build's retry would read.
 const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = require('../../transport/retry-policy.js');
-const { sampleInsertStep, reuseSeededThisRun, isBulkInsertUrl } = require('../../transport/insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
+const { sampleInsertStep, insertedIds, reuseSeededThisRun, isBulkInsertUrl } = require('../../transport/insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
 // What the run's throttle budget says when it refuses a wait (the words of the build's own halt for it), for the step guard in makeRunner.
 const { waitDoesNotFit } = require('../../transport/throttle-budget.js');
 const { BuildHalt } = require('../../transport/halt.js');
@@ -3297,7 +3297,8 @@ function selfReferenceWaves(entityLogical, records, labelFor) {
 // with the accumulated createdIds threaded through so a child can bind to an already-seeded parent.
 // `countingWrites(onWrite)` is a transport wrapper for `sdk.withTransport`: each verb is handed on as it is (called on the
 // transport, at call time), and a write first calls `onWrite(verb, path)`. Every other property, symbol-keyed ones included (a gate run's
-// call entry, engine/context/scope-lineage.js), is read through from the transport by the prototype. A verb is looked up when
+// call entry, engine/context/scope-lineage.js), is read through from the transport by the prototype. A listener `onWrite` answers hears that
+// write's answer before whoever sent it does (it is told first), and changes nothing of it. A verb is looked up when
 // it is read, so one the transport does not have reads as undefined. The view is a plain object, never the transport or a Proxy
 // over it: the SDK puts its own guard Proxy around what `wrap` returns, and that may not answer for a frozen property.
 const WRITE_VERBS = ['post', 'patch', 'delete', 'put', 'postRaw', 'patchRaw'];
@@ -3307,7 +3308,11 @@ const countingWrites = (onWrite) => (transport) => {
     Object.defineProperty(view, v, {
       enumerable: true,
       configurable: true,
-      get: () => (typeof transport[v] === 'function' ? (...args) => { if (v !== 'get') onWrite(v, args[0]); return transport[v](...args); } : transport[v]),
+      get: () => (typeof transport[v] === 'function' ? (...args) => {
+        const listener = v !== 'get' && onWrite(v, args[0]), sent = transport[v](...args);
+        if (listener) Promise.resolve(sent).then(listener, () => {});
+        return sent;
+      } : transport[v]),
     });
   }
   return view;
@@ -3359,9 +3364,15 @@ async function provisionSampleData(options) {
   // it reads the lookup, so each sample row is matched to the one row it is (foldedKeyAnswers). An SDK that cannot make it is refused
   // here, with nothing written. The view shares the SDK's caches and connection and sends nothing itself, so the seed's requests are
   // the SDK's own. A test double that answers itself (`live` false) has no transport to read, and its steps report as they always have.
-  let writes = 0, bulkSends = 0, keyFold = null, view = null;
+  // `heard`: what the view heard of the insert being made - the ids its answer named and the rows its lookup found (insert-outcome.js joinIds).
+  let writes = 0, bulkSends = 0, keyFold = null, view = null, heard = null;
   if (topoOrderEntities(spec).some((e) => sampleRecordsFor(spec, e).length)) {
-    const counted = countingWrites((verb, at) => { writes += 1; if (isBulkInsertUrl(at)) bulkSends += 1; });
+    const counted = countingWrites((verb, at) => {
+      writes += 1;
+      if (!isBulkInsertUrl(at)) return undefined;
+      bulkSends += 1;
+      return ((to) => (res) => { to.ids = insertedIds(res); })(heard);
+    });
     try { view = sampleSeedingView(sdk, (t) => foldedKeyAnswers(() => keyFold)(counted(t))); } catch (err) { throw sampleDataHalt(err); }
   }
   for (const e of topoOrderEntities(spec)) {
@@ -3387,8 +3398,11 @@ async function provisionSampleData(options) {
 
       // One bulk insert of the rows at `indexes` (their primary names are the maker's words should its answer be lost); the view's count of inserts says whether a failure came after one left.
       // A lookup the view refused (two rows a sample row could be) fails the SDK's call: the step stops on the view's own refusal.
-      const { insert } = sampleInsertStep(seeder, { table: e.schemaName, matchOn: group.matchOn, rowNames: records.map((r) => r && r[e.primaryAttribute.schemaName]), bulkSends: () => (live ? bulkSends : null), seeded, ids: () => createdIds[e.schemaName.toLowerCase()] });
-      const seed = (...args) => insert(...args).catch((err) => { throw (keyFold && keyFold.refused) || err; });
+      const { insert } = sampleInsertStep(seeder, { table: e.schemaName, matchOn: group.matchOn, rowNames: records.map((r) => r && r[e.primaryAttribute.schemaName]), bulkSends: () => (live ? bulkSends : null), heard: () => (live ? heard : null), keyOf: (i) => keyFold.keys[i], seeded, ids: () => createdIds[e.schemaName.toLowerCase()] });
+      const seed = (...args) => {
+        heard = { ids: null, found: new Map() }; if (keyFold) keyFold.found = heard.found;
+        return insert(...args).catch((err) => { throw (keyFold && keyFold.refused) || err; });
+      };
       if (waves.length === 1) {
         const { createdIds: made } = await seed(group, { entitySetFor, createdIds }, waves[0]);
         Object.assign(createdIds, made);
