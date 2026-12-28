@@ -12,6 +12,7 @@ const { hasConfigurationDefinitions } = require('../../contract/configuration-ar
 const { provisionFieldSecurityProfiles } = require('./field-security-steps.js');
 const { settleHaltDebts } = require('./halt-debts.js');
 const { takePorts } = require('../../support/required-ports.js');
+const { columnsMade } = require('../../transport/write-outcome.js');
 const { securityPhase } = require('./security.js');
 // A session's own place for what a build does with a write of it that was refused (transport/sdk-session.js REFUSED_WRITES; registered, so nothing is loaded for it).
 const REFUSED_WRITES = Symbol.for('power-platform-skills.model-apps.refused-writes');
@@ -142,8 +143,9 @@ function freshTableReadsStep(callInputs, attemptState) {
     const { createdTables, refusedEdits } = Object.assign(attemptState, { refusedEdits: [] });
     const later = (answer, verb, args, send, copyOf) => require('../../features/tables/new-metadata-lag.js').writeLater(answer, verb, args, send, { createdTables, refusedEdits, copyOf, warn: opts.warn, rules: LAG_RULES, takeLag: () => takePorts('freshTableReadsStep', callInputs.ports, { lag: ['now', 'sleep', 'random'] }).lag });
     const slots = [callInputs.sdk, callInputs.provision].map((session) => session && session[REFUSED_WRITES]).filter(Boolean);
-    for (const slot of slots) slot.later = later;
-    attemptState.endRefusals = () => { for (const slot of slots) if (slot.later === later) slot.later = null; };
+    const retry = { later, hasNewMetadata: () => createdTables.size > 0 || columnsMade(createdTables).size > 0 };
+    for (const slot of slots) slot.retry = retry;
+    attemptState.endRefusals = () => { for (const slot of slots) if (slot.retry === retry) slot.retry = null; };
   }
   return undefined;
 }

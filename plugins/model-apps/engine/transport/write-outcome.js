@@ -222,13 +222,14 @@ const RUN_AGAIN = 'Run the same command again in a few minutes: it goes on from 
 const notReadyOf = (error) => (Object(error).code === 'metadata-not-ready' ? null : causeChain(error).map((e) => Object(e.cause)[NOT_READY]).find((words) => typeof words === 'string') || null);
 // A single write may be retried after a definitive metadata refusal. Publishes, change sets, metadata creates and sealed dashboard creates use their own rules.
 const ONE_WRITE = /\/v9\.\d\/(?:(?:savedqueries|savedqueryvisualizations|systemforms|appactions)(?:\([^)]*\))?|AddAppComponents|RelationshipDefinitions|EntityDefinitions\([^)]*\)\/Keys|\w+\/Microsoft\.Dynamics\.CRM\.CreateMultiple)(?:\?.*)?$/;
-// `sent`, the answer to a session's write (`args`: its url, body and options), handed when it is a 400 to what the build gave the session for one (`refusals.later`, sdk-session.js
+// `sent`, the answer to a session's write (`args`: its url, body and options), handed when it is a 400 to what the build gave the session for one (`refusals.retry`, sdk-session.js
 // REFUSED_WRITES). A request that carries a scope is one a gate made of its caller's and lets through once: it is looked at where the caller sent it, above that gate, so that what is sent
 // again (`send`) passes every gate anew. One looked at below, and refused for good, is not asked again.
 function refusedWrite(refusals, sent, verb, args, send) {
-  if (refusals.later === null || (verb !== 'post' && verb !== 'patch') || scopeOf(args[2])) return sent;
-  if (!ONE_WRITE.test(String(args[0])) || (/\/systemforms(?:\?|$)/.test(args[0]) && String(args[1]?.type) === '0')) return sent;
-  return Promise.resolve(sent).then((answer) => (answer && answer.status === 400 && !(NOT_READY in Object(answer.body)) ? refusals.later(answer, verb, args, send, refusals.copyOf) : answer));
+  const retry = refusals.retry;
+  if (!retry || (verb !== 'post' && verb !== 'patch') || scopeOf(args[2])) return sent;
+  if (!ONE_WRITE.test(String(args[0])) || (/\/systemforms(?:\?|$)/.test(args[0]) && String(args[1]?.type) === '0') || !retry.hasNewMetadata()) return sent;
+  return Promise.resolve(sent).then((answer) => (refusals.retry === retry && answer && answer.status === 400 && !(NOT_READY in Object(answer.body)) ? retry.later(answer, verb, args, send, refusals.copyOf) : answer));
 }
 const runStopped = (held) => {
   const claims = held instanceof Set ? held[CLAIMS] : held;

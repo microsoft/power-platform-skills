@@ -61,14 +61,14 @@ const {
   createDataverseShim, wordedClient, gateRefusal, GATE_VIEW, isMetadataPath, PLACEMENT, labelledFor, LABELLED_OPERATIONS, assertSessionDeps, KNOWN_SET_NAMES,
 } = require('./dataverse-shim.js');
 // The write permission's names (write-outcome.js), which dataverse-shim.js has loaded by now.
-const { holdsWritePermission, writeAuthorized, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW, refusedWrite } = require('./write-outcome.js');
+const { refusedWrite, holdsWritePermission, writeAuthorized, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW } = require('./write-outcome.js');
 
 const REQUIRED = ['makeError', 'loadCompiler', 'parseUrl', 'redact', 'listLegacyCopies', 'warn'];
 
 // The key of a recorder's tap (dataverse-requests.js openRecorder); a registered symbol, so this module imports nothing more for it.
 const WRITE_TAP = Symbol.for('power-platform-skills.model-apps.write-recorder');
 // The key of a view's governed raw publish (`governing`, below): registered, so the build reads it without requiring this module.
-const GOVERNED_PUBLISH = Symbol.for('power-platform-skills.model-apps.governed-publish'), REFUSED_WRITES = Symbol.for('power-platform-skills.model-apps.refused-writes'); // the second: `{ later }`, what a build has a write of this session handed that was answered 400, `later(answer, verb, args, send)`, for the answer its caller gets (build/writer/steps.js)
+const GOVERNED_PUBLISH = Symbol.for('power-platform-skills.model-apps.governed-publish'), REFUSED_WRITES = Symbol.for('power-platform-skills.model-apps.refused-writes'); // the second: the build's reply handler for writes refused because of new metadata (build/writer/steps.js)
 // The transport of ONE metadata create (hearing), over the transport `base` its connection already sends through: a Proxy over an empty object of its own, so it holds nothing of `base`
 // and no Proxy invariant ties the two. While the SDK checks it (`withTransport` asks for get, post, patch and delete as functions, and put, postRaw, patchRaw as absent or functions) it
 // answers the four as forwarders and nothing else, so the check reads nothing of `base`. Once `open`, each member is read from `base` when the SDK reads it - one read, in the order the
@@ -299,7 +299,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // asks the callback only of a publish (http-client.js isPublishRequest) that was not answered 2xx, so every other write and every 2xx is
   // sent and read exactly as before, and the classifier is not loaded.
   const watches = new Set();
-  let starting = null; const refusals = { later: null, copyOf: (folder, id) => storage.readText([folder, `${id}.json`]) }; // REFUSED_WRITES; `copyOf`: the workspace's copy as it is on the disk, which waits for no call of the session
+  let starting = null; const refusals = { retry: null, copyOf: (folder, id) => storage.readText([folder, `${id}.json`]) }; // REFUSED_WRITES; `copyOf`: the workspace's copy as it is on the disk, which waits for no call of the session
   const publishOf = (options) => { const call = publishCallOf(options) || starting; return watches.has(call) ? call : null; };
   const governAnswer = (...args) => require('./governed-answer.js').rule(...args);
   // `watch`: the one publish being watched, when it alone is: the callback then also keeps, on it, what the classifier answered last, and
