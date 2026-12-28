@@ -6892,6 +6892,26 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   refused (both rows kept) and answered by a lost reply, and compare what is printed with what the fake
   platform holds; a create that loses the race for its unique name, and a read-back that fails part way, are
   run against the real bundle too.
+  **Run again after it was cut short** (`scripts/host/app-create-record.js`; the command line's create without
+  `--unique-name` only: a create with it, the exported `createApp` and the engine keep no record). Such a create
+  draws a new unique name every run, so a run that was killed, or lost the answer to its create, left an app the
+  next run could not find by name. Just before its app's POST the run makes a record
+  (`<config>/model-apps/app-create/<sha256>.json`, named by the request): one private file, only ever appended
+  to, of numbered and checksummed lines, each flushed before the write it announces is sent, held under a lock
+  the system frees when the process ends (`host/app-create-journal.js`). Its first line is the manifest — the
+  request, the ids and the unique name the run chose, the facts it read — and the later lines say what was
+  sent, how each write was settled and what the SDK's lookups bound. `host/app-create-ledger.js` lets a write
+  go only when it is the one the manifest gives (`engine/features/app/create-contract.js`), and stops the
+  create at the first write whose answer proves nothing; the SDK's own rollback around that write is the one
+  thing still sent. A rerun of the same command folds the record, reads every effect it names
+  (`create-observe.js`), decides from the two (`create-reconcile.js`) and sends only what was never sent and is
+  proved absent (`create-resume.js`), so it finishes the same app. Two codes are the record's:
+  `APP_CREATE_REFUSED` (`written: false`) — the create was refused here before its app was sent: the app it was
+  about to send is not the one it read and chose, or its record is another run's or could not be made whole —
+  and `APP_CREATE_UNRESOLVED`, with the record's path — a write's effect, or the record itself, could not be
+  proved; nothing more was sent, and the record is kept for the user to clear once they have looked. The
+  record goes only when the create is proved finished, or proved to have made nothing. A store that cannot be
+  set up when there is no record leaves the create unrecorded, as before records existed.
   **The reads the SDK has no method for** — the apps, the pages by id, the sitemaps by name, each from
   `RetrieveUnpublishedMultiple` through `sdk.dataverse` — go through `collectionRows` in
   `engine/managed/app-components.js`, the one reader of a paged collection (`apps.js` asks it for `CONNECTION_ERROR`,
