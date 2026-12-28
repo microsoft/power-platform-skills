@@ -319,6 +319,19 @@ test('envelope failure falls back per target, names only the unpublished table, 
   assert.match(warnings[0], /lookup as still referenced/i);
 });
 
+for (const [route, count_] of [['its envelope', 2], ['a publish of its own', 1]]) {
+  test(`a reset publish answered \`unknown\` (${route}) is no publish: with nothing read that shows it live, no relationship is deleted`, async () => {
+    const unknown = ({ type, id }) => ({ type, id, shipped: false, publish: { kind: 'unknown', error: new Error('the answer was lost') } });
+    const { sdk, calls } = makeTeardownSdk({ envelope: (targets) => targets.map(unknown), publishOne: async (type, id) => unknown({ type, id }) });
+    const result = await runTeardown(teardownSpec(count_), { apply: true }, { sdk, emit: () => {} });
+    assert.deepEqual([count(calls, 'publishArtifacts'), count(calls, 'publishArtifact')], count_ === 2 ? [1, 0] : [0, 1], 'sent once');
+    assert.equal(count(calls, 'deleteRelationship'), 0, callNames(calls).join(' -> '));
+    assert.notEqual(result.ok, true);
+    assert.match(JSON.stringify(result), /publish-unproven/);
+    assert.match(result.warnings.join('\n'), /its publish was sent and .*it was not sent again/);
+  });
+}
+
 test('a thrown publishArtifacts preflight still falls back, and a later emit failure settles the owed publish exactly once', async () => {
   const refused = makeTeardownSdk({
     partialFailure: { cnt_child2: true },
