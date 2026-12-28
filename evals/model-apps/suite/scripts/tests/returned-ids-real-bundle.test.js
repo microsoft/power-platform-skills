@@ -469,6 +469,36 @@ test('a column refused just after its table was made and then read under the tab
   }
 });
 
+test('a global choice answered or found without an id of its own is not bound to: no table or column is sent', async () => {
+  const LEVEL = { name: 'contoso_level', displayName: 'Level', options: [{ label: 'Low', value: 100000000 }, { label: 'High', value: 100000001 }] };
+  const spec = (choices = [LEVEL]) => ({ ...modelSpec([{ schemaName: 'contoso_level', displayName: 'Level', type: 'Choice', globalChoice: LEVEL.name }]), globalChoices: choices });
+  const isRead = (where) => where.startsWith(`/GlobalOptionSetDefinitions(Name='${LEVEL.name}')`);
+  const stops = async (rules, { exists = false, choices, why } = {}) => {
+    const env = await modelEnv();
+    if (exists) assert.equal((await phase(env, { ...spec(), entities: [] })).error, null);
+    rules(env);
+    const run = await phase(env, spec(choices));
+    assert.match(String(run.error && run.error.message), why);
+    assert.deepEqual(run.wire.filter((r) => r.method === 'POST' && r.path !== '/GlobalOptionSetDefinitions').map((r) => r.path), []);
+    assert.equal(runStopped(run.createdTables), true);
+  };
+  const none = /global choice contoso_level was created or found by its name, but the answer states no usable id for it, so no column is bound to it/;
+  const nil = (res) => header(res, `${ORIGIN}/api/data/v9.0/GlobalOptionSetDefinitions(${NIL})`);
+  await stops((env) => env.on('POST', (where) => where === '/GlobalOptionSetDefinitions', async (req) => nil(await env.org.request(req))), { why: none });
+  await stops((env) => env.on('GET', isRead, async (req) => { const res = await env.org.request(req); return { ...res, body: JSON.stringify({ ...JSON.parse(res.body), MetadataId: NIL }) }; }), { exists: true, why: none });
+  await stops((env) => env.on('POST', (where) => where === '/GlobalOptionSetDefinitions', async (req) => { await env.org.request(req); return { statusCode: 204, headers: { 'odata-entityid': `${ORIGIN}/api/data/v9.0/GlobalOptionSetDefinitions(${ID(3)})` }, body: '' }; }),
+    { choices: [LEVEL, { ...LEVEL, name: 'contoso_other' }], why: /global choice contoso_other was .* the id of another thing this run made or found \(contoso_level\)/ });
+
+  // One made, and then the same one found on a later attempt of the run: the column is bound to its id.
+  const env = await modelEnv();
+  const createdTables = new Set();
+  assert.equal((await phase(env, { ...spec(), entities: [] }, { createdTables })).error, null);
+  const run = await phase(env, spec(), { createdTables });
+  assert.equal(run.error, null, run.error && run.error.stack);
+  const bound = run.wire.filter((r) => r.method === 'POST' && KINDS.column.is(r.path)).map((r) => bodyOf(r)['GlobalOptionSet@odata.bind']);
+  assert.deepEqual(bound, [`/GlobalOptionSetDefinitions(${run.result.globalChoiceIds.contoso_level})`]);
+});
+
 // The answer is judged when it arrives, so it is judged before the SDK can go on, whatever kind of promise the caller's client hands back.
 test('a bad id is seen before the SDK\'s next request, also when the client answers with a promise of another realm or a plain thenable', async () => {
   const Foreign = require('node:vm').runInNewContext('Promise');
