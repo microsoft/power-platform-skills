@@ -35,4 +35,7 @@ function roleRefusalWords(roleName, err) {
   return null;
 }
 
-module.exports = { roleRefusalWords };
+// A build never makes a role `roleGrants` names, so no approval helps when that role is gone.
+const NOT_REMADE = 'If the role was deleted, restore it first or name another role: a build does not make a role that roleGrants names, and an approval cannot replace it.';
+
+module.exports = { NOT_REMADE, roleRefusalWords };
