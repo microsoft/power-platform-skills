@@ -321,7 +321,6 @@ The scanner example uses [SDK 57's `useIsFocused` export](https://docs.expo.dev/
 import React from 'react';
 import {
   AppState,
-  Button,
   Linking,
   Platform,
   Pressable,
@@ -446,7 +445,18 @@ export function BarcodeScannerView({
         <Text style={{ color: theme.text1, fontSize: 13, textAlign: 'center' }}>
           Open this app in Power Apps Mobile Preview to scan codes with the camera.
         </Text>
-        {onManualEntry ? <Button title="Enter code manually" onPress={onManualEntry} /> : null}
+        {onManualEntry ? (
+          <Pressable
+            onPress={onManualEntry}
+            accessibilityRole="button"
+            accessibilityLabel="Enter code manually"
+            style={[styles.primaryButton, { backgroundColor: theme.accentBase }]}
+          >
+            <Text style={{ color: theme.accentOnAccent, fontWeight: '600', fontSize: 14 }}>
+              Enter code manually
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
     );
   }
@@ -469,11 +479,28 @@ export function BarcodeScannerView({
           Camera access is needed to scan barcodes and QR codes.
         </Text>
         {permissionError ? <Text accessibilityRole="alert" style={{ color: theme.text0 }}>{permissionError}</Text> : null}
-        <Button
-          title={permission.canAskAgain ? 'Grant Camera Access' : 'Open Settings'}
+        <Pressable
           onPress={() => void requestScannerPermission()}
-        />
-        {onManualEntry ? <Button title="Enter code manually" onPress={onManualEntry} /> : null}
+          accessibilityRole="button"
+          accessibilityLabel={permission.canAskAgain ? 'Grant Camera Access' : 'Open Settings'}
+          style={[styles.primaryButton, { backgroundColor: theme.accentBase }]}
+        >
+          <Text style={{ color: theme.accentOnAccent, fontWeight: '600', fontSize: 14 }}>
+            {permission.canAskAgain ? 'Grant Camera Access' : 'Open Settings'}
+          </Text>
+        </Pressable>
+        {onManualEntry ? (
+          <Pressable
+            onPress={onManualEntry}
+            accessibilityRole="button"
+            accessibilityLabel="Enter code manually"
+            style={[styles.secondaryButton, { backgroundColor: theme.surface1, borderColor: theme.surface3 }]}
+          >
+            <Text style={{ color: theme.text0, fontWeight: '600', fontSize: 14 }}>
+              Enter code manually
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
     );
   }
@@ -561,6 +588,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  primaryButton: {
+    minHeight: 44,
+    paddingHorizontal: 18,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryButton: {
+    minHeight: 44,
+    paddingHorizontal: 18,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
 ```

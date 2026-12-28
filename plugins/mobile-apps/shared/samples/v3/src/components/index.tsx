@@ -829,9 +829,9 @@ export function EmptyState({
   const theme = useTheme();
 
   return (
-    <YStack flex={1} items="center" justify="center" p="6" gap="3">
-      <Ionicons name={icon} size={48} color={theme.text1.val} />
-      <Text fontSize="5" fontWeight="600" color="text0">{title}</Text>
+    <YStack width="100%" items="center" justify="center" py="6" px="4" gap="3">
+      <Ionicons name={icon} size={44} color={theme.text1.val} />
+      <Text fontSize="5" fontWeight="600" color="text0" text="center">{title}</Text>
       <Text color="text1" text="center" fontSize="4">{message}</Text>
       {actionLabel && onAction && (
         <Button bg="accentBase" minH={44} onPress={onAction}>
@@ -1944,12 +1944,12 @@ export function TimelineItem({
       </YStack>
       <YStack flex={1} pb={isLast ? '1' : '4'} gap="0.5" minW={0}>
         <XStack items="center" justify="space-between" gap="2">
-          <Text fontSize="4" fontWeight="600" color="text0" flex={1} numberOfLines={2}>{title}</Text>
+          <Text fontSize="4" fontWeight="600" color="text0" text="left" flex={1} numberOfLines={2}>{title}</Text>
           {timestamp && (
             <Text fontSize="1" color="text1" style={{ fontVariant: ['tabular-nums'] }}>{timestamp}</Text>
           )}
         </XStack>
-        {subtitle && <Text fontSize="2" color="text1">{subtitle}</Text>}
+        {subtitle && <Text fontSize="2" color="text1" text="left">{subtitle}</Text>}
       </YStack>
     </XStack>
   );
