@@ -151,4 +151,24 @@ test('shared v3 components keep AA contrast, 44pt touch targets, and aligned car
   ]) {
     assert.match(src, new RegExp(`export function ${name}\\b`), `missing v3 component export: ${name}`);
   }
+
+  // Review regression checks: BottomSheet avoids keyboard, SegmentedControl uses role="group",
+  // ToastBanner restarts timer on message changes, and Stepper normalizes fractional step precision.
+  const sheet = src.slice(src.indexOf('export function BottomSheet'), src.indexOf('// ─── SelectSheet'));
+  assert.match(sheet, /<KeyboardAvoidingView/);
+
+  const segmented = src.slice(src.indexOf('export function SegmentedControl'), src.indexOf('// ─── SwitchRow'));
+  assert.match(segmented, /role="group"/);
+  assert.doesNotMatch(segmented, /role="tablist"/);
+
+  const toast = src.slice(src.indexOf('export function ToastBanner'), src.indexOf('// ─── Stepper'));
+  assert.match(toast, /\[visible,\s*message,\s*tone,\s*onDismiss,\s*durationMs\]/);
+
+  const normMatch = /export function normalizeStepValue\(candidate: number, step: number\): number \{\n([\s\S]*?)\n\}/.exec(src);
+  assert.ok(normMatch, 'normalizeStepValue helper should exist');
+  const normalizeStepValue = new Function('candidate', 'step', normMatch[1]);
+  assert.equal(normalizeStepValue(0.2 + 0.1, 0.1), 0.3, '0.2 + 0.1 must reach max=0.3 cleanly');
+  assert.equal(normalizeStepValue(normalizeStepValue(0.3 - 0.1, 0.1) - 0.1, 0.1), 0.1);
+  assert.equal(normalizeStepValue(0.1 - 0.1, 0.1), 0);
+  assert.equal(normalizeStepValue(0.02 + 0.01, 1e-2), 0.03);
 });

@@ -47,7 +47,7 @@ Prompt gives `working_dir`, `screen_name`, `route`, `target_file` (absolute), `s
    Errors in other files belong to sibling builders: leave them.
    Fix blocking findings (exit 2) and local warnings from `validate-mobile-files.js`.
    Done when the first two print nothing for your file, the third exits 0, and layout actually uses Tailwind classes.
-4. **Signal, then return.** Write your status's first line to `done_file` (`mkdir -p` its folder first), then return the full status (below). Only write `done_file` once checks pass.
+4. **Signal, then return.** Write your status's first line to `done_file` (`mkdir -p` its folder first), then return the full status (below). Write `DONE`/`DONE_WITH_CONCERNS` only once checks pass; write `NEEDS_CONTEXT:` or `BLOCKED:` immediately when stopping so the orchestrator never waits on a stopped builder.
 
 ## Rules
 

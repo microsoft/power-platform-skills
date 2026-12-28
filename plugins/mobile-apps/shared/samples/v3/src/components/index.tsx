@@ -16,6 +16,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Animated,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -1488,7 +1489,10 @@ export function BottomSheet({
 
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
-      <YStack flex={1} justify="flex-end" bg="rgba(0,0,0,0.45)">
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
+        style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' }}
+      >
         <Pressable
           style={{ flex: 1 }}
           onPress={close}
@@ -1530,7 +1534,7 @@ export function BottomSheet({
             {children}
           </ScrollView>
         </YStack>
-      </YStack>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -1637,7 +1641,7 @@ export function SegmentedControl({
       gap="1"
       rounded="4"
       bg="surface3"
-      role="tablist"
+      role="group"
       aria-label={label}
     >
       {options.map((opt) => {
@@ -1752,7 +1756,7 @@ export function ToastBanner({
     if (!visible || !onDismiss || durationMs <= 0) return undefined;
     const timer = setTimeout(onDismiss, durationMs);
     return () => clearTimeout(timer);
-  }, [visible, onDismiss, durationMs]);
+  }, [visible, message, tone, onDismiss, durationMs]);
 
   if (!visible) return null;
   const style = TOAST_TONES[tone];
@@ -1784,6 +1788,24 @@ export function ToastBanner({
 
 // ─── Stepper ─────────────────────────────────────────────────────────────────
 
+/**
+ * Normalizes floating-point arithmetic (e.g. `0.2 + 0.1 === 0.30000000000000004`) to the decimal
+ * precision of `step` so fractional step bounds and emitted values remain exact.
+ */
+export function normalizeStepValue(candidate: number, step: number): number {
+  const stepText = String(step).toLowerCase();
+  let decimals = 0;
+  if (stepText.includes('e-')) {
+    const [mantissa, exp] = stepText.split('e-');
+    const frac = mantissa.split('.')[1]?.length ?? 0;
+    decimals = frac + Number(exp);
+  } else {
+    decimals = stepText.split('.')[1]?.length ?? 0;
+  }
+  const normalized = Number(candidate.toFixed(Math.min(decimals, 12)));
+  return Object.is(normalized, -0) ? 0 : normalized;
+}
+
 export function Stepper({
   label,
   value,
@@ -1800,8 +1822,10 @@ export function Stepper({
   onChange: (next: number) => void;
 }) {
   const theme = useTheme();
-  const canDec = value - step >= min;
-  const canInc = value + step <= max;
+  const nextDec = normalizeStepValue(value - step, step);
+  const nextInc = normalizeStepValue(value + step, step);
+  const canDec = nextDec >= min;
+  const canInc = nextInc <= max;
 
   return (
     <XStack items="center" justify="space-between" gap="3">
@@ -1818,7 +1842,7 @@ export function Stepper({
           opacity={canDec ? 1 : 0.4}
           scale="press:0.95"
           aria-label={`Decrease ${label ?? 'value'}`}
-          onPress={() => onChange(Math.max(min, value - step))}
+          onPress={() => onChange(Math.max(min, nextDec))}
           icon={<Ionicons name="remove" size={18} color={theme.text0.val} />}
         />
         <Text
@@ -1840,7 +1864,7 @@ export function Stepper({
           opacity={canInc ? 1 : 0.4}
           scale="press:0.95"
           aria-label={`Increase ${label ?? 'value'}`}
-          onPress={() => onChange(Math.min(max, value + step))}
+          onPress={() => onChange(Math.min(max, nextInc))}
           icon={<Ionicons name="add" size={18} color={theme.accentOnAccent.val} />}
         />
       </XStack>

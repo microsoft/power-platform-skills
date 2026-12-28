@@ -275,17 +275,18 @@ test('takePhoto propagates canAskAgain=false for permanent-denial Settings recov
   assert.deepEqual(warnings, []);
 });
 
-test('scanner provides web fallback, torch toggle, reticle, manual entry, and haptic feedback', () => {
+test('scanner provides web fallback, torch toggle, reticle, manual entry, and optional feedback hook without requiring expo-haptics', () => {
   const scanner = /```tsx\n(\/\/ src\/native\/barcodeScanner\.tsx[\s\S]*?)\n```/.exec(camera)?.[1];
   assert.ok(scanner);
   assert.match(scanner, /if \(Platform\.OS === 'web'\)/);
   assert.match(scanner, /enableTorch=\{torchOn\}/);
   assert.match(scanner, /onManualEntry\?:\s*\(\) => void/);
-  assert.match(scanner, /import\('expo-haptics'\)/);
+  assert.match(scanner, /onScanFeedback\?:\s*\(\) => void/);
+  assert.doesNotMatch(scanner, /expo-haptics/, 'scanner-only apps may not have expo-haptics installed');
   assert.match(scanner, /Align barcode or QR code within the frame/);
 });
 
-test('screens-first native discovery, architecture mapping, and declined-wrapper cleanup stay wired', () => {
+test('screens-first native discovery, architecture mapping, DeviceResult canAskAgain, and Step 14.2 wrapper cleanup stay wired', () => {
   const read = (rel) => fs.readFileSync(path.resolve(__dirname, '../..', rel), 'utf8').replace(/\r\n?/g, '\n');
   const discovery = read('skills/create-mobile-app/references/requirements-discovery.md');
   assert.match(discovery, /barcode-scanner/);
@@ -297,9 +298,14 @@ test('screens-first native discovery, architecture mapping, and declined-wrapper
   assert.match(arch, /\| `file-system` \| `expo-file-system` \| `\/add-native file-system` \|/);
   assert.match(arch, /\| `sharing` \| `expo-sharing` \| `\/add-native sharing` \|/);
 
+  // Declined Phase A wrappers must be removed with their callers in Step 14.2, not Step 13 before /add-connector tsc.
   const capStep = read('skills/create-mobile-app/references/native-capabilities.md');
-  assert.match(capStep, /Reconcile declined Phase A preview wrappers/);
-  assert.match(capStep, /delete that orphaned `src\/native\/<wrapper>\.ts\(x\)`/);
+  assert.match(capStep, /Do \*\*not\*\* delete declined Phase A/);
+  const makeReal = read('skills/create-mobile-app/references/make-it-real.md');
+  assert.match(makeReal, /remove the device action from `src\/hooks\/data\/device\.ts`, and delete any orphaned Phase A `src\/native\/<wrapper>\.ts\(x\)`/);
+
+  const core = read('shared/samples/src/hooks/data/core.ts');
+  assert.match(core, /DeviceResult<T>[\s\S]*?canAskAgain\?:\s*boolean/);
 
   const addNative = read('skills/add-native/SKILL.md');
   assert.match(addNative, /## Permission & recovery UX/);

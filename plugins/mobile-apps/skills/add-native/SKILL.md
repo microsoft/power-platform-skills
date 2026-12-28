@@ -534,7 +534,7 @@ Sample usage:
 
 Every permission-gated wrapper and its calling screen should follow the same three-step user journey:
 1. **In-context rationale:** Trigger OS permission prompts from an explicit user action (button tap) alongside a short plain-language explanation of why the app needs access — never fire raw OS permission dialogs automatically on app launch.
-2. **Permanent-denial recovery (`canAskAgain === false`):** Return `canAskAgain?: boolean` when the native permission API provides it so the screen offers an **`Open Settings`** CTA (`Linking.openSettings()`) and re-checks permission on `AppState` `'active'` resume instead of leaving the user stuck at a dead-end toast.
+2. **Permanent-denial recovery (`canAskAgain === false`):** Return `canAskAgain?: boolean` when the native permission API provides it (and preserve `canAskAgain` when adapting native failures into `DeviceResult<T>` in `src/hooks/data/device.ts`) so the screen offers an **`Open Settings`** CTA (`Linking.openSettings()`) and re-checks permission on `AppState` `'active'` resume instead of leaving the user stuck at a dead-end toast.
 3. **Graceful partial/web fallbacks:** On iOS limited photo access (`accessPrivileges === 'limited'`), let the user keep using the selected photos or open Settings to expand access; on web preview (`Platform.OS === 'web'`), show a clean non-crashing fallback (such as manual entry or file upload) rather than throwing.
 
 ## Notes

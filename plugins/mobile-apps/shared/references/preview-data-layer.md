@@ -314,7 +314,7 @@ const inspectionSource: InspectionSource = {
 Domain types, hook names, and hook return shapes stay exactly as they were; that is what keeps every screen compiling unchanged.
 When the real source genuinely needs a different shape, change the type and fix each failing screen, and record why in `memory-bank.md`.
 
-Device actions are wired the same way: the block calls the `src/native/` wrapper, maps its result to the action's `DeviceResult`, and the marker becomes `native <capability> <action name>`.
+Device actions are wired the same way: the block calls the `src/native/` wrapper, maps its result to the action's `DeviceResult` (preserving optional `canAskAgain` when adapting `permission-denied` → `reason: 'denied'` so screens can offer an `Open Settings` CTA), and the marker becomes `native <capability> <action name>`.
 The scheduled-notifications hook re-exports the wrapper's hook and type instead of mapping a result, as [Device actions](#device-actions) shows.
 A device action whose capability was declined at the architecture gate is removed together with the control that triggers it; that is a screen change, so it goes through `screen-builder`.
 

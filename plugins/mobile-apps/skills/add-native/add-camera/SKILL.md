@@ -316,7 +316,7 @@ The scanner example uses [SDK 57's `useIsFocused` export](https://docs.expo.dev/
 // src/native/barcodeScanner.tsx
 // Barcode / QR scanner control for Power Apps mobile apps.
 // Uses expo-camera CameraView on iOS/Android with a non-crashing web preview fallback,
-// torch toggle, default scan reticle, optional manual-entry CTA, and haptic scan confirmation.
+// torch toggle, default scan reticle, optional manual-entry CTA, and optional scan feedback hook.
 
 import React from 'react';
 import {
@@ -351,6 +351,8 @@ export type BarcodeScannerViewProps = {
   barcodeTypes?: BarcodeType[];
   showTorchToggle?: boolean;
   onManualEntry?: () => void;
+  /** Optional feedback callback (e.g. verified `@/native/haptics` when haptics is also approved). */
+  onScanFeedback?: () => void;
   style?: StyleProp<ViewStyle>;
   overlay?: React.ReactNode;
   children?: React.ReactNode;
@@ -379,6 +381,7 @@ export function BarcodeScannerView({
   barcodeTypes = DEFAULT_BARCODE_TYPES,
   showTorchToggle = true,
   onManualEntry,
+  onScanFeedback,
   style,
   overlay,
   children,
@@ -428,12 +431,9 @@ export function BarcodeScannerView({
   const handleBarcodeScanned = React.useCallback((event: BarcodeScanningResult) => {
     if (paused || scanLockedRef.current) return;
     scanLockedRef.current = true;
-    // Best-effort tactile confirmation on real devices; never block scanning if haptics is unavailable.
-    void import('expo-haptics')
-      .then((Haptics) => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success))
-      .catch(() => {});
+    onScanFeedback?.();
     onScanned({ ok: true, data: event.data, type: event.type, raw: event });
-  }, [onScanned, paused]);
+  }, [onScanFeedback, onScanned, paused]);
 
   // Web preview does not have a native CameraView; render a clean non-crashing fallback.
   if (Platform.OS === 'web') {
