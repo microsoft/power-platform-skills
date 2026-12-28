@@ -16,9 +16,10 @@ const { requestClientOf } = require('../../transport/dataverse-requests.js'); //
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // Whether the service answered that it did not take the write: a 4xx that leaves nothing open. 408, 425 and 429 can follow an earlier send.
+// The SDK reports a 412 by its code alone, `VERSION_CONFLICT`, with no status.
 const refusedWrite = (err) => {
   const chain = causeChain(err);
-  return !chain.some(outcomeLeftOpen) && chain.some((e) => e.statusCode >= 400 && e.statusCode < 500 && ![408, 425, 429].includes(e.statusCode));
+  return !chain.some(outcomeLeftOpen) && chain.some((e) => e.code === 'VERSION_CONFLICT' || (e.statusCode >= 400 && e.statusCode < 500 && ![408, 425, 429].includes(e.statusCode)));
 };
 
 // The charts phase.
@@ -158,10 +159,10 @@ async function chartsPhase(callInputs, attemptState) {
       return runner.run('charts', `chart "${def.name}"`, async () => {
         const art = await provision.createArtifact('chart', def);
         const pushed = requireSuccessfulPush(await provision.pushArtifact('chart', art.id), `chart ${def.name}`, opts.warn);
+        debt.owe(def.entityLogicalName); // before anything else can stop the run: the chart is there from here on
         await provision.addSolutionComponent({ componentId: pushed.id, componentType: COMPONENT_TYPE.chart, solutionUniqueName: sol.uniqueName });
         // Created here, so it IS workspace-resident and publishable.
         chartsToPublish.set(String(def.entityLogicalName || '').toLowerCase(), pushed.id);
-        debt.owe(def.entityLogicalName);
         noteSaved(def.entityLogicalName, `chart ${def.name}`);
         return pushed.id;
       });
