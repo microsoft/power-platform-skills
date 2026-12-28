@@ -136,11 +136,6 @@ function rowsLater({ spec, dataModel, createdTables, writeStderr, now, sleep, ra
 const NAMED = /^The entity with a name = '([^']+)' with namemapping = 'Logical' was not found in the MetadataCache\b/i;
 const NO_COLUMN = /'([^']+)' entity doesn.t contain attribute with Name\s*=\s*'([^']+)' and NameMapping\s*=\s*'Logical'/i;
 const NO_TYPE = /^Saved Query cannot have returnedTypeCode of 0 and a non null fetchXml/i;
-// Only a write of ONE row, one key, one relationship or one all-or-nothing action, of which a 400 says that nothing was written: views, charts, forms, commands, the app's
-// components, keys, relationships, sample rows. Left as they were: the create of a dashboard (type 0), which the build seals to one send; a change set (its refusal is inside a 200, and each kind's own rule reads it), a table and its columns (entity-provision.js has
-// their rule), a business rule or process flow (each send is sealed in the store as the only one of its effect), a publish, and whatever names no table (web resources, the app, settings).
-const ONE_WRITE = /\/v9\.\d\/(?:(?:savedqueries|savedqueryvisualizations|systemforms|appactions)(?:\([^)]*\))?|AddAppComponents|RelationshipDefinitions|EntityDefinitions\([^)]*\)\/Keys|\w+\/Microsoft\.Dynamics\.CRM\.CreateMultiple)(?:\?.*)?$/;
-
 // A create the build sealed to ONE send is refused here, unsent, when it is sent again (gates/leave-loop.js pinRefusedAnswer, managed/dashboard-create-answers.js): the service's own answer then stands.
 const SEALED = new Set(['create-local-draft-changed', 'dashboard-create-receipt-refused']);
 
@@ -163,9 +158,8 @@ function newlyMade({ code, message }, [url, body], createdTables) {
   return code === '0x80040203' && NO_TYPE.test(message) ? table(String(body?.returnedtypecode).toLowerCase()) : null;
 }
 
-/** A write answered with a 400 (`answer`, the transport's `{ status, body }`; `args` its url and body): sent again by the rule above; answers the last answer, marked when the time ran out. */
+/** An eligible single write (write-outcome.js) answered with a 400: send it again by the rule above, marking the last answer if the time runs out. */
 async function writeLater(answer, verb, args, send, { createdTables, refusedEdits, copyOf, warn, rules, takeLag }) {
-  if (!ONE_WRITE.test(String(args[0])) || (String(args[1]?.type) === '0' && /\/systemforms(?:\?|$)/.test(args[0]))) return answer;
   const lag = {};
   const refused = (given) => {
     const { error, [HTTP_SEND_HISTORY]: history } = (given && given.status === 400 && given.body) || {};
@@ -196,10 +190,9 @@ const COPIES = { savedqueries: [['view', 'views']], savedqueryvisualizations: [[
 // edit nobody sent. Each is the spec's, which every run makes again, so the copy is read anew - only while it still is the
 // draft that was refused (`text`): an edit made since is somebody's, and stays. One that cannot be read is left too, and the next run says what it finds.
 async function dropRefusedEdits(sdk, edits) {
-  const { session } = familiesOf(sdk);
   for (const { type, id, text, read } of edits) {
-    await session.getArtifact(type, id).catch(() => null); // in its turn: after every edit that waited for the push
-    if (await read().catch(() => null) === text) await session.fetchArtifact(type, id, { overwrite: true }).catch(() => {});
+    await familiesOf(sdk).session.getArtifact(type, id).catch(() => null); // in its turn: after every edit that waited for the push
+    if (await read().catch(() => null) === text) await familiesOf(sdk).session.fetchArtifact(type, id, { overwrite: true }).catch(() => {});
   }
 }
 
