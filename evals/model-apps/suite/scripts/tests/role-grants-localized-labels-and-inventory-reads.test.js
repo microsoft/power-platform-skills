@@ -263,16 +263,17 @@ test('readDescriptionInventory RECORDS a per-class read failure', async () => {
   // failing `systemform` query must not hide the views and charts that were read successfully.
   const { readDescriptionInventory } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
   const APP = '11111111-1111-1111-1111-111111111111';
+  const VIEW = '22222222-2222-4222-8222-222222222222';
   const sdk = {
     queryRecords: async (logical, opts) => {
       const filter = (opts && opts.filter) || '';
       if (logical === 'appmodule') return [{ appmoduleidunique: APP }];
       if (logical === 'appmodulecomponent') {
         if (/componenttype eq 60/.test(filter)) throw new Error('HTTP 403 forbidden');
-        if (/componenttype eq 26/.test(filter)) return [{ objectid: 'v-1', componenttype: 26 }];
+        if (/componenttype eq 26/.test(filter)) return [{ objectid: VIEW, componenttype: 26 }];
         return [];
       }
-      if (logical === 'savedquery') return [{ savedqueryid: 'v-1', name: 'Active Orders', returnedtypecode: 'contoso_order' }];
+      if (logical === 'savedquery') return [{ savedqueryid: VIEW, name: 'Active Orders', returnedtypecode: 'contoso_order' }];
       return [];
     },
     dataverse: { get: async () => ({ status: 404, headers: {}, body: {} }) },
@@ -334,7 +335,7 @@ test('a failed BUSINESS-RULE read is UNKNOWN, not "this app has no business rule
   // wolf on every app without business rules.
   const clean = await readDescriptionInventory({
     ...noop,
-    queryRecords: async (logical) => (logical === 'solution' ? [{ solutionid: 's1' }] : []),
+    queryRecords: async (logical) => (logical === 'solution' ? [{ solutionid: '33333333-3333-4333-8333-333333333333' }] : []),
   }, null, 'contoso_sln');
   assert.ok(!(clean.incomplete || []).some((i) => i.kind === 'businessRules'), JSON.stringify(clean.incomplete));
 });
