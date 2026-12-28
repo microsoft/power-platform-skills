@@ -492,7 +492,7 @@ function publishLockRefusalOf(failure, url) {
 }
 
 // The customization lock's refusal along a failure's chain, as a clause a stop appends - ' (the customization lock was held: ...)', or '' when there is none: an SDK ConnectionError answered 429 whose body's code is a lock's
-// (CUSTOMIZATION_LOCK_CODES): the status and that code, and nothing of the service's text, which names an operation in brackets that can be anything, e.g.
+// (CUSTOMIZATION_LOCK_CODES): the status, that code and our own words for it, and nothing of the service's text, which names an operation in brackets that can be anything, e.g.
 //   { "error": { "code": "0x80071151", "message": "Cannot start the requested operation [Publish] because there is another [EntityCustomization] running at this moment. ..." } }
 // Only what a stop SAYS reads it (managed-feature-contract.js, a managed publish left unconfirmed; sdk-build.js, the app's publish). It decides no re-send and no wait: a publish the lock refused is not
 // proven to have changed nothing (engine/transport/http-client.js, publishOnce), so it stays as unconfirmed as any other failed publish.
@@ -510,7 +510,7 @@ function lockRefusalText(failure) {
   };
   const e = causeChain(failure).find(lockOf);
   if (!e) return '';
-  return ` (the customization lock was held: HTTP 429 ${lockOf(e)})`;
+  return ` (the customization lock was held: HTTP 429 ${lockOf(e)}; another customization was running)`;
 }
 
 // Make one governed publish with a write recorder's tap as its last argument (dataverse-requests.js openRecorder; sdk-session.js `watching`
