@@ -7,7 +7,7 @@
 // Only a role read whole counts as holding anything, and only the role this build resolved, by its id: a role of the same name in
 // another business unit is another role.
 const { declaredGrants } = require('../features/security/grant-approval.js');
-const { compileRolePrivileges, depthFromMask, privilegesBeyond, samePrivileges } = require('../features/security/role-privileges.js');
+const { bareGuid, compileRolePrivileges, depthFromMask, privilegesBeyond, samePrivileges } = require('../features/security/role-privileges.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
 const { listIsWhole } = lazyFunctions(() => require('./privilege-map.js')); // loaded only when a role is read
 
@@ -52,8 +52,8 @@ async function readRolePrivileges(read, roleId) {
     const data = answer && answer.status === 200 ? answer.data : null;
     if (!data || typeof data !== 'object' || !Array.isArray(data.value)) return null;
     for (const row of data.value) {
-      const id = row ? bareId(row.privilegeid) : '';
-      if (!GUID_RE.test(id) || bareId(row.roleid) !== lower(roleId) || held.has(id)) return null;
+      const id = row ? bareGuid(row.privilegeid) : '';
+      if (!GUID_RE.test(id) || bareGuid(row.roleid) !== lower(roleId) || held.has(id)) return null;
       const mask = row.privilegedepthmask;
       held.set(id, Number.isInteger(mask) && mask >= 1 && mask <= 15 ? depthFromMask(mask) : '');
     }
@@ -75,7 +75,6 @@ async function readRolePrivileges(read, roleId) {
   // Every page's counts are of the whole answer, so each is held to the rows of all of them.
   return pages.every((page) => listIsWhole(page, 'value', rows)) ? held : null;
 }
-const bareId = (v) => (typeof v === 'string' ? lower(v).replace(/[{}]/g, '') : '');
 // The spellings listIsWhole reads as this term: `@term`, `value@term` and the bare term, in any case.
 const MORE_RECORDS = /^(?:(?:value)?@)?microsoft\.dynamics\.crm\.morerecords$/i;
 // The `$skiptoken` of a link, as it is written there, or null when the link is not a further page of the query `asked`: another
