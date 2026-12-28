@@ -609,7 +609,9 @@ process. Three things measured live before this surface was designed:
   nothing to grant on yet.
 
 Applied in the **security** phase, after `personas[]` roles exist. A rebuild whose role still holds exactly the persona's privileges
-and its flows' access sends neither again. If the flow was not built in the
+and its flows' access sends neither again. If a flow or its table cannot be read, the build does not replace that role's privileges,
+since the flow's access could be lost: it goes on when the role already holds everything, and otherwise stops and names what it could
+not read. If the flow was not built in the
 same invocation the grant is **skipped with a stated reason**, never applied blind.
 `verify-model-app` proves each persona holds the privileges on the backing table (`bpf-roles`) and
 fails closed when that table cannot be read — which also catches a flow that never activated.
