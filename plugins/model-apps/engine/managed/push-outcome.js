@@ -8,7 +8,7 @@
 // they are made by createPushOutcomeReaders over the host's `url` port (engine/ports/url.js). Its Node binding,
 // scripts/host/push-outcome.js, makes them over Node's WHATWG URL (scripts/host/node/url.js), the parse `new URL` gave them before.
 
-const { RETRY, retryPolicyFor } = require('../transport/retry-policy.js');
+const { RETRY, retryPolicyFor, refusal, failureWords } = require('../transport/retry-policy.js');
 const { unansweredCreateOf } = require('../transport/unanswered-create.js');
 const { BuildHalt } = require('../transport/halt.js');
 const pushFacts = require('../support/push-facts.js');
@@ -439,7 +439,15 @@ function createPushOutcomeReaders(ports) {
   return { unansweredCreateHalt, lostViewAnswer, viewCreatesIn };
 }
 
-async function pushWithPublishProof(push, onUnknown) {
+// The push of a NEW app (`push`), which publishes it as its last step. `onUnknown(error)` stops the build owed when that publish may have been applied.
+//
+// An SDK that cannot show the publish refused either throws, having removed the app again (or tried to), or KEEPS the app and answers
+//   { saved: true, publish: { kind: 'unknown', error: <the publish's own failure> }, warnings: [...] }
+// The app is then saved and not known to be live, so this never answers it as made: `onKept(result)` first puts the workspace back so that the next
+// run finishes that app instead of creating it again, and then the build stops for good, in the words it says of an app the SDK removed: owed when that
+// publish may have been applied; else - the customization lock refused it, the service stayed busy for all of the client's own waits (HTTP 429), or it
+// was never sent - as a push that is not sent again. It is not the build's to run again: the client has already waited as long as the service asked.
+async function pushWithPublishProof(push, onUnknown, onKept) {
   let result;
   try { result = await push(); } catch (error) {
     if (pushFacts.pushFactsOf(error)?.publish?.kind === 'unknown') {
@@ -449,8 +457,11 @@ async function pushWithPublishProof(push, onUnknown) {
     throw error;
   }
   if (result?.publish?.kind === 'unknown') {
+    const { error } = result.publish;
+    await onKept(result);
     const proof = require('../transport/governed-answer.js');
-    if (!proof.lockHeld(result.publish.error) && !proof.provedUnapplied(result.publish.error)) onUnknown(result.publish.error);
+    if (!proof.lockHeld(error) && !proof.provedUnapplied(error)) onUnknown(error);
+    throw refusal(`push ${result.type} ${result.id}: it was saved, and its publish was refused before anything of it was applied (${failureWords(error)}). It is not sent again.`, { code: 'PUSH_OUTCOME_UNKNOWN', cause: error });
   }
   return result;
 }

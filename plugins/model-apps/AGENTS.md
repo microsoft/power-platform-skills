@@ -653,6 +653,10 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   change (the same `maxRetries`). The log names the refusal ("a publish was refused because another customization is running"), and a build that stops on it says how many times the publish was
   refused and how long it waited, and to run the same command again once that operation has finished. Pinned by `tests/web-resource-unconfirmed.test.js` (over the vendored SDK and the production HTTP
   client: a spec web resource and the page manifest) and, for a page and the other publishes the lock refuses, `tests/lock-refused-page-publish-real-bundle.test.js` and `tests/publish-answer-shapes.test.js`.
+  **An SDK publish answered `unknown` is never a publication.** `transport/push-result.js` `publication` hands it on as `failed` with the SDK's own error, because the transport's evidence on that error, not the
+  SDK's word, says whether it was refused (the lock, a throttle, a send that never left) or is owed; a success status over an error, and an answer with no error, are marked `publish-owed`. The push of a NEW app
+  answers `unknown` when the SDK kept the app: `managed/push-outcome.js` `pushWithPublishProof` stops the build, and `features/app/unfinished-app.js` `keepUnfinished` puts its workspace copy back as not sent, so the
+  next run finishes that app instead of creating it again. Pinned by `tests/push-result.test.js` and `tests/unfinished-app-build.test.js`.
   **All of the build's Dataverse access is via the SDK** (see "Dataverse Access From Scripts" for the
   sanctioned exceptions elsewhere), so metadata is persisted under
   `<app-folder>/.maker-workspace/` for reuse/edits. Environment variables and connection references are the

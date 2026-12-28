@@ -389,7 +389,7 @@ function setupPublishAndApp(run) {
     throw error;
   };
   let unfinished = null; // the app this run took over, until its first own write of it (features/app/unfinished-app.js `guarded`)
-  const pushNew = (view, id, name) => pushWithPublishProof(() => view.pushArtifact('app', id), (error) => tablePublication.owed(`app ${name}`, error, 'app-shell'));
+  const pushNew = (view, id, name) => pushWithPublishProof(() => view.pushArtifact('app', id), (error) => tablePublication.owed(`app ${name}`, error, 'app-shell'), (kept) => require('../../features/app/unfinished-app.js').keepUnfinished(provision, kept, name, opts.warn));
   const appWriters = {
     // The SDK's create of a new app: it sends the spec's navigation, adds the active Main forms of its tables and publishes the app by the push that makes it. Answers the push.
     async create(def, carriesStepAsk) {

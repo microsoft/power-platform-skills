@@ -78,8 +78,11 @@ const FRONT_LOGS = Object.fromEntries(['receipt on the second send', 'receipt to
   const name = `front-${i + 1}`;
   return [variant, { name, file: path.join(root, name, 'front.json') }];
 }));
+const FAILED_500 = { status: 500, headers: { 'Content-Type': 'application/json; odata.metadata=minimal', 'OData-Version': '4.0' }, body: JSON.stringify({ error: { code: '0x80040216', message: 'An unexpected error occurred.' } }) };
 // Every child starts at once: each is its own process.
 const oracle = {
+  // The app's own first publish - after its table's, its dashboard's and its icon's - answered with a plain 500.
+  appPublish: oracleRun('app-publish', { argv: APPLY }, (work) => answers.preloadFile(work, [{ op: '^POST /PublishXml$', call: 4, answer: FAILED_500 }])),
   command: oracleRun('command', { argv: APPLY }, refuseBatch),
   direct: oracleRun('direct', { direct: {} }, refuseBatch),
   supplied: oracleRun('supplied', { direct: { supplied: SUPPLIED } }, refuseBatch),
@@ -105,6 +108,20 @@ test('root 1, the build command line: a refused change set falls back to one col
   const run = await oracle.command;
   assertFellBack(run, 'the command');
   assert.match(run.stderr, /build complete — 11 created, 1 skipped, 0 failed/);
+});
+
+// Whether the SDK keeps that app or removes it, the workspace must say its create is not finished: by that the next run knows the app (unfinished-app-build.test.js).
+// Off (the kept app's copy left as synced, or its session refusing to put it back): the metadata is there, and the next run sends a second create.
+test('root 1, the build command line: a new app whose own first publish is answered with a 500 stops owed, its workspace copy marked as not sent', async () => {
+  const run = await oracle.appPublish;
+  assert.match(run.publishes[3], /<appmodule>/, 'the app\'s publish was the one answered so');
+  assert.equal(run.publishes.length, 4, 'and nothing was published after it');
+  assert.equal(run.exit, 1);
+  assert.equal(JSON.parse(run.stdout).code, 'publish-owed', run.stdout);
+  const files = Object.keys(run.files).filter((file) => /\/apps\/.+\.json$/.test(file));
+  assert.equal(files.length, 1, files.join(' | '));
+  assert.match(files[0], /^app\/\.maker-workspace\/apps\/[0-9a-f-]{36}\.json$/);
+  assert.doesNotMatch(run.stderr, /could not record/);
 });
 
 test('root 4, the Node engine host\'s app.build with its defaults: a refused change set falls back to one column at a time', async () => {
@@ -295,7 +312,8 @@ test('root 2 through the command line\'s own socket: two refused operations, wel
   const run = await SOCKET_RUNS['well formed, not applied'];
   assert.equal(run.status, 0, run.stderr.slice(-1500));
   assert.equal(shapeOf(run), 'B C C');
-  assert.ok(run.stderr.includes(TICKET('HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of 2 column(s) on \'contoso_ticket\' was rolled back: the change set reported HTTP 403')), run.stderr.slice(-800));
+  // The SDK's own words are quoted: one that holds an atomic set to one refusal reads none in two, and the plugin's own reading decides either way.
+  assert.ok(['HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/$batch: atomic write of 2 column(s) on \'contoso_ticket\' was rolled back: the change set reported HTTP 403', UNREAD].some((said) => run.stderr.includes(TICKET(said))), run.stderr.slice(-800));
   assert.equal(JSON.parse(run.stdout).ok, true);
 });
 

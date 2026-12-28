@@ -20,7 +20,7 @@ const creates = (set) => (r) => r.method === 'POST' && r.where.split('?')[0] ===
 const afterFirst = (is) => { let met = false; return (r) => { const before = met; met = met || is(r); return before && is(r); }; };
 const publishesApp = (r) => r.xml !== undefined && /<appmodule>/.test(r.xml);
 
-/** An environment whose requests a case can meet: `stop({ when, how, after })` arms one for the next run; `first` is done before it is carried out. */
+/** An environment whose requests a case can meet: `stop({ when, how, after, times })` arms one for the next run; `first` is done before it is carried out. */
 function world() {
   const env = environment();
   const forward = env.org.request;
@@ -32,10 +32,11 @@ function world() {
     const url = new URL(req.url);
     const seen = { method: req.method, where: decodeURIComponent(url.pathname + url.search).replace(/^\/api\/data\/v9\.\d/, ''), ...(PUBLISH.test(url.pathname) ? { xml: JSON.parse(req.body).ParameterXml } : {}) };
     attempted.push(seen);
-    const met = rule && !rule.met && rule.when(seen);
+    const met = rule && rule.left > 0 && rule.when(seen);
     if (rule && rule.met && rule.after && req.method !== 'GET') return rule.after();
     if (!met) return forward(req);
     rule.met = true;
+    rule.left -= 1;
     if (rule.first) { await rule.first(); return forward(req); }
     if (rule.how === 'killed before') { dead.end(); return new Promise(() => {}); }
     if (rule.how === 'killed after') { await forward(req); dead.end(); return new Promise(() => {}); }
@@ -48,7 +49,7 @@ function world() {
     apps: () => [...env.org.rowsOf('appmodules').values()].filter((a) => a.data.uniquename === UNIQUE).map((a) => [a.id, Boolean(a.published)]),
     // One run of the command in the maker's app folder. A killed run is left hanging and its folder copied, without the lock its process held.
     async run(spec = kitchenSinkSpec(), { stop = null, authorize = KITCHEN_SINK_GRANT_KEYS, ...options } = {}) {
-      rule = stop && { ...stop, met: false };
+      rule = stop && { ...stop, met: false, left: stop.times || 1 };
       // What a killed run had under way side by side reaches nothing after it, and no answer reaches the run: a run after it has its own.
       const mine = { over: false };
       const request = async (req) => { const answer = mine.over ? null : await env.org.request(req); return mine.over ? new Promise(() => {}) : answer; };
@@ -127,6 +128,45 @@ for (const [what, stop, says] of [
     if (says) finished(await w.run(undefined, { ...UNATTENDED, authorize: [], allowDestructive: true }), w, id); // the roles hold their access, so a rebuild asks for none
   });
 }
+
+// The SDK either removes a new app whose publish failed, or keeps it where it cannot show that publish refused ({ saved: true, publish: { kind: 'unknown' } }).
+// Whichever it does: the build stops, says so with a code and one next step, sends that publish no more often than the client's own waits, and the same command
+// then finishes with one app - the kept one, never a second create of its name. Off (the kept app taken for a finished one): "taken by", on every run.
+const failedWith = (statusCode, code, headers = {}) => () => ({ statusCode, headers, body: JSON.stringify({ error: { code, message: 'An unexpected error occurred.' } }) });
+for (const [what, how, times, sends, code] of [
+  ['was answered with a plain 500', failedWith(500, '0x80040216'), 1, 1, 'publish-owed'],
+  ['was answered 200 with an error in its body', failedWith(200, '0x80040216'), 1, 1, 'publish-owed'],
+  ['was answered 429 with no proof that it was refused', failedWith(429, '0x80040216'), 1, 1, 'publish-owed'],
+  ['stayed throttled for all of the client\u2019s own waits', failedWith(429, '0x80072322', { 'retry-after': '1' }), 6, 6, 'PUSH_OUTCOME_UNKNOWN'],
+]) {
+  test(`a new app whose first publish ${what}: the build stops, and the same command finishes that one app`, async () => {
+    const w = world();
+    const first = await w.run(undefined, { stop: { when: publishesApp, how, times }, authorize: [] });
+    assert.ok(first.halt, 'the publish is never passed as done');
+    assert.deepEqual([first.halt.code, first.halt.retry, first.attempted.filter(publishesApp).length], [code, 'never', sends], first.halt.message);
+    assert.match(first.halt.message, /re-run the build|run the same command again/);
+    assert.doesNotMatch(first.halt.message, NOT_FOR_A_MAKER);
+    const left = w.apps();
+    assert.ok(left.every(([, live]) => !live), 'the app is not live');
+    const next = await w.run(undefined, UNATTENDED);
+    const [[id]] = w.apps();
+    finished(next, w, id);
+    assert.equal(next.attempted.filter(creates('appmodules')).length, left.length ? 0 : 1, 'a kept app is not created again');
+    if (left.length) assert.equal(id, left[0][0], 'and it is the one that is finished');
+    for (const set of ['sitemaps', 'appsettings', 'appmodulecomponents']) assert.equal(w.env.org.rowsOf(set).size, healthy.w.env.org.rowsOf(set).size, set);
+  });
+}
+test('a new app whose first publish took effect and lost its answer is an app that exists: updated only as approved, and never made again', async () => {
+  const w = world();
+  const first = await w.run(undefined, { stop: { when: publishesApp, how: 'lost' }, authorize: [] });
+  assert.equal(first.halt.code, 'publish-owed', first.halt.message);
+  const [[id, live]] = w.apps();
+  assert.equal(live, true);
+  assert.match(refusedBy(await w.run(undefined, UNATTENDED)).message, /already exist/);
+  const next = await w.run(undefined, { ...UNATTENDED, allowDestructive: true });
+  finished(next, w, id);
+  assert.equal(next.attempted.filter(creates('appmodules')).length, 0);
+});
 
 // An app that was there before: the same command reads it and writes what is missing. Off (no next step said, or the SDK's).
 test('a rebuild whose write of the app\u2019s navigation has no answer says to run the same command again, and that finishes', async () => {

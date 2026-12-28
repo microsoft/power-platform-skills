@@ -179,6 +179,29 @@ async function finishUnfinishedApp(provision, uniqueName, unsent, { approved, pu
   return { id, guarded };
 }
 
+// A create whose publish is in doubt, where the SDK KEPT the app (managed/push-outcome.js pushWithPublishProof): its workspace copy then reads as sent and
+// synced, like that of a finished app, so nothing would tell the next run that this app is still to be finished, and it would send a second create, refused
+// for its name on every run. The copy is put back as the create left it before its answer - the same app and navigation ids, marked as not sent - which is
+// what a create stopped at that publish leaves, so the next run treats both alike: it finishes the app, or meets one that is live after all. Local only.
+//
+// The push's other warnings (e.g. a role that could not be given access to the app) are said here, since the stop that follows hides the result; the SDK's
+// own words about the publish are not: they tell a caller of the SDK to push again.
+//   "App '<id>': saved, but the answer to its publish did not show whether it applied (...). It may have published; re-fetch to see, and re-push to retry."
+//   "app <id> was saved, but its publish went unanswered (...): whether the published version changed is not known \u2014 read its published state ..."
+async function keepUnfinished(provision, kept, name, warn) {
+  const { id } = kept;
+  const say = (message) => { if (typeof warn === 'function') warn(message); };
+  for (const warning of kept.warnings || []) if (!/the answer to its publish did not show|its publish went unanswered/.test(warning)) say(`app ${name}: ${warning}`);
+  const { session } = familiesOf(provision);
+  try {
+    const { bag, ...sent } = await session.getArtifact('app', id);
+    await session.deleteArtifact('app', id);
+    await session.createArtifact('app', sent);
+  } catch (error) {
+    say(`the workspace could not record that app ${name} (app id ${id}) is not finished (${(error && error.message) || error}): if the next run says that its unique name is taken by this app id, publish the app in Power Apps and run the build again`);
+  }
+}
+
 // The SDK's advice for a create it could not undo, or not surely, is to delete the app, which the next run finishes instead:
 //   "... The partial app this create wrote was KEPT, because its delete was refused (...): appmodule '<id>' ... remove it in the maker portal, or ..."
 //   "... Whether the partial app this create wrote was removed could not be confirmed, because ... Check for appmodule '<id>' ..."
@@ -210,4 +233,4 @@ async function nameTakenHalt(provision, uniqueName, cause) {
     + 'Delete it only once you have checked whose it is and what uses it. Another unused app.uniqueName in the spec avoids the clash, and leaves that app where it is.', cause);
 }
 
-module.exports = { unfinishedApp, navigationOf, finishUnfinishedApp, nameTakenHalt, withoutRemovalAdvice };
+module.exports = { unfinishedApp, navigationOf, finishUnfinishedApp, keepUnfinished, nameTakenHalt, withoutRemovalAdvice };
