@@ -591,8 +591,8 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // The retired SDK had no lifecycle; an SDK session holds its storage until disposed (a second session on the same storage object is refused
   // with SESSION_STORAGE_IN_USE). A caller that drops a session without disposing keeps that storage object claimed.
   root.dispose = () => {
-    disposed = true; release();
-    return session.dispose();
+    disposed = true; session.dispose(); // refused while work of the session is under way (SESSION_IN_USE): it is not disposed then, and what it holds stays held
+    release();
   };
   return root;
 }

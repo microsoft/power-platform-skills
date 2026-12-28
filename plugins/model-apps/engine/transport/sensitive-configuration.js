@@ -270,9 +270,9 @@ class HeldStorage extends Stamp {
 /**
  * What ONE session is given, `{ storage, hold, release }`: `storage` is what the SDK is given in place of `workspaceStorage` (which it is itself when it is no storage), and
  * `hold()` begins to hold and answers `{ confirm, drop }`. `confirm()` writes what was held, and rejects when the storage does; `drop()` forgets it. The first of them ends the hold.
- * `release()` is called as the session is disposed, once or more: what THIS session holds is seen by no later one of the storage, and is still its own to confirm.
- * A session can be disposed while its confirmation is being written, and a later one then opened: until that write has settled, whatever touches an app's record waits for it
- * (`settling`), so what is confirmed or written later always lands later.
+ * `release()` is called once the session is disposed, once or more. A disposed session writes nothing to an app's record: what it holds is forgotten, so the workspace goes on saying that the
+ * app is not finished, which the next run settles, and it can never write over what a later session recorded. The one exception is a confirmation that had already started: until that write
+ * has settled, whatever touches an app's record waits for it (`settling`).
  */
 function holdAppRecords(workspaceStorage) {
   if (workspaceStorage === null || typeof workspaceStorage !== 'object' || typeof workspaceStorage.writeTextAtomic !== 'function') return { storage: workspaceStorage, hold: undefined, release() {} };
@@ -315,15 +315,17 @@ function holdAppRecords(workspaceStorage) {
     for (const { key, text, rest } of kept.values()) await (text === null ? workspaceStorage.deleteFile(key, ...rest) : workspaceStorage.writeTextAtomic(key, text, ...rest));
   };
   const forSession = () => {
-    let last = null; // what this session began to hold, until it is disposed
+    let last = null; // what this session began to hold
+    let disposed = false;
     const letGo = (kept) => { if (kept !== null && held === kept) held = null; };
     const hold = () => {
+      if (disposed) return { async confirm() {}, drop() {} };
       const mine = last = held = new Map();
       let ended = false;
       const end = () => { const open = !ended; ended = true; letGo(mine); return open; };
       return {
         async confirm() {
-          if (!end()) return;
+          if (!end() || disposed) return;
           const written = settled(() => writeAll(mine));
           const done = settling = written.then(() => {}, () => {}).then(() => { if (settling === done) settling = null; });
           await written;
@@ -331,7 +333,7 @@ function holdAppRecords(workspaceStorage) {
         drop() { end(); },
       };
     };
-    return { storage, hold, release() { letGo(last); last = null; } };
+    return { storage, hold, release() { disposed = true; letGo(last); } };
   };
   for (const one of [workspaceStorage, storage]) new HeldStorage(one, forSession);
   return forSession();
