@@ -98,9 +98,9 @@ concurrency:
 
 jobs:
     test-model-apps-scripts:
-        name: test-model-apps-scripts (${{ matrix.os }}, node ${{ matrix.node }}, part ${{ matrix.shard }} of ${{ matrix.os == 'windows-latest' && 6 || 4 }})
+        name: test-model-apps-scripts (${{ matrix.os }}, node ${{ matrix.node }}, part ${{ matrix.shard }} of ${{ matrix.os == 'windows-latest' && 8 || 4 }})
         runs-on: ${{ matrix.os }}
-        # Windows shards have hit the job limit even with measured file weights. Give Windows six parts for headroom and
+        # Windows shards have hit the job limit even with measured file weights. Give Windows eight parts for headroom and
         # keep four on Linux and macOS. The duration-weighted deal runs every file exactly once in each cell.
         # A test that hangs (a child process
         # waiting on stdin, say) would otherwise hold the job for the six-hour default.
@@ -131,8 +131,12 @@ jobs:
                 include:
                     - { os: windows-latest, node: 20, shard: 5 }
                     - { os: windows-latest, node: 20, shard: 6 }
+                    - { os: windows-latest, node: 20, shard: 7 }
+                    - { os: windows-latest, node: 20, shard: 8 }
                     - { os: windows-latest, node: 22, shard: 5 }
                     - { os: windows-latest, node: 22, shard: 6 }
+                    - { os: windows-latest, node: 22, shard: 7 }
+                    - { os: windows-latest, node: 22, shard: 8 }
         steps:
             - name: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -211,7 +215,7 @@ jobs:
             - name: run-model-apps-script-tests
               shell: bash
               working-directory: evals/model-apps/suite
-              run: node scripts/run-tests.js --shard=${{ matrix.shard }}/${{ matrix.os == 'windows-latest' && 6 || 4 }}
+              run: node scripts/run-tests.js --shard=${{ matrix.shard }}/${{ matrix.os == 'windows-latest' && 8 || 4 }}
 
             # The tests that skip on Windows (signals, file modes, uid checks) are meant for these cells, and node:test counts
             # a skipped test as a pass. posix-cells.js re-runs the files that hold them (its list is checked against every test

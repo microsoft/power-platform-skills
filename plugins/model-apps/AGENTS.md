@@ -6068,7 +6068,7 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
   empty, so that the next run is not blind to the leak; one with anything in it, a link or a file is left where it
   is and the run says so (`kept`), since it cannot tell a test's folder from the workspace of a build another
   process started beside the suite and deletes nothing it cannot show to be its own — delete it by hand.
-  **CI runs this command in six parts on Windows (`--shard=<n>/6`) and four elsewhere** (`.github/workflows/model-apps-script-tests.yml`) on any PR into `main`
+  **CI runs this command in eight parts on Windows (`--shard=<n>/8`) and four elsewhere** (`.github/workflows/model-apps-script-tests.yml`) on any PR into `main`
   touching `plugins/model-apps/**`, `evals/model-apps/**`,
   `shared/telemetry/**`, `shared/skills/**` or the workflow itself, across ubuntu × windows × macos and Node 20 × 22.
   The parts are dealt by the seconds each test file took in CI, recorded in

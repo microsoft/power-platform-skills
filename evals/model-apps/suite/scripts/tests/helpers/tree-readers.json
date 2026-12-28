@@ -983,6 +983,7 @@
     "scripts/tests/typed-outcomes-home.test.js": "",
     "scripts/tests/unattended-skill-contract.test.js": "skills",
     "scripts/tests/unfinished-app-build.test.js": "",
+    "scripts/tests/unfinished-app-live-edits.test.js": "",
     "scripts/tests/ungated-token-hook.test.js": "",
     "scripts/tests/unkeyed-sample-rows.test.js": "",
     "scripts/tests/unreadable-collection-answers.test.js": "",

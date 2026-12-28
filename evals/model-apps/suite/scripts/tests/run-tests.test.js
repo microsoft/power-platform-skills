@@ -9,7 +9,7 @@ const { execFileSync, spawn, spawnSync } = require('node:child_process');
 const { pluginTestFiles, pluginStatus, statusAdded, sdkTestSpec, summarize, runPluginSuite, reportStrayFolders, withTempDir } = require('../run-tests.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { shardOption, filesOfShard, partsOf, weightsOf, checkedRecord } = require('./helpers/test-shard.js');
-const { recordDrift, readLog, serialize } = require('./helpers/test-durations-refresh.js');
+const { DRIFT, recordDrift, readLog, serialize } = require('./helpers/test-durations-refresh.js');
 const { reportAzCalls, installAzGuard, withCmdInPathext, assertNoPathDelimiter, assertResolves, guardedEnv, shimFor, assertQuotable } = require('./helpers/az-guard.js');
 const { callSuiteRunner } = require('./helpers/nested-test-run.js');
 
@@ -73,7 +73,7 @@ test('pluginTestFiles descends into subdirectories (a nested suite must not be s
 const realSuite = () => [...pluginTestFiles(path.join(__dirname)), ...pluginTestFiles(path.join(__dirname, '..', '..', 'engine', 'tests'), path.join('engine', 'tests'))];
 test('the parts of one total share no file and together hold every file of the real suite, each heaviest first, the same on every system', () => {
   const files = realSuite();
-  for (const total of [1, 2, 3, 4, 5, 7]) {
+  for (const total of new Set([1, 2, 3, 4, 5, 7, DRIFT.parts])) {
     const parts = Array.from({ length: total }, (_, at) => filesOfShard(files, { index: at + 1, total }));
     assert.ok(parts.every((part) => part.length > 0), `every part of ${total} has files`);
     assert.strictEqual(parts.flat().length, files.length, `the parts of ${total} hold as many files as the suite`);
@@ -180,9 +180,11 @@ test('each freshness check of the durations record can fail, and says what to do
   const renamed = names.map((name, at) => (at < 20 ? name.replace('/f', '/g') : name));
   assert.match(recordDrift(renamed, seconds).join('\n'), /20 of 200 test files \(10%\) have no recorded duration, over 5%: refresh/);
   assert.match(recordDrift(renamed, seconds).join('\n'), /names 20 files that are gone \(10%\).*refresh/);
-  assert.match(recordDrift(names, { ...seconds, 'scripts/tests/f007.test.js': 600 }).join('\n'), /scripts\/tests\/f007\.test\.js takes about 16\.1 minutes on the slowest system/);
-  const slow = Object.fromEntries(names.map((name) => [name, 70]));
-  assert.match(recordDrift(names, slow).join('\n'), /the slowest of 6 parts is predicted at 22\.5 minutes .* over 20/);
+  assert.match(recordDrift(names, { ...seconds, 'scripts/tests/f007.test.js': 600 }).join('\n'), /scripts\/tests\/f007\.test\.js takes about 17\.3 minutes on the slowest system/);
+  const slow = Object.fromEntries(names.map((name) => [name, 90]));
+  assert.deepStrictEqual(recordDrift(names, slow), [
+    'the slowest of 8 parts is predicted at 23.4 minutes on the slowest system, over 20: run the suite in more parts (the workflow\'s matrix and --shard together) or make its slowest files faster',
+  ]);
 });
 
 test('the refresh reads a job log\'s top-level test times into seconds per file, and leaves out a log cut short', () => {
@@ -211,7 +213,12 @@ test('the refresh reads the record and each test file\'s titles from the suite, 
   const check = spawnSync(process.execPath, [path.join(__dirname, 'helpers', 'test-durations-refresh.js'), '--check'], { cwd: TESTS_ROOT, encoding: 'utf8', timeout: 60000 });
   assert.ifError(check.error);
   assert.deepStrictEqual([check.status, check.stderr], [0, ''], check.stdout);
-  assert.match(check.stdout, /^predicted minutes of each of 6 parts on the slowest system: .*\nthe record is fresh\n$/);
+  const lines = check.stdout.trimEnd().split('\n');
+  const timings = /^predicted minutes of each of (\d+) parts on the slowest system: (.+)$/.exec(lines[0]);
+  assert.ok(timings, check.stdout);
+  assert.equal(Number(timings[1]), DRIFT.parts);
+  assert.equal(timings[2].split(' / ').length, DRIFT.parts);
+  assert.deepStrictEqual(lines.slice(1), ['the record is fresh']);
 });
 
 test('--shard takes one <index>/<total> with the index from 1 to the total, and anything else that names it is a usage error', () => {
@@ -659,7 +666,7 @@ test('the stand-in is a /bin/sh script of mode 0755 that execs node with every a
 // dependency and the properties that matter are all line-level.
 const WORKFLOW = path.resolve(MODEL_APPS_REPO_ROOT, '.github', 'workflows', 'model-apps-script-tests.yml');
 // The step that runs the suite: the plugin's own test command, for the part of the suite its matrix entry names, of `total`.
-const SHARD_TOTAL = "${{ matrix.os == 'windows-latest' && 6 || 4 }}";
+const SHARD_TOTAL = "${{ matrix.os == 'windows-latest' && " + DRIFT.parts + " || 4 }}";
 const SUITE_RUN = /^ {14}run: node scripts\/run-tests\.js --shard=\$\{\{ matrix\.shard \}\}\/(\$\{\{[^\n]+\}\})[ \t]*$/m;
 // The lexer-oracle job's step: the same command, for the files that read the oracle paths (tests/helpers/oracle-tests.js).
 const ORACLE_RUN = /^ {14}run: node scripts\/run-tests\.js --oracles[ \t]*$/m;
@@ -972,12 +979,13 @@ test('the model-apps CI workflow runs every test file exactly once a cell: the s
     assert.strictEqual(runs.length, 1, `${id} runs the suite once`);
     const run = SUITE_RUN.exec(job);
     assert.ok(run, `${id} runs the part its matrix entry names`);
-    assert.equal(run[1], SHARD_TOTAL, 'Windows runs six parts; Linux and macOS run four');
+    assert.equal(run[1], SHARD_TOTAL, 'the Windows shard total agrees with the duration check; Linux and macOS run four');
     const base = matrixList(job, 'shard');
     assert.deepStrictEqual(base, ['1', '2', '3', '4']);
     const extra = windowsShardRows(job);
-    assert.deepStrictEqual(extra, matrixList(job, 'node').flatMap((node) => ['5', '6'].map((shard) => ['windows-latest', node, shard])),
-      'each Windows Node version receives parts 5 and 6 exactly once, and no other cell does');
+    const additionalParts = Array.from({ length: DRIFT.parts - base.length }, (_, index) => String(base.length + index + 1));
+    assert.deepStrictEqual(extra, matrixList(job, 'node').flatMap((node) => additionalParts.map((shard) => ['windows-latest', node, shard])),
+      'each Windows Node version receives its additional parts exactly once, and no other cell does');
     assert.ok(job.split('\n').some((line) => line.startsWith(`        name: ${id} (`) &&
       line.endsWith('part ${{ matrix.shard }} of ' + run[1] + ')')), `${id}'s name and invocation agree`);
   }
