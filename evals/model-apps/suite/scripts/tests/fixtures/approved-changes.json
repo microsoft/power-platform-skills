@@ -2499,7 +2499,7 @@
       },
       "before": null,
       "after": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe [\"C:\\\\Windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\",\"-NoProfile\",\"-NonInteractive\",\"-Command\",\"$ErrorActionPreference='Stop';$u=[Text.Encoding]::Unicode;$A=[System.Security.AccessControl.AccessControlSections]::Access;function Dec($s){if($s -eq '-'){''}else{$u.GetString([Convert]::FromBase64String($s))}};function Enc($s){if($s -eq ''){'-'}else{[Convert]::ToBase64String($u.GetBytes($s))}};[Console]::Out.WriteLine('ready');while(($l=[Console]::In.ReadLine()) -ne $null){$f=$l.Split(' ');try{if($f[1] -eq 'read'){$p=Dec $f[2];if([IO.File]::GetAttributes($p) -band [IO.FileAttributes]::Directory){$i=[IO.DirectoryInfo]::new($p)}else{$i=[IO.FileInfo]::new($p)};$o=(Enc $i.FullName)+' '+(Enc ($i.GetAccessControl($A).GetSecurityDescriptorSddlForm($A)))}elseif($f[1] -eq 'replace'){$p=Dec $f[2];$t=[IO.File]::GetAttributes($p);if(-not ($t -band [IO.FileAttributes]::Directory) -or ($t -band [IO.FileAttributes]::ReparsePoint)){throw 'not a plain folder'};$i=[IO.DirectoryInfo]::new($p);$n=[System.Security.AccessControl.DirectorySecurity]::new();$n.SetSecurityDescriptorSddlForm((Dec $f[3]),$A);$i.SetAccessControl($n);$o=Enc $i.FullName}elseif($f[1] -eq 'spell'){$o=Enc ([System.Security.AccessControl.RawSecurityDescriptor]::new((Dec $f[2])).GetSddlForm($A))}else{throw 'no such request'};[Console]::Out.WriteLine($f[0]+' ok '+$o)}catch{[Console]::Out.WriteLine($f[0]+' no')}}\"] -> error ENOENT",
-      "count": 2,
+      "count": 1,
       "why": "The lock-down of a private folder under the scenario's fault, where both sides refuse. The release before made its three calls of icacls and stopped at the one that failed. Since, the folder is made by the lock-down and given ONE call of icacls; the list is read by `cacls`; the Windows PowerShell helper — which the fault makes a program that cannot be started, listed as `error ENOENT` — is asked to replace the list whole; and a folder that was made and could not be made private is removed again. For an import the workspace's maker then tries once more in the temporary folder itself, as it always did when the plugin's own folder cannot be used, where the fault meets it again. Only the programs started and the file-system calls differ: an import's message has its own entries, and a data fix prints nothing of the reason on either side.",
       "affected": "none beyond an import's message, which has its own entries: only the programs started and the file-system calls differ.",
       "changelog": null,
@@ -2879,7 +2879,7 @@
       },
       "before": null,
       "after": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\tmp\\\\power-platform-skills-model-apps\\\\solution-settings-<pid>-3Vozyi\",\"/inheritance:r\",\"/grant:r\",\"*<user sid>:(OI)(CI)F\",\"/L\"] -> exit 5",
-      "count": 1,
+      "count": 2,
       "why": "The lock-down of a private folder under the scenario's fault, where both sides refuse. The release before made its three calls of icacls and stopped at the one that failed. Since, the folder is made by the lock-down and given ONE call of icacls; the list is read by `cacls`; the Windows PowerShell helper — which the fault makes a program that cannot be started, listed as `error ENOENT` — is asked to replace the list whole; and a folder that was made and could not be made private is removed again. For an import the workspace's maker then tries once more in the temporary folder itself, as it always did when the plugin's own folder cannot be used, where the fault meets it again. Only the programs started and the file-system calls differ: an import's message has its own entries, and a data fix prints nothing of the reason on either side.",
       "affected": "none beyond an import's message, which has its own entries: only the programs started and the file-system calls differ.",
       "changelog": null,
@@ -2919,7 +2919,7 @@
       },
       "before": null,
       "after": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe [\"C:\\\\Windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\",\"-NoProfile\",\"-NonInteractive\",\"-Command\",\"$ErrorActionPreference='Stop';$u=[Text.Encoding]::Unicode;$A=[System.Security.AccessControl.AccessControlSections]::Access;function Dec($s){if($s -eq '-'){''}else{$u.GetString([Convert]::FromBase64String($s))}};function Enc($s){if($s -eq ''){'-'}else{[Convert]::ToBase64String($u.GetBytes($s))}};[Console]::Out.WriteLine('ready');while(($l=[Console]::In.ReadLine()) -ne $null){$f=$l.Split(' ');try{if($f[1] -eq 'read'){$p=Dec $f[2];if([IO.File]::GetAttributes($p) -band [IO.FileAttributes]::Directory){$i=[IO.DirectoryInfo]::new($p)}else{$i=[IO.FileInfo]::new($p)};$o=(Enc $i.FullName)+' '+(Enc ($i.GetAccessControl($A).GetSecurityDescriptorSddlForm($A)))}elseif($f[1] -eq 'replace'){$p=Dec $f[2];$t=[IO.File]::GetAttributes($p);if(-not ($t -band [IO.FileAttributes]::Directory) -or ($t -band [IO.FileAttributes]::ReparsePoint)){throw 'not a plain folder'};$i=[IO.DirectoryInfo]::new($p);$n=[System.Security.AccessControl.DirectorySecurity]::new();$n.SetSecurityDescriptorSddlForm((Dec $f[3]),$A);$i.SetAccessControl($n);$o=Enc $i.FullName}elseif($f[1] -eq 'spell'){$o=Enc ([System.Security.AccessControl.RawSecurityDescriptor]::new((Dec $f[2])).GetSddlForm($A))}else{throw 'no such request'};[Console]::Out.WriteLine($f[0]+' ok '+$o)}catch{[Console]::Out.WriteLine($f[0]+' no')}}\"] -> error ENOENT",
-      "count": 2,
+      "count": 1,
       "why": "The lock-down of a private folder under the scenario's fault, where both sides refuse. The release before made its three calls of icacls and stopped at the one that failed. Since, the folder is made by the lock-down and given ONE call of icacls; the list is read by `cacls`; the Windows PowerShell helper — which the fault makes a program that cannot be started, listed as `error ENOENT` — is asked to replace the list whole; and a folder that was made and could not be made private is removed again. For an import the workspace's maker then tries once more in the temporary folder itself, as it always did when the plugin's own folder cannot be used, where the fault meets it again. Only the programs started and the file-system calls differ: an import's message has its own entries, and a data fix prints nothing of the reason on either side.",
       "affected": "none beyond an import's message, which has its own entries: only the programs started and the file-system calls differ.",
       "changelog": null,
@@ -2959,7 +2959,7 @@
       },
       "before": null,
       "after": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\tmp\\\\solution-settings-M0HY65\",\"/inheritance:r\",\"/grant:r\",\"*<user sid>:(OI)(CI)F\",\"/L\"] -> exit 5",
-      "count": 1,
+      "count": 2,
       "why": "The lock-down of a private folder under the scenario's fault, where both sides refuse. The release before made its three calls of icacls and stopped at the one that failed. Since, the folder is made by the lock-down and given ONE call of icacls; the list is read by `cacls`; the Windows PowerShell helper — which the fault makes a program that cannot be started, listed as `error ENOENT` — is asked to replace the list whole; and a folder that was made and could not be made private is removed again. For an import the workspace's maker then tries once more in the temporary folder itself, as it always did when the plugin's own folder cannot be used, where the fault meets it again. Only the programs started and the file-system calls differ: an import's message has its own entries, and a data fix prints nothing of the reason on either side.",
       "affected": "none beyond an import's message, which has its own entries: only the programs started and the file-system calls differ.",
       "changelog": null,
@@ -3319,7 +3319,7 @@
       },
       "before": null,
       "after": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\tmp\\\\power-platform-skills-model-apps\\\\solution-settings-<pid>-FPitjR\",\"/inheritance:r\",\"/grant:r\",\"*<user sid>:(OI)(CI)F\",\"/L\"] -> exit 5",
-      "count": 1,
+      "count": 2,
       "why": "The lock-down of a private folder under the scenario's fault, where both sides refuse. The release before made its three calls of icacls and stopped at the one that failed. Since, the folder is made by the lock-down and given ONE call of icacls; the list is read by `cacls`; the Windows PowerShell helper — which the fault makes a program that cannot be started, listed as `error ENOENT` — is asked to replace the list whole; and a folder that was made and could not be made private is removed again. For an import the workspace's maker then tries once more in the temporary folder itself, as it always did when the plugin's own folder cannot be used, where the fault meets it again. Only the programs started and the file-system calls differ: an import's message has its own entries, and a data fix prints nothing of the reason on either side.",
       "affected": "none beyond an import's message, which has its own entries: only the programs started and the file-system calls differ.",
       "changelog": null,
@@ -3359,7 +3359,7 @@
       },
       "before": null,
       "after": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe [\"C:\\\\Windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\",\"-NoProfile\",\"-NonInteractive\",\"-Command\",\"$ErrorActionPreference='Stop';$u=[Text.Encoding]::Unicode;$A=[System.Security.AccessControl.AccessControlSections]::Access;function Dec($s){if($s -eq '-'){''}else{$u.GetString([Convert]::FromBase64String($s))}};function Enc($s){if($s -eq ''){'-'}else{[Convert]::ToBase64String($u.GetBytes($s))}};[Console]::Out.WriteLine('ready');while(($l=[Console]::In.ReadLine()) -ne $null){$f=$l.Split(' ');try{if($f[1] -eq 'read'){$p=Dec $f[2];if([IO.File]::GetAttributes($p) -band [IO.FileAttributes]::Directory){$i=[IO.DirectoryInfo]::new($p)}else{$i=[IO.FileInfo]::new($p)};$o=(Enc $i.FullName)+' '+(Enc ($i.GetAccessControl($A).GetSecurityDescriptorSddlForm($A)))}elseif($f[1] -eq 'replace'){$p=Dec $f[2];$t=[IO.File]::GetAttributes($p);if(-not ($t -band [IO.FileAttributes]::Directory) -or ($t -band [IO.FileAttributes]::ReparsePoint)){throw 'not a plain folder'};$i=[IO.DirectoryInfo]::new($p);$n=[System.Security.AccessControl.DirectorySecurity]::new();$n.SetSecurityDescriptorSddlForm((Dec $f[3]),$A);$i.SetAccessControl($n);$o=Enc $i.FullName}elseif($f[1] -eq 'spell'){$o=Enc ([System.Security.AccessControl.RawSecurityDescriptor]::new((Dec $f[2])).GetSddlForm($A))}else{throw 'no such request'};[Console]::Out.WriteLine($f[0]+' ok '+$o)}catch{[Console]::Out.WriteLine($f[0]+' no')}}\"] -> error ENOENT",
-      "count": 2,
+      "count": 1,
       "why": "The lock-down of a private folder under the scenario's fault, where both sides refuse. The release before made its three calls of icacls and stopped at the one that failed. Since, the folder is made by the lock-down and given ONE call of icacls; the list is read by `cacls`; the Windows PowerShell helper — which the fault makes a program that cannot be started, listed as `error ENOENT` — is asked to replace the list whole; and a folder that was made and could not be made private is removed again. For an import the workspace's maker then tries once more in the temporary folder itself, as it always did when the plugin's own folder cannot be used, where the fault meets it again. Only the programs started and the file-system calls differ: an import's message has its own entries, and a data fix prints nothing of the reason on either side.",
       "affected": "none beyond an import's message, which has its own entries: only the programs started and the file-system calls differ.",
       "changelog": null,
@@ -3399,7 +3399,7 @@
       },
       "before": null,
       "after": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\tmp\\\\solution-settings-FduDgO\",\"/inheritance:r\",\"/grant:r\",\"*<user sid>:(OI)(CI)F\",\"/L\"] -> exit 5",
-      "count": 1,
+      "count": 2,
       "why": "The lock-down of a private folder under the scenario's fault, where both sides refuse. The release before made its three calls of icacls and stopped at the one that failed. Since, the folder is made by the lock-down and given ONE call of icacls; the list is read by `cacls`; the Windows PowerShell helper — which the fault makes a program that cannot be started, listed as `error ENOENT` — is asked to replace the list whole; and a folder that was made and could not be made private is removed again. For an import the workspace's maker then tries once more in the temporary folder itself, as it always did when the plugin's own folder cannot be used, where the fault meets it again. Only the programs started and the file-system calls differ: an import's message has its own entries, and a data fix prints nothing of the reason on either side.",
       "affected": "none beyond an import's message, which has its own entries: only the programs started and the file-system calls differ.",
       "changelog": null,
@@ -3759,7 +3759,7 @@
       },
       "before": null,
       "after": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe [\"C:\\\\Windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\",\"-NoProfile\",\"-NonInteractive\",\"-Command\",\"$ErrorActionPreference='Stop';$u=[Text.Encoding]::Unicode;$A=[System.Security.AccessControl.AccessControlSections]::Access;function Dec($s){if($s -eq '-'){''}else{$u.GetString([Convert]::FromBase64String($s))}};function Enc($s){if($s -eq ''){'-'}else{[Convert]::ToBase64String($u.GetBytes($s))}};[Console]::Out.WriteLine('ready');while(($l=[Console]::In.ReadLine()) -ne $null){$f=$l.Split(' ');try{if($f[1] -eq 'read'){$p=Dec $f[2];if([IO.File]::GetAttributes($p) -band [IO.FileAttributes]::Directory){$i=[IO.DirectoryInfo]::new($p)}else{$i=[IO.FileInfo]::new($p)};$o=(Enc $i.FullName)+' '+(Enc ($i.GetAccessControl($A).GetSecurityDescriptorSddlForm($A)))}elseif($f[1] -eq 'replace'){$p=Dec $f[2];$t=[IO.File]::GetAttributes($p);if(-not ($t -band [IO.FileAttributes]::Directory) -or ($t -band [IO.FileAttributes]::ReparsePoint)){throw 'not a plain folder'};$i=[IO.DirectoryInfo]::new($p);$n=[System.Security.AccessControl.DirectorySecurity]::new();$n.SetSecurityDescriptorSddlForm((Dec $f[3]),$A);$i.SetAccessControl($n);$o=Enc $i.FullName}elseif($f[1] -eq 'spell'){$o=Enc ([System.Security.AccessControl.RawSecurityDescriptor]::new((Dec $f[2])).GetSddlForm($A))}else{throw 'no such request'};[Console]::Out.WriteLine($f[0]+' ok '+$o)}catch{[Console]::Out.WriteLine($f[0]+' no')}}\"] -> error ENOENT",
-      "count": 2,
+      "count": 1,
       "why": "The lock-down of a private folder under the scenario's fault, where both sides refuse. The release before made its three calls of icacls and stopped at the one that failed. Since, the folder is made by the lock-down and given ONE call of icacls; the list is read by `cacls`; the Windows PowerShell helper — which the fault makes a program that cannot be started, listed as `error ENOENT` — is asked to replace the list whole; and a folder that was made and could not be made private is removed again. For an import the workspace's maker then tries once more in the temporary folder itself, as it always did when the plugin's own folder cannot be used, where the fault meets it again. Only the programs started and the file-system calls differ: an import's message has its own entries, and a data fix prints nothing of the reason on either side.",
       "affected": "none beyond an import's message, which has its own entries: only the programs started and the file-system calls differ.",
       "changelog": null,
@@ -7100,6 +7100,206 @@
       "affected": "none",
       "changelog": null,
       "test": "scripts/tests/download-sign-in.test.js (the command line starts the Azure CLI once, loads the run while it answers, and connects only then); scripts/tests/verify-model-app.test.js (the command starts the Azure CLI once, loads its SDK and the comparison while it answers, and connects only then)"
+    },
+    {
+      "id": "CLI-352",
+      "unit": "data-fix-folder",
+      "match": {
+        "scenarios": [
+          "import-private-reset"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\tmp\\\\power-platform-skills-model-apps\\\\solution-settings-<pid>-H9NShc\",\"/reset\",\"/L\"] -> exit 5",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\tmp\\\\power-platform-skills-model-apps\\\\solution-settings-<pid>-H9NShc\",\"/reset\",\"/L\"] -> exit 5",
+      "count": 1,
+      "why": "Under the scenario's fault icacls fails for the folder and Windows PowerShell cannot be started. The folder was made by this run and holds nothing, so what the releases before did with icacls is tried in the helper's place - its parent's list, then the user's alone - and fails as they did: both sides refuse. The helper is not started again in the same process.",
+      "affected": "none: the import or the plan is refused in the same words, and only the programs started differ.",
+      "changelog": null,
+      "test": "scripts/tests/private-folder-without-powershell.test.js"
+    },
+    {
+      "id": "CLI-353",
+      "unit": "data-fix-folder",
+      "match": {
+        "scenarios": [
+          "import-private-reset"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\tmp\\\\solution-settings-nPmge1\",\"/reset\",\"/L\"] -> exit 5",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\tmp\\\\solution-settings-nPmge1\",\"/reset\",\"/L\"] -> exit 5",
+      "count": 1,
+      "why": "Under the scenario's fault icacls fails for the folder and Windows PowerShell cannot be started. The folder was made by this run and holds nothing, so what the releases before did with icacls is tried in the helper's place - its parent's list, then the user's alone - and fails as they did: both sides refuse. The helper is not started again in the same process.",
+      "affected": "none: the import or the plan is refused in the same words, and only the programs started differ.",
+      "changelog": null,
+      "test": "scripts/tests/private-folder-without-powershell.test.js"
+    },
+    {
+      "id": "CLI-354",
+      "unit": "data-fix-folder",
+      "match": {
+        "scenarios": [
+          "import-private-inheritance"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\tmp\\\\power-platform-skills-model-apps\\\\solution-settings-<pid>-3Vozyi\",\"/reset\",\"/L\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\tmp\\\\power-platform-skills-model-apps\\\\solution-settings-<pid>-3Vozyi\",\"/reset\",\"/L\"] -> exit 0",
+      "count": 1,
+      "why": "Under the scenario's fault icacls fails for the folder and Windows PowerShell cannot be started. The folder was made by this run and holds nothing, so what the releases before did with icacls is tried in the helper's place - its parent's list, then the user's alone - and fails as they did: both sides refuse. The helper is not started again in the same process.",
+      "affected": "none: the import or the plan is refused in the same words, and only the programs started differ.",
+      "changelog": null,
+      "test": "scripts/tests/private-folder-without-powershell.test.js"
+    },
+    {
+      "id": "CLI-355",
+      "unit": "data-fix-folder",
+      "match": {
+        "scenarios": [
+          "import-private-inheritance"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\tmp\\\\solution-settings-M0HY65\",\"/reset\",\"/L\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\tmp\\\\solution-settings-M0HY65\",\"/reset\",\"/L\"] -> exit 0",
+      "count": 1,
+      "why": "Under the scenario's fault icacls fails for the folder and Windows PowerShell cannot be started. The folder was made by this run and holds nothing, so what the releases before did with icacls is tried in the helper's place - its parent's list, then the user's alone - and fails as they did: both sides refuse. The helper is not started again in the same process.",
+      "affected": "none: the import or the plan is refused in the same words, and only the programs started differ.",
+      "changelog": null,
+      "test": "scripts/tests/private-folder-without-powershell.test.js"
+    },
+    {
+      "id": "CLI-356",
+      "unit": "data-fix-folder",
+      "match": {
+        "scenarios": [
+          "import-private-grant"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\tmp\\\\power-platform-skills-model-apps\\\\solution-settings-<pid>-FPitjR\",\"/reset\",\"/L\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\tmp\\\\power-platform-skills-model-apps\\\\solution-settings-<pid>-FPitjR\",\"/reset\",\"/L\"] -> exit 0",
+      "count": 1,
+      "why": "Under the scenario's fault icacls fails for the folder and Windows PowerShell cannot be started. The folder was made by this run and holds nothing, so what the releases before did with icacls is tried in the helper's place - its parent's list, then the user's alone - and fails as they did: both sides refuse. The helper is not started again in the same process.",
+      "affected": "none: the import or the plan is refused in the same words, and only the programs started differ.",
+      "changelog": null,
+      "test": "scripts/tests/private-folder-without-powershell.test.js"
+    },
+    {
+      "id": "CLI-357",
+      "unit": "data-fix-folder",
+      "match": {
+        "scenarios": [
+          "import-private-grant"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\tmp\\\\solution-settings-FduDgO\",\"/reset\",\"/L\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\tmp\\\\solution-settings-FduDgO\",\"/reset\",\"/L\"] -> exit 0",
+      "count": 1,
+      "why": "Under the scenario's fault icacls fails for the folder and Windows PowerShell cannot be started. The folder was made by this run and holds nothing, so what the releases before did with icacls is tried in the helper's place - its parent's list, then the user's alone - and fails as they did: both sides refuse. The helper is not started again in the same process.",
+      "affected": "none: the import or the plan is refused in the same words, and only the programs started differ.",
+      "changelog": null,
+      "test": "scripts/tests/private-folder-without-powershell.test.js"
+    },
+    {
+      "id": "CLI-358",
+      "unit": "data-fix-folder",
+      "match": {
+        "scenarios": [
+          "import-private-not-started"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\tmp\\\\power-platform-skills-model-apps\\\\solution-settings-<pid>-5jQqZT\",\"/reset\",\"/L\"] -> error ENOENT",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\tmp\\\\power-platform-skills-model-apps\\\\solution-settings-<pid>-5jQqZT\",\"/reset\",\"/L\"] -> error ENOENT",
+      "count": 1,
+      "why": "Under the scenario's fault icacls fails for the folder and Windows PowerShell cannot be started. The folder was made by this run and holds nothing, so what the releases before did with icacls is tried in the helper's place - its parent's list, then the user's alone - and fails as they did: both sides refuse. The helper is not started again in the same process.",
+      "affected": "none: the import or the plan is refused in the same words, and only the programs started differ.",
+      "changelog": null,
+      "test": "scripts/tests/private-folder-without-powershell.test.js"
+    },
+    {
+      "id": "CLI-359",
+      "unit": "data-fix-folder",
+      "match": {
+        "scenarios": [
+          "import-private-not-started"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\tmp\\\\solution-settings-q3SOe9\",\"/reset\",\"/L\"] -> error ENOENT",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\tmp\\\\solution-settings-q3SOe9\",\"/reset\",\"/L\"] -> error ENOENT",
+      "count": 1,
+      "why": "Under the scenario's fault icacls fails for the folder and Windows PowerShell cannot be started. The folder was made by this run and holds nothing, so what the releases before did with icacls is tried in the helper's place - its parent's list, then the user's alone - and fails as they did: both sides refuse. The helper is not started again in the same process.",
+      "affected": "none: the import or the plan is refused in the same words, and only the programs started differ.",
+      "changelog": null,
+      "test": "scripts/tests/private-folder-without-powershell.test.js"
+    },
+    {
+      "id": "CLI-360",
+      "unit": "data-fix-folder",
+      "match": {
+        "scenarios": [
+          "plan-private-refused"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 1>\",\"/reset\",\"/L\"] -> exit 5",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 1>\",\"/reset\",\"/L\"] -> exit 5",
+      "count": 1,
+      "why": "Under the scenario's fault icacls fails for the folder and Windows PowerShell cannot be started. The folder was made by this run and holds nothing, so what the releases before did with icacls is tried in the helper's place - its parent's list, then the user's alone - and fails as they did: both sides refuse. The helper is not started again in the same process.",
+      "affected": "none: the import or the plan is refused in the same words, and only the programs started differ.",
+      "changelog": null,
+      "test": "scripts/tests/private-folder-without-powershell.test.js"
+    },
+    {
+      "id": "CLI-361",
+      "unit": "data-fix-folder",
+      "match": {
+        "scenarios": [
+          "plan-private-not-started"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 1>\",\"/reset\",\"/L\"] -> error ENOENT",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "spawnSync C:\\Windows\\System32\\icacls.exe [\"<RUN>\\\\app\\\\.data-fix\\\\<id 1>\",\"/reset\",\"/L\"] -> error ENOENT",
+      "count": 1,
+      "why": "Under the scenario's fault icacls fails for the folder and Windows PowerShell cannot be started. The folder was made by this run and holds nothing, so what the releases before did with icacls is tried in the helper's place - its parent's list, then the user's alone - and fails as they did: both sides refuse. The helper is not started again in the same process.",
+      "affected": "none: the import or the plan is refused in the same words, and only the programs started differ.",
+      "changelog": null,
+      "test": "scripts/tests/private-folder-without-powershell.test.js"
     }
   ]
 }
