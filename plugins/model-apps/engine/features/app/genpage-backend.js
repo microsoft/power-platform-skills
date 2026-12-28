@@ -1434,7 +1434,7 @@ function createGenpageBackend(host) {
           edited = true;
         }
 
-        const pin = await viewsToPin(sdk, appId, options.dataSources, warnings);
+        const { pin, held: heldViews } = await viewsToPin(sdk, appId, options.dataSources, warnings);
         if (pin.length) {
           const components = app.components;
           if (components === undefined) await sdk.addElement('app', appId, '', { components: { views: pin } });
@@ -1444,7 +1444,7 @@ function createGenpageBackend(host) {
         }
         // Nothing missing: an ordinary placement writes nothing. A completing one still has to see the app published (see `finish`, above): the earlier run may
         // have saved the navigation and failed to publish it, which leaves nothing to write and everything still to publish.
-        let finishing = options.finish === true && wantedPages.length > 0; const finishingViews = !edited && !wantedPages.length && options.finishIfUnpublished === true && await require('./unpublished-views.js').viewsUnpublished(sdk, appId, (await defaultViewsOf(sdk, options.dataSources, [])).map((view) => view.viewId), modules.appComponents().appComponentRows);
+        let finishing = options.finish === true && wantedPages.length > 0; const finishingViews = !edited && !wantedPages.length && options.finishIfUnpublished === true && await require('./unpublished-views.js').viewsUnpublished(sdk, appId, heldViews, modules.appComponents().appComponentRows);
         if (!finishing && options.finishIfUnpublished === true && wantedPages.length > 0) {
           if (added.length) {
             finishing = true;
@@ -2057,15 +2057,15 @@ function createGenpageBackend(host) {
     return views;
   }
 
-  // The default public view of each table in `tables` that the app's CURRENT layer does not hold yet, as ids. The layer is the one
+  // The default public view of each table in `tables` that the app's CURRENT layer does not hold yet, as ids (`pin`), and those it was read to hold (`held`). The layer is the one
   // an edit now would change (a pending write makes a layer of its own, so a membership read of the published one proves nothing); a layer
   // that cannot be read leaves every view to pin - AddAppComponents is additive and re-adding a member is a no-op, so the worst case is
   // one push that changes nothing.
   async function viewsToPin(sdk, appId, tables, warnings) {
     const ids = (await defaultViewsOf(sdk, tables, warnings)).map((view) => view.viewId);
-    if (!ids.length) return [];
+    if (!ids.length) return { pin: [], held: [] };
     const held = await viewsHeldBy(sdk, appId);
-    return held ? ids.filter((id) => !held.has(id)) : ids;
+    return held ? { pin: ids.filter((id) => !held.has(id)), held: ids.filter((id) => held.has(id)) } : { pin: ids, held: [] };
   }
 
   // The ids of the views the app's CURRENT layer holds, or null when that layer cannot be read. The layer is the one an edit now would change, and the one an edit just made wrote.
