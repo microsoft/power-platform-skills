@@ -11,6 +11,7 @@
 // field: the error prints, serializes and compares exactly as before, and nothing outside the facade can forge it.
 // Engine rules: no Node API and no module state.
 const { writeAnswerLost } = require('./answer-evidence.js');
+const { scopeOf } = require('../context/request-scope.js');
 
 // The SDK's errors for a write it SENT and whose answer it lost: the write may have committed, and the SDK never sends it again. Each keeps the
 // failure the write met - a 503, a 429, a reset - as its `cause` (and a status of its own), which rule 2 or 4 would read as "run the build again":
@@ -200,10 +201,27 @@ function takeId(claims, id, intent, ask = false) {
 const taken = (claims, key) => (claims instanceof Map && claims[LEDGER] instanceof Map && claims[LEDGER].get(key)) || null;
 // The lookups the invocation's own acknowledged creates made, `contoso_task|contoso_ProjectId` (the lookup as it was spelled, which a bind must match), kept on what outlives the step that made them: the invocation's `createdTables`, or the
 // data model's result where a caller has no such set. One found, or adopted after an answer that was lost, is not among them.
-const LOOKUPS_MADE = Symbol('lookupsMade');
-function lookupsMade(holder) {
-  if (!Object.hasOwn(holder, LOOKUPS_MADE)) Object.defineProperty(holder, LOOKUPS_MADE, { value: new Set() });
-  return holder[LOOKUPS_MADE];
+const keptOn = (name, make) => {
+  const key = Symbol(name);
+  return (holder) => {
+    if (!Object.hasOwn(holder, key)) Object.defineProperty(holder, key, { value: make() });
+    return holder[key];
+  };
+};
+const lookupsMade = keptOn('lookupsMade', () => new Set());
+// Kept the same way: every column this invocation made, lookups included, by its logical name (`contoso_task|contoso_projectid`); and what the waits for each new table have used
+// (features/tables/new-metadata-lag.js), one budget a table for the whole invocation.
+const columnsMade = keptOn('columnsMade', () => new Set());
+const waitsFor = keptOn('waitsFor', () => new Map());
+// The answer to a write that was refused until those waits ran out carries the words of the stop, under this key on its body, which the SDK's error keeps as its cause.
+const NOT_READY = Symbol('what the service does not know yet');
+const notReadyOf = (error) => causeChain(error).map((e) => Object(e.cause)[NOT_READY]).find((words) => typeof words === 'string') || null;
+// `sent`, the answer to a session's write (`args`: its url, body and options), handed when it is a 400 to what the build gave the session for one (`refusals.later`, sdk-session.js
+// REFUSED_WRITES). A request that carries a scope is one a gate made of its caller's and lets through once: it is looked at where the caller sent it, above that gate, so that what is sent
+// again (`send`) passes every gate anew. One looked at below, and refused for good, is not asked again.
+function refusedWrite(refusals, sent, verb, args, send) {
+  if (refusals.later === null || (verb !== 'post' && verb !== 'patch') || scopeOf(args[2])) return sent;
+  return Promise.resolve(sent).then((answer) => (answer && answer.status === 400 && !(NOT_READY in Object(answer.body)) ? refusals.later(answer, verb, args, send) : answer));
 }
 const runStopped = (held) => {
   const claims = held instanceof Set ? held[CLAIMS] : held;
@@ -266,5 +284,5 @@ function rawUnstarted(error) {
   return causeChain(error).some((e) => writeNotDispatched(e) || takeRefusedUnsent(e) !== false);
 }
 
-module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, taken, lookupsMade, noteAppCreated, appCreated, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
+module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, taken, lookupsMade, columnsMade, waitsFor, NOT_READY, notReadyOf, refusedWrite, noteAppCreated, appCreated, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
   publishUnstarted, rawUnstarted };

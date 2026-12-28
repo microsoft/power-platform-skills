@@ -14,7 +14,8 @@
 // before with an answer that proves nothing (http-client.js HTTP_SEND_HISTORY) may have written its rows, whatever this answer says, so it is not sent again; a relationship may be: a
 // second one of its name is refused, and the create then reads which one is there.
 const { answeredErrorOf, refusal } = require('../../transport/retry-policy.js');
-const { taken, lookupsMade } = require('../../transport/write-outcome.js');
+const { taken, lookupsMade, columnsMade, waitsFor, invocationClaims, NOT_READY } = require('../../transport/write-outcome.js');
+const { familiesOf } = require('../../support/sdk-families.js');
 const { rowsToRemove } = require('./unkeyed-sample-rows.js');
 const HTTP_SEND_HISTORY = Symbol.for('power-platform-skills.http-send-history');
 
@@ -26,8 +27,10 @@ const notCaughtUp = (what, { budget, lag }, code) => `Dataverse has not caught u
 const RUN_AGAIN = 'Run the same command again in a few minutes: it finds what is already there and finishes the build.';
 const newBudget = () => ({ spentMs: 0, probes: 0, warned: false });
 
+const budgetOf = (budgets, name) => (budgets.has(name) ? budgets : budgets.set(name, newBudget())).get(name);
+
 // Sends again while `refused(outcome)` answers what is not known yet, `{ window, ... }`: `{ outcome, late }`, `late` what the time or the count ran out on, or null. `rules`: the waits and limits of
-// a new table's lag (entity-provision.js LAG_RULES); `say(late)` is told of the first wait.
+// a new table's lag (entity-provision.js LAG_RULES); `say(late)` is told of the first wait. Requests refused side by side for one table wait together, and count as one sent again.
 async function whileNotKnown({ first, send, refused, rules, say }) {
   let outcome = first;
   for (let waits = 0; ; waits += 1) {
@@ -36,11 +39,12 @@ async function whileNotKnown({ first, send, refused, rules, say }) {
     const { window, window: { budget, lag } } = late;
     if (budget.since === undefined) Object.assign(budget, { since: lag.now(), refused: 0, resent: 0 });
     budget.refused += 1;
-    if (budget.resent >= rules.limit || rules.spent(budget)) return { outcome, late };
+    const joined = Boolean(budget.waiting);
+    if (!joined && (budget.resent >= rules.limit || rules.spent(budget))) return { outcome, late };
     if (waits === 0) say(late);
-    if (!await rules.wait(window, waits)) return { outcome, late };
-    budget.resent += 1;
-    outcome = await rules.charged(window, send);
+    if (!joined) budget.waiting = rules.wait(window, budget.resent).then((room) => { budget.waiting = null; budget.resent += room ? 1 : 0; return room; });
+    if (!await budget.waiting) return { outcome, late };
+    outcome = await (joined ? send() : rules.charged(window, send));
   }
 }
 
@@ -64,8 +68,7 @@ async function createRelationshipLater(error, { send, createOpts, result, create
     if (!id) return null;
     const table = tables.find((one) => idOf(one) === id);
     if (!table && (taken(claims, id) !== null || tables.some((one) => idOf(one) === undefined))) return null;
-    if (!lag.budgets.has(table || id)) lag.budgets.set(table || id, newBudget());
-    return { what: table ? `table ${table}` : 'one of its tables', window: { lag, budget: lag.budgets.get(table || id) } };
+    return { what: table ? `table ${table}` : 'one of its tables', window: { lag, budget: budgetOf(lag.budgets, table || id) } };
   };
   if (!refused({ failure: error })) throw error;
   const { outcome, late } = await whileNotKnown({
@@ -85,7 +88,7 @@ async function createRelationshipLater(error, { send, createOpts, result, create
 function rowsLater({ spec, dataModel, createdTables, writeStderr, now, sleep, random }, { table, decided, rules }) {
   const logical = table.toLowerCase();
   const made = lookupsMade(createdTables instanceof Set ? createdTables : dataModel);
-  const window = { lag: { now, sleep, random }, budget: newBudget() };
+  const window = { lag: { now, sleep, random }, budget: createdTables instanceof Set ? budgetOf(waitsFor(createdTables), logical) : newBudget() };
   let late = null;
   let said = false;
   const say = ({ name }) => {
@@ -116,4 +119,73 @@ function rowsLater({ spec, dataModel, createdTables, writeStderr, now, sleep, ra
   };
 }
 
-module.exports = { createRelationshipLater, rowsLater };
+// THE RULE, for every other write of a build: one refused with an answer that says a table or a column is not known, which names what THIS invocation made, is sent again. The answers:
+//   0x80041102  The entity with a name = 'contoso_task' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 162 and timestamp 162
+//   0x80041102  the same with `EntityId = '<MetadataId>'` (above)
+//   0x80040303  The column, fetchxml, has invalid fetch.  Error : 'contoso_task' entity doesn't contain attribute with Name = 'contoso_note' and NameMapping = 'Logical' (look up ...
+//               (0x80041103 when nothing wraps it)
+//   0x80040203  Saved Query cannot have returnedTypeCode of 0 and a non null fetchXml     - names nothing: the table is the one the request states
+const NAMED = /^The entity with a name = '([^']+)' with namemapping = 'Logical' was not found in the MetadataCache\b/i;
+const NO_COLUMN = /'([^']+)' entity doesn.t contain attribute with Name\s*=\s*'([^']+)' and NameMapping\s*=\s*'Logical'/i;
+const NO_TYPE = /^Saved Query cannot have returnedTypeCode of 0 and a non null fetchXml/i;
+// Only a write of ONE row, one key, one relationship or one all-or-nothing action, of which a 400 says that nothing was written: views, charts, forms, commands, the app's
+// components, keys, relationships, sample rows. Left as they were: the create of a dashboard (type 0), which the build seals to one send; a change set (its refusal is inside a 200, and each kind's own rule reads it), a table and its columns (entity-provision.js has
+// their rule), a business rule or process flow (each send is sealed in the store as the only one of its effect), a publish, and whatever names no table (web resources, the app, settings).
+const ONE_WRITE = /\/v9\.\d\/(?:(?:savedqueries|savedqueryvisualizations|systemforms|appactions)(?:\([^)]*\))?|AddAppComponents|RelationshipDefinitions|EntityDefinitions\([^)]*\)\/Keys|\w+\/Microsoft\.Dynamics\.CRM\.CreateMultiple)(?:\?.*)?$/;
+
+// A create the build sealed to ONE send is refused here, unsent, when it is sent again (gates/leave-loop.js pinRefusedAnswer, managed/dashboard-create-answers.js): the service's own answer then stands.
+const SEALED = new Set(['create-local-draft-changed', 'dashboard-create-receipt-refused']);
+
+// What a refused write names that this invocation made: `{ table, what }`, or null.
+function newlyMade({ code, message }, [url, body], createdTables) {
+  const table = (name, what = `table ${name}`) => (createdTables.has(name) ? { table: name, what } : null);
+  if (code === '0x80041102') {
+    const id = TABLE_NOT_KNOWN.exec(message)?.[1].toLowerCase();
+    const owner = id && !url.endsWith('/RelationshipDefinitions') ? taken(invocationClaims(createdTables), id) : null; // a relationship's has its own rule above
+    return owner && owner.startsWith('table:') ? table(owner.slice('table:'.length)) : table(NAMED.exec(message)?.[1].toLowerCase());
+  }
+  if (code === '0x80040303' || code === '0x80041103') {
+    const [name, column] = (NO_COLUMN.exec(message) || []).slice(1).map((text) => text.toLowerCase());
+    const made = name && (columnsMade(createdTables).has(`${name}|${column}`) || (createdTables.has(name) && column === `${name}id`));
+    return made ? { table: name, what: `column ${column} of table ${name}` } : null;
+  }
+  return code === '0x80040203' && NO_TYPE.test(message) ? table(String(body?.returnedtypecode).toLowerCase()) : null;
+}
+
+/** A write answered with a 400 (`answer`, the transport's `{ status, body }`; `args` its url and body): sent again by the rule above; answers the last answer, marked when the time ran out. */
+async function writeLater(answer, verb, args, send, { createdTables, refusedEdits, warn, rules, takeLag }) {
+  if (!ONE_WRITE.test(String(args[0])) || (String(args[1]?.type) === '0' && /\/systemforms(?:\?|$)/.test(args[0]))) return answer;
+  const lag = {};
+  const refused = (given) => {
+    const { error, [HTTP_SEND_HISTORY]: history } = (given && given.status === 400 && given.body) || {};
+    if (!error || typeof error.code !== 'string' || typeof error.message !== 'string' || history?.earlierAmbiguous !== false) return null;
+    const code = error.code.toLowerCase();
+    const made = newlyMade({ code, message: error.message }, args, createdTables);
+    return made && { ...made, code, window: { lag, budget: budgetOf(waitsFor(createdTables), made.table) } };
+  };
+  if (!refused(answer)) return answer;
+  Object.assign(lag, takeLag());
+  const { outcome, late } = await whileNotKnown({
+    first: answer, send, refused, rules,
+    say: ({ what }) => { if (typeof warn === 'function') warn(`Dataverse does not know ${what} yet, which this build made a moment ago \u2014 waiting, then sending the refused request again`); },
+  });
+  if (SEALED.has(outcome?.body?.error?.code)) return answer;
+  if (late) {
+    Object.defineProperty(outcome.body, NOT_READY, { value: `${notCaughtUp(late.what, late.window, late.code)}. ${RUN_AGAIN}` });
+    const edited = verb === 'patch' && /\/(savedqueries|savedqueryvisualizations|systemforms)\(([0-9a-f-]{36})\)/i.exec(args[0]);
+    if (edited) refusedEdits.push([edited[1], edited[2]]);
+  }
+  return outcome;
+}
+
+// The edits so refused, `[set, id]`, stay in the workspace's copies. What was saved before them is published as the build stops, which moves the rows, and the next run would then stop at an
+// edit nobody sent. Each is the spec's, which every run makes again, so the copy is read anew; one that cannot be read is left, and the next run says what it finds.
+async function dropRefusedEdits(sdk, edits) {
+  const { session } = familiesOf(sdk);
+  const kinds = { savedqueries: ['view'], savedqueryvisualizations: ['chart'], systemforms: ['form', 'dashboard'] };
+  for (const [set, id] of edits) for (const type of kinds[set.toLowerCase()]) {
+    if (await session.getArtifact(type, id).catch(() => null)) await session.fetchArtifact(type, id, { overwrite: true }).catch(() => {});
+  }
+}
+
+module.exports = { createRelationshipLater, rowsLater, writeLater, dropRefusedEdits };

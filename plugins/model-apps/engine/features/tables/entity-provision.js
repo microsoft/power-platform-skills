@@ -79,7 +79,7 @@ const { readColumnSecurity, planColumnSecurity, applyColumnSecurity } = require(
 
 const { SDK_COLUMN_TYPE } = require('../../contract/column-types.js');
 const { requestClientOf, inspect, inventoryAnswer } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
-const { lostUnknownWrite, markLostWriteStopped, ownSettled, runStopped, lookupsMade } = require('../../transport/write-outcome.js');
+const { lostUnknownWrite, markLostWriteStopped, ownSettled, runStopped, lookupsMade, columnsMade, waitsFor, notReadyOf } = require('../../transport/write-outcome.js');
 const { readBackLostTable, lostTableStopNote, uncertainCreate, sendChangeSet, settledStop, invocationClaims, adoptInLag, adoptedTable, settleTable, settleColumn, settleRelationship, confirmCommitted, batchFailure, readColumnInventory, discoveryRows } = require('./lost-table-read-back.js'); const { diagnosticText } = require('../../contract/token-shapes.js');
 const { countingWrites, foldedKeyAnswers, keyFoldOf, sampleSeedingView } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
 const { lazyFunctions, lazyExport, PREPARE } = require('../../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
@@ -891,7 +891,7 @@ const AGAIN = Symbol('again');
 // The lag work of one provisionDataModel run: its clock, waits and jitter (the caller's ports), the budget of each table (created when lag
 // work for the table starts, and shared by its change set, its single creates and its queued status reasons), the queue of refused status
 // reasons the phase's tail drains, and the set of refusals its budgets ran out on (the runner's, see LAG_REFUSALS).
-function lagContext({ now, sleep, random, warn, runner }) {
+function lagContext({ now, sleep, random, warn, runner, createdTables }) {
   const own = runner && typeof runner === 'object' ? runner[LAG_REFUSALS] : undefined;
   return {
     now,
@@ -899,7 +899,7 @@ function lagContext({ now, sleep, random, warn, runner }) {
     random,
     warn: typeof warn === 'function' ? warn : () => undefined,
     persisted: own instanceof WeakSet ? own : new WeakSet(),
-    budgets: new Map(),
+    budgets: createdTables instanceof Set ? waitsFor(createdTables) : new Map(), // one a table, for every wait of the invocation
     statuses: [],
   };
 }
@@ -1530,9 +1530,9 @@ function makeRunner({ emit, total, throttle }) {
       }
       // A build with commandStates marks an error thrown at a table publication with the checked words the halt says of it
       // (command-state-contract.js withCheckedDisplay); any other error, and every error without commandStates, is said by its own.
-      const shown = checkedDisplay(err);
+      const late = notReadyOf(err), shown = late ? { text: late, code: 'metadata-not-ready' } : checkedDisplay(err); // late: a write the service refused until the waits for what this run made ran out
       emit(outcome({ phase, status: 'error', label, n: myN, total, detail: shown.text }));
-      throw new BuildHalt(`${phase} failed: ${shown.text}${operatorRemedy(err, lagRefusals)}`, { phase, code: shown.code, recoverable, cause: err, retry: retryPolicyFor(err) });
+      throw new BuildHalt(`${phase} failed: ${shown.text}${operatorRemedy(err, lagRefusals)}`, { phase, code: shown.code, recoverable, cause: err, retry: late ? RETRY.NEVER : retryPolicyFor(err) });
     }
   };
   const skip = (phase, label) => { emit({ phase, status: 'skip', label, n: (n += 1), total }); };
@@ -2422,7 +2422,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           createdTable = t;
           if (persistedLengths.has(logical)) { lengthReceipts.clear(logical, persistedLengths.get(logical)); persistedLengths.delete(logical); owed.delete(logical); carriedIn.delete(logical); }
           // Recorded the moment the create is acknowledged, before anything later in the phase can halt: the caller's set outlives this attempt, and a later attempt of the same build finds the table and reuses it.
-          if (createdTables instanceof Set) createdTables.add(logical);
+          if (createdTables instanceof Set) { createdTables.add(logical); columnsMade(createdTables).add(`${logical}|${e.primaryAttribute.schemaName.toLowerCase()}`); }
           // And its identity, kept only for a spec that grants (writer/grant-boundary.js, its one reader: only this invocation's acknowledged create of that same table exempts a grant on it from a key), so a build that grants nothing loads exactly the modules it did.
           if (createdTables instanceof Set && t.metadataId && require('../../support/stages.js').declaresGrants(spec)) require('./created-table-identities.js').createdTableIdentities(createdTables).set(logical, String(t.metadataId).toLowerCase());
         } catch (err) {
@@ -2734,7 +2734,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     toCreate.forEach((c, i) => {
       const res = colResults[i];
       if (res) {
-        (result.columns[e.schemaName] = result.columns[e.schemaName] || []).push({
+        columnsMade(createdTables instanceof Set ? createdTables : result).add(`${logical}|${c.schemaName.toLowerCase()}`); (result.columns[e.schemaName] = result.columns[e.schemaName] || []).push({
           schemaName: c.schemaName,
           logicalName: res.logicalName || c.schemaName.toLowerCase(),
           metadataId: res.metadataId
@@ -2904,7 +2904,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
       const send = () => acknowledgedCreate(sdk, { family: 'relationship', target: `relationship ${schema}`, intent: `relationship:${schema}`, claims }, (...tap) => sdk.createRelationship(createOpts, ...tap));
       try {
         const res = await send().catch((error) => { if (serviceCodeOf(error) !== '0x80041102') throw error; return require('./new-metadata-lag.js').createRelationshipLater(error, { send, createOpts, result, createdTables, claims, lag, rules: LAG_RULES }); });
-        created(res.schemaName || schema, res.metadataId, rel.type === 'OneToMany' ? res.lookupLogicalName : undefined); if (rel.type === 'OneToMany') lookupsMade(createdTables instanceof Set ? createdTables : result).add(`${createOpts.referencingEntity}|${createOpts.lookupSchemaName}`);
+        created(res.schemaName || schema, res.metadataId, rel.type === 'OneToMany' ? res.lookupLogicalName : undefined); if (rel.type === 'OneToMany') for (const [made, name] of [[lookupsMade, createOpts.lookupSchemaName], [columnsMade, createOpts.lookupSchemaName.toLowerCase()]]) made(createdTables instanceof Set ? createdTables : result).add(`${createOpts.referencingEntity}|${name}`);
       } catch (err) {
         if (ownSettled(err)) throw err;
         // An answer that says nothing of whether the create ran. Read the existing relationship; this answer does not establish who created
@@ -3433,6 +3433,6 @@ async function provisionSampleData(options) {
   return { records: result.records, entitySetFor };
 }
 
-module.exports = { makeRunner, entityHasLocalizedLabels, mapLimit, runBestEffort, requireSuccessfulPush, pushFailed, reportPartialPush, errorCodeChain, RESET_WORKSPACE, makeEntitySetResolver, resolveLanguageCode, resolveAuthoringLanguage, provisionSolution, provisionDataModel, settleOwedLengths, provisionSampleData, refuseUnmatchableSampleRows, buildSeedGroup, BuildHalt, SDK_COLUMN_TYPE, isVisualizationUnsupported, ALREADY_EXISTS_CODES, localizedLabelLcidsInSpec, checkLocalizedLabelLanguages, findExistingTable, findExistingColumns: undefined, relationshipExists, lookupsWithDefaultLabel, relationshipsInCreateOrder, statusReasonTargets };
+module.exports = { LAG_RULES, makeRunner, entityHasLocalizedLabels, mapLimit, runBestEffort, requireSuccessfulPush, pushFailed, reportPartialPush, errorCodeChain, RESET_WORKSPACE, makeEntitySetResolver, resolveLanguageCode, resolveAuthoringLanguage, provisionSolution, provisionDataModel, settleOwedLengths, provisionSampleData, refuseUnmatchableSampleRows, buildSeedGroup, BuildHalt, SDK_COLUMN_TYPE, isVisualizationUnsupported, ALREADY_EXISTS_CODES, localizedLabelLcidsInSpec, checkLocalizedLabelLanguages, findExistingTable, findExistingColumns: undefined, relationshipExists, lookupsWithDefaultLabel, relationshipsInCreateOrder, statusReasonTargets };
 // The column lookup loads the selector it takes lazily when a caller takes it, so its first call loads nothing (engine/support/lazy-functions.js PREPARE).
 lazyExport(module.exports, 'findExistingColumns', () => { loadFamilies(); return findExistingColumns; });

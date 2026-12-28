@@ -5,12 +5,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { answer, cut } = require('./helpers/publish-once-env.js');
-const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
-const { createLifecycleHarness, kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS } = require('./helpers/lifecycle-harness.js');
-const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS } = require('./helpers/lifecycle-harness.js');
+const { world, finished, NOT_CACHED } = require('./helpers/new-lag-world.js');
 
 // The two answers as they came, the ids and the version of the cache replaced; the second goes on with the service's stack.
-const NOT_CACHED = (id) => answer(400, '0x80041102', `The entity with EntityId = '${id}' was not found in the MetadataCache.LazyDynamicMetadataCache with version 9495075 and timestamp 9495075`);
 const undeclared = (set, name) => `Error identified in Payload provided by the user for Entity :'${set}', For more information on this error please follow this help link https://go.microsoft.com/fwlink/?linkid=2195293  ---->  InnerException : Microsoft.OData.ODataException: An undeclared property '${name}' which only has property annotations in the payload but no property value was found in the payload. In OData, only declared navigation properties and declared named streams can be represented as properties without values.\r\n   at Microsoft.OData.JsonLight.ODataJsonLightResourceDeserializer.ReadUndeclaredProperty()`;
 const UNDECLARED = (set, name) => answer(400, '0x80048d19', undeclared(set, name));
 
@@ -19,50 +17,6 @@ const PROJECT_TASK = /"ReferencedEntity":"contoso_project","ReferencingEntity":"
 const TASK_TAG = /"Entity1LogicalName":"contoso_task"/;
 const ofApollo = { $parent: { entity: 'contoso_project', match: { contoso_name: 'Apollo' } } };
 
-// One environment and one app folder. `run(fault)`: a build whose request `fault.when` meets is answered by `fault.how`, `fault.times` times, before the fake sees it.
-// `posts`: the writes of the run by path and body; `waits`: the waits the build took, which take no time here: the clock is moved on by them (and by `fault.takes`, for each answer).
-function world(change = () => {}) {
-  const org = createLifecycleOrg();
-  const forward = org.request;
-  let state = null;
-  org.request = async (req) => {
-    const where = decodeURIComponent(new URL(req.url).pathname).replace(/^\/api\/data\/v9\.\d/, '');
-    const body = typeof req.body === 'string' ? req.body : '';
-    if (req.method !== 'GET') state.sent.push({ where, body });
-    const { fault } = state;
-    if (!fault || state.met >= (fault.times || 1) || !(fault.methods || ['POST']).includes(req.method) || !fault.when.test(where) || (fault.body && !fault.body.test(body))) return forward(req);
-    state.met += 1;
-    state.clock += fault.takes || 0;
-    return fault.how(state.met, () => forward(req), req);
-  };
-  const harness = createLifecycleHarness(org, makeTempDir('new-lag-'));
-  const spec = () => { const s = kitchenSinkSpec(); change(s); return s; };
-  const w = {
-    org,
-    tableId: (logical) => org.metadata.tables.get(logical).MetadataId,
-    rows: (set, column) => [...org.rowsOf(set).values()].map((r) => r.data[column]).sort(),
-    async run(fault = null, options = {}) {
-      state = { fault, met: 0, sent: [], clock: 0 };
-      const waits = [];
-      // The host's waits for a new table's lag are Node's own timer and clock, looked up when they are called (scripts/host/sdk-build.js nodeWriterPorts).
-      const own = { setTimeout: globalThis.setTimeout, now: Date.now };
-      globalThis.setTimeout = (fn, ms, ...rest) => {
-        if (!(ms >= 1000 && ms <= 10000)) return own.setTimeout(fn, ms, ...rest);
-        waits.push(ms);
-        state.clock += ms;
-        return own.setTimeout(fn, 0, ...rest);
-      };
-      Date.now = () => own.now() + state.clock;
-      let halt;
-      let out;
-      try { out = await harness.build(options.spec || spec(), options); } catch (error) { halt = error; } finally { globalThis.setTimeout = own.setTimeout; Date.now = own.now; }
-      const posts = (when, body) => state.sent.filter((r) => when.test(r.where) && (!body || body.test(r.body)));
-      return { halt, out, waits, posts, met: state.met, said: [...(out ? out.warnings : []), ...(out ? out.log : [])].join('\n') };
-    },
-  };
-  return w;
-}
-const finished = (run) => { assert.equal(run.halt, undefined, run.halt && run.halt.message); assert.equal(run.out.result.ok, true, JSON.stringify([run.out.result, run.out.warnings])); };
 const raw = /MetadataCache|InnerException|undeclared property/;
 const relationships = (w, id) => ({ when: /^\/RelationshipDefinitions$/, body: PROJECT_TASK, how: () => NOT_CACHED(id ? id(w) : w.tableId('contoso_project')) });
 const inserts = (set, name, more) => ({ when: INSERTS[set], how: () => UNDECLARED(`contoso_${set}s`, name), ...more });

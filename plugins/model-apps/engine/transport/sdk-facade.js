@@ -22,6 +22,7 @@ const { PLACEMENT, LABELLED_OPERATIONS, isMetadataPath, assertSessionDeps } = re
 const { REQUEST_PORT } = require('./request-port.js');
 const { FAMILIES } = require('../support/sdk-families.js');
 const GOVERNED_PUBLISH = Symbol.for('power-platform-skills.model-apps.governed-publish'); // sdk-session.js GOVERNED_PUBLISH
+const REFUSED_WRITES = Symbol.for('power-platform-skills.model-apps.refused-writes'); // sdk-session.js REFUSED_WRITES
 const HOLD_APP_RECORD = Symbol.for('power-platform-skills.model-apps.hold-app-record'); // sensitive-configuration.js holdAppRecords
 
 // The retired SDK's `schemaWrite(logicalNames, write)` is deliberately NOT exposed (nor faked): it ran a raw `dataverse` write under its schema
@@ -70,6 +71,7 @@ function createMakerSdkFactory(core, { parseUrl, host, isProxy } = {}) {
     Object.defineProperty(sdk, REQUEST_PORT, { value: view[REQUEST_PORT] });
     Object.defineProperty(sdk, GOVERNED_PUBLISH, { value: view[GOVERNED_PUBLISH] }); // sdk-session.js `governing`, under its registered key
     Object.defineProperty(sdk, HOLD_APP_RECORD, { value: view[HOLD_APP_RECORD] }); // the session's hold of a new app's synced record
+    Object.defineProperty(sdk, REFUSED_WRITES, { value: view[REFUSED_WRITES] }); // sdk-session.js, under its registered key
     Object.assign(sdk, view.members);
     Object.defineProperty(sdk, CONNECTION, { value: view[CONNECTION] }); markGuardedDeletes(sdk, pushResults.typed); // push-result.js guardedDeletesOf
     // The view's families (engine/support/sdk-families.js familiesOf): a caller that has left this call shape reads a member where the

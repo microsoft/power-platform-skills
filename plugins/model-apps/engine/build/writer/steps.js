@@ -3,7 +3,7 @@
 // does anything. Moved from host/sdk-build.js unchanged.
 
 const { formOrderSpecOf } = require('../../contract/form-order.js');
-const { makeEntitySetResolver } = require('../../features/tables/entity-provision.js');
+const { makeEntitySetResolver, LAG_RULES } = require('../../features/tables/entity-provision.js');
 const { specOptsIntoAi } = require('../../contract/ai-app-settings.js');
 // The configuration kinds (environment variables, connection references, Custom APIs, duplicate rules) and the solution's version:
 // the helper plans, applies and reads them back; the runtime closes over what only the build has (its create port, BuildHalt and
@@ -11,7 +11,10 @@ const { specOptsIntoAi } = require('../../contract/ai-app-settings.js');
 const { hasConfigurationDefinitions } = require('../../contract/configuration-artifacts.js');
 const { provisionFieldSecurityProfiles } = require('./field-security-steps.js');
 const { settleHaltDebts } = require('./halt-debts.js');
+const { takePorts } = require('../../support/required-ports.js');
 const { securityPhase } = require('./security.js');
+// A session's own place for what a build does with a write of it that was refused (transport/sdk-session.js REFUSED_WRITES; registered, so nothing is loaded for it).
+const REFUSED_WRITES = Symbol.for('power-platform-skills.model-apps.refused-writes');
 const { sampleDataPhase } = require('./sample-data.js');
 const { webResourcesPhase } = require('./web-resources.js');
 const { defaultViewEnrichmentPhase, quickFindPhase, recoverUndeclaredViewsAndCharts, viewsPhase } = require('./views.js');
@@ -85,6 +88,7 @@ async function driveBuildSteps(steps, callInputs, attemptState) {
     }
   } catch (err) {
     settleHaltDebts(err, attemptState.owed);
+    if (attemptState.refusedEdits && attemptState.refusedEdits.length) await require('../../features/tables/new-metadata-lag.js').dropRefusedEdits(callInputs.provision, attemptState.refusedEdits);
     throw err;
   }
 }
@@ -130,6 +134,12 @@ function freshTableReadsStep(callInputs, attemptState) {
   // final (its answer is not lag), and so does an answer naming another table, or any other code (retry-policy.js isFreshTableLag
   // decides, by table). With no `retryFreshRead` (a caller that runs one attempt) the marked failure is thrown as it is.
   attemptState.retryFreshRead = typeof opts.retryFreshRead === 'function' ? opts.retryFreshRead : null;
+  // A WRITE the service refuses because it does not know yet what this build made is sent again (features/tables/new-metadata-lag.js writeLater, loaded once a write of it was answered 400).
+  if (callInputs.apply) {
+    const { createdTables, refusedEdits } = Object.assign(attemptState, { refusedEdits: [] });
+    const later = (answer, verb, args, send) => require('../../features/tables/new-metadata-lag.js').writeLater(answer, verb, args, send, { createdTables, refusedEdits, warn: opts.warn, rules: LAG_RULES, takeLag: () => takePorts('freshTableReadsStep', callInputs.ports, { lag: ['now', 'sleep', 'random'] }).lag });
+    for (const session of new Set([callInputs.sdk, callInputs.provision])) if (session && session[REFUSED_WRITES]) session[REFUSED_WRITES].later = later;
+  }
   return undefined;
 }
 
