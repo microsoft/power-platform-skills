@@ -6,7 +6,7 @@ const path = require('node:path');
 // why. The command line's --apply runs on the engine route only (teardown-model-app.js main → runEntry with the process socket); the
 // older apply route is deleted, and the body under it stays exported for callers that hand their own SDK. A test that runs that
 // body without saying so measures the body, not the route a maker runs, so teardown-older-callers.test.js fails for a file that
-// reaches it and is not listed here, and for a listed file that no longer does. A file reaches it in one of two ways (reachers):
+// lacks a classification, and for a manual entry that no longer reaches it. A file reaches it in one of two ways (reachers):
 //   it names the older body in code, not comments (MARKERS):
 //     teardownModelApp      the teardown body with no engine host (runTeardownApp with no ending), the SDK handed in;
 //   or it IMPORTS a helper that reaches it — requires it, resolves it, or names its file to run it — whatever it then calls
@@ -17,7 +17,7 @@ const path = require('node:path');
 //   older    a control: it measures the shared teardown body on purpose, and says what for;
 //   both     it measures the shipped engine route beside the shared body;
 //   shipped  it names a marker but runs the shipped route (a spawned command line).
-// IMPORTERS: the files that reach it only by importing such a helper, by the helper they import, with why they import it.
+// For imports, keep one rationale per helper. Derive its callers from the graph; a direct reference still needs its own classification.
 // The lifecycle suites tear down through lifecycle-harness.js, which calls the shared teardown body (runTeardownApp, which both
 // routes run) with the harness's own SDK over the fake organisation: the route is chosen above that function, so what these pin —
 // what is deleted, in what order, what is left — is the body's, and the engine route's own wiring is pinned by its socket suites.
@@ -79,88 +79,6 @@ const WHY = Object.freeze({
   'helpers/publish-refresh-runs.js': 'the refused-refresh publish runs (helpers/publish-refresh-runs.js, over the publish-once build environment): a build, an app create and a teardown\'s reset publish',
   'helpers/publish-fault-world.js': 'the builds with one answer spoiled (helpers/publish-fault-world.js, over the lifecycle harness\'s spec and organisation); it builds and never tears down',
 });
-const IMPORTED = {
-  'helpers/lifecycle-harness.js': [
-    'ambient-reach.test.js', 'app-access-unlink-real-bundle.test.js', 'app-component-recovery-build.test.js', 'bpf-security-roles.test.js', 'build-halt-settlement.test.js', 'dashboard-route-lock.test.js', 'download-command-inventory-real-bundle.test.js',
-    'download-engine-route.test.js', 'download-file-image-columns-real-bundle.test.js', 'download-label-language-real-bundle.test.js',
-    'download-lookup-label-language-real-bundle.test.js', 'download-managed-lifecycle.test.js', 'download-model-app.test.js', 'download-on-demand.test.js', 'download-option-label-language-real-bundle.test.js',
-    'download-outcome-words.test.js', 'download-page-keys.test.js', 'download-partial-list-real-bundle.test.js', 'download-plural-name-real-bundle.test.js', 'download-portable-detail-real-bundle.test.js',
-    'download-prior-spec.test.js', 'download-retry-parity.test.js', 'download-schema-options-real-bundle.test.js',
-    'download-sign-in.test.js', 'fake-lifecycle-org-contract.test.js', 'feature-verify.test.js',
-    'fresh-table-read-lag-real-bundle.test.js', 'genpage-app-edit-real-bundle.test.js', 'helpers/app-component-recovery-build.js', 'helpers/app-read-replay.js',
-    'helpers/cli-sdk-host-probe.js', 'helpers/download-oracle.js', 'helpers/publish-fault-world.js', 'helpers/publish-once-env.js', 'helpers/publish-refresh-runs.js', 'helpers/read-closure-driver.js', 'helpers/replay-lifecycle.js',
-    'helpers/teardown-plan-oracle.js', 'helpers/workspace-upgrade.js', 'lifecycle-trail-golden-real-bundle.test.js',
-    'lock-refused-page-publish-real-bundle.test.js', 'metadata-create-settlement.test.js', 'offline-plan-composition.test.js', 'push-preview.test.js', 'returned-ids-real-bundle.test.js', 'role-grant-approval.test.js',
-    'role-grant-approval-keyed.test.js', 'role-grant-boundary.test.js', 'role-grant-lost-create.test.js', 'sample-insert-once-real-bundle.test.js', 'sample-row-keys.test.js', 'sdk-options-real-bundle.test.js',
-    'sdk-publication-real-bundle.test.js', 'table-create-lost-answer.test.js', 'teardown-apply-page-readers.test.js', 'teardown-apply-routes.test.js',
-    'teardown-managed-debt.test.js', 'transport-entry-socket.test.js', 'unfinished-app-build.test.js', 'verify-theme-root.test.js', 'unkeyed-sample-rows.test.js', 'verify-theme-spec.test.js', 'view-key-refusal.test.js',
-    'workspace-upgrade-format.test.js', 'workspace-upgrade-real-bundle.test.js',
-  ],
-  'helpers/publish-fault-world.js': ['app-pin-damaged-answer-real-bundle.test.js', 'publish-completeness-real-bundle.test.js'],
-  'helpers/app-read-replay.js': [
-    'app-read-business-rules.test.js', 'app-read-cancel.test.js', 'app-read-chain-settlement.test.js',
-    'app-read-fault-commit.test.js', 'app-read-fault-sink.test.js', 'app-read-first-fault.test.js',
-    'app-read-identity.test.js', 'app-read-masking.test.js', 'app-read-publication.test.js',
-    'app-read-secured-columns.test.js', 'app-read-server-failure.test.js', 'app-read-settlement.test.js',
-    'helpers/teardown-plan-effects-child.js', 'result-schema-answers.test.js', 'result-schema-markers.test.js',
-    'strict-app-read.test.js', 'strict-teardown-plan-shapes.test.js', 'strict-teardown-plan.test.js',
-    'teardown-plan-bounds.test.js', 'teardown-plan-composed-evidence.test.js', 'teardown-plan-engine.test.js',
-    'teardown-plan-native-differential.test.js', 'teardown-plan-retry.test.js',
-  ],
-  'helpers/download-oracle.js': [
-    'build-root-containment-scan.test.js', 'download-oracle-managed.test.js', 'download-oracle.test.js', 'download-plugin-version.test.js',
-    'record-download-oracle.js',
-  ],
-  'helpers/replay-lifecycle.js': [
-    'download-theme-route.test.js', 'helpers/read-recording.js', 'helpers/replay-plant-child.js',
-    'helpers/replay-set-tests.js', 'helpers/replay-witness-scenarios.js', 'read-policy-download-wire.test.js',
-    'record-schedule-replays.js', 'replay-trace-comparisons.test.js', 'schedule-replay.test.js',
-  ],
-  'helpers/replay-trace.js': [
-    'gate-replay.test.js', 'replay-retried-rename.test.js', 'schedule-replay-host.test.js', 'schedule-replay-pid.test.js',
-    'schedule-replay-witnesses.test.js',
-  ],
-  'helpers/op-closure.js': [
-    'architecture-engine-layers.test.js', 'helpers/als-census.js', 'helpers/op-closure-coverage.js', 'helpers/op-closure-preload.js',
-    'helpers/read-closure.js',
-  ],
-  'helpers/read-closure-driver.js': [
-    'helpers/read-closure-baseline.js',
-  ],
-  'helpers/lifecycle-trail-format.js': [
-    'helpers/replay-trace.js',
-  ],
-  'helpers/op-closure-baseline.js': [
-    'op-closure.test.js',
-  ],
-  'helpers/read-closure-baseline.js': [
-    'read-closure.test.js',
-  ],
-  'helpers/teardown-plan-oracle.js': [
-    'record-teardown-plan-oracle.js', 'teardown-plan-command-pairs.test.js', 'teardown-plan-command-records.test.js',
-    'teardown-plan-oracle.test.js',
-  ],
-  'helpers/replay-set-tests.js': [
-    'schedule-replay-in-order.test.js', 'schedule-replay-seeded.test.js', 'schedule-replay-theme.test.js',
-  ],
-  'helpers/replay-plant-child.js': [
-    'schedule-replay-planted.test.js',
-  ],
-  'helpers/read-recording.js': [
-    'strict-read-model-app.test.js',
-  ],
-  'helpers/teardown-plan-effects-child.js': [
-    'teardown-plan-effects.test.js',
-  ],
-  'helpers/cli-sdk-host-probe.js': [
-    'cli-sdk-defaults.test.js',
-  ],
-  'helpers/publish-once-env.js': [
-    'busy-publish-rerun.test.js', 'governed-raw-publish-evidence.test.js', 'publish-answer-shapes.test.js', 'publish-first-credential.test.js', 'publish-refresh-refused.test.js',
-    'refusal-proof.test.js',
-  ],
-};
-const IMPORTERS = Object.freeze(Object.fromEntries(Object.entries(IMPORTED).map(([helper, files]) => [helper, Object.freeze({ kind: 'imports', reason: WHY[helper], files: Object.freeze(files) })])));
 
 const MARKERS = Object.freeze([
   ['teardownModelApp', /\bteardownModelApp\b/],
@@ -245,7 +163,17 @@ function reachers(texts, named = OLDER_CALLERS) {
  * helper it is listed under.
  * @returns {{ unlisted: string[], twice: string[], stale: string[], misplaced: string[] }}
  */
-function audit(reached, callers = OLDER_CALLERS, importers = IMPORTERS) {
+function deriveImporters(reached, callers = OLDER_CALLERS, why = WHY) {
+  const groups = Object.fromEntries(Object.entries(why).map(([helper, reason]) => [helper, { kind: 'imports', reason, files: [] }]));
+  for (const [file, { markers, via }] of reached) {
+    if (markers || Object.hasOwn(callers, file)) continue;
+    const helper = via.find((candidate) => Object.hasOwn(groups, candidate));
+    if (helper) groups[helper].files.push(file);
+  }
+  return groups;
+}
+
+function audit(reached, callers = OLDER_CALLERS, importers = deriveImporters(reached, callers)) {
   const listed = [...Object.keys(callers), ...Object.values(importers).flatMap(({ files }) => files)];
   const twice = [...new Set(listed.filter((file, i) => listed.indexOf(file) !== i))].sort();
   const unlisted = [...reached.keys()].filter((file) => !listed.includes(file)).sort();
@@ -255,4 +183,4 @@ function audit(reached, callers = OLDER_CALLERS, importers = IMPORTERS) {
     .map((file) => `${file} (under ${helper})`)).sort();
   return { unlisted, twice, stale, misplaced };
 }
-module.exports = { OLDER_CALLERS, IMPORTERS, MARKERS, markersOf, importsHelper, reachers, audit };
+module.exports = { OLDER_CALLERS, MARKERS, markersOf, importsHelper, reachers, deriveImporters, audit };

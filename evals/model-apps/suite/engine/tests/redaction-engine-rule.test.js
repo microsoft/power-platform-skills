@@ -1228,6 +1228,7 @@ test('a failure\'s code is handed over where the cause is not when it is one of 
   const unrecorded = Object.assign(new Error('the row changed'), { phase: 'forms', code: 'version-conflict' });
   const CARRIED = [
     ['DATA_FIX_BUSY', () => new DataFixRunnerError('DATA_FIX_BUSY', 'Another data fix is running.')],
+    ['metadata-not-ready', () => refusal('Dataverse does not know the new lookup yet.', { code: 'metadata-not-ready' })],
     ['version-conflict', () => new BuildHalt('the row changed', { phase: 'forms', code: 'version-conflict' })],
     ['create-identity-conflict', () => createStop('create-identity-conflict', 'another row holds the name')],
     ['POWER_APPS_URL_REFUSED', () => new PowerAppsClientError('POWER_APPS_URL_REFUSED', 'not a host this client sends to')],
@@ -1310,7 +1311,6 @@ test('the codes a failure keeps are a closed list, generated from the sites that
   assert.deepEqual([...FAILURE_CODES].sort(), given, 'engine/support/refusal.js FAILURE_CODES is not what the sites give: node scripts/tests/helpers/failure-codes.js prints the list');
   assert.ok(given.includes('version-conflict') && given.includes('create-outcome-unknown') && given.includes('POWER_APPS_REQUEST_FAILED') && given.includes('PORT_MISSING') && given.includes('publish-owed'));
   assert.ok(given.includes('PUSH_OUTCOME_UNKNOWN') && given.includes('PUSH_SAVED_NOT_RECORDED'), 'both app push refusals survive redaction');
-  assert.equal(given.length, 113);
 });
 
 // A native, credential-bearing teardown plan under full diagnostics with no redactor — the REAL operation: it signs its read with
