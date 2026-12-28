@@ -459,7 +459,7 @@ const CONTRACT = {
       list: ['env', 'app-id', 'include-unpublished'],
       download: ['env', 'page-id', 'output-directory', 'app-id'],
       types: ['env', 'data-sources', 'output-file', 'detail'],
-      'add-to-app': ['env', 'app-id', 'page-id', 'title', 'draft', 'app-dir'],
+      'add-to-app': ['env', 'app-id', 'page-id', 'title', 'draft', 'app-dir', 'views-only'],
       'remove-from-app': ['env', 'app-id', 'page-id', 'allow-empty-navigation', 'draft', 'app-dir'],
       delete: ['env', 'page-id', 'allow-destructive'],
       'prepare-compiler-refresh': ['env', 'page-id', 'file', 'expected-base-sha256', 'output-file'],
