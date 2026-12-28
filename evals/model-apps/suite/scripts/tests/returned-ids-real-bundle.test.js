@@ -110,9 +110,22 @@ test('a later wave answered with the id of a row of an earlier one stops the bui
   assert.match(run.error.message, /an earlier part of this insert found or wrote 1 row\(s\) of it, which are there/);
 });
 
-test('two rows the lookup found under one id, or one under the empty id, stop the build although nothing was inserted', async () => {
-  assertRowsNotProved(await seed({ tickets: [row('Alpha'), row('Beta')], notes: [row('N1', 'Alpha')], stored: [['Alpha', ID(1)], ['Beta', ID(1)]], ids: () => [] }), [], 'one id for two');
-  assertRowsNotProved(await seed({ tickets: [row('Alpha')], notes: [row('N1', 'Alpha')], stored: [['Alpha', NIL]], ids: () => [] }), [], 'the empty id');
+test('two rows the lookup found under one id, or one under an id that is not one, stop the build, which says that nothing was inserted', async () => {
+  const stored = { 'one id for two': [['Alpha', ID(1)], ['Beta', ID(1)]], 'one id for two, one in braces': [['Alpha', ID(1)], ['Beta', `{${ID(1)}}`]], 'the empty id': [['Alpha', NIL], ['Beta', ID(2)]] };
+  for (const [what, rows] of Object.entries(stored)) {
+    const run = await seed({ tickets: [row('Alpha'), row('Beta')], notes: [row('N1', 'Alpha')], stored: rows, ids: () => [] });
+    assert.equal(run.error && run.error.code, 'SAMPLE_DATA_OUTCOME_UNKNOWN', what);
+    assert.match(run.error.message, /Nothing was inserted for 2 sample row\(s\) of contoso_ticket: they were looked up by contoso_name.*check its rows 'Alpha', 'Beta'\./, what);
+    assert.doesNotMatch(run.error.message, /may already be in|got no answer|was not sent again/, what);
+    assert.deepEqual([setsOf(run), run.events.filter((e) => e.status === 'ok' || e.status === 'skip')], [[], []], what);
+  }
+});
+
+test('a row the lookup found under an id in braces is that row, and its child is bound to it, as before', async () => {
+  const run = await seed({ tickets: [row('Alpha'), row('Beta')], notes: [row('N1', 'Alpha')], stored: [['Alpha', `{${ID(1)}}`]], ids: (set) => [set === 'contoso_tickets' ? ID(2) : ID(3)] });
+  assert.equal(run.error, null, run.error && run.error.stack);
+  assert.deepEqual(run.records, { contoso_ticket: [ID(1), ID(2)], contoso_note: [ID(3)] });
+  assert.equal(JSON.parse(run.inserts[1].body).Targets[0]['contoso_TicketId@odata.bind'], `/contoso_tickets(${ID(1)})`);
 });
 
 test('an SDK that shows nothing of its requests is held to the ids it returns: text that is no id stops the build', async () => {
@@ -287,7 +300,7 @@ const swapped = (res, own, id) => header(res, res.headers['odata-entityid'].repl
 const BAD = [
   ['no id anywhere', (res) => inBody(res, {}), /it states no id/],
   ['a header of hex digits and dashes that is no id', (res, { own }) => swapped(res, own, 'abcdef0000004-000-8000-0000000000010'), /it states an id that is not one/],
-  ['an id in braces, which the SDK would strip', (res, { own }) => inBody(res, { MetadataId: `{${own}}` }), /it states an id that is not one/],
+  ['an id with one brace', (res, { own }) => inBody(res, { MetadataId: `{${own}` }), /it states an id that is not one/],
   ['the empty id', (res, { own }) => swapped(res, own, NIL), /it states an id that is not one/],
   ['one id in the header and another in the body', (res) => inBody(res, { MetadataId: ID(9) }, true), /it states two different ids/],
   ['the path of another kind of thing', (res, { own }) => header(res, `${ORIGIN}/api/data/v9.0/GlobalOptionSetDefinitions(${own})`), /it states an id that is not one/],
@@ -314,7 +327,8 @@ for (const [name, kind] of Object.entries(KINDS)) {
   }
 
   test(`a ${name} create answered with its id goes on as it did, wherever a sound answer states it`, async () => {
-    for (const change of [null, (res, { own }) => inBody(res, { MetadataId: own.toUpperCase() }), (res, { own }) => inBody(res, { MetadataId: own }, true)]) {
+    for (const change of [null, (res, { own }) => inBody(res, { MetadataId: own.toUpperCase() }), (res, { own }) => inBody(res, { MetadataId: own }, true),
+      (res, { own }) => inBody(res, { MetadataId: `{${own}}` }), (res, { own }) => inBody(res, { MetadataId: `{${own}}` }, true)]) {
       const { env, run } = await answering(kind, change);
       assert.equal(run.error, null, run.error && run.error.stack);
       const got = name === 'table' ? run.result.entities[TICKET] : name === 'column' ? run.result.columns[TICKET][0] : run.result.relationships[0];
@@ -334,7 +348,8 @@ const customerOf = (change) => {
 for (const [what, change, why] of [
   ['no column id', (res, body) => inBody(res, { RelationshipIds: body.RelationshipIds }), /it states no id/],
   ['a column id that is not one', (res, body) => inBody(res, { ...body, AttributeId: 'the new column' }), /it states an id that is not one/],
-  ['a column id in braces', (res, body) => inBody(res, { ...body, AttributeId: `{${body.AttributeId}}` }), /it states an id that is not one/],
+  ['a column id with one brace', (res, body) => inBody(res, { ...body, AttributeId: `${body.AttributeId}}` }), /it states an id that is not one/],
+  ['a relationship\'s id in braces for the column', (res, body) => inBody(res, { AttributeId: body.RelationshipIds[1], RelationshipIds: body.RelationshipIds.map((id) => `{${id}}`) }), /the id of one of its relationships/],
   ['the empty id for the column', (res, body) => inBody(res, { ...body, AttributeId: NIL }), /it states an id that is not one/],
   ['a relationship\'s id for the column', (res, body) => inBody(res, { ...body, AttributeId: body.RelationshipIds[1] }), /the id of one of its relationships/],
   ['another id in a header', (res, body) => header(inBody(res, body), `${ORIGIN}/api/data/v9.0/EntityDefinitions(${ID(1)})/Attributes(${ID(2)})`), /it states two different ids/],
@@ -346,9 +361,11 @@ for (const [what, change, why] of [
   });
 }
 test('a Customer column create answered with its id is reported as it always was: the SDK hands on no id, and none is added', async () => {
-  const { run } = await customerOf(null);
-  assert.equal(run.error, null, run.error && run.error.stack);
-  assert.deepEqual(run.result.columns[TICKET], [{ schemaName: 'contoso_client', logicalName: 'contoso_client', metadataId: '' }]);
+  for (const change of [null, (res, body) => inBody(res, { ...body, AttributeId: `{${body.AttributeId}}` })]) {
+    const { run } = await customerOf(change);
+    assert.equal(run.error, null, run.error && run.error.stack);
+    assert.deepEqual(run.result.columns[TICKET], [{ schemaName: 'contoso_client', logicalName: 'contoso_client', metadataId: '' }]);
+  }
 });
 
 // The action is documented to answer with a body alone. Should a header come with it, it may name one of the two relationships the action also makes.

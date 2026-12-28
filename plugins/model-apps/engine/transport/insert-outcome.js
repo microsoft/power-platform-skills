@@ -64,6 +64,10 @@ const SAMPLE_DATA_OUTCOME_UNKNOWN = 'SAMPLE_DATA_OUTCOME_UNKNOWN';
 const ROW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMPTY_ID = /^0{8}-0{4}-0{4}-0{4}-0{12}$/;
 const usableId = (id) => (typeof id === 'string' && ROW_ID.test(id) && !EMPTY_ID.test(id) ? id.toLowerCase() : null);
+// An id with the one pair of braces a GUID may be written in taken off: `{0f8fad5b-d9cb-469f-a165-70867728950e}` is the same id without them, as the SDK
+// reads it. Anything else - one brace, a pair inside another - is left as it is, and is then no id.
+// See https://learn.microsoft.com/dotnet/api/system.guid.tostring (format B)
+const unbraced = (id) => (typeof id === 'string' ? id.replace(/^\{([^{}]*)\}$/, '$1') : id);
 // The ids a CreateMultiple answered, as the service sent them, read once as own data (dataverse-requests.js inspect) before the SDK or a caller
 // takes one: `{ "Ids": ["<guid>", null, ...] }` -> a list of its entries, a hole or a getter's entry `undefined`; null when there is no such list.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/createmultiple
@@ -96,7 +100,8 @@ function joinIds(got, indexes, { keyOf, heard, sent, held }) {
     if (!heard) continue;
     const found = key === null ? undefined : heard.found.get(key);
     if (found) {
-      if (!found.some((stated) => usableId(stated) === id)) return null;
+      // The SDK hands on a found row's id without the braces the lookup answered it in.
+      if (!found.some((stated) => usableId(unbraced(stated)) === id)) return null;
     } else if (!inserted.has(id)) {
       if (usableId(raw[inserted.size]) !== id) return null;
       inserted.add(id);
@@ -136,6 +141,13 @@ function sampleInsertUnknown(error, unanswered, { table, matchOn, names, earlier
   const after = matchOn ? `A re-run finds this table's rows by ${matchOn} and inserts only the ones that are missing.` : 'These rows have no key a re-run can match them by.';
   return refusal(`The insert of ${names.length} sample row(s) for ${table} got no answer that says whether it ran (${how}), so some or all of them may already be in the ${table} table${parts}. `
     + `It was not sent again. Open the ${table} table in the environment and ${look}. ${after} ${rerunWords(seeded, table)}`, { code: SAMPLE_DATA_OUTCOME_UNKNOWN, ...(error ? { cause: error } : {}) });
+}
+// The words of a step that sent no insert - the lookup found its rows - and was not answered with an id of its own for each: this call wrote nothing.
+function sampleRowsNotIdentified({ table, matchOn, names, earlier, seeded }) {
+  const shown = names.filter(Boolean).slice(0, 10).map((n) => `'${n}'`).join(', ');
+  return refusal(`Nothing was inserted for ${names.length} sample row(s) of ${table}: they were looked up by ${matchOn}, and the answer did not carry a valid id of its own for every row${earlierWords(earlier, table)}. `
+    + `The build stops here, because a row that refers to one of them could be bound to another. Open the ${table} table in the environment and check its rows${shown ? ` ${shown}` : ''}. `
+    + `A re-run looks them up by ${matchOn} again. ${rerunWords(seeded, table)}`, { code: SAMPLE_DATA_OUTCOME_UNKNOWN });
 }
 // The words of a keyless step that stops after an earlier insert of it ran (a self-referencing table inserts in waves): those rows are written.
 function sampleInsertPartial(error, { table, earlier, seeded }) {
@@ -190,6 +202,7 @@ function sampleInsertStep(seeder, { table, matchOn, rowNames, bulkSends = () => 
     const after = bulkSends();
     const sent = before !== null && after !== null ? after > before : null;
     const joined = joinIds(got, indexes, { keyOf: matchOn ? keyOf : () => null, heard: heard(), sent, held });
+    if (!joined && sent === false && matchOn) throw sampleRowsNotIdentified({ table, matchOn, names, earlier, seeded });
     if (!joined) throw sampleInsertUnknown(null, { idsMissing: true }, { table, matchOn, names, earlier, seeded });
     held = joined;
     inserted += indexes.length;
@@ -205,9 +218,9 @@ function sampleInsertStep(seeder, { table, matchOn, rowNames, bulkSends = () => 
 // where it has one, the body; a Customer column's action states the column's id in its body only:
 //   204  OData-EntityId: https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes(<guid>)
 //   200  { "AttributeId": "<guid>", "RelationshipIds": ["<guid>", "<guid>"] }
-// The SDK takes the first it finds, strips braces, accepts the empty GUID and answers a Customer column with no id at all, so the answer is judged
-// here as it came, once, as own data, before the SDK reads it: `{ id }` (lower case) when every place that states an id states the same bare GUID
-// for the kind of thing created, else `{ fault }`, in the maker's words.
+// The SDK takes the first it finds, accepts the empty GUID and answers a Customer column with no id at all, so the answer is judged
+// here as it came, once, as own data, before the SDK reads it: `{ id }` (lower case) when every place that states an id states the same GUID, in
+// braces or not, for the kind of thing created, else `{ fault }`, in the maker's words.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/create-update-entity-definitions-using-web-api
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/createcustomerrelationships
 // A Customer column's header, if one is ever sent, may name one of the two relationships the action makes too: only one that names a column is held to it.
@@ -227,12 +240,12 @@ function createdIdentity(answer, family) {
   const own = isRecord(body) ? inspect(body, customer ? 'AttributeId' : 'MetadataId') : ABSENT;
   if (own !== ABSENT) stated.push(own.value);
   if (!stated.length || (customer && own === ABSENT)) return { fault: 'it states no id' };
-  const ids = stated.map(usableId);
+  const ids = stated.map((id) => usableId(unbraced(id)));
   if (ids.includes(null)) return { fault: 'it states an id that is not one' };
   if (ids.some((id) => id !== ids[0])) return { fault: 'it states two different ids' };
   const others = customer ? inspect(body, 'RelationshipIds') : ABSENT;
   const count = others.kind === 'data' && isList(others.value) ? inspect(others.value, 'length').value : 0;
-  const relationships = Array.from({ length: count }, (_, i) => usableId(inspect(others.value, String(i)).value));
+  const relationships = Array.from({ length: count }, (_, i) => usableId(unbraced(inspect(others.value, String(i)).value)));
   return relationships.includes(ids[0]) ? { fault: 'the id it states for the column is the id of one of its relationships' } : { id: ids[0] };
 }
 // The answer the SDK is handed once its id is checked. The SDK takes the `MetadataId` of the body, else the FIRST id in brackets of the OData-EntityId
