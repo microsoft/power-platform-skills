@@ -205,6 +205,37 @@ test('a chart\'s description stays owed while no answer proves its table publish
   assert.equal(firstWith(env, from, KINDS), -1, 'and no more once its publish was proved');
 });
 
+test('a description change the service refuses is warned about and publishes nothing; the next run writes it', { timeout: 240000 }, async () => {
+  const env = environment();
+  assert.equal((await build(env, true)).ok, true);
+  assert.equal((await build(env, true, chartOnly())).ok, true);
+  const refuse = async (where) => (/^\/savedqueryvisualizations\(/.test(where) ? { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'no privilege' } }) } : null);
+  let from = env.arm(null, null, { write: refuse });
+  const r = await build(env, true, chartOnly('Kinds, by state.'));
+  assert.equal(r.ok, true, r.halt && r.halt.message);
+  assert.ok(env.wire.slice(from).some((w) => w.method === 'PATCH' && /^\/savedqueryvisualizations\(/.test(w.where)), 'the change was sent');
+  assert.equal(firstWith(env, from, KINDS), -1, 'nothing was saved, so its table is not published');
+  from = env.arm();
+  assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
+  assert.notEqual(firstWith(env, from, KINDS), -1);
+  assert.equal(chartOf(env)[0].description, 'Kinds, by state.');
+});
+
+test('a view an earlier run saved and never published takes a change of the spec when the build is run again', { timeout: 240000 }, async () => {
+  const env = environment();
+  env.arm({ at: 1, answer: async () => LOCKED() });
+  assert.ok((await build(env, true)).halt);
+  const [before] = env.org.find('savedqueries', (row) => row.name === 'All Logs');
+  const from = env.arm();
+  const grown = { ...SPEC, views: [{ ...SPEC.views[0], description: 'Every log.', columns: ['contoso_name', 'contoso_note', 'contoso_kind'] }], charts: [{ ...SPEC.charts[0], description: 'Logs, by kind.' }] };
+  const again = await build(env, true, grown);
+  assert.equal(again.ok, true, again.halt && again.halt.message);
+  const views = env.org.find('savedqueries', (row) => row.name === 'All Logs');
+  assert.deepEqual([views.map((row) => [row.savedqueryid, row.description]), env.org.find('savedqueryvisualizations', () => true).map((row) => row.description), env.org.unpublished()], [[[before.savedqueryid, 'Every log.']], ['Logs, by kind.'], []]);
+  assert.match(views[0].layoutxml, /contoso_kind/);
+  assert.ok(!creates(env, from).some((set) => /^savedquer/.test(set)));
+});
+
 // ---- Another maker's unpublished work of the same name -----------------------------------------------------------------------------
 const bare = { ...SPEC, views: [], charts: [] };
 const post = async (env, set, body) => assert.ok((await env.org.request({ method: 'POST', url: `${env.org.origin}/api/data/v9.2/${set}`, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).statusCode < 300, set);
@@ -218,9 +249,12 @@ async function withTheirDrafts() {
   await post(env, 'savedqueryvisualizations', { savedqueryvisualizationid: THEIRS[1], name: 'Logs by Kind', description: 'Mine, not finished', primaryentitytypecode: 'contoso_log', datadescription: '<datadefinition />', presentationdescription: '<Chart />' });
   return env;
 }
+// What a plain read of each view and chart answers: 404 while it was never published.
+const live = (env, [view, chart, theirView, theirChart]) => Promise.all([['savedqueries', view], ['savedqueryvisualizations', chart], ['savedqueries', theirView], ['savedqueryvisualizations', theirChart]]
+  .map(async ([set, id]) => (await env.org.request({ method: 'GET', url: `${env.org.origin}/api/data/v9.2/${set}(${id})`, headers: {} })).statusCode));
 const ours = (env) => [env.org.find('savedqueries', (row) => row.name === 'All Logs' && row.savedqueryid !== THEIRS[0]).map((row) => row.savedqueryid), env.org.find('savedqueryvisualizations', (row) => row.name === 'Logs by Kind' && row.savedqueryvisualizationid !== THEIRS[1]).map((row) => row.savedqueryvisualizationid)];
 
-test('another maker\'s unpublished view and chart of the same names are left as they are: the build makes its own, and finds those again after a stop', { timeout: 240000 }, async () => {
+test('another maker\'s unpublished view and chart of the same names are never edited or taken: the build makes its own, and finds those again after a stop', { timeout: 240000 }, async () => {
   const env = await withTheirDrafts();
   const before = theirs(env);
   let from = env.arm({ at: 0, answer: async () => LOCKED() });
@@ -229,12 +263,15 @@ test('another maker\'s unpublished view and chart of the same names are left as 
   assert.deepEqual(theirs(env), before);
   const mine = ours(env);
   assert.deepEqual(mine.map((ids) => ids.length), [1, 1]);
+  const ids = [mine[0][0], mine[1][0], ...THEIRS];
+  assert.deepEqual(await live(env, ids), [404, 404, 404, 404], 'nothing was published');
   // The run again takes the rows the stopped one recorded, by their ids, and writes nothing on the others or their place in the solution.
   from = env.arm();
   const again = await build(env, true);
   assert.equal(again.ok, true, again.halt && again.halt.message);
   assert.deepEqual([ours(env), creates(env, from).filter((set) => /^savedquer/.test(set)), recordedReads(env, from).length], [mine, [], 2]);
   // Publishing the table makes every saved row of it live, theirs too, as it always has; the row itself is as they left it.
+  assert.deepEqual([await live(env, ids), env.org.unpublished()], [[200, 200, 200, 200], []]);
   const content = (rows) => rows.map((row) => row.replace(/"versionnumber":\d+/, ''));
   assert.deepEqual(content(theirs(env)), content(before));
   assert.deepEqual(env.wire.slice(from).filter((r) => r.method !== 'GET' && THEIRS.some((id) => r.where.includes(id))), []);
@@ -252,6 +289,7 @@ test('a recorded view or chart that cannot be read is not created again; one tha
     ['refused', RECORDED, refused, 'SAVED_ARTIFACT_UNREAD'],
     ['a 404 that does not say it is gone', RECORDED, async () => ({ statusCode: 404, headers: {}, body: '' }), 'SAVED_ARTIFACT_UNREAD'],
     ['a row without its id', RECORDED, changed({ savedqueryid: undefined, savedqueryvisualizationid: undefined }), 'SAVED_ARTIFACT_UNREAD'],
+    ['a row in a state no version of the service documents', RECORDED, changed({ componentstate: 99 }), 'SAVED_ARTIFACT_UNREAD'],
     ['a row that does not say its state', RECORDED, changed({ componentstate: undefined }), 'SAVED_ARTIFACT_UNREAD'],
     ['gone', RECORDED, gone],
     ['deleted', RECORDED, changed({ componentstate: 3 })],
