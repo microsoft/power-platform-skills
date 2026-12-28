@@ -6659,7 +6659,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   count it as a failure and `reportPartialPush` says it happened. An inexact row, a Quick Create form,
   or an environment that answers a replayed create with 404 halts as before, now with the SDK's reason.
   A build KILLED as a form or view create was on its way leaves the draft it sent, never confirmed, and the next
-  build finds the row by its name. `fetchExisting` (`engine/build/writer/run-form-reconcile.js`) then pushes
+  build finds the row by its name. `takeInterruptedCreate` (`engine/build/writer/run-form-reconcile.js`) then pushes
   that draft before the reconcile edits it, so the same SDK check decides (a view's push also asks for
   `recoverLostView: 'adoptExact'`): an exact row is taken and the reconcile goes on over it, a changed spec included;
   any other row, an edited draft, a Quick Create, Quick View or Card form, or a check with no usable answer stops with
