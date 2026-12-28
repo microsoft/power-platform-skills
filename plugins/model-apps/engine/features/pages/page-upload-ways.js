@@ -48,7 +48,7 @@ function uploadWays({ flags, pageId, solution, draft, creating, finishing, recor
       const unknown = `its publish was sent and failed (${detail}), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: `;
       if (!finishing) {
         return (doubt
-          ? `page ${pageId} was updated and saved, but ${unknown}run the upload again as an update (--page-id ${pageId}), which publishes it: a page that already holds the content is published, not written again.${reads ? ` If it does, what is left is to add the default views of the tables it reads to the app: ${placePage(flags, pageId)}, which adds any that are missing (publishing the app for them) and does not publish the page again.` : ''}`
+          ? `page ${pageId} was updated and saved, but ${unknown}run the upload again as an update (--page-id ${pageId}), which publishes it: a page that already holds the content is published, not written again.${reads ? ` If it does, what is left is to add the default views of the tables it reads to the app: ${placePage(flags, pageId, ' --views-only')}, which leaves the app's navigation as it is (publishing the app for the views) and does not publish the page again.` : ''}`
           : `page ${pageId} was updated and saved, but publishing it failed (${detail}) \u2014 the runtime still serves the previously published copy. Run the upload again as an update (--page-id ${pageId}) to publish it: a page that already holds the content is published, not written again.`) + notJoined(true);
       }
       // A page that was just created is in no app's navigation, so run as an update it would be refused for that; the marker is what lets exactly this page through.

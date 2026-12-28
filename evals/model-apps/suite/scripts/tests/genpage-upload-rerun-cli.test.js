@@ -96,7 +96,7 @@ function assertRecordedAtDispatch(m, first, batch, pageId, argv) {
     options: { publish: !argv.includes('--draft'), dataSources: 'account', model: null, bindingsSha256: null },
   });
   assert.match(record.sourceSha256, /^[0-9a-f]{64}$/);
-  assert.match(record.sent.runtime, /^[0-9a-f]{64}$/, 'the compiled output too');
+  assert.equal(record.sent.runtime, null, 'the compiled output is made in the send, after the record, so it is not known');
   assert.ok(String(batch.body).includes('x-ms-file-name: page.compiled'), 'which the change set carries');
   assert.equal(record.sourceSha256, createHash('sha256').update(SOURCE).digest('hex'), 'the source the change set carries');
   assert.ok(String(batch.body).toLowerCase().includes(id), 'the change set is sent under the recorded id');

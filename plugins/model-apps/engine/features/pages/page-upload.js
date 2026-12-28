@@ -192,7 +192,7 @@ async function deploy(context) {
   // cannot say the page table's component type, refuses the upload with nothing made. A system solution is not read (the backend answers it from its name).
   let solutionTarget = null;
   // The run that finishes a page an earlier upload created is made over what that upload sent, and nothing else (features/app/finishing-page.js), unless --overwrite-deployed says otherwise.
-  // So is the run that publishes an update again whose publish failed or may have been applied (the marker's `publishOwed`).
+  // So is the run that publishes an update again whose publish failed or may have been applied (the marker's `publishOwed`), while it has nothing new to write.
   let finishingWrite = {};
   if (typeof flags.solution === 'string' && flags.solution.trim()) {
     try {
@@ -341,7 +341,7 @@ async function deploy(context) {
   if (completing || owedMarker) {
     // A marker an earlier release wrote holds no marks: nothing but the code file may have changed in the command since, so its page is held to what this command sends and to the source just compared.
     const own = () => ({ ...contentMarks(createdFieldsOf({ source: checkedText, name: pageName.value, dataSources: clearDataSources ? [] : flags['data-sources'], model: flags.model, ...bindings })), source: contentMarks({ source: probedText === null ? checkedText : probedText }).source });
-    finishingWrite = { finishing: { sent: (completing || owedMarker).sent || own(), ...(overwriteDeployed ? { replace: true } : {}) } };
+    finishingWrite = { finishing: { sent: (completing || owedMarker).sent || own(), ...(completing ? {} : { owed: true }), ...(overwriteDeployed ? { replace: true } : {}) } };
   }
   // A create that places its page stops on a title the app's navigation already has (engine/features/pages/page-name-taken.js): run a second time without --page-id, it made a second page and a second entry under that title. It reads the titles in the environment's base language, and the placement below titles its entry in that same answer (`named.languageCode`) instead of asking again.
   // checkPageName checks the backend and the store it is handed have their members (requirePorts), so it is handed those two themselves.
@@ -413,7 +413,6 @@ async function deploy(context) {
         ...sentContent,
         prompt: prompt.value,
         agentMessage: agentMessage.value,
-        ...finishingWrite,
         ...draftAsk,
         // A create resumed under its turn names the page its record holds; the library reads it before anything is sent.
         ...turnArgs,
@@ -435,8 +434,9 @@ async function deploy(context) {
     // After the write, not before it is reported: the readback inside recordObservedBase is a read like any other, and the backend is disposed only when this returns.
     const unfinished = finishing ? (placementWanted ? 'place' : (publishFailed ? 'publish' : undefined)) : undefined;
     // What the run that finishes it is held to: the page as this one leaves it (`held`, the backend's), the compiled output included.
-    const marks = () => ({ sent: (written && written.held) || contentMarks(createdFieldsOf(sentContent)) });
-    const left = unfinished ? { unfinished, ...marks() } : publishFailed && !draft && written.held ? { publishOwed: true, ...marks() } : {};
+    // A backend that cannot say it leaves the fields as they were given; for an update, which gives only some, nothing.
+    const held = !draft && (unfinished || publishFailed) && written.held ? await written.held().catch(() => null) : null;
+    const left = unfinished ? { unfinished, sent: held || contentMarks(createdFieldsOf(sentContent)) } : held ? { publishOwed: true, sent: held } : {};
     const recorded = pageId ? await recordObservedBase({ genpage, flags, pageId, base, warnings, checkedText, left }) : null;
     const tables = clearDataSources ? [] : (flags['data-sources'] || (deployed && deployed.dataSources) || []);
     const reads = !!flags['app-id'] && (dataSourcesOf(tables) || []).length > 0;

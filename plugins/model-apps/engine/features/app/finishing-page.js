@@ -1,22 +1,20 @@
 'use strict';
-// THE RULE for a page or an app published again - by a run that finishes what an earlier one left undone, by the retry of a turn, by add-to-app and remove-from-app over
-// what is saved already: anyone may have worked on it since, and a publish puts live whatever is saved by then. So
-//   - an update, or a publish, is made only over the page the earlier run sent, held to it field by field, the compiled output included (changedSinceSent);
-//   - nothing is published again unless its PUBLISHED copy was read and lacks something this run sent (publishedAlready, appShowsAll);
-//   - a published copy that cannot be read is not one that lacks something: the run stops with nothing changed (cannotTell). A page or an app that was never
-//     published is known to be so, and is published.
-// The first publish of what a run has just written needs none of this, and sends what it always did. page-republish-rule.test.js names every publish of the page code.
+// THE RULE. "Publishing AGAIN" is a run that has nothing new to write: it finishes what an earlier run saved and may not have published. Only that run reads the published
+// copy first, stops when it cannot tell what is live (cannotTell), and publishes only what is missing (publishedAlready, appShows) - a publish puts live whatever anyone
+// has saved by then. What was never published is known to be so, and is published.
+// A run that has something new to write - an edit, a placement the saved navigation lacks, a removal it still holds - is an ordinary one, with the reads, words and publish it
+// always had. page-republish-rule.test.js names every publish of the page code and holds each to this.
+// Apart from that, a run that finishes a page, or repeats a turn that was applied, does not write over what someone changed since: it stops (changedSinceSent).
 const { contentMarks, marksDiffering } = require('../../state/page-content-marks.js');
 const { genpageError } = require('../pages/content.js');
 
 // `sent`: the marks of every field the earlier run sent (state/page-content-marks.js). `page`: the page as this run has just read it, which it writes or publishes from.
 // The upload words the way on from `differing` and `readsTables` (features/pages/page-upload-ways.js changedPageWays).
-// `outcome`: 'nothing', or what a create that has sent the page already says of itself.
-function changedSinceSent(sent, page, pageId, hash, outcome = 'nothing') {
+function changedSinceSent(sent, page, pageId, hash) {
   const differing = marksDiffering(sent, contentMarks(page, hash));
   if (!differing.length) return;
   throw genpageError(`page ${pageId} was changed since the run that wrote it: it does not hold the ${differing.join(', ')} that run sent. Nothing was changed.`,
-    { code: 'deployed-changed', outcome, pageId, sent, differing, readsTables: Array.isArray(page.dataSources) && page.dataSources.length > 0 });
+    { code: 'deployed-changed', outcome: 'nothing', pageId, sent, differing, readsTables: Array.isArray(page.dataSources) && page.dataSources.length > 0 });
 }
 
 // The stop of a run that cannot tell what is published. `what` could not be read, and `why`; `code`: publish-owed for a run that finishes an earlier one's publish.
@@ -25,8 +23,7 @@ function cannotTell(what, why, props) {
     { outcome: 'nothing', ...props });
 }
 
-// The page's published copy, or null when it was never published. It is read BEFORE the page is: a change saved while these reads are made is then in the page
-// the run is held to, and is not published unseen because of them.
+// The page's published copy, or null when it was never published.
 async function publishedCopy(readPublished, pageId) {
   try {
     return await readPublished();
@@ -44,10 +41,11 @@ function publishedAlready(copy, page, hash) {
 
 /**
  * Whether the published app names every page of `pages` ([{ pageId }]). `shown` is its published navigation as read ({ ok, pages, neverPublished }).
+ * `props` null: the run has something to publish anyway, so a navigation that cannot be read is one that shows none of them.
  * @throws the stop of cannotTell, for a navigation that could not be read
  */
 function appShows(pages, shown, props) {
-  if (!shown.ok && !shown.neverPublished) throw cannotTell(`the published navigation of app ${props.appId}`, shown.reason || shown.error, props);
+  if (props && !shown.ok && !shown.neverPublished) throw cannotTell(`the published navigation of app ${props.appId}`, shown.reason || shown.error, props);
   const showing = new Set(shown.ok ? shown.pages.map((p) => String(p.pageId).toLowerCase()) : []);
   return pages.every((p) => showing.has(String(p.pageId).toLowerCase()));
 }

@@ -621,7 +621,7 @@ test('main forwards every option to the backend, by value: the checked bytes, th
   assert.strictEqual(typeof beforeSend, 'function', 'a create placed in the app keeps its record before anything is sent');
   assert.deepStrictEqual(args, {
     source: TEXT, name: 'NamedPage', prompt: 'the approved prompt', agentMessage: 'msg', dataSources: 'account,contact', model: 'MODEL-9',
-    connectorBindings: connectors, actionBindings: actions, recordsCompiled: true,
+    connectorBindings: connectors, actionBindings: actions,
   });
   assert.deepStrictEqual(only(genpage, 'placeInApp'), [APP, { pages: [{ pageId: NEW_ID, title: 'NamedPage' }], dataSources: 'account,contact', languageCode: 1033 }]);
   assert.deepStrictEqual(r.payload, { ok: true, pageId: NEW_ID, appId: APP, updated: false, addedToSitemap: true });
@@ -792,7 +792,7 @@ test('a page whose publish may have been applied is not said to be live or not: 
   seedBase(none);
   const unbound = await run([...updateArgs(none), '--clear-data-sources'], environment({ onUpdate: () => lost }));
   assert.doesNotMatch(unbound.payload.error, /default views/, 'a page that reads no table');
-  assert.match(upd.payload.error, new RegExp(`If it does, what is left is to add the default views of the tables it reads to the app: node scripts/genpage\\.js add-to-app --env \\S+ --app-id \\S+ --page-id ${PAGE}, which adds any that are missing \\(publishing the app for them\\) and does not publish the page again\\.$`));
+  assert.match(upd.payload.error, new RegExp(`If it does, what is left is to add the default views of the tables it reads to the app: node scripts/genpage\\.js add-to-app --env \\S+ --app-id \\S+ --page-id ${PAGE} --views-only, which leaves the app's navigation as it is \\(publishing the app for the views\\) and does not publish the page again\\.$`));
 });
 
 test('a page whose publish was refused is written and recorded, and reported as a failure that carries its id and the way on', async () => {

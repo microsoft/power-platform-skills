@@ -103,6 +103,9 @@ function turnRecorded(now, before, turn) {
     && tail.every((entry, i) => entry.sender === expected[i].sender && entry.message === expected[i].message);
 }
 
+// Whether `conversation` holds `turn` anywhere: a later turn may have been recorded after it.
+const turnHeldIn = (conversation, turn) => (conversation || []).some((_, i, all) => turnRecorded(all.slice(0, i + (turn.agentMessage ? 2 : 1)), all.slice(0, i), turn));
+
 // What a page's folder holds and how long its conversation is, from the page as the SDK projects it - for a caller that reports what it is about to remove (`delete`) or must
 // pin views for (`add-to-app`): `fileRows` counts the four rows the maker lays out (the ids the adapter keeps in `bag.rows`) and every other row (`files`); `editable` says the page has a
 // source this tool can read and write (a page held as raw files has none); `dataSources` is the page's own tables, or `null` when the SDK does not project the page's configuration -
@@ -118,27 +121,6 @@ function describeOf(page, id) {
     fileRows: managedRows + (Array.isArray(page.files) ? page.files.length : 0),
     conversationMessages: Array.isArray(page.conversation) ? page.conversation.length : 0,
   };
-}
-
-// The compiled output that a page's change set carries, as text, or undefined when it carries none. The SDK renders the change set as one string and refuses a value that
-// holds its boundary, so a line `--changeset_<id>` is a delimiter and nothing else:
-//   Content-Type: multipart/mixed;boundary=changeset_<id>
-//   --changeset_<id>
-//   Content-Type: application/http            the part's own headers, a blank line, then the request: its line and headers, a blank line, and the bytes
-//
-//   PATCH https://<org>/api/data/v9.0/uxagentprojectfiles(<id>)/filecontent HTTP/1.1
-//   x-ms-file-name: page.compiled
-//
-//   "use strict"; ...
-function compiledOutputIn(body) {
-  const boundary = typeof body === 'string' && /boundary=(changeset_[^\s;]+)/.exec(body);
-  if (!boundary) return undefined;
-  for (const part of body.split(`\r\n--${boundary[1]}`)) {
-    const request = part.indexOf('\r\n\r\n') + 4;
-    const content = part.indexOf('\r\n\r\n', request);
-    if (request > 3 && content > 0 && /\r\nx-ms-file-name: page\.compiled(?:\r\n|$)/i.test(part.slice(request, content))) return part.slice(content + 4);
-  }
-  return undefined;
 }
 
 // The fields of a page that an update compares and a settle checks. An absent key and an `undefined` one are the same here, which
@@ -162,5 +144,5 @@ const firstUserMessage = (page) => {
 };
 
 module.exports = {
-  suppliedButBlank, sourceText, unescapePacName, missingTableOf, holdsWhatWasSent, describeDivergence, genPagesOfSiteMap, entityTablesOfSiteMap, turnRecorded, describeOf, compiledOutputIn, projectionOf, firstUserMessage,
+  suppliedButBlank, sourceText, unescapePacName, missingTableOf, holdsWhatWasSent, describeDivergence, genPagesOfSiteMap, entityTablesOfSiteMap, turnRecorded, turnHeldIn, describeOf, projectionOf, firstUserMessage,
 };

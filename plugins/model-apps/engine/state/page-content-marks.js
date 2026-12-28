@@ -16,7 +16,7 @@ const SHA256 = /^[0-9a-f]{64}$/;
 const nothingIn = (value) => value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0);
 
 // `fields` is a page as a create is given it (features/pages/content.js createdFieldsOf) or as the SDK reads it; `hash` a host's own SHA-256 of a text.
-// The compiled output is `fields.runtimeSha256` where the caller has its hash, else what the SDK read with the page (`bag.output`: { status: 'available', data: '<base64>' }).
+// The compiled output is `fields.runtimeSha256` where the reader has its hash (the published layer's), else what the SDK read with the page (`bag.output`: { status: 'available', data: '<base64>' }).
 function contentMarks(fields, hash = sha256Hex) {
   const marks = Object.fromEntries(Object.keys(FIELDS).map((key) => [key, nothingIn(fields[key]) ? null : hash(key === 'source' ? fields[key] : canonicalJson(fields[key]))]));
   const output = fields.bag && fields.bag.output;
