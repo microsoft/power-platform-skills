@@ -101,15 +101,18 @@ function stoppedPublishHalt({ phase, owed, createdTables }) {
 }
 
 // The SDK's publish of one artifact (`send(tap)`: the SDK's publishArtifact with the tap as its last argument), witnessed: its own answer,
-// or its own error thrown - but one sent and left open by its answer is handed to `stop` (owedPublishes) under `label`, and answers OWED
-// when that returns.
+// or its own error thrown - but one sent and left open by its answer, or answered with a kind that does not account for it (`{ shipped: false,
+// publish: { kind: 'unknown' } }`: managed/publish-answer.js publishAnswerUnaccounted), is handed to `stop` (owedPublishes) under `label`, and
+// answers OWED when that returns.
+const unaccountedFor = (answer) => require('../../managed/publish-answer.js').publishAnswerUnaccounted(answer);
 const sdkPublish = (provision, [type, id]) => (tap) => provision.publishArtifact(type, id, undefined, tap);
 async function publishWitnessed(send, label, stop) {
   stop.before([label]);
   const witnessed = await witnessPublish(send);
   const { value } = witnessed;
-  const failure = witnessed.thrown ? witnessed.error : value && value.publish && value.publish.kind === 'failed' ? value.publish.error : null;
-  if (failure !== null && sentAndOpen(witnessed, failure)) {
+  const unaccounted = !witnessed.thrown && unaccountedFor(value);
+  const failure = witnessed.thrown ? witnessed.error : unaccounted || (value && value.publish && value.publish.kind === 'failed') ? (value.publish || {}).error : null;
+  if (unaccounted || (failure !== null && sentAndOpen(witnessed, failure))) {
     stop.owed([[label, failure]], []);
     return OWED;
   }
@@ -173,14 +176,11 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
     }
     return value === OWED ? undefined : report(value, label);
   };
-  // A publish that was not refused. `unverifiable` still means PublishXml answered 2xx; only the read-back that
-  // would confirm it was not possible. An outcome that says nothing about publishing proves nothing.
-  const published = (result) => !!(result && result.publish && result.publish.kind && result.publish.kind !== 'failed' && result.publish.kind !== 'notRequested');
   const refused = (result) => !!(result && result.publish && result.publish.kind === 'failed');
-  // The proof publishedTargets collects, which is NOT `published` above: only a kind that says the request was sent and answered success
-  // (engine/managed/publish-answer.js publishAnswerProvesPublication: submitted, verified, unverifiable). `published` also passes `none`,
-  // `notApplicable` (a result the real SDK gives with no request sent) and any unknown kind (which proves nothing either way), and stays
-  // as it is for appPublished.
+  // The one proof of a publish, the app's own (appPublished) included: only a kind that says the request was sent and answered success
+  // (engine/managed/publish-answer.js publishAnswerProvesPublication: submitted, verified, unverifiable: PublishXml answered 2xx, and only
+  // the read-back that would confirm it was not possible). A no-request kind (`none`, `notApplicable`) and an answer that says nothing of
+  // publishing prove nothing; a kind that does not account for the publish leaves its target owed (unaccountedFor).
   const { publishAnswerProvesPublication: proves } = require('../../managed/publish-answer.js');
   const failed = [];
   const publishedTargets = [];
@@ -203,7 +203,7 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
     const results = witnessed.thrown ? null : witnessed.value;
     const whole = Array.isArray(results) && results.length === all.length;
     const anyOpen = whole && results.some((outcome) => refused(outcome) && owe.leftOpen(outcome.publish.error, witnessed.recorder.tap));
-    const settled = whole ? !anyOpen || owe.publishUnstarted(witnessed) : witnessed.thrown ? !sentAndOpen(witnessed, witnessed.error) : owe.publishUnstarted(witnessed);
+    const settled = whole && results.some(unaccountedFor) ? false : whole ? !anyOpen || owe.publishUnstarted(witnessed) : witnessed.thrown ? !sentAndOpen(witnessed, witnessed.error) : owe.publishUnstarted(witnessed);
     if (whole && settled) {
       const retry = [];
       let appResult;
@@ -225,7 +225,7 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
         else if (refused(retried)) failed.push({ target, error: retried.publish.error });
         else if (proves(retried)) publishedTargets.push(target);
       }
-      return { appPublished: published(appResult), appResult, failed, publishedTargets, answers };
+      return { appPublished: proves(appResult), appResult, failed, publishedTargets, answers };
     }
     if (!settled) {
       // Sent and left open: what a whole answer proves stays proved (and told), and every other target is owed. A short answer is no
@@ -234,19 +234,19 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
       let appResult;
       all.forEach((target, i) => {
         const outcome = whole ? results[i] : undefined;
-        if (outcome && !refused(outcome)) {
+        if (outcome && !refused(outcome) && !unaccountedFor(outcome)) {
           report(outcome, labelOf(target));
           answers.set(target, outcome);
           prove(target, outcome);
           if (isApp(target)) appResult = outcome;
           else if (proves(outcome)) publishedTargets.push(target);
         } else {
-          open.push([labelOf(target), outcome && refused(outcome) ? outcome.publish.error : witnessed.error]);
+          open.push([labelOf(target), outcome ? (outcome.publish || {}).error : witnessed.error]);
           answers.set(target, undefined);
         }
       });
       stop.owed(open, publishedTargets.map(labelOf));
-      return { appPublished: published(appResult), appResult, failed, publishedTargets, answers };
+      return { appPublished: proves(appResult), appResult, failed, publishedTargets, answers };
     }
   }
   const outcomes = await runner.mapLimit(entityTargets, concurrency, (async (target) => {
@@ -261,7 +261,7 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
     else if (proves(outcome)) publishedTargets.push(target);
   });
   const appResult = appTarget ? await publishOne(['app', appTarget[1]], appTarget[2]) : undefined;
-  return { appPublished: published(appResult), appResult, failed, publishedTargets, answers };
+  return { appPublished: proves(appResult), appResult, failed, publishedTargets, answers };
 }
 
 // What a publish target is FOR, in the words a warning or a halt prints: the names the target carries (a table's
