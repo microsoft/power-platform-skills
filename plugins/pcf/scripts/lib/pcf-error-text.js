@@ -144,13 +144,20 @@ function isOneToken(text) {
 // The SDK's `diagnosticMessage` when `err` is its transport failure with the reason taken out of the message (exactly
 // `Transport failure reaching <url>.` at status 0, and a diagnostic that is that lead with `: <reason>`); '' otherwise. The property is
 // read from its descriptor, so a getter is never run, and a throwing property read counts as no diagnostic.
+// From SDK commit 49ea472bb2626ceda10de0094d0ad38d578b72b0 on, the message writes the url without its query (everything from the first
+// `?` up to a `#`), while `url` and the diagnostic keep it whole:
+//   message            Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customcontrol').
+//   diagnosticMessage  Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customcontrol')?$select=EntitySetName: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.
+// So the message may be the sentence in that spelling too, rebuilt from `url` with the SDK's own expression - never read out of the
+// message - and the diagnostic must still begin with the whole url's lead: a reason the SDK wrote for another request is not printed.
+// The expression is repeated here rather than shared, so printing an error loads no module it did not load before.
 function hiddenTransportText(err, message) {
   if (!err || typeof err !== 'object') return '';
   try {
     const { code, url, statusCode } = err;
     if (code !== 'CONNECTION_ERROR' || typeof url !== 'string' || statusCode > 0) return '';
     const lead = `Transport failure reaching ${url}`;
-    if (message !== `${lead}.`) return '';
+    if (message !== `${lead}.` && message !== `Transport failure reaching ${url.replace(/^([^?#]*)\?[^#]*/, '$1')}.`) return '';
     const descriptor = Object.getOwnPropertyDescriptor(err, 'diagnosticMessage');
     const text = descriptor && descriptor.value;
     return typeof text === 'string' && text.startsWith(`${lead}: `) ? text : '';
