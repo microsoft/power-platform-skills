@@ -214,7 +214,7 @@ test('a table that cannot be read stops the build before a row is added, whether
   const env = environment();
   const s = spec({ contoso_log: NO_KEY });
   await env.build(s, { sampleData: false });
-  const refused = { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'Principal user is missing prvReadcontoso_log privilege' } }) };
+  const refused = { statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040203', message: 'invalid argument' } }) };
   const signIn = { statusCode: 200, headers: { 'content-type': 'text/html' }, body: '<html>Sign in</html>' };
   for (const [what, match, answer] of [['its rows refused', '$count=true', refused], ['its rows a sign-in page', '$count=true', signIn], ['the table refused', 'PrimaryIdAttribute', refused]]) {
     const r = await env.build(s, {}, (req) => (decodeURIComponent(req.url).includes(match) && /contoso_log/.test(req.url) ? answer : null));
@@ -225,6 +225,20 @@ test('a table that cannot be read stops the build before a row is added, whether
     assert.deepEqual([bound.thrown && bound.thrown.code, bound.writes], ['SAMPLE_DATA_STATE_UNREAD', []], what);
     assert.match(bound.thrown.message, / Nothing was written\. /, what);
   }
+});
+
+const forbidden = { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'Principal user is missing prvReadcontoso_log privilege' } }) };
+const unseen = (name, rows) => `WARNING: the ${rows} sample row(s) for ${name} were not added: the table may already have rows (this account is not allowed to read it, HTTP 403), and sample rows without a key cannot be matched to them. ${ADVICE}\n`;
+test('a table the account may not read gets no row: the build says so in a warning and finishes', { timeout: 240000 }, async () => {
+  const env = environment();
+  await env.build(spec({ contoso_log: NO_KEY }), { sampleData: false });
+  const count = (req) => (/contoso_logs\?/.test(req.url) && decodeURIComponent(req.url).includes('$count=true') ? forbidden : null);
+  const r = await env.build(spec({ contoso_log: NO_KEY }), {}, count);
+  assert.equal(r.result && r.result.ok, true, JSON.stringify(r.thrown || r.result).slice(0, 800));
+  assert.deepEqual([inserts(r.sent), r.said], [[], [unseen('contoso_log', 2)]]);
+  // Rows of another table to add that bind to its rows: nothing says which row is their parent, so the build stops before any write.
+  const bound = await env.build(child(BOUND), {}, count);
+  assert.deepEqual([bound.thrown && bound.thrown.code, bound.writes], ['SAMPLE_DATA_PARENT_NOT_ADDED', []], JSON.stringify(bound.result));
 });
 
 // ---- What the answers of the two reads mean ------------------------------------------------------------------------------------------
@@ -255,7 +269,8 @@ test('the count is asked with one row a page, and only a count of zero over a wh
     ['no row and a count of some', page(0, { '@odata.count': 2 }), { state: 'left', count: 2, capped: false }],
     ['a row and a count below zero', page(1, { '@odata.count': -1 }), { state: 'left', count: 1, capped: false }],
     ['no list', { status: 200, body: {} }, 'SAMPLE_DATA_STATE_UNREAD'],
-    ['a refusal', { status: 403, body: { error: {} } }, 'SAMPLE_DATA_STATE_UNREAD'],
+    ['a read this account may not make', { status: 403, body: { error: {} } }, { state: 'left', count: 0, capped: false, refused: true }],
+    ['another refusal', { status: 400, body: { error: {} } }, 'SAMPLE_DATA_STATE_UNREAD'],
   ];
   for (const [what, answer, expected] of cases) {
     const { sent, provision } = reader(answer);
@@ -322,7 +337,7 @@ test('provision-entities adds rows with no key to a table it makes, leaves them 
   const first = await run();
   assert.equal(first.result && first.result.ok, true, String(first.thrown));
   assert.deepEqual([first.result.records.contoso_log.length, first.said], [2, [added('contoso_log', 2)]]);
-  const cut = await run((req) => (decodeURIComponent(req.url).includes('$count=true') ? { statusCode: 403, headers: {}, body: '{"error":{"code":"0x80040220","message":"no"}}' } : null));
+  const cut = await run((req) => (decodeURIComponent(req.url).includes('$count=true') ? { statusCode: 400, headers: {}, body: '{"error":{"code":"0x80040203","message":"no"}}' } : null));
   assert.deepEqual([cut.thrown && cut.thrown.code, inserts(cut.sent)], ['SAMPLE_DATA_STATE_UNREAD', []]);
   const second = await run();
   assert.equal(second.result && second.result.ok, true, String(second.thrown));
