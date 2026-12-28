@@ -639,7 +639,9 @@ const runs = (() => {
 })();
 const sorted = (list) => [...list].sort();
 // The guard goes on as the command reads its arguments (host/output-redaction.js guardCommand), on every platform.
-const GUARDED = true;
+// The twin's host module was loaded by the preload, before there was a main module to know the command by, so its guard goes on before the first program the
+// plan starts (host/process-runner.js): on Windows alone, where the private temporary folder is secured with whoami and icacls.
+const TWIN_GUARDED = process.platform === 'win32';
 // Every call the probe measured on its own.
 const measured = (p) => ({ json: p.json, text: p.text, writes: p.writes, payloads: p.payloads, stateful: p.stateful, known: p.known, replay: p.replay && [p.replay, p.replay.positive],
   origin: p.origin && Object.values(p.origin), originPositive: p.originPositive && Object.values(p.originPositive) });
@@ -652,15 +654,14 @@ test('the wide plan: the same bytes, no request, its result made and read once, 
   }
   assert.ok(bound.stdout.equals(unbound.stdout), 'stdout, byte for byte');
   assert.ok(bound.stderr.equals(unbound.stderr), 'stderr, byte for byte');
-  // The unbound twin scans every data string of the result (91,812) and, where the guard is on (GUARDED), every write; the bound run looks for the words once
+  // The unbound twin scans every data string of the result (91,812) and, where the guard is on (TWIN_GUARDED), every write; the bound run looks for the words once
   // in the whole result and once in each guarded write, and scans none of them.
   assert.equal(unbound.probed.run.data, 91812);
   const lines = unbound.probed.writeCounts.stdout + unbound.probed.writeCounts.stderr;
   assert.ok(lines > 30000, JSON.stringify(unbound.probed.writeCounts));
-  assert.equal(unbound.probed.run.stream, GUARDED ? lines : 0, JSON.stringify(unbound.probed.run));
+  assert.equal(unbound.probed.run.stream, TWIN_GUARDED ? lines : 0, JSON.stringify(unbound.probed.run));
   assert.equal(unbound.probed.run.anchors, 0, 'the unbound twin never looks for the words');
-  const { stream } = unbound.probed.run;
-  assert.deepEqual(bound.probed.run, { text: unbound.probed.run.text, data: 0, stream: 0, anchors: 1 + stream });
+  assert.deepEqual(bound.probed.run, { text: unbound.probed.run.text, data: 0, stream: 0, anchors: 1 + lines });
   const { plain } = unbound.probed.large;
   assert.deepEqual([bound.probed.large, unbound.probed.large], [{ plain: plain + 1, read: 0 }, { plain, read: 1 }], 'the result is serialised once, and not through a replacer');
   // Every captured write, written again through the bound guard, put on for it where the plan had none: kept as it was, and none scanned; one with a word is.
@@ -676,7 +677,7 @@ test('the same effects: every file opened, read or written, clock, id, port, req
   const { wideBound, wideUnbound, smallBound, smallUnbound } = await runs();
   for (const [r, twin] of [[wideBound, wideUnbound], [smallBound, smallUnbound]]) {
     assert.deepEqual(r.probed.touched, [], 'the three modules touch no file, clock, id or variable themselves');
-    for (const { probed: { wrapped } } of [r, twin]) assert.deepEqual([wrapped.stdout, wrapped.stderr].map((at) => at && [at.writes, at.children]), [[0, 0], [0, 0]], 'guarded from where the arguments are read: before the first write and the first program');
+    assert.deepEqual([r.probed.wrapped.stdout, r.probed.wrapped.stderr].map((at) => at && [at.writes, at.children]), [[0, 0], [0, 0]], 'guarded from where the arguments are read: before the first write and the first program');
     // The twin loads the host module from the preload, so the ORDER of what is loaded and read differs from the command's; what, and how often, does not.
     // One module depends on the reader and not on the run: the wait for lines a pipe has not taken yet, loaded only where stderr still holds some at the end
     // (host/drain-writes.js; never on Windows). Either of the two runs may meet that, so it is left out of both, and only it.
