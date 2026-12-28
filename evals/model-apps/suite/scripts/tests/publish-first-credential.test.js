@@ -198,7 +198,7 @@ const RECONCILED = require('./fixtures/publish-first-credential/reconciled-paren
 const RESUMED = 'its refresh unavailable for a moment';
 const EDITED = 'view {view contoso_project:Open Projects}';
 const PLAIN_TABLES = '<entities><entity>contoso_project</entity><entity>contoso_tag</entity><entity>contoso_task</entity></entities>';
-const TABLES_BEFORE_APP = /^wire POST \/PublishXml <entities>(<entity>contoso_(?:project|task)<\/entity>){2}<\/entities>$/;
+const TABLES_BEFORE_APP = /^wire POST \/PublishXml <entities>(?:<entity>contoso_project<\/entity><entity>contoso_task<\/entity>|<entity>contoso_task<\/entity><entity>contoso_project<\/entity>)<\/entities>$/;
 
 test('a refused refresh preserves the nonempty reconciled-table fallback before the app', async (t) => {
   for (const mode of [LAPSED, RESUMED]) {
@@ -236,7 +236,17 @@ test('a refused refresh preserves the nonempty reconciled-table fallback before 
         assert.deepEqual(run.ended, { ok: true, code: null }, label);
       }
       // 5. As the build before the change: its halt, retry, warnings, credential requests, sends, waits and what followed the refusal.
-      assert.deepEqual(runs.reconciledView(run), RECONCILED[mode], `${label}: as the build before the change`);
+      const expected = RECONCILED[mode];
+      assert.deepEqual(runs.reconciledView(run), expected, `${label}: as the build before the change`);
+      if (mode === RESUMED && body === BODY_NAMES[0]) {
+        const index = runs.REBUILD_PLAIN + 1;
+        const published = run.published;
+        for (const wrong of [
+          [...published.slice(0, index), published[index], ...published.slice(index)],
+          [...published.slice(0, index), published[index].replace(/<entity>contoso_task<\/entity>/, ''), ...published.slice(index + 1)],
+          [...published.slice(0, index - 1), published[index], published[index - 1], ...published.slice(index + 1)],
+        ]) assert.notDeepEqual(runs.reconciledView({ ...run, published: wrong }), expected, 'duplicate, missing table, or early publish still differs');
+      }
       if (body === BODY_NAMES[0]) t.diagnostic(`${mode}: refused at ${refused}, SDK handed ${trace[fallback]}; ended ${JSON.stringify(run.ended)}`);
     }
   }
