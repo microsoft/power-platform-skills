@@ -190,11 +190,11 @@ function createEngineWithProfile(ports, profile, options, internal) {
   const rollout = Object.freeze({ ...((options && options.rollout) || {}) });
   const { diagnostics, sdk, ownedInputs, capabilities, declared, services } = readOptions(options || {}, profile);
   const full = diagnostics === 'full';
-  // How runs are read (redaction.js openReading), the SDK's host maker (transport/sdk-host.js; index.js only) and the stock build CLI plan bit (scripts/host/
-  // engine-node-core.js; for app.plan only). `internal` is this factory's alone: no option or member a host hands the public entry reaches it (scripts/host).
+  // How runs are read (redaction.js openReading), the SDK's host maker (transport/sdk-host.js; index.js only) and the stock build CLI plan grant (scripts/host/engine-node-core.js; read only with that host's own
+  // reading, under the local profile, as an own data function asked once per app.plan admission). `internal` is a trusted internal composition interface, not a caller's: the repository's import and call-site checks keep its producers to engine/index.js (a fixed EMBEDDING) and the Node host; it is not authenticated at run time.
   const embedding = !(internal && typeof internal.redaction === 'function');
   const sdkHost = internal && typeof internal.sdkHost === 'function' ? internal.sdkHost : null;
-  const stockBuildCliPlan = !!internal && Object.getOwnPropertyDescriptor(internal, 'stockBuildCliPlan')?.value === true;
+  const planGrant = !embedding && profile.name === 'local' ? Object.getOwnPropertyDescriptor(internal, 'stockBuildCliPlan')?.value : undefined; const stockBuildCliPlan = typeof planGrant === 'function';
   const redaction = embedding ? openReading : internal.redaction;
   // An embedding host's redactor is the one its ports hold NOW: admission touches no port, and a host that changes its policy makes a new engine. It must be without effects: its calls are not contact ("What a failure says it changed").
   const redactorOf = embedding ? ((taken) => () => taken)(ports.redact) : () => ports.redact;
@@ -306,7 +306,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
     const shell = requestShell(request);
     if (shell.refusal) return notPlain(shell.refusal, shell.path);
     const offered = shell.input;
-    const snap = offered === undefined ? { value: undefined, copy: copyWithoutSnapshot } : snapshot(offered, profile.limits, takeOwned(ownedInputs, offered));
+    const asked = stockBuildCliPlan && opId === 'app.plan' ? Reflect.apply(planGrant, undefined, [offered]) : null; const grant = asked === 'owned' || asked === 'stock' ? asked : null; /* the host's plan grant, asked once: exactly 'stock' (stock validation) or 'owned' (that, and the adopted spec handed on as it is, snapshot.js); anything else is no grant */ const snap = offered === undefined ? { value: undefined, copy: copyWithoutSnapshot } : snapshot(offered, profile.limits, takeOwned(ownedInputs, offered), grant === 'owned');
     if (snap.refusal) return notPlain(snap.refusal.code, ['input', ...snap.refusal.path]);
     const input = snap.value;
     const issues = inputIssues(op.input, input);
@@ -370,13 +370,13 @@ function createEngineWithProfile(ports, profile, options, internal) {
     // The listener is not read here: the ports' method shapes are still to be checked (dispatch), and a hook that throws must not answer for a request admission refuses. What settles
     // the run is read now, once, never from the descriptor again (a pending run does not own it): `id`, the lookup key (findChecked verified the descriptor declares it); the refusal hook, under safe diagnostics only, read once BEFORE `mutates` (so a hook whose read turns `mutates` true is seen); `mutates`; `schema`, the record's.
     const refusal = full ? undefined : found.op.refusal;
-    return { op, id: opId, mutates: found.op.mutates === true, refusalHook: typeof refusal === 'function' ? refusal : null, schema: resultSchema(op, profile.name !== 'local'), input, copy: snap.copy, hooks: given, notices: decision.notices, native };
+    return { op, id: opId, mutates: found.op.mutates === true, refusalHook: typeof refusal === 'function' ? refusal : null, schema: resultSchema(op, profile.name !== 'local'), input, copy: snap.copy, hooks: given, notices: decision.notices, native, grant };
   }
 
   // Step 7 and the settlement. `evidence.published()` is what the run's staging publication is known to have done (native-views.js),
   // null until a native run opened one and while nothing was published; dispatch points it at the run's views once they are open.
   async function dispatch(admitted, evidence, touch) {
-    const { op, id, mutates, refusalHook, schema, copy, hooks, notices, native } = admitted; // id, mutates and the hook settle the run (admit)
+    const { op, id, mutates, refusalHook, schema, copy, hooks, notices, native, grant } = admitted; // id, mutates and the hook settle the run (admit)
     loadImplementation(op); // first, before any host port is read: a load failure throws as it did at creation (registry.js), outside the operation
     const bindings = pinPorts(ports, op, admitted.input, profile.name !== 'local', touch);
     if (bindings.refusal) return refuse(id, bindings.refusal);
@@ -505,7 +505,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
       }
     }
     try {
-      answer = await op.run(operationContext(op, { input: handOver(admitted), copy, ports: nativePorts || reading.ports(bindings.ports), facts: countedFacts(runFacts(ownedInputs, services.facts), touch), tokens: native ? null : tokens, warn, failure, CODES, safe: !full, wrote: () => { wrote = true; }, hosted: hostedView(profile.name !== 'local', tokenSource && tokenSource.source), stockBuildCliPlan: stockBuildCliPlan && id === 'app.plan' }));
+      answer = await op.run(operationContext(op, { input: handOver(admitted), copy, ports: nativePorts || reading.ports(bindings.ports), facts: countedFacts(runFacts(ownedInputs, services.facts), touch), tokens: native ? null : tokens, warn, failure, CODES, safe: !full, wrote: () => { wrote = true; }, hosted: hostedView(profile.name !== 'local', tokenSource && tokenSource.source), stockBuildCliPlan: grant !== null && id === 'app.plan' }));
     } catch (cause) {
       const changed = identityChanged() || faulted();
       if (changed) return changed;

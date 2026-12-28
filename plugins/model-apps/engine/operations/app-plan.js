@@ -171,17 +171,21 @@ module.exports = {
       publicationBarrier: () => ports.files.publicationBarrier(),
       openPlanHost: (env, options) => ports.files.openPlanHost(env, options),
     };
+    // The spec the plan runs on is a copy of its own (copy), but for the build command line's ordinary offline plan, which is handed
+    // the admitted spec itself (snapshot.js handOff): it reaches only that command's own ports, which read it, and what the plan
+    // answers is then made the caller's own (copy.owned), so nothing frozen of the spec reaches the caller.
     const own = copy(input.spec);
-    return runPlanCommand({ env, spec: own, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts }, {
+    const planned = runPlanCommand({ env, spec: own, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts }, {
       files,
-      // The stock build CLI's own engine (stockBuildCliPlan, set only by scripts/host/engine-node-core.js for build-model-app.js's dry run, over
-      // its own ports) validates this copy with each sample table's choice index built once per traversal instead of once per row. Any other
+      // The stock build CLI's own engine (stockBuildCliPlan, granted through trusted internal composition: scripts/host/engine-node-core.js runStockBuildCliPlanInternal, for
+      // build-model-app.js's own dry run over the ports main() builds) validates this spec with each sample table's choice index built once per traversal instead of once per row. Any other
       // engine, or any other spec, takes the general validator, which answers every input as it always did.
       validate: (spec, options) => (stockBuildCliPlan === true && spec === own ? validateStockBuildCliPlanCopyInternal : validateAppSpec)(spec, options, facts),
       // The transport takes the parser as a port answering null for no URL; the url service's parser throws there instead.
       url: { parse: (text) => { try { return facts.parseUrl(text); } catch { return null; } } },
       ...(tokens ? { tokens } : {}),
     });
+    return own === input.spec ? planned.then(copy.owned) : planned;
   },
   PLAN_OPTIONS,
 };
