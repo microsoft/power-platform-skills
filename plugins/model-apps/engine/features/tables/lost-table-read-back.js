@@ -3,13 +3,15 @@
 // column on its own, of a Customer column, of a relationship, or the change set that creates a new table's ordinary columns. When a metadata
 // create's answer is uncertain, the build reads the intended metadata. It continues only when the required identities match; otherwise it
 // stops without sending that create again in this run. docs/architecture.md, "Metadata creates whose answer is uncertain", gives the rules.
-const { mustNotResend, markLostWriteStopped, settledStop, ownSettled, invocationClaims, takeId, runStopped } = require('../../transport/write-outcome.js');
+const { mustNotResend, markLostWriteStopped, settledStop, ownSettled, invocationClaims, runStopped } = require('../../transport/write-outcome.js');
 const { SQL_DEADLOCK_VICTIM } = require('../../transport/http-client.js');
 const { writeNotDispatched, takeRefusedUnsent, SERVICE_PROTECTION_CODES } = require('../../transport/answer-evidence.js');
 const { createProvedUnsent } = require('../../transport/unanswered-create.js');
-const { refusal } = require('../../transport/retry-policy.js'); const { partIdentity } = require('../../transport/insert-outcome.js');
-const { requestClientOf, ABSENT, isList, isRecord, ownString, answerStatus, answerBody, inspect, idOf, ownValue, nameIn, errorRecord, jsonOf, historyOf, snapshotOwn, summaryOf, keyedRead, failureChain, openRecorder, WriteEvidence, inventoryAnswer, readFailed } = require('../../transport/dataverse-requests.js');
+const { refusal } = require('../../transport/retry-policy.js'); const { partIdentity, idText, takeRead, takeFound } = require('../../transport/insert-outcome.js');
+const { requestClientOf, ABSENT, isList, isRecord, ownString, answerStatus, answerBody, inspect, ownValue, nameIn, errorRecord, jsonOf, historyOf, snapshotOwn, summaryOf, keyedRead, failureChain, openRecorder, WriteEvidence, inventoryAnswer, readFailed } = require('../../transport/dataverse-requests.js');
 const { odataLit } = require('../../contract/odata.js');
+// The MetadataId a record states as its own, in braces or not (insert-outcome.js idText); else null.
+const idOf = (record) => idText(ownString(record, 'MetadataId'));
 const { diagnosticText } = require('../../contract/token-shapes.js');
 const { GUID_RE, DEPLOYED_TYPE_NAME, LOCAL_SET, CASTS, variantOf } = require('./schema-feature-contract.js');
 const { castPath, holderFromCast, compareRelationship, describeRelationship, describeIncomplete } = require('./relationship-metadata.js');
@@ -358,16 +360,7 @@ function stopped(original, target, last, warn, claims, said) {
   return settledStop(markLostWriteStopped(refusal(note, { cause: original })), { createFailure: original, readFailure: readFailureOf(last), ...('error' in last ? { readError: last.error } : {}) }, claims);
 }
 
-// Takes `id`, as something read back states it, for `intent` ('table:<logical>', 'column:<table>.<column>', 'relationship:<schema>', the last
-// case-sensitive as its key is) in the invocation's ledger (write-outcome.js takeId): answers null, or the stop of one that does not hold. `lead`
-// says what was uncertain.
-function takeRead(claims, id, intent, lead, original) {
-  const clash = claims instanceof Map ? takeId(claims, id, intent) : null;
-  if (!clash) return null;
-  const why = clash.owner ? `is the one already found for ${clash.owner}` : `is not the one already found for it (${clash.had})`;
-  return settledStop(refusal(`${lead}, and the id it reads back with (${id.toLowerCase()}) ${why}, so it is not used and the create is not sent again in this run`, { cause: original }), { createFailure: original }, claims);
-}
-// The same for a column refused with its new table's lag (HTTP 400 `code`) and then read on it (entity-provision.js recoverRefusedBatch,
+// Each id a read gives is taken in the invocation's ledger (insert-outcome.js takeRead). A column refused with its new table's lag (HTTP 400 `code`) and then read on it (entity-provision.js recoverRefusedBatch,
 // createInLagWindow): it is reused, and `warn` says so, once no other thing has its id. Answers null, or the stop.
 function adoptInLag(id, { window, column, code, original, warn, claims }) {
   const refused = `column ${window.schemaName}.${column.schemaName} was refused (HTTP 400 ${code})`;
@@ -511,7 +504,7 @@ async function confirmInlineColumns(provision, table, columns, { sleep, attempts
 // answer is one only the SDK could read - and then the table's own columns are all there is to confirm it by.
 function statedIds(evidence, columns) {
   const made = evidence && evidence.bound && evidence.writes.length === 1 ? evidence.writes[0].made : null;
-  return made ? new Map(columns.map((c, i) => [c, partIdentity(made.find((p) => p.id === i + 1))])) : null;
+  return made ? new Map(columns.map((c, i) => [c, partIdentity(made.find((p) => p.id === i + 1), c.schemaName)])) : null;
 }
 // A change set the platform answered as committed: adopted only when the table's collection confirms every column, consistently across its reads,
 // under the id its part of the answer states - or, when that part states none, under the id the read gives - and each claim holds. Anything else stops the build, `terminal`, at the column loop's first column, naming the read it made.
@@ -579,7 +572,7 @@ async function batchFailure(sent, settle, { stop, lag } = {}) {
 //   GET /EntityDefinitions(LogicalName='contoso_ticket')/Attributes?$select=LogicalName,RequiredLevel
 //   -> { "value": [ { "LogicalName": "contoso_title", "RequiredLevel": { "Value": "None", ... } }, ... ] }
 // Read through the writer's one reader (transport/dataverse-requests.js inventoryAnswer): each row projected once, its level as text.
-async function readColumnInventory(raw, logical) {
+async function readColumnInventory(raw, logical, claims) {
   const get = `/EntityDefinitions(LogicalName='${odataLit(logical)}')/Attributes?$select=LogicalName,RequiredLevel`;
   if (!raw) return { get, why: 'no request client to read with' };
   let res;
@@ -589,6 +582,8 @@ async function readColumnInventory(raw, logical) {
   if (status === 404) return { get, why: 'HTTP 404' };
   if (status < 200 || status >= 300) return { get, why: `HTTP ${status}${failure && /^0x[0-9a-f]{8}$/i.test(failure.code || '') ? ` (${failure.code})` : ''}` };
   if (!isObject) return { get, why: 'the answer is not an object' };
+  // A column an earlier attempt of this run made must still have the id it was made with.
+  for (const row of rows || []) takeFound(claims, row.metadataId, `column:${logical}.${String(row.logicalName).toLowerCase()}`);
   return rows ? { rows } : { get, why: 'the answer is not a list of distinct usable column names, each with a level it states one way' };
 }
 // The SDK's discovery of a table's columns (no request client), for the writer: the same projection, when every row's usable logical and schema
