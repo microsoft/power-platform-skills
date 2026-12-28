@@ -56,7 +56,7 @@ const { keepSensitiveConfigurationInMemory, legacyCopyWarning } = require('./sen
 const { createPushResultAdapter, markGuardedDeletes, sendsWritesOnce } = require('./push-result.js');
 const { REQUEST_PORT, createRequestPort } = require('./request-port.js');
 const { FAMILIES, FAMILY_NAMES } = require('../support/sdk-families.js');
-const { DISPATCH_RECEIPT, GOVERNED_ANSWER, GOVERNED_EVIDENCE, governedAttempts, closeAttempt, attemptProved, ownRefusal, armPreflight, disarmPreflight, seatWrite, fillSeats, unsentAccount } = require('./send-hooks.js');
+const { DISPATCH_RECEIPT, GOVERNED_ANSWER, GOVERNED_EVIDENCE, governedAttempts, closeAttempt, attemptProved, ownRefusal, armPreflight, disarmPreflight, seatWrite, fillSeats, unsentAccount, viewOfCall, publishCallOf, governedOptions } = require('./send-hooks.js');
 const {
   createDataverseShim, wordedClient, gateRefusal, GATE_VIEW, isMetadataPath, PLACEMENT, labelledFor, LABELLED_OPERATIONS, assertSessionDeps,
 } = require('./dataverse-shim.js');
@@ -288,20 +288,23 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   const gateAnswer = (sent) => { try { return sent instanceof Promise && Object.getOwnPropertyDescriptor(sent, GATE_VIEW)?.value === true; } catch { return false; } };
   const typedExit = (sent) => (gateAnswer(sent) ? sent.then(undefined, (err) => { throw gateRefusal(core, err) || err; }) : sent);
   // The publishes being watched (watching, below): while one is, each write the session's own client is handed takes a slot of its recorder,
-  // and each `post` is a governed publish's (send-hooks.js GOVERNED_ANSWER): its options are marked IN PLACE with the lazy callback the HTTP
-  // client asks of an unsuccessful publish answer (transport/governed-answer.js rule) - in place, as push-result.js marks a typed write, so
-  // the request scope and ticket stamped on that object are kept; options that cannot take the mark (frozen) go as they came. A `post` with
-  // no options is handed a fresh object holding the mark alone, which the client reads as it reads no options. The client asks the
-  // callback only of a publish (http-client.js isPublishRequest) that was not answered 2xx, so every other write and every 2xx is sent and
-  // read exactly as before, and the classifier is not loaded.
+  // and each `post` THAT PUBLISH made is governed (send-hooks.js GOVERNED_ANSWER): its options - a copy, never the caller's object
+  // (governedOptions) - are marked with the lazy callback the HTTP client asks of an unsuccessful publish answer (transport/governed-answer.js
+  // rule). A post is a watched publish's when it says so (publishCallOf: one the SDK makes for it, viewOfCall), or when it is made while a raw
+  // publish's `send` is being called (`starting`: governing), or after that by one that had started nothing yet (`later`). Any other post made meanwhile - a direct publish of this session, another view's -
+  // is sent and read as if nothing were watched; the watch only counts it, which can make a publish look started, never unstarted. The client
+  // asks the callback only of a publish (http-client.js isPublishRequest) that was not answered 2xx, so every other write and every 2xx is
+  // sent and read exactly as before, and the classifier is not loaded.
   const watches = new Set();
+  let starting = null;
+  const publishOf = (options) => { const call = publishCallOf(options) || starting || [...watches].find((watch) => watch.later); return watches.has(call) ? call : null; };
   const governAnswer = (...args) => require('./governed-answer.js').rule(...args);
   // `watch`: the one publish being watched, when it alone is: the callback then also keeps, on it, what the classifier answered last, and
   // closes the attempt send-hooks.js counts for it (governedAttempts: each start of a send of this post, each ruling of its answer). When
   // others are watched too, each post gets a callback of its own. The mark, once installed, arms a slot for this one handoff (send-hooks.js
   // armPreflight) that the client tells if the publish's first credential cannot be had; it closes as the handoff returns.
   const govern = (args, watch) => {
-    const options = args[2] === undefined ? (args[2] = {}) : args[2];
+    const options = args[2] = governedOptions(args[2]);
     const rule = watch ? (res, history, now) => {
       const classed = governAnswer(res, history, now);
       watch.ruled = { status: res.statusCode, classed, history };
@@ -320,8 +323,8 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
           assertLive();
           // Each watch counts the writes made while it runs, a write made while another publish is watched as two: one write is its own.
           for (const watch of watches) { if (watch.dispatch) watch.dispatch(false, key, args); watch.writes += watches.size; }
-          const seats = seatWrite(watches), sole = key === 'post' && watches.size === 1 ? [...watches][0] : null;
-          const slot = fillSeats(seats, key === 'post' && watches.size ? govern(args, sole) : null);
+          const publish = key === 'post' && watches.size ? publishOf(args[2]) : null, sole = publish && watches.size === 1 ? publish : null;
+          const slot = fillSeats(seatWrite(watches), publish ? govern(args, sole) : null);
           let sent; try { sent = value.apply(target, args); } finally { disarmPreflight(slot); }
           if (sole) Promise.resolve(sent).then((answer) => { sole.final = answer; }, (rejection) => { sole.final = null; sole.rejected = { rejection }; });
           return sent;
@@ -366,14 +369,17 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // tap's dispatch with its verb and arguments, which a reset's tap reads for the definitions it wrote. A view of the public
   // `withTransport` binds nothing: its wrap is a caller's and may send by another client, so nothing it does is heard as the session's. A call
   // without a tap, or with one already bound, is made as it always was.
-  const watching = (at, args, direct, held, heard) => {
+  // The call itself is made through a view of the session whose every `post` says whose it is (`over`: viewOfCall), so the client governs it alone.
+  const watching = (at, args, direct, held, heard, over) => {
     let bind;
     try { const own = Reflect.getOwnPropertyDescriptor(Object(args[at]), WRITE_TAP); bind = own && own.value; } catch { bind = undefined; }
-    if (typeof bind !== 'function') return direct(...args);
+    if (starting) starting.began = true;
+    if (typeof bind !== 'function') return heard && starting ? over(starting, args) : direct(...args);
     const stripped = args.slice(0, at);
     const dispatch = heard ? bind(held()) : null;
     if (typeof dispatch !== 'function') return direct(...stripped);
-    return watchedWhile({ dispatch, owner: args[at] }, () => direct(...stripped));
+    const watch = { dispatch, owner: args[at] };
+    return watchedWhile(watch, () => over(watch, stripped));
   };
   // A governed publish whose run made exactly ONE write - its own `post`, while no other publish was watched - and whose post the HTTP client
   // answered with a 401 the classifier found definitive (a refusal before it ran, after no send in doubt), is handed back failed with that
@@ -414,9 +420,11 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
     return out;
   };
   // The build's own RAW publishes (its tables before the app, its app after the tables are pinned: build/writer/run-publish-app.js), sent
-  // through the request port rather than an SDK publish: `send()` runs as a governed publish (each `post` it makes is marked as `guarded`
-  // marks one) with no recorder. A view of the public `withTransport` governs nothing: `send()` runs as it would without this.
-  const governing = (heard) => (send) => (heard ? watchedWhile({ dispatch: null, owner: send }, send) : send());
+  // through the request port rather than an SDK publish: what `send()` starts as it is called - a request, or an SDK publish - is governed,
+  // with no recorder. A `send` that starts nothing as it is called is asked no more: until it settles, a post nobody claims is taken as its own
+  // (`later`), so its publish keeps the governed send rule. No send of the build waits first. A view of the public `withTransport` governs nothing: `send()` runs as it would without this.
+  const started = (watch, send) => { const outer = starting; starting = watch; try { return send(); } finally { starting = outer; watch.later = !watch.began && watch.writes === 0; } };
+  const governing = (heard) => (send) => { const watch = { dispatch: null, owner: send }; return heard ? watchedWhile(watch, () => started(watch, send)) : send(); };
   const remembered = (transport) => {
     const view = new Proxy(transport, { get(target, key) {
       const value = Reflect.get(target, key, target);
@@ -510,7 +518,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
         const adapt = member === 'planPromotion' ? sourceConnection : labelled[member];
         const direct = adapt ? (...args) => api[member](...adapt(args)) : (...args) => api[member](...args);
         const call = member === 'createColumns' ? (...args) => hearing(port, kept, adapt, over, args, direct, held)
-          : PUBLISH_TAP_AT[member] ? (...args) => watching(PUBLISH_TAP_AT[member], args, direct, held, heard) : direct;
+          : PUBLISH_TAP_AT[member] ? (...args) => watching(PUBLISH_TAP_AT[member], args, direct, held, heard, (watch, own) => viewOfCall((wrap) => core.withSessionTransport(sessionLike, wrap), watch)[member](...own)) : direct;
         // The retired facade's methods were async functions, so a refused argument arrived as a REJECTED promise; several SDK families
         // check their arguments before they return one, and throw. A caller that chains `.catch` or collects promises would then
         // fail outside its handler, so the call is made inside an async function. The one retired member that threw synchronously
