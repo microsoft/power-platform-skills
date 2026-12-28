@@ -78,7 +78,7 @@ const { SDK_COLUMN_TYPE } = require('../../contract/column-types.js');
 const { requestClientOf, inspect, inventoryAnswer } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { lostUnknownWrite, markLostWriteStopped, ownSettled, runStopped } = require('../../transport/write-outcome.js');
 const { readBackLostTable, lostTableStopNote, uncertainCreate, sendChangeSet, settledStop, invocationClaims, adoptInLag, adoptedTable, settleTable, settleColumn, settleRelationship, confirmCommitted, batchFailure, readColumnInventory, discoveryRows } = require('./lost-table-read-back.js'); const { diagnosticText } = require('../../contract/token-shapes.js');
-const { foldedKeyAnswers, keyFoldOf, sampleSeedingView } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
+const { countingWrites, foldedKeyAnswers, keyFoldOf, sampleSeedingView } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
 const { lazyFunctions, lazyExport, PREPARE } = require('../../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
 const { unkeyedSampleTables, sampleRowsDecider, unkeyedRowsWarning, leftOutNote } = lazyFunctions(() => require('./unkeyed-sample-rows.js')); // which tables' rows without a key are added
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
@@ -3303,28 +3303,6 @@ function selfReferenceWaves(entityLogical, records, labelFor) {
 // Spec translation (buildSeedGroup); the SDK owns @odata.bind formation and resolve-by-name
 // idempotency. Groups are seeded one entity at a time (preserving the per-entity progress emit),
 // with the accumulated createdIds threaded through so a child can bind to an already-seeded parent.
-// `countingWrites(onWrite)` is a transport wrapper for `sdk.withTransport`: each verb is handed on as it is (called on the
-// transport, at call time), and a write first calls `onWrite(verb, path)`. Every other property, symbol-keyed ones included (a gate run's
-// call entry, engine/context/scope-lineage.js), is read through from the transport by the prototype. A listener `onWrite` answers hears that
-// write's answer before whoever sent it does (it is told first), and changes nothing of it. A verb is looked up when
-// it is read, so one the transport does not have reads as undefined. The view is a plain object, never the transport or a Proxy
-// over it: the SDK puts its own guard Proxy around what `wrap` returns, and that may not answer for a frozen property.
-const WRITE_VERBS = ['post', 'patch', 'delete', 'put', 'postRaw', 'patchRaw'];
-const countingWrites = (onWrite) => (transport) => {
-  const view = Object.create(transport);
-  for (const v of ['get', ...WRITE_VERBS]) {
-    Object.defineProperty(view, v, {
-      enumerable: true,
-      configurable: true,
-      get: () => (typeof transport[v] === 'function' ? (...args) => {
-        const listener = v !== 'get' && onWrite(v, args[0]), sent = transport[v](...args);
-        if (listener) Promise.resolve(sent).then(listener, () => {});
-        return sent;
-      } : transport[v]),
-    });
-  }
-  return view;
-};
 // Every table's key is decided before the first insert, so a table whose rows repeat a key is refused with nothing sent -
 // not after the tables ahead of it were inserted. (Rows with no key are not refused: unkeyed-sample-rows.js.) A caller that skipped validation (data.add and data.plan read their rows through a
 // port) is refused here, as a halt of the phase in the words a failed step's halt uses, but before any step starts; buildSeedGroup

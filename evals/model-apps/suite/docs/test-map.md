@@ -11,16 +11,16 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1314 stamped files.
+1317 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 55 | 4 | 0 | 61 |
-| build | 299 | 63 | 9 | 39 | 0 | 410 |
+| build | 301 | 63 | 9 | 39 | 0 | 412 |
 | cli | 50 | 16 | 9 | 8 | 0 | 83 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
 | engine-core | 116 | 11 | 8 | 5 | 0 | 140 |
-| features | 118 | 5 | 2 | 10 | 0 | 135 |
+| features | 119 | 5 | 2 | 10 | 0 | 136 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 96 | 3 | 0 | 10 | 0 | 109 |
 | hosts | 133 | 4 | 16 | 8 | 0 | 161 |
