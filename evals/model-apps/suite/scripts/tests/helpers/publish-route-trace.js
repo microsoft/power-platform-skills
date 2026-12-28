@@ -171,7 +171,9 @@ async function traceRoute(route, workDir, { preload = true, pluginDir = recorder
   // The pid as a whole name segment (`.owner.json.4242.`), never inside an id: `…-0000-4000-8000-…` holds a segment a pid of 4000 would match.
   const segment = new RegExp(`(^|[./-])${pid}(?=$|[./-])`, 'g');
   const pids = (line) => line.split(UUID).map((part, i) => (i % 2 ? part : part.replace(segment, '$1<pid>'))).join('');
-  const lines = raw.split('\n').filter(Boolean).map((line) => JSON.parse(pids(line.split(`"pid":${pid}`).join('"pid":"<pid>"').split(`\\"pid\\":${pid}`).join('\\"pid\\":\\"<pid>\\"'))));
+  // The whole number only: another process's pid can begin with this one's digits (4123 and 41234), and half of it replaced is no JSON.
+  const [own, quoted] = [new RegExp(`"pid":${pid}(?!\\d)`, 'g'), new RegExp(`\\\\"pid\\\\":${pid}(?!\\d)`, 'g')];
+  const lines = raw.split('\n').filter(Boolean).map((line) => JSON.parse(pids(line.replace(own, '"pid":"<pid>"').replace(quoted, '\\"pid\\":\\"<pid>\\"'))));
   const stream = recorder.canonicalOrder(lines.filter((line) => line.ev !== 'spawned')).map((line) => JSON.stringify(normalizeOwnerStart(line)));
   const sidecar = path.join(path.dirname(run.dirs.events), 'publish-trace.json');
   const observed = preload && fs.existsSync(sidecar) ? JSON.parse(substitute(fs.readFileSync(sidecar, 'utf8'), pairs)) : { modules: null, exports: null, client: null, waits: null, counts: null };
