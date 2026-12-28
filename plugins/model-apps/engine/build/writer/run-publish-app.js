@@ -386,6 +386,7 @@ function setupPublishAndApp(run) {
     run.markIncomplete({ phase: 'app-shell', code: error.code, message: error.message });
     throw error;
   };
+  let unfinished = null; // the app this run took over, until its first own write of it (features/app/unfinished-app.js `guarded`)
   const appWriters = {
     // The SDK's create of a new app: it sends the spec's navigation, adds the active Main forms of its tables and publishes the app by the push that makes it. Answers the push.
     async create(def, carriesStepAsk) {
@@ -407,15 +408,17 @@ function setupPublishAndApp(run) {
       // (A session with no workspace has no listing.)
       const unsent = new Set((await familiesOf(provision).session.listArtifacts?.('app') || []).filter((a) => a && a.isDirty).map((a) => String(a.id).toLowerCase()));
       if (!unsent.size) return null;
-      const id = await require('../../features/app/unfinished-app.js').finishUnfinishedApp(provision, def.uniqueName, unsent, {
-        approved: opts.authorizedSitemapRemovals instanceof Set, // set by the guard for an app it met as one that exists (build/apply-preflight.js)
+      unfinished = await require('../../features/app/unfinished-app.js').finishUnfinishedApp(provision, def.uniqueName, unsent, {
+        // The first is set by the guard for an app it met as one that exists (build/apply-preflight.js); the flag alone stands where the guard could not read it.
+        approved: opts.authorizedSitemapRemovals instanceof Set || opts.allowDestructive === true,
         push: async (view, appId) => {
           await publishTablesBeforeApp(undefined, { addedTables: async () => appWriteTables(spec, await run.resolvedMainForms()) });
           requireSuccessfulPush(await view.pushArtifact('app', appId), `app ${def.name}`, opts.warn);
         },
       });
-      if (id) appsCreatedByThisRun.add(id);
-      return id;
+      if (!unfinished) return null;
+      appsCreatedByThisRun.add(unfinished.id);
+      return unfinished.id;
     },
     // A push of an existing app: the SDK adds the Main forms of the tables of the navigation it sends on every one, whatever it changes. The app step's and the finalizer's write the spec's
     // navigation into the workspace copy before they push it. The push that only carries the routing description writes none (`resendsCopy`): it re-sends the workspace copy's, which is the
@@ -442,8 +445,11 @@ function setupPublishAndApp(run) {
       });
       const declared = spec.app && spec.app.pinDeclaredArtifacts === true ? declaredAppPins(result.created) : undefined;
       let intent;
-      const pushed = await pushAppHeader(provision, appId, name, headerChanged, mainFormsByTable, opts.warn,
+      const send = () => pushAppHeader(provision, appId, name, headerChanged, mainFormsByTable, opts.warn,
         { mainFormsOnUpdate, declared, onIntent: (recorded) => { intent = recorded; } });
+      const taken = unfinished;
+      unfinished = null;
+      const pushed = await (taken && taken.id === String(appId).toLowerCase() ? taken.guarded(send) : send());
       // The saved exact list is owed a publication until one is accepted (the caller's publishApp, or the final flush once
       // more when that one was withheld); recordExact pays it at once when the push itself published the proven layer.
       if (mainFormsOnUpdate === 'exact' && pushed && pushed.saved !== false) {

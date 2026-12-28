@@ -760,8 +760,8 @@ publish the lock refused. A build that stopped after it created the app and befo
 running the same command again with the same workspace: it recognises the app it made by its id. If
 that app was edited or published since, it is an app that exists: the run warns, or without prompts asks for
 `--allow-destructive`, as for any other. A stop whose JSON on stdout has `code: "app-name-taken"` means the unique name
-is held by something this build did not make, or its own app changed while it ran: show the user the message, which names
-the ways out, and let them decide; never delete or publish another app for them unasked. If the build still **halts** (`BuildHalt`) on an
+is held by something this build did not make, its own app changed while it ran, or another app uses that app's
+navigation: show the user the message, which names the ways out, and let them decide; never delete or publish another app for them unasked. If the build still **halts** (`BuildHalt`) on an
 unrecoverable error, surface it and ask the user how to proceed via `AskUserQuestion` (adjust the
 spec / cancel), then re-run. Everything is scoped to a dedicated unmanaged solution; **`--publish`
 gates the final *bulk* publish**, which also carries the edits made to existing views and forms.
