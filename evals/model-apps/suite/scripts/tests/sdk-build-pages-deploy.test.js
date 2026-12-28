@@ -43,6 +43,7 @@ const TABLE_ENTRY = { entity: 'contoso_item', title: 'Items' };
 const OVERVIEW_ID = '11111111-0000-4000-8000-000000000001';
 const DETAIL_ID = '22222222-0000-4000-8000-000000000002';
 const pageSitemap = (ids) => `<SiteMap><Area><Group>${ids.map((id) => `<SubArea GenPageId="${id}"/>`).join('')}</Group></Area></SiteMap>`;
+const otherAppId = (part, i) => `00000000-0000-4000-${part}-${String(i + 2).padStart(12, '0')}`;
 
 function mockSdk(opts = {}) {
   const calls = [];
@@ -58,25 +59,25 @@ function mockSdk(opts = {}) {
         const m = filter.match(/uniquename eq '([^']+)'/);
         if (m) {
           const oi = (opts.otherApps || []).findIndex((a) => a.uniquename === m[1]);
-          if (oi >= 0) return [{ appmoduleid: `app-${oi + 2}`, appmoduleidunique: `uv-${oi + 2}`, uniquename: m[1] }];
+          if (oi >= 0) return [{ appmoduleid: otherAppId('8000', oi), appmoduleidunique: otherAppId('8001', oi), uniquename: m[1] }];
           return [{ appmoduleid: APP_ID, appmoduleidunique: SELF_UNIQUE_VALUE, uniquename: m[1] }];
         }
         if (opts.failAppList) throw new Error('appmodule list failed');
         const rows = [{ appmoduleid: APP_ID, appmoduleidunique: SELF_UNIQUE_VALUE, uniquename: opts.selfAppUnique }];
-        (opts.otherApps || []).forEach((a, i) => rows.push({ appmoduleid: `app-${i + 2}`, appmoduleidunique: `uv-${i + 2}`, uniquename: a.uniquename }));
+        (opts.otherApps || []).forEach((a, i) => rows.push({ appmoduleid: otherAppId('8000', i), appmoduleidunique: otherAppId('8001', i), uniquename: a.uniquename }));
         return rows;
       }
       if (e === 'appmodulecomponent') {
         const uv = (filter.match(/_appmoduleidunique_value eq (\S+)/) || [])[1];
         if (uv === SELF_UNIQUE_VALUE) return [{ objectid: SELF_SITEMAP_ID, componenttype: 62 }];
-        const idx = (opts.otherApps || []).findIndex((_, i) => `uv-${i + 2}` === uv);
-        return [{ objectid: `sm-${idx + 2}`, componenttype: 62 }];
+        const idx = (opts.otherApps || []).findIndex((_, i) => otherAppId('8001', i) === uv);
+        return idx < 0 ? [] : [{ objectid: otherAppId('8002', idx), componenttype: 62 }];
       }
       if (e === 'sitemap') {
         if (/sitemapnameunique eq/.test(filter)) return [{ sitemapid: 'sm-1' }];
         const smId = (filter.match(/sitemapid eq (\S+)/) || [])[1];
         if (smId === SELF_SITEMAP_ID) return [{ sitemapxml: opts.liveSitemapXml || EMPTY_SITEMAP_XML }];
-        const idx = Number(String(smId).replace('sm-', '')) - 2;
+        const idx = (opts.otherApps || []).findIndex((_, i) => otherAppId('8002', i) === smId);
         return [{ sitemapxml: (opts.otherApps && opts.otherApps[idx] && opts.otherApps[idx].sitemapxml) || '<SiteMap/>' }];
       }
       if (e === 'solution') return [];
@@ -114,10 +115,10 @@ function mockSdk(opts = {}) {
       get: withPageType(async (url) => {
         if (url.startsWith('/appmodules/')) {
           const value = [{ appmoduleid: APP_ID, appmoduleidunique: SELF_UNIQUE_VALUE, uniquename: opts.selfAppUnique, componentstate: 0 }];
-          (opts.otherApps || []).forEach((a, i) => value.push({ appmoduleid: `app-${i + 2}`, appmoduleidunique: `uv-${i + 2}`, uniquename: a.uniquename, componentstate: 0 }));
+          (opts.otherApps || []).forEach((a, i) => value.push({ appmoduleid: otherAppId('8000', i), appmoduleidunique: otherAppId('8001', i), uniquename: a.uniquename, componentstate: 0 }));
           return { status: 200, body: { value } };
         }
-        if (url.startsWith('/sitemaps/')) return { status: 200, body: { value: (opts.otherApps || []).map((a, i) => ({ sitemapid: `sm-${i + 2}`, sitemapxml: a.sitemapxml || '<SiteMap/>', componentstate: 0 })) } };
+        if (url.startsWith('/sitemaps/')) return { status: 200, body: { value: (opts.otherApps || []).map((a, i) => ({ sitemapid: otherAppId('8002', i), sitemapxml: a.sitemapxml || '<SiteMap/>', componentstate: 0 })) } };
         return { status: 404, body: null };
       }),
     },
