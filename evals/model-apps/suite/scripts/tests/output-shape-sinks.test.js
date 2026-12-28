@@ -87,7 +87,7 @@ for (const plugin of ['model-apps', 'pcf']) {
 
 // A page's source as a maker writes it: code whose words are a credential's (`password =`, `Authorization`, `sig ==`), a sample JWT and connection string it really
 // holds, and markup with a signed URL.
-const NAMED = 'Fak3~N0t.R3al-Va1ue_7x';
+const NAMED = 'Fak3~N0t.A~R3al-Va1ue_7x';
 const PAGE_SOURCE = [
   'const password = getSetting();',
   "headers.Authorization = 'Bearer ' + token;",

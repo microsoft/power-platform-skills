@@ -25,8 +25,8 @@ const { SHAPED_JWT, SHAPED_OPAQUE, SHAPED_KEY, STORAGE_SIGNATURE } = require('./
 // The helper's opaque value spells `Bearer`, one of the words; a value inside a positive must hold no word but its rule's.
 const OPAQUE = SHAPED_OPAQUE.replace('Bearer', 'Shape');
 
-// A value that looks like one a service generated, and holds no word.
-const GENERATED = 'Fak3~N0t.R3al-Va1ue_7x';
+// A long opaque run, which holds no word.
+const GENERATED = 'Fak3~N0t.A~R3al-Va1ue_7x';
 
 const productOf = (root) => [path.join(root, 'engine', 'contract', 'token-shapes.js'), path.join(root, 'scripts', 'host', 'output-redaction.js'), path.join(root, 'engine', 'contract', 'output-redaction.js')];
 const PRODUCT = productOf(PLUGIN_ROOT);
@@ -40,7 +40,7 @@ function internals(file) {
   const copy = new Module(file, null);
   copy.filename = file;
   copy.paths = Module._nodeModulePaths(path.dirname(file));
-  const names = ['FORMS', 'EXACT_WORDS', 'FOLDED_WORDS', 'CS_KEYS', 'CS_DISTINCT', 'FORM_KEYS', 'OAUTH_NAMES'];
+  const names = ['FORMS', 'EXACT_WORDS', 'FOLDED_WORDS', 'CS_KEYS', 'CS_DISTINCT', 'FORM_KEYS', 'OAUTH_NAMES', 'FORMATS', 'ISSUED'];
   copy._compile(`${fs.readFileSync(file, 'utf8')}\n;module.exports = { ${names.map((n) => `${n}: typeof ${n} === 'undefined' ? undefined : ${n}`).join(', ')} };`, file);
   return copy.exports;
 }
@@ -156,10 +156,11 @@ test('every rule of the data and stream forms needs one of the words mayHoldShap
   for (const word of [...WORDS.exact, ...WORDS.folded]) assert.match(word, /^[\x21-\x7e]+$/, 'ASCII, as every rule is');
   for (const word of WORDS.folded) assert.equal(word, word.toLowerCase(), 'a folded word is looked for in lower case');
   for (const form of ['data', 'stream']) {
-    assert.doesNotMatch(INTERNALS.FORMS[form].flags, /[iu]/);
-    const rules = alternatives(INTERNALS.FORMS[form].source);
-    assert.equal(rules.length, 13, `${form}: the thirteen rules`);
-    for (const rule of rules) assert.ok(needs(rule, WORDS), `${form}: no word is needed by ${rule.slice(0, 160)}`);
+    const [grammar, long] = INTERNALS.FORMS[form];
+    for (const shapes of [grammar, long]) assert.doesNotMatch(shapes.flags, /[iu]/);
+    const rules = alternatives(grammar.source);
+    assert.equal(rules.length, 8, `${form}: the eight rules`);
+    for (const rule of [...rules, long.source, ...alternatives(INTERNALS.FORMATS), ...alternatives(INTERNALS.ISSUED.source).slice(1)]) assert.ok(needs(rule, WORDS), `${form}: no word is needed by ${rule.slice(0, 160)}`);
   }
   // The deriver itself: an optional, narrowed or differently cased word is not needed; a word in a longer fixed run, or either side of a look, is.
   const ci = (word) => word.replace(/[A-Za-z]/g, (c) => `[${c.toUpperCase()}${c.toLowerCase()}]`);
@@ -184,7 +185,7 @@ function positives() {
   for (const key of words(INTERNALS.CS_DISTINCT)) for (const word of spell(key)) out.push(`${word}=${SHAPED_KEY}`);
   for (const key of INTERNALS.FORM_KEYS.split('|')) out.push(`https://contoso.test/p?${key}=${OPAQUE}`, `#${key}=${OPAQUE}`, `a=1&${key}=${OPAQUE}`, `${key}=${OPAQUE}&next=1`);
   for (const key of INTERNALS.OAUTH_NAMES) out.push(`sent ${key}=${GENERATED}`, `sent ${key} : "${GENERATED}"`);
-  out.push(`--clientSecret ${GENERATED}`, `//registry.test/:_authToken=${GENERATED}`, `sent password=${GENERATED}`, `sent sig=${STORAGE_SIGNATURE}`);
+  out.push(`--clientSecret ${GENERATED}`, `//registry.test/:_authToken=${GENERATED}`, `https://maker:${GENERATED}@git.test/x`, ['the npm', `_${'aB3'.repeat(12)} sent`].join(''), ['the .Fa8Q', `~${'aB3'.repeat(11)} sent`].join(''));
   out.push(`Server=s;Password="${SHAPED_KEY}";`, `Server=s;Pwd='${SHAPED_KEY}';`, `Server=s;ClientSecret={${SHAPED_KEY}};`);
   return out;
 }
@@ -207,9 +208,10 @@ const MEMBER = '{"password":"member-value-0123"}';
 const PLAIN = ['Project 1', 'contoso_field1', '', '\u00e9 \u2014 \u00fcn\u00efcode', 'x'.repeat(10000), '\u001b[31mred\u001b[0m', '{"name":"value"}', 'C:\\path\\to', 'eye', 'bear', 'passw0rd', MEMBER];
 
 test('the words: one rule each, ASCII spellings only, no form but data and stream is ever skipped, and no regular expression is run to find them', () => {
-  const found = (text) => [...WORDS.exact.filter((word) => text.includes(word)), ...WORDS.folded.filter((word) => text.toLowerCase().includes(word))];
+  // Each word once, and none that is part of another one found (`client_secret` in `client_secret=`).
+  const found = (text) => [...new Set([...WORDS.exact.filter((word) => text.includes(word)), ...WORDS.folded.filter((word) => text.toLowerCase().includes(word))])].filter((word, _, all) => !all.some((other) => other !== word && other.includes(word)));
   for (const text of POSITIVES) {
-    assert.equal(found(text).length, text.includes('password=') || /clientsecret=/i.test(text) ? 2 : 1, `isolated: ${text}`);
+    assert.equal(found(text).length, 1, `isolated: ${text}`);
     assert.notDeepEqual(shapes.shapeSpans(text, 'data'), [], `a positive: ${text}`);
     assert.equal(shapes.mayHoldShape(text, 'data'), true, text);
   }
@@ -642,6 +644,8 @@ const sorted = (list) => [...list].sort();
 // The twin's host module was loaded by the preload, before there was a main module to know the command by, so its guard goes on before the first program the
 // plan starts (host/process-runner.js): on Windows alone, where the private temporary folder is secured with whoami and icacls.
 const TWIN_GUARDED = process.platform === 'win32';
+// How often a string is read: once, and once more when a value was taken out of it (shapeSpans).
+const readings = (text, form) => (shapes.shapeSpans(text, form).length === 0 ? 1 : 2);
 // Every call the probe measured on its own.
 const measured = (p) => ({ json: p.json, text: p.text, writes: p.writes, payloads: p.payloads, stateful: p.stateful, known: p.known, replay: p.replay && [p.replay, p.replay.positive],
   origin: p.origin && Object.values(p.origin), originPositive: p.originPositive && Object.values(p.originPositive) });
@@ -669,7 +673,7 @@ test('the wide plan: the same bytes, no request, its result made and read once, 
   assert.ok(replay.writes === lines && replay.kept === replay.writes && replay.same === replay.writes, JSON.stringify(replay));
   assert.ok(replay.stdoutEqual && replay.stderrEqual);
   assert.deepEqual(d, { text: 0, data: 0, stream: 0, anchors: replay.writes }, 'no anchor-free write is scanned');
-  assert.deepEqual(positive.d, { text: 0, data: 0, stream: 1, anchors: 1 }, 'a write with a word is');
+  assert.deepEqual(positive.d, { text: 0, data: 0, stream: 2, anchors: 1 }, 'a write with a word is, and read again once a value was taken out of it');
   assert.deepEqual(positive.value, ['Authorization: Bearer <token>\n']);
 });
 
@@ -712,12 +716,12 @@ test('the printers: the same bytes, returns, callbacks and last match bound and 
   assert.deepEqual(bound.probed.refusedOrder, ['r', 's', 't']);
   STRINGS.forEach((s, i) => {
     const word = shapes.mayHoldShape(s, 'data');
-    assert.deepEqual(bound.probed.json[i].d, { text: 0, data: word ? 1 : 0, stream: 0, anchors: 1 }, `json ${s}`);
-    assert.deepEqual(unbound.probed.json[i].d, { text: 0, data: s === '' ? 0 : 1, stream: 0, anchors: 0 }, `json ${s}`);
+    assert.deepEqual(bound.probed.json[i].d, { text: 0, data: word ? readings(s, 'data') : 0, stream: 0, anchors: 1 }, `json ${s}`);
+    assert.deepEqual(unbound.probed.json[i].d, { text: 0, data: s === '' ? 0 : readings(s, 'data'), stream: 0, anchors: 0 }, `json ${s}`);
     if (!word) assert.equal(bound.probed.json[i].s[0], 'zz', `json ${s}: the last match where it was`);
-    assert.equal(bound.probed.writes[i].d.stream, word && s !== '' ? 1 : 0, `write ${s}`);
+    assert.equal(bound.probed.writes[i].d.stream, word && s !== '' ? readings(s, 'stream') : 0, `write ${s}`);
     assert.equal(bound.probed.text[i].d.anchors, 0, 'the text form never looks for the words');
-    assert.equal(bound.probed.text[i].d.text, s === '' ? 0 : 1);
+    assert.equal(bound.probed.text[i].d.text, s === '' ? 0 : readings(shapes.withoutQueryStrings(s), 'text'), 'a URL loses its query first');
   });
   POSITIVES.forEach((s, i) => {
     const printed = bound.probed.json[i].value;
@@ -740,7 +744,7 @@ test('a result read whole is printed as one read string by string is, and only t
     const word = shapes.mayHoldShape(s, 'data');
     // Read whole and printed: one look, no scan. With a word, or a credential's name, the whole text is dropped and the string read on its own.
     const { first, again } = bound.probed.whole[i];
-    if (shapes.mayHoldInResult(JSON.stringify({ ok: true, data: [s] }))) assert.deepEqual(first.d, { text: 0, data: word ? 1 : 0, stream: 0, anchors: 2 }, s);
+    if (shapes.mayHoldInResult(JSON.stringify({ ok: true, data: [s] }))) assert.deepEqual(first.d, { text: 0, data: word ? readings(s, 'data') : 0, stream: 0, anchors: 2 }, s);
     else assert.deepEqual(first.d, { text: 0, data: 0, stream: 0, anchors: 1 }, s);
     assert.deepEqual(again, bound.probed.json[i].d, `a second time, as any other result: ${s}`);
     assert.deepEqual(unbound.probed.whole[i].first.d, unbound.probed.json[i].d, `not in the build command, so not at all: ${s}`);
