@@ -349,6 +349,16 @@ test('rebuild writes: a phase-8 publish that cannot be confirmed names the views
   assert.ok(unconfirmed.some((w) => /My Tasks/.test(w) && /form Task Card/.test(w)));
 });
 
+// What a stop says its publish covers, a list of names for each table:
+//   view Open Tickets, form Ticket; view My Tasks, form Task Card, form Task
+// The forms of a table are reconciled together, and the one that finishes first is named first, so the forms that end a table's list are put in
+// name order; the tables, what comes before the forms, and how often each is named stay as the message has them.
+const formsInEitherOrder = (text) => text.split('; ').map((table) => {
+  const names = table.split(', ');
+  const from = names.findLastIndex((name) => !name.startsWith('form ')) + 1;
+  return [...names.slice(0, from), ...names.slice(from).sort()];
+});
+
 // A phase-8 publish answered 5xx may still have run, so it is not sent again: the build stops, naming what is saved but not
 // known to be live, and the one envelope is the only publish sent.
 test('rebuild writes: a phase-8 publish answered 5xx is sent once, and the build stops naming the views and forms it covers', async () => {
@@ -360,7 +370,9 @@ test('rebuild writes: a phase-8 publish answered 5xx is sent once, and the build
   s.fake.failWritesWhen(null);
   assert.ok(halted, 'the build stops');
   assert.equal(halted.code, 'publish-owed', String(halted.message));
-  assert.match(halted.message, /publish of view Open Tickets, form Ticket; view My Tasks, form Task, form Task Card was sent and PublishXml answered HTTP 500/);
+  const covered = /publish of (.*) was sent and PublishXml answered HTTP 500/.exec(halted.message);
+  assert.ok(covered, halted.message);
+  assert.deepEqual(formsInEitherOrder(covered[1]), [['view Open Tickets', 'form Ticket'], ['view My Tasks', 'form Task', 'form Task Card']], halted.message);
   assert.match(halted.message, /it was not sent again/);
   assert.equal(s.fake.writeCounts(mark)['POST PublishXml'], 1, 'one envelope, never sent again');
   assert.ok(s.fake.unpublished().some((r) => r.name === 'Open Tickets'), 'the saved view is not live');
