@@ -5,8 +5,20 @@
 // is a default for the warning's writer - the process's stderr - and this phase hands the writer's diagnostics port instead, which on the
 // local route writes that same text to that same stream (sdk-build.js nodeWriterPorts).
 const { provisionSampleData } = require('../../features/tables/entity-provision.js');
+const { decideUnkeyedSampleRows } = require('../../features/tables/unkeyed-sample-rows.js');
 const { takePorts } = require('../../support/required-ports.js');
 const { refuseSeedIntoUnsecuredColumns } = require('./field-security-steps.js');
+
+// The keyless inserts an earlier attempt of this invocation proved (build-model-app.js seededSamples): the whole-run retry does not send them again.
+const seededOf = (opts) => (opts.seededSamples instanceof Map ? { done: opts.seededSamples, environment: opts.env || '' } : null);
+
+// Which tables' sample rows without a key this run adds, looked at before the build writes anything (sdk-build's preflight), so that a table
+// that cannot be read, or rows that bind to rows left out, stop the build with nothing made. A build without sample data reads nothing.
+async function checkUnkeyedSampleRows({ spec, provision, sampleData, has, opts }) {
+  if (!has('sample-data') || !sampleData) return null;
+  const { createdTables } = opts;
+  return decideUnkeyedSampleRows({ spec, provision, seeded: seededOf(opts), made: (logical) => createdTables instanceof Set && createdTables.has(logical), stage: 'run' });
+}
 
 // The sample-data phase.
 async function sampleDataPhase(callInputs, attemptState) {
@@ -18,11 +30,10 @@ async function sampleDataPhase(callInputs, attemptState) {
   // 3. Sample data (opt-in): topological, $parent -> @odata.bind on the lookup nav prop.
   {
     if (!has('data-model')) await refuseSeedIntoUnsecuredColumns({ runner, spec, provision });
-    // The keyless inserts an earlier attempt of this invocation proved (build-model-app.js seededSamples): the whole-run retry does not send them again.
-    const seeded = opts.seededSamples instanceof Map ? { done: opts.seededSamples, environment: opts.env || '' } : null;
-    const sd = await provisionSampleData({ sdk, provision, runner, spec, dataModel: attemptState.dataModel, seeded, writeStderr: line });
+    const seeded = seededOf(opts);
+    const sd = await provisionSampleData({ sdk, provision, runner, spec, dataModel: attemptState.dataModel, seeded, writeStderr: line, unkeyed: attemptState.unkeyedSampleRows, createdTables: attemptState.createdTables });
     Object.assign(result.created.records, sd.records);
   }
 }
 
-module.exports = { sampleDataPhase };
+module.exports = { checkUnkeyedSampleRows, sampleDataPhase };
