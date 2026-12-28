@@ -300,11 +300,16 @@ test('the order is written AFTER every form exists and after the default is prom
 
 // --- an EXISTING table (the bug: authoring the order of a table the spec did not create) -------------
 
+const STANDARD_ID = '00000000-0000-4000-8000-000000000101';
+const ALTERNATE_ID = '00000000-0000-4000-8000-000000000102';
+const SUMMARY_ID = '00000000-0000-4000-8000-000000000103';
+const INFORMATION_ID = '00000000-0000-4000-8000-000000000104';
+
 function existingTable(orders = { std: 0, alt: 1, sum: 2 }, extra = []) {
   return makeEnv([
-    { id: 'e1', name: STD, isdefault: true, dc: { everyone: true, fallbackForm: true, order: orders.std } },
-    { id: 'e2', name: ALT, dc: { everyone: true, fallbackForm: true, order: orders.alt } },
-    { id: 'e3', name: SUM, dc: { everyone: true, fallbackForm: true, order: orders.sum } },
+    { id: STANDARD_ID, name: STD, isdefault: true, dc: { everyone: true, fallbackForm: true, order: orders.std } },
+    { id: ALTERNATE_ID, name: ALT, dc: { everyone: true, fallbackForm: true, order: orders.alt } },
+    { id: SUMMARY_ID, name: SUM, dc: { everyone: true, fallbackForm: true, order: orders.sum } },
     ...extra,
   ]);
 }
@@ -331,7 +336,7 @@ test('existing table, explicit isDefault on the standard form: promoted AND put 
   assert.deepStrictEqual([env.order(STD), env.order(ALT), env.order(SUM)], [0, 1, 2]);
   assert.strictEqual(env.byName(STD).isdefault, true);
   assert.strictEqual(env.byName(ALT).isdefault, false, 'the declared sibling that held the default is cleared');
-  assert.strictEqual(res.created.defaultForms[T], 'e1');
+  assert.strictEqual(res.created.defaultForms[T], STANDARD_ID);
 });
 
 test('existing table, entities[].mainFormOrder: exactly the declared order, on forms the build reconciled (not created)', async () => {
@@ -343,7 +348,7 @@ test('existing table, entities[].mainFormOrder: exactly the declared order, on f
 });
 
 test('existing table, deactivateOtherMainForms on the explicit default is NOT applied: deactivation stays limited to a table the build owns', async () => {
-  const env = existingTable({ std: 0, alt: 1, sum: 2 }, [{ id: 'u1', name: 'Information', dc: undefined }]);
+  const env = existingTable({ std: 0, alt: 1, sum: 2 }, [{ id: INFORMATION_ID, name: 'Information', dc: undefined }]);
   const spec = specFor({ existing: true, forms: [{ entity: T, name: STD, formType: 'Main', isDefault: true, deactivateOtherMainForms: true }] });
   await build(spec, env);
   assert.deepStrictEqual(env.log.filter((l) => l[0] === 'activation'), []);
@@ -355,9 +360,9 @@ test('existing table, a NEW alternate form and no choice: it is put after the ta
   // platform serves a form with none among the table's others is not the build's choice — so the build gives it an
   // order of its own, after theirs.
   const env = makeEnv([
-    { id: 'e1', name: STD, isdefault: true, dc: { everyone: true, fallbackForm: true, order: 0 } },
-    { id: 'e3', name: SUM, dc: { everyone: true, fallbackForm: true, order: 3 } },
-    { id: 'u1', name: 'Information', dc: undefined },
+    { id: STANDARD_ID, name: STD, isdefault: true, dc: { everyone: true, fallbackForm: true, order: 0 } },
+    { id: SUMMARY_ID, name: SUM, dc: { everyone: true, fallbackForm: true, order: 3 } },
+    { id: INFORMATION_ID, name: 'Information', dc: undefined },
   ]);
   const { step, warnings } = await build(specFor({ existing: true }), env);
   // Highest other order (3) + 1 + its index among the spec's Main forms (1): created at 5, in ONE write —
@@ -374,7 +379,7 @@ test('existing table, a NEW alternate form and no choice: it is put after the ta
 });
 
 test('existing table, two new forms: both are created after the others, in spec order, from ONE read of the others', async () => {
-  const env = makeEnv([{ id: 'e1', name: STD, dc: { everyone: true, fallbackForm: true, order: 5 } }]);
+  const env = makeEnv([{ id: STANDARD_ID, name: STD, dc: { everyone: true, fallbackForm: true, order: 5 } }]);
   let reads = 0;
   const query = env.provision.queryRecords;
   env.provision.queryRecords = async (set, o) => { if (set === 'systemform' && /formactivationstate eq 1/.test(String(o && o.filter))) reads += 1; return query(set, o); };
@@ -386,7 +391,7 @@ test('existing table, two new forms: both are created after the others, in spec 
 });
 
 test('existing table whose other Main forms carry no order: the new form cannot be put after them, so the build says it now comes first', async () => {
-  const env = makeEnv([{ id: 'u1', name: 'Information', dc: undefined }, { id: 'e1', name: STD, dc: undefined }]);
+  const env = makeEnv([{ id: INFORMATION_ID, name: 'Information', dc: undefined }, { id: STANDARD_ID, name: STD, dc: undefined }]);
   const spec = specFor({ existing: true, forms: [{ entity: T, name: STD, formType: 'Main' }, { entity: T, name: ALT, formType: 'Main' }] });
   const { warnings, step } = await build(spec, env);
   assert.deepStrictEqual(env.writes(), []);
@@ -473,7 +478,7 @@ test('a failed order WRITE is reported and the build goes on', async () => {
 });
 
 test('when the table\u2019s other forms cannot be read, the new form is created at the end of the order, and the build says so', async () => {
-  const env = makeEnv([{ id: 'e1', name: STD, dc: { everyone: true, fallbackForm: true, order: 0 } }], { failRead: 'read refused (403)' });
+  const env = makeEnv([{ id: STANDARD_ID, name: STD, dc: { everyone: true, fallbackForm: true, order: 0 } }], { failRead: 'read refused (403)' });
   const { step, warnings } = await build(specFor({ existing: true }), env);
   assert.deepStrictEqual(env.created().sort(), [[ALT, 100001], [SUM, 100002]], 'past any order Maker assigns, still in spec order');
   assert.strictEqual(step(/^form order for/)[0].status, 'ok');
@@ -498,7 +503,7 @@ test('the step count stays honest: every planned form-order step is emitted exac
   for (const [spec, env] of [
     [specFor(), makeEnv()],
     [specFor({ existing: true }), existingTable()],
-    [specFor({ existing: true }), makeEnv([{ id: 'e1', name: STD, dc: { everyone: true, fallbackForm: true, order: 0 } }])],
+    [specFor({ existing: true }), makeEnv([{ id: STANDARD_ID, name: STD, dc: { everyone: true, fallbackForm: true, order: 0 } }])],
   ]) {
     const planned = planFor(spec, { phases: ['forms'] }).filter((p) => /form order/.test(p.label)).length;
     const { step } = await build(spec, env);
@@ -513,7 +518,7 @@ test('the step count stays honest: every planned form-order step is emitted exac
 // build's choice, so possibly ahead of the form the table opened with — on any failure between the two, and a
 // later build cannot tell the form is new, so it could never repair it.
 
-const existingWithOriginal = () => makeEnv([{ id: 'e1', name: STD, isdefault: true, dc: { everyone: true, fallbackForm: true, order: 5 } }]);
+const existingWithOriginal = () => makeEnv([{ id: STANDARD_ID, name: STD, isdefault: true, dc: { everyone: true, fallbackForm: true, order: 5 } }]);
 const addAlternate = () => specFor({ existing: true, forms: [{ entity: T, name: STD, formType: 'Main' }, { entity: T, name: ALT, formType: 'Main' }] });
 
 test('a new form on an existing table is created in its place: its create carries the order', async () => {
@@ -550,8 +555,8 @@ test('a build interrupted after creating one new form leaves nothing out of plac
 
 test('a later new form goes after a form an earlier build created', async () => {
   const env = makeEnv([
-    { id: 'e1', name: STD, dc: { everyone: true, fallbackForm: true, order: 5 } },
-    { id: 'e2', name: ALT, dc: { everyone: true, fallbackForm: true, order: 7 } },
+    { id: STANDARD_ID, name: STD, dc: { everyone: true, fallbackForm: true, order: 5 } },
+    { id: ALTERNATE_ID, name: ALT, dc: { everyone: true, fallbackForm: true, order: 7 } },
   ]);
   // The new form is FIRST in the spec, yet the forms already on the table stay ahead of it.
   await build(specFor({ existing: true, forms: [{ entity: T, name: SUM, formType: 'Main' }, { entity: T, name: STD, formType: 'Main' }, { entity: T, name: ALT, formType: 'Main' }] }), env);
@@ -570,7 +575,7 @@ test('a failure placing a new form fails its create before anything is pushed', 
 });
 
 test('a new form whose SDK copy carries no <DisplayConditions> is created as the SDK makes it, and the build says so', async () => {
-  const env = makeEnv([{ id: 'e1', name: STD, dc: { everyone: true, fallbackForm: true, order: 5 } }], {}, { noDisplayConditions: true });
+  const env = makeEnv([{ id: STANDARD_ID, name: STD, dc: { everyone: true, fallbackForm: true, order: 5 } }], {}, { noDisplayConditions: true });
   const { warnings } = await build(addAlternate(), env);
   assert.deepStrictEqual(env.created(), [[ALT, undefined]]);
   assert.ok(warnings.some((w) => new RegExp(`'${ALT}' was created without a form order the build could set`).test(w)), JSON.stringify(warnings));
@@ -580,7 +585,7 @@ test('forms on a table the spec orders, or orders by hand, are not placed in the
   const own = makeEnv();
   await build(specFor(), own);
   assert.deepStrictEqual(own.created(), [[STD, undefined], [ALT, undefined], [SUM, undefined]], 'the order step orders them after the creates');
-  const byHand = makeEnv([{ id: 'e1', name: STD, dc: { everyone: true, fallbackForm: true, order: 5 } }]);
+  const byHand = makeEnv([{ id: STANDARD_ID, name: STD, dc: { everyone: true, fallbackForm: true, order: 5 } }]);
   await build(specFor({ existing: true, forms: [{ entity: T, name: STD, formType: 'Main', securityRoles: { everyone: true, order: 1 } }, { entity: T, name: ALT, formType: 'Main' }] }), byHand);
   assert.deepStrictEqual(byHand.created(), [[ALT, undefined]], 'the author orders this table: the form is left as the SDK makes it, with no order');
 });
@@ -592,7 +597,7 @@ test('forms on a table the spec orders, or orders by hand, are not placed in the
 test('a new form appended ahead of a form with NO order says so, naming it', async () => {
   const env = makeEnv([
     { id: 'r1', name: 'Dispatcher Only', dc: { roleIds: ['r'], fallbackForm: false, order: 0 } },
-    { id: 'u1', name: 'Information', dc: undefined },
+    { id: INFORMATION_ID, name: 'Information', dc: undefined },
   ]);
   const { warnings } = await build(specFor({ existing: true, forms: [{ entity: T, name: ALT, formType: 'Main' }] }), env);
   assert.strictEqual(env.order(ALT), 1);
