@@ -1188,6 +1188,7 @@
     "scripts/tests/typed-outcomes-home.test.js": 0.4,
     "scripts/tests/typescript-provider-options.test.js": 1.1,
     "scripts/tests/unattended-skill-contract.test.js": 0.1,
+    "scripts/tests/unfinished-app-build.test.js": 295.4,
     "scripts/tests/ungated-token-hook.test.js": 0.1,
     "scripts/tests/unreadable-collection-answers.test.js": 4.5,
     "scripts/tests/unreadable-table-list-callers.test.js": 1.2,
