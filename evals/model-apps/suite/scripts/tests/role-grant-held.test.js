@@ -179,6 +179,14 @@ const twoPages = ({ link = (req) => `${req.url}&$skiptoken=p2`, first = {}, last
     return json(res, () => ({ value: all.slice(0, 1), ...first, '@odata.nextLink': link(req) }));
   };
 };
+// Ids that would be the wanted one with every brace or space taken out, and are not it.
+const MALFORMED = {
+  'with braces inside it': (id) => `${id.slice(0, 8)}{${id.slice(8)}}`,
+  'with a pair of braces inside it': (id) => `${id.slice(0, 9)}{${id.slice(9, 13)}}${id.slice(13)}`,
+  'in two pairs of braces': (id) => `{{${id}}}`,
+  'with one brace': (id) => `{${id}`,
+  'with a space before it': (id) => ` ${id}`,
+};
 const UNREADABLE = {
   'is refused': (req, res) => ({ ...res, statusCode: 403, body: JSON.stringify({ error: { code: '0x80040220', message: 'no read access' } }) }),
   'says more records exist': (req, res) => json(res, (b) => ({ ...b, '@Microsoft.Dynamics.CRM.morerecords': true })),
@@ -195,6 +203,7 @@ const UNREADABLE = {
   'has a row that names no role': (req, res) => json(res, (b) => ({ ...b, value: b.value.map(({ roleid, ...row }) => row) })),
   'lists one privilege twice': (req, res) => json(res, (b) => ({ ...b, value: [...b.value, b.value[0]] })),
   'has a row with no privilege id': (req, res) => json(res, (b) => ({ ...b, value: [...b.value, { roleid: b.value[0].roleid, privilegedepthmask: 8 }] })),
+  ...Object.fromEntries(Object.entries(MALFORMED).map(([what, of]) => [`gives a privilege id ${what}`, (req, res) => json(res, (b) => ({ ...b, value: b.value.map((row, i) => (i === 0 ? { ...row, privilegeid: of(row.privilegeid) } : row)) }))])),
   'gives one privilege at two depths': (req, res) => json(res, (b) => ({ ...b, value: [...b.value, { ...b.value[0], privilegedepthmask: b.value[0].privilegedepthmask === 8 ? 1 : 8 }] })),
 };
 for (const [how, answer] of Object.entries(UNREADABLE)) {
@@ -210,6 +219,24 @@ for (const [how, answer] of Object.entries(UNREADABLE)) {
     assert.deepEqual(privilegeWrites(keyed).map((w) => w.path), [`/roles(${role})/Microsoft.Dynamics.CRM.ReplacePrivilegesRole`]);
   });
 }
+
+test('a privilege id in one pair of braces around it is that id', async () => {
+  const { org, run, state } = await built();
+  const role = dispatcherId(org);
+  state.answer = (req, res) => (isRoleRead(req, role) ? json(res, (b) => ({ ...b, value: b.value.map((row) => ({ ...row, privilegeid: `{${row.privilegeid.toUpperCase()}}` })) })) : undefined);
+  const again = await run(appSpec());
+  succeeded(again);
+  assert.deepEqual(privilegeWrites(again), []);
+});
+
+test('a table that lists a malformed privilege id is not taken as listing the one the role holds', async () => {
+  const { run, state } = await built();
+  state.answer = (req, res) => (/EntityDefinitions\(LogicalName='new_note'\)/.test(decodeURIComponent(req.url))
+    ? json(res, (b) => ({ ...b, Privileges: (b.Privileges || []).map((p) => (p.PrivilegeType === 'Read' ? { ...p, PrivilegeId: MALFORMED['with braces inside it'](p.PrivilegeId) } : p)) })) : undefined);
+  const refused = await run(appSpec());
+  refusedWith(refused, [NOTE_KEY]);
+  assert.match(refused.refusal.message, /^Could not be checked, .*: Persona role 'Dispatcher' \(new_note\)\. /m);
+});
 
 test('the same two pages, linked by the same question and counted alike, are the whole role: no key is needed', async () => {
   const { org, run, state } = await built();
