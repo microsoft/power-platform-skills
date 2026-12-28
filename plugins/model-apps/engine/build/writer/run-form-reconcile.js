@@ -17,7 +17,7 @@ const { viewReconcileEdits } = require('./view-defs.js');
 const { authorizedFormRemovalEntry } = require('./sitemap-fence.js');
 const { diagnosticText } = require('../../contract/token-shapes.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
-const { readingSaved } = require('../../managed/named-artifacts.js');
+const { readingSaved } = require('../../support/lazy-functions.js').lazyFunctions(() => require('../../managed/named-artifacts.js'));
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
