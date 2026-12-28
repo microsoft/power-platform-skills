@@ -291,7 +291,7 @@ test('a header setting row the record does not bind stops the rerun, which write
 // publishes once. An answer that proves nothing leaves it unknown, and an app still a draft on the rerun does not prove it will stay one: the
 // rerun sends nothing. Either way the create asks for its publish once, and its record holds one announcement of it; the host's client waits out
 // the service's own limit (engine/transport/http-client.js, six tries in all), and that answer proves that none of those tries ran.
-test('an app publish that is throttled is made once by the rerun, and one answered by a server error is not sent again', { concurrency: 2 }, async (t) => {
+test('an app publish that is throttled is made once by the rerun, and one a server error or a customization lock leaves in doubt is not sent again', { concurrency: 2 }, async (t) => {
   const published = (r) => r.writes.filter((w) => w === 'POST /PublishXml').length;
   const failing = async (answer, tries) => {
     const m = H.machine();
@@ -300,7 +300,7 @@ test('an app publish that is throttled is made once by the rerun, and one answer
     assert.equal(published(first), tries, JSON.stringify(first.writes));
     assert.deepEqual(H.lines(H.recordFile(m)).filter((l) => l.key === 'publish').map((l) => [l.kind, l.disposition]),
       [['announce', undefined], ...(tries > 1 ? [['settle', 'N']] : [])], 'the record is kept, with one publish in it');
-    return { m, rerun: await H.run(m, H.createArgs()) };
+    return { m, first, rerun: await H.run(m, H.createArgs()) };
   };
   await Promise.all([
     t.test('HTTP 429 with the service\'s limit code', async () => {
@@ -310,10 +310,25 @@ test('an app publish that is throttled is made once by the rerun, and one answer
       H.assertOneFinishedApp(rerun.state);
       assert.deepEqual(H.records(m), [], 'the record is retired');
     }),
-    t.test('HTTP 503', async () => {
-      const { m, rerun } = await failing({ status: 503, code: '0x80040265', message: 'The service is unavailable.' }, 1);
+    // Another customization's lock (0x80071151) is no service limit, whatever wait it names: the publish may still take effect. The first run says
+    // the publish is owed, no run sends it again, and once the maker has published the app the same command finishes and removes the record.
+    ...[
+      ['HTTP 503', { status: 503, code: '0x80040265', message: 'The service is unavailable.' }],
+      ['HTTP 429 with the customization lock\'s code', { status: 429, code: '0x80071151', message: 'Cannot start the requested operation [Publish] because there is another [Import] running at this moment.', retryAfter: 1 }],
+    ].map(([what, answer]) => t.test(what, async () => {
+      const { m, first, rerun } = await failing(answer, 1);
+      assert.deepEqual([first.result.code, first.result.stage, first.result.published], ['publish-owed', 'publish', false], first.stdout);
+      assert.match(first.result.error, /it was not sent again\. .*[Rr]unning the create again would not publish this app\.$/);
       H.assertUnresolved(m, rerun, 'a publish whose outcome is not known');
-    }),
+      const last = H.lines(m.journal).at(-1);
+      const url = last.url.replace(/(\/api\/data\/v[\d.]+)\/.*$/, '$1/PublishXml');
+      const xml = `<importexportxml><appmodules><appmodule>${first.result.appId}</appmodule></appmodules></importexportxml>`;
+      fs.appendFileSync(m.journal, `${JSON.stringify({ ...last, method: 'POST', url, body: JSON.stringify({ ParameterXml: xml }) })}\n`);
+      const finished = await H.run(m, H.createArgs());
+      assert.deepEqual([finished.code, finished.writes, finished.result.appId], [0, [], first.result.appId], `${finished.stdout}${finished.stderr}`);
+      H.assertOneFinishedApp(finished.state);
+      assert.deepEqual(H.records(m), [], 'the record is retired');
+    })),
   ]);
 });
 
