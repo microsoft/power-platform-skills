@@ -20,8 +20,9 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 - Paused edits keep their record. After a compiler change, `/genpage` checks the page and navigation before offering a new edit.
 - **Repairs** never resend throttled rows after a failed wait, keep confirmed results if the clock or ID service fails, mark rows with unreadable replies uncertain, and reject invalid batch callbacks.
 - If you edit during or after push preparation, prepare again.
-- Internal: no `--v2` SDK build switch.
-- Data fixes record each batch and reclaim locks from dead local runs, so an interrupted fix resumes without reapplying, or says to plan again.
+- Internal: the SDK build no longer has a `--v2` switch.
+- Data fixes record each batch, so an interrupted fix resumes without reapplying.
+- **Unconfirmed app components stop the build:** If a build cannot confirm the app's components after checking the app and, when possible, trying one repair, it now stops before making the app live or changing later settings and permissions. Earlier changes may remain. Keep the workspace and rerun the full build after resolving the problem.
 
 ## [2.30.0]
 
