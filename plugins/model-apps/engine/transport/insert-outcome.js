@@ -235,18 +235,35 @@ function createdIdentity(answer, family) {
   const relationships = Array.from({ length: count }, (_, i) => usableId(inspect(others.value, String(i)).value));
   return relationships.includes(ids[0]) ? { fault: 'the id it states for the column is the id of one of its relationships' } : { id: ids[0] };
 }
+// The answer the SDK is handed once its id is checked. The SDK takes the `MetadataId` of the body, else the FIRST id in brackets of the OData-EntityId
+// header (vendor/cds-maker-sdk.core.cjs, `/\(([0-9a-fA-F-]{36})\)/`) - and a column's header names its table before it:
+//   OData-EntityId: https://contoso.crm.dynamics.com/api/data/v9.2/EntityDefinitions(<table id>)/Attributes(<column id>)
+// so left as it is, the SDK reports the table's id as the column's and binds the column's renderer to it. An answer the SDK would read another id
+// from, or none, is handed on as a copy whose header names the checked id alone; any other is handed on as it came. A Customer column's id is in the
+// body only, which the SDK reads itself.
+const SDK_HEADER_ID = /\(([0-9a-fA-F-]{36})\)/;
+function namedForSdk(answer, family, id) {
+  const { snapshotOwn, ownString, isRecord } = require('./dataverse-requests.js');
+  const { headers, body } = snapshotOwn(answer, ['headers', 'body']);
+  if (family === 'customer' || (isRecord(body) && ownString(body, 'MetadataId') !== undefined)) return answer;
+  const entries = isRecord(headers) ? Object.entries(headers) : [];
+  const read = entries.filter(([name]) => name.toLowerCase() === 'odata-entityid').map(([, value]) => SDK_HEADER_ID.exec(String(value))).find(Boolean);
+  if (read && read[1].toLowerCase() === id) return answer;
+  return { ...answer, headers: { ...Object.fromEntries(entries.filter(([name]) => name.toLowerCase() !== 'odata-entityid')), 'odata-entityid': `/${CREATED_IN[family]}(${id})` } };
+}
 // The tap one such create is sent with (transport/sdk-session.js `hearing`): it judges the answer of the call's first write, when it is a success, the
 // moment it arrives - before the SDK goes on with it - and `taken(id)` says whose id it already is, or null. Once the answer is refused, `halted()`
 // answers the error every later request of the call is refused with, unsent: a table's create goes on to read the table by that id and to set its
 // name column's level. `said()`: what was judged, or null when no answer of the call was heard as a success.
 function openIdentityTap(family, taken) {
   const { WRITE_TAP, answerStatus } = require('./dataverse-requests.js');
-  let bound = false, writes = 0, said = null;
+  let bound = false, writes = 0, said = null, heard;
   const judge = (answer) => {
     const status = answerStatus(answer);
     if (!(status >= 200 && status < 300)) return;
     // Heard beside the SDK's own reading of the answer, so nothing may be thrown from here: what cannot be read names nothing.
     try { said = createdIdentity(answer, family); } catch { said = { fault: 'it could not be read' }; }
+    heard = answer;
     const owner = said.id ? taken(said.id) : null;
     if (owner) said = { fault: `it states the id of ${owner}` };
   };
@@ -255,6 +272,8 @@ function openIdentityTap(family, taken) {
     return writes === 1 ? (kind, answer) => { if (kind === 'res') judge(answer); } : () => {};
   };
   dispatch.halted = () => (said && said.fault ? new Error(`the answer to the create names no usable id (${said.fault}), so nothing more of it is sent`) : null);
+  // Only the answer that was judged, and only one that names the thing: any other goes to the SDK as it came.
+  dispatch.answer = (answer) => (said && said.id && answer === heard ? namedForSdk(answer, family, said.id) : answer);
   const bind = () => (bound ? null : ((bound = true), dispatch));
   return { tap: Object.freeze({ [WRITE_TAP]: bind }), said: () => said };
 }
