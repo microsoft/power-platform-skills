@@ -78,6 +78,11 @@ function filledKeyValue(x) {
 // { column, source: 'alternateKey' | 'primaryName' | null, problem } where problem is null or { kind, column, row, otherRow, value,
 // otherValue, ... }; `sampleRowKeyFinding` words it.
 function sampleRowKeyOf(entity, rows, facts) {
+  return sampleRowKeyDecision(entity, rows, facts, false);
+}
+// The decision above. `indexed` (sampleRowKeyOfStockPlanCopyInternal's alone) makes its repeat passes by index (indexedRepeat below); the
+// checks, their order and their findings are the ones above in both.
+function sampleRowKeyDecision(entity, rows, facts, indexed) {
   const { columnKind, collationKey } = facts;
   const valueOf = sampleRecordValue;
   const list = Array.isArray(rows) ? rows : [];
@@ -100,7 +105,9 @@ function sampleRowKeyOf(entity, rows, facts) {
   if (!list.length) return { column: null, source: null, problem: null };
   const everyRowFills = (col) => list.every((r) => filledKeyValue(valueOf(r, col)));
   const filledRows = (col) => list.map((_, i) => i).filter((i) => filledKeyValue(valueOf(list[i], col)));
+  const exactKey = indexed ? indexedExactKey : sampleKeyIdentity;
   const firstRepeat = (col, identity) => {
+    if (indexed) return indexedRepeat(list, col, identity);
     const seen = new Map();
     for (const i of filledRows(col)) {
       const v = valueOf(list[i], col);
@@ -128,17 +135,17 @@ function sampleRowKeyOf(entity, rows, facts) {
     // An exact repeat in a declared single-column key is the long-standing error that no profile downgrades. It is found before the
     // rows are called unkeyed (which verification takes as a warning), so a table with no key cannot hide it.
     for (const col of singles) {
-      const exact = firstRepeat(col, sampleKeyIdentity);
+      const exact = firstRepeat(col, exactKey);
       if (exact) return { column: null, source: null, problem: { ...exact, kind: 'duplicate', column: col, source: 'otherKey' } };
     }
     return { column: null, source: null, problem: { kind: 'unkeyed', column: primary, row, value, unusableKey, undeclaredKeys, miscased } };
   }
   const others = singles.filter((c) => c !== column);
   for (const col of [column, ...others]) {
-    const exact = firstRepeat(col, sampleKeyIdentity);
+    const exact = firstRepeat(col, exactKey);
     if (exact) return { column, source, problem: { ...exact, kind: 'duplicate', column: col, source: col === column ? source : 'otherKey' } };
   }
-  const folded = (v) => collationKey(String(v));
+  const folded = indexed ? (v) => indexedFoldKey(v, collationKey) : (v) => collationKey(String(v));
   const same = firstRepeat(column, folded);
   if (same) return { column, source, problem: { ...same, kind: 'same-text', column, source } };
   const firstType = typeof valueOf(list[0], column);
@@ -152,6 +159,71 @@ function sampleRowKeyOf(entity, rows, facts) {
     if (other) return { column, source, problem: { ...other, kind: 'key-duplicate', column: col } };
   }
   return { column, source, problem: wholeKeyRepeat(entity, list, facts) };
+}
+
+// The same decision on app.plan's stock plan copy, and only there: its one caller is app-spec.js sampleRowKeyResolvedOnce, which the
+// contract reaches from validateStockBuildCliPlanCopyInternal alone, and the contract does not export it. `rows` are the rows as written,
+// `resolverOf(report)` makes the traversal's one resolver (app-spec.js sampleRecordResolver) and sets `report.identity` when that
+// resolver changes no value (no Choice or MultiChoice column, and an empty option index), and `factsOf(list)` is sampleRowKey's facts
+// over the rows decided on. Each record row is resolved as sampleRowKeyResolvedOnce always resolved it - one resolver made at the first
+// row it can be, a row that does not resolve kept as written - except that in a list with no hole a row the resolver would only copy
+// (plainOwnRow) is kept as it is rather than copied, since the copy would hold the same values under the same own names. The repeat
+// passes are then made by index; a row kept as written because it did not resolve, or a hole, leaves the whole decision to the
+// ordinary passes, which read each row as they always have.
+function sampleRowKeyOfStockPlanCopyInternal(entity, rows, resolverOf, factsOf) {
+  const list = Array.isArray(rows) ? rows : [];
+  const report = { identity: false };
+  let resolve = null;
+  let indexed = true;
+  for (let i = 0; i < list.length && indexed; i++) indexed = i in list;
+  const keyed = list.map((r) => {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return r;
+    try {
+      resolve = resolve || resolverOf(report);
+      return indexed && report.identity && plainOwnRow(r) ? r : resolve(r);
+    } catch { indexed = false; return r; }
+  });
+  return sampleRowKeyDecision(entity, keyed, factsOf(keyed), indexed);
+}
+// A row the resolver copies to an object with the same values under the same own names: made with Object.prototype (the copy's), and
+// each own name an enumerable data property other than '__proto__' (the copy takes only enumerable names, calls a getter once, and
+// ASSIGNS '__proto__', which sets its prototype instead of defining the name). Symbol keys are not names a key column has.
+function plainOwnRow(r) {
+  if (Object.getPrototypeOf(r) !== Object.prototype) return false;
+  for (const name of Object.getOwnPropertyNames(r)) {
+    const d = Object.getOwnPropertyDescriptor(r, name);
+    if (name === '__proto__' || !d.enumerable || !('value' in d)) return false;
+  }
+  return true;
+}
+// The first repeat of column `col` by index: one pass over the rows and one Map from each filled value's key to the first row that holds
+// it. The same answer as the ordinary pass (the rows listed as filled, then read again), on rows whose values are plain data.
+function indexedRepeat(list, col, keyOf) {
+  const first = new Map();
+  for (let i = 0; i < list.length; i++) {
+    const value = sampleRecordValue(list[i], col);
+    if (!filledKeyValue(value)) continue;
+    const key = keyOf(value);
+    const row = first.get(key);
+    if (row !== undefined) return { row: i, otherRow: row, value, otherValue: sampleRecordValue(list[row], col) };
+    first.set(key, i);
+  }
+  return null;
+}
+// A filled value's exact identity as a Map key: the value itself. A Map compares keys by SameValueZero, which on a filled value (a non-
+// blank string, a finite number, a Boolean) is sampleKeyIdentity's equality: 1 and '1' differ, 0 and -0 are one (JSON writes both as 0),
+// and two strings differ unless they are the same (JSON.stringify escapes a lone surrogate). A BigInt is handed to sampleKeyIdentity,
+// which throws on it where the ordinary pass does.
+function indexedExactKey(v) {
+  return typeof v === 'bigint' ? sampleKeyIdentity(v) : v;
+}
+// collationKey(String(v)), with dashboardNameKey's answer for a string of ASCII characters alone written out: NFKD leaves ASCII as it is
+// and none of the marks or letters it folds is ASCII, so it strips trailing U+0020 and lower-cases A-Z. Any other value, and every other
+// string, is folded by collationKey itself.
+const ASCII_ONLY = /^[\x00-\x7f]*$/;
+function indexedFoldKey(v, collationKey) {
+  if (typeof v === 'string' && ASCII_ONLY.test(v)) return v.replace(/ +$/, '').toLowerCase();
+  return collationKey(String(v));
 }
 
 // 6. 'key-repeat' - two rows with the same value in EVERY column of a declared alternate key that checks 2 and 5 do not cover: a key
@@ -379,4 +451,4 @@ function sampleRowKeyFinding(table, entity, problem, authored) {
   return `${pair}; ${why}. Make the two values differ by more than case, accents or trailing spaces.`;
 }
 
-module.exports = { sampleKeyIdentity, sampleRecordValue, filledKeyValue, sampleRowKeyOf, sampleRowWrites, statusReasonTargets, sampleRowKeyRoute, sampleRowKeyFinding, FOLD_WORDS };
+module.exports = { sampleKeyIdentity, sampleRecordValue, filledKeyValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, statusReasonTargets, sampleRowKeyRoute, sampleRowKeyFinding, FOLD_WORDS };
