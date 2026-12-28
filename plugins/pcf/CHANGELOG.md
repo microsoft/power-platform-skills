@@ -7,6 +7,7 @@ All notable changes to the pcf plugin are documented here.
 ### Changed
 
 - PCF now uses the updated SDK shared with model-apps. Publishing still uses PAC.
+- Output masks credentials by their shape (tokens, connection-string secrets, secret URL and form parameters), and error text shows request addresses without their query.
 
 ## [1.1.0]
 
