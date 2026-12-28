@@ -4,7 +4,7 @@
 // phase sends, and in what order, is the same.
 
 const { pageComponent } = require('../../features/pages/solution.js');
-const { retryFrom, RETRY, retryPolicyFor, causeChain, isConnectionError } = require('../../transport/retry-policy.js');
+const { retryFrom, RETRY } = require('../../transport/retry-policy.js');
 const { BuildHalt } = require('./common.js');
 
 // `pagesRun` is the pages phase's one shared state object (pagesPhase in engine/build/writer/pages.js): what this reads from it was set before the call, and what a later part needs
@@ -49,10 +49,11 @@ function setupPageDeployment(pagesRun) {
           // never answered with another publish: it would put live whatever the page's draft holds by then, another maker's save included. The published
           // copy is read back instead (publishedAsSent). It is this build's: the publish took effect, and the build goes on. It is not, or that cannot be
           // told: the page stays owed, and the build stops for good; the next one, started by the maker, publishes the page.
-          if (!answer.provedUnapplied(publish.cause) && !failedHere(publish.cause)) {
-            if (!(await publishedAsSent(written, fields))) throw new BuildHalt(`page "${p.name}" was ${verb} as ${written.pageId} and saved, but its publish was sent and failed (${publish.detail}), so it may still take effect. Its published copy was not seen to hold what this build saved, and it was not sent again. Check the page once the cause is cleared, then re-run the build, which finishes it: the page is reused, not created again, and published`, { phase: 'pages', code: 'publish-owed', recoverable: true, cause: publish.cause, retry: RETRY.NEVER });
+          if (answer.maybeApplied(publish.cause)) {
+            const versions = await publishedAsSent(written, fields);
+            if (versions === null) throw new BuildHalt(`page "${p.name}" was ${verb} as ${written.pageId} and saved, but its publish was sent and failed (${publish.detail}), so it may still take effect. Its published copy was not seen to hold what this build saved, and it was not sent again. Check the page once the cause is cleared, then re-run the build, which finishes it: the page is reused, not created again, and published`, { phase: 'pages', code: 'publish-owed', recoverable: true, cause: publish.cause, retry: RETRY.NEVER });
             if (typeof opts.warn === 'function') opts.warn(`the answer to publishing page "${p.name}" was lost (${publish.detail}), but its published copy, read back, holds what this build saved \u2014 so it was not published again`);
-            return rememberPublished({ ...written, publish: { kind: 'verified', detail: '' } }, p, fields);
+            return rememberPublished({ ...written, publish: { kind: 'verified', detail: '' } }, p, fields, versions);
           }
           // The halt quotes the page's name, and in the parentheses the service's own words. What decides whether a run again can help is the FAILURE the backend caught - its status, its type, whether it
           // is a file error on the maker's machine - so the backend passes that error on (`publish.cause`) and the halt wraps it: a service protection 429 or a deadlock victim is run again, a file error, a refusal or an error that
@@ -62,8 +63,6 @@ function setupPageDeployment(pagesRun) {
         await rememberPublished(written, p, fields);
       };
       pagesRun.afterWrite = afterWrite;
-      // A failure that never was the publish's answer - a file error on the maker's machine, a refusal the SDK or the plugin typed - and that no run again can change: it is said as it is, and nothing is published after it.
-      const failedHere = (cause) => { const { outcomeLeftOpen } = require('../../transport/write-outcome.js'); return retryPolicyFor(cause) === RETRY.NEVER && cause !== undefined && !causeChain(cause).some((e) => isConnectionError(e) || outcomeLeftOpen(e)); };
       // A page's PUBLISHED copy, read back and compared with the content and the compiled output the draft held at the publish - or null when that cannot be told (no evidence of the compiled output, a backend that cannot
       // read the copy, a read that failed, an answer about other content).
       const publishedCopy = async (pageId, fields, fingerprint, runtimeSha256) => {
@@ -72,12 +71,25 @@ function setupPageDeployment(pagesRun) {
         // `fingerprint` is the hash of the content the copy was compared with: it must be the hash the write answered, or the answer is about other content.
         return copy.ok && copy.fingerprint === fingerprint ? copy : null;
       };
-      // Whether the published copy is the one this write saved: its content, and - since the source does not say what runs - its compiled output.
+      // That copy, read between two reads of the versions of the page's rows (readRowVersions), and - when it holds the content and, since the source does not say what runs, the compiled output, and nothing moved meanwhile -
+      // `versions`, the versions it was read at: the copy is read in parts (its name, then its files), so without them parts of two publishes could read as one page. Null when nothing could be told.
+      const steadyCopy = async (pageId, fields, fingerprint, runtimeSha256) => {
+        if (!fields || typeof runtimeSha256 !== 'string' || typeof genpage.publishedDiffers !== 'function') return null;
+        const first = await readRowVersions([pageId]);
+        const before = first.ok ? first.versions.get(pageId) : null;
+        const copy = before ? await publishedCopy(pageId, fields, fingerprint, runtimeSha256) : null;
+        if (copy === null) return null;
+        // The answer must carry the compiled output it read, and it must be the one the draft held: an answer that says nothing of it - a backend that did not compare the runtime - certifies nothing.
+        if (copy.differing.length || copy.runtimeSha256 !== runtimeSha256) return { copy, versions: null };
+        const second = await readRowVersions([pageId]);
+        return { copy, versions: second.ok && pagePublish.sameFileVersions(before, second.versions.get(pageId)) ? before : null };
+      };
+      // The versions of the published copy when it is the one this write saved, or null: it is not, or that cannot be told.
       const publishedAsSent = async (written, fields) => {
         try {
-          const copy = await publishedCopy(String(written.pageId).toLowerCase(), fields, written.fingerprint, written.runtimeSha256);
-          return copy !== null && copy.differing.length === 0 && copy.runtimeSha256 === written.runtimeSha256;
-        } catch { return false; }
+          const steady = await steadyCopy(String(written.pageId).toLowerCase(), fields, written.fingerprint, written.runtimeSha256);
+          return steady && steady.versions;
+        } catch { return null; }
       };
 
       // WHICH PAGES ARE KNOWN TO BE PUBLISHED. A page that already holds what the spec asks for is not written, but the backend publishes it unless it is told that exactly this content was
@@ -120,23 +132,17 @@ function setupPageDeployment(pagesRun) {
       // was published over from elsewhere and is said so; a read that fails, a set that moved, a publish that gave no evidence of the compiled output, or a backend that cannot read the copy or the row back says nothing and records none, as a failed read of the versions never said anything.
       const provedVersions = async (p, pageId, fields, fingerprint, runtimeSha256) => {
         try {
-          if (!fields || typeof runtimeSha256 !== 'string' || typeof genpage.publishedDiffers !== 'function') return null;
-          const first = await readRowVersions([pageId]);
-          const before = first.ok ? first.versions.get(pageId) : null;
-          if (!before) return null;
-          const copy = await publishedCopy(pageId, fields, fingerprint, runtimeSha256);
-          if (copy === null) return null;
+          const steady = await steadyCopy(pageId, fields, fingerprint, runtimeSha256);
+          if (steady === null) return null;
+          const { copy, versions } = steady;
           if (copy.differing.length) {
             if (typeof opts.warn === 'function') opts.warn(`page "${p.name}": its published copy, read back right after the publish, differs from what this build sent in its ${copy.differing.join(', ')} \u2014 it was published again from elsewhere \u2014 so it is not recorded as published, and the next build publishes it again`);
             return null;
           }
-          // The answer must carry the compiled output it read, and it must be the one the draft held: an answer that says nothing of it - a backend that did not compare the runtime - certifies nothing.
-          if (copy.runtimeSha256 !== runtimeSha256) return null;
-          const second = await readRowVersions([pageId]);
-          return second.ok && pagePublish.sameFileVersions(before, second.versions.get(pageId)) ? before : null;
+          return versions;
         } catch { return null; }
       };
-      const rememberPublished = async (written, p, fields) => {
+      const rememberPublished = async (written, p, fields, proved) => { // `proved`: the versions a lost publish was just proved at (publishedAsSent)
         if (!opts.workspaceDir || typeof written.fingerprint !== 'string') return;
         const pageId = String(written.pageId).toLowerCase();
         if (written.receiptUpgraded) {
@@ -147,7 +153,7 @@ function setupPageDeployment(pagesRun) {
           publishedPages.set(pageId, { fingerprint: written.fingerprint, files: standing.files });
         } else {
           if (!written.publish || written.publish.kind !== 'verified') return;
-          const files = await provedVersions(p, pageId, fields, written.fingerprint, written.runtimeSha256);
+          const files = proved || await provedVersions(p, pageId, fields, written.fingerprint, written.runtimeSha256);
           publishedPages.set(pageId, { fingerprint: written.fingerprint, files });
         }
         const bound = new Set(Array.from(keyToId.values(), (id) => String(id).toLowerCase()));
