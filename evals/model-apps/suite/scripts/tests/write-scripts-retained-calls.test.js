@@ -144,7 +144,7 @@ test('provision-entities.js provisionEntities: the provisioning core is the one 
     createColumn: async (l, o) => ({ logicalName: o.schemaName.toLowerCase(), metadataId: `col-${o.schemaName}` }),
     createRecordsBulk: async (e, rows) => rows.map((_, i) => `${e}-${i}`),
     withTransport() { return this; }, // no transport to read: the sample-data phase seeds through it as it is
-    seedRecordGraph: async () => ({ createdIds: { cr_parent: ['id-a'] } }),
+    seedRecordGraph: async () => ({ createdIds: { cr_parent: ['00000000-0000-4000-8000-000000000001'] } }),
   };
   const provision = {
     findTables: async () => [],
