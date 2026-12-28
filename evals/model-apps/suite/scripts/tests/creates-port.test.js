@@ -418,7 +418,9 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // (already on the route) - no stable-identity module.
 // 777 with engine/features/app/unpublished-views.js, whether a view saved in an app is published, reached by the page backend's lazy edge for
 // `add-to-app --views-only` alone: no build loads it - no stable-identity module.
-const TODAYS_ROUTE = { modules: 777, sha256: 'ed708ceb62d561af910f2dc940d221ea5d41fd26651bbb40a294952f30c67bae' };
+// 779 with engine/features/app/unfinished-app.js, which finishes an app an earlier run created and did not publish, and create-canonical.js, whose XML comparison it uses. Reached by lazy edges alone:
+// loaded only when the workspace holds such an app, or when an app's create was refused or cut off, so a healthy build loads neither - no stable-identity module.
+const TODAYS_ROUTE = { modules: 779, sha256: '6a53030457e832029498bf357d4bdafc029af8d690a7f66501b91e42d18a08b3' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
