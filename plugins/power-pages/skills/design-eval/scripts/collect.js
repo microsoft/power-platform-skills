@@ -29,6 +29,7 @@ const { measureLoadedPage, emptyRecord } = require('../../../scripts/lib/design-
 const { CLS_INIT_SCRIPT, waitForStableLayout, reducedMotionProbe } = require('../../../scripts/lib/design-grade/interactions');
 const { parseSteps, runSetup, runFlow, samePath } = require('../../../scripts/lib/design-grade/flows');
 const { crawlSite, routeShape } = require('../../../scripts/lib/design-grade/navmap');
+const { guardMutations } = require('../../../scripts/lib/a11y/states');
 
 const VIEWPORTS = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } };
 // Pages captured at the same time. Kept low so a busy machine does not distort timing-sensitive measurements.
@@ -203,6 +204,29 @@ async function openAs(page, url, p) {
   if ((p.setup || []).length) await page.evaluate(() => { window.__dgCLS = 0; }).catch(() => {});
 }
 
+// Every browser context blocks writes (POST/PUT/PATCH/DELETE and WebSocket frames) with the /audit-accessibility guard,
+// so loading, probing, and crawling pages never changes data, even when the URL is a deployed site.
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+const isLocalSite = (url) => { try { return LOCAL_HOSTS.has(new URL(url).hostname); } catch { return false; } };
+
+function writeGuards(url) {
+  const origin = (() => { try { return new URL(url).origin; } catch { return null; } })();
+  const guards = [];
+  return {
+    async open(browser, options) {
+      const ctx = await browser.newContext(options);
+      // The guard routes the whole context, so popups and pages opened later are covered too.
+      guards.push(await guardMutations({ context: () => ctx }, { origin }));
+      return { ctx, guard: guards[guards.length - 1] };
+    },
+    summary() {
+      const sum = (key) => guards.reduce((n, g) => n + g[key].count, 0);
+      const samples = (key) => guards.flatMap((g) => g[key].requests).slice(0, 5);
+      return { blocked: sum('blocked'), blockedSamples: samples('blocked'), taskWrites: sum('submitted'), taskWriteSamples: samples('submitted') };
+    },
+  };
+}
+
 const flowSlug = (key) => key.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 60) || 'task';
 
 async function collect({ playwright, channel, url, routes, runDir, axeSource, exclude = [], roles = [{ name: null, setup: [], routes }], flows = [] }) {
@@ -215,13 +239,16 @@ async function collect({ playwright, channel, url, routes, runDir, axeSource, ex
   })));
   const hide = excludeScript(exclude);
   const collected = {};
+  const guards = writeGuards(url);
+  // Tasks submit forms. On a local dev server they may write to the site itself; on a deployed site they stay guarded.
+  const taskWrites = isLocalSite(url);
   const gap = (p, viewport, step, error) => p.collectionErrors.push({ viewport, step, error: String((error && error.message) || error).split('\n')[0].slice(0, 300) });
   try {
     // Each user's setup is tried once first: a wrong label is a mistake in the request, and would otherwise time out on
     // every page.
     // All users at once: nothing is measured yet, so the extra load does not matter.
     await Promise.all(roles.filter((r) => (r.setup || []).length).map(async (role) => {
-      const ctx = await browser.newContext({ viewport: VIEWPORTS.desktop, serviceWorkers: 'block' });
+      const { ctx } = await guards.open(browser, { viewport: VIEWPORTS.desktop, serviceWorkers: 'block' });
       if (hide) await ctx.addInitScript(hide);
       try {
         const page = await ctx.newPage();
@@ -238,7 +265,7 @@ async function collect({ playwright, channel, url, routes, runDir, axeSource, ex
     // started would leave script-driven animations as they were.
     const capture = async (p) => {
       for (const [width, viewport] of Object.entries(VIEWPORTS)) {
-        const context = await browser.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: 'block' });
+        const { ctx: context } = await guards.open(browser, { viewport, deviceScaleFactor: 1, serviceWorkers: 'block' });
         await context.addInitScript(CLS_INIT_SCRIPT);
         if (hide) await context.addInitScript(hide);
         const sizes = [];
@@ -269,7 +296,7 @@ async function collect({ playwright, channel, url, routes, runDir, axeSource, ex
           for (const { type, bytes } of await Promise.all(sizes)) p.pageWeightByType[type] = (p.pageWeightByType[type] || 0) + bytes;
         }
       }
-      const reduced = await browser.newContext({ viewport: VIEWPORTS.desktop, deviceScaleFactor: 1, reducedMotion: 'reduce', serviceWorkers: 'block' });
+      const { ctx: reduced } = await guards.open(browser, { viewport: VIEWPORTS.desktop, deviceScaleFactor: 1, reducedMotion: 'reduce', serviceWorkers: 'block' });
       if (hide) await reduced.addInitScript(hide);
       try {
         const page = await reduced.newPage();
@@ -293,7 +320,7 @@ async function collect({ playwright, channel, url, routes, runDir, axeSource, ex
       timing.tasks = { startedAt: stamp() };
       for (const [index, flow] of flows.entries()) {
         const role = roles.find((r) => r.name === flow.role) || roles[0];
-        const ctx = await browser.newContext({ viewport: VIEWPORTS.desktop, deviceScaleFactor: 1, serviceWorkers: 'block' });
+        const { ctx, guard } = await guards.open(browser, { viewport: VIEWPORTS.desktop, deviceScaleFactor: 1, serviceWorkers: 'block' });
         if (hide) await ctx.addInitScript(hide);
         try {
           const page = await ctx.newPage();
@@ -303,7 +330,8 @@ async function collect({ playwright, channel, url, routes, runDir, axeSource, ex
             const file = path.join(shotsDir, `task-${slug}-${n}.jpg`);
             try { await pg.screenshot({ path: file, type: 'jpeg', quality: 70 }); return path.relative(runDir, file).split(path.sep).join('/'); } catch { return null; }
           };
-          tasks.push(await runFlow(page, flow, { baseUrl: url, setup: role.setup, shot }));
+          const walk = () => runFlow(page, flow, { baseUrl: url, setup: role.setup, shot });
+          tasks.push(await (taskWrites ? guard.allowWrites(walk) : walk()));
         } catch (error) {
           tasks.push({ key: flow.key, name: flow.name, role: flow.role, start: flow.start, steps: [], completed: false, failedAt: 0, error: String(error.message || error).split('\n')[0].slice(0, 200) });
         } finally {
@@ -321,7 +349,7 @@ async function collect({ playwright, channel, url, routes, runDir, axeSource, ex
       timing.navigation = { startedAt: stamp() };
       const maps = new Array(roles.length);
       await inPool(roles.map((role, i) => ({ role, i })), NAV_CONCURRENCY, async ({ role, i }) => {
-        const ctx = await browser.newContext({ viewport: VIEWPORTS.desktop, deviceScaleFactor: 1, serviceWorkers: 'block' });
+        const { ctx } = await guards.open(browser, { viewport: VIEWPORTS.desktop, deviceScaleFactor: 1, serviceWorkers: 'block' });
         if (hide) await ctx.addInitScript(hide);
         try {
           maps[i] = { role: role.name, ...(await crawlSite({ openPage: () => ctx.newPage(), baseUrl: url, setup: role.setup })) };
@@ -343,6 +371,7 @@ async function collect({ playwright, channel, url, routes, runDir, axeSource, ex
     collected.timing = timing;
     collected.navigation = navigation;
     collected.flows = tasks;
+    collected.writeGuard = { taskWritesAllowed: taskWrites, ...guards.summary() };
   } finally {
     await browser.close();
   }
@@ -351,7 +380,7 @@ async function collect({ playwright, channel, url, routes, runDir, axeSource, ex
   return sanitizeDeep(resolveBeforeRedaction({
     tool: 'design-eval', collectedAt: finishedAt, timing: { collect: { startedAt, finishedAt }, ...(collected.timing || {}) }, baseUrl: redactUrl(url), viewports: VIEWPORTS, excluded: exclude,
     roles: roles.filter((r) => r.name).map((r) => ({ name: r.name, about: r.about, routes: r.routes })),
-    pages, navigation: collected.navigation || [], flows: collected.flows || [],
+    pages, navigation: collected.navigation || [], flows: collected.flows || [], writeGuard: collected.writeGuard || null,
   }));
 }
 
@@ -419,6 +448,7 @@ async function main(argv = process.argv.slice(2), {
       screenshots: evidence.pages.flatMap((p) => Object.values(p.screenshots).flatMap((s) => [s.fold, s.full]).map((f) => path.join(runDir, f))),
       gaps: evidence.pages.flatMap((p) => p.collectionErrors.map((g) => `${p.route} ${g.viewport} ${g.step}: ${g.error}`)),
       navigation: evidence.navigation.map((n) => ({ role: n.role, pages: Object.keys(n.pages || {}).length, truncated: !!n.truncated, error: n.error || null })),
+      writeGuard: evidence.writeGuard,
       tasks: evidence.flows.map((f) => ({ task: f.key, completed: f.completed, failedAt: f.failedAt, setupError: f.setupError || null, error: f.error || (f.steps.find((x) => !x.ok) || {}).error || null })),
       ...(args.exclude.length ? {
         excluded: Object.fromEntries(args.exclude.map((sel) => [sel, evidence.pages.reduce((n, p) => n + ((p.excluded || {})[sel] || 0), 0)])),
@@ -436,4 +466,4 @@ if (require.main === module) {
   main().then((code) => process.exit(code));
 }
 
-module.exports = { main, loadAxe, parseArgs, scopeOf, parseExclude, excludeScript, createRunDir, sanitizeDeep, resolveBeforeRedaction, inPool, VIEWPORTS, MAX_ROUTES, CAPTURE_CONCURRENCY, NAV_CONCURRENCY };
+module.exports = { main, isLocalSite, writeGuards, loadAxe, parseArgs, scopeOf, parseExclude, excludeScript, createRunDir, sanitizeDeep, resolveBeforeRedaction, inPool, VIEWPORTS, MAX_ROUTES, CAPTURE_CONCURRENCY, NAV_CONCURRENCY };

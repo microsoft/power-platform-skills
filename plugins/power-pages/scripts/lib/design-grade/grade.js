@@ -57,6 +57,8 @@ function validateJudgments(evidence, given, profile = 'full') {
     }
     for (const key of Object.keys(pj)) if (!ids.includes(key)) errors.push(`${route}: ${key} is not a judgment item of the "${profile}" review.`);
   }
+  // An answer for a page that was not captured would still be scored, so it is rejected.
+  for (const key of Object.keys((given && given.pages) || {})) if (!routes.includes(key)) errors.push(`${key} is not a page of this review; answer only the evaluated pages (${routes.join(', ')}).`);
   // Tasks the collector walked are judged once each, from their step screenshots.
   const flowIds = flowJudgmentIds(profile);
   for (const f of flowJudgedTasks(evidence, profile)) {

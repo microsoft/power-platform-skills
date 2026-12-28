@@ -74,6 +74,10 @@ test('judge prompts carry the closed checklist, measured candidates, and screens
   assert.deepEqual(body.screenshots.map(s => s.file), ['design/home-desktop-fold.jpg', 'design/home-desktop-full.jpg']);
   assert.match(systemMessage, /never assign scores or severities/);
   assert.match(systemMessage, /untrusted content/);
+  const tall = { pages: [{ route: '/', screenshots: { desktop: { fold: 'd-fold.jpg', full: 'd-full.jpg', fullCut: { shownPx: 4000, pageHeightPx: 9100 } } } }] };
+  const cut = judgeMessages({ evidence: tall, candidates: [] });
+  assert.deepEqual(JSON.parse(cut.userMessage).screenshots.map(s => s.cut || null), [null, 'shows the top 4000px of a 9100px page']);
+  assert.match(cut.systemMessage, /never fail or pass an item because of content below the cut/);
 });
 
 test('a generated site is measured, judged from screenshots, and scored by formula', { timeout: 240_000 }, async t => {
@@ -202,6 +206,48 @@ test('the wrap measurement finds menus that spill onto another row and short lab
   assert.match(wraps.navs[0].selector, /nav/);
   assert.ok(wraps.navs[0].rows >= 2);
   assert.deepEqual(wraps.labels.map(l => l.text).sort(), ['Start an application', 'YOUR SUPPORT HUB'].sort(), JSON.stringify(wraps.labels));
+});
+
+test('clipped text is found when a higher ancestor cuts it, not only the nearest one that hides overflow', { timeout: 240_000 }, async t => {
+  const { buildSite } = await import('../site-build.mjs');
+  const { siteContext } = await import('../browser-checks.mjs');
+  const { createRequire } = await import('node:module');
+  const { measurePage } = createRequire(import.meta.url)('../../../plugins/power-pages/scripts/lib/design-grade/measure-page.js');
+  const text = 'Line one of a long description<br />line two<br />line three<br />line four<br />line five<br />line six';
+  const workDir = await reactSite(t, `<main><h1>Cases</h1>
+    <div style={{ height: 60, overflow: 'hidden' }}><div style={{ height: 200, overflow: 'hidden' }}><p id="outer" style={{ margin: 0, lineHeight: '24px' }}>${text}</p></div></div>
+    <div style={{ height: 200, overflow: 'hidden' }}><p id="fits" style={{ margin: 0, lineHeight: '24px' }}>Short text that fits</p></div>
+  </main>`);
+  const built = await buildSite({ workDir, root: 'site' });
+  assert.ok(built.ok, built.error);
+  t.after(() => built.cleanup());
+  const ctx = await siteContext({ distDir: built.distDir });
+  t.after(() => ctx.close());
+  const page = await ctx.newPage();
+  await page.goto('https://eval.invalid/');
+  const { textBlocks } = await page.evaluate(measurePage);
+  const clipped = textBlocks.filter(b => b.clipped).map(b => b.text);
+  assert.equal(clipped.length, 1, JSON.stringify(clipped));
+  assert.match(clipped[0], /^Line one/);
+});
+
+test('the focus probe walks past a date field to the controls after it', { timeout: 240_000 }, async t => {
+  const { buildSite } = await import('../site-build.mjs');
+  const { siteContext } = await import('../browser-checks.mjs');
+  const { createRequire } = await import('node:module');
+  const { focusCheck } = createRequire(import.meta.url)('../../../plugins/power-pages/scripts/lib/design-grade/interactions.js');
+  const workDir = await reactSite(t, `<main><h1>Book a visit</h1><style>{'button:focus{outline:none}'}</style>
+    <a href="/a" style={{ outline: 'none' }}>Clinics</a><input type="date" aria-label="Date" /><button>Send request</button></main>`);
+  const built = await buildSite({ workDir, root: 'site' });
+  assert.ok(built.ok, built.error);
+  t.after(() => built.cleanup());
+  const ctx = await siteContext({ distDir: built.distDir });
+  t.after(() => ctx.close());
+  const page = await ctx.newPage();
+  await page.goto('https://eval.invalid/');
+  const result = await focusCheck(page);
+  assert.equal(result.sampled, 3, JSON.stringify(result));
+  assert.ok(result.invisible.some(i => i.label === 'Send request'), 'the button after the date field is checked');
 });
 
 test('the keyboard walk passes through date and time fields and still catches a field that blocks Tab', { timeout: 240_000 }, async t => {
@@ -421,4 +467,45 @@ test('the design grade maps navigation: an unlinked page, a detail page without 
   const menu = grade.issues.find(i => i.key === 'NAV-04');
   assert.ok(menu && menu.routes.includes('/'), found.join('\n'));
   assert.match(menu.summaries.map(x => x.text).join(' '), /the link to the "#how" section/, 'a menu item only the home page shows is found');
+});
+
+test('design-eval collection blocks writes while it loads pages; only a task on a local site may write to the site', { timeout: 120_000 }, async t => {
+  const http = await import('node:http');
+  const { chromium } = await import('playwright');
+  const { createRequire } = await import('node:module');
+  const { writeGuards, isLocalSite } = createRequire(import.meta.url)('../../../plugins/power-pages/skills/design-eval/scripts/collect.js');
+  const writes = [];
+  const html = `<!doctype html><title>Autosave</title><button onclick="fetch('/api/save',{method:'POST',body:'x'})">Save</button>
+    <script>fetch('/api/draft', { method: 'POST', body: 'onload' }); fetch('/api/list');</script>`;
+  const server = http.createServer((req, res) => {
+    if (req.method !== 'GET') writes.push(`${req.method} ${req.url}`);
+    res.writeHead(200, { 'content-type': req.url === '/' ? 'text/html' : 'application/json' });
+    res.end(req.url === '/' ? html : '{}');
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const url = `http://127.0.0.1:${server.address().port}`;
+  assert.equal(isLocalSite(url), true);
+  assert.equal(isLocalSite('https://contoso.powerappsportals.com'), false);
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  const guards = writeGuards(url);
+  const capture = await guards.open(browser, { serviceWorkers: 'block' });
+  const page = await capture.ctx.newPage();
+  await page.goto(url, { waitUntil: 'networkidle' });
+  await page.click('button');
+  await page.waitForTimeout(300);
+  assert.deepEqual(writes, [], 'loading and clicking during a capture writes nothing');
+  const task = await guards.open(browser, { serviceWorkers: 'block' });
+  const taskPage = await task.ctx.newPage();
+  await task.guard.allowWrites(async () => {
+    await taskPage.goto(url, { waitUntil: 'networkidle' });
+    await taskPage.click('button');
+    await taskPage.waitForResponse(r => r.url().endsWith('/api/save'));
+  });
+  assert.deepEqual(writes.sort(), ['POST /api/draft', 'POST /api/save']);
+  const summary = guards.summary();
+  assert.equal(summary.blocked, 2);
+  assert.equal(summary.taskWrites, 2);
+  assert.deepEqual(summary.blockedSamples.map(s => `${s.method} ${new URL(s.url).pathname}`).sort(), ['POST /api/draft', 'POST /api/save']);
 });

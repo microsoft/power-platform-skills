@@ -54,6 +54,7 @@ async function focusCheck(page) {
   }, FOCUS_PROPS);
   const results = [];
   const seen = new Set();
+  let last = null;
   for (let i = 0; i < 20; i++) {
     await page.keyboard.press('Tab');
     await page.waitForTimeout(60);
@@ -74,7 +75,14 @@ async function focusCheck(page) {
     }, FOCUS_PROPS);
     if (!r) continue;
     if (r.idx === null) continue;
-    if (seen.has(r.idx)) break;
+    // A date or time field takes several Tab presses (one per segment), so a repeat of the same element is skipped; the
+    // walk ends when focus comes back round to the first element.
+    if (seen.has(r.idx)) {
+      if (r.idx === results[0].idx && last !== r.idx) break;
+      last = r.idx;
+      continue;
+    }
+    last = r.idx;
     seen.add(r.idx);
     results.push(r);
   }

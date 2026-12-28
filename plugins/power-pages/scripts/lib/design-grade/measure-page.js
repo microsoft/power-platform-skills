@@ -123,7 +123,8 @@ function measurePage() {
       if (!intersects) return false;
       const overX = clipX && (tr.right > box.right + 2 || tr.left < box.left - 2);
       const overY = clipY && (tr.bottom > box.bottom + 2 || tr.top < box.top - 2);
-      return overX || overY;
+      // An ancestor the text fits inside does not clip it, but one further up still can.
+      if (overX || overY) return true;
     }
     return false;
   }

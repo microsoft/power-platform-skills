@@ -79,6 +79,15 @@ test('ranking is deterministic: gate, severity, breadth, fold, effort, dimension
   assert.equal(ranked[2].quickWin, true);
 });
 
+test('answers for a page that was not captured are rejected, so they cannot change the verdict', () => {
+  const { page } = require('./design-grade-synthetic');
+  const pass = Object.fromEntries(judgmentIds().map((id) => [id, { result: 'pass' }]));
+  const evidence = { baseUrl: 'http://x', viewports: { desktop: {} }, pages: [page()] };
+  assert.deepEqual(validateJudgments(evidence, { candidates: {}, pages: { '/': pass } }), []);
+  const invented = validateJudgments(evidence, { candidates: {}, pages: { '/': pass, '/invented': { 'J-08': { result: 'fail', evidence: 'Stock template look.' } } } });
+  assert.ok(invented.some((e) => /^\/invented is not a page of this review/.test(e)), JSON.stringify(invented));
+});
+
 test('judgments must decide every candidate and answer every J-check with evidence', () => {
   const { page } = require('./design-grade-synthetic');
   const evidence = { baseUrl: 'http://x', viewports: { desktop: {} }, pages: [page((p) => { p.viewports.desktop.document.hasFavicon = false; })] };
@@ -367,6 +376,12 @@ test('accessibility: built with the /audit-accessibility engine, so groups, bloc
 
   const clean = buildAccessibility({ pages: [page([region])] });
   assert.equal(clean.result, 'pass');
+  // A page that failed after the early checks started still has an audit entry; it is incomplete, not a pass.
+  const broke = page([]);
+  broke.viewports.mobile = { error: 'Timeout 30000ms exceeded' };
+  const partial = buildAccessibility({ pages: [broke] });
+  assert.equal(partial.result, 'incomplete');
+  assert.ok(partial.coverage.missing.some((m) => /\/ mobile: the page did not load/.test(m)), JSON.stringify(partial.coverage.missing));
   assert.equal(clean.findings.length, 0);
   assert.equal(clean.bestPractice[0].rule, 'region', 'best-practice rules are listed separately');
   assert.equal(clean.criteriaCounts.total, 55);

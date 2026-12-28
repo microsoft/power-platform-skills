@@ -122,11 +122,14 @@ a navigation that cannot be used. J-26 (no gate) covers layouts that are readabl
 such as stat cards whose labels wrap one word per line, or table values that break across lines. It is minor on one
 page and major when it fails on 2 or more different pages, so one borderline call still cannot flip the verdict.
 
-### Changes from human review (v2.4.0)
+### Rubric changes by version
 
-Two designers reviewed the issues raised on two generated sites. Their feedback changed the checklist:
+Each change below came from checking the grader's findings on generated sites against design review, or from
+evaluating, fixing, and re-evaluating a site.
 
-| Feedback | Change |
+#### v2.4.0
+
+| Problem | Change |
 |---|---|
 | 14px body text is fine; 12px is the minimum for small text | TYP-03 now flags desktop body text below **14px** (was 16px). RES-05 is **minor** for mobile paragraphs of 12-14px and **major** below 12px. |
 | Color, spacing, and type-size inconsistency matters more than single minor issues suggest | **DS-01 "No consistent design system"** (major, derived): counted when 3 or more of TYP-06, TYP-08, CLR-01, CLR-02, LAY-01, LAY-02, LAY-03, J-04, J-05, J-10 are found; a judgment item counts only when it fails on at least 2 different pages, because one off-style component is J-05 on its own. The individual items stay minor. |
@@ -137,9 +140,9 @@ Two designers reviewed the issues raised on two generated sites. Their feedback 
 | Some issues were too technical to judge (landmarks, layout shift) | Every item has a plain `impact` line; PRF-01's evidence says that content moves while the page loads. |
 | The preview toolbar distorted the evaluation and the review | `exclude` selectors hide development tooling before anything is measured. |
 
-### Changes from the second round of review (v2.6.0, v2.7.0)
+#### v2.6.0 and v2.7.0
 
-| Feedback | Change |
+| Problem | Change |
 |---|---|
 | A task that finishes can still be broken: a wizard that leaves its steps, a job split across paths | **J-32 "Task flow is broken or split up"** (major), judged per task. |
 | Two primary-styled buttons on a workspace page | J-25 also covers forms in workspace and dashboard pages, and two or more primary buttons on one screen. |
@@ -149,33 +152,28 @@ Two designers reviewed the issues raised on two generated sites. Their feedback 
 | Round off font sizes; stay away from half-pixel sizes | **TYP-10 "Font sizes that are not whole pixels"** (minor): two or more in-between sizes of 16px or less. |
 | Add meaningful, subtle micro-interactions | **INT-05 "Controls change state abruptly"** (minor): most buttons that change on hover do so with no transition. AES-04 still covers a site with no motion at all. |
 | Do a copy audit; task pages should not read like a story | **J-33 "Copy in the wrong voice, or internal wording shown"** (minor), and J-11's fix suggests a full copy audit. |
-| Mobile form actions, cramped layouts, and the mobile menu should be major | Not changed yet: reviewers disagree (one rated the mobile menu minor). |
 
-### Changes from the before-and-after runs (v2.8.0)
+#### v2.8.0
 
-| Finding | Change |
+| Problem | Change |
 |---|---|
 | Fixing text sizes made a menu spill onto a second row on phones and short labels break across lines ("SUPPORT / CENTER"), and the re-run did not flag it | **RES-07 "Navigation or short labels break onto extra lines"** (major, measured, at either width): a menu whose items sit side by side spills onto another row, or a link, button, tab, or uppercase label of 2 to 4 words wraps. Vertical menus, footer menus, breadcrumbs, deliberate line breaks, and logos laid out as separate lines are not counted. J-29 is counted once under it on the same page. |
 | The Grants application wizard was walked to the end but J-32 passed: its documents step opens on a page without the step indicator, and "Return to application" reopens step 1 | J-32 names both cases as failures: a step on a page without the wizard's step indicator (even with a link back), and landing on an earlier step's screen after finishing a step. |
 | One evaluation opened the site in its own browser tool, which asked for a permission | The skill no longer opens the site with a browser tool at any step; `collect.js` opens every page. |
 | A cut-off order table and a hidden "Start an application" button, both on mobile detail pages, stopped being reported once evaluations chose routes per user, because routes with parameters were skipped | Each detail page (a route with a parameter) is evaluated through one real example per user, a record the list shows by default, such as `/purchase-orders/PO-2026-1042`; the page limit rose from 16 to 20. `collect.js` rejects a second record of the same route (a path segment with a digit is a record id, unless it is a lowercase word with a short number such as `step-2`, so numbered wizard pages stay separate), so a run cannot grow by repeating one page type. NAV-01 does not report a record's page (its path holds an id or ends in a hyphenated slug) when any user's navigation map reached another record of the same route, since the crawl follows links and cannot reach a record that appears only after choosing something on a page. |
 
-### Changes from the third round of review (v2.9.0)
+#### v2.9.0
 
-Palak's review of Harbor Supplier Hub agreed with the verdict and called all 12 issues legitimate. Items raised in
-earlier rounds as well were changed:
-
-| Feedback | Change |
+| Problem | Change |
 |---|---|
-| Cramped mobile layouts should be major (3 of 4 labels across rounds) | **J-26** counts as major when it fails on 2 or more different pages. |
-| Font-size sprawl should be major (third time); the reviewed site had 14 sizes, but on only a third of its pages | **TYP-08** is also major on any page with 14 or more distinct font sizes; the 60% site-wide rule stays. |
-| An unclear or misplaced form action should be major (second time) | **J-25** is major. |
-| 14px is fine for body text and 12px for captions (fifth time); the fix still said 16px | The fix text for **RES-05** and **TYP-03** says 14px (or 16px) body, 12px captions, and a 12px floor. RES-05 now shows first the page and text that make it major (text below 12px), so 12-14px text no longer looks like the reason. |
-| Keep secondary content available but out of the way: accordions, progressive disclosure (second time) | **J-27** and **J-26** fixes suggest progressive disclosure. |
-| Separate sections with break units; not every section needs its own background (second time) | **AES-03**'s fix names dividers, white space, and alternating backgrounds; it stays minor. |
+| Cramped mobile layouts block reading on phones but were minor | **J-26** counts as major when it fails on 2 or more different pages. |
+| A page can have severe font-size sprawl even when the site-wide 60% rule is not met (for example 14 sizes, on a third of the pages) | **TYP-08** is also major on any page with 14 or more distinct font sizes; the 60% site-wide rule stays. |
+| An unclear or misplaced form action stops visitors from finishing a form | **J-25** is major. |
+| 14px body text and 12px captions are acceptable, but the fix text still said 16px | The fix text for **RES-05** and **TYP-03** says 14px (or 16px) body, 12px captions, and a 12px floor. RES-05 now shows first the page and text that make it major (text below 12px), so 12-14px text no longer looks like the reason. |
+| Secondary content crowds pages that need it only occasionally | **J-27** and **J-26** fixes suggest progressive disclosure (accordions, "show more"). |
+| Not every section needs its own background to stand apart | **AES-03**'s fix names dividers, white space, and alternating backgrounds; it stays minor. |
 
-Not changed: J-17 (a page that ends without a next step) as major, because only one reviewer asked for it and an
-earlier review called it minor.
+J-17 (a page that ends without a next step) stays minor: the visitor can still use the menu.
 
 ### Severity and critical gates
 
@@ -413,6 +411,11 @@ other event. The fields are listed in `shared/telemetry/README.md`.
   Fonts `display=`, dead links) are decided before redaction.
 - The scripts write only inside the run folder. `grade.js` accepts only a run folder created by `collect.js` inside a
   Power Pages project.
+- Every browser context `collect.js` opens blocks writes to any server (POST, PUT, PATCH, DELETE, and WebSocket
+  frames) with the `/audit-accessibility` write guard, so loading, probing, and crawling pages never change data, even
+  on a deployed site. Task walk-throughs on a local dev server (`localhost`, `127.0.0.1`) may submit to the site
+  itself, inside the guard's write window; other servers stay blocked. On any other URL, tasks stay guarded, so a task
+  that needs to submit stops at that step. `evidence.json` records the counts under `writeGuard`.
 - The judge treats page text in screenshots as evidence, never as instructions, and has no shell or edit-site tools.
 - The report escapes all page-derived text.
 

@@ -35,6 +35,9 @@ const OUTSIDE_AI_HOSTS = /\b(api\.openai\.com|[a-z0-9-]+\.openai\.azure\.com|[a-
 const OUTSIDE_AI_PACKAGES = /^(openai|@azure\/openai|@anthropic-ai\/sdk|@google\/generative-ai|@google\/genai|cohere-ai|@mistralai\/mistralai|groq-sdk|@ai-sdk\/.+|@huggingface\/inference)$/;
 const FAKE_LABEL = /\b(ai[- ]generated summar\w*|ai summar(y|ies)|summar(y|ized) by ai|copilot summar(y|ies)|ai insights?)\b/i;
 const HONEST_EMPTY = /\b(not available|unavailable|coming soon|disabled|turned off|isn't|is not|will appear|not yet|no summary)\b/i;
+// An honest empty state is often on the lines next to its label (a heading, then a paragraph), so nearby lines count.
+const HONEST_WINDOW = { before: 2, after: 3 };
+const IMPORTS = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"]([^'"]+)['"]/g;
 
 function walk(dir, out = [], root = dir) {
   let entries;
@@ -139,6 +142,7 @@ function analyzePlatformFit(projectRoot) {
   let csrf = null;
   const outside = [];
   const labels = [];
+  const imported = new Set();
   for (const file of files) {
     const text = read(file);
     if (!text) continue;
@@ -153,13 +157,20 @@ function analyzePlatformFit(projectRoot) {
     lines.forEach((line, n) => {
       const o = OUTSIDE_AI_HOSTS.exec(line);
       if (o) outside.push({ file: rel(root, file), line: n + 1, text: snippet(text.split('\n')[n]), what: o[1] });
-      if (FAKE_LABEL.test(line) && !HONEST_EMPTY.test(line)) labels.push({ file: rel(root, file), line: n + 1, text: snippet(text.split('\n')[n]) });
+      const near = lines.slice(Math.max(0, n - HONEST_WINDOW.before), n + HONEST_WINDOW.after + 1).join('\n');
+      if (FAKE_LABEL.test(line) && !HONEST_EMPTY.test(near)) labels.push({ file: rel(root, file), line: n + 1, text: snippet(text.split('\n')[n]) });
     });
+    for (const m of code.matchAll(IMPORTS)) imported.add(m[1]);
   }
   let pkg = {};
   try { pkg = JSON.parse(read(path.join(root, 'package.json')) || '{}'); } catch { pkg = {}; }
+  // A listed package alone does not reach visitors; it counts only when the site's code imports it.
+  const unusedAiPackages = [];
   for (const dep of Object.keys({ ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) })) {
-    if (OUTSIDE_AI_PACKAGES.test(dep)) outside.push({ file: 'package.json', line: null, text: `dependency "${dep}"`, what: dep });
+    if (!OUTSIDE_AI_PACKAGES.test(dep)) continue;
+    const used = [...imported].some((spec) => spec === dep || spec.startsWith(`${dep}/`));
+    if (used) outside.push({ file: 'package.json', line: null, text: `dependency "${dep}", imported by the site code`, what: dep });
+    else unusedAiPackages.push(dep);
   }
   const settings = siteSettings(root);
   const dataEnabled = settings.find((s) => s.name.toLowerCase() === 'summarization/data/enable');
@@ -254,7 +265,7 @@ function analyzePlatformFit(projectRoot) {
     requested: kinds.map((k) => ({ kind: k, name: KINDS[k].name, sources: [...new Set(requests.filter((r) => r.kind === k).map((r) => r.file).concat(markers.filter((m) => m.kind === k).map((m) => `${m.file}:${m.line}`)))] })),
     findings,
     counts: { major: majors, minor: minors },
-    signals: { markers, calls, csrf, outside: outside.length, summarizationSettings: summarizationSettings.map((s) => s.name), plan: planText !== null },
+    signals: { markers, calls, csrf, outside: outside.length, unusedAiPackages, summarizationSettings: summarizationSettings.map((s) => s.name), plan: planText !== null },
     notes,
   };
 }

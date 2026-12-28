@@ -68,7 +68,8 @@ function buildAccessibility(evidence) {
     for (const vp of VIEWPORTS) {
       const run = (p.a11yAudit || {})[vp];
       const loadError = ((p.viewports || {})[vp] || {}).error || null;
-      if (!run) {
+      // The audit entry is created when the first checks start, so a page that failed later still has one.
+      if (!run || loadError) {
         builder.addPage({ route: p.route, viewport: vp, url: p.route, error: loadError || 'the accessibility checks did not run' });
         missing.push(`${p.route} ${vp}: ${loadError ? 'the page did not load' : 'the accessibility checks did not run'}`);
         continue;

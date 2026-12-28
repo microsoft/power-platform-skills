@@ -109,8 +109,22 @@ test('built from scratch: a browser call to an outside AI service is major (PF-1
   assert.ok(ids(r).includes('PF-10'));
   const f = r.findings.find((x) => x.id === 'PF-10');
   assert.equal(f.severity, 'major');
-  assert.deepEqual(f.evidence.map((e) => e.file).sort(), ['package.json', 'src/services/summary.ts']);
+  assert.deepEqual(f.evidence.map((e) => e.file), ['src/services/summary.ts'], 'the package is listed but this code calls the service with fetch');
   assert.equal(r.result, 'fail');
+});
+
+test('an outside AI package counts only when the site code imports it (PF-10)', (t) => {
+  const unused = analyzePlatformFit(project(t, {
+    'src/pages/Home.tsx': 'export default () => <h1>Contoso Help</h1>;\n',
+    'package.json': '{"dependencies":{"react":"19.0.0"},"devDependencies":{"openai":"4.0.0"}}',
+  }));
+  assert.ok(!ids(unused).includes('PF-10'), 'a package nothing imports sends nothing anywhere');
+  assert.deepEqual(unused.signals.unusedAiPackages, ['openai']);
+  const used = analyzePlatformFit(project(t, {
+    'src/services/summary.ts': "import OpenAI from 'openai';\nexport const client = new OpenAI({ dangerouslyAllowBrowser: true });\n",
+    'package.json': '{"dependencies":{"react":"19.0.0","openai":"4.0.0"}}',
+  }));
+  assert.deepEqual(used.findings.find((x) => x.id === 'PF-10').evidence.map((e) => e.text), ['dependency "openai", imported by the site code']);
 });
 
 test('built from scratch: "AI summary" text that no AI produces is major (PF-11); an honest empty state is not', (t) => {
@@ -124,6 +138,10 @@ test('built from scratch: "AI summary" text that no AI produces is major (PF-11)
     'src/pages/CaseDetail.tsx': 'export default () => <p>AI summaries are not available yet.</p>;\n// AI summary goes here later\n',
   }));
   assert.equal(honest.result, 'not-requested');
+  const multiline = analyzePlatformFit(project(t, {
+    'src/pages/CaseDetail.tsx': 'export default () => (<section>\n  <h2>AI summary</h2>\n  <p>Not available yet.</p>\n</section>);\n',
+  }));
+  assert.deepEqual(ids(multiline), [], 'an honest empty state on the line after its heading is not made-up content');
 });
 
 test('platform-fit findings are regular issues in existing design areas: listed under Issues, counted, and scored', (t) => {
