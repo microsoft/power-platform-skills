@@ -56,37 +56,13 @@ const BODY_NAMES = Object.keys(runs.BODIES);
 // The fixture keeps the requests as their count and digest; the rest whole.
 const requestDigest = (requests) => ({ count: requests.length, sha256: crypto.createHash('sha256').update(JSON.stringify(requests)).digest('hex') });
 const summed = (run) => ({ ...run, requests: requestDigest(run.requests) });
-// A sibling's write that ends first invalidates a form's saved-copy cache, so any route may hold these three reads once more. The
-// alternative is the full baseline plus exactly them: every other read count and every write still contributes to the digest.
-const FORM_LOOKUP = 'GET /systemforms(G)?$select=formid';
-const FORM_SAVED = 'GET /systemforms(G)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber';
-function withoutFormRecheck(requests) {
-  const left = [...requests];
-  for (const read of [FORM_LOOKUP, FORM_LOOKUP, FORM_SAVED]) {
-    const at = left.indexOf(read);
-    if (at < 0) return null;
-    left.splice(at, 1);
-  }
-  return left;
-}
-const isRecheckOf = (requests, baseline) => {
-  const left = withoutFormRecheck(requests);
-  return left !== null && util.isDeepStrictEqual(requestDigest(left), baseline);
-};
 const brief = (run) => JSON.stringify({ published: run.published, credential: run.credential, ended: run.ended }).slice(0, 600);
 async function sameAsBefore(route, run) {
   for (const mode of MODES) {
     for (const body of BODY_NAMES) {
       const actual = await run(body, mode);
       const got = summed(actual);
-      const baseline = PARENT[route][mode];
-      const want = isRecheckOf(actual.requests, baseline.requests) ? { ...baseline, requests: got.requests } : baseline;
-      if (body === BODY_NAMES[0] && util.isDeepStrictEqual(got.requests, baseline.requests)) {
-        assert.ok(isRecheckOf([...actual.requests, FORM_LOOKUP, FORM_LOOKUP, FORM_SAVED].sort(), baseline.requests));
-        for (const other of [[FORM_LOOKUP, FORM_SAVED], [FORM_LOOKUP, FORM_SAVED, 'POST /PublishXml'], [FORM_LOOKUP, FORM_LOOKUP, FORM_SAVED, 'POST /PublishXml']]) {
-          assert.ok(!isRecheckOf([...actual.requests, ...other].sort(), baseline.requests), 'a missing read or an extra publish is not a recheck');
-        }
-      }
+      const want = PARENT[route][mode];
       // A thrown envelope uses the parallel fallback; the SDK's resolved refusals retry in sequence.
       const lastRefusal = want.published.findLastIndex((scope) => scope.startsWith('!'));
       if (route === 'rejecting' && want.published.length === lastRefusal + 4) {

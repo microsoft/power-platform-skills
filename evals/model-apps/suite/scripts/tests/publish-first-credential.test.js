@@ -40,10 +40,10 @@ const FIRST_REFUSED = 'its refresh and first fallback credential refused';
 const BODY_NAMES = Object.keys(runs.BODIES);
 const TASK = '<entities><entity>contoso_task</entity></entities>';
 
-// The SDK invalidates its saved-copy cache on a sibling's write. Depending on which concurrent
-// form or view worker finishes first, it can re-read that copy. These alternatives are the full
-// baseline multiset plus the exact saved-form (3 reads) or saved-view (2 reads) lookup observed
-// in the parallel run. Every other read count and every write still contributes to the digest.
+// The SDK invalidates its saved-copy cache on a sibling's write. The forms of these builds are kept in one order (helpers/publish-refresh-runs.js
+// formsApart), so none is read again; FORM_RECHECK is what one is read again by when a sibling's write does land there. The views of a rebuild are
+// not: depending on which concurrent view worker finishes first, a saved view can be looked up again (VIEW_RECHECK, 2 reads), so the full baseline
+// plus exactly those is accepted there. Every other read count and every write still contributes to the digest.
 const FORM_LOOKUP = 'GET /systemforms(G)?$select=formid';
 const FORM_SAVED = 'GET /systemforms(G)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber';
 const VIEW_LOOKUP = 'GET /savedqueries(G)?$select=savedqueryid';
@@ -64,7 +64,7 @@ const matchesRecheck = (requests, baseline, reads) => {
   const left = withoutRecheck(requests, reads);
   return left !== null && isDeepStrictEqual(requestDigest(left), baseline);
 };
-const withRecheck = (want, actual, requests, reads) => reads && matchesRecheck(requests, want.requests, reads)
+const withRecheck = (want, actual, requests, reads) => matchesRecheck(requests, want.requests, reads)
   ? { ...want, requests: actual.requests } : want;
 function assertRecheckControl(requests, baseline, reads) {
   const original = isDeepStrictEqual(requestDigest(requests), baseline) ? requests : withoutRecheck(requests, reads);
@@ -122,14 +122,10 @@ async function sameAsBefore(route, run, modes = [LAPSED, FIRST_REFUSED]) {
     for (const body of BODY_NAMES) {
       const got = await run(body, mode);
       const actual = summed(got);
-      const parent = PARENT[route][mode];
-      // Pairing changes only the fallback; every route with this exact request baseline shares the form work before it.
-      const formRecheck = [PARENT.rejecting[LAPSED], PARENT.pinnedApp[LAPSED]].some((run) => isDeepStrictEqual(parent.requests, run.requests)) ? FORM_RECHECK : null;
-      const want = withRecheck(parent, actual, got.requests, formRecheck);
+      const want = PARENT[route][mode];
       if (!isDeepStrictEqual(summed(mirrored(got)), want)) {
         assert.deepEqual(actual, want, `${route}, ${body}, ${mode}: as the build before the change (got ${brief(got)})`);
       }
-      if (formRecheck && body === BODY_NAMES[0]) assertRecheckControl(got.requests, parent.requests, formRecheck);
       seen.push({ mode, body, got });
     }
   }
@@ -167,6 +163,17 @@ test('two concurrent denials preserve both owners and nine credential calls', as
     assert.ok(unsent.some((a) => a.observed === 2 && a.unsent === 2), `${body}: a watch saw both denied writes (${JSON.stringify(got.accounts)})`);
     assert.ok(new Set(unsent.map((a) => a.owner)).size >= 2, `${body}: each target's own publish kept its own account`);
   }
+});
+
+// The build makes its forms side by side, and reads the one it wires twice: a sibling's write answered in between has the SDK fetch that copy again.
+test('a sibling form\'s write between the wiring\'s fetch and its read adds the three reads of that form, and nothing else', async () => {
+  const parent = PARENT.rejecting[FIRST_REFUSED];
+  const got = await runs.tracedBuild('envelope', BODY_NAMES[0], FIRST_REFUSED, { sdk: 'rejecting, a sibling form inside the wiring' });
+  assert.equal(got.requests.length, parent.requests.count + FORM_RECHECK.length);
+  assert.ok(matchesRecheck(got.requests, parent.requests, FORM_RECHECK), 'the recorded requests and one more fetch of a form');
+  assertRecheckControl(got.requests, parent.requests, FORM_RECHECK);
+  const rest = (run) => ({ ...summed(run), requests: null });
+  assert.ok([got, mirrored(got)].some((run) => isDeepStrictEqual(rest(run), { ...parent, requests: null })), `everything else as recorded: ${brief(got)}`);
 });
 
 // The paired double, after its first envelope rejected: the first target's credential is refused, its sibling's is had and its publish

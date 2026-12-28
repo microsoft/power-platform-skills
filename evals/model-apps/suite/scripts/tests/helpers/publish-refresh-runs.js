@@ -112,10 +112,49 @@ function observed(env, mark, state) {
   };
 }
 
+// THE ORDER OF THE FORMS. A build makes its forms side by side (engine/build/writer/forms.js), each a create and then its AddSolutionComponent, and
+// one of the kitchen sink's four has an event handler, wired as soon as that form is made: its saved copy is fetched
+//   GET /systemforms(<id>)?$select=formid, GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,..., GET /systemforms(<id>)?$select=formid
+// and then read again to be edited. The SDK takes no saved copy for current once any other write of the connection is answered, so a sibling form's
+// write answered BETWEEN that fetch and that read has the copy fetched once more: those three reads, and nothing else. Whether one lands there depends
+// on the machine, so a build whose requests are counted sends the wiring's fetch only when every form's AddSolutionComponent is answered (formsApart).
+// `siblingInside` puts one there instead: the Task form's create is answered once the wiring has its copy, and the wiring goes on once that create is
+// done; the Task form's AddSolutionComponent waits for the wiring's own save.
+const FORMS = kitchenSinkSpec().forms.length;
+const FORM_COMPONENT = 60; // https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/solutioncomponent#componenttype-choicesoptions
+const signal = () => { let open; const opened = new Promise((resolve) => { open = resolve; }); return { open, opened }; };
+function formsApart({ siblingInside = false } = {}) {
+  const [added, fetched, wired, siblingPushed] = [signal(), signal(), signal(), signal()];
+  let [answered, taskId, wiring] = [0, null, false];
+  const transport = (forward) => async (req) => {
+    const where = decodeURIComponent(new URL(req.url).pathname);
+    let body = null;
+    try { body = JSON.parse(req.body); } catch { /* no JSON body */ }
+    if (req.method === 'GET' && /\/systemforms\([^)]*\)$/.test(where)) await added.opened;
+    if (req.method === 'PATCH' && /\/systemforms\([^)]*\)$/.test(where)) wired.open();
+    const adds = req.method === 'POST' && where.endsWith('/AddSolutionComponent') && body.ComponentType === FORM_COMPONENT;
+    if (siblingInside && adds && body.ComponentId === taskId) await wired.opened;
+    const res = await forward(req);
+    if (siblingInside && req.method === 'POST' && where.endsWith('/systemforms') && body.name === 'Task') { taskId = body.formid; await fetched.opened; }
+    if (adds && (answered += 1) === FORMS - (siblingInside ? 1 : 0)) added.open();
+    return res;
+  };
+  // The session's part of `siblingInside`: its first form fetch, the wiring's, hands its copy on once the Task form's push is done.
+  const session = {
+    pushArtifact: async (push, args) => { try { return await push(...args); } finally { if (args[0] === 'form' && args[1] === taskId) siblingPushed.open(); } },
+    fetchArtifact: async (fetch, args) => {
+      const copy = await fetch(...args);
+      if (args[0] === 'form' && !wiring) { wiring = true; fetched.open(); await siblingPushed.opened; }
+      return copy;
+    },
+  };
+  return { transport, session };
+}
+
 // A kitchen-sink build whose publish at `which` is answered `answer` at every send of its body (by default refused 401 with `body`).
 async function refusedBuild(which, body, signIn, { createMakerSdk, answer = refusal(body) } = {}) {
   const { state, clientDeps } = clientOf(signIn);
-  const env = environment({ ...(createMakerSdk ? { createMakerSdk } : {}), observer: { clientDeps } });
+  const env = environment({ ...(createMakerSdk ? { createMakerSdk } : {}), observer: { clientDeps, transport: formsApart().transport } });
   const mark = env.arm({ at: ORDER[which], every: true, answer });
   const run = await build(env);
   return {
@@ -288,16 +327,40 @@ const preflightCore = {
 };
 const createPreflightSdk = withVendoredCompiler(createMakerSdkFactory(preflightCore, { parseUrl: (text) => new URL(text), isProxy: (value) => require('node:util').types.isProxy(value) }));
 
+// The rejecting SDK whose session's fetch and push of a form go through the run's own order (`formsApart` with `siblingInside`).
+let formOrder = null;
+const ordering = (session) => {
+  const answered = Object.create(session);
+  for (const key of Reflect.ownKeys(session)) Object.defineProperty(answered, key, { ...Reflect.getOwnPropertyDescriptor(session, key), configurable: true });
+  for (const member of ['fetchArtifact', 'pushArtifact']) {
+    const live = session[member];
+    Object.defineProperty(answered, member, { configurable: true, value: (...args) => formOrder[member]((...given) => live.apply(session, given), args) });
+  }
+  own.set(answered, session);
+  return answered;
+};
+const orderingCore = {
+  ...rejectingCore,
+  createAuthoringSession: (...args) => ordering(rejectingCore.createAuthoringSession(...args)),
+  withSessionTransport: (session, ...rest) => ordering(rejectingCore.withSessionTransport(own.get(session) || session, ...rest)),
+};
+const createOrderedRejectingSdk = withVendoredCompiler(createMakerSdkFactory(orderingCore, { parseUrl: (text) => new URL(text), isProxy: (value) => require('node:util').types.isProxy(value) }));
+
 // THE PAIRED RUNS. Each keeps, beside the summary above, the warnings the run printed (`observer.line`), in order, its ids elided; and
 // `transport` may wrap the fake's socket (a case that loses one answer). The PublishXml sent are in their order, and so are the credential
 // requests and the waits; only the other requests are sorted (a build reads several components at once, so their order varies).
-const SDKS = { stock: undefined, rejecting: createRejectingSdk, 'envelope rejecting': createEnvelopeRejectingSdk, 'paired rejecting': createPairedRejectingSdk, 'cleanup preflight': createPreflightSdk };
+const SDKS = { stock: undefined, rejecting: createRejectingSdk, 'envelope rejecting': createEnvelopeRejectingSdk, 'paired rejecting': createPairedRejectingSdk, 'cleanup preflight': createPreflightSdk, 'rejecting, a sibling form inside the wiring': createOrderedRejectingSdk };
 function tracedEnv(signIn, { sdk = 'stock', transport, armed = true } = {}) {
   Object.assign(paired, { pending: 0, met: false, before: [], after: [] });
   preflight.on = false;
   const { state, clientDeps } = clientOf(signIn, armed);
   const warnings = [];
-  const observer = { clientDeps, line: (kind, text) => { if (kind === 'warn' || kind === 'stderr') warnings.push(elide(text)); }, ...(transport ? { transport } : {}) };
+  const forms = formsApart({ siblingInside: SDKS[sdk] === createOrderedRejectingSdk });
+  formOrder = forms.session;
+  const observer = {
+    clientDeps, line: (kind, text) => { if (kind === 'warn' || kind === 'stderr') warnings.push(elide(text)); },
+    transport: (forward) => forms.transport(transport ? transport(forward) : forward),
+  };
   const env = environment({ ...(SDKS[sdk] ? { createMakerSdk: SDKS[sdk] } : {}), observer });
   return { env, state, warnings };
 }
