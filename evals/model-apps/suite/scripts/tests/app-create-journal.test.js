@@ -88,15 +88,19 @@ test('a file put in the record\'s place is never written to or removed, and neit
   assert.ok(fs.existsSync(linked), 'a record with a second name is not removed');
 });
 
-// Removed and made again with the same bytes: while the run holds its record, the system gives the record's number to no other file.
+// The record this run holds is moved aside, or removed, and a file with the same bytes made under its name: while the run holds its record, the
+// system gives the record's number to no other file. Windows may keep the name of a removed file until it is closed (Node 20 asks for no
+// other way), so there nothing can be made in its place, and the record is moved aside only.
 test('a copy put in the record\'s place is neither written to nor removed', async () => {
-  const file = fresh();
-  const made = await createJournal(file, HEADER);
-  const bytes = fs.readFileSync(file);
-  replaceFile(file, bytes);
-  assert.throws(() => made.journal.append({ set: { app: { state: 'A' } } }), { code: 'RECORD_IDENTITY' });
-  assert.equal(made.journal.retire().ok, false);
-  assert.deepEqual(fs.readFileSync(file), bytes);
+  for (const removed of process.platform === 'win32' ? [false] : [false, true]) {
+    const file = fresh();
+    const made = await createJournal(file, HEADER);
+    const bytes = fs.readFileSync(file);
+    replaceFile(file, bytes, removed ? {} : { aside: `${file}.aside` });
+    assert.throws(() => made.journal.append({ set: { app: { state: 'A' } } }), { code: 'RECORD_IDENTITY' });
+    assert.equal(made.journal.retire().ok, false);
+    assert.deepEqual(fs.readFileSync(file), bytes);
+  }
 });
 
 // Some network drives answer file number 0 for every file. Off (the size and times, or the content, compared for a number of 0 in isHeldFile):
