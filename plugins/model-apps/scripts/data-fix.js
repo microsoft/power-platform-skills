@@ -21,7 +21,7 @@ const { findingOf } = require('../engine/support/readonly-operations.js');
 const runner = require('./host/data-fix-runner.js');
 // The engine's host is loaded when a verb runs, not for --help or a refused flag (the entry scripts' lazy-loading rule).
 const { lazyFunctions } = require('../engine/support/lazy-functions.js');
-const { runDataFixOnEngine, dataFixInput } = lazyFunctions(() => require('./host/data-fix-run.js'));
+const { runDataFixOnEngine, dataFixInput, stoppedInFlight } = lazyFunctions(() => require('./host/data-fix-run.js'));
 
 const USAGE = [
   'Usage:',
@@ -111,7 +111,7 @@ async function main() {
   // A write's success is the whole operation's, not the last attempt's: an earlier unknown row, a conflict, a stop
   // part-way all exit non-zero. A plan and a revert review carry no operation status of their own to fail on.
   const ok = result.operation && !result.approvalNeeded ? runner.OPERATION_SUCCESS.includes(result.operation.status) : true;
-  emitResult(ok, { ok, verb, ...result }, { ascii: true });
+  emitResult(ok, { ok, verb, ...(ok ? {} : stoppedInFlight(result)), ...result }, { ascii: true });
 }
 
 module.exports = { requestOf };
