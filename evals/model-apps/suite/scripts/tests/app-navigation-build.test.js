@@ -809,7 +809,7 @@ test('an existing app whose navigation the spec empties: the destructive gate as
   const shape = shapeNamed('areas: []');
   const appDir = appFolder([]);
   try {
-    const env = pagesEnvironment({ existing: true, existingSitemap: deployedNavigation });
+    const env = pagesEnvironment({ existing: true, existingSitemap: deployedNavigation, appId: 'a1b2c3d4-0000-4000-8000-000000000001' });
     const warnings = [];
     // Apply allows only the full build or the data stage; the fakes here cover the phases up to the pages.
     const runBuild = (spec, options) => runSdkBuild(spec, { ...options, phases: withPages });

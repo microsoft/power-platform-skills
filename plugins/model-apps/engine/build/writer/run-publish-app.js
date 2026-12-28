@@ -412,13 +412,13 @@ function setupPublishAndApp(run) {
     // The app of the spec's unique name that an earlier run created and did not finish: finished here, by that run's own create, and its id answered; null when there is none. The
     // workspace says whether to look: it holds the app of a create that was not confirmed. This run may then do to it what it may do to an app it creates: one changed since comes this
     // far only once the guard let it be updated. `liveId`: the live app of that name, taken only when that record is of it; an update the guard let through has replaced it.
-    async finishUnfinished(def, liveId) {
-      const unsent = await require('../../support/unsynced-edits.js').unconfirmedApps(provision, liveId);
+    async finishUnfinished(def, liveId, judged) {
+      const unsent = judged && judged.sent ? new Set([judged.id]) : await require('../../support/unsynced-edits.js').unconfirmedApps(provision, liveId);
       if (!unsent.size) return null;
       noteAppCreated(opts.createdTables, 'sent');
       unfinished = await require('../../features/app/unfinished-app.js').finishUnfinishedApp(provision, def.uniqueName, unsent, {
         // The first is set by the guard for an app it met as one that exists (build/apply-preflight.js); the flag alone stands where the guard could not read it.
-        approved: opts.authorizedSitemapRemovals instanceof Set || opts.allowDestructive === true,
+        judged, approved: opts.authorizedSitemapRemovals instanceof Set || opts.allowDestructive === true,
         push: async (view, appId) => {
           await publishTablesBeforeApp(undefined, { addedTables: async () => appWriteTables(spec, await run.resolvedMainForms()) });
           requireSuccessfulPush(await pushNew(view, appId, def.name), `app ${def.name}`, opts.warn);

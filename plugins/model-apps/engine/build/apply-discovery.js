@@ -50,7 +50,7 @@ async function checkCollisions(spec, provision) {
   const changed = ours && ours.changes.length ? ours : null;
   const unfinished = live && ours && !changed ? ours : null;
   return {
-    appExists: (!!live && !unfinished) || !!changed,
+    appExists: (!!live && !unfinished) || !!changed, appId: String(live || (own && own.id) || '').toLowerCase() || null,
     ...(changed ? { changed } : {}), ...(unfinished ? { unfinished } : {}),
     solutionExists: !!(sol && sol[0] && sol[0].solutionid),
     appUnique,
@@ -68,10 +68,8 @@ async function discoverOpDiffState(spec, provision) {
   // any is read. Taking a binding does not call it, so the entry's lazy group still loads at the same call as before.
   const { compileFormIntent, resolveExistingFormId, isDeclaredForm, findExistingTable, entityHasLocalizedLabels } = take('appUniqueName', 'compileFormIntent', 'resolveExistingFormId', 'isDeclaredForm', 'findExistingTable', 'entityHasLocalizedLabels');
   const found = await checkCollisions(spec, provision);
-  // A live app is finished unasked with what its create sent. An entry of that navigation this spec no longer has would be taken from an app people may
-  // use by now, so it is asked about, as of any app that exists.
-  const drops = () => { const want = new Set(sitemapTargets(spec.appShell)); return sitemapTargets(require('../features/app/unfinished-app.js').navigationOf(found.unfinished.map)).some((target) => !want.has(target)); };
-  const collision = found.unfinished && navigationHolds(spec).declared && drops() ? { ...found, appExists: true } : found;
+  // An entry of the live app's navigation this spec no longer has would be taken from an app people may use by now: asked about, as of any app that exists.
+  const collision = found.unfinished && navigationHolds(spec).declared && await require('../features/app/unfinished-app.js').dropsEntry(provision, found.unfinished.map, spec) ? { ...found, appExists: true } : found;
   // Explicit-layout forms only. compileFormIntent needs no notesClassId here - that id only affects the
   // non-field notes cell, never the field-logical set formRemovals compares (artifact-intent.js).
   const forms = [];
@@ -103,7 +101,9 @@ async function discoverOpDiffState(spec, provision) {
   // whose appShell has no `areas` array is refused by the navigation check before anything is written (engine/contract/app-navigation.js: `appDef` has nothing to
   // build a sitemap from), so listing every live entry as dropped would ask the maker to authorize a removal the build is then going to refuse.
   let sitemap = null;
-  if (navigationHolds(spec).declared && collision.appExists) {
+  const mine = collision.changed || collision.unfinished; // judged by what was read of it, so that the workspace keeps its record: a maker who undoes the change is not asked again
+  if (navigationHolds(spec).declared && collision.appExists && mine) sitemap = { deployedTargets: sitemapTargets(require('../features/app/unfinished-app.js').navigationOf(mine.map)), wantTargets: sitemapTargets(spec.appShell) };
+  else if (navigationHolds(spec).declared && collision.appExists) {
     const appId = await familiesOf(provision).discovery.findArtifact('app', { uniqueName: collision.appUnique });
     if (appId) {
       // The workspace's copy may be the create of this very app, never confirmed (one change: the whole app, added): it holds no edit, only what was
@@ -112,7 +112,7 @@ async function discoverOpDiffState(spec, provision) {
       await familiesOf(provision).session.fetchArtifact('app', appId, ...(onlyCreated ? [{ overwrite: true }] : []));
       const deployed = await familiesOf(provision).session.getArtifact('app', appId) || {};
       sitemap = { deployedTargets: sitemapTargets(deployed.siteMap || {}), wantTargets: sitemapTargets(spec.appShell) };
-    } else if (collision.changed) sitemap = { deployedTargets: sitemapTargets(require('../features/app/unfinished-app.js').navigationOf(collision.changed.map)), wantTargets: sitemapTargets(spec.appShell) };
+    }
   }
   return { collision, forms, sitemap };
 }

@@ -27,6 +27,7 @@ const { cliEmit, printDryRunSummary, printCommandStateResult, reportCommandState
 const { BuildHalt } = require('../transport/halt.js');
 const { sayRunAgainAfterLock, offerPublicationRisk, acceptPublicationRiskAtStart, stoppedAfterEarlierAttempts, nameWhatRerunNeeds, isTransientHalt, backoffMs, lockWaitMs } = require('./build-halts.js');
 const { RETRY, retryPolicyFor, throttleAskOf, publishLockRefusalOf, causeChain, runStopped } = require('../transport/retry-policy.js');
+const { noteAppJudged } = require('../transport/write-outcome.js');
 const { makeThrottleBudget, waitDoesNotFit } = require('../transport/throttle-budget.js');
 const { finalOutcomesOf } = require('../support/push-facts.js');
 const { DESTRUCTIVE_APPROVAL_FILE } = require('./apply-approvals.js');
@@ -189,7 +190,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   // the invocation, because the retry runs the whole build again: the next attempt finds the table and reuses it, and only this set remembers that this build made it. It decides whether the platform's
   // metadata-cache lag on a table's default views is the lag of a table just created (retry-policy.js, markFreshTable): the server's answers, and the build's own stop before a default view whose copy
   // names no table is sent (the SDK's enrichDefaultViews, answered by sdk-build.js defaultViewStop), which that lag causes when it reaches the view's read. The retry loop below bounds the invocation, so the set adds no retries of its own.
-  const createdTables = new Set(), seededSamples = new Map(); // seededSamples: the keyless sample inserts an attempt of THIS invocation proved ran, which a later attempt does not send again (engine/transport/insert-outcome.js)
+  const createdTables = new Set(), seededSamples = new Map(); if (found.judgedApp) noteAppJudged(createdTables, found.judgedApp); // seededSamples: the keyless sample inserts an attempt of THIS invocation proved ran, which a later attempt does not send again (engine/transport/insert-outcome.js)
   // The ONE retry allowance of this invocation (`maxRetries`), spent by the whole-build retry below and by a read of a table this
   // invocation created that met the table's metadata-cache lag (#796). Such a read is read again where it failed (sdk-build.js
   // readFresh), not by running the whole build again: a whole-build retry resends every save and publish an earlier attempt already

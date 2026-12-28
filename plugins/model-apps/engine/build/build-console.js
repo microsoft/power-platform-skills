@@ -41,7 +41,7 @@ function cliEmit(log, opts = {}) {
   };
 }
 
-const UNLESS_FINISHED = ' An earlier run in this workspace created it and stopped before its first publish was confirmed: when nobody changed the app since, the apply finishes it and needs no flag.';
+const UNLESS_FINISHED = ' An earlier run in this workspace created it and stopped before its first publish was confirmed. The apply needs no flag only while the app holds exactly what that run made (its name, texts, icon, navigation, components, role access and settings, saved and published) and this spec keeps every entry of its navigation.';
 
 // #559: a dry run's whole purpose is to say what an apply would DO, so summarise the decision
 // rather than only listing the spec back. `unknown` is counted separately and never folded into

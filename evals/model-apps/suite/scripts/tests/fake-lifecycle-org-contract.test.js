@@ -107,6 +107,18 @@ test('a site map is in the plain reads as soon as it is created, and RetrieveUnp
   assert.equal((await send(org, 'GET', `/sitemaps(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()`)).status, 400);
 });
 
+test('a site map keeps the token its create answered when its app is first published, so a release that takes the app back can delete both with it', async () => {
+  const org = createLifecycleOrg({ siteMapKeepsToken: true });
+  const [APP, MAP] = ['abcdef00-0000-4000-8000-000000000001', 'abcdef00-0000-4000-8000-000000000002'];
+  const send = (method, where, body, headers = {}) => org.request({ method, url: `${org.origin}/api/data/v9.0${where}`, headers: { 'Content-Type': 'application/json', ...headers }, body: body && JSON.stringify(body) });
+  await send('POST', '/appmodules', { appmoduleid: APP, name: 'Work', uniquename: 'contoso_work', clienttype: 4 });
+  const made = await send('POST', '/sitemaps?$select=sitemapid', { sitemapid: MAP, sitemapname: 'Work', sitemapnameunique: 'contoso_work', sitemapxml: '<SiteMap />' }, { Prefer: 'return=representation' });
+  const token = JSON.parse(made.body)['@odata.etag'];
+  await send('POST', '/AddAppComponents', { AppId: APP, Components: [{ '@odata.type': 'Microsoft.Dynamics.CRM.sitemap', sitemapid: MAP }] });
+  assert.equal((await send('POST', '/PublishXml', { ParameterXml: `<importexportxml><appmodules><appmodule>${APP}</appmodule></appmodules></importexportxml>` })).statusCode, 204);
+  assert.equal((await send('DELETE', `/sitemaps(${MAP})`, undefined, { 'If-Match': token })).statusCode, 204);
+});
+
 test('dashboard layers: a create publishes; a saved-only edit leaves the plain reads old; an app publish copies the saved non-label content under one token, not the caption text; a dashboard publish copies — a Main form keeps its rules', async () => {
   const org = await empty();
   const app = '33333333-0000-4000-8000-000000000010';

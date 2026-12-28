@@ -1548,7 +1548,7 @@ test('#583 the deferred routing-description push refuses a copy holding an earli
   noRouting.appShell.areas[0].groups[0].subAreas.push({ page: 'Overview', title: 'Overview' });
   const quiet = mockSdk({ artifactsExist: true, dirtyApp: true });
   await runSdkBuild(noRouting, { sdk: quiet.sdk, apply: true, phases: appShellPhases });
-  assert.strictEqual(find(quiet.calls, 'listArtifacts').length, 0, 'without a routing description there is nothing to push');
+  assert.strictEqual(appCalls(quiet.calls, 'pushArtifact').length, 0, 'without a routing description there is nothing to push, so such a copy stops nothing');
 });
 
 // #583: a 412 on the app push is a concurrent edit wherever it lands. With cds-maker-sdk 8930278f the header

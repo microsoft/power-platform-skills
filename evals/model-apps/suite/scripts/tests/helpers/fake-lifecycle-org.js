@@ -81,7 +81,8 @@
 //   - a site map is in the plain reads from its create on, and RetrieveUnpublished of one is refused (live-verified; createRow);
 //   - an app never published is in the saved layer alone, and its unique name is taken all the same: a second app of that name is refused
 //     (live-verified; createRow);
-//   - a publish rotates the token of every row it names, changed or not (helpers/fake-dataverse.js, helpers/fake-genpage-server.js);
+//   - a publish rotates the token of every row it names, changed or not (helpers/fake-dataverse.js, helpers/fake-genpage-server.js), but not, with
+//     `siteMapKeepsToken: true`, of a site map with no saved edit pending, which its app's publish ships (live-verified; publishRow);
 //   - one default form per table and form type: making one the default takes the flag off the other;
 //   - an N:N link that exists is refused as a duplicate; an app's settings, and a role's grants, go with it when it is deleted;
 //   - a File or Image column is `AttributeType: "Virtual"` with `AttributeTypeName` FileType / ImageType (Microsoft Learn); an Image
@@ -403,7 +404,10 @@ function createLifecycleOrg(options = {}) {
     // views and charts of a published table likewise). A form of a table does not: its token moves only when the publish takes a
     // pending saved edit live, to one new value on both reads; the first publish after its create (the creation alone pending) and a
     // publish with nothing pending leave it, though they copy the saved layer (live-verified for a Main form). The older model rotates.
-    const keepsToken = isTableForm(row) && !legacyForms && row.published && row.publishedVersion === row.version;
+    // `siteMapKeepsToken: true`: a site map with no saved edit pending keeps its token too when its app is published. That is what the service does: after a new app's first publish was
+    // accepted, a DELETE of the site map with the token its create answered was 204 (live-verified), which is how a release that takes the app back after a lost publish answer does it.
+    // With an edit pending it was not measured, and moves. It is an option because the recordings made before it was measured hold the tokens of the older model.
+    const keepsToken = ((isTableForm(row) && !legacyForms) || (options.siteMapKeepsToken === true && row.set === 'sitemaps')) && row.published && row.publishedVersion === row.version;
     // The counter still advances, so every other row's token reads as it did before forms kept theirs (the recorded replays hold them).
     const rotated = nextVersion();
     if (!keepsToken) {

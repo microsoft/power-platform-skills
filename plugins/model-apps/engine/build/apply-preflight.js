@@ -63,6 +63,7 @@ async function destructivePreflight(spec, opts, deps, held, found) {
     }
     if (state) {
       const col = state.collision || {};
+      if (col.appId !== undefined) found.judgedApp = { id: col.appId, sent: col.unfinished && !col.appExists ? col.unfinished.sent : null };
       // (1) Collision gate. Unattended, an existing app is a HARD stop unless authorized - there is no
       //     human to see a warning and Ctrl-C (design section 11). Interactively we preserve today's behavior:
       //     warn + proceed to UPDATE the existing app.
