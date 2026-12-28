@@ -63,18 +63,122 @@ function mix(over, under, amount) {
 }
 
 /** The palette with `brand` as its primary colour, moved toward `toward` only as far as reading it needs. */
-function withPrimary(palette, brand, { toward, tint, ratio }) {
+function withPrimary(palette, brand, { toward, tint, ratio, bgTint = 0, borderTint = 0 }) {
   for (let step = 0; step <= 100; step += 1) {
     const primary = mix(toward, brand, step / 100);
     const accent = mix(primary, palette.surface, tint);
     if ([palette.bg, palette.surface, accent].every((under) => contrast(primary, under) >= ratio)) {
-      return { ...palette, primary, accent };
+      let next = { ...palette, primary, accent };
+      // Subtly tint canvas and hairline borders toward the brand hue so branded apps feel cohesive
+      // rather than a neutral wireframe with a pasted-on accent. Only apply when every readable
+      // foreground token stays at or above the mode's WCAG AA threshold.
+      if (bgTint > 0 || borderTint > 0) {
+        const tintedBg = bgTint > 0 ? mix(primary, palette.bg, bgTint) : palette.bg;
+        const tintedBorder = borderTint > 0 ? mix(primary, palette.border, borderTint) : palette.border;
+        const foregrounds = ['text', 'textMuted', 'primary', 'statusSuccess', 'statusWarning', 'statusDanger', 'statusInfo'];
+        const safe = foregrounds.every((fg) => contrast(next[fg], tintedBg) >= (fg === 'primary' ? ratio : 4.5));
+        if (safe) next = { ...next, bg: tintedBg, border: tintedBorder };
+      }
+      return next;
     }
   }
   return palette;
 }
 
-// ─── Palettes ────────────────────────────────────────────────────────────────
+// ─── Palettes & Per-Direction Profiles ───────────────────────────────────────
+
+// Each direction carries its own geometry, density, surface elevation, and optical tracking so
+// switching looks changes real layout rhythm and tactile feel — not only 11 color hexes.
+const DEFAULT_PROFILE = {
+  space: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, '2xl': 32, '3xl': 48, '4xl': 64 },
+  size: {
+    buttonHeight: 48,
+    inputHeight: 48,
+    listRowHeight: 64,
+    iconSize: 24,
+    avatarSm: 32,
+    avatarMd: 40,
+    avatarLg: 56,
+  },
+  radius: { sm: 6, md: 10, lg: 16, full: 9999 },
+  surface: { elevation: 'subtle', cardShadow: 'sm', cardBorderWidth: 1, rowStyle: 'hairline' },
+  typography: {
+    display: { family: 'Inter', size: 28, weight: '700', lineHeight: 1.2, tracking: -0.5 },
+    heading: { family: 'Inter', size: 22, weight: '600', lineHeight: 1.25, tracking: -0.3 },
+    title: { family: 'Inter', size: 18, weight: '600', lineHeight: 1.3, tracking: -0.15 },
+    body: { family: 'Inter', size: 16, weight: '400', lineHeight: 1.5, tracking: 0 },
+    bodySm: { family: 'Inter', size: 14, weight: '400', lineHeight: 1.4, tracking: 0 },
+    caption: { family: 'Inter', size: 12, weight: '500', lineHeight: 1.3, tracking: 0.1 },
+    mono: { family: 'monospace', size: 14, weight: '400', lineHeight: 1.4, tracking: 0 },
+  },
+};
+
+const DIRECTION_PROFILES = {
+  saas: {
+    ...DEFAULT_PROFILE,
+    size: { ...DEFAULT_PROFILE.size, buttonHeight: 46, inputHeight: 46, listRowHeight: 60 },
+    radius: { sm: 6, md: 10, lg: 14, full: 9999 },
+    surface: { elevation: 'subtle', cardShadow: 'sm', cardBorderWidth: 1, rowStyle: 'hairline' },
+    typography: {
+      ...DEFAULT_PROFILE.typography,
+      display: { family: 'Inter', size: 28, weight: '700', lineHeight: 1.18, tracking: -0.6 },
+      heading: { family: 'Inter', size: 22, weight: '600', lineHeight: 1.22, tracking: -0.4 },
+      title: { family: 'Inter', size: 17, weight: '600', lineHeight: 1.3, tracking: -0.2 },
+    },
+  },
+  product: {
+    ...DEFAULT_PROFILE,
+    space: { xs: 4, sm: 8, md: 14, lg: 20, xl: 28, '2xl': 36, '3xl': 52, '4xl': 68 },
+    size: { ...DEFAULT_PROFILE.size, buttonHeight: 50, inputHeight: 50, listRowHeight: 68 },
+    radius: { sm: 8, md: 14, lg: 20, full: 9999 },
+    surface: { elevation: 'none', cardShadow: 'none', cardBorderWidth: 1, rowStyle: 'editorial' },
+    typography: {
+      ...DEFAULT_PROFILE.typography,
+      display: { family: 'Inter', size: 32, weight: '700', lineHeight: 1.15, tracking: -0.8 },
+      heading: { family: 'Inter', size: 24, weight: '600', lineHeight: 1.2, tracking: -0.5 },
+      body: { family: 'Inter', size: 16, weight: '400', lineHeight: 1.6, tracking: 0 },
+    },
+  },
+  showcase: {
+    ...DEFAULT_PROFILE,
+    radius: { sm: 10, md: 14, lg: 20, full: 9999 },
+    surface: { elevation: 'soft', cardShadow: 'md', cardBorderWidth: 1, rowStyle: 'media-card' },
+    typography: {
+      ...DEFAULT_PROFILE.typography,
+      display: { family: 'Inter', size: 30, weight: '700', lineHeight: 1.15, tracking: -0.7 },
+      heading: { family: 'Inter', size: 22, weight: '700', lineHeight: 1.2, tracking: -0.4 },
+    },
+  },
+  'polished-inspection': {
+    ...DEFAULT_PROFILE,
+    size: { ...DEFAULT_PROFILE.size, buttonHeight: 48, inputHeight: 48, listRowHeight: 68 },
+    radius: { sm: 6, md: 10, lg: 16, full: 9999 },
+    surface: { elevation: 'subtle', cardShadow: 'sm', cardBorderWidth: 1, rowStyle: 'status-stripe' },
+  },
+  inspection: {
+    ...DEFAULT_PROFILE,
+    size: { ...DEFAULT_PROFILE.size, buttonHeight: 56, inputHeight: 52, listRowHeight: 72 },
+    radius: { sm: 4, md: 8, lg: 12, full: 9999 },
+    surface: { elevation: 'none', cardShadow: 'none', cardBorderWidth: 1.5, rowStyle: 'status-stripe' },
+    typography: {
+      ...DEFAULT_PROFILE.typography,
+      display: { family: 'Inter', size: 28, weight: '700', lineHeight: 1.2, tracking: -0.4 },
+    },
+  },
+  airline: {
+    ...DEFAULT_PROFILE,
+    radius: { sm: 6, md: 10, lg: 14, full: 9999 },
+    surface: { elevation: 'none', cardShadow: 'none', cardBorderWidth: 1, rowStyle: 'hairline' },
+    typography: {
+      ...DEFAULT_PROFILE.typography,
+      display: { family: 'Inter', size: 30, weight: '700', lineHeight: 1.15, tracking: -0.6 },
+    },
+  },
+};
+
+function directionProfile(direction) {
+  return DIRECTION_PROFILES[direction] || DEFAULT_PROFILE;
+}
 
 const directionNames = () => fs.readdirSync(DIRECTIONS_DIR)
   .map((name) => /^direction-(.+)\.md$/.exec(name)?.[1])
@@ -109,31 +213,41 @@ function readPalettes(direction) {
 const colorLines = (palette) => COLOR_KEYS.map((key) => `    ${key}: '${palette[key]}',`).join('\n');
 
 function lightTokens(direction, palette) {
+  const profile = directionProfile(direction);
+  const { space, size, radius, surface, typography } = profile;
+  const formatType = (role) => `{ family: '${role.family}', size: ${role.size}, weight: '${role.weight}', lineHeight: ${role.lineHeight}, tracking: ${role.tracking} }`;
   return `// Look: ${direction}
 
 export const tokens = {
   color: {
 ${colorLines(palette)}
   },
-  space: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, '2xl': 32, '3xl': 48, '4xl': 64 },
+  space: { xs: ${space.xs}, sm: ${space.sm}, md: ${space.md}, lg: ${space.lg}, xl: ${space.xl}, '2xl': ${space['2xl']}, '3xl': ${space['3xl']}, '4xl': ${space['4xl']} },
   size: {
-    buttonHeight: 48,
-    inputHeight: 48,
-    listRowHeight: 64,
-    iconSize: 24,
-    avatarSm: 32,
-    avatarMd: 40,
-    avatarLg: 56,
+    buttonHeight: ${size.buttonHeight},
+    inputHeight: ${size.inputHeight},
+    listRowHeight: ${size.listRowHeight},
+    iconSize: ${size.iconSize},
+    avatarSm: ${size.avatarSm},
+    avatarMd: ${size.avatarMd},
+    avatarLg: ${size.avatarLg},
   },
-  radius: { sm: 6, md: 9, lg: 16, full: 9999 },
+  radius: { sm: ${radius.sm}, md: ${radius.md}, lg: ${radius.lg}, full: ${radius.full} },
+  surface: {
+    elevation: '${surface.elevation}',
+    cardShadow: '${surface.cardShadow}',
+    cardBorderWidth: ${surface.cardBorderWidth},
+    rowStyle: '${surface.rowStyle}',
+  },
   typography: {
-    display: { family: 'Inter', size: 28, weight: '700', lineHeight: 1.2, tracking: 0 },
-    heading: { family: 'Inter', size: 22, weight: '600', lineHeight: 1.25, tracking: 0 },
-    title: { family: 'Inter', size: 18, weight: '600', lineHeight: 1.3, tracking: 0 },
-    body: { family: 'Inter', size: 16, weight: '400', lineHeight: 1.5, tracking: 0 },
-    bodySm: { family: 'Inter', size: 14, weight: '400', lineHeight: 1.4, tracking: 0 },
-    caption: { family: 'Inter', size: 12, weight: '500', lineHeight: 1.3, tracking: 0 },
-    mono: { family: 'monospace', size: 14, weight: '400', lineHeight: 1.4, tracking: 0 },
+    display: ${formatType(typography.display)},
+    heading: ${formatType(typography.heading)},
+    title: ${formatType(typography.title)},
+    body: ${formatType(typography.body)},
+    bodySm: ${formatType(typography.bodySm)},
+    caption: ${formatType(typography.caption)},
+    mono: ${formatType(typography.mono)},
+    tabularNumerals: true,
   },
 } as const;
 
@@ -284,8 +398,8 @@ function applyLook({ workingDir, direction, primary, replace = false }) {
     let { light, dark } = readPalettes(direction);
     if (primary) {
       const brand = primary.toUpperCase();
-      light = withPrimary(light, brand, { toward: '#000000', tint: 0.1, ratio: 4.5 });
-      dark = withPrimary(dark, brand, { toward: '#FFFFFF', tint: 0.22, ratio: 5.5 });
+      light = withPrimary(light, brand, { toward: '#000000', tint: 0.1, ratio: 4.5, bgTint: 0.02, borderTint: 0.06 });
+      dark = withPrimary(dark, brand, { toward: '#FFFFFF', tint: 0.22, ratio: 5.5, bgTint: 0.04, borderTint: 0.1 });
       if (light.primary !== brand) adjusted.light = light.primary;
       if (dark.primary !== brand) adjusted.dark = dark.primary;
     }
@@ -353,4 +467,4 @@ if (require.main === module) {
   process.exitCode = result.status === 'ok' ? 0 : 1;
 }
 
-module.exports = { applyLook, contrast, directionNames, readPalettes, readSection };
+module.exports = { applyLook, contrast, directionNames, directionProfile, readPalettes, readSection };

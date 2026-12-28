@@ -16,15 +16,15 @@ skip Step 3c's confirmation question entirely.**
 
 | Layer | Default | Where it lives |
 |---|---|---|
-| Aesthetic | Clean + Professional | — |
-| Font | Inter | `@tamagui/font-inter` (already in template) |
-| Theme | System light/dark auto-switch | `app/_layout.tsx` `useColorScheme()` |
-| Tokens | Tamagui `defaultConfig` | `tamagui.config.ts` (already in template) |
-| Brand color | None — uses Tamagui `$blue9` | — |
-| Animation | Platform-native transitions only | Expo Router default |
-| Border radius | Medium (`$4` Tamagui default) | — |
+| Aesthetic | Direction-matched via `apply-look.js` (catch-all: `saas`) | `skills/design-system/references/vibe/direction-*.md` |
+| Font | Inter with optical display tracking (`tabularNumerals: true`) | `@tamagui/font-inter` (bundled) + `brand/tokens.ts` |
+| Theme | System light/dark auto-switch with matched light + dark palettes | `app/_layout.tsx` `useColorScheme()` + `brand/tokens*.ts` |
+| Tokens | Direction semantic aliases wired via `withPowerAppsSemanticAliases` | `tamagui.config.ts` + `brand/tokens.ts` |
+| Brand color | Direction's primary palette (or `--primary '#HEX'` with AA shift + subtle canvas/border tinting) | `brand/tokens.ts` & `brand/tokens.dark.ts` |
+| Animation | Functional state feedback + platform transitions (`react-native-reanimated` bundled) | Expo Router + shared components |
+| Geometry & Surface | Direction-specific `radius`, `size`, `space`, and `surface` elevation (`cardShadow`, `rowStyle`) | `brand/tokens.ts` |
 
-Default = **`tamagui-design-system: add-aliases`** (the always-run minimum). Record `## Design` with the full inferred-from-industry block plus that line. There is no skip path — see the execution mapping below. Screen-builders depend on `$surface*` and `$accent*` aliases existing on every project, so this minimum invocation is non-negotiable.
+Default = **`apply-look.js --direction <matched>`** (the always-run minimum). Record `## Design` with the inferred direction block so screen builders always have semantic `surface*`, `accent*`, and `text*` aliases (bare/Tailwind names in v3 apps; `$surface*`/`$accent*` in legacy v2 apps) plus direction-specific geometry and surface elevation.
 
 ---
 

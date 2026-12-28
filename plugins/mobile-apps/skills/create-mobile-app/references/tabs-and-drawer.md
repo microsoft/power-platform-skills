@@ -28,7 +28,11 @@ return (
         borderTopColor: theme.surface3,
         ...(Platform.OS === 'web' ? { height: 56 } : null),
       },
-      ...(Platform.OS === 'web' ? { tabBarLabelStyle: { lineHeight: 13 } } : null),
+      tabBarLabelStyle: {
+        fontSize: 11,
+        fontWeight: '600',
+        ...(Platform.OS === 'web' ? { lineHeight: 13 } : null),
+      },
       sceneStyle: { backgroundColor: theme.surface0 },
     }}
   >
@@ -36,7 +40,9 @@ return (
       name="<file or folder name, without .tsx>"
       options={{
         title: '<Screen Title>',
-        tabBarIcon: ({ color }) => <Ionicons name="<icon>" size={22} color={color} />,
+        tabBarIcon: ({ color, focused }) => (
+          <Ionicons name={focused ? '<icon-filled>' : '<icon>-outline'} size={22} color={color} />
+        ),
       }}
     />
     {/* one Tabs.Screen per outer entry */}
@@ -56,7 +62,9 @@ return (
       headerTintColor: theme.text0,
       drawerType: 'front',
       drawerActiveTintColor: theme.accentDeep,
-      drawerInactiveTintColor: theme.text2,
+      drawerActiveBackgroundColor: theme.accentSoft,
+      drawerInactiveTintColor: theme.text1,
+      drawerItemStyle: { borderRadius: 10 },
       drawerStyle: { width: 280, backgroundColor: theme.surface1 },
       sceneStyle: { backgroundColor: theme.surface0 },
     }}
@@ -65,7 +73,9 @@ return (
       name="<file or folder name, without .tsx>"
       options={{
         title: '<Screen Title>',
-        drawerIcon: ({ color }) => <Ionicons name="<icon>" size={22} color={color} />,
+        drawerIcon: ({ color, focused }) => (
+          <Ionicons name={focused ? '<icon-filled>' : '<icon>-outline'} size={22} color={color} />
+        ),
       }}
     />
     {/* one Drawer.Screen per outer entry */}

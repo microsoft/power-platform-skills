@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-const { applyLook, contrast, directionNames, readPalettes } = require('../apply-look');
+const { applyLook, contrast, directionNames, directionProfile, readPalettes } = require('../apply-look');
 
 const SCRIPT = path.resolve(__dirname, '../apply-look.js');
 
@@ -154,6 +154,39 @@ test('auto-adjusts difficult --primary brand colours for light and dark readabil
     assert.ok(contrast(lPrimary, lAccent) >= 4.5, `${hex} light primary on accent`);
     assert.ok(contrast(dPrimary, dSurface) >= 5.5, `${hex} dark primary on surface`);
     assert.ok(contrast(dPrimary, dAccent) >= 5.5, `${hex} dark primary on accent`);
+  }
+});
+
+test('directions emit distinct geometry, surface elevation, and optical display tracking', (t) => {
+  const outputs = {};
+  for (const dir of ['saas', 'product', 'showcase', 'inspection']) {
+    const root = makeApp(t, { plan: null });
+    assert.equal(applyLook({ workingDir: root, direction: dir }).status, 'ok');
+    outputs[dir] = fs.readFileSync(path.join(root, 'brand/tokens.ts'), 'utf8');
+    assert.match(outputs[dir], /tabularNumerals:\s*true/);
+    assert.match(outputs[dir], /display:\s*\{[^}]*tracking:\s*-\d/);
+  }
+  assert.notEqual(directionProfile('product').radius.lg, directionProfile('inspection').radius.lg);
+  assert.notEqual(directionProfile('showcase').surface.cardShadow, directionProfile('inspection').surface.cardShadow);
+  assert.match(outputs.showcase, /cardShadow:\s*'md'/);
+  assert.match(outputs.inspection, /buttonHeight:\s*56/);
+  assert.match(outputs.product, /rowStyle:\s*'editorial'/);
+});
+
+test('--primary subtly tints canvas and border toward the brand hue while keeping WCAG AA contrast', (t) => {
+  const baseRoot = makeApp(t, { plan: null });
+  const brandRoot = makeApp(t, { plan: null });
+  assert.equal(applyLook({ workingDir: baseRoot, direction: 'saas' }).status, 'ok');
+  assert.equal(applyLook({ workingDir: brandRoot, direction: 'saas', primary: '#0F5132' }).status, 'ok');
+
+  const pick = (root, file, key) => new RegExp(`\\b${key}:\\s*'(#[0-9A-F]{6})'`).exec(fs.readFileSync(path.join(root, file), 'utf8'))[1];
+  const baseBg = pick(baseRoot, 'brand/tokens.ts', 'bg');
+  const brandBg = pick(brandRoot, 'brand/tokens.ts', 'bg');
+  const brandBorder = pick(brandRoot, 'brand/tokens.ts', 'border');
+  assert.notEqual(brandBg, baseBg, 'light canvas should pick up a subtle brand hue tint');
+  assert.notEqual(brandBorder, pick(baseRoot, 'brand/tokens.ts', 'border'), 'light border should pick up a subtle brand hue tint');
+  for (const fg of ['text', 'textMuted', 'primary', 'statusSuccess', 'statusWarning', 'statusDanger', 'statusInfo']) {
+    assert.ok(contrast(pick(brandRoot, 'brand/tokens.ts', fg), brandBg) >= 4.5, `light ${fg} on tinted bg`);
   }
 });
 
