@@ -6,7 +6,8 @@ const { createAttemptState } = require('../../state/attempt-state.js');
 const { requireSuccessfulPush } = require('../../features/tables/entity-provision.js');
 const { resolveMainForms } = require('../../managed/app-components.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
-const { findNamedArtifact, madeByDataModel } = require('../../managed/named-artifacts.js');
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
+const { savedArtifacts, madeByDataModel } = require('../../managed/named-artifacts.js');
 const { approvalKey } = require('../../contract/declared-reconcile.js');
 const { declaredViewKey, planViewReconcile, applyViewReconcile } = require('../../managed/view-reconcile.js');
 const { attemptProvenUnsent } = require('../../managed/binding-facts.js');
@@ -137,6 +138,7 @@ function setupArtifacts(run) {
   }, { hash: ['sha256Hex'] });
   // An ordinary view create an earlier run stopped with its outcome unknown is sent again at its own id, never minted afresh (engine/features/views/ordinary-view-continuation.js, its records the writer's stores.viewContinuations; the proof's SDK the writer's makerSdk). Made on an ordinary view's first lookup, so a build with none loads, reads and writes nothing more; the language is read by a proof alone.
   let views = null; const viewCreates = { resolve: (...a) => (views = views || require('../../managed/push-outcome.js').createPushOutcomeReaders(ports).viewCreatesIn({ dir: ports.leases.workspaceOf(opts), env: opts.env, app: appUniqueName(spec), solution: sol.uniqueName, sdk: provision, prove: (job) => require('../../features/views/ordinary-view-proof.js').proveViewCreate({ ...job, language: opts.preResolvedLanguageCode || opts.languageCode || undefined, makerSdk: ports.makerSdk }) }, (scope) => require('../../features/views/ordinary-view-continuation.js').createViewContinuations(ports).forBuild(scope))).resolve(...a), kept: (d) => views && views.kept(d), drafted: (d, made) => (views ? views.drafted(d, made) : made), push: (d, send, what) => (views ? views.push(d, send, what) : send()), lost: (d, error, what) => (views ? views.lost(d, error, what) : require('../../managed/push-outcome.js').createPushOutcomeReaders(ports).unansweredCreateHalt(error, what) || error) };
+  const savedIds = () => savedArtifacts({ ports, opts, provision }, { app: appUniqueName(spec), solution: sol.uniqueName });
   const buildArtifact = (type, def, meta) => runner.run(`${type}s`, `${type} "${def.name}"`, async () => {
     // Update-in-place: editing a deployed spec must land, so a form is reconciled (fields +
     // sub-grids) and a view has its columns reconciled, instead of the artifact being reused
@@ -207,7 +209,11 @@ function setupArtifacts(run) {
         await commitSettledPublishes();
         return created ? created.id : plan.viewId;
       }
-      const existingId = await viewCreates.resolve(def, () => readFresh(def.entityLogicalName, () => findNamedArtifact(provision, 'view', { name: def.name, entity: def.entityLogicalName }, { madeHere: madeByDataModel(run.attemptState.dataModel, def.entityLogicalName) })));
+      let existingId = await viewCreates.resolve(def, () => readFresh(def.entityLogicalName, () => familiesOf(provision).discovery.findArtifact('view', { name: def.name, entity: def.entityLogicalName })));
+      // Not found by its name: the row an earlier run of this build created there and no publish made visible, by the id it recorded. A table
+      // this run made holds nothing an earlier run saved.
+      const recorded = !existingId && !viewCreates.kept(def) && !madeByDataModel(run.attemptState.dataModel, def.entityLogicalName) ? savedIds().find('view', def) : null;
+      if (recorded) existingId = await recorded;
       if (existingId) return await reconcileView(existingId, def, !!(meta && meta.authoredQuery));
     }
     // A form cannot be created from a full authored definition (the adapter's createDefault
@@ -222,6 +228,7 @@ function setupArtifacts(run) {
       await createInPlace(id, meta && meta.specForm);
       await addSubgrids(id, def, null);
     } else id = (viewCreates.kept(def) || viewCreates.drafted(def, await provision.createArtifact(type, def))).id;
+    if (type === 'view' && !viewCreates.kept(def)) savedIds().note('view', def, id);
     let pushed; try { pushed = await viewCreates.push(def, () => provision.pushArtifact(type, id, type === 'view' ? { recoverLostView: 'adoptExact' } : undefined), { type, id, name: def.name }); } catch (error) { throw viewCreates.lost(def, error, { type, id, name: def.name }); } pushed = requireSuccessfulPush(pushed, `${type} ${def.name}`, opts.warn, { ownCreate: true }); // awaited here, unwrapped, so a healthy push costs no promise turn and the build's writes keep their recorded order; a view this run's SDK just drafted may be adopted by one read of its id when the create's answer was lost - never re-sent; a form is not (it stops with its id); an answer that says nothing of whether the create ran (502/503/504, a timeout) stops it too, never run again under a new id, and a stopped view's id is kept for the maker's rerun
     noteSaved(def.entityLogicalName, `${type} ${def.name}`);
     await provision.addSolutionComponent({ componentId: pushed.id, componentType: COMPONENT_TYPE[type], solutionUniqueName: sol.uniqueName });
