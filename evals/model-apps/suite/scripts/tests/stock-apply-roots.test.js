@@ -118,9 +118,11 @@ test('root 1, the build command line: a new app whose own first publish is answe
   assert.equal(run.publishes.length, 4, 'and nothing was published after it');
   assert.equal(run.exit, 1);
   assert.equal(JSON.parse(run.stdout).code, 'publish-owed', run.stdout);
-  const files = Object.keys(run.files).filter((file) => /\/apps\/.+\.json$/.test(file));
-  assert.equal(files.length, 1, files.join(' | '));
-  assert.match(files[0], /^app\/\.maker-workspace\/apps\/[0-9a-f-]{36}\.json$/);
+  const files = Object.keys(run.files).filter((file) => /\/apps\/.+\.json$/.test(file)).sort();
+  assert.equal(files.length, 2, files.join(' | '));
+  const id = /^app\/\.maker-workspace\/apps\/([0-9a-f-]{36})\.json$/.exec(files[1])?.[1];
+  assert.ok(id, 'the unfinished app keeps its workspace copy');
+  assert.equal(files[0], `app/.maker-workspace/.metadata/apps/${id}.sent.json`, 'the only other app file is its send receipt, not a confirmed baseline');
   assert.doesNotMatch(run.stderr, /could not record/);
 });
 
