@@ -198,7 +198,7 @@ function takeId(claims, id, intent, ask = false) {
 }
 // What the ledger holds for an intent (its id) or an id (its intent), or null.
 const taken = (claims, key) => (claims instanceof Map && claims[LEDGER] instanceof Map && claims[LEDGER].get(key)) || null;
-// The lookups the invocation's own acknowledged creates made, `contoso_task|contoso_projectid`, kept on what outlives the step that made them: the invocation's `createdTables`, or the
+// The lookups the invocation's own acknowledged creates made, `contoso_task|contoso_ProjectId` (the lookup as it was spelled, which a bind must match), kept on what outlives the step that made them: the invocation's `createdTables`, or the
 // data model's result where a caller has no such set. One found, or adopted after an answer that was lost, is not among them.
 const LOOKUPS_MADE = Symbol('lookupsMade');
 function lookupsMade(holder) {

@@ -2904,7 +2904,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
       const send = () => acknowledgedCreate(sdk, { family: 'relationship', target: `relationship ${schema}`, intent: `relationship:${schema}`, claims }, (...tap) => sdk.createRelationship(createOpts, ...tap));
       try {
         const res = await send().catch((error) => { if (serviceCodeOf(error) !== '0x80041102') throw error; return require('./new-metadata-lag.js').createRelationshipLater(error, { send, createOpts, result, createdTables, claims, lag, rules: LAG_RULES }); });
-        created(res.schemaName || schema, res.metadataId, rel.type === 'OneToMany' ? res.lookupLogicalName : undefined); if (rel.type === 'OneToMany') lookupsMade(createdTables instanceof Set ? createdTables : result).add(`${createOpts.referencingEntity}|${createOpts.lookupSchemaName.toLowerCase()}`);
+        created(res.schemaName || schema, res.metadataId, rel.type === 'OneToMany' ? res.lookupLogicalName : undefined); if (rel.type === 'OneToMany') lookupsMade(createdTables instanceof Set ? createdTables : result).add(`${createOpts.referencingEntity}|${createOpts.lookupSchemaName}`);
       } catch (err) {
         if (ownSettled(err)) throw err;
         // An answer that says nothing of whether the create ran. Read the existing relationship; this answer does not establish who created
@@ -3395,7 +3395,7 @@ async function provisionSampleData(options) {
 
       // One bulk insert of the rows at `indexes` (their primary names are the maker's words should its answer be lost); the view's count of inserts says whether a failure came after one left.
       // A lookup the view refused (two rows a sample row could be) fails the SDK's call: the step stops on the view's own refusal.
-      inserting = { table: e.schemaName, group }; late = null; const { insert } = sampleInsertStep(seeder, { late: (error) => late && late.stop(error), table: e.schemaName, matchOn: group.matchOn, rowNames: records.map((r) => r && r[e.primaryAttribute.schemaName]), bulkSends: () => (live ? bulkSends : null), heard: () => (live ? heard : null), keyOf: (i) => keyFold.keys[i], seeded, ids: () => createdIds[e.schemaName.toLowerCase()] });
+      inserting = { table: e.schemaName, decided: deciding && deciding.decided }; late = null; const { insert } = sampleInsertStep(seeder, { late: (error, written) => late && late.stop(error, written), table: e.schemaName, matchOn: group.matchOn, rowNames: records.map((r) => r && r[e.primaryAttribute.schemaName]), bulkSends: () => (live ? bulkSends : null), heard: () => (live ? heard : null), keyOf: (i) => keyFold.keys[i], seeded, ids: () => createdIds[e.schemaName.toLowerCase()] });
       const seed = (...args) => {
         heard = { ids: null, found: new Map() }; if (keyFold) keyFold.found = heard.found;
         return insert(...args).catch((err) => { throw (keyFold && keyFold.refused) || err; });

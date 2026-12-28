@@ -145,7 +145,7 @@ test('a relationship still refused when the time is up stops the build in plain 
   const w = world();
   const run = await w.run({ ...relationships(w), times: Infinity });
   assert.deepEqual([run.halt && run.halt.phase, run.halt.retry, run.met, run.waits.length], ['data-model', 'never', 5, 4]);
-  assert.match(run.halt.message, /^data-model failed: Dataverse has not caught up with table contoso_project, which this build made a moment ago: it refused the request 5 time\(s\) in 1[5-9] seconds \(HTTP 400 0x80041102\), and nothing of it was written, so relationship contoso_project_contoso_task is not there yet\. /);
+  assert.match(run.halt.message, /^data-model failed: relationship contoso_project_contoso_task is not there yet\. Dataverse has not caught up with table contoso_project, which this build made a moment ago: it refused 5 request\(s\) in 1[5-9] seconds \(HTTP 400 0x80041102\), and nothing of them was written\. /);
   assert.ok(run.halt.message.endsWith(again), run.halt.message);
   const rerun = await w.run(null, APPROVED);
   finished(rerun);
@@ -172,32 +172,92 @@ test('sample rows still refused when the time is up stop the build in plain word
     const w = world(change);
     const run = await w.run({ ...fault, times: Infinity });
     assert.deepEqual([run.halt && run.halt.phase, run.halt.retry, run.met], ['sample-data', 'never', 5], what);
-    assert.match(run.halt.message, /^sample-data failed: Dataverse has not caught up with lookup contoso_\w+ of table contoso_(?:task|project), which this build made a moment ago: /);
+    assert.match(run.halt.message, /^sample-data failed: sample rows of contoso_(?:task are|project are) not there yet(?:, except the first 1)?\. Dataverse has not caught up with lookup contoso_\w+ of table contoso_(?:task|project), which this build made a moment ago: /);
     assert.ok(run.halt.message.endsWith(again), run.halt.message);
     finished(await w.run(null, APPROVED));
     assert.deepEqual([w.rows('contoso_projects', 'contoso_name'), w.rows('contoso_tasks', 'contoso_title')], rows, what);
   }
 });
 
-// The rule for rows without a key: a later build adds them only to an empty table (unkeyed-sample-rows.js), so here the same command alone does not finish the build, and the stop
-// says what does.
-test('where rows without a key are already written, the stop does not promise that the same command finishes the build', async () => {
-  const later = world(parts(true));
-  const stopped = await later.run(inserts('project', 'contoso_ParentProjectId', { body: /contoso_ParentProjectId@/, times: Infinity }));
-  assert.equal(stopped.halt && stopped.halt.phase, 'sample-data');
-  assert.match(stopped.halt.message, /a part after the first failed \(Dataverse has not caught up with lookup contoso_ParentProjectId of table contoso_project, .*nothing of it was written\)\. The 1 row\(s\) of the earlier parts are in the contoso_project table/);
-  assert.match(stopped.halt.message, /To have it add them all, first remove the sample rows already there/);
-  assert.doesNotMatch(stopped.halt.message, /finishes the build|InnerException/);
-
-  const child = world((s) => { s.sampleData.contoso_project = [{ contoso_name: 'Apollo' }, { contoso_headcount: 7 }]; });
-  const run = await child.run(inserts('task', 'contoso_ProjectId', { times: Infinity }));
-  assert.match(run.halt.message, /remove the sample rows of contoso_project, then run the same command again in a few minutes, or run it without --sample-data\./);
-  const rerun = await child.run(null, APPROVED);
-  assert.equal(rerun.halt && rerun.halt.code, 'SAMPLE_DATA_PARENT_NOT_ADDED', 'as the stop said');
-  for (const id of [...child.org.rowsOf('contoso_projects').keys()]) child.org.rowsOf('contoso_projects').delete(id);
-  finished(await child.run(null, APPROVED));
-  assert.deepEqual([child.rows('contoso_projects', 'contoso_name'), child.rows('contoso_tasks', 'contoso_title')], [['Apollo', undefined], ['Kickoff']]);
-});
+// The rule for rows without a key: a later build adds them only to an empty table, and none that bind to rows it leaves as they are (unkeyed-sample-rows.js). So here the same command alone
+// does not finish the build, and the stop says what does: each table is emptied in the order it gives, no row of which may still be bound to, and the same command then finishes the build
+// with every row there once, under its parent. Off (only the direct parents named): the run after it ends in SAMPLE_DATA_PARENT_NOT_ADDED, or finishes with rows that lost their parent.
+const table = (name, more) => ({ schemaName: `contoso_${name}`, displayName: name, pluralName: `${name}s`, primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [{ schemaName: 'contoso_size', displayName: 'Size', type: 'Integer' }], ...more });
+const lookup = (parent, child) => ({ type: 'OneToMany', referenced: `contoso_${parent}`, referencing: `contoso_${child}`, lookup: { schemaName: `contoso_${parent}ref`, displayName: parent } });
+const under = (parent, match) => ({ $parent: { entity: `contoso_${parent}`, match } });
+const GRAPHS = {
+  'a parent without a key': { rows: { project: [{ contoso_name: 'Apollo' }, { contoso_headcount: 7 }] }, removed: 'contoso_project' },
+  'a parent and its parent without a key': {
+    links: [['region', 'project']],
+    rows: { region: [{ contoso_size: 1 }], project: [{ contoso_headcount: 7, ...under('region', { contoso_size: 1 }) }], task: [{ contoso_title: 'Kickoff', ...under('project', { contoso_headcount: 7 }) }] },
+    removed: 'contoso_project, contoso_region',
+  },
+  'two parents without a key, one above the other, and rows with a key under the upper one': {
+    links: [['region', 'project'], ['region', 'site']],
+    rows: { region: [{ contoso_size: 1 }], site: [{ contoso_name: 'North', ...under('region', { contoso_size: 1 }) }], project: [{ contoso_headcount: 7, ...under('region', { contoso_size: 1 }) }], task: [{ contoso_title: 'Kickoff', ...under('project', { contoso_headcount: 7 }) }] },
+    removed: /^contoso_(?:site, contoso_project|project, contoso_site), contoso_region$/,
+  },
+  'a parent with a key under one without': {
+    links: [['region', 'project']],
+    rows: { region: [{ contoso_size: 1 }], project: [{ contoso_name: 'Apollo', ...under('region', { contoso_size: 1 }) }] },
+    removed: null,
+  },
+  'a parent without a key of a table that comes later': {
+    links: [['region', 'visit'], ['task', 'visit']],
+    rows: { region: [{ contoso_size: 1 }], project: [{ contoso_name: 'Apollo' }], visit: [{ contoso_name: 'First', $parents: [under('region', { contoso_size: 1 }).$parent, under('task', { contoso_title: 'Kickoff' }).$parent] }] },
+    removed: 'contoso_region',
+  },
+};
+const PARTS = {
+  'an earlier part without a key': { rows: { project: [{ contoso_name: 'Apollo' }, { contoso_headcount: 7, ...ofApollo }] }, removed: 'contoso_project' },
+  'an earlier part without a key, under a parent without one': {
+    links: [['region', 'project']],
+    rows: { region: [{ contoso_size: 1 }], project: [{ contoso_name: 'Apollo', ...under('region', { contoso_size: 1 }) }, { contoso_headcount: 7, ...ofApollo }] },
+    removed: 'contoso_project, contoso_region',
+  },
+};
+const NEW = ['region', 'site', 'visit'];
+for (const [what, { links = [], rows, removed }, fault] of [
+  ...Object.entries(GRAPHS).map(([name, graph]) => [name, graph, inserts('task', 'contoso_ProjectId')]),
+  ...Object.entries(PARTS).map(([name, graph]) => [name, graph, inserts('project', 'contoso_ParentProjectId', { body: /contoso_ParentProjectId@/ })]),
+]) {
+  test(`the stop names every table whose rows must go, in an order in which they can, and the same command then finishes the build: ${what}`, async () => {
+    const change = (s) => {
+      s.entities.unshift(...NEW.filter((name) => links.flat().includes(name)).map((name) => table(name)));
+      s.relationships.push(...links.map(([parent, child]) => lookup(parent, child)));
+      for (const [name, given] of Object.entries(rows)) s.sampleData[`contoso_${name}`] = given;
+    }; // first, so that their rows are written before the ones that are refused
+    const w = world(change);
+    // Every row, by what it holds of its own and of its parents: `Kickoff < 7 < 1`.
+    const all = () => ['region', 'site', 'project', 'task', 'visit'].flatMap((name) => { try { return [...w.org.rowsOf(`contoso_${name}s`).values()]; } catch { return []; } });
+    const tree = () => {
+      const byId = new Map(all().map((row) => [row.id, row]));
+      const say = (row) => [row.data.contoso_title || row.data.contoso_name || row.data.contoso_headcount || row.data.contoso_size,
+        ...Object.entries(row.data).filter(([key, value]) => /^_contoso_\w+_value$/.test(key) && value).map(([key, id]) => `${key.slice(9, -6)}: ${byId.has(id) ? say(byId.get(id)) : 'LOST'}`).sort()].join(' < ');
+      return [...byId.values()].map(say).sort();
+    };
+    const healthy = world(change);
+    const stopped = await w.run({ ...fault, times: Infinity });
+    assert.equal(stopped.halt && stopped.halt.code, 'metadata-not-ready', stopped.halt && stopped.halt.message);
+    assert.doesNotMatch(stopped.halt.message, raw);
+    const [, one, several] = /First remove the sample rows of (?:(contoso_\w+)|these tables, in this order: ([\w, ]+))\. Then run the same command again/.exec(stopped.halt.message) || [];
+    const steps = (one || several || '').split(', ').filter(Boolean);
+    if (removed === null) { assert.ok(stopped.halt.message.includes(again), stopped.halt.message); assert.deepEqual(steps, []); }
+    else assert.match(steps.join(', '), removed instanceof RegExp ? removed : new RegExp(`^${removed}$`));
+    for (const name of steps) {
+      const own = w.org.rowsOf(`${name}s`);
+      for (const id of [...own.keys()]) {
+        assert.deepEqual(all().filter((row) => row.set !== `${name}s` && Object.values(row.data).includes(id)).map((row) => row.set), [], `${name}: a row is still bound to`);
+        own.delete(id);
+      }
+    }
+    finished(await w.run(null, APPROVED));
+    const there = tree();
+    finished(await healthy.run());
+    const theirs = (() => { const mine = w.org; w.org = healthy.org; try { return tree(); } finally { w.org = mine; } })();
+    assert.deepEqual(there, theirs, 'the rows of a build that was never stopped');
+  });
+}
 
 // Everything that is not that answer about something this run made is final: sent once, with the service's own words. `before`: a build of the spec without the thing, or with it.
 const other = '99999999-0000-4000-8000-000000000009';
@@ -224,18 +284,43 @@ test('any other refusal of a relationship is final', async () => {
   }
 });
 
-test('an id nobody knows is taken for the new table\'s only when every table of the relationship is new', async () => {
+// That the id is the table's MetadataId has not been measured. Off (a table named all the same): the maker is told of a table that may not be the one.
+test('an id nobody knows is taken for a new table\'s only when every table of the relationship is new, and no table is then named', async () => {
   const w = world();
   const run = await w.run({ ...relationships(w, () => other), times: 1 });
   finished(run);
   assert.equal(run.waits.length, 1);
+  assert.match(run.said, /relationship contoso_project_contoso_task was refused because Dataverse does not know one of its tables yet, which this build made a moment ago/);
+  const v = world();
+  const stopped = await v.run({ ...relationships(v, () => other), times: Infinity });
+  assert.match(stopped.halt.message, /^data-model failed: relationship contoso_project_contoso_task is not there yet\. Dataverse has not caught up with one of its tables, which this build made a moment ago: it refused 5 request\(s\)/);
+});
+
+// Off (a count of its own for each relationship, or for each part of the rows): eight requests are sent again.
+test('the requests sent again for one new table are counted together', async () => {
+  const w = world();
+  const both = { when: /^\/RelationshipDefinitions$/, body: /"ReferencedEntity":"contoso_project"/ };
+  const run = await w.run({ ...both, times: Infinity, how: (n, forward) => (n === 4 ? forward() : NOT_CACHED(w.tableId('contoso_project'))) });
+  assert.equal(run.halt && run.halt.code, 'metadata-not-ready');
+  assert.equal(run.posts(both.when, both.body).length, 6, 'three refusals and the create of the first relationship; then the second, sent again once');
+  assert.match(run.halt.message, /relationship contoso_project_contoso_project is not there yet\. .*it refused 5 request\(s\)/);
+
+  const v = world((s) => { s.sampleData.contoso_project.push({ contoso_name: 'Gemini', ...ofApollo }, { contoso_name: 'Mercury', $parent: { entity: 'contoso_project', match: { contoso_name: 'Gemini' } } }); });
+  const parted = await v.run({ when: INSERTS.project, body: /contoso_ParentProjectId@/, times: Infinity, how: (n, forward) => (n === 4 ? forward() : UNDECLARED('contoso_projects', 'contoso_ParentProjectId')) });
+  assert.equal(parted.halt && parted.halt.code, 'metadata-not-ready');
+  assert.equal(parted.posts(INSERTS.project).length, 7, 'the first part; three refusals and the insert of the second; then the third, sent again once');
+  assert.match(parted.halt.message, /sample rows of contoso_project are not there yet, except the first 2\. /);
+  finished(await v.run(null, APPROVED));
+  assert.deepEqual(v.rows('contoso_projects', 'contoso_name'), ['Apollo', 'Gemini', 'Mercury']);
 });
 
 test('any other refusal of the sample rows is final, and none of them is written', async () => {
   const lookup = ['contoso_tasks', 'contoso_ProjectId'];
-  for (const [what, how, before] of [
+  for (const [what, how, before, change] of [
     ['a property no relationship of this run made', () => UNDECLARED('contoso_tasks', 'contoso_projectidd')],
     ['another table\'s lookup', () => UNDECLARED('contoso_tasks', 'contoso_ParentProjectId')],
+    ['the lookup in another case', () => UNDECLARED('contoso_tasks', 'contoso_projectid')],
+    ['the lookup in another case, bound so by the row', () => UNDECLARED('contoso_tasks', 'contoso_projectid'), false, (s) => { s.sampleData.contoso_task = [{ contoso_title: 'Kickoff', 'contoso_projectid@odata.bind': '/contoso_projects(11111111-0000-4000-8000-000000000001)' }]; }],
     ['another set', () => UNDECLARED('contoso_projects', 'contoso_ProjectId')],
     ['other words', () => answer(400, '0x80048d19', "Error identified in Payload provided by the user for Entity :'contoso_tasks', ---->  InnerException : Microsoft.OData.ODataException: Does not support untyped value in non-open type.")],
     ['another code', () => answer(400, '0x80040216', undeclared(...lookup))],
@@ -243,7 +328,7 @@ test('any other refusal of the sample rows is final, and none of them is written
     ['an answer that is cut', () => cutOff(UNDECLARED(...lookup))],
     ['a lookup that was there before', () => UNDECLARED(...lookup), true],
   ]) {
-    const w = world();
+    const w = world(change);
     if (before) finished(await w.run(null, { sampleData: false }));
     const run = await w.run({ when: INSERTS.task, how, times: Infinity });
     assert.equal(run.halt && run.halt.phase, 'sample-data', `${what}: ${run.halt && run.halt.message}`);

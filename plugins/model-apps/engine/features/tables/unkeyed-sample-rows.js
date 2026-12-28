@@ -219,6 +219,30 @@ async function settleChildOfLeftRows({ e, spec, provision, decided, made, prior,
   { phase: 'sample-data', code: 'SAMPLE_DATA_PARENT_NOT_ADDED', recoverable: false, retry: RETRY.NEVER });
 }
 
+/**
+ * The tables whose sample rows have to go before a run of the same command can add the rest, when a build stops at the rows of `table` (a logical name), of which `written` are there: in the
+ * order in which they can be removed, a table before those its rows bind to. None when the same command finishes the build. Such a run adds the rows of `table` and of the tables after it, and
+ * of each table emptied for it. Every table without a key that those bind to must be emptied first, or its rows are left as they are and nothing says which one is the parent
+ * (settleChildOfLeftRows). And so must every table whose rows bind to an emptied one: they would be found, and stay without their parent. `decided`: what was decided of the tables before it.
+ */
+function rowsToRemove({ spec, table, written, decided }) {
+  const tables = topoOrderEntities(spec).map((e) => ({ name: e.schemaName, logical: lower(e.schemaName), records: sampleRecordsFor(spec, e) })).filter((t) => t.records.length)
+    .map((t) => ({ ...t, parents: parentsOf(t.records).map((b) => lower(b.entity)) }));
+  const at = tables.findIndex((t) => t.logical === table);
+  const keyless = new Set(unkeyedSampleTables(spec).map((t) => t.logical));
+  const byThisRun = (t) => !['left', 'there'].includes(((decided && decided.get(t.logical)) || {}).state);
+  const there = tables.filter((t, i) => (i < at || (i === at && written > 0)) && byThisRun(t));
+  const gone = new Set(written > 0 && keyless.has(table) ? [table] : []);
+  for (let before = -1; before !== gone.size;) {
+    before = gone.size;
+    tables.forEach((t, i) => {
+      if (i >= at || gone.has(t.logical)) for (const p of there) if (p !== t && keyless.has(p.logical) && t.parents.includes(p.logical)) gone.add(p.logical);
+      if (there.includes(t) && t.parents.some((p) => gone.has(p))) gone.add(t.logical);
+    });
+  }
+  return tables.filter((t) => gone.has(t.logical)).map((t) => t.name).reverse();
+}
+
 /** The warning for a table whose keyless rows are added (`state` 'add') or left out ('left'), or whose rows are all there ('there'), one line. */
 function unkeyedRowsWarning(e, rows, decision) {
   if (decision.state === 'there') {
@@ -232,4 +256,4 @@ function unkeyedRowsWarning(e, rows, decision) {
 /** What the step's line says after its name when the rows are left out. */
 const leftOutNote = (decision) => (decision.state === 'there' ? 'already there, left as they are' : `not added: the table ${holds(decision)} and these rows have no key`);
 
-module.exports = { unkeyedSampleTables, decideUnkeyedSampleRows, sampleRowsDecider, unkeyedRowsWarning, leftOutNote };
+module.exports = { unkeyedSampleTables, decideUnkeyedSampleRows, sampleRowsDecider, rowsToRemove, unkeyedRowsWarning, leftOutNote };
