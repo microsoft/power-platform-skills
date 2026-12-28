@@ -163,6 +163,29 @@ for (const [label, fault, published, owed] of [
   });
 }
 
+// What the create says of a lost publish is its status and code, whatever words the service answered with, and an app that is not there when it is read
+// back is not said to be saved.
+test('app create --publish: a publish the lock refused is said without the service\u2019s words, and an app that is gone when it is read back is not said to be saved', async () => {
+  const make = async (fault) => {
+    const env = environment();
+    env.org.pageServer.seedPage(PAGE, { name: 'Overview' });
+    env.org.pageServer.publishProject(env.org.pageServer.state, PAGE);
+    const { client } = env.harness;
+    let gone = false;
+    const get = async (url, options) => (gone && /\/(appmodules|sitemaps)\b/.test(url) ? { status: 200, headers: {}, body: { value: [] } } : client.get(url, options));
+    env.arm({ at: 0, answer: async () => { gone = fault.gone; return fault.answer(); } });
+    return createApp({ env: env.org.origin, name: 'Account Metrics', solution: 'Default', pageIds: [PAGE], uniqueName: 'contoso_accountmetrics', publish: true }, new Proxy(client, { get: (t, k) => (k === 'get' ? get : Reflect.get(t, k, t)) }));
+  };
+  const locked = await make({ gone: false, answer: () => answer(429, '0x80071151', 'Cannot start the requested operation [Publish] because there is another [PrivateProject] running at this moment.') });
+  assert.equal(locked.code, 'publish-owed', locked.error);
+  assert.match(locked.error, /HTTP 429, Dataverse error 0x80071151 \(the customization lock was held: HTTP 429 0x80071151\)/);
+  assert.doesNotMatch(locked.error, /PrivateProject/);
+  const absent = await make({ gone: true, answer: UNAVAILABLE });
+  assert.deepEqual([absent.code, absent.written, absent.left.app], ['publish-owed', false, false], JSON.stringify(absent));
+  assert.doesNotMatch(absent.error, /The app is saved/);
+  assert.match(absent.error, /The app was not found when it was read back/);
+});
+
 // Every form of the lock's answer, of the deadlock victim's and of words that only look like it, met by `app create --publish`: one send
 // whatever the answer. The lock is owed with its advice; the victim, which SQL rolled back, keeps the SDK's own code; the rest is owed.
 async function createPublished(fault, clientDeps = null) {
