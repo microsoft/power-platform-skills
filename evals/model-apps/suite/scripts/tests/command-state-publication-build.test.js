@@ -242,20 +242,23 @@ test('of two reconciled tables published in one SDK request, only the one it pub
 // the real SDK answers `notApplicable`, with `shipped: false` and no request sent, for an artifact it has nothing to publish for, so such an
 // answer — like `none`, `notRequested`, a kind it does not know, or none — leaves the table unconfirmed and the build ends
 // `command-state-publish-unconfirmed`, on each of publishTargets' three paths. With the feature off the same build completes as it always did.
+// A kind it does not know does not say either that no request was made: the publish may have run, so the build stops with it owed (`publish-owed`),
+// with the feature on or off, and the table is as unconfirmed.
 const NO_PROOF = ['notApplicable', 'none', 'notRequested', 'queued', undefined];
+const stopFor = (kind) => (kind === 'queued' || kind === undefined ? 'publish-owed' : 'command-state-publish-unconfirmed');
 const outcomeOf = (out) => (out.caught ? out.caught.commandStates : out.result.commandStates).publication.map((p) => [p.entity, p.outcome, p.path || p.reason]);
 
 test('an SDK publication answered with no request made, or an unknown kind, does not confirm the reconciled table (single publish)', async () => {
   for (const kind of NO_PROOF) {
     const on = reconciling({ sdkKind: (type) => (type === 'view' ? kind : 'verified') });
     const out = await run(on);
-    assert.strictEqual(out.caught && out.caught.code, 'command-state-publish-unconfirmed', `${kind}: ${out.caught && out.caught.message}`);
+    assert.strictEqual(out.caught && out.caught.code, stopFor(kind), `${kind}: ${out.caught && out.caught.message}`);
     assert.deepStrictEqual(outcomeOf(out), [[T, 'unconfirmed', 'failed']], String(kind));
     assert.ok(on.sdkPublishes.includes(`view view-${T}`), `${kind}: the SDK was asked to publish the reconciled table`);
     assert.ok(!TAINT.test(everywhere(out)), String(kind));
     const off = reconciling({ commandStates: false, sdkKind: (type) => (type === 'view' ? kind : 'verified') });
     const outOff = await run(off, false);
-    assert.ifError(outOff.caught);
+    if (stopFor(kind) === 'publish-owed') assert.strictEqual(outOff.caught && outOff.caught.code, 'publish-owed', String(kind)); else assert.ifError(outOff.caught);
     assert.deepStrictEqual([off.h.published, off.sdkPublishes], [on.h.published, on.sdkPublishes], `${kind}: the same requests with the feature off`);
   }
 });
@@ -264,13 +267,13 @@ test('an SDK batch publication answered with no request made does not confirm th
   for (const kind of NO_PROOF) {
     const firstPass = reconciling({ tables: [T, T2], batch: true, sdkKind: (type, id) => (id === `view-${T}` ? kind : 'verified') });
     const out = await run(firstPass);
-    assert.strictEqual(out.caught && out.caught.code, 'command-state-publish-unconfirmed', `${kind}: ${out.caught && out.caught.message}`);
+    assert.strictEqual(out.caught && out.caught.code, stopFor(kind), `${kind}: ${out.caught && out.caught.message}`);
     assert.deepStrictEqual(outcomeOf(out), [[T2, 'confirmed', 'sdk-before-app'], [T, 'unconfirmed', 'failed']], `first pass ${kind}`);
     // new_ticket is refused in the batch, and its retry alone is answered with the kind.
     let tries = 0;
     const retry = reconciling({ tables: [T, T2], batch: true, sdkRefuses: (type, id) => id === `view-${T}` && ++tries === 1, sdkKind: (type, id) => (id === `view-${T}` ? kind : 'verified') });
     const outRetry = await run(retry);
-    assert.strictEqual(outRetry.caught && outRetry.caught.code, 'command-state-publish-unconfirmed', `${kind}: ${outRetry.caught && outRetry.caught.message}`);
+    assert.strictEqual(outRetry.caught && outRetry.caught.code, stopFor(kind), `${kind}: ${outRetry.caught && outRetry.caught.message}`);
     assert.deepStrictEqual(outcomeOf(outRetry), [[T2, 'confirmed', 'sdk-before-app'], [T, 'unconfirmed', 'failed']], `retry ${kind}`);
     assert.ok(retry.sdkPublishes.filter((p) => p === `view view-${T}`).length >= 2, `${kind}: new_ticket was retried after the refused batch`);
     assert.ok(!TAINT.test(everywhere(out)) && !TAINT.test(everywhere(outRetry)), String(kind));
@@ -376,7 +379,7 @@ test('a publish-phase answer that does not name the table, or proves no request,
   }
   for (const kind of ['notApplicable', 'none', 'notRequested', 'queued']) {
     const out = await run(publishing({ kind: (type) => (type === 'view' ? kind : 'verified') }));
-    assert.strictEqual(out.caught && out.caught.code, 'command-state-publish-unconfirmed', kind);
+    assert.strictEqual(out.caught && out.caught.code, stopFor(kind), kind);
     assert.deepStrictEqual(outcomeOf(out), [[T, 'unconfirmed', 'failed']], kind);
   }
   // Of two tables in one batch, the answer that names new_case confirms new_case alone, even when it is the answer to new_ticket's view.

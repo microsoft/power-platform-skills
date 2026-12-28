@@ -320,6 +320,21 @@ test('create: a publish that FAILS after the write is RETURNED, with the page id
   assert.match(answered.publish.detail, /the publish was refused/);
 });
 
+// The SDK answers `unknown` for a publish whose answer was lost. Handed on as it is, it reads as neither a failure nor a publish, and a caller that asks only for
+// `failed` - the build, the upload, a placement - would go on as if the page or the app were live.
+test('a publish the SDK cannot account for is handed on as a failed one, for a page and for the app a page is placed in', async () => {
+  for (const publish of [{ kind: 'unknown', error: new Error('the answer was lost') }, { kind: 'unknown' }, {}]) {
+    const out = await backend(new FakeSdk().script('publish', { shipped: false, publish })).create({ name: 'P', source: 'src' });
+    assert.deepStrictEqual([out.pageId, out.publish.kind], [ID, 'failed']);
+    assert.match(out.publish.detail, publish.error ? /the answer was lost/ : /does not say whether it was published/);
+    assert.strictEqual(out.publish.cause, publish.error);
+  }
+  for (const kind of ['submitted', 'verified', 'unverifiable']) {
+    const out = await backend(new FakeSdk().script('publish', { publish: { kind } })).create({ name: 'P', source: 'src' });
+    assert.strictEqual(out.publish.kind, kind);
+  }
+});
+
 test('a prompt and an agent message are values, not command text: quotes, line breaks, %VAR%, &, |, $(…) and non-ASCII reach the turn verbatim — create and update', async () => {
   const prompt = 'Conversation with 2 prompts:\r\n1. "Quote" & `tick` | $(whoami) %PATH% 東京 \'single\'\r\n2. line\n\n';
   const reply = '  indented reply — “curly”\nwith a final newline\n';

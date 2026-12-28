@@ -128,6 +128,41 @@ test('a refused envelope falls back to the per-target path unchanged', async () 
   assert.equal(caught, null, caught && caught.message);
 });
 
+// What the SDK answers for a publish it sent and got no usable answer to: no publish, and no refusal either. Counted as published, it let the
+// build end green over a table or an app that may not be live.
+const unaccounted = ({ type, id }) => ({ type, id, shipped: false, publish: { kind: 'unknown', error: new Error('the answer was lost') } });
+for (const [route, sdkOptions, sent] of [
+  ['the envelope', { envelope: (targets) => targets.map((t, i) => (i === 1 ? unaccounted(t) : { ...t, shipped: true, publish: { kind: 'verified' } })) }, ['publishArtifacts']],
+  ['the app\u2019s share of the envelope', { envelope: (targets) => targets.map((t) => (t.type === 'app' ? unaccounted(t) : { ...t, shipped: true, publish: { kind: 'verified' } })) }, ['publishArtifacts']],
+  ['a publish of its own', { withBatch: false }, ['publishArtifact']],
+]) {
+  test(`a publish answered \`unknown\` (${route}) is no publish: the build stops owed, and nothing is sent again`, async () => {
+    const { sdk, calls } = batchSdk(sdkOptions);
+    if (sdkOptions.withBatch === false) sdk.publishArtifact = async (type, id) => { calls.push(['publishArtifact', type, id]); return unaccounted({ type, id }); };
+    const halt = await runSdkBuild(spec(), { sdk, apply: true, publish: true, publishConcurrency: 1 }).then(() => assert.fail('the build ended green'), (e) => e);
+    const published = calls.filter((c) => /^publishArtifact/.test(c[0]));
+    assert.deepEqual([...new Set(published.map((c) => c[0]))], sent);
+    assert.equal(new Set(published.map((c) => JSON.stringify(c))).size, published.length, 'no publish is sent twice');
+    assert.equal(halt.code, 'publish-owed', halt.message);
+    assert.equal(halt.retry, 'never');
+    assert.match(halt.message, /it was not sent again/);
+    if (route === 'the envelope') assert.match(halt.message, /publish of default views of cnt_task was sent/, 'only the target left open is owed');
+  });
+}
+
+test('publishTargets counts a publish only by a kind that proves one: the app is not published by `unknown`, `notApplicable` or no kind', async () => {
+  const runner = { mapLimit: async (items, _limit, fn) => { const out = []; for (const item of items) out.push(await fn(item)); return out; } };
+  for (const [publish, proved, warned] of [
+    [{ kind: 'submitted' }, true, 0], [{ kind: 'verified' }, true, 0], [{ kind: 'unverifiable', reason: 'not read back' }, true, 1],
+    [{ kind: 'unknown' }, false, 1], [{ kind: 'someday' }, false, 1], [{ kind: 'notApplicable' }, false, 0], [{ kind: 'none' }, false, 0], [undefined, false, 0],
+  ]) {
+    const warnings = [];
+    const out = await publishTargets({ publishArtifact: async (type, id) => ({ type, id, publish }) }, runner, 1, [], ['app', 'a1', 'app A'], (w) => warnings.push(w), { keepGoing: true });
+    assert.equal(out.appPublished, proved, JSON.stringify(publish));
+    assert.equal(warnings.length, warned, `${JSON.stringify(publish)}: ${warnings.join('\n')}`);
+  }
+});
+
 const failure = (promise) => promise.then(() => assert.fail('the build was expected to halt'), (e) => e);
 // A target as a caller hands it to settleOwedPublishes: just the artifact that stands for its table.
 const owedView = (logical) => ['view', `defview-${logical}`];
