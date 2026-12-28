@@ -214,6 +214,56 @@ function referencesOf(file, source, index) {
   return out;
 }
 
+// The first item of a list written in place, `[script, ...]`; anything else is the list's name, not known.
+function firstItem(tokens) {
+  if (!isPunct(tokens[0], '[')) return tokens;
+  const inner = tokens[0].depth + 1;
+  const end = tokens.findIndex((tok, at) => at && ((isPunct(tok, ',') && tok.depth === inner) || (isPunct(tok, ']') && tok.depth < inner)));
+  return tokens.slice(1, end < 0 ? tokens.length : end);
+}
+
+// The calls that read a file or a folder, or ask whether one is there.
+const READS = new Set(['readFileSync', 'readFile', 'readdirSync', 'readdir', 'opendirSync', 'opendir', 'openSync', 'createReadStream', 'cpSync', 'cp',
+  'copyFileSync', 'copyFile', 'existsSync', 'statSync', 'lstatSync', 'accessSync', 'globSync', 'glob']);
+const STARTS = new Set(['spawn', 'spawnSync', 'execFile', 'execFileSync', 'fork']);
+
+// Why `source`, the text of `file`, reads the repository in a way the graph does not show, or null. A path the graph does not
+// have the parts of counts, whatever it turns out to name: what is not known is run (test-changed.js).
+function unshownRead(file, source) {
+  const tokens = tokenize(source);
+  const dir = path.dirname(file);
+  const known = new Map(Object.entries(rootsFor(file)).map(([name, base]) => [name, { base, tail: [] }]));
+  const given = (arg) => {
+    if (arg.length === 1) return isLiteral(arg[0]) || arg[0].value === '__dirname' || arg[0].value === '__filename' || known.has(arg[0].value);
+    return arg.length > 3 && isPathCall(arg, 0) && argumentsOf(arg, 3).args.every(given);
+  };
+  for (let k = 0; k < tokens.length; k += 1) {
+    if (tokens[k].value === 'const' && tokens[k + 1]?.type === 'name' && isPunct(tokens[k + 2], '=') && tokens[k + 3] && isPathCall(tokens, k + 3)
+      && argumentsOf(tokens, k + 6).args.every(given)) known.set(tokens[k + 1].value, pathValue(tokens, k + 3, known, dir));
+  }
+  let asksGit = false;
+  for (let k = 0; k < tokens.length; k += 1) {
+    const t = tokens[k];
+    if (t.type === 'string' && (/^git\b[^\n]*\b(?:ls-files|grep)\b/.test(t.value) || t.value === 'ls-files')) asksGit = true;
+    if (t.type === 'string' && t.value === 'grep' && tokens.some((one) => one.type === 'string' && one.value === 'git')) asksGit = true;
+    if (t.type !== 'name') continue;
+    // `__dirname + '/x/' + name`, `${PLUGIN_ROOT}/${rel}`: a repository path put together as a string.
+    if ((t.value === '__dirname' || t.value in rootsFor(file)) && (isPunct(tokens[k + 1], '+') || ['template-head', 'template-middle'].includes(tokens[k - 1]?.type))) return 'puts together a repository path';
+    const open = t.value === 'require' && isPunct(tokens[k + 1], '.') && tokens[k + 2]?.value === 'resolve' ? k + 3 : k + 1;
+    if ((READS.has(t.value) || t.value === 'require' || STARTS.has(t.value)) && isPunct(tokens[open], '(')) {
+      const { args } = argumentsOf(tokens, open);
+      // A started script is `fork`'s first argument, else the first item of the list after the program: spawn(node, [script, ...]).
+      const first = STARTS.has(t.value) && t.value !== 'fork' ? args[1] && firstItem(args[1]) : args[0];
+      if (first?.length && !given(first)) return t.value === 'require' ? 'requires a module it computes' : STARTS.has(t.value) ? 'starts a script it computes' : 'reads a path it computes';
+    }
+    if (isPathCall(tokens, k)) {
+      const value = pathValue(tokens, k, known, dir);
+      if (value.open && value.base !== null && CODE_FOLDERS.has(normal(path.join(value.base, value.tail.join('/'))))) return 'computes a path into the code';
+    }
+  }
+  return asksGit ? 'lists or searches files with git' : null;
+}
+
 // Map file -> the files it refers to. `files` are repository-relative posix names; `read(file)` answers a file's text.
 function buildGraph(files, read) {
   const index = indexOfFiles(files);
@@ -250,4 +300,4 @@ function distances(reversed, changed) {
   return out;
 }
 
-module.exports = { PLUGIN, SUITE, buildGraph, reverse, distances };
+module.exports = { PLUGIN, SUITE, buildGraph, reverse, distances, unshownRead };

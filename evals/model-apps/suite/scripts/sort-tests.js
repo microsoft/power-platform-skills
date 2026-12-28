@@ -2,10 +2,10 @@
 'use strict';
 // ONE-OFF, run once on a clean tree as the last mechanical step: moves every test file that lies flat in scripts/tests into a
 // folder named for its stamp's area (scripts/tests/<area>/), with `git mv`, and rewrites what named it by place. Delete this file
-// after it has run.
+// and scripts/tests/sort-tests.test.js after it has run.
 //
-//   node scripts/sort-tests.js            move, rewrite, regenerate
-//   node scripts/sort-tests.js --check    print what it would change; write nothing
+//   node scripts/sort-tests.js            move, rewrite, regenerate; put the tree back if any of it fails
+//   node scripts/sort-tests.js --check    print what it would change, or every reason it cannot; write nothing
 //
 // What is rewritten:
 //   - relative require() specifiers of every script that loads a moved file, or is one;
@@ -116,8 +116,8 @@ const PATCHES = [
   },
 ];
 
-function git(args) {
-  const result = spawnSync('git', ['-c', 'core.quotepath=off', ...args], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 27 });
+function git(repo, args) {
+  const result = spawnSync('git', ['-c', 'core.quotepath=off', ...args], { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 27 });
   if (result.status !== 0) throw new Error(`git ${args.slice(0, 3).join(' ')} failed: ${result.stderr}`);
   return result.stdout;
 }
@@ -278,29 +278,52 @@ function rewritePaths(text, file, moved, pcfNames) {
 // naming tests by the paths they had.
 const APPEND_ONLY = new Set(['approved-changes.json', 'raw-post-500-changes.json', 'cumulative-data-fix.json'].map((name) => `${TESTS}/fixtures/${name}`));
 
-function main(argv) {
-  const check = argv.includes('--check');
-  if (!check && git(['status', '--porcelain']).trim()) throw new Error('the tree is not clean: commit or stash first, so the move is one reviewable change');
-  const present = new Set(git(['ls-files', '-z']).split('\0').filter(Boolean));
+// What the sort does on the checkout at `repo`, and every reason it cannot: a tree that is not clean, a test git does not track,
+// one with no folder, a destination that is taken, a name two folders would share, a place to patch that is gone. `--check`
+// prints them; the real run refuses on them before its first move.
+function planOf(repo) {
+  const problems = [];
+  const dirty = git(repo, ['status', '--porcelain']).split('\n').filter(Boolean);
+  if (dirty.length) problems.push(`the tree is not clean (commit or remove, so the move is one reviewable change): ${dirty.slice(0, 10).join(', ')}`);
+  const present = new Set(git(repo, ['ls-files', '-z']).split('\0').filter(Boolean));
+  // Ignored ones too: .gitignore ignores scripts/tests/build/, so a test there does not show in `git status`.
+  for (const file of git(repo, ['ls-files', '-z', '--others', '--', TESTS]).split('\0').filter((f) => f.endsWith('.test.js'))) {
+    problems.push(`${file}: git does not track it`);
+  }
   const moved = new Map();
   for (const file of present) {
     if (!file.startsWith(`${TESTS}/`) || !file.endsWith('.test.js') || file.slice(TESTS.length + 1).includes('/')) continue;
-    const { stamp } = readStamp(fs.readFileSync(path.join(REPO, file), 'utf8'));
-    if (!stamp) throw new Error(`${file} has no valid stamp: there is no folder for it`);
-    moved.set(file, `${TESTS}/${stamp.area}/${path.posix.basename(file)}`);
+    const { stamp, problem = 'it has no stamp' } = readStamp(fs.readFileSync(path.join(repo, file), 'utf8'));
+    if (stamp) moved.set(file, `${TESTS}/${stamp.area}/${path.posix.basename(file)}`);
+    else problems.push(`${file}: there is no folder for it: ${problem}`);
   }
-  if (!moved.size) throw new Error('nothing to move: the tests are sorted already');
+  if (!moved.size && !problems.length) problems.push('nothing to move: the tests are sorted already');
+  // Case is folded: Windows and macOS take `A.test.js` and `a.test.js` for one file.
+  const named = new Map();
+  for (const file of present) {
+    if (!file.startsWith(`${TESTS}/`) || !file.endsWith('.test.js')) continue;
+    const name = path.posix.basename(file).toLowerCase();
+    named.set(name, [...(named.get(name) || []), file]);
+  }
+  for (const [from, to] of moved) {
+    // On disk, not in git: an untracked or ignored file there stops `git mv` part way through.
+    if (fs.existsSync(path.join(repo, to))) problems.push(`${from}: ${to} is there already`);
+    const others = named.get(path.posix.basename(from).toLowerCase()).filter((file) => file !== from);
+    if (others.length) problems.push(`${from}: another test has its name: ${others.join(', ')}`);
+    const folder = path.join(repo, path.posix.dirname(to));
+    if (fs.existsSync(folder) && !fs.statSync(folder).isDirectory()) problems.push(`${from}: ${path.posix.dirname(to)} is a file, not a folder`);
+  }
   const pcfNames = new Set([...present].filter((f) => f.startsWith('plugins/pcf/') && f.endsWith('.test.js')).map((f) => path.posix.basename(f)));
 
   // A fixture whose hash a test pins (frozen code copied for comparison) is left as it is, byte for byte.
   const pinned = new Set([...present].filter((file) => file.startsWith(`${SUITE}/`) && /\.(js|json)$/.test(file))
-    .flatMap((file) => fs.readFileSync(path.join(REPO, file), 'utf8').match(/\b[0-9a-f]{64}\b/g) || []));
+    .flatMap((file) => fs.readFileSync(path.join(repo, file), 'utf8').match(/\b[0-9a-f]{64}\b/g) || []));
   const sha = (data) => crypto.createHash('sha256').update(data).digest('hex');
 
   const edited = new Map();
   for (const file of present) {
     if (!SCOPE.some((folder) => file.startsWith(`${folder}/`)) || /\/(vendor|_vendor-build)\//.test(file) || APPEND_ONLY.has(file)) continue;
-    const bytes = fs.readFileSync(path.join(REPO, file));
+    const bytes = fs.readFileSync(path.join(repo, file));
     if (bytes.includes(0)) continue;
     const source = bytes.toString('utf8');
     if (Buffer.compare(Buffer.from(source, 'utf8'), bytes) !== 0) continue; // not UTF-8 text: rewriting it would change its bytes
@@ -311,60 +334,91 @@ function main(argv) {
     const script = /\.(js|cjs|mjs)$/.test(file) && !data && file !== `${SUITE}/scripts/sort-tests.js`;
     for (const patch of PATCHES.filter((one) => one.file === file)) {
       const [find, replace] = [patch.find, patch.replace].map((text) => text.replace(/\n/g, eolOf(out)));
-      if (!out.includes(find)) throw new Error(`${file} no longer holds ${JSON.stringify(patch.find)}: update PATCHES in sort-tests.js`);
+      if (!out.includes(find)) problems.push(`${file} no longer holds ${JSON.stringify(patch.find)}: update PATCHES in sort-tests.js`);
       out = out.replace(find, () => replace);
     }
-    const patched = out;
-    let header = false;
-    if (script) ({ text: out, header } = rewriteScript(out, file, moved, present));
-    if (file !== `${SUITE}/scripts/sort-tests.js`) out = rewritePaths(out, file, moved, pcfNames);
-    if (out !== patched && !file.endsWith('.md')) out = resorted(patched, out);
-    if (header) out = withHeader(out);
+    try {
+      const patched = out;
+      let header = false;
+      if (script) ({ text: out, header } = rewriteScript(out, file, moved, present));
+      if (file !== `${SUITE}/scripts/sort-tests.js`) out = rewritePaths(out, file, moved, pcfNames);
+      if (out !== patched && !file.endsWith('.md')) out = resorted(patched, out);
+      if (header) out = withHeader(out);
+    } catch (error) {
+      problems.push(`${file}: ${error.message}`);
+    }
     if (out !== source) edited.set(file, out);
   }
   // pcf holds verbatim copies of some of the suite's helpers (scripts/validate-plugin-copies.js): each takes its source's new text.
   for (const set of require(path.join(REPO, 'scripts', 'validate-plugin-copies.js')).COPY_SETS) {
     for (const { source, copy } of set.verbatim || []) if (edited.has(source)) edited.set(copy, edited.get(source));
   }
+  return { moved, edited, problems };
+}
 
+// Makes the plan's changes. If one fails, the tree, clean when the plan was made, is put back as it was.
+function apply(repo, { moved, edited }) {
+  const folders = [...new Set([...moved.values()].map((to) => path.posix.dirname(to)))];
+  const made = folders.filter((folder) => !fs.existsSync(path.join(repo, folder)));
+  try {
+    // The repository's .gitignore ignores every folder named `build/`, so scripts/tests/build would be ignored, and a new test
+    // in it silently left out of every commit. It is taken back out of the ignore rules before anything moves into it.
+    const ignores = (folder) => spawnSync('git', ['check-ignore', '-q', '--no-index', `${folder}/new.test.js`], { cwd: repo }).status === 0;
+    const ignored = folders.filter(ignores);
+    if (ignored.length) {
+      const ignoreFile = path.join(repo, '.gitignore');
+      const held = fs.readFileSync(ignoreFile, 'utf8');
+      const eol = held.includes('\r\n') ? '\r\n' : '\n';
+      const lines = ['# Test folders named for their area (evals/model-apps/suite), which the rules above would ignore.', ...ignored.map((folder) => `!/${folder}/`)];
+      fs.writeFileSync(ignoreFile, `${held}${held.endsWith('\n') ? '' : eol}${lines.join(eol)}${eol}`);
+      if (ignored.some(ignores)) throw new Error(`.gitignore still ignores ${ignored.filter(ignores).join(', ')}`);
+    }
+    for (const folder of folders) {
+      fs.mkdirSync(path.join(repo, folder), { recursive: true });
+      const files = [...moved].filter(([, to]) => path.posix.dirname(to) === folder).map(([from]) => from);
+      // In groups, so that one command line stays within Windows' limit.
+      for (let at = 0; at < files.length; at += 100) git(repo, ['mv', '--', ...files.slice(at, at + 100), `${folder}/`]);
+    }
+    for (const [file, text] of edited) fs.writeFileSync(path.join(repo, moved.get(file) || file), text);
+    // What is generated from the file names and from the code is generated again.
+    for (const generator of [['test-stamps.js', '--write'], ['architecture-map.js', '--write'], ['operations-catalog.js', '--write']]) {
+      const result = spawnSync(process.execPath, [path.join('scripts', 'tests', 'helpers', generator[0]), generator[1]], { cwd: path.join(repo, SUITE), encoding: 'utf8' });
+      if (result.status !== 0) throw new Error(`${generator[0]} ${generator[1]} failed: ${result.stderr}`);
+      process.stdout.write(result.stdout);
+    }
+    git(repo, ['add', '-u']);
+    if (ignored.length) git(repo, ['add', '.gitignore']);
+  } catch (error) {
+    git(repo, ['reset', '-q', '--hard', 'HEAD']);
+    // The tree was clean, so anything untracked (and not ignored) now is this run's.
+    for (const file of git(repo, ['ls-files', '-z', '--others', '--exclude-standard']).split('\0').filter(Boolean)) fs.rmSync(path.join(repo, file), { force: true });
+    for (const folder of made) {
+      try {
+        fs.rmdirSync(path.join(repo, folder));
+      } catch {
+        // Not there, or it holds what was there before.
+      }
+    }
+    throw new Error(`the sort failed and the tree is back as it was: ${error.message}`);
+  }
+}
+
+function main(argv, repo = REPO) {
+  const check = argv.includes('--check');
+  const plan = planOf(repo);
+  if (plan.problems.length) throw new Error(`the sort cannot run:\n  ${plan.problems.join('\n  ')}`);
   const byArea = {};
-  for (const to of moved.values()) {
+  for (const to of plan.moved.values()) {
     const area = path.posix.basename(path.posix.dirname(to));
     byArea[area] = (byArea[area] || 0) + 1;
   }
-  process.stdout.write(`${moved.size} files to move (${Object.entries(byArea).map(([area, n]) => `${area} ${n}`).join(', ')}); ${edited.size} files to rewrite\n`);
+  process.stdout.write(`${plan.moved.size} files to move (${Object.entries(byArea).map(([area, n]) => `${area} ${n}`).join(', ')}); ${plan.edited.size} files to rewrite\n`);
   if (check) {
-    for (const file of [...edited.keys()].filter((f) => !moved.has(f)).sort()) process.stdout.write(`  ${file}\n`);
+    for (const file of [...plan.edited.keys()].filter((f) => !plan.moved.has(f)).sort()) process.stdout.write(`  ${file}\n`);
     return;
   }
-  // The repository's .gitignore ignores every folder named `build/`, so scripts/tests/build would be ignored, and a new test
-  // in it silently left out of every commit. It is taken back out of the ignore rules before anything moves into it.
-  const folders = [...new Set([...moved.values()].map((to) => path.posix.dirname(to)))];
-  const ignored = folders.filter((folder) => spawnSync('git', ['check-ignore', '-q', '--no-index', `${folder}/new.test.js`], { cwd: REPO }).status === 0);
-  if (ignored.length) {
-    const ignoreFile = path.join(REPO, '.gitignore');
-    const held = fs.readFileSync(ignoreFile, 'utf8');
-    const eol = held.includes('\r\n') ? '\r\n' : '\n';
-    const lines = ['# Test folders named for their area (evals/model-apps/suite), which the rules above would ignore.', ...ignored.map((folder) => `!/${folder}/`)];
-    fs.writeFileSync(ignoreFile, `${held}${held.endsWith('\n') ? '' : eol}${lines.join(eol)}${eol}`);
-    const still = ignored.filter((folder) => spawnSync('git', ['check-ignore', '-q', '--no-index', `${folder}/new.test.js`], { cwd: REPO }).status === 0);
-    if (still.length) throw new Error(`.gitignore still ignores ${still.join(', ')}`);
-  }
-  for (const folder of folders) {
-    fs.mkdirSync(path.join(REPO, folder), { recursive: true });
-    const files = [...moved].filter(([, to]) => path.posix.dirname(to) === folder).map(([from]) => from);
-    // In groups, so that one command line stays within Windows' limit.
-    for (let at = 0; at < files.length; at += 100) git(['mv', '--', ...files.slice(at, at + 100), `${folder}/`]);
-  }
-  for (const [file, text] of edited) fs.writeFileSync(path.join(REPO, moved.get(file) || file), text);
-  // What is generated from the file names and from the code is generated again.
-  for (const generator of [['test-stamps.js', '--write'], ['architecture-map.js', '--write'], ['operations-catalog.js', '--write']]) {
-    const result = spawnSync(process.execPath, [path.join('scripts', 'tests', 'helpers', generator[0]), generator[1]], { cwd: SUITE_DIR, stdio: 'inherit' });
-    if (result.status !== 0) throw new Error(`${generator[0]} ${generator[1]} failed`);
-  }
-  git(['add', '-u']);
-  if (ignored.length) git(['add', '.gitignore']);
-  process.stdout.write(git(['-c', 'diff.renameLimit=10000', 'diff', '--cached', '--shortstat', '-M30%']));
+  apply(repo, plan);
+  process.stdout.write(git(repo, ['-c', 'diff.renameLimit=10000', 'diff', '--cached', '--shortstat', '-M30%']));
   process.stdout.write('Staged. Review, run the whole suite (node scripts/run-tests.js), then commit.\n');
 }
 
@@ -376,3 +430,5 @@ if (require.main === module) {
     process.exitCode = 1;
   }
 }
+
+module.exports = { planOf, main };

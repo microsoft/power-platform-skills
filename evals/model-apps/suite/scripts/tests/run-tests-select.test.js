@@ -13,7 +13,8 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { withTempDir, summarize, pluginTestFiles } = require('../run-tests.js');
 const { shardOption } = require('./helpers/test-shard.js');
 const { selectedRun } = require('./helpers/test-select.js');
-const { pickByChange, changesSince } = require('./helpers/test-changed.js');
+const { pickByChange, changesSince, folderOf } = require('./helpers/test-changed.js');
+const { foldersRead } = require('../record-tree-readers.js');
 const { LABELS, readStamp } = require('./helpers/test-stamp.js');
 const stamps = require('./helpers/test-stamps.js');
 
@@ -216,15 +217,16 @@ const CHECKOUT = {
   [inTests('golden/cli/one.txt')]: 'one\n',
   [inTests('guard.test.js')]: `${stamp('architecture', 'unit', 'guard')}for (const file of listSources(path.join(PLUGIN_ROOT, 'scripts'))) check(file);\n`,
 };
-const CHECKOUT_TESTS = Object.keys(CHECKOUT).filter((file) => file.endsWith('.test.js')).sort();
+// The record of the in-memory checkout: the one test that reads names it computes reads nothing the graph does not show.
+const KNOWN = { 'scripts/tests/fixture.test.js': '' };
 const pick = (changed, extra = {}, options = {}) => {
   const files = { ...CHECKOUT, ...extra };
   return pickByChange({
     files: [...new Set([...Object.keys(files), ...changed])],
     changed,
-    tests: CHECKOUT_TESTS,
-    areaOf: (name) => readStamp(files[name]).stamp.area,
+    tests: Object.keys(files).filter((file) => file.endsWith('.test.js') && files[file] !== undefined).sort(),
     read: (file) => files[file] ?? '',
+    readers: KNOWN,
     ...options,
   });
 };
@@ -251,13 +253,26 @@ test('--changed follows a script a test starts, a fixture or golden folder, a re
 });
 
 test('a test recorded as reading files it does not name is picked on a change in a folder it reads, and on no other', () => {
-  const readers = { 'scripts/tests/helper.test.js': 'references suite' };
+  const readers = { ...KNOWN, 'scripts/tests/helper.test.js': 'references suite' };
   assert.deepEqual(names(pick([`${PLUG}/references/guide.md`], {}, { readers })), ['doc.test.js', 'guard.test.js', 'helper.test.js']);
   assert.ok(names(pick([inTests('child.test.js')], {}, { readers })).includes('helper.test.js'), 'a changed test is a change in the suite');
   assert.ok(!names(pick([`${PLUG}/scripts/cli.js`], {}, { readers })).includes('helper.test.js'));
-  // The record names test files that exist: a moved or removed one would silently never run.
-  const { readers: recorded } = require('./helpers/tree-readers.json');
-  assert.deepEqual(Object.keys(recorded).filter((file) => !fs.existsSync(path.join(TESTS_ROOT, file))), []);
+  // The record names test files that exist: a moved or removed one would silently run on every change.
+  const record = require('./helpers/tree-readers.json');
+  assert.deepEqual([...Object.keys(record.readers), ...Object.keys(record.byHand)].filter((file) => !fs.existsSync(path.join(TESTS_ROOT, file))), []);
+});
+
+test('a test that reads what the graph does not show runs on every change until tree-readers.json says what it reads', () => {
+  const planted = { [inTests('planted.test.js')]: `${stamp('build', 'unit', 'behaviour')}fs.readFileSync(process.cwd() + name);\n` };
+  const found = pick([`${PLUG}/scripts/cli.js`], planted);
+  assert.deepEqual(names(found), ['child.test.js', 'guard.test.js', 'planted.test.js']);
+  assert.deepEqual(found.unknown, [inTests('planted.test.js')]);
+  assert.match(found.picked[2].chain[1], /^always: not in tree-readers\.json, and it reads a path it computes$/);
+  assert.ok(!names(pick([`${PLUG}/scripts/cli.js`], planted, { readers: { ...KNOWN, 'scripts/tests/planted.test.js': '' } })).includes('planted.test.js'));
+  // The generator records the folders of what a test read and the graph does not lead it to.
+  const files = new Set([`${PLUG}/scripts/a.js`, `${PLUG}/engine/b.js`, `${PLUG}/references/c.md`]);
+  const rows = [`R ${PLUG}/scripts/a.js`, `R ${PLUG}/engine/b.js`, `D ${PLUG}/references`, 'R not/ours.js'];
+  assert.equal(foldersRead(rows, { files, reaches: (file) => file.endsWith('a.js'), folderOf }), 'engine references');
 });
 
 test('--changed names a changed file no test reaches, and still follows a removed one', () => {
@@ -272,10 +287,10 @@ test('--changed names a changed file no test reaches, and still follows a remove
   assert.ok(names(found).includes('direct.test.js'), 'a require of a removed module still names it');
 });
 
-test('a file more than the broad share of the tests reach keeps its own area and the tests that name it, and says what it left out', () => {
+test('a file more than the broad share of the tests reach is said to reach nearly every test, and every test that reaches it is picked', () => {
   const found = pick([`${PLUG}/scripts/lib/leaf.js`], {}, { broadShare: 0.1 });
-  assert.deepEqual(names(found), ['direct.test.js', 'guard.test.js']);
-  assert.deepEqual(found.broad.map((one) => [one.area, one.reached, one.leftOut.map((file) => file.slice(inTests('').length))]), [['build', 2, ['through.test.js']]]);
+  assert.deepEqual(names(found), ['direct.test.js', 'through.test.js', 'guard.test.js']);
+  assert.deepEqual(found.broad, [{ file: `${PLUG}/scripts/lib/leaf.js`, reached: 2 }]);
 });
 
 test('--changed combines with the labels, --list, --shard and --why, and the report says what was not safe or not tested', () => {
@@ -284,9 +299,10 @@ test('--changed combines with the labels, --list, --shard and --why, and the rep
     base: '0123456789abcdef',
     changes: ['plugins/model-apps/scripts/a.js', 'plugins/model-apps/scripts/b.js'],
     picked: files.map((file, distance) => ({ file, distance, chain: [file, 'plugins/model-apps/scripts/a.js'] })),
-    broad: [{ file: 'plugins/model-apps/scripts/a.js', reached: 4, area: 'build', leftOut: ['engine/tests/teardown-entry.test.js'], leftByArea: [['teardown', 1]] }],
+    broad: [{ file: 'plugins/model-apps/scripts/a.js', reached: 6 }],
     unreached: ['plugins/model-apps/scripts/b.js'],
     outside: [],
+    unknown: ['scripts/tests/build-unit.test.js'],
   };
   const run = (...args) => selectedRun(args, FILES, (file) => TREE[file], shardOption(args).shard, (ref) => {
     assert.equal(ref, args.includes('--changed=main') ? 'main' : undefined);
@@ -295,14 +311,14 @@ test('--changed combines with the labels, --list, --shard and --why, and the rep
   const all = run('--changed');
   assert.deepEqual(all.files, files);
   for (const line of [/^changed since 0123456789ab: 2 files; selected 3 of 6 test files \(50%; .*\), nearest first$/m,
-    /^NOT SAFE: plugins\/model-apps\/scripts\/a\.js is reached by 4 of 6 .* Left out 1 \(teardown 1\)\. Run the whole suite/m,
+    /^NEARLY EVERY TEST: plugins\/model-apps\/scripts\/a\.js is reached by 6 of 6 .*the CI run of the whole suite is the gate/m,
+    /^1 file is picked only because helpers\/tree-readers\.json does not know what it reads/m,
     /^NO TEST reaches 1 changed file .*\n {2}plugins\/model-apps\/scripts\/b\.js$/m, /^A selected run is not the merge gate/m]) assert.match(all.report, line);
-  assert.match(all.note, /not the merge gate.*NO TEST reaches .*b\.js; NOT SAFE for .*a\.js$/);
+  assert.match(all.note, /not the merge gate.*NO TEST reaches .*b\.js; nearly every test is reached by .*a\.js: the CI run is the gate$/);
   assert.deepEqual(run('--changed=main', '--layer', 'root').files, files.slice(0, 2));
   assert.equal(run('--changed', '--list').stdout, files.map((file) => `${file}\n`).join(''));
   assert.deepEqual(run('--changed', '--shard=1/3').files.length, 1);
   assert.match(run('--changed', '--why', '--list').stderr, /^ {2}scripts\/tests\/build-root\.test\.js: plugins\/model-apps\/scripts\/a\.js$[\s\S]*/m);
-  assert.match(run('--changed', '--why', '--list').stderr, /^ {2}left out: engine\/tests\/teardown-entry\.test\.js$/m);
   const none = run('--changed', '--area', 'download');
   assert.equal(none.exit, 2);
   assert.match(none.stderr, /^no test file is selected for this change$/m);

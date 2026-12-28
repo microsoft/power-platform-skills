@@ -140,7 +140,7 @@ function changedRun({ changed, why, list, by, files, matching, shard, changedBy 
   } catch (failure) {
     return refused(failure.message);
   }
-  const { base, changes, picked, broad, unreached, outside, timed = true } = found;
+  const { base, changes, picked, broad, unreached, outside, unknown = [], timed = true } = found;
   const wanted = new Set(matching);
   const chosen = picked.filter(({ file }) => !by || wanted.has(file));
   const minutes = (some) => Math.round(weightsOf(some).reduce((sum, seconds) => sum + seconds, 0) / 60);
@@ -151,10 +151,9 @@ function changedRun({ changed, why, list, by, files, matching, shard, changedBy 
     `changed since ${base.slice(0, 12)}: ${plural(changes.length, 'file')}; selected ${chosen.length} of ${plural(files.length, 'test file')} (${Math.round((100 * chosen.length) / files.length)}%${time}), nearest first${shard ? `; this is part ${shard.index} of ${shard.total} of them` : ''}`,
   ];
   if (by) lines.push(`${by} kept ${chosen.length} of the ${picked.length} files the change picks`);
-  for (const { file, reached, area, leftOut, leftByArea = [] } of broad) {
-    const areas = leftByArea.map(([name, many]) => `${name} ${many}`).join(', ');
-    lines.push(`NOT SAFE: ${file} is reached by ${reached} of ${files.length} test files, too broad to select by: only its own area (${area}) and the tests that name it are picked for it. Left out ${leftOut.length}${areas ? ` (${areas})` : ''}. Run the whole suite for this change.`);
-    if (why) lines.push(...leftOut.map((one) => `  left out: ${one}`));
+  if (unknown.length) lines.push(`${plural(unknown.length, 'file')} ${unknown.length === 1 ? 'is' : 'are'} picked only because helpers/tree-readers.json does not know what ${unknown.length === 1 ? 'it reads' : 'they read'} (--why names them; node scripts/record-tree-readers.js records them)`);
+  for (const { file, reached } of broad) {
+    lines.push(`NEARLY EVERY TEST: ${file} is reached by ${reached} of ${files.length} test files. A selected run cannot stand in for them: the CI run of the whole suite is the gate for this change.`);
   }
   if (unreached.length) lines.push(`NO TEST reaches ${plural(unreached.length, 'changed file')} - each is a missing test, or is read in a way the selector cannot see (run the whole suite):`, ...unreached.map((file) => `  ${file}`));
   if (outside.length) lines.push(`${plural(outside.length, 'changed file')} outside what this suite tests ${outside.length === 1 ? 'is' : 'are'} read by no test here: ${outside.slice(0, 8).join(', ')}${outside.length > 8 ? `, and ${outside.length - 8} more` : ''}`);
@@ -169,7 +168,7 @@ function changedRun({ changed, why, list, by, files, matching, shard, changedBy 
   const part = filesOfShard(names, shard);
   if (!part.length) return refused(`part ${shard.index} of ${shard.total} of the ${plural(names.length, 'file')} picked holds no file: ask for fewer parts`);
   if (list) return { exit: 0, stdout: part.map((file) => `${file}\n`).join(''), stderr: report };
-  const warn = `${unreached.length ? `; NO TEST reaches ${unreached.join(', ')}` : ''}${broad.length ? `; NOT SAFE for ${broad.map((one) => one.file).join(', ')}` : ''}`;
+  const warn = `${unreached.length ? `; NO TEST reaches ${unreached.join(', ')}` : ''}${broad.length ? `; nearly every test is reached by ${broad.map((one) => one.file).join(', ')}: the CI run is the gate` : ''}`;
   return { files: part, report, note: `  NOTE  selected by --changed${by ? ` ${by}` : ''}: not the merge gate — run node scripts/run-tests.js with no selection before a merge${warn}` };
 }
 

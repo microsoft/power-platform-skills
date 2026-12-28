@@ -33,7 +33,7 @@ function selection(args) {
   if (error) return { exit: 2, stderr: `${error}\n` };
   const files = tests.map((file) => path.relative(pluginRoot, file));
   const read = (file) => fs.readFileSync(path.join(pluginRoot, file), 'utf8');
-  const changedBy = (ref) => ({ ...changedSelection({ repoRoot, testsRoot: pluginRoot, files, read, ref }), timed: false });
+  const changedBy = (ref) => ({ ...changedSelection({ repoRoot, testsRoot: pluginRoot, files, ref }), timed: false });
   const run = selectedRun(args, files, read, shard, changedBy) || { files: filesOfShard(files, shard), report: '' };
   return run.files ? { ...run, files: run.files.map((file) => path.join(pluginRoot, file)) } : run;
 }

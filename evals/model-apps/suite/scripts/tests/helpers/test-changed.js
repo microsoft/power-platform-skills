@@ -4,20 +4,22 @@
 // The changed files come from git; what reaches them from test-impact.js. A test file is picked when
 //   - it changed itself, or it reaches a changed file (source, helper, fixture, golden, recording) by any chain of references;
 //   - it reads files it does not name, and one of the folders it reads holds a change: a guard over the sources, detected by
-//     what it calls (treeReaders), or recorded in tree-readers.json.
-// Picked files run nearest first (the shortest chain). A changed file that nearly every test reaches would pick the whole suite, so
-// only the tests of its own area (the stamps of the tests nearest to it) are picked for it, and the run says that it is not safe for
-// that change. A changed file that no test reaches is named: it has no test.
+//     what it calls (treeReaders), or recorded in tree-readers.json (by record-tree-readers.js, or by hand);
+//   - it reads in a way the graph does not show (test-impact.js unshownRead) and tree-readers.json says nothing about it: what
+//     is not known is run, on every change.
+// Picked files run nearest first (the shortest chain). A changed file that nearly every test reaches is named: no selection
+// stands in for the whole suite there. A changed file that no test reaches is named too: it has no test.
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnResultSync } = require('../../../../../../plugins/model-apps/scripts/host/process-runner.js');
-const { PLUGIN, SUITE, buildGraph, reverse, distances } = require('./test-impact.js');
-const { readStamp } = require('./test-stamp.js');
+const { PLUGIN, SUITE, buildGraph, reverse, distances, unshownRead } = require('./test-impact.js');
 const RECORD = require('./tree-readers.json');
 
-// A file reached by more than this share of the test files is too broad to select by.
+// A file reached by more than this share of the test files reaches nearly all of them.
 const BROAD_SHARE = 0.75;
+// The helper that finds the repository's root reads only the marker files it names in code; requiring it says nothing.
+const ROOT_FINDER = `${SUITE}/scripts/tests/helpers/plugin-root.js`;
 
 // The folder of a file as tree-readers.json names it, for the tests of `plugin`: a folder of that plugin ('engine', 'skills'),
 // 'suite' or 'evals' (the model-apps eval tree), 'root' for a file at the plugin's or the repository's root and for shared/,
@@ -76,20 +78,50 @@ function treeReaders(tests, read) {
 const MODEL_APPS_OWN = Object.freeze([`${PLUGIN}/`, 'evals/model-apps/', 'shared/']);
 const PCF_OWN = Object.freeze(['plugins/pcf/', 'shared/']);
 
-const count = (values) => {
-  const out = new Map();
-  for (const value of values) out.set(value, (out.get(value) || 0) + 1);
-  return [...out].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
-};
+// tree-readers.json's two sections for a plugin as one: what record-tree-readers.js traced, and what was written by hand (the
+// reads of child processes the trace cannot follow). '*' is every folder.
+function knownReaders(traced, byHand = {}) {
+  const out = { ...traced };
+  for (const [file, folders] of Object.entries(byHand)) out[file] = `${out[file] || ''} ${folders}`.trim();
+  return out;
+}
 
-// Pure. `tests` are the test files by repository-relative name, `areaOf(test)` the area of its stamp, `read(file)` a file's text
-// ('' for a deleted one), `files` and `changed` as changesSince answers them. `plugin` is the plugin those tests test, `root` their
-// runner's folder, under which `readers` (a section of tree-readers.json) names them. Answers
-//   { picked: [{ file, distance, chain }], broad: [{ file, reached, area, leftOut }], unreached: [...], outside: [...] }
-function pickByChange({ files, changed, tests, areaOf, read, broadShare = BROAD_SHARE, own = MODEL_APPS_OWN, plugin = PLUGIN, root = SUITE, readers = RECORD.readers }) {
-  const reversed = reverse(buildGraph(files, read));
+// The tests tree-readers.json does not know that read in a way the graph does not show, in the test or in the test code it
+// reaches: [test, why].
+function unknownReaders(graph, tests, read, isKnown) {
+  const reasons = new Map();
+  const reasonOf = (file) => (reasons.has(file) ? reasons : reasons.set(file, unshownRead(file, read(file)))).get(file);
+  const isTestCode = (file) => /^(?:evals\/|plugins\/pcf\/scripts\/tests\/).*\.(?:js|cjs|mjs)$/.test(file) && !file.endsWith('.test.js') && file !== ROOT_FINDER;
+  const out = [];
+  for (const test of tests.filter((one) => !isKnown(one))) {
+    const queue = [test];
+    const seen = new Set(queue);
+    for (let at = 0; at < queue.length; at += 1) {
+      const reason = reasonOf(queue[at]);
+      if (reason) {
+        out.push([test, queue[at] === test ? reason : `${reason} (in ${queue[at]})`]);
+        break;
+      }
+      for (const next of graph.get(queue[at]) || []) {
+        if (!seen.has(next) && isTestCode(next)) queue.push(next);
+        seen.add(next);
+      }
+    }
+  }
+  return out;
+}
+
+// Pure. `tests` are the test files by repository-relative name, `read(file)` a file's text ('' for a deleted one), `files` and
+// `changed` as changesSince answers them. `plugin` is the plugin those tests test, `root` their runner's folder, under which
+// `readers` (knownReaders) names them. Answers
+//   { picked: [{ file, distance, chain }], broad: [{ file, reached }], unreached: [...], outside: [...], unknown: [...] }
+// `unknown` the picked tests that are picked only because what they read is not known.
+function pickByChange({ files, changed, tests, read, broadShare = BROAD_SHARE, own = MODEL_APPS_OWN, plugin = PLUGIN, root = SUITE, readers = knownReaders(RECORD.readers, RECORD.byHand) }) {
+  const graph = buildGraph(files, read);
+  const reversed = reverse(graph);
   const scanners = treeReaders(tests, read);
-  const recorded = tests.map((test) => [test, (readers[test.slice(root.length + 1)] || '').split(' ')]);
+  const entry = (test) => readers[test.slice(root.length + 1)];
+  const recorded = tests.map((test) => [test, (entry(test) || '').split(' ')]);
   const testSet = new Set(tests);
   const picked = new Map();
   const broad = [];
@@ -104,38 +136,36 @@ function pickByChange({ files, changed, tests, areaOf, read, broadShare = BROAD_
     const held = picked.get(file);
     if (!held || distance < held.distance) picked.set(file, { file, distance, chain });
   };
+  // First, so that only a chain of references, the better reason, takes their place.
+  const unknown = changed.length ? unknownReaders(graph, tests, read, (test) => entry(test) !== undefined) : [];
+  for (const [file, why] of unknown) pick(file, Number.MAX_SAFE_INTEGER, [file, `always: not in tree-readers.json, and it ${why}`]);
   for (const change of changed) {
     const reach = distances(reversed, [change]);
-    let reaching = [...reach.keys()].filter((file) => testSet.has(file));
+    const reaching = [...reach.keys()].filter((file) => testSet.has(file));
     const ours = own.some((prefix) => change.startsWith(prefix));
     if (!reaching.length) {
       // A test file of another runner is no file that misses a test.
       (ours && !change.endsWith('.test.js') ? unreached : outside).push(change);
     } else if (reaching.length > broadShare * tests.length && !testSet.has(change)) {
-      const nearest = Math.min(...reaching.map((file) => reach.get(file).distance));
-      const [[area]] = count(reaching.filter((file) => reach.get(file).distance === nearest).map(areaOf));
-      const leftOut = reaching.filter((file) => areaOf(file) !== area && reach.get(file).distance > 1);
-      broad.push({ file: change, reached: reaching.length, area, leftOut });
-      const dropped = new Set(leftOut);
-      reaching = reaching.filter((file) => !dropped.has(file));
+      broad.push({ file: change, reached: reaching.length });
     }
     for (const file of reaching) pick(file, reach.get(file).distance, chainOf(reach, file));
     // Read in ways no chain shows: the detected guards on a change of the product, and each recorded reader of the change's folder.
     const folder = folderOf(change, plugin);
     const unseen = (reason) => (file) => pick(file, Number.MAX_SAFE_INTEGER, [file, `${reason}, which holds ${change}`]);
     if ((ours || folder === 'root') && !testSet.has(change) && folder !== 'suite') [...scanners].forEach(unseen('reads the whole tree'));
-    recorded.filter(([, folders]) => folders.includes(folder)).map(([file]) => file).forEach(unseen(`reads files of ${folder} it does not name`));
+    recorded.filter(([, folders]) => folders.includes(folder) || folders.includes('*')).map(([file]) => file).forEach(unseen(`reads files of ${folder} it does not name`));
   }
-  for (const one of broad) one.leftOut = one.leftOut.filter((file) => !picked.has(file));
   const order = new Map(tests.map((test, at) => [test, at]));
-  return { picked: [...picked.values()].sort((a, b) => a.distance - b.distance || order.get(a.file) - order.get(b.file)), broad, unreached, outside };
+  const out = [...picked.values()].sort((a, b) => a.distance - b.distance || order.get(a.file) - order.get(b.file));
+  return { picked: out, broad, unreached, outside, unknown: out.filter((one) => one.chain.length > 1 && one.chain[1].startsWith('always: ')).map((one) => one.file) };
 }
 
-// What --changed picks, for the runner: `files` are its test files relative to `testsRoot`, `read(file)` one's text. The runner
-// is model-apps' (from its suite) or pcf's (from plugins/pcf).
-function changedSelection({ repoRoot, testsRoot, files, read, ref }) {
+// What --changed picks, for the runner: `files` are its test files relative to `testsRoot`. The runner is model-apps' (from
+// its suite) or pcf's (from plugins/pcf).
+function changedSelection({ repoRoot, testsRoot, files, ref }) {
   const suite = path.relative(repoRoot, testsRoot).split(path.sep).join('/');
-  const family = suite === 'plugins/pcf' ? { own: PCF_OWN, plugin: suite, readers: RECORD.pcf } : {};
+  const family = suite === 'plugins/pcf' ? { own: PCF_OWN, plugin: suite, readers: knownReaders(RECORD.pcf, RECORD.pcfByHand) } : {};
   const repoName = (file) => path.posix.join(suite, file.split(path.sep).join('/'));
   const names = new Map(files.map((file) => [repoName(file), file]));
   const { base, files: all, changed } = changesSince(repoRoot, ref);
@@ -146,26 +176,24 @@ function changedSelection({ repoRoot, testsRoot, files, read, ref }) {
       return ''; // removed by the change
     }
   };
-  const areas = new Map([...names].map(([name, file]) => [name, readStamp(read(file)).stamp?.area ?? 'unstamped']));
-  const found = pickByChange({ files: all, changed, tests: [...names.keys()], areaOf: (name) => areas.get(name), read: contents, root: suite, ...family });
+  const found = pickByChange({ files: all, changed, tests: [...names.keys()], read: contents, root: suite, ...family });
   return {
     ...found,
     base,
     changes: changed,
     picked: found.picked.map((one) => ({ ...one, file: names.get(one.file) })),
-    broad: found.broad.map((one) => ({ ...one, leftOut: one.leftOut.map((name) => names.get(name)), leftByArea: count(one.leftOut.map((name) => areas.get(name))) })),
+    unknown: found.unknown.map((name) => names.get(name)),
   };
 }
 
-module.exports = { BROAD_SHARE, folderOf, changesSince, changedSelection, pickByChange, treeReaders };
+module.exports = { BROAD_SHARE, folderOf, changesSince, changedSelection, pickByChange, treeReaders, knownReaders };
 
 // model-apps' run-tests.js runs this file as a process of its own: the graph is read with architecture.js's tokenizer, a module the
 // guard over what the runner can reach (output-token-writers.test.js) cannot follow, so the runner must not require it.
 if (require.main === module) {
   const { repoRoot, testsRoot, files, ref } = JSON.parse(fs.readFileSync(0, 'utf8'));
   try {
-    const found = changedSelection({ repoRoot, testsRoot, files, ref, read: (file) => fs.readFileSync(path.join(testsRoot, file), 'utf8') });
-    process.stdout.write(JSON.stringify(found));
+    process.stdout.write(JSON.stringify(changedSelection({ repoRoot, testsRoot, files, ref })));
   } catch (error) {
     process.stderr.write(error.message);
     process.exitCode = 1;

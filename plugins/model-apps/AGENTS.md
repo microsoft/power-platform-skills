@@ -7890,14 +7890,17 @@ node scripts/run-tests.js --changed --layer unit,root      # the other selectors
 ```
 
 A test reaches a file through any chain of references (`scripts/tests/helpers/test-impact.js`): requires at any depth, lazy ones
-included; scripts and preloads it starts; fixtures, goldens and recordings it names; other tests it runs. A test that reads files
-it does not name (a guard over the sources, a walk of a folder) runs on a change in a folder it reads: detected by what it calls,
-or recorded in `scripts/tests/helpers/tree-readers.json`, which was made by running every test file under a preload that records
-what it reads. A changed file that no test reaches is named: it is a missing test. pcf's runner takes the same options.
+included; scripts and preloads it starts; fixtures, goldens and recordings it names; other tests it runs. What a test reads that
+no chain shows (names joined at run time, a walk of a folder, `git ls-files`) is in `scripts/tests/helpers/tree-readers.json`,
+and it runs on a change in a folder listed there. A test that reads that way and has no entry runs on every change; `--why` says
+which and why. A changed file that no test reaches is named: it is a missing test. pcf's runner takes the same options.
 
-**Where it is not safe, and says so** (run the whole suite): a file that more than three quarters of the test files reach, for
-which only its own area is picked; and a changed file no test reaches. It also cannot see a path assembled at run time from values
-it does not have: a new test that reads sources that way belongs in `tree-readers.json`. Never the merge gate.
+`node scripts/record-tree-readers.js [<test file>...]` makes the entries again by running the files and recording what they read;
+what a test reads through git is written by hand under `byHand`.
+
+**Where a selected run is not enough, and says so:** a change that more than three quarters of the test files reach (the CI run of
+the whole suite is the gate), and a changed file no test reaches. A test whose entry is out of date (it now reads something
+else by name) can still be missed until it is recorded again. Never the merge gate.
 
 ### Path length
 
