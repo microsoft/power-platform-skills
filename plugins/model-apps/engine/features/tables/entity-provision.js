@@ -511,6 +511,7 @@ async function alignPrimaryNameLength({ runner, sdk, provision, entity, logical,
     return { ok: true };
   }
   const actual = read && read.maxLength;
+  if (read && carried && debt.expectedLength !== undefined && actual !== debt.expectedLength) return leave({ step: 'the live length changed', why: `the live length of ${primaryLogical} is now ${actual}, not the recorded ${debt.expectedLength}` });
   // The update of a debt is addressed by the id of the column: the recorded one, or the one the read answered inside the table the debt names.
   const columnId = bound && (bound.columnId || (read && read.metadataId));
   if (read && bound && !columnId) {
@@ -555,7 +556,7 @@ async function alignPrimaryNameLength({ runner, sdk, provision, entity, logical,
             const tableId = guidOf(debt?.tableId), columnId = read?.metadataId, budget = lag?.budgets.get(logical), window = { lag, budget };
             if (!tableId || !columnId || !budget) throw error;
             const write = () => updateTextColumnLengthById(sdk, { tableId, columnId, entityLogicalName: logical, columnLogicalName: primaryLogical, maxLength: asked });
-            await require('./primary-length-lag.js').retryPrimaryLength({ error, logical, tableId, columnId, wait: (i) => !lagSpent(budget) && lagWait(window, i), resend: () => charged(window, write), limit: LAG_SINGLE_RESENDS, keep: () => receipts?.note(logical, { ...debt, columnId }) });
+            await require('./primary-length-lag.js').retryPrimaryLength({ error, logical, tableId, columnId, wait: (i) => !lagSpent(budget) && lagWait(window, i), resend: () => charged(window, write), limit: LAG_SINGLE_RESENDS, keep: () => receipts?.note(logical, { ...debt, columnId, expectedLength: actual }) });
           }
         } catch (err) {
           // Nothing was written: the request that answered 404 is the one that was refused. The step is a skip, as the proof's refusal is.
@@ -1745,9 +1746,8 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
 // Last, because that step's read carries labels, and nothing labelled in more than one language may be created after a read like that
 // (see alignPrimaryNameLength). A key that waits goes out with ONE label, in one language (keyWaitsForNameLength), which a read has nothing to strip.
 //
-// What the phase owes is `owedLengths`, a Map from a table's logical name to
-//   { table, column, asked, tried, tableId, columnId? }
-// - the names, the length asked, and the MetadataId of the table the attempt created and, when that attempt read the column before its step
+// `owedLengths` maps a logical name to { table, column, asked, tried, tableId, columnId? }.
+// The MetadataId of the table the attempt created and, when that attempt read the column before its step
 // failed, of the column. The ids are what tell the table that was created from another that comes to answer to the same name: the build
 // pauses between two attempts, and another maker can replace the table in that time, which the build must not shorten. A debt an earlier attempt
 // carried is therefore proved to be this table's (checkOwedTable) and paid by requests addressed with those ids (alignPrimaryNameLength), which
@@ -1755,8 +1755,7 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
 // A table THIS run creates whose spec asks for a length goes in the Map the moment it exists and comes out once its length is right; a table
 // an earlier attempt of the same build created and did not finish is in it when the phase starts (runSdkBuild reads it from the halt of that
 // attempt, and the build's retry hands it on - the way what an attempt owes for the views it saved is carried, see build-model-app.js).
-// `tried` says that this attempt's step ran for the table and did not come right, so a build that stops for good does not try it
-// again (settleOwedLengths). A caller that passes no Map gets one of its own and throws it away: one attempt, and nothing to carry.
+// `tried` tells final halt cleanup not to repeat a step that already ran.
 //
 // Also on a halt, because the length is set only for a table the build created: a run in a new process finds the table and leaves an
 // existing table's name column as it is (a rebuild must not shorten a column that may hold data), so a table created by a run that
@@ -1768,7 +1767,7 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
 // applyStatusReasons, drainLagStatuses): each is read once, then the steps share that copy (engine/support/options-once.js).
 const DATA_MODEL_OPTIONS = ['owedLengths', 'now', 'sleep', 'random', 'sdk', 'provision', 'runner', 'spec', 'apply', 'languageCode', 'warn', 'provisionedLanguages', 'preResolvedLanguageCode', 'reconcileLookupLabels', 'inlineColumns', 'dateBehaviorPreflight', 'authorizedDestructive', 'publicationBarrier', 'createdTables', 'localizedLabelsChecked', 'lengthReceipts', 'priorSchemaText'];
 const readLengthReceipts = (receipts, spec, owed, apply) => receipts && apply
-  ? require('./primary-length-lag.js').readLengthReceipts(receipts, spec, owed, askedPrimaryNameLength) : new Set();
+  ? require('./primary-length-lag.js').readLengthReceipts(receipts, spec, owed) : new Map();
 async function provisionDataModel(options) {
   const args = options === null || options === undefined ? options : optionsOnce(options, DATA_MODEL_OPTIONS);
   requirePorts('provisionDataModel', args, { now: null, sleep: null, random: null });
@@ -1786,7 +1785,7 @@ async function provisionDataModel(options) {
   const claims = invocationClaims(args.createdTables);
   let result;
   try {
-    result = await provisionDataModelSteps(args, { owed, carriedIn, waitingKeys, waitingStatuses, lag, claims });
+    result = await provisionDataModelSteps(args, { owed, carriedIn, waitingKeys, waitingStatuses, lag, claims, persistedLengths });
   } catch (err) {
     // A stop on a create whose answer was uncertain sends nothing more in this run (write-outcome.js runStopped): a length still
     // owed is said, not set, and marked tried so that no later settle sets it or says it again.
@@ -1995,13 +1994,14 @@ async function payOwedLengths({ runner, sdk, provision, spec, warn, sleep, lengt
     const asked = askedPrimaryNameLength(entity);
     if (asked === undefined) {
       owed.delete(logical);
+      if (persistedLengths.has(logical)) { lengthReceipts.clear(logical, persistedLengths.get(logical)); continue; }
       if (carried && typeof warn === 'function') warn(keptWarning(logical, debt, 'the spec no longer asks the table\'s name column for a length'));
       continue;
     }
     debt.tried = true;
     const keys = waitingKeys.filter((waiting) => waiting.logical === logical).map((waiting) => waiting.key);
     const outcome = await alignPrimaryNameLength({ runner, sdk, provision, entity, logical, asked, warn, sleep, halted, debt, carried, keys, lag, receipts: lengthReceipts });
-    if (outcome.ok || outcome.left) { owed.delete(logical); if (persistedLengths.has(logical)) lengthReceipts.clear(logical, debt); }
+    if (outcome.ok || outcome.left) { owed.delete(logical); if (persistedLengths.has(logical)) lengthReceipts.clear(logical, persistedLengths.get(logical)); }
     else {
       if (outcome.columnId) debt.columnId = outcome.columnId;
       // A step the runner stopped before it began has tried nothing, so the debt is still one that a build which stops for good pays (settleOwedLengths repeats no step that has run and said what became of it).
@@ -2269,7 +2269,7 @@ async function settleOwedLengths(options) {
 // `owed` is the Map provisionDataModel keeps (see there): this attempt's tables whose length is to be set, and those an earlier attempt
 // left unset. `carriedIn` is the set of the second kind as the phase found them; `waitingKeys` collects the alternate keys that wait for
 // a length step, for createWaitingKeys to make once the steps have run.
-async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, languageCode, warn, provisionedLanguages, preResolvedLanguageCode, sleep, reconcileLookupLabels = false, inlineColumns = true, dateBehaviorPreflight = false, authorizedDestructive, publicationBarrier, createdTables, localizedLabelsChecked = false, priorSchemaText }, { owed, carriedIn, waitingKeys, waitingStatuses, lag, claims: held }) {
+async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, languageCode, warn, provisionedLanguages, preResolvedLanguageCode, sleep, reconcileLookupLabels = false, inlineColumns = true, dateBehaviorPreflight = false, authorizedDestructive, publicationBarrier, createdTables, localizedLabelsChecked = false, priorSchemaText, lengthReceipts }, { owed, carriedIn, waitingKeys, waitingStatuses, lag, claims: held, persistedLengths }) {
   // `lookupLabels` records the label each spec lookup column carries once this phase is done
   // (`<referencing>|<lookup logical>` -> { label }), so a later phase that repairs something derived
   // from it - an existing form's cell label - repairs it to what the column now says.
@@ -2419,6 +2419,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           const t = await createNewTable(sdk, createOpts, { warn, askedLength, claims });
           result.entities[e.schemaName] = { logicalName: (t.logicalName || logical), entitySetName: t.entitySetName, metadataId: t.metadataId };
           createdTable = t;
+          if (persistedLengths.has(logical)) { lengthReceipts.clear(logical, persistedLengths.get(logical)); persistedLengths.delete(logical); owed.delete(logical); carriedIn.delete(logical); }
           // Recorded the moment the create is acknowledged, before anything later in the phase can halt: the caller's set outlives this attempt, and a later attempt of the same build finds the table and reuses it.
           if (createdTables instanceof Set) createdTables.add(logical);
           // And its identity, kept only for a spec that grants (writer/grant-boundary.js, its one reader: only this invocation's acknowledged create of that same table exempts a grant on it from a key), so a build that grants nothing loads exactly the modules it did.

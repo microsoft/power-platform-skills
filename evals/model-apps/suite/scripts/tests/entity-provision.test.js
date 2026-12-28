@@ -71,7 +71,7 @@ test('rebuild is quiet for unchanged or unknown schema text, and warns once per 
   provision.dataverse = { get: async (url) => {
     reads.push(url);
     return { status: 200, body: url.includes('/Attributes') ? { value: [
-      { LogicalName: 'new_name' },
+      { LogicalName: 'new_name', DisplayName: 'Nom du ticket' },
       { LogicalName: 'new_same', DisplayName: labels(label('Same'), label('Igual', 3082)) },
       { LogicalName: 'new_known', ...(liveText ? { DisplayName: labels(label('Known'), label('Anterior', 3082)) } : {}) },
       { LogicalName: 'new_unknown' },
@@ -92,7 +92,8 @@ test('rebuild is quiet for unchanged or unknown schema text, and warns once per 
   };
   await build(undefined, []);
   await build({ new_ticket: { description: 'New description', columns: { new_name: 'New title' } } }, []);
-  await build({ new_ticket: { description: 'Old description', columns: { new_name: 'Old title', new_same: 'Old name' } } }, ['table new_ticket', 'column new_ticket.new_name']);
+  await build({ new_ticket: { description: 'Old description', columns: { new_name: 'Old title', new_same: { 1033: 'Old name', 3082: 'Igual' } } } }, []);
+  await build({ new_ticket: { columns: { new_name: { 1033: 'Old title' }, new_unknown: { 3082: 'Desconocido' } } } }, ['column new_ticket.new_name']);
   liveText = true;
   await build(undefined, ['table new_ticket', 'column new_ticket.new_known']);
 });

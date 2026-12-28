@@ -206,7 +206,13 @@ function nodeWriterPorts() {
     hash: node.hash,
     // The fatal UTF-8 decoder the pages phase decodes a page's bytes with (engine/ports/writer.js: optional; TextDecoder's fatal mode).
     utf8: node.utf8,
-    primaryLengths: Object.freeze({ open: (opts) => require('./primary-length-receipts.js').openPrimaryLengthReceipts(opts) }),
+    primaryLengths: Object.freeze({ open: (opts) => {
+      // Don't load the receipt store for an ordinary build without explicit lengths or a pending repair.
+      if (!opts.hasExplicitLength) {
+        try { files.lstat(files.join(opts.workspaceDir, 'primary-length-receipts')); } catch (error) { if (error.code === 'ENOENT') return undefined; }
+      }
+      return require('./primary-length-receipts.js').openPrimaryLengthReceipts(opts);
+    } }),
     // readText is the Node files port's own (host/node/state-files.js: fs.readFileSync(file, 'utf8'), fs looked up when called).
     files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource, readText: files.readText }),
     diagnostics: Object.freeze({ line: reportToStderr }),

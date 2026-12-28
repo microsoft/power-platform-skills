@@ -54,8 +54,11 @@ const HOST = Object.freeze({
   sleep: null,
 });
 
-function createChangedOnlyFlow(host) {
+function createChangedOnlyFlow(host, { hasPendingPrimaryLengths = () => false } = {}) {
 const take = portsOnUse('createChangedOnlyFlow', host, HOST);
+const override = (decision, context) => decision.decision !== 'full' && hasPendingPrimaryLengths(context.spec, context.opts)
+  ? { ...decision, decision: 'full', reason: 'a primary name column length is pending in this workspace' }
+  : withOverrides(decision, context);
 
 // ---- PURE decision ------------------------------------------------------------------------------------
 
@@ -248,7 +251,7 @@ async function runChangedOnlyApply(input) {
     (buildLease) => (input.classifyOnly === true
       ? classifyChangedOnly({ spec, opts: { ...opts, workspaceDir: ws, buildLease }, deps, managed: input.managed === true, store: take('snapshotStore').snapshotStore,
         annotateContentHashes: take('annotateContentHashes').annotateContentHashes,
-        decide: ({ snapshot, ...facts }) => withOverrides(decideChangedOnly({ snapshot, ...facts }), { spec, opts, snapshot, managedCreateGate: deps.managedCreateGate }) })
+        decide: ({ snapshot, ...facts }) => override(decideChangedOnly({ snapshot, ...facts }), { spec, opts: { ...opts, workspaceDir: ws }, snapshot, managedCreateGate: deps.managedCreateGate }) })
       : runChangedOnlyApplyHeld({ spec, opts: { ...opts, workspaceDir: ws, buildLease }, deps, classified: input.classified })));
 }
 
@@ -370,7 +373,7 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps, classified }) {
   // recoverable direction.
   const appPreExisted = live.appIdKnown === false ? true : !!live.appId;
 
-  const decision = withOverrides(decideChangedOnly({ annotatedSpec, snapshot, live, distrust }), { spec, opts, snapshot, managedCreateGate: deps.managedCreateGate });
+  const decision = override(decideChangedOnly({ annotatedSpec, snapshot, live, distrust }), { spec, opts, snapshot, managedCreateGate: deps.managedCreateGate });
   // A classified run stops here, before its no-op, its invalidation or its claim, when what it reads now is not what it was classified and
   // admitted on: switching branches would run a writer admission never saw.
   if (classified && classificationMoved(classified, { snapshot, decision, annotatedSpec, store, ws })) return classificationStop(classified, log);

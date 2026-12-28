@@ -344,6 +344,27 @@ test('run: NOOP does not call buildModelApp and reports up-to-date', async () =>
   } finally { rm(dir); }
 });
 
+test('run: a pending primary name length forces a full build even with an eligible unchanged snapshot', async () => {
+  const dir = ws();
+  try {
+    const spec = baseSpec();
+    spec.entities[0].primaryAttribute.maxLength = 32;
+    const env = 'https://contoso.crm.dynamics.com';
+    const receipts = require('../../../../../plugins/model-apps/scripts/host/primary-length-receipts.js').openPrimaryLengthReceipts({ workspaceDir: dir, environment: env, solution: 'S', app: appUniqueName(spec) });
+    const debt = { table: 'new_x', column: 'new_name', asked: 32, expectedLength: 850, tableId: 'aaaaaaaa-0000-4000-8000-000000000001', columnId: 'aaaaaaaa-0000-4000-8000-000000000002' };
+    assert.ok(receipts.note('new_x', debt));
+    seedEligible(dir, annotate(spec, 'v1'));
+    const builds = [];
+    const input = { spec, opts: { workspaceDir: dir, env, apply: true }, deps: baseDeps(dir, { buildModelApp: stubBuild(builds), readContent: readFor('v1') }) };
+    const classified = await flow.runChangedOnlyApply({ ...input, classifyOnly: true });
+    assert.strictEqual(classified.decision, 'full');
+    const result = await flow.runChangedOnlyApply({ ...input, classified });
+    assert.match(result.changedOnly.reason, /primary name column length is pending/);
+    assert.strictEqual(builds.length, 1);
+    assert.ok(receipts.read('new_x'), 'the unresolved receipt still governs subsequent decisions');
+  } finally { rm(dir); }
+});
+
 // Protected configuration's checks and edits run only in the full build (build-model-app.js, which never enters this flow while its
 // managed-create gate exists): any caller that hands the flow that gate gets a full build, never a no-op or a fast apply.
 test('run: with protected configuration in play (a managed-create gate) neither a NOOP nor a FAST apply is taken — the full build runs', async () => {

@@ -170,6 +170,26 @@ test('an upload\'s throttle warnings are told as they happen, and carried with t
   assert.deepEqual(envelope.warnings, ['throttled once', LEFT]);
 });
 
+test('page.command forwards the views-only warning to the listener before publishing', async () => {
+  const dir = makeTempDir('page-operation-warning-');
+  const events = [];
+  const genpage = {
+    describe: async () => ({ name: 'Overview', dataSources: [] }),
+    placeInApp: async (_, options) => {
+      await options.publishApp(() => { events.push('publish'); });
+      return { added: [], alreadyPlaced: [], appEdited: true, pinnedViews: [] };
+    },
+    dispose: async () => ({}),
+  };
+  const supplied = hands(genpage, { withStandalonePagesLease: (_, run) => run({ appUniqueName: UNIQUE }), openStandaloneAppWriteFence: () => null });
+  const result = await runPageLine({ op: 'page.command', env: ENV, input: { verb: 'add-to-app', args: { appId: APP, pageId: memory.PAGE, appDir: dir, viewsOnly: true } } },
+    { onWarning: (text) => events.push(text) }, supplied.hands);
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(events.length, 2);
+  assert.match(events[0], /publishes every other change.*--draft/);
+  assert.equal(events[1], 'publish');
+});
+
 test('a command\'s lease warnings come before its own and the folder its removal left after, in its answer — a refusal\'s too — and are told once it answers', async () => {
   const dir = makeTempDir('page-operations-node-');
   const lease = ({ warn }, run) => { warn('a stale lock was cleared'); return run({ appUniqueName: UNIQUE }); };

@@ -440,7 +440,8 @@ same environment leaves it as it is.
 to Dataverse **at create time**, so it costs nothing extra and needs no backfill pass.
 
 On a rebuild, a table's description and its columns' display names are kept in Dataverse. The build
-warns when the requested text differs from what it can already read or what the workspace last applied.
+warns when the requested text differs from what it can already read or what the workspace last applied
+in the same known language. Text without a known language does not establish a difference.
 Edit the table or column properties in Power Apps to change the live text.
 
 | Accepts `description` | Notes |
@@ -689,8 +690,10 @@ required`.
   reads the name column back and, where the environment did not keep the length, updates it to the value you
   gave.
   If Dataverse's metadata cache refuses that update just after creation, the build waits and retries for a
-  bounded time. If the cache still refuses it, the next build in the same workspace checks the saved repair
-  before changing anything. It writes only if the same table and column still have the wrong length.
+  bounded time. If the cache still refuses it, a later build of the same app in that workspace checks the
+  saved repair, even with `--changed-only`. It writes only if the spec still asks for the same length and
+  the same table and column still hold the recorded length. If you or another maker changed the live
+  length, the build drops the repair and leaves the column alone.
   Except for that pending repair, a rebuild never changes the name column of a table that already exists —
   neither to this value nor back to the default — because shortening a column that holds data can fail or
   lose text, and a rebuild must not undo a length someone widened in Maker. Like every column's

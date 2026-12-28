@@ -26,15 +26,14 @@ async function retryPrimaryLength({ error, logical, tableId, columnId, wait, res
   throw serviceFailure(`${last.message}. ${remedy}`, { cause: last });
 }
 
-function readLengthReceipts(receipts, spec, owed, askedLength) {
-  const persisted = new Set();
+function readLengthReceipts(receipts, spec, owed) {
+  const persisted = new Map();
   for (const entity of spec?.entities || []) {
-    if (askedLength(entity) === undefined) continue;
     const table = entity.schemaName.toLowerCase();
     const debt = receipts.read(table);
     if (!debt) continue;
-    persisted.add(table);
-    if (!owed.has(table)) owed.set(table, debt);
+    persisted.set(table, debt);
+    owed.set(table, { ...debt });
   }
   return persisted;
 }

@@ -253,7 +253,7 @@ test('the build holds only what it reads of a baseline: each reader answers as i
     assert.ok(whole && whole.sampleData && whole.webResources, 'the snapshot itself still records the whole spec');
     const held = baselineForBuild(whole);
     assert.deepStrictEqual(Object.keys(held).sort(), ['__deployedIds', 'appShell', 'pages', 'schemaText']);
-    assert.deepStrictEqual(held.schemaText, { new_project: { description: 'Track work', columns: { new_name: 'Name', new_code: { 1033: 'Code', 1036: 'Code FR' } } } });
+    assert.deepStrictEqual(held.schemaText, { new_project: { columns: { new_code: { 1033: 'Code', 1036: 'Code FR' } } } }, 'scalar text has no recorded LCID');
     assert.strictEqual(held.pages, whole.pages, 'the same objects, not copies');
     assert.deepStrictEqual([...chromeByTargetKey(held, {})], [...chromeByTargetKey(whole, {})]);
     assert.ok(chromeByTargetKey(held, {}).size > 0, 'the chrome is found through the recorded page id');
