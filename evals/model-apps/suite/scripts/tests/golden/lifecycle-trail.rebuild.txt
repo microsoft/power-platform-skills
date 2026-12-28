@@ -33,7 +33,7 @@
   1x GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 -> 200
   1x GET /contoso_projects?$select=contoso_name,contoso_projectid&$filter=contoso_name eq 'Apollo' -> 200
   1x GET /contoso_tasks?$select=contoso_title,contoso_taskid&$filter=contoso_title eq 'Kickoff' -> 200
-  2x GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq <id> -> 200
+  2x GET /roleprivilegescollection?$select=roleid,privilegeid,privilegedepthmask&$filter=roleid eq <id> -> 200
   1x GET /roles?$select=roleid,description,ismanaged,_createdby_value,_modifiedby_value&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq <id> -> 200
   1x GET /roles?$select=roleid,name,ismanaged,_businessunitid_value&$filter=name eq 'Basic User' and _businessunitid_value eq <id> -> 200
   1x GET /sitemaps(<id>)?$select=sitemapid -> 200
@@ -155,7 +155,7 @@
   2x GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,aiappdescription&$filter=appmoduleid eq <id>&$top=1 -> 200
   1x GET /appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appsettingid,value&$filter=_parentappmoduleid_value eq <id> and _settingdefinitionid_value eq <id> -> 200
   2x GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 -> 200
-  2x GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq <id> -> 200
+  2x GET /roleprivilegescollection?$select=roleid,privilegeid,privilegedepthmask&$filter=roleid eq <id> -> 200
   1x GET /roles?$select=roleid,description,ismanaged,_createdby_value,_modifiedby_value&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq <id> -> 200
   1x GET /roles?$select=roleid,name,ismanaged&$filter=name eq 'Basic User' and _businessunitid_value eq <id>&$top=5 -> 200
   1x GET /savedqueries?$select=savedqueryid&$filter=returnedtypecode eq 'contoso_project' and querytype eq 0 and isdefault eq true&$top=1 -> 200
