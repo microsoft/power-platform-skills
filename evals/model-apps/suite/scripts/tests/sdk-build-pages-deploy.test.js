@@ -4219,6 +4219,31 @@ test('deploy: with --publish the request the placement is handed names the table
   } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
 });
 
+// The placement publishes the app itself. A publish of it that may have been applied is owed like any other of the build: the build stops, and the publish phase does not send the app's publish again. One the service
+// refused, which changed nothing, is the warning it always was, and the publish phase publishes the app.
+test('deploy: a placement whose app publish may have been applied stops the build owed, and the app is not published again — one that was refused stays a warning', async () => {
+  const failure = (statusCode) => Object.assign(new Error('the publish failed'), { name: 'ConnectionError', statusCode, url: 'https://x/api/data/v9.0/PublishXml', cause: { error: { code: '0x80040220', message: 'refused' } } });
+  for (const [what, cause, owed] of [['a 503', failure(503), true], ['an answer that does not account for it', undefined, true], ['a 403', failure(403), false]]) {
+    const { appDir, spec } = makeTwoPageApp();
+    try {
+      withTables(spec, { detail: ['contoso_item'] });
+      const genpageCli = mockGenpageCli();
+      const { sdk } = mockSdk();
+      let placed = false;
+      const appPublishes = [];
+      const single = sdk.publishArtifact;
+      sdk.publishArtifact = async (type, ...rest) => { if (placed && type === 'app') appPublishes.push(type); return single(type, ...rest); };
+      genpageCli.placeInApp = async () => { placed = true; throw Object.defineProperty(new Error('the views were saved, but publishing the app failed'), 'appPublish', { value: Object.defineProperty({ kind: 'failed', detail: 'failed' }, 'cause', { value: cause }) }); };
+      const warnings = [];
+      const run = runSdkBuild(spec, { sdk, apply: true, env: 'https://x', appDir, genpageCli, phases: [...PHASES, 'publish'], publish: true, warn: (m) => warnings.push(m) });
+      if (owed) await assert.rejects(run, (e) => e.code === 'publish-owed' && e.retry === 'never' && e.phase === 'pages' && /^publish of app .* was sent and .*it was not sent again, and the build stopped/.test(e.message), what);
+      else assert.ok((await run).ok, what);
+      assert.strictEqual(appPublishes.length, owed ? 0 : 1, `${what}: the publish phase ${owed ? 'sends nothing' : 'publishes the app'}`);
+      assert.strictEqual(warnings.some((m) => /default views could not be added to the app's components/.test(m)), !owed, what);
+    } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
+  }
+});
+
 test('deploy: a table whose view could not be pinned is a warning — the pages were written, so the build does not halt', async () => {
   const { appDir, spec } = makeTwoPageApp();
   try {
