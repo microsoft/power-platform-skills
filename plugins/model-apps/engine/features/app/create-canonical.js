@@ -63,7 +63,7 @@ function describe(value) {
   if (value === undefined) return 'nothing';
   if (Array.isArray(value)) return 'a list';
   if (value === null) return 'null';
-  if (typeof value === 'string') return `'${value.length > 60 ? `${value.slice(0, 60)}…` : value}'`;
+  if (typeof value === 'string') return `'${value.length > 60 ? `${value.slice(0, 60)}\u2026` : value}'`;
   return typeof value === 'object' ? 'a record' : `${typeof value} ${String(value)}`;
 }
 
