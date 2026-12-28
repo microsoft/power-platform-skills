@@ -106,7 +106,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { ownerStamp, ownerState, isOwnerStamp, probeProcess } = require('./process-owner.js');
-const { windowsFolderIsPrivate, makeWindowsFolderPrivate } = require('./windows-folder-acl.js');
+const { windowsFolderIsPrivate, makeWindowsFolderPrivate, askUserEarly: askWindows, userAnswer: windowsAnswer } = require('./windows-folder-acl.js'); let askedEarly = false; // whether this process asked Windows who its user is before its first workspace (askUserEarly below; windows-folder-acl.js ASKED EARLY)
 const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
 
 const PARENT_NAME = 'power-platform-skills-model-apps';
@@ -240,7 +240,10 @@ function checkParent(parent, deps, { created = false } = {}) {
     }
     if (verdict.lookup !== 'timeout') privacyVerdicts.set(key, verdict);
   }
-  if (!verdict.ok) throw new Error(`${parent} can be changed by others: ${verdict.reason}`);
+  if (!verdict.ok) {
+    if (verdict.lookup) throw new Error(`${parent}: its owner could not be verified (PowerShell)`);
+    throw new Error(`${parent} can be changed by others: ${verdict.reason}`);
+  }
 }
 
 // Makes the plugin's folder, or finds it, and judges it - holding it meanwhile where judging takes long (Windows: A RUN HOLDS THE FOLDER, at the top of this file). Answers the hold, which the caller releases
@@ -990,4 +993,4 @@ function sdkWorkspace(dirs, deps = {}) {
   return { holdSdk: (sdk) => { held.push(sdk); return sdk; }, cleanup };
 }
 
-module.exports = { PARENT_NAME, OWNER_FILE, REMOVING_SUFFIX, CURSOR_FILE, HOLD_PREFIX, LENT_KEEP_MS, LIMITS: { MAX_EXAMINED, MAX_REMOVED }, workspaceParent, makeTempWorkspace, removeTempWorkspace, removePartialWorkspace, isRegisteredWorkspace, sdkWorkspace, sweepDeadWorkspaces, sweepWarning, pruneWorkspaceParents };
+module.exports = { PARENT_NAME, OWNER_FILE, REMOVING_SUFFIX, CURSOR_FILE, HOLD_PREFIX, LENT_KEEP_MS, LIMITS: { MAX_EXAMINED, MAX_REMOVED }, workspaceParent, makeTempWorkspace, removeTempWorkspace, removePartialWorkspace, isRegisteredWorkspace, sdkWorkspace, sweepDeadWorkspaces, sweepWarning, pruneWorkspaceParents, askUserEarly: () => { askedEarly = true; askWindows(); }, userAnswer: () => (askedEarly ? windowsAnswer() : null) };

@@ -6,7 +6,7 @@
 // references; its cached fetchEntityMetadata projection cannot supply these membership reads.
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/appmodulecomponent
 const { odataLit, odataFilterLiteral, sameODataString } = require('../contract/odata.js');
-const { postPublishXml } = require('../codec/publish-xml.js');
+const { postPublishXml, saysPublished } = require('../codec/publish-xml.js');
 const { dashboardNameKey, FORM_GUID_RE, formIdentityKey, compareVersions, isPluginVersion, APP_MEMBERSHIP_MIN_VERSION, APP_THEME_MIN_VERSION } = require('../contract/app-spec.js');
 const { isMainForm } = require('../contract/form-order.js');
 const { compareText } = require('../contract/compare-text.js');
@@ -275,7 +275,7 @@ async function publishAppComponents(client, appId) {
   // Sent once but for a deadlock victim, which the HTTP client re-sends (postPublishXml): a refusal halts here, as it came, with its answer (not enumerable: transport/governed-answer.js classOf reads it).
   // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/publishxml
   const response = await postPublishXml(client, `<importexportxml><appmodules><appmodule>${id}</appmodule></appmodules></importexportxml>`);
-  if (!response || response.status < 200 || response.status >= 300) {
+  if (!saysPublished(response)) { // a 2xx that carries an error included: whether it ran is not known
     throw Object.defineProperty(componentError('APP_TABLES_NOT_PUBLISHED', `app '${id}' tables were pinned but publishing returned HTTP ${response && response.status}; re-run the build`, response && response.status), Symbol.for('power-platform-skills.model-apps.publish-response'), { value: response });
   }
 }
@@ -519,13 +519,13 @@ async function resolveMainForms(client, spec, createdFormIds = {}) {
   return resolved;
 }
 
-async function classifyFormIds(client, ids) {
+async function classifyFormIds(client, ids, { savedLayer = false } = {}) {
   const unique = [...new Set(ids.map((id) => requireGuid(id, 'form component objectid')))];
   const rows = [];
   for (let start = 0; start < unique.length; start += 50) {
-    rows.push(...await collectionRows(client,
-      `/systemforms?$select=formid,name,type,objecttypecode&$filter=${unique.slice(start, start + 50).map((id) => `formid eq ${id}`).join(' or ')}`,
-      'classifying app form components'));
+    const filter = unique.slice(start, start + 50).map((id) => `formid eq ${id}`).join(' or ');
+    if (savedLayer) rows.push(...await collectionRows(client, `/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,type,objecttypecode&$filter=${filter}`, 'classifying app form components'));
+    else rows.push(...await collectionRows(client, `/systemforms?$select=formid,name,type,objecttypecode&$filter=${filter}`, 'classifying app form components'));
   }
   const classified = rows.filter((row) => row && typeof row.type === 'number' && typeof row.formid === 'string'
     && (row.type !== 2 || (typeof row.objecttypecode === 'string' && row.objecttypecode !== '')));
@@ -536,11 +536,11 @@ async function classifyFormIds(client, ids) {
 }
 
 // `strict` refuses a component list holding a row it cannot place (unplaceableRows) instead of leaving the row out: a
-// proof that the list holds no form outside an allow-list cannot rest on a list it read only in part.
-async function readMainFormMembership(client, appModuleIdUnique, tables, { strict = false } = {}) {
+// proof that the list holds no form outside an allow-list cannot rest on a list it read only in part. `savedLayer`: as in readAppComponentInventory.
+async function readMainFormMembership(client, appModuleIdUnique, tables, { strict = false, savedLayer = false } = {}) {
   try {
     const components = await appComponentRows(client, appModuleIdUnique, 60, { strict });
-    const classified = await classifyFormIds(client, components.map((row) => row.objectid));
+    const classified = await classifyFormIds(client, components.map((row) => row.objectid), { savedLayer });
     if (classified.unclassified.length) return { kind: 'inconclusive', reason: `form component(s) ${classified.unclassified.join(', ')} could not be classified` };
     const mains = classified.rows.filter((row) => row.type === 2);
     return {

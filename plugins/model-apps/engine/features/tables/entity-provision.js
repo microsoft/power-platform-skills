@@ -40,7 +40,9 @@ const {
   PRIMARY_NAME_MAX_LENGTH,
 } = require('../../contract/app-spec.js');
 const { readColumnLabels, makeTableLabelReader, lookupKey, labelsByLcid } = require('./lookup-labels.js');
-const { topoOrderEntities, entityByLogical } = require('../../contract/_graph.js');
+const { topoOrderEntities, entityByLogical, relationshipRules } = require('../../contract/_graph.js');
+// Which lookups' labels the build owns, and the order the relationships are created in: the contract's, because planFor lists both.
+const { lookupsWithDefaultLabel, relationshipsInCreateOrder } = relationshipRules({ lookupLabelFor, localizedLabelLcids });
 const { ownValue } = require('../../support/own-keys.js');
 // OData string-literal escaping for spec-controlled values interpolated into $filter (a solution
 // uniquename / publisher prefix with a `'` would otherwise break the query or inject a clause).
@@ -62,6 +64,7 @@ const { waitDoesNotFit } = require('../../transport/throttle-budget.js');
 const { BuildHalt } = require('../../transport/halt.js');
 const { mapLimit } = require('../../support/map-limit.js');
 const { enUsNumber } = require('../../support/en-us-number.js');
+const { requestErrorText } = require('../../support/url-query.js');
 // Moved out of this module unchanged and re-exported below, so that verify and the modules that push can take them without loading this one.
 const { resolveLanguageCode } = require('./language-code.js');
 const { isVisualizationUnsupported } = require('../charts/visualization-support.js');
@@ -779,7 +782,8 @@ async function createNewTable(sdk, createOpts, { warn, askedLength, claims } = {
 // The change set is all or nothing. A proved refusal can use the existing fallback: the build goes on the way it always did, one request per
 // column, with `warn` saying why (lost-table-read-back.js decideBatch says what proves one, from this call's own sealed evidence; the SDK's own
 // refusal of a transport that cannot send the body of a change set verbatim - HttpClient.postRaw, which DataverseClient.supportsAtomicBatch
-// reports; host/sdk-http-client.js has it - is raised before anything is sent, and is one). A status alone, an unavailable reader, or a missing sibling does not prove rollback. A
+// reports; host/sdk-http-client.js has it - is raised before anything is sent, and is one). A status alone, an unavailable reader, or some of the operations answered and others not does not
+// prove rollback; the ONE refusal the service answers a refused change set with does. A
 // missing column in a read-back is not proof that its create did not run. So any other failure has each column read by its key, and only a
 // set found whole and as declared is adopted; anything else stops the build before any column is sent on its own (settleBatch). A change set
 // answered as committed is confirmed by the table's columns, and stops the same way unless every one of them shows under the id its part states, if any (confirmCommitted).
@@ -1275,7 +1279,7 @@ async function findExistingColumns(provision, logical, warn, { stop = false, cla
     if (res && res.status >= 200 && res.status < 300 && res.body && Array.isArray(res.body.value)) {
       return res.body.value.map((a) => ({ logicalName: String(a.LogicalName || '').toLowerCase(), RequiredLevel: a.RequiredLevel }));
     }
-    const why = err ? ((err && err.message) || String(err)) : `HTTP ${res && res.status}`;
+    const why = err ? requestErrorText(err) : `HTTP ${res && res.status}`;
     if (typeof warn === 'function') {
       warn(`could not read existing columns for ${logical} (${why}) \u2014 treating every declared column as new. `
         + 'Existing ones are de-duplicated by the create\'s already-exists handling; required-level reconciliation '
@@ -2992,28 +2996,6 @@ async function publishChangedDefinitions(client, tables, warn) {
   if (!outcome.ok && typeof warn === 'function') {
     warn(`the definition change(s) on ${tables.length > 1 ? `tables ${tables.join(', ')}` : `table ${tables[0]}`} are saved but not published (${outcome.reason}): publish ${tables.length > 1 ? 'those tables' : 'that table'} in Power Apps`);
   }
-}
-
-// The lookups whose label the build owns - the spec sets none (ADO 6691205). One predicate shared by
-// the repair pass and planFor, so the steps the pass emits are exactly the steps the plan budgets.
-function lookupsWithDefaultLabel(spec) {
-  return ((spec && spec.relationships) || []).filter((rel) => rel && rel.type === 'OneToMany' && rel.lookup && rel.lookup.schemaName
-    && lookupLabelFor(spec, rel).source !== 'explicit');
-}
-
-// The relationships, in the order the data-model phase creates them: those whose lookup label is LOCALIZED -
-// an LCID map, authored or inherited from a localized parent table - first, every other relationship after
-// them, each group in declared order. A label that needs a read of the parent's name is never localized (it is
-// the environment's one string), so the reads that precede a create all belong to the second group - see the
-// loop in provisionDataModel for why that matters. planFor lists the relationships in this order too, so the
-// plan shows what the build does.
-function relationshipsInCreateOrder(spec) {
-  const relationships = ((spec && spec.relationships) || []).filter((rel) => rel && (rel.type === 'OneToMany' || rel.type === 'ManyToMany'));
-  const localized = (rel) => {
-    const lookupLabel = rel.type === 'OneToMany' ? lookupLabelFor(spec, rel) : null;
-    return !!lookupLabel && localizedLabelLcids(lookupLabel.label).length > 0;
-  };
-  return [...relationships.filter(localized), ...relationships.filter((rel) => !localized(rel))];
 }
 
 // Repair, on a REBUILD, a lookup column an older build labelled with the vendored SDK's default - the

@@ -304,8 +304,8 @@ function rulesOf(err) {
 
 /**
  * Push one artifact and classify the answer. Returns { outcome: 'saved'|'unchanged'|'refused'|'unknown', code }.
- * A push the SDK answers without `saved: true` is refused (the SDK reports a refusal that way and
- * sends nothing for it); a throw is classified by {@link PRE_WRITE_CODES}.
+ * A push the SDK answers without `saved: true` is refused (it says it saved nothing; whether a request was sent is not
+ * said: {@link pushRefusalText}); a throw is classified by {@link PRE_WRITE_CODES}.
  * A saved answer also carries the id the SDK answered and its raw result (PushResult: { type, id, saved,
  * adoptedExisting? }): the stable create port (creates-port.js interpretCompositePush) proves the row is at the id it
  * reserved from them, and tells the SDK's exact adoption of an existing row from a create. Callers that read only
@@ -365,6 +365,15 @@ async function pushIfChanged(sdk, type, id) {
   if (!(await hasUnsyncedEdits(sdk, type, id))) return { outcome: 'unchanged', code: '' };
   return pushChecked(sdk, type, id);
 }
+
+/**
+ * What a maker is told of a push classified 'refused' (pushChecked), for `what` it carried ("the view edit"). Only a throw with one of
+ * the {@link PRE_WRITE_CODES} proves that nothing was sent. An answer without `saved: true` does not say: the SDK gives it for an edit it
+ * would not send and for a request the service answered with a refusal (a 412: someone else changed the row) alike.
+ */
+const pushRefusalText = (pushed, what) => (PRE_WRITE_CODES.has(pushed.code)
+  ? `the SDK refused ${what} before anything was sent`
+  : `the SDK did not save ${what} (whether a request was sent is not known)`);
 
 /** Queue a publication through the build's publication port, when there is one. */
 function queuePublication(ctx, scope) {
@@ -488,6 +497,7 @@ module.exports = {
   pushChecked,
   wroteNothingAnswer,
   pushIfChanged,
+  pushRefusalText,
   queuePublication,
   settledPublications,
   commitPublication,

@@ -530,7 +530,7 @@ test('bodyRecord drops only the leading /*! … */ banner, so a banner-only chan
   assert.notDeepEqual(bodyRecord('var x=1;\n'), bodyRecord('/* plain */var x=1;\n'));
 });
 
-const node = (args, cwd) => spawnSync(process.execPath, args, { cwd, encoding: 'utf8', timeout: 60000 });
+const node = (args, env = {}) => spawnSync(process.execPath, args, { env: { ...process.env, ...env }, encoding: 'utf8', timeout: 60000 });
 
 test('sdk-codes --check rebuilds the code table at the commit and exits 1 naming every difference, 0 when identical', () => {
   const { root, first } = monorepo();
@@ -559,8 +559,8 @@ test('sdk-codes --check rebuilds the code table at the commit and exits 1 naming
 // build is now read from its commit instead. build.js refuses each before it reads anything. Any other flag it does not know is
 // handled as before: not read. A write or a check needs no checkout of a shipped build: it reads them from their commits.
 test('build.js refuses its retired switches, a commit without --from-src, and a code-table path outside the checkout, and still ignores other flags it does not know', () => {
-  const sdk = makeTempDir('vendor-check-flags-');
-  const run = (...args) => node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, ...args]);
+  const sdk = insideARepository('vendor-check-flags-');
+  const run = (...args) => node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, ...args], inNoRepository(sdk));
   // `sdk` is an empty folder, so the build goes no further than looking for the SDK's entry (or refusing the arguments first).
   const noEntry = /^SDK entry not found: .*index\.js\r?\n$/;
   for (const [args, message] of [
@@ -608,6 +608,23 @@ test('build.js refuses its retired switches, a commit without --from-src, and a 
   assert.equal(climbs.status, 2, climbs.stderr);
   assert.match(climbs.stderr, /with --commit, packages\/\.\.\/\.\.\/outside\.ts must be a path in the checkout/);
 });
+
+// An empty folder inside a repository with a commit, as the temporary folder is when it lies in a Git worktree.
+function insideARepository(prefix) {
+  const repository = makeTempDir(prefix);
+  git(repository, 'init', '-q');
+  git(repository, '-c', 'user.email=maker@contoso.com', '-c', 'user.name=maker', 'commit', '-q', '--allow-empty', '-m', 'one');
+  const folder = path.join(repository, 'sdk');
+  fs.mkdirSync(folder);
+  return folder;
+}
+// The environment of a child that is to find no repository for `folder`: without it Git looks up through the parents and `--commit HEAD` reads
+// the HEAD of the one around it. The ceiling stops it at `folder`. It is the real path, because Git compares it with the real path of the
+// folder it runs in.
+// https://git-scm.com/docs/git#Documentation/git.txt-GITCEILINGDIRECTORIES
+function inNoRepository(folder) {
+  return { GIT_CEILING_DIRECTORIES: path.dirname(fs.realpathSync.native(folder)) };
+}
 
 // A check compares the build with the committed files; one written over them first would compare the candidate with itself, so a
 // drifted bundle would read "identical". The committed folders are refused by identity, not by spelling: a path that climbs back

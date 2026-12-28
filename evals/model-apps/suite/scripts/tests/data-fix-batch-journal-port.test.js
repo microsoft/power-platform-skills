@@ -52,6 +52,30 @@ test('an append answered with a promise is awaited: each record is on the disk b
   ]);
 });
 
+test('the port is handed the batch journal\'s file and one whole line, and nothing more, at each append: the header, then each batch\'s intent and outcome', async () => {
+  const s = await planned2();
+  const calls = [];
+  const sizes = [];
+  const watched = runnerWith({ appendPrivate: (...args) => { calls.push(args); return realAppend(...args); } });
+  const options = { batchSize: 1, beforeBatch: ({ bytes }) => { sizes.push(bytes); } };
+  await watched.applyApprovedPlan({ ...s.base, ...s.approve, options });
+  const read = (name) => JSON.parse(fs.readFileSync(path.join(s.plan.folder, name), 'utf8'));
+  const ids = read('plan.json').plan.rows.map((r) => r.id);
+  const { outcomes } = read('result-002-apply.json');
+  // A digest is checked by its form here; the reader checks its value whenever a stopped send is settled (data-fix-batch-journal-strict.test.js).
+  const digests = calls.map(([, text]) => JSON.parse(text).digest).filter(Boolean);
+  assert.ok(digests.length === 2 && digests.every((d) => /^[0-9a-f]{64}$/.test(d)), JSON.stringify(digests));
+  const file = path.join(s.plan.folder, 'batches-001-apply.jsonl');
+  const line = (record) => [file, `${JSON.stringify(record)}\n`];
+  assert.deepEqual(calls, [
+    line({ kind: 'dataFixBatchLog', version: 1, seq: 1, phase: 'apply', planId: s.plan.planId, rows: 2, source: { file: 'plan.json', member: 'plan' }, at: read('journal-001-apply-send.json').at }),
+    ...ids.flatMap((id, index) => [
+      line({ event: 'intent', index, ids: [id], bytes: sizes[index], digest: digests[index] }),
+      line({ event: 'outcome', index, outcome: 'done', ids: [id], rows: [outcomes[index]] }),
+    ]),
+  ]);
+});
+
 test('through the engine\'s data.fix operation, an append its host answers with a promise is awaited before the batch is sent, and a stopped send is settled by reading its journal', async () => {
   const s = setup({ rows: 2 });
   const order = [];

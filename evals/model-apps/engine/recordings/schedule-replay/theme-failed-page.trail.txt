@@ -1,11 +1,6 @@
-# 33 requests, 0 publishes
+# 28 requests, 0 publishes
 ## after the last publish
   4x GET /EntityDefinitions(<id>)?$select=LogicalName,IsCustomEntity -> 200
-  1x GET /EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='appmodulecomponent')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='savedqueryvisualization')?$select=EntitySetName -> 200
-  1x GET /EntityDefinitions(LogicalName='systemform')?$select=EntitySetName -> 200
   2x GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <id> and componenttype eq 62 -> 200
   1x GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 1 -> 200
   1x GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 26 -> 200

@@ -60,7 +60,7 @@ async function runApplyCommand(input, ports) {
   // made below, before the admission is asked; they are called only from it.
   const engineEntry = environment.openEntry({
     environment: env,
-    // The only caller-supplied extra header this reader forwards is `Consistency: Strong`, on the map request.
+    // The only caller-supplied extra header this reader forwards is `Consistency: Strong`, on the map request and a read of several tables' definitions.
     read: (apiPath, options) => { const headers = forwardedHeaders(apiPath, options); return dataverseRead(env, 'GET', apiPath, null, headers ? { extraHeaders: headers } : {}); },
     callerId: async () => { const who = await boot.bootstrap.whoAmI(); return who && who.data ? who.data.UserId : undefined; },
     approved: opts.authorizedRoleGrants || new Set(),
@@ -76,6 +76,11 @@ async function runApplyCommand(input, ports) {
   // The socket every Dataverse request of this run goes out on: the SDK's clients, the page backend's, and the bootstrap reads. On an
   // apply only the reads made before the root use it (engine/build/host-select.js onceEach says which, and why they are allowed).
   const transport = signing ? environment.transport(env, signing) : environment.transport(env);
+  // The command line's own token reader for this run, held to the account it signed in as (host/build-apply-ports.js
+  // heldToOneAccount). Once that account has changed, every request of the run fails, and each reader below would say in its own words
+  // that something could not be read: until the root is made, the run says why instead. It has only read by then.
+  const { getToken, accountChanged = () => null } = signing ? {} : transport;
+  const accountStop = () => { const error = accountChanged(); return error ? { ok: false, payload: { ok: false, error } } : null; };
   const dataverseRequest = (...args) => environment.dataverseRequest(...args);
   const dataverseRead = (u, method, apiPath, body, options) => environment.dataverseRequest(u, method, apiPath, body, { ...options, ...transport });
   const boot = engineBootstrap(dataverseRequest, () => environment.readProvisionedLanguages(env, dataverseRead));
@@ -92,15 +97,22 @@ async function runApplyCommand(input, ports) {
   // language read, the destructive-apply safety probe, every phase) authenticates through that identity, and when it is wrong they each
   // fail in their own vocabulary, none of which names the actual cause. An INCONCLUSIVE verdict never blocks; see preflightAuth.
   {
-    const authDeps = { identityOnSuccess: false, transport, request: boot.request };
+    const authDeps = { identityOnSuccess: false, transport, request: boot.request, ...(getToken ? { getToken } : {}) };
     const auth = await (signing ? environment.preflightAuth(env, authDeps, signing) : environment.preflightAuth(env, authDeps));
+    if (accountStop()) return accountStop();
     // A single, already-explained failure uses `error`, not `errors: [...]`: the command line's printer reserves the array for a
     // genuine PARTIAL failure and summarises it as a COUNT, which would replace a message written to tell the operator which identity
     // to sign in as (the download command reports the identical failure the same way).
     if (!auth.ok && !auth.inconclusive) return { ok: false, payload: { ok: false, error: auth.error } };
     if (auth.inconclusive) report(() => `\u26a0 ${auth.error}\n`);
   }
-  const authoringLanguageCode = await environment.resolveAuthoringLanguage({ envUrl: env, languageCode, spec, warn: (m) => report(() => `\u26a0 ${m}\n`), readOrg: (u, failed) => environment.readOrgLanguageCode(u, dataverseRead, failed), refusedFirst: () => environment.probeWorkspaceBinding({ env, workspaceDir }), provisionedLanguages: boot.bootstrap.provisionedLanguages });
+  let authoringLanguageCode;
+  try {
+    authoringLanguageCode = await environment.resolveAuthoringLanguage({ envUrl: env, languageCode, spec, warn: (m) => report(() => `\u26a0 ${m}\n`), readOrg: (u, failed) => environment.readOrgLanguageCode(u, dataverseRead, failed), refusedFirst: () => environment.probeWorkspaceBinding({ env, workspaceDir }), provisionedLanguages: boot.bootstrap.provisionedLanguages });
+  } catch (error) {
+    if (accountStop()) return accountStop();
+    throw error;
+  }
   // Reuse the SAME resolved value for the data-model phase instead of repeating the org read and the provisioned-languages probe: a
   // disagreement between the two would label columns in one language and FormXML / sitemap titles in another.
   opts.preResolvedLanguageCode = authoringLanguageCode;
@@ -128,7 +140,7 @@ async function runApplyCommand(input, ports) {
   // every layer draws from the one: the HTTP client the SDK is made over, the page backend and the build's own retry loop
   // (`deps.throttle`). A wait of more than a few seconds is announced on stderr - stdout carries the JSON result.
   const throttle = makeThrottleBudget({ warn: (m) => report(() => `\u26a0 ${m}\n`) });
-  const engineIn = engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle, opts, seal: engineEntry.seal, gates: environment.gates({ spec, env, workspaceDir, opts }), bootstrap: boot.bootstrap, ...(signing ? { tokens: signing.tokens } : {}) });
+  const engineIn = engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle, opts, seal: engineEntry.seal, gates: environment.gates({ spec, env, workspaceDir, opts }), bootstrap: boot.bootstrap, ...(signing ? { tokens: signing.tokens } : {}), ...(getToken ? { getToken } : {}) });
   // Grant admission (./grant-admission.js): every privilege this build would grant on a table it cannot show it created in THIS
   // invocation needs the maker's exact `--authorize grant:role:...` key. It is decided here, before the workspace is opened or upgraded
   // (environment.make), before the journal, the baseline, the snapshot or any write, from GET requests alone: discovery is handed a
@@ -184,9 +196,10 @@ async function runApplyCommand(input, ports) {
     // elsewhere. A host entry with no admission cannot run a build that grants.
     if (typeof engineEntry.admit !== 'function') throw new TypeError('the build was not run: this host\'s build entry cannot admit the grants this apply makes');
     const answer = await engineEntry.admit(spec, { brand: input.admissionBrand });
-    if (!answer.handle) return admissionRefused(answer.refusal);
+    if (!answer.handle) return accountStop() || admissionRefused(answer.refusal);
     opts.grantAdmission = answer.handle;
   }
+  if (accountStop()) return accountStop();
   const built = await environment.make(engineIn);
   // From here a host construction (a root) is made: whatever throws below, the journal's open included, reaches `net`, which ends it
   // once with the outcome; a failure to end it is recorded on the error that stopped the run, never in its place.

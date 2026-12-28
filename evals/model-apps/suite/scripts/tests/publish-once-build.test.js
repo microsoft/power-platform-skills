@@ -41,6 +41,10 @@ for (const [which, label, fault] of [
     [which, `the ${which === 'plainTables' ? 'publish of the tables before the app' : 'app\u2019s publish after its tables are pinned'}, answered 500 with words that only quote the deadlock number`, { answer: async () => QUOTES_DEADLOCK() }],
   ]),
   ['sdkApp', 'the app\u2019s publish through the SDK, answered 503', { answer: async () => UNAVAILABLE() }],
+  // A success status over an OData error says both, so the SDK's own publish of either kind is as open as one that got no answer.
+  ...[['sdkApp', 'the app\u2019s publish through the SDK'], ['envelope', 'the envelope of the tables and the app']].map(([which, label]) => [which, `${label}, answered HTTP 200 with an error in its body`, {
+    answer: async () => ({ statusCode: 200, headers: { 'content-type': 'application/json' }, body: '{"error":{"code":"0x80040216","message":"An unexpected error occurred."}}' }),
+  }]),
 ]) {
   test(`build: ${label} stops owed - one send, no fallback, no cleanup publish, no re-run`, async () => {
     const env = environment();
@@ -128,6 +132,14 @@ test('build control: an envelope answered as a deadlock victim proved nothing ap
 // reads published. One whose answer leaves open whether it was applied - a 5xx, a cut answer, the customization lock - is owed: the
 // create says so with `publish-owed` and that it was not sent again. A deadlock victim, which SQL rolled back, keeps the SDK's own code.
 const PAGE = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+const contradictoryPublish = () => answer(200, '0x80040216', 'An unexpected error occurred.');
+test('app create: a publish answered with an error under HTTP 200 stops owed and is never repeated', async () => {
+  const { made, sent } = await createPublished(contradictoryPublish);
+  assert.equal(sent.length, 1);
+  assert.equal(made.ok, false);
+  assert.equal(made.code, 'publish-owed', made.error);
+  assert.match(made.error, /it was not sent again/);
+});
 for (const [label, fault, published, owed] of [
   ['answered 503', async () => UNAVAILABLE(), false, true],
   ['answered 500', async () => answer(500, '0x80040216', 'An unexpected error occurred.'), false, true],
@@ -320,6 +332,12 @@ test('teardown: a reset publish whose answer is cut after it was applied is sett
 test('teardown: a reset publish answered 503 whose view reads an OLDER published layer under the same id stops owed - not settled by the id', async () => {
   const t = await builtThenTornDown(REFUSED, () => olderPublished('Active Projects'));
   assertTeardownStopped(t, 'contoso_project', 'does not read published as saved');
+});
+
+test('teardown: a reset publish answered with an error under HTTP 200 stops owed without deleting a relationship', async () => {
+  const t = await builtThenTornDown({ at: 0, answer: contradictoryPublish }, () => olderPublished('Active Projects'));
+  assertTeardownStopped(t, 'contoso_project', 'does not read published as saved');
+  assert.equal(t.torn.result.code, 'publish-owed');
 });
 
 test('teardown: every view of the table is read - the first reads published as saved, the second an older layer: the table stays owed', async () => {

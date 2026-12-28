@@ -49,8 +49,9 @@ function setupPageDeployment(pagesRun) {
           // never answered with another publish: it would put live whatever the page's draft holds by then, another maker's save included. The published
           // copy is read back instead (publishedAsSent). It is this build's: the publish took effect, and the build goes on. It is not, or that cannot be
           // told: the page stays owed, and the build stops for good; the next one, started by the maker, publishes the page.
-          if (require('../../transport/retry-policy.js').maybeApplied(publish.cause)) {
+          if (publish.code === 'publish-owed' || require('../../transport/retry-policy.js').maybeApplied(publish.cause)) {
             const versions = await publishedAsSent(written, fields);
+            if (versions === null && publish.code === 'publish-owed') pagesRun.attemptState.tablePublication.owed(`page "${p.name}"`, publish.cause, 'pages');
             if (versions === null) throw new BuildHalt(`page "${p.name}" was ${verb} as ${written.pageId} and saved, but its publish was sent and failed (${publish.detail}), so it may still take effect. Its published copy was not seen to hold what this build saved, and it was not sent again. Check the page once the cause is cleared, then re-run the build, which finishes it: the page is reused, not created again, and published`, { phase: 'pages', code: 'publish-owed', recoverable: true, cause: publish.cause, retry: RETRY.NEVER });
             if (typeof opts.warn === 'function') opts.warn(`the answer to publishing page "${p.name}" was lost (${publish.detail}), but its published copy, read back, holds what this build saved \u2014 so it was not published again`);
             return rememberPublished({ ...written, publish: { kind: 'verified', detail: '' } }, p, fields, versions);

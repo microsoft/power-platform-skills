@@ -239,6 +239,16 @@ test('the claims: a result with anything after its last line end is not taken - 
   }
 });
 
+// The same run with the field left out, as the SDK writes it, is taken: the table's 'a throttled row, ... its result written before the stop'.
+test('the claims: a complete result that gives its stop as null, where the SDK gives none, is not taken - nothing sent or written', async () => {
+  const s = await stopped({ batchSize: 2, patch: throttleOnce(1), keepResult: true });
+  const file = path.join(s.folder, 'result-002-apply.json');
+  const result = readJsonFile(file);
+  assert.deepEqual([result.complete, Object.hasOwn(result, 'stoppedBy')], [true, false], 'fixture: the run ended complete, with no stop');
+  fs.writeFileSync(file, `${JSON.stringify({ ...result, stoppedBy: null }, null, 2)}\n`);
+  await refused(s);
+});
+
 for (const [claim, change] of Object.entries(CLAIMS)) {
   test(`the claims: a result written before the stop with ${claim} changed is not taken - nothing sent or written`, async () => {
     const s = await genuine();

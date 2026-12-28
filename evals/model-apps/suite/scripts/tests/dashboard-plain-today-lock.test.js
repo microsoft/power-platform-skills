@@ -156,7 +156,8 @@ async function todays() {
 // engine/transport/dataverse-requests.js loads and which joined the loaded set; reads, turns and requests are unchanged.
 // Turns 853 (from 851) since the build decides its sample rows without a key before its first write (two promises and no request for a spec
 // without any). engine/features/tables/unkeyed-sample-rows.js loads only when a build has such rows, so it is not in this set; reads and requests are unchanged.
-const TODAY = Object.freeze({ reads: '03ae64632b89eeea', turns: 853, wire: 'b78bea3ecc0d30bc', modules: '3b70334109fd9045' });
+// Known platform collection names remove metadata lookups without changing the module set.
+const TODAY = Object.freeze({ reads: '03ae64632b89eeea', turns: 831, wire: '25bac3543b234242', modules: '3b70334109fd9045' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();

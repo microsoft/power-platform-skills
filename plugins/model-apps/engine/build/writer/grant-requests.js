@@ -3,8 +3,9 @@
 // copy of a body and of its options that is both checked and sent, the paths and ids read off a request or its answer, and the reads
 // a view makes against the request's own Web API root. Nothing here decides whether a request may leave; that is the boundary's.
 const { GRANT_ONCE } = require('../../transport/answer-evidence.js');
+const { compileRolePrivileges } = require('../../features/security/role-privileges.js');
 const { transferRequestScope } = require('../../context/request-scope.js');
-const { forwardedHeaders } = require('../privilege-map.js');
+const { forwardedHeaders, rowPrivileges } = require('../privilege-map.js');
 const { bareGuid } = require('../../features/security/role-privileges.js');
 
 const GUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
@@ -71,7 +72,7 @@ function apiRootOf(url) {
 }
 
 // A GET of a Web API path over the SDK transport, answering `{ status, data }` like the admission reader. The only
-// caller-supplied extra header this reader forwards is `Consistency: Strong`, on the map request.
+// caller-supplied extra header this reader forwards is `Consistency: Strong`, on the map request and a read of several tables' definitions.
 const readOver = (transport, root) => async (apiPath, options) => {
   if (!root) return { status: 0, data: null };
   try {
@@ -83,6 +84,49 @@ const readOver = (transport, root) => async (apiPath, options) => {
     return { status: typeof status === 'number' ? status : 0, data: null };
   }
 };
+
+// THE SDK'S OWN PREPARATION READS. Before it writes a role, the SDK reads the root business unit, each table's privileges and who it is
+// signed in as, to work out what to send. Each call runs over a view of its own, whose SDK caches start empty, so without this every
+// persona asked again for what the one before it had just read. What is answered here only shapes the request the SDK proposes. It never
+// lets one leave: the boundary reads each table and the privilege map from the service again, past this function, right before every
+// privilege write, and refuses a request that is not what those fresh reads allow. So an answer gone stale ends in a refusal, not a grant.
+//   businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value%20eq%20null&$top=1  ->  { "value": [{ "businessunitid": "<id>" }] }
+//   EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName%2CPrivileges               ->  { "LogicalName": "contoso_task", "Privileges": [...] }
+//   WhoAmI()                                                                                     ->  { "UserId": "<id>", ... }
+const ROOT_BUSINESS_UNIT_READ = 'businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value%20eq%20null&$top=1';
+const CALLER_READ = 'WhoAmI()';
+const TABLE_PRIVILEGES_READ = /^EntityDefinitions\(LogicalName='([a-z][a-z0-9_]*)'\)\?\$select=LogicalName%2CPrivileges$/i;
+/**
+ * The `get` of one boundary's views. A table's privileges are kept from the last complete answer to the SDK, for this boundary (one
+ * security phase) alone. `known` is what a call may be answered without asking, by path; its caller says why each is already known.
+ * `seed(table)` is a table's definition this build already read by its name (admission, or a flow's table read back), kept as if the SDK had.
+ * `fits(table, privileges)` says whether kept privileges are enough for the call: when they are not, the service is asked again.
+ * @param {(url: unknown) => boolean} isAdmittedEnvironment whether a URL is of the environment admission decided for; any other is passed on
+ * @returns {(transport: object, args: unknown[], call: { known?: object, fits: (table: string, privileges: object[]) => boolean }) => Promise<object>}
+ */
+function preparationReads(isAdmittedEnvironment) {
+  const privileges = new Map(); // request URL -> the frozen body it was answered with
+  return (transport, args, { known = {}, seed = () => undefined, fits }) => {
+    const url = args[0];
+    if (!apiRootOf(url) || !isAdmittedEnvironment(url)) return transport.get(...args);
+    const path = apiPathOf(url);
+    if (Object.hasOwn(known, path)) return Promise.resolve({ status: 200, headers: {}, body: known[path] });
+    const asked = TABLE_PRIVILEGES_READ.exec(path);
+    if (!asked) return transport.get(...args);
+    const seeded = privileges.has(url) ? undefined : seed(lower(asked[1]));
+    const kept = privileges.get(url) || (seeded && rowPrivileges(seeded) ? snapshotBody(seeded) : undefined);
+    if (kept && fits(lower(asked[1]), kept.Privileges)) return Promise.resolve({ status: 200, headers: {}, body: kept });
+    const sent = transport.get(...args);
+    // Looked at beside the SDK, which is handed the very promise it would have had. An answer that failed, names another table, is partial
+    // or malformed, or holds no privilege is not kept, so the next call asks again.
+    Promise.resolve(sent).then((res) => {
+      const b = res && res.status === 200 ? res.body : null;
+      const listed = b && typeof b === 'object' && lower(b.LogicalName) === lower(asked[1]) ? rowPrivileges(b) : null;
+      if (listed && listed.size) privileges.set(url, snapshotBody(b));
+    }).catch(() => {});
+    return sent;
+  };
+}
 
 // Exactly these own fields, in any order, on a plain object: a field the SDK never sends (an owner, a parent role, a record filter) is
 // not one this build checked, so a request carrying it is refused rather than sent with it.
@@ -113,4 +157,13 @@ function vectorOf(body) {
 }
 const sameVector = (a, b) => !!a && !!b && a.size === b.size && [...a].every(([id, depth]) => b.get(id) === depth);
 
-module.exports = { GUID, GUID_RE, lower, snapshotBody, snapshotOptions, WRITE_VERBS, apiPathOf, acknowledgedRoleId, apiRootOf, readOver, exactRoleCreate, exactMembership, exactPrivileges, privilegeIdOf, vectorOf, sameVector };
+// What a call's members compile to, by the SDK's own rules, over each table's privileges.
+const compileOne = (table, accesses, privileges) => compileRolePrivileges(accesses.map(([access, scope]) => ({ entity: table, access: [access], scope })), new Map([[table, privileges]]));
+const sameContribution = (compiled, contribution) => compiled.size === contribution.length && contribution.every(([id, depth]) => compiled.has(id) && compiled.get(id).depth === depth);
+// The vector the SDK compiles a call's members to over `privilegesOf` each table, or null when it does not compile.
+const compiledOver = (members, privilegesOf) => {
+  const requests = members.flatMap((m) => m.accesses.map(([access, scope]) => ({ entity: m.table, access: [access], scope })));
+  try { return new Map([...compileRolePrivileges(requests, new Map(members.map((m) => [m.table, privilegesOf(m.table)])))].map(([id, v]) => [id, v.depth])); } catch { return null; }
+};
+
+module.exports = { GUID, GUID_RE, lower, snapshotBody, snapshotOptions, WRITE_VERBS, apiPathOf, acknowledgedRoleId, apiRootOf, readOver, ROOT_BUSINESS_UNIT_READ, CALLER_READ, preparationReads, exactRoleCreate, exactMembership, exactPrivileges, privilegeIdOf, vectorOf, sameVector, compileOne, sameContribution, compiledOver };

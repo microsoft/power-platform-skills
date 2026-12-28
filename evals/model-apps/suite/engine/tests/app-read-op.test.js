@@ -110,9 +110,8 @@ test('the managed views are offered only to a local run that asks for the restor
 test('an app that is not there is a failure that changed nothing: the session closes, nothing is staged or published', async () => {
   const host = hostFor();
   const api = host.http;
-  api.expect({ method: 'GET', path: "/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName", reply: { status: 200, body: { EntitySetName: 'appmodules' } } });
   api.expect({ method: 'GET', path: "/api/data/v9.0/appmodules?$select=appmoduleid&$filter=uniquename%20eq%20'contoso_app'&$top=1", reply: { status: 200, body: { value: [] } } });
-  // The second query is sent to the set name the first one asked for: the run asks each table's set name once.
+  // Neither query asks for the set name first: a platform table's is known (engine/transport/dataverse-shim.js KNOWN_SET_NAMES).
   api.expect({ method: 'GET', path: "/api/data/v9.0/appmodules?$select=appmoduleid%2Cuniquename%2Cname&$filter=name%20eq%20'contoso_app'&$top=50", reply: { status: 200, body: { value: [] } } });
   const answer = await engineOver(host).run({ op: 'app.read', input: { app: 'contoso_app', languageCode: 1033 } }, { invocation: invocationOf(host) });
   assert.equal(answer.ok, false, JSON.stringify(answer));
@@ -141,7 +140,6 @@ test('a core that hands the engine a live graph of another realm is refused at t
     return Object.create(api, { queryRecords: { value: async (...args) => parseThere(JSON.stringify(await api.queryRecords(...args))) } });
   };
   const host = hostFor();
-  host.http.expect({ method: 'GET', path: "/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName", reply: { status: 200, body: { EntitySetName: 'appmodules' } } });
   host.http.expect({ method: 'GET', path: "/api/data/v9.0/appmodules?$select=appmoduleid&$filter=uniquename%20eq%20'contoso_app'&$top=1", reply: { status: 200, body: { value: [] } } });
   const sdk = { core: unmarshalled, attestation: SDK_PORT.attestation };
   const engine = createEngine({}, { profile: 'local', diagnostics: 'full', services: { url: host.ports.url, facts: { pluginVersion: '0.0.0-test' } } });
@@ -168,7 +166,6 @@ test('an answer holding a null-prototype dictionary of another realm is refused 
     return Object.create(api, { queryRecords: { value: async (...args) => (await api.queryRecords(...args)).map((row) => Object.assign(bareThere(), row)) } });
   };
   const host = hostFor();
-  host.http.expect({ method: 'GET', path: "/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName", reply: { status: 200, body: { EntitySetName: 'appmodules' } } });
   host.http.expect({ method: 'GET', path: "/api/data/v9.0/appmodules?$select=appmoduleid&$filter=uniquename%20eq%20'contoso_app'&$top=1", reply: { status: 200, body: { value: [{ appmoduleid: APP_ID }] } } });
   const sdk = { core: unmarshalled, attestation: SDK_PORT.attestation };
   const engine = createEngine({}, { profile: 'local', diagnostics: 'full', services: { url: host.ports.url, facts: { pluginVersion: '0.0.0-test' } } });
@@ -237,7 +234,6 @@ test('a read is refused unless the host names the app it opened the read for, an
 });
 
 test('the app a request resolves to is bound to the host\'s selection as each part is known: another app is refused, nothing staged', async () => {
-  const entitySet = { method: 'GET', path: "/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName", reply: { status: 200, body: { EntitySetName: 'appmodules' } } };
   const refusedOnce = async (host, input, selection) => {
     // Full diagnostics, so the case sees which refusal it was (the safe answer says only that nothing changed).
     const engine = createEngine({}, { profile: 'local', diagnostics: 'full', services: { url: host.ports.url, facts: { pluginVersion: '0.0.0-test' } } });
@@ -253,12 +249,10 @@ test('the app a request resolves to is bound to the host\'s selection as each pa
   await refusedOnce(hostFor(), { app: OTHER_ID }, { uniqueName: 'contoso_app', appId: APP_ID });
   // The unique name, as the lookup by unique name finds it: refused right after that lookup.
   const byName = hostFor();
-  byName.http.expect(entitySet);
   byName.http.expect({ method: 'GET', path: "/api/data/v9.0/appmodules?$select=appmoduleid&$filter=uniquename%20eq%20'contoso_app'&$top=1", reply: { status: 200, body: { value: [{ appmoduleid: APP_ID }] } } });
   await refusedOnce(byName, { app: 'contoso_app' }, { uniqueName: 'other_app' });
   // An id whose unique name the host did not name: refused after the unique-name read, before anything of the app is read.
   const byId = hostFor();
-  byId.http.expect(entitySet);
   byId.http.expect({ method: 'GET', path: `/api/data/v9.0/appmodules?$select=uniquename&$filter=appmoduleid%20eq%20${APP_ID}&$top=1`, reply: { status: 200, body: { value: [{ uniquename: 'contoso_app' }] } } });
   await refusedOnce(byId, { app: APP_ID }, { uniqueName: 'other_app' });
 });

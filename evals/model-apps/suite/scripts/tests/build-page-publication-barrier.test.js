@@ -5,6 +5,17 @@
 // lease's backend, and look at what reached the socket. The command line's own run over the page backend is the route oracle's (build/page-new).
 require('./helpers/own-temp-folder.js');
 
+// The build's writer takes createAppPublication when it loads, so the watch is in place before anything here can load it: a test that sets
+// `onPublicationPort` is handed the app-publication port each build makes (engine/features/app/app-publication-policy.js).
+const appPublicationPolicy = require('../../../../../plugins/model-apps/engine/features/app/app-publication-policy.js');
+const { createAppPublication } = appPublicationPolicy;
+let onPublicationPort = null;
+appPublicationPolicy.createAppPublication = (...args) => {
+  const port = createAppPublication(...args);
+  if (onPublicationPort) onPublicationPort(port);
+  return port;
+};
+
 const assert = require('node:assert/strict');
 const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
 const test = require('node:test');
@@ -301,3 +312,126 @@ test('on the engine route the page placement\'s app write is checked by checkApp
   assert.deepEqual(placement.map((s) => `${s.method} ${s.path.replace(/\(.*$/, '')}`), ['PATCH /sitemaps', 'POST /AddAppComponents', 'POST /PublishXml']);
   assert.deepEqual(placement.map((s) => s.by), [0, 0, 0]);
 });
+
+// An app that holds an exact Main-form list has one publisher, the build's SDK, which holds the list and withholds the app's publish while the
+// app's Main forms are not that list. Its three moments in a build: the publish after the push that saved the list, the default-view placement
+// (appWriters.placeViews: the page backend pushes the app with its own SDK, which holds no list, and hands the publish back), and the final
+// flush, which publishes what is still owed. The SDK lets its guard go once it has seen the list published, so a later publish is checked by the
+// build itself (app-publication-policy.js withheldByDrift). Watched on the wire, over the real vendored SDK and the real page backend: each app PublishXml that
+// was sent, plain or inside the SDK's guarded change set, and each answer reported to the app-publication port, in order. The build's SDK is
+// not wrapped, so what is seen is the ownership of the publish and nothing a wrapper adds.
+const PUBLISH_MOMENTS = [
+  // [the app's other Main form, what happens at each moment, how the build ends]
+  ['stays out of the app: each publish is sent once, and the flush owes none', {},
+    ['PublishXml', 'reported accepted', 'placement', 'PublishXml', 'reported accepted', 'flush'], undefined],
+  ['is put back before the first publish and taken out before the flush: only the flush publishes', { putBack: 'publish', takenOut: true },
+    ['reported APP_MAIN_FORM_PUBLISH_WITHHELD', 'placement', 'reported APP_MAIN_FORM_PUBLISH_WITHHELD', 'flush', 'PublishXml', 'reported accepted'], undefined],
+  ['is put back after the first publish, just before the placement: nothing more is published', { putBack: 'placement' },
+    ['PublishXml', 'reported accepted', 'placement', 'reported APP_MAIN_FORM_PUBLISH_WITHHELD', 'flush', 'reported APP_MAIN_FORM_PUBLISH_WITHHELD'], 'APP_MAIN_FORM_PUBLISH_WITHHELD'],
+  ['is put back before the first publish and stays: no publish is sent', { putBack: 'publish', takenOut: false },
+    ['reported APP_MAIN_FORM_PUBLISH_WITHHELD', 'placement', 'reported APP_MAIN_FORM_PUBLISH_WITHHELD', 'flush', 'reported APP_MAIN_FORM_PUBLISH_WITHHELD'], 'APP_MAIN_FORM_PUBLISH_WITHHELD'],
+];
+for (const [what, { putBack, takenOut }, expected, halt] of PUBLISH_MOMENTS) {
+  test(`an app with an exact Main-form list is published by the build's SDK alone, after the push, at the placement and at the flush; its other Main form ${what}`, async (t) => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const { appPinServer } = require('./helpers/app-pin-server.js');
+    const { membershipSpec, FORM_B } = require('./helpers/app-membership-sdk.js');
+    const { PAGE_TYPE_PATH, withPageType } = require('./helpers/page-component-type.js');
+    const { standIn } = require('./helpers/sdk-views.js');
+    const { runSdkBuild } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+    const PAGE_ID = '99999999-0000-4000-8000-000000000031';
+    const PAGE_VIEW = '66666666-0000-4000-8000-000000000031';
+    const ORIGIN = 'https://contoso.crm.dynamics.com';
+
+    // The pin server models the app and its components. What else a build with a page reads is answered in front of it: the system tables'
+    // entity sets, the app's icon and its solution (both exist), the page table's component type, and the default view the placement pins.
+    const server = appPinServer(t);
+    const { get } = server.httpClient;
+    const SETS = { webresource: 'webresourceset', appmodule: 'appmodules', appmodulecomponent: 'appmodulecomponents', solution: 'solutions', solutioncomponent: 'solutioncomponents', sitemap: 'sitemaps', savedquery: 'savedqueries' };
+    const pageType = withPageType(get);
+    const bodyOf = (url) => {
+      const definition = /EntityDefinitions\(LogicalName='([a-z]+)'\)/.exec(url);
+      if (definition && SETS[definition[1]]) return { EntitySetName: SETS[definition[1]], LogicalName: definition[1] };
+      if (url.includes('/webresourceset')) return { value: [{ webresourceid: '88888888-0000-4000-8000-000000000031', name: 'contoso_membership_icon' }] };
+      if (url.includes('/solutions?')) return { value: [{ solutionid: '99999999-0000-4000-8000-000000000032' }] };
+      if (url.includes('/savedqueries') && url.includes('isdefault eq true')) return { value: [{ savedqueryid: PAGE_VIEW }] };
+      return null;
+    };
+    server.httpClient.get = async (url) => {
+      const decoded = decodeURIComponent(url);
+      if (decoded.endsWith(PAGE_TYPE_PATH)) return pageType(PAGE_TYPE_PATH);
+      const body = bodyOf(decoded);
+      return body ? { status: 200, headers: {}, body } : get(url);
+    };
+    await server.sdk.initWorkspace();
+    const query = server.sdk.queryRecords.bind(server.sdk);
+    standIn(server.sdk, {
+      queryRecords: async (type, options = {}) => (type === 'webresource' && /_pagemanifest/.test(options.filter || '') ? [] : query(type, options)),
+      createWebResource: async () => ({ id: '88888888-0000-4000-8000-000000000032' }),
+      updateWebResource: async () => ({}),
+    });
+
+    // One list, in order: the server's own list of requests, with a line of this test's put in it at each moment and each report.
+    //   POST https://.../PublishXml {"ParameterXml":"<importexportxml><appmodules><appmodule>..."}
+    //   BATCH PATCH /appmodules(...) {} | POST /PublishXml {"ParameterXml":"...<appmodule>..."}
+    const { requests, members } = server.state;
+    const say = (line) => requests.push(`SEEN ${line}`);
+    const seen = () => requests.flatMap((line) => (line.startsWith('SEEN ') ? [line.slice('SEEN '.length)]
+      : /^(POST|BATCH) /.test(line) && line.includes('/PublishXml') && line.includes('<appmodule>') ? ['PublishXml'] : []));
+    const report = (answer) => {
+      const { kind, error } = (answer && answer.publish) || {};
+      say(`reported ${['submitted', 'verified', 'unverifiable'].includes(kind) ? 'accepted' : (error && error.code) || String(kind)}`);
+    };
+    let ports = 0;
+    onPublicationPort = (port) => {
+      ports += 1;
+      const { publishApp, noteAppPublication, flush } = port;
+      // publishApp and the flush judge the answer they get themselves; a publish made elsewhere is handed to noteAppPublication. So an answer
+      // that went both ways is two lines here.
+      port.publishApp = async (appId) => {
+        if (putBack === 'publish') members.add(`60:${FORM_B}`); // as another maker could, once the push had taken it out
+        const answer = await publishApp(appId);
+        report(answer);
+        return answer;
+      };
+      port.noteAppPublication = async (appId, outcome) => { report(outcome.answer); return noteAppPublication(appId, outcome); };
+      port.flush = async () => {
+        if (takenOut) members.delete(`60:${FORM_B}`);
+        say('flush');
+        const out = await flush();
+        for (const _id of out.published) say('reported accepted');
+        for (const { code } of [...out.withheld, ...out.failed]) say(`reported ${code}`);
+        return out;
+      };
+    };
+    t.after(() => { onPublicationPort = null; });
+
+    // The page itself is written by a stand-in; the placement is the real backend's.
+    const backend = makeGenpageSdk(ORIGIN, { httpClient: server.httpClient });
+    t.after(() => backend.dispose());
+    const live = [];
+    const written = (options) => ({ pageId: PAGE_ID, name: options.name, publish: { kind: 'verified' }, warnings: [] });
+    const genpage = {
+      enumerateEnv: async () => ({ ok: true, ids: live.map((row) => row.pageId), pages: live }),
+      create: async (options) => { live.push({ pageId: PAGE_ID, name: options.name }); return written(options); },
+      update: async (_id, options) => written(options),
+      placeInApp: async (appId, options) => { say('placement'); if (putBack === 'placement') members.add(`60:${FORM_B}`); return backend.placeInApp(appId, options); },
+    };
+    const appDir = makeTempDir('page-publish-owner-');
+    fs.writeFileSync(path.join(appDir, 'overview.tsx'), PAGE_SOURCE);
+    const spec = {
+      ...membershipSpec({ hidden: false }), schemaVersion: 2,
+      pages: [{ key: 'overview', name: 'Overview', dataSources: ['contoso_other'], source: { kind: 'tsx', codeFile: 'overview.tsx' } }],
+    };
+    spec.app.mainFormsOnUpdate = 'exact';
+    // The barrier is named: the build's own is made by a function sdk-build.js took when it loaded, which can be the watched one of the test above.
+    const result = await runSdkBuild(spec, {
+      sdk: server.sdk, apply: true, phases: ['app-shell', 'pages'], appDir, env: ORIGIN, genpage, allowDestructive: true, publish: false,
+      publicationBarrier: barriers.createPublicationBarrier(), warn: () => {}, log: () => {},
+    }).catch((error) => ({ error }));
+    assert.deepEqual(seen(), expected, result.error && result.error.stack);
+    assert.equal(ports, 1, 'one app-publication port decides them all');
+    assert.equal(result.error && result.error.code, halt, result.error && result.error.stack);
+  });
+}

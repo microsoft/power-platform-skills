@@ -95,7 +95,7 @@ test('a rebuild without its key sends no write, changes no workspace file, and p
   assert.equal(run.settled.exitCode, 1);
   assert.equal(run.payload.code, REFUSED, JSON.stringify(run.payload));
   assert.ok(refusalText(run).includes(`--authorize ${PROJECT_KEY}`), refusalText(run));
-  assert.ok(run.route.admissionReads.some((p) => /^roles\?/.test(p)) && run.route.admissionReads.some((p) => /^EntityDefinitions\(LogicalName='contoso_project'\)/.test(p)), 'the admission read the role and the table it decides on');
+  assert.ok(run.route.admissionReads.some((p) => /^roles\?/.test(p)) && run.route.admissionReads.some((p) => /^EntityDefinitions\(LogicalName='contoso_project'\)\?.*MetadataId/.test(decodeURIComponent(p))), 'the admission read the role and the table it decides on');
 });
 
 test('a key that differs from the one the grant needs in its depth, role, table or business unit approves nothing', async (t) => {

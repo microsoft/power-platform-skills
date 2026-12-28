@@ -93,11 +93,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
           "body": null
@@ -294,11 +289,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
@@ -429,11 +419,6 @@
   "rule: edit refused with the switch off, then sent with it on": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -752,11 +737,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
@@ -988,11 +968,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
           "body": null
@@ -1136,11 +1111,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
@@ -1247,11 +1217,6 @@
   "rule: a lost create that never landed; the rerun": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -1386,11 +1351,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
@@ -1487,11 +1447,6 @@
   "rule: a refused activation, then the rerun": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -1680,11 +1635,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
@@ -1818,11 +1768,6 @@
   "rule: a busy answer to a create is never sent again": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -1958,11 +1903,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
           "body": null
@@ -1992,11 +1932,6 @@
     },
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -2154,11 +2089,6 @@
   "rule: a throttled read is waited out and read again": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -2365,11 +2295,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
           "body": null
@@ -2567,11 +2492,6 @@
   "rule: a lost answer to the first read of a created row": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -2778,11 +2698,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
           "body": null
@@ -2979,11 +2894,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
@@ -3135,11 +3045,6 @@
   "rule: a throttled activation": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -3328,11 +3233,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
@@ -3467,11 +3367,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
           "body": null
@@ -3601,11 +3496,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
           "body": null
@@ -3638,11 +3528,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
           "body": null
@@ -3663,7 +3548,7 @@
         {
           "name": "D",
           "code": "CONNECTION_ERROR",
-          "message": "HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20'Hide%20fax'%20and%20primaryentity%20eq%20'account': denied"
+          "message": "HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows: denied"
         },
         {
           "code": null,
@@ -3678,11 +3563,6 @@
   "rule: a row changed outside the spec": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -3880,11 +3760,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
@@ -4021,11 +3896,6 @@
     },
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
@@ -4166,11 +4036,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
           "body": null
@@ -4367,11 +4232,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
@@ -4511,11 +4371,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
           "body": null
@@ -4562,11 +4417,6 @@
   "rule: a Draft-only create, then activated": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -4753,11 +4603,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
@@ -4917,11 +4762,6 @@
   "rule: a state-only deactivation": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%202%20and%20type%20eq%201%20and%20name%20eq%20%27Hide%20fax%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -5240,11 +5080,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
@@ -5406,11 +5241,6 @@
   "bpf: create then unchanged rerun": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -5704,11 +5534,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
@@ -5930,11 +5755,6 @@
   "bpf: edit refused with the switch off, then sent with it on": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -6439,11 +6259,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
@@ -6756,11 +6571,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
           "body": null
@@ -6947,11 +6757,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
@@ -7096,11 +6901,6 @@
   "bpf: a lost create that never landed; the rerun": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -7278,11 +7078,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
@@ -7417,11 +7212,6 @@
   "bpf: a refused activation, then the rerun": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -7653,11 +7443,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
@@ -7829,11 +7614,6 @@
   "bpf: a busy answer to a create is never sent again": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -8012,11 +7792,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
           "body": null
@@ -8046,11 +7821,6 @@
     },
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -8299,11 +8069,6 @@
   "bpf: a throttled read is waited out and read again": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -8606,11 +8371,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
           "body": null
@@ -8782,11 +8542,6 @@
   "bpf: a lost answer to the first read of a created row": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -9089,11 +8844,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
           "body": null
@@ -9385,11 +9135,6 @@
     },
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
@@ -9634,11 +9379,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
           "body": null
@@ -9869,11 +9609,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
@@ -10045,11 +9780,6 @@
   "bpf: a create refused outright": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -10223,11 +9953,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
           "body": null
@@ -10260,11 +9985,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
           "body": null
@@ -10285,7 +10005,7 @@
         {
           "name": "D",
           "code": "CONNECTION_ERROR",
-          "message": "HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20'Ticket%20flow'%20and%20primaryentity%20eq%20'account': denied"
+          "message": "HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows: denied"
         },
         {
           "code": null,
@@ -10300,11 +10020,6 @@
   "bpf: a row changed outside the spec": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -10598,11 +10313,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
@@ -10829,11 +10539,6 @@
     },
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
@@ -11064,11 +10769,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
           "body": null
@@ -11361,11 +11061,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
@@ -11595,11 +11290,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
           "body": null
@@ -11646,11 +11336,6 @@
   "bpf: a stage removed": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -12157,11 +11842,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
           "body": null
@@ -12443,11 +12123,6 @@
     {
       "requests": [
         {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
-        {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,
           "body": null
@@ -12685,11 +12360,6 @@
   "bpf: a state-only deactivation": [
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid&$filter=category%20eq%204%20and%20type%20eq%201%20and%20businessprocesstype%20eq%200%20and%20name%20eq%20%27Ticket%20flow%27%20and%20primaryentity%20eq%20%27account%27",
           "ifMatch": null,
@@ -13193,11 +12863,6 @@
     },
     {
       "requests": [
-        {
-          "line": "GET EntityDefinitions(LogicalName='workflow')?$select=EntitySetName",
-          "ifMatch": null,
-          "body": null
-        },
         {
           "line": "GET workflows?$select=workflowid%2Cstatecode%2Cstatuscode&$filter=workflowid%20eq%20<id1>",
           "ifMatch": null,

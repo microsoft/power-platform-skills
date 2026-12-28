@@ -6841,6 +6841,265 @@
       "affected": "makers and agents: an apply leaves one more private file in the plan's folder, and an apply stopped mid-send can be resumed without sending an opened batch again.",
       "changelog": "**Interrupted repairs resume:** a data fix records each batch before it is sent and after its answer, so a repair stopped mid-send can be resumed; rows whose batch outcome is unknown are never sent again.",
       "test": "scripts/tests/data-fix-batch-journal.test.js (each batch's intent is on the disk before its request is sent, and its outcome after its answer); scripts/tests/data-fix-batch-kill.test.js"
+    },
+    {
+      "id": "CLI-344",
+      "unit": "sign-in-overlap",
+      "match": {
+        "scenarios": [
+          "verify",
+          "verify-role-pages",
+          "verify-401",
+          "verify-401-in-flight",
+          "verify-429",
+          "verify-429-delay",
+          "verify-503"
+        ],
+        "part": "requests",
+        "change": "changed",
+        "subject": "GET /api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName waits"
+      },
+      "before": null,
+      "after": [
+        "timeout 105000"
+      ],
+      "count": 1,
+      "why": "The first token read of the command is no longer waited for with the process idle, so the limit on its helper process (the Azure CLI's time and 45 seconds for ending its tree) is a timer of this process, where a synchronous start kept it itself. It is cleared when the CLI has answered; nothing waits for it. The request, its order and what is written are unchanged.",
+      "affected": "none",
+      "changelog": null,
+      "test": "scripts/tests/download-sign-in.test.js (the command line starts the Azure CLI once, loads the run while it answers, and connects only then); scripts/tests/verify-model-app.test.js (the command starts the Azure CLI once, loads its SDK and the comparison while it answers, and connects only then)"
+    },
+    {
+      "id": "CLI-345",
+      "unit": "sign-in-overlap",
+      "match": {
+        "scenarios": [
+          "verify",
+          "download",
+          "read-multipage",
+          "read-interrupted",
+          "verify-role-pages",
+          "verify-401",
+          "verify-401-in-flight",
+          "verify-429",
+          "verify-429-delay",
+          "verify-503",
+          "markers-download",
+          "bearer-echo-download-warning",
+          "bearer-echo-download-spelled",
+          "bearer-echo-download-error",
+          "bearer-echo-download-retry"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "<NODE> [\"<NODE>\",\"<PLUGIN>\\\\scripts\\\\host\\\\process-runner.js\",\"--tree-call\",\"az\",\"account\",\"get-access-token\",\"--resource\",\"https://contoso.crm.dynamics.com\",\"--query\",\"accessToken\",\"-o\",\"tsv\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": null,
+      "after": "<NODE> [\"<NODE>\",\"<PLUGIN>\\\\scripts\\\\host\\\\process-runner.js\",\"--tree-call\",\"az\",\"account\",\"get-access-token\",\"--resource\",\"https://contoso.crm.dynamics.com\",\"--query\",\"accessToken\",\"-o\",\"tsv\"] -> exit 0",
+      "count": 1,
+      "why": "The first token read of the command is started without waiting for it: the same helper process with the same arguments, started once, while the command loads the modules its run needs. A synchronous start left the process idle for all of it. The requests, their order, the output, the files and the exit code are unchanged.",
+      "affected": "none",
+      "changelog": null,
+      "test": "scripts/tests/download-sign-in.test.js (the command line starts the Azure CLI once, loads the run while it answers, and connects only then); scripts/tests/verify-model-app.test.js (the command starts the Azure CLI once, loads its SDK and the comparison while it answers, and connects only then)"
+    },
+    {
+      "id": "CLI-346",
+      "unit": "sign-in-overlap",
+      "match": {
+        "scenarios": [
+          "verify",
+          "download",
+          "read-multipage",
+          "read-interrupted",
+          "verify-role-pages",
+          "verify-401",
+          "verify-401-in-flight",
+          "verify-429",
+          "verify-429-delay",
+          "verify-503",
+          "markers-download",
+          "bearer-echo-download-warning",
+          "bearer-echo-download-spelled",
+          "bearer-echo-download-error",
+          "bearer-echo-download-retry"
+        ],
+        "part": "spawns",
+        "change": "removed",
+        "subject": "spawnSync <NODE> [\"<PLUGIN>\\\\scripts\\\\host\\\\process-runner.js\",\"--tree-call\",\"az\",\"account\",\"get-access-token\",\"--resource\",\"https://contoso.crm.dynamics.com\",\"--query\",\"accessToken\",\"-o\",\"tsv\"] -> exit 0",
+        "platform": "win32"
+      },
+      "before": "spawnSync <NODE> [\"<PLUGIN>\\\\scripts\\\\host\\\\process-runner.js\",\"--tree-call\",\"az\",\"account\",\"get-access-token\",\"--resource\",\"https://contoso.crm.dynamics.com\",\"--query\",\"accessToken\",\"-o\",\"tsv\"] -> exit 0",
+      "after": null,
+      "count": 1,
+      "why": "The first token read of the command is started without waiting for it: the same helper process with the same arguments, started once, while the command loads the modules its run needs. A synchronous start left the process idle for all of it. The requests, their order, the output, the files and the exit code are unchanged.",
+      "affected": "none",
+      "changelog": null,
+      "test": "scripts/tests/download-sign-in.test.js (the command line starts the Azure CLI once, loads the run while it answers, and connects only then); scripts/tests/verify-model-app.test.js (the command starts the Azure CLI once, loads its SDK and the comparison while it answers, and connects only then)"
+    },
+    {
+      "id": "CLI-347",
+      "unit": "sign-in-overlap",
+      "match": {
+        "scenarios": [
+          "download",
+          "read-multipage",
+          "read-interrupted",
+          "markers-download",
+          "bearer-echo-download-warning",
+          "bearer-echo-download-spelled",
+          "bearer-echo-download-error",
+          "bearer-echo-download-retry"
+        ],
+        "part": "requests",
+        "change": "changed",
+        "subject": "GET /api/data/v9.2/WhoAmI waits"
+      },
+      "before": null,
+      "after": [
+        "timeout 105000"
+      ],
+      "count": 1,
+      "why": "The first token read of the command is no longer waited for with the process idle, so the limit on its helper process (the Azure CLI's time and 45 seconds for ending its tree) is a timer of this process, where a synchronous start kept it itself. It is cleared when the CLI has answered; nothing waits for it. The request, its order and what is written are unchanged.",
+      "affected": "none",
+      "changelog": null,
+      "test": "scripts/tests/download-sign-in.test.js (the command line starts the Azure CLI once, loads the run while it answers, and connects only then); scripts/tests/verify-model-app.test.js (the command starts the Azure CLI once, loads its SDK and the comparison while it answers, and connects only then)"
+    },
+    {
+      "id": "CLI-348",
+      "unit": "sign-in-overlap",
+      "match": {
+        "scenarios": [
+          "verify",
+          "download",
+          "read-multipage",
+          "read-interrupted",
+          "verify-role-pages",
+          "verify-401",
+          "verify-401-in-flight",
+          "verify-429",
+          "verify-429-delay",
+          "verify-503",
+          "markers-download",
+          "bearer-echo-download-warning",
+          "bearer-echo-download-spelled",
+          "bearer-echo-download-error",
+          "bearer-echo-download-retry"
+        ],
+        "part": "spawns",
+        "change": "removed",
+        "subject": "spawnSync <NODE> [\"<PLUGIN>/scripts/host/process-runner.js\",\"--tree-call\",\"az\",\"account\",\"get-access-token\",\"--resource\",\"https://contoso.crm.dynamics.com\",\"--query\",\"accessToken\",\"-o\",\"tsv\"] -> exit 0",
+        "platform": "linux"
+      },
+      "before": "spawnSync <NODE> [\"<PLUGIN>/scripts/host/process-runner.js\",\"--tree-call\",\"az\",\"account\",\"get-access-token\",\"--resource\",\"https://contoso.crm.dynamics.com\",\"--query\",\"accessToken\",\"-o\",\"tsv\"] -> exit 0",
+      "after": null,
+      "count": 1,
+      "why": "The first token read of the command is started without waiting for it: the same helper process with the same arguments, started once, while the command loads the modules its run needs. A synchronous start left the process idle for all of it. The requests, their order, the output, the files and the exit code are unchanged.",
+      "affected": "none",
+      "changelog": null,
+      "test": "scripts/tests/download-sign-in.test.js (the command line starts the Azure CLI once, loads the run while it answers, and connects only then); scripts/tests/verify-model-app.test.js (the command starts the Azure CLI once, loads its SDK and the comparison while it answers, and connects only then)"
+    },
+    {
+      "id": "CLI-349",
+      "unit": "sign-in-overlap",
+      "match": {
+        "scenarios": [
+          "verify",
+          "download",
+          "read-multipage",
+          "read-interrupted",
+          "verify-role-pages",
+          "verify-401",
+          "verify-401-in-flight",
+          "verify-429",
+          "verify-429-delay",
+          "verify-503",
+          "markers-download",
+          "bearer-echo-download-warning",
+          "bearer-echo-download-spelled",
+          "bearer-echo-download-error",
+          "bearer-echo-download-retry"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "<NODE> [\"<NODE>\",\"<PLUGIN>/scripts/host/process-runner.js\",\"--tree-call\",\"az\",\"account\",\"get-access-token\",\"--resource\",\"https://contoso.crm.dynamics.com\",\"--query\",\"accessToken\",\"-o\",\"tsv\"] -> exit 0",
+        "platform": "linux"
+      },
+      "before": null,
+      "after": "<NODE> [\"<NODE>\",\"<PLUGIN>/scripts/host/process-runner.js\",\"--tree-call\",\"az\",\"account\",\"get-access-token\",\"--resource\",\"https://contoso.crm.dynamics.com\",\"--query\",\"accessToken\",\"-o\",\"tsv\"] -> exit 0",
+      "count": 1,
+      "why": "The first token read of the command is started without waiting for it: the same helper process with the same arguments, started once, while the command loads the modules its run needs. A synchronous start left the process idle for all of it. The requests, their order, the output, the files and the exit code are unchanged.",
+      "affected": "none",
+      "changelog": null,
+      "test": "scripts/tests/download-sign-in.test.js (the command line starts the Azure CLI once, loads the run while it answers, and connects only then); scripts/tests/verify-model-app.test.js (the command starts the Azure CLI once, loads its SDK and the comparison while it answers, and connects only then)"
+    },
+    {
+      "id": "CLI-350",
+      "unit": "sign-in-overlap",
+      "match": {
+        "scenarios": [
+          "verify",
+          "download",
+          "read-multipage",
+          "read-interrupted",
+          "verify-role-pages",
+          "verify-401",
+          "verify-401-in-flight",
+          "verify-429",
+          "verify-429-delay",
+          "verify-503",
+          "markers-download",
+          "bearer-echo-download-warning",
+          "bearer-echo-download-spelled",
+          "bearer-echo-download-error",
+          "bearer-echo-download-retry"
+        ],
+        "part": "spawns",
+        "change": "removed",
+        "subject": "spawnSync <NODE> [\"<PLUGIN>/scripts/host/process-runner.js\",\"--tree-call\",\"az\",\"account\",\"get-access-token\",\"--resource\",\"https://contoso.crm.dynamics.com\",\"--query\",\"accessToken\",\"-o\",\"tsv\"] -> exit 0",
+        "platform": "darwin"
+      },
+      "before": "spawnSync <NODE> [\"<PLUGIN>/scripts/host/process-runner.js\",\"--tree-call\",\"az\",\"account\",\"get-access-token\",\"--resource\",\"https://contoso.crm.dynamics.com\",\"--query\",\"accessToken\",\"-o\",\"tsv\"] -> exit 0",
+      "after": null,
+      "count": 1,
+      "why": "The first token read of the command is started without waiting for it: the same helper process with the same arguments, started once, while the command loads the modules its run needs. A synchronous start left the process idle for all of it. The requests, their order, the output, the files and the exit code are unchanged.",
+      "affected": "none",
+      "changelog": null,
+      "test": "scripts/tests/download-sign-in.test.js (the command line starts the Azure CLI once, loads the run while it answers, and connects only then); scripts/tests/verify-model-app.test.js (the command starts the Azure CLI once, loads its SDK and the comparison while it answers, and connects only then)"
+    },
+    {
+      "id": "CLI-351",
+      "unit": "sign-in-overlap",
+      "match": {
+        "scenarios": [
+          "verify",
+          "download",
+          "read-multipage",
+          "read-interrupted",
+          "verify-role-pages",
+          "verify-401",
+          "verify-401-in-flight",
+          "verify-429",
+          "verify-429-delay",
+          "verify-503",
+          "markers-download",
+          "bearer-echo-download-warning",
+          "bearer-echo-download-spelled",
+          "bearer-echo-download-error",
+          "bearer-echo-download-retry"
+        ],
+        "part": "spawns",
+        "change": "added",
+        "subject": "<NODE> [\"<NODE>\",\"<PLUGIN>/scripts/host/process-runner.js\",\"--tree-call\",\"az\",\"account\",\"get-access-token\",\"--resource\",\"https://contoso.crm.dynamics.com\",\"--query\",\"accessToken\",\"-o\",\"tsv\"] -> exit 0",
+        "platform": "darwin"
+      },
+      "before": null,
+      "after": "<NODE> [\"<NODE>\",\"<PLUGIN>/scripts/host/process-runner.js\",\"--tree-call\",\"az\",\"account\",\"get-access-token\",\"--resource\",\"https://contoso.crm.dynamics.com\",\"--query\",\"accessToken\",\"-o\",\"tsv\"] -> exit 0",
+      "count": 1,
+      "why": "The first token read of the command is started without waiting for it: the same helper process with the same arguments, started once, while the command loads the modules its run needs. A synchronous start left the process idle for all of it. The requests, their order, the output, the files and the exit code are unchanged.",
+      "affected": "none",
+      "changelog": null,
+      "test": "scripts/tests/download-sign-in.test.js (the command line starts the Azure CLI once, loads the run while it answers, and connects only then); scripts/tests/verify-model-app.test.js (the command starts the Azure CLI once, loads its SDK and the comparison while it answers, and connects only then)"
     }
   ]
 }

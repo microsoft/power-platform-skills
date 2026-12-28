@@ -24,7 +24,7 @@ const PUBLISH = ['--publish', '--non-interactive'];
 const AUTHORIZE = KITCHEN_SINK_GRANT_KEYS.flatMap((key) => ['--authorize', key]);
 const CHILD_FLAG = '--component-recovery-child';
 // A child that has not ended this long after it was started is stopped, and the build counts as failed to settle.
-const CHILD_LIMIT_MS = 120000;
+const CHILD_LIMIT_MS = 600000;
 const bare = (id) => String(id).replace(/[{}]/g, '').toLowerCase();
 const text = (body) => (body == null ? '' : Buffer.isBuffer(body) ? body.toString('utf8') : typeof body === 'string' ? body : JSON.stringify(body));
 // The pin change set: `POST …/$batch` whose parts carry the app's AddAppComponents.

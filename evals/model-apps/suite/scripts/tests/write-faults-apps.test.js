@@ -23,7 +23,7 @@ const SHORT = ['500', 'drop', 'lost'];
 
 const cases = [
   faultCase(script, 'create', argv, org, [], extra),
-  ...eachAnswer(script, 'first-read', argv, org, { path: "^/EntityDefinitions\\(LogicalName='solution'\\)" }, ['401', 'drop', 'broken'], extra),
+  ...eachAnswer(script, 'first-read', argv, org, { path: '^/solutions\\?' }, ['401', 'drop', 'broken'], extra),
   ...eachAnswer(script, 'app-create', argv, org, { method: 'POST', path: '^/appmodules$' }, undefined, extra),
   ...eachAnswer(script, 'sitemap-create', argv, org, { method: 'POST', path: '^/sitemaps' }, SHORT, extra),
   ...eachAnswer(script, 'solution-component', argv, org, { method: 'POST', path: '^/AddSolutionComponent', nth: 1 }, SHORT, extra),

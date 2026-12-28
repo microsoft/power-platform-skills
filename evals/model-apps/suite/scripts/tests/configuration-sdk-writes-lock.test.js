@@ -200,8 +200,9 @@ const LOCK = {
   },
   create: {
     writes: ['POST /environmentvariabledefinitions?$select=environmentvariabledefinitionid'],
-    count: 7,
-    sha256: '7b9cdb784d1ee706cffef19738d4c9a927088446a21041d8d5464caf7fa08dcb',
+    // Two lookups fewer: the platform tables' collection names are known (engine/transport/dataverse-shim.js KNOWN_SET_NAMES).
+    count: 5,
+    sha256: '50763136d95aa00318ab4395aafa7360a9a758323d42dbf5c70b00ab9c5f9db2',
     sends: 1,
     calls: [{ args: ['environmentVariable', '<id>'], receiver: true, inScope: true, frames: FRAMES_3 }],
     outcome: outcome({ saved: [{ kind: 'environmentVariable', key: 'contoso_Plain', id: '<id>', action: 'create' }], managedBindings: [{ kind: 'environmentVariable', key: 'contoso_Plain', id: '<id>', origin: 'created' }] }),

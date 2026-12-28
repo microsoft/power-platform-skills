@@ -57,9 +57,9 @@ const ROWS = {
 };
 
 // What a maker sees, pinned for today's route (the explicit one must equal it): the first run's exit, code and root cause,
-// its sends and records; the next run's the same. P: the PATCH; R: the two reads that prove the row.
+// its sends and records; the next run's the same. P: the PATCH; R: the read that proves the row.
 const P = 'PATCH workflows';
-const R = ['GET EntityDefinitions', 'GET workflows'];
+const R = ['GET workflows'];
 const DRIFT = ['rule-drift', 'ENOSPC'];
 const UNWRITTEN = ['managed-binding-write-failed', 'ENOSPC'];
 const PENDING = ['managed-settlement-pending', 'ENOSPC'];

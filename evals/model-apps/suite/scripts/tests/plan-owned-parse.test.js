@@ -158,19 +158,41 @@ function installProbe() {
     s.unfrozen = Math.max(s.unfrozen ?? 0, unfrozenNow());
   }
   const stepped = (name, fn) => function steppedCall(...args) { step(name, args); return fn.apply(this, args); };
-  // The plan's steps past its ports, by the module that exports each: the plan body, the writer's dry run and the checks it makes.
+  // The plan's steps past its ports, by the module that exports each: the plan body, the writer's dry run and the checks it makes. The steps the
+  // whole composition and the command line's offline one make over shared rules are watched where those rules are made (MADE, below).
   const STEPS = new Map([
     ['engine/build/plan-body.js', ['planBody']],
-    ['engine/build/writer/entry.js', ['runSdkBuild']],
-    ['engine/build/writer/run.js', ['runSdkBuildPhases']],
     ['engine/build/writer/call-inputs.js', ['createCallInputs']],
-    ['engine/build/writer/plan.js', ['planFor', 'previewItemsForPlan']],
-    ['engine/build/writer/page-checks.js', ['checkNavigationInPlan', 'checkEmbedsPhaseInPlan']],
-    ['engine/build/writer/command-states.js', ['commandStateModeOf', 'planCommandStatesForDryRun']],
+    ['engine/build/writer/plan.js', ['previewItemsForPlan']],
     ['engine/contract/configuration-artifacts.js', ['configurationPlanItems']],
-    ['engine/features/app/op-diff.js', ['exactMainFormsRemovals']],
+    ['engine/contract/form-order.js', ['exactMainFormsRemovals']],
     ['scripts/host/content-hash.js', ['appSourceFileErrors']],
   ].map(([rel, names]) => [at(rel), names]));
+  // The makers of shared steps: what each answers is one step, or an object of them ({ its member: the step's name here }).
+  const MADE = new Map([
+    ['engine/build/writer/common.js', { planForOver: 'planFor', navigationRulesOver: { checkNavigationInPlan: 'checkNavigationInPlan', checkEmbedsPhaseInPlan: 'checkEmbedsPhaseInPlan' } }],
+    ['engine/build/writer/call-inputs.js', {
+      buildEntryOver: { body: 'runSdkBuild' }, attemptOver: { startAttempt: 'startAttempt', dryRun: 'dryRun' },
+      commandStatesOver: { commandStateModeOf: 'commandStateModeOf', planCommandStatesForDryRun: 'planCommandStatesForDryRun' },
+    }],
+  ].map(([rel, makers]) => [at(rel), makers]));
+  function steppedMakers(filename, x) {
+    const out = { ...x };
+    for (const [maker, steps] of Object.entries(MADE.get(filename))) {
+      if (typeof x[maker] !== 'function') { rec.errors.push(`${path.basename(filename)}: no ${maker}`); continue; }
+      out[maker] = (...args) => {
+        const made = x[maker](...args);
+        if (typeof steps === 'string') return stepped(steps, made);
+        const watched = { ...made };
+        for (const [member, name] of Object.entries(steps)) {
+          if (typeof made[member] === 'function') watched[member] = stepped(name, made[member]);
+          else rec.errors.push(`${path.basename(filename)}: ${maker} made no ${member}`);
+        }
+        return Object.freeze(watched);
+      };
+    }
+    return out;
+  }
   // The plan's files port as the command line builds it (host/build-plan-ports.js), each member watched; the earlier apply's snapshot,
   // the sources the diff reads and the hashes it folds in are recorded as they are answered.
   function steppedPorts(ports) {
@@ -413,9 +435,9 @@ function installProbe() {
         },
       };
     }
-    if (ISOLATION && STEPS.has(filename)) {
-      const out = { ...x };
-      for (const name of STEPS.get(filename)) {
+    if (ISOLATION && (STEPS.has(filename) || MADE.has(filename))) {
+      const out = MADE.has(filename) ? steppedMakers(filename, x) : { ...x };
+      for (const name of STEPS.get(filename) || []) {
         if (typeof x[name] === 'function') out[name] = stepped(name, x[name]);
         else rec.errors.push(`${path.basename(filename)}: no ${name}`);
       }
@@ -1020,7 +1042,7 @@ function defineTests() {
     // The steps of the stock plan in the order they are first called (engine/build/plan-run.js, then the plan body and the writer's
     // dry run); the spec is handed to every one named in HANDED.
     const PORTS = ['files.openPlanHost', 'files.assertConfigurationCreatesClear', 'files.assertLegacyConfigurationCopiesClean', 'files.lastApplied', 'files.contentReaderFor', 'planHost.make'];
-    const BODY = ['validate', 'appSourceFileErrors', 'planBody', 'runSdkBuild', 'commandStateModeOf', 'runSdkBuildPhases', 'createCallInputs', 'planFor', 'configurationPlanItems', 'checkNavigationInPlan', 'checkEmbedsPhaseInPlan', 'exactMainFormsRemovals', 'planCommandStatesForDryRun'];
+    const BODY = ['validate', 'appSourceFileErrors', 'planBody', 'runSdkBuild', 'commandStateModeOf', 'startAttempt', 'createCallInputs', 'planFor', 'configurationPlanItems', 'dryRun', 'checkNavigationInPlan', 'checkEmbedsPhaseInPlan', 'exactMainFormsRemovals', 'planCommandStatesForDryRun'];
     const HANDED = ['files.assertConfigurationCreatesClear', 'planHost.make', 'files.annotateContentHashes', ...BODY];
     const reads = ['last-applied:read', `Page0.tsx:${Buffer.byteLength(PAGE)}`, `scripts/main.js:${Buffer.byteLength(SCRIPT)}`];
     const settled = { ok: true, code: null, resultOk: true, cause: 'none' };

@@ -401,6 +401,7 @@ const IMPORTS_PINNED = Object.freeze([
   `${SUITE}helpers/bare-sdk.js sdk-session text([ _ ,)`,
   `${SUITE}helpers/bare-sdk.js write-outcome path WRITE_OUTCOME = use([ _ ]) fs.readFileSync(path.join(WRITE_OUTCOME)→other(: _ ,)`,
   `${SUITE}helpers/engine-host-fixture.js write-outcome {WRITE_PERMISSION}`,
+  `${SUITE}helpers/gate-pairs.js sdk-session text(: _ ,)`,
   `${SUITE}helpers/route-oracle-recorder.js write-outcome {AUTHORIZED_VIEW}`,
   `${SUITE}helpers/sdk-read-guard-exceptions.js sdk-session text(: _ ,)`,
   `${SUITE}metadata-create-settlement.test.js sdk-session text(: _ ,)`,

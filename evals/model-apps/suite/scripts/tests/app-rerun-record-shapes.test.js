@@ -29,10 +29,15 @@ const CODED = { status: 400, code: '0x80040216', message: 'The request was refus
 const FAILED = { status: 500, code: '0x80040265', message: 'The service is unavailable.' };
 const OTHER_ROOT = '9e1d2c3b-4a5f-4e6d-8c7b-6a5f4e3d2c1b';
 const fault = (on, answer, more = {}) => ({ ...on, answer, ...more });
-// The SDK's calls of a healthy first run, in order (helpers/app-create-inventory-preload.js numbers them): its ninth call is the app's POST,
-// its tenth the navigation's.
-const APP_CALL = 9;
-const SITEMAP_CALL = 10;
+let createCalls;
+function createCallOf(resource) {
+  if (!createCalls) createCalls = I.captureRun(PRELOAD, H.PLUGIN_ROOT, H.machine(), H.createArgs());
+  return createCalls.then(({ events }) => {
+    const calls = events.filter((event) => event.t === 'call' && event.verb === 'post' && new URL(event.url).pathname.split('/').pop() === resource);
+    assert.equal(calls.length, 1, `one SDK ${resource} create`);
+    return calls[0].i;
+  });
+}
 
 // Each shape a run writes: the line's fields and, for a line with facts, the facts' fields - exactly.
 const SHAPES = {
@@ -126,7 +131,7 @@ const CASES = {
   },
   'a setting whose answer was never read': { runs: [{ faults: [fault(SETTING_POST, 'kill-after')] }, { killAtRetire: true }], rows: ['corroborate pending POST'] },
   'a navigation answered without its ETag': {
-    runs: [{ faults: [fault(PUBLISH, 'kill-after')], mutation: { at: 'answer', i: SITEMAP_CALL, path: ['body', '@odata.etag'], op: 'remove' } }, { killAtRetire: true }],
+    runs: [{ faults: [fault(PUBLISH, 'kill-after')], mutation: { at: 'answer', resource: 'sitemaps', path: ['body', '@odata.etag'], op: 'remove' } }, { killAtRetire: true }],
     rows: ['settle A'],
   },
   'a navigation refused, rolled back, and made again': {
@@ -136,7 +141,7 @@ const CASES = {
   'an attachment refused and its change set rolled back': { runs: [{ faults: [fault(ATTACH, CODED)] }], rows: ['rollback-announce batch', 'rollback-settle A'] },
   'a rollback refused': { runs: [{ faults: [fault(SITEMAP_POST, CODED), fault(DELETE, CODED)] }], rows: ['rollback-settle N'] },
   'a navigation other than the one recorded': {
-    runs: [{ mutation: { at: 'request', i: SITEMAP_CALL, path: ['body', 'sitemapxml', '{xml}', 'SiteMap[0]', '@IntroducedVersion'], op: 'substitute' } }],
+    runs: [{ mutation: { at: 'request', resource: 'sitemaps', path: ['body', 'sitemapxml', '{xml}', 'SiteMap[0]', '@IntroducedVersion'], op: 'substitute' } }],
     rows: ['conflict'],
   },
   'a page added though its add was not sent': {
@@ -158,7 +163,7 @@ test('every line a run writes is a shape the record reads back, and every record
     const rows = new Set();
     for (const run of c.runs) {
       const r = run.mutation
-        ? await I.captureRun(PRELOAD, H.PLUGIN_ROOT, m, H.createArgs(), { faults: run.faults || [], mutation: run.mutation })
+        ? await I.captureRun(PRELOAD, H.PLUGIN_ROOT, m, H.createArgs(), { faults: run.faults || [], mutation: { ...run.mutation, i: await createCallOf(run.mutation.resource) } })
         : await H.run(m, H.createArgs(), { faults: run.faults || [], killAtRetire: Boolean(run.killAtRetire) });
       assert.ok(!notReadBack(r), `${name}: the run reads its own record back: ${r.result && r.result.error}`);
       if (run.then) run.then(m, r);
@@ -277,7 +282,7 @@ test('a lookup answered with a success that holds no rows stops the create; it i
 
 test('the first run sends its app only to the environment it was given', async () => {
   const m = H.machine();
-  const r = await I.captureRun(PRELOAD, H.PLUGIN_ROOT, m, H.createArgs(), { mutation: { at: 'request', i: APP_CALL, path: ['url', '{url}', 'origin'], op: 'substitute' } });
+  const r = await I.captureRun(PRELOAD, H.PLUGIN_ROOT, m, H.createArgs(), { mutation: { at: 'request', i: await createCallOf('appmodules'), path: ['url', '{url}', 'origin'], op: 'substitute' } });
   const attempts = H.lines(path.join(m.dir, 'run-1.attempts.jsonl'));
   assert.equal(attempts.filter((a) => a.method === 'POST' && /\/appmodules$/.test(new URL(a.url).pathname)).length, 0, `no app is sent: ${JSON.stringify(attempts.map((a) => `${a.method} ${a.url}`))}`);
   assert.deepEqual(attempts.filter((a) => a.method !== 'GET'), [], 'nothing is written anywhere');

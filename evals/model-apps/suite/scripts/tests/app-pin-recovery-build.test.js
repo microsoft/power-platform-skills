@@ -202,7 +202,7 @@ test('build: the repair push losing its answer too stops the build incomplete, w
   assert.ok((error.incomplete || []).some((entry) => entry.code === 'APP_PIN_UNCONFIRMED'), JSON.stringify(error.incomplete));
   // It stops at the push: the app is not published, and nothing is written after the repair's change set (its own reads only).
   assert.deepEqual(writesOf(state.requests), ['POST /AddSolutionComponent', `PATCH /sitemaps(${SITEMAP})`, 'BATCH PATCH', `PATCH /sitemaps(${SITEMAP})`, 'BATCH PATCH']);
-  assert.equal(state.requests.length, 73, state.requests.join('\n'));
+  assert.equal(state.requests.length, 67, state.requests.join('\n'));
   assert.equal(state.requests.filter((line) => line.includes('/PublishXml')).length, 0, 'the app is not published');
   // The halt the step ends on: the pin's, a full re-run finishes it, and this run never runs it again.
   assert.equal(error.phase, 'app-shell');
@@ -220,8 +220,8 @@ test('build: the repair push losing its answer too stops the build incomplete, w
 });
 
 // The words the build stops with when the app's components could not be confirmed (writer/run-publish-app.js pinUnconfirmedHalt).
-function unconfirmed(name) {
-  return `App ${name}: the build could not confirm all intended app components. App publication and the remaining steps were withheld. Earlier changes may remain. Keep this workspace and rerun the full build after checking the app and connection.`;
+function unconfirmed(name, diagnosis = "the repair push's pin answer was lost too") {
+  return `App ${name}: the build could not confirm all intended app components. App publication and the remaining steps were withheld. Diagnosis: ${diagnosis}. Earlier changes may remain. Keep this workspace and rerun the full build after checking the app and connection.`;
 }
 // What the fake was asked to change, in order: method and path, without the query and the host.
 function writesOf(requests) {
@@ -347,9 +347,20 @@ test('build: an unreadable inventory after an acknowledged repair stops before p
   assert.ok(state.members.has(`26:${VIEW}`), 'the repair committed');
   assert.equal(error.stopsServiceWrites, true);
   assert.equal(error.retry, 'never');
-  assert.equal(error.message, unconfirmed('Membership'));
+  assert.equal(error.message, unconfirmed('Membership', 'the membership re-read failed: the app component list could not be read (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodulecomponents: socket hang up)'));
   assert.deepEqual(writesOf(state.requests), ['POST /AddSolutionComponent', `PATCH /sitemaps(${SITEMAP})`, 'BATCH PATCH', `PATCH /sitemaps(${SITEMAP})`, 'BATCH PATCH']);
   assert.equal(state.requests.filter((line) => line.includes('/PublishXml')).length, 0, 'the app is not published');
+});
+
+test('build: an acknowledged repair with a readable inventory names the components still missing', async (t) => {
+  const { error, appPublishes, state, changeSets, membershipReads } = await build(t, ['beforeCommit', 'acknowledgedWithoutCommit']);
+  assert.equal(error && error.code, 'APP_PIN_UNCONFIRMED', error && error.stack);
+  assert.equal(error.stopsServiceWrites, true);
+  assert.equal(changeSets.length, 2);
+  assert.deepEqual(appPublishes, []);
+  assert.ok(membershipReads.some((read) => read.afterRepair && read.ok), 'the inventory was readable after the repair');
+  assert.ok(!state.members.has(`26:${VIEW}`));
+  assert.match(error.message, new RegExp(`component\\(s\\) are still missing after one repair push: .*26:${VIEW}`));
 });
 
 // An unconfirmed pin the build cannot read, or whose intent it never recorded, leaves no key known to be missing: an empty list there
@@ -422,11 +433,11 @@ test('build: a pin answer that arrives reads and writes nothing more than the bu
   assert.equal(changeSets.length, 1);
   assert.deepEqual(warnings, []);
   for (const key of ALL) assert.ok(state.members.has(key), key);
-  // The trail the build made before the recovery existed: these writes, in this order, and 49 requests, as on the retired SDK. (The SDK
-  // keeps a table's EntitySetName for one public call; the engine keeps it for the run, so each table's set name is read once.)
+  // The trail the build made before the recovery existed: these writes, in this order, and 43 requests: 49 as on the retired SDK,
+  // less the collection names of 6 platform tables, which the engine knows (engine/transport/dataverse-shim.js KNOWN_SET_NAMES).
   const writes = state.requests.filter((line) => !line.startsWith('GET ')).map((line) => line.replace(/^(\S+ \S+?)(?:\?\S*)? .*$/, '$1').replace(/https:\/\/[^/]+\/api\/data\/v9\.\d/, ''));
   assert.deepEqual(writes, ['POST /AddSolutionComponent', 'PATCH /sitemaps(55555555-0000-4000-8000-000000000001)', 'BATCH PATCH', 'POST /PublishXml', 'POST /AddSolutionComponent']);
-  assert.equal(state.requests.length, 49, state.requests.join('\n'));
+  assert.equal(state.requests.length, 43, state.requests.join('\n'));
 });
 
 // A guard refused by a readable answer is a valid answer, not an unknown one: the change set rolled back, the SDK sends its plain
@@ -446,7 +457,7 @@ for (const status of [412, 403]) {
     const writes = state.requests.filter((line) => !line.startsWith('GET ')).map((line) => line.replace(/^(\S+ \S+?)(?:\?\S*)? .*$/, '$1').replace(/https:\/\/[^/]+\/api\/data\/v9\.\d/, ''));
     // The trail of a pin answered at once (49 requests, above) and the one plain action the refusal makes the SDK send.
     assert.deepEqual(writes, ['POST /AddSolutionComponent', 'PATCH /sitemaps(55555555-0000-4000-8000-000000000001)', 'BATCH PATCH', 'POST /AddAppComponents', 'POST /PublishXml', 'POST /AddSolutionComponent']);
-    assert.equal(state.requests.length, 50, state.requests.join('\n'));
+    assert.equal(state.requests.length, 44, state.requests.join('\n'));
   });
 }
 
@@ -592,14 +603,13 @@ async function placementBuild(t, { exact = false, drift = false, held = false, l
 const appPublishOf = (lines) => lines.filter((line) => line.startsWith('POST ') && line.includes('/PublishXml') && line.includes('<appmodule>'));
 const publishedLayerReads = (lines) => lines.filter((line) => line.startsWith('GET ') && line.includes('$select=appmoduleidunique'));
 
-test('build: the default-view placement publishes an "exact" app with a Main form put back since — the build does not succeed', async (t) => {
-  const { result, error, placed, afterPlacement } = await placementBuild(t, { exact: true, drift: true });
-  assert.ok(placed && placed.pinnedViews.includes(PAGE_VIEW), 'the placement pinned the view and published the app');
-  assert.equal(appPublishOf(afterPlacement).length, 1);
-  assert.equal(result, undefined, 'a build whose last publish shipped a Main form outside the exact list is not a success');
-  assert.equal(error && error.code, 'APP_MAIN_FORMS_NOT_EXACT', error && error.stack);
+test('build: the default-view placement does not publish an "exact" app with a Main form put back since — the build does not succeed', async (t) => {
+  const { result, error, afterPlacement } = await placementBuild(t, { exact: true, drift: true });
+  assert.ok(afterPlacement.some((line) => line.includes('/AddAppComponents') && line.includes(PAGE_VIEW)), 'the placement pinned the view');
+  assert.deepEqual(appPublishOf(afterPlacement), [], 'and the form another maker added is not put live');
+  assert.equal(result, undefined);
+  assert.equal(error && error.code, 'APP_MAIN_FORM_PUBLISH_WITHHELD', error && error.stack);
 });
-
 test('build: the default-view placement of an "exact" app is proven again from the published layer, and the build succeeds', async (t) => {
   const { result, error, afterPlacement } = await placementBuild(t, { exact: true });
   assert.equal(error, undefined, error && error.stack);
