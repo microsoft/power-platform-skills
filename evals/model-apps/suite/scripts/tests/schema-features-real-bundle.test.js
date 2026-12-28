@@ -360,17 +360,23 @@ test('REAL BUNDLE: preflight on — a table found only after its create is read 
 test('REAL BUNDLE: a build with sample data secures a declared secured lookup the table already has before the first row is seeded', async () => {
   const { runSdkBuild } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
   const s = lookupServer();
-  const r = realSdk(s.route);
+  const ROW = { new_name: 'Row', new_ticketid: '11111111-1111-4111-8111-111111111111' };
+  const r = realSdk((verb, p, body) => (verb === 'GET' && p.startsWith('/new_tickets?') ? ok({ value: [ROW] }) : s.route(verb, p, body)));
   const appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'schema-real-app-'));
   let seededAfter = -1;
   try {
     await r.sdk.initWorkspace();
-    const seed = async () => { seededAfter = r.requests.length; return { createdIds: { new_ticket: ['11111111-1111-4111-8111-111111111111'] } }; };
+    const seed = async () => { seededAfter = r.requests.length; return { createdIds: { new_ticket: [ROW.new_ticketid] } }; };
     r.sdk.seedRecordGraph = seed;
     // The build seeds through a write-counting view of the SDK (entity-provision.js provisionSampleData), a new SDK object made by
-    // `withTransport`: the stand-in seeder goes on that view too, or the real one would run against a server that holds no table.
+    // `withTransport`: the stand-in seeder goes on that view too, or the real one would run against a server that holds no table. It looks its row up
+    // through the view, as the real one does: an id is used only when the environment stated it.
     const viewOf = r.sdk.withTransport;
-    r.sdk.withTransport = (wrap) => Object.assign(viewOf.call(r.sdk, wrap), { seedRecordGraph: seed });
+    r.sdk.withTransport = (wrap) => {
+      let transport;
+      const view = viewOf.call(r.sdk, (t) => (transport = wrap(t)));
+      return Object.assign(view, { seedRecordGraph: async () => { const out = await seed(); await transport.get(`${ORIGIN}/api/data/v9.0/new_tickets?$filter=new_name eq 'Row'`); return out; } });
+    };
     const spec = Object.assign(specOf([{ schemaName: 'new_accountid', displayName: 'Account', type: 'Lookup', isSecured: true }]), {
       app: { name: 'Lookup Probe' }, sampleData: { new_ticket: [{ new_name: 'Row' }] },
     });
