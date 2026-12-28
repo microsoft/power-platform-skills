@@ -867,7 +867,7 @@ function createHttpClient(orgUrl, deps, options) {
     // In 15 live builds, no-op rebuilds and teardowns of the release before this one, the plugin sent 30 publishes and none was answered 429 or 5xx: this
     // bites only under real contention.
     const publishOnce = !once && isPublishRequest(method_, url, urlPort);
-    const keysOfSend = () => sendKeys(method_, url, publishOnce || (once && isPublishRequest(method_, url, urlPort)) ? bodyOut : null);
+    const keysOfSend = () => sendKeys(method_, url, publishOnce || (once && isPublishRequest(method_, url, urlPort)) ? bodyOut : undefined);
     const isWrite = method_ !== 'GET' && method_ !== 'HEAD'; // A HEAD changes nothing, as a GET does not (RFC 9110 section 9.2.1); none is sent yet.
     // A CONDITIONAL write that got NO answer (a timeout or a dropped connection) is never re-sent.
     // It may still commit - and if it does, the re-send carries a token the first attempt already
@@ -959,6 +959,7 @@ function createHttpClient(orgUrl, deps, options) {
         // The scope goes to `request` too, so a wrapper of it (the publication barrier's gateRequest, an observer) reads the authority this request was judged by.
         res = await request(withRequestScope({ url, method, headers, body: bodyOut, includeHeaders: true, timeout: isWrite ? WRITE_TIMEOUT_MS : READ_TIMEOUT_MS, ...(ctl.bytes ? { binary: true } : {}) }, scope));
       } catch (e) {
+        if (isWrite && !(e && e.code === 'gate-scope-refused')) rememberAmbiguousSend(keysOfSend()); // no answer: it may have been handed off, unless a gate refused it (context/scope-lineage.js)
         if (effectSend) { const noted = answered(effectSend, { error: String((e && e.message) || e) }); if (noted) await noted; }
         throw e;
       }
