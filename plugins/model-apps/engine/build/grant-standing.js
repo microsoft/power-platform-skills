@@ -28,44 +28,59 @@ function roleIdOfGrant(g, facts) {
 const MAX_ROLE_PRIVILEGE_PAGES = 20;
 /**
  * What a role holds now, over `read` (a GET of a Web API path): Map<privilege id (lower case), depth name>, or null when that could not
- * be read completely - a refusal, an answer that is no whole list, a row without a privilege id, one privilege at two depths, a page that
- * does not follow. Null is "unknown", never "holds nothing". The rows and a page's link, e.g.:
- *   { "value": [ { "privilegeid": "<guid>", "privilegedepthmask": 8, "roleprivilegeid": "<guid>" }, ... ],
- *     "@odata.nextLink": "https://contoso.crm.dynamics.com/api/data/v9.0/roleprivilegescollection?$select=...&$skiptoken=..." }
- * A system role holds more rows than one page, so the link is followed, by its path under this environment's own Web API root. A depth
- * mask that does not decode is kept as '' (depthFromMask), which is held by no comparison and equals nothing, so it affects only the
- * privilege it is on.
+ * be read completely: a refusal, a row of another role or without a privilege id, one privilege listed twice, a page that does not
+ * follow, or a page whose own counts disagree with the rows all the pages gave. Null is "unknown", never "holds nothing". One page, e.g.:
+ *   { "@odata.count": 5120, "value": [ { "roleid": "<guid>", "privilegeid": "<guid>", "privilegedepthmask": 8, "roleprivilegeid": "<guid>" }, ... ],
+ *     "@odata.nextLink": "https://contoso.crm.dynamics.com/api/data/v9.0/roleprivilegescollection?$select=...&$filter=...&$skiptoken=..." }
+ * A system role holds more rows than one page. A link is taken only when it asks this same question of the same collection, and only its
+ * `$skiptoken` is used: the next request is this function's own query with that token, so no link can move the read to another role.
+ * The column is a bitmask of 1, 2, 4 and 8, so a whole number from 1 to 15; anything else is kept as '', which is held by no comparison
+ * and equals nothing, so it affects only the privilege it is on.
  * https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/roleprivileges
  */
 async function readRolePrivileges(read, roleId) {
   const held = new Map();
-  const seen = new Set();
-  let apiPath = `roleprivilegescollection${query([['$select', 'privilegeid,privilegedepthmask'], ['$filter', `roleid eq ${roleId}`]])}`;
-  while (apiPath !== undefined) {
-    if (seen.has(apiPath) || seen.size >= MAX_ROLE_PRIVILEGE_PAGES) return null;
-    seen.add(apiPath);
+  const asked = [['$select', 'roleid,privilegeid,privilegedepthmask'], ['$filter', `roleid eq ${lower(roleId)}`]];
+  const first = `roleprivilegescollection${query(asked)}`;
+  const tokens = new Set(['']);
+  const pages = [];
+  let rows = 0;
+  for (let token = ''; token !== undefined;) {
+    if (pages.length >= MAX_ROLE_PRIVILEGE_PAGES) return null;
     let answer;
-    try { answer = await read(apiPath); } catch { return null; } // no answer is no evidence: the grants on this role then need their keys
+    try { answer = await read(token ? `${first}&$skiptoken=${token}` : first); } catch { return null; } // no answer is no evidence: the grants on this role then need their keys
     const data = answer && answer.status === 200 ? answer.data : null;
     if (!data || typeof data !== 'object' || !Array.isArray(data.value)) return null;
     for (const row of data.value) {
-      const id = row && typeof row.privilegeid === 'string' ? lower(row.privilegeid).replace(/[{}]/g, '') : '';
-      if (!GUID_RE.test(id)) return null;
-      const depth = depthFromMask(row.privilegedepthmask);
-      if (held.has(id) && held.get(id) !== depth) return null;
-      held.set(id, depth);
+      const id = row ? bareId(row.privilegeid) : '';
+      if (!GUID_RE.test(id) || bareId(row.roleid) !== lower(roleId) || held.has(id)) return null;
+      const mask = row.privilegedepthmask;
+      held.set(id, Number.isInteger(mask) && mask >= 1 && mask <= 15 ? depthFromMask(mask) : '');
     }
-    const next = data['@odata.nextLink'];
-    if (next === undefined) {
-      if (!listIsWhole(data, 'value', data.value.length)) return null;
-      apiPath = undefined;
-    } else {
-      const m = /\/api\/data\/v\d+(?:\.\d+)?\/(roleprivilegescollection\?.+)$/i.exec(String(next));
-      if (!m) return null;
-      apiPath = m[1];
-    }
+    rows += data.value.length;
+    const { '@odata.nextLink': next, ...page } = data;
+    token = next === undefined ? undefined : skipTokenOf(next, asked);
+    if (token === null || tokens.has(token)) return null;
+    tokens.add(token);
+    // A page that leads to another says so: `morerecords: true` belongs to it, and `false` contradicts its link.
+    if (token !== undefined && Object.hasOwn(page, MORE_RECORDS)) page[MORE_RECORDS] = page[MORE_RECORDS] !== true;
+    pages.push(page);
   }
-  return held;
+  // Every page's counts are of the whole answer, so each is held to the rows of all of them.
+  return pages.every((page) => listIsWhole(page, 'value', rows)) ? held : null;
+}
+const bareId = (v) => (typeof v === 'string' ? lower(v).replace(/[{}]/g, '') : '');
+const MORE_RECORDS = '@Microsoft.Dynamics.CRM.morerecords';
+// The `$skiptoken` of a link, as it is written there, or null when the link is not a further page of the query `asked`: another
+// collection, an option left out, changed, repeated or added.
+function skipTokenOf(link, asked) {
+  const m = /\/api\/data\/v\d+(?:\.\d+)?\/roleprivilegescollection\?([^#]+)$/i.exec(String(link));
+  const options = m ? m[1].split('&').map((o) => [o.slice(0, o.indexOf('=')), o.slice(o.indexOf('=') + 1)]) : [];
+  try {
+    const plain = new Map(options.map((o) => o.map((s) => decodeURIComponent(s.replace(/\+/g, ' ')))));
+    if (options.length !== asked.length + 1 || plain.size !== options.length || !asked.every(([k, v]) => plain.get(k) === v)) return null;
+    return (options.find(([k]) => decodeURIComponent(k) === '$skiptoken') || [])[1] || null;
+  } catch { return null; }
 }
 
 // The privileges a list of (table, accesses) compiles to on the definitions read, or null when it does not compile (a table that was not
