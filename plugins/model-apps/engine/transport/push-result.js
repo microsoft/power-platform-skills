@@ -485,15 +485,17 @@ function createPushResultAdapter(core, { typed = answersTypedOutcomes(core) } = 
   }
 
   /**
-   * The answer of `publishArtifact` or, a list, of `publishArtifacts`. A publish the SDK cannot show refused comes back
+   * The answer of `publishArtifact` or, a list, of `publishArtifacts`. The SDK can report a publish as
    *   { type, id, shipped: false, publish: { kind: 'unknown', error: { code: 'CONNECTION_ERROR', statusCode: 503, url, cause: <the answer's body> } } }
-   * Which publishes that is depends on the SDK: only a success status over an OData error (statusCode 0, that body as the cause), every one that got
-   * no answer or a gateway's too, or also a plain 500 and a 429. Never a publication, it is handed on as `failed`, the kind every publisher here reads.
+   * The SDK can also report `unknown` for a definite 403 or 404 on a multi-target publish: a missing app can be refused after
+   * the tables were published. The kind is not proof of publication and does not by itself rule out the existing per-target fallback.
+   * It is handed on as `failed`, the kind every publisher here reads.
    *
-   * With WHICH error decides what the publisher may do. The SDK sees one answer; the plugin's transport saw every send and classed each answer
+   * The error decides what the publisher may do. The SDK sees one answer; the plugin's transport saw every send and classified each answer
    * (governed-answer.js), so it knows that a service protection 429 or a send that never left was not applied and may be made again, and which 429 is
-   * the customization lock's. That evidence is on, or keyed by, the SDK's own error, so that error is handed on untouched: replacing it would leave a
-   * throttled publish owed for good. The success over an error is the exception: the client took it for a success, so nothing classed it. It, and an
+   * the customization lock's. The client also distinguishes a definite HTTP refusal from a lost answer or an ambiguous status.
+   * That evidence is on, or keyed by, the SDK's own error, so that error is handed on untouched. A success over an OData error
+   * (statusCode 0, that body as the cause) is the exception: the client took it for a success, so nothing classed it. It, and an
    * answer with no error, are marked `publish-owed`: open whatever else they carry. Other answers stay untouched.
    */
   const contradicts = (error) => error.statusCode === 0 && isObject(error.cause) && !(error.cause instanceof Error) && (hasOwn(error.cause, 'error') || hasOwn(error.cause, 'Error'));

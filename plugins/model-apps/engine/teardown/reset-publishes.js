@@ -118,8 +118,9 @@ const publishUnproved = (outcome) => publishFailure(outcome) === null && !publis
 // relationship delete can still report the lookup as referenced. So every reset defers its publish
 // and this barrier pays that debt ONCE, after the last reset and before the first relationship
 // delete. One target still uses publishArtifact (request-for-request unchanged); several use the
-// SDK's publishArtifacts envelope and retry each failed target on its own, which the SDK README
-// prescribes because a shared failure can still have published some scopes.
+// SDK's publishArtifacts envelope. After a definite refusal such as HTTP 403 or a missing-record 404,
+// publish each refused target once on its own, even if the SDK called the envelope outcome `unknown`.
+// For a send left open, check the saved views when that can settle it, and never send it again.
 async function settleDeferredResetPublishes(sdk, ctx) {
   if (!ctx || ctx.flushing || !ctx.owedByTable.size || typeof (sdk && sdk.publishArtifact) !== 'function') return;
   ctx.flushing = true;
@@ -136,8 +137,8 @@ async function settleDeferredResetPublishes(sdk, ctx) {
     // Each publish is made with a write recorder's tap (transport/retry-policy.js witnessPublish), and one that was sent and failed by an
     // answer that does not prove nothing was applied (transport/governed-answer.js leftOpen: the customization lock's, or one that proves
     // nothing) is never sent again - not on its own after the envelope, not by another target's
-    // retry: its views are read instead (proveResetPublished), and the run stops at that table when they do not read published as saved.
-    // A publish refused before anything was sent, or by an answer that proves nothing was applied, takes the path it always took.
+    // retry. When read-back can settle it, its views are read instead (proveResetPublished); the run stops at the first unproved table.
+    // The transport's evidence, not the SDK's label, keeps a definite refusal on the existing path.
     const { witnessPublish, answersEachTarget } = require('../transport/retry-policy.js');
     const leftOpen = (failure, owner) => require('../transport/governed-answer.js').leftOpen(failure, owner);
     const { publishUnstarted } = require('../transport/write-outcome.js');

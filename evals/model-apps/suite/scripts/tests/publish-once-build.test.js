@@ -127,6 +127,52 @@ test('build control: an envelope answered as a deadlock victim proved nothing ap
   assert.equal(run.out.result.ok, true);
 });
 
+const ENVELOPE_ANSWERS = [
+  ['403', true, async () => answer(403, '0x80040220', 'Access denied.')],
+  ['404', true, async () => answer(404, '0x80040217', 'Does Not Exist')],
+  ['lost answer', false, async (req, _sent, forward) => { await forward(req); throw cut(); }],
+  ['customization lock', false, async () => LOCKED()],
+  ['503', false, async () => UNAVAILABLE()],
+];
+
+test('build: a two-target envelope falls back only after a definite refusal', async (t) => {
+  const { schemaVersion, solution, app } = kitchenSinkSpec();
+  const spec = {
+    schemaVersion, solution, app,
+    entities: [{ schemaName: 'contoso_project', displayName: 'Project', pluralName: 'Projects', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' } }],
+    forms: [{ entity: 'contoso_project', name: 'Project', layout: 'auto' }],
+    views: [{ entity: 'contoso_project', name: 'Open Projects', columns: ['contoso_name'] }],
+    appShell: { areas: [{ label: 'Work', groups: [{ label: 'Records', subAreas: [{ entity: 'contoso_project', title: 'Projects' }] }] }] },
+  };
+  for (const [label, refused, response] of ENVELOPE_ANSWERS) await t.test(label, async () => {
+    const env = environment();
+    const mark = env.arm({ at: 4, answer: async (req, sent, forward) => {
+      // A missing app can be refused after the table went live. The plugin still uses its existing fallback.
+      if (label === '404') {
+        const tables = sent.xml.replace(/<appmodules>.*<\/appmodules>/, '');
+        await forward({ ...req, body: JSON.stringify({ ParameterXml: tables }) });
+      }
+      return response(req, sent, forward);
+    } });
+    let result;
+    let halt;
+    try { ({ result } = await env.harness.build(spec, { sampleData: false, verify: false })); } catch (error) { halt = error; }
+    const sent = publishesSince(env, mark);
+    assert.equal(sent.findIndex((request) => request.faulted), 4);
+    const [envelope, ...later] = sent.slice(4);
+    assert.match(scopes(envelope.xml), /^<entities><entity>contoso_project<\/entity><\/entities><appmodules><appmodule>G<\/appmodule><\/appmodules>$/);
+    const [table, appScope] = envelope.xml.match(/<entities>.*?<\/entities>|<appmodules>.*?<\/appmodules>/g);
+    assert.deepEqual(later.map(({ xml }) => xml), refused ? [table, appScope].map((xml) => `<importexportxml>${xml}</importexportxml>`) : []);
+    if (refused) {
+      assert.ifError(halt);
+      assert.equal(result.ok, true, JSON.stringify(result));
+    } else {
+      assert.equal(halt?.code, 'publish-owed', halt?.message);
+      assert.equal(halt.retry, 'never');
+    }
+  });
+});
+
 // app.create (scripts/apps.js createApp) publishes the app it made through the SDK when asked: one PublishXml whatever its answer. A
 // failed publish fails the create, which reads back what it left: an app whose publish the service applied before the answer was lost
 // reads published. One whose answer leaves open whether it was applied - a 5xx, a cut answer, the customization lock - is owed: the
@@ -409,6 +455,28 @@ for (const [label, fault] of Object.entries(LOCK_VARIANTS)) {
 // The reset envelope met by a deadlock victim the SDK reports: SQL rolled it back, so each of its tables is published on its own, once,
 // and the teardown goes on. Met by words that only look like one: the envelope is sent once and never per table.
 const RESET_TABLES = ['<entities><entity>contoso_project</entity></entities>', '<entities><entity>contoso_task</entity></entities>'];
+test('teardown: a two-target reset envelope falls back only after a definite refusal', async (t) => {
+  for (const [label, refused, response] of ENVELOPE_ANSWERS) await t.test(label, async () => {
+    const run = await builtThenTornDown({ at: 0, answer: response }, () => label === '503' ? olderPublished('Active Projects') : null);
+    assert.deepEqual(envelopeOf(run.after).map(({ xml }) => scopes(xml)), [
+      '<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>',
+      ...(refused ? RESET_TABLES : []),
+    ]);
+    if (refused || label === 'lost answer') {
+      assert.equal(run.torn.result.ok, true, JSON.stringify(run.torn.result));
+      if (!refused) {
+        const publishAt = run.after.findIndex((request) => request.xml !== undefined);
+        const afterPublish = run.after.slice(publishAt + 1);
+        const read = afterPublish.findIndex((request) => request.method === 'GET' && PUBLISHED_VIEW.test(request.where));
+        const deleted = afterPublish.findIndex(RELATIONSHIP_DELETE);
+        assert.ok(read >= 0 && deleted > read, 'read the published views before going on');
+      }
+    } else {
+      assertTeardownStopped(run, 'contoso_project', label === '503' ? 'does not read published as saved' : 'no read now settles it');
+    }
+  });
+});
+
 for (const [label, fault] of Object.entries(DEADLOCK_VARIANTS)) {
   test(`teardown: a reset envelope answered as a deadlock victim (${label}) publishes each of its tables on its own, once, and goes on`, async () => {
     const t = await builtThenTornDown({ at: 0, answer: async () => fault() });

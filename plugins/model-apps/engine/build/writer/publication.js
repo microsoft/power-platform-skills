@@ -18,9 +18,9 @@ const { requestClientOf } = require('../../transport/dataverse-requests.js'); //
 // does next. One that was SENT and whose answer is the customization lock's or proves nothing (governed-answer.js leftOpen: no answer, a cut
 // or malformed one, a 408, a 5xx that is not a deadlock victim, a 429 that is not the service protection refusal) may have published its
 // scope, and one the service is still running may yet do so: it is OWED, never sent again - not per target, not by the halt cleanup, not by
-// another attempt of the build (owedPublishHalt). Only a publish refused before anything was sent (publishUnstarted) or refused by an
-// answer that proves nothing was applied (a definitive 4xx; a deadlock victim, which the HTTP client already sent again within its bound; a
-// service protection refusal the run's budget would not wait for) takes the path it always took.
+// another attempt of the build (owedPublishHalt). A publish refused before anything was sent (publishUnstarted), or by a definite
+// answer (a definitive 4xx, a deadlock victim or a service protection refusal), takes the existing path. For an envelope, a
+// definite refusal does not establish what happened to every scope.
 const OWED = Symbol('owed');
 // The key of a view's governed raw publish (transport/sdk-session.js GOVERNED_PUBLISH; registered, so nothing is loaded for it). A client
 // without one - a test double, a view of the public `withTransport` - sends the publish as it always did.
@@ -128,10 +128,10 @@ async function publishWitnessed(send, label, stop) {
 // even with nothing pending and parallel ones queue on the server - four one-table publishes took
 // 10-19 s, one envelope 3.6-3.8 s, and folding the app into it saved ~2 s more.
 //
-// A failed envelope fails every target with the shared error and may already have published some
-// scopes. A target refused by an answer that proves nothing was applied is published again on its own,
-// which is what the SDK prescribes; any other failure after the envelope was sent leaves its targets
-// owed, and nothing publishes them again (publishTargets). A preflight refusal (a target the workspace
+// A failed envelope can report the same error for every target even if some scopes went live.
+// For a definite refusal, such as HTTP 403 or a missing-record 404, keep the existing per-target
+// fallback even if the SDK labels its results `unknown`. An answer that leaves the send open instead
+// keeps its unproved targets owed; none is sent again. A preflight refusal (a target the workspace
 // does not hold) throws before anything is published; when the session witnessed that nothing was sent,
 // the per-target path then runs exactly as it did before this opt-in, and reports what it always did.
 //
@@ -163,7 +163,7 @@ async function publishWitnessed(send, label, stop) {
 // the checked facts of the answer (reportTablePush), never its text. Without it every line is the one 2.23.0 printed. `onProven(target,
 // answer)`: told of each table target as soon as its answer proves its publication (createTablePublication's observer), so a later throw
 // cannot take back what was proven; it is only told, and never changes a request, an answer or what is thrown. `withholdApp(earlier)`: asked right
-// before EVERY send that holds the app - the envelope, and the app alone after a refused or lost envelope or after its tables, which can be
+// before EVERY send that holds the app - the envelope, and the app alone after a definite refusal or after its tables, which can be
 // seconds later - and answers what the app's publish is answered with instead of being sent, or null to send it (app-publication-policy.js withheldByDrift).
 // `earlier` is what the envelope that held the app came to, { answer } or { error }, once there was one: it was not accepted, and may have reached the server.
 async function publishTargets(provision, runner, concurrency, entityTargets, askedApp, warn, { keepGoing = false, checked = false, onProven = null, phase = 'publish', createdTables, withholdApp = null } = {}) {
@@ -213,9 +213,8 @@ async function publishTargets(provision, runner, concurrency, entityTargets, ask
   };
   if (all.length > 1 && typeof provision.publishArtifacts === 'function') {
     // One envelope fails every target with the shared error and may already have published some of their scopes, so a target the envelope
-    // left open is owed, not published again on its own. Its targets each answered: those refused by an answer that proves nothing was
-    // applied are published again one at a time, as the SDK prescribes. It threw or answered short: only an envelope refused before
-    // anything was sent, or one whose thrown answer proves nothing was applied, falls back to the per-target path below.
+    // left open is owed, not published again on its own. When it accounts for every target and none is left open, publish each
+    // refused target once on its own. If it threw or answered short, fall back only if it did not leave a send open.
     stop.before(all.map(labelOf));
     const witnessed = await witnessPublish((tap) => provision.publishArtifacts(all.map(([type, id]) => ({ type, id })), undefined, tap));
     const results = witnessed.thrown ? null : witnessed.value;
