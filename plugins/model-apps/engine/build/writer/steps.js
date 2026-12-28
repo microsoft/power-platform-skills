@@ -90,6 +90,9 @@ async function driveBuildSteps(steps, callInputs, attemptState) {
     settleHaltDebts(err, attemptState.owed);
     if (attemptState.refusedEdits && attemptState.refusedEdits.length) await require('../../features/tables/new-metadata-lag.js').dropRefusedEdits(callInputs.provision, attemptState.refusedEdits);
     throw err;
+  } finally {
+    // A write the session sends once the steps are over is not judged by what this build made.
+    if (attemptState.endRefusals) attemptState.endRefusals();
   }
 }
 
@@ -137,8 +140,10 @@ function freshTableReadsStep(callInputs, attemptState) {
   // A WRITE the service refuses because it does not know yet what this build made is sent again (features/tables/new-metadata-lag.js writeLater, loaded once a write of it was answered 400).
   if (callInputs.apply) {
     const { createdTables, refusedEdits } = Object.assign(attemptState, { refusedEdits: [] });
-    const later = (answer, verb, args, send) => require('../../features/tables/new-metadata-lag.js').writeLater(answer, verb, args, send, { createdTables, refusedEdits, warn: opts.warn, rules: LAG_RULES, takeLag: () => takePorts('freshTableReadsStep', callInputs.ports, { lag: ['now', 'sleep', 'random'] }).lag });
-    for (const session of new Set([callInputs.sdk, callInputs.provision])) if (session && session[REFUSED_WRITES]) session[REFUSED_WRITES].later = later;
+    const later = (answer, verb, args, send, copyOf) => require('../../features/tables/new-metadata-lag.js').writeLater(answer, verb, args, send, { createdTables, refusedEdits, copyOf, warn: opts.warn, rules: LAG_RULES, takeLag: () => takePorts('freshTableReadsStep', callInputs.ports, { lag: ['now', 'sleep', 'random'] }).lag });
+    const slots = [callInputs.sdk, callInputs.provision].map((session) => session && session[REFUSED_WRITES]).filter(Boolean);
+    for (const slot of slots) slot.later = later;
+    attemptState.endRefusals = () => { for (const slot of slots) if (slot.later === later) slot.later = null; };
   }
   return undefined;
 }

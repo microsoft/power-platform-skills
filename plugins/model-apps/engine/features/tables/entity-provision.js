@@ -79,7 +79,7 @@ const { readColumnSecurity, planColumnSecurity, applyColumnSecurity } = require(
 
 const { SDK_COLUMN_TYPE } = require('../../contract/column-types.js');
 const { requestClientOf, inspect, inventoryAnswer } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
-const { lostUnknownWrite, markLostWriteStopped, ownSettled, runStopped, lookupsMade, columnsMade, waitsFor, notReadyOf } = require('../../transport/write-outcome.js');
+const { lostUnknownWrite, markLostWriteStopped, ownSettled, runStopped, lookupsMade, columnsMade, waitsFor, notReadyOf, RUN_AGAIN } = require('../../transport/write-outcome.js');
 const { readBackLostTable, lostTableStopNote, uncertainCreate, sendChangeSet, settledStop, invocationClaims, adoptInLag, adoptedTable, settleTable, settleColumn, settleRelationship, confirmCommitted, batchFailure, readColumnInventory, discoveryRows } = require('./lost-table-read-back.js'); const { diagnosticText } = require('../../contract/token-shapes.js');
 const { countingWrites, foldedKeyAnswers, keyFoldOf, sampleSeedingView } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
 const { lazyFunctions, lazyExport, PREPARE } = require('../../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
@@ -865,7 +865,7 @@ const LAG_SINGLE_RESENDS = 4;
 const LAG_DELAYS_MS = Object.freeze([1000, 2000, 4000, 8000]);
 const LAG_JITTER = 0.25;
 const LAG_SKIP = 'refused just after the table was created \u2014 retrying after the other schema creates';
-const LAG_RULES = Object.freeze({ charged: (...a) => charged(...a), spent: (budget) => lagSpent(budget), wait: (...a) => lagWait(...a), limit: LAG_SINGLE_RESENDS }); // these waits and limits, as new-metadata-lag.js takes them, which is loaded once an answer of its kind has come
+const LAG_RULES = Object.freeze({ spent: (budget) => lagSpent(budget), wait: (...a) => lagWait(...a), limit: LAG_SINGLE_RESENDS }); // these waits and limits, as new-metadata-lag.js takes them, which is loaded once an answer of its kind has come
 const LAG_REMEDY = ' \u2014 the refusal persisted after the bounded check. The table was created. Run the build again to reconcile what is already there; a refusal that is not lag will persist';
 // The refusals a budget ran out on: the halt the runner raises around one adds LAG_REMEDY (operatorRemedy). Kept beside the error and not in
 // its words, so that the error the step reports while it runs, and every rule that reads an error, see the SDK's error exactly as it was.
@@ -1530,7 +1530,7 @@ function makeRunner({ emit, total, throttle }) {
       }
       // A build with commandStates marks an error thrown at a table publication with the checked words the halt says of it
       // (command-state-contract.js withCheckedDisplay); any other error, and every error without commandStates, is said by its own.
-      const late = notReadyOf(err), shown = late ? { text: late, code: 'metadata-not-ready' } : checkedDisplay(err); // late: a write the service refused until the waits for what this run made ran out
+      const late = notReadyOf(err), shown = late ? { text: `${late} ${RUN_AGAIN}`, code: 'metadata-not-ready' } : checkedDisplay(err); // late: a write the service refused until the waits for what this run made ran out
       emit(outcome({ phase, status: 'error', label, n: myN, total, detail: shown.text }));
       throw new BuildHalt(`${phase} failed: ${shown.text}${operatorRemedy(err, lagRefusals)}`, { phase, code: shown.code, recoverable, cause: err, retry: late ? RETRY.NEVER : retryPolicyFor(err) });
     }

@@ -299,7 +299,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // asks the callback only of a publish (http-client.js isPublishRequest) that was not answered 2xx, so every other write and every 2xx is
   // sent and read exactly as before, and the classifier is not loaded.
   const watches = new Set();
-  let starting = null; const refusals = { later: null }; // REFUSED_WRITES
+  let starting = null; const refusals = { later: null, copyOf: (folder, id) => storage.readText([folder, `${id}.json`]) }; // REFUSED_WRITES; `copyOf`: the workspace's copy as it is on the disk, which waits for no call of the session
   const publishOf = (options) => { const call = publishCallOf(options) || starting; return watches.has(call) ? call : null; };
   const governAnswer = (...args) => require('./governed-answer.js').rule(...args);
   // `watch`: the one publish being watched, when it alone is: the callback then also keeps, on it, what the classifier answered last, and

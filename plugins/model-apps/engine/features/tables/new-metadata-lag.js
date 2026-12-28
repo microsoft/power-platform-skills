@@ -14,7 +14,7 @@
 // before with an answer that proves nothing (http-client.js HTTP_SEND_HISTORY) may have written its rows, whatever this answer says, so it is not sent again; a relationship may be: a
 // second one of its name is refused, and the create then reads which one is there.
 const { answeredErrorOf, refusal } = require('../../transport/retry-policy.js');
-const { taken, lookupsMade, columnsMade, waitsFor, invocationClaims, NOT_READY } = require('../../transport/write-outcome.js');
+const { taken, lookupsMade, columnsMade, waitsFor, invocationClaims, NOT_READY, notReadyOf, RUN_AGAIN } = require('../../transport/write-outcome.js');
 const { familiesOf } = require('../../support/sdk-families.js');
 const { rowsToRemove } = require('./unkeyed-sample-rows.js');
 const HTTP_SEND_HISTORY = Symbol.for('power-platform-skills.http-send-history');
@@ -24,13 +24,13 @@ const LOOKUP_NOT_KNOWN = /^Error identified in Payload provided by the user for 
 
 // `window`: what the waits for one table have used. The answers of all of its relationships, or of all the parts of its rows, share its time and its count of resends.
 const notCaughtUp = (what, { budget, lag }, code) => `Dataverse has not caught up with ${what}, which this build made a moment ago: it refused ${budget.refused} request(s) in ${Math.round((lag.now() - budget.since) / 1000)} seconds (HTTP 400 ${code}), and nothing of them was written`;
-const RUN_AGAIN = 'Run the same command again in a few minutes: it finds what is already there and finishes the build.';
 const newBudget = () => ({ spentMs: 0, probes: 0, warned: false });
 
 const budgetOf = (budgets, name) => (budgets.has(name) ? budgets : budgets.set(name, newBudget())).get(name);
 
 // Sends again while `refused(outcome)` answers what is not known yet, `{ window, ... }`: `{ outcome, late }`, `late` what the time or the count ran out on, or null. `rules`: the waits and limits of
-// a new table's lag (entity-provision.js LAG_RULES); `say(late)` is told of the first wait. Requests refused side by side for one table wait together, and count as one sent again.
+// a new table's lag (entity-provision.js LAG_RULES); `say(late)` is told of the first wait. Requests refused side by side for one table wait together, and count
+// as one sent again, which took as long as the longest of them.
 async function whileNotKnown({ first, send, refused, rules, say }) {
   let outcome = first;
   for (let waits = 0; ; waits += 1) {
@@ -42,9 +42,15 @@ async function whileNotKnown({ first, send, refused, rules, say }) {
     const joined = Boolean(budget.waiting);
     if (!joined && (budget.resent >= rules.limit || rules.spent(budget))) return { outcome, late };
     if (waits === 0) say(late);
-    if (!joined) budget.waiting = rules.wait(window, budget.resent).then((room) => { budget.waiting = null; budget.resent += room ? 1 : 0; return room; });
-    if (!await budget.waiting) return { outcome, late };
-    outcome = await (joined ? send() : rules.charged(window, send));
+    if (!joined) budget.waiting = rules.wait(window, budget.resent).then((room) => { budget.waiting = null; budget.resent += room ? 1 : 0; return room && { longest: 0 }; });
+    const round = await budget.waiting;
+    if (!round) return { outcome, late };
+    const sentAt = lag.now();
+    try { outcome = await send(); } finally {
+      const took = lag.now() - sentAt;
+      budget.spentMs += Math.max(0, took - round.longest);
+      round.longest = Math.max(round.longest, took);
+    }
   }
 }
 
@@ -109,12 +115,14 @@ function rowsLater({ spec, dataModel, createdTables, writeStderr, now, sleep, ra
       return ended.outcome;
     },
     stop(cause, written) {
-      if (!late) return null;
+      // Without a `late` of its own, one refused for a table or another column (the rule below).
+      const why = late ? `${notCaughtUp(`lookup ${late.name} of table ${table}`, window, '0x80048d19')}.` : notReadyOf(cause);
+      if (!why) return null;
       const remove = rowsToRemove({ spec, table: logical, written, decided });
       const next = remove.length
         ? `Sample rows without a key are already there, and the next build cannot tell which ones they are, so the same command alone does not finish the build. First remove the sample rows of ${remove.length === 1 ? remove[0] : `these tables, in this order: ${remove.join(', ')}`}. Then run the same command again in a few minutes. Or run it without --sample-data.`
         : RUN_AGAIN;
-      return refusal(`sample rows of ${table} are not there yet${written ? `, except the first ${written}` : ''}. ${notCaughtUp(`lookup ${late.name} of table ${table}`, window, '0x80048d19')}. ${next}`, { code: 'metadata-not-ready', cause });
+      return refusal(`sample rows of ${table} are not there yet${written ? `, except the first ${written}` : ''}. ${why} ${next}`, { code: 'metadata-not-ready', cause });
     },
   };
 }
@@ -136,9 +144,12 @@ const ONE_WRITE = /\/v9\.\d\/(?:(?:savedqueries|savedqueryvisualizations|systemf
 // A create the build sealed to ONE send is refused here, unsent, when it is sent again (gates/leave-loop.js pinRefusedAnswer, managed/dashboard-create-answers.js): the service's own answer then stands.
 const SEALED = new Set(['create-local-draft-changed', 'dashboard-create-receipt-refused']);
 
-// What a refused write names that this invocation made: `{ table, what }`, or null.
+// What a refused write names that this invocation made: `{ table, what }`, or null. The table must be one the request itself is about: its name stands in it as a value - a type, a target, a fetch's
+// entity (`"returnedtypecode":"contoso_task"`, `<entity name=\"contoso_task\">`, `Keys` of LogicalName='contoso_task') - or its MetadataId does. A name inside a label is no such value.
 function newlyMade({ code, message }, [url, body], createdTables) {
-  const table = (name, what = `table ${name}`) => (createdTables.has(name) ? { table: name, what } : null);
+  const text = `${decodeURIComponent(url)} ${JSON.stringify(body)}`.toLowerCase();
+  const about = (name) => new RegExp(`(?:["'>]|crm\\.)${name}(?:["'<]|\\\\")`).test(text) || text.includes(taken(invocationClaims(createdTables), `table:${name}`) || '\n');
+  const table = (name, what = `table ${name}`) => (createdTables.has(name) && about(name) ? { table: name, what } : null);
   if (code === '0x80041102') {
     const id = TABLE_NOT_KNOWN.exec(message)?.[1].toLowerCase();
     const owner = id && !url.endsWith('/RelationshipDefinitions') ? taken(invocationClaims(createdTables), id) : null; // a relationship's has its own rule above
@@ -147,13 +158,13 @@ function newlyMade({ code, message }, [url, body], createdTables) {
   if (code === '0x80040303' || code === '0x80041103') {
     const [name, column] = (NO_COLUMN.exec(message) || []).slice(1).map((text) => text.toLowerCase());
     const made = name && (columnsMade(createdTables).has(`${name}|${column}`) || (createdTables.has(name) && column === `${name}id`));
-    return made ? { table: name, what: `column ${column} of table ${name}` } : null;
+    return made && about(name) ? { table: name, what: `column ${column} of table ${name}` } : null;
   }
   return code === '0x80040203' && NO_TYPE.test(message) ? table(String(body?.returnedtypecode).toLowerCase()) : null;
 }
 
 /** A write answered with a 400 (`answer`, the transport's `{ status, body }`; `args` its url and body): sent again by the rule above; answers the last answer, marked when the time ran out. */
-async function writeLater(answer, verb, args, send, { createdTables, refusedEdits, warn, rules, takeLag }) {
+async function writeLater(answer, verb, args, send, { createdTables, refusedEdits, copyOf, warn, rules, takeLag }) {
   if (!ONE_WRITE.test(String(args[0])) || (String(args[1]?.type) === '0' && /\/systemforms(?:\?|$)/.test(args[0]))) return answer;
   const lag = {};
   const refused = (given) => {
@@ -165,26 +176,30 @@ async function writeLater(answer, verb, args, send, { createdTables, refusedEdit
   };
   if (!refused(answer)) return answer;
   Object.assign(lag, takeLag());
+  // The workspace's copy that was refused, read while the SDK's push still holds it (an edit of the session waits for that).
+  const [, set, id] = (verb === 'patch' && /\/(savedqueries|savedqueryvisualizations|systemforms)\(([0-9a-f-]{36})\)/i.exec(args[0])) || [];
+  const copies = await Promise.all((set ? COPIES[set.toLowerCase()] : []).map(async ([type, folder]) => ({ type, id, read: () => copyOf(folder, id), text: await copyOf(folder, id).catch(() => null) })));
   const { outcome, late } = await whileNotKnown({
     first: answer, send, refused, rules,
     say: ({ what }) => { if (typeof warn === 'function') warn(`Dataverse does not know ${what} yet, which this build made a moment ago \u2014 waiting, then sending the refused request again`); },
   });
   if (SEALED.has(outcome?.body?.error?.code)) return answer;
   if (late) {
-    Object.defineProperty(outcome.body, NOT_READY, { value: `${notCaughtUp(late.what, late.window, late.code)}. ${RUN_AGAIN}` });
-    const edited = verb === 'patch' && /\/(savedqueries|savedqueryvisualizations|systemforms)\(([0-9a-f-]{36})\)/i.exec(args[0]);
-    if (edited) refusedEdits.push([edited[1], edited[2]]);
+    Object.defineProperty(outcome.body, NOT_READY, { value: `${notCaughtUp(late.what, late.window, late.code)}.` });
+    refusedEdits.push(...copies.filter((copy) => copy.text !== null));
   }
   return outcome;
 }
 
-// The edits so refused, `[set, id]`, stay in the workspace's copies. What was saved before them is published as the build stops, which moves the rows, and the next run would then stop at an
-// edit nobody sent. Each is the spec's, which every run makes again, so the copy is read anew; one that cannot be read is left, and the next run says what it finds.
+const COPIES = { savedqueries: [['view', 'views']], savedqueryvisualizations: [['chart', 'charts']], systemforms: [['form', 'forms'], ['dashboard', 'dashboards']] };
+// The edits so refused, `{ type, id, text, read }`, stay in the workspace's copies. What was saved before them is published as the build stops, which moves the rows, and the next run would then stop at an
+// edit nobody sent. Each is the spec's, which every run makes again, so the copy is read anew - only while it still is the
+// draft that was refused (`text`): an edit made since is somebody's, and stays. One that cannot be read is left too, and the next run says what it finds.
 async function dropRefusedEdits(sdk, edits) {
   const { session } = familiesOf(sdk);
-  const kinds = { savedqueries: ['view'], savedqueryvisualizations: ['chart'], systemforms: ['form', 'dashboard'] };
-  for (const [set, id] of edits) for (const type of kinds[set.toLowerCase()]) {
-    if (await session.getArtifact(type, id).catch(() => null)) await session.fetchArtifact(type, id, { overwrite: true }).catch(() => {});
+  for (const { type, id, text, read } of edits) {
+    await session.getArtifact(type, id).catch(() => null); // in its turn: after every edit that waited for the push
+    if (await read().catch(() => null) === text) await session.fetchArtifact(type, id, { overwrite: true }).catch(() => {});
   }
 }
 

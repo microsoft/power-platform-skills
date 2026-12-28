@@ -750,7 +750,7 @@ function createHttpClient(orgUrl, deps, options) {
   const tokensSent = new Set();
 
   // The sends of a write that may have run, whatever answered them: `POST <url>`, or what a publish publishes (send-hooks.js sendKeys), once a send of it got no answer, was cut off, or was answered by the
-  // service being down or throttling (5xx; a 429 that is not the service protection limits). Such a send can have been applied; an answer to a LATER send of the
+  // service being down, late or throttling (5xx; a 408; a 429 that is not the service protection limits). Such a send can have been applied; an answer to a LATER send of the
   // same request - a re-send of this client's loop, or the SDK's own re-call - says nothing about it. A failure delivered afterwards says so (HTTP_SEND_HISTORY),
   // so a caller that reads the later answer as a definitive refusal (the business-rule gate in scripts/host/sdk-build.js) can tell it is not. Kept for the client's life and
   // never cleared: it only ever turns a caller's skip into the halt it always was.
@@ -768,7 +768,7 @@ function createHttpClient(orgUrl, deps, options) {
       ambiguousSends.clear();
     }
   };
-  const isAmbiguousAnswer = (res) => Boolean(res.error) || res.statusCode >= 500 || (res.statusCode === 429 && !isServiceProtectionRefusal(res));
+  const isAmbiguousAnswer = (res) => Boolean(res.error) || res.statusCode >= 500 || res.statusCode === 408 || (res.statusCode === 429 && !isServiceProtectionRefusal(res));
   const scrubText = (text) => [...tokensSent].reduce((out, sent) => scrub(out, sent), String(text));
   const scrubValue = (value) => [...tokensSent].reduce((out, sent) => (ownKeyCopies ? scrubOwnKeys : scrubAnswer)(out, sent), value);
   // Bytes are returned as they are unless they hold the token as text: bytes that are not text, or hold no token, are never decoded into something else.

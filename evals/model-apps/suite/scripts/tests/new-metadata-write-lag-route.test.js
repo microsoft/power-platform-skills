@@ -9,6 +9,7 @@ const { engineEntryOver } = require('./helpers/engine-entry-route.js');
 const { appFolder } = require('./helpers/build-command-harness.js');
 
 const PROJECT = 'contoso_project';
+const OF_PROJECT = /"(?:returnedtypecode|objecttypecode)":"contoso_project"/;
 const NO_TABLE = (table) => ({ statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80041102', message: `The entity with a name = '${table}' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 16217993 and timestamp 16217993` } }) });
 const declared = (s) => s.views.forEach((v, i) => Object.assign(v, { reconcile: 'declared', key: `v${i}` }));
 
@@ -17,8 +18,8 @@ const declared = (s) => s.views.forEach((v, i) => Object.assign(v, { reconcile: 
 test('through the command itself, what is sent again passes its gates anew', async (t) => {
   const { kitchenSinkSpec, PAGE_SOURCE } = require('./helpers/lifecycle-harness.js');
   const ROUTE = [
-    ['a view', /savedqueries$/, 'POST'], ['a declared view', /savedqueries$/, 'POST', declared], ['a default view', /savedqueries\(/, 'PATCH'], ['a chart', /savedqueryvisualizations$/, 'POST'],
-    ['a form', /systemforms$/, 'POST'], ['a command', /appactions$/, 'POST'], ['the components of the app', /AddAppComponents$/, 'POST'], ['an alternate key', /Keys$/, 'POST'],
+    ['a view', /savedqueries$/, 'POST', () => {}, OF_PROJECT], ['a declared view', /savedqueries$/, 'POST', declared, OF_PROJECT], ['a default view', /savedqueries\(/, 'PATCH'], ['a chart', /savedqueryvisualizations$/, 'POST'],
+    ['a form', /systemforms$/, 'POST', () => {}, OF_PROJECT], ['a command', /appactions$/, 'POST'], ['the components of the app', /AddAppComponents$/, 'POST'], ['an alternate key', /Keys$/, 'POST'],
     ['a dashboard', /systemforms$/, 'POST', () => {}, /Kitchen Overview/],
   ];
   for (const [what, when, method, change = () => {}, body = /./] of ROUTE) {

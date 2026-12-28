@@ -2249,7 +2249,10 @@ const heardColumns = async (env, own, options) => {
 const twoColumns = () => [{ schemaName: 'contoso_a', displayName: 'A', type: 'string', languageCode: 1033 }, { schemaName: 'contoso_b', displayName: 'B', type: 'integer', languageCode: 1033 }];
 const tableT = (env) => env.sdk.createTable({ schemaName: 'contoso_t', displayName: 'T', pluralName: 'Ts', languageCode: 1033, primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' } });
 
-decision('two calls with the same table and columns, answered in reverse, each keep only the answer of their own send', async () => {
+// The second is refused 401 at every send, which proves nothing of its change set, and does not say that it may have run. A 408 in its place may have run the very same request, so the refusal of the first proves nothing then (http-client.js
+// HTTP_SEND_HISTORY): each still holds its own answer, and neither is proved.
+for (const [other, code, message, proves] of [[401, '0x80040216', 'Not signed in.', true], [408, '0x80040203', 'Invalid argument.', false]])
+decision(`two calls with the same table and columns, answered in reverse (the other ${other}), each keep only the answer of their own send`, async () => {
   const env = await settleEnv();
   await tableT(env);
   let answeredSecond;
@@ -2257,15 +2260,15 @@ decision('two calls with the same table and columns, answered in reverse, each k
   env.on('POST', isBatch, async (req, n) => {
     if (n === 1) { await second; return multipart([REFUSED_PART(1)]); }
     setImmediate(answeredSecond);
-    return json(408, { error: { code: '0x80040203', message: 'Invalid argument.' } });
+    return json(other, { error: { code, message } });
   });
   const owns = [{}, {}];
   const errors = await Promise.all(owns.map((own) => heardColumns(env, own, twoColumns)));
   assert.ok(errors.every(Boolean), 'both fail');
   for (const own of owns) assert.deepEqual(own.evidence.writes.map((w) => w.exact), [true], 'one write, its own');
   const statuses = owns.map((own) => own.evidence.writes[0].status);
-  assert.deepEqual([...statuses].sort(), [400, 408]);
-  owns.forEach((own, i) => assert.equal(provedBy(own.evidence), statuses[i] === 400, 'each is judged by its own answer'));
+  assert.deepEqual([...statuses].sort(), [400, other]);
+  owns.forEach((own, i) => assert.equal(provedBy(own.evidence), proves && statuses[i] === 400, 'each is judged by its own answer'));
 });
 
 decision('a call that is not heard, with the same table and columns, adds nothing to the record of a call that is', async () => {

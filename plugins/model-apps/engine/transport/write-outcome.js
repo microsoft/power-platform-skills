@@ -211,17 +211,21 @@ const keptOn = (name, make) => {
 const lookupsMade = keptOn('lookupsMade', () => new Set());
 // Kept the same way: every column this invocation made, lookups included, by its logical name (`contoso_task|contoso_projectid`); and what the waits for each new table have used
 // (features/tables/new-metadata-lag.js), one budget a table for the whole invocation.
+// A column adopted after a create whose answer was lost counts as made too: the worst of it is a wait.
 const columnsMade = keptOn('columnsMade', () => new Set());
 const waitsFor = keptOn('waitsFor', () => new Map());
 // The answer to a write that was refused until those waits ran out carries the words of the stop, under this key on its body, which the SDK's error keeps as its cause.
 const NOT_READY = Symbol('what the service does not know yet');
-const notReadyOf = (error) => causeChain(error).map((e) => Object(e.cause)[NOT_READY]).find((words) => typeof words === 'string') || null;
+// What such a stop says to do. It promises nothing: a table or a column somebody removed meanwhile is answered in the same words as one the service is late with.
+const RUN_AGAIN = 'Run the same command again in a few minutes: it goes on from what is already there. If it stops here again, check in Power Apps that the table, and the column or lookup, are still there.';
+// The words of such an answer below `error`, or null; a stop that is worded already keeps its own.
+const notReadyOf = (error) => (Object(error).code === 'metadata-not-ready' ? null : causeChain(error).map((e) => Object(e.cause)[NOT_READY]).find((words) => typeof words === 'string') || null);
 // `sent`, the answer to a session's write (`args`: its url, body and options), handed when it is a 400 to what the build gave the session for one (`refusals.later`, sdk-session.js
 // REFUSED_WRITES). A request that carries a scope is one a gate made of its caller's and lets through once: it is looked at where the caller sent it, above that gate, so that what is sent
 // again (`send`) passes every gate anew. One looked at below, and refused for good, is not asked again.
 function refusedWrite(refusals, sent, verb, args, send) {
   if (refusals.later === null || (verb !== 'post' && verb !== 'patch') || scopeOf(args[2])) return sent;
-  return Promise.resolve(sent).then((answer) => (answer && answer.status === 400 && !(NOT_READY in Object(answer.body)) ? refusals.later(answer, verb, args, send) : answer));
+  return Promise.resolve(sent).then((answer) => (answer && answer.status === 400 && !(NOT_READY in Object(answer.body)) ? refusals.later(answer, verb, args, send, refusals.copyOf) : answer));
 }
 const runStopped = (held) => {
   const claims = held instanceof Set ? held[CLAIMS] : held;
@@ -284,5 +288,5 @@ function rawUnstarted(error) {
   return causeChain(error).some((e) => writeNotDispatched(e) || takeRefusedUnsent(e) !== false);
 }
 
-module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, taken, lookupsMade, columnsMade, waitsFor, NOT_READY, notReadyOf, refusedWrite, noteAppCreated, appCreated, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
+module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, taken, lookupsMade, columnsMade, waitsFor, NOT_READY, notReadyOf, RUN_AGAIN, refusedWrite, noteAppCreated, appCreated, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
   publishUnstarted, rawUnstarted };

@@ -94,7 +94,7 @@ test('of rows that go in parts, only the refused part is sent again: the part be
 
 // A run after a stopped one finds the tables, so the spec's grants on them need the maker's approval: the stop says that too (build-halts.js nameWhatRerunNeeds).
 const APPROVED = { authorize: KITCHEN_SINK_GRANT_KEYS };
-const again = 'Run the same command again in a few minutes: it finds what is already there and finishes the build. If this build stopped before it gave the spec\u2019s roles their access, the next run also asks for approval of that access, and lists the --authorize keys.';
+const again = 'Run the same command again in a few minutes: it goes on from what is already there. If it stops here again, check in Power Apps that the table, and the column or lookup, are still there. If this build stopped before it gave the spec\u2019s roles their access, the next run also asks for approval of that access, and lists the --authorize keys.';
 test('a relationship still refused when the time is up stops the build in plain words, and the same command finishes it', async () => {
   const w = world();
   const run = await w.run({ ...relationships(w), times: Infinity });

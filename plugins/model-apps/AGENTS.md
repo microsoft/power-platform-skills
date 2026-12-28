@@ -2702,14 +2702,14 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   bulk insert of sample rows refused with 400 `0x80048d19` for a lookup the rows bind. The same request is sent again within the same
   limits, which all of a table's relationships, and all parts of its rows, share, only when the code, the words and the request all fit
   and the table, or the lookup (spelled exactly so), is one this run's own create made (an earlier attempt's included). Of rows that go
-  in parts only the refused part is sent again. When the limits are reached the build stops with `metadata-not-ready` and says that the
-  same command finishes it, or which tables' sample rows have to be removed first, and in which order
+  in parts only the refused part is sent again. When the limits are reached the build stops with `metadata-not-ready` and says to
+  run the same command again (it cannot tell a late service from a table removed meanwhile), or which tables' sample rows have to be removed first, and in which order
   (`unkeyed-sample-rows.js` `rowsToRemove`).
   The same is the rule for every other single write of a build (`writeLater`, there): a view, chart, form, command, key, relationship,
   sample rows or the app's components, refused with 400 `0x80041102`, `0x80040303`, `0x80041103` or `0x80040203` for a table or a
-  column this run made. It is asked at the session's own transport (`sdk-session.js` `REFUSED_WRITES`), above every gate, so what
+  column this run made and the request itself is about. It is asked at the session's own transport (`sdk-session.js` `REFUSED_WRITES`), above every gate, so what
   is sent again passes them anew; requests refused side by side for one table wait together. A misspelt column was never made, so
-  it stays final. An edit still refused at the end is taken out of the workspace copy, so the next run makes it again. Not covered:
+  it stays final. An edit still refused at the end is taken out of the workspace copy, unless the copy was edited since, so the next run makes it again. Not covered:
   change sets, a dashboard's create and business rules (each sealed to one send), publishes. Pinned by
   `new-metadata-write-lag-real-bundle.test.js` and `new-metadata-write-lag-route.test.js`. Pinned by `new-metadata-lag-real-bundle.test.js`.
 - **One apply of an app at a time in its workspace (the build lease).** Two builds of the same app that overlap both read
