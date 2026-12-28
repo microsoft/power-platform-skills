@@ -1,0 +1,259 @@
+'use strict'; // @test area=features layer=root kind=behaviour
+// Access a role already holds is not a new grant. A rebuild whose roles still hold what the spec declares needs no approval key and sends
+// no privilege request; what is new or wider on a table that was there before needs its key, and only a role read whole, by its own id,
+// counts as holding anything. The decision is made from reads (engine/build/grant-standing.js grantStanding), and the write boundary reads
+// the role again immediately before the request (engine/build/writer/grant-boundary.js), so a role changed in between is not granted
+// anything on the strength of the first reading. The real vendored SDK runs over the stateful fake environment
+// (helpers/direct-writer-route.js); the same through the command's own entry is grant-apply-entry.test.js.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { directWriterRoute, writesOf } = require('./helpers/direct-writer-route.js');
+const { setRoleAccess, roleAccess, privilegeIdOf } = require('./helpers/role-access.js');
+
+const REFUSED = 'ROLE_GRANT_UNAUTHORIZED';
+const TEAM = 'aaaaaaaa-0000-4000-8000-00000000000a';
+const PM = '33333333-3333-3333-3333-333333333333';
+const BUILD = ['solution', 'data-model', 'app-shell', 'security'];
+const table = (schemaName, displayName) => ({ schemaName, displayName, pluralName: `${displayName}s`, primaryAttribute: { schemaName: `${schemaName}name`, displayName: 'Name' } });
+
+// A persona on both tables, assigned to a team, and a grant on a role someone else made.
+function appSpec(change = () => {}) {
+  const spec = {
+    solution: { uniqueName: 'GA', displayName: 'GA', publisherPrefix: 'new' },
+    app: { name: 'GA App', description: 'd' },
+    entities: [table('new_ticket', 'Ticket'), table('new_note', 'Note')],
+    personas: [{ persona: 'Dispatcher', jobs: [{ name: 'Assign', privileges: [{ entity: 'new_ticket', access: ['read', 'write'], scope: 'businessUnit' }, { entity: 'new_note', access: ['read'] }] }], assignTo: { teams: [TEAM] } }],
+    roleGrants: [{ role: 'PM', privileges: [{ entity: 'new_ticket', access: ['read'], scope: 'businessUnit' }] }],
+    appShell: { areas: [{ label: 'Main', groups: [{ label: 'R', subAreas: [{ entity: 'new_ticket', title: 'Tickets' }] }] }] },
+  };
+  change(spec);
+  return spec;
+}
+const TICKET_KEY = 'grant:role:dispatcher@root/new_ticket/read=businessUnit,write=businessUnit';
+const NOTE_KEY = 'grant:role:dispatcher@root/new_note/read=user';
+const PM_KEY = 'grant:role:pm@root/new_ticket/read=businessUnit';
+const DISPATCHER_HOLDS = [['new_ticket', 'read', 'Local'], ['new_ticket', 'write', 'Local'], ['new_note', 'read', 'Basic'], ['appmodule', 'read', 'Global']];
+
+const seedRole = (org, roleid, name, bu = org.IDS.businessUnit) => org.seedRow('roles', { roleid, name, description: null, _businessunitid_value: bu, _parentrootroleid_value: roleid, _parentroleid_value: null, _roletemplateid_value: null, ismanaged: false, iscustomizable: { Value: true }, _createdby_value: org.IDS.user, _modifiedby_value: org.IDS.user });
+// The app as its first build left it. `state.answer`, once set, may rewrite an answer of a later run.
+async function built(spec = appSpec()) {
+  const state = {};
+  const r = directWriterRoute({ transport: (request) => async (req) => { const res = await request(req); return (state.answer && await state.answer(req, res)) || res; } });
+  r.org.seedRow('teams', { teamid: TEAM, name: 'Team A', _businessunitid_value: r.org.IDS.businessUnit });
+  seedRole(r.org, PM, 'PM');
+  const quiet = { emit: () => {}, warn: () => {} };
+  const run = (s, options = {}) => r.apply(s, { phases: BUILD, ...quiet, ...options });
+  const first = await run(spec);
+  assert.equal(first.result && first.result.ok, true, said(first));
+  return { org: r.org, run, state };
+}
+const said = (run) => String((run.refusal && run.refusal.message) || (run.error && run.error.message) || (run.result && JSON.stringify(run.result.errors || run.result.error)));
+const privilegeWrites = (run) => run.sent.filter((r) => r.method === 'POST' && /PrivilegesRole$/.test(r.path));
+const keysIn = (text) => [...text.matchAll(/--authorize (\S+)/g)].map((m) => m[1]);
+function refusedWith(run, keys) {
+  assert.ok(run.refusal, `the build was let through: ${said(run)}`);
+  assert.equal(run.refusal.code, REFUSED);
+  assert.deepEqual(keysIn(run.refusal.message), keys);
+  assert.deepEqual(writesOf(run.sent), [], 'not one write of any kind');
+}
+const succeeded = (run) => assert.equal(run.result && run.result.ok, true, said(run));
+// The read of what one role holds: GET roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq <id>
+const isRoleRead = (req, roleid) => req.method === 'GET' && /\/roleprivilegescollection\?/.test(req.url) && decodeURIComponent(req.url).includes(roleid);
+const dispatcherId = (org) => org.find('roles', (x) => x.name === 'Dispatcher')[0].roleid;
+
+test('an unchanged rebuild needs no key and sends no privilege request; the membership, the solution and the app association are as before', async () => {
+  const { org, run } = await built();
+  const again = await run(appSpec());
+  succeeded(again);
+  assert.deepEqual(privilegeWrites(again), []);
+  const role = dispatcherId(org);
+  assert.ok(again.sent.some((r) => r.method === 'GET' && r.path.startsWith(`/teams(${TEAM})/teamroles_association`)), 'the membership is still checked');
+  assert.ok(again.sent.some((r) => r.method === 'POST' && /appmoduleroles_association\/\$ref$/.test(r.path) && JSON.stringify(r.body).includes(role)), 'the app is still made available to the role');
+  // Nothing would reach further than it does, so which other tables each privilege applies to is not asked.
+  assert.deepEqual(again.sent.filter((r) => /^\/EntityDefinitions\?\$select=LogicalName,Privileges$/.test(r.path)), []);
+  assert.equal(again.sent.filter((r) => /^\/roleprivilegescollection\?/.test(r.path)).length, 4, 'each role is read at admission and again before its request');
+});
+
+test('a rebuild still assigns the role to a team the spec now names, with no key: assigning is not a privilege grant', async () => {
+  const other = 'bbbbbbbb-0000-4000-8000-00000000000b';
+  const { org, run } = await built();
+  org.seedRow('teams', { teamid: other, name: 'Team B', _businessunitid_value: org.IDS.businessUnit });
+  const again = await run(appSpec((s) => s.personas[0].assignTo.teams.push(other)));
+  succeeded(again);
+  assert.deepEqual(privilegeWrites(again), []);
+  assert.ok(writesOf(again.sent).includes(`POST /teams(${other})/teamroles_association/$ref`));
+});
+
+for (const [what, change, now] of [
+  ['drops an access', (s) => { s.personas[0].jobs[0].privileges[0].access = ['read']; }, { 'new_ticket/read': 2, 'new_note/read': 1 }],
+  ['narrows a depth', (s) => { s.personas[0].jobs[0].privileges[0].scope = 'user'; }, { 'new_ticket/read': 1, 'new_ticket/write': 1, 'new_note/read': 1 }],
+]) {
+  test(`a persona that only ${what} needs no key: its role is replaced once, as declared`, async () => {
+    const { org, run } = await built();
+    const again = await run(appSpec(change));
+    succeeded(again);
+    assert.deepEqual(privilegeWrites(again).map((w) => w.path), [`/roles(${dispatcherId(org)})/Microsoft.Dynamics.CRM.ReplacePrivilegesRole`]);
+    assert.deepEqual(roleAccess(org, 'Dispatcher', ['new_ticket', 'new_note']), now);
+  });
+}
+
+test('a persona whose app access is turned on needs no key: the app read the build adds is not a declared grant', async () => {
+  const without = (s) => { s.personas[0].appAccess = false; };
+  const { org, run } = await built(appSpec(without));
+  assert.deepEqual(roleAccess(org, 'Dispatcher', ['appmodule']), {});
+  succeeded(await run(appSpec()));
+  assert.deepEqual(roleAccess(org, 'Dispatcher', ['appmodule']), { 'appmodule/read': 8 });
+});
+
+for (const [what, change, key] of [
+  ['a persona given one more access', (s) => { s.personas[0].jobs[0].privileges[1].access.push('delete'); }, 'grant:role:dispatcher@root/new_note/read=user,delete=user'],
+  ['a persona given a deeper read', (s) => { s.personas[0].jobs[0].privileges[1].scope = 'organization'; }, 'grant:role:dispatcher@root/new_note/read=organization'],
+  ['a role grant given a deeper read', (s) => { s.roleGrants[0].privileges[0].scope = 'organization'; }, 'grant:role:pm@root/new_ticket/read=organization'],
+  ['a role grant on another table', (s) => { s.roleGrants[0].privileges.push({ entity: 'new_note', access: ['read'] }); }, 'grant:role:pm@root/new_note/read=user'],
+]) {
+  test(`${what}: refused with that key alone and no write; with it the build succeeds`, async () => {
+    const { run } = await built();
+    refusedWith(await run(appSpec(change)), [key]);
+    const keyed = await run(appSpec(change), { authorize: [key] });
+    succeeded(keyed);
+    assert.equal(privilegeWrites(keyed).length, 1, 'only the role that gains something is written');
+  });
+}
+
+test('a role that holds the access deeper than declared keeps its depth: nothing is sent', async () => {
+  const { org, run } = await built();
+  await setRoleAccess(org, 'PM', [['new_ticket', 'read', 'Global']]);
+  const again = await run(appSpec());
+  succeeded(again);
+  assert.deepEqual(privilegeWrites(again), []);
+  assert.deepEqual(roleAccess(org, 'PM', ['new_ticket']), { 'new_ticket/read': 8 });
+});
+
+test('of an approved role grant the role holds in part, only what it lacks is sent', async () => {
+  const { org, run } = await built();
+  await setRoleAccess(org, 'PM', [['new_ticket', 'read', 'Global']]);
+  const wider = appSpec((s) => { s.roleGrants[0].privileges[0].access = ['read', 'write']; });
+  const key = 'grant:role:pm@root/new_ticket/read=businessUnit,write=businessUnit';
+  refusedWith(await run(wider), [key]);
+  const keyed = await run(wider, { authorize: [key] });
+  succeeded(keyed);
+  assert.deepEqual(privilegeWrites(keyed).map((w) => w.body), [{ Privileges: [{ Depth: 'Local', PrivilegeId: privilegeIdOf(org, 'new_ticket', 'write') }] }]);
+});
+
+test('the same access held by a role of that name in another business unit is not this role\'s', async () => {
+  const elsewhere = '99999999-0000-4000-8000-000000000002';
+  const { org, run } = await built();
+  await setRoleAccess(org, 'PM');
+  seedRole(org, '44444444-4444-4444-4444-444444444444', 'PM', elsewhere);
+  org.seedRow('roleprivilegescollection', { roleid: '44444444-4444-4444-4444-444444444444', privilegeid: privilegeIdOf(org, 'new_ticket', 'read'), privilegedepthmask: 8 });
+  refusedWith(await run(appSpec()), [PM_KEY]);
+});
+
+// One Dataverse privilege can apply to two tables, as account's and customeraddress's do. A build that grants it anew is refused, since
+// it would reach the table nobody approved; a role that holds it already reaches both tables today.
+test('a held privilege that also applies to another table needs no key and is not refused', async () => {
+  const { org, run } = await built();
+  const t = org.metadata.tables;
+  const ticketWrite = t.get('new_ticket').Privileges.find((p) => p.PrivilegeType === 'Write');
+  t.get('new_note').Privileges = t.get('new_note').Privileges.map((p) => (p.PrivilegeType === 'Write' ? ticketWrite : p));
+  const again = await run(appSpec());
+  succeeded(again);
+  assert.deepEqual(privilegeWrites(again), []);
+  const narrowed = await run(appSpec((s) => { s.personas[0].jobs[0].privileges[1] = { entity: 'new_ticket', access: ['read'], scope: 'businessUnit' }; }));
+  succeeded(narrowed);
+  assert.equal(privilegeWrites(narrowed).length, 1, 'a removal on the same role is not refused for it either');
+});
+
+// --- a role that was not read whole holds nothing this build can rely on ------------------------------------------------------------
+
+const json = (res, change) => ({ ...res, body: JSON.stringify(change(JSON.parse(res.body))) });
+const UNREADABLE = {
+  'is refused': (req, res) => ({ ...res, statusCode: 403, body: JSON.stringify({ error: { code: '0x80040220', message: 'no read access' } }) }),
+  'says more records exist': (req, res) => json(res, (b) => ({ ...b, '@Microsoft.Dynamics.CRM.morerecords': true })),
+  'links to a page of something else': (req, res) => json(res, (b) => ({ ...b, '@odata.nextLink': `${new URL(req.url).origin}/api/data/v9.2/roles?$skiptoken=2` })),
+  'links back to itself': (req, res) => json(res, (b) => ({ ...b, '@odata.nextLink': req.url })),
+  'has a row with no privilege id': (req, res) => json(res, (b) => ({ ...b, value: [...b.value, { privilegedepthmask: 8 }] })),
+  'gives one privilege at two depths': (req, res) => json(res, (b) => ({ ...b, value: [...b.value, { ...b.value[0], privilegedepthmask: b.value[0].privilegedepthmask === 8 ? 1 : 8 }] })),
+};
+for (const [how, answer] of Object.entries(UNREADABLE)) {
+  test(`a role whose privilege read ${how} matches nothing: its grants need their keys, and with them they are sent whole`, async () => {
+    const { org, run, state } = await built();
+    const role = dispatcherId(org);
+    state.answer = (req, res) => (isRoleRead(req, role) ? answer(req, res) : undefined);
+    const refused = await run(appSpec());
+    refusedWith(refused, [TICKET_KEY, NOTE_KEY]);
+    assert.match(refused.refusal.message, /could not be read completely, so this build cannot tell whether the access is new: Persona role 'Dispatcher'\./);
+    const keyed = await run(appSpec(), { authorize: [TICKET_KEY, NOTE_KEY] });
+    succeeded(keyed);
+    assert.deepEqual(privilegeWrites(keyed).map((w) => w.path), [`/roles(${role})/Microsoft.Dynamics.CRM.ReplacePrivilegesRole`]);
+  });
+}
+
+test('a depth the read does not decode holds nothing, for its own privilege alone', async () => {
+  const { org, run, state } = await built();
+  const note = privilegeIdOf(org, 'new_note', 'read').toLowerCase();
+  const role = dispatcherId(org);
+  state.answer = (req, res) => (isRoleRead(req, role) ? json(res, (b) => ({ ...b, value: b.value.map((row) => (row.privilegeid.toLowerCase() === note ? { ...row, privilegedepthmask: 0 } : row)) })) : undefined);
+  refusedWith(await run(appSpec()), [NOTE_KEY]);
+});
+
+test('a role whose privileges come in several pages is read to the last one', async () => {
+  const { org, run, state } = await built();
+  const role = dispatcherId(org);
+  let pages = 0;
+  state.answer = (req, res) => {
+    if (!isRoleRead(req, role)) return undefined;
+    pages += 1;
+    const at = Number((/\$skiptoken=p(\d+)$/.exec(decodeURIComponent(req.url)) || [])[1] || 0);
+    return { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value: [rows[at]], ...(at + 1 < rows.length ? { '@odata.nextLink': `${new URL(req.url).origin}/api/data/v9.0/roleprivilegescollection?$filter=roleid eq ${role}&$skiptoken=p${at + 1}` } : {}) }) };
+  };
+  const rows = org.find('roleprivilegescollection', (x) => x.roleid === role).map(({ privilegeid, privilegedepthmask }) => ({ privilegeid, privilegedepthmask }));
+  const again = await run(appSpec());
+  succeeded(again);
+  assert.deepEqual(privilegeWrites(again), []);
+  assert.equal(pages, rows.length * 2, 'every page, at admission and before the request');
+});
+
+// --- a role changed after it was compared ---------------------------------------------------------------------------------------------
+
+// Runs `change` once, after the admission's read of the role and before the boundary's.
+function afterAdmission(state, roleid, change) {
+  let reads = 0;
+  state.answer = async (req, res) => {
+    if (!isRoleRead(req, roleid)) return undefined;
+    reads += 1;
+    if (reads === 1) { await change(); return undefined; }
+    return typeof change.then2 === 'function' ? change.then2(req, res) : undefined;
+  };
+}
+
+for (const [who, roleName, holds, key] of [
+  ['a persona\'s role', 'Dispatcher', DISPATCHER_HOLDS.filter(([t]) => t !== 'new_note'), NOTE_KEY],
+  ['a role grant\'s role', 'PM', [], PM_KEY],
+]) {
+  test(`${who} that lost the access after it was compared is not granted it without its key: nothing is sent, and the run is incomplete with the key`, async () => {
+    const { org, run, state } = await built();
+    const role = org.find('roles', (x) => x.name === roleName)[0].roleid;
+    afterAdmission(state, role, () => setRoleAccess(org, roleName, holds));
+    const again = await run(appSpec());
+    const halt = again.error;
+    assert.equal(halt && halt.code, REFUSED, said(again));
+    assert.equal(halt.retry, 'never');
+    assert.deepEqual(keysIn(halt.message), [key]);
+    assert.match(halt.message, /this role no longer holds the access to 'new_\w+' it held when this build checked it/);
+    assert.deepEqual(privilegeWrites(again).filter((w) => !w.path.includes(role)), []);
+    // The one write on the role is the administrator's own.
+    assert.equal(privilegeWrites(again).length, 1);
+  });
+}
+
+test('a role that cannot be read again before the request is not granted anything without its key', async () => {
+  const { run, state } = await built();
+  const nothing = Object.assign(async () => {}, { then2: UNREADABLE['is refused'] });
+  afterAdmission(state, PM, nothing);
+  const again = await run(appSpec());
+  assert.equal(again.error && again.error.code, REFUSED, said(again));
+  assert.match(again.error.message, /what this role holds now could not be read completely, so its access to 'new_ticket' needs approval/);
+  assert.deepEqual(keysIn(again.error.message), [PM_KEY]);
+  assert.deepEqual(privilegeWrites(again), []);
+});
