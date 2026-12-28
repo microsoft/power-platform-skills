@@ -6,6 +6,7 @@
 //   node scripts/run-tests.js --kind pin --shard=1/2                   the first of two parts of the pin files
 //   node scripts/run-tests.js --area teardown --list                   print them, one a line, and run nothing
 //   node scripts/run-tests.js --oracles                                the files that read the parser-oracle variables (oracle-tests.js)
+//   node scripts/run-tests.js --changed [<ref>] [--why]               the files that reach what changed (test-changed.js), nearest first
 //
 // The whole suite is about 20,000 tests and takes 20 to 30 minutes on a developer's machine, so a contributor who changed one area wants
 // that area's tests first, in a minute or two. A selected run is that quicker loop and never the merge gate: the older test files carry no
@@ -18,29 +19,44 @@
 const { LABELS, KEYS, readStamp } = require('./test-stamp.js');
 const { filesOfShard } = require('./test-shard.js');
 const { ORACLE_TESTS, deriveOracleTests } = require('./oracle-tests.js');
+const { weightsOf } = require('./test-shard.js');
 
-const USAGE = 'Usage: node scripts/run-tests.js [--area <a>[,<b>]] [--layer <l>[,<m>]] [--kind <k>[,<j>]] [--oracles] [--list] [--shard=<index>/<total>] [--with-sdk <sdk-repo-path>]';
-const GATE = 'A selected run is not the merge gate: before a merge, run the whole suite, node scripts/run-tests.js with no --area, --layer or --kind.';
+const USAGE = 'Usage: node scripts/run-tests.js [--changed [<git-ref>] [--why]] [--area <a>[,<b>]] [--layer <l>[,<m>]] [--kind <k>[,<j>]] [--oracles] [--list] [--shard=<index>/<total>] [--with-sdk <sdk-repo-path>]';
+const GATE = 'A selected run is not the merge gate: before a merge, run the whole suite, node scripts/run-tests.js with no --area, --layer, --kind or --changed.';
 // `--area teardown` and `--area=teardown`; the value is a comma list with no empty item.
 const OPTION = /^--(area|layer|kind)(?:=(.*))?$/s;
+// `--changed`, `--changed <ref>` and `--changed=<ref>`.
+const CHANGED = /^--changed(?:=(.*))?$/s;
 // What is near enough to a selection option to be a slip (`--areas`, `--kinds=pin`, `--list=yes`) is refused rather than ignored: the runner
 // ignores an argument it does not know, so a misspelt selection would otherwise start the whole 20-30 minute suite.
-const NEAR = /^--(?:area|layer|kind|list|oracle)/;
+const NEAR = /^--(?:area|layer|kind|list|oracle|change|why)/;
 
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 const refused = (message) => ({ exit: 2, stderr: `${message}\n${USAGE}\n` });
 
-// { select: null } when no selection is asked for; { select: { area?: [...], layer?: [...], kind?: [...] }, list } for one; { error } else.
+// { select: null } when no selection is asked for; { select: { area?: [...], layer?: [...], kind?: [...] }, list, changed?, why } for one;
+// { error } else. `changed` is { ref } (ref undefined for the default) when --changed is given.
 function selectOption(args) {
   const select = {};
   const given = [];
   const strays = [];
   let list = false;
   let oracles = false;
+  let changed = null;
+  let why = false;
   for (let at = 0; at < args.length; at += 1) {
     const arg = args[at];
     if (arg === '--list') { list = true; continue; }
     if (arg === '--oracles') { oracles = true; continue; }
+    if (arg === '--why') { why = true; continue; }
+    const since = CHANGED.exec(arg);
+    if (since) {
+      if (changed) return { error: '--changed is given twice: give it once' };
+      const ref = since[1] !== undefined ? since[1] : args[at + 1] !== undefined && !args[at + 1].startsWith('-') ? args[(at += 1)] : undefined;
+      if (ref === '') return { error: '--changed= needs a git ref: leave it out for the merge base with origin/main' };
+      changed = { ref };
+      continue;
+    }
     // The SDK path is --with-sdk's value, not a stray word (run-tests.js reads it; a selection then refuses --with-sdk below).
     if (arg === '--with-sdk' && args[at + 1] !== undefined && !args[at + 1].startsWith('--')) { at += 1; continue; }
     const match = OPTION.exec(arg);
@@ -63,40 +79,45 @@ function selectOption(args) {
   }
   // The lexer-oracle CI job's files: a list of their own, chosen by what they read rather than by stamp, so they combine with no label.
   if (oracles) {
-    if (given.length) return { error: '--oracles selects the files that read the parser-oracle variables: give it without --area, --layer or --kind' };
+    if (given.length || changed) return { error: '--oracles selects the files that read the parser-oracle variables: give it without --area, --layer, --kind or --changed' };
     if (strays.length) return { error: `unexpected argument "${strays[0].arg}"` };
     return { oracles, list };
   }
-  if (!given.length) return list ? { error: '--list prints the files a selection runs: give --area, --layer or --kind with it' } : { select: null };
+  if (why && !changed) return { error: '--why prints why --changed picked each file: give --changed with it' };
+  if (!given.length && !changed) return list ? { error: '--list prints the files a selection runs: give --area, --layer, --kind or --changed with it' } : { select: null };
   // Only with a selection: the runner ignores words it does not know, and the full run keeps doing so. In a selection a stray word is
   // almost always a second label typed with a space (`--area build gates`), which would otherwise be dropped without a word.
   if (strays.length) {
     const { arg, follows } = strays[0];
+    if (!given.length) return { error: `unexpected argument "${arg}": --changed takes one git ref` };
     const { key, value } = follows || given[0];
     return { error: `unexpected argument "${arg}": the labels of one option are a comma list, as in --${key} ${value},${arg}` };
   }
-  return { select, list };
+  return { select, list, changed, why };
 }
 
 // What a selected run runs, or why it runs nothing. `files` is the runner's discovery, in its order; `read(file)` the text of one of them;
 // `shard` the runner's --shard (test-shard.js), which deals out the selection, not the whole suite. Answers:
-//   null                                    no --area, --layer or --kind: the full run, as it always was, and not one file is read
+//   null                                    no --area, --layer, --kind or --changed: the full run, as it always was, and not one file is read
 //   { exit, stderr, stdout? }               refused (2), or --list (0): print, run nothing, exit with `exit`
 //   { files, report, note }                 run `files`; print `report` before the tests and `note` under the summary
-function selectedRun(args, files, read, shard) {
-  const { select, oracles, list, error } = selectOption(args);
+// `changedBy(ref)` answers what --changed picks (test-changed.js changedSelection), with files named as in `files`.
+function selectedRun(args, files, read, shard, changedBy) {
+  const { select, oracles, list, changed, why, error } = selectOption(args);
   if (error) return refused(error);
   if (oracles) return oracleRun(args, files, read, shard, list);
   if (!select) return null;
   // The SDK's Jest suite has no stamps, so a selection cannot choose from it, and running all of it would not be what was asked for.
-  if (args.includes('--with-sdk')) return refused('a selected run covers the plugin suite only: run --with-sdk without --area, --layer or --kind');
+  if (args.includes('--with-sdk')) return refused('a selected run covers the plugin suite only: run --with-sdk without --area, --layer, --kind or --changed');
   const stamped = [];
   for (const file of files) {
     const { stamp } = readStamp(read(file));
     if (stamp) stamped.push({ file, stamp });
   }
   const by = KEYS.filter((key) => select[key]).map((key) => `${key}=${select[key].join(',')}`).join(' ');
-  const chosen = stamped.filter(({ stamp }) => KEYS.every((key) => !select[key] || select[key].includes(stamp[key]))).map(({ file }) => file);
+  const matching = stamped.filter(({ stamp }) => KEYS.every((key) => !select[key] || select[key].includes(stamp[key]))).map(({ file }) => file);
+  if (changed) return changedRun({ changed, why, list, by, files, matching, shard, changedBy });
+  const chosen = matching;
   if (!chosen.length) return refused(`no stamped test file has ${by}: the stamped files are mapped in docs/test-map.md`);
   const part = filesOfShard(chosen, shard);
   if (!part.length) return refused(`part ${shard.index} of ${shard.total} of the ${plural(chosen.length, 'file')} with ${by} holds no file: ask for fewer parts`);
@@ -109,6 +130,47 @@ function selectedRun(args, files, read, shard) {
   ].join('\n');
   if (list) return { exit: 0, stdout: part.map((file) => `${file}\n`).join(''), stderr: `${report}\n` };
   return { files: part, report: `${report}\n`, note: `  NOTE  selected by ${by}: not the merge gate — run node scripts/run-tests.js with no --area, --layer or --kind before a merge` };
+}
+
+// The --changed run: the picked files, nearest first, that also match the labels given; what was left out and what no test reaches.
+function changedRun({ changed, why, list, by, files, matching, shard, changedBy }) {
+  let found;
+  try {
+    found = changedBy(changed.ref);
+  } catch (failure) {
+    return refused(failure.message);
+  }
+  const { base, changes, picked, broad, unreached, outside, timed = true } = found;
+  const wanted = new Set(matching);
+  const chosen = picked.filter(({ file }) => !by || wanted.has(file));
+  const minutes = (some) => Math.round(weightsOf(some).reduce((sum, seconds) => sum + seconds, 0) / 60);
+  const names = chosen.map(({ file }) => file);
+  // The recorded seconds are the model-apps suite's; a caller whose files are not in the record says so (`timed: false`).
+  const time = timed ? `; about ${minutes(names)} of ${minutes(files)} recorded test minutes` : '';
+  const lines = [
+    `changed since ${base.slice(0, 12)}: ${plural(changes.length, 'file')}; selected ${chosen.length} of ${plural(files.length, 'test file')} (${Math.round((100 * chosen.length) / files.length)}%${time}), nearest first${shard ? `; this is part ${shard.index} of ${shard.total} of them` : ''}`,
+  ];
+  if (by) lines.push(`${by} kept ${chosen.length} of the ${picked.length} files the change picks`);
+  for (const { file, reached, area, leftOut, leftByArea = [] } of broad) {
+    const areas = leftByArea.map(([name, many]) => `${name} ${many}`).join(', ');
+    lines.push(`NOT SAFE: ${file} is reached by ${reached} of ${files.length} test files, too broad to select by: only its own area (${area}) and the tests that name it are picked for it. Left out ${leftOut.length}${areas ? ` (${areas})` : ''}. Run the whole suite for this change.`);
+    if (why) lines.push(...leftOut.map((one) => `  left out: ${one}`));
+  }
+  if (unreached.length) lines.push(`NO TEST reaches ${plural(unreached.length, 'changed file')} - each is a missing test, or is read in a way the selector cannot see (run the whole suite):`, ...unreached.map((file) => `  ${file}`));
+  if (outside.length) lines.push(`${plural(outside.length, 'changed file')} outside what this suite tests ${outside.length === 1 ? 'is' : 'are'} read by no test here: ${outside.slice(0, 8).join(', ')}${outside.length > 8 ? `, and ${outside.length - 8} more` : ''}`);
+  if (why) lines.push(...chosen.map(({ file, chain }) => `  ${file}: ${chain.length === 1 ? 'changed' : `${chain.slice(1).join(' -> ')}`}`));
+  lines.push(GATE);
+  const report = `${lines.join('\n')}\n`;
+  if (!chosen.length) {
+    // Nothing changed is not an error; a change that selects nothing is one, as a label selection that matches nothing is.
+    if (!changes.length) return { exit: 0, stdout: '', stderr: report };
+    return { exit: 2, stderr: `no test file is selected for this change\n${report}` };
+  }
+  const part = filesOfShard(names, shard);
+  if (!part.length) return refused(`part ${shard.index} of ${shard.total} of the ${plural(names.length, 'file')} picked holds no file: ask for fewer parts`);
+  if (list) return { exit: 0, stdout: part.map((file) => `${file}\n`).join(''), stderr: report };
+  const warn = `${unreached.length ? `; NO TEST reaches ${unreached.join(', ')}` : ''}${broad.length ? `; NOT SAFE for ${broad.map((one) => one.file).join(', ')}` : ''}`;
+  return { files: part, report, note: `  NOTE  selected by --changed${by ? ` ${by}` : ''}: not the merge gate — run node scripts/run-tests.js with no selection before a merge${warn}` };
 }
 
 // Render summary lines + resolve the exit code from collected suite results. A suite marked `skipped` is reported as SKIP and never fails the
