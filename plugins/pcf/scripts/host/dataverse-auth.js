@@ -367,6 +367,9 @@ function makeRequest({ url, method = 'GET', headers = {}, body = null, includeHe
         res.on('end', () => {
           const bytes = Buffer.concat(chunks);
           const result = { statusCode: res.statusCode, body: binary ? bytes : bytes.toString('utf8') }; if (!binary && /\/\$batch(?:\?|$)/.test(url) && result.body.includes('\uFFFD')) result.body = require('../../engine/transport/grouped-answer.js').groupedBody(bytes, result.body, res.headers); // text that is not UTF-8 stays bytes: decoded, a damaged answer could read as a refusal
+          // Keep damaged PublishXml bytes so the reply cannot be mistaken for a success.
+          if (method === 'POST' && /\/PublishXml$/i.test(u.pathname) && !binary && result.body.includes('\uFFFD')
+            && !Buffer.from(result.body, 'utf8').equals(bytes)) result.body = bytes;
           if (capture) capture.finish(result, res, includeHeaders, http); else if (includeHeaders) result.headers = res.headers;
           resolve(result);
         });

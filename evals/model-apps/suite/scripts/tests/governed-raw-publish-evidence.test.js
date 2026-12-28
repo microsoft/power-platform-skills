@@ -128,6 +128,22 @@ for (const [which, what] of [['plainTables', 'the tables\' raw publish'], ['pinn
   }
 }
 
+test('a gateway page or damaged UTF-8 answering a raw table publish stops the build without another send', async () => {
+  for (const [label, contentType, body] of [
+    ['gateway page', 'text/html', '<!doctype html><title>Gateway</title>'],
+    ['damaged UTF-8', 'application/json', Buffer.from([0xff])],
+  ]) {
+    const env = environment();
+    const mark = env.arm({ at: ORDER.plainTables, answer: async () => ({ statusCode: 200, headers: { 'content-type': contentType }, body }) });
+    const run = await build(env);
+    const sent = publishesSince(env, mark);
+    assert.equal(sent.length, ORDER.plainTables + 1, label);
+    assert.match(scopes(sent.at(-1).xml), SHAPES.plainTables);
+    assert.equal(run.halt?.code, 'publish-owed', label);
+    assert.equal(run.halt.retry, 'never', label);
+  }
+});
+
 for (const label of PRIMITIVE) {
   test(`veto: a governed tables' publish that made two writes, each refused 401 with ${label}, is not marked; the build stops owed and publishes nothing after`, async () => {
     handed.plain.length = 0;

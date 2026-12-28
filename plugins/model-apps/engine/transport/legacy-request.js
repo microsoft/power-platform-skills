@@ -299,6 +299,9 @@ function createLegacyRequest(host, shared) {
         if (!flags.binary && answer.body.includes('\uFFFD')) answer.body = require('./grouped-answer.js').groupedBody(toHostBytes(outcome.body), answer.body, lines);
         Object.defineProperty(answer, RAW_ANSWER, { value: Object.freeze({ headers: Object.freeze(lines), bytes: outcome.body }) });
       }
+      // A replacement character can hide damaged PublishXml bytes from the SDK's strict reply check.
+      if (call && call.method === 'POST' && /\/PublishXml(?:\?|$)/i.test(call.url) && !flags.binary && typeof answer.body === 'string' && answer.body.includes('\uFFFD')
+        && decodeUtf8(outcome.body, UTF8_MODES.FATAL_KEEP_BOM) === null) answer.body = toHostBytes(outcome.body);
       return answer;
     }
     const { words, diagnosed } = wordsOf(source, outcome);

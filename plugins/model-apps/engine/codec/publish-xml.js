@@ -21,10 +21,21 @@ function postPublishXml(dataverse, parameterXml) {
  * Whether `response` says the publish was done: a 2xx that carries no OData error. A 2xx whose body is an error,
  *   HTTP 200  { "error": { "code": "0x80040216", "message": "..." } }          (some surfaces spell the envelope `Error`)
  * says both, so it proves neither: it is no publish done, and governed-answer.js classes it as unknown, which leaves the publish owed.
+ * A gateway's HTML page or damaged UTF-8/JSON under a 2xx likewise proves nothing.
  */
 function saysPublished(response) {
   if (!response || !(response.status >= 200 && response.status < 300)) return false;
-  const { body } = response;
+  let { body } = response;
+  if (body && typeof body === 'object' && require('../support/bytes.js').isBytes(body)) {
+    body = require('../support/utf8.js').decodeUtf8Fatal(body);
+    if (body === null) return false;
+  }
+  if (typeof body === 'string') {
+    if (/^\s*</.test(body)) return false;
+    if (/^\s*\{/.test(body)) {
+      try { body = JSON.parse(body.replace(/^\uFEFF/, '')); } catch { return false; }
+    }
+  }
   return !(body && typeof body === 'object' && (body.error || body.Error));
 }
 
