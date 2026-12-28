@@ -38,6 +38,44 @@ test('the bare compatibility factory refuses a second live session on one storag
   again.dispose();
 }));
 
+// The hold of a new app's record (transport/sensitive-configuration.js holdAppRecords) stands between the SDK and the storage. Off (a wrapper for each session): a second live
+// session is never refused, whether a caller gives the storage or the wrapper.
+test('one storage is held by one wrapper, and no session shares or loses the hold of another', () => withDir(async (dir) => {
+  const { holdAppRecords, HOLD_APP_RECORD } = require('../../../../../plugins/model-apps/engine/transport/sensitive-configuration.js');
+  const storage = createNodeWorkspaceStorage(dir);
+  const { storage: wrapper } = holdAppRecords(storage);
+  const open = (workspaceStorage) => bundle.createMakerSdk({ workspaceStorage, instanceUrl: ENV, httpClient });
+  const inUse = (given) => assert.throws(() => open(given), (err) => err.code === 'SESSION_STORAGE_IN_USE');
+  const header = ['.metadata', 'apps', 'a.meta.json'];
+  const onDisk = () => fs.existsSync(path.join(dir, '.metadata', 'apps', 'a.meta.json'));
+
+  const first = open(storage);
+  const held = first[HOLD_APP_RECORD]();
+  await wrapper.writeTextAtomic(header, 'of the first');
+  for (const given of [storage, wrapper]) inUse(given);
+  assert.deepEqual([await wrapper.readText(header), onDisk()], ['of the first', false], 'a session that was refused took nothing from the hold of the live one');
+
+  // Disposed in the middle of its push: the next session reads what the workspace holds, and holds for itself; what the first held is still its own to write or to drop.
+  first.dispose();
+  const second = open(wrapper);
+  assert.equal(await wrapper.readText(header), null, 'the second session does not see it');
+  const its = second[HOLD_APP_RECORD]();
+  await wrapper.writeTextAtomic(header, 'of the second');
+  await held.confirm();
+  assert.deepEqual([fs.readFileSync(path.join(dir, '.metadata', 'apps', 'a.meta.json'), 'utf8'), await wrapper.readText(header)], ['of the first', 'of the second'], 'each has its own');
+  its.drop();
+  await its.confirm();
+  assert.equal(await wrapper.readText(header), 'of the first', 'and what was dropped is not written');
+  second.dispose();
+
+  // Two storages, the plugin's factory's way: two holds.
+  const [a, b] = [createNodeWorkspaceStorage(dir), createNodeWorkspaceStorage(dir)].map((own) => holdAppRecords(own));
+  a.hold();
+  await a.storage.writeTextAtomic(header, 'of a');
+  b.release();
+  assert.deepEqual([await a.storage.readText(header), await b.storage.readText(header)], ['of a', 'of the first']);
+}));
+
 test('the plugin\'s factory gives every SDK its own storage wrapper, so undisposed SDKs over one storage object or one folder all work', () => withDir(async (dir) => {
   const storage = createNodeWorkspaceStorage(dir);
   // Never disposed, as the plugin's callers make them: one storage object twice, then a fresh storage over the same folder.

@@ -457,7 +457,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // defaults, the globals and its own digest.
   const base = core.createDataverseConnection({ instanceUrl, httpClient: remembered(wordedClient(core, sendsWritesOnce(liveClient, typed))), deadlockResend: false, ...(readConcurrency !== undefined ? { readConcurrency } : {}), ...(host !== undefined ? { host } : {}) });
   const connection = solutionUniqueName ? core.withSolution(base, solutionUniqueName) : base;
-  const { storage, hold } = holdAppRecords(workspaceStorage);
+  const { storage, hold, release } = holdAppRecords(workspaceStorage);
   const session = core.createAuthoringSession(connection, defined({
     workspaceStorage: storage, languageCode, cacheStalenessMs, createRecovery, genPageIteration, typescript, collectionLimits,
   }));
@@ -591,7 +591,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // The retired SDK had no lifecycle; an SDK session holds its storage until disposed (a second session on the same storage object is refused
   // with SESSION_STORAGE_IN_USE). A caller that drops a session without disposing keeps that storage object claimed.
   root.dispose = () => {
-    disposed = true;
+    disposed = true; release();
     return session.dispose();
   };
   return root;

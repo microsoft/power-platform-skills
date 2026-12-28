@@ -254,12 +254,18 @@ const APP_FOLDER = 'apps';
 const MANIFEST = 'manifest.json';
 const ofAnApp = (key) => Array.isArray(key) && (key[0] === APP_FOLDER || (key[0] === METADATA_FOLDER && key[1] === APP_FOLDER) || (key.length === 1 && key[0] === MANIFEST));
 
+// What each storage is held by, under the storage and under its own wrapper: the SDK claims the storage OBJECT it is given for one live session (SESSION_STORAGE_IN_USE), so
+// every session over one storage must be given the same wrapper, or a second live one would never be refused.
+const HOLDERS = new WeakMap();
+
 /**
- * `{ storage, hold }`: `storage` is what the SDK is given in place of `workspaceStorage` (which it is itself when it is no storage), and `hold()` begins to hold and
+ * `{ storage, hold, release }`: `storage` is what the SDK is given in place of `workspaceStorage` (which it is itself when it is no storage), and `hold()` begins to hold and
  * answers `{ confirm, drop }`. `confirm()` writes what was held, and rejects when the storage does; `drop()` forgets it. The first of them ends the hold.
+ * `release()` is called as the session is disposed: what it holds is seen by no later session of the storage, and is still its own to confirm.
  */
 function holdAppRecords(workspaceStorage) {
-  if (workspaceStorage === null || typeof workspaceStorage !== 'object' || typeof workspaceStorage.writeTextAtomic !== 'function') return { storage: workspaceStorage, hold: undefined };
+  if (workspaceStorage === null || typeof workspaceStorage !== 'object' || typeof workspaceStorage.writeTextAtomic !== 'function') return { storage: workspaceStorage, hold: undefined, release() {} };
+  if (HOLDERS.has(workspaceStorage)) return HOLDERS.get(workspaceStorage);
   let held = null; // key -> { key, text, rest }, in the order of the last write of each; `text` null: deleted
   const put = (key, text, rest) => { const at = key.join('/'); held.delete(at); held.set(at, { key: [...key], text, rest }); };
   const entry = (key) => (held && ofAnApp(key) ? held.get(key.join('/')) : undefined);
@@ -292,7 +298,8 @@ function holdAppRecords(workspaceStorage) {
   });
   const hold = () => {
     const mine = held = new Map();
-    const end = () => { const open = held === mine; if (open) held = null; return open; };
+    let ended = false;
+    const end = () => { const open = !ended; ended = true; if (held === mine) held = null; return open; };
     return {
       async confirm() {
         if (!end()) return;
@@ -301,7 +308,9 @@ function holdAppRecords(workspaceStorage) {
       drop() { end(); },
     };
   };
-  return { storage, hold };
+  const holder = { storage, hold, release() { held = null; } };
+  HOLDERS.set(workspaceStorage, holder).set(storage, holder);
+  return holder;
 }
 
 module.exports = {
