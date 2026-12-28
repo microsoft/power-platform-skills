@@ -287,6 +287,21 @@ test('teardown: a reset envelope answered for its first table only is not truste
   assertTeardownStopped(t, 'contoso_project', 'does not read published as saved');
 });
 
+// What the SDK answers for a publish it sent and got no usable answer to. It is not a refusal, and it is not a publish: the table's views are read.
+const UNACCOUNTED = (entry) => ({ ...entry, shipped: false, publish: { kind: 'unknown', error: new Error('the answer was lost') } });
+test('teardown: a reset envelope answered `unknown` is no publish - with an older published layer the run stops before any relationship delete', async () => {
+  const t = await builtThenTornDown(REFUSED, () => olderPublished('Active Projects'), reshapedEnvelope((results) => results.map(UNACCOUNTED)));
+  assertTeardownStopped(t, 'contoso_project', 'does not read published as saved');
+});
+test('teardown: a reset envelope answered `unknown` that was applied is settled by reading its views, and is not sent again', async () => {
+  const t = await builtThenTornDown(null, () => null, reshapedEnvelope((results) => results.map(UNACCOUNTED)));
+  assert.equal(envelopeOf(t.after).length, 1);
+  assert.equal(t.torn.result.ok, true, JSON.stringify(t.torn.result).slice(0, 600));
+  const publishAt = t.after.findIndex((r) => r.xml !== undefined);
+  assert.ok(t.after.slice(publishAt).some((r) => r.method === 'GET' && PUBLISHED_VIEW.test(r.where)), 'the views are read on their published layer');
+  assert.ok(t.after.slice(publishAt).some(RELATIONSHIP_DELETE), 'and the teardown goes on');
+});
+
 test('teardown: a reset envelope whose answers stand in another order than its targets is not trusted by position', async () => {
   const t = await builtThenTornDown(REFUSED, () => olderPublished('Active Task Items'), reshapedEnvelope((results) => [results[1], SUBMITTED(results[0])]));
   assertTeardownStopped(t, 'contoso_task', 'does not read published as saved');
