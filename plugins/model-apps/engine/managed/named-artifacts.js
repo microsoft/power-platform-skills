@@ -39,8 +39,10 @@ const isSavedArtifactRecord = (record, name) => Boolean(record && typeof record 
   && record.schemaVersion === SCHEMA_VERSION && Object.hasOwn(KINDS, record.type) && SCOPE.every((k) => typeof record[k] === 'string' && record[k] !== '')
   && typeof record.id === 'string' && normalizeGuid(record.id) === record.id && (record.wrote === 'create' || record.wrote === 'description') && fileOf(record) === name);
 
-// componentstate of a solution component: 0 Published, 1 Unpublished, 2 Deleted, 3 Deleted Unpublished.
+// componentstate of a solution component: 0 Published, 1 Unpublished, 2 Deleted, 3 Deleted Unpublished. Any other value is one this
+// build does not know, so it says neither that the row can be used nor that it is gone.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/savedquery
+const USABLE = [0, 1];
 const DELETED = [2, 3];
 
 // The id of the recorded row while the saved layer still holds it as recorded, or null when it is not there or is not that row any more:
@@ -65,16 +67,16 @@ async function recordedRow(provision, record, name) {
   const error = row.error || row.Error;
   if (status === 404 && error && lower(error.code) === '0x80040217') return null;
   if (!answered || normalizeGuid(String(row[kind.id] || '')) !== record.id || typeof row.name !== 'string' || typeof row[kind.table] !== 'string'
-    || typeof row.ismanaged !== 'boolean' || !Number.isInteger(row.componentstate)) {
-    const why = answered ? 'the answer is not that row' : `HTTP ${status}`;
+    || typeof row.ismanaged !== 'boolean' || ![...USABLE, ...DELETED].includes(row.componentstate)) {
+    const why = answered ? 'the answer does not say it is that row, or its state' : `HTTP ${status}`;
     throw unread(why, { status });
   }
-  return nameKeyOf(row.name) === record.nameKey && lower(row[kind.table]) === record.table && !row.ismanaged && !DELETED.includes(row.componentstate) ? record.id : null;
+  return nameKeyOf(row.name) === record.nameKey && lower(row[kind.table]) === record.table && !row.ismanaged && USABLE.includes(row.componentstate) ? record.id : null;
 }
 
 /**
  * This build's records. `type` is 'view' or 'chart' and `def` the artifact's definition ({ name, entityLogicalName }).
- *   note(type, def, id, wrote?)     records the id, before the write is sent
+ *   note(type, def, id, wrote?)     records the id, before the write is sent; answers how to put back what was recorded before it
  *   find(type, def)                 the id of the recorded row that is still there, as a promise; null, with nothing asked, when none is recorded
  *   owesDescription(type, def, id)  whether a description a build wrote on that row was not seen published
  *   described(type, def)            its table was published: nothing of it is owed any more
@@ -100,7 +102,10 @@ function savedArtifacts({ ports, opts, provision }, { app, solution }) {
     note: (type, def, id, wrote = 'create') => {
       const own = normalizeGuid(id);
       // An id that is no GUID names no row, and a record of it would stop the next attempt on a read of nothing.
-      if (own) amend(type, def, (now, scope) => ({ schemaVersion: SCHEMA_VERSION, ...scope, id: own, wrote }));
+      if (!own) return () => {};
+      const before = read(type, def);
+      amend(type, def, (now, scope) => ({ schemaVersion: SCHEMA_VERSION, ...scope, id: own, wrote }));
+      return () => amend(type, def, (now) => before || (now ? false : null));
     },
     find: (type, def) => { const record = read(type, def); return record && recordedRow(provision, record, def.name); },
     owesDescription: (type, def, id) => { const record = read(type, def); return Boolean(record) && record.wrote === 'description' && record.id === normalizeGuid(id); },
@@ -108,7 +113,23 @@ function savedArtifacts({ ports, opts, provision }, { app, solution }) {
   };
 }
 
+/**
+ * The SDK as it reads one view or chart that was never published. Its load of an artifact, and its push of one, first read the row by its
+ * id plainly, for its version, and the service answers that read 404 while only the saved layer holds the row (live-verified):
+ *   GET /savedqueries(<id>)?$select=savedqueryid
+ *   -> GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid     the same row, and its version, as saved
+ * So that one read is asked of the saved layer; every other request is the SDK's own. The view shares the SDK's workspace. The SDK itself for
+ * a row that was published (`neverPublished` false).
+ */
+function readingSaved(provision, type, id, neverPublished = true) {
+  if (!neverPublished || !provision || typeof provision.withTransport !== 'function') return provision;
+  const row = new RegExp(`(/${KINDS[type].set}\\(${normalizeGuid(id)}\\))(?=\\?|$)`, 'i');
+  return provision.withTransport((transport) => Object.create(transport, {
+    get: { enumerable: true, configurable: true, value: (url, ...rest) => transport.get(String(url).replace(row, '$1/Microsoft.Dynamics.CRM.RetrieveUnpublished()'), ...rest) },
+  }));
+}
+
 /** Whether this attempt's data model created the table: only the answer of its own create carries a MetadataId. */
 const madeByDataModel = (dataModel, logical) => Object.values((dataModel && dataModel.entities) || {}).some((t) => t && t.metadataId && t.logicalName === logical);
 
-module.exports = { savedArtifacts, isSavedArtifactRecord, madeByDataModel, PREFIX };
+module.exports = { savedArtifacts, readingSaved, isSavedArtifactRecord, madeByDataModel, PREFIX };
