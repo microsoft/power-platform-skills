@@ -35,6 +35,9 @@ const path = require('node:path');
 
 const START_TIMEOUT_MS = 30 * 1000;
 const REQUEST_TIMEOUT_MS = 20 * 1000;
+// How long a wait stays unsaid. A caller waits with the whole thread, so nothing else can say that the command is still at work.
+const NOTICE_MS = 5 * 1000;
+const NOTICE = 'Still working: waiting for Windows PowerShell to check that a private folder is yours alone. This can take a minute or two on a new or busy machine.\n';
 // A line is an answer: a path (at most 32,767 characters) and an access list (at most 64 KiB as the system holds it), each as base64 of UTF-16 - far below this.
 const LINE_BYTES = 1024 * 1024;
 // A request has one answer; the thread hands over its start and that. More than this many messages waiting is a program that prints what nobody asked for.
@@ -43,9 +46,15 @@ const QUEUED_MESSAGES = 16;
 const END_WAIT_MS = 5 * 1000;
 
 // The program: a loop over its standard input. Every statement is a constant of this file; what a request names arrives as data on a line and is never read as script. It stops at a request's
-// first error and answers `no` for it. `read` answers the name PowerShell took the path for and the access section of its descriptor as Windows serialises it (empty for a path with no list at
+// first error and answers `no` for it. `read` answers the name .NET took the path for and the access section of its descriptor as Windows serialises it (empty for a path with no list at
 // all); `replace` looks at the folder first and does nothing to a link or to what is not a folder, then writes the list through that very item - the access list and nothing else, in one write
 // (not Set-Acl, which asks for the audit privilege when the folder's list is protected: measured); `spell` gives a list back as the system writes it.
+//
+// NO CMDLET: ONLY THE LANGUAGE AND .NET. `Get-Item` and `New-Object` belong to modules, and Windows PowerShell finds the module of the first cmdlet a program names by reading every module that is installed,
+// unless this user has a list of them already (the module analysis cache in the user's local application data). A new profile - a fresh virtual machine, a build agent - has none.
+// The same .NET objects made by their type's name look no command up.
+// See: https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_modules#module-autoloading
+// `GetAttributes` throws where nothing is at the name; the `Attributes` of an item made by name would answer -1, which has every one of them set.
 // See: https://learn.microsoft.com/dotnet/api/system.io.directoryinfo.setaccesscontrol and https://learn.microsoft.com/dotnet/api/system.security.accesscontrol.rawsecuritydescriptor
 const SCRIPT = [
   "$ErrorActionPreference='Stop'",
@@ -55,10 +64,10 @@ const SCRIPT = [
   "function Enc($s){if($s -eq ''){'-'}else{[Convert]::ToBase64String($u.GetBytes($s))}}",
   "[Console]::Out.WriteLine('ready')",
   "while(($l=[Console]::In.ReadLine()) -ne $null){$f=$l.Split(' ');try{"
-    + "if($f[1] -eq 'read'){$i=Get-Item -LiteralPath (Dec $f[2]) -Force;$o=(Enc $i.FullName)+' '+(Enc ($i.GetAccessControl($A).GetSecurityDescriptorSddlForm($A)))}"
-    + "elseif($f[1] -eq 'replace'){$i=Get-Item -LiteralPath (Dec $f[2]) -Force;if(-not $i.PSIsContainer -or ($i.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'not a plain folder'};"
-    + '$n=New-Object System.Security.AccessControl.DirectorySecurity;$n.SetSecurityDescriptorSddlForm((Dec $f[3]),$A);$i.SetAccessControl($n);$o=Enc $i.FullName}'
-    + "elseif($f[1] -eq 'spell'){$o=Enc ((New-Object System.Security.AccessControl.RawSecurityDescriptor (Dec $f[2])).GetSddlForm($A))}"
+    + "if($f[1] -eq 'read'){$p=Dec $f[2];if([IO.File]::GetAttributes($p) -band [IO.FileAttributes]::Directory){$i=[IO.DirectoryInfo]::new($p)}else{$i=[IO.FileInfo]::new($p)};$o=(Enc $i.FullName)+' '+(Enc ($i.GetAccessControl($A).GetSecurityDescriptorSddlForm($A)))}"
+    + "elseif($f[1] -eq 'replace'){$p=Dec $f[2];$t=[IO.File]::GetAttributes($p);if(-not ($t -band [IO.FileAttributes]::Directory) -or ($t -band [IO.FileAttributes]::ReparsePoint)){throw 'not a plain folder'};"
+    + '$i=[IO.DirectoryInfo]::new($p);$n=[System.Security.AccessControl.DirectorySecurity]::new();$n.SetSecurityDescriptorSddlForm((Dec $f[3]),$A);$i.SetAccessControl($n);$o=Enc $i.FullName}'
+    + "elseif($f[1] -eq 'spell'){$o=Enc ([System.Security.AccessControl.RawSecurityDescriptor]::new((Dec $f[2])).GetSddlForm($A))}"
     + "else{throw 'no such request'};"
     + "[Console]::Out.WriteLine($f[0]+' ok '+$o)}catch{[Console]::Out.WriteLine($f[0]+' no')}}",
 ].join(';');
@@ -72,7 +81,7 @@ function decoded(value) {
 }
 
 // The bounds and the program, as one object - so that the tests of the bounds can have a start that never comes and an answer that is none.
-const limits = { startMs: START_TIMEOUT_MS, requestMs: REQUEST_TIMEOUT_MS, lineBytes: LINE_BYTES, queued: QUEUED_MESSAGES, endMs: END_WAIT_MS, script: SCRIPT };
+const limits = { startMs: START_TIMEOUT_MS, requestMs: REQUEST_TIMEOUT_MS, lineBytes: LINE_BYTES, queued: QUEUED_MESSAGES, endMs: END_WAIT_MS, noticeMs: NOTICE_MS, script: SCRIPT };
 
 let helper = null;
 let requests = 0;
@@ -88,6 +97,9 @@ let requests = 0;
 // are fixed words of this module. The retry rule does not look at the phase: a time-out in either phase is asked once more by the caller, and nothing else is.
 let failure = null;
 let phase = null;
+// When the maker is told that this request is being waited for: once per process (of this thread), and never on stdout, which is the command's answer.
+let noticeAt = Infinity;
+let noticed = false;
 
 // The next message of the helper's thread, waited for - this thread sleeps meanwhile - for at most `ms`; null when the time is up. The thread sets the signal after every message, so a message
 // is either there to take or announced by the signal: it is cleared BEFORE the port is looked at again, and so no announcement is lost. A message taken is one fewer waiting (the thread's
@@ -102,9 +114,15 @@ function next(started, ms) {
       if (got.message && got.message.ended !== undefined) started.over = true;
       return got.message;
     }
-    const left = until - Date.now();
+    const now = Date.now();
+    const left = until - now;
     if (left <= 0) return null;
-    Atomics.wait(started.signal, 0, 0, left);
+    if (!noticed && now >= noticeAt) {
+      noticed = true;
+      // It leaves the process at once, to a console, a file or a pipe, although this thread sleeps next (pinned by a test that reads it meanwhile).
+      process.stderr.write(NOTICE);
+    }
+    Atomics.wait(started.signal, 0, 0, noticed ? left : Math.min(left, Math.max(1, noticeAt - now)));
     Atomics.store(started.signal, 0, 0);
   }
 }
@@ -183,6 +201,7 @@ function start(env) {
 function ask(verb, values, count, env = process.env) {
   failure = null;
   phase = null;
+  noticeAt = Date.now() + limits.noticeMs;
   // What the helper said that no request asked for - that its program has exited - is the end of that helper: the request is made of a new one.
   if (helper && overflowed(helper)) throw overflow(helper);
   if (helper && next(helper, 0) !== null) endWithoutAnswer(helper);

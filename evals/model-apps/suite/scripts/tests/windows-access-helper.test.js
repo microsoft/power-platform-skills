@@ -120,6 +120,26 @@ test('the helper reads a path\'s access section by its literal name, replaces a 
   assert.strictEqual(helper.pid(), pid, 'the same program answered every request');
 });
 
+// Windows PowerShell finds a cmdlet's module by reading every module installed, unless the user has a list of them: in a new profile that outlasted the bound of a request. With the loading of
+// modules off - the program can find no module at all - every request is still answered, so none needs that search.
+test('no request of the helper needs a module of Windows PowerShell — a new profile has no list of them, and finding one reads them all', { skip: NOT_WINDOWS }, () => {
+  const root = makeTempDir('access-helper-');
+  const dir = path.join(root, 'caf\u00e9');
+  const file = path.join(root, 'file.txt');
+  fs.mkdirSync(dir);
+  fs.writeFileSync(file, '');
+  const usual = [helper.read(literal(dir)), helper.read(literal(file)), helper.spell('D:PAI(A;OICI;FA;;;S-1-5-18)')];
+  helper.end();
+  // The control: with the loading off a cmdlet is not found, so the program ends before it is ready.
+  Object.assign(helper.limits, { script: `$PSModuleAutoLoadingPreference='None';$ErrorActionPreference='Stop';$null=Get-Item .;${real.script}` });
+  assert.strictEqual(helper.read(literal(dir)), null);
+  assert.strictEqual(helper.failure(), 'ended');
+  Object.assign(helper.limits, { script: `$PSModuleAutoLoadingPreference='None';${real.script}` });
+  assert.deepStrictEqual([helper.read(literal(dir)), helper.read(literal(file)), helper.spell('D:PAI(A;OICI;FA;;;S-1-5-18)')], usual);
+  assert.strictEqual(helper.replace(literal(dir), mine()), true);
+  assert.notStrictEqual(helper.read(literal(dir)).access, usual[0].access);
+});
+
 // The initial comparison is exact about which entries are inherited: one entry read WITHOUT the inherited mark (`ID`) is not what the parent hands down, whichever kind of list it is in.
 test('a read that is what a parent hands down but for ONE entry\'s inherited mark is not what that parent hands down', () => {
   const sid = 'S-1-5-21-1111111111-2222222222-3333333333-1001';

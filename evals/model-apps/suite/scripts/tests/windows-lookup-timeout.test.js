@@ -358,6 +358,8 @@ test('a helper that overflows while it is ended after a time-out fails the reque
 const ADMIN = 'S-1-5-21-8888888888-7777777777-6666666666-500';
 const AS_LA = { value: E('LA') };
 const NOT_ASKED = 'how this machine writes the current user\'s account could not be asked';
+// What a maker reads when the time is up: what happened, and what to do. No parentheses: the settings import puts the reason in some.
+const TOO_SLOW = 'Windows PowerShell did not answer in time, so nothing was written there. Run the same command again. If this keeps happening, find out what slows Windows PowerShell down, such as antivirus or a busy machine';
 const ASCII_TEMP = !/[^\x20-\x7e]/.test(os.tmpdir());
 const NEEDS_ASCII = !ASCII_TEMP && 'the temporary folder\'s path is not ASCII: the lock-down reads such a path through its helper, which other tests pin';
 function adminFolder(t, { fail, sid = ADMIN, written = 'LA' } = {}) {
@@ -422,7 +424,7 @@ test('two spelling time-outs and a missing, slow or different icacls answer refu
       const threads = helperThreads(st, [...twiceSlow, { answers: [AS_LA] }], [SHORT_REQUEST, SHORT_REQUEST, {}]);
       const probe = spellingProbe(options);
       const { dir, m, deps } = adminFolder(st, { fail: probe.run });
-      assert.throws(() => lockDownFolder(dir, deps), (error) => error.code === 'PRIVATE_FOLDER' && error.reason === NOT_ASKED);
+      assert.throws(() => lockDownFolder(dir, deps), { code: 'PRIVATE_FOLDER', reason: `${NOT_ASKED}: ${TOO_SLOW}` });
       assert.strictEqual(threads.starts(), 2);
       assert.deepStrictEqual(probe.calls.map((args) => args[1]), probeSteps.slice(0, steps));
       assert.ok(!fs.existsSync(probe.calls[0][0]));
@@ -531,6 +533,59 @@ test('the lock-down\'s REPLACEMENT of a list, timed out, is not made again by th
   fs.mkdirSync(dir);
   const m = machine({ lists: { [dir]: 'D:(A;OICI;FA;;;WD)' } });
   assert.throws(() => lockDownFolder(dir, m.deps({ helper: { read: m.helper.read, replace: helper.replace, spell: helper.spell, failure: helper.failure } })),
-    (error) => error.code === 'PRIVATE_FOLDER' && error.reason === 'the folder\'s access list could not be replaced');
+    { code: 'PRIVATE_FOLDER', reason: `the folder's access list could not be replaced: ${TOO_SLOW}` });
   assert.deepStrictEqual(threads.log, ['start 1', 'end 1'], 'the replacement is asked of one helper, once: the one that timed out is ended, and no other is started');
+});
+
+test('only the request that ended the lock-down gives its reason: a time-out the spelling check made good is not named when a file\'s list is wrong later', { skip: NEEDS_ASCII }, (t) => {
+  helperThreads(t, twiceSlow, [SHORT_REQUEST]);
+  const probe = spellingProbe();
+  const { dir, m, deps } = adminFolder(t, { fail: probe.run });
+  const folder = lockDownFolder(dir, deps);
+  const file = path.join(dir, 'plan.json');
+  fs.writeFileSync(file, '');
+  m.state.set(file, 'D:(A;;FA;;;WD)');
+  assert.throws(() => folder.verifyFile(file), { code: 'PRIVATE_FOLDER', reason: 'the file\'s access list is not the current user\'s alone' });
+});
+
+test('a command that withholds an error\'s own text still says why a private folder could not be made, and what to do', { skip: NEEDS_ASCII }, (t) => {
+  const { findingOf } = require(path.join(PLUGIN_ROOT, 'engine', 'support', 'readonly-operations.js'));
+  helperThreads(t, [{ answers: ['silent'] }], [SHORT_REQUEST]);
+  const dir = path.join(scratch(t, 'replace-timeout-'), 'plan');
+  fs.mkdirSync(dir);
+  const m = machine({ lists: { [dir]: 'D:(A;OICI;FA;;;WD)' } });
+  const deps = m.deps({ helper: { read: m.helper.read, replace: helper.replace, spell: helper.spell, failure: helper.failure } });
+  let error;
+  try { lockDownFolder(dir, deps); } catch (e) { error = e; }
+  assert.deepStrictEqual(findingOf(error, 'FALLBACK'), { code: 'PRIVATE_FOLDER', message: `Could not make a private folder: the folder's access list could not be replaced: ${TOO_SLOW}.` });
+});
+
+test('a maker who is kept waiting for Windows PowerShell is told so, once, on stderr — and one who is not is told nothing', (t) => {
+  const said = [];
+  t.mock.method(process.stderr, 'write', (text) => { said.push(text); return true; });
+  helperThreads(t, [{ answers: ['echo', 'silent'] }, { answers: ['silent'] }], [{ requestMs: 400, noticeMs: 100 }]);
+  assert.strictEqual(helper.spell(LIST), LIST);
+  assert.deepStrictEqual(said, [], 'an answer in time is no wait');
+  assert.strictEqual(helper.spell(LIST), null);
+  assert.strictEqual(helper.spell(LIST), null);
+  assert.strictEqual(said.length, 1, 'once for a process, however long it goes on');
+  assert.match(said[0], /^Still working: waiting for Windows PowerShell [^\n]+\n$/);
+});
+
+test('the word to a maker who waits is out while the command still waits: the thread that says it sleeps next', { skip: process.platform !== 'win32' && 'the helper is a Windows program' }, async () => {
+  const { spawn } = require('node:child_process');
+  // The helper's program is one that is never ready, and ends with this command, against a bound far past the word.
+  const waiting = `const helper = require(process.argv[1]);
+Object.assign(helper.limits, { noticeMs: 200, startMs: 120000, script: '$null=[Console]::In.ReadLine()' });
+helper.spell('D:');`;
+  const child = spawn(process.execPath, ['-e', waiting, path.join(HOST, 'windows-access-helper.js')], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  let answer = '';
+  child.stdout.on('data', (chunk) => { answer += chunk; });
+  const said = await new Promise((resolve, reject) => {
+    child.stderr.once('data', (chunk) => resolve(String(chunk)));
+    child.once('exit', () => reject(new Error('the command ended before it said anything')));
+  });
+  child.kill();
+  assert.match(said, /^Still working: waiting for Windows PowerShell /);
+  assert.strictEqual(answer, '', 'nothing on stdout, which is the command\'s answer');
 });
