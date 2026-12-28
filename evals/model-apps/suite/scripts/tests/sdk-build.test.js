@@ -2092,7 +2092,7 @@ function publishingSdk({ envelope = false, outcome, appId } = {}) {
   return mock;
 }
 // Refused by a 400: an answer that proves nothing was applied, so the build may publish the target again on its own.
-const refusedPublish = (type, id) => ({ type, id, shipped: false, publish: { kind: 'failed', error: Object.assign(new Error('PublishXml refused (test)'), { statusCode: 400 }) } });
+const refusedPublish = (type, id) => ({ type, id, shipped: false, publish: { kind: 'failed', error: require('./helpers/refused-publish.js').answeredPublish('PublishXml refused (test)') } });
 
 for (const envelope of [false, true]) {
   const how = envelope ? 'in one envelope' : 'one table at a time';
@@ -2129,7 +2129,7 @@ test('with --publish, a reconciled table whose early publish is refused stops th
   assert.ok(halt, 'the build halts');
   assert.equal(halt.code, 'reconciled-publish-failed', halt.message);
   assert.equal(halt.phase, 'app-shell');
-  assert.match(halt.message, /publish form Customer FAILED before the app was written: PublishXml refused \(test\)/);
+  assert.match(halt.message, /publish form Customer FAILED before the app was written: HTTP 400 from https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.2\/PublishXml: PublishXml refused \(test\)/);
   assert.equal(firstAppWrite(calls), -1, 'the app is neither created, pushed nor published');
   assert.ok(warnings.some((w) => /publish form Customer FAILED/.test(w)), warnings.join(' | '));
   assert.ok(Array.isArray(halt.owedPublishes) && halt.owedPublishes.some(([type, id]) => type === 'form' && id === 'form-existing'),
@@ -2167,7 +2167,7 @@ test('with --publish, an early publish a deadlock rolled back halts as transient
   const { isTransientHalt } = require(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
   const { ConnectionError } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
   const haltFor = async (statusCode, extra = {}, made) => {
-    const error = made || Object.assign(new Error(`HTTP ${statusCode} from PublishXml (test)`), { statusCode }, extra);
+    const error = made || Object.assign(require('./helpers/refused-publish.js').answeredPublish('PublishXml (test)', { statusCode }), extra);
     const { sdk, calls } = publishingSdk({ outcome: (type, id) => (type === 'form' ? { type, id, shipped: false, publish: { kind: 'failed', error } } : null) });
     const halt = await runSdkBuild(makeSpec(), { sdk, apply: true, publish: true, phases: RECONCILE_PHASES, genpageCli: noPages, warn: () => {} }).then(() => null, (e) => e);
     return Object.assign(halt, { formPublishes: publishesIn(calls).filter((p) => p === 'form form-existing').length });
@@ -6562,7 +6562,7 @@ const withOverrideRow = (sdk, rows) => {
 // BY VALUE — `failed` and `unverifiable` RESOLVE, they do not throw — so that is what these hand back. Only the
 // app's publish is scripted: every other target publishes cleanly. `failed` is refused by a 400, which proves nothing was applied: a
 // publish whose answer leaves that open stops the build owed instead (publish-once-build.test.js).
-const failedPublish = () => ({ kind: 'failed', error: Object.assign(new Error('PublishXml was refused'), { statusCode: 400 }) });
+const failedPublish = () => ({ kind: 'failed', error: require('./helpers/refused-publish.js').answeredPublish('PublishXml was refused') });
 const unverifiablePublish = () => ({ kind: 'unverifiable', reason: 'the published copy could not be read back' });
 const verifiedPublish = () => ({ kind: 'verified' });
 const withAppPublishes = (sdk, calls, answers) => {
@@ -6612,7 +6612,7 @@ test('ai-features phase: when the publish that should put a saved override in fo
   const r = await runSdkBuild(aiProblemSpec(), { sdk, apply: true, phases: ['app-shell', 'ai-features'], emit: (e) => events.push(e), warn: (w) => warnings.push(w) });
 
   assert.ok(aiWarnings(events).some((l) => /NOT YET PUBLISHED: formFill/.test(l)), JSON.stringify(aiWarnings(events)));
-  assert.ok(warnings.some((w) => /publish app .*FAILED: PublishXml was refused/.test(w)), `the failed publish is reported too: ${JSON.stringify(warnings)}`);
+  assert.ok(warnings.some((w) => /publish app .*FAILED: HTTP 400 from https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.2\/PublishXml: PublishXml was refused/.test(w)), `the failed publish is reported too: ${JSON.stringify(warnings)}`);
   assert.strictEqual(find(calls, 'setAppAiFeatures').length, 1, 'a second write could not put it in force either');
   const af = r.created.ai.appFeatures;
   assert.ok(!af.applied.includes('formFill'), 'nothing is in force, so nothing is claimed');
@@ -8233,7 +8233,7 @@ test('a by-value publish failure reaches the warn channel through the whole buil
   const { sdk, calls } = mockSdk();
   sdk.publishArtifact = async (type, id) => {
     calls.push({ name: 'publishArtifact', args: [type, id] });
-    return { type, id, shipped: false, publish: { kind: 'failed', error: Object.assign(new Error('PublishXml 400'), { statusCode: 400 }) } };
+    return { type, id, shipped: false, publish: { kind: 'failed', error: require('./helpers/refused-publish.js').answeredPublish('PublishXml 400') } };
   };
   const warnings = [];
   const spec = makeSpec();

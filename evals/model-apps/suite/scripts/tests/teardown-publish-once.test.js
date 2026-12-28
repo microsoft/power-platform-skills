@@ -12,7 +12,7 @@ const PARTIAL_ENRICHMENT = Symbol.for('cds-maker-sdk.partialDefaultViewEnrichmen
 const WRITE_TAP = Symbol.for('power-platform-skills.model-apps.write-recorder');
 // A publish the service refused by its answer (an HTTP 400): nothing was applied, so the teardown may send it again on its own. A failure
 // that does not prove that is never sent again (publish-once-build.test.js).
-const answered400 = (message) => Object.assign(new Error(message), { statusCode: 400 });
+const { answeredPublish: answered400 } = require('./helpers/refused-publish.js');
 const bundleWorkspaces = [];
 
 test.after(() => {

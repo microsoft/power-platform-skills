@@ -58,7 +58,7 @@ const named = (calls, name) => calls.filter((c) => c[0] === name);
 // A publish the service refused by its answer (an HTTP 400): nothing was applied, so the build may send it again on its own. A failure
 // that does not prove that (a throw with no answer, a 5xx, a cut or short answer) may have been applied, and is never sent again
 // (publish-once-build.test.js).
-const answered400 = (message) => Object.assign(new Error(message), { statusCode: 400 });
+const { answeredPublish: answered400, answeredWords } = require('./helpers/refused-publish.js');
 // A publish refused before anything was sent: the session bound the call's tap (its last argument) and its client was handed no write
 // (engine/transport/sdk-session.js watching), then the SDK threw - a preflight refusal such as a target the workspace does not hold.
 const WRITE_TAP = Symbol.for('power-platform-skills.model-apps.write-recorder');
@@ -307,7 +307,7 @@ test('settleOwedPublishes: nothing owed is a no-op, and one target that cannot b
   await settleOwedPublishes(refused, [owedView('a'), owedView('b')], (w) => warnings.push(w));
   assert.deepEqual(calls, ['publishArtifacts', 'publishArtifact defview-a', 'publishArtifact defview-b']);
   assert.equal(warnings.length, 1, warnings.join('\n'));
-  assert.match(warnings[0], /^the build stopped before its publish phase; publish view defview-a FAILED: publish down — the change is SAVED/);
+  assert.ok(warnings[0].startsWith(`the build stopped before its publish phase; publish view defview-a FAILED: ${answeredWords('publish down')} — the change is SAVED but the runtime still serves the previously published copy`), warnings[0]);
 
   // A failed envelope: each target is published again on its own, and again A throwing does not stop B.
   calls.length = 0;

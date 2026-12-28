@@ -148,10 +148,10 @@ test('a theme whose app publication is still owed is not read back: the owed pub
   recordTheme(t, fake);
   fake.sdk.publishArtifact = async (kind, id) => {
     fake.events.push(['publish', kind]);
-    return { type: kind, id, shipped: true, publish: { kind: 'failed', error: { code: 'PUBLISH_REFUSED', statusCode: 400 } } };
+    return { type: kind, id, shipped: true, publish: { kind: 'failed', error: require('./helpers/refused-publish.js').answeredPublish('PublishXml refused (test)') } };
   };
   await assert.rejects(runSdkBuild(themed({ hidden: false, mainForms: false }), { sdk: fake.sdk, apply: true, phases: ['app-shell'] }), (error) => {
-    assert.deepEqual((error.incomplete || []).map((entry) => entry.code), ['PUBLISH_REFUSED'], 'the build ran to its end and reports the owed publication, not the theme');
+    assert.deepEqual((error.incomplete || []).map((entry) => entry.code), ['CONNECTION_ERROR'], 'the build ran to its end and reports the owed publication, not the theme');
     return true;
   });
   assert.equal(count(fake.events, 'verify'), 0, JSON.stringify(fake.events.map(([e]) => e)));

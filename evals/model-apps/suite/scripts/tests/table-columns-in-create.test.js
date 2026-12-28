@@ -863,11 +863,11 @@ test('a change set refused because the table is locked (HTTP 429), answered by a
 });
 
 decision('a 429 reported by the operations inside a change set is the same throttling: the same warning', async () => {
-  // A complete answer that reports every operation of the change set as refused with a 429, under an outer status that is a success,
-  // through the plugin's own HTTP client.
-  const refusedInside = (operations) => ({ status: 200, headers: { ...CHANGE_SET_HEADERS }, body: changeSetAnswer(operations.map((op) => ({ contentId: op.contentId, status: 429, body: JSON.parse(TABLE_LOCKED_BODY) }))) });
+  // A complete answer that reports the change set as refused with a 429, through the plugin's own HTTP client, as the service gives it: it rolls one atomic set back, answers
+  // the operation it refused ALONE, and the envelope takes that operation's status. (A refusal for each operation, under a 200, is an answer it never gives.)
+  const refusedInside = (operations) => ({ status: 429, headers: { ...CHANGE_SET_HEADERS }, body: changeSetAnswer(operations.slice(0, 1).map((op) => ({ contentId: op.contentId, status: 429, body: JSON.parse(TABLE_LOCKED_BODY) }))) });
   const run = await completes(provisionOver(oneTable([textColumn('new_a'), textColumn('new_b')]), { own: true, dataverse: { batchFails: refusedInside } }));
-  assert.deepStrictEqual(run.warnings, [`table new_ticket was throttled (HTTP 429 from ${API}/$batch: atomic write of 2 column(s) on 'new_ticket' was rolled back: the change set reported HTTP 429), so its 2 ordinary column(s) are created one by one instead of in one request`]);
+  assert.deepStrictEqual(run.warnings, [`table new_ticket was throttled (${LOCKED_REASON}), so its 2 ordinary column(s) are created one by one instead of in one request`]);
   assert.ok(run.result.columns.new_ticket.some((c) => c.schemaName === 'new_b'), 'and the columns were created one by one');
 });
 
