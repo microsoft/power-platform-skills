@@ -16,6 +16,7 @@ const {
 } = require('../../managed/table-publish.js');
 const { createSolutionMembership, ensureSolutionComponent } = require('../../managed/membership.js');
 const { RETRY } = require('../../transport/retry-policy.js');
+const { noteAppCreated } = require('../../transport/write-outcome.js');
 const { describeWithheldApp } = require('../../support/publication-withheld-text.js');
 const { serviceAnswerText } = require('../../contract/command-state-contract.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
@@ -360,6 +361,7 @@ function setupPublishAndApp(run) {
       await publishTablesBeforeApp(undefined, { addedTables: async () => appWriteTables(spec, await run.resolvedMainForms()), carriesStepAsk });
       const art = await provision.createArtifact('app', def);
       if (art && art.id) appsCreatedByThisRun.add(String(art.id).toLowerCase());
+      noteAppCreated(opts.createdTables);
       return provision.pushArtifact('app', art.id);
     },
     // A push of an existing app: the SDK adds the Main forms of the tables of the navigation it sends on every one, whatever it changes. The app step's and the finalizer's write the spec's
