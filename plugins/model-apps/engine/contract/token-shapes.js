@@ -105,32 +105,67 @@ const rules = (value, member) => [
 
 // A QUOTE IN A TEXT THAT WAS SERIALISED carries backslashes, at any depth of JSON inside JSON (`\"`, `\\\"`, ...; `\\"` as util.inspect prints one), or is spelled `\u0022`:
 //   {"error":"{\"Authorization\":\"Basic dXNl...\"}"}      Server=x;Password=\"...\";Encrypt=true
-// ESCAPED_QUOTE is one before or after a name; escapedValue(n, unit) is a value between two of the SAME spelling, with the quote that opens it: groups `ne` (the backslashes), `nc` (the character) and `nesc` (the
+// ESCAPED_QUOTE is one before or after a name; escapedValue(n, quotes) is a value between two of the SAME spelling, with the quote that opens it: groups `ne` (the backslashes), `nc` (the character) and `nesc` (the
 // value). In a string whose quote carries k backslashes, an escape inside it begins with k + 1 of them (`inner`; k + 2 where
 // k is even, which only a printer that leaves the quote itself alone makes: util.inspect), so a quote that belongs to the value (`\\\"` between `\"`) is told from the one that ends it and
 // from one that ends the string around it: a value is read whole or not at all, never across a string's end, and masking it leaves every string around it whole. Each inner quote carries more than twice the
-// backslashes of its value's own, so a character is read again only once a depth: the time grows with the text. In a connection string (`unit` given) a quote inside a value is doubled and a backslash is a
+// backslashes of its value's own, so a character is read again only once a depth: the time grows with the text. In a connection string (`begins` given) a quote inside a value is doubled and a backslash is a
 // character like any other, so `\\\"` can also end a value whose last character is one.
 const ESCAPED_QUOTE = String.raw`(?:\\{1,1023}(?:["']|u002[27]))`;
 const ODD_RUN = String.raw`(?:\\\\)*\\(?!\\)`;
-const escapedValue = (n, quotes, unit = '', last = '') => {
+// A connection string's value (`begins`: how it does) is read to its end - doubled quotes and all, and never cut short, because a look-ahead is not entered again - before its closing quote is looked for, so that one is never the
+// first of a doubled quote. It is read twice: with `\\\"` as a quote of its own (`escaped`, as code spells one), and, for one that then has no end, with `\\\"` as a backslash and the closing quote (`doubled`, the grammar's own reading).
+// Only where neither has an end - a text that ends in the middle - is a shorter value taken.
+const escapedValue = (n, quotes, begins = '', signed = null) => {
   const [quote, inner] = [`\\k<${n}e>\\k<${n}c>`, `\\k<${n}e>\\k<${n}two>\\\\`];
-  return String.raw`(?<!\\)(?:(?=(?<${n}two>\\)${ODD_RUN})|(?!\\${ODD_RUN}))(?<${n}e>\\{1,1023})(?<${n}c>${quotes})(?<${n}esc>(?!${quote})${unit}(?:[^"'\\\x00-\x1f]|(?!\k<${n}c>)'|\\+(?![\\"${last && 'nrt'}]|\k<${n}c>)${last && `|(?:${inner})+[nrt]`}${unit && `|(?:${inner})*${quote}${quote}`}|${inner}(?:${inner}${inner})*${quote})*(?:${inner}${unit ? '' : inner})*)${last}${quote}`;
+  const chars = String.raw`[^"'\\\x00-\x1f]|(?!\k<${n}c>)'|\\+(?![\\"${signed ? 'nrt' : ''}]|\k<${n}c>)${signed ? `|(?:${inner})+[nrt]` : ''}`;
+  const own = `(?:${inner}(?:${inner}${inner})*${quote})`;
+  const doubled = `(?:${chars}|(?:${inner})*${quote}${quote})*(?:${inner})*`;
+  const escaped = `(?:${chars}|(?:${inner})*${quote}${quote}|${own})*(?:${inner})*`;
+  const whole = (group, value) => String.raw`(?=(?<${n}${group}>${value}))\k<${n}${group}>`;
+  const toEnd = `(?:${whole('end', doubled)}(?=${quote})|(?!${whole('past', doubled)}${quote})${doubled})`;
+  const value = begins === '' ? `(?:${chars}|${own})*(?:${inner}${inner})*` : signed === 'doubled' ? toEnd : `(?:${whole('one', escaped)}(?=${quote})${signed ? '' : `|${toEnd}`})`;
+  return String.raw`(?<!\\)(?:(?=(?<${n}two>\\)${ODD_RUN})|(?!\\${ODD_RUN}))(?<${n}e>\\{1,1023})(?<${n}c>${quotes})(?<${n}esc>(?!${quote})${begins}${value})${quote}`;
 };
 // Between a string that ends after `Password=` and the next one stands code or JSON, which begins like a value too: `\"Server=x;Password=\" + pwd`, `\"Password=\",\"ok\":true`. A value that begins with a letter, a digit or one of
-// `_@#^*~-` is one. One that begins with any other sign (`!Secret123`) is one unless it reads as what stands between two strings:
-//   - it ends as code before a string does (`+pwd+`, `,`, `:`, `=`, `(`, white space), or begins and ends with the same `.`, `'` or backtick (`.$pwd.`, `'+pwd+'`), or crosses a line break;
-//   - something other than the end of a field or of a sentence's quotation follows its quote (`.trim()!==\"abc\"`);
-//   - it is a placeholder, whole (`$pwd`, `${pwd}`, `%PWD%`, `!PWD!`, `:pwd`, `{0}`, `[pwd]`, `(pwd)`, `%s`): `$` and a name is a variable of a shell or of PHP, and nothing tells the password `$Secret123` from one.
-const ESCAPED_CS = (n, signed) => {
-  const [quotes, end] = [String.raw`["']|u002[27]`, (group) => String.raw`\k<${group}e>\k<${group}c>`];
-  const sign = `${n}s`;
-  const name = '[A-Za-z_][A-Za-z0-9_]*';
-  const placeholder = String.raw`(?:\$${name}(?:[.:]${name})*|\$[0-9]|:${name}|%${name}%|!${name}!|%[A-Za-z0-9]|\$?\{+[^{}"\\\x00-\x1f]*\}+|\[[^\]"\\\x00-\x1f]*\]|\$?\([^)"\\\x00-\x1f]*\)|%\([^)"\\\x00-\x1f]*\)[a-z])`;
-  const first = String.raw`(?![A-Za-z0-9_@#^*~\x80-\uffff\s<-]|${placeholder}${end(sign)}|(?<${n}same>[.'\x60])(?:[^"\\\x00-\x1f]|\\+(?![\\"]))*\k<${n}same>${end(sign)})`;
-  const last = String.raw`(?<![+,(\[{:=?&|<>;\s])(?=${end(sign)}[ \t]*(?:[;,.)\]}\\"'\s]|$))`;
-  return signed ? escapedValue(sign, quotes, first, last) : escapedValue(n, quotes, String.raw`(?=[A-Za-z0-9_@#^*~\x80-\uffff-])`);
-};
+// `_@#^*~-` is one. One that begins with any other sign is one (`!Secret123=`, `+Abc...+/==`) unless betweenStrings reads it as code.
+const ESCAPED_CS = (n, signed) => escapedValue(signed ? `${n}s` : n, String.raw`["']|u002[27]`, signed ? String.raw`(?![A-Za-z0-9_@#^*~\x80-\uffff\s<-])` : String.raw`(?=[A-Za-z0-9_@#^*~\x80-\uffff-])`, signed);
+const NAME = '[A-Za-z_][A-Za-z0-9_]*';
+// A placeholder, whole: `$pwd`, `${pwd}`, `%PWD%`, `!PWD!`, `:pwd`, `{0}`, `[pwd]`, `(pwd)`, `%s`. `$` and a name is a variable of a shell or of PHP, and nothing tells the password `$Secret123` from one.
+const PLACEHOLDER = new RegExp(String.raw`^(?:\$${NAME}(?:[.:]${NAME})*|\$[0-9]|:${NAME}|%${NAME}%|!${NAME}!|%[A-Za-z0-9]|\$?\{+[^{}"\\]*\}+|\[[^\]"\\]*\]|\$?\([^)"\\]*\)|%\([^)"\\]*\)[a-z])$`);
+// What code or JSON puts after a string (no operator is `!` alone, `/` before a name, `$`, or a bracket that never closes), and what it puts before one.
+const AFTER_STRING = String.raw`(?:[+.,;:)\]}?&|<>=]|!=|\/[\/>*\s]|%[A-Za-z_([]|[!\/$%{[(]\s|\[[^\]]*\]|\([^)]*\)|\{[^}]*\})`;
+const BEGINS_AS_CODE = new RegExp(`^${AFTER_STRING}`);
+const ENDS_AS_CODE = /[+,([{:=?&|<>;\s]\\*$/;
+const OTHER_STRING = new RegExp(String.raw`^(['\x60])\s*${AFTER_STRING}(?:[^]*[+.,([{:=?&|<>;])?\s*\1$`);
+const FIELD_ENDS = /[ \t]*(?:[;,.)\]}\\"'\s]|$)/y;
+/**
+ * Whether `value`, which begins with a sign between two escaped quotes, reads as what stands between two strings, `end` being where `text` goes on after the second quote:
+ *   - it is a placeholder; or something other than the end of a field or of a quotation follows (`.trim()!==\"abc\"`);
+ *   - it begins as code does after a string AND ends as code does before one (`+pwd+`, `,`, `/><b t=`, `.$pwd.`), or does so inside quotes of its own (`'+pwd+'`). A value that does both and holds no white space - `+Abc123def+/==` - is told
+ *     by its shape (keyShaped): in doubt a key is masked, and a variable with such a name with it.
+ */
+function betweenStrings(value, text, end) {
+  FIELD_ENDS.lastIndex = end;
+  if (PLACEHOLDER.test(value) || !FIELD_ENDS.test(text)) return true;
+  if (OTHER_STRING.test(value)) return !keyShaped(value.slice(1, -1));
+  if (!BEGINS_AS_CODE.test(value) || !(ENDS_AS_CODE.test(value) || (value[0] === '.' && value.endsWith('.')))) return false;
+  return !keyShaped(value);
+}
+// A value with no white space whose inside, less the signs at both ends, is no expression or list (none of their signs, but those of Base64) and is one a generator or a person makes a key or a password of:
+//   - a run of 8 letters and digits or more with an upper-case letter, a lower-case one and a digit (`+Abc123def==`, and the name `+userPwd2x+`);
+//   - or Base64 of 16 characters or more, whole and padded: `+totVLgQs...==`;
+//   - or what no operand is: a `/`, a doubled quote after a letter or a digit, a run that begins with a digit and goes on with letters, a sign between two letters or digits (`+ab/cd=`, `+3kdbWq=`, `,S3cret!x=`); or, after `+`, a single `=` at the end.
+function keyShaped(value) {
+  if (value.length % 4 === 0 && value.length >= 16 && /^[+/][A-Za-z0-9+/]*={1,2}$/.test(value)) return true;
+  // (Counted from the end, not by a pattern: one would look at a long run of signs again from each of them.)
+  let end = value.length;
+  while (end > 1 && '+.,([{:=?&|<>;\\'.includes(value[end - 1])) end -= 1;
+  const inside = value.slice(1, end);
+  if (/[\s.,;:?&|<>()[\]{}]/.test(inside) || /\s/.test(value) || !/[A-Za-z0-9]/.test(inside)) return false;
+  if (/\/|[A-Za-z0-9][!@#~$%^*][A-Za-z0-9]|[A-Za-z0-9](\\+(?:["']|u002[27]))\1/.test(inside) || (value[0] === '+' && /[^=!<>]=$/.test(value))) return true;
+  return inside.split(/[^A-Za-z0-9]+/).some((run) => /^[0-9]+[A-Za-z]/.test(run) || (run.length >= 8 && /[A-Z]/.test(run) && /[a-z]/.test(run) && /[0-9]/.test(run)));
+}
 const ANY_QUOTE = `(?:["']|${ESCAPED_QUOTE})?`;
 const AUTH_END = String.raw`(?:[\s\\"'\x60,;)}\]]|$)`;
 // Inside a string, a value in `'...'` or `{...}` may hold an escaped backslash or quote - no quote that punctuation of JSON or code follows, as it would follow the end of a string inside the string.
@@ -146,7 +181,7 @@ const escapedRules = (stream, member) => {
   return {
     // The Authorization header. No word stands after the credential in its string - `\"Basic auth is required\"` is a sentence - and it is no plain word itself (`\"Bearer token\"`).
     header: of(String.raw`${START}${ci('Authorization')}${ANY_QUOTE}[ \t]*[:=][ \t]*${ANY_QUOTE}(?:${ci('SharedKey')}[ \t]+${ANY_QUOTE}(?<sharedKeyEsc>${AUTH_VALUE}:${SHARED_KEY_SIGNATURE})|(?:${SCHEMES})[ \t]+${ANY_QUOTE}(?!\$\{|(?:[A-Z]?[a-z]+|[A-Z]+)(?:[_-](?:[A-Z]?[a-z]+|[A-Z]+))*(?:${AUTH_END}|[^\sA-Za-z0-9._~+/%&=\\"'\x60-]+${AUTH_END}))(?<authEsc>${AUTH_VALUE})(?![A-Za-z0-9._~+/%&=-]|[ \t]+[^\s\\"'\x60,;)}\]]))`),
-    fields: [ESCAPED_CS, (n) => ESCAPED_CS(n, true), ...(stream ? [inString] : [])].map((value) => of(field(value))),
+    fields: [ESCAPED_CS, (n) => ESCAPED_CS(n, 'escaped'), (n) => ESCAPED_CS(n, 'doubled'), ...(stream ? [inString] : [])].map((value) => of(field(value))),
     // A JSON member that names a secret: the name's quotes are the value's.
     member: member ? of(String.raw`(?<!\\)(?=(?<name>\\{1,1023}(?:"|u0022)))\k<name>(?:${FORM_KEYS})\k<name>[ \t]*:[ \t]*(?=\k<name>)${escapedValue('j', '"|u0022')}`) : null,
   };
@@ -340,6 +375,11 @@ function grammarSpans(text, shapes) {
     const name = VALUE_GROUPS.find((key) => groups[key] !== undefined);
     if (name === undefined) continue;
     let [from, to] = groups[name];
+    // What is no value may hold one: it is read on from its first character.
+    if ((name === 'asesc' || name === 'bsesc') && betweenStrings(text.slice(from, to), text, match.index + match[0].length)) {
+      shapes.lastIndex = from;
+      continue;
+    }
     // A sentence that ends right after a Bearer value ends with a dot the value's characters include: the dot is the sentence's. White space at the end of an
     // unquoted connection-string value is the text's, not the value's.
     if (name === 'bearer') while (to > from && text.charCodeAt(to - 1) === 0x2e) to -= 1;

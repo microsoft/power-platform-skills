@@ -488,6 +488,30 @@ test('what is masked between plain quotes is masked between escaped ones too - a
   ]) for (const form of ['text', 'data', 'stream']) for (const depth of [1, 2, 3]) assert.equal(rule.redactShapes(nested(text, depth), form), nested(text, depth), `${form} ${depth}: ${text}`);
 });
 
+test('one table of values between quotes, as they are and at one and two levels of JSON: what is masked as it is is masked at every level, whole, and code between two strings and placeholders stay', () => {
+  const nested = (text, depth) => { let out = text; for (let i = 0; i < depth; i += 1) out = JSON.stringify({ msg: out }); return out; };
+  // Values, `""` for a quote inside one: Base64 that begins with a sign and is padded, signs at both ends, a doubled quote anywhere, a backslash at the end.
+  const base64 = ['+Abc123def4567890+/==', '/dXNlcjpwYXNzMTIz==', '+totVLgQsHRIumxvIXtOgg==', '+jPqQJof+RWRaTINcwIlGA==', '/+8=', '+3kdbWqTz=', `+${'aB3x'.repeat(21)}a==`];
+  const signed = ['!Secret123=', '!Sec""ret123=', '+Sec""ret123=', ',Sec""ret123==', '&Secret123==', ';Secret123=', ':S3cret!x,', '?Secret123?', '=Secret123=', '|S3cret!x|', ')Secret123(', '.Secret123.', "'Secret123'", '$ecr3t!x=', '$Secret123=', '/Secret123:',
+    '{Secret123=', '[Secret123,', '(Secret123;', '!Sec ret 123=', '/a""', '!""', '%Secret123=', '!Secret123=\\', 'Sec""ret='];
+  for (const value of [...base64, ...signed]) for (const [before, after] of [['Server=x;AccountKey="', '";Encrypt=true'], ['Server=x;Password="', '"'], ['Password="', '";Server=y']]) for (const form of ['text', 'data', 'stream']) {
+    const masked = `${before}<token>${after}`;
+    if (form !== 'stream') assert.equal(rule.redactShapes(`${before}${value}${after}`, form), masked);
+    for (const depth of [1, 2]) assert.equal(rule.redactShapes(nested(`${before}${value}${after}`, depth), form), nested(masked, depth), `${form} ${depth}: ${value}`);
+  }
+  // What stands between a string that ends after the name and the next one; the same signs, and no value.
+  const code = ['+pwd+', ' + pwd + ', '+cfg.pwd+', '+cfg.apiKey2Value+', '+getPwd2(userName)+', '+encodeURIComponent(base64Url2Buffer(t))+', '+(a?b:c)+', '+pwd==', '+pwd1+', '+a+b2+', '+x+""+y+', ',', ',true,', ',123,', ',opts.a1,', ':', ';x=', ';var b=', ').concat(', '.concat(x,', '},{',
+    '?a:', '&&y==', '||y!==', '==x&&y==', '===x?', '!=', '!==', '><a t=', '/><b t=', ' u=', '.$pwd.', '..pwd..', '&pwd&', '%pwd+', '%(a,b)+', '=>', ',\n  ', ". Then "];
+  for (const gap of code) for (const tail of [';b=1"', 'b"']) for (const form of ['text', 'data', 'stream']) for (const depth of [1, 2]) {
+    const text = nested(`"a;Password="${gap}"${tail}`, depth);
+    assert.equal(rule.redactShapes(text, form), text, `${form} ${depth}: ${gap}`);
+  }
+  for (const value of ['$pwd', '$Secret123', '${pwd}', '$env:PWD', '%PWD%', '!PWD!', ':pwd', '{0}', '[password]', '(password)', '%s', '?', '<pwd>', '+Secret 123=', ',abc=']) for (const depth of [1, 2]) {
+    const text = nested(`Server=x;Password="${value}";Encrypt=true`, depth);
+    assert.equal(rule.redactShapes(text, 'stream'), text, `${depth}: ${value}`);
+  }
+});
+
 test('a text read twice is changed once, in every form: values inside values, unclosed quotes, a shape that another one completes', () => {
   const pieces = ['"Authorization":"Basic ', '\\"Authorization\\":\\"Basic abc1', ';Password=\\"', '\\\\\\"', '\\u0022', '\\"password\\":\\"', 'Pwd=', 'Pwd={', 'Password="', ";Password='", ';', '}', '"', "'", '\\"', '\\', '\n', ' ', ';S=1', 'AccountKey=aaaaaaaaaa', 'Bearer a1b2c3d4e5f6a7b8c9', 'Authorization: Basic abc', '?sig=', '&sig=ab', '&x=1', 'client_secret=', 'client_secret: "', '"access_token":"',
     'refresh_token=', '--clientSecret ', '=', '@', '://u:', 'http://user:pass@host/p', 'a', '<', '<token>', '{', 'eyJhbGciOiJub25lIn0.', SHAPED_JWT, OPAQUE, 'a'.repeat(1030), 'a b;'.repeat(300), 'x}'.repeat(520), 'b"'.repeat(520), ...Object.values(ISSUED)];
@@ -505,7 +529,7 @@ test('a text read twice is changed once, in every form: values inside values, un
 // take minutes on 1 MB. Four times the text may take no more than a few times the time.
 test('1 MB of near misses of a name and its value, a password and a signature is read in time that grows with the text', () => {
   const units = ['access_token=', 'access_token   =   ', 'client_secret=aB1x2y3', '--clientSecret ', 'password=abcdefgh ', 'Pwd=a ', 'Pwd={a ', ';Pwd={', ';Password={a ', 'AccountKey=abcdefgh( ', "Pwd='a Pwd=\"b ", '&sig=a ', '://a:', '://:', 'aB1', 'aaa8Q~', 'npm_', 'JQQJ9', 'ghs_1_eyJaaaaaaaa.a',
-    '\\', '"', '\\"', '\\\\\\"', 'Authorization\\\\\\"', '\\"Authorization\\":\\"Basic a', ';Password=\\"a', ';Password=\\"a\\\\\\"', '\\"password\\":\\"a', '\\u0022password\\u0022:\\u0022a', ';Pwd={a\\\\', ";Pwd='a\\\"b", 'client_secret=\\\\"',
+    '\\', '"', '\\"', '\\\\\\"', 'Authorization\\\\\\"', '\\"Authorization\\":\\"Basic a', ';Password=\\"a', ';Password=\\"a\\\\\\"', ';Password=\\"+a\\"\\"', ';Password=\\"+a;Pwd=', '\\"password\\":\\"a', '\\u0022password\\u0022:\\u0022a', ';Pwd={a\\\\', ";Pwd='a\\\"b", 'client_secret=\\\\"',
     `;Password=${'\\'.repeat(1023)}"a`, Array.from({ length: 200 }, (_, i) => `;Password=${'\\'.repeat(i + 1)}"a`).join('')];
   const timed = (text, form) => {
     const started = process.hrtime.bigint();
