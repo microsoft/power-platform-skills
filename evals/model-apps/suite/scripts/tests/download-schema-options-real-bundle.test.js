@@ -274,7 +274,8 @@ test('a full-build rerun completes an icon publish after its table assignment wa
     if (isDefinitionPut && call.body.IconVectorName === resource && response.statusCode >= 200 && response.statusCode < 300) assigned = true;
     return response;
   };
-  const harness = createLifecycleHarness({ ...org, request }, root);
+  const warnings = [];
+  const harness = createLifecycleHarness({ ...org, request }, root, { observer: { line: (kind, text) => { if (kind === 'warn') warnings.push(text); } } });
   const seed = {
     schemaVersion: 2,
     solution: { uniqueName: 'ContosoIconRecovery', displayName: 'Icon Recovery', publisherPrefix: 'contoso' },
@@ -306,7 +307,8 @@ test('a full-build rerun completes an icon publish after its table assignment wa
   assert.deepEqual(failed.unexpected, []);
   assert.equal(refused, 1, 'the request fault is reached only after the successful icon metadata PUT');
   assert.ok(failed.error, 'the full build propagates its failed icon publication');
-  assert.match(failed.error.message, /Table icons saved: contoso_earlier, contoso_icononly\. Table icons confirmed published: contoso_earlier\./);
+  assert.match(failed.error.message, /PublishXml/i);
+  assert.ok(warnings.some((text) => /Table icons saved: contoso_earlier, contoso_icononly\. Table icons confirmed published: contoso_earlier\./.test(text)), warnings.join('\n'));
   assert.equal(org.metadata.tables.get(logical).IconVectorName, resource, 'saved metadata already has the requested name');
   assert.equal(successfulPublishes(beforeFailure).length, 0);
 

@@ -103,6 +103,7 @@ const WRITER_PORTS = Object.freeze({
 // A port a host may hand or not (takePorts' optional ports: taken only when whole, never refused).
 const WRITER_OPTIONAL_PORTS = Object.freeze({
   utf8: Object.freeze(['decodeFatal']),
+  primaryLengths: Object.freeze(['open']),
 });
 
 // One invocation's latches: the protected configuration hookup of each managed create gate, kept across whole-build retries, and the
@@ -148,8 +149,8 @@ function takeWriterPorts(where, ports) {
     parser = undefined;
   }
   // The optional decoder is read last, once, after every port above, so the host's set is read in the order it always was.
-  const { utf8 } = takePorts(where, ports, {}, WRITER_OPTIONAL_PORTS);
-  const withUtf8 = utf8 === undefined ? taken : Object.freeze({ ...taken, utf8 });
+  const extra = takePorts(where, ports, {}, WRITER_OPTIONAL_PORTS);
+  const withUtf8 = Object.keys(extra).length ? Object.freeze({ ...taken, ...extra }) : taken;
   if (typeof parser !== 'boolean') return withUtf8;
   return Object.freeze({ ...withUtf8, pageViews: Object.freeze({ ...taken.pageViews, parser }) });
 }

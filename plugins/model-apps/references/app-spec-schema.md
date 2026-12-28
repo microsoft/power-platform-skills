@@ -688,13 +688,16 @@ required`.
   a build that stops got), the build
   reads the name column back and, where the environment did not keep the length, updates it to the value you
   gave.
-  The length is fixed at that point: a rebuild never changes the name column of a table that already exists —
+  If Dataverse's metadata cache refuses that update just after creation, the build waits and retries for a
+  bounded time. If the cache still refuses it, the next build in the same workspace checks the saved repair
+  before changing anything. It writes only if the same table and column still have the wrong length.
+  Except for that pending repair, a rebuild never changes the name column of a table that already exists —
   neither to this value nor back to the default — because shortening a column that holds data can fail or
   lose text, and a rebuild must not undo a length someone widened in Maker. Like every column's
   `maxLength`, it is not reconciled afterwards; to change it on an existing table, change it in Maker. If
   the length cannot be set after the create, the build reports a failed `primary column length` step that
   names the table, the length asked and the length the platform made, and goes on — or, when the data model
-  stopped first, says so, and that a later run leaves the column as it is (the build's own automatic retry of a
+  stopped first, says so. For other refusals a later run leaves the column as it is (the build's own automatic retry of a
   transient failure is not a later run: it sets the length the stopped attempt could not, and says so — to the
   table that attempt created, which it checks by the table's MetadataId first and then writes to by that id, so a
   table another maker deleted and made again in the meantime — even in the middle of the update — is left as it is,

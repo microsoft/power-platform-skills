@@ -466,7 +466,7 @@ function fakeDataverse({
       const m = new RegExp(`^/EntityDefinitions\\(${TABLE_KEY}\\)/Attributes\\(([0-9a-f-]{36})\\)$`).exec(p);
       if (!m) throw new Error(`unexpected PUT ${p}`);
       if (updateFails) {
-        const failure = updateFails(body);
+        const failure = updateFails(body, m[2]);
         if (failure) return refuse(p, failure);
       }
       const t = tableAt(m[1]);
@@ -3280,11 +3280,70 @@ async function provisionAgain(dv, spec, options = {}) {
   const owedLengths = options.owedLengths || new Map();
   const error = await provisionDataModel({
     sdk, provision: sdk, runner: makeRunner({ emit: (e) => events.push(e), total: 99 }), spec, apply: true, preResolvedLanguageCode: 1033,
-    provisionedLanguages: async () => [1033, 3082], sleep: async () => {}, warn: (m) => warnings.push(m), owedLengths,
+    provisionedLanguages: async () => [1033, 3082], sleep: async () => {}, warn: (m) => warnings.push(m), ...options, owedLengths,
   }).then(() => null, (err) => err);
   return { events, warnings, owedLengths, error };
 }
 const refusal = () => ({ status: 400, headers: {}, body: { error: { message: 'The attribute cannot be changed right now' } } });
+
+test('a fresh primary name length PUT retries only its own cache refusal, and an exhausted repair survives a new build', async () => {
+  const spec = oneTable([], { schemaName: 'new_name', maxLength: 32 });
+  const fail = (id, code = '0x80041103', words = `The attribute with AttributeId = '${id}' was not found in the MetadataCache.LazyDynamicMetadataCache with version 1`) =>
+    ({ status: 400, body: { error: { code, message: words } }, headers: {} });
+  for (const scenario of ['once', 'exhausted', 'wrong-wording', 'wrong-id', 'wrong-code']) {
+    let attempts = 0;
+    let holding = true;
+    const waits = [];
+    const dv = fakeDataverse({ updateFails: (_, id) => {
+      attempts += 1;
+      if (!holding || (scenario === 'once' && attempts > 1)) return undefined;
+      if (scenario === 'wrong-wording') return fail(id, '0x80041103', 'Attribute problem');
+      if (scenario === 'wrong-id') return fail('00000000-0000-4000-8000-000000000001');
+      return fail(id, scenario === 'wrong-code' ? '0x80041102' : undefined);
+    } });
+    const dir = require('./helpers/temp-dirs.js').makeTempDir('primary-length-receipt-');
+    const open = () => require('../../../../../plugins/model-apps/scripts/host/primary-length-receipts.js').openPrimaryLengthReceipts({ workspaceDir: dir, environment: ORG, solution: spec.solution.uniqueName });
+    const first = await provisionAgain(dv, spec, { lengthReceipts: open(), random: () => 0, sleep: async (ms) => waits.push(ms) });
+    assert.ifError(first.error);
+    const table = dv.tables.get('new_ticket');
+    if (scenario === 'once') {
+      assert.strictEqual(table.primaryLength, 32);
+      assert.deepStrictEqual(waits, [1000]);
+      assert.match(puts({ dv })[1].path, new RegExp(`^/EntityDefinitions\\(${table.id}\\)/Attributes`));
+      continue;
+    }
+    assert.strictEqual(table.primaryLength, 850);
+    if (scenario !== 'exhausted') {
+      assert.strictEqual(attempts, 1);
+      assert.deepStrictEqual(waits, []);
+      assert.strictEqual(open().read('new_ticket'), null);
+      continue;
+    }
+    assert.strictEqual(attempts, 5);
+    assert.deepStrictEqual(waits, [1000, 2000, 4000, 8000]);
+    assert.ok(first.warnings.some((w) => /next build in this workspace will try again/.test(w)));
+    const held = open().read('new_ticket');
+    assert.strictEqual(held.tableId, table.id);
+    holding = false;
+    const { runSdkBuild } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+    const apply = async () => {
+      const sdk = await realSdk(dv.httpClient);
+      return runSdkBuild(asApp(spec), { sdk, provisionSdk: sdk, apply: true, env: ORG, appDir: dir, workspaceDir: dir,
+        phases: ['data-model'], preResolvedLanguageCode: 1033, provisionedLanguages: async () => [1033], warn: () => {} });
+    };
+    assert.strictEqual((await apply()).ok, true);
+    assert.strictEqual(table.primaryLength, 32);
+    assert.strictEqual(attempts, 6);
+    assert.strictEqual(open().read('new_ticket'), null);
+    const from = dv.log.length;
+    await apply();
+    const withStore = dv.log.slice(from);
+    const again = dv.log.length;
+    await apply();
+    assert.deepStrictEqual(withStore, dv.log.slice(again), 'a healthy rebuild adds no request');
+    assert.strictEqual(attempts, 6);
+  }
+});
 // What a table the build created and could not set the length of is recorded as: the names, the length asked, whether an attempt tried
 // it, and the MetadataIds of the table and of its name column — the ids that tell this table from another that comes to answer to the
 // same name. The column's is there because the attempt read the column before its update was refused.

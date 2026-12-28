@@ -10,7 +10,12 @@ const { createWebResourceContent } = require('../../features/web-resources/web-r
 const { keepRowOf, writeOwnedWebResource } = require('./web-resource-writes.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
-const { serviceFailure } = require('../../transport/retry-policy.js');
+const { isConnectionError } = require('../../transport/retry-policy.js');
+
+// The SDK saves before calling PublishXml. The publish's own URL proves the save finished, even when the publish's outcome is unknown.
+// ConnectionError carries the URL. The SDK's 412 is a VERSION_CONFLICT with "Version conflict (412) from <url>" instead.
+const iconPublishFailed = (error) => Boolean(error && ((isConnectionError(error) && /\/PublishXml$/i.test(error.url))
+  || (error.code === 'VERSION_CONFLICT' && /^Version conflict \(412\) from \S+\/PublishXml$/i.test(error.message))));
 
 // The web-resources phase.
 async function webResourcesPhase(callInputs, attemptState) {
@@ -18,7 +23,7 @@ async function webResourcesPhase(callInputs, attemptState) {
   // The spec's contentPath is confined and read through the captured files port (appSource, then readText as fs.readFileSync(file,
   // 'utf8') answers it), the two calls the library binding (host/web-resource-content.js) makes over the same Node helpers.
   const { webResourceOpts, webResourceContentState } = createWebResourceContent({ files: callInputs.ports.files });
-  const { sol, runner, result, featureCtx, unconfirmedWebResources, settleManagedResult, tablePublication } = attemptState;
+  const { sol, runner, result, featureCtx, unconfirmedWebResources, settleManagedResult } = attemptState;
 
   // 3b. Web resources (opt-in via spec.webResources) - JS/HTML/CSS shipped for form logic.
   //     Idempotent: an existing web resource of the same name is reused (and assumed already
@@ -121,30 +126,21 @@ async function webResourcesPhase(callInputs, attemptState) {
         runner.skip('web-resources', `table icon for ${logical} (web resource ${missing.join(', ')} not built this run)`);
         continue;
       }
-      // Same save and single-table PublishXml as setEntityIcon's default, separated so a failed publish cannot hide a completed save.
-      // Keep the publish on rerun too: equality of the saved metadata is not proof of publication.
-      let publishing = false;
-      try {
-        await runner.run('web-resources', `table icon for ${logical}`, async () => {
-          await provision.setEntityIcon(logical, { vector: e.vectorIcon || undefined, medium: e.icon || undefined, publish: false });
-          savedIcons.push(logical);
-          publishing = true;
-          const published = await tablePublication.icon(provision.dataverse, logical);
-          if (!published.ok) {
-            const { status, dataverseCode } = published.answered;
-            throw serviceFailure(`publishing the table icon for ${logical} was not confirmed (${published.reason}). Table icons saved: ${savedIcons.join(', ')}. Table icons confirmed published: ${publishedIcons.join(', ') || 'none'}.`, {
-              status, cause: published.thrown, words: published.reason, answered: { code: dataverseCode },
-            });
+      // Keep the SDK's single-table publish, including on rerun: equality of saved metadata is not publication proof.
+      await runner.run('web-resources', `table icon for ${logical}`, async () => {
+        try {
+          await provision.setEntityIcon(logical, { vector: e.vectorIcon || undefined, medium: e.icon || undefined });
+        } catch (error) {
+          if (iconPublishFailed(error)) savedIcons.push(logical);
+          if (savedIcons.length && typeof opts.warn === 'function') {
+            opts.warn(`Table icons saved: ${savedIcons.join(', ')}. Table icons confirmed published: ${publishedIcons.join(', ') || 'none'}.`);
           }
-          publishedIcons.push(logical);
-          return `${[e.vectorIcon && `vector=${e.vectorIcon}`, e.icon && `raster=${e.icon}`].filter(Boolean).join(', ')}`;
-        });
-      } catch (error) {
-        if (!publishing && savedIcons.length && typeof opts.warn === 'function') {
-          opts.warn(`Table icons saved: ${savedIcons.join(', ')}. Table icons confirmed published: ${publishedIcons.join(', ') || 'none'}.`);
+          throw error;
         }
-        throw error;
-      }
+        savedIcons.push(logical);
+        publishedIcons.push(logical);
+        return `${[e.vectorIcon && `vector=${e.vectorIcon}`, e.icon && `raster=${e.icon}`].filter(Boolean).join(', ')}`;
+      });
     }
   }
 }

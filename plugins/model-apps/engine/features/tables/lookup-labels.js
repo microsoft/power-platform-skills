@@ -176,4 +176,16 @@ function sameLabel(a, b) {
   return false;
 }
 
-module.exports = { labelsByLcid, pickLabel, readMetadata: read, readTableLabel, readColumnLabels, makeTableLabelReader, lookupKey, sameLabel };
+// The narrow rebuild reads sometimes omit text. Tell the maker what is kept without fetching labels ahead of localized creates.
+// When the read includes labels, only compare the languages the spec declares, not the environment's other translations.
+function warnKeptSchemaText(warn, target, field, desired, live, languageCode, where) {
+  if (typeof warn !== 'function' || (!desired && desired !== '')) return;
+  const asked = typeof desired === 'string' ? { [languageCode]: desired } : desired;
+  const labels = live === null || typeof live === 'string' ? { [languageCode]: live ?? '' } : labelsByLcid(live);
+  const user = live && live.UserLocalizedLabel;
+  if (user && typeof user.Label === 'string' && !Object.hasOwn(labels, user.LanguageCode)) labels[user.LanguageCode] = user.Label;
+  if (Object.entries(asked).every(([lcid, text]) => labels[lcid] === text)) return;
+  warn(`${target}: a rebuild does not apply the requested ${field}; the live ${field} stays as it is. To change it, edit ${where} in Power Apps.`);
+}
+
+module.exports = { labelsByLcid, pickLabel, readMetadata: read, readTableLabel, readColumnLabels, makeTableLabelReader, lookupKey, sameLabel, warnKeptSchemaText };

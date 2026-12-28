@@ -14,7 +14,9 @@ async function dataModelPhase(callInputs, attemptState) {
   const { spec, opts, sdk, apply, provision } = callInputs;
   const { createdTables, owed, runner, checkLabelLanguagesEarly, result } = attemptState;
   {
-    attemptState.dataModel = await provisionDataModel({ sdk, provision, runner, spec, apply, languageCode: opts.languageCode, warn: opts.warn, provisionedLanguages: opts.provisionedLanguages, preResolvedLanguageCode: opts.preResolvedLanguageCode, reconcileLookupLabels: true, owedLengths: owed.lengths, createdTables, dateBehaviorPreflight: true, now, sleep, random, authorizedDestructive: opts.authorizedDestructive, publicationBarrier: owed.barrier, localizedLabelsChecked: checkLabelLanguagesEarly });
+    const lengthReceipts = apply && spec.entities.some((e) => e.primaryAttribute?.maxLength !== undefined)
+      ? callInputs.ports.primaryLengths?.open({ workspaceDir: callInputs.ports.leases.workspaceOf(opts), environment: opts.env, solution: spec.solution.uniqueName, warn: opts.warn }) : undefined;
+    attemptState.dataModel = await provisionDataModel({ sdk, provision, runner, spec, apply, languageCode: opts.languageCode, warn: opts.warn, provisionedLanguages: opts.provisionedLanguages, preResolvedLanguageCode: opts.preResolvedLanguageCode, reconcileLookupLabels: true, owedLengths: owed.lengths, createdTables, dateBehaviorPreflight: true, now, sleep, random, authorizedDestructive: opts.authorizedDestructive, publicationBarrier: owed.barrier, localizedLabelsChecked: checkLabelLanguagesEarly, lengthReceipts });
     Object.assign(result.created.entities, attemptState.dataModel.entities);
   }
 }
