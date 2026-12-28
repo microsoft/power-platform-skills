@@ -640,6 +640,8 @@
     "scripts/tests/nav-titles-base-language-real-bundle.test.js": "",
     "scripts/tests/nested-test-run.test.js": "",
     "scripts/tests/new-metadata-lag-real-bundle.test.js": "",
+    "scripts/tests/new-metadata-write-lag-real-bundle.test.js": "",
+    "scripts/tests/new-metadata-write-lag-route.test.js": "",
     "scripts/tests/no-tests-in-plugin.test.js": "engine hooks scripts",
     "scripts/tests/odata-filter-values.test.js": "engine scripts",
     "scripts/tests/odata.test.js": "",
