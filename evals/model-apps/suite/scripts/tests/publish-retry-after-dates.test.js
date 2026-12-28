@@ -27,6 +27,19 @@ for (const [form, date] of Object.entries(FORMS)) {
   }
 }
 
+// What is told of an answer that is handed back - the delay it asked and the moment it ends, which the build's own wait reads - is the delay the
+// client waited by, not the date read again as local time (five hours more here).
+test('a governed publish throttled until its sends run out is handed back with the delay it was waited by', async () => {
+  const { HTTP_RETRY_AFTER } = require('../../../../../plugins/model-apps/engine/transport/http-client.js');
+  for (const [form, date] of Object.entries(FORMS)) {
+    const s = publishSession({ answers: { contoso_task: [PROTECTED(date)] }, now: () => FIXED_NOW });
+    const answered = await s.governed('contoso_task');
+    assert.equal(answered.status, 429, form);
+    assert.deepEqual(s.waits, Array(5).fill(30000), form);
+    assert.deepEqual(answered.body[HTTP_RETRY_AFTER], { askedMs: 30000, notBefore: FIXED_NOW + 30000 }, form);
+  }
+});
+
 test('a date in an obsolete form that asks no wait - past, on another weekday or on no real day - leaves a governed publish open: one send, no wait', async () => {
   for (const date of ['Sunday, 31-Dec-34 23:59:59 GMT', 'Sun Dec 31 23:59:59 2034', 'Tuesday, 01-Jan-35 00:00:30 GMT', 'Tue Jan  1 00:00:30 2035', 'Friday, 30-Feb-35 15:00:00 GMT', 'Mon Jan  1 23:59:60 2035']) {
     const s = publishSession({ answers: { contoso_task: [PROTECTED(date), DONE] }, now: () => FIXED_NOW });

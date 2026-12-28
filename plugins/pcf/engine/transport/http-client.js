@@ -887,7 +887,7 @@ function createHttpClient(orgUrl, deps, options) {
 
     // What the caller is given for an answer that is not sent again - the last the loop got, or a throttled one a budgeted client did not wait for. An answer that is not a success is what an SDK makes an error message of (it quotes the body, and the
     // scripts print that message), so the token is taken out of it first - the body in whatever mode it is read in, and the headers. A success is the caller's data and is returned exactly as it came.
-    const deliver = (res, history) => {
+    const deliver = (res, history, due = res) => { // `due`: the answer whose delay a governed publish waits by (send-hooks.js dueOf), so what is told of it is that wait
       if (ctl.tell) ctl.tell({ res, history });
       if (!(res.statusCode >= 200 && res.statusCode < 300)) {
         const text = (value) => (typeof value === 'string' ? scrubText(value) : value);
@@ -902,7 +902,7 @@ function createHttpClient(orgUrl, deps, options) {
         if (history && (bodyHolds || ctl.rawBody)) Object.defineProperty(bodyHolds ? answer.body : answer, HTTP_SEND_HISTORY, { value: history, enumerable: false });
         // A Retry-After the answer gave, uncapped (the build bounds what it waits by its own budget): only for a body that is an object, the one the SDK keeps.
         const at = now();
-        const askedMs = retryAfterMs(res.headers, at, Infinity, parseDate);
+        const askedMs = retryAfterMs(due.headers, at, Infinity, parseDate);
         if (askedMs > 0 && answer.body && typeof answer.body === 'object' && !isBytes(answer.body)) {
           Object.defineProperty(answer.body, HTTP_RETRY_AFTER, { value: Object.freeze({ askedMs, notBefore: at + askedMs }), enumerable: false });
         }
@@ -1012,7 +1012,7 @@ function createHttpClient(orgUrl, deps, options) {
         // rows rolled back, and a second send writes every row again. The 500 goes up as it came, and the build stops on it as an unknown outcome (transport/insert-outcome.js).
         if (throttle && res.statusCode === 429) {
           if (await waitOutThrottle({ res: classed ? dueOf(res, now) : res, attempt, method: method_, url })) continue;
-          return deliver(res, history);
+          return deliver(res, history, classed ? dueOf(res, now) : res);
         }
         await sleep(retryWaitMs(classed ? dueOf(res, now) : res, attempt));
         continue;
@@ -1057,7 +1057,7 @@ function createHttpClient(orgUrl, deps, options) {
         await sleep(1000 * 2 ** attempt);
         continue;
       }
-      return deliver(res, history);
+      return deliver(res, history, classed ? dueOf(res, now) : res);
     }
     /* istanbul ignore next */
     throw new Error('Unreachable retry loop');
