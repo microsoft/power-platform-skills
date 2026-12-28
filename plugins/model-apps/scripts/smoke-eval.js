@@ -11,8 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeWritesBlocking } = require('./host/output-redaction.js');
-const { lazyFunctions } = require('../engine/support/lazy-functions.js');
-const { odataGuid } = lazyFunctions(() => require('../engine/contract/odata-guid.js'));
+const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { odataGuid } = lazyFunctions(() => require('../engine/contract/odata-guid.js'));
 const { odataLit } = lazyFunctions(() => require('../engine/contract/odata.js'));
 
 // A minimal 1x1 transparent PNG (base64) for the nav-icon web resource.
