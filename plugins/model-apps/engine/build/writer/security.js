@@ -414,6 +414,8 @@ async function securitySteps(callInputs, attemptState, boundary) {
         return `${roleIds.length} persona(s) granted ${BPF_ROLE_ACCESS.join('/')} on ${grantedTable}`;
       }, WITHHELD_STEP);
     }
+    // Every role's access must be on the tables that are there now (grant-recreated.js).
+    if (boundary) await boundary.checkTables();
     // Every withheld grant call, said together: the run is incomplete, and nothing after the grants runs.
     if (boundary) boundary.haltIfWithheld();
 

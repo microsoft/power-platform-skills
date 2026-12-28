@@ -864,6 +864,7 @@ test('an additive call withheld for a reason other than an unconfirmed table pri
 //   holds              what one existing role holds now
 //   names              what the privileges beyond a role's declared set are called
 //   map                every table's privileges
+//   ids a+b            the ids of the tables the roles were given access to, once, when the grants end
 //   prepare a          the SDK's own read of a table's privileges, from which it works out what to send
 //   create, replace    the writes
 // Switch-offs, each failing the exact lists below: `known` and the kept privileges in grant-requests.js preparationReads, readSameNameRoles
@@ -880,6 +881,7 @@ function grantRequest({ method, path }) {
   if (/^\/roles\?.*name eq /.test(path)) return `roles ${namesIn(path, /\bname eq '([^']+)'/g)}`;
   if (/^\/EntityDefinitions\?\$select=LogicalName,MetadataId,Privileges&/.test(path)) return `definitions ${namesIn(path, /LogicalName eq '([^']+)'/g)}`;
   if (/^\/EntityDefinitions\?\$select=LogicalName,Privileges$/.test(path)) return 'map';
+  if (/^\/EntityDefinitions\?\$select=LogicalName,MetadataId&/.test(path)) return `ids ${namesIn(path, /LogicalName eq '([^']+)'/g)}`;
   const one = /^\/EntityDefinitions\(LogicalName='([^']+)'\)\?\$select=LogicalName,(MetadataId,)?Privileges$/.exec(path);
   return one ? `${one[2] ? 'definition' : 'prepare'} ${one[1]}` : undefined;
 }
@@ -908,7 +910,7 @@ for (const count of [1, 2, 5]) {
     assert.deepEqual(grantRequests(run.sent), [
       'root', 'caller', `roles ${names.join('+')}`, ...NEW_TABLE,
       ...PREPARED,
-      ...names.flatMap((name) => [`roles ${name}`, 'create', ...FRESH]),
+      ...names.flatMap((name) => [`roles ${name}`, 'create', ...FRESH]), 'ids new_ticket',
     ]);
     const expected = [readPrivilegeOf(r.org, 'new_ticket'), readPrivilegeOf(r.org, 'appmodule')].sort();
     for (const name of names) assert.deepEqual(heldBy(r.org, name), expected, name);
@@ -929,7 +931,7 @@ test('personas in different business units are asked for in one read, and each r
   const names = PERSONAS.slice(0, 2);
   const run = await r.apply(personasSpec(names, { Planner: { businessUnitId: ELSEWHERE } }), { phases: PHASES, ...quiet });
   assert.equal(run.result && run.result.ok, true, messageOf(run));
-  assert.deepEqual(grantRequests(run.sent), ['root', 'caller', 'roles Dispatcher+Planner', ...NEW_TABLE, ...PREPARED, ...names.flatMap((name) => [`roles ${name}`, 'create', ...FRESH])]);
+  assert.deepEqual(grantRequests(run.sent), ['root', 'caller', 'roles Dispatcher+Planner', ...NEW_TABLE, ...PREPARED, ...names.flatMap((name) => [`roles ${name}`, 'create', ...FRESH]), 'ids new_ticket']);
   assert.deepEqual(names.map((name) => r.org.find('roles', (x) => x.name === name)[0]._businessunitid_value.toLowerCase()), [r.org.IDS.businessUnit, ELSEWHERE]);
 });
 
@@ -948,7 +950,7 @@ test('reused persona roles: individual reads confirm held access at admission, w
   // Every table was read by its name at admission, so the SDK works out each role from those answers, and a role that holds just what they
   // say is not compared with the tables once more. What the platform keeps in every role is told by name, once for both.
   assert.deepEqual(grantRequests(run.sent), ['root', 'caller', 'roles Dispatcher+Planner', 'definition new_ticket', 'definition appmodule', 'holds', 'holds', ...names.map((name) => `roles ${name}`),
-    'caller', 'roles Dispatcher', 'holds', 'names', 'caller', 'roles Planner', 'holds']);
+    'caller', 'roles Dispatcher', 'holds', 'names', 'caller', 'roles Planner', 'holds', 'ids new_ticket']);
 });
 
 test('reused persona roles that lost it: the caller is asked again before each, and the rest is shared as for new ones', async () => {
@@ -957,7 +959,7 @@ test('reused persona roles that lost it: the caller is asked again before each, 
   for (const name of names) await setRoleAccess(r.org, name);
   const run = await r.apply(personasSpec(names), { phases: ['security'], authorize: keysOf(names), ...quiet });
   assert.equal(run.result && run.result.ok, true, messageOf(run));
-  assert.deepEqual(grantRequests(run.sent), [...REUSED, 'map', ...PREPARED, ...names.flatMap((name) => ['caller', `roles ${name}`, `definitions ${TABLES}`, 'holds', 'map', 'replace'])]);
+  assert.deepEqual(grantRequests(run.sent), [...REUSED, 'map', ...PREPARED, ...names.flatMap((name) => ['caller', `roles ${name}`, `definitions ${TABLES}`, 'holds', 'map', 'replace']), 'ids new_ticket']);
 });
 
 test('a token that becomes another account\'s after admission: a reused role is not changed', async () => {
@@ -1018,7 +1020,7 @@ for (const [what, rewrite] of [
     assert.equal(box.hits, 2);
     const byName = [`definitions ${TABLES}`, 'definition new_ticket', 'definition appmodule', 'map'];
     // The app's table was read by its name at admission, which is what the SDK would read of it.
-    assert.deepEqual(grantRequests(run.sent), ['root', 'caller', 'roles Dispatcher', ...byName, 'prepare new_ticket', 'roles Dispatcher', 'create', ...byName, 'replace']);
+    assert.deepEqual(grantRequests(run.sent), ['root', 'caller', 'roles Dispatcher', ...byName, 'prepare new_ticket', 'roles Dispatcher', 'create', ...byName, 'replace', 'ids new_ticket']);
   });
 }
 
@@ -1060,7 +1062,7 @@ for (const [what, rows] of [
   assert.equal(run.result && run.result.ok, true, messageOf(run));
   assert.equal(box.hits, 2);
   const byName = [`definitions ${TABLES}`, 'definition new_ticket', 'map'];
-  assert.deepEqual(grantRequests(run.sent), ['root', 'caller', 'roles Dispatcher', ...byName, 'prepare appmodule', 'roles Dispatcher', 'create', ...byName, 'replace']);
+  assert.deepEqual(grantRequests(run.sent), ['root', 'caller', 'roles Dispatcher', ...byName, 'prepare appmodule', 'roles Dispatcher', 'create', ...byName, 'replace', 'ids new_ticket']);
   assert.ok(heldBy(box.r.org, 'Dispatcher').includes(readPrivilegeOf(box.r.org, 'new_ticket')));
 });
 

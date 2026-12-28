@@ -478,10 +478,14 @@ function createLifecycleOrg(options = {}) {
     const formxml = `<form><tabs><tab verticallayout="true" id="${braced()}" IsUserDefined="1"><labels><label description="General" languagecode="${baseLanguage}" /></labels><columns><column width="100%"><sections><section showlabel="false" showbar="false" IsUserDefined="0" id="${braced()}"><labels><label description="General" languagecode="${baseLanguage}" /></labels><rows>${cell(primary, labelText((table.Attributes.get(primary) || {}).DisplayName) || 'Name', classIds.text)}${cell('ownerid', 'Owner', classIds.lookup)}</rows></section></sections></column></columns></tab></tabs></form>`;
     insertRow('systemforms', { name: 'Information', description: 'A form for this entity.', objecttypecode: logical, type: 2, isdefault: true, formactivationstate: 1, formpresentation: 1, ismanaged: false, formidunique: randomUUID(), iscustomizable: { Value: true, CanBeChanged: true }, canbedeleted: { Value: true, CanBeChanged: true }, formxml }, { published: true });
   }
-  // Deleting a table takes its rows, views, forms, charts and privileges (and every role's grant of them) with it.
+  // Deleting a table takes its rows, views, forms, charts and privileges (and every role's grant of them) with it. A privilege another
+  // table lists too (activity tables share theirs) stays, and stays in the roles.
+  // ASSUMED, not measured: that a shared privilege and the roles' grants of it outlive one of its tables. The documentation says only that
+  // a table's own components are deleted with it.
   function tableDeleted(table) {
     const logical = table.LogicalName;
-    const privilegeIds = new Set((table.Privileges || []).map((p) => bare(p.PrivilegeId)));
+    const elsewhere = new Set([...metadata.tables.values()].flatMap((t) => (t.Privileges || []).map((p) => bare(p.PrivilegeId))));
+    const privilegeIds = new Set((table.Privileges || []).map((p) => bare(p.PrivilegeId)).filter((id) => !elsewhere.has(id)));
     for (const id of privilegeIds) rowsOf('privileges').delete(id);
     for (const [id, row] of [...rowsOf('roleprivilegescollection')]) if (privilegeIds.has(bare(row.data.privilegeid))) rowsOf('roleprivilegescollection').delete(id);
     for (const set of ['savedqueries', 'systemforms', 'savedqueryvisualizations']) {
@@ -1183,6 +1187,9 @@ function createLifecycleOrg(options = {}) {
       if (!role) return failure(404, '0x80040217', `role With Id = ${roleAction[1]} Does Not Exist`);
       const mask = { Basic: 1, Local: 2, Deep: 4, Global: 8 };
       const held = rowsOf('roleprivilegescollection');
+      // ASSUMED, not measured: a grant of a privilege that is not there (its table was deleted) is refused whole, as any reference to a missing row.
+      const missing = (body.Privileges || []).find((g) => !rowsOf('privileges').has(bare(g.PrivilegeId)) && ![...metadata.tables.values()].some((t) => (t.Privileges || []).some((p) => bare(p.PrivilegeId) === bare(g.PrivilegeId))));
+      if (missing) return failure(404, '0x80040217', `privilege With Id = ${missing.PrivilegeId} Does Not Exist`);
       if (roleAction[2] === 'ReplacePrivilegesRole') for (const [id, row] of [...held]) if (bare(row.data.roleid) === role.id && !KEPT_BY_SERVICE.has(bare(row.data.privilegeid))) held.delete(id);
       for (const grant of body.Privileges || []) {
         const existing = [...held.values()].find((row) => bare(row.data.roleid) === role.id && bare(row.data.privilegeid) === bare(grant.PrivilegeId));
