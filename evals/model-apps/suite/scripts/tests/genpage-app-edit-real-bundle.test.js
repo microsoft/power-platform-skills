@@ -254,6 +254,45 @@ test('REAL BUNDLE: `genpage-upload.js --add-to-sitemap` over the app — the pag
   }, { defaultViewPinned: false });
 });
 
+// A create that names the app and asks for no navigation entry, whose page publish ran and lost its answer: what is left is the pin of its tables' views. The step the
+// message gives is run as it is written, and the page stays out of the navigation, as its maker asked.
+test('REAL BUNDLE: `genpage-upload.js` without --add-to-sitemap, the answer to the page\'s publish lost — the step it gives pins the default view, adds no navigation entry and does not publish the page again', async () => {
+  await inWorld(async ({ server, app, world, makeBackend }) => {
+    const file = path.join(tmp(), 'page.tsx');
+    fs.writeFileSync(file, SOURCE);
+    let lost = 0;
+    const post = async (url, ...rest) => {
+      const answered = await world.http.post(url, ...rest);
+      if (/\/PublishXml$/.test(url) && lost === 0) { lost += 1; throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }); }
+      return answered;
+    };
+    const losing = () => makeGenpageSdk(INSTANCE, { httpClient: { ...world.http, post } });
+    // The entries of each layer, saved and published: the SDK writes the XML around them anew with every push of the app.
+    const navigation = () => [app.state.xml, app.state.publishedXml].map((xml) => [...xml.matchAll(/<SubArea [^>]*?(?:GenPageId|Entity)="([^"]+)"/g)].map((m) => m[1]));
+    const before = navigation();
+    assert.deepStrictEqual(before, [[APP_EXISTING_PAGE_ID, 'account'], [APP_EXISTING_PAGE_ID, 'account']]);
+    const out = await upload(['--env', INSTANCE, '--app-id', APP_ID, '--code-file', file, '--name', 'Fresh page', '--data-sources', 'account', '--prompt', 'p', '--agent-message', 'm'], {
+      makeGenpageSdk: losing, emit: (ok, payload) => ({ ok, ...payload }),
+    });
+    assert.deepStrictEqual([out.ok, lost], [false, 1], JSON.stringify(out));
+    assert.deepStrictEqual(world.additions(), [], 'the upload stopped before the pin');
+    const pagePublishes = () => server.published.filter((id) => id.toLowerCase() === out.pageId.toLowerCase()).length;
+    const publishedOnce = pagePublishes();
+    const step = /node scripts\/genpage\.js (add-to-app(?: --[a-z-]+(?: [^\s,)-][^\s,)]*)?)+)/.exec(out.error);
+    assert.ok(step, out.error);
+    const run = () => genpageVerbs(step[1].split(' '), { makeGenpageSdk: makeBackend, emit: (ok, payload) => ({ ok, ...payload }), stderr: () => {} });
+    const pinned = await run();
+    assert.deepStrictEqual(navigation(), before, 'the navigation holds the entries it held, saved and published');
+    assert.deepStrictEqual([pinned.ok, pinned.viewsOnly, pinned.added, pinned.appEdited, pinned.published, pinned.pinnedViews, pinned.warnings], [true, true, false, true, true, [APP_VIEW_ID], undefined], JSON.stringify(pinned));
+    assert.deepStrictEqual(world.additions(), [{ AppId: APP_ID, Components: [viewRef(APP_VIEW_ID)] }]);
+    assertMembership(world);
+    assert.deepStrictEqual([publishedOnce, pagePublishes()], [1, 1], 'the page was published once, by the upload');
+    const again = await run();
+    assert.deepStrictEqual([again.ok, again.appEdited, again.published, again.pinnedViews], [true, false, false, []], 'run again: nothing is missing and nothing is sent');
+    assert.strictEqual(world.additions().length, 1);
+  }, { defaultViewPinned: false });
+});
+
 // The build's pages phase pins the default view of the tables its pages read once the pages are written — one `placeInApp` with no page. The phase runs here as the build runs it
 // (the page backend is the real one over the app; only the app and manifest inventory the phase reads is a small stand-in), on an app the maker took components out of.
 test('REAL BUNDLE: the build\'s pin of the tables its pages read — the pages phase over the real backend — adds the default view alone: nothing the maker excluded comes back', async () => {
