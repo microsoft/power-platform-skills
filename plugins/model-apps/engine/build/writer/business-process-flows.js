@@ -10,7 +10,7 @@ const { odataLit } = require('../../contract/odata.js');
 const { mayHaveWritten } = require('../../support/push-facts.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
 const { RETRY, refusal, serviceFailure } = require('../../transport/retry-policy.js');
-const { envelopeOf } = require('../../transport/governed-answer.js');
+const envelopeOf = (body) => require('../../transport/governed-answer.js').envelopeOf(body); // only a refused activation needs the envelope
 // Declared forms (forms[].reconcile "declared", host/form-layout-reconcile.js) are dispatched only while their enable flag is on
 // (engine/contract/declared-features.js). With it off, no form is declared here - validation refuses `reconcile` on a form - so every form
 // takes the build's own path and every spec sends the requests it always sent.
