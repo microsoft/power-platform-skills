@@ -5,6 +5,7 @@
 const { GRANT_ONCE } = require('../../transport/answer-evidence.js');
 const { transferRequestScope } = require('../../context/request-scope.js');
 const { forwardedHeaders } = require('../privilege-map.js');
+const { bareGuid } = require('../../features/security/role-privileges.js');
 
 const GUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const GUID_RE = new RegExp(`^${GUID}$`, 'i');
@@ -96,7 +97,7 @@ const exactRoleCreate = (b) => (hasExactly(b, ROLE_CREATE_FIELDS) ? deepFreeze({
 const exactMembership = (b) => (hasExactly(b, ['@odata.id']) ? deepFreeze({ '@odata.id': b['@odata.id'] }) : undefined);
 const exactPrivileges = (b) => (vectorOf(b) ? deepFreeze({ Privileges: b.Privileges.map((e) => ({ Depth: e.Depth, PrivilegeId: e.PrivilegeId })) }) : undefined);
 
-const privilegeIdOf = (entry) => lower(entry.PrivilegeId).replace(/[{}]/g, '');
+const privilegeIdOf = (entry) => bareGuid(String(entry.PrivilegeId).trim());
 // The privilege vector a privilege request carries: `{ Privileges: [{ Depth, PrivilegeId }] }` (a privilege replacement or addition), as a map
 // of privilege id -> depth; null when it is not exactly that shape or names one privilege twice.
 function vectorOf(body) {
