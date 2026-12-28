@@ -82,6 +82,9 @@ function measure(dir, { reference, script, args = [], env = {}, preloads = [] },
       ...process.env,
       NODE_OPTIONS: '',
       POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1',
+      // The run's own config folder, removed with it: an unnamed `apps.js create` keeps its record there while it runs, never in the
+      // machine's own ~/.power-platform-skills.
+      POWER_PLATFORM_SKILLS_CONFIG_DIR: path.join(dir, 'config'),
       ...env,
       FOOTPRINT_PLUGIN: PLUGIN,
       FOOTPRINT_SUITE: TESTS_ROOT,
