@@ -63,7 +63,7 @@
     "message": "The requested publication would be refused."
   },
   "APP_THEME_PUBLISH_FAILED": {
-    "message": "The theme was saved, but the app publication failed."
+    "message": "The theme was saved, but the app publication failed or could not be confirmed."
   },
   "APP_THEME_UNAVAILABLE": {
     "message": "The modern theme is not available in this environment."

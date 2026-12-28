@@ -1,14 +1,14 @@
 {
-  "commit": "506b020700f9611adfdb8c45d3a96052df5722cd",
+  "commit": "57be9b01b122c8ff301b4bfb2d0074eb36193e88",
   "dirtySdkPackage": 0,
-  "libBuiltAt": "2026-12-28T03:36:54.000Z",
-  "newestSrcAt": "2026-12-28T03:36:54.000Z",
+  "libBuiltAt": "2026-12-28T19:23:45.000Z",
+  "newestSrcAt": "2026-12-28T19:23:45.000Z",
   "libIsStale": false,
   "fromSrc": true,
   "nostub": false,
   "esbuildVersion": "0.28.1",
   "nodeVersion": "v24.21.0",
-  "builtAt": "2026-12-28T04:53:10.572Z",
+  "builtAt": "2026-12-28T19:31:07.928Z",
   "thirdPartyPackages": {
     "@xmldom/xmldom": "0.8.15",
     "compare-versions": "3.4.0",
@@ -37,7 +37,7 @@
     "stepFilesSha256": "050ce468fbafcec6e7cd0c0fcf9e457e667b99cef72538feff33a3ecf6dbbec2"
   },
   "compilerEvidence": {
-    "coreSha256": "e0a1fbe3355b98cd2447ab99762a2112374eb63b7b5328def3e681e3c0ae0f66",
+    "coreSha256": "998c1e96860d74296704bc5c8760c40fd98e63656671265ff6cf4d3ddba650ba",
     "nodeSha256": "31b196cff52472df85b3e027b1341a10e8c307838190f689145da8323d127307",
     "typescriptVersion": "5.8.3",
     "typescriptSha256": "6f644c10d4e37e1a09df6e0ac2db430b22e55808750207aae6ae60f448e918f1"
@@ -243,7 +243,7 @@
           "typescriptSha256": "6f644c10d4e37e1a09df6e0ac2db430b22e55808750207aae6ae60f448e918f1"
         },
         "current": {
-          "coreSha256": "e0a1fbe3355b98cd2447ab99762a2112374eb63b7b5328def3e681e3c0ae0f66",
+          "coreSha256": "998c1e96860d74296704bc5c8760c40fd98e63656671265ff6cf4d3ddba650ba",
           "nodeSha256": "31b196cff52472df85b3e027b1341a10e8c307838190f689145da8323d127307",
           "typescriptVersion": "5.8.3",
           "typescriptSha256": "6f644c10d4e37e1a09df6e0ac2db430b22e55808750207aae6ae60f448e918f1"
@@ -253,8 +253,8 @@
   ],
   "files": {
     "cds-maker-sdk.core.cjs": {
-      "sha256": "e0a1fbe3355b98cd2447ab99762a2112374eb63b7b5328def3e681e3c0ae0f66",
-      "bytes": 1552052
+      "sha256": "998c1e96860d74296704bc5c8760c40fd98e63656671265ff6cf4d3ddba650ba",
+      "bytes": 1555400
     },
     "cds-maker-sdk.node.cjs": {
       "sha256": "31b196cff52472df85b3e027b1341a10e8c307838190f689145da8323d127307",

@@ -1,5 +1,5 @@
 {
-  "sdkCommit": "506b020700f9611adfdb8c45d3a96052df5722cd",
+  "sdkCommit": "57be9b01b122c8ff301b4bfb2d0074eb36193e88",
   "codes": {
     "AMBIGUOUS_ARTIFACT": {
       "message": "More than one row matches the name; resolve the artifact by id or alternate key.",
@@ -132,7 +132,7 @@
       "status": "refusal"
     },
     "APP_THEME_PUBLISH_FAILED": {
-      "message": "The theme was saved, but the app publication failed.",
+      "message": "The theme was saved, but the app publication failed or could not be confirmed.",
       "thrown": true,
       "status": "partial"
     },
