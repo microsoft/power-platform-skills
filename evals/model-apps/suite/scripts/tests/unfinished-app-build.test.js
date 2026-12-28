@@ -49,14 +49,17 @@ function world() {
     // One run of the command in the maker's app folder. A killed run is left hanging and its folder copied, without the lock its process held.
     async run(spec = kitchenSinkSpec(), { stop = null, authorize = KITCHEN_SINK_GRANT_KEYS, ...options } = {}) {
       rule = stop && { ...stop, met: false };
-      const harness = createLifecycleHarness(env.org, makeTempDir('unfinished-app-'));
+      // What a killed run had under way side by side reaches nothing after it, and no answer reaches the run: a run after it has its own.
+      const mine = { over: false };
+      const request = async (req) => { const answer = mine.over ? null : await env.org.request(req); return mine.over ? new Promise(() => {}) : answer; };
+      const harness = createLifecycleHarness(Object.create(env.org, { request: { value: request } }), makeTempDir('unfinished-app-'));
       if (w.folder) {
         fs.cpSync(w.folder.appDir, harness.appDir, { recursive: true });
         for (const name of fs.readdirSync(harness.workspaceDir)) if (name.endsWith('.lock')) fs.rmSync(path.join(harness.workspaceDir, name), { recursive: true });
       }
       const mark = env.wire.length;
       const before = attempted.length;
-      const killed = new Promise((resolve) => { dead = { now: false, end() { this.now = true; resolve({ killed: true }); } }; });
+      const killed = new Promise((resolve) => { dead = { now: false, end() { this.now = mine.over = true; resolve({ killed: true }); } }; });
       const ended = await Promise.race([killed, harness.build(spec, { sleep: async () => {}, authorize, ...options }).then((out) => ({ out }), (halt) => ({ halt }))]);
       dead = null;
       w.folder = harness;
@@ -549,5 +552,36 @@ for (const [what, before, map] of [
     if (!map) return;
     await publish(w, theirs);
     finished(await w.run(undefined, { ...UNATTENDED, allowDestructive: true }), w, theirs);
+  });
+}
+
+// The forms and views of an app are created side by side, so a killed build leaves several of them sent and never confirmed. Off (the draft
+// edited to the spec before it is held against the row): the run after it stops at the first of them, and so does every run after that.
+for (const [set, id, kinds, change, holds] of [
+  ['systemforms', 'formid', ['Project', 'Task'], (spec) => { spec.entities[1].columns.push({ schemaName: 'contoso_later', displayName: 'Later', type: 'Text' }); }, (r) => r.name !== 'Task' || /contoso_later/.test(r.formxml)],
+  ['savedqueries', 'savedqueryid', ['Open Projects', 'Open Tasks', 'My Open Tasks'], (spec) => { spec.views[1].columns.push('contoso_done'); }, (r) => r.name !== 'Open Tasks' || /contoso_done/.test(r.layoutxml)],
+]) {
+  test(`a whole build killed as its ${set} were created is finished by the same command, with one of each, and what the spec says now`, async () => {
+    // Only a Main form can be held against what was sent (rebuild-writes-real-bundle.test.js has the other kinds).
+    const spec = () => { const all = kitchenSinkSpec(); all.forms = all.forms.filter((f) => !f.formType).map(({ quickViews, ...form }) => form); return all; };
+    const w = world();
+    let sent = 0;
+    const first = await w.run(spec(), { stop: { when: (r) => creates(set)(r) && ++sent === kinds.length, how: 'killed after' }, authorize: [] });
+    assert.ok(first.killed);
+    const rows = () => [...w.env.org.rowsOf(set).values()].filter((r) => kinds.includes(r.data.name));
+    const left = rows().map((r) => [r.data.name, r.data[id]]).sort();
+    assert.equal(left.length, kinds.length, 'every create the killed build sent was carried out');
+    // The service answers `formpresentation` 0 on a form made through the Web API (measured), and the SDK takes over no row without it. The
+    // shared fake leaves the column out; it is given here, because the recorded traces hold the answers of that fake.
+    if (set === 'systemforms') for (const row of rows()) row.data.formpresentation = 0;
+    const changed = spec();
+    change(changed);
+    for (const options of [{}, { ...UNATTENDED, authorize: [], allowDestructive: true }]) {
+      const next = await w.run(changed, options);
+      assert.equal(next.halt, undefined, next.halt && next.halt.message);
+      assert.equal(next.out.result.ok, true, JSON.stringify(next.out.result).slice(0, 400));
+      assert.deepEqual(rows().map((r) => [r.data.name, r.data[id]]).sort(), left, 'the ones the killed build made, and no other');
+      assert.ok(rows().every((r) => r.published && holds(r.published)), 'all published, as the spec has them now');
+    }
   });
 }

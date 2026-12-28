@@ -62,9 +62,15 @@ function viewReconcileEdits(current, def) {
     merged.push({ name: n, width: col.width || 100, order: merged.length });
   }
   const edits = [{ op: 'update', pointer: '/columns', value: merged }];
-  const wantDescription = typeof def.description === 'string' ? def.description.trim() : '';
-  if (wantDescription && wantDescription !== String(cur.description || '')) edits.push({ op: 'update', pointer: '/description', value: wantDescription });
+  const description = descriptionToWrite(String(cur.description || ''), def);
+  if (description) edits.push({ op: 'update', pointer: '/description', value: description });
   return edits;
+}
+
+// The description to write to an existing view or form under the two guards above, or '' for none. `deployed` is what its fetched copy holds.
+function descriptionToWrite(deployed, def) {
+  const wanted = typeof def.description === 'string' ? def.description.trim() : '';
+  return wanted !== deployed ? wanted : '';
 }
 
 // The raw-client readers every view-label check shares. `read` is null with no client to ask (a test double), and
@@ -270,4 +276,4 @@ function chartDef(spec, ch) {  const entityLogical = ch.entity.toLowerCase();
     categories: [{ attribute: String(ch.groupBy).toLowerCase() }], presentation: { showLegend: true, title: ch.name } };
 }
 
-module.exports = { artifactIdentityQuery, chartDef, defaultViewStop, existingViewLabelNote, preflightViewLabels, resolveViewLabelsOrHalt, subgridLabel, subgridViewId, viewLabelReaders, viewReconcileEdits };
+module.exports = { artifactIdentityQuery, chartDef, defaultViewStop, descriptionToWrite, existingViewLabelNote, preflightViewLabels, resolveViewLabelsOrHalt, subgridLabel, subgridViewId, viewLabelReaders, viewReconcileEdits };

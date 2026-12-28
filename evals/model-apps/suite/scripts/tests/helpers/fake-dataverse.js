@@ -207,6 +207,8 @@ function createFakeDataverse({ entities = {}, solution = { uniqueName: 'ContosoS
     // `canbedeleted`, `formactivationstate` and `createdon` are platform-owned: the platform fills them in.
     const data = { ...clone(body), [idField]: id, createdon: new Date(0).toISOString(), formactivationstate: kind === 'systemforms' ? 1 : undefined };
     if (data.formactivationstate === undefined) delete data.formactivationstate;
+    // A form made through the Web API reads back `formpresentation` 0 (Classic), whatever its create left out (measured); the SDK takes over no row without it.
+    if (kind === 'systemforms' && data.formpresentation === undefined) data.formpresentation = 0;
     const row = { data, version: 1, publishedVersion: null };
     tables[kind].set(id, row);
     const echo = /return=representation/i.test((headers && headers.Prefer) || '');

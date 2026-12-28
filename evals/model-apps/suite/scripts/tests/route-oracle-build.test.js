@@ -1008,8 +1008,8 @@ test('the build recordings reach a cold build, unchanged rebuilds in full and ch
       assert.notEqual(create(name).text, create(first).text, `${name} mints a new id`);
       assert.deepEqual(minted(create(name)), minted(create(first)), `${name} sends ${first}'s row again`);
     }
-    // The SDK's typed answer says only "adopted", so the build claims no creator.
-    if (outcome === 412) assert.match(stderrOf('build', name), /an existing row at that id was adopted as it stands/, name);
+    // The SDK's typed answer says only "adopted"; the unconfirmed draft in the workspace says whose create that id is.
+    if (outcome === 412) assert.match(stderrOf('build', name), /was already created by an earlier attempt whose answer was lost, and the row is exactly what this build would have written/, name);
     assert.equal(end(name), 0, name);
   }
   // A managed create interrupted: its rerun refuses the local create the service never acknowledged and writes nothing; once

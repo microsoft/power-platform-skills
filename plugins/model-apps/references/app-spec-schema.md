@@ -477,7 +477,7 @@ table and label). Null or absent Dataverse descriptions are omitted, never writt
 `""`.
 
 **Rebuild behaviour:** a description is written at CREATE, and is additionally **reconciled on an
-artifact that already exists** for **views, charts and the app itself (`app.description`)** — so authoring
+artifact that already exists** for **views, forms, charts and the app itself (`app.description`)** — so authoring
 one on a table whose Dataverse-generated *"Active &lt;Plural&gt;"* view the build reconciles onto still
 lands, and an edited `app.description` reaches the app on the next build (a never-published app, or one whose
 description is localized, is left as it is with a warning — see `app.name` and `app.description` above). These write only when the spec
@@ -486,7 +486,7 @@ issues no extra write and an omitted description never blanks text a maker typed
 
 Everything else is **create-only** — the description reaches Dataverse when the artifact is first
 created and is not revisited: tables, columns, the solution, global choices, `webResources[]`,
-forms, dashboards and business rules. Adding a description to one of those *after*
+dashboards and business rules. Adding a description to one of those *after*
 it exists is accepted by validation, builds green, and does not change the deployed artifact.
 
 **The routing signal goes in `app.aiDescription`, not `app.description`.** An orchestrator deciding

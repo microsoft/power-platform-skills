@@ -15,6 +15,7 @@ const pushFacts = require('../support/push-facts.js');
 const { rateLimitedCreate } = require('../transport/answer-evidence.js');
 const { outcomeUnknown } = require('../transport/write-outcome.js');
 const { requirePorts } = require('../support/required-ports.js');
+const { diagnosticText } = require('../contract/token-shapes.js');
 
 // How the readers of a lost or unanswered create (here and host/ordinary-view-continuation.js) see an SDK that answers
 // typed outcomes. Inert on the vendored bundle: it never throws PUSH_OUTCOME_UNKNOWN, and an adoption carries no push facts there.
@@ -282,6 +283,55 @@ const viewProofUnsaved = (name, id, cause) => new BuildHalt(`View '${name}' was 
 const viewUnconfirmed = (name, id, reason, cause) => new BuildHalt(`The build could not confirm view '${name}' at ${id}: ${reason}. It did not change the view. Keep this workspace. Compare that ID and the saved view definition in the environment; resolve the reported difference or read-access problem before rebuilding.`,
   { phase: 'push', recoverable: true, cause, code: 'view-continuation-refused', retry: RETRY.NEVER });
 
+// ---- A form or view whose create an earlier build sent and never saw answered -------------------------------------------------
+//
+// A process killed while its create was under way leaves the draft it sent in the workspace, under the id the create carried, with no
+// record that the row exists. When the service did carry the create out, the next build finds the row by its name
+// (build/writer/run-form-reconcile.js). Whose row it is, is not known from the name or the id alone: someone may have changed it since. So the draft is pushed FIRST, before this
+// build edits it: the service refuses a create at a taken id (412), and the SDK (`createRecovery: 'adoptExact'`) then reads the saved
+// row once and takes it only when every column the create sent is what the row holds. Edits made before that push would make the draft
+// something no build ever sent, and a row nobody touched would no longer match it.
+//
+// The SDK's refusal, whose reason is what a maker is told here (its advice is a call of the SDK, which a maker cannot make):
+//   ARTIFACT_ALREADY_EXISTS "Cannot create form '<id>': a record already exists at that id, ... createRecovery 'adoptExact' did not adopt it:
+//   the existing row is not what this create wrote (it differs in formxml, description)."
+const REFUSED_REASON = /did not adopt it: (.*?)\.?$/s;
+const DIFFERS_IN = /\(it differs in ([^)]*)\)/;
+const ONLY_MAIN = /only a Main form is adopted/;
+const UNREAD = /could not be read \(|could not be completed|could not be established/;
+const COLUMN_WORDS = {
+  formxml: 'its layout', layoutxml: 'its columns', fetchxml: 'its filters, sorting or columns', name: 'its name', description: 'its description', type: 'its form type',
+  objecttypecode: 'its table', returnedtypecode: 'its table', querytype: 'its view type', isdefault: 'whether it is the default view',
+};
+const FORM_TYPE_WORDS = { QuickCreate: 'Quick Create', QuickView: 'Quick View' };
+
+function interruptedCreateHalt(type, id, def, error) {
+  const said = String((error && error.message) || error);
+  const reason = diagnosticText((REFUSED_REASON.exec(said) || [])[1] || said).slice(0, 300);
+  const columns = (DIFFERS_IN.exec(reason) || [])[1];
+  let found;
+  let again = '';
+  if (pushFacts.notRecorded(pushFacts.pushFactsOf(error))) {
+    found = `it is the ${type} that build sent, but the workspace could not record that`;
+    again = 'Make sure the .maker-workspace folder can be written, then run the build again. If it stops here again: ';
+  } else if (pushFacts.neverResend(error)) {
+    found = 'the check of whether it is still what that build sent got no usable answer';
+    again = 'Run the build again; it checks the same ID. If it stops here again: ';
+  } else if (columns) {
+    const words = [...new Set(columns.split(/,\s*/).map((c) => COLUMN_WORDS[c] || c))].join(', ');
+    found = `it differs from what that build sent, in ${words}: either it was changed there since, or the workspace's copy was`;
+  } else if (ONLY_MAIN.test(reason)) {
+    found = `whether it was changed there since is not known, because only a Main form can be checked against what was sent and this is a ${FORM_TYPE_WORDS[def.formType] || def.formType} form`;
+  } else {
+    found = `it could not be shown to be what that build sent (${reason})`;
+    if (UNREAD.test(reason)) again = 'Run the build again; it checks the same ID. If it stops here again: ';
+  }
+  return new BuildHalt(`${type} '${def.name}' on ${def.entityLogicalName} (${id}): an earlier build was stopped while it created this ${type}. The ${type} is in the environment, but ${found}. `
+    + `This build changed nothing of it, there or in the workspace. ${again}Look at the ${type} in Power Apps. To keep it as it is there, delete the one file ${type}s/${id}.json in the app's .maker-workspace folder (the --workspace folder, if you gave one; keep a copy if you edited it) `
+    + `and run the build again: it then updates that ${type} from the spec, as it does any existing one. To have it made again from the spec, delete the ${type} in Power Apps and run the build again.`,
+  { phase: 'push', recoverable: true, cause: error, code: 'already-exists', retry: RETRY.NEVER });
+}
+
 // The readers of a lost create, made over the host's `url` port: whether a failed request was the create's own POST is read from
 // the URL the SDK reports, as WHATWG parses it (the path after dot segments and backslashes are resolved, the search as serialized),
 // so a host's parse must be the URL Standard's (engine/support/url-facts.corpus.json). The port is handed a string: a value that is
@@ -387,4 +437,4 @@ async function pushWithPublishProof(push, onUnknown) {
   return result;
 }
 
-module.exports = { pushFailed, requireSuccessfulPush, reportPartialPush, sdkErrorOf, sdkWordsOf, createPushOutcomeReaders, viewRerunHalt, viewUnrecordedHalt, viewContinuationRefused, viewProofUnsaved, viewUnconfirmed, pushWithPublishProof, RESET_WORKSPACE };
+module.exports = { pushFailed, requireSuccessfulPush, reportPartialPush, sdkErrorOf, sdkWordsOf, createPushOutcomeReaders, viewRerunHalt, viewUnrecordedHalt, viewContinuationRefused, viewProofUnsaved, viewUnconfirmed, interruptedCreateHalt, pushWithPublishProof, RESET_WORKSPACE };
