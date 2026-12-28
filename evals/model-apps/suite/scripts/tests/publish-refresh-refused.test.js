@@ -17,9 +17,8 @@
 // helpers/publish-refresh-runs.js on that build.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const crypto = require('node:crypto');
 const util = require('node:util');
-const { orderTablePair, assertTablePairControl } = require('./helpers/publish-order.js');
+const { orderTablePair, assertTablePairControl, FORM_RECHECK, requestDigest, withRecheck, assertRecheckControl } = require('./helpers/publish-order.js');
 
 const PLUGIN = '../../../../../plugins/model-apps';
 const PRODUCT = `${PLUGIN}/engine`;
@@ -54,7 +53,6 @@ const ORG = 'https://contoso.crm.dynamics.com';
 const MODES = Object.keys(runs.SIGN_IN);
 const BODY_NAMES = Object.keys(runs.BODIES);
 // The fixture keeps the requests as their count and digest; the rest whole.
-const requestDigest = (requests) => ({ count: requests.length, sha256: crypto.createHash('sha256').update(JSON.stringify(requests)).digest('hex') });
 const summed = (run) => ({ ...run, requests: requestDigest(run.requests) });
 const brief = (run) => JSON.stringify({ published: run.published, credential: run.credential, ended: run.ended }).slice(0, 600);
 async function sameAsBefore(route, run) {
@@ -62,7 +60,12 @@ async function sameAsBefore(route, run) {
     for (const body of BODY_NAMES) {
       const actual = await run(body, mode);
       const got = summed(actual);
-      const want = PARENT[route][mode];
+      let want = PARENT[route][mode];
+      if (route === 'rejecting') {
+        // A sibling write can invalidate the form copy; accept exactly one complete re-read, not any extra send.
+        if (body === BODY_NAMES[0]) assertRecheckControl(actual.requests, want.requests, FORM_RECHECK);
+        want = withRecheck(want, got, actual.requests, FORM_RECHECK);
+      }
       // A thrown envelope uses the parallel fallback; the SDK's resolved refusals retry in sequence.
       const lastRefusal = want.published.findLastIndex((scope) => scope.startsWith('!'));
       if (route === 'rejecting' && want.published.length === lastRefusal + 4) {

@@ -16,7 +16,7 @@
 const runs = require('./helpers/publish-refresh-runs.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const crypto = require('node:crypto');
+const { FORM_RECHECK, requestDigest, withoutRecheck, matchesRecheck, withRecheck, assertRecheckControl } = require('./helpers/publish-order.js');
 const { isDeepStrictEqual } = require('node:util');
 
 const PLUGIN = '../../../../../plugins/model-apps';
@@ -41,39 +41,13 @@ const BODY_NAMES = Object.keys(runs.BODIES);
 const TASK = '<entities><entity>contoso_task</entity></entities>';
 
 // The SDK invalidates its saved-copy cache on a sibling's write. The forms of these builds are kept in one order (helpers/publish-refresh-runs.js
-// formsApart), so none is read again; FORM_RECHECK is what one is read again by when a sibling's write does land there. The views of a rebuild are
+// formsApart), which reduces the chance of a re-read. FORM_RECHECK is what one is read again by if a sibling's write lands there. The views of a rebuild are
 // not: either worker's saved view can be looked up again (VIEW_RECHECK, 2 reads), independently. The full baseline plus one or two exact
 // pairs is accepted there. Every other read count and every write still contributes to the digest.
-const FORM_LOOKUP = 'GET /systemforms(G)?$select=formid';
-const FORM_SAVED = 'GET /systemforms(G)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber';
 const VIEW_LOOKUP = 'GET /savedqueries(G)?$select=savedqueryid';
 const VIEW_SAVED = 'GET /savedqueries(G)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml,querytype,returnedtypecode,isdefault';
-const requestDigest = (requests) => ({ count: requests.length, sha256: crypto.createHash('sha256').update(JSON.stringify(requests)).digest('hex') });
-const FORM_RECHECK = [FORM_LOOKUP, FORM_LOOKUP, FORM_SAVED];
 const VIEW_RECHECK = [VIEW_LOOKUP, VIEW_SAVED];
 const BOTH_VIEW_RECHECKS = [...VIEW_RECHECK, ...VIEW_RECHECK];
-function withoutRecheck(requests, reads) {
-  const left = [...requests];
-  for (const read of reads) {
-    const at = left.indexOf(read);
-    if (at < 0) return null;
-    left.splice(at, 1);
-  }
-  return left;
-}
-const matchesRecheck = (requests, baseline, reads) => {
-  const left = withoutRecheck(requests, reads);
-  return left !== null && isDeepStrictEqual(requestDigest(left), baseline);
-};
-const withRecheck = (want, actual, requests, reads) => matchesRecheck(requests, want.requests, reads)
-  ? { ...want, requests: actual.requests } : want;
-function assertRecheckControl(requests, baseline, reads) {
-  const original = isDeepStrictEqual(requestDigest(requests), baseline) ? requests : withoutRecheck(requests, reads);
-  assert.ok(original && matchesRecheck([...original, ...reads].sort(), baseline, reads), 'the alternative adds exactly those reads');
-  for (const wrong of [reads.slice(1), [...reads, reads[0]], [...reads, 'POST /PublishXml']]) {
-    assert.ok(!matchesRecheck([...original, ...wrong].sort(), baseline, reads), 'missing or duplicate reads and extra publishes still fail');
-  }
-}
 
 // --- 1: the build's routes, against the build before the change -------------------------------------------------------------------------
 
