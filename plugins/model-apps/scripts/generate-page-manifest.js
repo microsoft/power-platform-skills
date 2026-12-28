@@ -49,7 +49,7 @@ const {
   comparePackageDependencies,
   buildAmbientDeclarations,
 } = require('../engine/features/pages/workspace-manifest.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedText } = require('./host/output-redaction.js');
 
 const VALID_FEATURES = new Set(Object.keys(FEATURE_RUNTIME_KEYS));
 
@@ -118,7 +118,7 @@ function main() {
     args = parseArgs(process.argv.slice(2));
   } catch (err) {
     makeWritesBlocking(process.stdout, process.stderr);
-    console.error(`error: ${err.message}`);
+    console.error(`error: ${composedText(err.message)}`);
     process.exit(1);
   }
 
@@ -130,14 +130,14 @@ function main() {
   const { approvedRoot } = host().approveWorkingFolder(workingDir, {
     refuse: (line) => {
       makeWritesBlocking(process.stdout, process.stderr);
-      console.error(`error: ${line}`);
+      console.error(`error: ${composedText(line)}`);
       process.exit(2);
     },
   });
 
   if (!/^[a-z][a-z0-9-]*$/.test(slug)) {
     makeWritesBlocking(process.stdout, process.stderr);
-    console.error(`error: page-slug must be kebab-case (got: ${slug})`);
+    console.error(`error: page-slug must be kebab-case (got: ${composedText(slug)})`);
     process.exit(1);
   }
 
@@ -147,7 +147,7 @@ function main() {
     ({ pkgResult, dtsResult } = host().writePageManifest({ workingDir, slug, features: args.features, force: args.force, approvedRoot }));
   } catch (err) {
     makeWritesBlocking(process.stdout, process.stderr);
-    console.error(`error: ${err.message}`);
+    console.error(`error: ${composedText(err.message)}`);
     process.exit(2);
   }
 

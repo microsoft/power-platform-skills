@@ -41,7 +41,7 @@ const DIAGNOSTIC_LIMIT = 2000;
 
 function usageError(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`${USAGE}\n${message}\n`);
+  process.stderr.write(`${USAGE}\n${composedText(message)}\n`);
   process.exit(1);
 }
 

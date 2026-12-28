@@ -6,7 +6,7 @@ const { parseArgs, validateFlags, emitResult } = require('./host/dataverse-auth.
 const { loadMatrix } = require('./lib/pcf-matrix.js');
 const { findControlProject, buildControl, bundleFindings } = require('./lib/pcf-build.js');
 const { booleanFlagError } = require('./lib/pcf-cli-flags.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedText } = require('./host/output-redaction.js');
 
 const USAGE = `Usage:
   node scripts/pcf-build.js --project <dir> [--mode production|development] [--no-clean]`;
@@ -16,7 +16,7 @@ const NEED_VALUE = ['project', 'mode'];
 
 function usageError(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`${USAGE}\n${message}\n`);
+  process.stderr.write(`${USAGE}\n${composedText(message)}\n`);
   process.exit(1);
 }
 

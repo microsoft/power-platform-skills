@@ -7,7 +7,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const nodeProcess = require('node:process');
 const { parseArgs, validateFlags, emitResult } = require('./host/dataverse-auth.js');
-const { redactOutput, makeWritesBlocking, composedValue } = require('./host/output-redaction.js');
+const { redactOutput, makeWritesBlocking, composedValue, guardCommand } = require('./host/output-redaction.js');
+// This command reads what it prints itself (lib/pcf-report.js), so the stream guard goes on where it always did: at the first token, or before the first program.
+guardCommand.declined = true;
 const { runPac } = require('./lib/pac-exec.js');
 const { validatePublisherPrefix, validateSolutionUniqueName, validateNamespace, validateControlName, orgControlName } = require('./lib/pcf-names.js');
 const { findControlProject } = require('./lib/pcf-build.js');

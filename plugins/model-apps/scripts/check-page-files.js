@@ -19,7 +19,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { pageFileProblems, pagesTables } = require('./host/page-file-targets.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedJson } = require('./host/output-redaction.js');
 
 function checkPageFiles({ planPath, workingDir }) {
   if (!planPath) return { exit: 1, result: { ok: false, error: '--plan is required' } };
@@ -61,7 +61,7 @@ if (require.main === module) {
   // The result lists every file and problem of the plan, and the process exits right after it: the write is
   // made blocking first, or a pipe on Linux and macOS takes only what fits at once (host/output-redaction.js).
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stdout.write(JSON.stringify(result) + '\n');
+  process.stdout.write(composedJson(result) + '\n');
   process.exit(exit);
 }
 

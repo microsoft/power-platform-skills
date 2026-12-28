@@ -16,6 +16,7 @@ const { spawnSync } = require('node:child_process');
 const { PLUGIN_ROOT, REPO_ROOT } = require('./helpers/plugin-root.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { SHAPED_JWT, SHAPED_OPAQUE, SHAPED_KEY, SHAPED_SECRETS, STORAGE_SIGNATURE } = require('./helpers/synthetic-token.js');
+const { namesCredential } = require('../../../../../plugins/model-apps/engine/contract/token-shapes.js');
 const redaction = require('../../../../../plugins/model-apps/scripts/host/output-redaction.js');
 
 const SCRIPTS = path.join(PLUGIN_ROOT, 'scripts');
@@ -86,7 +87,7 @@ for (const plugin of ['model-apps', 'pcf']) {
 
 // A page's source as a maker writes it: code whose words are a credential's (`password =`, `Authorization`, `sig ==`), a sample JWT and connection string it really
 // holds, and markup with a signed URL.
-const NAMED = 'syntheticNamedValue0042';
+const NAMED = 'Fak3~N0t.R3al-Va1ue_7x';
 const PAGE_SOURCE = [
   'const password = getSetting();',
   "headers.Authorization = 'Bearer ' + token;",
@@ -234,8 +235,8 @@ test('lint JSON usage diagnostics mask the full SharedKey value', () => {
 test('REAL PROCESS: a credential named in a service\'s error or a description is masked in a result, in what is written to either stream as text and as bytes, and in the error that ends the process', () => {
   const said = `AADSTS7000215: client_secret=${NAMED} is not valid`;
   const masked = 'AADSTS7000215: client_secret=<token> is not valid';
-  const emitted = inChild(`require('./host/dataverse-auth.js').emitResult(false, ${JSON.stringify({ ok: false, error: said, apps: [{ name: 'contoso_app', description: said, access_token: 'a column' }] })});`);
-  assert.deepEqual(JSON.parse(emitted.stdout), { ok: false, error: masked, apps: [{ name: 'contoso_app', description: masked, access_token: 'a column' }] });
+  const emitted = inChild(`require('./host/dataverse-auth.js').emitResult(false, ${JSON.stringify({ ok: false, error: said, apps: [{ name: 'contoso_app', description: said, access_token: 'a column' }, { accessToken: NAMED }] })});`);
+  assert.deepEqual(JSON.parse(emitted.stdout), { ok: false, error: masked, apps: [{ name: 'contoso_app', description: masked, access_token: 'a column' }, { accessToken: '<token>' }] });
   assert.equal(emitted.stderr, `${masked}\n`);
   const streams = inChild(`
     require('./host/output-redaction.js').noteToken(${JSON.stringify(OBTAINED)});
@@ -264,10 +265,21 @@ test('the previews of a spec and a usage error, printed by a process that obtain
     assert.ok(preview.stdout.includes('Desk client_secret=<token> end') && !preview.stdout.includes(NAMED), `${script}: ${preview.stdout.slice(0, 600)}`);
   }
   assert.deepEqual(fs.readFileSync(file), before);
-  for (const args of [['apps.js', 'list', 'x'], ['genpage.js', 'list', 'x'], ['genpage-shared-check.js'], ['list-tables.js'], ['list-command-states.js'], ['get-lookup-metadata.js'], ['connector.js'], ['solution-settings.js'], ['plan-app-promotion.js'], ['solutions.js'], ['data-fix.js']]) {
+  for (const args of [['apps.js', 'list', 'x'], ['genpage.js', 'list', 'x'], ['genpage-shared-check.js'], ['list-tables.js'], ['list-command-states.js'], ['get-lookup-metadata.js'], ['connector.js'], ['solution-settings.js'], ['plan-app-promotion.js'], ['solutions.js'], ['data-fix.js'], ['genpage-plan-provenance.js', 'verify']]) {
     const usage = run(...args.filter((arg) => arg !== 'x'), `client_secret=${NAMED}`);
     assert.equal(usage.status, 1, usage.stderr);
-    assert.ok(usage.stderr.includes("'client_secret=<token>'") && !usage.stderr.includes(NAMED), `${args[0]}: ${usage.stderr}`);
+    const said = `${usage.stdout}${usage.stderr}`;
+    assert.ok(said.includes("'client_secret=<token>'") && !said.includes(NAMED), `${args[0]}: ${said}`);
+  }
+  // A file that is no JSON, or that cannot be read: Node prints the source line of an error nothing catches, which for JSON.parse's own is the file's.
+  const broken = path.join(dir, 'broken.json');
+  fs.writeFileSync(broken, `{ "app": client_secret=${NAMED} }`);
+  for (const args of [['preview-app.js', '--spec', `@${broken}`], ['preview-form.js', '--spec', `@${broken}`], ['write-page-plan.js', '--working-dir', dir, '--spec', `@${broken}`], ['dataverse-request.js', 'https://contoso.crm.dynamics.com', 'POST', 'x', '--body', `@${broken}`],
+    ['preview-app.js', '--spec', `@${path.join(dir, `client_secret=${NAMED}`)}`], ['build-model-app.js', '--env', 'https://contoso.crm.dynamics.com', '--spec', `@${file}`, '--authorize', `client_secret=${NAMED}`],
+    ['build-model-app.js', '--env', 'https://contoso.crm.dynamics.com', '--spec', `@${file}`, '--no-live-plan', '--deployment-settings', path.join(dir, `client_secret=${NAMED}`)]]) {
+    const failed = run(...args);
+    assert.equal(failed.status, 1, `${args[0]}: ${failed.stderr}`);
+    assert.ok(failed.stderr.length > 0 && !`${failed.stdout}${failed.stderr}`.includes(NAMED), `${args.join(' ')}: ${failed.stderr}`);
   }
 });
 
@@ -455,7 +467,7 @@ function generatedObjects(count, seed) {
   const next = () => { state = (state * 1103515245 + 12345) % 2147483648; return state / 2147483648; };
   const pick = (list) => list[Math.floor(next() * list.length)];
   const PIECES = ['Password=', 'Password="', "Password='", 'Pwd={', ';Password=', 'Server=S;Password=', 'Server=S;Password="a;b""c";x=1', 'AccountKey=', 'AccountKey=c2VjcmV0a2V5MTIz',
-    'Bearer ', `Bearer ${SHAPED_OPAQUE}`, 'Authorization: Basic ', 'Authorization: Bearer abc123', 'sig=', '?sig=', '&sig=abc', 'access_token=a&b=c', 'client_secret=', 'client_secret: ', 'id_token="', 'refresh_token = abc1', "access_token='", 'password=abcd1234', '"', "'", ',', '{', '}', '[', ']', ';', ':',
+    'Bearer ', `Bearer ${SHAPED_OPAQUE}`, 'Authorization: Basic ', 'Authorization: Bearer abc123', 'sig=', '?sig=', '&sig=abc', 'access_token=a&b=c', 'client_secret=', 'client_secret: ', 'id_token="', `refresh_token = ${NAMED}`, `client_secret='${NAMED}`, `"accessToken": "${NAMED}\\"x"`, "access_token='", `password=${NAMED}`, '"', "'", ',', '{', '}', '[', ']', ';', ':',
     '\\', '\n', ' ', 'x', 'value', 'é', 'à', '\u00a0', 'eyJhbGciOiJub25lIn0.', SHAPED_JWT, '"access_token":"', '{"sig":"x"}', '\\"', '=', '\\n'];
   const KEYS = ['message', 'ok', 'note', 'data', 'rows', 'error', 'errors', 'warnings', 'detail', 'password', 'sig', 'access_token', 'Password', 'x"y', 'a,b', '{k}', 'Server=S;Password='];
   const text = () => Array.from({ length: 1 + Math.floor(next() * 5) }, () => pick(PIECES)).join('');
@@ -475,7 +487,7 @@ function generatedObjects(count, seed) {
 function sameExceptShapes(parsed, original, where = '$') {
   if (typeof original === 'string') {
     assert.equal(typeof parsed, 'string', where);
-    if (redaction.redactShapes(original) === original) assert.equal(parsed, original, where);
+    if (redaction.redactShapes(original) === original && !namesCredential(where.slice(where.lastIndexOf('.') + 1), original)) assert.equal(parsed, original, where);
     return;
   }
   if (original === null || typeof original !== 'object') { assert.equal(parsed, original, where); return; }
