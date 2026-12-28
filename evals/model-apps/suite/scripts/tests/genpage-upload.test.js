@@ -621,7 +621,7 @@ test('main forwards every option to the backend, by value: the checked bytes, th
   assert.strictEqual(typeof beforeSend, 'function', 'a create placed in the app keeps its record before anything is sent');
   assert.deepStrictEqual(args, {
     source: TEXT, name: 'NamedPage', prompt: 'the approved prompt', agentMessage: 'msg', dataSources: 'account,contact', model: 'MODEL-9',
-    connectorBindings: connectors, actionBindings: actions,
+    connectorBindings: connectors, actionBindings: actions, recordsCompiled: true,
   });
   assert.deepStrictEqual(only(genpage, 'placeInApp'), [APP, { pages: [{ pageId: NEW_ID, title: 'NamedPage' }], dataSources: 'account,contact', languageCode: 1033 }]);
   assert.deepStrictEqual(r.payload, { ok: true, pageId: NEW_ID, appId: APP, updated: false, addedToSitemap: true });
@@ -1085,6 +1085,26 @@ test('a run given a solution that stops before the solution step says the page i
     seedBase(file);
     const { error } = (await run([...updateArgs(file), '--solution', 'ContosoCore'], environment({ onUpdate }))).payload;
     assert.match(error, new RegExp(` The page is not in solution ContosoCore yet: .*run node scripts/add-page-to-solution\\.js \\S+ ContosoCore --page-ids ${PAGE}\\.$`), `an update's publish ${what}`);
+  }
+});
+
+// What a page published in Maker still lacks in its app. Off (`inApp`, and `views` of changedPageWays): the maker who follows the message ends with a live page that no app shows,
+// or whose tables the maker's "/" picker does not list.
+test('publish it in Maker is never the last step for a page that still has to be placed, or whose tables\u2019 views are left', async () => {
+  const placeIt = `then run node scripts/genpage\\.js add-to-app --env \\S+ --app-id ${APP} --page-id (?:${NEW_ID}|${PAGE})`;
+  const noMarker = (file) => fs.mkdirSync(path.join(path.dirname(file), `.${path.basename(file)}.genpage-base.json`)); // a folder at the marker's name: it cannot be written
+  for (const [extra, said] of [[['--add-to-sitemap'], `${placeIt}, or delete it`], [['--data-sources', 'account'], `${placeIt} --views-only for the default views of the tables it reads, or delete it`], [[], 'Maker, or delete it']]) {
+    const file = codeFile();
+    noMarker(file);
+    const { error } = (await run(createArgs(file, [...NAMED.map((arg) => (arg === 'N' ? `Unmarked ${extra}` : arg)), ...extra]), environment({ onCreate: REFUSED_PUBLISH }))).payload;
+    assert.match(error, new RegExp(`publish page ${NEW_ID} in .*${said}`), String(extra));
+  }
+  const changed = (readsTables) => Object.assign(new Error('changed.'), { code: 'deployed-changed', outcome: 'nothing', differing: ['model'], readsTables });
+  for (const [readsTables, said] of [[true, `${placeIt} --views-only for the default views of the tables it reads\\. To replace`], [false, 'in Maker\\. To replace']]) {
+    const file = codeFile();
+    seedBase(file);
+    const { error } = (await run(updateArgs(file), environment({ onUpdate: () => { throw changed(readsTables); } }))).payload;
+    assert.match(error, new RegExp(`To keep that change, publish page ${PAGE} ${readsTables ? 'in Maker, ' : ''}${said}`));
   }
 });
 

@@ -2166,7 +2166,7 @@
     }
    },
    "files": [
-    ".page.tsx.genpage-base.json acbf88b8d817",
+    ".page.tsx.genpage-base.json b7bc249fc0aa",
     "app/",
     "app/.maker-workspace/",
     "local.tsx 61bf5d5cb656",
@@ -7060,6 +7060,16 @@
      ""
     ],
     [
+     "fs",
+     "lstatSync",
+     ".page.tsx.genpage-base.json"
+    ],
+    [
+     "fs",
+     "readFileSync",
+     ".page.tsx.genpage-base.json"
+    ],
+    [
      "request",
      "GET",
      "/uxagentprojects(aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa)?$select=uxagentprojectid%2Cname",
@@ -10777,8 +10787,8 @@
    "exit": 1,
    "result": {
     "ok": false,
-    "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was taken out of the saved navigation of app 22222222-2222-4222-8222-222222222222, but publishing the app failed (HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: PublishXml unavailable) — it still shows in the app that runs until the app is published",
-    "code": "GENPAGE_APP_PUBLISH_FAILED",
+    "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was taken out of the saved navigation of app 22222222-2222-4222-8222-222222222222, but publishing the app failed (HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: PublishXml unavailable), and that publish may still take effect, so it is not known whether the page still shows in the app that runs. It was not sent again; check the published app before publishing it again. Then run the same command again: it reads the published navigation first, and publishes the app only when that still names the page.",
+    "code": "publish-owed",
     "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "appId": "22222222-2222-4222-8222-222222222222",
     "saved": true

@@ -176,6 +176,26 @@ test('deleteMarker removes a plain marker, ignores a missing one, and refuses a 
   assert.strictEqual(fs.readFileSync(outside, 'utf8'), 'keep');
 });
 
+// Off (areMarks): a mark that is no hash is compared with, and every page reads as changed.
+test('the marks of what was sent are kept with an unfinished page or an owed publish, whole or not at all, and with nothing else', () => {
+  const file = path.join(tmp(), 'page.tsx');
+  const hash = 'a'.repeat(64);
+  const sent = { source: hash, name: hash, dataSources: null, model: null, connectorBindings: null, actionBindings: null, runtime: hash };
+  const base = { pageId: '11111111-1111-4111-8111-111111111111', deployedSha256: hash, localSha256: hash, source: 'upload' };
+  const kept = (extra) => {
+    writeMarker(file, { ...base, ...extra });
+    const { unfinished, publishOwed, sent: marks } = readMarker(file);
+    return [unfinished, publishOwed, marks];
+  };
+  assert.deepStrictEqual(kept({ unfinished: 'place', sent }), ['place', undefined, sent]);
+  assert.deepStrictEqual(kept({ publishOwed: true, sent }), [undefined, true, sent]);
+  assert.deepStrictEqual(kept({ sent }), [undefined, undefined, undefined], 'a finished page keeps none');
+  for (const bad of [{ ...sent, model: 'gpt' }, { ...sent, runtime: undefined }, { source: hash }, [], 'x']) {
+    assert.deepStrictEqual(kept({ unfinished: 'place', sent: bad }), ['place', undefined, undefined]);
+    assert.deepStrictEqual(kept({ publishOwed: true, sent: bad }), [undefined, undefined, undefined], 'an owed publish without them says nothing');
+  }
+});
+
 test('compareWithMarker distinguishes absent, other-page, and hash drift', () => {
   const deployed = pageHash('deployed');
   const local = pageHash('local');

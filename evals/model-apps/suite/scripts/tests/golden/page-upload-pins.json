@@ -6937,6 +6937,29 @@
      ""
     ],
     [
+     "call",
+     "host/genpage-base.js:readMarker",
+     "run+43",
+     "module",
+     1
+    ],
+    [
+     "file",
+     "fs:lstatSync",
+     "run",
+     "module",
+     1,
+     ".page.tsx.genpage-base.json"
+    ],
+    [
+     "file",
+     "fs:readFileSync",
+     "run",
+     "module",
+     2,
+     ".page.tsx.genpage-base.json"
+    ],
+    [
      "request",
      "GET",
      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
@@ -7197,7 +7220,7 @@
     [
      "call",
      "host/genpage-base.js:readPlainText",
-     "run+86",
+     "run+89",
      "module",
      1
     ],
@@ -7220,7 +7243,7 @@
     [
      "call",
      "host/genpage-base.js:pageHash",
-     "run+89",
+     "run+92",
      "module",
      1
     ],
@@ -7269,21 +7292,21 @@
     [
      "call",
      "host/genpage-base.js:pageHash",
-     "run+97",
+     "run+100",
      "module",
      1
     ],
     [
      "call",
      "host/genpage-base.js:writeMarker",
-     "run+98",
+     "run+101",
      "module",
      2
     ],
     [
      "call",
      "host/safe-fs.js:writeFileSafe",
-     "run+99",
+     "run+102",
      "module",
      3
     ],
@@ -7532,7 +7555,7 @@
     [
      "call",
      "host/output-redaction.js:makeWritesBlocking",
-     "run+134",
+     "run+137",
      "module",
      2
     ]

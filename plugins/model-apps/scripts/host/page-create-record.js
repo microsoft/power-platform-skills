@@ -168,7 +168,7 @@ async function recordedPageCreate(genpage, flags, args = {}, warn) {
     const sourceSha256 = sent && typeof sent.sourceSha256 === 'string' ? sent.sourceSha256.toLowerCase() : '';
     // A send the record could not describe in full is sent unrecorded, as before records existed: a partial record would only stop the rerun.
     const result = GUID.test(pageId) && SHA256.test(sourceSha256)
-      ? createRecord(file, { version: 1, env, appId, title, name, pageId, sourceSha256, sent: contentMarks(createdFieldsOf(args)), options: optionsOf(args) })
+      ? createRecord(file, { version: 1, env, appId, title, name, pageId, sourceSha256, sent: contentMarks({ ...createdFieldsOf(args), runtimeSha256: sent.runtimeSha256 }), options: optionsOf(args) })
       : { state: 'unrecorded' };
     // Neither stop saw the record as it is now: the other run may since have retired its record, and a file this run could not remove may be gone.
     if (result.state === 'contended') throw new Error(`another run of this create made its record while this one was starting, so this one sent nothing. ${checkBeforeClearing(file, 'unconfirmed')} ${ESCAPE}`);
@@ -180,7 +180,8 @@ async function recordedPageCreate(genpage, flags, args = {}, warn) {
     if (typeof args.beforeSend === 'function') await args.beforeSend(id, sent);
   };
   try {
-    return await genpage.create({ ...args, beforeSend });
+    // `recordsCompiled`: the backend calls the hook as the page's change set is about to go out, so the record names the compiled output too.
+    return await genpage.create({ ...args, beforeSend, recordsCompiled: true });
   } catch (e) {
     // A create that proved it wrote nothing leaves nothing for a rerun to find.
     if (mine && e && e.outcome === 'nothing') {

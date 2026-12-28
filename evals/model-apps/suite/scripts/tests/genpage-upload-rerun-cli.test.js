@@ -92,10 +92,12 @@ function assertRecordedAtDispatch(m, first, batch, pageId, argv) {
     name: 'Accounts',
     pageId: id,
     sourceSha256: record.sourceSha256,
-    sent: { source: record.sourceSha256, name: sha('"Accounts"'), dataSources: sha('["account"]'), model: null, connectorBindings: null, actionBindings: null },
+    sent: { source: record.sourceSha256, name: sha('"Accounts"'), dataSources: sha('["account"]'), model: null, connectorBindings: null, actionBindings: null, runtime: record.sent.runtime },
     options: { publish: !argv.includes('--draft'), dataSources: 'account', model: null, bindingsSha256: null },
   });
   assert.match(record.sourceSha256, /^[0-9a-f]{64}$/);
+  assert.match(record.sent.runtime, /^[0-9a-f]{64}$/, 'the compiled output too');
+  assert.ok(String(batch.body).includes('x-ms-file-name: page.compiled'), 'which the change set carries');
   assert.equal(record.sourceSha256, createHash('sha256').update(SOURCE).digest('hex'), 'the source the change set carries');
   assert.ok(String(batch.body).toLowerCase().includes(id), 'the change set is sent under the recorded id');
   assert.equal(held[0].name, `${createHash('sha256').update(JSON.stringify({ env: ENV, appId: APP_ID.toLowerCase(), title: 'accounts' })).digest('hex')}.json`);

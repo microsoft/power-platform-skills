@@ -373,7 +373,7 @@ for (const marker of NAV_PROOF_CASES) {
     assert.strictEqual(pageEntries(app.state.publishedXml, first.pageId), 0);
     const held = fs.readFileSync(record(), 'utf8');
     markerAfter(file, marker);
-    const seen = unprovable(app, { afterPublishOnly: marker === 'never-placed' });
+    const seen = unprovable(app, { afterPublishOnly: true });
     const second = await run();
     assert.ok(seen.publishes > 0, 'the app was published');
     assert.ok(seen.proofReads > 0, 'its published navigation was asked for');
@@ -459,7 +459,7 @@ test('REAL BUNDLE: without --turn-id, completing a placement whose published nav
   const first = await run([], []);
   assert.strictEqual(first.ok, false, JSON.stringify(first));
   assert.strictEqual(readMarker(file).unfinished, 'place');
-  unprovable(app, { afterPublishOnly: false });
+  unprovable(app, { afterPublishOnly: true });
   const second = await run(['--page-id', first.pageId], []);
   assert.strictEqual(second.ok, true, JSON.stringify(second));
   assert.strictEqual(second.code, undefined);
@@ -519,12 +519,14 @@ for (const unreadable of [false, true]) {
     assert.strictEqual(server.messagesOf(first.pageId).length, 2, 'one turn in the page\'s history');
     if (second.ok) assert.strictEqual(pageEntries(app.state.publishedXml, first.pageId), 1, 'a successful resumed create is in published navigation, including a turn bound while this run waited for the lease');
     assert.notStrictEqual(second.outcome, 'nothing', 'the run wrote: it is never "nothing"');
-    assert.ok(app.state.publishAttempts > publishes, 'the app was published');
     if (unreadable) {
+      // What runs cannot be read, so nothing says that a publish is still needed: the app is not published on a guess (page-republish-rule.test.js).
+      assert.strictEqual(app.state.publishAttempts, publishes, 'the app was not published');
       assert.strictEqual(second.ok, false, `an unproven placement is not finished: ${JSON.stringify(second)}`);
-      assert.strictEqual(second.code, 'GENPAGE_APP_PUBLISH_UNPROVEN');
+      assert.strictEqual(second.code, 'publish-owed');
       assert.strictEqual(readMarker(file).unfinished, 'place', 'an unproven placement remains unfinished');
     } else {
+      assert.ok(app.state.publishAttempts > publishes, 'the app was published');
       assert.strictEqual(second.ok, true, JSON.stringify(second));
       assert.ok(!readMarker(file).unfinished, 'finished');
     }

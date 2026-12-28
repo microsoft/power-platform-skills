@@ -18,6 +18,9 @@
 // finished, so that the proof of the page's place in an app is made again for every update after it.
 // `sent` goes with it, and with nothing else: the marks of every field that upload sent (page-content-marks.js), which the run that finishes the page holds the page to.
 // A marker an earlier release left unfinished has none.
+//
+// `publishOwed`, with `sent` in the same way, is an UPDATE whose publish failed or may have been applied: the page is in its app, so nothing about it is unfinished, but the
+// run that publishes it again holds the page to what was sent and looks at its published copy first.
 const UNFINISHED = new Set(['publish', 'place']);
 //
 // A page an earlier release deployed through pac carries a UTF-8 BOM and a final CRLF that pac's
@@ -58,7 +61,8 @@ function deployedCopyPath(codeFile, { files }) {
   return files.join(files.dirname(codeFile), `${files.basename(codeFile)}.deployed.tsx`);
 }
 
-const unfinishedOf = (marker) => (marker && UNFINISHED.has(marker.unfinished) ? { unfinished: marker.unfinished, ...(areMarks(marker.sent) ? { sent: marker.sent } : {}) } : {});
+const unfinishedOf = (marker) => (marker && UNFINISHED.has(marker.unfinished) ? { unfinished: marker.unfinished, ...(areMarks(marker.sent) ? { sent: marker.sent } : {}) }
+  : marker && marker.publishOwed === true && areMarks(marker.sent) ? { publishOwed: true, sent: marker.sent } : {});
 
 // A marker that is not a regular file with one name is absent, not a base. A symlink would be
 // read from outside the folder; a hard link shares its bytes with another name, so it is not a

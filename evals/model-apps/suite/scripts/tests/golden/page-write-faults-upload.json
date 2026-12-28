@@ -18183,7 +18183,13 @@
      ],
      [
       "GET",
-      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
+      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid,name",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/EntityDefinitions(LogicalName='uxagentprojectfile')?$select=EntitySetName",
       "direct",
       ""
      ],
@@ -18201,67 +18207,13 @@
      ],
      [
       "GET",
-      "/uxagentprojectfiles(<id-3>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/uxagentprojectfiles(<id-4>)/filecontent/$value",
       "direct",
       ""
      ],
      [
       "GET",
-      "/uxagentprojectfiles(<id-6>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
-      "direct",
-      ""
-     ],
-     [
-      "POST",
-      "/PublishXml",
-      "direct",
-      "0c3e6c0269153a07:158"
-     ],
-     [
-      "GET",
-      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-2>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/uxagentprojectfiles(<id-3>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-4>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-6>)/filecontent/$value",
       "direct",
       ""
      ],
@@ -18303,13 +18255,7 @@
      ],
      [
       "GET",
-      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
       "direct",
       ""
      ],
@@ -22462,6 +22408,12 @@
      [
       "GET",
       "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid,name",
       "direct",
       ""
      ],
@@ -26826,6 +26778,12 @@
      ],
      [
       "GET",
+      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid,name",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
       "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
       "direct",
       ""
@@ -31185,6 +31143,12 @@
      ],
      [
       "GET",
+      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid,name",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
       "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
       "direct",
       ""
@@ -35537,6 +35501,12 @@
      [
       "GET",
       "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid,name",
       "direct",
       ""
      ],

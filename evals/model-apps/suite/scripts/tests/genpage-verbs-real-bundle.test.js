@@ -142,7 +142,7 @@ test('REAL BUNDLE: a removal that was saved and could not be published is finish
   await inWorld(async ({ app, genpage }) => {
     await genpage.placeInApp(APP_ID, { pages: [{ pageId: OTHER, title: 'Other' }], finishIfUnpublished: true });
     app.state.failures = 1;
-    await assert.rejects(genpage.removeFromApp(APP_ID, OTHER), (e) => e.code === 'GENPAGE_APP_PUBLISH_FAILED' && e.saved === true && /was taken out of the saved navigation/.test(e.message));
+    await assert.rejects(genpage.removeFromApp(APP_ID, OTHER), (e) => e.code === 'publish-owed' && e.saved === true && /was taken out of the saved navigation/.test(e.message));
     assert.ok(!namesPage(app.state.xml, OTHER) && namesPage(app.state.publishedXml, OTHER), 'saved without the page, and still published with it');
 
     const writesBefore = app.state.writes.length;
