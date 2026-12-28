@@ -157,7 +157,7 @@
 // always did: an export replaced afterwards is not the one a run uses, and each is called bare (scripts/tests/fixtures/write-scripts-captures.json).
 const { randomBytes, randomUUID } = require('node:crypto');
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedText } = require('./host/output-redaction.js');
 const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { lazyFunctions } = require('../engine/support/lazy-functions.js');
@@ -282,7 +282,7 @@ async function createApp(args, httpClient, seams = {}) {
 
 function usageError(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`\u2717 ${message}\n${USAGE}\n`);
+  process.stderr.write(`\u2717 ${composedText(message)}\n${USAGE}\n`);
   process.exit(1);
 }
 

@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 
 const rule = { ...require('../../../../../plugins/model-apps/engine/contract/output-redaction.js'), ...require('../../../../../plugins/model-apps/engine/contract/token-bytes.js') };
 const binding = require('../../../../../plugins/model-apps/scripts/host/output-redaction.js');
-const { TOKEN, SHAPED_JWT, SHAPED_OPAQUE, SHAPED_KEY, SHAPED_SECRETS } = require('./helpers/synthetic-token.js');
+const { TOKEN, SHAPED_JWT, SHAPED_OPAQUE, SHAPED_KEY, SHAPED_SECRETS, STORAGE_SIGNATURE } = require('./helpers/synthetic-token.js');
 
 // A token as an error page, a JSON body, a query string and a log line may spell it, and its start cut at the end of a write.
 const TEXTS = [
@@ -120,6 +120,29 @@ const SHAPE_VECTORS = [
   ['client_secret=synthetic-secret&grant_type=client_credentials', 'client_secret=<token>&grant_type=client_credentials'],
   ['https://contoso.blob.core.windows.net/p/a.zip?sv=2024&sig=abc%2Bdef', 'https://contoso.blob.core.windows.net/p/a.zip?sv=2024&sig=<token>'],
   ['https://contoso.example/cb#access_token=synthetic&state=1', 'https://contoso.example/cb#access_token=<token>&state=1'],
+  // A name and its value in a sentence: each OAuth name, with white space around `=` or `:`, in each quoting, and the rest of the sentence kept.
+  ...['client_secret', 'client_assertion', 'access_token', 'refresh_token', 'id_token'].flatMap((name) => [
+    [`AADSTS7000215: ${name}=synthetic-named-1 is not valid.`, `AADSTS7000215: ${name}=<token> is not valid.`],
+    [`sent (${name} = synthetic-named-1), then stopped`, `sent (${name} = <token>), then stopped`],
+    [`sent ${name} : "synthetic-named-1 and more", then stopped`, `sent ${name} : "<token>", then stopped`],
+    [`{ ${name}: 'synthetic-named-1' }`, `{ ${name}: '<token>' }`],
+  ]),
+  ['client_secret=synthetic-named-1,client_id=7; retry', 'client_secret=<token>,client_id=7; retry'],
+  ['client_secret=synthetic-named-1,and-2 was refused', 'client_secret=<token> was refused'],
+  ['client_secret=notasecret', 'client_secret=<token>'],
+  ["'access_token': 'synthetic-named-1'", "'access_token': '<token>'"],
+  ['access_token=Bearer synthetic-named-1 was refused', 'access_token=Bearer <token> was refused'],
+  ['access_token: Bearer synthetic1 was refused', 'access_token: Bearer <token> was refused'],
+  ['client_secret="synthetic\\"named-1" was refused', 'client_secret="<token>" was refused'],
+  ['client_secret="synthetic-named-1', 'client_secret="<token>'],
+  ['{"message":"line\\nclient_secret=synthetic-named-1\\nnext"}', '{"message":"line\\nclient_secret=<token>\\nnext"}'],
+  ['{"message":"sent client_secret=\\"synthetic-named-1 x\\" twice"}', '{"message":"sent client_secret=\\"<token>\\" twice"}'],
+  ['{"message":"sent \\u0027client_secret=synthetic-named-1\\u0027 twice"}', '{"message":"sent \\u0027client_secret=<token>\\u0027 twice"}'],
+  // A password right after its name, and a signature that is the Base64 of 32 bytes, plain and percent-encoded.
+  ['login failed, password=synthetic-named-1! was refused', 'login failed, password=<token> was refused'],
+  ['login failed, Password="synthetic-named-1&x"; retry', 'login failed, Password="<token>"; retry'],
+  [`the link said sig=${STORAGE_SIGNATURE}, refused`, 'the link said sig=<token>, refused'],
+  [`the link said sig=${encodeURIComponent(STORAGE_SIGNATURE)} and ended`, 'the link said sig=<token> and ended'],
   // A JSON member that names a secret.
   ['{"client_secret":"synthetic","access_token": "syn\\"thetic"}', '{"client_secret":"<token>","access_token": "<token>"}'],
   [JSON.stringify({ error: `rejected ${SHAPED_JWT}`, header: `Bearer ${SHAPED_OPAQUE}` }), JSON.stringify({ error: 'rejected <token>', header: 'Bearer <token>' })],
@@ -159,6 +182,37 @@ const NOT_SHAPES = [
   TOKEN,
   'Set the password in the settings file.',
   'sig is a signature',
+  // A placeholder, a call, a member, a word that says there is no value or what kind it is, a sentence, another name: after an OAuth name.
+  'client_secret=<your secret>',
+  'client_secret=${secret}',
+  'client_secret={client_secret}',
+  'client_secret=YOUR_CLIENT_SECRET',
+  'client_secret=%CLIENT_SECRET%',
+  'client_secret=$env:CLIENT_SECRET',
+  'client_secret=********',
+  'client_secret=undefined',
+  'const access_token = await signIn2();',
+  'access_token=session.tokens.access;',
+  "'client_secret=' + value1 + '&scope=x'",
+  '"client_secret=".concat(value1)',
+  'if (access_token == expected1) ok();',
+  'access_token: Text(4000)',
+  'id_token: must be provided',
+  'access_token: Bearer token required',
+  'The columns are access_token, refresh_token and id_token.',
+  'contoso_access_token=abc12345',
+  '{"message":"send client_secret=","next":"abc12345"}',
+  // `password` and `sig` are words: code, prose, placeholders, short values and values with no digit stay.
+  'password=getSetting1()',
+  'password=form.password1',
+  'password = field12345',
+  'password: at least 8 characters',
+  'password=<your password 1>',
+  'password="must have 8 characters"',
+  'password=abc1234',
+  'password=correcthorse',
+  'sig=approved',
+  'sig=verify_hmac_sha256_of_the_request_body_text_1()',
 ];
 
 test('output never carries a token in any spelling: a token known only by its shape is taken out where the grammar of what it is in puts a credential — a JWT, an Authorization header, a connection string\'s secret field, a form\'s secret parameter — and the rest of the text stays', () => {
@@ -292,6 +346,25 @@ test('a large output that holds no token shape is read in one pass and comes bac
   assert.equal(rule.redactShapes(large), large);
   const ms = Number(process.hrtime.bigint() - started) / 1e6;
   assert.ok(ms < 2000, `4 MiB took ${ms.toFixed(0)} ms`);
+});
+
+// Each of these begins what a rule reads, over and over, and never ends as the rule needs it to: a rule that looked at the rest of the text again at every name would
+// take minutes on 1 MB. Four times the text may take no more than a few times the time.
+test('1 MB of near misses of a name and its value, a password and a signature is read in time that grows with the text', () => {
+  const units = ['access_token=', 'access_token   =   ', 'access_token: must be ', 'client_secret=undefined ', 'client_secret=a.b ', 'client_secret=\\"', 'client_secret="', "client_secret='\\", 'id_token=your-', 'password=', 'password=abcdefgh ',
+    'password=abcdefg1( ', 'Password=a ', 'Password={a ', ';Password={', 'AccountKey=abcdefgh( ', 'sig=', `sig=${'A'.repeat(42)} `];
+  const timed = (text, form) => {
+    const started = process.hrtime.bigint();
+    rule.shapeSpans(text, form);
+    return Number(process.hrtime.bigint() - started) / 1e6;
+  };
+  const of = (unit, size) => unit.repeat(Math.ceil(size / unit.length));
+  for (const form of ['text', 'stream']) for (const unit of units) {
+    timed(of(unit, 1 << 14), form);
+    const small = Math.max(timed(of(unit, 1 << 18), form), 5);
+    const large = timed(of(unit, 1 << 20), form);
+    assert.ok(large < 8000 && large / small < 12, `${form} ${JSON.stringify(unit)}: 256 KB took ${small.toFixed(0)} ms, 1 MB ${large.toFixed(0)} ms`);
+  }
 });
 
 test('the query of URLs is read in one pass: text dense with URLs and no query, or with quotes that open nothing, takes time that grows with its size', () => {

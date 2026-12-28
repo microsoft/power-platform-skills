@@ -30,7 +30,7 @@
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
 const { GUID_RE } = require('../engine/read/genpage-view.js'); const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { makeGenpageSdk } = lazyFunctions(() => require('./host/genpage-sdk.js')); // the page backend loads when a check runs
 const { nodeTransport } = require('./host/node-transport.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedText } = require('./host/output-redaction.js');
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
 const { decide, unconfirmedMessage } = require('../engine/features/app/page-shared-check.js');
@@ -143,7 +143,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
 
 function exitWithUsage(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`\u2717 ${message}\n${USAGE}\n`);
+  process.stderr.write(`\u2717 ${composedText(message)}\n${USAGE}\n`);
   process.exit(1);
 }
 

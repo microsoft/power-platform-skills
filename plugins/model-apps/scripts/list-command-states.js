@@ -35,7 +35,7 @@
 
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
 const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedText } = require('./host/output-redaction.js');
 const { createAzHttpClient } = require('./host/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 // The listing is the engine read operation app.commandStates (engine/operations/app-command-states.js, over
@@ -90,7 +90,7 @@ async function listCommandStates(env, { app, entity, location } = {}, httpClient
 
 function usageError(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`\u2717 ${message}\n${USAGE}\n`);
+  process.stderr.write(`\u2717 ${composedText(message)}\n${USAGE}\n`);
   process.exit(1);
 }
 

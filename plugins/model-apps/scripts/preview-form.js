@@ -7,7 +7,7 @@
 //   node scripts/preview-form.js --spec @<app-folder>/app-spec.json [--entity new_workorder]
 const path = require('node:path');
 const { parseArgs, validateFlags, readJsonArg } = require('./host/dataverse-auth.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, redactShapes } = require('./host/output-redaction.js');
 // The wireframe is the engine's `spec.render` (view `form`); this script parses the command line and prints the text.
 const { createNodeEngine, rethrowOrExitOnInvalidSpec } = require('./host/engine-node-core.js');
 
@@ -35,7 +35,7 @@ function main() {
     .run({ op: 'spec.render', input })
     .then((envelope) => {
       if (!envelope.ok) rethrowOrExitOnInvalidSpec(envelope);
-      process.stdout.write(envelope.result.text + '\n');
+      process.stdout.write(redactShapes(envelope.result.text) + '\n'); // no program is started and no token obtained here, so no guard is on the stream
     });
 }
 

@@ -161,8 +161,8 @@ const KINDS = [
     id: 'a client secret',
     line: `client_secret=${CLIENT_SECRET}`,
     secrets: [CLIENT_SECRET],
-    needs: NEEDS.name,
-    // A push's own pattern knows the name, as it always did.
+    rule: 'B1',
+    shown: 'client_secret=<redacted>',
     pushed: 'client_secret=<redacted>',
   },
 ];
@@ -205,6 +205,8 @@ const FORMS = [
     'connectionString="https://contosostore.blob.core.windows.net/drop?sv=2024-11-04&sig=<redacted>"'),
   form('an account key outside a connection string', 50, 'B1', (s) => `The emulator answered AccountKey=${s} for the account.`, 'The emulator answered AccountKey=<redacted> for the account.'),
   form('a shared access key in brackets, its name in capitals', 51, 'B1', (s) => `(SHAREDACCESSKEY=${s})`, '(SHAREDACCESSKEY=<redacted>)'),
+  form('credentials named in a sentence', 55, 'B1', (s) => `refused: access_token = ${s}, refresh_token: "${s}", password=${s} and sig=${encoded(s)}.`,
+    'refused: access_token = <redacted>, refresh_token: "<redacted>", password=<redacted> and sig=<redacted>.'),
   // The grammar reads `sig` in lower case only: these are rule B2's.
   form('a signature whose name is in capitals', 52, 'B2', (s) => `GET /drop/control.zip?sv=2024-11-04&SIG=${encoded(s)}&se=2030-01-01 was refused`, 'GET /drop/control.zip?sv=2024-11-04&SIG=<redacted>&se=2030-01-01 was refused'),
   form('a signature right after the question mark, its name capitalised', 53, 'B2', (s) => `https://contosostore.blob.core.windows.net/drop/a.zip?Sig=${encoded(s)}#section-2`, 'https://contosostore.blob.core.windows.net/drop/a.zip?Sig=<redacted>#section-2'),
@@ -324,7 +326,6 @@ const LIMITS_AND_SHARED_KEY = [
   { line: '(password: hunter2)', needs: NEEDS.label },
   { line: 'pwd=Xy_9', needs: NEEDS.name },
   { line: 'pwd=X1; next', needs: NEEDS.name },
-  { line: 'client_secret=notasecret', needs: NEEDS.name },
   { line: 'client_secret\u00a0=\u00a0Sample9', needs: NEEDS.name },
   { line: 'storage_account_key = c2VjcmV0a2V5', needs: NEEDS.label },
   limit(30, (s) => `Storage Account Key: ${s}`, NEEDS.label),

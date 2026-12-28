@@ -120,7 +120,7 @@
 // settings rules settings-file.js, the long-action policy settings-transport.js), and its ports are the Node host's
 // (scripts/host/solution-settings-node.js: the files, the az-token client - solutionHttpClient -, pac, the tokens and guardOutput).
 const path = require('node:path');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedText } = require('./host/output-redaction.js');
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
 const { settingsProblem, parseSettings, settingsOf, filledNames, sanitizer, decodedViews, secrecyOf, recordStagedTypes, sdkLead, MAX_PACKAGE_BYTES, MAX_SETTINGS_BYTES, MAX_SANITIZED_CHARS, MIN_HIDDEN_LENGTH, SECRET_TYPE_ID } = require('../engine/features/solution/settings-file.js');
 const { templateRefusal, importRefusal, pacOnlyFeatureMessages, lockRefusalOf, concurrencyRefusalOf, LOCK_REFUSAL_CODES, IMPORT_MAX_SENDS, IMPORT_RESEND_WAITS_MS, IMPORT_RETRY_BUDGET_MS, lookUpJob } = require('../engine/features/solution/settings-transport.js');
@@ -280,7 +280,7 @@ async function main() {
   const { request, error } = readRequest(process.argv.slice(2));
   if (error) {
     makeWritesBlocking(process.stdout, process.stderr);
-    process.stderr.write(`\u2717 ${error}\n${USAGE}\n`);
+    process.stderr.write(`\u2717 ${composedText(error)}\n${USAGE}\n`);
     process.exit(1);
   }
   // emitResult() ends the process, so the outcome is settled first and emitted outside the try: an exit inside it would be caught as a failure.
