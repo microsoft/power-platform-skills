@@ -10,6 +10,8 @@ const { createWebResourceContent } = require('../../features/web-resources/web-r
 const { keepRowOf, writeOwnedWebResource } = require('./web-resource-writes.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
+const { publishTablesXml } = require('../../managed/table-publish.js');
+const { serviceFailure } = require('../../transport/retry-policy.js');
 
 // The web-resources phase.
 async function webResourcesPhase(callInputs, attemptState) {
@@ -106,6 +108,8 @@ async function webResourcesPhase(callInputs, attemptState) {
     //     it. Skipped for a table not built/reused this run, or an icon whose web resource wasn't
     //     created/reused (e.g. its phase was skipped) - with a clear message rather than a hard fail.
     const builtWrNames = new Set(Object.keys(result.created.webResources).map((n) => n.toLowerCase()));
+    const savedIcons = [];
+    const publishedIcons = [];
     for (const e of spec.entities || []) {
       if (!e.icon && !e.vectorIcon) continue;
       const logical = e.schemaName.toLowerCase();
@@ -118,12 +122,30 @@ async function webResourcesPhase(callInputs, attemptState) {
         runner.skip('web-resources', `table icon for ${logical} (web resource ${missing.join(', ')} not built this run)`);
         continue;
       }
-      // A failed publish can leave this name in saved metadata already. Keep the SDK's
-      // specific-table publish on rerun; metadata equality is not publication proof.
-      await runner.run('web-resources', `table icon for ${logical}`, async () => {
-        await provision.setEntityIcon(logical, { vector: e.vectorIcon || undefined, medium: e.icon || undefined });
-        return `${[e.vectorIcon && `vector=${e.vectorIcon}`, e.icon && `raster=${e.icon}`].filter(Boolean).join(', ')}`;
-      });
+      // Same save and single-table PublishXml as setEntityIcon's default, separated so a failed publish cannot hide a completed save.
+      // Keep the publish on rerun too: equality of the saved metadata is not proof of publication.
+      let publishing = false;
+      try {
+        await runner.run('web-resources', `table icon for ${logical}`, async () => {
+          await provision.setEntityIcon(logical, { vector: e.vectorIcon || undefined, medium: e.icon || undefined, publish: false });
+          savedIcons.push(logical);
+          publishing = true;
+          const published = await publishTablesXml(provision.dataverse, [logical]);
+          if (!published.ok) {
+            const { status, dataverseCode } = published.answered;
+            throw serviceFailure(`publishing the table icon for ${logical} was not confirmed (${published.reason}). Table icons saved: ${savedIcons.join(', ')}. Table icons confirmed published: ${publishedIcons.join(', ') || 'none'}.`, {
+              status, cause: published.thrown, words: published.reason, answered: { code: dataverseCode },
+            });
+          }
+          publishedIcons.push(logical);
+          return `${[e.vectorIcon && `vector=${e.vectorIcon}`, e.icon && `raster=${e.icon}`].filter(Boolean).join(', ')}`;
+        });
+      } catch (error) {
+        if (!publishing && savedIcons.length && typeof opts.warn === 'function') {
+          opts.warn(`Table icons saved: ${savedIcons.join(', ')}. Table icons confirmed published: ${publishedIcons.join(', ') || 'none'}.`);
+        }
+        throw error;
+      }
     }
   }
 }

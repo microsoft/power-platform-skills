@@ -276,8 +276,8 @@ async function sendWebApiRequest({ input, failure, CODES, facts, tokens, safe = 
   if (method === 'DELETE' && input.confirm !== true) return refuse('A DELETE is sent only when it is confirmed (confirm: true).', 'confirm');
   const target = webApiTarget(origin, path, facts.parseUrl, { readOnly });
   if (target.problem) return refuse(target.problem, 'path');
+  if (body !== null && (method === 'GET' || method === 'DELETE')) return refuse(`A ${method} carries no body.`, 'body');
   if (safe) {
-    if (body !== null && (method === 'GET' || method === 'DELETE')) return refuse(`A ${method} carries no body.`, 'body');
     if (body !== null && typeof body !== 'object') return refuse('The body is a JSON object or array, or null for none.', 'body');
     if (body !== null && utf8Length(JSON.stringify(body)) > MAX_BODY_BYTES) return refuse(`The body is larger than ${MAX_BODY_BYTES} bytes as UTF-8 JSON.`, 'body');
   }

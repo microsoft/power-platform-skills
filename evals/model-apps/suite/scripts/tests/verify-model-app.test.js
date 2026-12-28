@@ -1623,7 +1623,7 @@ test('readerFor + verifySpec: a dashboard whose draft or workspace copy is not w
   };
   const check = async (sdk) => (await verifySpec(spec, readerFor(sdk, 'new_supportdesk', {}))).checks.find((c) => c.kind === 'dashboard');
   for (const [what, opts, detail] of [
-    ['an unpublished draft', { draftXml: '<form><changed/></form>' }, /dashboard dash-1 has changes that are not published — publish it, then verify/],
+    ['an unpublished draft', { draftXml: '<form><changed/></form>' }, /dashboard dash-1 has changes that are not published — publish it in Power Apps, then run verify again/],
     ['a draft that cannot be read', { draftStatus: 503 }, /the draft of dashboard dash-1 could not be read \(HTTP 503\)/],
     ['a dashboard that changed while it was read', { later: '<form><changed/></form>' }, /dashboard dash-1 changed while it was being read — verify again/],
     ['a draft saved and put back while it was read', { laterVersion: 'W/"3"' }, /dashboard dash-1 changed while it was being read — verify again/],
@@ -1746,7 +1746,7 @@ const dashboardVerify = async (layers) => {
   const r = await verifySpec(DASH_SPEC, readerFor(sdk, 'new_fieldops', {}));
   return { check: r.checks.find((c) => c.kind === 'dashboard'), jobs: r.checks.filter((c) => c.kind === 'job-surface'), sdk };
 };
-const NOT_PUBLISHED = /its tiles could not be read \(dashboard dash-1 has changes that are not published — publish it, then verify\) — unverified, not proven correct/;
+const NOT_PUBLISHED = /its tiles could not be read \(dashboard dash-1 has changes that are not published — publish it in Power Apps, then run verify again\) — unverified, not proven correct/;
 
 test('readerFor + verifySpec: a published dashboard whose saved read carries a second language\u2019s captions too verifies — its tiles are checked, and its job passes with it', async () => {
   const draft = withCellCaptionsIn(PUBLISHED_DASHBOARD);
@@ -1902,7 +1902,7 @@ test('readerFor REAL BUNDLE: the tiles of a published dashboard whose saved read
   assert.deepStrictEqual(live.reads, ['published formxml', 'saved formxml', 'published row version', 'the SDK\u2019s fetch', 'published row version', 'published formxml', 'saved formxml'], 'the tiles are read between the two checks');
   // A tile moved in the saved layer, over the same second language: refused before the SDK reads anything.
   const moved = await run(PUBLISHED_DASHBOARD, withCellCaptionsIn(dashboardXml([[DASH_CELLS.status, DASH_CELLS.priority], [DASH_CELLS.critical, DASH_CELLS.gold]])));
-  assert.match(moved.error && moved.error.message, /^dashboard 33333333-0000-4000-8000-000000000001 has changes that are not published — publish it, then verify$/);
+  assert.match(moved.error && moved.error.message, /^dashboard 33333333-0000-4000-8000-000000000001 has changes that are not published — publish it in Power Apps, then run verify again$/);
   assert.deepStrictEqual(moved.reads, ['published formxml', 'saved formxml']);
 });
 
@@ -2082,7 +2082,7 @@ test('readerFor + verifySpec: for a user of the second language, a dashboard tha
     ['published again with a tile moved', { laterPublished: swapFirstTwoCells(published), laterDraft: swapFirstTwoCells(saved), laterPublishedVersion: MOVED_VERSION, laterVersion: MOVED_VERSION },
       /dashboard dash-1 changed while it was being read — verify again/],
     // A draft saved while the tiles were read moves the saved layer's version off the published row's: the second check no longer has its word.
-    ['a draft saved while it was read', { laterVersion: MOVED_VERSION }, /dashboard dash-1 has changes that are not published — publish it, then verify/],
+    ['a draft saved while it was read', { laterVersion: MOVED_VERSION }, /dashboard dash-1 has changes that are not published — publish it in Power Apps, then run verify again/],
   ]) {
     const { check } = await dashboardVerify({ published, draft: saved, ...AT_ROW_VERSION, ...later });
     assert.strictEqual(check.present, false, what);
@@ -2106,11 +2106,11 @@ test('readerFor REAL BUNDLE: the tiles of a published dashboard are read for a u
   assert.deepStrictEqual(live.reads, ['published formxml', 'saved formxml', 'base language', 'published row version', 'the SDK\u2019s fetch', 'published row version', 'published formxml', 'saved formxml'], 'the tiles are read between the two checks');
   // A saved layer written since the publish — its version moved — is not the published row: refused before the SDK reads anything.
   const written = await readDashboardThroughRealBundle(t, id, published, saved, { publishedVersion: ROW_VERSION, version: MOVED_VERSION });
-  assert.match(written.error && written.error.message, /^dashboard 33333333-0000-4000-8000-000000000001 has changes that are not published — publish it, then verify$/);
+  assert.match(written.error && written.error.message, /^dashboard 33333333-0000-4000-8000-000000000001 has changes that are not published — publish it in Power Apps, then run verify again$/);
   assert.deepStrictEqual(written.reads, ['published formxml', 'saved formxml']);
   // So is one whose published row answers no version, as before: the two texts alone cannot say.
   const unversioned = await readDashboardThroughRealBundle(t, id, published, saved);
-  assert.match(unversioned.error && unversioned.error.message, /^dashboard 33333333-0000-4000-8000-000000000001 has changes that are not published — publish it, then verify$/);
+  assert.match(unversioned.error && unversioned.error.message, /^dashboard 33333333-0000-4000-8000-000000000001 has changes that are not published — publish it in Power Apps, then run verify again$/);
   // The base-language user's reads are read whether or not the row answers a version.
   for (const options of [{}, { publishedVersion: ROW_VERSION, version: ROW_VERSION }]) {
     const base = await readDashboardThroughRealBundle(t, id, BASE_LANGUAGE_USER.published, BASE_LANGUAGE_USER.saved, options);

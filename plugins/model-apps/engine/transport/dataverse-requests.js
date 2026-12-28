@@ -330,7 +330,10 @@ function inventoryRows(list, keys) {
     const level = stated(row, ['RequiredLevel', 'requiredLevel'], once, false, spelt);
     if (level === null) return null;
     // The id comes with every metadata row, asked for or not; kept off the row's own list of members, so a reader of levels sees what it saw before.
-    rows.push(Object.defineProperty(level === undefined ? { logicalName: name } : { logicalName: name, [spelt.key]: level }, 'metadataId', { value: ownValue(row, 'MetadataId') }));
+    rows.push(Object.defineProperties(level === undefined ? { logicalName: name } : { logicalName: name, [spelt.key]: level }, {
+      metadataId: { value: ownValue(row, 'MetadataId') },
+      displayName: { value: Object.hasOwn(row, 'DisplayName') ? ownValue(row, 'DisplayName') : ownValue(row, 'displayName') },
+    }));
   }
   return named && rows;
 }

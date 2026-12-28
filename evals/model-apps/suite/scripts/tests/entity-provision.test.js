@@ -61,6 +61,34 @@ test('provisionDataModel skips an existing table (idempotent)', async () => {
   assert.ok(!m.calls.some((c) => c[0] === 'createTable'), 'existing table not re-created');
 });
 
+test('rebuild keeps table descriptions and column display names, warning only of differences when the existing reads have text', async () => {
+  const { sdk, provision, calls } = mockSdk();
+  const warnings = [];
+  const reads = [];
+  const label = (text, LanguageCode = 1033) => ({ Label: text, LanguageCode });
+  const labels = (...rows) => ({ LocalizedLabels: rows });
+  provision.dataverse = { get: async (url) => {
+    reads.push(url);
+    return { status: 200, body: url.includes('/Attributes') ? { value: [
+      { LogicalName: 'new_name', DisplayName: labels(label('Old title')) },
+      { LogicalName: 'new_same', DisplayName: labels(label('Same'), label('Igual', 3082)) },
+      { LogicalName: 'new_known', DisplayName: labels(label('Known'), label('Anterior', 3082)) },
+      { LogicalName: 'new_unknown' },
+    ] } : { LogicalName: 'new_ticket', EntitySetName: 'new_tickets', Description: labels(label('Old description')) } };
+  } };
+  const entity = { schemaName: 'new_ticket', description: 'New description', primaryAttribute: { schemaName: 'new_name', displayName: 'New title' }, columns: [
+    { schemaName: 'new_same', displayName: 'Same' }, { schemaName: 'new_known', displayName: { 1033: 'Known', 3082: 'Nuevo' } },
+    { schemaName: 'new_unknown', displayName: 'Unknown' },
+  ] };
+  await provisionDataModel({ sdk, provision, runner: makeRunner({ emit: () => {}, total: 10 }),
+    spec: { solution: { uniqueName: 'S', publisherPrefix: 'new' }, entities: [entity], relationships: [] },
+    apply: true, preResolvedLanguageCode: 1033, warn: (text) => warnings.push(text) });
+  assert.deepStrictEqual(reads, ["/EntityDefinitions(LogicalName='new_ticket')?$select=LogicalName,EntitySetName", "/EntityDefinitions(LogicalName='new_ticket')/Attributes?$select=LogicalName,RequiredLevel"]);
+  assert.deepStrictEqual(calls, []);
+  assert.deepStrictEqual(warnings.map((w) => w.split(':')[0]), ['table new_ticket', 'column new_ticket.new_name', 'column new_ticket.new_known', 'column new_ticket.new_unknown']);
+  for (const warning of warnings) assert.match(warning, /live .+ stays as it is.*properties in Power Apps/);
+});
+
 test('provisionDataModel recovers from createTable already-exists error and rediscovers entitySetName', async () => {
   const m = mockSdk();
   // createTable throws an already-exists error

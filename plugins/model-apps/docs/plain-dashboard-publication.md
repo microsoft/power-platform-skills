@@ -12,6 +12,9 @@ tab and section labels sent blank stay blank in both layers. A verify inside tha
 reads both layers of each dashboard it created and publishes that one dashboard only when they differ, so it needs no knowledge of the
 service version.
 
+An older dashboard that still has unpublished changes is not published by a rebuild that reuses it.
+Publish that dashboard in Power Apps, then run verification again.
+
 ## 1. The record
 
 One file per environment, app and solution, beside the older creation record and keyed the same way:

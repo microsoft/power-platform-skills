@@ -517,6 +517,21 @@ test('an edit stopped between its body and its own activation: only a conditiona
   assert.equal(wire.row(id).statecode, 1);
 });
 
+test('recovery describes an answered 412 on a rule edit as not applied, even if the maker later sets the same state', async () => {
+  const { wire, dir, id } = await created();
+  const draft = { ...RULE, status: 'Draft' };
+  wire.script((e) => e.method === 'PATCH' && e.body && e.body.statecode === 0,
+    { statusCode: 412, unapplied: true, body: { error: { code: '0x80060882', message: 'precondition failed' } } });
+  const out = await settle(wire, dir, draft, { opts: SWITCH });
+  assert.equal(out.error && out.error.code, 'rule-drift');
+  assert.deepEqual(writeLines(wire, out.from), ['PATCH workflows(<id>)']);
+  Object.assign(wire.row(id), { statecode: 0, statuscode: 1, version: wire.row(id).version + 1 });
+  const again = await settle(wire, dir, draft, { opts: SWITCH });
+  assert.equal(again.error && again.error.code, CODES.pending);
+  assert.match(again.error.cause.message, /a write from an earlier edit of this rule was not applied/);
+  assert.deepEqual(writesSince(wire, again.from), []);
+});
+
 test('an answered refusal of an activation is not proof that it never started: it is never sent again', async () => {
   // A generic 400, a 412 to a request that carried no If-Match, and a lost answer all leave the outcome open.
   const answers = [

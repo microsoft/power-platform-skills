@@ -238,6 +238,7 @@ test('no-op proofs do not suppress a missing status, key, icon or a real Whole N
 
 test('a full-build rerun completes an icon publish after its table assignment was saved', async () => {
   const logical = 'contoso_icononly';
+  const earlier = 'contoso_earlier';
   const resource = 'contoso_icononly.svg';
   const org = createLifecycleOrg();
   const root = makeTempDir('table-icon-recovery-');
@@ -277,8 +278,8 @@ test('a full-build rerun completes an icon publish after its table assignment wa
   const seed = {
     schemaVersion: 2,
     solution: { uniqueName: 'ContosoIconRecovery', displayName: 'Icon Recovery', publisherPrefix: 'contoso' },
-    app: { name: 'Icon Recovery', tables: [logical, 'contoso_untouched'] },
-    entities: [logical, 'contoso_untouched'].map((schemaName) => ({
+    app: { name: 'Icon Recovery', tables: [earlier, logical, 'contoso_untouched'] },
+    entities: [earlier, logical, 'contoso_untouched'].map((schemaName) => ({
       schemaName, displayName: schemaName,
       primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [],
     })),
@@ -293,6 +294,7 @@ test('a full-build rerun completes an icon publish after its table assignment wa
   const desired = structuredClone(seed);
   for (const entity of desired.entities) entity.existing = true;
   desired.entities[0].vectorIcon = resource;
+  desired.entities[1].vectorIcon = resource;
   desired.webResources[0].external = true;
   const unrelated = structuredClone(org.metadata.tables.get('contoso_untouched'));
   const successfulPublishes = (since) => observed.slice(since).filter((call) =>
@@ -304,7 +306,7 @@ test('a full-build rerun completes an icon publish after its table assignment wa
   assert.deepEqual(failed.unexpected, []);
   assert.equal(refused, 1, 'the request fault is reached only after the successful icon metadata PUT');
   assert.ok(failed.error, 'the full build propagates its failed icon publication');
-  assert.match(failed.error.message, /table icon|publish/i);
+  assert.match(failed.error.message, /Table icons saved: contoso_earlier, contoso_icononly\. Table icons confirmed published: contoso_earlier\./);
   assert.equal(org.metadata.tables.get(logical).IconVectorName, resource, 'saved metadata already has the requested name');
   assert.equal(successfulPublishes(beforeFailure).length, 0);
 
@@ -319,7 +321,7 @@ test('a full-build rerun completes an icon publish after its table assignment wa
   const completed = ran(await freshHarness.measure(() => freshHarness.build(desired, options)), 'the completed unchanged rebuild');
   assert.equal(completed.value.result.ok, true, JSON.stringify(completed.value.result));
   assert.equal(observed.slice(beforeCompleted).filter((call) =>
-    call.method === 'PUT' && call.body && call.body.IconVectorName === resource).length, 1,
+    call.method === 'PUT' && call.body && call.body.IconVectorName === resource).length, 2,
     'completed unchanged icons retain the released assignment behavior');
   assert.equal(successfulPublishes(beforeCompleted).length, 1,
     'completed unchanged icons retain their specific-table publish rather than guessing from metadata');

@@ -966,7 +966,12 @@ async function lagRead(window, url, itemsOf, what) {
 //     no column, or names one without its id, could be the very column asked about, and a list that holds one proves no column absent.
 // Such a read is never permission to create: only `absent` is (columnState).
 async function readLagColumns(window) {
-  const read = await lagRead(window, `/EntityDefinitions(${window.tableId})/Attributes?$select=MetadataId,LogicalName`, (body) => body && body.value, 'the columns');
+  let paged = false;
+  const read = await lagRead(window, `/EntityDefinitions(${window.tableId})/Attributes?$select=MetadataId,LogicalName`, (body) => {
+    // The first page can prove a named column present, but never proves an omitted column absent.
+    paged = Boolean(body && body['@odata.nextLink']);
+    return body && body.value;
+  }, 'the columns');
   if (read.kind !== 'list') return read;
   const ids = new Map();
   const named = new Set();
@@ -981,7 +986,7 @@ async function readLagColumns(window) {
     ids.set(logical, id);
   }
   for (const logical of unclear) ids.delete(logical);
-  return { kind: 'list', ids, named, complete: usable && ids.has(window.primaryLogical) };
+  return { kind: 'list', ids, named, complete: !paged && usable && ids.has(window.primaryLogical) };
 }
 // One column against such a read: 'present' (a usable row names it, with its id), 'absent' (a complete list that does not name it at all), or
 // 'unknown' - which includes a column the list names without a usable id: it may well be there, and is read again rather than created again.
@@ -1054,7 +1059,11 @@ async function createInLagWindow(create, { window, column, stop, warn, claims, c
   try {
     return await (charge ? charged(window, create) : create());
   } catch (err) {
-    const code = window ? lagCodeOf(err) : null;
+    // CreateCustomerRelationships has its own proved cache refusal. Do not admit the ordinary column codes on this action (or vice versa).
+    const lagCode = column.type === 'Customer'
+      ? (error) => (error && (error.statusCode || error.status) === 400 && serviceCodeOf(error) === '0x80041102' ? '0x80041102' : null)
+      : lagCodeOf;
+    const code = window ? lagCode(err) : null;
     if (!code) throw err;
     sayLagOnce(window, `column ${window.schemaName}.${column.schemaName}`, code);
     const logicalName = column.schemaName.toLowerCase();
@@ -1078,7 +1087,7 @@ async function createInLagWindow(create, { window, column, stop, warn, claims, c
       try {
         return await charged(window, create);
       } catch (again) {
-        if (!lagCodeOf(again)) throw again;
+        if (!lagCode(again)) throw again;
       }
     }
   }
@@ -1682,6 +1691,7 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
         return {
           logicalName: String(res.body.LogicalName).toLowerCase(), entitySetName: res.body.EntitySetName,
           ...(includeKeys && Array.isArray(res.body.Keys) ? { keys: res.body.Keys } : {}), ...(res.body.MetadataId === undefined ? {} : { metadataId: res.body.MetadataId }),
+          ...(Object.hasOwn(res.body, 'Description') ? { description: res.body.Description } : {}),
         };
       }
       if (res && res.status === 404) return null;
@@ -1721,6 +1731,18 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
     throw new BuildHalt(`could not determine whether table '${logical}' already exists: ${err.message}`, { phase: 'data-model', code: 'table-list-unreadable', recoverable: true, cause: err, retry: RETRY.NEVER });
   }
   return (hits || []).find((t) => t.logicalName === logical) || null;
+}
+
+// Keep the narrow, label-free queries: a label read before a localized create can lose its translations.
+// Compare only the languages the spec declares, never a label in another language or translations the spec omits.
+function warnKeptSchemaText(warn, target, field, desired, live, languageCode, where) {
+  if (typeof warn !== 'function' || (!desired && desired !== '')) return;
+  const asked = typeof desired === 'string' ? { [languageCode]: desired } : desired;
+  const labels = live === null || typeof live === 'string' ? { [languageCode]: live ?? '' } : labelsByLcid(live);
+  const user = live && live.UserLocalizedLabel;
+  if (user && typeof user.Label === 'string' && !Object.hasOwn(labels, user.LanguageCode)) labels[user.LanguageCode] = user.Label;
+  if (Object.entries(asked).every(([lcid, text]) => labels[lcid] === text)) return;
+  warn(`${target}: a rebuild does not apply the requested ${field}; the live ${field} stays as it is. To change it, edit ${where} in Power Apps.`);
 }
 
 // The data-model phase (provisionDataModelSteps) and then - whatever the steps did, a halt included - the step that has to come after
@@ -2342,6 +2364,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     if (existingTable) {
       takeFound(claims, existingTable.metadataId, `table:${logical}`);
       runner.skip('data-model', `table ${e.schemaName} (exists \u2014 reuse)`);
+      warnKeptSchemaText(warn, `table ${e.schemaName}`, 'description', e.description, existingTable.description, resolvedLanguageCode, 'the table properties');
       reusedTables.add(logical);
       unprovenTables.add(logical);
       result.entities[e.schemaName] = { logicalName: logical, entitySetName: existingTable.entitySetName };
@@ -2353,6 +2376,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
         // read by its key again and never created (lost-table-read-back.js settleTable).
         if (adoptedTable(claims, e)) {
           result.entities[e.schemaName] = await settleTable(refusal(`an earlier attempt of this run found table ${e.schemaName} after its create, and this attempt's lookup reads it as missing`), { provision, entity: e, sleep, warn, claims });
+          warnKeptSchemaText(warn, `table ${e.schemaName}`, 'description', e.description, undefined, resolvedLanguageCode, 'the table properties');
           foundAfterCreate = true;
           unprovenTables.add(logical);
           return;
@@ -2414,6 +2438,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           // created it or whether the SDK retried.
           if (uncertainCreate(err, 'table', claims)) {
             result.entities[e.schemaName] = await settleTable(err, { provision, entity: e, sleep, warn, claims });
+            warnKeptSchemaText(warn, `table ${e.schemaName}`, 'description', e.description, undefined, resolvedLanguageCode, 'the table properties');
             foundAfterCreate = true;
             unprovenTables.add(logical);
             return;
@@ -2433,6 +2458,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           if (!found) throw lost ? markLostWriteStopped(err) : err;
           takeFound(claims, found.metadataId, `table:${logical}`);
           result.entities[e.schemaName] = { logicalName: logical, entitySetName: found.entitySetName };
+          warnKeptSchemaText(warn, `table ${e.schemaName}`, 'description', e.description, found.description, resolvedLanguageCode, 'the table properties');
           foundAfterCreate = true;
           unprovenTables.add(logical);
         }
@@ -2531,6 +2557,11 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     const capabilityDeclared = buildable.filter((c) => c.type !== 'Customer'
       && (c.defaultValue !== undefined || c.integerFormat !== undefined
         || c.isValidForCreate !== undefined || c.isValidForUpdate !== undefined || c.isValidForRead !== undefined));
+    const existingColMeta = new Map(existingColRows.map((c) => [String(c.logicalName || c.schemaName || '').toLowerCase(), c]));
+    for (const c of [e.primaryAttribute, ...buildable]) {
+      const live = c && c.schemaName && existingColMeta.get(c.schemaName.toLowerCase());
+      if (live && c.displayName) warnKeptSchemaText(warn, `column ${e.schemaName}.${c.schemaName}`, 'display name', c.displayName, live.displayName, resolvedLanguageCode, 'the column properties');
+    }
     for (const c of buildable) if (existingCols.has(c.schemaName.toLowerCase())) runner.skip('data-model', `column ${e.schemaName}.${c.schemaName} (exists)`);
     const toCreate = buildable.filter((c) => !existingCols.has(c.schemaName.toLowerCase()));
     if (unprovenTables.has(logical)) await guardDates(e, logical, existingCols, toCreate.length > 0);
@@ -2552,8 +2583,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
         // Used only once its own answer names it (acknowledgedCreate), before the step says it was created and before anything is bound to it.
         const made = (family, send) => acknowledgedCreate(sdk, { family, target: `column ${e.schemaName}.${c.schemaName}`, intent: `column:${logical}.${c.schemaName.toLowerCase()}`, claims }, send);
         try {
-          if (c.type === 'Customer') return await made('customer', (...tap) => sdk.createCustomerColumn(logical, { schemaName: c.schemaName, displayName: c.displayName || c.schemaName, required: REQUIRED(c), languageCode: resolvedLanguageCode }, ...tap));
-          // A Customer column is created by an action of its own, which the lag was not seen on: it is not in the window.
+          if (c.type === 'Customer') return await createInLagWindow(() => made('customer', (...tap) => sdk.createCustomerColumn(logical, { schemaName: c.schemaName, displayName: c.displayName || c.schemaName, required: REQUIRED(c), languageCode: resolvedLanguageCode }, ...tap)), { window, column: c, stop: stopIfRefused, warn, claims });
           return await createInLagWindow(() => made('column', (...tap) => sdk.createColumn(logical, columnOptions(c, globalChoiceIds, spec.globalChoices, resolvedLanguageCode), ...tap)), {
             window, column: c, stop: stopIfRefused, warn, claims, charge: !!inlineFallback && inlineFallback.columns.has(c),
           });
@@ -2567,12 +2597,12 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
         // A stop on an uncertain create holds, whatever its words say (write-outcome.js ownSettled).
         if (ownSettled(err) || !isAlreadyExists(err, ALREADY_EXISTS_CODES.column)) return false;
         skippedExisting.add(c.schemaName.toLowerCase());
+        if (c.displayName) warnKeptSchemaText(warn, `column ${e.schemaName}.${c.schemaName}`, 'display name', c.displayName, undefined, resolvedLanguageCode, 'the column properties');
         return true;
       } }));
     // Only an explicit behaviour is reconciled, through the same cached read the existing-table guard uses (at most one per table).
     if (skippedExisting.size) await guardDates(e, logical, skippedExisting, false);
     if (existingTable) {
-      const existingColMeta = new Map(existingColRows.map((c) => [String(c.logicalName || c.schemaName || '').toLowerCase(), c]));
       const requiredTargets = requiredDeclared.filter((c) => existingCols.has(c.schemaName.toLowerCase()));
       const requiredLevels = new Map();
       for (const c of requiredTargets) {
