@@ -333,14 +333,18 @@ test('run: a FAILED fast apply leaves the snapshot INVALIDATED (not re-blessed)'
   } finally { rm(dir); }
 });
 
-test('run: NOOP does not call buildModelApp and reports up-to-date', async () => {
+test('run: NOOP with no pending receipt directory skips the build and the receipt store', async (t) => {
   const dir = ws();
   try {
     seedEligible(dir, annotate(baseSpec(), 'v1'));
+    const Module = require('node:module');
+    const load = Module._load;
+    const loads = t.mock.method(Module, '_load', function (request, ...args) { return load.call(this, request, ...args); });
     const record = [];
     const r = await flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: dir, apply: true }, deps: baseDeps(dir, { buildModelApp: stubBuild(record), readContent: readFor('v1') }) });
     assert.strictEqual(r.noop, true);
     assert.strictEqual(record.length, 0, 'buildModelApp is not called for a noop');
+    assert.ok(!loads.mock.calls.some(({ arguments: [request] }) => request.endsWith('primary-length-receipts.js')), 'no receipt store or its dependencies were loaded');
   } finally { rm(dir); }
 });
 
@@ -366,6 +370,24 @@ test('run: a pending primary name length forces a full build even with an eligib
     assert.match(result.changedOnly.reason, /primary name column length is pending/);
     assert.strictEqual(builds.length, 1);
     assert.ok(receipts.read('new_x'), 'the unresolved receipt still governs subsequent decisions');
+  } finally { rm(dir); }
+});
+
+test('run: an inaccessible receipt directory still consults the receipt store', async (t) => {
+  const dir = ws();
+  try {
+    seedEligible(dir, annotate(baseSpec(), 'v1'));
+    const Module = require('node:module');
+    const load = Module._load;
+    const loads = t.mock.method(Module, '_load', function (request, ...args) { return load.call(this, request, ...args); });
+    const lstat = fs.lstatSync;
+    t.mock.method(fs, 'lstatSync', function (file, ...args) {
+      if (file === path.join(dir, 'primary-length-receipts')) throw Object.assign(new Error('access denied'), { code: 'EACCES' });
+      return lstat.call(this, file, ...args);
+    });
+    const r = await flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: dir, apply: true }, deps: baseDeps(dir, { readContent: readFor('v1') }) });
+    assert.strictEqual(r.noop, true, 'the receipt store handles an unreadable directory as before');
+    assert.ok(loads.mock.calls.some(({ arguments: [request] }) => request.endsWith('primary-length-receipts.js')), 'errors other than ENOENT still reach the store');
   } finally { rm(dir); }
 });
 

@@ -57,6 +57,8 @@ const {
   sleep: (ms) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); },
 }, { hasPendingPrimaryLengths: (spec, opts, envUrl) => {
   if (!spec.entities?.length) return false;
+  // Only a missing directory rules out a pending receipt. Let the store handle every other filesystem result.
+  try { require('node:fs').lstatSync(require('node:path').join(opts.workspaceDir, 'primary-length-receipts')); } catch (error) { if (error.code === 'ENOENT') return false; }
   const receipts = require('./primary-length-receipts.js').openPrimaryLengthReceipts({ workspaceDir: opts.workspaceDir, environment: opts.env || envUrl, solution: spec.solution.uniqueName, app: require('../../engine/contract/app-unique-name.js').appUniqueName(spec) });
   return spec.entities.some((e) => receipts.read(e.schemaName.toLowerCase()));
 } });

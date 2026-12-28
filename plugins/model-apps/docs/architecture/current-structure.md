@@ -12,7 +12,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~8,000 |
 | Library (telemetry and the paths kept for released commands) | `scripts/lib/**` | 23 | ~3,000 |
 | Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 249 | ~26,600 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 745 | ~188,700 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 745 | ~188,900 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 3 | n/a |
 
@@ -129,7 +129,7 @@ else, tracked or new, whatever this doc says.
 | `engine/transport/` | 2 | 45 | ~11,800 |
 | `engine/context/` | 1 | 9 | ~1,600 |
 | `engine/codec/` | 0 | 5 | ~1,500 |
-| `engine/contract/` | 0 | 98 | ~18,000 |
+| `engine/contract/` | 0 | 98 | ~18,100 |
 | `engine/ports/` | 0 | 30 | ~5,400 |
 | `engine/support/` | 0 | 48 | ~5,700 |
 | `engine/pages/` | side | 2 | ~70 |
