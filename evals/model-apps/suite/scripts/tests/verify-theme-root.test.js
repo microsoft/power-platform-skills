@@ -119,7 +119,6 @@ const APP_SETTINGS = (which) => [
 ];
 const THEME_FILE = "name eq 'contoso_/apptheme/0123456789abcdef.xml'";
 const TODAYS_THEME_READS = Object.freeze([
-  get("/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName"),
   get(`/appmodules?$select=appmoduleid&$filter=uniquename eq '${APP}'&$top=1`),
   get('/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename,name&$filter=appmoduleid eq <appmodules "Reach">'),
   get("/settingdefinitions?$select=settingdefinitionid,uniquename,displayname&$filter=uniquename eq 'CustomThemeDefinition' or uniquename eq 'OverrideAppHeaderColor'"),
@@ -136,9 +135,9 @@ const TODAYS_THEME_READS = Object.freeze([
   get(`/solutioncomponents?$select=objectid,componenttype&$filter=_solutionid_value eq <solutions "${SOLUTION}"> and (objectid eq <theme theme> or objectid eq <theme row>)`),
 ]);
 const TODAYS_VERDICT = Object.freeze([['app.theme', true, 'live']]);
-// What each of those reads carries: the OData headers, and a strongly consistent read of the app table's metadata first.
+// What each of those reads carries: the OData headers. The app table's collection name is known, so no metadata read comes first.
 const ODATA = 'accept: application/json; odata-maxversion: 4.0; odata-version: 4.0';
-const TODAYS_THEME_HEADERS = Object.freeze(TODAYS_THEME_READS.map((_, i) => (i === 0 ? 'accept: application/json; consistency: Strong; odata-maxversion: 4.0; odata-version: 4.0' : ODATA)));
+const TODAYS_THEME_HEADERS = Object.freeze(TODAYS_THEME_READS.map(() => ODATA));
 
 test('today\'s inline verify after a build checks the theme with these reads, each once and in this order, and finds it live', async () => {
   const env = await builtWithTheme();
@@ -220,7 +219,7 @@ test('after a build on the engine route the inline verify reads the theme with a
   assert.notEqual(answered[0], learned, 'the verify was handed the run the attempt learned in, not a fresh verification state');
   assert.equal(reopened, learned, 'the verify cleared or replaced the root\'s own \'provision\' run');
   // The app's id is read on the provision SDK; every read of the theme scope goes through the verify's own GET-only reader.
-  assert.deepEqual(senders.map((line) => line.split(' ')[0]), Array(TODAYS_THEME_READS.length - 2).fill('GET'));
+  assert.deepEqual(senders.map((line) => line.split(' ')[0]), Array(TODAYS_THEME_READS.length - 1).fill('GET'));
 });
 
 // What the build's apply leaves on the root's 'provision' run when it has proved the theme's two records members of the solution
@@ -261,7 +260,7 @@ test('the inline verify re-proves the theme\'s membership the build proved, with
   assert.notEqual(later, learned);
   assert.equal(reopened, learned);
   assert.deepEqual([learned.members.size, learned.settingType], [1, APPSETTING_TYPE], 'the verify cleared what the build proved on its own run');
-  assert.deepEqual(senders.map((line) => line.split(' ')[0]), Array(TODAYS_THEME_READS.length - 2).fill('GET'));
+  assert.deepEqual(senders.map((line) => line.split(' ')[0]), Array(TODAYS_THEME_READS.length - 1).fill('GET'));
 });
 
 test('a membership taken out of the solution between the build\'s proof and the verify is a mismatch, and nothing repairs it', async (t) => {
@@ -270,7 +269,7 @@ test('a membership taken out of the solution between the build\'s proof and the 
   assert.deepEqual(states, [['app.theme', false, 'mismatch']]);
   assert.deepEqual(codes, ['APP_THEME_MEMBERSHIP_MISSING']);
   assert.deepEqual(trace, TODAYS_THEME_READS, 'the membership was not read again, or a repair was sent');
-  assert.deepEqual(senders.map((line) => line.split(' ')[0]), Array(TODAYS_THEME_READS.length - 2).fill('GET'));
+  assert.deepEqual(senders.map((line) => line.split(' ')[0]), Array(TODAYS_THEME_READS.length - 1).fill('GET'));
 });
 
 test('a membership read the service fails during the verify leaves the theme unknown, after a build that proved it, and nothing repairs it', async (t) => {
@@ -289,7 +288,7 @@ test('a theme set the build left uncertain stays unknown in the verify, which re
   const { states, codes, trace, senders, learned } = await engineThemeCheck(env, t, { build: provedByBuild(env, (_env, run, appId) => run.unknown.add(appId.toLowerCase())) });
   assert.deepEqual(states, [['app.theme', false, 'unknown']]);
   assert.deepEqual(codes, ['create-outcome-unknown']);
-  assert.deepEqual(trace, TODAYS_THEME_READS.slice(0, 2), 'only the app\'s id is read');
+  assert.deepEqual(trace, TODAYS_THEME_READS.slice(0, 1), 'only the app\'s id is read');
   assert.deepEqual(senders, []);
   assert.deepEqual([...learned.unknown], [appIdOf(env).toLowerCase()], 'the verify cleared the build\'s uncertain set');
 });

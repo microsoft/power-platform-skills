@@ -189,9 +189,8 @@ const ROOTED = new RegExp(String.raw`\$\{?(?:CLAUDE_)?PLUGIN_ROOT\}?[\\/]+(scrip
 // A copy of the shared telemetry workflow (shared/skills/telemetry): its first command is Power Pages' own CLI, which this plugin
 // does not ship; the next line runs the synced CLI it does.
 const ROOTED_ELSEWHERE = { 'plugins/model-apps/skills/telemetry/telemetry-workflow.md': ['scripts/telemetry-config.js'] };
-// A path read out of ANOTHER commit, where it exists: the workflow takes the released SDK bundle out of the release it compares with
-// (`git cat-file blob FETCH_HEAD:<path>`, scripts/tests/helpers/previous-bundle.js), and that bundle is no longer in this tree.
-const AT_ANOTHER_COMMIT = { '.github/workflows/model-apps-script-tests.yml': ['scripts/vendor/cds-maker-sdk.cjs'] };
+// A path read out of ANOTHER commit, where it exists (`git cat-file blob FETCH_HEAD:<path>`), by the file that names it. None today.
+const AT_ANOTHER_COMMIT = {};
 
 // The arguments of the call whose '(' is at `open`, each a list of tokens, split at the commas of its own depth.
 function callArgs(t, open) {

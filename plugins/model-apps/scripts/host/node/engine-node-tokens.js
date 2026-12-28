@@ -15,7 +15,8 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runSync } = require('../process-runner.js');
+const runner = require('../process-runner.js');
+const { runSync } = runner;
 const { azTimeoutMs, azTimeoutAdvice, cliFailureKind } = require('../cli-failure.js');
 const { dataverseOrigin, getAuthToken, peekAuthToken, tokenFailureKind, POWER_APPS_RESOURCE } = require('../dataverse-auth.js');
 const outputRedaction = require('../output-redaction.js');
@@ -23,6 +24,116 @@ const { DEFAULT_REFRESH_BEFORE_MS, IDENTITY_CHANGED_MESSAGE, createTokenCache, t
 
 // See: https://learn.microsoft.com/cli/azure/account#az-account-get-access-token - the arguments readAzToken passes, character for character.
 const azTokenArgs = (resource) => ['account', 'get-access-token', '--resource', resource, '--query', 'accessToken', '-o', 'tsv'];
+// And the options it passes, read at the call: the budget is a setting of the environment (host/cli-failure.js azTimeoutMs).
+const azTokenOptions = () => ({ encoding: 'utf8', timeout: azTimeoutMs(), stdio: ['ignore', 'pipe', 'pipe'] });
+
+/**
+ * The process runner's tree call (`runSync(name, args, options, { tree: true })`), started without waiting for it, for a caller with work of
+ * its own to do before it needs the answer. The same helper process makes the call, with the same options and limits, and its deadline is the
+ * helper's own: the call's tree is ended on time even while this process is too busy to turn its event loop. For the same reason the call
+ * starts as this returns, not at a later turn: the options are written with a line break after them, which the helper takes as their end,
+ * where closing the pipe would wait for this process's loop. The pipe stays open for as long as the call runs, and the helper ends the
+ * call's tree when it closes: when `end()` gives the call up, or when this process is killed first. A process that ends in a way JavaScript
+ * sees - Ctrl+C, another signal, process.exit - ends the tree itself and then ends as it would have (exit-cleanup.js). Not covered, as for
+ * runSync: a process killed on Windows, where Node's children are in a job that ends with their parent (libuv,
+ * https://docs.libuv.org/en/v1.x/process.html), so the helper goes before it can end what a batch launcher started.
+ *
+ * `settled` resolves, never rejects, once the call has ended; `take()` then answers what runSync would have: the output text, or its thrown
+ * error (asked before that, it throws ETREERUNNING and starts nothing). Null when runSync has been replaced (process-runner.js openTree).
+ * @returns {{ settled: Promise<void>, take: () => string, end: () => void } | null}
+ */
+function startTree(name, args, options = {}) {
+  let call = null;
+  let result = null;
+  const [out, err] = [[], []];
+  let settle;
+  const settled = new Promise((resolve) => {
+    settle = (status, signal, error) => {
+      if (result !== null) return;
+      result = { status, signal, stdout: Buffer.concat(out).toString('utf8'), stderr: Buffer.concat(err).toString('utf8'), ...(error ? { error } : {}) };
+      resolve();
+    };
+  });
+  const take = () => {
+    if (result === null) throw Object.assign(new Error(`spawn ${name}: the call has not ended yet`), { code: 'ETREERUNNING' });
+    if (call === null) throw result.error;
+    return call.answer(result);
+  };
+  try {
+    call = runner.openTree(name, args, options);
+    if (call === null) return null;
+  } catch (error) {
+    settle(null, null, error);
+    return Object.freeze({ settled, take, end() {} });
+  }
+  const { child, input, timeout, maxBuffer } = call;
+  // Only for a helper that hangs or writes without end: the call's own deadline and limit are the helper's to keep.
+  const stop = (code) => {
+    if (result !== null) return;
+    runner.killProcessTree(child);
+    settle(null, 'SIGKILL', Object.assign(new Error(`spawn ${name} ${code}`), { code }));
+    for (const stream of [child.stdin, child.stdout, child.stderr]) stream.destroy();
+    child.unref();
+  };
+  // The timer can come due while this process was busy, with the answer already waiting to be read: it is read first.
+  const timer = timeout > 0 ? setTimeout(() => setImmediate(stop, 'ETIMEDOUT'), timeout) : null;
+  const release = require('./exit-cleanup.js').onProcessEnd(() => { if (result === null) runner.killProcessTree(child); });
+  settled.then(() => { clearTimeout(timer); release(); });
+  child.on('error', (error) => settle(null, null, error));
+  child.on('close', (status, signal) => settle(status, signal));
+  if (child.stdin) { // EMFILE and ENFILE leave the pipes unset; 'error' says so
+    let written = 0;
+    const collect = (chunks) => (chunk) => {
+      chunks.push(chunk);
+      written += chunk.length;
+      if (written > maxBuffer) stop('ENOBUFS');
+    };
+    child.stdout.on('data', collect(out));
+    child.stderr.on('data', collect(err));
+    child.stdin.on('error', () => {}); // a helper that has gone: 'close' says how
+    child.stdin.write(`${input}\n`);
+  }
+  return Object.freeze({ settled, take, end() { if (result === null && child.stdin) child.stdin.end(); } });
+}
+
+/**
+ * A command's first token read of an environment, started while the command still has modules to load. The Azure CLI takes from a fifth of a
+ * second to several, and the read used to leave this process idle for all of it and load the rest of the command's modules only then.
+ *
+ * It is the read getAuthToken makes (host/dataverse-auth.js), not another one: `exec` stands in for the process runner's runSync and hands
+ * getAuthToken this call's answer, once, so the token memo, the failure record and the words for a slow or missing CLI are getAuthToken's own.
+ * Every later read - a fresh token after a 401 - goes to runSync. The call keeps its helper process and that helper's deadline
+ * (startTree), so a CLI that hangs is ended on time whatever this process is doing.
+ *
+ * `begin()` starts it, once; `settled()` resolves when it has ended (at once when it was never started), and the caller waits for that before
+ * it lets anything ask for the token: asked too soon the read fails, as a second CLI is never started for it. `end()` gives it up.
+ * `getToken` can use the early answer on its first ordinary read; the factory of a client that is made before the token is there is given `begin` to
+ * call once it has made it (host/sdk-http-client.js `beginSignIn`), so a client made some other way starts no CLI.
+ *
+ * Null when there is nothing to start: `environment` is no Dataverse origin (then no CLI may be asked for it), or this process already
+ * holds its token.
+ * @param {string} environment
+ */
+function signInAhead(environment) {
+  const resource = dataverseOrigin(environment);
+  if (!resource || peekAuthToken(resource)) return null;
+  let call = null;
+  let asked = false;
+  const begin = () => {
+    if (call === null && !asked) call = startTree('az', azTokenArgs(resource), azTokenOptions());
+  };
+  const getToken = (envUrl, options) => {
+    if (asked || dataverseOrigin(envUrl) !== resource) return getAuthToken(envUrl, options);
+    // The first ask spends the early answer even when the process memo satisfies it without running exec.
+    asked = true;
+    return getAuthToken(envUrl, options?.fresh || call === null ? options : { ...options, exec: () => call.take() });
+  };
+  return Object.freeze({
+    begin, getToken,
+    settled: () => (call === null ? Promise.resolve() : call.settled),
+    end: () => { if (call !== null) call.end(); },
+  });
+}
 
 /**
  * The claims of an access token, decoded and NOT verified - or null for a value that is not a JWT with a JSON object as its payload.
@@ -77,6 +188,21 @@ function tokenPrincipal(token) {
   if (!subject) return UNIDENTIFIED_PRINCIPAL;
   return crypto.createHash('sha256').update(JSON.stringify([claims.tid, subject, claims[subject]])).digest('hex');
 }
+
+// The ids a token names its account by (the claims at tokenPrincipal), those it has: { tid, oid, sub }. A renewed token need not carry
+// every id the one before it did, so two accounts are compared by an id both name (their tenant, then the object id, else the subject)
+// and two that share none are not told apart.
+const accountOf = (token) => Object.fromEntries(Object.entries(tokenClaims(token) || {}).filter(([k, v]) => ['tid', 'oid', 'sub'].includes(k) && typeof v === 'string' && v !== ''));
+const namesAccount = (who) => who.tid !== undefined && (who.oid !== undefined || who.sub !== undefined);
+function isAnotherAccount(first, now) {
+  if (!namesAccount(first) || !namesAccount(now)) return false;
+  if (first.tid !== now.tid) return true;
+  const shared = ['oid', 'sub'].find((id) => first[id] !== undefined && now[id] !== undefined);
+  return shared !== undefined && first[shared] !== now[shared];
+}
+
+/** What a run's token reader (host/build-apply-ports.js heldToOneAccount) compares accounts with; loaded at the run's second token. */
+const ACCOUNTS = Object.freeze({ accountOf, namesAccount, isAnotherAccount, changed: IDENTITY_CHANGED_MESSAGE });
 
 /**
  * Who `az account get-access-token` would sign in as right now, as an opaque digest - or null when it cannot be told.
@@ -134,6 +260,7 @@ function createAzTokenSource(deps = {}) {
   const command = deps.reuseProcessToken === true;
   const memo = new Map();
   let served = new Set();
+  let firstToken = deps.firstToken;
   const good = (held) => held && (command || held.expiresOn === null || now() < held.expiresOn - DEFAULT_REFRESH_BEFORE_MS);
   let principal = null;
   // Another account only when both the command's principal and this token's are known and differ (the limit at tokenPrincipal). The
@@ -158,28 +285,32 @@ function createAzTokenSource(deps = {}) {
     // dispatcher that is the profile read again right after the call; what that cannot see is an account changed and changed back
     // between the CLI's own read of the profile and this one, a window of milliseconds. For the download it is the token's own
     // principal (above), which has no such window.
-    read({ resource }) {
+    read({ resource, fresh }) {
       // The same allow-list getAuthToken and getPowerAppsToken keep: a Dataverse environment origin or the Power Apps service, never a
       // caller's text as a `--resource`.
       if (resource !== POWER_APPS_RESOURCE && dataverseOrigin(resource) !== resource) return { token: null, failure: 'failed' };
-      if (command && !served.has(resource)) {
+      // A fresh first read must also retire the early answer, even if the refresh fails and the command opens another run.
+      const early = command && resource === deps.firstTokenResource ? firstToken : null;
+      if (early) firstToken = undefined;
+      if (command && !fresh && !served.has(resource)) {
         served.add(resource);
         if (!memo.has(resource)) {
           // The command's first token for an environment is read as the sign-in check read it before the engine did - through
           // getAuthToken, the same CLI call - so the process's memo and failure record hold it as they did: the check words a missing
           // or slow CLI from that record, and the usage event after the run (lib/telemetry/skill-completed.js) reads that memo.
           const environment = resource !== POWER_APPS_RESOURCE;
-          const probed = peekAuthToken(resource) || (environment ? getAuthToken(resource, { exec }) : null);
+          const probed = environment ? (early || getAuthToken)(resource, { exec }) : null;
           if (!probed && environment) return { token: null, failure: tokenFailureKind(resource) || 'failed' };
           if (probed && whose(probed) === COMMAND_PRINCIPAL) memo.set(resource, { token: probed, expiresOn: null });
         }
         const held = memo.get(resource);
         if (good(held)) return { ...held, identity: COMMAND_PRINCIPAL };
       }
+      if (command) served.add(resource);
       try {
         // A TREE call (process-runner.js runSync `tree`), as readAzToken makes it (host/dataverse-auth.js): on Windows `az` is a batch shim
         // run under cmd.exe, and a plain timeout ends only that wrapper, leaving the CLI's Python process running past the operation.
-        const out = exec('az', azTokenArgs(resource), { encoding: 'utf8', timeout: azTimeoutMs(), stdio: ['ignore', 'pipe', 'pipe'] }, { tree: true });
+        const out = exec('az', azTokenArgs(resource), azTokenOptions(), { tree: true });
         const token = String(out || '').trim() || null;
         if (!token) return { token: null, failure: 'failed' };
         // As readAzToken does: a token is known to the process's output guard from the moment it exists. That guard is process-wide
@@ -242,4 +373,20 @@ function commandSignIn(deps = {}) {
   return { source, getToken: legacyTokenGetter(tokens), changed: () => (tokens.identityChanged() ? IDENTITY_CHANGED_MESSAGE : null) };
 }
 
-module.exports = { commandSignIn, createAzTokenSource, azProfileIdentity, tokenExpiry, tokenPrincipal, legacyTokenGetter, tokenFailureText, azTokenArgs };
+/**
+ * commandSignIn for a command whose run still has modules to load: its first token read is started first, `load` loads them meanwhile, and the
+ * read is waited for last (signInAhead), so whatever is sent with the sign-in, the first request included, comes after the token. Only for a
+ * sign-in check that reads its token through it: another one may ask for none, or for one of its own.
+ * @param {string} env the environment URL
+ * @param {() => void} load what it cannot load is left alone: the run loads it again where it always did, and says why it cannot
+ */
+async function signInLoading(env, load) {
+  const ahead = signInAhead(env);
+  if (ahead === null) return commandSignIn({ env: process.env });
+  ahead.begin();
+  try { load(); } catch { /* the run says it */ }
+  await ahead.settled();
+  return commandSignIn({ env: process.env, firstToken: ahead.getToken, firstTokenResource: dataverseOrigin(env) });
+}
+
+module.exports = { commandSignIn, signInLoading, createAzTokenSource, signInAhead, startTree, azProfileIdentity, tokenExpiry, tokenPrincipal, ACCOUNTS, legacyTokenGetter, tokenFailureText, azTokenArgs };

@@ -72,6 +72,10 @@ test('a relative require is resolved from the file that makes it: a product modu
     'host.test.js': "require('./helpers/host.js');\n",
   });
   assert.deepEqual(audit(reachers(texts, fakeLists.callers), fakeLists.callers, fakeLists.importers), clean);
+  // The same module named by its path in the plugin, as a test that measures the plugin's modules names it; a helper named by its path in the suite is still the helper.
+  const named = (file) => audit(reachers(fakeTree({ 'names.test.js': `const FILES = ['${file}'];\n` }), fakeLists.callers), fakeLists.callers, fakeLists.importers);
+  for (const file of ['scripts/host/node/lifecycle-harness.js', 'engine/state/lifecycle-harness.js']) assert.deepEqual(named(file), clean, file);
+  for (const file of ['scripts/tests/helpers/lifecycle-harness.js', 'helpers/lifecycle-harness.js']) assert.deepEqual(named(file), { ...clean, unlisted: ['names.test.js'] }, file);
 });
 
 test('a file that only names the body in a spawned case passes nothing on; a stale or misplaced entry is reported', () => {

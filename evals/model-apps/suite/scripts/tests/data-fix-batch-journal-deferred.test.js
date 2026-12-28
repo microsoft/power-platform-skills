@@ -33,7 +33,7 @@ const { LOG, setup, filterFix, journalLines } = require('./helpers/data-fix-jour
 const THROTTLED = { ...odataError(429, '0x80072322', 'Number of requests exceeded the limit.'), headers: { 'content-type': 'application/json', 'Retry-After': '0' } };
 const redirect = (statusCode) => ({ statusCode, headers: { Location: `${ORIGIN}/elsewhere` }, body: '' });
 // The words the maker reads: printed on stdout (as JSON) and on stderr, exit 1.
-const REFUSAL = 'The batch journal batches-001-apply.jsonl cannot be read by this build (an outcome is not one the SDK gives); nothing was sent. Plan again.';
+const REFUSAL = 'The batch journal batches-001-apply.jsonl cannot be read by this build (an outcome is not supported by this build); nothing was sent. Plan again.';
 const bytesOf = (folder) => Object.fromEntries(fs.readdirSync(folder).sort().map((n) => [n, crypto.createHash('sha256').update(fs.readFileSync(path.join(folder, n))).digest('hex')]));
 const readJsonFile = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 

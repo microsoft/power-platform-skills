@@ -5,8 +5,7 @@
 //
 // Both refuse when they get no answer - that stays so. What is pinned here is what a TIME-OUT is: PowerShell that did not answer within its bound says nothing about the folder or the account,
 // so it is told apart from every other failure, it is never remembered as a verdict, and the lookup is made ONCE more, with the same bounds and every comparison made again. Every other
-// failure refuses at once, as before. Nothing here starts a real program or waits for a real one to be slow: the programs and the helper's thread are stood in for, and a time-out is a
-// thread that never answers, against a bound made short for that one start or request.
+// owner failure refuses at once. An unusable spelling uses one bounded icacls probe. The timed-out helper is stood in for: its thread never answers against a short bound.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -14,7 +13,7 @@ const os = require('node:os');
 const path = require('node:path');
 const workerThreads = require('node:worker_threads');
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
-const { machine, E } = require('./helpers/windows-access-stand-in.js');
+const { machine, E, EF, notStarted, spellingProbe, spellingProbeSteps: probeSteps } = require('./helpers/windows-access-stand-in.js');
 
 const HOST = path.join(PLUGIN_ROOT, 'scripts', 'host');
 const { windowsFolderIsPrivate } = require(path.join(HOST, 'windows-folder-acl.js'));
@@ -186,10 +185,10 @@ test('a folder whose owner lookup timed out twice is not used, and that is NOT r
   assert.strictEqual(ownerReads(faked), 3, 'and the answer that came is remembered, as it always was');
 });
 
-test('a strict workspace refused for a timed-out owner lookup throws the refusal it always threw — no code, so no attempt loop — and the next one asks again', (t) => {
+test('a strict workspace says the owner could not be verified — no code, so no attempt loop — and the next one asks again', (t) => {
   const faked = windows({ owners: [TIMED_OUT, TIMED_OUT, owned(USER)] });
   const { parent, deps, slept } = existingParent(t, faked, { strict: true });
-  assert.throws(() => makeTempWorkspace('genpage-', deps), (error) => error.code === undefined && error.message === `${parent} can be changed by others: ${OWNER_NOT_READ}`);
+  assert.throws(() => makeTempWorkspace('genpage-', deps), (error) => error.code === undefined && error.message === `${parent}: its owner could not be verified (PowerShell)`);
   assert.deepStrictEqual([ownerReads(faked), slept], [2, []]);
   assert.strictEqual(path.dirname(makeTempWorkspace('genpage-', deps)), parent);
   assert.strictEqual(ownerReads(faked), 3);
@@ -361,10 +360,10 @@ const AS_LA = { value: E('LA') };
 const NOT_ASKED = 'how this machine writes the current user\'s account could not be asked';
 const ASCII_TEMP = !/[^\x20-\x7e]/.test(os.tmpdir());
 const NEEDS_ASCII = !ASCII_TEMP && 'the temporary folder\'s path is not ASCII: the lock-down reads such a path through its helper, which other tests pin';
-function adminFolder(t) {
+function adminFolder(t, { fail, sid = ADMIN, written = 'LA' } = {}) {
   const dir = path.join(scratch(t, 'spell-timeout-'), 'plan');
   fs.mkdirSync(dir);
-  const m = machine({ sid: ADMIN, writes: () => 'LA', lists: { [dir]: E('LA') } });
+  const m = machine({ sid, writes: () => written, lists: { [dir]: E('LA') }, fail });
   const deps = m.deps({ helper: { read: m.helper.read, replace: m.helper.replace, spell: helper.spell, failure: helper.failure } });
   return { dir, m, deps };
 }
@@ -389,18 +388,54 @@ test('a `spell` request that timed out is asked once more, of a NEW helper — t
   }
 });
 
-test('`spell` is asked at most twice: a second time-out refuses, with no third helper — and nothing is remembered, so the next lock-down asks again', { skip: NEEDS_ASCII }, (t) => {
-  const threads = helperThreads(t, [{ answers: ['silent'] }, { answers: ['silent'] }, { answers: [AS_LA] }], [SHORT_REQUEST, SHORT_REQUEST, {}]);
-  const folder = adminFolder(t);
-  assert.throws(() => lockDownFolder(folder.dir, folder.deps), (error) => error.code === 'PRIVATE_FOLDER' && error.reason === NOT_ASKED);
-  assert.strictEqual(threads.starts(), 2);
-  changedNothing(folder);
-  lockDownFolder(folder.dir, folder.deps);
-  assert.strictEqual(threads.starts(), 3);
-  changedNothing(folder);
+const twiceSlow = [{ answers: ['silent'] }, { answers: ['silent'] }];
+
+test('two spelling time-outs fall back once to icacls, then the exact live ACL is read back and only the proven spelling is remembered', { skip: NEEDS_ASCII }, (t) => {
+  const threads = helperThreads(t, twiceSlow, [SHORT_REQUEST]);
+  const probe = spellingProbe();
+  const { dir, m, deps } = adminFolder(t, { fail: probe.run });
+  lockDownFolder(dir, deps);
+  lockDownFolder(dir, deps);
+  assert.deepStrictEqual(threads.log, ['start 1', 'end 1', 'start 2', 'end 2']);
+  assert.deepStrictEqual(m.calls.map(([name]) => name), ['whoami', 'cacls', 'icacls', 'icacls', 'cacls', 'icacls', 'cacls', 'whoami', 'cacls']);
+  assert.deepStrictEqual(probe.calls.map((args) => args[1]), probeSteps);
+  const [probeDir] = probe.calls[0];
+  const probeFile = path.join(probeDir, 'account');
+  assert.deepStrictEqual(probe.calls[1], [probeDir, '/inheritance:r', '/grant:r', `*${ADMIN}:(OI)(CI)F`, '/L']);
+  assert.deepStrictEqual(probe.calls[3], [probeFile, '/save', probeFile, '/L']);
+  assert.ok(m.lookups.filter(({ name }) => name === 'icacls').every(({ options }) => options.timeout > 0 && options.timeout <= 20_000));
+  assert.ok(!fs.existsSync(probeDir), 'the probe and its folder were removed');
+  assert.strictEqual(m.state.get(dir), E('LA'));
 });
 
-test('any other failure of `spell` refuses at once, without asking again — and a time-out followed by one, or by an answer that is neither text, refuses', { skip: NEEDS_ASCII }, async (t) => {
+test('two spelling time-outs and a missing, slow or different icacls answer refuse without caching or changing the target ACL', { skip: NEEDS_ASCII }, async (t) => {
+  for (const [what, options, steps] of [
+    ['missing executable', { failAt: '/reset', error: notStarted('icacls') }, 1],
+    ['timed-out grant', { failAt: '/inheritance:r', error: notStarted('icacls', 'ETIMEDOUT') }, 2],
+    ['directory still shared', { folderAcl: `${E('LA')}(A;OICI;FA;;;WD)` }, 3],
+    ['missing record', { record: '' }, 4],
+    ['different trustee', { trustee: 'LG', folderAcl: E('LA') }, 4],
+    ['extra grant', { record: `account\r\n${EF('LA')}(A;;FA;;;WD)\r\n` }, 4],
+    ['explicit rather than inherited grant', { record: 'account\r\nD:PAI(A;;FA;;;LA)\r\n' }, 4],
+  ]) {
+    await t.test(what, (st) => {
+      const threads = helperThreads(st, [...twiceSlow, { answers: [AS_LA] }], [SHORT_REQUEST, SHORT_REQUEST, {}]);
+      const probe = spellingProbe(options);
+      const { dir, m, deps } = adminFolder(st, { fail: probe.run });
+      assert.throws(() => lockDownFolder(dir, deps), (error) => error.code === 'PRIVATE_FOLDER' && error.reason === NOT_ASKED);
+      assert.strictEqual(threads.starts(), 2);
+      assert.deepStrictEqual(probe.calls.map((args) => args[1]), probeSteps.slice(0, steps));
+      assert.ok(!fs.existsSync(probe.calls[0][0]));
+      assert.strictEqual(m.state.get(dir), E('LA'));
+      assert.ok(!m.calls.some(([name]) => name === 'helper.replace'));
+      lockDownFolder(dir, deps);
+      assert.strictEqual(threads.starts(), 3, 'a failed probe was not remembered');
+      assert.strictEqual(probe.calls.length, steps, 'the healthy retry did not probe');
+    });
+  }
+});
+
+test('an unusable answer from `spell` uses icacls without retrying PowerShell except for a time-out', { skip: NEEDS_ASCII }, async (t) => {
   for (const [what, plan] of [
     ['`no`', { answers: ['no'] }],
     ['a program that ends before it answers', { answers: ['ended'] }],
@@ -410,20 +445,17 @@ test('any other failure of `spell` refuses at once, without asking again — and
     ['an empty spelling', { answers: [{ value: '' }] }],
     ['no thread', 'unavailable'],
   ]) {
-    await t.test(what, (st) => {
-      const threads = helperThreads(st, [plan, { answers: [AS_LA] }]);
-      const folder = adminFolder(st);
-      assert.throws(() => lockDownFolder(folder.dir, folder.deps), (error) => error.code === 'PRIVATE_FOLDER' && error.reason === NOT_ASKED);
-      assert.strictEqual(threads.starts(), 1, 'asked once');
-      changedNothing(folder);
-    });
-    await t.test(`a time-out, then: ${what}`, (st) => {
-      const threads = helperThreads(st, [{ answers: ['silent'] }, plan, { answers: [AS_LA] }], [SHORT_REQUEST, {}]);
-      const folder = adminFolder(st);
-      assert.throws(() => lockDownFolder(folder.dir, folder.deps), (error) => error.code === 'PRIVATE_FOLDER' && error.reason === NOT_ASKED);
-      assert.strictEqual(threads.starts(), 2, 'asked twice, not three times');
-      changedNothing(folder);
-    });
+    for (const timedOut of [false, true]) {
+      await t.test(`${timedOut ? 'after a time-out: ' : ''}${what}`, (st) => {
+        const threads = helperThreads(st, timedOut ? [twiceSlow[0], plan] : [plan], timedOut ? [SHORT_REQUEST, {}] : []);
+        const probe = spellingProbe();
+        const { dir, m, deps } = adminFolder(st, { fail: probe.run });
+        lockDownFolder(dir, deps);
+        assert.strictEqual(threads.starts(), timedOut ? 2 : 1);
+        assert.deepStrictEqual(probe.calls.map((args) => args[1]), probeSteps);
+        assert.ok(!m.calls.some(([name]) => name === 'helper.replace'));
+      });
+    }
   }
 });
 
@@ -435,12 +467,62 @@ test('a helper that overflows while it is ended after a `spell` time-out ends th
   changedNothing(folder);
 });
 
-test('a helper that says nothing of why it had no answer — a test\'s stand-in — is asked once, as before', { skip: NEEDS_ASCII }, (t) => {
+test('a helper that gives no reason is asked once; an altered saved spelling is refused and not cached', { skip: NEEDS_ASCII }, (t) => {
   const dir = path.join(scratch(t, 'spell-timeout-'), 'plan');
   fs.mkdirSync(dir);
-  const m = machine({ sid: ADMIN, writes: () => 'LA', lists: { [dir]: E('LA') }, fail: (program) => (program === 'helper.spell' ? null : undefined) });
+  let alter = true;
+  const probe = spellingProbe({ afterSave: (file) => {
+    if (alter) fs.writeFileSync(file, `account\r\n${EF(ADMIN)}\r\n`, 'utf16le');
+  } });
+  const m = machine({ sid: ADMIN, writes: () => 'LA', lists: { [dir]: E('LA') }, fail: (program, args) => (program === 'helper.spell' ? null : probe.run(program, args)) });
   assert.throws(() => lockDownFolder(dir, m.deps()), (error) => error.code === 'PRIVATE_FOLDER' && error.reason === NOT_ASKED);
   assert.strictEqual(m.calls.filter((call) => call[0] === 'helper.spell').length, 1);
+  assert.deepStrictEqual(probe.calls.map((args) => args[1]), probeSteps);
+  alter = false;
+  lockDownFolder(dir, m.deps());
+  assert.deepStrictEqual(probe.calls.map((args) => args[1]), [...probeSteps, ...probeSteps]);
+  assert.strictEqual(m.state.get(dir), E('LA'));
+});
+
+test('native icacls leaves no probe directory after a failed or timed-out combined grant', { skip: process.platform !== 'win32' }, async (t) => {
+  const { spawnSync } = require('node:child_process');
+  const { systemTool } = require('./helpers/windows-system-tools.js');
+  const spawnResultSync = (name, args, options) => spawnSync(systemTool(name), args, options);
+  const who = spawnResultSync('whoami', ['/user', '/fo', 'csv', '/nh'], { encoding: 'utf8', timeout: 5000, windowsHide: true });
+  assert.strictEqual(who.status, 0, who.stderr);
+  const sid = /"(S-1-\d+(?:-\d+)+)"/.exec(who.stdout)[1];
+  for (const timedOut of [false, true]) {
+    await t.test(timedOut ? 'real process timeout' : 'real grant error', (st) => {
+      const dir = path.join(scratch(st, 'native-spell-'), 'plan');
+      fs.mkdirSync(dir);
+      const m = machine({ sid: ADMIN, lists: { [dir]: E('LA') } });
+      let native;
+      let probeDir;
+      const calls = [];
+      const run = (program, args, options, lookup) => {
+        if (program !== 'icacls') return m.run(program, args, options, lookup);
+        const [target, flag] = args;
+        probeDir ??= target;
+        assert.strictEqual(target, probeDir, 'the grant is made on the disposable directory, never a file');
+        assert.deepStrictEqual(fs.readdirSync(target), [], 'no probe exists before the grant');
+        calls.push(flag);
+        if (flag === '/reset') {
+          const reset = spawnResultSync(program, args, options, lookup);
+          assert.strictEqual(reset.status, 0, reset.stderr);
+          return reset;
+        }
+        assert.deepStrictEqual(args, [target, '/inheritance:r', '/grant:r', `*${ADMIN}:(OI)(CI)F`, '/L']);
+        const grant = timedOut ? `*${sid}:(OI)(CI)F` : `*${sid}:invalid-permission`;
+        native = spawnResultSync(program, [target, flag, '/grant:r', grant, '/L'], timedOut ? { ...options, timeout: 1 } : options, lookup);
+        return native;
+      };
+      assert.throws(() => lockDownFolder(dir, m.deps({ run, helper: { ...m.helper, spell: () => null, failure: () => 'ended' } })), { code: 'PRIVATE_FOLDER', reason: NOT_ASKED });
+      assert.deepStrictEqual(calls, ['/reset', '/inheritance:r'], 'the combined operation was never retried');
+      if (timedOut) assert.strictEqual(native.error?.code, 'ETIMEDOUT');
+      else assert.ok(native.status > 0, 'icacls rejected the grant');
+      assert.ok(!fs.existsSync(probeDir), 'no disposable directory or file was left behind');
+    });
+  }
 });
 
 test('the lock-down\'s REPLACEMENT of a list, timed out, is not made again by the lock-down either: one helper, and the folder is refused', { skip: NEEDS_ASCII }, (t) => {

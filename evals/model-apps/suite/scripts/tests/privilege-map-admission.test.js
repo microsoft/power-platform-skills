@@ -57,6 +57,11 @@ function environment({ absent = [], own = (name, row) => row, map = (answer) => 
       if (!row || absent.includes(one[1])) return { status: 404, data: { error: { code: '0x80060888', message: `Could not find entity ${one[1]}` } } };
       return { status: 200, data: own(one[1], clone(row)) };
     }
+    // Several tables' own definitions in one read: those of the named ones that are there, each as its own read answers it.
+    if (/^EntityDefinitions\?\$select=LogicalName,MetadataId,Privileges&/.test(path)) {
+      const named = [...path.matchAll(/LogicalName eq '([^']+)'/g)].map((m) => m[1]);
+      return { status: 200, data: { value: tables.filter((t) => named.includes(t.LogicalName) && !absent.includes(t.LogicalName)).map((t) => own(t.LogicalName, clone(t))) } };
+    }
     if (/^EntityDefinitions\?\$select=LogicalName,Privileges$/.test(path)) return map({ status: 200, data: { value: clone(tables.filter((t) => !absent.includes(t.LogicalName))) } });
     if (/^privilegeobjecttypecodeses/i.test(path)) return clone(NOT_SERVED);
     return { status: 501, data: { error: { message: `not modelled: ${apiPath}` } } };
@@ -74,7 +79,7 @@ async function admit(spec, approved, env) {
   const result = await admitSecurity(spec, { read: env.read, callerId: async () => CALLER, approved: new Set(approved), brand: {} });
   return result;
 }
-const mapReads = (env) => env.reads.filter((r) => /^EntityDefinitions\?/.test(r.apiPath));
+const mapReads = (env) => env.reads.filter((r) => /^EntityDefinitions\?/.test(r.apiPath) && !/MetadataId/.test(r.apiPath));
 // The valid environment admits: every refusal below is a property of the answer it rewrites, not of the spec or its keys.
 async function admitsWhenValid(spec = TICKET, approved = TICKET_KEYS) {
   const env = environment();

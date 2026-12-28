@@ -1324,7 +1324,7 @@ test('a native teardown plan is read like any run: its own signed read, answered
     const host = createMemoryHost({ credentials: 'engine', token: TOKEN, sources: { form: 'files', files: {} }, records: {} });
     // The first read of the preview, signed: the expectation holds the header to the token the source issued.
     host.http.expect({
-      method: 'GET', path: '/api/data/v9.0/EntityDefinitions(LogicalName=\'webresource\')?$select=EntitySetName', headers: { authorization: `Bearer ${TOKEN}` },
+      method: 'GET', path: '/api/data/v9.0/webresourceset', anyQuery: true, headers: { authorization: `Bearer ${TOKEN}` },
       reply: { status, body: { error: { code: '0x80040220', message: echo } } },
     });
     const sdk = Object.freeze({ core, attestation: Object.freeze({ sha256: '0'.repeat(64), byteLength: 1 }) });
@@ -1336,7 +1336,7 @@ test('a native teardown plan is read like any run: its own signed read, answered
     const heard = [];
     const answer = await engine.run({ op: 'app.teardown.plan', input: { spec: SPEC } }, { invocation, onWarning: (w) => heard.push(w) });
     const sent = host.events.filter((event) => event.port === 'http' && event.op === 'send');
-    assert.ok(sent.length >= 1 && sent[0].url.includes('EntityDefinitions'), `${status}: the read was sent (${JSON.stringify(answer).slice(0, 300)})`);
+    assert.ok(sent.length >= 1 && sent[0].url.includes('/webresourceset?'), `${status}: the read was sent (${JSON.stringify(answer).slice(0, 300)})`);
     assert.ok(JSON.stringify(answer).includes('the service refused'), `${status}: the service's words are in the answer: ${JSON.stringify(answer).slice(0, 600)}`);
     assert.ok(JSON.stringify(answer).includes('<token>'), String(status));
     assert.deepEqual(leaks([answer, heard], [...OBTAINED, ...SHAPED_SECRETS]), [], String(status));

@@ -28,7 +28,8 @@
 //     type (`asserts x`); `readonly` before a type that is no array or tuple; and an empty list of type arguments or type parameters (`A<>`).
 //
 // WHERE THE PARSER COMES FROM, AND WHAT IS KEPT. This module has no compiler and no state of its own: createPageViews makes the readers (parseViews,
-// typescriptViews, guessedPageViews) over one set of caches, and is handed the compiler, or a loader for it, by its caller. The Node host keeps one such set
+// typescriptViews, guessedPageViews) over one set of caches - the parser's views of the last few texts, and the lexer's reading of the last one - and is
+// handed the compiler, or a loader for it, by its caller. The Node host keeps one such set
 // for its process, with the vendored compiler as the default loader and the lexer-alone switch the tests use (scripts/host/typescript-views.js); the download's
 // read makes its own per read, and is handed its loader (download-model-app.js readModelApp `parser`).
 const { blankNonCodePreservingTemplateExpressions, isLineTerminator } = require('./source-literals.js');
@@ -61,6 +62,20 @@ function createPageViews({ defaultLoader = noParser, parserCheck = () => true } 
       cacheByCompiler.set(key, kept);
     }
     return kept;
+  };
+
+  // The lexer's reading of the last text guessedPageViews was asked about: a build's page scan asks four times running about each page (one navigation check after
+  // another reads it), and each ask lexed the whole of it again. The reading is a function of the text alone - no compiler, loader or switch has a part in it - so
+  // it cannot go stale. One text and no more: a build reads its pages one after another and lets each go (engine/build/writer/pages-create.js
+  // streamedPageNeedingParser), so a longer list would hold pages nobody asks about again.
+  let lexed = null;
+  const lexedPage = (src) => {
+    if (lexed !== null && lexed.src === src) return lexed;
+    lexed = null; // let go before the next text is lexed, not after, so its views are not held while the next one's are made
+    const reading = lexPage(src);
+    // A source that is no string is read as the text it makes of itself each time it is asked (source-literals.js), which need not be the same text twice.
+    if (typeof src === 'string') lexed = reading;
+    return reading;
   };
 
   // typescriptViews, and whether the parse work failed for want of stack (`tooDeep`) - the one failure told apart from the others, because it is the page's fault
@@ -109,19 +124,27 @@ function createPageViews({ defaultLoader = noParser, parserCheck = () => true } 
    * @returns {{ keep: string, frontier: null | { at: number, kind: string }, views: null | object, tooDeep: boolean }}
    */
   const guessedPageViews = (src, { ts = null, loadParser = null } = {}) => {
-    let frontier = null;
-    let jsxAttribute = false;
-    const keep = blankNonCodePreservingTemplateExpressions(src, {
-      onAmbiguity: (at, kind) => {
-        if (kind === 'jsx-attribute') jsxAttribute = true;
-        if (!frontier || at < frontier.at) frontier = { at, kind };
-      },
-    });
+    const { keep, frontier, jsxAttribute } = lexedPage(src);
+    // Asked on every call, whether or not the lexer's reading was kept: if there is a parser, and which, is the caller's and the switch's to say each time.
     const parsed = frontier !== null && !jsxAttribute ? parseViews(src, { ts, loadParser }) : NO_VIEWS;
-    return { keep, frontier, views: parsed.views, tooDeep: parsed.tooDeep };
+    // A frontier of the caller's own, so one that writes on it changes nobody else's answer.
+    return { keep, frontier: frontier && { ...frontier }, views: parsed.views, tooDeep: parsed.tooDeep };
   };
 
   return Object.freeze({ parseViews, typescriptViews, guessedPageViews, parser: defaultLoader !== noParser });
+}
+
+// One lexing pass over `src`: its executable view, the first guess, and whether any guess was a JSX attribute string after trivia (guessedPageViews says why each is asked for).
+function lexPage(src) {
+  let frontier = null;
+  let jsxAttribute = false;
+  const keep = blankNonCodePreservingTemplateExpressions(src, {
+    onAmbiguity: (at, kind) => {
+      if (kind === 'jsx-attribute') jsxAttribute = true;
+      if (!frontier || at < frontier.at) frontier = { at, kind };
+    },
+  });
+  return { src, keep, frontier, jsxAttribute };
 }
 
 // The loader of a set of readers made with none: there is no parser to give, which is the caller's to answer (parseViews).

@@ -303,8 +303,9 @@ test('data stage, cold, with protected configuration: the configuration scope an
   assert.deepEqual(writesWithoutToken(run), [VERSION_PATCH, ENV_VAR_CREATE, CUSTOM_API_CREATE,
     MEMBER(env, PARAMETER_ID, 'customapirequestparameter'), MEMBER(env, PROPERTY_ID, 'customapiresponseproperty'), SAMPLE_CREATE]);
   // 70 over the SDK before, +1: the custom API's create asks the environment's languages (`RetrieveProvisionedLanguages()`) for its labels,
-  // +1: the sample phase looks the row up by its key (fullname) before it inserts.
-  assert.equal(run.reads, 72);
+  // +1: the sample phase looks the row up by its key (fullname) before it inserts,
+  // -3: the collection names of platform tables are known and not asked for (engine/transport/dataverse-shim.js KNOWN_SET_NAMES).
+  assert.equal(run.reads, 69);
   assertToken(run);
   // Reach: the configuration write gate answered send-once for the version PATCH and the two creates; the managed create
   // set screened the 4 requests admitted inside its sets.
@@ -338,8 +339,8 @@ test('data stage, warm: a rerun in the same app folder writes nothing, finds the
   // The sample row is keyed by its fullname, so the rerun finds it and sends no insert; the environment holds it once.
   assert.deepEqual(writesWithoutToken(run), []);
   // 52 over the SDK before, +1: the custom API's comparison asks the environment's languages, as the cold run's create does,
-  // +1: the sample row's lookup by its key.
-  assert.equal(run.reads, 54);
+  // +1: the sample row's lookup by its key, -3: the platform tables' collection names, as in the cold run.
+  assert.equal(run.reads, 51);
   assertToken(run);
   // Reach: each item is compared by reads, which neither gate answers; with nothing to create no create set is screened.
   assert.deepEqual(run.reach, { configuration: [], managedCreate: 0 });
@@ -358,7 +359,7 @@ test('data stage without protected configuration: the version write enters the c
     payload: { ok: true, created: CREATED(CONTACT_ID(1)), skipped: SKIPPED, configurationVersion: VERSION_SAVED },
   });
   assert.deepEqual(writesWithoutToken(run), [VERSION_PATCH, SAMPLE_CREATE]);
-  assert.equal(run.reads, 10);
+  assert.equal(run.reads, 9);
   assertToken(run);
   assert.deepEqual(run.reach, { configuration: ['PATCH'], managedCreate: 0 });
   assert.deepEqual(inventory(env), { ...PRISTINE(), solutions: [{ ...PRISTINE().solutions[0], version: '1.2.0.0' }], contacts: { [CONTACT_ID(1)]: SAMPLE_ROW } });
@@ -375,7 +376,7 @@ test('data stage with no configuration at all (control): no gate is entered, and
     payload: { ok: true, created: CREATED(CONTACT_ID(1)), skipped: SKIPPED },
   });
   assert.deepEqual(writesWithoutToken(run), [SAMPLE_CREATE]);
-  assert.equal(run.reads, 8);
+  assert.equal(run.reads, 7);
   assertToken(run);
   assert.deepEqual(run.reach, { configuration: [], managedCreate: 0 });
   assert.deepEqual(inventory(env), { ...PRISTINE(), contacts: { [CONTACT_ID(1)]: SAMPLE_ROW } });
@@ -392,7 +393,7 @@ test('data stage, a lost solution version answer: one PATCH, the build halts unk
   const why = '1 configuration item not completed: solutionVersion ContosoSol (CONFIGURATION_WRITE_UNKNOWN)';
   assertPrinted(env, run, { exitCode: 1, stderr: `${PROGRESS}\n▶ solution\n  [1/4] ⊘ solution ContosoSol (exists — reuse)\n  [2/4] ✗ solution version ContosoSol — ${why}\nsolution failed: ${why}\n` });
   assert.deepEqual(writesWithoutToken(run), [VERSION_PATCH]);
-  assert.equal(run.reads, 5);
+  assert.equal(run.reads, 4);
   assertToken(run);
   assert.deepEqual(run.reach, { configuration: ['PATCH'], managedCreate: 0 });
   // The PATCH landed (the answer, not the write, was lost); nothing else was written.
@@ -409,7 +410,7 @@ test('data stage, a lost create answer: the run stops inside both gates before t
   assertPrinted(env, run, { exitCode: 1, stderr: `${PROGRESS}${SOLUTION_PHASE(5)}${TABLE(5, 3)}  [4/5] ✗ configuration — ${why}\ndata-model failed: ${why}\n` });
   // One Custom API create (the transport does not resend a create whose answer was lost); no membership, no sample data.
   assert.deepEqual(writesWithoutToken(run), [VERSION_PATCH, ENV_VAR_CREATE, CUSTOM_API_CREATE]);
-  assert.equal(run.reads, 47);
+  assert.equal(run.reads, 44);
   assertToken(run);
   // Both gates answered: the version PATCH and the two creates send-once; the create set screened the two creates it admitted.
   assert.deepEqual(run.reach, { configuration: ['PATCH', 'POST', 'POST'], managedCreate: 2 });
@@ -440,7 +441,7 @@ test('data stage, a lost create answer: the run stops inside both gates before t
       + 'If the attempt made a row at its derived id, that build stops with create-identity-conflict naming the row\n',
   });
   assert.deepEqual(again.writes, []);
-  assert.equal(again.reads, 19);
+  assert.equal(again.reads, 18);
   assertToken(again);
   // The rerun stops before any write: no request is admitted to either gate.
   assert.deepEqual(again.reach, { configuration: [], managedCreate: 0 });

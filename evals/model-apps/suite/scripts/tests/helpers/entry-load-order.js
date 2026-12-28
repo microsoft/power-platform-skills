@@ -7,6 +7,9 @@
 // Each module is named by its path from the plugin root, with `/`; a writer part is named `writer/<file>` wherever it is loaded from
 // (lib/build-writer before it moved to the engine, engine/build/writer after; the retained Node parts now in host/build-writer), so a part's move does not by itself read as a change of
 // order — where it is loaded, relative to the rest, still does.
+//
+// The dry run names its spec as `--spec=@file`: the same plan as `--spec @file`, made over the command's whole composition, which is the one
+// the reference recorded. The other spelling is the ordinary offline plan, whose own composition loads far less (command-module-count.test.js).
 const { PLUGIN_ROOT } = require('./plugin-root.js');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -40,7 +43,7 @@ async function loadOrders() {
   const dir = makeTempDir('entry-load-order');
   fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify(org.spec({})));
   const { NODE_TEST_CONTEXT, ...env } = process.env;
-  for (const [what, args] of [['help', ['--help']], ['dry run', ['--env', 'https://contoso.crm.dynamics.com', '--spec', `@${path.join(dir, 'app-spec.json')}`, '--no-live-plan']]]) {
+  for (const [what, args] of [['help', ['--help']], ['dry run', ['--env', 'https://contoso.crm.dynamics.com', `--spec=@${path.join(dir, 'app-spec.json')}`, '--no-live-plan']]]) {
     const list = path.join(dir, `${what.replace(' ', '-')}.jsonl`);
     const r = spawnSync(process.execPath, [COMMAND, ...args], { cwd: dir, encoding: 'utf8', env: { ...env, NODE_OPTIONS: `${env.NODE_OPTIONS || ''} --require "${PRELOAD}"`.trim(), LOADED_MODULES_FILE: list } });
     if (!fs.existsSync(list)) throw new Error(`${what}: nothing listed: ${r.stderr}`);

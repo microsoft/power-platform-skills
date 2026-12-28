@@ -265,7 +265,13 @@ async function writeApp(sdk, args, plan, sitemapId) {
     const art = await sdk.createArtifact('app', appDefinition({ name: args.name, description: args.description, uniqueName, pages, sitemapId, viewIds: pins.viewIds }));
     made.appId = art.id;
     made.pushBegan = true;
-    const pushed = await sdk.pushArtifact('app', art.id);
+    let pushed;
+    try {
+      pushed = await sdk.pushArtifact('app', art.id);
+    } catch (error) {
+      if (require('../../support/push-facts.js').pushFactsOf(error)?.publish?.kind === 'unknown' && !require('../../transport/governed-answer.js').provedUnapplied(error)) stage = 'publish';
+      throw error;
+    }
     // The push's own id is the app's, as the build addresses it afterwards: the SDK moves the workspace key to the server's id when the two differ.
     made.appId = (pushed && pushed.id) || art.id;
     // Taken before the push is judged, so a failure at any stage still reports them: a failed run is the one that most needs to know that, say,
@@ -274,6 +280,10 @@ async function writeApp(sdk, args, plan, sitemapId) {
     // The SDK reports some failed pushes by value; a push that was not saved is a failure here as it is to the build.
     if (pushFailed(pushed)) {
       throw Object.assign(new Error((pushed.error && pushed.error.message) || 'the push was not saved'), pushed.error && pushed.error.code ? { code: pushed.error.code } : {});
+    }
+    if (pushed?.publish?.kind === 'unknown') {
+      stage = 'publish';
+      throw Object.assign(new Error('the publish answer did not show whether it was applied', { cause: pushed.publish.error }), { code: 'publish-owed' });
     }
 
     stage = 'solution';
@@ -339,7 +349,7 @@ function owedPublish(err, send, left) {
   const { causeChain, isConnectionError, failureWords } = require('../../transport/retry-policy.js');
   const { leftOpen, lockHeld, LOCK_ADVICE } = require('../../transport/governed-answer.js');
   const sent = causeChain(err).some((e) => e !== null && typeof e === 'object' && isConnectionError(e) && typeof e.url === 'string' && /\/PublishXml(?:[?#]|$)/.test(e.url));
-  if (!sent || !leftOpen(err, send)) return null;
+  if (err?.code !== 'publish-owed' && require('../../support/push-facts.js').pushFactsOf(err)?.publish?.kind !== 'unknown' && (!sent || !leftOpen(err, send))) return null;
   const words = `the app's publish was sent and failed (${failureWords(err)})`;
   if (left.published === true && left.unpublishedChanges === false) {
     return { code: 'publish-owed', error: `${words}, and it was not sent again. The app reads published, with no change pending, so there is nothing left to publish: check the app, and do not run the create again.` };

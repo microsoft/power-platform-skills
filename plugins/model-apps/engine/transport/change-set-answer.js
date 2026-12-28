@@ -14,7 +14,8 @@
 // second status line, or a header line that is no header (RFC 5322: printable ASCII but `:`), is not accepted. Answers `{ framed, parts, bodies }`
 // (`parts` a list of `{ id, status, error }`, errorRecord of each body; `bodies` the [from, to) lines of `text`, split after each \n, that hold
 // each operation's body), else null. `framed` only when the outer framing holds (framingOf), names the boundary of the body's first delimiter, the
-// body opens with it and ends with the batch's closing delimiter and at most one line break, no delimiter is padded, and every operation is
+// body opens with it and ends with the batch's closing delimiter and at most one line break, no delimiter is followed by anything but the spaces
+// and tabs RFC 2046 section 5.1.1 lets a sender pad it with (transport-padding), and every operation is
 // framed exactly: each of its own header names an HTTP token (RFC 9110 section 5.1, section 5.6.2; `Bad@Name: 1` is none) and a Content-Length
 // it states counts its body to the delimiter's own line break. Only a framed reading proves anything (WriteEvidence's `parts`); an unframed one
 // may only keep a success's quiet wording (`succeeded`), after its read - so an operation framed loosely keeps the wording it always had.
@@ -103,8 +104,11 @@ function changeSetAnswerOf(errorRecord, jsonOf) {
     blank();
     const outer = /^--([0-9A-Za-z'()+_,./:=?-]{1,70})$/.exec((lines[at] || '').trimEnd());
     if (!outer || outer[1].endsWith('--')) return null;
-    const close = `\r\n--${outer[1]}--`;
-    const framed = outer[1] === named && text.startsWith(`--${named}\r\n`) && (text.endsWith(close) || text.endsWith(`${close}\r\n`));
+    // A delimiter's line without its padding: any other white space after it, a vertical tab say, stays and is no delimiter's.
+    const bare = (line) => line.replace(/[ \t]+$/, '');
+    const [opening, closing] = [raw[0], raw[raw.length - 1]];
+    const framed = outer[1] === named && opening.endsWith('\r\n') && bare(opening.slice(0, -2)) === `--${named}`
+      && raw.length > 1 && raw[raw.length - 2].endsWith('\r\n') && bare(closing.replace(/\r\n$/, '')) === `--${named}--`;
     at += 1;
     const top = headersOf(until((line) => line.trim() === '') || [null]);
     const inner = top && plainPart(top) ? boundaryIn(headerValues(top, 'content-type'), 'multipart/mixed') : null;
@@ -147,7 +151,7 @@ function changeSetAnswerOf(errorRecord, jsonOf) {
     if ((lines[at] || '').trimEnd() !== `${B}--`) return null;
     at += 1;
     blank();
-    return at === lines.length && parts.length ? { framed: framed && exact && lines.every((line) => !delimiter(line) || line === line.trimEnd()), parts, bodies, made } : null;
+    return at === lines.length && parts.length ? { framed: framed && exact && lines.every((line) => !delimiter(line) || bare(line) === line.trimEnd()), parts, bodies, made } : null;
   }
   return { framingOf, changeSetOf };
 }

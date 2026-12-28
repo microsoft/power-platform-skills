@@ -878,8 +878,7 @@ function createHttpClient(orgUrl, deps, options) {
     // idempotent rebuild then adopts whatever did land. A conditional write that got an ANSWER
     // (429, 5xx) keeps the status retry above; that trade-off is unchanged.
     const headerNames = isWrite ? Object.keys(admitted || (options && options.headers) || {}) : [], conditional = headerNames.some((h) => h.toLowerCase() === 'if-match'), rowCreate = method_ === 'POST' && isRowCreate(method_, target.pathname, headerNames);
-    // A bulk create (answer-evidence.js isBulkCreate: CreateMultiple) keeps the row create's send rule, whatever writeOnce says and whatever
-    // condition header it carries: a replay inserts every row again.
+    // CreateMultiple keeps the row create's send rule regardless of writeOnce or condition headers: replay inserts every row again.
     const bulkCreate = method_ === 'POST' && !rowCreate && isBulkCreate(method_, target.pathname), createOnce = rowCreate || bulkCreate;
     // A create's transport Error, marked by what its answer proves (a lost row-create answer for the SDK, a send proved never dispatched for the build).
     // Any write's transport Error whose answer was lost is marked for the caller that can read it back (answer-evidence.js markWriteAnswerLost); another write's, proved never dispatched, as not sent (markWriteNotSent).
@@ -894,7 +893,7 @@ function createHttpClient(orgUrl, deps, options) {
         const answer = {
           status: res.statusCode,
           headers: scrubValue(res.headers || {}),
-          body: ctl.bytes ? scrubBytes(res.body) : ctl.rawBody ? text(res.body) : scrubValue(parseBody(text(res.body))),
+          body: ctl.bytes || isBytes(res.body) ? scrubBytes(res.body) : ctl.rawBody ? text(res.body) : scrubValue(parseBody(text(res.body))),
         };
         // The SDK keeps a failure's body as the `cause` of the error it raises, the same object, so this reaches the caller of the SDK. A raw answer's text
         // carries nothing, so its history goes on the answer itself (a raw success's too, below), for a caller that sees it (transport/sdk-session.js hearing).
@@ -963,6 +962,7 @@ function createHttpClient(orgUrl, deps, options) {
         if (effectSend) { const noted = answered(effectSend, { error: String((e && e.message) || e) }); if (noted) await noted; }
         throw e;
       }
+      if (isBatch && /\nTransfer-Encoding:/i.test(res.body)) res = require('./grouped-answer.js').readableRefusal(res, bodyOut); // A change set's whole refusal that came in chunks: read without them from here on, by the SDK too.
       const noted = answered(effectSend, res);
       if (noted) await noted;
       // Read before this answer is recorded: what matters to a caller is whether an EARLIER send was ambiguous.
@@ -1040,7 +1040,7 @@ function createHttpClient(orgUrl, deps, options) {
       const columnCreateBatch = isBatch && isColumnCreateBatch(bodyOut);
       // `once` dominates both: a request the caller sent once is not sent again for a 429 or a deadlock either - the exceptions above are for the requests a caller
       // has not said that of.
-      const throttled = !once && !writeOnce && ((recordDelete && res.statusCode === 429) || ((conditionalDeleteBatch || columnCreateBatch) && isBatchThrottled(res)));
+      const throttled = !once && !writeOnce && ((recordDelete && res.statusCode === 429) || ((conditionalDeleteBatch || columnCreateBatch) && isBatchThrottled(res) && require('./grouped-answer.js').answersRequest(res, bodyOut)));
       if (throttled && !last) {
         if (throttle) {
           if (await waitOutThrottle({ res, attempt, method: method_, url, batch: isBatch })) continue;
@@ -1052,7 +1052,7 @@ function createHttpClient(orgUrl, deps, options) {
       }
       const deadlocked = !once && !writeOnce && ((recordDelete && isDeleteDeadlockVictim(res))
         || (publishOnce && (classed ? classed === 'victim' : isSqlDeadlockVictim(res)))
-        || (conditionalDeleteBatch && isBatchDeadlockVictim(res)));
+        || (conditionalDeleteBatch && isBatchDeadlockVictim(res) && require('./grouped-answer.js').answersRequest(res, bodyOut)));
       if (deadlocked && attempt < DEADLOCK_RESENDS) {
         await sleep(1000 * 2 ** attempt);
         continue;

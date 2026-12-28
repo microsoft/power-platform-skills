@@ -67,8 +67,8 @@ const { snapshot, copyWithoutSnapshot, readOwnedInputs, takeOwned, runFacts, han
 const { createSafeProjector, fallbackWithPublication, ownData, DROPPED_WARNINGS, WITHHELD_WARNINGS } = require('./safe-envelope.js');
 const { SERVICES, readServices, serviceRefusal, describeServices } = require('./services.js');
 const { pinPorts, countedFacts, usesTokens, operationContext, resultSchema, hostedView, describedInput } = require('./bindings.js');
-const { lazyFunctions } = require('./support/lazy-functions.js');
-const { admitNative, openNative, withPublication, ownedSuccess, faultFailure } = lazyFunctions(() => require('./native-views.js'));
+const { lazyFunctions, PREPARE } = require('./support/lazy-functions.js');
+const { admitNative, openNative, withPublication, ownedSuccess, faultFailure, [PREPARE]: prepareNativeRuns } = lazyFunctions(() => require('./native-views.js')); // prepared ahead of a run by scripts/host/engine-node-core.js prepareNodeRun
 // Loaded at the first run of an engine that reads with it: a host that hands its own reading (below) loads none of it.
 const { openReading, finish, createRedactionScope } = lazyFunctions(() => require('./redaction.js'));
 const { NATIVE_CAPABILITY_NAMES } = require('./support/capability-names.js');
@@ -597,4 +597,4 @@ function createEngineWithProfile(ports, profile, options, internal) {
   return Object.freeze({ describe, run });
 }
 
-module.exports = { createEngineWithProfile, projectFailure, CAPABILITIES, KNOWN, checkedOperation };
+module.exports = { createEngineWithProfile, projectFailure, CAPABILITIES, KNOWN, checkedOperation, prepareNativeRuns };

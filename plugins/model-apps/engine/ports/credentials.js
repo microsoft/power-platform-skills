@@ -12,7 +12,7 @@
 //   'engine'  The host hands the engine a `tokens` port, exactly the one engine/tokens.js defines and caches (that module is
 //             the definition; this one only checks the shape):
 //               identity() -> an opaque string naming who the host would sign in as now, or null;
-//               read({ resource, identity }) -> { token, expiresOn?, identity? } | { token: null, failure }
+//               read({ resource, identity, fresh? }) -> { token, expiresOn?, identity? } | { token: null, failure }
 //             both synchronous, because the client that asks for a token asks synchronously. A hosted acquisition proves its pinned
 //             binding. A local bridge to a command-line sign-in cannot prove one: it reports the key it reads from each acquired
 //             token's own claims (tenant and subject, unverified - the download's, scripts/host/node/engine-node-tokens.js), or, for the
@@ -25,7 +25,7 @@ const { PORT_PROBLEMS, problem, portObject, takeMethod, ownData, isText, nonEmpt
 
 /**
  * @typedef {{ tenant: string, subject: string, generation: string }} CredentialBinding
- * @typedef {{ identity(): string | null, read(request: { resource: string, identity: string | null }): TokenAnswer }} TokensPort
+ * @typedef {{ identity(): string | null, read(request: { resource: string, identity: string | null, fresh?: boolean }): TokenAnswer }} TokensPort
  * @typedef {{ token: string, expiresOn?: number | null, identity?: string | null } | { token: null, failure: string }} TokenAnswer
  * @typedef {TokensPort & { now(): number }} TokenSource what engine/tokens.js consumes: the tokens port and the invocation clock
  *

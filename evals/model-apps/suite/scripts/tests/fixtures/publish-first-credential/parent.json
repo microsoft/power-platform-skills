@@ -2,8 +2,8 @@
   "plainTables": {
     "its sign-in lapsed": {
       "requests": {
-        "count": 173,
-        "sha256": "97f034f134fce1b5d477c76d5e996514b6184f0bef0be9dec5c2440ae53e286b"
+        "count": 165,
+        "sha256": "54f0909b1aff703a6bd342b8828e717c45b09724181d0c458322427a15cf600a"
       },
       "published": [
         "<webresources><webresource>G</webresource></webresources>",
@@ -29,8 +29,8 @@
     },
     "its refresh and first fallback credential refused": {
       "requests": {
-        "count": 433,
-        "sha256": "457cc4f65853fc3239d40e0fe50bb2c9ae8e63ddfb4bf92d3918acfe4d985134"
+        "count": 412,
+        "sha256": "365499eccd3f31c608dc40806d3aa808a82c745ab7313eecdc6c400b58bb9c6d"
       },
       "published": [
         "<webresources><webresource>G</webresource></webresources>",
@@ -62,8 +62,8 @@
   "envelope": {
     "its sign-in lapsed": {
       "requests": {
-        "count": 357,
-        "sha256": "81de1b0e6645bf9312b900522a8ea0a7805d5e9f482a04cdfa180ed3ffca059d"
+        "count": 337,
+        "sha256": "0caf6279b3e156102b60394f9efa32929e9c239df0c3ebd894794f34685290c0"
       },
       "published": [
         "<webresources><webresource>G</webresource></webresources>",
@@ -93,8 +93,8 @@
     },
     "its refresh and first fallback credential refused": {
       "requests": {
-        "count": 437,
-        "sha256": "d36af45cc05684a60392b48c137c4fe48b91ac36c9873cfb8a21d4f366d66314"
+        "count": 416,
+        "sha256": "26edaf2d825f083d50a417daa82db50b279166d5c55791f2c131927aa1f62ce5"
       },
       "published": [
         "<webresources><webresource>G</webresource></webresources>",
@@ -126,8 +126,8 @@
   "rejecting": {
     "its sign-in lapsed": {
       "requests": {
-        "count": 357,
-        "sha256": "81de1b0e6645bf9312b900522a8ea0a7805d5e9f482a04cdfa180ed3ffca059d"
+        "count": 337,
+        "sha256": "0caf6279b3e156102b60394f9efa32929e9c239df0c3ebd894794f34685290c0"
       },
       "published": [
         "<webresources><webresource>G</webresource></webresources>",
@@ -159,8 +159,8 @@
     },
     "its refresh and first fallback credential refused": {
       "requests": {
-        "count": 366,
-        "sha256": "c73123e72f958d2159cb1430fde41595ab3aea33a49e83587e2172fa9908f71f"
+        "count": 346,
+        "sha256": "d53979e270aae19559e411ffcc4de1ddb36f486a9956f362833120ec09e0b414"
       },
       "published": [
         "<webresources><webresource>G</webresource></webresources>",
@@ -192,8 +192,8 @@
   "paired rejecting": {
     "its sign-in lapsed": {
       "requests": {
-        "count": 357,
-        "sha256": "81de1b0e6645bf9312b900522a8ea0a7805d5e9f482a04cdfa180ed3ffca059d"
+        "count": 337,
+        "sha256": "0caf6279b3e156102b60394f9efa32929e9c239df0c3ebd894794f34685290c0"
       },
       "published": [
         "<webresources><webresource>G</webresource></webresources>",
@@ -225,8 +225,8 @@
     },
     "its refresh and first fallback credential refused": {
       "requests": {
-        "count": 366,
-        "sha256": "c73123e72f958d2159cb1430fde41595ab3aea33a49e83587e2172fa9908f71f"
+        "count": 346,
+        "sha256": "d53979e270aae19559e411ffcc4de1ddb36f486a9956f362833120ec09e0b414"
       },
       "published": [
         "<webresources><webresource>G</webresource></webresources>",
@@ -258,8 +258,8 @@
   "paired lost": {
     "its sign-in lapsed": {
       "requests": {
-        "count": 357,
-        "sha256": "81de1b0e6645bf9312b900522a8ea0a7805d5e9f482a04cdfa180ed3ffca059d"
+        "count": 337,
+        "sha256": "0caf6279b3e156102b60394f9efa32929e9c239df0c3ebd894794f34685290c0"
       },
       "published": [
         "<webresources><webresource>G</webresource></webresources>",
@@ -291,8 +291,8 @@
     },
     "its refresh and first fallback credential refused": {
       "requests": {
-        "count": 366,
-        "sha256": "c73123e72f958d2159cb1430fde41595ab3aea33a49e83587e2172fa9908f71f"
+        "count": 346,
+        "sha256": "d53979e270aae19559e411ffcc4de1ddb36f486a9956f362833120ec09e0b414"
       },
       "published": [
         "<webresources><webresource>G</webresource></webresources>",
@@ -324,8 +324,8 @@
   "envelope rejecting": {
     "its sign-in lapsed": {
       "requests": {
-        "count": 357,
-        "sha256": "81de1b0e6645bf9312b900522a8ea0a7805d5e9f482a04cdfa180ed3ffca059d"
+        "count": 337,
+        "sha256": "0caf6279b3e156102b60394f9efa32929e9c239df0c3ebd894794f34685290c0"
       },
       "published": [
         "<webresources><webresource>G</webresource></webresources>",
@@ -355,8 +355,8 @@
     },
     "its refresh and first fallback credential refused": {
       "requests": {
-        "count": 437,
-        "sha256": "d36af45cc05684a60392b48c137c4fe48b91ac36c9873cfb8a21d4f366d66314"
+        "count": 416,
+        "sha256": "26edaf2d825f083d50a417daa82db50b279166d5c55791f2c131927aa1f62ce5"
       },
       "published": [
         "<webresources><webresource>G</webresource></webresources>",
@@ -388,8 +388,8 @@
   "pinnedApp": {
     "its sign-in lapsed": {
       "requests": {
-        "count": 207,
-        "sha256": "270bb0fad1c8ec67676ad565a9d228dea4bb73ae34d52d1d7da738d611b8cca7"
+        "count": 198,
+        "sha256": "c5cdf705978d5ea32f5b0a5ca12f9d8b08747115b2e3b090b1433cca7d51eb84"
       },
       "published": [
         "<webresources><webresource>G</webresource></webresources>",
@@ -417,8 +417,8 @@
     },
     "its refresh and first fallback credential refused": {
       "requests": {
-        "count": 216,
-        "sha256": "81c68f4f3d1137f07ef7061418a2db6c2df5c12e12ca2b138713d8d4ac84331f"
+        "count": 207,
+        "sha256": "f675d7fdfc9533f24d15a5adf3cea31d7c4e4d79e2345f9d1719f3c00a6efc94"
       },
       "published": [
         "<webresources><webresource>G</webresource></webresources>",
@@ -446,8 +446,8 @@
   "cleanup preflight": {
     "its sign-in lapsed": {
       "requests": {
-        "count": 207,
-        "sha256": "270bb0fad1c8ec67676ad565a9d228dea4bb73ae34d52d1d7da738d611b8cca7"
+        "count": 198,
+        "sha256": "c5cdf705978d5ea32f5b0a5ca12f9d8b08747115b2e3b090b1433cca7d51eb84"
       },
       "published": [
         "<webresources><webresource>G</webresource></webresources>",
@@ -475,8 +475,8 @@
     },
     "its refresh and first fallback credential refused": {
       "requests": {
-        "count": 212,
-        "sha256": "e36a485a624945b64ac98321022f07427a39b959c2cde80862603ea5b0d241a5"
+        "count": 203,
+        "sha256": "4b324ada6dd4708d4926384155cdf0654a84c51d154bf4b63060548c14862816"
       },
       "published": [
         "<webresources><webresource>G</webresource></webresources>",
@@ -504,8 +504,8 @@
   "sdkApp": {
     "its sign-in lapsed": {
       "requests": {
-        "count": 312,
-        "sha256": "8d1674de247d3fcce7c65e0017ffc127fc6a3f73e9e4a297d0be5fdb9dec2a59"
+        "count": 299,
+        "sha256": "7a48f03114c3463b543b931e04d463c61b59a37dd0cdfa19ca42c9cca2b6aa39"
       },
       "published": [
         "<webresources><webresource>G</webresource></webresources>",
@@ -534,13 +534,13 @@
       "ended": {
         "code": "security-role-failed",
         "retry": "service",
-        "message": "security failed: security role \"Kitchen Planner\" could not be authored: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value%20eq%20null&$top=1: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
+        "message": "security failed: security role \"Kitchen Planner\" could not be authored: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName%2CPrivileges: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first."
       }
     },
     "its refresh and first fallback credential refused": {
       "requests": {
-        "count": 426,
-        "sha256": "c33fe555e3324ade7ab8e780abb0f4b284058ba0b49d13787bd5e3a94ad6b035"
+        "count": 405,
+        "sha256": "72af12b910919e8d98a97c611a688275ce489677d49f44516f1efbf7177d6b32"
       },
       "published": [
         "<webresources><webresource>G</webresource></webresources>",
@@ -571,8 +571,8 @@
   "create": {
     "its sign-in lapsed": {
       "requests": {
-        "count": 24,
-        "sha256": "107285d7628e5479c985f3df6d40b5127ebe8209708c3990dcc8bd148b98f973"
+        "count": 22,
+        "sha256": "797fd155056ad23c4acff51455e0cd4b401b8078479ef9e13e3a9d87ed40caad"
       },
       "published": [
         "!<appmodules><appmodule>G</appmodule></appmodules>"
@@ -606,8 +606,8 @@
     },
     "its refresh and first fallback credential refused": {
       "requests": {
-        "count": 24,
-        "sha256": "107285d7628e5479c985f3df6d40b5127ebe8209708c3990dcc8bd148b98f973"
+        "count": 22,
+        "sha256": "797fd155056ad23c4acff51455e0cd4b401b8078479ef9e13e3a9d87ed40caad"
       },
       "published": [
         "!<appmodules><appmodule>G</appmodule></appmodules>"
@@ -643,8 +643,8 @@
   "teardown": {
     "its sign-in lapsed": {
       "requests": {
-        "count": 133,
-        "sha256": "f678cdf464236cd2ab66f208241c1226ffa880f1fb27c8a267c5742c35a1784e"
+        "count": 121,
+        "sha256": "0c1bb2bfbcccc7a48fcc3756bbba83ee57a06c39c18b094df3d549757f8cebf2"
       },
       "published": [
         "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>"
@@ -793,8 +793,8 @@
     },
     "its refresh and first fallback credential refused": {
       "requests": {
-        "count": 159,
-        "sha256": "c9a2bbf9f2c483c8a6a6e06d8d5201c298c8b3116f70cb1b5c9c15d71cc49160"
+        "count": 147,
+        "sha256": "447721f85369e0e22d868ad32d43e88d6748381d47977172ca0017ca79723742"
       },
       "published": [
         "!<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>",

@@ -522,9 +522,9 @@ function wiredSdk(edit = (answer) => answer) {
   };
   return { create };
 }
-function wiredRead(n, edit, session = (opened) => opened) {
+function wiredRead(n, edit, session = (opened) => opened, context = undefined) {
   const host = createMemoryHost({ credentials: 'engine' });
-  const body = { value: Array.from({ length: n }, (_, i) => ({ appmoduleid: `row-${i}`, label: { text: `row ${i}` } })) };
+  const body = { ...(context === undefined ? {} : { '@odata.context': context }), value: Array.from({ length: n }, (_, i) => ({ appmoduleid: `row-${i}`, label: { text: `row ${i}` } })) };
   host.http.expect({ method: 'GET', path: `${WIRED_API}/${WIRED_SET}`, reply: { status: 200, body } });
   const port = host.ports.storage;
   const root = createSessionRoot({
@@ -550,6 +550,44 @@ test('through the real session wiring, a raw read costs no thrown exception per 
   const replaced = await wiredRead(1, (answer) => { answer.body.value[0] = exotic(); return answer; });
   assert.equal(replaced.status, 'failed');
   assert.equal(replaced.error.code, SESSION_RESULT_UNAPPROVED, replaced.error.message);
+});
+
+// The pages the SDK reads for itself alone (run-transport.js NEVER_HANDED_OUT) are not walked to be marked: their rows are never copied.
+// They are told apart by the context the service names them with, so a page that only looks like one is still marked; and a page left
+// unmarked that is handed out all the same is copied, and judged, by every check.
+const CAST = `${API}/$metadata#EntityDefinitions('contoso_item')/Attributes/Microsoft.Dynamics.CRM.`;
+async function markedRead(context, change = (answer) => answer) {
+  let record;
+  let marked;
+  const look = (answer) => {
+    marked = [answer.body, ...answer.body.value, answer.body.value[0].label].map((item) => record.has(item));
+    return change(answer);
+  };
+  const outcome = await wiredRead(3, look, (opened) => { record = opened.parsed; return opened; }, context);
+  return { outcome, marked };
+}
+
+test('the text length and lookup target pages, which only the SDK reads, get no mark; every other page gets one on each object', async () => {
+  for (const context of [`${CAST}StringAttributeMetadata(LogicalName,MaxLength)`, `${CAST}LookupAttributeMetadata(LogicalName,Targets)`]) {
+    assert.deepEqual((await markedRead(context)).marked, [false, false, false, false, false], context);
+  }
+  const others = [
+    undefined, null, 7, ['StringAttributeMetadata(LogicalName,MaxLength)'],
+    // The download's own typed-column reads, whose rows it is handed.
+    `${CAST}StringAttributeMetadata(LogicalName,MaxLength,FormatName,AutoNumberFormat)`, `${CAST}MemoAttributeMetadata(LogicalName,MaxLength)`,
+    `${CAST}StringAttributeMetadata(LogicalName,MaxLength)/$entity`, `${CAST}LookupAttributeMetadata(LogicalName)`,
+  ];
+  for (const context of others) assert.deepEqual((await markedRead(context)).marked, [true, true, true, true, true], JSON.stringify(context));
+});
+
+test('a page left unmarked that is handed out is the same owned copy, and a crafted row in it is refused', async () => {
+  const context = `${CAST}StringAttributeMetadata(LogicalName,MaxLength)`;
+  const { outcome } = await markedRead(context);
+  assert.equal(outcome.status, 'ok', outcome.error && `${outcome.error.code}: ${outcome.error.message}`);
+  assert.deepEqual(outcome.value.value.body, { '@odata.context': context, value: [0, 1, 2].map((i) => ({ appmoduleid: `row-${i}`, label: { text: `row ${i}` } })) });
+  const replaced = await markedRead(context, (answer) => { answer.body.value[1] = exotic(); return answer; });
+  assert.equal(replaced.outcome.status, 'failed');
+  assert.equal(replaced.outcome.error.code, SESSION_RESULT_UNAPPROVED, replaced.outcome.error.message);
 });
 
 test('the session-root record is read the same way: an own accessor `parsed` on the session refuses the raw read and never runs', async () => {

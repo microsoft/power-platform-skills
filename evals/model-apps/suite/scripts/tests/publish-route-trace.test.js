@@ -11,7 +11,8 @@
 // 503) and the pcf plugin's push (published, its publish step a deadlock victim sent again, and answered 503) and upgrade. The governed
 // routes are a build, its rebuild, a teardown and an app create with --publish (all answered), and a build whose publish is throttled (the
 // faulted route). The baseline stores each part's digest (fixtures/publish-route-trace.base.json). On a rebuild,
-// the leased push guard's pre-read runs one extra SDK cache-age check, with no extra network request or file write.
+// the leased push guard's pre-read runs one extra SDK cache-age check, with no extra network request or file write. The plan asks Windows who
+// its user is while it loads, and the wait for that answer has a limit: one timer, its only wait (host/windows-folder-acl.js ASKED EARLY).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -63,6 +64,7 @@ test('every route, from a cold start, asks exactly what it asked before; a faile
   assert.deepEqual(Object.keys(fixture), [...ROUTES.map((r) => r.name), ...PCF_ROUTES.map((r) => r.name)]);
   const tip = await trace();
   assert.deepEqual(differences(fixture, tip), [], 'each part of each route is the base\'s');
+  assert.deepEqual(tip.plan.waits, [['timeout scripts/host/windows-folder-acl.js', 1000]], 'the plan\'s one wait');
   // What is compared is what was sent and how each process ended.
   assert.deepEqual(Object.fromEntries(ROUTES.map((r) => [r.name, [publishes(tip[r.name]), tip[r.name].exit.status]])), PUBLISHES);
   assert.deepEqual(Object.fromEntries(PCF_ROUTES.map((r) => [r.name, [tip[r.name].stream.filter(isPublishAll).length, tip[r.name].exit.status]])), PCF_PUBLISHES);

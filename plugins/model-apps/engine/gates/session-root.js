@@ -346,7 +346,7 @@ function createSessionRoot(parts) {
       if (stopIfCancelled()) return;
       await Reflect.apply(initWorkspace, seen, []);
       if (stopIfCancelled()) return;
-      record.facade = readOnlyFacade(seen, { makeError, surface, calls: readCallsOf({ record, base: root, made, makeError }), refused: fault.raise, boundApp, linkRefusal: policy.linkRefusal, parsed: recordOf(record.session) });
+      record.facade = readOnlyFacade(seen, { makeError, surface, calls: readCallsOf({ record, base: root, made, makeError, optional: transport.optionalReads === true }), refused: fault.raise, boundApp, linkRefusal: policy.linkRefusal, parsed: recordOf(record.session) });
       if (family.theme) record.themes = themeReadsOf(record, root, made);
       stopIfCancelled();
     }

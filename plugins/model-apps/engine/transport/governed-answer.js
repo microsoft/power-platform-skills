@@ -164,6 +164,7 @@ function answerIn(failure) {
     const item = queue.shift();
     if (!isObject(item) || seen.has(item)) continue;
     seen.add(item);
+    if (item[Symbol.for('power-platform-skills.model-apps.sdk-unknown-publish')] === true) return { classed: 'unknown', answered, history };
     const account = item[HTTP_SEND_HISTORY];
     if (isObject(account) && typeof account[CLASSED] === 'string') return { classed: account[CLASSED], answered, history };
     if (isObject(account) && history === null) history = account;

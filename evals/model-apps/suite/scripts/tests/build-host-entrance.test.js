@@ -139,7 +139,7 @@ test('the engine input carries the configuration carrier, a snapshot of the vali
   const opts = { ...input0.opts, configurationApprovals: approvals, configurationRetirements: retirements, configurationBindings: bindings };
   await assert.rejects(run.cli.exports.runBuildCommand({ ...input0, opts }), { code: 'fixture-stop' });
   const [input] = got;
-  assert.deepStrictEqual(Object.keys(input), ['route', 'env', 'spec', 'workspaceDir', 'authoringLanguageCode', 'throttle', 'persistent', 'apply', 'previewPush', 'roles', 'workflow', 'managed', 'seal', 'bootstrap', 'configuration']);
+  assert.deepStrictEqual(Object.keys(input), ['route', 'env', 'spec', 'workspaceDir', 'authoringLanguageCode', 'throttle', 'persistent', 'apply', 'previewPush', 'roles', 'workflow', 'managed', 'seal', 'bootstrap', 'configuration', 'getToken']);
   const { configuration } = input;
   assert.deepStrictEqual(Object.keys(configuration), ['approvals', 'retirements', 'bindings']);
   assert.deepStrictEqual(configuration, {
@@ -1145,7 +1145,7 @@ test('on the engine route the live identity is the sign-in check\'s own WhoAmI a
     const { run, input, bodies } = engineCommand(log, SPEC, { host: bootstrappedHost(base, fromRoot), changedOnly, modules: signInOverRequest(log, seen) });
     const out = await run.cli.exports.runBuildCommand(input);
     assert.strictEqual(out.ok, true, `${what}: ${JSON.stringify(out.payload).slice(0, 900)}`);
-    assert.deepStrictEqual(seen[0], ['identityOnSuccess', 'transport', 'request'], `${what}: the engine route hands the sign-in check the request that keeps its answer`);
+    assert.deepStrictEqual(seen[0], ['identityOnSuccess', 'transport', 'request', 'getToken'], `${what}: the engine route hands the sign-in check the request that keeps its answer`);
     assert.strictEqual(fromRoot[0], seen[1], `${what}: the root's identity is the sign-in check's answer, by identity`);
     assert.deepStrictEqual(fromRoot[0].headers, { 'www-authenticate': 'Bearer' }, `${what}: with its headers, so a claims challenge can be worded`);
     assert.deepStrictEqual(log.filter((l) => l === 'provisioned languages'), [], `${what}: no reader needed the provisioned languages, so none was read`);

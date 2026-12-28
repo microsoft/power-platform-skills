@@ -150,8 +150,9 @@ function uncertainCreate(err, family, claims) {
 //                  dispatch's receipt alone with a clean account: 'refused' ('readOnce' for the 401, as before); else 'keyed';
 //   500            a deadlock victim, plain or in its change set, with a clean account: 'readOnce'; any other 5xx, or no status: 'keyed';
 //   2xx            an outer 200 whose change set names every operation sent, with a clean account of its sends, all of one kind: deadlock victims
-//                  ('readOnce'), service protection refusals ('refused', throttled) or ordinary refusals ('refused'); else 'keyed' - quietly
-//                  when every operation it names succeeded;
+//                  ('readOnce'), service protection refusals ('refused', throttled) or ordinary refusals ('refused') - or whose change set is the ONE
+//                  ordinary refusal the service answers a refused change set with, the operation that failed standing for all of them ('refused');
+//                  else 'keyed' - quietly when every operation it names succeeded;
 //   429            a service protection refusal, plain or of every operation it names, with a clean account of its sends: 'refused', throttled;
 //   another 4xx    but 401, 408 and 425, with a clean account: the platform's error, or a change set of ordinary refusals: 'refused' - for a 400
 //                  whose first operation states one of `lagCodes`, `lag` is that code;
@@ -187,7 +188,7 @@ function decideBatch(plan, evidence, veto) {
   if (status === 500) return clean && (sqlDeadlock(error) || uniform === 'deadlock') ? out('readOnce', 'base') : out('keyed', 'lost');
   if (status > 500) return out('keyed', 'lost');
   if (status >= 200 && status < 300) {
-    if (status === 200 && clean && uniform && parts.length === plan.count) return uniform === 'deadlock' ? out('readOnce', 'base') : out('refused', uniform === 'throttled' ? 'throttled' : 'base');
+    if (status === 200 && clean && uniform && (parts.length === plan.count || (parts.length === 1 && uniform === 'refused'))) return uniform === 'deadlock' ? out('readOnce', 'base') : out('refused', uniform === 'throttled' ? 'throttled' : 'base');
     return out('keyed', answer.succeeded === true ? 'quiet' : 'lost');
   }
   if (status < 400 || status === 401 || status === 408 || status === 425 || !clean) return out('keyed', 'said');

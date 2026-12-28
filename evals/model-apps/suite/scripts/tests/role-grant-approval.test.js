@@ -74,7 +74,7 @@ test('a rebuild without the keys it needs sends no write, changes no workspace f
   for (const key of KITCHEN_SINK_GRANT_KEYS) assert.ok(run.result.error.includes(`--authorize ${key}`), `the refusal names ${key}:\n${run.result.error}`);
   assert.match(run.result.error, /No Dataverse changes were sent; trusted workspace state was not changed/);
   assert.deepEqual(run.writes.map((r) => `${r.method} ${r.path}`), [], 'not one write of any kind');
-  assert.ok(run.sent.some((r) => /^\/roles\?/.test(r.path)) && run.sent.some((r) => /^\/EntityDefinitions\(LogicalName='contoso_project'\)/.test(r.path)), 'the admission read the roles and the tables it decides on');
+  assert.ok(run.sent.some((r) => /^\/roles\?/.test(r.path)) && run.sent.some((r) => /^\/EntityDefinitions\(LogicalName='contoso_project'\)\?.*MetadataId/.test(r.path)), 'the admission read the roles and the tables it decides on');
   assert.deepEqual(run.after, run.before, 'no file of the app folder or its workspace was written, created or removed');
 });
 

@@ -22,6 +22,7 @@
 // App Spec scope -> Dataverse depth name, and its ORDER. The order is what makes this a subset
 // check: a role holding Global satisfies a declared Basic. Mirrors the vendored SDK's own mapping
 // (verified against the retired v1 SDK bundle) so a comparison cannot disagree with the write.
+const { SDK_ROLE_MARKER } = require('../../contract/app-spec.js');
 const SCOPE_DEPTH = { user: 'Basic', businessUnit: 'Local', parentChild: 'Deep', organization: 'Global' };
 const DEPTH_RANK = { basic: 1, local: 2, deep: 3, global: 4 };
 // App Spec access token -> Dataverse PrivilegeType, again mirroring the SDK.
@@ -185,10 +186,30 @@ function privilegesBeyond(wanted, held) {
 // Whether the role holds exactly `wanted`: the same privileges, each at the same depth, and nothing else. This one is equality, unlike
 // compareRolePrivileges above, because it decides whether replacing the whole set would change anything. `added` is what a later step of
 // the same build adds to the role by itself (a process flow's access to its own table), at the depth it adds: the role may hold any of
-// it, at exactly that depth, and still hold what replacing and adding again would leave.
-function samePrivileges(wanted, held, added = new Map()) {
+// it, at exactly that depth, and still hold what replacing and adding again would leave. `service` is what the service itself keeps in every
+// role (grant-standing.js holdsExactly): it is passed over unless it is wanted or added, which is then compared as anything else.
+function samePrivileges(wanted, held, added = new Map(), service = new Set()) {
   const at = (set, id) => set.has(id) && rankOf(held.get(id)) > 0 && rankOf(held.get(id)) === rankOf(depthNameOf(set.get(id)));
-  return !!held && [...wanted.keys(), ...held.keys()].every((id) => at(wanted, id) || at(added, id));
+  return !!held && [...wanted.keys(), ...held.keys()].every((id) => at(wanted, id) || at(added, id) || (service.has(id) && !wanted.has(id) && !added.has(id)));
 }
 
-module.exports = { bareGuid, privilegesBeyond, samePrivileges, declaredPrivileges, compareRolePrivileges, compileRolePrivileges, depthFromMask, SCOPE_DEPTH, ACCESS_TYPE, DEPTH_RANK };
+// The vendored SDK's same-name role check, rule for rule: a role without the SDK's marker, or managed, is foreign; one created or last
+// modified by another identity is refused; one whose managed state, creator or modifier is unreadable is unknown; only the rest is the
+// caller's own, and reusable. A build decides by it whether it may reuse a persona's role (build/grant-admission.js), and a managed
+// download whether the next build would (features/app/persona-restore.js). `callerId` is the calling account's id, lower case.
+const USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function classifyPersonaRow(row, callerId) {
+  if (row.description !== SDK_ROLE_MARKER || row.ismanaged === true) return 'foreign';
+  const by = (v) => (typeof v === 'string' && USER_ID.test(v) ? v.toLowerCase() : undefined);
+  const creator = by(row._createdby_value);
+  const modifier = by(row._modifiedby_value);
+  if (creator !== undefined && creator !== callerId) return 'otherCreator';
+  if (modifier !== undefined && modifier !== callerId) return 'otherModifier';
+  if (row.ismanaged !== false || creator === undefined || modifier === undefined) return 'unreadable';
+  return 'owned';
+}
+
+// Dataverse retains these at Global depth even when ReplacePrivilegesRole does not name them.
+const SERVICE_ROLE_PRIVILEGES = Object.freeze(['prvCreateSharePointData', 'prvReadSharePointData', 'prvReadSharePointDocument', 'prvWriteSharePointData']);
+
+module.exports = { bareGuid, classifyPersonaRow, privilegesBeyond, samePrivileges, declaredPrivileges, compareRolePrivileges, compileRolePrivileges, depthFromMask, SCOPE_DEPTH, ACCESS_TYPE, DEPTH_RANK, SERVICE_ROLE_PRIVILEGES };

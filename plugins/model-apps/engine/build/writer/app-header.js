@@ -14,7 +14,7 @@ const {
   explainAppPushWarnings,
   pinDeclaredArtifacts,
 } = require('../../managed/app-components.js');
-const { pinIntentOf, pinWarningOf } = require('../../features/app/app-pin-recovery.js');
+const { pinIntentOf, pinWarningOf, explainUnpinnedComponents } = require('../../features/app/app-pin-recovery.js');
 const { ownValue } = require('../../support/own-keys.js');
 const { navigationEntryKind } = require('../../contract/app-navigation.js');
 const { isAppTextMap, appTextKind, localizedAppText } = require('../../transport/app-header-writes.js');
@@ -325,22 +325,24 @@ async function pushAppHeader(provision, appId, name, header, mainFormsByTable, w
         if (declared) await pinDeclaredArtifacts(provision, appId, declared);
         await takeNonPlainTextOffCopy(provision, appId, held);
       }
-      const pushed = await explainAppPushWarnings(requestClientOf(provision), await provision.pushArtifact('app', appId), name);
+      const client = requestClientOf(provision);
+      const pushed = await explainAppPushWarnings(client, await provision.pushArtifact('app', appId), name);
+      const readIntent = async () => pinIntentOf(await familiesOf(provision).session.getArtifact('app', appId));
       // What this push asked the server to hold, recorded apart from the header and navigation: the recovery's re-fetch
       // carries neither the Main-form directives nor any explicit pin (engine/features/app/app-pin-recovery.js). It is read only when the
-      // pin's answer was lost (APP_PIN_OUTCOME_UNKNOWN), so every other push makes exactly the calls it always made. The
+      // pin's answer was lost (APP_PIN_OUTCOME_UNKNOWN) or the SDK warned that components weren't pinned. The
       // copy read here is still the one just pushed: the SDK re-sends nothing and leaves the workspace copy as it was
       // (pinned against the real bundle in tests/app-pin-recovery-build.test.js); a reset of the copy happens only after a
       // FAILED push (discardUnrecordedEdits, below), which this precedes. A read that fails records nothing, and the
       // recovery then stops the build incomplete rather than compare against a guess.
       if (typeof onIntent === 'function' && pinWarningOf(pushed, appId)) {
         try {
-          onIntent(pinIntentOf(await familiesOf(provision).session.getArtifact('app', appId)));
+          onIntent(await readIntent());
         } catch {
           onIntent(undefined);
         }
       }
-      return { pushed };
+      return { pushed: await explainUnpinnedComponents(client, appId, pushed, readIntent) };
     } catch (thrown) {
       return { thrown };
     }

@@ -77,7 +77,7 @@ const NO_VERIFY_CHECK = () => { throw new Error('the command line\'s own deploym
 //   stock validation  app.plan validates its spec copy with the stock build CLI's validator (engine/contract/app-spec.js
 //                     validateStockBuildCliPlanCopyInternal): the copy is reached only by the ports main() built itself, for every
 //                     dry run main() makes, whatever its flags;
-//   the parsed spec   for the ordinary offline plan alone (ownedPlanSpecArg), the spec file is read and parsed HERE, by
+//   the parsed spec   for the ordinary offline plan alone (engine/support/stages.js ownedPlanSpecArg), the spec file is read and parsed HERE, by
 //                     readOwnedPlanSpec, and a plain schemaVersion 2 root is handed to the engine once as it is, rather than copied
 //                     by the encoding below and copied again for the plan: nothing but this process's own JSON.parse made it, main()
 //                     only reads it, and the engine freezes it in place in the bounded walk it makes of every input (snapshot.js
@@ -95,34 +95,8 @@ function ownPlanEntry(entry, argv, buildFiles) {
   if (planEntryMinted || !main || entry !== main || main.loaded !== false || main.filename !== BUILD_ENTRY || typeof buildFiles !== 'function') return null;
   planEntryMinted = true;
   const token = Object.freeze(Object.create(null));
-  PLAN_ENTRIES.set(token, { spec: Array.isArray(argv) ? ownedPlanSpecArg(argv) : null, root: undefined, read: false, files: buildFiles });
+  PLAN_ENTRIES.set(token, { spec: Array.isArray(argv) ? require('../../engine/support/stages.js').ownedPlanSpecArg(argv) : null, root: undefined, read: false, files: buildFiles });
   return token;
-}
-
-// The ordinary offline plan's command line, and the only one whose spec file this module reads: exactly `--env VALUE`,
-// `--spec VALUE` and `--no-live-plan`, with at most one `--workspace VALUE` and one `--non-interactive`, in any order. A value is
-// the next token, non-blank and not starting with '-'; a flag takes no value. Anything else - a flag twice, a `--name=value`, a
-// positional, any other flag - answers null and the command reads its spec as it always did. So does a spec value that looks like
-// inline JSON (`{...}`, `[...]`, with or without '@'): build-model-app.js reads it as a file name all the same, and its error, if
-// any, is the one it has always printed. Answers the --spec value. One function, so every route that asks agrees on what it is.
-const PLAN_FLAGS = Object.freeze({ env: true, spec: true, workspace: true, 'no-live-plan': false, 'non-interactive': false });
-function ownedPlanSpecArg(argv) {
-  const seen = Object.create(null);
-  for (let at = 0; at < argv.length; at += 1) {
-    const token = argv[at];
-    const name = typeof token === 'string' && token.startsWith('--') ? token.slice(2) : null;
-    if (name === null || !Object.prototype.hasOwnProperty.call(PLAN_FLAGS, name) || name in seen) return null;
-    if (!PLAN_FLAGS[name]) {
-      seen[name] = true;
-      continue;
-    }
-    const value = argv[at + 1];
-    if (typeof value !== 'string' || value.trim() === '' || value.startsWith('-')) return null;
-    seen[name] = value;
-    at += 1;
-  }
-  if (!seen.env || !seen.spec || !seen['no-live-plan']) return null;
-  return /^@?\s*[[{]/.test(seen.spec) ? null : seen.spec;
 }
 
 // The spec file of the ordinary offline plan, read and parsed as dataverse-auth.js readJsonArg reads `--spec @<file>` for
@@ -535,6 +509,27 @@ function composeNodeEngine(options, fill, stockEnvironment, plan = null) {
 }
 
 /**
+ * Loads what a run of the native operation `id` through createNodeEngine loads anyway, ahead of it: for a command that is waiting for
+ * something else meanwhile (the download's sign-in, host/app-read-download.js signInCheck). It makes no engine and runs nothing. A module
+ * that cannot be loaded is left alone here: Node keeps none whose evaluation threw, so the run loads it again at the point it always did
+ * and answers with that module's own error.
+ * @param {string} id
+ */
+function prepareNodeRun(id) {
+  for (const load of [
+    () => require('./node/url.js'),
+    () => require('../../engine/support/local-inputs.js'),
+    () => require('./node/ports/utf8.js'),
+    () => require('../../engine/capability-object.js'),
+    () => require('../../engine/create-with-profile.js').prepareNativeRuns(),
+    () => require('./command-line-redaction.js'),
+    () => { const { findOperation, loadImplementation } = require('../../engine/operations/registry.js'); loadImplementation(findOperation(id)); },
+  ]) {
+    try { load(); } catch { /* the run meets it, and says so */ }
+  }
+}
+
+/**
  * What a CLI shim does with an envelope that is not ok and that it has no printing of its own for: the implementation's own error
  * is thrown again, so it reaches the handler that printed it before the engine existed (the script's `main().catch`, or Node's own
  * uncaught-error report); a refusal becomes an Error carrying the engine's code.
@@ -558,4 +553,4 @@ function rethrowOrExitOnInvalidSpec(envelope) {
   process.exit(1);
 }
 
-module.exports = { createNodeEngine, createNodeVerifyEngine, createStockBuildCliPlanEngineInternal, runStockBuildCliPlanInternal, ownVerifyCheck, ownPlanEntry, readOwnedPlanSpec, encodeRequest, ENCODED_POSITIONS, heldRequest, rolloutFlags, rethrow, rethrowOrExitOnInvalidSpec, NODE_CAPABILITIES };
+module.exports = { createNodeEngine, createNodeVerifyEngine, createStockBuildCliPlanEngineInternal, runStockBuildCliPlanInternal, prepareNodeRun, ownVerifyCheck, ownPlanEntry, readOwnedPlanSpec, encodeRequest, ENCODED_POSITIONS, heldRequest, rolloutFlags, rethrow, rethrowOrExitOnInvalidSpec, NODE_CAPABILITIES };

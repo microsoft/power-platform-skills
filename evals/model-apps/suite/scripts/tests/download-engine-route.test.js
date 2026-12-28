@@ -181,11 +181,10 @@ test('a plain download that the engine refuses is not read again by the older ro
   assert.equal(results.length, 1);
   assert.equal(results[0].ok, false);
   assert.match(JSON.stringify(results[0].payload), /contoso_nosuchapp/);
-  // The engine's own reads, and only them: the language, then the app by unique name and, finding none, by display name (the
-  // entity set is looked up once, then remembered). The older read, run after it, would begin again with its own language read.
+  // The engine's own reads, and only them: the language, then the app by unique name and, finding none, by display name (its
+  // entity set is known, so never looked up). The older read, run after it, would begin again with its own language read.
   assert.deepEqual(sent, [
     'GET /organizations?$select=languagecode&$top=1',
-    "GET /EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName",
     "GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_nosuchapp'&$top=1",
     "GET /appmodules?$select=appmoduleid,uniquename,name&$filter=name eq 'contoso_nosuchapp'&$top=50",
   ]);
@@ -337,7 +336,8 @@ test('a staging folder that cannot be removed: the older read\'s lines, the warn
   // The newer SDK's fetch of a dashboard reads its id alone first (`systemforms(<id>)?$select=formid`), so the missing dashboard's 404
   // is that read's, where the older read's recorded the saved layer's read after it: the same warnings, quoting the request that failed.
   const savedLayerRead = (id) => `systemforms(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid%2Cname%2Cdescription%2Cformxml%2Ctype%2Cobjecttypecode%2Cistabletenabled%2Ciscustomizable%2Ccomponentstate%2Cversionnumber: systemforms With Id = ${id} Does Not Exist`;
-  const idRead = (id) => `systemforms(${id})?$select=formid: systemform With Id = ${id} Does Not Exist`;
+  // The address is quoted without the read's query, as the SDK names it.
+  const idRead = (id) => `systemforms(${id}): systemform With Id = ${id} Does Not Exist`;
   const gone = '00000000-0000-4000-8000-0000000000aa';
   lines.older = older('a staging folder that cannot be removed').lines.map((l) => l.replace('<out>/.download-pages', `<out>${path.sep}.download-pages`).replace(savedLayerRead(gone), idRead(gone)));
   assert.equal(older('a staging folder that cannot be removed').lines.filter((l) => l.includes(savedLayerRead(gone))).length, 2, 'the recorded warnings quote the saved layer\'s read');

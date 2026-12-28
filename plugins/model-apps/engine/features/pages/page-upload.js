@@ -398,7 +398,7 @@ async function deploy(context) {
     const warnings = [...griffelWarnings, ...((written && written.warnings) || [])];
     // The page is written (and may be published): from here on a failure is reported WITH the page's id, so the caller can go on from it.
     // `pageId` is the one value a caller needs in order to continue (placing the page in an app, a follow-up edit).
-    const failed = (error) => ({ ok: false, pageId, ...(flags['app-id'] ? { appId: flags['app-id'] } : {}), ...(written && written.turn ? { turn: written.turn } : {}), error });
+    const failed = (error) => ({ ok: false, pageId, ...(flags['app-id'] ? { appId: flags['app-id'] } : {}), ...(written && written.turn ? { turn: written.turn } : {}), ...(written?.publish?.code === 'publish-owed' ? { code: 'publish-owed' } : {}), error });
     // An upload that CREATED the page, or is completing one that was created, is not finished until the page is published and - when it was asked to place it - placed.
     // Until then the base marker says what is left (`unfinished`: `place`, or `publish`), and that is what lets the page be completed by naming it again (completionMarker).
     const creating = !updating;
@@ -417,7 +417,7 @@ async function deploy(context) {
     if (publishFailed) {
       const detail = written.publish.detail, addToApp = `node scripts/genpage.js add-to-app --env ${flags.env} --app-id ${flags['app-id']} --page-id ${pageId}`, viewsLeft = !!flags['app-id'] && (dataSourcesOf(tables) || []).length > 0;
       // One that may have been applied (its answer lost, cut, or a gateway's) is not said to be live or not: a second publish puts live whatever the draft holds by then, so the published page is looked at first.
-      const doubt = require('../../transport/retry-policy.js').maybeApplied(written.publish.cause);
+      const doubt = written.publish.code === 'publish-owed' || require('../../transport/retry-policy.js').maybeApplied(written.publish.cause);
       const unknown = `its publish was sent and failed (${detail}), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: `;
       if (!finishing) {
         if (doubt) return done(false, failed(`page ${pageId} was updated and saved, but ${unknown}run the upload again as an update (--page-id ${pageId}), which publishes it: a page that already holds the content is published, not written again.${viewsLeft ? ` If it does, what is left is to add the default views of the tables it reads to the app: ${addToApp}, which adds any that are missing (publishing the app for them) and does not publish the page again.` : ''}`));
@@ -498,6 +498,7 @@ async function deploy(context) {
           });
         }
       } catch (e) {
+        if (e?.code === 'publish-owed') return done(false, { ...failed(`page ${pageId} was ${writtenAs}, but the app's publish is owed: ${e.message}`), code: e.code });
         if (addToSitemap) {
           // Under a turn the failure carries the backend's code (`GENPAGE_APP_PUBLISH_FAILED`, `GENPAGE_APP_PUBLISH_UNPROVEN`, ...), so a host that retries the turn can tell an
           // unfinished placement from a finished one without reading the words. Without a turn the answer is as it was.

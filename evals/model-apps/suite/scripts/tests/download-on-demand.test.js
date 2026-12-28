@@ -30,6 +30,7 @@ const { runFolderRelative } = require('./helpers/run-folder.js');
 const { measure } = require('./helpers/memory-budget.js');
 const { MANAGED_MODULES } = require('./helpers/managed-load-probe.js');
 const oracle = require('./helpers/download-oracle.js');
+const { recordWithoutKnownLookups } = require('./helpers/known-lookups.js');
 const { recordingsSkip } = require('./helpers/recordings-dir.js');
 
 const PLUGIN = path.resolve(PLUGIN_ROOT);
@@ -41,8 +42,8 @@ const PARSER = ['scripts/host/download-read.js', 'scripts/host/typescript-views.
 const HOST_SIGNED = ['engine/ports/http-signed.js', 'engine/transport/host-signed-run.js'];
 // The plugin files (.js and .json) the command's process had loaded on the ordinary small download (memory-budget `download small`),
 // at its first output and when it exited: a ceiling with no head-room, measured on Windows with Node 26. It was 304 when the four
-// loaded with the entry and its host.
-const SMALL_DOWNLOAD_MODULES = 300;
+// loaded with the entry and its host. The sign-in loads the exit-cleanup module to end the token reader on interruption.
+const SMALL_DOWNLOAD_MODULES = 301;
 const skipOracle = recordingsSkip('download-oracle');
 
 const work = makeTempDir('dl-on-demand-');
@@ -165,7 +166,7 @@ test('the command on a small download loads none of the four, no more plugin fil
     }),
   });
   assert.equal(measured.status, 0, measured.stderr.slice(-2000));
-  assert.equal(measured.requests, 65, 'the download sent what it sends');
+  assert.equal(measured.requests, 58, 'seven platform collection names need no metadata lookup');
   assert.equal(measured.inspected.spec.app.uniqueName, 'contoso_memoryreview', 'the spec was written');
   assert.ok(measured.inspected.baseline, 'and its baseline');
   const { first, loaded } = ownRecord(measured.inspected.records);
@@ -190,7 +191,7 @@ async function oracleCase(name, { preloads = [], env = {} } = {}) {
   const ran = await oracle.runCase(oracle.CASES[name], { root, preloads: [PRELOAD, ...preloads], env: { MODULE_COUNT_FILE: modules, ...env } });
   return { record: ran.record, ...ownRecord(recordsOf(modules)) };
 }
-const golden = (name) => oracle.recordText(JSON.parse(fs.readFileSync(oracle.goldenFile(name), 'utf8')));
+const golden = (name) => oracle.recordText(recordWithoutKnownLookups(JSON.parse(fs.readFileSync(oracle.goldenFile(name), 'utf8'))));
 
 test('a page whose navigation only the parser reads loads the parser on that demand, and the download is exactly its golden', { timeout: 240000, skip: skipOracle }, async () => {
   const ran = await oracleCase('kitchen', { env: { MODEL_APPS_LEXER_ALONE: '' } });

@@ -8,8 +8,11 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { directWriterRoute, writesOf } = require('./helpers/direct-writer-route.js');
+const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { SERVICE_ROLE_PRIVILEGES } = require('./helpers/fake-lifecycle-org.js');
 
 const REFUSED = 'ROLE_GRANT_UNAUTHORIZED';
+const { setRoleAccess } = require('./helpers/role-access.js');
 const TEAM_A = 'aaaaaaaa-0000-4000-8000-00000000000a';
 const TEAM_B = 'bbbbbbbb-0000-4000-8000-00000000000b';
 const TEAM_C = 'cccccccc-0000-4000-8000-00000000000c';
@@ -300,21 +303,24 @@ test('a map the write boundary reads whose row for one member disagrees with its
   assert.deepEqual(writesOf(run.sent).filter((w) => /PrivilegesRole$/.test(w)), []);
 });
 
-// The write boundary's reader (writer/grant-requests.js readOver) forwards one request header, on one read: `Consistency: Strong` on the
-// privilege map's own path. Headers handed with any other path, or beside that one, never reach the SDK's transport.
-test('the write boundary\'s reader sends Consistency: Strong on the map read alone, and no other header it is handed', async () => {
+// The write boundary's reader (writer/grant-requests.js readOver) forwards one request header, on two reads: `Consistency: Strong` on the
+// privilege map's own path and on a read of several tables' definitions. Headers handed with any other path, or beside that one, never reach the SDK's transport.
+test('the write boundary\'s reader sends Consistency: Strong on the map read and the definitions read alone, and no other header it is handed', async () => {
   const { readOver } = require('../../../../../plugins/model-apps/engine/build/writer/grant-requests.js');
   const ROOT = 'https://contoso.crm.dynamics.com/api/data/v9.2';
   const MAP = 'EntityDefinitions?$select=LogicalName%2CPrivileges';
+  const DEFINITIONS = "EntityDefinitions?$select=LogicalName%2CMetadataId%2CPrivileges&$filter=LogicalName%20eq%20'new_ticket'%20or%20LogicalName%20eq%20'appmodule'";
   const got = [];
   const read = readOver({ get: async (url, options) => { got.push([url, options]); return { status: 200, body: {} }; } }, ROOT);
   await read(`roles(${PM})?$select=roleid`, { headers: { Consistency: 'Strong' } });
   await read(MAP, { headers: { Consistency: 'Strong', MSCRMCallerID: '12121212-0000-4000-8000-000000000012', Prefer: 'odata.maxpagesize=1' } });
   await read(MAP, { headers: { Consistency: 'Eventual' } });
+  await read(DEFINITIONS, { headers: { Consistency: 'Strong', Prefer: 'odata.maxpagesize=1' } });
   assert.deepEqual(got, [
     [`${ROOT}/roles(${PM})?$select=roleid`, undefined],
     [`${ROOT}/${MAP}`, { headers: { Consistency: 'Strong' } }],
     [`${ROOT}/${MAP}`, undefined],
+    [`${ROOT}/${DEFINITIONS}`, { headers: { Consistency: 'Strong' } }],
   ]);
 });
 
@@ -591,7 +597,8 @@ for (const [what, rewrite] of [
 }
 
 test('a persona with app access whose app-module table cannot be read is refused, not granted without that check', async () => {
-  const box = rewriting(/EntityDefinitions\(LogicalName='appmodule'\)/, () => ({ statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'Denied' } }) }));
+  // Asked for with the granted table first, then by its own name: neither answers.
+  const box = rewriting(/EntityDefinitions(\(LogicalName='appmodule'\)|\?.*LogicalName eq 'appmodule')/, () => ({ statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'Denied' } }) }));
   box.armed = true;
   const run = await box.r.apply(personaSpec(), { phases: PHASES });
   refusedUnsent(run, box, REFUSED);
@@ -846,3 +853,343 @@ test('an additive call withheld for a reason other than an unconfirmed table pri
   assert.equal(haltOf(run).withheld[0].call, 'role-grant');
   assert.equal(haltOf(run).withheld[0].kind, 'blocked');
 });
+
+// --- what the grants read, and when -----------------------------------------------------------------------------------------------
+//
+// Reads whose answer the run already has are not sent again, and every privilege write still comes right after its own fresh read of the
+// tables' definitions and of the privilege map. Each request about a grant is named here, in the order it reached the environment:
+//   caller, root       who the build runs as; the root business unit
+//   roles A+B          the same-name roles of the personas A and B, in one read
+//   definitions a+b    the tables' own definitions (with MetadataId), in one read; `definition a` is one of them read by name
+//   holds              what one existing role holds now
+//   names              what the privileges beyond a role's declared set are called
+//   map                every table's privileges
+//   prepare a          the SDK's own read of a table's privileges, from which it works out what to send
+//   create, replace    the writes
+// Switch-offs, each failing the exact lists below: `known` and the kept privileges in grant-requests.js preparationReads, readSameNameRoles
+// in grant-admission.js answering nothing, and readTableDefinitions in privilege-map.js answering nothing.
+// A table the build is still to make is not in the shared answer at admission, so it is read by name once more: only its own 404 says it is absent.
+const namesIn = (path, re) => [...path.matchAll(re)].map((m) => m[1]).join('+');
+function grantRequest({ method, path }) {
+  if (method === 'POST') return path === '/roles' ? 'create' : /\/Microsoft\.Dynamics\.CRM\.ReplacePrivilegesRole$/.test(path) ? 'replace' : undefined;
+  if (method !== 'GET') return undefined;
+  if (/^\/WhoAmI(\(\))?$/.test(path)) return 'caller';
+  if (/^\/businessunits\?.*_parentbusinessunitid_value eq null/.test(path)) return 'root';
+  if (/^\/roleprivilegescollection\?/.test(path)) return 'holds';
+  if (/^\/privileges\?/.test(path)) return 'names';
+  if (/^\/roles\?.*name eq /.test(path)) return `roles ${namesIn(path, /\bname eq '([^']+)'/g)}`;
+  if (/^\/EntityDefinitions\?\$select=LogicalName,MetadataId,Privileges&/.test(path)) return `definitions ${namesIn(path, /LogicalName eq '([^']+)'/g)}`;
+  if (/^\/EntityDefinitions\?\$select=LogicalName,Privileges$/.test(path)) return 'map';
+  const one = /^\/EntityDefinitions\(LogicalName='([^']+)'\)\?\$select=LogicalName,(MetadataId,)?Privileges$/.exec(path);
+  return one ? `${one[2] ? 'definition' : 'prepare'} ${one[1]}` : undefined;
+}
+const grantRequests = (sent) => sent.map(grantRequest).filter(Boolean);
+const PERSONAS = ['Dispatcher', 'Planner', 'Auditor', 'Clerk', 'Driver'];
+const personasSpec = (names, extra = {}) => personaSpec({ personas: names.map((persona) => ({ persona, jobs: [{ name: 'Work', privileges: [{ entity: 'new_ticket', access: ['read'] }] }], ...(extra[persona] || {}) })) });
+const keysOf = (names) => names.map((n) => `grant:role:${n.toLowerCase()}@root/new_ticket/read=user`);
+const TABLES = 'new_ticket+appmodule';
+const NEW_TABLE = [`definitions ${TABLES}`, 'definition new_ticket', 'map'];
+const FRESH = [`definitions ${TABLES}`, 'map', 'replace'];
+const PREPARED = ['prepare new_ticket', 'prepare appmodule'];
+const quiet = { emit: () => {}, warn: () => {} };
+// What a role holds beside what the platform itself puts into every role.
+const SERVICE = new Set(SERVICE_ROLE_PRIVILEGES.map((p) => p.id));
+const heldBy = (org, name) => {
+  const [role] = org.find('roles', (x) => x.name === name);
+  return org.find('roleprivilegescollection', (x) => String(x.roleid).toLowerCase() === role.roleid.toLowerCase() && !SERVICE.has(String(x.privilegeid).toLowerCase())).map((x) => String(x.privilegeid).toLowerCase()).sort();
+};
+
+for (const count of [1, 2, 5]) {
+  test(`${count} new persona role(s): what is already known is not read again, each privilege write follows its own fresh reads, and every role ends with its privileges`, async () => {
+    const names = PERSONAS.slice(0, count);
+    const r = route();
+    const run = await r.apply(personasSpec(names), { phases: PHASES, ...quiet });
+    assert.equal(run.result && run.result.ok, true, messageOf(run));
+    assert.deepEqual(grantRequests(run.sent), [
+      'root', 'caller', `roles ${names.join('+')}`, ...NEW_TABLE,
+      ...PREPARED,
+      ...names.flatMap((name) => [`roles ${name}`, 'create', ...FRESH]),
+    ]);
+    const expected = [readPrivilegeOf(r.org, 'new_ticket'), readPrivilegeOf(r.org, 'appmodule')].sort();
+    for (const name of names) assert.deepEqual(heldBy(r.org, name), expected, name);
+    const unit = `/businessunits(${r.org.IDS.businessUnit})`;
+    assert.deepEqual(run.sent.filter((q) => q.method === 'POST' && q.path === '/roles').map((q) => [q.body.name, q.body['businessunitid@odata.bind'].toLowerCase()]), names.map((n) => [n, unit]));
+  });
+}
+
+test('a spec with no persona and no role grant reads nothing about grants', async () => {
+  const run = await route().apply(personaSpec({ personas: [] }), { phases: PHASES, ...quiet });
+  assert.equal(run.result && run.result.ok, true, messageOf(run));
+  assert.deepEqual(grantRequests(run.sent), []);
+});
+
+test('personas in different business units are asked for in one read, and each role is made in its own unit', async () => {
+  const r = route();
+  r.org.seedRow('businessunits', { businessunitid: ELSEWHERE, name: 'Elsewhere', _parentbusinessunitid_value: r.org.IDS.businessUnit });
+  const names = PERSONAS.slice(0, 2);
+  const run = await r.apply(personasSpec(names, { Planner: { businessUnitId: ELSEWHERE } }), { phases: PHASES, ...quiet });
+  assert.equal(run.result && run.result.ok, true, messageOf(run));
+  assert.deepEqual(grantRequests(run.sent), ['root', 'caller', 'roles Dispatcher+Planner', ...NEW_TABLE, ...PREPARED, ...names.flatMap((name) => [`roles ${name}`, 'create', ...FRESH])]);
+  assert.deepEqual(names.map((name) => r.org.find('roles', (x) => x.name === name)[0]._businessunitid_value.toLowerCase()), [r.org.IDS.businessUnit, ELSEWHERE]);
+});
+
+// A role that is there already is changed because it is the caller's own, so who the caller is now is asked before each one.
+async function rolesBuilt(names, options) {
+  const r = route(options);
+  const made = await r.apply(personasSpec(names), { phases: PHASES, ...quiet });
+  assert.equal(made.result && made.result.ok, true, messageOf(made));
+  return r;
+}
+const REUSED = ['root', 'caller', 'roles Dispatcher+Planner', `definitions ${TABLES}`, 'holds', 'holds'];
+test('reused persona roles: individual reads confirm held access at admission, with no privilege map or write', async () => {
+  const names = PERSONAS.slice(0, 2);
+  const run = await (await rolesBuilt(names)).apply(personasSpec(names), { phases: ['security'], ...quiet });
+  assert.equal(run.result && run.result.ok, true, messageOf(run));
+  // Every table was read by its name at admission, so the SDK works out each role from those answers, and a role that holds just what they
+  // say is not compared with the tables once more. What the platform keeps in every role is told by name, once for both.
+  assert.deepEqual(grantRequests(run.sent), ['root', 'caller', 'roles Dispatcher+Planner', 'definition new_ticket', 'definition appmodule', 'holds', 'holds', ...names.map((name) => `roles ${name}`),
+    'caller', 'roles Dispatcher', 'holds', 'names', 'caller', 'roles Planner', 'holds']);
+});
+
+test('reused persona roles that lost it: the caller is asked again before each, and the rest is shared as for new ones', async () => {
+  const names = PERSONAS.slice(0, 2);
+  const r = await rolesBuilt(names);
+  for (const name of names) await setRoleAccess(r.org, name);
+  const run = await r.apply(personasSpec(names), { phases: ['security'], authorize: keysOf(names), ...quiet });
+  assert.equal(run.result && run.result.ok, true, messageOf(run));
+  assert.deepEqual(grantRequests(run.sent), [...REUSED, 'map', ...PREPARED, ...names.flatMap((name) => ['caller', `roles ${name}`, `definitions ${TABLES}`, 'holds', 'map', 'replace'])]);
+});
+
+test('a token that becomes another account\'s after admission: a reused role is not changed', async () => {
+  let writing = false;
+  let changed = false;
+  const names = PERSONAS.slice(0, 1);
+  const r = await rolesBuilt(names, {
+    failing: { provision: { withTransport: (real) => (wrap) => { writing = true; return real(wrap); } } },
+    transport: (request) => async (req) => {
+      const res = await request(req);
+      return changed && writing && /\/WhoAmI(\(\))?$/.test(req.url) ? bodyMap((b) => ({ ...b, UserId: '12121212-0000-4000-8000-000000000012' }))(res) : res;
+    },
+  });
+  await setRoleAccess(r.org, names[0]);
+  writing = false;
+  changed = true;
+  const run = await r.apply(personasSpec(names), { phases: ['security'], authorize: keysOf(names), ...quiet });
+  assert.ok(haltOf(run), 'the run does not succeed');
+  assert.deepEqual(privilegeOrMembership(run.sent), []);
+});
+
+// The service's own rules find a role under a name that differs in case: that row is nobody's by its exact name, so nothing is concluded
+// from the read that carried it.
+for (const [what, rewrite] of [
+  ['a row whose name differs in case', (b) => ({ ...b, value: [{ roleid: PM, name: 'DISPATCHER', _businessunitid_value: '11111111-0000-4000-8000-000000000002', description: null, ismanaged: false }] })],
+  ['a next page', (b) => ({ ...b, '@odata.nextLink': 'https://contoso.crm.dynamics.com/api/data/v9.0/roles?$skiptoken=2' })],
+  ['that there are more rows, with no link to them', (b) => ({ ...b, '@Microsoft.Dynamics.CRM.morerecords': true })],
+]) {
+  test(`one read of several personas' roles that answers ${what} settles nothing: each persona is asked for alone`, async () => {
+    const names = PERSONAS.slice(0, 2);
+    const box = rewriting(/\/roles\?.*name eq 'Dispatcher'.*name eq 'Planner'/, bodyMap(rewrite));
+    box.armed = true;
+    const run = await box.r.apply(personasSpec(names), { phases: PHASES, ...quiet });
+    assert.equal(run.result && run.result.ok, true, messageOf(run));
+    assert.equal(box.hits, 1);
+    assert.deepEqual(grantRequests(run.sent).slice(0, 6), ['root', 'caller', 'roles Dispatcher+Planner', 'roles Dispatcher', 'roles Planner', `definitions ${TABLES}`]);
+  });
+}
+
+test('a persona name outside printable ASCII is never asked for together with another', async () => {
+  const names = ['Dispatcher', 'Planl\u00e4gger'];
+  const run = await route().apply(personasSpec(names), { phases: PHASES, ...quiet });
+  assert.equal(run.result && run.result.ok, true, messageOf(run));
+  assert.deepEqual(grantRequests(run.sent).slice(0, 5), ['root', 'caller', ...names.map((n) => `roles ${n}`), `definitions ${TABLES}`]);
+});
+
+for (const [what, rewrite] of [
+  ['is refused', () => ({ statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80060888', message: 'The query is not supported.' } }) })],
+  ['answers a next page', bodyMap((b) => ({ ...b, '@odata.nextLink': 'https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$skiptoken=2' }))],
+  ['names a table nobody asked for', bodyMap((b) => ({ ...b, value: [...b.value, { ...b.value[0], LogicalName: 'new_other' }] }))],
+  ['answers no table at all', bodyMap((b) => ({ ...b, value: [] }))],
+]) {
+  test(`one read of several tables' definitions that ${what} settles nothing: each table is read by name, at admission and before the write`, async () => {
+    const box = rewriting(/\/EntityDefinitions\?\$select=LogicalName,MetadataId,Privileges&/, rewrite);
+    box.armed = true;
+    const run = await box.r.apply(personasSpec(PERSONAS.slice(0, 1)), { phases: PHASES, ...quiet });
+    assert.equal(run.result && run.result.ok, true, messageOf(run));
+    assert.equal(box.hits, 2);
+    const byName = [`definitions ${TABLES}`, 'definition new_ticket', 'definition appmodule', 'map'];
+    // The app's table was read by its name at admission, which is what the SDK would read of it.
+    assert.deepEqual(grantRequests(run.sent), ['root', 'caller', 'roles Dispatcher', ...byName, 'prepare new_ticket', 'roles Dispatcher', 'create', ...byName, 'replace']);
+  });
+}
+
+test('a persona\'s own role read that says there are more rows, with no link to them, is not taken as "no such role": refused before any write', async () => {
+  const box = rewriting(/\/roles\?.*name eq 'Dispatcher'/, bodyMap((b) => ({ ...b, '@Microsoft.Dynamics.CRM.morerecords': true })));
+  box.armed = true;
+  const run = await box.r.apply(personasSpec(PERSONAS.slice(0, 1)), { phases: PHASES, ...quiet });
+  assert.ok(run.refusal, messageOf(run));
+  assert.deepEqual(writesOf(run.sent), []);
+});
+
+// A row that is short of a field the decision reads shows less than there is: the role is asked for alone before anything is said of it.
+for (const [what, field, given] of [...['roleid', 'description', 'ismanaged', '_createdby_value', '_modifiedby_value'].map((f) => [`without its ${f}`, f]), ['whose description is no text', 'description', false]]) {
+  test(`one read of several personas' roles that answers a row ${what}: the roles are asked for alone, and the caller's own are reused`, async () => {
+    const names = PERSONAS.slice(0, 2);
+    const box = rewriting(/\/roles\?.*name eq 'Dispatcher'.*name eq 'Planner'/, rowsMap(({ [field]: dropped, ...row }) => (row.name === 'Planner' ? { ...row, [field]: given } : { [field]: dropped, ...row })));
+    const made = await box.r.apply(personasSpec(names), { phases: PHASES, ...quiet });
+    assert.equal(made.result && made.result.ok, true, messageOf(made));
+    box.armed = true;
+    const run = await box.r.apply(personasSpec(names), { phases: ['security'], authorize: keysOf(names), ...quiet });
+    assert.equal(run.result && run.result.ok, true, messageOf(run));
+    assert.equal(box.hits, 1);
+    assert.deepEqual(grantRequests(run.sent).slice(0, 6), ['root', 'caller', 'roles Dispatcher+Planner', 'roles Dispatcher', 'roles Planner', `definitions ${TABLES}`]);
+    assert.equal(grantRequests(run.sent).filter((q) => q === 'create').length, 0);
+  });
+}
+
+for (const [what, rows] of [
+  ['leaves out a table that is there', (value) => value.filter((row) => row.LogicalName !== 'new_ticket')],
+  ['gives a depth flag that is no boolean', (value) => value.map((row) => (row.LogicalName === 'new_ticket' ? { ...row, Privileges: row.Privileges.map((p) => ({ ...p, CanBeBasic: 'false' })) } : row))],
+  ['lists a privilege that is not one', (value) => value.map((row) => (row.LogicalName === 'new_ticket' ? { ...row, Privileges: [null] } : row))],
+]) test(`one read of several tables' definitions that ${what}: it is read by name, and its approved grant is made`, async () => {
+  const names = PERSONAS.slice(0, 1);
+  const box = rewriting(/\/EntityDefinitions\?\$select=LogicalName,MetadataId,Privileges&/, bodyMap((b) => ({ ...b, value: rows(b.value) })));
+  const made = await box.r.apply(personasSpec([]), { phases: ['solution', 'data-model'], ...quiet });
+  assert.equal(made.result && made.result.ok, true, messageOf(made));
+  box.armed = true;
+  const run = await box.r.apply(personasSpec(names), { phases: ['security'], authorize: keysOf(names), ...quiet });
+  assert.equal(run.result && run.result.ok, true, messageOf(run));
+  assert.equal(box.hits, 2);
+  const byName = [`definitions ${TABLES}`, 'definition new_ticket', 'map'];
+  assert.deepEqual(grantRequests(run.sent), ['root', 'caller', 'roles Dispatcher', ...byName, 'prepare appmodule', 'roles Dispatcher', 'create', ...byName, 'replace']);
+  assert.ok(heldBy(box.r.org, 'Dispatcher').includes(readPrivilegeOf(box.r.org, 'new_ticket')));
+});
+
+// --- the SDK's preparation, kept from one persona to the next ---------------------------------------------------------------------
+
+const PREPARATION = /\/EntityDefinitions\(LogicalName='new_ticket'\)\?\$select=LogicalName,Privileges$/;
+const withoutWrite = (privileges) => privileges.filter((p) => p.PrivilegeType !== 'Write');
+const WRITER = { Planner: { jobs: [{ name: 'Work', privileges: [{ entity: 'new_ticket', access: ['write'] }] }] } };
+for (const [what, first, spec, needs] of [
+  ['does not list what the second persona needs', (b) => ({ ...b, Privileges: withoutWrite(b.Privileges) }), WRITER, 'Write'],
+  ['says it is a part of the list, though it holds what both need', (b) => ({ ...b, 'Privileges@odata.nextLink': 'https://contoso.crm.dynamics.com/api/data/v9.2/next' }), {}, 'Read'],
+]) {
+  test(`a first persona's read of a table's privileges that ${what}: the second persona's call asks once more and gets its role`, async () => {
+    const names = PERSONAS.slice(0, 2);
+    let reads = 0;
+    const box = rewriting(PREPARATION, (res) => ((reads += 1) === 1 ? bodyMap(first)(res) : res));
+    box.armed = true;
+    const run = await box.r.apply(personasSpec(names, spec), { phases: PHASES, ...quiet });
+    assert.equal(run.result && run.result.ok, true, messageOf(run));
+    const requests = grantRequests(run.sent);
+    assert.equal(requests.filter((q) => q === 'prepare new_ticket').length, 2, requests.join('\n'));
+    assert.equal(requests.filter((q) => q === 'prepare appmodule').length, 1, 'the table whose answer was enough is not asked for again');
+    const needed = box.r.org.metadata.tables.get('new_ticket').Privileges.find((p) => p.PrivilegeType === needs).PrivilegeId.toLowerCase();
+    assert.ok(heldBy(box.r.org, 'Planner').includes(needed));
+  });
+}
+
+// Two tables whose privileges, as the first persona's call read them, share one privilege: enough for each table on its own, but the second
+// persona reads them at different depths, which the SDK refuses for a privilege two tables share. The service no longer says so.
+test('kept privileges that fit table by table but not together: the second persona\'s call is prepared once more from fresh reads, before anything is created', async () => {
+  const shared = '77777777-0000-4000-8000-000000000007';
+  const seen = new Set();
+  const box = rewriting(/\/EntityDefinitions\(LogicalName='new_(ticket|note)'\)\?\$select=LogicalName,Privileges$/, bodyMap((b) => {
+    if (seen.has(b.LogicalName)) return b;
+    seen.add(b.LogicalName);
+    return { ...b, Privileges: b.Privileges.map((p) => (p.PrivilegeType === 'Read' ? { ...p, PrivilegeId: shared } : p)) };
+  }));
+  box.armed = true;
+  const works = (privileges) => ({ jobs: [{ name: 'Work', privileges }] });
+  const spec = personasSpec(PERSONAS.slice(0, 2), {
+    Dispatcher: works([{ entity: 'new_ticket', access: ['create'] }, { entity: 'new_note', access: ['create'] }]),
+    Planner: works([{ entity: 'new_ticket', access: ['read'], scope: 'user' }, { entity: 'new_note', access: ['read'], scope: 'organization' }]),
+  });
+  const run = await box.r.apply({ ...spec, entities: [table('new_ticket', 'Ticket'), table('new_note', 'Note')] }, { phases: PHASES, ...quiet });
+  assert.equal(run.result && run.result.ok, true, messageOf(run));
+  const requests = grantRequests(run.sent);
+  const [first, second] = requests.map((q, i) => (q === 'create' ? i : -1)).filter((i) => i >= 0);
+  assert.deepEqual(requests.slice(first, second).filter((q) => q.startsWith('prepare')), ['prepare new_ticket', 'prepare new_note', 'prepare appmodule']);
+  assert.equal(requests.filter((q) => q === 'create').length, 2);
+  assert.deepEqual(heldBy(box.r.org, 'Planner'), ['new_ticket', 'new_note', 'appmodule'].map((t) => readPrivilegeOf(box.r.org, t)).sort());
+});
+
+// The second persona's call is worked out from the table's privileges as the first one's read them. By the time it is sent the service gives
+// them other ids: the access is the one that was checked, so it is granted under the ids the table has now, as when each call read it afresh.
+const renumber = (org) => { const t = org.metadata.tables.get('new_ticket'); t.Privileges = t.Privileges.map((p, i) => ({ ...p, PrivilegeId: `88888888-0000-4000-8000-${String(i).padStart(12, '0')}` })); };
+async function renumberedBetween(names, options) {
+  let r;
+  let replaced = 0;
+  r = route({ ...options, transport: (request) => async (req) => {
+    const res = await request(req);
+    if (req.method === 'POST' && /ReplacePrivilegesRole$/.test(new URL(req.url).pathname) && (replaced += 1) === 1) renumber(r.org);
+    return res;
+  } });
+  return { r, run: await r.apply(personasSpec(names), { phases: PHASES, ...quiet }) };
+}
+test('a table whose privilege ids change after the first persona\'s call: the second persona is granted the ids read right before its request', async () => {
+  const names = PERSONAS.slice(0, 2);
+  const { r, run } = await renumberedBetween(names);
+  assert.equal(run.result && run.result.ok, true, messageOf(run));
+  assert.deepEqual(heldBy(r.org, 'Planner'), [readPrivilegeOf(r.org, 'new_ticket'), readPrivilegeOf(r.org, 'appmodule')].sort());
+});
+
+test('the same change, with the SDK asking for a deeper level: that is not what the older ids explain, so it is refused', async () => {
+  const deeper = (roleSpec) => ({ ...roleSpec, jobs: roleSpec.jobs.map((j) => ({ ...j, privileges: j.privileges.map((p) => ({ ...p, scope: 'organization' })) })) });
+  const { r, run } = await renumberedBetween(PERSONAS.slice(0, 2), { failing: { view: { createPersonaRole: (real) => (roleSpec, opts) => real(JSON.stringify(roleSpec).includes('Planner') ? deeper(roleSpec) : roleSpec, opts) } } });
+  assert.match(messageOf(run), /privileges other than the ones this build checked/);
+  assert.deepEqual(heldBy(r.org, 'Planner'), []);
+});
+
+test('a privilege asked for at a deeper level than the one checked is refused, not sent', async () => {
+  const deeper = (roleSpec) => ({ ...roleSpec, jobs: roleSpec.jobs.map((j) => ({ ...j, privileges: j.privileges.map((p) => ({ ...p, scope: 'organization' })) })) });
+  const r = route({ failing: { view: { createPersonaRole: (real) => (roleSpec, opts) => real(deeper(roleSpec), opts) } } });
+  const run = await r.apply(personaSpec(), { phases: PHASES, ...quiet });
+  assert.equal((haltOf(run) || {}).code, REFUSED, messageOf(run));
+  assert.match(messageOf(run), /privileges other than the ones this build checked/);
+  assert.deepEqual(privilegeOrMembership(run.sent), []);
+});
+
+test('a build that is run again after the service was unavailable prepares its personas anew, and grants what the service says then', async (t) => {
+  const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
+  const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
+  const org = createLifecycleOrg();
+  const seen = [];
+  let down = false;
+  const wrapped = { ...org, request: async (req) => {
+    const path = decodeURIComponent(req.url).replace(/^.*\/api\/data\/v[\d.]+/, '');
+    const name = grantRequest({ method: req.method, path });
+    if (name) seen.push(name);
+    // The SDK's own role lookup, right before the create, comes after both tables were prepared.
+    if (name === 'roles Dispatcher' && seen.includes('prepare appmodule') && !seen.includes('again')) down = true;
+    if (down && name === 'roles Dispatcher') return jsonAnswer(503, { error: { code: '0x80040216', message: 'Service unavailable' } });
+    return org.request(req);
+  } };
+  const harness = createLifecycleHarness(wrapped, makeTempDir('grant-again-'), { observer: { attempt: () => { down = false; seen.push('again'); } } });
+  const { result } = await harness.build(personasSpec(PERSONAS.slice(0, 1)), { publish: false, sampleData: false, verify: false });
+  assert.equal(result.ok, true, String(result.error || result.message));
+  const again = seen.indexOf('again');
+  assert.ok(again > 0, seen.join('\n'));
+  assert.deepEqual(seen.slice(0, again).filter((n) => n.startsWith('prepare')), PREPARED);
+  assert.deepEqual(seen.slice(again).filter((n) => n.startsWith('prepare')), PREPARED);
+  assert.ok(heldBy(org, 'Dispatcher').includes(readPrivilegeOf(org, 'new_ticket')));
+});
+
+// What a shared answer must never do: let a write leave that the environment, as it is at that moment, does not allow.
+for (const [what, change] of [
+  ['the table is replaced by another of its name', (org) => replaceTable(org, 'new_ticket')],
+  ['someone else makes a role of the second persona\'s name', (org) => seedRole(org, PM, 'Planner', { _createdby_value: '12121212-0000-4000-8000-000000000012' })],
+]) {
+  test(`after the first persona's replacement ${what}: nothing is granted for the second`, async () => {
+    let r;
+    let replaced = 0;
+    r = route({ transport: (request) => async (req) => {
+      const res = await request(req);
+      if (req.method === 'POST' && /ReplacePrivilegesRole$/.test(new URL(req.url).pathname) && (replaced += 1) === 1) change(r.org);
+      return res;
+    } });
+    const run = await r.apply(personasSpec(PERSONAS.slice(0, 2), { Planner: { assignTo: { teams: [TEAM_C] } } }), { phases: PHASES, ...quiet });
+    assert.ok(haltOf(run), 'the run does not succeed');
+    assert.equal(replaced, 1, writesOf(run.sent).join('\n'));
+    assert.deepEqual(writesOf(run.sent).filter((w) => w.includes(TEAM_C)), []);
+  });
+}
