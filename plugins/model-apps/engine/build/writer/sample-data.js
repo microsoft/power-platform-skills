@@ -5,7 +5,7 @@
 // is a default for the warning's writer - the process's stderr - and this phase hands the writer's diagnostics port instead, which on the
 // local route writes that same text to that same stream (sdk-build.js nodeWriterPorts).
 const { provisionSampleData } = require('../../features/tables/entity-provision.js');
-const { decideUnkeyedSampleRows } = require('../../features/tables/unkeyed-sample-rows.js');
+const { decideUnkeyedSampleRows } = require('../../support/lazy-functions.js').lazyFunctions(() => require('../../features/tables/unkeyed-sample-rows.js'));
 const { takePorts } = require('../../support/required-ports.js');
 const { refuseSeedIntoUnsecuredColumns } = require('./field-security-steps.js');
 
