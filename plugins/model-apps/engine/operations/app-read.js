@@ -1,5 +1,4 @@
 'use strict';
-const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
 // app.read - read a deployed model-driven app back into an App Spec, and publish the spec and its page tree into the output
 // folder the host grants. Read-only towards the environment; what it writes is the maker's folder, and only through the staging
 // port's one commit.
@@ -25,6 +24,7 @@ const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(valu
 const { R } = require('../contract/result-schema.js');
 const { PRIOR_SPEC_PATH } = require('../contract/prior-spec-path.js');
 const { lazyFunctions } = require('../support/lazy-functions.js'); const { normalizeLanguageCode, validateAppSpec } = lazyFunctions(() => require('../contract/app-spec.js'));
+const { odataGuid } = lazyFunctions(() => require('../contract/odata-guid.js'));
 const { priorSnapshotReaders, priorPinnedLanguageCode, reportWithheld } = lazyFunctions(() => require('../read/prior-snapshot.js'));
 const { preserveAuthoredLanguageCodeFrom } = lazyFunctions(() => require('../read/prior-spec.js'));
 const { readNavigationLanguage, navigationLanguageRefusal } = lazyFunctions(() => require('../read/navigation-language.js'));

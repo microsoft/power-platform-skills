@@ -1,7 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-const odataGuid = (value) => require('../engine/contract/odata-guid.js').odataGuid(value);
-const odataLit = (value) => require('../engine/contract/odata.js').odataLit(value);
 // Layer 4 - scripted live smoke eval: build a canonical throwaway app, assert key server-side
 // outcomes (default-view enrichment + sitemap icons + app exists), then tear down. The deterministic
 // pieces (buildSmokeSpec / runSmokeAssertions) are unit-tested; the live run is gated on --env.
@@ -13,6 +11,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { lazyFunctions } = require('../engine/support/lazy-functions.js');
+const { odataGuid } = lazyFunctions(() => require('../engine/contract/odata-guid.js'));
+const { odataLit } = lazyFunctions(() => require('../engine/contract/odata.js'));
 
 // A minimal 1x1 transparent PNG (base64) for the nav-icon web resource.
 const PNG_1x1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
