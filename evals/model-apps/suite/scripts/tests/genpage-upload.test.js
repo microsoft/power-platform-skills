@@ -764,8 +764,29 @@ test('what the backend says about a placement is passed on: the report says the 
 
 // ── What is reported ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('a page whose publish failed is written and recorded, and reported as a failure that carries its id and the way on', async () => {
-  const failed = { publish: { kind: 'failed', detail: 'the publish timed out' } };
+// A publish the service refused (HTTP 403): it changed nothing, so what runs is known.
+const REFUSED_PUBLISH = () => ({ publish: Object.defineProperty({ kind: 'failed', detail: 'the publish was refused' }, 'cause', { value: Object.assign(new Error('the publish was refused'), { name: 'ConnectionError', statusCode: 403, url: 'https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml' }) }) });
+
+// One whose answer was lost may have been applied: a second publish would put live whatever the draft holds by then, so the report says neither that the page is live nor that it is not, and sends the caller to look first.
+test('a page whose publish may have been applied is not said to be live or not: the published page is checked before anything is published again', async () => {
+  const lost = { publish: { kind: 'failed', detail: 'the publish timed out' } };
+  const file = codeFile();
+  seedBase(file);
+  const upd = await run(updateArgs(file), environment({ onUpdate: () => lost }));
+  const created = await run(createArgs(codeFile(), NAMED), environment({ onCreate: () => lost }));
+  const placing = await run(createArgs(codeFile(), [...NAMED, '--add-to-sitemap']), environment({ onCreate: () => lost }));
+  for (const r of [upd, created, placing]) {
+    assert.strictEqual(r.ok, false);
+    assert.match(r.payload.error, /its publish was sent and failed \(the publish timed out\), so it may have taken effect: whether the page is live is not known\. Check the published page first\. If it does not show this content: /);
+    assert.doesNotMatch(r.payload.error, /it is not live yet|still serves the previously published copy/);
+  }
+  assert.match(upd.payload.error, new RegExp(`If it does not show this content: run the upload again as an update \\(--page-id ${PAGE}\\)`));
+  assert.match(placing.payload.error, new RegExp(`If it does, only its placement is left: node scripts/genpage\\.js add-to-app --env \\S+ --app-id \\S+ --page-id ${NEW_ID}\\.$`));
+  assert.doesNotMatch(created.payload.error, /only its placement is left/);
+});
+
+test('a page whose publish was refused is written and recorded, and reported as a failure that carries its id and the way on', async () => {
+  const failed = REFUSED_PUBLISH();
   // An UPDATE: the way on is the update again — the page is in the app, so every guard an update makes can be made.
   const file = codeFile();
   seedBase(file);
@@ -773,7 +794,7 @@ test('a page whose publish failed is written and recorded, and reported as a fai
   const upd = await run(updateArgs(file), updating);
   assert.strictEqual(upd.ok, false);
   assert.strictEqual(upd.payload.pageId, PAGE);
-  assert.match(upd.payload.error, new RegExp(`page ${PAGE} was updated and saved, but publishing it failed \\(the publish timed out\\) — the runtime still serves the previously published copy`));
+  assert.match(upd.payload.error, new RegExp(`page ${PAGE} was updated and saved, but publishing it failed \\(the publish was refused\\) — the runtime still serves the previously published copy`));
   assert.match(upd.payload.error, new RegExp(`Run the upload again as an update \\(--page-id ${PAGE}\\) to publish it`));
   assert.strictEqual(updating.of('placeInApp').length, 0, 'a page that is not published is not placed, and its tables are not pinned');
   assert.strictEqual(readMarker(file).source, 'upload', 'its base is recorded');
@@ -785,7 +806,7 @@ test('a page whose publish failed is written and recorded, and reported as a fai
   const r = await run(createArgs(created, [...NAMED, '--add-to-sitemap']), creating);
   assert.strictEqual(r.ok, false);
   assert.strictEqual(r.payload.pageId, NEW_ID);
-  assert.match(r.payload.error, new RegExp(`page ${NEW_ID} was created, but publishing it failed \\(the publish timed out\\) — it is not live yet`));
+  assert.match(r.payload.error, new RegExp(`page ${NEW_ID} was created, but publishing it failed \\(the publish was refused\\) — it is not live yet`));
   assert.match(r.payload.error, new RegExp(`run the same command again with --page-id ${NEW_ID} added and nothing else changed`));
   assert.doesNotMatch(r.payload.error, /Run the upload again as an update/, 'an update is the advice that cannot be followed');
   assert.strictEqual(creating.of('placeInApp').length, 0, 'a page that is not published is not placed');
