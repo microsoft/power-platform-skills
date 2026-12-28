@@ -8,6 +8,7 @@ const path = require('node:path');
 const { commandDef, chartDef, runSdkBuild: runSdkBuildWithRealWaits, planFor, resolvePhases, compileFormIntent, formFieldLogicals, viewDef, appDef, defaultViewColumns, enrichesDefaultViews, artifactIdentityQuery, resolveExistingFormId, FORM_TYPE_CODE, dashboardTileOpts, PHASES, appUniqueName, personaRoleSpecFor } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { sampleRowId } = require('./helpers/sample-row-id.js');
 const { createGatedDashboards } = require('./helpers/gated-dashboards.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 const { RETRY } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
@@ -326,7 +327,7 @@ function mockSdk(opts = {}) {
     seedRecordGraph: async (groups, opts) => {
       calls.push({ name: 'seedRecordGraph', args: [groups, opts] });
       const createdIds = {};
-      for (const g of groups) createdIds[g.entityLogical] = g.records.map((_, i) => `${g.entityLogical}-${i}`);
+      for (const g of groups) createdIds[g.entityLogical] = g.records.map((_, i) => sampleRowId(g.entityLogical, i));
       return { createdIds };
     },
     enrichDefaultViews: async (logical, cols, o2) => { calls.push({ name: 'enrichDefaultViews', args: [logical, cols, o2] }); return { updated: [`defview-${logical}`] }; },
