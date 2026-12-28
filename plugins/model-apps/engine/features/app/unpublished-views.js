@@ -12,18 +12,19 @@ const { GUID_RE } = require('../../contract/operation-inputs.js');
 
 const VIEW = 26; // appmodulecomponent.componenttype of a savedquery
 const guidKey = (id) => String(id).replace(/[{}]/g, '').toLowerCase();
+const isRowOf = (row, appId) => Boolean(row) && guidKey(row.appmoduleid) === guidKey(appId) && GUID_RE.test(String(row.appmoduleidunique));
 
 /**
  * @param {object} sdk
  * @param {string} appId
- * @param {string[]} ids the views, lower case, that the saved layer holds
+ * @param {string[]} ids the views, lower case, that the saved layer was read to hold
  * @param {Function} appComponentRows engine/managed/app-components.js, as the caller holds it
  */
 async function viewsUnpublished(sdk, appId, ids, appComponentRows) {
   if (!ids.length) return false;
   try {
     const rows = await familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid', 'appmoduleidunique'], filter: `appmoduleid eq ${appId}`, top: 2 });
-    if (!Array.isArray(rows) || rows.length > 1 || hasMoreOf(rows) === true || (rows.length === 1 && !GUID_RE.test(String(rows[0] && rows[0].appmoduleidunique)))) throw new Error('its row did not read back as one published app');
+    if (!Array.isArray(rows) || rows.length > 1 || hasMoreOf(rows) === true || (rows.length === 1 && !isRowOf(rows[0], appId))) throw new Error('its row did not read back as one published app');
     if (!rows.length) return true;
     const live = new Set((await appComponentRows(sdk, rows[0].appmoduleidunique, VIEW, { strict: true })).map((row) => guidKey(row.objectid)));
     return ids.some((id) => !live.has(id));
