@@ -391,13 +391,13 @@ Builders spawn no agents of their own; a builder that needs help returns `NEEDS_
 Write `src/hooks/data/` from the contract in `screens.json` right after Step 5, per [`preview-data-layer.md`](${PLUGIN_ROOT}/shared/references/preview-data-layer.md) (read at Step 3); `core.ts` and the hook sources stay closed.
 
 - one entity module per contract entity (`DATA SOURCE START - preview` + domain types + hooks);
-- **for every approved native capability in `screens.json` (`capabilities[]` / `deviceActions[]`)**, invoke `/add-native` sequentially (`MOBILE_APP_ORCHESTRATING=1`, `orchestrator: create-mobile-app`, `working_dir: <working_dir>`, `phase: preview`, `approved_scope: <capability + action>`, `--working-dir <working_dir> --capability <name>` — see [`skills/add-native/SKILL.md`](${PLUGIN_ROOT}/skills/add-native/SKILL.md) for all supported capabilities):
+- **for preview-safe local native capabilities in `screens.json` (`capabilities[]` / `deviceActions[]`)**, invoke `/add-native` sequentially (`MOBILE_APP_ORCHESTRATING=1`, `orchestrator: create-mobile-app`, `working_dir: <working_dir>`, `phase: preview`, `approved_scope: <capability + action>`, `--working-dir <working_dir> --capability <name>` — see [`skills/add-native/SKILL.md`](${PLUGIN_ROOT}/skills/add-native/SKILL.md)). Defer auth- or storage-dependent capabilities (continuous `geolocation` tracking, `push-notifications`, or any operation needing MSAL/Dataverse) to Step 13 with explicit `preview <name>` device actions:
 
 ```
 Invoke skill: /add-native
 ```
 
-- `device.ts` with one `DEVICE ACTION START - native <capability> <name>` block per wired capability calling `src/native/` on native (falling back to `previewDeviceResult(...)` on `Platform.OS === 'web'`), or `preview <name>` only if deferred/unavailable;
+- `device.ts` with one `DEVICE ACTION START - native <capability> <name>` block per wired local capability calling `src/native/` on native (on `Platform.OS === 'web'`, return `previewDeviceResult(...)` **only** while `samplePreviewMode` is explicitly `true`; otherwise use a real web implementation or return `unavailable`), and `preview <name>` for deferred or unavailable actions;
 - `fixtures/<entity>.ts` with sample records using `daysFromToday`, and the `index.ts` barrel.
 
 Leave `src/hooks/data/core.ts` unchanged; match contract names exactly. Keep Dataverse and Power Platform connectors out of Phase A.

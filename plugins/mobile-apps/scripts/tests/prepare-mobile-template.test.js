@@ -118,7 +118,7 @@ function removeGuidance(projectRoot) {
 
 const guidanceOptions = { displayName: 'Guidance App', slug: 'guidance-app' };
 
-test('preparation selects v3 helpers without replacing existing app-owned components', () => {
+test('preparation selects v3 helpers without replacing existing app-owned components or status tones', () => {
   const projectRoot = copyTemplate();
   const pkgPath = path.join(projectRoot, 'package.json');
   const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
@@ -131,11 +131,20 @@ test('preparation selects v3 helpers without replacing existing app-owned compon
   fs.writeFileSync(pkgPath, JSON.stringify(pkg));
   prepareMobileTemplate({ workingDir: projectRoot, ...guidanceOptions, requireTailwind: true });
   const components = path.join(projectRoot, 'src/components/index.tsx');
+  const choices = path.join(projectRoot, 'src/utils/choices.ts');
   assert.match(fs.readFileSync(components, 'utf8'), /Tamagui v3 shared UI components/);
   assert.doesNotMatch(fs.readFileSync(components, 'utf8'), /['"]\$(?:status|color|surface|text)\w+['"]/);
+  assert.match(fs.readFileSync(choices, 'utf8'), /bg:\s*'blue3'/);
+  assert.doesNotMatch(fs.readFileSync(choices, 'utf8'), /['"]\$(?:blue|green|red|orange|color)\d+['"]/);
+
   fs.writeFileSync(components, 'export const CustomerComponent = () => null;\n');
+  fs.writeFileSync(choices, 'export const STATUS_TONES = { custom: { bg: "surface1", fg: "text0" } } as const;\n');
   prepareMobileTemplate({ workingDir: projectRoot, ...guidanceOptions, requireTailwind: true });
   assert.strictEqual(fs.readFileSync(components, 'utf8'), 'export const CustomerComponent = () => null;\n');
+  assert.strictEqual(
+    fs.readFileSync(choices, 'utf8'),
+    'export const STATUS_TONES = { custom: { bg: "surface1", fg: "text0" } } as const;\n',
+  );
 });
 
 test('both new-app build orders reject a starter without Tailwind before changing files', () => {

@@ -6,28 +6,12 @@ const path = require('node:path');
 const { inspectTamaguiSupport } = require('../scripts/inspect-tamagui-support');
 
 const TAMAGUI_IMPORT = /(?:from\s+|require\s*\(\s*)['"](tamagui(?:\/[^'"]*)?|@tamagui\/[^'"]*)['"]/g;
-const V2_REMOVED_JSX_PROP = /\b(?:pressStyle|hoverStyle|focusStyle)\s*=/;
-const V2_TOKEN_PROP = /\b(?:bg|backgroundColor|color|borderColor|p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap|rounded|borderRadius|fontSize|size|minH|maxH|minW|maxW)\s*=\s*["']\$(?!\{)[a-zA-Z0-9_-]+["']/;
-const V3_TAMAGUI_TEXT_TAG = /<(Paragraph|SizableText|Heading|H[1-6]|Label|Text)\b[^>]*\blineHeight\s*(?:=\s*\{\s*([4-9]|\d{2,})(?:\.\d+)?\s*\}|:\s*([4-9]|\d{2,})(?:\.\d+)?\b)/g;
-const V3_TAILWIND_NUMERIC_SIZE = /\bclassName\s*=\s*["'][^"']*\b(?:w|h)-(?:[5-9]|10)\b[^"']*["']/;
-const HAS_BOTTOM_ACTION_BAR = /<BottomActionBar\b/;
-const HAS_SCROLL_VIEW = /<ScrollView\b/;
-const HAS_SCROLL_BOTTOM_PADDING = /contentContainerStyle\s*=\s*\{[^}]*\b(?:paddingBottom|paddingVertical|padding)\b/;
 
-function hasReactNativeTextImport(content) {
-  return /import\s*\{[^}]*\bText\b[^}]*\}\s*from\s*['"]react-native['"]/.test(content);
-}
-
-function hasTamaguiPixelLineHeight(content) {
-  const rnText = hasReactNativeTextImport(content);
-  for (const match of content.matchAll(V3_TAMAGUI_TEXT_TAG)) {
-    const tag = match[1];
-    if (tag === 'Text' && rnText) continue;
-    return true;
-  }
-  return false;
-}
-
+// Dependency-only validator: checks that Tamagui and @tamagui/tailwind imports
+// match the app's installed, aligned packages sharing one @tamagui/core instance.
+// Prop, token, and component API checks belong to TypeScript (`tsc --noEmit`)
+// rather than regex source scans, which misclassify comments, string literals,
+// and app-owned React Native components that happen to share a tag name.
 function validateTamaguiAuthoring(content, support) {
   const issues = [];
   const warnings = [];
@@ -44,30 +28,7 @@ function validateTamaguiAuthoring(content, support) {
   if (!['v2', 'v3'].includes(support.family)) {
     issues.push(`Installed Tamagui setup (${support.family || 'unconfigured'}) is not verified. Restore the reviewed dependencies before authoring Tamagui screens.`);
   }
-  if (support.family === 'v3') {
-    if (V2_REMOVED_JSX_PROP.test(content)) {
-      issues.push('Tamagui v3 removed pressStyle/hoverStyle/focusStyle props. Use flat conditional values (for example opacity="press:0.85") or Tailwind state utilities.');
-    }
-    if (/\bSheet\.Frame\b/.test(content)) {
-      issues.push('Tamagui v3 removed Sheet.Frame. Use Sheet.Container and Sheet.Background instead.');
-    }
-    if (V2_TOKEN_PROP.test(content)) {
-      issues.push('Tamagui v3 uses bare token names (or Tailwind classes), not v2 $token strings such as bg="$surface0" or size="$4".');
-    }
-    if (hasTamaguiPixelLineHeight(content)) {
-      issues.push('Tamagui v3 treats numeric lineHeight on Tamagui Text/Paragraph (including inside style={{ lineHeight: 20 }}) as a font-size multiplier, causing giant line heights on Android/iOS. Use an explicit px string (lineHeight="20px") or Tailwind leading-[20px].');
-    }
-    if (/import\s*\{[^}]*\bTamaguiProvider\b[^}]*\}\s*from\s*['"]tamagui['"]/.test(content) && /<PortalProvider\b/.test(content)) {
-      issues.push('TamaguiProvider from "tamagui" already mounts PortalProvider; remove the nested PortalProvider to prevent web hydration mismatches.');
-    }
-    if (usesTailwind && V3_TAILWIND_NUMERIC_SIZE.test(content)) {
-      warnings.push('In Config v5, numeric Tailwind w-5..w-10 / h-5..h-10 classes bind to Tamagui size tokens (for example w-8 = 64px, not 32px). Use explicit bracket pixels such as w-[32px] h-[32px] for fixed-size icon buttons, steppers, and badges.');
-    }
-    if (HAS_BOTTOM_ACTION_BAR.test(content) && HAS_SCROLL_VIEW.test(content) && !HAS_SCROLL_BOTTOM_PADDING.test(content)) {
-      warnings.push('ScrollView paired with BottomActionBar should set paddingBottom in contentContainerStyle so bottom controls stay clear of the sticky action bar on iOS and Android.');
-    }
-  }
-  return { issues: [...new Set(issues)], warnings: [...new Set(warnings)] };
+  return { issues: [...new Set(issues)], warnings };
 }
 
 function main(input) {

@@ -261,8 +261,14 @@ function copySharedFiles(projectRoot, samplesRoot, files = SHARED_FILES, styling
   const copied = [];
   const preserved = [];
   for (const [sampleRelativePath, destinationRelativePath] of files) {
-    const sourcePath = stylingFamily === 'v3' && sampleRelativePath === 'components/index.tsx'
+    // Prefer a v3-specific helper whenever the Tamagui v3 sample tree provides
+    // one (for example `components/index.tsx` and `utils/choices.ts`), falling
+    // back to the shared v2/version-neutral helper otherwise.
+    const v3OverridePath = stylingFamily === 'v3'
       ? path.join(samplesRoot, '..', 'v3', 'src', sampleRelativePath)
+      : null;
+    const sourcePath = v3OverridePath && fs.existsSync(v3OverridePath)
+      ? v3OverridePath
       : path.join(samplesRoot, sampleRelativePath);
     const destinationPath = path.join(projectRoot, destinationRelativePath);
     if (!fs.existsSync(sourcePath)) {

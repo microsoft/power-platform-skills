@@ -48,12 +48,47 @@ function inspectTamaguiSupport(projectRoot) {
   if (family === 'unsupported') issues.push(`Tamagui ${version} requires a separately reviewed migration.`);
   if (family === 'v3' && packagePaths['@tamagui/core']) {
     const appCore = fs.realpathSync(packagePaths['@tamagui/core']);
-    for (const name of ['tamagui', '@tamagui/tailwind']) {
-      if (!packagePaths[name]) continue;
-      const consumerRequire = createRequire(packagePaths[name]);
-      const consumerCore = consumerRequire.resolve('@tamagui/core/package.json');
-      if (fs.realpathSync(consumerCore) !== appCore) {
-        issues.push(`${name} resolves a different @tamagui/core instance. Deduplicate the approved dependency tree before rendering.`);
+    const appTamagui = packagePaths.tamagui ? fs.realpathSync(packagePaths.tamagui) : null;
+    const consumers = ['tamagui', '@tamagui/tailwind']
+      .filter(name => packagePaths[name])
+      .map(name => ({ name, packagePath: packagePaths[name] }));
+
+    // PowerAppsProvider lives in @microsoft/power-apps-native-host. If the Host
+    // resolves its own nested Tamagui/core subtree, screens and provider end up
+    // on separate React theme contexts even when version strings match.
+    let hostPackagePath = null;
+    try {
+      hostPackagePath = projectRequire.resolve('@microsoft/power-apps-native-host/package.json');
+    } catch (error) {
+      if (error.code !== 'MODULE_NOT_FOUND') throw error;
+    }
+    if (hostPackagePath) {
+      consumers.push({ name: '@microsoft/power-apps-native-host', packagePath: hostPackagePath });
+    }
+
+    for (const { name, packagePath } of consumers) {
+      const consumerRequire = createRequire(packagePath);
+      try {
+        const consumerCore = consumerRequire.resolve('@tamagui/core/package.json');
+        if (fs.realpathSync(consumerCore) !== appCore) {
+          issues.push(`${name} resolves a different @tamagui/core instance. Deduplicate the approved dependency tree before rendering.`);
+        }
+      } catch (error) {
+        if (error.code !== 'MODULE_NOT_FOUND') throw error;
+      }
+      if (name === '@microsoft/power-apps-native-host') {
+        try {
+          const hostTamagui = consumerRequire.resolve('tamagui/package.json');
+          if (appTamagui && fs.realpathSync(hostTamagui) !== appTamagui) {
+            issues.push(`${name} resolves a different tamagui instance. Deduplicate the approved dependency tree before rendering.`);
+          }
+          const hostTamaguiCore = createRequire(hostTamagui).resolve('@tamagui/core/package.json');
+          if (fs.realpathSync(hostTamaguiCore) !== appCore) {
+            issues.push(`${name} resolves a different @tamagui/core instance via tamagui. Deduplicate the approved dependency tree before rendering.`);
+          }
+        } catch (error) {
+          if (error.code !== 'MODULE_NOT_FOUND') throw error;
+        }
       }
     }
   }

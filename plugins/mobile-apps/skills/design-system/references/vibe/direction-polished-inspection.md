@@ -90,8 +90,17 @@ tone: professional-calm
 Source pattern (v3 / `@tamagui/tailwind` for new apps):
 
 ```tsx
+const STATUS_STRIPE_CLASS: Record<StatusVariant, string> = {
+  overdue: 'bg-statusOverdue',
+  'in-progress': 'bg-statusInProgress',
+  pending: 'bg-statusPending',
+  complete: 'bg-statusComplete',
+  draft: 'bg-statusDraft',
+  cancelled: 'bg-statusCancelled',
+};
+
 <View className="flex-row overflow-hidden rounded-4 bg-surface1 border border-surface3">
-  <View className="w-[4px] bg-statusOverdue" />
+  <View className={`w-[4px] ${STATUS_STRIPE_CLASS[item.status]}`} />
   <View className="flex-1 p-3 gap-2">
     <View className="flex-row items-center justify-between gap-2">
       <Text className="text-4 font-semibold text-text0 text-left flex-1">{item.title}</Text>

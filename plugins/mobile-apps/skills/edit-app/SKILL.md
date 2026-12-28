@@ -334,7 +334,7 @@ repairs in the proposed mutation scope; do not apply them before Step 3 approval
 |---|---|
 | `memory-bank.md` exists and has expected headings | If missing/corrupt, ask whether to proceed with reduced resume safety; create/update only after approval |
 | `power.config.json`, `.resolved-environment.json`, and memory bank env agree | For data-source/schema edits, STOP until the user confirms the intended environment |
-| `src/components/index.tsx`, `src/hooks/index.ts`, `src/utils/index.ts`, `src/tokens/index.ts` exist | Restore missing shared scaffold from `shared/samples/src/` before screen-builder work; do not overwrite existing files |
+| `src/components/index.tsx`, `src/hooks/index.ts`, `src/utils/index.ts`, `src/utils/choices.ts`, `src/tokens/index.ts` exist | Inspect the installed Tamagui family with `inspect-tamagui-support.js` and restore missing shared scaffold from the matching source (`shared/samples/v3/src/` when `family === 'v3'` and a v3 helper exists, otherwise `shared/samples/src/`) before screen-builder work; do not overwrite existing files |
 | `app/_layout.tsx` still wraps providers and SafeAreaProvider correctly | Patch conservatively before screen work; route/safe-area validators depend on this |
 | `src/generated/` compiles when the edit depends on generated services | Regenerate schemas/services first, or block before screen work |
 | `node_modules` and package scripts needed for verification exist | If missing, ask user to run install; do not pretend verification passed |
@@ -1026,7 +1026,7 @@ Navigation/layout algorithm:
 
 Shared scaffold algorithm:
 
-- If `src/components/index.tsx`, `src/hooks/index.ts`, `src/utils/index.ts`, or `src/tokens/index.ts` is missing, copy the missing file from `shared/samples/src/`. Never overwrite an existing shared file.
+- If `src/components/index.tsx`, `src/hooks/index.ts`, `src/utils/index.ts`, `src/utils/choices.ts`, or `src/tokens/index.ts` is missing, inspect the installed Tamagui family (`scripts/inspect-tamagui-support.js --project-root '<working_dir>'`) and copy the missing file from `shared/samples/v3/src/` when `family === 'v3'` and a v3 helper exists, otherwise from `shared/samples/src/`. Never overwrite an existing shared file.
 - If affected screens share an entity card/row, choice map, cursor hook, detail hook, or save helper, create or update a focused app-specific shared file before spawning builders.
 - For brand-new screens, write a typed skeleton at the `target_file` using the relevant [navigation-and-skeletons.md](../create-mobile-app/references/navigation-and-skeletons.md) section 2.2 template (apps with `src/hooks/data/`) or [data-model-first.md](../create-mobile-app/references/data-model-first.md) Step 10.8b template (apps without it). The skeleton must compile with `return null` before screen-builder runs.
 - For existing screens, never replace the whole file with a skeleton. Patch imports/hooks only when the approved edit changes the data/native surface, then ask the builder to preserve existing behavior.

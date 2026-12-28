@@ -180,11 +180,12 @@ export function capturePhoto(): Promise<DeviceResult<CapturedPhoto>> {
 // DEVICE ACTION END
 ```
 
-When `/add-native` has already wired a capability during Phase A (Step 6.2), write the block with `// DEVICE ACTION START - native <capability> <name>` calling the `src/native/` wrapper on native platforms and falling back to `previewDeviceResult(...)` on `Platform.OS === 'web'` when a browser lacks the native API.
-Use `// DEVICE ACTION START - preview <name>` only when a device action is intentionally kept on sample data (for example, deferred or not installed in the current host).
+When `/add-native` has already wired a preview-safe local capability during Phase A (Step 6.2), write the block with `// DEVICE ACTION START - native <capability> <name>` calling the `src/native/` wrapper on native platforms. On `Platform.OS === 'web'`, return `previewDeviceResult(...)` **only while `Constants.expoConfig?.extra?.powerappsNative?.samplePreviewMode === true`**; once `samplePreviewMode` is `false` (or unset after Step 11), the web branch must run a real web implementation or return `{ ok: false, reason: 'unavailable', message: '...' }` so wired apps never save fake captures or scans.
+Use `// DEVICE ACTION START - preview <name>` when a device action is deferred (including auth- or Dataverse-dependent capabilities such as continuous `geolocation` tracking or `push-notifications` during Phase A) or not installed in the current host.
 
-Capabilities that render their own native view (`src/native/barcodeScanner.tsx`, `src/native/pdfViewer.ts`, `src/native/penInput.ts`) are components, not only functions.
-Once `/add-native` creates that wrapper, the screen that needs it can embed the real native view on iOS/Android with a browser preview fallback on web; `check-data-layer.js` allows those exact native view modules.
+The barcode scanner (`src/native/barcodeScanner.tsx`) renders an embedded native camera view component rather than a pure async function.
+Once `/add-native` creates `src/native/barcodeScanner.tsx`, the screen that needs it can embed that view on iOS/Android with a browser fallback on web (returning sample scans only while `samplePreviewMode === true`); `check-data-layer.js` allows only that exact native view module.
+Async native wrappers such as `src/native/pdfViewer.ts` (`openHttpsPdf`) and `src/native/penInput.ts` (`captureSignature`) are functions, not React components — always call them through `device.ts` device actions rather than importing them in screens.
 If a view capability was deferred during preview, show a clearly labelled placeholder with a **Use sample** button backed by a device action until it is wired.
 
 A source of scheduled notifications is a hook, not a function: the screen that loads the source keeps the device's schedule in step with what it shows, rather than triggering an action.

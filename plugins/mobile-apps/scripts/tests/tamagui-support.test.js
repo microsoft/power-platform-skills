@@ -31,8 +31,9 @@ test('existing v2 apps retain v2 authoring without enabling Tailwind', t => {
   assert.deepEqual(result.issues, []);
 });
 
-test('aligned installed v3 packages enable both flat values and Tailwind', t => {
+test('aligned installed v3 packages with shared Host enable both flat values and Tailwind', t => {
   const result = inspectTamaguiSupport(project(t, {
+    '@microsoft/power-apps-native-host': '0.5.0',
     tamagui: '3.3.3', '@tamagui/core': '3.3.3', '@tamagui/config': '3.3.3',
     '@tamagui/tailwind': '3.3.3', '@tamagui/cli': '3.3.3',
   }));
@@ -73,6 +74,33 @@ test('duplicate same-version cores cannot claim a shared Tailwind theme context'
   assert.match(result.issues.join('\n'), /different @tamagui\/core instance/);
 });
 
+test('a Host-scoped nested Tamagui/core subtree blocks Tailwind even at matching versions', t => {
+  const directNestedRoot = project(t, {
+    '@microsoft/power-apps-native-host': '0.5.0',
+    tamagui: '3.3.3', '@tamagui/core': '3.3.3', '@tamagui/tailwind': '3.3.3',
+  });
+  const hostCore = path.join(directNestedRoot, 'node_modules/@microsoft/power-apps-native-host/node_modules/@tamagui/core');
+  fs.mkdirSync(hostCore, { recursive: true });
+  fs.writeFileSync(path.join(hostCore, 'package.json'), JSON.stringify({ name: '@tamagui/core', version: '3.3.3' }));
+  const directResult = inspectTamaguiSupport(directNestedRoot);
+  assert.equal(directResult.tailwindAvailable, false);
+  assert.match(directResult.issues.join('\n'), /@microsoft\/power-apps-native-host resolves a different @tamagui\/core instance/);
+
+  const nestedTamaguiRoot = project(t, {
+    '@microsoft/power-apps-native-host': '0.5.0',
+    tamagui: '3.3.3', '@tamagui/core': '3.3.3', '@tamagui/tailwind': '3.3.3',
+  });
+  const hostTamagui = path.join(nestedTamaguiRoot, 'node_modules/@microsoft/power-apps-native-host/node_modules/tamagui');
+  const hostTamaguiCore = path.join(hostTamagui, 'node_modules/@tamagui/core');
+  fs.mkdirSync(hostTamaguiCore, { recursive: true });
+  fs.writeFileSync(path.join(hostTamagui, 'package.json'), JSON.stringify({ name: 'tamagui', version: '3.3.3' }));
+  fs.writeFileSync(path.join(hostTamaguiCore, 'package.json'), JSON.stringify({ name: '@tamagui/core', version: '3.3.3' }));
+  const nestedResult = inspectTamaguiSupport(nestedTamaguiRoot);
+  assert.equal(nestedResult.tailwindAvailable, false);
+  assert.match(nestedResult.issues.join('\n'), /@microsoft\/power-apps-native-host resolves a different tamagui instance/);
+  assert.match(nestedResult.issues.join('\n'), /different @tamagui\/core instance via tamagui/);
+});
+
 test('authoring validator allows valid v2/v3 imports and rejects missing, mismatched, or unaligned Tailwind setups', () => {
   const tamaguiScreen = `import { View } from 'tamagui'; export const Screen = () => <View />;`;
   const tailwindScreen = `import { View } from '@tamagui/tailwind'; export const Screen = () => <View className="p-4" />;`;
@@ -100,74 +128,29 @@ test('authoring validator allows valid v2/v3 imports and rejects missing, mismat
   );
 });
 
-test('authoring validator catches P0 Tamagui v3 rendering regressions without flagging valid v3/Tailwind or v2 code', () => {
+test('authoring validator stays dependency-only and leaves prop and JSX checks to TypeScript', () => {
   const v3Support = { family: 'v3', tailwindAvailable: true, issues: [] };
-  const v2Support = { family: 'v2', tailwindAvailable: false, issues: [] };
 
-  const validV3 = `
-    import { Button, Sheet } from 'tamagui';
-    import { View, Text } from '@tamagui/tailwind';
-    export const Screen = () => (
-      <View className="p-4 bg-surface0">
-        <Text className="text-left text-text0 leading-[20px]" aria-label="Title">Hello</Text>
-        <Button size="md" bg="accentBase" opacity="press:0.85">Save</Button>
-      </View>
-    );
+  // Comments, string literals, and app-owned React Native components sharing a
+  // tag name with Tamagui must never trigger false-positive source blocks.
+  const migrationNotesAndCustomHeading = `
+    import { useTheme } from 'tamagui';
+    import { View } from '@tamagui/tailwind';
+    import { Heading } from '@/components/Heading';
+    // Migrated Sheet.Frame to Sheet.Container and pressStyle to flat opacity
+    const help = 'bg="$surface0"';
+    export const Screen = () => {
+      const theme = useTheme();
+      return (
+        <View className="p-4 bg-surface0">
+          <Heading style={{ lineHeight: 20, color: theme.text0.val }}>{help}</Heading>
+        </View>
+      );
+    };
   `;
-  assert.deepEqual(validateTamaguiAuthoring(validV3, v3Support).issues, []);
-
-  // v2 syntax remains allowed on v2 apps.
-  const validV2 = `
-    import { YStack, Paragraph, Button } from 'tamagui';
-    export const Screen = () => (
-      <YStack p="$4" bg="$surface0">
-        <Paragraph lineHeight={20}>Body</Paragraph>
-        <Button size="$4" pressStyle={{ opacity: 0.85 }}>Save</Button>
-      </YStack>
-    );
-  `;
-  assert.deepEqual(validateTamaguiAuthoring(validV2, v2Support).issues, []);
-
-  // The same v2 patterns are rejected on v3 apps.
-  const v2InV3Issues = validateTamaguiAuthoring(validV2, v3Support).issues.join('\n');
-  assert.match(v2InV3Issues, /removed pressStyle/);
-  assert.match(v2InV3Issues, /bare token names/);
-  assert.match(v2InV3Issues, /font-size multiplier/);
-
-  const sheetFrame = `import { Sheet } from 'tamagui'; export const S = () => <Sheet.Frame />;`;
-  assert.match(validateTamaguiAuthoring(sheetFrame, v3Support).issues.join('\n'), /Sheet\.Frame/);
-
-  const styleLineHeight = `import { Paragraph } from 'tamagui'; export const P = () => <Paragraph style={{ lineHeight: 20 }}>Hi</Paragraph>;`;
-  assert.match(validateTamaguiAuthoring(styleLineHeight, v3Support).issues.join('\n'), /font-size multiplier/);
-
-  // Explicit ratio (e.g. 1.4), explicit px string ("20px"), and raw React Native Text style lineHeight are valid in v3.
-  const validLineHeights = `import { Paragraph } from 'tamagui'; export const P = () => <><Paragraph lineHeight={1.4}>A</Paragraph><Paragraph lineHeight="20px">B</Paragraph></>;`;
-  assert.deepEqual(validateTamaguiAuthoring(validLineHeights, v3Support).issues, []);
-
-  const mixedRnText = `import { Button } from 'tamagui'; import { Text } from 'react-native'; export const M = () => <><Text style={{ lineHeight: 20 }}>Body</Text><Button>Save</Button></>;`;
-  assert.deepEqual(validateTamaguiAuthoring(mixedRnText, v3Support).issues, []);
-
-  const nestedPortal = `import { TamaguiProvider } from 'tamagui'; import { PortalProvider } from '@tamagui/portal'; export const R = ({ c }) => <TamaguiProvider config={c}><PortalProvider shouldAddRootHost /></TamaguiProvider>;`;
-  assert.match(
-    validateTamaguiAuthoring(nestedPortal, v3Support).issues.join('\n'),
-    /already mounts PortalProvider/,
-  );
-
-  const numericSize = `import { View } from '@tamagui/tailwind'; export const C = () => <View className="w-8 h-8 rounded-full" />;`;
-  const numericSizeResult = validateTamaguiAuthoring(numericSize, v3Support);
-  assert.deepEqual(numericSizeResult.issues, []);
-  assert.match(numericSizeResult.warnings.join('\n'), /w-8 = 64px/);
-
-  const explicitPx = `import { View } from '@tamagui/tailwind'; export const C = () => <View className="w-[32px] h-[32px] rounded-full" />;`;
-  assert.deepEqual(validateTamaguiAuthoring(explicitPx, v3Support).warnings, []);
-
-  const missingBottomPad = `import { ScrollView } from 'react-native'; import { View } from '@tamagui/tailwind'; import { BottomActionBar } from '@/components'; export const D = () => <><ScrollView><View className="p-4" /></ScrollView><BottomActionBar /></>;`;
-  const missingPadResult = validateTamaguiAuthoring(missingBottomPad, v3Support);
-  assert.deepEqual(missingPadResult.issues, []);
-  assert.match(missingPadResult.warnings.join('\n'), /paddingBottom/);
-
-  const withBottomPad = `import { ScrollView } from 'react-native'; import { View } from '@tamagui/tailwind'; import { BottomActionBar } from '@/components'; export const D = () => <><ScrollView contentContainerStyle={{ paddingBottom: 96 }}><View className="p-4" /></ScrollView><BottomActionBar /></>;`;
-  assert.deepEqual(validateTamaguiAuthoring(withBottomPad, v3Support).warnings, []);
+  const result = validateTamaguiAuthoring(migrationNotesAndCustomHeading, v3Support);
+  assert.deepEqual(result.issues, []);
+  assert.deepEqual(result.warnings, []);
 });
 
 test('a customer route named generated is validated while generated service output stays excluded', t => {

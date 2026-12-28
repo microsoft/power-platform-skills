@@ -206,8 +206,10 @@ export function MediaCard({
   onPress?: () => void;
 }) {
   const theme = useTheme();
-  const [imageFailed, setImageFailed] = useState(false);
-  const showImage = Boolean(imageUri) && !imageFailed;
+  // Track the exact URI that failed rather than a sticky boolean so a refresh
+  // supplying a corrected imageUri mounts and requests the replacement photo.
+  const [failedUri, setFailedUri] = useState<string | undefined>(undefined);
+  const showImage = Boolean(imageUri) && failedUri !== imageUri;
 
   const headerAndBody = (
     <YStack
@@ -223,7 +225,7 @@ export function MediaCard({
             source={{ uri: imageUri }}
             style={{ width: '100%', height: '100%' }}
             resizeMode="cover"
-            onError={() => setImageFailed(true)}
+            onError={() => setFailedUri(imageUri)}
           />
         ) : (
           <Ionicons name={fallbackIcon} size={36} color={theme.accentBase.val} />

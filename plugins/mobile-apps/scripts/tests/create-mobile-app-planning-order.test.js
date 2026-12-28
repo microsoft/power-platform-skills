@@ -161,6 +161,7 @@ test('screens are planned, built, and previewed before any architecture or data-
   assert.match(authStep, /configure_native_authentication/);
   assert.match(authStep, /discover-app-registrations\.js/);
   assert.match(authStep, /--include-connectors/);
+  assert.doesNotMatch(authStep, /sign-in re-check|Step 8\.0|has no `## Connectors` section yet/);
   assert.doesNotMatch(phaseA, /^### Step (?:9|1[0-7])\b/m, 'Phase B steps belong in references/make-it-real.md');
   assert.match(phaseA, /On `Looks good - continue`[\s\S]*\*\*Continue with Phase B:\*\* read \[`references\/make-it-real\.md`\]\(make-it-real\.md\) in full now/);
 
