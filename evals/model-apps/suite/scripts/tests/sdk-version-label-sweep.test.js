@@ -63,8 +63,8 @@ const FIXED = [
     why: 'the suite names that key once' },
   { file: 'plugins/model-apps/scripts/_vendor-build/build.js', rule: 'switch', line: 29, text: `const RETIRED_SWITCH = '${SWITCH}';`, count: 1,
     why: 'the build refuses its retired switch in one place' },
-  { file: 'plugins/model-apps/CHANGELOG.md', rule: 'switch', line: 24, count: 1,
-    text: `- Internal: the SDK build no longer has a \`${SWITCH}\` switch.`, why: 'the release note that announces the switch is gone' },
+  { file: 'plugins/model-apps/CHANGELOG.md', rule: 'switch', line: 23, count: 1,
+    text: `- Internal: no \`${SWITCH}\` SDK build switch.`, why: 'the release note that announces the switch is gone' },
   { file: T('vendor-build-check.test.js'), rule: 'switch', line: 579, text: `  for (const args of [['${SWITCH}', '--check'], ['--check', '${SWITCH}']]) {`,
     count: 2, why: 'a negative assertion: the switch, before and after --check' },
   { file: T('vendor-build-check.test.js'), rule: 'switch', line: 582, count: 1, why: 'a negative assertion: the refusal the build prints',
@@ -228,7 +228,7 @@ test('an exception admits its occurrences on its line with its text, and nothing
   ]) assert.ok(fails(build, edit).length > 0, `the retired switch: ${what}`);
 
   const changelog = 'plugins/model-apps/CHANGELOG.md';
-  const note = `- Internal: the SDK build no longer has a \`${SWITCH}\` switch.`;
+  const note = `- Internal: no \`${SWITCH}\` SDK build switch.`;
   for (const [what, edit] of [
     ['moved under a released version', (t) => t.replace(`${note}\n`, '').replace('## [2.30.0]\n', `## [2.30.0]\n\n${note}\n`)],
     ['duplicated on its line', (t) => t.replace(note, `${note} (${SWITCH})`)],
