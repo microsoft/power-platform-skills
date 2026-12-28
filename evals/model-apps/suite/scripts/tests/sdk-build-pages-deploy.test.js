@@ -3048,6 +3048,29 @@ test('deploy: a page publish answered 503 AFTER the service applied it is proved
     assert.strictEqual(Buffer.from(live.content).toString('utf8'), PAGE_SOURCE, 'and what runs is what this build saved');
   } finally { await genpage.dispose(); fs.rmSync(appDir, { recursive: true, force: true }); }
 });
+// The published copy is read in parts, the page's name and then its files, so a publish between two of them can show the name of one publish beside the files of another.
+test('deploy: a page publish answered 503 is not proved by a published copy that was published again while it was read — neither publish is this build\'s page, so it stays owed', async () => {
+  const { appDir, spec } = onePageApp('Overview');
+  fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
+  const server = new FakeGenPageServer();
+  const idOf = () => [...server.state.projects.keys()][0];
+  const publishedAs = (name, text) => { server.state.projects.get(idOf()).name = name; makerSaves(server, idOf(), text); server.publishProject(server.state, idOf()); };
+  let between = false;
+  // This page's name with another source is live when the copy is read, and once its name was read, another name with this page's source.
+  const gateway = pagesBehindGateway(server, { applied: true, meanwhile: () => { publishedAs('Overview', 'export default function Page() { return null; }\n'); between = true; } });
+  const get = async (url, options) => {
+    const answer = await gateway.client.get(url, options);
+    if (between && /\/uxagentprojects\([^)]+\)(\?|$)/.test(url)) { between = false; publishedAs('Renamed', PAGE_SOURCE); }
+    return answer;
+  };
+  const genpage = makeGenpageSdk('https://contoso.crm.dynamics.com', { httpClient: { ...gateway.client, get } });
+  try {
+    const out = await driveBuild(spec, appDir, { genpage, runOpts: { workspaceDir: path.join(appDir, '.maker-workspace') } });
+    assert.strictEqual(between, false, 'the page was published again between the two reads');
+    assert.deepStrictEqual([out.halt && out.halt.code, out.attempts, gateway.publishes()], ['publish-owed', 1, 1]);
+    assert.strictEqual(server.publishedPages.get(idOf()).project.name, 'Renamed', 'what runs is not this build\'s page');
+  } finally { await genpage.dispose(); fs.rmSync(appDir, { recursive: true, force: true }); }
+});
 test('deploy: a page publish answered 503 that the published copy does not show stays owed — one publish, no run again, and the next build finishes the page', async () => {
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
