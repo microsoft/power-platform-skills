@@ -746,10 +746,10 @@ writes it again when it no longer holds what the spec asks for. When the build s
 refused and how long it waited: run the same command again once that operation has finished. Otherwise, if Dataverse
 may have received a publish, or another customization holds the lock, the build does not send that publish again. It
 tells you what still needs publishing. When Dataverse confirms it refused a request, the build may retry or publish the
-items separately. A generative page's publish that fails for any
-reason other than the lock is handled as before: an ordinary 5xx still waits and publishes the page again, and a failure
-that remains stops with `pages-publish-failed`. The change is saved and the old copy stays live until a re-run publishes
-it. A teardown reads the views it reset instead, and stops at a table whose views do not read as saved, or whose reset
+items separately. For a generative page the build reads the published copy back: when it holds what this build saved, the
+build goes on; otherwise it stops with `publish-owed`, and running the same command again finishes the page. A page
+publish that was refused, and did not succeed when it was retried, stops with `pages-publish-failed`: the change is
+saved and the old copy stays live until a re-run publishes it. A teardown reads the views it reset instead, and stops at a table whose views do not read as saved, or whose reset
 publish the lock refused. If the build still **halts** (`BuildHalt`) on an
 unrecoverable error, surface it and ask the user how to proceed via `AskUserQuestion` (adjust the
 spec / cancel), then re-run. Everything is scoped to a dedicated unmanaged solution; **`--publish`

@@ -150,24 +150,32 @@ const PUBLISH_RESPONSE = Symbol.for('power-platform-skills.model-apps.publish-re
 function classOf(failure, owner) {
   // The invocation that made the publish kept, privately, that this very failure was its 401 refused before it ran (send-hooks.js refusedFor).
   if (owner !== undefined && refusedFor(owner, failure)) return 'definitive';
+  const { classed, answered } = answerIn(failure);
+  return classed || (answered ? classify(answered.status, answered.body, answered.res, null, () => NaN) : 'unknown');
+}
+// What a failure holds of its answer, down its chain of causes, bodies and carried answers: the class it was given (`classed`), else the first
+// answer (`answered`: `{ status, body, res }`, null for none) and the client's account of its sends (`history`, null for none).
+function answerIn(failure) {
   const seen = new Set();
   const queue = [failure];
   let answered = null;
+  let history = null;
   while (queue.length) {
     const item = queue.shift();
     if (!isObject(item) || seen.has(item)) continue;
     seen.add(item);
-    const history = item[HTTP_SEND_HISTORY];
-    if (isObject(history) && typeof history[CLASSED] === 'string') return history[CLASSED];
+    const account = item[HTTP_SEND_HISTORY];
+    if (isObject(account) && typeof account[CLASSED] === 'string') return { classed: account[CLASSED], answered, history };
+    if (isObject(account) && history === null) history = account;
     // The session's own account of the one send that failed this publish (sdk-session.js `settled`), whatever its body was.
     const told = Object.getOwnPropertyDescriptor(item, GOVERNED_EVIDENCE);
-    if (told && typeof told.value === 'string') return told.value;
+    if (told && typeof told.value === 'string') return { classed: told.value, answered, history };
     // A raw answer is `{ status, headers, body }`; the SDK's ConnectionError holds the status and, as its `cause`, the parsed body.
     const status = [item.statusCode, item.status].find((s) => Number.isInteger(s) && s > 0);
     if (!answered && status) answered = { status, body: item.body !== undefined ? item.body : item.cause, res: item };
     for (const next of [item[PUBLISH_RESPONSE], item.cause, item.body, item.thrown, item.error]) if (isObject(next)) queue.push(next);
   }
-  return answered ? classify(answered.status, answered.body, answered.res, null, () => NaN) : 'unknown';
+  return { classed: null, answered, history };
 }
 
 // Whether a governed publish that failed with `failure` may still have been applied, and so is owed: the customization lock's refusal and
@@ -175,4 +183,22 @@ function classOf(failure, owner) {
 const leftOpen = (failure, owner) => !notDispatchedFor(owner, failure) && ['lock', 'unknown'].includes(classOf(failure, owner));
 const lockHeld = (failure, owner) => classOf(failure, owner) === 'lock';
 
-module.exports = { rule, classOf, leftOpen, lockHeld, envelopeOf, LOCK_ADVICE, PUBLISH_RESPONSE, VICTIM_TRAILER };
+/**
+ * Whether the failure of a publish the session did NOT govern (a page's: features/app/genpage-backend.js) proves that nothing was applied, so the
+ * publish may be made again. Beside what classOf proves of it: a send the transport never dispatched, or a lease refused (write-outcome.js
+ * rawUnstarted); and, by the client's own account of its sends - on the answer's body, with no class where nothing governed them - a deadlock
+ * victim and a service protection refusal, whatever delay it named, neither after a send in doubt. A 401 needs no account: the client sends a
+ * publish again after nothing but a refusal, so the send before a 401 was refused too. Everything else - no answer, a cut one, a 408, any other
+ * 5xx or 429 - may sit in front of a publish that ran.
+ */
+function provedUnapplied(failure) {
+  if (['definitive', 'victim', 'protection'].includes(classOf(failure)) || require('./write-outcome.js').rawUnstarted(failure)) return true;
+  const { answered, history } = answerIn(failure);
+  if (answered === null || (history !== null && history.earlierAmbiguous !== false)) return false;
+  if (answered.status === 401) return !cutShort(answered.res);
+  if (history === null) return false;
+  const envelope = answered.status === 429 ? envelopeOf(answered.body) : null;
+  return (envelope !== null && PROTECTION_CODES.has(envelope.code)) || classify(answered.status, answered.body, answered.res, history, () => NaN) === 'victim';
+}
+
+module.exports = { rule, classOf, leftOpen, lockHeld, provedUnapplied, envelopeOf, LOCK_ADVICE, PUBLISH_RESPONSE, VICTIM_TRAILER };
