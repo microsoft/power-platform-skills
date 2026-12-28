@@ -4,7 +4,7 @@
 // phase sends, and in what order, is the same.
 
 const { pageComponent } = require('../../features/pages/solution.js');
-const { retryFrom, RETRY } = require('../../transport/retry-policy.js');
+const { retryFrom, RETRY, retryPolicyFor, causeChain, isConnectionError } = require('../../transport/retry-policy.js');
 const { BuildHalt } = require('./common.js');
 
 // `pagesRun` is the pages phase's one shared state object (pagesPhase in engine/build/writer/pages.js): what this reads from it was set before the call, and what a later part needs
@@ -36,21 +36,49 @@ function setupPageDeployment(pagesRun) {
       // published, below, and that record is only ever written after a publish that was seen to take effect).
       const afterWrite = async (p, verb, written, fields) => {
         if (typeof opts.warn === 'function') for (const w of written.warnings || []) opts.warn(`page "${p.name}": ${w}`);
-        if (written.publish && written.publish.kind === 'failed') {
+        const { publish } = written;
+        // An answer that does not account for the publish is no publish (managed/publish-answer.js); `skipped` is the backend's own word for a page not published again.
+        if (publish && (publish.kind === 'failed' || (publish.kind !== 'skipped' && require('../../managed/publish-answer.js').publishAnswerUnaccounted(written)))) {
           // A publish the customization lock refused (HTTP 429 and a lock code, under either envelope casing: transport/governed-answer.js lockHeld,
           // loaded only for a failed publish) is never sent again in this build, whatever its Retry-After: the lock is not service protection, and
           // a wait would give another customization time to replace the compiled page the next publish would put live unseen. The page stays
           // saved and owed, with the advice every governed publish the lock refuses gives (LOCK_ADVICE).
           const answer = require('../../transport/governed-answer.js');
           if (answer.lockHeld(written.publish.cause)) throw new BuildHalt(`page "${p.name}" was ${verb} as ${written.pageId} and saved, but its publish was refused by the customization lock (HTTP 429) and was not sent again \u2014 the runtime still serves the previously published copy. ${answer.LOCK_ADVICE} Re-running the build publishes it: the page is reused, not created again`, { phase: 'pages', code: 'publish-owed', recoverable: true, cause: written.publish.cause, retry: RETRY.NEVER });
+          // Any other failure that does not prove the publish was not applied - no answer, a cut one, a 5xx from a gateway in front of a publish that ran - is
+          // never answered with another publish: it would put live whatever the page's draft holds by then, another maker's save included. The published
+          // copy is read back instead (publishedAsSent). It is this build's: the publish took effect, and the build goes on. It is not, or that cannot be
+          // told: the page stays owed, and the build stops for good; the next one, started by the maker, publishes the page.
+          if (!answer.provedUnapplied(publish.cause) && !failedHere(publish.cause)) {
+            if (!(await publishedAsSent(written, fields))) throw new BuildHalt(`page "${p.name}" was ${verb} as ${written.pageId} and saved, but its publish was sent and failed (${publish.detail}), so it may still take effect. Its published copy was not seen to hold what this build saved, and it was not sent again. Check the page once the cause is cleared, then re-run the build, which finishes it: the page is reused, not created again, and published`, { phase: 'pages', code: 'publish-owed', recoverable: true, cause: publish.cause, retry: RETRY.NEVER });
+            if (typeof opts.warn === 'function') opts.warn(`the answer to publishing page "${p.name}" was lost (${publish.detail}), but its published copy, read back, holds what this build saved \u2014 so it was not published again`);
+            return rememberPublished({ ...written, publish: { kind: 'verified', detail: '' } }, p, fields);
+          }
           // The halt quotes the page's name, and in the parentheses the service's own words. What decides whether a run again can help is the FAILURE the backend caught - its status, its type, whether it
-          // is a file error on the maker's machine - so the backend passes that error on (`publish.cause`) and the halt wraps it: a 429 or a 503 is run again, a file error, a refusal or an error that
+          // is a file error on the maker's machine - so the backend passes that error on (`publish.cause`) and the halt wraps it: a service protection 429 or a deadlock victim is run again, a file error, a refusal or an error that
           // says it must never be retried is not, and a page called "SQL Timeout Report" has no say. A backend that reports only the words (`detail`) gets those words read as the service's.
           throw new BuildHalt(`page "${p.name}" was ${verb} as ${written.pageId} and saved, but publishing it failed (${written.publish.detail}) \u2014 the runtime still serves the previously published copy. Re-run the build once the cause is cleared: the page is reused, not created again`, { phase: 'pages', code: 'pages-publish-failed', recoverable: true, ...retryFrom(written.publish.cause, String(written.publish.detail || '')) });
         }
         await rememberPublished(written, p, fields);
       };
       pagesRun.afterWrite = afterWrite;
+      // A failure that never was the publish's answer - a file error on the maker's machine, a refusal the SDK or the plugin typed - and that no run again can change: it is said as it is, and nothing is published after it.
+      const failedHere = (cause) => { const { outcomeLeftOpen } = require('../../transport/write-outcome.js'); return retryPolicyFor(cause) === RETRY.NEVER && cause !== undefined && !causeChain(cause).some((e) => isConnectionError(e) || outcomeLeftOpen(e)); };
+      // A page's PUBLISHED copy, read back and compared with the content and the compiled output the draft held at the publish - or null when that cannot be told (no evidence of the compiled output, a backend that cannot
+      // read the copy, a read that failed, an answer about other content).
+      const publishedCopy = async (pageId, fields, fingerprint, runtimeSha256) => {
+        if (!fields || typeof fingerprint !== 'string' || typeof runtimeSha256 !== 'string' || typeof genpage.publishedDiffers !== 'function') return null;
+        const copy = await genpage.publishedDiffers(pageId, { ...fields, specBindings: true }, { runtimeSha256 });
+        // `fingerprint` is the hash of the content the copy was compared with: it must be the hash the write answered, or the answer is about other content.
+        return copy.ok && copy.fingerprint === fingerprint ? copy : null;
+      };
+      // Whether the published copy is the one this write saved: its content, and - since the source does not say what runs - its compiled output.
+      const publishedAsSent = async (written, fields) => {
+        try {
+          const copy = await publishedCopy(String(written.pageId).toLowerCase(), fields, written.fingerprint, written.runtimeSha256);
+          return copy !== null && copy.differing.length === 0 && copy.runtimeSha256 === written.runtimeSha256;
+        } catch { return false; }
+      };
 
       // WHICH PAGES ARE KNOWN TO BE PUBLISHED. A page that already holds what the spec asks for is not written, but the backend publishes it unless it is told that exactly this content was
       // published already (`publishedFingerprint`, genpage.update): the server cannot say whether an earlier run's publish of a page finished, and a page whose publish did not finish has to be
@@ -96,9 +124,8 @@ function setupPageDeployment(pagesRun) {
           const first = await readRowVersions([pageId]);
           const before = first.ok ? first.versions.get(pageId) : null;
           if (!before) return null;
-          const copy = await genpage.publishedDiffers(pageId, { ...fields, specBindings: true }, { runtimeSha256 });
-          // `fingerprint` is the hash of the content the copy was compared with: it must be the hash the record keeps, or the answer is about other content.
-          if (!copy.ok || copy.fingerprint !== fingerprint) return null;
+          const copy = await publishedCopy(pageId, fields, fingerprint, runtimeSha256);
+          if (copy === null) return null;
           if (copy.differing.length) {
             if (typeof opts.warn === 'function') opts.warn(`page "${p.name}": its published copy, read back right after the publish, differs from what this build sent in its ${copy.differing.join(', ')} \u2014 it was published again from elsewhere \u2014 so it is not recorded as published, and the next build publishes it again`);
             return null;

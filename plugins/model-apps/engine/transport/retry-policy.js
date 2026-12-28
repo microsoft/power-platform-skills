@@ -466,7 +466,7 @@ function publishAnswerOf(error, url) {
 //     app icon again by id whatever was published, and only then publishes it (writeOwnedWebResource); it reads the page manifest's published copy (the recorded row,
 //     assertUnconfirmedWebResourceIdentity), compares it whole, and writes it again by id where it differs - where it does not, it is not published again
 //     (persistPageManifest).
-// A generative page saved and not published (the halt `pages-publish-failed`) is NOT one: its next run reads the page by id and compares the source, name, data
+// A generative page saved whose publish was refused (the halt `pages-publish-failed`) is NOT one: its next run reads the page by id and compares the source, name, data
 // sources, model and bindings (host/genpage-sdk.js, planEdits), but not the compiled runtime the service publishes, so a page whose compiled row an import replaced
 // while the build waited would be published as it is. It keeps the ordinary wait, as in 2.27.0.
 // Every other publish - a table's, a form's, a view's, a site map's, an app's, the bulk publish, the plugin's own app publish - keeps the ordinary wait too: its next
