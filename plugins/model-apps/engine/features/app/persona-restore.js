@@ -19,8 +19,9 @@
 //      naming a role; a malformed or incomplete answer refuses) is `appAccess`.
 //   d. privileges: every privilege the role holds (roleprivileges, paged to the end, depth from privilegedepthmask) maps to a
 //      table, and to an access a persona can declare, through the table metadata. A privilege no table carries (e.g.
-//      prvExportToExcel) cannot be declared, so a build would remove it: refused. The named privileges the service keeps at
-//      organization depth are not declared and do not make the role differ.
+//      prvExportToExcel) cannot be declared, so a build would remove it: refused. The named privileges the service keeps in
+//      every role at organization depth are left out before that, whether a table carries them (as tables do for SharePoint) or
+//      not: they are not access anyone declared, and do not make the role differ. The same privilege at another depth is.
 //   e. exactness: the candidate persona, mapped through personaRoleSpecFor (which adds the appmodule read unless appAccess is
 //      false) and compiled as the SDK compiles it (role-privileges.js compileRolePrivileges), must equal the held set both
 //      ways: the same privileges at the same depths.
@@ -95,6 +96,7 @@ function createPersonaProver({ sdk, appUniqueName, solutionUniqueName, callerId 
     if (!Array.isArray(body.value)) throw new Error('the answer carries no list of tables');
     if (body['@odata.nextLink']) throw new Error('the answer says more tables exist');
     const out = new Map();
+    const names = new Map(); // privilege id -> its one name, or null when two rows name it differently
     for (const t of body.value) {
       const table = lc(t && t.LogicalName);
       if (!table) continue;
@@ -103,12 +105,13 @@ function createPersonaProver({ sdk, appUniqueName, solutionUniqueName, callerId 
         if (!GUID_RE.test(id)) continue;
         if (!out.has(id)) out.set(id, []);
         out.get(id).push(table);
+        names.set(id, names.has(id) && names.get(id) !== p.Name ? null : p.Name);
       }
     }
     // A privilege several tables share (the activity tables do) is declared on the first in this order; the exactness gate
     // proves the choice compiles back to the same privilege.
     for (const list of out.values()) list.sort();
-    return out;
+    return { tablesOf: out, names };
   });
   const members = () => memo('members', async () => {
     try { return await readSolutionMembers(sdk, solutionUniqueName, [ROLE_COMPONENT]); } catch { return null; }
@@ -189,15 +192,20 @@ function createPersonaProver({ sdk, appUniqueName, solutionUniqueName, callerId 
     }
 
     let tablesOf;
+    const isServices = (id, name) => depths.get(id) === SCOPE_DEPTH.organization && SERVICE_ROLE_PRIVILEGES.includes(name);
     try {
-      tablesOf = await privilegeTables();
+      const carried = await privilegeTables();
+      tablesOf = carried.tablesOf;
+      // A Global read a maker declared on one of the four cannot be told from what the service keeps. Leaving it out changes nothing in the
+      // environment: the service keeps it in the role whatever a build sends.
+      for (const id of [...depths.keys()]) if (isServices(id, carried.names.get(id))) depths.delete(id);
     } catch (e) {
       return refuse(`which table each privilege of its role belongs to could not be read (${messageOf(e)})`);
     }
     const unmapped = [...depths.keys()].filter((id) => !tablesOf.has(id));
     if (unmapped.length) {
       const names = await privilegeNames(unmapped);
-      const unexplained = unmapped.filter((id) => depths.get(id) !== SCOPE_DEPTH.organization || !SERVICE_ROLE_PRIVILEGES.includes(names.get(id)));
+      const unexplained = unmapped.filter((id) => !isServices(id, names.get(id)));
       if (unexplained.length) return refuse(`its role holds ${unexplained.length} privilege(s) no table carries (${listed(unexplained.map((id) => names.get(id) || id))}); a persona declares table privileges only, so a build would remove them`);
       for (const id of unmapped) depths.delete(id);
     }

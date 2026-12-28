@@ -67,10 +67,10 @@ function withRoles(wire, { solution = 'BP', appId } = {}) {
   const json = (statusCode, body, headers = {}) => ({ statusCode, headers, body: body === undefined ? '' : JSON.stringify(body) });
   const lcName = (s) => String(s || '').toLowerCase();
 
-  function table(logical, { types, scopes, bpf = false } = USER_OWNED) {
+  function table(logical, { types, scopes, bpf = false, schemaName } = USER_OWNED) {
     const name = lcName(logical);
     if (bpf) bpfTables.add(name);
-    const label = name.charAt(0).toUpperCase() + name.slice(1);
+    const label = schemaName || name.charAt(0).toUpperCase() + name.slice(1);
     const rows = types.map((type) => {
       const id = idOf(`prv${type}${label}`);
       privileges.set(id, { id, name: `prv${type}${label}`, table: name });

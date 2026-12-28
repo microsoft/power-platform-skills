@@ -3656,7 +3656,8 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   and a build would dissociate it — `appRoleIdsFor` stays verify's lenient reader); every held privilege (`roleprivileges`, paged, `depthFromMask`) mapped to a table and an
   access through one `EntityDefinitions?$select=LogicalName,Privileges` read. A privilege no table carries is
   refused unless a complete name read proves it is one of the four SharePoint privileges Dataverse retains
-  at organization depth. The candidate (one job, `JOB_NAME`, grouped by table and scope) put through
+  at organization depth; one of those four that a table carries is left out too, at that depth only, so it is
+  never written as access of the persona. The candidate (one job, `JOB_NAME`, grouped by table and scope) put through
   `personaRoleSpecFor` and `compileRolePrivileges` (`engine/features/security/role-privileges.js`, the SDK's compile) equals the
   held set both ways; and the role already holds `BPF_ROLE_ACCESS` at Global on the flow's backing table
   (`flowGrantsMissing`, also checked for a persona written for an earlier flow). A persona that fails leaves
