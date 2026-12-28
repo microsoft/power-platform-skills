@@ -157,6 +157,7 @@ const IMPORTED = {
   ],
   'helpers/publish-once-env.js': [
     'busy-publish-rerun.test.js', 'governed-raw-publish-evidence.test.js', 'publish-answer-shapes.test.js', 'publish-first-credential.test.js', 'publish-refresh-refused.test.js',
+    'refusal-proof.test.js',
   ],
 };
 const IMPORTERS = Object.freeze(Object.fromEntries(Object.entries(IMPORTED).map(([helper, files]) => [helper, Object.freeze({ kind: 'imports', reason: WHY[helper], files: Object.freeze(files) })])));
