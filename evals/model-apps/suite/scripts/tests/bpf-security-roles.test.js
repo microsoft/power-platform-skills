@@ -718,14 +718,14 @@ test('a role that holds the persona\'s set but not its flow\'s access is only gi
   assert.deepStrictEqual(privilegeWrites(again), ['AddPrivilegesRole']);
 });
 
-test('a role that holds anything beyond the persona\'s set and its flow\'s access is replaced and given the flow\'s access again, as before', async () => {
+test('a role that holds anything beyond the persona\'s set and its flow\'s access is replaced once, with the flow\'s access in the replacement', async () => {
   const app = await flowBuilt();
   const before = app.held();
   const extra = app.org.metadata.tables.get('contoso_ticket').Privileges.find((p) => p.PrivilegeType === 'Share').PrivilegeId;
   app.org.seedRow('roleprivilegescollection', { roleid: app.roleOf('Dispatcher'), privilegeid: String(extra).toLowerCase(), privilegedepthmask: 8 });
   const again = await app.run();
   assert.deepStrictEqual(await heldAfter(app, again), before);
-  assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole', 'AddPrivilegesRole']);
+  assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole']);
 });
 
 test('a flow that reads back with another table at its grant than at the comparison: nothing is granted on the second, and the run says so', async () => {
@@ -763,6 +763,8 @@ const isTableRead = (url) => /EntityDefinitions\(LogicalName='contoso_ticketproc
 async function flowRefusing() {
   const state = { refuse: () => false, reads: 0 };
   const route = flowRoute({ transport: (request) => async (req) => {
+    const stopped = state.sent && state.sent(req);
+    if (stopped) return stopped;
     const res = await request(req);
     if (state.cutShort && req.method === 'GET' && state.cutShort(decodeURIComponent(req.url))) return { ...res, body: JSON.stringify({ value: state.cutTo ? JSON.parse(res.body).value.slice(0, state.cutTo) : [], '@odata.nextLink': `${String(req.url).split('?')[0]}?$skiptoken=1` }) };
     if (state.empty && state.empty(decodeURIComponent(req.url))) return { ...res, body: JSON.stringify({ value: [] }) };
@@ -935,7 +937,83 @@ test('a full run never looks a flow up by its name for a role', async () => {
   for (const run of [await app.run(), await app.run()]) assert.strictEqual(nameReads(run), 0);
 });
 
-test('a flow read at the comparison and refused at its grant: the role is replaced and given the flow\'s access again', async () => {
+// The replacement takes away whatever it does not name, so it names the flow's access the role holds: a run that stops right after it, before
+// the flow's own step, leaves that access in place.
+test('a role whose access changes, the run stopped right after the replacement: the flow\'s access is still there', async () => {
+  const app = await flowRefusing();
+  const before = app.held();
+  let replaced = false;
+  // Everything after the replacement is refused, so nothing of the rest of the run happens.
+  app.state.sent = (req) => { if (replaced) return { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'stopped' } }) }; replaced = /ReplacePrivilegesRole$/.test(req.url); return undefined; };
+  const again = await app.run(WIDER, { authorize: [WIDER_KEY] });
+  assert.ok(again.error, 'the run stopped');
+  assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole']);
+  const [replacement] = again.sent.filter((r) => /ReplacePrivilegesRole$/.test(r.path));
+  const ids = replacement.body.Privileges.map((p) => p.PrivilegeId.toLowerCase());
+  assert.strictEqual(new Set(ids).size, ids.length);
+  const write = String(app.org.metadata.tables.get('contoso_ticket').Privileges.find((p) => p.PrivilegeType === 'Write').PrivilegeId).toLowerCase();
+  assert.deepStrictEqual(app.held(), [...before, `${write}=1`].sort());
+});
+
+// What a role holds is not read for grants on tables this run makes, and a refused read of it says nothing: neither may cost it its flow's access.
+const isHoldsRead = (url) => /\/roleprivilegescollection\?.*filter=roleid eq/.test(url);
+const ONLY_NEW = (s) => { s.entities.push({ ...structuredClone(s.entities[0]), schemaName: 'contoso_fresh', displayName: 'Fresh' }); s.personas[0].jobs = [{ name: 'Work', privileges: [{ entity: 'contoso_fresh', access: ['read'] }] }]; };
+const flowsHeld = (app) => { const ids = new Set(app.org.metadata.tables.get('contoso_ticketprocess').Privileges.map((p) => String(p.PrivilegeId).toLowerCase())); return app.held().filter((p) => ids.has(p.split('=')[0])); };
+
+test('a role now given only a table this run makes: what it holds is read before it is replaced, and the replacement keeps the flow\'s access', async () => {
+  const app = await flowRefusing();
+  const before = flowsHeld(app);
+  assert.strictEqual(before.length, 4);
+  await heldAfter(app, await app.run(ONLY_NEW).then((again) => { assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole']); return again; }));
+  assert.deepStrictEqual(flowsHeld(app), before);
+});
+
+for (const [what, change, authorize, from] of [['given only a table this run makes', ONLY_NEW, [], 1], ['whose wider access is approved', WIDER, [WIDER_KEY], 2]]) {
+  test(`a role ${what}, with what it holds not readable: it is not replaced, and the run says why`, async () => {
+    const app = await flowRefusing();
+    let reads = 0;
+    app.state.refuse = (url) => isHoldsRead(url) && (reads += 1) >= from;
+    await keepsAll(app, () => app.run(change, { authorize }), /what this role holds now could not be read completely/);
+  });
+}
+
+test('a role whose wider access is approved, with what it holds refused once: it is read again, and the replacement keeps the flow\'s access', async () => {
+  const app = await flowRefusing();
+  const before = flowsHeld(app);
+  let reads = 0;
+  app.state.refuse = (url) => isHoldsRead(url) && (reads += 1) === 2;
+  const again = await app.run(WIDER, { authorize: [WIDER_KEY] });
+  await heldAfter(app, again);
+  assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole']);
+  assert.deepStrictEqual(flowsHeld(app), before);
+});
+
+test('a persona that itself declares part of the flow\'s access: each privilege is in the replacement once', async () => {
+  const app = await flowRefusing();
+  const before = app.held();
+  app.giveMore();
+  const again = await app.run((s) => s.personas[0].jobs.push({ name: 'Correct the process', privileges: [{ entity: 'contoso_ticketprocess', access: ['write'], scope: 'organization' }] }));
+  assert.deepStrictEqual(await heldAfter(app, again), before);
+  assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole']);
+  const ids = again.sent.find((r) => /ReplacePrivilegesRole$/.test(r.path)).body.Privileges.map((p) => p.PrivilegeId.toLowerCase());
+  assert.strictEqual(new Set(ids).size, ids.length);
+});
+
+test('a role that lacks part of the flow\'s access when it is replaced: the replacement carries what it holds, and the flow\'s own step gives the rest', async () => {
+  const app = await flowRefusing();
+  const before = app.held();
+  const write = String(app.org.metadata.tables.get('contoso_ticketprocess').Privileges.find((p) => p.PrivilegeType === 'Write').PrivilegeId).toLowerCase();
+  const rows = app.org.rowsOf('roleprivilegescollection');
+  for (const [id, row] of [...rows]) if (String(row.data.privilegeid).toLowerCase() === write) rows.delete(id);
+  app.giveMore();
+  const again = await app.run();
+  assert.deepStrictEqual(await heldAfter(app, again), before);
+  const [replacement, add] = again.sent.filter((r) => /PrivilegesRole$/.test(r.path)).map((r) => r.body.Privileges.map((p) => p.PrivilegeId.toLowerCase()));
+  assert.ok(!replacement.includes(write), 'what the role was not read to hold is not given with the replacement');
+  assert.deepStrictEqual(add, [write]);
+});
+
+test('a flow read at the comparison and refused at its grant: the role is replaced and keeps the flow\'s access', async () => {
   const app = await flowRefusing();
   const before = app.held();
   app.giveMore();
@@ -944,10 +1022,10 @@ test('a flow read at the comparison and refused at its grant: the role is replac
   const again = await app.run();
   assert.strictEqual(app.state.reads, 1);
   assert.deepStrictEqual(await heldAfter(app, again), before);
-  assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole', 'AddPrivilegesRole']);
+  assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole']);
 });
 
-test('a flow read at the comparison and refused at its grant, its role short of part of the access: only what the replacement took is given back', async () => {
+test('a flow read at the comparison and refused at its grant, its role short of part of the access: what it held stays, and nothing is given', async () => {
   const app = await flowRefusing();
   const write = String(app.org.metadata.tables.get('contoso_ticketprocess').Privileges.find((p) => p.PrivilegeType === 'Write').PrivilegeId).toLowerCase();
   const rows = app.org.rowsOf('roleprivilegescollection');
@@ -957,12 +1035,12 @@ test('a flow read at the comparison and refused at its grant, its role short of 
   let asked = 0;
   app.state.refuse = (url) => isDefinitionRead(url) && (asked += 1) > 1;
   const again = await app.run();
-  assert.match(String(again.error && again.error.message), /for persona 'Dispatcher': the definition of process flow 'Ticket Handling' could not be read, so only the part of that access this role held before was given back\. What it did not hold was not sent\./);
-  assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole', 'AddPrivilegesRole']);
+  assert.match(String(again.error && again.error.message), /for persona 'Dispatcher': the definition of process flow 'Ticket Handling' could not be read, and this role does not hold that access already/);
+  assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole']);
   assert.deepStrictEqual(app.held(), before);
 });
 
-// What the replacement itself keeps was not taken by it: gone afterwards, someone else took it, and it is not given back.
+// Gone after the replacement kept it, someone else took it: a flow that can no longer be read does not give it back.
 test('access of the flow that the replacement kept and someone took away before the flow\'s own grant is not given back', async () => {
   const app = await flowRefusing();
   const declares = (s) => s.personas[0].jobs.push({ name: 'Correct the process', privileges: [{ entity: 'contoso_ticketprocess', access: ['write'], scope: 'organization' }] });
@@ -982,8 +1060,8 @@ test('access of the flow that the replacement kept and someone took away before 
   };
   const again = await app.run(declares);
   assert.ok(kept, 'the replacement kept the access');
-  assert.match(String(again.error && again.error.message), /for persona 'Dispatcher': the definition of process flow 'Ticket Handling' could not be read, so only the part of that access this role held before was given back/);
-  assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole', 'AddPrivilegesRole']);
+  assert.match(String(again.error && again.error.message), /for persona 'Dispatcher': the definition of process flow 'Ticket Handling' could not be read, and this role does not hold that access already/);
+  assert.deepStrictEqual(privilegeWrites(again), ['ReplacePrivilegesRole']);
   assert.deepStrictEqual(app.held(), before.filter((p) => p !== `${write}=8`));
 });
 

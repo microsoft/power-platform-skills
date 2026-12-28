@@ -2,12 +2,12 @@
 // What the process flows given to a persona add to its role, for the write boundary (./grant-boundary.js): each flow's backing table, read
 // back once and kept for the whole build, and the fixed accesses the build gives on it.
 //
-// A flow that does not read back is UNKNOWN, never a flow that adds nothing. Replacing a persona's privileges takes its flows' access
-// away, and their own step adds it again only when they read back, so a role would lose that access for good on the strength of a refused
+// Replacing a persona's privileges takes away what the replacement does not name, so the access of its flows that the role holds is put into
+// it. A flow that does not read back is UNKNOWN, never a flow that adds nothing: a role would lose that access on the strength of a refused
 // read. What is unknown is therefore named to the caller, which then replaces nothing.
 //
-// A flow this run did not build has no step that adds its access again. It is looked for once by its table and name, only when a role is
-// about to be replaced, and what the role holds of its access is kept in the replacement itself (`kept`).
+// A flow this run did not build has no step that gives its access. It is looked for once by its table and name, only when a role is about
+// to be replaced.
 const { compileRolePrivileges } = require('../../features/security/role-privileges.js');
 const { canonicalEnvironment } = require('../grant-admission.js');
 const { readTableFacts } = require('../grant-tables.js');
@@ -99,9 +99,9 @@ function createFlowTables({ verdict, checkedView, flowIdOf, flowTableOf, flowPha
   // One flow, as this build knows it: its frozen grant, or `{ why, unread }`. The first reading holds for the build, since a persona's
   // role may have been compared with it: a later one that names another table, or asks by another id, is refused. A later one that gets
   // no answer leaves the first standing as what the flow's table was, which shows that a role holds the access and no more: the frozen
-  // grant carries `why` from then on, so its own step gives nothing a role lacks, but for what this run's replacement took from it
-  // (grant-boundary.js `taken`). The comparison is told `why` too, unless the flow was read in this run (`readHere`; `frozenFlows`
-  // outlives a run that is made again): a role is then not replaced on the strength of an earlier run's reading.
+  // grant carries `why` from then on, so its own step gives nothing a role lacks. The comparison is told `why` too, unless the flow
+  // was read in this run (`readHere`; `frozenFlows` outlives a run that is made again): a role is then not replaced on the strength of an
+  // earlier run's reading.
   const readHere = new Set(); // the pairs [table, flow] as JSON text, which keeps two pairs apart whatever a name holds
   async function flowGrant(workflowId, entity, flow) {
     if (typeof workflowId !== 'string' || !GUID_RE.test(workflowId) || typeof entity !== 'string' || !entity) return { why: `process flow '${flow}' was not built in this run` };
@@ -136,7 +136,7 @@ function createFlowTables({ verdict, checkedView, flowIdOf, flowTableOf, flowPha
   const unbuilt = new Map(); // recorded flow -> the promise of its grant
   async function lookUp(f) {
     const now = await readDefinition(undefined, f.entity, f.name);
-    if (now.table) return { table: now.table, privileges: now.fact.privileges, accesses: FLOW_ACCESSES, scope: FLOW_SCOPE, kept: true };
+    if (now.table) return { table: now.table, privileges: now.fact.privileges, accesses: FLOW_ACCESSES, scope: FLOW_SCOPE };
     if (now.rows === 0 && !flowPhaseRan) return {};
     return { why: `process flow '${f.name}' was not built in this run, and ${now.why || 'it was not found'}` };
   }
@@ -145,11 +145,10 @@ function createFlowTables({ verdict, checkedView, flowIdOf, flowTableOf, flowPha
   /**
    * What the recorded `flows` give a role: `added`, Map<privilege id, depth>, and `unknown`, one phrase for each flow of which that is not
    * proved. A flow in `unknown` may still be in `added` (byRecordedTable): a role that holds all of it is seen to be unchanged, and any
-   * other must not be replaced. `kept` is the part of `added` no later step of this run gives again.
+   * other must not be replaced.
    */
   async function flowPrivileges(flows, read) {
     const added = new Map();
-    const kept = new Map();
     const unknown = [];
     const grants = await Promise.all(flows.map((f) => (flowIdOf(f) === undefined ? byName(f) : flowGrant(flowIdOf(f), f.entity, f.name))));
     for (const [i, f] of flows.entries()) {
@@ -157,11 +156,11 @@ function createFlowTables({ verdict, checkedView, flowIdOf, flowTableOf, flowPha
       let why = grants[i].why;
       if (grant && grant.table) {
         const requests = grant.accesses.map((access) => ({ entity: grant.table, access: [access], scope: grant.scope }));
-        try { for (const [id, v] of compileRolePrivileges(requests, new Map([[grant.table, grant.privileges]]))) for (const into of grant.kept ? [added, kept] : [added]) into.set(id, v.depth); } catch { why = why || `the privileges of the table '${grant.table}' of process flow '${f.name}' could not be read`; }
+        try { for (const [id, v] of compileRolePrivileges(requests, new Map([[grant.table, grant.privileges]]))) added.set(id, v.depth); } catch { why = why || `the privileges of the table '${grant.table}' of process flow '${f.name}' could not be read`; }
       }
       if (why) unknown.push(why);
     }
-    return { added, kept, unknown };
+    return { added, unknown };
   }
 
   return { frozenFlow, flowBackingTable, flowPrivileges };
