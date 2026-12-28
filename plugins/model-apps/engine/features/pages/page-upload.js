@@ -425,21 +425,21 @@ async function deploy(context) {
     // After the write, not before it is reported: the readback inside recordObservedBase is a read like any other, and the backend is disposed only when this returns.
     const unfinished = finishing ? (placementWanted ? 'place' : (publishFailed ? 'publish' : undefined)) : undefined;
     const recorded = pageId ? await recordObservedBase({ genpage, flags, pageId, base, warnings, checkedText, unfinished }) : null;
+    const tables = clearDataSources ? [] : (flags['data-sources'] || (deployed && deployed.dataSources) || []);
     if (publishFailed) {
-      const detail = written.publish.detail;
+      const detail = written.publish.detail, addToApp = `node scripts/genpage.js add-to-app --env ${flags.env} --app-id ${flags['app-id']} --page-id ${pageId}`, viewsLeft = !!flags['app-id'] && (dataSourcesOf(tables) || []).length > 0;
       // One that may have been applied (its answer lost, cut, or a gateway's) is not said to be live or not: a second publish puts live whatever the draft holds by then, so the published page is looked at first.
       const doubt = require('../../transport/governed-answer.js').maybeApplied(written.publish.cause);
       const unknown = `its publish was sent and failed (${detail}), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: `;
       if (!finishing) {
-        if (doubt) return done(false, failed(`page ${pageId} was updated and saved, but ${unknown}run the upload again as an update (--page-id ${pageId}), which publishes it: a page that already holds the content is published, not written again.`));
-        return done(false, failed(`page ${pageId} was updated and saved, but publishing it failed (${detail}) \u2014 `
-          + `the runtime still serves the previously published copy. Run the upload again as an update (--page-id ${pageId}) to publish it: a page that already holds the content is published, not written again.`));
+        if (doubt) return done(false, failed(`page ${pageId} was updated and saved, but ${unknown}run the upload again as an update (--page-id ${pageId}), which publishes it: a page that already holds the content is published, not written again.${viewsLeft ? ` If it does, what is left is to add the default views of the tables it reads to the app: ${addToApp}, which adds any that are missing (publishing the app for them) and does not publish the page again.` : ''}`));
+        return done(false, failed(`page ${pageId} was updated and saved, but publishing it failed (${detail}) \u2014 the runtime still serves the previously published copy. Run the upload again as an update (--page-id ${pageId}) to publish it: a page that already holds the content is published, not written again.`));
       }
       // A page that was just created is in no app's navigation, so run as an update it would be refused for that; the marker is what lets exactly this page through.
       const way = recorded
         ? `To finish it, run the same command again with --page-id ${pageId} added and nothing else changed: the base marker beside ${flags['code-file']} records that this upload created the page and did not finish it, so that run publishes it${placementWanted ? ' and places it in the app' : ''} without the check of the app's navigation an ordinary update makes \u2014 for this page only \u2014 and a page that already holds the content is published, not written again.`
         : `The base marker that would let this tool finish it could not be written, so publish page ${pageId} in Maker, or delete it (after asking the user \u2014 it is permanent: node scripts/genpage.js delete --env ${flags.env} --page-id ${pageId} --allow-destructive) and create it again.`;
-      return done(false, failed(`page ${pageId} was ${creating ? 'created' : 'saved'}, but ${doubt ? `${unknown}${way}${placementWanted ? ` If it does, only its placement is left: node scripts/genpage.js add-to-app --env ${flags.env} --app-id ${flags['app-id']} --page-id ${pageId}.` : ''}` : `publishing it failed (${detail}) \u2014 it is not live yet. ${way}`}`));
+      return done(false, failed(`page ${pageId} was ${creating ? 'created' : 'saved'}, but ${doubt ? `${unknown}${way}${placementWanted ? ` If it does, only its placement is left: ${addToApp}.` : viewsLeft ? ` If it does, the default views of the tables it reads are not in the app yet: placing the page adds them (${addToApp}).` : ''}` : `publishing it failed (${detail}) \u2014 it is not live yet. ${way}`}`));
     }
     let placement = null;
     // Placing the page in an app is an edit of that app, which pac's `--add-to-sitemap` did with the upload: the page becomes a sub-area of the
@@ -447,7 +447,6 @@ async function deploy(context) {
     // An upload that names an app but no placement pins the views alone (as pac did). A failed PLACEMENT is a failure - the page is written but not
     // in the app - while failing to pin views is only a warning, since the page works without them. An upload with nothing to place and no table to pin
     // does not touch the app at all: placing reads it, and a read that was not needed could only fail.
-    const tables = clearDataSources ? [] : (flags['data-sources'] || (deployed && deployed.dataSources) || []);
     // Completing a placement an earlier run began: that run may have SAVED the navigation and failed to publish the app, which leaves nothing to write and the app
     // still to publish - so the backend is told to finish it: publish the app, and check that the page shows in the navigation that runs. It throws when it cannot
     // (the publish failed, or the published navigation does not show the page), and the marker is cleared only after it returns.
