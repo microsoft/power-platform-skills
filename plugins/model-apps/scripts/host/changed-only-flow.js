@@ -55,9 +55,9 @@ const {
   clock: () => Date.now(),
   // A blocking wait of `ms`: the flow is synchronous between its two invalidate attempts, as the module was.
   sleep: (ms) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); },
-}, { hasPendingPrimaryLengths: (spec, opts) => {
+}, { hasPendingPrimaryLengths: (spec, opts, envUrl) => {
   if (!spec.entities?.length) return false;
-  const receipts = require('./primary-length-receipts.js').openPrimaryLengthReceipts({ workspaceDir: opts.workspaceDir, environment: opts.env, solution: spec.solution.uniqueName, app: require('../../engine/contract/app-unique-name.js').appUniqueName(spec) });
+  const receipts = require('./primary-length-receipts.js').openPrimaryLengthReceipts({ workspaceDir: opts.workspaceDir, environment: opts.env || envUrl, solution: spec.solution.uniqueName, app: require('../../engine/contract/app-unique-name.js').appUniqueName(spec) });
   return spec.entities.some((e) => receipts.read(e.schemaName.toLowerCase()));
 } });
 

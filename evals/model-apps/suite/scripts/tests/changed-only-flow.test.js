@@ -349,13 +349,17 @@ test('run: a pending primary name length forces a full build even with an eligib
   try {
     const spec = baseSpec();
     spec.entities[0].primaryAttribute.maxLength = 32;
-    const env = 'https://contoso.crm.dynamics.com';
+    const env = LIVE.envUrl;
     const receipts = require('../../../../../plugins/model-apps/scripts/host/primary-length-receipts.js').openPrimaryLengthReceipts({ workspaceDir: dir, environment: env, solution: 'S', app: appUniqueName(spec) });
     const debt = { table: 'new_x', column: 'new_name', asked: 32, expectedLength: 850, tableId: 'aaaaaaaa-0000-4000-8000-000000000001', columnId: 'aaaaaaaa-0000-4000-8000-000000000002' };
     assert.ok(receipts.note('new_x', debt));
     seedEligible(dir, annotate(spec, 'v1'));
     const builds = [];
-    const input = { spec, opts: { workspaceDir: dir, env, apply: true }, deps: baseDeps(dir, { buildModelApp: stubBuild(builds), readContent: readFor('v1') }) };
+    const buildModelApp = async (s, opts) => {
+      assert.strictEqual(opts.env, env, 'the full build uses the same environment as the receipt check');
+      return stubBuild(builds)(s, opts);
+    };
+    const input = { spec, opts: { workspaceDir: dir, apply: true }, deps: baseDeps(dir, { buildModelApp, readContent: readFor('v1') }) };
     const classified = await flow.runChangedOnlyApply({ ...input, classifyOnly: true });
     assert.strictEqual(classified.decision, 'full');
     const result = await flow.runChangedOnlyApply({ ...input, classified });

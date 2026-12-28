@@ -3322,7 +3322,7 @@ test('a fresh primary name length PUT retries only its own cache refusal, and an
     }
     assert.strictEqual(attempts, 5);
     assert.deepStrictEqual(waits, [1000, 2000, 4000, 8000]);
-    assert.ok(first.warnings.some((w) => /next build in this workspace will try again/.test(w)));
+    assert.ok(first.warnings.some((w) => w.endsWith('The primary name column is still 850 characters. The next build of this app in this workspace will retry setting it to 32 characters if the recorded length is unchanged.')));
     const held = open().read('new_ticket');
     assert.strictEqual(held.tableId, table.id);
     holding = false;
@@ -3348,6 +3348,26 @@ test('a fresh primary name length PUT retries only its own cache refusal, and an
 
 const lengthReceiptStore = (spec, workspaceDir, over = {}) => require('../../../../../plugins/model-apps/scripts/host/primary-length-receipts.js').openPrimaryLengthReceipts({ workspaceDir, environment: ORG, solution: spec.solution.uniqueName, app: 'new_tickets', ...over });
 const recordedLength = (table) => ({ table: 'new_ticket', column: 'new_name', asked: 32, expectedLength: 850, tableId: table.id, columnId: table.columns.get('new_name').row.MetadataId });
+
+test('a carried primary-length debt wins over a receipt for a different table ID', async () => {
+  const spec = oneTable([], { schemaName: 'new_name', maxLength: 32 });
+  let blocked = true;
+  const dv = fakeDataverse({ updateFails: () => (blocked ? refusal() : undefined) });
+  const first = await provisionAgain(dv, spec);
+  assert.ifError(first.error);
+  const table = dv.tables.get('new_ticket');
+  const receipts = lengthReceiptStore(spec, makeTempDir('length-carried-'));
+  assert.ok(receipts.note('new_ticket', { ...recordedLength(table), tableId: 'aaaaaaaa-0000-4000-8000-000000000001' }));
+  blocked = false;
+  const from = dv.log.length;
+  const next = await provisionAgain(dv, spec, { owedLengths: first.owedLengths, lengthReceipts: receipts });
+  assert.ifError(next.error);
+  assert.strictEqual(table.primaryLength, 32);
+  assert.strictEqual(receipts.read('new_ticket'), null);
+  assert.deepStrictEqual(next.warnings, []);
+  const writes = dv.log.slice(from).filter((r) => r.method === 'PUT');
+  assert.deepStrictEqual(writes.map((r) => r.path), [`/EntityDefinitions(${table.id})/Attributes(${recordedLength(table).columnId})`]);
+});
 
 test('a receipt is discarded if the spec no longer asks for the length or the maker changed the live length', async () => {
   for (const reason of ['omitted', 'different request', 'maker']) {

@@ -92,10 +92,41 @@ test('rebuild is quiet for unchanged or unknown schema text, and warns once per 
   };
   await build(undefined, []);
   await build({ new_ticket: { description: 'New description', columns: { new_name: 'New title' } } }, []);
-  await build({ new_ticket: { description: 'Old description', columns: { new_name: 'Old title', new_same: { 1033: 'Old name', 3082: 'Igual' } } } }, []);
+  await build({ new_ticket: { columns: { new_same: { 1033: 'Old name', 3082: 'Igual' } } } }, []);
   await build({ new_ticket: { columns: { new_name: { 1033: 'Old title' }, new_unknown: { 3082: 'Desconocido' } } } }, ['column new_ticket.new_name']);
   liveText = true;
   await build(undefined, ['table new_ticket', 'column new_ticket.new_known']);
+});
+
+test('plain schema edits from the last-applied spec warn without assuming a language or requesting labels', async () => {
+  const { sdk, provision, calls } = mockSdk();
+  const { baselineForBuild } = require('../../../../../plugins/model-apps/scripts/host/deployed-baseline.js');
+  const entities = [{ schemaName: 'new_ticket', description: 'New purpose', primaryAttribute: { schemaName: 'new_name', displayName: 'New title' }, columns: [] }];
+  const spec = { entities, solution: { uniqueName: 'S', publisherPrefix: 'new' }, relationships: [] };
+  const previous = { ...spec, entities: [{ ...entities[0], description: 'Old purpose', primaryAttribute: { schemaName: 'new_name', displayName: 'Old title' } }] };
+  const reads = [];
+  let liveText;
+  provision.dataverse = { get: async (url) => {
+    reads.push(url);
+    return { status: 200, body: url.includes('/Attributes') ? { value: [{ LogicalName: 'new_name', DisplayName: liveText?.title }] }
+      : { LogicalName: 'new_ticket', EntitySetName: 'new_tickets', Description: liveText?.description } };
+  } };
+  const build = async (prior) => {
+    const warnings = [];
+    await provisionDataModel({ sdk, provision, spec, runner: makeRunner({ emit: () => {}, total: 10 }), apply: true,
+      preResolvedLanguageCode: 1036, priorSchemaText: baselineForBuild(prior).schemaText, warn: (text) => warnings.push(text) });
+    assert.deepStrictEqual(reads.splice(0), ["/EntityDefinitions(LogicalName='new_ticket')?$select=LogicalName,EntitySetName", "/EntityDefinitions(LogicalName='new_ticket')/Attributes?$select=LogicalName,RequiredLevel"]);
+    assert.deepStrictEqual(calls, []);
+    return warnings;
+  };
+  assert.deepStrictEqual(await build(previous), [
+    'table new_ticket: the description changed in the spec; a rebuild does not write it. To change it, edit the table properties in Power Apps.',
+    'column new_ticket.new_name: the display name changed in the spec; a rebuild does not write it. To change it, edit the column properties in Power Apps.',
+  ]);
+  liveText = { description: 'New purpose', title: 'New title' };
+  assert.deepStrictEqual(await build(previous), []);
+  liveText = { description: { UserLocalizedLabel: { LanguageCode: 1036, Label: 'Old purpose' } }, title: 'Old title' };
+  assert.deepStrictEqual(await build(spec), [], 'unchanged authored strings never warn');
 });
 
 test('provisionDataModel recovers from createTable already-exists error and rediscovers entitySetName', async () => {
