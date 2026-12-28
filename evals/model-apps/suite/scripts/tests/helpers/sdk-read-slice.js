@@ -115,6 +115,15 @@ function numberedLifecycleOrg() {
   }
 }
 
+// The recording was taken when the fake left a view no publish had named out of a plain list; the service lists it at once
+// (fake-lifecycle-org.js). What is compared here is one reader with another, so the slice keeps that list as it was recorded.
+const listedAsRecorded = (request) => async (req) => {
+  const res = await request(req);
+  if (req.method !== 'GET' || !/\/savedqueries\?/.test(req.url)) return res;
+  const body = JSON.parse(res.body);
+  return { ...res, body: JSON.stringify({ ...body, value: body.value.filter((row) => row.savedqueryid !== VIEW_ID) }) };
+};
+
 // `route`: `{ open() -> create(options), write(sdk, member, args), read(sdk, family, member, args) }`. The setup writes go the way the route
 // writes; each read the way a reader on the route reads.
 async function runReadSlice(route) {
@@ -123,7 +132,7 @@ async function runReadSlice(route) {
   const aux = [];
   const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
   const { compileViewIntent, viewCreateArtifact } = require('../../../../../../plugins/model-apps/engine/managed/view-reconcile.js');
-  const httpClient = createAzHttpClient(org.origin, { getToken: async () => 'token', request: org.request, sleep: async () => {} });
+  const httpClient = createAzHttpClient(org.origin, { getToken: async () => 'token', request: listedAsRecorded(org.request), sleep: async () => {} });
   const create = route.open();
   const made = [];
   const clients = { powerAppsServiceClient: auxClient(aux), powerPlatformApiClient: auxClient(aux), connectorRuntimeClient: auxClient(aux) };

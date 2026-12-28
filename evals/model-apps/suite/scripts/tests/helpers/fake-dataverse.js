@@ -174,16 +174,14 @@ function createFakeDataverse({ entities = {}, solution = { uniqueName: 'ContosoS
     // The saved layer of a whole collection: one row per record, `componentstate` 0 (Published) when its saved version is the one last
     // published and 1 (Unpublished) when a save, or the creation, has not been published (the shape `apps.js` documents for the app
     // collection). `$filter` is `<field> eq '<table>'` terms joined by `or`, or `<id field> eq <guid>` terms joined by `or`, the lookup of
-    // records by id that the inventory of what an app holds makes; both, or neither, are honoured as the platform does. One with an `and` is
-    // the lookup by table and name (engine/managed/named-artifacts.js), read as a plain read's filter is.
+    // records by id that the inventory of what an app holds makes; both, or neither, are honoured as the platform does.
     if ((m = /^\/(savedqueries|systemforms|savedqueryvisualizations)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)$/.exec(p))) {
       if (failUnpublished) return reply(500, { error: { code: '0x80040E14', message: 'simulated failure' } });
       const filter = String(query.get('$filter') || '');
-      const wanted = / and /.test(filter) ? [] : [...filter.matchAll(/ eq '([^']*)'/g)].map((term) => term[1]);
+      const wanted = [...filter.matchAll(/ eq '([^']*)'/g)].map((term) => term[1]);
       const wantedIds = [...filter.matchAll(new RegExp(`${KINDS[m[1]].id} eq (${GUID})`, 'gi'))].map((term) => normId(term[1]));
       const select = String(query.get('$select') || '').split(',').map((name) => name.trim()).filter(Boolean);
       const rows = [...tables[m[1]].values()]
-        .filter((row) => !/ and /.test(filter) || matches(clone(row.data), filter))
         .filter((row) => !wanted.length || wanted.includes(row.data[KINDS[m[1]].entity]))
         .filter((row) => !wantedIds.length || wantedIds.includes(normId(row.data[KINDS[m[1]].id])))
         .map((row) => {
