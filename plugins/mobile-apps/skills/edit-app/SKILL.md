@@ -1229,10 +1229,12 @@ project-local log, PID, and port-ownership checks to every
 - When several sessions are live, or the PID, port, log, and URL disagree, show the sessions and
   ask which one to use. Do not start another server while the choice is unresolved.
 
-Generate `.expo/metro-qr.png` from the selected URL with the pinned
-`npx --no-install qrcode`. Then update both documents through the existing phone command:
+Generate `.expo/metro-qr.png` from the selected URL with the plugin's built-in
+QR renderer (uses only Node built-ins — no template `qrcode` package needed),
+then update both documents through the existing phone command:
 
 ```bash
+node "${PLUGIN_ROOT}/scripts/render-qr.js" --text "<metro-url>" --output '<working_dir>/.expo/metro-qr.png'
 node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' phone --stage qr \
   --qr-image '<working_dir>/.expo/metro-qr.png' --qr-url "<metro-url>"
 ```

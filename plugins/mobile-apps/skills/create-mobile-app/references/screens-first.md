@@ -495,19 +495,16 @@ node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' step --i
 
 Put the app on the user's phone right away too — Step 3.2 enabled `expo.extra.powerappsNative.samplePreviewMode: true` in `app.json`, so in Power Apps Mobile Preview tapping Sign in opens Home on sample data without an Entra ID client ID yet (Step 11 sets the flag back to `false` and configures real sign-in before data is wired). The dev server from Step 3.5 already serves it on the local network, so this only draws the code; skip it only when Step 3.5 fell back to `--localhost`:
 
-Run this block only when the app has an installed `node_modules/.bin/qrcode` or
-`qrcode.cmd`; not every published template includes it.
-
 ```bash
 cd -- '<working_dir>' || exit 1
 METRO_QR='<working_dir>/.expo/metro-qr.png'
-npx --no-install qrcode -o "$METRO_QR" "<lan-url>" \
+node "${PLUGIN_ROOT}/scripts/render-qr.js" --text "<lan-url>" --output "$METRO_QR" \
   && node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' phone --qr-image "$METRO_QR" --qr-url "<lan-url>"
 ```
 
 Without `--stage` the phone frame keeps the browser preview, and the plan draws the code under it.
-If the generator is missing or the command fails, continue with the observed
-LAN URL and explain that no PNG was
+`render-qr.js` uses only Node built-ins (no template `qrcode` dependency required) and creates `.expo/` if missing.
+If generation fails, continue with the observed LAN URL and explain that no PNG was
 generated. Never install a dependency, retry with `--yes` or a bare `npx qrcode`,
 reuse a stale PNG, or claim the plan contains an image that was not generated.
 Record the URL with `app-docs.js phone --qr-url` without `--qr-image` in that case.

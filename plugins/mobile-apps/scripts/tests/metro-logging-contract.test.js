@@ -105,9 +105,9 @@ test('skill contracts read logs and persist host-neutral state under .powernativ
   assert.match(templatePreparation, /verifyLifecycleScripts/);
   assert.match(createSkill, /always provide the observed native Metro URL even when no PNG can be generated/);
   assert.match(createSkill, /Do not rely on Expo's terminal-rendered QR as the only presentation path/);
-  // Optional QR images must use an installed generator, never a registry fetch.
-  assert.match(createSkill, /npx --no-install qrcode -o "\$METRO_QR"/);
-  assert.match(createSkill, /do not assume every published template pins it/);
+  // QR images use the plugin's built-in zero-dependency renderer, never a registry fetch or template `qrcode` binary.
+  assert.match(createSkill, /scripts\/render-qr\.js" --text "<metro-url>" --output "\$METRO_QR"/);
+  assert.match(createSkill, /published templates do not ship a `qrcode` PNG CLI/);
   assert.match(createSkill, /no QR image was generated/);
   assert.match(createSkill, /Add `--qr-image[^`]*` only when this run successfully/);
   assert.doesNotMatch(createSkill, /The template pins `qrcode`/);
@@ -125,7 +125,7 @@ test('skill contracts read logs and persist host-neutral state under .powernativ
   assert.match(dataModelFirst, /createPowerAppsMetroConfig/);
   assert.match(dataModelFirst, /template owns the `dev` and `predev` command bodies/);
   assert.match(dataModelFirst, /for \(const scriptName of \['dev', 'predev'\]\)/);
-  assert.match(dataModelFirst, /npx --no-install qrcode -o "\$METRO_QR"/);
+  assert.match(dataModelFirst, /scripts\/render-qr\.js" --text "<metro-url>" --output "\$METRO_QR"/);
   assert.match(dataModelFirst, /continue through the optional debug handoff and print the summary/);
   assert.doesNotMatch(dataModelFirst, /npx --yes|npm_config_registry=|npx expo start/);
   assert.match(debugSkill, /\.powernative\/metro-logs/);
