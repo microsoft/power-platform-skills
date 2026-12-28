@@ -13,6 +13,8 @@
 //   calls                    - the methods run() calls on a capability's port ({ capability: [method, ...] }); a capability with
 //                              none listed is presence only. The engine reads each needed port and each listed method once, checks
 //                              them, and hands run() those pinned bindings - so what was checked is what is called;
+//   conditionalCalls         - optional: the methods a given input adds to `calls` ({ capability, methods, when, applies(input) }), so that
+//                              a host without one is refused only for the runs that call it. `capability` is one the operation needs;
 //   legacy                   - the members of the legacy port run() still delegates to while its logic lives in scripts/ (a
 //                              migration seam, not a capability); an operation that lists none is never handed the port;
 //   native                   - true when its work runs in the engine over the host's per-call invocation ports (native-views.js)
@@ -119,7 +121,7 @@ function inputPropertyProblem(property) {
 // THE SINGLE READ. The engine goes by a record of the descriptor, not by the descriptor: each member it uses read ONCE into a local, in
 // this order - `id` (the lookup key, never a read: findChecked compared `op.id` with it, once), `input` and `run` as the descriptor
 // HOLDS them (own data, never an accessor's answer or an inherited member), `result`, `hostedResult`, `hostedInputDescriptions`, `admit`, `capabilities`,
-// `conditionalCapabilities`, `services`, `conditionalServices`, `uses`, `tokens`, `calls`, `legacy`, `admitTokens`, `native`,
+// `conditionalCapabilities`, `services`, `conditionalServices`, `uses`, `tokens`, `calls`, `conditionalCalls`, `legacy`, `admitTokens`, `native`,
 // `views`, `publishes`, `variants`, `features`, `summary` - and frozen. The check below, describe() and every run read only the
 // record, so what was checked is what is described and run. `mutates` and `refusal` are not in it: admission reads them once, at its
 // end, in the order it documents (create-with-profile.js admit), and describe() reads `mutates` once.
@@ -199,6 +201,7 @@ function readDescriptor(op, id) {
     if (!isPlain(declaredCalls) || Object.getOwnPropertySymbols(declaredCalls).length) refuse('calls must be a plain object that lists, by capability, the methods run() calls');
     return Object.freeze(Object.fromEntries(Object.getOwnPropertyNames(declaredCalls).map((key) => [key, list(member(declaredCalls, key), `calls.${key}`, name, false)])));
   });
+  const conditionalCalls = rows(member(op, 'conditionalCalls'), 'conditionalCalls', { capability: name, methods: (names, at) => list(names, at, name, false), when: name, applies: code }, true);
   const legacy = list(member(op, 'legacy'), 'legacy');
   const admitTokens = list(member(op, 'admitTokens'), 'admitTokens');
   const native = scalar(member(op, 'native'), 'native');
@@ -210,7 +213,7 @@ function readDescriptor(op, id) {
   // `'run'` is quoted, as in the property read above: the engine-crossings ratchet allows the name `run` in engine/operations/ only
   // as an operation's own method, so the registry names it as a string (architecture.js scanOperationModule, form 3).
   return Object.freeze({
-    id, input, 'run': work, result, hostedResult, hostedInputDescriptions, admit, capabilities, conditionalCapabilities, services, conditionalServices, uses, tokens, calls, legacy,
+    id, input, 'run': work, result, hostedResult, hostedInputDescriptions, admit, capabilities, conditionalCapabilities, services, conditionalServices, uses, tokens, calls, conditionalCalls, legacy,
     admitTokens, native, views, publishes, variants, features, summary,
   });
 }
@@ -329,6 +332,7 @@ function checkDescriptor(descriptor, id = descriptor.id) {
       throw new TypeError(`operation '${op.id}': calls.${capability} must list method names of a capability it needs`);
     }
   }
+  for (const { capability } of op.conditionalCalls || []) if (!needed.includes(capability)) throw new TypeError(`operation '${op.id}': conditionalCalls must name a capability it needs, not ${capability}`);
   if (op.legacy !== undefined && !(Array.isArray(op.legacy) && op.legacy.length && op.legacy.every((m) => typeof m === 'string'))) {
     throw new TypeError(`operation '${op.id}': legacy must list the legacy members it calls`);
   }
