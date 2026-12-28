@@ -9,9 +9,12 @@
 // grant of a privilege that no longer exists is refused.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { directWriterRoute } = require('./helpers/direct-writer-route.js');
 const { roleAccess, privilegeIdOf } = require('./helpers/role-access.js');
 const { SERVICE_ROLE_PRIVILEGES } = require('./helpers/fake-lifecycle-org.js');
+const { untrackedGrants } = require('./helpers/tracked-grants.js');
 
 const PM = '33333333-3333-3333-3333-333333333333';
 const table = (schemaName, displayName) => ({ schemaName, displayName, pluralName: `${displayName}s`, primaryAttribute: { schemaName: `${schemaName}name`, displayName: 'Name' } });
@@ -26,6 +29,7 @@ const appSpec = (extra = {}) => ({
 });
 const keysOf = (names) => names.flatMap((n) => ['new_ticket', 'new_note'].map((t) => `grant:role:${n}@root/${t}/read=user`));
 const KEYS = keysOf(['dispatcher', 'planner']);
+const PM_KEY = 'grant:role:pm@root/new_ticket/read=user';
 const quiet = { emit: () => {}, warn: () => {} };
 
 const web = (org, method, path, body) => org.request({ url: `${org.origin}/api/data/v9.2/${path}`, method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
@@ -58,6 +62,8 @@ const lookFor = (name) => (req) => isRead(new RegExp(`/roles\\?.*name eq '${name
 
 const createOf = (name) => (req) => req.method === 'POST' && /\/roles$/.test(req.url) && JSON.parse(req.body).name === name;
 
+const seedPm = (org) => org.seedRow('roles', { roleid: PM, name: 'PM', description: null, _businessunitid_value: org.IDS.businessUnit, _parentrootroleid_value: PM, _parentroleid_value: null, _roletemplateid_value: null, ismanaged: false, iscustomizable: { Value: true }, _createdby_value: org.IDS.user, _modifiedby_value: org.IDS.user });
+
 // The app without its roles, or (`roles`) as a whole first build left it; then the moment the table is made again: `at(req)` picks the request
 // of the next run before (or, `after`, right after) which it happens, once.
 async function route({ roles = false, sharing = false, spec = appSpec() } = {}) {
@@ -70,7 +76,7 @@ async function route({ roles = false, sharing = false, spec = appSpec() } = {}) 
     if (due && state.after) { state.at = undefined; await state.then(); }
     return res;
   } });
-  r.org.seedRow('roles', { roleid: PM, name: 'PM', description: null, _businessunitid_value: r.org.IDS.businessUnit, _parentrootroleid_value: PM, _parentroleid_value: null, _roletemplateid_value: null, ismanaged: false, iscustomizable: { Value: true }, _createdby_value: r.org.IDS.user, _modifiedby_value: r.org.IDS.user });
+  seedPm(r.org);
   const tables = await r.apply({ ...spec, personas: [], roleGrants: [] }, { phases: ['solution', 'data-model', 'app-shell'], ...quiet });
   assert.ok(tables.result && tables.result.ok, said(tables));
   if (sharing) shareRead(r.org);
@@ -79,7 +85,6 @@ async function route({ roles = false, sharing = false, spec = appSpec() } = {}) 
   const when = (at, then, { after = false } = {}) => Object.assign(state, { at, after, then });
   return { org: r.org, run, state, when };
 }
-const PM_KEY = 'grant:role:pm@root/new_ticket/read=user';
 const said = (run) => String((run.refusal && run.refusal.message) || (run.error && run.error.message) || (run.result && JSON.stringify(run.result.errors || run.result.error)));
 const succeeded = (run) => assert.equal(run.result && run.result.ok, true, said(run));
 const privilegeWrites = (run) => run.sent.filter((q) => q.method === 'POST' && /PrivilegesRole$/.test(q.path));
@@ -167,12 +172,82 @@ test('a role someone else made, its table made again after the grant: the run st
   assert.equal(privilegeWrites(again).length, 1);
 });
 
-test('a table this build made, then made again by someone else once its role was settled: the run stops and says so', async () => {
-  const state = {};
-  const r = directWriterRoute({ transport: (request) => async (req) => { if (isIds(req) && !state.done) { state.done = true; await recreate(r.org, 'new_ticket'); } return request(req); } });
-  const again = await r.apply(appSpec(), { phases: ['solution', 'data-model', 'app-shell', 'security'], ...quiet });
-  stops(again);
-  assert.deepEqual(onNewTable(r.org, 'Dispatcher'), [{}]);
+// The tables are not there yet when the grants are decided. A key given for them, or none, counts for the table this build makes and no other.
+const ALL = ['solution', 'data-model', 'app-shell', 'security'];
+const PM_GRANT = { personas: [], roleGrants: [{ role: 'PM', privileges: [{ entity: 'new_ticket', access: ['read'], scope: 'user' }] }] };
+const isPrepare = isRead(/\/EntityDefinitions\(LogicalName='new_ticket'\)\?\$select=LogicalName,Privileges$/);
+for (const [what, spec, role, keys, at] of [
+  ['a new role', appSpec(), 'Dispatcher', KEYS, () => createOf('Dispatcher')],
+  ['a role someone else made', appSpec(PM_GRANT), 'PM', [PM_KEY], () => isPrepare],
+  ['a new role, settled already', appSpec(), 'Dispatcher', KEYS, () => isIds],
+]) {
+  for (const authorize of [keys, []]) {
+    test(`a table this build made, then replaced, for ${what}, ${authorize.length ? 'its access approved before the table was there' : 'with no key'}: the run stops, asks for no key, and gives nothing on the new table`, async () => {
+      const state = {};
+      const r = directWriterRoute({ transport: (request) => async (req) => { if (state.at && state.at(req)) { state.at = undefined; await recreate(r.org, 'new_ticket'); } return request(req); } });
+      seedPm(r.org);
+      state.at = at();
+      const again = await r.apply(spec, { phases: ALL, authorize, ...quiet });
+      assert.equal(state.at, undefined, 'the table was replaced');
+      stops(again, role);
+      assert.doesNotMatch(again.error.message, /--authorize/);
+      assert.deepEqual(onNewTable(r.org, role), [{}]);
+    });
+  }
+}
+
+test('a table whose create got no usable answer, its access approved: the build cannot tell that it made it, so the run stops, and the next one gives the access', async () => {
+  const state = { lose: true };
+  const r = directWriterRoute({ transport: (request) => async (req) => {
+    const res = await request(req);
+    if (state.lose && req.method === 'POST' && /\/EntityDefinitions$/.test(req.url) && /new_ticket/i.test(req.body)) { state.lose = false; return { statusCode: 503, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040216', message: 'Service unavailable' } }) }; }
+    return res;
+  } });
+  const run = () => r.apply(appSpec(), { phases: ALL, authorize: KEYS, ...quiet });
+  incomplete(await run(), /this build could not confirm it created 'new_ticket' in this run, and an approval counts only for a table it made or checked\. Run the same command again\./);
+  assert.deepEqual(r.org.find('roles', (x) => x.name === 'Dispatcher'), []);
+  succeeded(await run());
+  exact(r.org);
+});
+
+// Every place that adds privileges to a role hands the id of their table to the last read. helpers/direct-writer-route.js holds every run that
+// ends well to that (helpers/tracked-grants.js), in this file and in every other that uses it:
+//   a persona's role: tables there before, tables this run makes    the tests above and role-grant-held.test.js
+//   a role someone else made (`roleGrants`)                         above
+//   a flow's own step; its access put into a replacement; a flow found by its name, or known by its recorded table    bpf-security-roles.test.js
+// A place is reached only through one of these calls, so another call, or another writer of the platform's actions, has to be added here too.
+test('the calls and requests that give a role privileges are these, in these files', () => {
+  const root = path.join(__dirname, '..', '..', '..', '..', '..', 'plugins', 'model-apps');
+  const found = {};
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === 'vendor' || entry.name === 'node_modules') continue;
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) { walk(file); continue; }
+      if (!/\.[cm]?js$/.test(entry.name)) continue;
+      const code = fs.readFileSync(file, 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).map((l) => l.replace(/\s\/\/ .*$/, '')).join('\n');
+      const calls = [...code.matchAll(/\.(createPersonaRole|addEntityPrivilegesToRole|createSecurityRole)\(|\b(ReplacePrivilegesRole|AddPrivilegesRole)\b/g)].map((m) => m[1] || m[2]);
+      if (calls.length) found[path.relative(root, file).replace(/\\/g, '/')] = calls.sort();
+    }
+  };
+  for (const dir of ['engine', 'scripts']) walk(path.join(root, dir));
+  assert.deepEqual(found, {
+    'engine/build/writer/grant-boundary.js': ['AddPrivilegesRole', 'ReplacePrivilegesRole'],
+    'engine/build/writer/security.js': ['addEntityPrivilegesToRole', 'addEntityPrivilegesToRole', 'createPersonaRole'],
+  });
+});
+
+test('control: access on a table the last read left out is found, sent or only held', async () => {
+  const { org, run } = await route();
+  succeeded(await run({ authorize: KEYS }));
+  const role = roleId(org, 'Dispatcher');
+  const get = (p) => ({ method: 'GET', url: `${org.origin}/api/data/v9.0/${p}` });
+  const holds = get(`roleprivilegescollection?$select=roleid&$filter=roleid eq ${role}`);
+  const ids = (...names) => get(`EntityDefinitions?$select=LogicalName,MetadataId&$filter=${names.map((n) => `LogicalName eq '${n}'`).join(' or ')}`);
+  const send = { method: 'POST', url: `${org.origin}/api/data/v9.0/roles(${role})/Microsoft.Dynamics.CRM.AddPrivilegesRole`, body: JSON.stringify({ Privileges: [{ PrivilegeId: privilegeIdOf(org, 'new_note', 'read'), Depth: 'Basic' }] }) };
+  assert.deepEqual(untrackedGrants(org, appSpec(), [holds, holds, ids('new_ticket', 'new_note')]), []);
+  assert.deepEqual(untrackedGrants(org, appSpec(), [holds, holds, ids('new_ticket')]), ['prvReadnew_note of new_note']);
+  assert.deepEqual(untrackedGrants(org, appSpec({ personas: [] }), [send, ids('new_ticket')]), ['prvReadnew_note of new_note']);
 });
 
 const REFUSED = { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'no read access' } }) };
