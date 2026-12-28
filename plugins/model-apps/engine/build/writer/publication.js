@@ -4,7 +4,7 @@
 
 const { makeRunner, reportPartialPush } = require('../../features/tables/entity-provision.js');
 const { publishTablesXml, readSavedNotPublished, describeSavedNotPublished } = require('../../managed/table-publish.js');
-const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, lockRefusalText, witnessPublish, runStopped, failureWords } = require('../../transport/retry-policy.js');
+const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, lockRefusalText, witnessPublish, runStopped, failureWords, answersEachTarget } = require('../../transport/retry-policy.js');
 const { serviceAnswerText, withCheckedDisplay } = require('../../contract/command-state-contract.js');
 const { BuildHalt } = require('./common.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
@@ -201,7 +201,7 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
     stop.before(all.map(labelOf));
     const witnessed = await witnessPublish((tap) => provision.publishArtifacts(all.map(([type, id]) => ({ type, id })), undefined, tap));
     const results = witnessed.thrown ? null : witnessed.value;
-    const whole = Array.isArray(results) && results.length === all.length;
+    const whole = answersEachTarget(results, all);
     const anyOpen = whole && results.some((outcome) => refused(outcome) && owe.leftOpen(outcome.publish.error, witnessed.recorder.tap));
     const settled = whole && results.some(unaccountedFor) ? false : whole ? !anyOpen || owe.publishUnstarted(witnessed) : witnessed.thrown ? !sentAndOpen(witnessed, witnessed.error) : owe.publishUnstarted(witnessed);
     if (whole && settled) {
@@ -228,8 +228,8 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
       return { appPublished: proves(appResult), appResult, failed, publishedTargets, answers };
     }
     if (!settled) {
-      // Sent and left open: what a whole answer proves stays proved (and told), and every other target is owed. A short answer is no
-      // answer: which target each of its entries is for is not known, so nothing in it is read.
+      // Sent and left open: what a whole answer proves stays proved (and told), and every other target is owed. A short answer, or one
+      // whose entries name other targets, is no answer: nothing in it is read.
       const open = [];
       let appResult;
       all.forEach((target, i) => {

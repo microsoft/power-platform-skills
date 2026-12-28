@@ -138,7 +138,7 @@ async function settleDeferredResetPublishes(sdk, ctx) {
     // nothing) is never sent again - not on its own after the envelope, not by another target's
     // retry: its views are read instead (proveResetPublished), and the run stops at that table when they do not read published as saved.
     // A publish refused before anything was sent, or by an answer that proves nothing was applied, takes the path it always took.
-    const { witnessPublish } = require('../transport/retry-policy.js');
+    const { witnessPublish, answersEachTarget } = require('../transport/retry-policy.js');
     const leftOpen = (failure, owner) => require('../transport/governed-answer.js').leftOpen(failure, owner);
     const { publishUnstarted } = require('../transport/write-outcome.js');
     const sentAndOpen = (witnessed, failure) => leftOpen(failure, witnessed.recorder.tap) && !publishUnstarted(witnessed);
@@ -156,12 +156,8 @@ async function settleDeferredResetPublishes(sdk, ctx) {
     }
     const witnessed = await witnessPublish((tap) => sdk.publishArtifacts(owed.map((target) => ({ type: target.type, id: target.id })), undefined, tap));
     const outcomes = witnessed.thrown ? null : witnessed.value;
-    // The answer is read only whole: one entry per target, in the targets' order, each that names a target naming its own (an id in any
-    // case). A short answer, or one whose entries stand elsewhere, proves nothing of any target, so none is taken as published by its place.
-    const own = (outcome, target) => outcome !== null && typeof outcome === 'object'
-      && (outcome.type === undefined || outcome.type === target.type)
-      && (outcome.id === undefined || String(outcome.id).toLowerCase() === String(target.id).toLowerCase());
-    const whole = Array.isArray(outcomes) && outcomes.length === owed.length && owed.every((target, i) => own(outcomes[i], target));
+    // The answer is read only whole: one entry per target, each its own target's.
+    const whole = answersEachTarget(outcomes, owed.map((target) => [target.type, target.id]));
     const retry = [];
     if (whole && !outcomes.some(publishUnproved) && (!outcomes.some((outcome) => { const failed = publishFailure(outcome); return failed && leftOpen(failed, witnessed.recorder.tap); }) || publishUnstarted(witnessed))) {
       outcomes.forEach((outcome, i) => {
