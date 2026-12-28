@@ -1309,7 +1309,8 @@ test('the codes a failure keeps are a closed list, generated from the sites that
   assert.deepEqual(unresolved, [], 'a code named by a constant the scan cannot find in its file');
   assert.deepEqual([...FAILURE_CODES].sort(), given, 'engine/support/refusal.js FAILURE_CODES is not what the sites give: node scripts/tests/helpers/failure-codes.js prints the list');
   assert.ok(given.includes('version-conflict') && given.includes('create-outcome-unknown') && given.includes('POWER_APPS_REQUEST_FAILED') && given.includes('PORT_MISSING') && given.includes('publish-owed'));
-  assert.equal(given.length, 111);
+  assert.ok(given.includes('PUSH_OUTCOME_UNKNOWN') && given.includes('PUSH_SAVED_NOT_RECORDED'), 'both app push refusals survive redaction');
+  assert.equal(given.length, 113);
 });
 
 // A native, credential-bearing teardown plan under full diagnostics with no redactor — the REAL operation: it signs its read with
