@@ -5,6 +5,12 @@
 // service gives it, so what is checked is the answer as it came and not what the SDK made of it.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+// One seeded source of ids for this file, in place before the fake environment and the plugin take theirs: two runs of one build then get the same
+// ids, so their requests are compared as they were sent (the last section). `reseed()` starts it again.
+const nodeCrypto = require('node:crypto');
+let drawn = 0;
+const reseed = () => { drawn = 0; };
+nodeCrypto.randomUUID = () => `5eed0000-0000-4000-8000-${String(drawn += 1).padStart(12, '0')}`;
 
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
@@ -18,6 +24,7 @@ const { runStopped } = require('../../../../../plugins/model-apps/engine/transpo
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const NIL = '00000000-0000-0000-0000-000000000000';
 const ID = (n) => `abcdef00-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const REQUEST_PORT = Symbol.for('power-platform-skills.model-apps.dataverse-request-port');
 
 // ---- Sample rows ------------------------------------------------------------------------------------------------------------------------------------------
 // Tickets, which may name a parent ticket (so they are inserted in waves), and notes, each bound to a ticket.
@@ -332,4 +339,44 @@ test('a whole build whose table create names no usable id is not run again: one 
   const said = step.error ? step.error.message : JSON.stringify(step.value.result);
   assert.match(said, /does not name what it made/);
   assert.equal(creates, 1);
+});
+
+// ---- A sound build is unchanged -------------------------------------------------------------------------------------------------------------------------------
+// One build of every kind of create, made with its answers heard and made as it was before they were (a facade that shows no request port has nothing
+// to hear): every request with its headers and body, every member the SDK reads of the client, every wait, warning, step and result, as they came. The
+// ids are seeded, so nothing is cleaned before it is compared.
+async function trail({ heard, alter = (sdk) => sdk, columns = [RATING, CUSTOMER] }) {
+  reseed();
+  const reads = [];
+  const env = await modelEnv({ wrapClient: (client) => new Proxy(client, { get(target, key) { reads.push(String(key)); return Reflect.get(target, key, target); } }) });
+  const plain = new Proxy({}, { get: (_, key) => (key === REQUEST_PORT ? undefined : env.sdk[key]) });
+  const from = reads.length;
+  const { createdTables, error, ...run } = await phase(env, modelSpec(columns, { required: true, relationships: [PARENTED] }), { sdk: alter(heard ? env.sdk : plain, env) });
+  assert.equal(error, null, error && error.stack);
+  return { ...run, created: [...createdTables], reads: reads.slice(from) };
+}
+const difference = (a, b) => { try { assert.deepEqual(a, b); return null; } catch (e) { return e; } };
+
+test('a sound build sends, reads, waits for, says and answers exactly what it did before its answers were checked', async () => {
+  const base = await trail({ heard: false });
+  const candidate = await trail({ heard: true });
+  assert.deepEqual(candidate, base);
+  assert.ok(base.wire.length > 10 && base.reads.length > base.wire.length, 'the comparison holds the whole build');
+  // The comparison sees one request more, and one id changed.
+  const extra = await trail({ heard: true, alter: (sdk, env) => new Proxy({}, { get: (_, key) => (key === 'createRelationship' ? async (...args) => { await env.sdk.dataverse.get('/WhoAmI'); return sdk.createRelationship(...args); } : sdk[key]) }) });
+  assert.ok(difference(extra, base), 'one more GET is a difference');
+  const altered = await trail({ heard: true, alter: (sdk) => new Proxy({}, { get: (_, key) => (key === 'createColumn' ? async (...args) => ({ ...(await sdk.createColumn(...args)), metadataId: ID(5) }) : sdk[key]) }) });
+  assert.ok(difference(altered, base), 'another id is a difference');
+});
+
+test('what a create was answered with adds no read to a later attempt of the same run', async () => {
+  reseed();
+  const env = await modelEnv();
+  const spec = modelSpec([RATING, CUSTOMER], { relationships: [PARENTED] });
+  const first = await phase(env, spec);
+  assert.equal(first.error, null, first.error && first.error.stack);
+  const again = await phase(env, spec, { createdTables: first.createdTables });
+  const fresh = await phase(env, spec);
+  assert.equal(again.error, null, again.error && again.error.stack);
+  assert.deepEqual(again.wire.map((r) => `${r.method} ${r.path}`), fresh.wire.map((r) => `${r.method} ${r.path}`));
 });
