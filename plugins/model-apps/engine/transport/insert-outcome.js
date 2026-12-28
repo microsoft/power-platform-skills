@@ -201,4 +201,89 @@ function sampleInsertStep(seeder, { table, matchOn, rowNames, bulkSends = () => 
   return { insert };
 }
 
-module.exports = { sampleInsertStep, insertedIds, reuseSeededThisRun, bulkInsertOutcomeUnknown, isBulkInsertUrl, SAMPLE_DATA_OUTCOME_UNKNOWN };
+// ---- The id a metadata create is answered with --------------------------------------------------------------------------------------------------------
+// The create of a table, a column, a Customer column or a relationship names what it made in its own answer, by its MetadataId, in a header and,
+// where it has one, the body; a Customer column's action states the column's id in its body only:
+//   204  OData-EntityId: https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='contoso_ticket')/Attributes(<guid>)
+//   200  { "AttributeId": "<guid>", "RelationshipIds": ["<guid>", "<guid>"] }
+// The SDK takes the first it finds, strips braces, accepts the empty GUID and answers a Customer column with no id at all, so the answer is judged
+// here as it came, once, as own data, before the SDK reads it: `{ id }` (lower case) when every place that states an id states the same bare GUID
+// for the kind of thing created, else `{ fault }`, in the maker's words.
+// See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/create-update-entity-definitions-using-web-api
+// See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/createcustomerrelationships
+const CREATED_IN = Object.freeze({ table: 'EntityDefinitions', column: 'Attributes', relationship: 'RelationshipDefinitions' });
+function createdIdentity(answer, family) {
+  const { inspect, ABSENT, isList, isRecord, snapshotOwn } = require('./dataverse-requests.js');
+  const { headers, body } = snapshotOwn(answer, ['headers', 'body']);
+  const customer = family === 'customer';
+  const stated = [];
+  for (const name of isRecord(headers) ? Reflect.ownKeys(headers) : []) {
+    if (typeof name !== 'string' || !/^(?:odata-entityid|location)$/i.test(name)) continue;
+    const { value } = inspect(headers, name);
+    const at = typeof value === 'string' ? /\/([A-Za-z_.]+)\(([^()]*)\)\/?$/.exec(value.split('?')[0]) : null;
+    stated.push(at && (customer || at[1] === CREATED_IN[family]) ? at[2] : null);
+  }
+  const own = isRecord(body) ? inspect(body, customer ? 'AttributeId' : 'MetadataId') : ABSENT;
+  if (own !== ABSENT) stated.push(own.value);
+  if (!stated.length || (customer && own === ABSENT)) return { fault: 'it states no id' };
+  const ids = stated.map(usableId);
+  if (ids.includes(null)) return { fault: 'it states an id that is not one' };
+  if (ids.some((id) => id !== ids[0])) return { fault: 'it states two different ids' };
+  const others = customer ? inspect(body, 'RelationshipIds') : ABSENT;
+  const count = others.kind === 'data' && isList(others.value) ? inspect(others.value, 'length').value : 0;
+  const relationships = Array.from({ length: count }, (_, i) => usableId(inspect(others.value, String(i)).value));
+  return relationships.includes(ids[0]) ? { fault: 'the id it states for the column is the id of one of its relationships' } : { id: ids[0] };
+}
+// The tap one such create is sent with (transport/sdk-session.js `hearing`): it judges the answer of the call's first write, when it is a success, the
+// moment it arrives - before the SDK goes on with it - and `taken(id)` says whose id it already is, or null. Once the answer is refused, `halted()`
+// answers the error every later request of the call is refused with, unsent: a table's create goes on to read the table by that id and to set its
+// name column's level. `said()`: what was judged, or null when no answer of the call was heard as a success.
+function openIdentityTap(family, taken) {
+  const { WRITE_TAP, answerStatus } = require('./dataverse-requests.js');
+  let bound = false, writes = 0, said = null;
+  const judge = (answer) => {
+    const status = answerStatus(answer);
+    if (!(status >= 200 && status < 300)) return;
+    // Heard beside the SDK's own reading of the answer, so nothing may be thrown from here: what cannot be read names nothing.
+    try { said = createdIdentity(answer, family); } catch { said = { fault: 'it could not be read' }; }
+    const owner = said.id ? taken(said.id) : null;
+    if (owner) said = { fault: `it states the id of ${owner}` };
+  };
+  const dispatch = () => {
+    writes += 1;
+    return writes === 1 ? (kind, answer) => { if (kind === 'res') judge(answer); } : () => {};
+  };
+  dispatch.halted = () => (said && said.fault ? new Error(`the answer to the create names no usable id (${said.fault}), so nothing more of it is sent`) : null);
+  const bind = () => (bound ? null : ((bound = true), dispatch));
+  return { tap: Object.freeze({ [WRITE_TAP]: bind }), said: () => said };
+}
+// Makes one metadata create, `send(...tap)`, and answers what the SDK answered once the create's own answer names what it made (openIdentityTap) and
+// no other create of this invocation was given that id. The id is kept with the invocation's acknowledged creates (write-outcome.js acknowledgedIds)
+// as `intent`'s ('column:contoso_ticket.contoso_size'), told apart from the `claims` of what was read back after an uncertain answer, which a later
+// attempt reads again. Otherwise the create ran and what it made is not known, and another attempt of this invocation cannot settle that: the build
+// stops as it does on a create whose answer was uncertain (settledStop), whatever the SDK made of the answer - it can throw on it. Any other failure
+// is thrown as it is. A facade with no request port of the engine's (a test double) hands over no answer to hear, so its create is made as it is; an
+// engine session that does not bind the tap is not trusted without it.
+async function acknowledgedCreate(sdk, { family, target, intent, claims }, send) {
+  const { REQUEST_PORT } = require('./dataverse-requests.js');
+  if (sdk[REQUEST_PORT] === undefined) return send();
+  const { settledStop, acknowledgedIds } = require('./write-outcome.js');
+  const acknowledged = acknowledgedIds(claims);
+  const { tap, said } = openIdentityTap(family, (id) => {
+    const owner = acknowledged.get(id) || claims.get(id);
+    return owner === undefined || owner === intent ? null : `another thing this run made or found (${owner.replace(/^[a-z]+:/, '')})`;
+  });
+  let value;
+  let failure = null;
+  try { value = await send(tap); } catch (error) { failure = { error }; }
+  const answer = said() || (failure ? {} : { fault: 'it was not seen' });
+  if (answer.fault) {
+    throw settledStop(refusal(`the create of ${target} was answered as done, but the answer does not name what it made (${answer.fault}), so the build stops here, uses nothing of it and does not send the create again in this run. `
+      + 'Run the build again: it looks for it by name before it creates anything', failure ? { cause: failure.error } : {}), failure ? { createFailure: failure.error } : {}, claims);
+  }
+  if (failure) throw failure.error;
+  acknowledged.set(answer.id, intent);
+  return value;
+}
+
+module.exports = { sampleInsertStep, insertedIds, acknowledgedCreate, reuseSeededThisRun, bulkInsertOutcomeUnknown, isBulkInsertUrl, SAMPLE_DATA_OUTCOME_UNKNOWN };
