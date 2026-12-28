@@ -60,7 +60,7 @@ s30 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq 07d4efaa
 s31 GET /EntityDefinitions(LogicalName='webresource')?$select=EntitySetName #-
 s32 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project Card' and type eq 6&$top=2 #-
   <- s29 200 #b1515f779869
-  <- s30 200 #f34d772b5686
+  <- s30 200 #93313a9d33fe
   <- s31 200 #66f668dd9f79
   <- s32 200 #ac76f88f52f4
 s33 GET /systemforms(f66cab58-b9f8-44a5-8d96-043d2288e912)?$select=formid #-
@@ -74,7 +74,7 @@ s36 GET /systemforms(f66cab58-b9f8-44a5-8d96-043d2288e912)/Microsoft.Dynamics.CR
 s37 GET /systemforms(f66cab58-b9f8-44a5-8d96-043d2288e912)?$select=formid #-
 s38 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq 62e907f1-0a0a-4f43-b543-780a39d0d955&$top=1 #-
   <- s37 200 #eaede3bd6a7c
-  <- s38 200 #2d538b70de92
+  <- s38 200 #d111588f3041
 s39 GET /EntityDefinitions(LogicalName='contoso_task')/ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute #-
 s40 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 #-
 s41 GET /WhoAmI #-
