@@ -8,7 +8,7 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 ## [2.31.0]
 
 - **Lost or unclear answers:** The plugin checks what went through before calling it done or trying again. If it cannot tell, it stops instead of reporting success or risking duplicate writes, including when repairing data.
-- **Unconfirmed app components:** Earlier changes may remain. Keep the workspace and rerun the full build with the same command. If a new app's first publish went through but its answer was lost, the build finishes the unchanged app without an extra flag.
+- **Unconfirmed app components stop the build.** Earlier changes may remain. Keep the workspace and rerun the full build with the same command. If a new app's first publish succeeded but its answer was lost, the build finishes the unchanged app without another flag.
 - **Faster plans and downloads:** Offline plans start faster, and downloading apps with long column lists makes fewer requests. Large rebuilds and app downloads use less memory.
 - **Approval before wider access:** New or wider role access to an existing table needs the approval key the build prints. Access the role already has does not need approval.
 - **First builds wait for new metadata:** If Dataverse does not know about a table, column, or lookup the build just added, the build waits and retries only writes it can confirm were refused.

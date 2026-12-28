@@ -47,7 +47,7 @@ const INDENTED = /^(?: {2,}|\t)/;
 
 test('CHANGELOG.md: the note on unconfirmed app components says what is left and what to do', () => {
   const note = fs.readFileSync(CHANGELOG, 'utf8').split(/\r?\n/).find((line) => line.includes('Unconfirmed app components')) || '';
-  for (const said of [/earlier changes may remain/i, /keep the workspace/i, /rerun the full build/i]) assert.match(note, said);
+  for (const said of [/stop the build/i, /earlier changes may remain/i, /keep the workspace/i, /rerun the full build/i]) assert.match(note, said);
 });
 
 const countWords = (text) => text.split(/\s+/).filter(Boolean).length;
