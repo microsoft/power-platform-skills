@@ -355,7 +355,14 @@ test('lifecycle matrix: rebuilding the unchanged spec creates and deletes nothin
   assert.deepEqual(publishesOfStage(run, 'rebuild'), REBUILD_PUBLISHES);
   assert.deepEqual(s.unpublished, []);
   // Documented: a view that exists keeps its filters and sort, and the build says so (references/app-spec-schema.md, views[]).
-  assert.deepEqual(warnings.slice().sort(), [
+  // The narrow schema reads carry no descriptions or display names. Keep all the existing view warnings pinned as well.
+  const schemaWarnings = warnings.filter((w) => /^(?:column|table) [^:]+: a rebuild does not apply the requested /.test(w));
+  const schemaTargets = kitchenSinkSpec().entities.flatMap((entity) => [
+    ...(entity.description ? [`table ${entity.schemaName}`] : []),
+    ...[entity.primaryAttribute, ...(entity.columns || [])].filter((column) => column.displayName).map((column) => `column ${entity.schemaName}.${column.schemaName}`),
+  ]);
+  assert.deepEqual(schemaWarnings.map((w) => w.split(':')[0]).sort(), schemaTargets.sort());
+  assert.deepEqual(warnings.filter((w) => !schemaWarnings.includes(w)).sort(), [
     "view 'My Open Tasks' already exists — its columns and description were updated, but authored filters/sort are NOT reapplied to an existing view. Rename the view to author a separate one, or adjust its filters in Maker.",
     "view 'Open Projects' already exists — its columns and description were updated, but authored filters/sort are NOT reapplied to an existing view. Rename the view to author a separate one, or adjust its filters in Maker.",
   ]);

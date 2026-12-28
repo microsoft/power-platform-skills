@@ -63,8 +63,8 @@ function filesPort({ fs, path, assertSafeOutputDir, assertPlainFileTarget, write
 }
 
 // `env` (the environment's origin) names the records of a create, and `records` loads host/page-create-record.js, which keeps them: this module reaches no file store.
-function pageCommandPorts(genpage, captured, env, records) {
-  return { environment: backendPort(genpage, captured.prepareCompilerRefresh, env, records), files: filesPort(captured) };
+function pageCommandPorts(genpage, captured, env, records, warn) {
+  return { environment: backendPort(genpage, captured.prepareCompilerRefresh, env, records), files: filesPort(captured), ...(warn ? { warn } : {}) };
 }
 
 module.exports = { pageCommandPorts };

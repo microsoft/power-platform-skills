@@ -459,7 +459,7 @@ test('a reused table whose name column can be read converges to an explicit requ
   const run = async (level) => {
     const m = mockSdk({ new_ticket: true });
     m.sdk.createTable = async () => { throw new Error('the table is not created again'); };
-    m.provision.findColumns = async () => [{ logicalName: 'new_name', schemaName: 'new_name', RequiredLevel: { Value: level } }];
+    m.provision.findColumns = async () => [{ logicalName: 'new_name', schemaName: 'new_name', displayName: 'Name', RequiredLevel: { Value: level } }];
     return { m, ...(await buildPrimary(m, primaryRequiredSpec({ required: false }))) };
   };
   const required = await run('ApplicationRequired');
@@ -537,7 +537,7 @@ test('a reused table whose primary name column states no required level is left 
   for (const level of ['None', 'ApplicationRequired']) {
     const m = mockSdk({ new_ticket: true });
     m.sdk.createTable = async () => { throw new Error('the table is not created again'); };
-    m.provision.findColumns = async () => [{ logicalName: 'new_name', schemaName: 'new_name', RequiredLevel: { Value: level } }];
+    m.provision.findColumns = async () => [{ logicalName: 'new_name', schemaName: 'new_name', displayName: 'Name', RequiredLevel: { Value: level } }];
     const { events, warnings, error } = await buildPrimary(m, primaryRequiredSpec({}));
     assert.strictEqual(error, null);
     assert.ok(!m.calls.some((c) => c[0] === 'updateColumn'), `a name column that is ${level} is not rewritten`);
