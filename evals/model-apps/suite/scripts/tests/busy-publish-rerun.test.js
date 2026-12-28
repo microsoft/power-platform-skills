@@ -25,6 +25,8 @@ const SPEC = {
 };
 const MADE = ['publishers', 'solutions', 'savedqueries', 'savedqueryvisualizations', 'systemforms', 'webresourceset', 'contoso_logs', 'appmodules', 'sitemaps'];
 const RUN_AGAIN = 'When the other customization has finished, run the same command again: it publishes that and goes on with the rest of the build.';
+// What that command needs besides, after a stop that left an app this run made: the next run finds it there (build-halts.js nameWhatRerunNeeds).
+const APP_IS_THERE = ' This build created the app, so the next run updates an app that exists: a run without prompts (--non-interactive) refuses that unless it is given --allow-destructive. Pass that flag only when the maker has approved updating this app, or run the build interactively.';
 // The other instructions a stop on a publish may give, none of which holds for one the lock refused.
 const OTHER_ADVICE = /repair and rerun|fetch the app|reconcile it before/i;
 const TABLE = '<entities><entity>contoso_log</entity></entities>';
@@ -66,7 +68,7 @@ for (const [what, publish, at, refused, appThere] of CASES) {
     assert.equal(halt.retry, 'never', 'and is not run again by itself');
     assert.ok(halt.message.endsWith(refused === APP
       ? `app-shell failed: the publish of the app was refused by the customization lock (HTTP 429) and was not sent again, and the build stopped. Everything saved before it stays saved; the app is not published. ${RUN_AGAIN}`
-      : `Everything saved before that publish stays saved; count what it was to publish as not published. ${RUN_AGAIN}`), halt.message);
+      : `Everything saved before that publish stays saved; count what it was to publish as not published. ${RUN_AGAIN}${appThere ? APP_IS_THERE : ''}`), halt.message);
     assert.doesNotMatch(halt.message, OTHER_ADVICE);
     assert.equal(env.org.find('appmodules', () => true).length, appThere ? 1 : 0);
 
