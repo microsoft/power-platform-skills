@@ -1524,6 +1524,7 @@ export function BottomSheet({
               variant="quiet"
               width={44}
               height={44}
+              px={0}
               rounded={22}
               onPress={close}
               aria-label={`Close ${title}`}
@@ -1836,6 +1837,7 @@ export function Stepper({
         <Button
           width={44}
           height={44}
+          px={0}
           rounded={22}
           bg="surface1"
           borderWidth={1}
@@ -1860,6 +1862,7 @@ export function Stepper({
         <Button
           width={44}
           height={44}
+          px={0}
           rounded={22}
           bg="accentBase"
           disabled={!canInc}
