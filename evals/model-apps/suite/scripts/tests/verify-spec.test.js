@@ -371,8 +371,8 @@ test('verifySpec: an icon kept on a dashboard or page entry is judged by the ids
 test('sitemapXmlFor resolves appmodule -> component 62 -> sitemap', async () => {
   const sdk = {
     queryRecords: async (set) => {
-      if (set === 'appmodule') return [{ appmoduleid: 'a', appmoduleidunique: 'u-1' }];
-      if (set === 'appmodulecomponent') return [{ objectid: 'sm-1', componenttype: 62 }];
+      if (set === 'appmodule') return [{ appmoduleid: '00000000-0000-4000-8000-000000000001', appmoduleidunique: '00000000-0000-4000-8000-000000000002' }];
+      if (set === 'appmodulecomponent') return [{ objectid: '00000000-0000-4000-8000-000000000003', componenttype: 62 }];
       if (set === 'sitemap') return [{ sitemapxml: '<SiteMap/>' }];
       return [];
     },
@@ -1261,22 +1261,23 @@ const AI_BASE = {
 // search silently no-op.
 const aiRead = (overrides, effective, opts = {}) => {
   const eff = effective || overrides;
+  const definitions = new Map(Object.keys(ALL_SETTINGS_ON).map((name, i) => [name, '00000000-0000-4000-8000-00000000001' + (i + 1)]));
   return {
     findTable: async () => null,
     findColumns: async () => [],
     sitemapXml: async () => '',
     queryRecords: async (set, o) => {
       const filter = (o && o.filter) || '';
-      if (set === 'appmodule') return opts.noApp ? [] : [{ appmoduleid: 'APPID' }];
+      if (set === 'appmodule') return opts.noApp ? [] : [{ appmoduleid: '00000000-0000-4000-8000-000000000010' }];
       if (set === 'settingdefinition') {
         if (opts.noDef) return [];
         const m = /uniquename eq '([^']+)'/.exec(filter);
-        return [{ settingdefinitionid: `DEF-${m && m[1]}` }];
+        const id = definitions.get(m?.[1]);
+        return id ? [{ settingdefinitionid: id }] : [];
       }
       if (set === 'appsetting') {
         if (opts.proofThrows) throw new Error('403 forbidden');
-        const m = /_settingdefinitionid_value eq DEF-(.+)$/.exec(filter);
-        const name = m && m[1];
+        const name = [...definitions].find(([, id]) => filter.endsWith('_settingdefinitionid_value eq ' + id))?.[0];
         return Object.prototype.hasOwnProperty.call(overrides, name) ? [{ value: overrides[name] }] : [];
       }
       return [];
@@ -3233,11 +3234,13 @@ test('verify FAILS a missing dashboard, and an ambiguous name it cannot identify
 // A name can also match another app's dashboard. The build reuses the one the app's solution holds, so
 // verify checks THAT one — a namesake elsewhere must neither fail a correct app nor hide a broken one.
 test('verify checks the dashboard the app\'s solution holds when a namesake exists elsewhere', async () => {
+  const ours = 'aaaaaaaa-0000-0000-0000-000000000002';
+  const foreign = 'aaaaaaaa-0000-0000-0000-000000000001';
   const withSolution = (inSolution, onComponents) => ({
     reader: {
       queryRecords: async (set, q) => {
-        if (set === 'systemform') return [{ formid: 'dash-foreign' }, { formid: 'dash-ours' }];
-        if (set === 'solution') return [{ solutionid: 'sol-1' }];
+        if (set === 'systemform') return [{ formid: foreign }, { formid: ours }];
+        if (set === 'solution') return [{ solutionid: 'aaaaaaaa-0000-0000-0000-000000000003' }];
         if (set === 'solutioncomponent') return inSolution.filter((id) => q.filter.includes(`objectid eq ${id}`)).map((objectid) => ({ objectid }));
         return dashRead().queryRecords(set, q);
       },
@@ -3245,9 +3248,9 @@ test('verify checks the dashboard the app\'s solution holds when a namesake exis
     },
   });
   const read = [];
-  const ok = await dashCheck(withSolution(['dash-ours'], read));
+  const ok = await dashCheck(withSolution([ours], read));
   assert.strictEqual(ok.present, true, ok.detail);
-  assert.deepStrictEqual(read, ['dash-ours'], 'the tiles checked are the solution\'s dashboard, not the first match');
+  assert.deepStrictEqual(read, [ours], 'the tiles checked are the solution\'s dashboard, not the first match');
   const none = await dashCheck(withSolution([], []));
   assert.strictEqual(none.present, false);
   assert.match(none.detail, /none of them is in this app's solution/);
@@ -3264,7 +3267,7 @@ test('the dashboard subarea check follows the app\'s solution too, never the fir
     const read = dashRead({ reader: {
       queryRecords: async (set, q) => {
         if (set === 'systemform') { lookups.push(q); if (systemforms instanceof Error) throw systemforms; return systemforms; }
-        if (set === 'solution') return [{ solutionid: 'sol-1' }];
+        if (set === 'solution') return [{ solutionid: 'aaaaaaaa-0000-0000-0000-000000000003' }];
         if (set === 'solutioncomponent') {
           if (inSolution instanceof Error) throw inSolution;
           return inSolution.filter((id) => q.filter.includes(`objectid eq ${id}`)).map((objectid) => ({ objectid }));

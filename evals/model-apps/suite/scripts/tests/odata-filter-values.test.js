@@ -13,9 +13,10 @@ const { readAppShellSettings } = require(path.join(engine, 'read', 'app-inventor
 const { findPublisher } = require(path.join(engine, 'features', 'solution', 'provision.js'));
 
 // The SDK encodes a complete filter passed as an option. A raw URL has no such layer.
-function allowed(tokens, sdk) {
+function allowed(tokens, sdk, slot) {
   const name = tokens[0];
   if (!name || tokens[1]?.value !== '(' || !['odataGuid', 'odataFilterLiteral', ...(sdk ? ['odataLit'] : [])].includes(name.value)) return false;
+  if (slot === 'quoted' ? name.value !== 'odataLit' : slot === 'bare' && name.value === 'odataLit') return false;
   const end = tokens.findIndex((token, i) => i > 1 && token.depth === name.depth && token.value === ')');
   if (end === tokens.length - 1) return true;
   return name.value === 'odataGuid' && tokens.slice(end + 1).map((token) => token.value).join('') === '.toLowerCase()';
@@ -26,19 +27,21 @@ function candidates(source) {
   const found = [];
   const inspected = new Set();
   const marker = /(?:\$filter|%24filter)=/i;
-  const comparison = /\b(?:eq|ne|gt|ge|lt|le)(?:\s|%20)+(?:'|"|\s)*$/i;
+  const comparison = /\b(?:eq|ne|gt|ge|lt|le)(?:\s|%20)+((?:'|%27)?)$/i;
   // A literal starting a new option is not part of the filter, even when the URL is split across strings.
   const endsFilter = (token) => token?.type === 'string' && /^[&#]/.test(token.value);
   function nextChunk(pos) {
     for (let j = pos + 1; j < tokens.length; j++) if (tokens[j].depth === tokens[pos].depth && tokens[j].type.startsWith('template')) return j;
     return tokens.length;
   }
-  function protectedValue(expr, sdk) {
-    if (allowed(expr, sdk) || (['requireGuid', 'bareGuid'].includes(expr[0]?.value) && expr[1]?.value === '(' && closesCall(expr))) return true;
+  function protectedValue(expr, sdk, left = '') {
+    const match = comparison.exec(left);
+    const slot = match ? (match[1] ? 'quoted' : 'bare') : null;
+    if (allowed(expr, sdk, slot) || (slot !== 'quoted' && ['requireGuid', 'bareGuid'].includes(expr[0]?.value) && expr[1]?.value === '(' && closesCall(expr))) return true;
     if (sdk && ['keyLiteral', 'wholeNumber'].includes(expr[0]?.value) && expr[1]?.value === '(' && closesCall(expr)) return true;
     if (expr[0]?.value === 'encodeURIComponent' && expr[1]?.value === '(' && closesCall(expr)) {
       const body = expr.slice(2, -1);
-      if (allowed(body, true)) return true;
+      if (allowed(body, true, slot)) return true;
     }
     return false;
   }
@@ -56,7 +59,7 @@ function candidates(source) {
       if (!sdk && /[&#]/.test(left)) active = false;
       if (!active) continue;
       const expr = tokens.slice(j + 1, nextChunk(j));
-      if (!protectedValue(expr, sdk)) found.push([chunk.line, sdk ? 'SDK' : 'URL', left, expr.map((t) => t.value).join('')]);
+      if (!protectedValue(expr, sdk, left)) found.push([chunk.line, sdk ? 'SDK' : 'URL', left, expr.map((t) => t.value).join('')]);
     }
     if (active && tokens[j]?.type === 'template' && (sdk || !(/[&#]/.test(tokens[j].value) || endsFilter(tokens[j + 2]))) && tokens[j + 1]?.value === '+') {
       found.push([tokens[j].line, sdk ? 'SDK' : 'URL', 'filter:', '+' + (tokens[j + 2]?.value || '')]);
@@ -90,7 +93,7 @@ function candidates(source) {
     if (t.value.startsWith('/') || t.value.includes('?')) continue;
     const expr = tokens.slice(i + 1, nextChunk(i));
     const value = expr.map((token) => token.value).join('');
-    if (!protectedValue(expr, true) && !/^\d+$/.test(value)) found.push([t.line, 'SDK', t.value, value]);
+    if (!protectedValue(expr, true, t.value) && !/^\d+$/.test(value)) found.push([t.line, 'SDK', t.value, value]);
   }
   return found;
 }
@@ -142,6 +145,9 @@ test('filter scan detects unproved values, including later members of the same U
   assert.equal(candidates('get(`/?$filter=name eq ${odataFilterLiteral(name)} and id eq ${id}&$top=1`);').length, 1);
   assert.equal(candidates("get(`/?$filter=name eq '${odataLit(name)}'`);").length, 1);
   assert.equal(candidates('query({ filter: `id eq ${odataGuid(id)}` });').length, 0);
+  assert.equal(candidates('query({ filter: `id eq ${odataLit(id)}` });').length, 1);
+  assert.equal(candidates("query({ filter: `name eq '${odataGuid(id)}'` });").length, 1);
+  assert.equal(candidates("get(`/?$filter=name eq '${odataFilterLiteral(name)}'`);").length, 1);
   assert.equal(candidates('query({ filter: `id eq ${odataGuid(id) + extra}` });').length, 1);
   assert.equal(candidates("query({ filter: 'id eq ' + id });").length, 1);
   assert.equal(candidates('query({ filter: `id eq ${odataGuid(id)}` + extra });').length, 1);

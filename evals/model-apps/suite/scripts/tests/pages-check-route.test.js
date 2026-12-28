@@ -79,9 +79,9 @@ test('a programmatic build over the plugin\'s own ports checks its pages as befo
     const spec = { schemaVersion: 2, solution: { uniqueName: 'ContosoPages', publisherPrefix: 'contoso' }, app: { name: 'Contoso Pages', uniqueName: 'contoso_pages' },
       pages: [0, 1, 2].map((i) => ({ key: 'page' + i, name: 'Page' + i, source: { kind: 'tsx', codeFile: 'Page' + i + '.tsx' } })),
       appShell: { areas: [{ label: 'Main', groups: [{ label: 'Pages', subAreas: [{ page: 'page0' }] }] }] } };
-    const rows = { appmodule: [{ appmoduleid: 'app-id', appmoduleidunique: 'app-layer', uniquename: 'contoso_pages' }], appmodulecomponent: [{ objectid: 'sitemap-id', componenttype: 62 }], sitemap: [{ sitemapxml: '<SiteMap />' }] };
+    const rows = { appmodule: [{ appmoduleid: '00000000-0000-4000-8000-000000000001', appmoduleidunique: '00000000-0000-4000-8000-000000000002', uniquename: 'contoso_pages' }], appmodulecomponent: [{ objectid: '00000000-0000-4000-8000-000000000003', componenttype: 62 }], sitemap: [{ sitemapxml: '<SiteMap />' }] };
     const sdk = { queryRecords: async (entity) => rows[entity] || [], createWebResource: async () => ({ id: 'manifest-id' }), addSolutionComponent: async () => {} };
-    runSdkBuild(spec, { sdk, provisionSdk: sdk, apply: true, appDir: ${JSON.stringify(appDir)}, phases: ['pages'], changedOnly: { resolvedAppId: 'app-id', selectedKeys: ['page0', 'page1', 'page2'], skipSitemapFinalize: true }, genpage: fakeGenpage() })
+    runSdkBuild(spec, { sdk, provisionSdk: sdk, apply: true, appDir: ${JSON.stringify(appDir)}, phases: ['pages'], changedOnly: { resolvedAppId: '00000000-0000-4000-8000-000000000001', selectedKeys: ['page0', 'page1', 'page2'], skipSitemapFinalize: true }, genpage: fakeGenpage() })
       .then(() => console.log('built'), (error) => console.log('halted ' + (error.code || error.message)));
   `;
   const run = spawnSync(process.execPath, ['--require', preload, '-e', caller], { encoding: 'utf8', timeout: 100000 });

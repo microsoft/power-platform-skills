@@ -14,7 +14,7 @@ function jpGet(obj, ptr) { let cur = obj; for (const t of jpTokens(ptr)) { if (c
 function jpSet(obj, ptr, val) { const toks = jpTokens(ptr); const last = toks.pop(); let cur = obj; for (const t of toks) cur = cur[t]; cur[last] = val; }
 function jpRemove(obj, ptr) { const toks = jpTokens(ptr); const last = toks.pop(); let cur = obj; for (const t of toks) cur = cur[t]; if (Array.isArray(cur)) cur.splice(Number(last), 1); else delete cur[last]; }
 
-function mockSdk({ existingFormJson, formsByName = { Probe: { id: 'form-existing', entity: 'new_project', isdefault: false } }, failPromoteIds = new Set() } = {}) {
+function mockSdk({ existingFormJson, formsByName = { Probe: { id: '00000000-0000-4000-8000-000000000001', entity: 'new_project', isdefault: false } }, failPromoteIds = new Set() } = {}) {
   const calls = [];
   const store = {};
   const systemForms = new Map(Object.entries(formsByName).map(([name, row]) => [name, { name, ...row }]));
@@ -24,8 +24,8 @@ function mockSdk({ existingFormJson, formsByName = { Probe: { id: 'form-existing
     queryRecords: async (set, opts = {}) => {
       calls.push({ name: 'queryRecords', args: [set, opts] });
       const filter = opts.filter || '';
-      if (set === 'solution') return [{ solutionid: 'solution-id' }];
-      if (set === 'publisher') return [{ publisherid: 'publisher-id' }];
+      if (set === 'solution') return [{ solutionid: '00000000-0000-4000-8000-000000000002' }];
+      if (set === 'publisher') return [{ publisherid: '00000000-0000-4000-8000-000000000003' }];
       if (set === 'systemform') {
         const byId = /formid eq (\S+)/.exec(filter);
         if (byId) {
@@ -106,7 +106,7 @@ function cell(name, extra = {}) {
 }
 function spacer(extra = {}) { return { id: 'maker-spacer', ...extra }; }
 function existingForm(columns, rows) {
-  return { id: 'form-existing', name: 'Probe', tabs: [{ name: 'probe', label: 'Probe', columns: [{ width: '100%', sections: [{ name: 'fields', label: 'Fields', columns, rows: rows.map((cells) => ({ cells })) }] }] }], bag: { a: [], c: [] } };
+  return { id: '00000000-0000-4000-8000-000000000001', name: 'Probe', tabs: [{ name: 'probe', label: 'Probe', columns: [{ width: '100%', sections: [{ name: 'fields', label: 'Fields', columns, rows: rows.map((cells) => ({ cells })) }] }] }], bag: { a: [], c: [] } };
 }
 function specFor({ columns, fields, forms = null }) {
   const spec = {
@@ -127,7 +127,7 @@ async function runTwice(spec, existing, options = {}) {
   const warnings = [];
   const first = await runSdkBuild(spec, { sdk: mock.sdk, provisionSdk: mock.sdk, apply: true, phases: ['forms'], warn: (m) => warnings.push(String(m)) });
   const second = await runSdkBuild(spec, { sdk: mock.sdk, provisionSdk: mock.sdk, apply: true, phases: ['forms'], warn: (m) => warnings.push(String(m)) });
-  const form = await mock.sdk.getArtifact('form', 'form-existing');
+  const form = await mock.sdk.getArtifact('form', '00000000-0000-4000-8000-000000000001');
   return { ...mock, first, second, warnings, form, section: sectionOf(form) };
 }
 function assertFits(section) {
@@ -217,16 +217,16 @@ test('default Main form promotion demotes only declared sibling defaults', async
   const existing = existingForm(2, [[cell('a')]]);
   const spec = specFor({ columns: 2, fields: ['new_a'], forms });
   const { calls } = await runTwice(spec, existing, { formsByName: {
-    Operations: { id: 'form-ops', entity: 'new_project', isdefault: true },
-    Manager: { id: 'form-manager', entity: 'new_project', isdefault: false },
-    Outside: { id: 'form-outside', entity: 'new_project', isdefault: true },
-    Review: { id: 'form-review', entity: 'new_project', isdefault: false },
+    Operations: { id: '00000000-0000-4000-8000-000000000004', entity: 'new_project', isdefault: true },
+    Manager: { id: '00000000-0000-4000-8000-000000000005', entity: 'new_project', isdefault: false },
+    Outside: { id: '00000000-0000-4000-8000-000000000006', entity: 'new_project', isdefault: true },
+    Review: { id: '00000000-0000-4000-8000-000000000007', entity: 'new_project', isdefault: false },
   } });
   const updates = calls.filter((c) => c.name === 'updateRecord').map((c) => c.args);
-  assert.ok(updates.some(([set, id, data]) => set === 'systemform' && id === 'form-manager' && data.isdefault === true), 'chosen form is promoted');
-  assert.ok(updates.some(([set, id, data]) => set === 'systemform' && id === 'form-ops' && data.isdefault === false), 'declared default sibling is demoted');
-  assert.ok(!updates.some(([, id, data]) => id === 'form-outside' && data.isdefault === false), 'non-spec form is untouched');
-  assert.ok(!updates.some(([, id, data]) => id === 'form-review' && data.isdefault === false), 'non-default sibling is untouched');
+  assert.ok(updates.some(([set, id, data]) => set === 'systemform' && id === '00000000-0000-4000-8000-000000000005' && data.isdefault === true), 'chosen form is promoted');
+  assert.ok(updates.some(([set, id, data]) => set === 'systemform' && id === '00000000-0000-4000-8000-000000000004' && data.isdefault === false), 'declared default sibling is demoted');
+  assert.ok(!updates.some(([, id, data]) => id === '00000000-0000-4000-8000-000000000006' && data.isdefault === false), 'non-spec form is untouched');
+  assert.ok(!updates.some(([, id, data]) => id === '00000000-0000-4000-8000-000000000007' && data.isdefault === false), 'non-default sibling is untouched');
 });
 
 test('default Main form promotion failure skips sibling demotion', async () => {
@@ -234,12 +234,12 @@ test('default Main form promotion failure skips sibling demotion', async () => {
     { entity: 'new_project', name: 'Operations', formType: 'Main' },
     { entity: 'new_project', name: 'Manager', formType: 'Main', isDefault: true },
   ] });
-  const { calls, warnings } = await runTwice(spec, existingForm(2, [[cell('a')]]), { failPromoteIds: new Set(['form-manager']), formsByName: {
-    Operations: { id: 'form-ops', entity: 'new_project', isdefault: true },
-    Manager: { id: 'form-manager', entity: 'new_project', isdefault: false },
+  const { calls, warnings } = await runTwice(spec, existingForm(2, [[cell('a')]]), { failPromoteIds: new Set(['00000000-0000-4000-8000-000000000005']), formsByName: {
+    Operations: { id: '00000000-0000-4000-8000-000000000004', entity: 'new_project', isdefault: true },
+    Manager: { id: '00000000-0000-4000-8000-000000000005', entity: 'new_project', isdefault: false },
   } });
   assert.ok(warnings.some((w) => /could not make form the default/.test(w)), JSON.stringify(warnings));
-  assert.ok(!calls.some((c) => c.name === 'updateRecord' && c.args[1] === 'form-ops' && c.args[2].isdefault === false), 'no demotion after failed promote');
+  assert.ok(!calls.some((c) => c.name === 'updateRecord' && c.args[1] === '00000000-0000-4000-8000-000000000004' && c.args[2].isdefault === false), 'no demotion after failed promote');
 });
 
 // --- Rows a removal leaves empty -------------------------------------------------------------------
