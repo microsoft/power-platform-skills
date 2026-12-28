@@ -460,6 +460,34 @@ test('a header, a quoted connection-string value and a named member are read bet
   for (const text of ['{"sig":"approved"}', 'x="a;Pwd=\'"+p+"\'";']) assert.equal(rule.redactShapes(nested(text, 2), 'stream'), nested(text, 2));
 });
 
+test('what is masked between plain quotes is masked between escaped ones too - a value that begins with any sign, ends with a backslash or holds an apostrophe or a doubled quote - and the code and JSON between two strings stay', () => {
+  const nested = (text, depth) => { let out = text; for (let i = 0; i < depth; i += 1) out = JSON.stringify({ e: out, ok: true }); return out; };
+  const opened = (text, depth) => { let out = text; for (let i = 0; i < depth; i += 1) out = JSON.parse(out).e; return out; };
+  const same = (text, forms = ['text', 'data', 'stream']) => {
+    const plain = rule.redactShapes(text, 'text');
+    assert.notEqual(plain, text, `the control: masked as it is: ${text}`);
+    for (const form of forms) for (const depth of [1, 2, 3]) assert.equal(opened(rule.redactShapes(nested(text, depth), form), depth).replace('<token>}', '{<token>}').replace('{{', '{'), plain, `${form} ${depth}: ${text}`);
+  };
+  for (const sign of '!#$%&()*+,-./:;=?@[]^_{|}~`\'\\') for (const value of [`${sign}S3cret!x`, `${sign}Secret 123`, `Secret123${sign}`]) {
+    same(`Server=x;Password="${value}";Encrypt=true`);
+    same(`Password="${value}";Server=y`);
+    if (!'\'{}'.includes(sign)) for (const quoted of [`'${value}'`, `{${value}}`]) same(`Server=x;Password=${quoted};Encrypt=true`);
+    same(JSON.stringify({ client_secret: value, n: 1 }), ['text']);
+  }
+  for (const value of ['!Secret123', '%Secret123', '+Secret123', '.Secret123', 'se""cret', '!se""cret', 'a\\""b', "abc\\'def", "!abc\\'def"]) same(`Server=x;Password="${value}";Encrypt=true`);
+  same(JSON.stringify({ client_secret: "abc\\'def" }), ['text']);
+  same('\u001b[1mAuthorization: Bearer abc123\u001b[0m');
+  same('{"Authorization":"Bearer Secret123!x"}');
+  // A string that ends after the name, and what stands between it and the next one; and a placeholder.
+  const open = 'a;Password=';
+  for (const text of [
+    `const cs = "${open}" + pwd + ";b=1";`, `"${open}"+pwd+";b=1"`, `"${open}".concat(pwd,";b=1")`, `"${open}"+pwd;\nlog("x;y=1");`, `$cs = "${open}".$pwd.";b=1";`, `cs = "${open}"&pwd&";b=1"`, `'${open}"'+pwd+'";b=1'`, `\`${open}"\`+pwd+\`";b=1\``,
+    `{"m":"${open}","ok":true,"n":";b=1"}`, `{"m":"${open}"}`, `["${open}",";b=1"]`, `["${open}"]\n["b"]`, `f("${open}");g(";b=1")`, `x=="${open}"?y:";b=1"`, `if(x!=="${open}"&&y!=="b")`, `case "${open}": return "b";`, `"${open}"};\nconst z = {"b":1}`,
+    `<a t="${open}"/><b t=";b=1"/>`, `<a t="${open}"><b t=";b=1">`, `<a t="${open}" u=";b=1">`, `say "${open}". Then "b".`, `"${open}"|"b"`,
+    ...['${pwd}', '$pwd', '$env:PWD', '%PWD%', '!PWD!', ':pwd', '{0}', '{{pwd}}', '[password]', '(password)', '%s', '%(pwd)s', '?', '<pwd>'].map((value) => `${open}"${value}";b=1`),
+  ]) for (const form of ['text', 'data', 'stream']) for (const depth of [1, 2, 3]) assert.equal(rule.redactShapes(nested(text, depth), form), nested(text, depth), `${form} ${depth}: ${text}`);
+});
+
 test('a text read twice is changed once, in every form: values inside values, unclosed quotes, a shape that another one completes', () => {
   const pieces = ['"Authorization":"Basic ', '\\"Authorization\\":\\"Basic abc1', ';Password=\\"', '\\\\\\"', '\\u0022', '\\"password\\":\\"', 'Pwd=', 'Pwd={', 'Password="', ";Password='", ';', '}', '"', "'", '\\"', '\\', '\n', ' ', ';S=1', 'AccountKey=aaaaaaaaaa', 'Bearer a1b2c3d4e5f6a7b8c9', 'Authorization: Basic abc', '?sig=', '&sig=ab', '&x=1', 'client_secret=', 'client_secret: "', '"access_token":"',
     'refresh_token=', '--clientSecret ', '=', '@', '://u:', 'http://user:pass@host/p', 'a', '<', '<token>', '{', 'eyJhbGciOiJub25lIn0.', SHAPED_JWT, OPAQUE, 'a'.repeat(1030), 'a b;'.repeat(300), 'x}'.repeat(520), 'b"'.repeat(520), ...Object.values(ISSUED)];

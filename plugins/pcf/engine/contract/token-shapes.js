@@ -48,8 +48,9 @@ const { urlWithoutQuery, withoutQueryStrings, requestErrorText } = require('../s
 const ci = (word) => word.replace(/[A-Za-z]/g, (c) => `[${c.toUpperCase()}${c.toLowerCase()}]`);
 const B64U = '[A-Za-z0-9_-]';
 // Where a JWT, a scheme or the Authorization header may begin: not inside a word, right after a JSON escape's letter (`\n`, `\t`, ...), or right after a
-// terminal's escape sequence (`\x1b[1m`), whose final letter is not part of a word.
-const START = String.raw`(?:(?<![A-Za-z0-9_-])|(?<=\\[nrtbf])|(?<=\\u00[0-9A-Fa-f]{2})|(?<=\x1b\[[0-9;]{0,16}[A-Za-z]))`;
+// terminal's escape sequence (`\x1b[1m`, its ESC as it is or serialised: `\u001b[1m`), whose final letter is not part of a word.
+const TERMINAL_CODE = String.raw`(?:\x1b|\\u001[bB]|\\x1[bB])\[[0-9;]{0,16}[A-Za-z]`;
+const START = String.raw`(?:(?<![A-Za-z0-9_-])|(?<=\\[nrtbf])|(?<=\\u00[0-9A-Fa-f]{2})|(?<=${TERMINAL_CODE}))`;
 const SCHEMES = ['Bearer', 'Basic', 'Negotiate', 'NTLM', 'PoP', 'SharedAccessSignature', 'SharedKey'].map(ci).join('|');
 const CS_GENERIC_NAMES = ['Password', 'Pwd', 'ClientSecret'];
 const CS_DISTINCT_NAMES = ['AccountKey', 'SharedAccessKey', 'SharedAccessSignature'];
@@ -108,30 +109,47 @@ const rules = (value, member) => [
 // value). In a string whose quote carries k backslashes, an escape inside it begins with k + 1 of them (`inner`; k + 2 where
 // k is even, which only a printer that leaves the quote itself alone makes: util.inspect), so a quote that belongs to the value (`\\\"` between `\"`) is told from the one that ends it and
 // from one that ends the string around it: a value is read whole or not at all, never across a string's end, and masking it leaves every string around it whole. Each inner quote carries more than twice the
-// backslashes of its value's own, so a character is read again only once a depth: the time grows with the text.
+// backslashes of its value's own, so a character is read again only once a depth: the time grows with the text. In a connection string (`unit` given) a quote inside a value is doubled and a backslash is a
+// character like any other, so `\\\"` can also end a value whose last character is one.
 const ESCAPED_QUOTE = String.raw`(?:\\{1,1023}(?:["']|u002[27]))`;
 const ODD_RUN = String.raw`(?:\\\\)*\\(?!\\)`;
-const escapedValue = (n, quotes, unit = '') => {
+const escapedValue = (n, quotes, unit = '', last = '') => {
   const [quote, inner] = [`\\k<${n}e>\\k<${n}c>`, `\\k<${n}e>\\k<${n}two>\\\\`];
-  return String.raw`(?<!\\)(?:(?=(?<${n}two>\\)${ODD_RUN})|(?!\\${ODD_RUN}))(?<${n}e>\\{1,1023})(?<${n}c>${quotes})(?<${n}esc>(?!${quote})${unit}(?:[^"'\\\x00-\x1f]|(?!\k<${n}c>)'|\\+(?![\\"']|\k<${n}c>)|${inner}(?:${inner}${inner})*${quote}${unit && `|${quote}${quote}`})*(?:${inner}${inner})*)${quote}`;
+  return String.raw`(?<!\\)(?:(?=(?<${n}two>\\)${ODD_RUN})|(?!\\${ODD_RUN}))(?<${n}e>\\{1,1023})(?<${n}c>${quotes})(?<${n}esc>(?!${quote})${unit}(?:[^"'\\\x00-\x1f]|(?!\k<${n}c>)'|\\+(?![\\"${last && 'nrt'}]|\k<${n}c>)${last && `|(?:${inner})+[nrt]`}${unit && `|(?:${inner})*${quote}${quote}`}|${inner}(?:${inner}${inner})*${quote})*(?:${inner}${unit ? '' : inner})*)${last}${quote}`;
 };
-// A connection string's value between escaped quotes begins with a letter, a digit or a sign that code and JSON do not put after a string: `\"Server=x;Password=\" + pwd` and `\"Password=\",\"ok\":true` end a string there.
-const ESCAPED_CS = (n) => escapedValue(n, String.raw`["']|u002[27]`, String.raw`(?=[A-Za-z0-9_@#^*~\x80-\uffff-])`);
+// Between a string that ends after `Password=` and the next one stands code or JSON, which begins like a value too: `\"Server=x;Password=\" + pwd`, `\"Password=\",\"ok\":true`. A value that begins with a letter, a digit or one of
+// `_@#^*~-` is one. One that begins with any other sign (`!Secret123`) is one unless it reads as what stands between two strings:
+//   - it ends as code before a string does (`+pwd+`, `,`, `:`, `=`, `(`, white space), or begins and ends with the same `.`, `'` or backtick (`.$pwd.`, `'+pwd+'`), or crosses a line break;
+//   - something other than the end of a field or of a sentence's quotation follows its quote (`.trim()!==\"abc\"`);
+//   - it is a placeholder, whole (`$pwd`, `${pwd}`, `%PWD%`, `!PWD!`, `:pwd`, `{0}`, `[pwd]`, `(pwd)`, `%s`): `$` and a name is a variable of a shell or of PHP, and nothing tells the password `$Secret123` from one.
+const ESCAPED_CS = (n, signed) => {
+  const [quotes, end] = [String.raw`["']|u002[27]`, (group) => String.raw`\k<${group}e>\k<${group}c>`];
+  const sign = `${n}s`;
+  const name = '[A-Za-z_][A-Za-z0-9_]*';
+  const placeholder = String.raw`(?:\$${name}(?:[.:]${name})*|\$[0-9]|:${name}|%${name}%|!${name}!|%[A-Za-z0-9]|\$?\{+[^{}"\\\x00-\x1f]*\}+|\[[^\]"\\\x00-\x1f]*\]|\$?\([^)"\\\x00-\x1f]*\)|%\([^)"\\\x00-\x1f]*\)[a-z])`;
+  const first = String.raw`(?![A-Za-z0-9_@#^*~\x80-\uffff\s<-]|${placeholder}${end(sign)}|(?<${n}same>[.'\x60])(?:[^"\\\x00-\x1f]|\\+(?![\\"]))*\k<${n}same>${end(sign)})`;
+  const last = String.raw`(?<![+,(\[{:=?&|<>;\s])(?=${end(sign)}[ \t]*(?:[;,.)\]}\\"'\s]|$))`;
+  return signed ? escapedValue(sign, quotes, first, last) : escapedValue(n, quotes, String.raw`(?=[A-Za-z0-9_@#^*~\x80-\uffff-])`);
+};
 const ANY_QUOTE = `(?:["']|${ESCAPED_QUOTE})?`;
-const AUTH_END = String.raw`(?=[ \t]*(?:[\\"'\x60,;)}\]\r\n]|$))`;
+const AUTH_END = String.raw`(?:[\s\\"'\x60,;)}\]]|$)`;
 // Inside a string, a value in `'...'` or `{...}` may hold an escaped backslash or quote - no quote that punctuation of JSON or code follows, as it would follow the end of a string inside the string.
 const IN_STRING = String.raw`\\\\|\\"(?![ \t]*[,:}\]);+])`;
-// The rules, read on their own beside the grammar (a shape one of them reads never hides one the grammar reads), and only in a text that holds a backslash and a word of theirs (shapeSpans).
+// The rules, each read on its own beside the grammar (what one of them reads never hides what another reads), and only in a text that holds a backslash and its word (escapedIn).
 const escapedRules = (stream, member) => {
-  const value = (n) => (stream ? String.raw`(?!\$\{)(?:${ESCAPED_CS(n)}|'(?<${n}sq>(?!["\\\s'])(?:[^'"\\\x00-\x1f]|''|${IN_STRING})*)'|\{(?<${n}br>(?!["\\\s])(?:[^}"\\\x00-\x1f]|${IN_STRING}){1,1024})\})` : ESCAPED_CS(n));
-  return [
-    // The Authorization header. What follows the scheme is the whole of a string - `\"Basic auth is required\"` is a sentence - and no plain word (`\"Bearer token\"`).
-    String.raw`${START}${ci('Authorization')}${ANY_QUOTE}[ \t]*[:=][ \t]*${ANY_QUOTE}(?:${ci('SharedKey')}[ \t]+${ANY_QUOTE}(?<sharedKeyEsc>${AUTH_VALUE}:${SHARED_KEY_SIGNATURE})|(?:${SCHEMES})[ \t]+${ANY_QUOTE}(?!\$\{|(?:[A-Z]?[a-z]+|[A-Z]+)(?:[_-](?:[A-Z]?[a-z]+|[A-Z]+))*${AUTH_END})(?<authEsc>${AUTH_VALUE})${AUTH_END})`,
+  const field = (value) => [
     String.raw`;[ \t]*(?:${CS_KEYS})=(?!=)${value('a')}`,
     String.raw`(?:(?<![^\s"'(\[{,])|(?<=\\u002[27]))(?:${CS_KEYS})=(?!=)${value('b')}(?=;[ \t]*[A-Za-z][A-Za-z0-9 _]*=)`,
-    // A JSON member that names a secret: the name's quotes are the value's.
-    ...(member ? [String.raw`(?<!\\)(?=(?<name>\\{1,1023}(?:"|u0022)))\k<name>(?:${FORM_KEYS})\k<name>[ \t]*:[ \t]*(?=\k<name>)${escapedValue('j', '"|u0022')}`] : []),
   ].join('|');
+  const inString = (n) => String.raw`(?!\$\{)(?:'(?<${n}sq>(?!["\s']|\\(?!\\))(?:[^'"\\\x00-\x1f]|''|${IN_STRING})*)'|\{(?<${n}br>(?!["\s]|\\(?!\\))(?:[^}"\\\x00-\x1f]|${IN_STRING}){1,1024})\})`;
+  const of = (source) => new RegExp(source, 'gd');
+  return {
+    // The Authorization header. No word stands after the credential in its string - `\"Basic auth is required\"` is a sentence - and it is no plain word itself (`\"Bearer token\"`).
+    header: of(String.raw`${START}${ci('Authorization')}${ANY_QUOTE}[ \t]*[:=][ \t]*${ANY_QUOTE}(?:${ci('SharedKey')}[ \t]+${ANY_QUOTE}(?<sharedKeyEsc>${AUTH_VALUE}:${SHARED_KEY_SIGNATURE})|(?:${SCHEMES})[ \t]+${ANY_QUOTE}(?!\$\{|(?:[A-Z]?[a-z]+|[A-Z]+)(?:[_-](?:[A-Z]?[a-z]+|[A-Z]+))*(?:${AUTH_END}|[^\sA-Za-z0-9._~+/%&=\\"'\x60-]+${AUTH_END}))(?<authEsc>${AUTH_VALUE})(?![A-Za-z0-9._~+/%&=-]|[ \t]+[^\s\\"'\x60,;)}\]]))`),
+    fields: [ESCAPED_CS, (n) => ESCAPED_CS(n, true), ...(stream ? [inString] : [])].map((value) => of(field(value))),
+    // A JSON member that names a secret: the name's quotes are the value's.
+    member: member ? of(String.raw`(?<!\\)(?=(?<name>\\{1,1023}(?:"|u0022)))\k<name>(?:${FORM_KEYS})\k<name>[ \t]*:[ \t]*(?=\k<name>)${escapedValue('j', '"|u0022')}`) : null,
+  };
 };
 
 // ---- ISSUED: credentials known by the format their issuer gives them ----
@@ -163,7 +181,7 @@ const AZURE = '[A-Za-z0-9]{52}JQQJ9[9DH][A-Za-z0-9][A-L][A-Za-z0-9]{16}[A-Za-z][
 const PREFIXED = String.raw`(?:npm_|ghp_|gho_|ghu_|ghs_|ghr_)[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{82,}|ghs_[0-9]{1,20}_eyJ${B64U}{8,}\.${B64U}{2,}\.${B64U}+`;
 const FORMATS = [ENTRA, AZURE, PREFIXED].join('|');
 const URL_PASSWORD = String.raw`:\/\/[^\s:@/?#"'<>\\\x00-\x1f]{0,255}:(?<url>(?!\$?\{|[0-9]{1,5}[,;)])[^\s@/?#"'<>\\\x00-\x1f]{1,255})@`;
-const OAUTH_VALUE = String.raw`(?:(?<![A-Za-z0-9])|(?<=\\[nrtbf])|(?<=\\u00[0-9A-Fa-f]{2})|(?<=\x1b\[[0-9;]{0,16}[A-Za-z]))(?:${NAMED})(?:(?:${QUOTE})?[ \t]*(?::?=(?![=>])|:(?![:=]))[ \t]*|[ \t]+(?<=--[A-Za-z_-]{7,16}[ \t]+))(?:${QUOTE}(?!${FORMATS})(?<quoted>${OPAQUE})(?=${QUOTE}|$)|(?!${FORMATS}|${CHAIN})(?<opaque>${OPAQUE})(?![A-Za-z0-9+/_~=%($!@#^*-]|\.[A-Za-z0-9]))`;
+const OAUTH_VALUE = String.raw`(?:(?<![A-Za-z0-9])|(?<=\\[nrtbf])|(?<=\\u00[0-9A-Fa-f]{2})|(?<=${TERMINAL_CODE}))(?:${NAMED})(?:(?:${QUOTE})?[ \t]*(?::?=(?![=>])|:(?![:=]))[ \t]*|[ \t]+(?<=--[A-Za-z_-]{7,16}[ \t]+))(?:${QUOTE}(?!${FORMATS})(?<quoted>${OPAQUE})(?=${QUOTE}|$)|(?!${FORMATS}|${CHAIN})(?<opaque>${OPAQUE})(?![A-Za-z0-9+/_~=%($!@#^*-]|\.[A-Za-z0-9]))`;
 const OPAQUE_ONLY = new RegExp(`^(?:${OPAQUE})$`);
 
 // The three FORMS of the grammar (shapeSpans):
@@ -180,7 +198,6 @@ const FORMS = {
   stream: [rules(CS_STREAM_VALUE, false), ...longValues(String.raw`[^}"\\\x00-\x1f]`)],
 };
 const ESCAPED = { text: escapedRules(false, true), data: escapedRules(false, false), stream: escapedRules(true, false) };
-for (const form of Object.keys(ESCAPED)) ESCAPED[form] = new RegExp(ESCAPED[form], 'gd');
 for (const form of Object.keys(FORMS)) FORMS[form] = FORMS[form].map((source) => new RegExp(source, 'gd'));
 
 // The words a `data` or `stream` rule cannot match without, one per rule, spelled from the same lists and in the same case as the rules above (no `i` flag:
@@ -250,7 +267,7 @@ function issuedIn(text, lower) {
 const MEMBER_WORDS = FORM_KEYS.split('|').flatMap((key) => [`"${key}`, `u0022${key}`]);
 const holdsOtherMember = lookFor(MEMBER_WORDS.filter((word) => /(?:sig|password)$/.test(word)), ['sig', 'pass']);
 
-const VALUE_GROUPS = ['aesc', 'besc', 'jesc', 'sharedKeyEsc', 'authEsc', 'jwt', 'sharedKey', 'auth', 'bearer', 'adq', 'asq', 'abr', 'aun', 'bdq', 'bsq', 'bbr', 'bun', 'longBraced', 'long', 'lone', 'form', 'lead', 'json'];
+const VALUE_GROUPS = ['aesc', 'asesc', 'besc', 'bsesc', 'jesc', 'sharedKeyEsc', 'authEsc', 'jwt', 'sharedKey', 'auth', 'bearer', 'adq', 'asq', 'abr', 'aun', 'bdq', 'bsq', 'bbr', 'bun', 'longBraced', 'long', 'lone', 'form', 'lead', 'json'];
 const isSpace = (unit) => unit === 0x20 || unit === 0x09;
 
 /**
@@ -276,7 +293,7 @@ function shapeSpans(text, form = 'text', from = 0) {
     const escapes = left.includes('\\');
     const lower = left.length < 32 && !escapes ? '' : left.toLowerCase();
     if (left.length > 1024 && holdsConnectionKey(lower)) found = found.concat(...shapesOf.slice(1).map((shapes) => grammarSpans(left, shapes)));
-    if (escapes && (holdsConnectionKey(lower) || lower.includes('authorization') || (read === 'text' && (holdsOauthName(lower) || holdsOtherMember(left))))) found = found.concat(grammarSpans(left, ESCAPED[read]));
+    if (escapes) for (const shapes of escapedIn(left, lower, ESCAPED[read])) found = found.concat(grammarSpans(left, shapes));
     for (const shapes of issuedIn(left, lower)) found = found.concat(issuedSpans(left, shapes));
     if (found.length === 0) break;
     spans = merged([...spans, ...found]);
@@ -287,12 +304,17 @@ function shapeSpans(text, form = 'text', from = 0) {
 }
 const MOST_READINGS = 8;
 
-// Spans in order, those that overlap as one.
+// The escaped rules a text can hold, by each rule's word: `lower` is the text in lower case.
+function escapedIn(text, lower, { header, fields, member }) {
+  return [...(lower.includes('authorization') ? [header] : []), ...(holdsConnectionKey(lower) ? fields : []), ...(member !== null && (holdsOauthName(lower) || holdsOtherMember(text)) ? [member] : [])];
+}
+
+// Spans in order, those that overlap or touch as one.
 function merged(spans) {
   const out = [];
   for (const [from, to] of spans.sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
     const last = out[out.length - 1];
-    if (last !== undefined && from < last[1]) last[1] = Math.max(last[1], to);
+    if (last !== undefined && from <= last[1]) last[1] = Math.max(last[1], to);
     else out.push([from, to]);
   }
   return out;
