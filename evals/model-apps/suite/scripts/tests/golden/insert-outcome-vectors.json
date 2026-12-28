@@ -3227,7 +3227,7 @@
    }
   ],
   [
-   "keyed sent ok",
+   "keyed sent equal keys",
    {
     "waves": [
      {
@@ -3238,6 +3238,475 @@
          "00000001-aaaa-4bbb-8ccc-ddddddddddd1"
         ]
        }
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed sent one id for two keys",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed found one id for two keys",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed waves one id for two keys",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1",
+         "00000002-aaaa-4bbb-8ccc-ddddddddddd2"
+        ]
+       }
+      }
+     },
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table (an earlier part of this insert found or wrote 2 row(s) of it, which are there). It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Delta' and 1 more. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     },
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 1
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed waves one key under two ids",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1",
+         "00000002-aaaa-4bbb-8ccc-ddddddddddd2"
+        ]
+       }
+      }
+     },
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000003-aaaa-4bbb-8ccc-ddddddddddd3",
+         "00000004-aaaa-4bbb-8ccc-ddddddddddd4"
+        ]
+       }
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     },
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 1
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed heard found and inserted",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1",
+         "00000002-aaaa-4bbb-8ccc-ddddddddddd2"
+        ]
+       }
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed heard equal keys inserted once",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1",
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1"
+        ]
+       }
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed heard equal keys inserted twice",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1",
+         "00000002-aaaa-4bbb-8ccc-ddddddddddd2"
+        ]
+       }
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed heard another id inserted",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed heard another id found",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed heard an id too many",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed heard nothing sent and a row not found",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless heard",
+   {
+    "waves": [
+     {
+      "ok": {
+       "createdIds": {
+        "contoso_thing": [
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1",
+         "00000002-aaaa-4bbb-8ccc-ddddddddddd2"
+        ]
+       }
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyless heard no list",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
       }
      }
     ],
@@ -3292,15 +3761,15 @@
    }
   ],
   [
-   "keyed loose",
+   "keyed no view",
    {
     "waves": [
      {
       "ok": {
        "createdIds": {
         "contoso_thing": [
-         "row-1",
-         "row-2"
+         "00000001-aaaa-4bbb-8ccc-ddddddddddd1",
+         "00000002-aaaa-4bbb-8ccc-ddddddddddd2"
         ]
        }
       }
@@ -3323,7 +3792,41 @@
    }
   ],
   [
-   "keyed loose empty",
+   "keyed no view not ids",
+   {
+    "waves": [
+     {
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
+      }
+     }
+    ],
+    "calls": [
+     {
+      "groups": [
+       {
+        "table": "contoso_thing",
+        "rows": 2
+       }
+      ],
+      "options": {
+       "wave": 0
+      }
+     }
+    ],
+    "seeded": null
+   }
+  ],
+  [
+   "keyed no view empty",
    {
     "waves": [
      {
@@ -3731,12 +4234,16 @@
    {
     "waves": [
      {
-      "ok": {
-       "createdIds": {
-        "contoso_thing": [
-         "00000001-aaaa-4bbb-8ccc-ddddddddddd1"
-        ]
-       }
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
       }
      }
     ],
@@ -3761,13 +4268,16 @@
    {
     "waves": [
      {
-      "ok": {
-       "createdIds": {
-        "contoso_thing": [
-         "",
-         null
-        ]
-       }
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
       }
      }
     ],
@@ -3792,7 +4302,17 @@
    {
     "waves": [
      {
-      "ok": {}
+      "threw": {
+       "name": "Error",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
+       "keys": [
+        "transient",
+        "code"
+       ],
+       "causeIsSent": true,
+       "hasCause": false
+      }
      }
     ],
     "calls": [

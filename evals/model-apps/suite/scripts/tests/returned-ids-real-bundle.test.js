@@ -18,7 +18,8 @@ const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const { makeRunner, provisionDataModel, provisionSampleData, provisionSolution } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
-const { sampleInsertStep } = require('../../../../../plugins/model-apps/engine/transport/insert-outcome.js');
+const { sampleInsertStep, acknowledgedCreate } = require('../../../../../plugins/model-apps/engine/transport/insert-outcome.js');
+const { foldedKeyAnswers, keyFoldOf } = require('../../../../../plugins/model-apps/engine/features/tables/sample-key-answers.js');
 const { runStopped } = require('../../../../../plugins/model-apps/engine/transport/write-outcome.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
@@ -33,7 +34,7 @@ const under = (referenced, referencing, lookup) => ({ type: 'OneToMany', referen
 const row = (name, parent) => ({ contoso_name: name, ...(parent ? { $parent: { entity: 'contoso_ticket', match: { contoso_name: parent } } } : {}) });
 const SAMPLE_MODEL = { entities: { contoso_ticket: { logicalName: 'contoso_ticket', entitySetName: 'contoso_tickets' }, contoso_note: { logicalName: 'contoso_note', entitySetName: 'contoso_notes' } }, statusReasonValues: {} };
 
-// A client over an environment that holds `stored` tickets (`[name, id]`), whose CreateMultiple answers `ids(set, count, n)` for the n-th insert.
+// A client over an environment that holds `stored` tickets (`[name, id]`, or the row as it is answered), whose CreateMultiple answers `ids(set, count, n)` for the n-th insert.
 function sampleClient({ stored = [], ids }) {
   const inserts = [];
   const refuse = async () => { throw new Error('the seeding phase sends no such request'); };
@@ -42,7 +43,7 @@ function sampleClient({ stored = [], ids }) {
       const at = decodeURIComponent(url);
       const named = /EntityDefinitions\(LogicalName='([^']+)'\)/.exec(at);
       if (named) return { status: 200, headers: {}, body: { EntitySetName: `${named[1]}s`, PrimaryIdAttribute: `${named[1]}id` } };
-      return { status: 200, headers: {}, body: { value: /\/contoso_tickets\?/.test(at) ? stored.map(([contoso_name, contoso_ticketid]) => ({ contoso_name, contoso_ticketid })) : [] } };
+      return { status: 200, headers: {}, body: { value: /\/contoso_tickets\?/.test(at) ? stored.map((r) => (Array.isArray(r) ? { contoso_name: r[0], contoso_ticketid: r[1] } : r)) : [] } };
     },
     post: async (url, body) => {
       const set = /\/(\w+)\/Microsoft\.Dynamics\.CRM\.CreateMultiple$/.exec(url)[1];
@@ -143,6 +144,38 @@ test('two rows with one key value are one row to the SDK: it is inserted once an
   const out = await step.insert({ entityLogical: 'contoso_ticket', matchOn: 'contoso_name', records }, { createdIds: {} }, [0, 1]);
   assert.deepEqual(out.createdIds.contoso_ticket, [ID(1), ID(1)]);
   assert.equal(JSON.parse(inserts[0].body).Targets.length, 1);
+});
+
+test('two new rows with one key value may each have an id: a later insert whose lookup does not show the first yet, or an SDK that sends both', async () => {
+  const { sdk, inserts } = await sampleSdk({ ids: (set, count, n) => [ID(n)] });
+  const waves = sampleInsertStep(sdk, { table: 'contoso_ticket', matchOn: 'contoso_name', rowNames: ['Alpha', 'Alpha'], keyOf: () => 'alpha' });
+  const wave = () => ({ entityLogical: 'contoso_ticket', matchOn: 'contoso_name', records: [{ body: { contoso_name: 'Alpha' }, binds: [] }] });
+  assert.deepEqual((await waves.insert(wave(), { createdIds: {} }, [0])).createdIds.contoso_ticket, [ID(1)]);
+  assert.deepEqual((await waves.insert(wave(), { createdIds: {} }, [1])).createdIds.contoso_ticket, [ID(2)]);
+  assert.equal(inserts.length, 2);
+  let sends = 0;
+  const both = { seedRecordGraph: async () => { sends += 1; return { createdIds: { contoso_ticket: [ID(1), ID(2)] } }; } };
+  const once = sampleInsertStep(both, { table: 'contoso_ticket', matchOn: 'contoso_name', rowNames: ['Alpha', 'Alpha'], keyOf: () => 'alpha', bulkSends: () => sends, heard: () => ({ ids: [ID(1), ID(2)], found: new Map() }) });
+  assert.deepEqual((await once.insert({}, {}, [0, 1])).createdIds.contoso_ticket, [ID(1), ID(2)]);
+});
+
+test('a lookup row that states more than was asked for, or its id in another case, is the row it is', async () => {
+  const run = await seed({
+    tickets: [row('Alpha'), row('beta')], notes: [row('N1', 'Alpha'), row('N2', 'beta')], ids: (set, count, n) => Array.from({ length: count }, (_, i) => ID(n * 100 + i)),
+    stored: [
+      { '@odata.etag': 'W/"1"', _ownerid_value: ID(50), contoso_name: 'Alpha', 'contoso_name@OData.Community.Display.V1.FormattedValue': 'Alpha', contoso_ticketid: ID(1).toUpperCase(), versionnumber: 12 },
+      { '@odata.etag': 'W/"2"', _ownerid_value: ID(50), contoso_name: 'BETA', contoso_ticketid: ID(2), statecode: 0 },
+    ],
+  });
+  assert.equal(run.error, null, run.error && run.error.stack);
+  assert.deepEqual(setsOf(run), ['contoso_notes'], 'both were found');
+  assert.deepEqual(run.records.contoso_ticket, [ID(1), ID(2)]);
+  // A group matched by the table's own id has no other column to state it.
+  const fold = keyFoldOf({ matchOn: 'contoso_ticketid', records: [{ body: { contoso_ticketid: ID(7) } }] }, 'contoso_ticket');
+  await foldedKeyAnswers(() => fold)({ get: async () => ({ status: 200, headers: {}, body: { value: [{ contoso_ticketid: ID(7).toUpperCase() }] } }) }).get(`contoso_tickets?$filter=contoso_ticketid eq '${ID(7)}'`);
+  let sends = 0;
+  const step = sampleInsertStep({ seedRecordGraph: async () => ({ createdIds: { contoso_ticket: [ID(7)] } }) }, { table: 'contoso_ticket', matchOn: 'contoso_ticketid', rowNames: ['Alpha'], keyOf: (i) => fold.keys[i], bulkSends: () => sends, heard: () => ({ ids: null, found: fold.found }) });
+  assert.deepEqual((await step.insert({}, {}, [0])).createdIds.contoso_ticket, [ID(7)]);
 });
 
 test('rows with no key each need an id of their own', async () => {
@@ -269,7 +302,9 @@ for (const [name, kind] of Object.entries(KINDS)) {
       const { env, run } = await answering(kind, change);
       assert.equal(run.error, null, run.error && run.error.stack);
       const got = name === 'table' ? run.result.entities[TICKET] : name === 'column' ? run.result.columns[TICKET][0] : run.result.relationships[0];
-      assert.equal(got.metadataId, kind.id(env));
+      // The SDK reads the first id of a header, which for a column's (`EntityDefinitions(<table id>)/Attributes(<column id>)`) is its table's. The
+      // build reports what the SDK answers, as it always has; what is checked and kept is the column's own.
+      assert.equal(got.metadataId, name === 'column' && !change ? env.org.metadata.tables.get(TICKET).MetadataId : kind.id(env));
       if (kind.follows) assert.equal(run.wire.filter(kind.follows).length, 1, 'the write that follows it is sent');
       if (name === 'relationship') assert.deepEqual(Object.values(run.result.lookupLabels), [{ label: 'Parent' }]);
     }
@@ -298,6 +333,52 @@ test('a Customer column create answered with its id is reported as it always was
   const { run } = await customerOf(null);
   assert.equal(run.error, null, run.error && run.error.stack);
   assert.deepEqual(run.result.columns[TICKET], [{ schemaName: 'contoso_client', logicalName: 'contoso_client', metadataId: '' }]);
+});
+
+// The action is documented to answer with a body alone. Should a header come with it, it may name one of the two relationships the action also makes.
+test('a Customer column create whose header names one of its relationships is not refused here: what the SDK makes of the answer stands', async () => {
+  const id = ID(1);
+  const relationship = ID(2);
+  const answer = { status: 200, headers: { 'odata-entityid': `${ORIGIN}/api/data/v9.0/RelationshipDefinitions(${relationship})` }, body: { AttributeId: id, RelationshipIds: [relationship, ID(3)] } };
+  const claims = new Map();
+  const made = { logicalName: 'contoso_client', metadataId: '' };
+  // A session that hands its tap the answer, and an SDK that takes it.
+  const session = { [REQUEST_PORT]: {} };
+  const WRITE_TAP = Symbol.for('power-platform-skills.model-apps.write-recorder');
+  const send = async (tap) => { tap[WRITE_TAP]()(false)('res', answer); return made; };
+  assert.equal(await acknowledgedCreate(session, { family: 'customer', target: 'column', intent: 'column:contoso_ticket.contoso_client', claims }, send), made);
+  // The vendored SDK itself does not take such an answer, checked here or not; its own failure is what stops the build, as it did before.
+  const withHeader = (res, body) => header(inBody(res, body), `${ORIGIN}/api/data/v9.0/RelationshipDefinitions(${body.RelationshipIds[0]})`);
+  const { run } = await customerOf(withHeader);
+  assert.match(String(run.error && run.error.message), /was not proven/);
+  assert.doesNotMatch(run.error.message, /does not name what it made/);
+});
+
+test('a later attempt of the run that makes or finds the same column under the same id goes on with it', async () => {
+  const isInventory = (where) => where === `/EntityDefinitions(LogicalName='${TICKET}')/Attributes?$select=LogicalName,RequiredLevel`;
+  for (const lost of [false, true]) {
+    const env = await modelEnv();
+    const first = await phase(env, modelSpec([RATING]));
+    assert.equal(first.error, null, first.error && first.error.stack);
+    const at = `${ORIGIN}/api/data/v9.0/EntityDefinitions(LogicalName='${TICKET}')/Attributes(${KINDS.column.id(env)})`;
+    // The column list lags, so the column is sent again; the environment answers with the column it has, or with nothing that says so.
+    env.on('GET', isInventory, async (req) => { const res = await env.org.request(req); const body = JSON.parse(res.body); return { ...res, body: JSON.stringify({ ...body, value: body.value.filter((r) => r.LogicalName !== 'contoso_rating') }) }; });
+    env.on('POST', KINDS.column.is, () => (lost ? { statusCode: 503, headers: { 'content-type': 'application/json' }, body: '{"error":{"code":"0x80040216","message":"Service unavailable"}}' } : { statusCode: 204, headers: { 'odata-entityid': at }, body: '' }));
+    const again = await phase(env, modelSpec([RATING]), { createdTables: first.createdTables });
+    assert.equal(again.error, null, again.error && again.error.stack);
+    assert.equal(again.wire.filter((r) => r.method === 'POST' && KINDS.column.is(r.path)).length, 1);
+    assert.equal(again.result.columns[TICKET][0].metadataId, KINDS.column.id(env));
+  }
+});
+
+test('a column created with its renderer in one call: a bad id keeps the renderer from being sent', async () => {
+  const env = await modelEnv();
+  assert.equal((await phase(env, modelSpec([]))).error, null);
+  env.on('POST', KINDS.column.is, async (req) => swapped(await env.org.request(req), KINDS.column.id(env), NIL));
+  const from = env.wire.length;
+  await assert.rejects(acknowledgedCreate(env.sdk, { family: 'column', target: 'column contoso_ticket.contoso_rating', intent: 'column:contoso_ticket.contoso_rating', claims: new Map() },
+    (...tap) => env.sdk.createColumn(TICKET, { schemaName: 'contoso_rating', displayName: 'Rating', type: 'integer', languageCode: 1033, visualization: 'StarRating' }, ...tap)), /it states an id that is not one/);
+  assert.deepEqual(env.wire.slice(from).map((r) => r.method), ['POST'], 'the create alone');
 });
 
 test('columns created together and then read back under the id of the table they belong to are not used', async () => {
