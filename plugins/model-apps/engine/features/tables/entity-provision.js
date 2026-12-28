@@ -56,7 +56,7 @@ const { checkedDisplay } = require('../../contract/command-state-contract.js');
 // The build's retry policy (see the header of retry-policy.js): every halt below says what a run again may do, decided where it is raised, and every failure this engine raises itself is made by
 // refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service) - never a bare `new Error`, whose message the build's retry would read.
 const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = require('../../transport/retry-policy.js');
-const { sampleInsertStep, insertedIds, reuseSeededThisRun, isBulkInsertUrl } = require('../../transport/insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
+const { sampleInsertStep, insertedIds, acknowledgedCreate, reuseSeededThisRun, isBulkInsertUrl } = require('../../transport/insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
 // What the run's throttle budget says when it refuses a wait (the words of the build's own halt for it), for the step guard in makeRunner.
 const { waitDoesNotFit } = require('../../transport/throttle-budget.js');
 const { BuildHalt } = require('../../transport/halt.js');
@@ -752,9 +752,9 @@ function inlineColumnsOf(buildable, { primaryName, tableLogical }) {
 const nameLengthMayBeIgnored = (createOpts, askedLength) => askedLength !== undefined && askedLength !== PRIMARY_NAME_MAX_LENGTH
   && !createOpts.primaryColumnAutoNumberFormat;
 
-async function createNewTable(sdk, createOpts, { warn, askedLength } = {}) {
+async function createNewTable(sdk, createOpts, { warn, askedLength, claims } = {}) {
   try {
-    return await sdk.createTable(createOpts);
+    return await acknowledgedCreate(sdk, { family: 'table', target: `table ${createOpts.schemaName}`, intent: `table:${createOpts.schemaName.toLowerCase()}`, claims }, (...tap) => sdk.createTable(createOpts, ...tap));
   } catch (err) {
     if (typeof warn === 'function') {
       const primaryLogical = String(createOpts.primaryColumnSchemaName).toLowerCase();
@@ -2389,7 +2389,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
         // a rebuild never blanks a description someone added in the maker.
         if (e.description) createOpts.description = String(e.description);
         try {
-          const t = await createNewTable(sdk, createOpts, { warn, askedLength });
+          const t = await createNewTable(sdk, createOpts, { warn, askedLength, claims });
           result.entities[e.schemaName] = { logicalName: (t.logicalName || logical), entitySetName: t.entitySetName, metadataId: t.metadataId };
           createdTable = t;
           // Recorded the moment the create is acknowledged, before anything later in the phase can halt: the caller's set outlives this attempt, and a later attempt of the same build finds the table and reuses it.
@@ -2397,6 +2397,8 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           // And its identity, kept only for a spec that grants (writer/grant-boundary.js, its one reader: only this invocation's acknowledged create of that same table exempts a grant on it from a key), so a build that grants nothing loads exactly the modules it did.
           if (createdTables instanceof Set && t.metadataId && require('../../support/stages.js').declaresGrants(spec)) require('./created-table-identities.js').createdTableIdentities(createdTables).set(logical, String(t.metadataId).toLowerCase());
         } catch (err) {
+          // An answer that names no usable id for what it made has stopped the run already (insert-outcome.js acknowledgedCreate).
+          if (ownSettled(err)) throw err;
           // The SDK says of this refusal that the table WAS created. What its cause carries - a 409 from the update, a word in the platform's reason -
           // is no sign that the table's name is taken, so it is never taken for an already-exists answer and "rediscovered".
           if (err && err.code === 'PRIMARY_COLUMN_REQUIRED_NOT_APPLIED') throw err;
@@ -2540,15 +2542,17 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
         if (earlier.has(`column:${logical}.${c.schemaName.toLowerCase()}`)) {
           return settleColumn(refusal(`an earlier attempt of this run found column ${e.schemaName}.${c.schemaName} after its create, and this attempt's column list leaves it out`), { provision, tableLogical: logical, tableSchemaName: e.schemaName, column: c, sleep, warn, claims });
         }
+        // Used only once its own answer names it (acknowledgedCreate), before the step says it was created and before anything is bound to it.
+        const made = (family, send) => acknowledgedCreate(sdk, { family, target: `column ${e.schemaName}.${c.schemaName}`, intent: `column:${logical}.${c.schemaName.toLowerCase()}`, claims }, send);
         try {
-          if (c.type === 'Customer') return await sdk.createCustomerColumn(logical, { schemaName: c.schemaName, displayName: c.displayName || c.schemaName, required: REQUIRED(c), languageCode: resolvedLanguageCode });
+          if (c.type === 'Customer') return await made('customer', (...tap) => sdk.createCustomerColumn(logical, { schemaName: c.schemaName, displayName: c.displayName || c.schemaName, required: REQUIRED(c), languageCode: resolvedLanguageCode }, ...tap));
           // A Customer column is created by an action of its own, which the lag was not seen on: it is not in the window.
-          return await createInLagWindow(() => sdk.createColumn(logical, columnOptions(c, globalChoiceIds, spec.globalChoices, resolvedLanguageCode)), {
+          return await createInLagWindow(() => made('column', (...tap) => sdk.createColumn(logical, columnOptions(c, globalChoiceIds, spec.globalChoices, resolvedLanguageCode), ...tap)), {
             window, column: c, stop: stopIfRefused, warn, charge: !!inlineFallback && inlineFallback.columns.has(c),
           });
         } catch (err) {
           // An answer that says nothing of whether the create ran: the column is read by its key and used only when it is the one declared.
-          if (!uncertainCreate(err, c.type === 'Customer' ? 'customer' : 'column', claims)) throw err;
+          if (ownSettled(err) || !uncertainCreate(err, c.type === 'Customer' ? 'customer' : 'column', claims)) throw err;
           return settleColumn(err, { provision, tableLogical: logical, tableSchemaName: e.schemaName, column: c, sleep, warn, claims });
         }
       },
@@ -2863,9 +2867,10 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
       // One an earlier attempt of this invocation adopted after an uncertain create is read by its key again, never created.
       if (earlier.has(`relationship:${schema}`)) return adopt(refusal(`an earlier attempt of this run found relationship ${schema} after its create, and this attempt's probe leaves it out`));
       try {
-        const res = await sdk.createRelationship(createOpts);
+        const res = await acknowledgedCreate(sdk, { family: 'relationship', target: `relationship ${schema}`, intent: `relationship:${schema}`, claims }, (...tap) => sdk.createRelationship(createOpts, ...tap));
         created(res.schemaName || schema, res.metadataId, rel.type === 'OneToMany' ? res.lookupLogicalName : undefined);
       } catch (err) {
+        if (ownSettled(err)) throw err;
         // An answer that says nothing of whether the create ran. Read the existing relationship; this answer does not establish who created
         // it or whether the SDK retried.
         if (uncertainCreate(err, 'relationship', claims)) return adopt(err);

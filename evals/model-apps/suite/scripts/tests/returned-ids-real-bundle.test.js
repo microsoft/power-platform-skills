@@ -7,9 +7,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
+const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
+const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
-const { makeRunner, provisionSampleData } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+const { makeRunner, provisionDataModel, provisionSampleData, provisionSolution } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 const { sampleInsertStep } = require('../../../../../plugins/model-apps/engine/transport/insert-outcome.js');
+const { runStopped } = require('../../../../../plugins/model-apps/engine/transport/write-outcome.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -139,4 +143,193 @@ test('rows with no key each need an id of their own', async () => {
   const step = sampleInsertStep(sdk, { table: 'contoso_ticket', rowNames: ['Alpha', 'Beta'] });
   const records = ['Alpha', 'Beta'].map((contoso_name) => ({ body: { contoso_name }, binds: [] }));
   await assert.rejects(step.insert({ entityLogical: 'contoso_ticket', records }, { createdIds: {} }, [0, 1]), (e) => e.code === 'SAMPLE_DATA_OUTCOME_UNKNOWN');
+});
+
+// ---- Metadata creates -----------------------------------------------------------------------------------------------------------------------------------------
+const SOLUTION = 'ContosoIds';
+const TICKET = 'contoso_ticket';
+const RATING = { schemaName: 'contoso_rating', displayName: 'Rating', type: 'Integer', visualization: 'StarRating' };
+const CUSTOMER = { schemaName: 'contoso_client', displayName: 'Client', type: 'Customer' };
+const PARENTED = { type: 'OneToMany', schemaName: 'contoso_parent_ticket', referenced: 'contoso_parent', referencing: TICKET, lookup: { schemaName: 'contoso_ParentId', displayName: 'Parent' } };
+const modelSpec = (columns, { required, relationships = [] } = {}) => ({
+  solution: { uniqueName: SOLUTION, publisherPrefix: 'contoso' }, app: { name: 'Ids' }, relationships,
+  entities: [table('contoso_parent', 'Parent'), { ...table(TICKET, 'Ticket'), columns, primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name', ...(required ? { required: true } : {}) } }],
+});
+const bodyOf = (req) => { try { return JSON.parse(req.body); } catch { return {}; } };
+
+// A fake environment with a seam in front of it: `on(method, matches, answer)` answers what `answer(req)` returns, or lets the request through.
+// The column renderer rows are not the fake's, so the seam answers for them: none yet, and one made.
+async function modelEnv({ wrapClient = (c) => c } = {}) {
+  const org = createLifecycleOrg();
+  const wire = [];
+  const rules = [];
+  const request = async (req) => {
+    const url = new URL(req.url);
+    const where = decodeURIComponent(url.pathname + url.search).replace(/^\/api\/data\/v9\.\d/, '');
+    wire.push({ method: req.method, path: where, headers: req.headers, body: req.body });
+    for (const r of rules) {
+      const answer = r.method === req.method && r.matches(where, req) ? await r.answer(req) : undefined;
+      if (answer) return answer;
+    }
+    return org.request(req);
+  };
+  const on = (method, matches, answer) => { rules.push({ method, matches, answer }); };
+  on('GET', (where) => where.startsWith('/controlconfigurations'), () => ({ statusCode: 200, headers: { 'content-type': 'application/json' }, body: '{"value":[]}' }));
+  on('POST', (where) => where === '/controlconfigurations', () => ({ statusCode: 204, headers: { 'odata-entityid': `${ORIGIN}/api/data/v9.0/controlconfigurations(${ID(77)})` }, body: '' }));
+  const client = wrapClient(createAzHttpClient(org.origin, { getToken: () => 'returned-ids-token-0123456789', request, sleep: async () => {} }));
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('returned-ids-')), instanceUrl: org.origin, httpClient: client, solutionUniqueName: SOLUTION, createRecovery: 'adoptExact' });
+  await sdk.initWorkspace();
+  await provisionSolution({ sdk, provision: sdk, runner: makeRunner({ emit: () => {}, total: 1 }), solution: { uniqueName: SOLUTION, publisherPrefix: 'contoso' } });
+  return { org, wire, on, sdk };
+}
+async function phase(env, spec, { sdk = env.sdk, inlineColumns = false, createdTables = new Set() } = {}) {
+  const [warnings, events, waits, from] = [[], [], [], env.wire.length];
+  let [result, error] = [null, null];
+  try {
+    result = await provisionDataModel({
+      sdk, provision: env.sdk, runner: makeRunner({ emit: (e) => events.push(e), total: 99 }), spec, apply: true, preResolvedLanguageCode: 1033, inlineColumns,
+      provisionedLanguages: async () => [1033], sleep: async (ms) => { waits.push(ms); }, now: () => 1000000, random: () => 0, warn: (m) => warnings.push(String(m)), createdTables,
+    });
+  } catch (e) { error = e; }
+  return { result, error, warnings, events, waits, createdTables, wire: env.wire.slice(from) };
+}
+
+// Each kind of create: its request, what the phase is asked for, and what follows it on a sound answer - the write that must not be sent on a bad one.
+const KINDS = {
+  table: {
+    is: (where, req) => where === '/EntityDefinitions' && bodyOf(req).SchemaName === TICKET, spec: () => modelSpec([], { required: true }), step: `table ${TICKET}`, target: `table ${TICKET}`,
+    id: (env) => env.org.metadata.tables.get(TICKET).MetadataId, follows: (r) => r.method === 'PUT' && /\/Attributes\(/.test(r.path),
+  },
+  column: {
+    is: (where) => where === `/EntityDefinitions(LogicalName='${TICKET}')/Attributes`, spec: () => modelSpec([RATING]), step: `column ${TICKET}.contoso_rating (Integer)`, target: `column ${TICKET}.contoso_rating`,
+    id: (env) => env.org.metadata.tables.get(TICKET).Attributes.get('contoso_rating').MetadataId, follows: (r) => r.method === 'POST' && r.path === '/controlconfigurations',
+  },
+  relationship: {
+    is: (where) => where === '/RelationshipDefinitions', spec: () => modelSpec([], { relationships: [PARENTED] }), step: 'relationship 1:N contoso_parent->contoso_ticket', target: 'relationship contoso_parent_ticket',
+    id: (env) => env.org.metadata.relationships.get('contoso_parent_ticket').MetadataId, follows: null,
+  },
+};
+// The environment creates, then its answer is changed: `change(res, ids)` of the answer it gave.
+async function answering(kind, change) {
+  const env = await modelEnv();
+  // The table's create does not keep its name column's level, as on a real environment, so the SDK sets it with an update after the create.
+  let read = 0;
+  env.on('GET', (where) => /\/Attributes\(LogicalName='contoso_name'\)\?\$select=RequiredLevel$/.test(where), () => (read++ ? undefined : { statusCode: 200, headers: { 'content-type': 'application/json' }, body: '{"RequiredLevel":{"Value":"None"}}' }));
+  env.on('POST', kind.is, async (req) => {
+    const res = await env.org.request(req);
+    return change ? change(res, { own: kind.id(env), parent: env.org.metadata.tables.get('contoso_parent').MetadataId }) : res;
+  });
+  return { env, run: await phase(env, kind.spec()) };
+}
+const header = (res, value) => ({ ...res, headers: { ...res.headers, 'odata-entityid': value } });
+const inBody = (res, body, keep = false) => {
+  const { 'odata-entityid': at, ...headers } = res.headers;
+  return { statusCode: 200, headers: { ...headers, 'content-type': 'application/json', ...(keep ? { 'odata-entityid': at } : {}) }, body: JSON.stringify(body) };
+};
+const swapped = (res, own, id) => header(res, res.headers['odata-entityid'].replace(own, id));
+
+const BAD = [
+  ['no id anywhere', (res) => inBody(res, {}), /it states no id/],
+  ['a header of hex digits and dashes that is no id', (res, { own }) => swapped(res, own, 'abcdef0000004-000-8000-0000000000010'), /it states an id that is not one/],
+  ['an id in braces, which the SDK would strip', (res, { own }) => inBody(res, { MetadataId: `{${own}}` }), /it states an id that is not one/],
+  ['the empty id', (res, { own }) => swapped(res, own, NIL), /it states an id that is not one/],
+  ['one id in the header and another in the body', (res) => inBody(res, { MetadataId: ID(9) }, true), /it states two different ids/],
+  ['the path of another kind of thing', (res, { own }) => header(res, `${ORIGIN}/api/data/v9.0/GlobalOptionSetDefinitions(${own})`), /it states an id that is not one/],
+  ['the id of a table this run already made', (res, { own, parent }) => swapped(res, own, parent), /it states the id of another thing this run made or found \(contoso_parent\)/],
+];
+function assertStopped(run, kind, what, why) {
+  assert.ok(run.error, `${what}: the phase stops`);
+  assert.match(run.error.message, new RegExp(`the create of ${kind.target.replace(/\./g, '\\.')} was answered as done, but the answer does not name what it made`), what);
+  assert.match(run.error.message, why, what);
+  const at = run.wire.findIndex((r) => r.method === 'POST' && kind.is(r.path, r));
+  assert.deepEqual(run.wire.slice(at + 1).map((r) => `${r.method} ${r.path}`), [], `${what}: nothing is sent after it`);
+  assert.equal(run.wire.filter((r) => r.method === 'POST' && kind.is(r.path, r)).length, 1, `${what}: one create`);
+  assert.deepEqual(run.events.filter((e) => e.label === kind.step && e.status !== 'start').map((e) => e.status), ['error'], `${what}: the step is not said to be done`);
+  assert.equal(runStopped(run.createdTables), true, `${what}: no later attempt or clean-up of this run writes`);
+  assert.deepEqual(run.warnings, [], what);
+}
+for (const [name, kind] of Object.entries(KINDS)) {
+  for (const [what, change, why] of BAD) {
+    test(`a ${name} create answered with ${what} stops the build: nothing is sent after it`, async () => {
+      const { run } = await answering(kind, change);
+      assertStopped(run, kind, what, why);
+      if (name === 'table') assert.equal(run.createdTables.has(TICKET), false, 'and the table is not one this run is known to have made');
+    });
+  }
+
+  test(`a ${name} create answered with its id goes on as it did, wherever a sound answer states it`, async () => {
+    for (const change of [null, (res, { own }) => inBody(res, { MetadataId: own.toUpperCase() }), (res, { own }) => inBody(res, { MetadataId: own }, true)]) {
+      const { env, run } = await answering(kind, change);
+      assert.equal(run.error, null, run.error && run.error.stack);
+      const got = name === 'table' ? run.result.entities[TICKET] : name === 'column' ? run.result.columns[TICKET][0] : run.result.relationships[0];
+      assert.equal(got.metadataId, kind.id(env));
+      if (kind.follows) assert.equal(run.wire.filter(kind.follows).length, 1, 'the write that follows it is sent');
+      if (name === 'relationship') assert.deepEqual(Object.values(run.result.lookupLabels), [{ label: 'Parent' }]);
+    }
+  });
+}
+
+const customerOf = (change) => {
+  const kind = { ...KINDS.column, is: (where) => where === '/CreateCustomerRelationships', spec: () => modelSpec([CUSTOMER]), step: `column ${TICKET}.contoso_client (Customer)`, target: `column ${TICKET}.contoso_client`, id: (env) => env.org.metadata.tables.get(TICKET).Attributes.get('contoso_client').MetadataId };
+  return answering(kind, change && ((res, ids) => change(res, JSON.parse(res.body), ids))).then(({ run }) => ({ run, kind }));
+};
+for (const [what, change, why] of [
+  ['no column id', (res, body) => inBody(res, { RelationshipIds: body.RelationshipIds }), /it states no id/],
+  ['a column id that is not one', (res, body) => inBody(res, { ...body, AttributeId: 'the new column' }), /it states an id that is not one/],
+  ['a column id in braces', (res, body) => inBody(res, { ...body, AttributeId: `{${body.AttributeId}}` }), /it states an id that is not one/],
+  ['the empty id for the column', (res, body) => inBody(res, { ...body, AttributeId: NIL }), /it states an id that is not one/],
+  ['a relationship\'s id for the column', (res, body) => inBody(res, { ...body, AttributeId: body.RelationshipIds[1] }), /the id of one of its relationships/],
+  ['another id in a header', (res, body) => header(inBody(res, body), `${ORIGIN}/api/data/v9.0/EntityDefinitions(${ID(1)})/Attributes(${ID(2)})`), /it states two different ids/],
+  ['the id of a table this run already made', (res, body, { parent }) => inBody(res, { ...body, AttributeId: parent }), /another thing this run made or found \(contoso_parent\)/],
+]) {
+  test(`a Customer column create answered with ${what} stops the build: nothing is sent after it`, async () => {
+    const { run, kind } = await customerOf(change);
+    assertStopped(run, kind, what, why);
+  });
+}
+test('a Customer column create answered with its id is reported as it always was: the SDK hands on no id, and none is added', async () => {
+  const { run } = await customerOf(null);
+  assert.equal(run.error, null, run.error && run.error.stack);
+  assert.deepEqual(run.result.columns[TICKET], [{ schemaName: 'contoso_client', logicalName: 'contoso_client', metadataId: '' }]);
+});
+
+test('columns created together and then read back under the id of the table they belong to are not used', async () => {
+  const env = await modelEnv();
+  const columns = ['contoso_size', 'contoso_weight'].map((schemaName) => ({ schemaName, displayName: schemaName, type: 'Integer' }));
+  env.on('GET', (where) => /\/Attributes\?\$select=MetadataId,LogicalName$/.test(where), async (req) => {
+    const res = await env.org.request(req);
+    const body = JSON.parse(res.body);
+    return { ...res, body: JSON.stringify({ ...body, value: body.value.map((r) => (r.LogicalName === 'contoso_size' ? { ...r, MetadataId: env.org.metadata.tables.get(TICKET).MetadataId } : r)) }) };
+  });
+  const run = await phase(env, modelSpec(columns), { inlineColumns: true });
+  assert.match(String(run.error && run.error.message), /is the one already found for contoso_ticket, so it is not used/);
+  assert.equal(run.wire.filter((r) => r.path === '/$batch').length, 1);
+  assert.equal(run.wire.filter((r) => r.method === 'POST' && KINDS.column.is(r.path)).length, 0, 'and none is created on its own');
+});
+
+test('a session of the engine\'s that does not show the create\'s answer is not trusted without it', async () => {
+  const env = await modelEnv();
+  // A wrapper that hands on the SDK's own arguments only.
+  const sdk = new Proxy({}, { get: (_, key) => (key === 'createTable' ? (options) => env.sdk.createTable(options) : env.sdk[key]) });
+  const run = await phase(env, modelSpec([]), { sdk });
+  assert.match(String(run.error && run.error.message), /the create of table contoso_parent was answered as done, but the answer does not name what it made \(it was not seen\)/);
+});
+
+test('a whole build whose table create names no usable id is not run again: one create', async () => {
+  const org = createLifecycleOrg();
+  const original = org.request;
+  let creates = 0;
+  org.request = async (req) => {
+    const res = await original(req);
+    if (req.method !== 'POST' || !/\/EntityDefinitions$/.test(req.url)) return res;
+    creates += 1;
+    return header(res, res.headers['odata-entityid'].replace(/\([^()]*\)$/, `(${NIL})`));
+  };
+  const harness = createLifecycleHarness(org, makeTempDir('returned-ids-build-'));
+  const spec = { schemaVersion: 2, solution: { uniqueName: SOLUTION, displayName: 'Ids', publisherPrefix: 'contoso' }, app: { name: 'Ids' }, entities: [table(TICKET, 'Ticket')],
+    appShell: { areas: [{ label: 'Work', groups: [{ label: 'Records', subAreas: [{ entity: TICKET, title: 'Tickets' }] }] }] } };
+  const step = await harness.measure(() => harness.build(spec, { publish: false, sampleData: false, verify: false }));
+  const said = step.error ? step.error.message : JSON.stringify(step.value.result);
+  assert.match(said, /does not name what it made/);
+  assert.equal(creates, 1);
 });
