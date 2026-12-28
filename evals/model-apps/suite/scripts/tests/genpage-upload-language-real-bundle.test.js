@@ -112,7 +112,7 @@ for (const publishedBeforeRetry of [false, true]) {
     // The first run writes the page and saves the navigation, and the app's publish fails: the page is in the saved navigation, and the report says so.
     const first = await upload(uploadArgs(file), { makeGenpageSdk: makeBackend, emit });
     assert.strictEqual(first.ok, false, JSON.stringify(first));
-    assert.match(first.error, /it is placed in app .*'s saved navigation, but the app's publish is not finished/);
+    assert.match(first.error, /it is placed in app .*'s saved navigation, but the app's publish is owed: /);
     assert.ok(app.state.xml.toLowerCase().includes(first.pageId), 'the page is in the saved navigation');
     assert.ok(!app.state.publishedXml.toLowerCase().includes(first.pageId), 'and not in the published one');
     assert.strictEqual(readMarker(file).unfinished, 'place');
