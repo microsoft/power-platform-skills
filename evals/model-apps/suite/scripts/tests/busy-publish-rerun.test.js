@@ -5,7 +5,11 @@
 // Over the REAL vendored SDK, the plugin's HTTP client and the stateful fake environment.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { environment, publishesSince, LOCKED, scopes } = require('./helpers/publish-once-env.js');
+const { carryToViews } = require('./helpers/sdk-views.js');
+const { createMakerSdk } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 
 const SPEC = {
   schemaVersion: 2,
@@ -195,11 +199,11 @@ test('a chart\'s description stays owed while no answer proves its table publish
   assert.equal(firstWith(env, from, KINDS), -1, 'and no more once its publish was proved');
 });
 
-test('a description change the service refuses is warned about and publishes nothing; the next run writes it', { timeout: 240000 }, async () => {
+for (const [what, statusCode, code] of [['refuses', 403, '0x80040220'], ['refuses as another version (412)', 412, '0x80060882']]) test(`a description change the service ${what} is warned about and publishes nothing; the next run writes it`, { timeout: 240000 }, async () => {
   const env = environment();
   assert.equal((await build(env, true)).ok, true);
   assert.equal((await build(env, true, chartOnly())).ok, true);
-  const refuse = async (where) => (/^\/savedqueryvisualizations\(/.test(where) ? { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'no privilege' } }) } : null);
+  const refuse = async (where) => (/^\/savedqueryvisualizations\(/.test(where) ? { statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code, message: 'refused' } }) } : null);
   let from = env.arm(null, null, { write: refuse });
   const r = await build(env, true, chartOnly('Kinds, by state.'));
   assert.equal(r.ok, true, r.halt && r.halt.message);
@@ -209,6 +213,46 @@ test('a description change the service refuses is warned about and publishes not
   assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
   assert.notEqual(firstWith(env, from, KINDS), -1);
   assert.equal(chartOf(env)[0].description, 'Kinds, by state.');
+});
+
+// The tables noted as owing a publish for a chart (engine/managed/chart-publish-debt.js).
+const noted = (env) => fs.readdirSync(env.harness.workspaceDir).filter((name) => name.startsWith('chart-publish-owed.')).map((name) => JSON.parse(fs.readFileSync(path.join(env.harness.workspaceDir, name), 'utf8')).table).sort();
+
+test('a chart\'s table owes its publish until an answer confirms it: not a publish that was not sent, or has no outcome; a healthy one always does', { timeout: 480000 }, async () => {
+  for (const publish of [{ kind: 'notApplicable' }, undefined]) {
+    let reshape = false;
+    const env = environment({ createMakerSdk: (options) => carryToViews(createMakerSdk(options), (sdk) => {
+      const real = sdk.publishArtifacts;
+      sdk.publishArtifacts = async (artifacts, ...rest) => (await real(artifacts, ...rest)).map((answer, i) => (reshape && artifacts[i].type === 'chart' ? { ...answer, publish } : answer));
+    }) });
+    assert.equal((await build(env, true)).ok, true);
+    assert.deepEqual(noted(env), [], 'a healthy build whose chart\'s table is published by its form');
+    reshape = true;
+    await build(env, true, chartOnly());
+    assert.deepEqual(noted(env), ['contoso_kind1'], JSON.stringify(publish));
+    reshape = false;
+    assert.equal((await build(env, true, chartOnly())).ok, true);
+    assert.deepEqual(noted(env), [], 'a healthy build whose table is published by its chart');
+  }
+  // A table the managed publisher publishes, for a declared view of it.
+  const env = environment();
+  const declared = { ...SPEC, views: [{ ...SPEC.views[0], reconcile: 'declared' }] };
+  assert.equal((await build(env, true, declared)).ok, true);
+  assert.deepEqual(noted(env), [], 'a healthy build whose table the managed publisher publishes');
+});
+
+test('a chart whose create is confirmed and whose place in the solution is refused still owes its table\'s publish', { timeout: 240000 }, async () => {
+  const env = environment();
+  assert.equal((await build(env, true)).ok, true);
+  let refused = 0;
+  let from = env.arm(null, null, { write: async (where, req) => (where === '/AddSolutionComponent' && JSON.parse(req.body).ComponentType === 59 && !refused++
+    ? { statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040203', message: 'Invalid argument.' } }) } : null) });
+  assert.ok((await build(env, true, chartOnly())).halt);
+  assert.deepEqual([refused, chartOf(env).length, firstWith(env, from, KINDS)], [1, 1, -1]);
+  from = env.arm();
+  assert.equal((await build(env, true, chartOnly())).ok, true);
+  assert.notEqual(firstWith(env, from, KINDS), -1, 'the table of the chart is published');
+  assert.equal(chartOf(env).length, 1);
 });
 
 test('a view and a chart a stopped run made take a change of the spec when the build is run again', { timeout: 240000 }, async () => {
