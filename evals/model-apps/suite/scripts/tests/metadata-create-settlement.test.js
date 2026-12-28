@@ -2152,6 +2152,11 @@ const PROVED_REFUSALS = [
   ['the table\'s lag, then a deadlock on the resend', (n) => (n === 1 ? LAG() : n === 2 ? deadlockJson() : undefined), 'B L B L C C', [1000], [BASE_LAG, BASE_DEADLOCK]],
   ['the table\'s lag, then a refusal on the resend', (n) => (n === 1 ? LAG() : n === 2 ? multipart([REFUSED_PART(1)]) : undefined), 'B L B C C', [1000], [BASE_LAG, BASE_REFUSED]],
 ];
+// The warnings of a case, quoting the SDK as it words that answer. One atomic set is refused by exactly one operation, so an SDK may take an answer that names two
+// for no proof ("cannot be confirmed"); the plugin decides by its own reading of the answer either way, and only the words in brackets differ.
+const eitherQuote = (warnings) => [warnings, warnings.map((w) => w.replace(/HTTP \d{3} from (\S+ atomic write of 2 column\(s\) on 'contoso_ticket') was rolled back: the change set reported HTTP \d{3}/,
+  'HTTP 200 from $1 cannot be confirmed: the $$batch response could not be parsed as a change set, so the outcome is unknown'))];
+const assertWarnings = (actual, expected, label) => assert.ok(eitherQuote(expected).some((said) => JSON.stringify(said) === JSON.stringify(actual)), label + ': ' + actual.join(' | '));
 // Answers that only look like a proved refusal: none of them creates a column on its own or sends the change set again.
 const UNPROVED_REFUSALS = [
   ['an outer 408', () => json(408, { error: { code: '0x80040203', message: 'Invalid argument.' } })],
@@ -2184,7 +2189,7 @@ decision('a change set falls back to one column at a time only on a refusal the 
     assert.equal(run.error, null, label + ': ' + (run.error && run.error.stack));
     assert.equal(shapeOf(run), shape, label + ': the requests');
     assert.deepEqual(run.waits, waits, label + ': the waits');
-    if (warnings) assert.deepEqual(run.warnings, warnings, label + ': the warnings');
+    if (warnings) assertWarnings(run.warnings, warnings, label + ': the warnings');
     else assert.ok(run.warnings.length === 1 && run.warnings[0].endsWith(' \u2014 creating them one by one'), label + ': ' + run.warnings.join(' | '));
     assert.deepEqual(okColumns(run), ['column contoso_ticket.contoso_title (Text)', 'column contoso_ticket.contoso_size (Integer)'], label);
   }
@@ -2971,7 +2976,7 @@ decision('on an outer 429, an outer 200 of two refusals and an outer 400 of one,
       if (history === 'kept') {
         assert.equal(run.error, null, `${label}: ${run.error && run.error.stack}`);
         assert.equal(shapeOf(run), base[2], `${label}: the base's requests`);
-        assert.deepEqual(run.warnings, base[4], `${label}: the base's warning`);
+        assertWarnings(run.warnings, base[4], `${label}: the base's warning`);
       } else {
         assert.ok(run.error, `${label}, a host client (${history}): the phase stops`);
         assert.equal(columnPosts(run), 0, `${label}, a host client (${history}): no column is created on its own`);
@@ -3534,7 +3539,7 @@ decision('through the command line\'s own socket, a change set whose two operati
     assert.equal(shapeOf(run), 'B C C', `${label}: the base's requests`);
     assert.deepEqual(run.wire.map(sentBytes), plain.wire.map(sentBytes), `${label}: the requests, and their bytes, the same answer from the fake gives`);
     assert.deepEqual(run.waits, [], `${label}: the base's waits`);
-    assert.deepEqual(run.warnings, BASE_403, `${label}: the base's warning`);
+    assertWarnings(run.warnings, BASE_403, `${label}: the base's warning`);
     assert.deepEqual(okColumns(run), ['column contoso_ticket.contoso_title (Text)', 'column contoso_ticket.contoso_size (Integer)'], label);
   }
 });
@@ -3554,7 +3559,7 @@ for (const header of ['ETag: "caf\u0000"', 'X-Reason: caf\u0000']) {
     assert.equal(shapeOf(run), 'B C C', `${at}: the base's requests`);
     assert.deepEqual(run.wire.map(sentBytes), plain.wire.map(sentBytes), `${at}: the requests, and their bytes, the same answer without the header gives`);
     assert.deepEqual(run.waits, [], `${at}: the base's waits`);
-    assert.deepEqual(run.warnings, BASE_403, `${at}: the base's warning`);
+    assertWarnings(run.warnings, BASE_403, `${at}: the base's warning`);
   });
 }
 // An applied change set whose one answered operation succeeded (an outer 200, ONE inner 200 `{}` for two columns) carries no refusal: its

@@ -55,8 +55,11 @@ function recoveryError(code, message) {
 const OUTCOME_UNKNOWN = /^APP_PIN_OUTCOME_UNKNOWN: App '([^']+)':/;
 // The one unknown outcome whose answer says an operation of the change set FAILED, under a status that failure does not explain:
 //   APP_PIN_OUTCOME_UNKNOWN: App '<app id>': the change set adding its components was sent, but its answer contradicts itself (HTTP 503, and an operation in it that disagrees); ...
+// or, from an SDK that says how it does (a reply that only "reports no failed operation" names none that failed):
+//   ... but its answer contradicts itself: HTTP 503 with a reply that answers an operation with HTTP 403, which its own status does not explain; ...
+//   ... but its answer contradicts itself: HTTP 200 with a reply that reports a failed operation beside another answer, which one atomic set cannot have; ...
 // Whether it ran is still read back, but a request the service may have refused is not sent again.
-const OPERATION_FAILED = /, but its answer contradicts itself \(HTTP \d{3}, and an operation in it that disagrees\)/;
+const OPERATION_FAILED = /, but its answer contradicts itself(?: \(HTTP \d{3}, and an operation in it that disagrees\)|: HTTP \d{3} with a reply that (?:answers an operation|reports a failed operation) )/;
 
 function pinWarningOf(pushed, appId) {
   if (!pushed || !Array.isArray(pushed.warnings)) return null;
