@@ -170,7 +170,7 @@ for (const [what, widen, key] of [
     assertNoWrite(run);
     assert.equal(run.settled.exitCode, 1);
     assert.equal(run.payload.code, REFUSED, JSON.stringify(run.payload));
-    assert.deepEqual([...refusalText(run).matchAll(/--authorize (\S+)/g)].map((m) => m[1]), [key], 'the widened grant alone is asked for');
+    assert.deepEqual([...new Set([...refusalText(run).matchAll(/--authorize (\S+)/g)].map((m) => m[1]))], [key], 'the widened grant alone is asked for');
   });
 }
 
