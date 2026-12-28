@@ -179,9 +179,12 @@ function privilegesBeyond(wanted, held) {
   return new Set([...wanted].filter(([id, v]) => !held || rankOf(held.get(id)) < (rankOf(depthNameOf(v)) || Infinity)).map(([id]) => id));
 }
 // Whether the role holds exactly `wanted`: the same privileges, each at the same depth, and nothing else. This one is equality, unlike
-// compareRolePrivileges above, because it decides whether replacing the whole set would change anything.
-function samePrivileges(wanted, held) {
-  return !!held && held.size === wanted.size && [...wanted].every(([id, v]) => rankOf(depthNameOf(v)) > 0 && rankOf(held.get(id)) === rankOf(depthNameOf(v)));
+// compareRolePrivileges above, because it decides whether replacing the whole set would change anything. `added` is what a later step of
+// the same build adds to the role by itself (a process flow's access to its own table), at the depth it adds: the role may hold any of
+// it, at exactly that depth, and still hold what replacing and adding again would leave.
+function samePrivileges(wanted, held, added = new Map()) {
+  const at = (set, id) => set.has(id) && rankOf(held.get(id)) > 0 && rankOf(held.get(id)) === rankOf(depthNameOf(set.get(id)));
+  return !!held && [...wanted.keys(), ...held.keys()].every((id) => at(wanted, id) || at(added, id));
 }
 
 module.exports = { privilegesBeyond, samePrivileges, declaredPrivileges, compareRolePrivileges, compileRolePrivileges, depthFromMask, SCOPE_DEPTH, ACCESS_TYPE, DEPTH_RANK };
