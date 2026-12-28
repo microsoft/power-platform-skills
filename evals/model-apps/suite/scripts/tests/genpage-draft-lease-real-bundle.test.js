@@ -6,6 +6,8 @@
 //             while a build of the same app holds it, each is refused with `pages-locked` and `outcome: 'nothing'`, and nothing is written.
 require('./helpers/own-temp-folder.js');
 const { test } = require('node:test');
+// A page create placed in an app keeps its record on this machine, under the config folder: this file's own, never the real home's.
+require('./helpers/temp-dirs.js').ownConfigDir();
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');

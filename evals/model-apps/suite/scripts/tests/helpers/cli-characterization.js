@@ -448,9 +448,13 @@ function runCase(def, runDir, configDir, limits = {}) {
   const base = { ...process.env };
   for (const key of Object.keys(base)) if (HOST_VARIABLES.test(key)) delete base[key];
   const caseEnv = typeof def.env === 'function' ? def.env(ctx) : (def.env || {});
+  // Each case its own config folder inside the recording's: a placed page create keeps a record there of a
+  // create that did not finish, which the next run of the same command reads. Shared, one case's record would steer another case's run.
+  const caseConfigDir = path.join(configDir, `case-${path.basename(runDir)}`);
+  fs.mkdirSync(caseConfigDir, { recursive: true });
   const childEnv = envWithOnlyOnPath(base, toolDir, {
     POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1',
-    POWER_PLATFORM_SKILLS_CONFIG_DIR: configDir,
+    POWER_PLATFORM_SKILLS_CONFIG_DIR: caseConfigDir,
     TMP: ctx.tmp, TEMP: ctx.tmp, TMPDIR: ctx.tmp,
     ...toolEnv,
     ...caseEnv,

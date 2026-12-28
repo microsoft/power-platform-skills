@@ -149,7 +149,8 @@ test("a recorded run's telemetry lands in the work folder, never in the real hom
   const workDir = makeTempDir('cli-runner-home-');
   // smoke-eval reports a completed run even when its --env is refused, and needs no az on PATH to get there.
   await runCases(workDir, [{ script: 'smoke-eval.js', id: 'reports', argv: ['--env', 'contoso'] }]);
-  const sessions = path.join(workDir, 'config', 'telemetry', 'model-apps', 'sessions');
+  // Each case has its own config folder inside the recording's (`config/case-<run folder>`, here the only case's, run 0).
+  const sessions = path.join(workDir, 'config', 'case-0', 'telemetry', 'model-apps', 'sessions');
   const written = fs.existsSync(sessions) ? fs.readdirSync(sessions).filter((s) => fs.existsSync(path.join(sessions, s, 'events.jsonl'))) : [];
   assert.strictEqual(written.length, 1, `no telemetry log under the work folder's own config folder ${sessions}`);
   const home = path.join(os.homedir(), '.power-platform-skills', 'telemetry', 'model-apps', 'sessions', written[0]);

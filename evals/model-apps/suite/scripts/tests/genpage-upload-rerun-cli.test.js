@@ -1,0 +1,269 @@
+'use strict'; // @test area=genpage layer=entry kind=behaviour
+// A placed page create (--add-to-sitemap, no --page-id, no --turn-id) KILLED right after its page's change set was committed, then the same
+// command run again in a FRESH process: the rerun must not make a second page. Each run is a real process (helpers/page-upload-rerun-child.js)
+// through each way in - genpage-upload.js and modelapps.js page.upload - over the fake page tables; the rerun's fake holds what the first run
+// committed. The rerun is refused (exit 1) and names the first run's page under its name and id, sends nothing, and leaves the code file's base
+// marker and the record as they were; a record it cannot trust stops it the same way, naming the record instead.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawn, spawnSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
+const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+const { APP_ID, APP_EXISTING_PAGE_ID, fakeWorld } = require('./helpers/fake-genpage-server.js');
+const { readMarker } = require('../../../../../plugins/model-apps/scripts/host/genpage-base.js');
+
+const CHILD = path.join(__dirname, 'helpers', 'page-upload-rerun-child.js');
+const ENV = 'https://contoso.crm.dynamics.com';
+// LF whatever the checkout gave the sample.
+const SOURCE = fs.readFileSync(path.join(PLUGIN_ROOT, 'samples', '1-account-grid.tsx'), 'utf8').replace(/\r\n/g, '\n');
+const EDITED = `${SOURCE}// edited\n`;
+const OTHER_PAGE = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const PLACED = ['--env', ENV, '--app-id', APP_ID, '--code-file', 'page.tsx', '--prompt', 'Show accounts', '--agent-message', 'Here it is', '--name', 'Accounts', '--data-sources', 'account', '--add-to-sitemap', '--app-dir', 'app'];
+const SEEDED = [
+  { id: APP_EXISTING_PAGE_ID, name: 'Existing', config: { dataSources: ['account'], model: '' }, prompt: 'In the app' },
+  { id: OTHER_PAGE, name: 'Contacts', config: { dataSources: ['account'], model: '' }, prompt: 'Another' },
+];
+
+function machine() {
+  const dir = makeTempDir('page-rerun-cli-');
+  const work = path.join(dir, 'work');
+  fs.mkdirSync(path.join(work, 'app'), { recursive: true });
+  fs.writeFileSync(path.join(work, 'page.tsx'), SOURCE);
+  return { dir, work, config: path.join(dir, 'config'), runs: 0, pages: SEEDED };
+}
+const recordsDir = (m) => path.join(m.config, 'model-apps', 'page-create');
+const records = (m) => (fs.existsSync(recordsDir(m)) ? fs.readdirSync(recordsDir(m)) : []);
+// The app's saved navigation as each run's world starts it: the first run was killed before it placed its page.
+const NAVIGATION = fakeWorld({ app: true }).app.state.xml;
+// The writes a run ATTEMPTED, as the child recorded them before each was answered (helpers/page-upload-rerun-child.js), by `METHOD /route`.
+const writesOf = (r) => r.attempts.filter((a) => a.method !== 'GET').map((a) => `${a.method} ${new URL(a.url).pathname.replace(/^\/api\/data\/v[0-9.]+/, '')}`);
+
+// One run of the command line by `route`, over a world that holds `m.pages` (the seeded pages and what earlier runs committed).
+function run(m, route, argv, { killAfterWrite, loseAnswerAtWrite, readAs, cwd = m.work, execArgv = [], extraEnv = {} } = {}) {
+  m.runs += 1;
+  const casefile = path.join(m.dir, `run-${m.runs}.case.json`);
+  const log = path.join(m.dir, `run-${m.runs}.log.json`);
+  fs.writeFileSync(casefile, JSON.stringify({ route, argv, world: { pages: m.pages, app: true }, killAfterWrite, loseAnswerAtWrite, readAs }));
+  const tmp = path.join(m.dir, 'tmp');
+  fs.mkdirSync(tmp, { recursive: true });
+  const env = { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', POWER_PLATFORM_SKILLS_CONFIG_DIR: m.config, TMP: tmp, TEMP: tmp, TMPDIR: tmp, ...extraEnv };
+  for (const key of Object.keys(env)) if (/^(GENPAGE_ENABLE_|FAKE_|NODE_OPTIONS$|NODE_TEST_CONTEXT$)/i.test(key)) delete env[key];
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [...execArgv, CHILD, casefile, log], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.stderr.on('data', (d) => { stderr += d; });
+    const timer = setTimeout(() => child.kill(), 60000);
+    child.on('error', reject);
+    child.on('close', (code, signal) => {
+      clearTimeout(timer);
+      const recorded = fs.existsSync(log) ? JSON.parse(fs.readFileSync(log, 'utf8')) : null;
+      const attempts = fs.existsSync(`${log}.attempts`) ? fs.readFileSync(`${log}.attempts`, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)) : [];
+      let parsed = null;
+      try { parsed = JSON.parse(stdout.trim().split('\n').pop()); } catch { /* a killed run prints nothing */ }
+      // The script prints its payload; the dispatcher one envelope, whose failure carries the payload as its outcome.
+      const result = !parsed || route === 'script' ? parsed : (parsed.ok ? parsed.result : (parsed.error && parsed.error.details && parsed.error.details.outcome) || parsed.error);
+      resolve({ code, signal, stdout, stderr, log: recorded, attempts, result });
+    });
+  });
+}
+
+// What the machine held at the moment the first `$batch` was handed to the transport, before it was carried out: exactly one record,
+// private, naming the id the change set carries, the name, the request's scope, the SHA-256 of the source sent and every option, typed.
+function assertRecordedAtDispatch(m, first, batch, pageId, argv) {
+  const held = first.log.recordsAtFirstBatch;
+  assert.equal(Array.isArray(held) && held.length, 1, `one record at the first send: ${JSON.stringify(held)}`);
+  const record = JSON.parse(held[0].text);
+  assert.equal(held[0].text, `${JSON.stringify(record, null, 2)}\n`, 'written whole');
+  const id = pageId.toLowerCase();
+  assert.deepEqual(record, {
+    version: 1,
+    env: ENV,
+    appId: APP_ID.toLowerCase(),
+    title: 'accounts',
+    name: 'Accounts',
+    pageId: id,
+    sourceSha256: record.sourceSha256,
+    options: { publish: !argv.includes('--draft'), dataSources: 'account', model: null, bindingsSha256: null },
+  });
+  assert.match(record.sourceSha256, /^[0-9a-f]{64}$/);
+  assert.equal(record.sourceSha256, createHash('sha256').update(SOURCE).digest('hex'), 'the source the change set carries');
+  assert.ok(String(batch.body).toLowerCase().includes(id), 'the change set is sent under the recorded id');
+  assert.equal(held[0].name, `${createHash('sha256').update(JSON.stringify({ env: ENV, appId: APP_ID.toLowerCase(), title: 'accounts' })).digest('hex')}.json`);
+  if (process.platform !== 'win32') {
+    assert.equal(fs.statSync(recordsDir(m)).mode & 0o777, 0o700, 'the record folder is the user\'s alone');
+    assert.equal(fs.statSync(path.join(recordsDir(m), held[0].name)).mode & 0o777, 0o600, 'the record is the user\'s alone');
+  } else {
+    const listed = spawnSync('icacls', [recordsDir(m)], { encoding: 'utf8', windowsHide: true }).stdout;
+    assert.doesNotMatch(listed, /Everyone|BUILTIN\\Users|Authenticated Users|\(I\)/i, listed);
+  }
+}
+
+// The first run, killed right after its page's change set was committed; the world it left is the one the rerun meets.
+async function killedAfterBatch(m, route, argv) {
+  const first = await run(m, route, argv, { killAfterWrite: 1 });
+  assert.notEqual(first.code, 0, 'the first run was killed');
+  assert.deepEqual(writesOf(first), ['POST /$batch'], 'it sent its page and nothing after');
+  // The attempted change set is recorded with the caller's own headers: its boundary-bearing Content-Type.
+  const batch = first.attempts.find((a) => a.method !== 'GET');
+  assert.match(String(batch.headers && batch.headers['Content-Type']), /^multipart\/mixed;\s*boundary=batch_/, 'the change set\'s raw headers are recorded');
+  const made = first.log.pages.filter((p) => !SEEDED.some((s) => s.id === p.id));
+  assert.equal(made.length, 1, 'it made one page');
+  m.pages = [...SEEDED, ...made];
+  m.firstRun = { first, batch, argv };
+  return made[0];
+}
+
+function assertNothingSent(m, second, what, before) {
+  assert.equal(second.code, 1, `${what}: exit 1: ${second.stdout}${second.stderr}`);
+  assert.deepEqual(writesOf(second), [], `${what}: no second change set, placement, publish or solution add`);
+  assert.deepEqual(second.log.pages.map((p) => p.id).sort(), m.pages.map((p) => p.id).sort(), `${what}: no page made`);
+  assert.equal(second.log.app.xml, before.xml, `${what}: the navigation is as it was`);
+  assert.equal(second.log.app.publishAttempts, 0, `${what}: nothing published`);
+  assert.deepEqual(readMarker(path.join(m.work, 'page.tsx')), before.marker, `${what}: the base marker is as it was`);
+  assert.equal(records(m).length, 1, `${what}: the record is kept`);
+}
+
+for (const route of ['script', 'dispatch']) {
+  const draftFlag = '--draft';
+  for (const [what, first, rerun, between] of [
+    ['the same command', PLACED, PLACED],
+    ['the source edited', PLACED, PLACED, (m) => fs.writeFileSync(path.join(m.work, 'page.tsx'), EDITED)],
+    ['an option changed (a draft now)', PLACED, [...PLACED, draftFlag]],
+    ['a draft first run', [...PLACED, draftFlag], PLACED],
+  ]) {
+    test(`${route}: a placed create killed after its page was committed, run again with ${what}, is refused and names that page — no second page`, async () => {
+      const m = machine();
+      const page = await killedAfterBatch(m, route, first);
+      if (between) between(m);
+      const marker = readMarker(path.join(m.work, 'page.tsx'));
+      const second = await run(m, route, rerun);
+      assertNothingSent(m, second, what, { xml: NAVIGATION, marker });
+      assertRecordedAtDispatch(m, m.firstRun.first, m.firstRun.batch, page.id, first);
+      assert.equal(second.result.code, 'page-create-pending', `${what}: ${second.stdout}`);
+      assert.equal(second.result.outcome, 'nothing', what);
+      assert.equal(second.result.existingPageId, page.id.toLowerCase(), `${what}: the first run's page, by its id`);
+      assert.equal(page.name, 'Accounts', 'under the name it was given');
+      assert.ok(second.result.error.includes(page.id.toLowerCase()) && second.result.error.includes('"Accounts"'), `${what}: ${second.result.error}`);
+      // A placement it suggests is a draft when either run asked for one.
+      const drafted = first.includes(draftFlag) || rerun.includes(draftFlag);
+      assert.equal(/--page-id [0-9a-f-]+ --draft\./.test(second.result.error), drafted, `${what}: ${second.result.error}`);
+    });
+  }
+
+  // Each is one field of the record of another type, missing, or naming another create. Off (that field's type or identity check): the rerun
+  // reads the page and answers `page-create-pending` with a placement, or stops on what it read, instead of refusing the record unread.
+  const field = (edit) => (file) => fs.writeFileSync(file, JSON.stringify(edit(JSON.parse(fs.readFileSync(file, 'utf8')))));
+  const INCOMPLETE = /not a complete record of this create/;
+  for (const [what, damage, why = INCOMPLETE] of [
+    ['a damaged record', (file) => fs.writeFileSync(file, '{"version":1,'), /holds a record of an earlier run of this create, and/],
+    ['a record that names another page', field((r) => ({ ...r, pageId: OTHER_PAGE })), /could not be read|is no longer named/],
+    ['a record of another app', field((r) => ({ ...r, appId: OTHER_PAGE }))],
+    ['a record whose source hash is a list', field((r) => ({ ...r, sourceSha256: [r.sourceSha256] }))],
+    ['a record whose page id is a list', field((r) => ({ ...r, pageId: [r.pageId] }))],
+    ['a record whose bindings hash is a list', field((r) => ({ ...r, options: { ...r.options, bindingsSha256: ['a'.repeat(64)] } }))],
+    ['a record without its draft choice', field((r) => { const { publish, ...options } = r.options; return { ...r, options }; })],
+    ['a record without its options', field((r) => { const { options, ...rest } = r; return rest; })],
+    ['a record whose name is another title', field((r) => ({ ...r, name: 'Contacts' }))],
+    ['a record of another environment', field((r) => ({ ...r, env: 'https://fabrikam.crm.dynamics.com' }))],
+  ]) {
+    test(`${route}: a placed create killed after its page was committed, run again over ${what}, stops, names the record and sends nothing`, async () => {
+      const m = machine();
+      await killedAfterBatch(m, route, PLACED);
+      const file = path.join(recordsDir(m), records(m)[0]);
+      damage(file);
+      const kept = fs.readFileSync(file, 'utf8');
+      const marker = readMarker(path.join(m.work, 'page.tsx'));
+      const second = await run(m, route, PLACED);
+      assertNothingSent(m, second, what, { xml: NAVIGATION, marker });
+      assert.equal(second.result.code, 'page-create-unresolved', `${what}: ${second.stdout}`);
+      assert.equal(second.result.record, file, `${what}: the record, by its path`);
+      assert.match(second.result.error, why, what);
+      assert.match(second.result.error, /Check the environment before clearing this record\. To create a different page, give it another name\./, what);
+      assert.equal(fs.readFileSync(file, 'utf8'), kept, `${what}: the record is not touched`);
+    });
+  }
+
+  test(`${route}: a placed create killed after its page was committed, run again while that page reads back as another page under its title, stops, names the record and sends nothing`, async () => {
+    const m = machine();
+    const page = await killedAfterBatch(m, route, PLACED);
+    const id = page.id.toLowerCase();
+    const file = path.join(recordsDir(m), records(m)[0]);
+    const kept = fs.readFileSync(file, 'utf8');
+    const marker = readMarker(path.join(m.work, 'page.tsx'));
+    const second = await run(m, route, PLACED, { readAs: { id, as: OTHER_PAGE } });
+    assertNothingSent(m, second, 'another page read back', { xml: NAVIGATION, marker });
+    const reads = second.attempts.filter((a) => a.method === 'GET' && new URL(a.url).pathname.toLowerCase().endsWith(`/uxagentprojects(${id})`));
+    assert.equal(reads.length, 1, 'the recorded id is the one read');
+    assert.deepEqual([second.result.code, second.result.outcome, second.result.record, second.result.existingPageId], ['page-create-unresolved', 'nothing', file, undefined]);
+    assert.equal(second.result.error, `nothing was written: an earlier run of this create sent page ${id} and did not place it, and that page is no longer named "Accounts". `
+      + `The record of the earlier run is ${file}. Check the environment before clearing this record. To create a different page, give it another name.`);
+    assert.equal(fs.readFileSync(file, 'utf8'), kept, 'the record is not touched');
+  });
+}
+
+for (const route of ['script', 'dispatch']) {
+  // The answer of the change set lost, and the run killed right after the page was published: either way a fresh process run again names
+  // the one page the first run made.
+  for (const [what, fault, sent] of [
+    ['lost the answer of its change set', { loseAnswerAtWrite: 1 }, ['POST /$batch']],
+    ['was killed after its page was published', { killAfterWrite: 2 }, ['POST /$batch', 'POST /PublishXml']],
+  ]) {
+    test(`${route}: a placed create that ${what}, run again in a fresh process, is refused and names that page`, async () => {
+      const m = machine();
+      const first = await run(m, route, PLACED, fault);
+      assert.notEqual(first.code, 0, `${what}: the first run did not finish`);
+      assert.deepEqual(writesOf(first), sent, what);
+      const made = first.log.pages.filter((p) => !SEEDED.some((s) => s.id === p.id));
+      assert.equal(made.length, 1, `${what}: one page`);
+      m.pages = [...SEEDED, ...made];
+      const marker = readMarker(path.join(m.work, 'page.tsx'));
+      const second = await run(m, route, PLACED);
+      assertNothingSent(m, second, what, { xml: NAVIGATION, marker });
+      assert.equal(second.result.code, 'page-create-pending', `${what}: ${second.stdout}`);
+      assert.equal(second.result.existingPageId, made[0].id.toLowerCase(), what);
+    });
+  }
+
+  // A healthy placed create run from a folder this user cannot write, the code file and the app folder named by absolute paths: it finishes as
+  // before, its record is made and retired under the config folder alone, and nothing else on the machine names the record or its folder.
+  test(`${route}: a healthy placed create keeps its record under the config folder alone, from a read-only working folder`, async () => {
+    const m = machine();
+    const cwd = path.join(m.dir, 'read-only');
+    fs.mkdirSync(cwd);
+    const who = `${process.env.USERDOMAIN}\\${process.env.USERNAME}`;
+    const lock = () => (process.platform === 'win32'
+      ? spawnSync('icacls', [cwd, '/deny', `${who}:(OI)(CI)(WD,AD,WEA,WA)`], { windowsHide: true }).status
+      : (fs.chmodSync(cwd, 0o555), 0));
+    const unlock = () => (process.platform === 'win32' ? spawnSync('icacls', [cwd, '/remove:d', who], { windowsHide: true }) : fs.chmodSync(cwd, 0o755));
+    assert.equal(lock(), 0);
+    const log = path.join(m.dir, 'paths.txt');
+    try {
+      assert.throws(() => fs.writeFileSync(path.join(cwd, 'probe'), 'x'), /EPERM|EACCES/, 'the working folder cannot be written');
+      const argv = PLACED.map((arg) => (arg === 'page.tsx' ? path.join(m.work, 'page.tsx') : arg === 'app' ? path.join(m.work, 'app') : arg));
+      const out = await run(m, route, argv, { cwd, execArgv: ['--require', path.join(__dirname, 'helpers', 'path-access-preload.js')], extraEnv: { PATH_ACCESS_LOG: log, POWER_PLATFORM_SKILLS_TELEMETRY_PCF_OPTOUT: '1' } });
+      assert.equal(out.code, 0, `${out.stdout}${out.stderr}`);
+      assert.deepEqual(fs.readdirSync(cwd), [], 'nothing in the working folder');
+      assert.equal(out.log.recordsAtFirstBatch.length, 1, 'recorded before the first send');
+      assert.deepEqual(records(m), [], 'and retired once placed');
+      const name = out.log.recordsAtFirstBatch[0].name;
+      const touched = fs.readFileSync(log, 'utf8').split('\n').filter(Boolean);
+      const inside = (p) => path.resolve(p).toLowerCase().startsWith(recordsDir(m).toLowerCase());
+      const named = touched.filter((p) => /[\\/]page-create([\\/]|$)/.test(p) || p.includes(name));
+      assert.ok(named.length > 0, 'the record was touched');
+      assert.deepEqual(named.filter((p) => !inside(p)), [], 'no path that names the record lies outside its folder');
+      // What the run left anywhere else in its config folder (the telemetry mirror among it) never names the record or its folder.
+      for (const file of fs.readdirSync(m.config, { recursive: true }).map((f) => path.join(m.config, f))) {
+        if (inside(file) || !fs.statSync(file).isFile()) continue;
+        const text = fs.readFileSync(file, 'utf8');
+        assert.ok(!text.includes(name) && !/[\\/]page-create([\\/]|$)/m.test(text), `${file} names the record`);
+      }
+    } finally {
+      unlock();
+    }
+  });
+}
