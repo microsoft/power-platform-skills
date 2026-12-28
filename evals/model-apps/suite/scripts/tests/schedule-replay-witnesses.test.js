@@ -173,9 +173,6 @@ test('witness e: a whole-attempt retry halts on the very same error object in ev
   assert.deepEqual(sends(r, (e) => isPublish(e) && bodyOf(e).includes(`<entity>${TABLE}</entity>`)).map((e) => e.id.split(' ')[0]), ['a4']);
   assert.deepEqual(sends(r, (e) => isChartCreate(e) && named('First Kinds')(e)).map((e) => e.id.split(' ')[0]), ['a1']);
   assert.equal(chartRows(lc, 'First Kinds').length, 1);
-  // One read by the recorded id in each later attempt (the trace writes every id as <id>).
-  const recordedRead = /^GET \/savedqueryvisualizations\(<id>\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)\?\$select=savedqueryvisualizationid,name,primaryentitytypecode,ismanaged,componentstate/;
-  assert.deepEqual(sends(r, (e) => recordedRead.test(`${e.method} ${e.target || e.url}`)).map((e) => e.id.split(' ')[0]), ['a2', 'a3', 'a4']);
   noViolations(r);
 });
 

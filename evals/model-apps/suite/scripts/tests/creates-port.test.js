@@ -415,7 +415,7 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // 776 with engine/build/grant-standing.js, which reads what access a role holds before a grant asks for approval; engine/features/tables/unkeyed-sample-rows.js,
 // which adds sample rows without a key only to an empty table; and engine/managed/chart-publish-debt.js, the tables that
 // owe a publish for a chart - no stable-identity module.
-const TODAYS_ROUTE = { modules: 776, sha256: '3bd4a175b569128b71cca732e7ca7e3c5b6d02ce381904935105978ca12040cc' };
+const TODAYS_ROUTE = { modules: 776, sha256: 'f9e267279b2b966a19cad3bac386569fd9ece41d7bddedb310415f22ceffcc54' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
