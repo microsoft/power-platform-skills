@@ -24,6 +24,7 @@ const { canonicalXml, parseXml } = require('./create-canonical.js');
 const { readXmlElements } = require('../../codec/strict-xml.js');
 const { otherAppsNaming } = require('./app-sitemap-dangling.js');
 const { familiesOf } = require('../../support/sdk-families.js');
+const { RUN_AGAIN } = require('../../support/publication-withheld-text.js');
 const { currentSitemapRows } = require('./sitemap-pages.js');
 
 const NAME_TAKEN = '0x80050135';
@@ -36,7 +37,7 @@ const savedApps = (provision, uniqueName) => collectionRows(requestClientOf(prov
 const created = (url, id) => ({ status: 204, headers: { 'odata-entityid': `${pathOf(url)}(${id})` }, body: '' });
 const refused = async () => ({ status: 403, headers: {}, body: { error: { code: '0x80040220', message: 'not sent: an app this build took over is not removed' } } });
 const stopOf = (message, cause) => new BuildHalt(message, { phase: 'app-shell', code: 'app-name-taken', recoverable: true, retry: RETRY.NEVER, ...(cause ? { cause } : {}) });
-const changedMeanwhile = (uniqueName, id) => stopOf(`the app '${uniqueName}' (app id ${id}) this build created was changed as the build was writing it. That was kept. Run the build again: it is then an app that exists, which a run without prompts updates only with --allow-destructive.`);
+const changedMeanwhile = (uniqueName, id) => stopOf(`the app '${uniqueName}' (app id ${id}) this build created was changed as the build was writing it. That was kept. Run the same command again: it is then an app that exists, which a run without prompts updates only with --allow-destructive.`);
 
 // What the recorded create of app `id` sends for the app and for its navigation: the SDK makes the push over a transport that sends no write, and
 // lets a read through only before the app's create (the pages of a navigation are read first).
@@ -106,7 +107,7 @@ async function judge(provision, uniqueName, { id, changes, foreign, links, share
   if (foreign) {
     // Each way out was run from here. Publishing helps only an app that is linked to a navigation: the build does not update one without.
     const publish = 'if the app and that navigation are yours, publish the app in Power Apps, which also makes its unpublished edits live, and run the build again: it is then an app that exists, and a run without prompts needs --allow-destructive to update it and that navigation';
-    const remove = 'once you have checked whose that navigation is and that nothing uses it, delete that navigation, not the app, and run the build again: it then finishes the app with a navigation of its own';
+    const remove = 'once you have checked whose that navigation is and that nothing uses it, delete that navigation, not the app, and run the same command again: it then finishes the app with a navigation of its own';
     const way = !links.length ? remove : await usable(client, links) ? publish : null;
     throw stopOf(`the app '${uniqueName}' (app id ${id}) this build created is not finished, and this build has no record of making the navigation ${foreign} in its place (an earlier version of the build did not record it). Nothing of either was changed. ${way ? `Either ${way}; or ${another}` : `The app is linked to a navigation that is not there, so publishing it does not help: ${another}`} both of these where they are.`);
   }
@@ -114,7 +115,7 @@ async function judge(provision, uniqueName, { id, changes, foreign, links, share
     const apps = await collectionRows(client, saved('appmodules', 'appmoduleid,name', shared.map((app) => `appmoduleid eq ${app}`).join(' or ')), 'the apps that use the navigation');
     throw stopOf(`the navigation of the app '${uniqueName}' (app id ${id}) this build created is also used by ${apps.map((row) => `"${row.name}" (app id ${lower(row.appmoduleid)})`).join(' and ') || `app ${shared.join(', ')}`}, which would change with it, so the build does not finish this app, with --allow-destructive or without. The navigation was not changed: ${another} both apps where they are.`);
   }
-  if (changes.length && !approved) throw stopOf(`the app '${uniqueName}' (app id ${id}) this build created is no longer as it left it: ${changes.join(', ')}. That was kept. Run the build again: it is then an app that exists, which a run without prompts updates only with --allow-destructive.`);
+  if (changes.length && !approved) throw stopOf(`the app '${uniqueName}' (app id ${id}) this build created is no longer as it left it: ${changes.join(', ')}. That was kept. Run the same command again: it is then an app that exists, which a run without prompts updates only with --allow-destructive.`);
 }
 
 /**
@@ -162,9 +163,7 @@ async function finishUnfinishedApp(provision, uniqueName, unsent, { approved, pu
     })), id);
   } catch (error) {
     if (stop) throw stop;
-    // The SDK's advice for a create it could not undo is to delete the app.
-    if (error && typeof error.message === 'string') error.message = error.message.replace(/ The partial app this create wrote was KEPT[\s\S]*$/, ' The app was kept as it is: run the build again to finish it.');
-    throw error;
+    throw withoutRemovalAdvice(error);
   }
   if (stop) throw stop;
   const guarded = async (send) => {
@@ -178,6 +177,17 @@ async function finishUnfinishedApp(provision, uniqueName, unsent, { approved, pu
     throw stop || changedMeanwhile(uniqueName, id);
   };
   return { id, guarded };
+}
+
+// The SDK's advice for a create it could not undo, or not surely, is to delete the app, which the next run finishes instead:
+//   "... The partial app this create wrote was KEPT, because its delete was refused (...): appmodule '<id>' ... remove it in the maker portal, or ..."
+//   "... Whether the partial app this create wrote was removed could not be confirmed, because ... Check for appmodule '<id>' ..."
+function withoutRemovalAdvice(error) {
+  if (error && typeof error.message === 'string') {
+    error.message = error.message.replace(/\.? The partial app this create wrote was KEPT[\s\S]*$/, `. The app was kept as it is. ${RUN_AGAIN}: it finishes that app.`)
+      .replace(/\.? Whether the partial app this create wrote was removed could not be confirmed[\s\S]*$/, `. Whether the app was removed again is not known. ${RUN_AGAIN}: it finishes that app, or makes it when it is not there.`);
+  }
+  return error;
 }
 
 /**
@@ -200,4 +210,4 @@ async function nameTakenHalt(provision, uniqueName, cause) {
     + 'Delete it only once you have checked whose it is and what uses it. Another unused app.uniqueName in the spec avoids the clash, and leaves that app where it is.', cause);
 }
 
-module.exports = { unfinishedApp, navigationOf, finishUnfinishedApp, nameTakenHalt };
+module.exports = { unfinishedApp, navigationOf, finishUnfinishedApp, nameTakenHalt, withoutRemovalAdvice };

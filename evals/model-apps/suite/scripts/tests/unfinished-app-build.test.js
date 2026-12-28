@@ -12,10 +12,12 @@ const path = require('node:path');
 const { environment, UNAVAILABLE, LOCKED, cut, PUBLISH } = require('./helpers/publish-once-env.js');
 const { createLifecycleHarness, kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS } = require('./helpers/lifecycle-harness.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { BuildHalt } = require('../../../../../plugins/model-apps/engine/transport/halt.js');
 const { reportMainFailure } = require('./helpers/build-host-for-test.js');
 
 const UNIQUE = 'contoso_kitchensink';
 const creates = (set) => (r) => r.method === 'POST' && r.where.split('?')[0] === `/${set}`;
+const afterFirst = (is) => { let met = false; return (r) => { const before = met; met = met || is(r); return before && is(r); }; };
 const publishesApp = (r) => r.xml !== undefined && /<appmodule>/.test(r.xml);
 
 /** An environment whose requests a case can meet: `stop({ when, how, after })` arms one for the next run; `first` is done before it is carried out. */
@@ -77,15 +79,21 @@ test.before(async () => {
   control.run = await w.run();
 });
 
+const REFUSED = () => ({ statusCode: 400, headers: {}, body: JSON.stringify({ error: { code: '0x80040203', message: 'Invalid argument.' } }) });
+// What such a stop says last, of what the next run needs besides the same command. Off (not said): that run is refused, and nothing said it would be.
+const NEEDS_ACCESS = / If this build stopped before it gave the spec\u2019s roles their access, the next run also asks for approval of that access, and lists the --authorize keys\.$/;
+// Advice that is not for a maker, or that finishing the app makes wrong. Off (the SDK's words passed on).
+const NOT_FOR_A_MAKER = /fetch the app|reconcile it|deleteRecord|maker portal|partial app/i;
 // Off (finishUnfinished answering null): each of these runs is refused, on every run.
-for (const [what, stop] of [
+for (const [what, stop, says] of [
   ['killed as the app was created', { when: creates('appmodules'), how: 'killed after' }],
   ['killed as the navigation was created', { when: creates('sitemaps'), how: 'killed after' }],
   ['killed as the components were added', { when: creates('AddAppComponents'), how: 'killed after' }],
   ['killed before the first publish', { when: publishesApp, how: 'killed before' }],
   ['whose create lost its answer', { when: creates('appmodules'), how: 'lost' }],
-  ['whose first publish, and the removal of the app after it, met the customization lock', { when: publishesApp, how: LOCKED, after: LOCKED }],
-  ['whose first publish, and the removal of the app after it, was answered 503', { when: publishesApp, how: UNAVAILABLE, after: UNAVAILABLE }],
+  ['whose first publish, and the removal of the app after it, met the customization lock', { when: publishesApp, how: LOCKED, after: LOCKED }, /; the app is not published\. When the other customization has finished, run the same command again: it publishes that and goes on with the rest of the build\./],
+  ['whose first publish, and the removal of the app after it, was answered 503', { when: publishesApp, how: UNAVAILABLE, after: UNAVAILABLE }, /It is not sent again\. Once the cause is cleared, run the same command again: it finishes the app this build created, or makes it when it is not there\. If that write made the app live after all, .* unless it is given --allow-destructive\./],
+  ['whose components, and the removal of the app after them, were refused', { when: creates('AddAppComponents'), how: REFUSED, after: REFUSED }, /\. The app was kept as it is\. Once the cause is cleared, run the same command again: it finishes that app\./],
 ]) {
   test(`the run after a build ${what} finishes that app`, async () => {
     const w = world();
@@ -93,14 +101,49 @@ for (const [what, stop] of [
     assert.ok(first.killed || first.halt, 'the first run did not finish');
     const [[id, live], ...others] = w.apps();
     assert.deepEqual([live, others], [false, []], 'it left one app, never published');
+    if (says) {
+      for (const text of [says, NEEDS_ACCESS]) assert.match(first.halt.message, text);
+      assert.doesNotMatch(first.halt.message, NOT_FOR_A_MAKER);
+      assert.equal(refusedBy(await w.run(undefined, { ...UNATTENDED, authorize: [] })).code, 'refused', 'the access of the roles is asked for, as said');
+      assert.deepEqual(w.apps(), [[id, false]]);
+    }
     const next = await w.run(undefined, UNATTENDED);
     finished(next, w, id);
     assert.equal(next.sent.filter(creates('appmodules')).length, 0, 'no second app is sent');
     assert.deepEqual(next.warnings.filter((warning) => /role|setting|component/i.test(warning)), control.run.warnings.filter((warning) => /role|setting|component/i.test(warning)), 'and it warns of nothing a rebuild does not');
     // As a build nobody interrupted leaves it: its navigation and settings once each, and as many components.
     for (const set of ['sitemaps', 'appsettings', 'appmodulecomponents']) assert.equal(w.env.org.rowsOf(set).size, healthy.w.env.org.rowsOf(set).size, set);
+    if (says) finished(await w.run(undefined, { ...UNATTENDED, authorize: [], allowDestructive: true }), w, id); // the roles hold their access, so a rebuild asks for none
   });
 }
+
+// An app that was there before: the same command reads it and writes what is missing. Off (no next step said, or the SDK's).
+test('a rebuild whose write of the app\u2019s navigation has no answer says to run the same command again, and that finishes', async () => {
+  const w = world();
+  await w.run(undefined, { authorize: [] });
+  const [[id]] = w.apps();
+  const spec = kitchenSinkSpec();
+  spec.appShell.areas[0].groups[0].subAreas[1].title = 'Steps';
+  const options = { ...UNATTENDED, authorize: [], allowDestructive: true };
+  const second = await w.run(spec, { ...options, stop: { when: (r) => r.method === 'PATCH' && r.where.startsWith('/sitemaps('), how: UNAVAILABLE } });
+  assert.ok(second.halt, 'the build stops');
+  assert.doesNotMatch(second.halt.message, NOT_FOR_A_MAKER);
+  assert.match(second.halt.message, /It is not sent again\. Once the cause is cleared, run the same command again: it reads the app and writes what is missing\.$/);
+  finished(await w.run(spec, options), w, id);
+  assert.match(mapsOf(w)[0].published.sitemapxml, /Title="Steps"/);
+});
+
+// The skill tells its caller to act on these by their code. Off (the halt handed on as an error): stdout is empty.
+test('a stop on a publish that is owed, or that failed, is printed as a result with its code', async () => {
+  const w = world();
+  const { halt } = await w.run(undefined, { authorize: [], stop: { when: afterFirst(publishesApp), how: LOCKED } });
+  assert.equal(halt.code, 'publish-owed', halt.message);
+  for (const stop of [halt, new BuildHalt('page "Overview" was saved, but publishing it failed.', { phase: 'pages', code: 'pages-publish-failed' })]) {
+    const printed = [];
+    await reportMainFailure(stop, { emit: (...args) => printed.push(args) });
+    assert.deepEqual(printed, [[false, { ok: false, code: stop.code, error: stop.message }]]);
+  }
+});
 
 test('a healthy build asks nothing for this, and a build killed before its app was sent costs the next one two reads: the guard\u2019s, and the app step\u2019s', async () => {
   const looks = (run) => run.sent.filter((r) => /^\/appmodules\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple/.test(r.where) && r.where.includes(`uniquename eq '${UNIQUE}'`)).length;
@@ -163,7 +206,7 @@ for (const [what, meanwhile] of [
 test('an app taken over whose publish is refused outright is not advised to be deleted', async () => {
   const { w, id } = await stoppedAt(publishesApp, 'killed before');
   const second = await w.run(undefined, { ...UNATTENDED, stop: { when: publishesApp, how: async () => ({ statusCode: 400, headers: {}, body: JSON.stringify({ error: { code: '0x80040216', message: 'refused' } }) }) } });
-  assert.match(second.halt.message, / The app was kept as it is: run the build again to finish it\./);
+  assert.match(second.halt.message, / The app was kept as it is\. Once the cause is cleared, run the same command again: it finishes that app\./);
   assert.doesNotMatch(second.halt.message, /deleteRecord|remove it in the maker portal/);
   finished(await w.run(undefined, UNATTENDED), w, id);
 });
@@ -223,7 +266,7 @@ test('an app edited between the guard\u2019s read and its taking over is left al
   const lookup = (r) => r.method === 'GET' && r.where.startsWith('/webresourceset');
   const second = await w.run(undefined, { ...UNATTENDED, stop: { when: lookup, how: async () => { await edits['its description was changed'](w, id); return { statusCode: 503, headers: {}, body: '' }; } } });
   assert.equal(refusedBy(second).code, 'app-name-taken', refusedBy(second).message);
-  assert.match(refusedBy(second).message, /is no longer as it left it: its description was changed\. That was kept\. Run the build again/);
+  assert.match(refusedBy(second).message, /is no longer as it left it: its description was changed\. That was kept\. Run the same command again/);
   assert.equal(w.env.org.rowsOf('appmodules').get(id).data.description, 'Edited by hand.');
   assert.equal(refusedBy(await w.run(undefined, UNATTENDED)).code, 'refused');
 });
@@ -242,7 +285,7 @@ for (const [when, at] of [['as its components are added', () => creates('AddAppC
       const state = () => JSON.stringify([w.env.org.rowsOf('appmodules').get(id).data, map.data].map(({ name, description, sitemapxml }) => [name, description, sitemapxml]));
       const second = await w.run(undefined, { ...UNATTENDED, stop: { when: at(), first: async () => { await edit(w, id); as = state(); } } });
       assert.equal(refusedBy(second).code, 'app-name-taken', refusedBy(second).message);
-      assert.match(refusedBy(second).message, / That was kept\. Run the build again: it is then an app that exists, which a run without prompts updates only with --allow-destructive\.$/);
+      for (const text of [/ That was kept\. Run the same command again: it is then an app that exists, which a run without prompts updates only with --allow-destructive\. /, NEEDS_ACCESS]) assert.match(refusedBy(second).message, text);
       assert.equal(state(), as);
       if (when === 'after its publish') assert.deepEqual([w.apps(), second.sent.filter((r) => r.method === 'PATCH' && /^\/(appmodules|sitemaps)\(/.test(r.where)).length], [[[id, true]], 1], 'the edit is the only write to either row');
       if (when === 'as its components are added') assert.equal(second.sent.filter(publishesApp).length, change === 'it was published' ? 1 : 0, 'the build does not make it live');
@@ -379,7 +422,7 @@ for (const [what, when, how] of [['linked', publishesApp, 'killed before'], ['no
     fs.writeFileSync(file, JSON.stringify(older, null, 2));
     const stopped = await w.run(undefined, UNATTENDED);
     assert.equal(refusedBy(stopped).code, 'app-name-taken', refusedBy(stopped).message);
-    assert.match(refusedBy(stopped).message, how === 'killed before' ? /Either if the app and that navigation are yours, publish the app .* needs --allow-destructive .*; or give the spec another unused app\.uniqueName/ : /Either once you have checked .* delete that navigation, not the app, .*; or give the spec another unused app\.uniqueName/);
+    assert.match(refusedBy(stopped).message, how === 'killed before' ? /Either if the app and that navigation are yours, publish the app .* needs --allow-destructive .*; or give the spec another unused app\.uniqueName/ : /Either once you have checked .* delete that navigation, not the app, and run the same command again.*; or give the spec another unused app\.uniqueName/);
     await renamedApart(w, id, map.id);
     if (how === 'killed after') {
       await send(w, 'DELETE', `/sitemaps(${map.id})`);
@@ -489,7 +532,8 @@ for (const [what, before, map] of [
       assert.ok(run.halt.message.includes(`its unique name '${UNIQUE}' is taken by "Their Kitchen" (app id ${theirs})`), run.halt.message);
       // Off (the advice to publish given without a look): an app with no navigation is published, and the build stops at it again.
       if (!map) assert.match(run.halt.message, /No navigation was found in it that a build could update, so publishing it is not enough\. Delete it only once you have checked whose it is/);
-      else assert.match(run.halt.message, /publish it in Power Apps, which also makes its unpublished edits live, and run the build again; a run without prompts then still needs --allow-destructive to update it\. Delete it only once you have checked whose it is and what uses it\. Another unused app\.uniqueName in the spec avoids the clash, and leaves that app where it is\.$/);
+      else assert.match(run.halt.message, /publish it in Power Apps, which also makes its unpublished edits live, and run the build again; a run without prompts then still needs --allow-destructive to update it\. Delete it only once you have checked whose it is and what uses it\. Another unused app\.uniqueName in the spec avoids the clash, and leaves that app where it is\. /);
+      assert.match(run.halt.message, NEEDS_ACCESS);
       assert.deepEqual(run.sent.filter((r) => r.method !== 'GET' && (r.where.includes(theirs) || (r.xml || '').includes(theirs))), [], 'nothing is sent for it');
       assert.equal(row(), as);
     }

@@ -4,6 +4,8 @@
 
 // What the maker does after a publish the customization lock refused (another customization - a solution import or another publish - was
 // running): the one instruction every stop on such a publish ends with, proved by busy-publish-rerun.test.js.
+// The same instruction for a stop another cause made, once it is gone; what the run does then follows it.
+const RUN_AGAIN = 'Once the cause is cleared, run the same command again';
 const RUN_AGAIN_AFTER_LOCK = 'When the other customization has finished, run the same command again: it publishes that and goes on with the rest of the build.';
 // How the label of a scope blocked by such a refusal ends (dashboard-plain-publication.js), so that the lines below say that instruction and
 // not that something is to be repaired. It chooses words only: what is withheld was decided when the scope was blocked.
@@ -73,4 +75,4 @@ function unfinished(pending) {
   return { owners: pending.map((o) => `managed ${o.family} '${o.key}'`).join(', '), has: single ? 'has an unfinished change' : 'have unfinished changes', that: single ? 'that change' : 'those changes' };
 }
 
-module.exports = { RUN_AGAIN_AFTER_LOCK, LOCK_REFUSED, describeWithheld, describeWithheldApp, withPendingOwner };
+module.exports = { RUN_AGAIN, RUN_AGAIN_AFTER_LOCK, LOCK_REFUSED, describeWithheld, describeWithheldApp, withPendingOwner };
