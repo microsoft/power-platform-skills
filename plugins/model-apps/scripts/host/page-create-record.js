@@ -10,7 +10,9 @@
 //   2. No record: the create runs as it always did. Its id is minted by the page backend before anything is sent, and the backend's own
 //      `beforeSend(id, sent)` hook, which it awaits before the first send, makes the record, exclusively:
 //        { "version": 1, "env": "https://contoso.crm.dynamics.com", "appId": "...", "title": "overview", "name": "Overview", "pageId": "...",
-//          "sourceSha256": "<64 hex>", "options": { "publish": true, "dataSources": null, "model": null, "bindingsSha256": null } }
+//          "sourceSha256": "<64 hex>", "sent": { "source": "<64 hex>", "name": "<64 hex>", "dataSources": null, ... },
+//          "options": { "publish": true, "dataSources": null, "model": null, "bindingsSha256": null } }
+//      `sent` is the marks of every field sent (engine/state/page-content-marks.js): the run that finishes the page writes over that content alone.
 //      Every field is checked when the record is read back: a record missing one, or holding one of another type, is not acted on.
 //      The id is never handed to the create as `pageId`: a create given an id is a RESUMED one, which changes how it is sent. The record is
 //      removed once the page is placed (the navigation check then speaks for it), or when the create proved it wrote nothing.
@@ -26,6 +28,9 @@ const { recordPath, readRecord, recordsOf, createRecord, removeOwned, checkBefor
 const { readMarker, writeMarker, pageHash } = require('./genpage-base.js');
 const { recoveryRefusal } = require('../../engine/features/pages/page-upload.js');
 const { titleKey } = require('../../engine/features/pages/page-name-taken.js');
+const { createdFieldsOf } = require('../../engine/features/pages/content.js');
+const { contentMarks, areMarks } = require('../../engine/state/page-content-marks.js');
+const { placePage, joinSolution } = require('../../engine/features/pages/page-upload-ways.js');
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
@@ -71,7 +76,7 @@ const optionsOf = (args) => ({
 // Whether `record` is, in every field, the record this tool writes for the create keyed { env, appId, title }; a rerun acts on nothing less.
 function isRecordOf(record, { env, appId, title }) {
   if (!isPlainObject(record) || record.version !== 1 || record.env !== env || record.appId !== appId || record.title !== title) return false;
-  if (typeof record.name !== 'string' || titleKey(record.name) !== title || !typed(GUID, record.pageId) || !typed(SHA256, record.sourceSha256)) return false;
+  if (typeof record.name !== 'string' || titleKey(record.name) !== title || !typed(GUID, record.pageId) || !typed(SHA256, record.sourceSha256) || !areMarks(record.sent)) return false;
   const o = record.options;
   return isPlainObject(o) && typeof o.publish === 'boolean' && optionalText(o.dataSources) && optionalText(o.model)
     && (o.bindingsSha256 === null || typed(SHA256, o.bindingsSha256));
@@ -81,16 +86,16 @@ const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 // Makes the base marker beside the code file say what the record does: this upload created `record.pageId` and has not placed it. That is what lets the
 // same command with --page-id finish the page (engine/features/pages/page-upload-checks.js completionMarker). The marker's hash is of the text the first
 // run SENT, found in the page as it reads now or in the file as it is now; when it is in neither, the recorded hash stands for it, which no other text
-// has: a page someone changed since is then refused by that run (`deployed-changed`), never written over. A marker that is there for this page keeps its
-// hashes. Answers null, or why the marker cannot say it: one for another page is not replaced, nor is a name that is a link or in a folder that takes no file.
+// has: a page someone changed since is then refused by that run (`deployed-changed`), never written over. `sent` holds it to every other field the same way.
+// A marker that is there for this page keeps its hashes, and the marks a run that went further left in it. Answers null, or why the marker cannot say it: one for another page is not replaced, nor is a name that is a link or in a folder that takes no file.
 function markUnfinished(codeFile, record, page, source) {
   const marker = readMarker(codeFile);
   if (marker && (marker.pageId !== record.pageId || (marker.appId !== undefined && marker.appId !== record.appId))) return `is for page ${marker.pageId}${marker.appId ? ` in app ${marker.appId}` : ''}`;
-  if (marker && marker.unfinished === 'place') return null;
+  if (marker && marker.unfinished === 'place' && marker.sent) return null;
   const sent = [page.source, source].find((text) => typeof text === 'string' && sha256(text) === record.sourceSha256);
   const hash = sent === undefined ? record.sourceSha256 : pageHash(sent);
   try {
-    writeMarker(codeFile, { pageId: record.pageId, appId: record.appId, ...(marker || { deployedSha256: hash, localSha256: hash, source: sent !== undefined && sent === page.source ? 'upload' : 'upload-unverified' }), unfinished: 'place' });
+    writeMarker(codeFile, { pageId: record.pageId, appId: record.appId, ...(marker || { deployedSha256: hash, localSha256: hash, source: sent !== undefined && sent === page.source ? 'upload' : 'upload-unverified' }), unfinished: 'place', sent: record.sent });
     return null;
   } catch (e) {
     return `could not be written (${(e && e.message) || e})`;
@@ -104,8 +109,7 @@ function wayToFinish(flags, record, page, args) {
   // A draft when either run asked for one: a publish the maker did not ask for is never suggested. The same command with --page-id would publish (or, as a
   // draft, be refused for a page in no navigation), so a draft is placed by the page command's own draft placement.
   if (record.options.publish === false || args.publish === false) {
-    return `Place that page instead, as a draft: node scripts/genpage.js add-to-app --env ${flags.env} --app-id ${flags['app-id']} --page-id ${pageId} --draft. `
-      + (solution ? `Then add it to the solution: node scripts/add-page-to-solution.js ${flags.env} ${solution} --page-ids ${pageId}. ` : '');
+    return `Place that page instead, as a draft: ${placePage(flags, pageId, ' --draft')}. ${solution ? `Then add it to the solution: ${joinSolution(flags, pageId, solution)}. ` : ''}`;
   }
   const held = markUnfinished(flags['code-file'], record, page, args.source);
   const does = `publishes the page, places it in the app${solution ? `, adds it to solution ${solution}` : ''}`;
@@ -116,7 +120,7 @@ function wayToFinish(flags, record, page, args) {
 }
 
 /**
- * The create of a page the upload places, with its record. `flags` are the upload's (env, app-id, code-file, solution); `args` what the upload hands the backend's
+ * The create of a page the upload places, with its record. `flags` are the upload's (env, app-id, app-dir, code-file, solution); `args` what the upload hands the backend's
  * create; `warn` the upload's warning callback (it says a record this run made and could not remove).
  * @returns {Promise<object>} the create's answer
  */
@@ -164,7 +168,7 @@ async function recordedPageCreate(genpage, flags, args = {}, warn) {
     const sourceSha256 = sent && typeof sent.sourceSha256 === 'string' ? sent.sourceSha256.toLowerCase() : '';
     // A send the record could not describe in full is sent unrecorded, as before records existed: a partial record would only stop the rerun.
     const result = GUID.test(pageId) && SHA256.test(sourceSha256)
-      ? createRecord(file, { version: 1, env, appId, title, name, pageId, sourceSha256, options: optionsOf(args) })
+      ? createRecord(file, { version: 1, env, appId, title, name, pageId, sourceSha256, sent: contentMarks(createdFieldsOf(args)), options: optionsOf(args) })
       : { state: 'unrecorded' };
     // Neither stop saw the record as it is now: the other run may since have retired its record, and a file this run could not remove may be gone.
     if (result.state === 'contended') throw new Error(`another run of this create made its record while this one was starting, so this one sent nothing. ${checkBeforeClearing(file, 'unconfirmed')} ${ESCAPE}`);

@@ -16,6 +16,8 @@
 // which is what lets exactly that page be completed by an upload that names it (`--page-id`), without the proof an ordinary update makes of the page's place in the app's
 // navigation: an unfinished page is not in the navigation yet, so that proof could never be made. It proves nothing else, and no other page. It is cleared when the page is
 // finished, so that the proof of the page's place in an app is made again for every update after it.
+// `sent` goes with it, and with nothing else: the marks of every field that upload sent (page-content-marks.js), which the run that finishes the page holds the page to.
+// A marker an earlier release left unfinished has none.
 const UNFINISHED = new Set(['publish', 'place']);
 //
 // A page an earlier release deployed through pac carries a UTF-8 BOM and a final CRLF that pac's
@@ -25,6 +27,7 @@ const UNFINISHED = new Set(['publish', 'place']);
 // between content, stay - those are the page.
 
 const { sha256Of } = require('./hashing.js');
+const { areMarks } = require('./page-content-marks.js');
 
 // The marker's reads and writes go through a `files` port (path math, the checked reads and the plugin's safe write and remove), and
 // its stamp through a `clock`; each such function takes them as its last argument. scripts/host/genpage-base.js binds them to Node's,
@@ -54,6 +57,8 @@ function markerPath(codeFile, { files }) {
 function deployedCopyPath(codeFile, { files }) {
   return files.join(files.dirname(codeFile), `${files.basename(codeFile)}.deployed.tsx`);
 }
+
+const unfinishedOf = (marker) => (marker && UNFINISHED.has(marker.unfinished) ? { unfinished: marker.unfinished, ...(areMarks(marker.sent) ? { sent: marker.sent } : {}) } : {});
 
 // A marker that is not a regular file with one name is absent, not a base. A symlink would be
 // read from outside the folder; a hard link shares its bytes with another name, so it is not a
@@ -99,7 +104,7 @@ function readMarker(codeFile, ports) {
     recordedAt: parsed.recordedAt,
     source: parsed.source,
     // Only a state this module writes is one, so a hand-edited value can never be read as one.
-    ...(UNFINISHED.has(parsed.unfinished) ? { unfinished: parsed.unfinished } : {}),
+    ...unfinishedOf(parsed),
   };
 }
 
@@ -128,7 +133,7 @@ function writeMarker(codeFile, marker, ports) {
     recordedAt: (marker && marker.recordedAt) || new Date(ports.clock.now()).toISOString(),
     source,
     // Absent unless set: a finished page's marker is the one it always was.
-    ...(marker && UNFINISHED.has(marker.unfinished) ? { unfinished: marker.unfinished } : {}),
+    ...unfinishedOf(marker),
   };
   // writeFileSafe refuses a link, a junction, a hard link, and a non-file at the marker name,
   // and replaces the directory entry rather than following one planted after the check.

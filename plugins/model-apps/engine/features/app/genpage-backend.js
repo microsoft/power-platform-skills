@@ -58,7 +58,7 @@ const { genpageError, sourceText, dataSourcesOf, bindingOf, contentFingerprint, 
 const { unescapePacName, promptTranscript, configJson, pageFolderFiles } = require('../pages/page-folder.js');
 // The helpers that need nothing of the host (a blank provenance value, a missing table, the pages and tables of a navigation, whether a page holds what a create sent):
 // engine/features/app/genpage-sdk.js, where the build writer takes them from too.
-const { suppliedButBlank, missingTableOf, holdsWhatWasSent, describeDivergence, genPagesOfSiteMap, entityTablesOfSiteMap } = require('./genpage-sdk.js');
+const { suppliedButBlank, missingTableOf, holdsWhatWasSent, describeDivergence, genPagesOfSiteMap, entityTablesOfSiteMap, turnRecorded, describeOf } = require('./genpage-sdk.js');
 const { makeThrottleBudget, waitDoesNotFit, spentNote } = require('../../transport/throttle-budget.js');
 const { isRestrictedSolution } = require('../../managed/system-solutions.js');
 const { readTargetSolution, readPageComponentType, pageComponent } = require('../pages/solution.js');
@@ -81,6 +81,7 @@ const PORTS = Object.freeze({
 
 // One page backend: its operations and the state they share (the refusals that prove nothing was written, the turns a create continues).
 // The Node binding makes one when it loads, so every caller of the old path shares one, as they shared the module before.
+const finishingPage = () => require('./finishing-page.js'); // loaded by a run that finishes a page or a placement, and by a placement whose publish failed
 function createGenpageBackend(host) {
   const { library, pageView, compiler, modules, ambient, hash } = takePorts('createGenpageBackend', host, PORTS, { hash: ['sha256Hex'] }); // `hash`, optional: see sha256Of
   const {
@@ -457,17 +458,6 @@ function createGenpageBackend(host) {
     return entry && typeof entry.message === 'string' ? entry.message : undefined;
   };
 
-  // Whether the conversation `now` is `before` plus the turn `turn` - the user's prompt and, when there is one, the agent's reply, in
-  // that order, at the end. An entry is `{ sender: 'user' | 'agent', message, createdOn }`; its id is not exposed, so the turn is
-  // recognised by what it says and where it sits.
-  function turnRecorded(now, before, turn) {
-    const had = (before || []).length;
-    const tail = (now || []).slice(had);
-    const expected = [{ sender: 'user', message: turn.prompt }, ...(turn.agentMessage ? [{ sender: 'agent', message: turn.agentMessage }] : [])];
-    return (now || []).length === had + expected.length
-      && tail.every((entry, i) => entry.sender === expected[i].sender && entry.message === expected[i].message);
-  }
-
   // The unique name of an app's PUBLISHED form (its appmodule row), or null when it has none - never published, or not there. It throws what the SDK's read throws.
   async function publishedFormOf(sdk, appId) {
     const rows = await familiesOf(sdk).records.queryRecords('appmodule', { select: ['uniquename'], filter: `appmoduleid eq ${String(appId).toLowerCase()}`, top: 1 });
@@ -516,23 +506,6 @@ function createGenpageBackend(host) {
   function guidOf(value, what) {
     if (!GUID_RE.test(String(value || ''))) throw genpageError(`'${value}' is not ${what === 'app' ? 'an app' : 'a page'} id`, { code: 'GENPAGE_ID_INVALID', outcome: 'nothing' });
     return String(value).toLowerCase();
-  }
-
-  // What a page's folder holds and how long its conversation is, from the page as the SDK projects it - for a caller that reports what it is about to remove (`delete`) or must
-  // pin views for (`add-to-app`): `fileRows` counts the four rows the maker lays out (the ids the adapter keeps in `bag.rows`) and every other row (`files`); `editable` says the page has a
-  // source this tool can read and write (a page held as raw files has none); `dataSources` is the page's own tables, or `null` when the SDK does not project the page's configuration -
-  // "reads no table" and "not known" are different facts, and a caller that pins one view per table must not take the second for the first.
-  function describeOf(page, id) {
-    const editable = typeof page.source === 'string';
-    const managedRows = Object.values((page.bag && page.bag.rows) || {}).filter(Boolean).length;
-    return {
-      pageId: id,
-      name: page.name === undefined || page.name === null ? '' : String(page.name),
-      editable,
-      dataSources: editable ? (Array.isArray(page.dataSources) ? [...page.dataSources] : []) : null,
-      fileRows: managedRows + (Array.isArray(page.files) ? page.files.length : 0),
-      conversationMessages: Array.isArray(page.conversation) ? page.conversation.length : 0,
-    };
   }
 
   function makeGenpageSdk(env, deps = {}) {
@@ -1173,7 +1146,7 @@ function createGenpageBackend(host) {
       },
 
       // UPDATE: read the page, write only what differs from it, record the turn, publish, and prove the published copy.
-      //   args: { name, source, dataSources, model, prompt, agentMessage, connectorBindings, actionBindings, specBindings, caller, appId, sourceFile, publishedFingerprint, runtimeEvidence, throttle } (`runtimeEvidence`, `throttle`: see create)
+      //   args: { name, source, dataSources, model, prompt, agentMessage, connectorBindings, actionBindings, specBindings, caller, appId, sourceFile, publishedFingerprint, runtimeEvidence, throttle, finishing } (`runtimeEvidence`, `throttle`: see create)
       //   `specBindings: true` says that the binding lists given are an App Spec's: it states each entry by the properties it can carry, so they are read against the page's entries and an entry keeps what the spec could
       //   not state (planEdits, mergeBindings). Without it a list given is the page's list.
       //   A field the caller leaves out (`undefined`) is left alone - an omitted data-source list, model, name or binding list is the
@@ -1204,11 +1177,14 @@ function createGenpageBackend(host) {
         // A caller's turn id (see create): normalized and held to its record before the page is read, and bound once its turn is known - after the page is read, before
         // anything is planned or sent. An update a create continues under its own turn was bound by that create.
         const continued = args[TURN_CONTINUATION];
+        // A run that finishes the page an earlier upload created (finishing-page.js): `{ sent }`, the marks of what that run sent, or `{}` to replace the page whatever it holds. Not part of a turn's request.
+        const { finishing } = args;
         const turnReq = !turnRequested(args) ? null : continued !== undefined ? continuedTurnOf(id, args, continued) : await turnRequestOf('update', id, args);
         if (turnReq) args = turnReq.args;
         const fields = contentFieldsOf(args);
         const draft = draftOf(args);
         const sdk = await getSdk();
+        const live = finishing ? await finishingPage().publishedCopy(() => readPublishedPage(sdk, id, { runtime: true }), () => compiledOutputSha256(sdk, id, { unpublished: true })) : null;
         const declinedBefore = declinedCount(args);
         const found = await readServer(sdk, id);
         if (found.kind === 'absent') throw genpageError(`page ${id} does not exist in this environment \u2014 nothing was changed`, { code: 'GENPAGE_NOT_FOUND', outcome: 'nothing', pageId: id });
@@ -1224,6 +1200,7 @@ function createGenpageBackend(host) {
         if (typeof baseline.source !== 'string') {
           throw genpageError(`page ${who()} has no source this tool can edit: its rows are not laid out as the maker lays them out, so it is held as raw files. Nothing was changed \u2014 edit it in Maker.`, { code: 'GENPAGE_NO_SOURCE', outcome: 'nothing', pageId: id });
         }
+        if (finishing) finishingPage().changedSinceSent(finishing.sent, baseline, id, sha256Of);
         // The turn this update records carries its identity from here on. The SDK derives the ids of the turn's two messages from it, so a
         // send that is repeated - ours, or one still in flight from before - addresses the SAME message rows: the atomic change set that comes
         // second collides on them and is rolled back whole, and the conversation never holds the turn twice. The SDK mints an identity of its
@@ -1239,6 +1216,8 @@ function createGenpageBackend(host) {
         const specBindings = args.specBindings === true;
         const planFor = (page) => planEdits(fields, page, { specBindings });
         const fingerprint = fingerprintOf(fields);
+        // What the page holds after this update, for the marker of a page that is still not finished.
+        const heldOf = (page) => (finishing ? { held: finishingPage().contentMarks(page, sha256Of) } : {});
         let edits = planFor(baseline);
         if (!edits.length) {
           // A draft of a page that already holds the content saves nothing, and whether the content is live is not known here (see above): not published, and not said to be pending either.
@@ -1259,9 +1238,12 @@ function createGenpageBackend(host) {
             && await publishedCopyHolds(sdk, id, fields, { specBindings })) {
             return { pageId: id, unchanged: true, publish: { kind: 'skipped', detail: 'the page already holds this content, the caller recorded that this content was published before its binding lists were stated, and the published copy holds them' }, fingerprint, receiptUpgraded: true, ...turnOut, warnings: [] };
           }
+          if (live && finishingPage().publishedAlready(live, baseline, sha256Of)) {
+            return { pageId: id, unchanged: true, publish: { kind: 'skipped', detail: 'the published copy, read back, is what the page holds' }, fingerprint, ...turnOut, ...heldOf(baseline), warnings: [] };
+          }
           const runtimeSha256 = await runtimeEvidenceOf(sdk, id, args);
           const published = await publish(sdk, 'genPage', id, { verify: true });
-          return { pageId: id, unchanged: true, publish: published, fingerprint, ...(runtimeSha256 ? { runtimeSha256 } : {}), ...turnOut, warnings: warningsOf(null, published, `page ${who()}`) };
+          return { pageId: id, unchanged: true, ...heldOf(baseline), publish: published, fingerprint, ...(runtimeSha256 ? { runtimeSha256 } : {}), ...turnOut, warnings: warningsOf(null, published, `page ${who()}`) };
         }
 
         // Where to look before an update that may have landed is run again.
@@ -1350,7 +1332,7 @@ function createGenpageBackend(host) {
         }
         const runtimeSha256 = await runtimeEvidenceOf(sdk, id, args);
         const published = await publish(sdk, 'genPage', id, { verify: true });
-        return { pageId: id, publish: published, fingerprint, ...(runtimeSha256 ? { runtimeSha256 } : {}), ...turnOut, warnings: [...warnings, ...warningsOf(pushed, published, `page ${who()}`)] };
+        return { pageId: id, ...heldOf(wanted()), publish: published, fingerprint, ...(runtimeSha256 ? { runtimeSha256 } : {}), ...turnOut, warnings: [...warnings, ...warningsOf(pushed, published, `page ${who()}`)] };
       },
 
       // Place pages into an app that exists, as the app designer does: each page becomes a sub-area of the app's navigation (the shape
@@ -1369,7 +1351,7 @@ function createGenpageBackend(host) {
       // `finish` is for a caller COMPLETING a placement an earlier run began (an upload that created the page and could not place it). That run may
       // have saved the navigation and then failed to publish the app, and a saved placement is not a published one: the page shows in the app only
       // once the app is published. So with `finish` the app is published even when its saved navigation already names the page and nothing is left
-      // to write, and the placement is not reported done while the app's PUBLISHED navigation can be read and does not name every page asked for
+      // to write - unless its published layer, read first, shows the page and the views already: that publish may have taken effect - and the placement is not reported done while the app's PUBLISHED navigation can be read and does not name every page asked for
       // (`GENPAGE_APP_PUBLISH_UNPROVEN`); `provedPublished` says it was seen to. Without `finish`, a placement that has nothing to do touches nothing -
       // not even a publish.
       // `finishIfUnpublished` is the same completion for a caller that has no record of an earlier run to say one is owed - `add-to-app` - and asks the APP: a page this call adds is
@@ -1442,16 +1424,18 @@ function createGenpageBackend(host) {
         }
         // Nothing missing: an ordinary placement writes nothing. A completing one still has to see the app published (see `finish`, above): the earlier run may
         // have saved the navigation and failed to publish it, which leaves nothing to write and everything still to publish.
-        let finishing = options.finish === true && wantedPages.length > 0; const finishingViews = !edited && !wantedPages.length && options.finishIfUnpublished === true && await require('./unpublished-views.js').viewsUnpublished(sdk, appId, heldViews, modules.appComponents().appComponentRows);
+        let finishing = options.finish === true && wantedPages.length > 0;
+        const viewsLeft = () => require('./unpublished-views.js').viewsUnpublished(sdk, appId, heldViews, modules.appComponents().appComponentRows);
+        const finishingViews = !edited && !wantedPages.length && options.finishIfUnpublished === true && await viewsLeft();
         if (!finishing && options.finishIfUnpublished === true && wantedPages.length > 0) {
           if (added.length) {
             finishing = true;
           } else {
-            const shown = await publishedPagesOf(sdk, appId);
             // An app that was never published, or whose published navigation cannot be read, shows none of them.
-            const showing = new Set(shown.ok ? shown.pages.map((p) => String(p.pageId).toLowerCase()) : []);
-            finishing = wantedPages.some((p) => !showing.has(String(p.pageId).toLowerCase()));
+            finishing = !(await finishingPage().appShowsAll(wantedPages, await publishedPagesOf(sdk, appId), () => false));
           }
+        } else if (finishing && !edited) {
+          finishing = !(await finishingPage().appShowsAll(wantedPages, await publishedPagesOf(sdk, appId), () => viewsLeft()));
         }
         // `pendingPublish` is true for what a draft saved, otherwise unknown: it might have been saved by an earlier run.
         const draftState = (saved) => (draft ? { published: !draft, pendingPublish: saved ? true : null, placementState: saved ? 'saved' : 'unchanged' } : {});
@@ -1495,12 +1479,7 @@ function createGenpageBackend(host) {
         if (published.kind === 'failed') {
           // What the failed publish left saved is what THIS call saved: the navigation when it added a page - or when it completes a placement an earlier run saved, which leaves nothing to edit - and the default views
           // of the tables when it pinned any. A call that only pinned views, for a page the navigation already names, has not touched the navigation.
-          const navigation = added.length > 0 || (pin.length === 0 && !finishingViews);
-          const saved = navigation && pin.length > 0 ? `the navigation of app ${appId} and the default views of the tables the pages read were saved`
-            : navigation ? `the navigation of app ${appId} was saved`
-              : `the default views of the tables the pages read were saved in app ${appId}`;
-          if (published.code) throw carry(genpageError(`${saved}, but the publish may still take effect. It was not sent again; check the published app before publishing it again.`, { code: published.code, cause: published.cause, saved: true, ...who }));
-          throw carry(genpageError(`${saved}, but publishing the app failed (${published.detail}) \u2014 ${navigation ? "the pages are in the app's saved navigation and show once it is published" : 'they take effect once the app is published'}`, { code: 'GENPAGE_APP_PUBLISH_FAILED', saved: true, ...who }));
+          throw carry(finishingPage().placementPublishFailure(published, { appId, navigation: added.length > 0 || (pin.length === 0 && !finishingViews), views: pin.length > 0, who }));
         }
         const result = { added: added.map((p) => String(p.pageId)), alreadyPlaced, pinnedViews, warnings, appEdited: edited, ...(finishingViews ? { viewsPublished: true } : {}) };
         if (!finishing) return carry(result);

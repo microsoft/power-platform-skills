@@ -11,7 +11,9 @@
 // workspace), the throttle's warnings on stderr, telemetry and the printing.
 const { takePorts } = require('../../support/required-ports.js');
 const { PAGE_UPLOAD_PORTS } = require('../../contract/page-upload-ports.js');
-const { dataSourcesOf } = require('./content.js');
+const { dataSourcesOf, createdFieldsOf } = require('./content.js');
+const { contentMarks } = require('../../state/page-content-marks.js');
+const { uploadWays, changedPageWays } = require('./page-upload-ways.js');
 const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelWarning } = require('./griffel-styles.js');
 const { checkPageName } = require('./page-name-taken.js');
 // The first phase, and what the second reads again under a turn, are the checks' own module.
@@ -35,7 +37,7 @@ async function probeDeployedPage(genpage, pageId) {
 // A failed readback is the same unverified marker. The whole step is best-effort: the upload already succeeded, and a throw here would report that create as a failure without a page
 // id, so a retry could create a second page. A failed marker write deletes any previous marker: a stale base is worse than no base. Answers the marker it wrote, or null when it wrote none.
 // `unfinished` marks a page this upload CREATED and has not finished: it is recorded with the marker (host/genpage-base.js) so that naming the page again completes it
-// (completionMarker) - and a marker that could not be written is no way to complete anything, which the caller has to know to say so (hence the answer).
+// (completionMarker), with the marks of what was `sent`, which that run holds the page to - and a marker that could not be written is no way to complete anything, which the caller has to know to say so (hence the answer).
 async function recordObservedBase(args) {
   try {
     return await writeObservedBase(args);
@@ -45,7 +47,7 @@ async function recordObservedBase(args) {
   }
 }
 
-async function writeObservedBase({ genpage, flags, pageId, base, warnings, checkedText, unfinished }) {
+async function writeObservedBase({ genpage, flags, pageId, base, warnings, checkedText, unfinished, sent }) {
   const codeFile = flags['code-file'];
   // The marker sits beside the file the caller named, which must still be a regular file with one name: readPlainText refuses a link, or a file
   // that is gone, as it always did. What the marker records is the hash of the bytes that were checked and sent (`checkedText`) - never a new
@@ -89,7 +91,7 @@ async function writeObservedBase({ genpage, flags, pageId, base, warnings, check
       deployedSha256,
       localSha256,
       source,
-      ...(unfinished ? { unfinished } : {}),
+      ...(unfinished ? { unfinished, sent } : {}),
     });
   } catch (e) {
     warnings.push(`could not write the base marker (${e.message}) \u2014 a later update will refuse no-base until the page is recorded again`);
@@ -170,12 +172,15 @@ async function deploy(context) {
   // The page's own checks, before anything is written. A CREATE has none left (its file was refused above if it was bad); an UPDATE reads the deployed page and compares.
   let overwroteDeployed = false;
   let deployed = null; // what the update's probe read: the page as the SDK projects it
+  let probedText = null;
   // The page's id as soon as it is known, kept outside the write's try: an update names it up front, and a create learns it from the backend - from its answer, or from the
   // error it raises once it has sent (`pageId`). Whatever fails after that, the failure carries it.
   let knownPageId = flags['page-id'] || null;
   // The solution the page joins (--solution), read before anything is read for the update or written: a name that is no unmanaged solution, or an environment that
   // cannot say the page table's component type, refuses the upload with nothing made. A system solution is not read (the backend answers it from its name).
   let solutionTarget = null;
+  // The run that finishes a page an earlier upload created is made over what that upload sent, and nothing else (features/app/finishing-page.js), unless --overwrite-deployed says otherwise.
+  let finishingWrite = {};
   if (typeof flags.solution === 'string' && flags.solution.trim()) {
     try {
       solutionTarget = await genpage.solutionTarget(flags.solution);
@@ -240,6 +245,7 @@ async function deploy(context) {
     // An update that names no data sources, model, name or bindings leaves them as they are (the SDK writes only what differs), so nothing
     // of the page's own is read back and re-sent; `--clear-data-sources` unbinds on purpose.
     deployed = probe.page;
+    probedText = probe.deployedText;
     if (probe.deployedError && !overwriteDeployed) {
       return refuse({
         ok: false,
@@ -318,6 +324,11 @@ async function deploy(context) {
       }
     }
   }
+  if (completing) {
+    // A marker an earlier release wrote, or a run under a turn, holds no marks: nothing but the code file may have changed in the command since, so its page is held to what this command sends and to the source just compared.
+    const own = () => ({ ...contentMarks(createdFieldsOf({ source: checkedText, name: pageName.value, dataSources: clearDataSources ? [] : flags['data-sources'], model: flags.model, ...bindings })), source: contentMarks({ source: probedText }).source });
+    finishingWrite = { finishing: overwriteDeployed ? {} : { sent: completing.sent || own() } };
+  }
   // A create that places its page stops on a title the app's navigation already has (engine/features/pages/page-name-taken.js): run a second time without --page-id, it made a second page and a second entry under that title. It reads the titles in the environment's base language, and the placement below titles its entry in that same answer (`named.languageCode`) instead of asking again.
   // checkPageName checks the backend and the store it is handed have their members (requirePorts), so it is handed those two themselves.
   const named = !updating && !resumesCreate && addToSitemap && flags['app-id'] ? await checkPageName({ genpage: genpage.backend(), base: base.markerStore(), appId: flags['app-id'], title: pageName.value || 'Generative page', codeFile: flags['code-file'], turnId }) : {};
@@ -329,6 +340,8 @@ async function deploy(context) {
   // language a placement titles its entry in is read now, before the write, so a run that cannot read it writes nothing (without a turn it is read after the write).
   const tableList = dataSourcesOf(clearDataSources ? [] : (flags['data-sources'] || (deployed && deployed.dataSources) || [])) || [];
   const placing = addToSitemap && !!flags['app-id'];
+  // The solution the page still has to be added to: a system solution holds it already.
+  const joins = solutionTarget && !solutionTarget.systemSolution ? solutionTarget.uniqueName : null;
   let turnContext;
   let envelopeTitle;
   let envelopeLanguage;
@@ -358,6 +371,7 @@ async function deploy(context) {
     };
   }
   const turnArgs = turnId ? { turnId, turnContext } : {};
+  const sentContent = { source: checkedText, name: pageName.value || undefined, dataSources: flags['data-sources'] || undefined, model: flags.model || undefined, ...bindings };
   // The write's answer, outside the try: a failure after it still reports the turn it was made under.
   let written;
 
@@ -377,17 +391,14 @@ async function deploy(context) {
         caller: 'upload',
         appId: flags['app-id'],
         sourceFile: flags['code-file'],
+        ...finishingWrite,
         ...draftAsk,
         ...turnArgs,
       })
       : await genpage.create({
-        source: checkedText,
-        name: pageName.value || undefined,
+        ...sentContent,
         prompt: prompt.value,
         agentMessage: agentMessage.value,
-        dataSources: flags['data-sources'] || undefined,
-        model: flags.model || undefined,
-        ...bindings,
         ...draftAsk,
         // A create resumed under its turn names the page its record holds; the library reads it before anything is sent.
         ...turnArgs,
@@ -404,31 +415,20 @@ async function deploy(context) {
     const creating = !updating;
     // A draft is finished when it is saved, as asked: it is never an unfinished upload that naming the page again would complete - that completion publishes (prepareUpload refuses it).
     const finishing = !draft && (creating || !!completing);
-    // What the page now is, for a sentence that goes on to say what else is or is not done.
-    const writtenAs = `${creating ? 'created' : 'saved'} ${draft ? 'as a draft (not published)' : 'and published'}`;
-    // A draft placement that is not done is made by the page CLI's own draft placement: naming the page again would be refused (it is in no navigation yet).
-    const draftPlaceVerb = `node scripts/genpage.js add-to-app --env ${flags.env} --app-id ${flags['app-id']} --page-id ${pageId} --draft`;
-    const joinToo = solutionTarget && !solutionTarget.systemSolution ? /* said wherever add-to-app is advised */ ` It does not add the page to solution ${solutionTarget.uniqueName}: run node scripts/add-page-to-solution.js ${flags.env} ${solutionTarget.uniqueName} --page-ids ${pageId} after it.` : '';
     const publishFailed = !!(written && written.publish && written.publish.kind === 'failed');
     const placementWanted = addToSitemap && !!flags['app-id'];
     // After the write, not before it is reported: the readback inside recordObservedBase is a read like any other, and the backend is disposed only when this returns.
     const unfinished = finishing ? (placementWanted ? 'place' : (publishFailed ? 'publish' : undefined)) : undefined;
-    const recorded = pageId ? await recordObservedBase({ genpage, flags, pageId, base, warnings, checkedText, unfinished }) : null;
+    // Not under a turn: its record binds the whole request, and the run that resumes it is still that create.
+    const sent = unfinished && !turnId ? (written && written.held) || contentMarks(createdFieldsOf(sentContent)) : undefined;
+    const recorded = pageId ? await recordObservedBase({ genpage, flags, pageId, base, warnings, checkedText, unfinished, sent }) : null;
     const tables = clearDataSources ? [] : (flags['data-sources'] || (deployed && deployed.dataSources) || []);
+    const reads = !!flags['app-id'] && (dataSourcesOf(tables) || []).length > 0;
+    const ways = uploadWays({ flags, pageId, solution: joins, draft, creating, finishing, recorded: !!recorded, turn: !!turnContext, placing: placementWanted, reads });
+    const { writtenAs } = ways;
     if (publishFailed) {
-      const detail = written.publish.detail, addToApp = `node scripts/genpage.js add-to-app --env ${flags.env} --app-id ${flags['app-id']} --page-id ${pageId}`, viewsLeft = !!flags['app-id'] && (dataSourcesOf(tables) || []).length > 0;
-      // One that may have been applied (its answer lost, cut, or a gateway's) is not said to be live or not: a second publish puts live whatever the draft holds by then, so the published page is looked at first.
       const doubt = written.publish.code === 'publish-owed' || require('../../transport/retry-policy.js').maybeApplied(written.publish.cause);
-      const unknown = `its publish was sent and failed (${detail}), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: `;
-      if (!finishing) {
-        if (doubt) return done(false, failed(`page ${pageId} was updated and saved, but ${unknown}run the upload again as an update (--page-id ${pageId}), which publishes it: a page that already holds the content is published, not written again.${viewsLeft ? ` If it does, what is left is to add the default views of the tables it reads to the app: ${addToApp}, which adds any that are missing (publishing the app for them) and does not publish the page again.` : ''}`));
-        return done(false, failed(`page ${pageId} was updated and saved, but publishing it failed (${detail}) \u2014 the runtime still serves the previously published copy. Run the upload again as an update (--page-id ${pageId}) to publish it: a page that already holds the content is published, not written again.`));
-      }
-      // A page that was just created is in no app's navigation, so run as an update it would be refused for that; the marker is what lets exactly this page through.
-      const way = recorded
-        ? `To finish it, run the same command again with --page-id ${pageId} added and nothing else changed: the base marker beside ${flags['code-file']} records that this upload created the page and did not finish it, so that run publishes it${placementWanted ? ' and places it in the app' : ''} without the check of the app's navigation an ordinary update makes \u2014 for this page only \u2014 and a page that already holds the content is published, not written again.`
-        : `The base marker that would let this tool finish it could not be written, so publish page ${pageId} in Maker, or delete it (after asking the user \u2014 it is permanent: node scripts/genpage.js delete --env ${flags.env} --page-id ${pageId} --allow-destructive) and create it again.`;
-      return done(false, failed(`page ${pageId} was ${creating ? 'created' : 'saved'}, but ${doubt ? `${unknown}${way}${placementWanted ? ` If it does, only its placement is left: ${addToApp}.${joinToo}` : viewsLeft ? ` If it does, what is left is to add the default views of the tables it reads to the app: ${addToApp} --views-only, which leaves the app's navigation as it is (publishing the app for the views) and does not publish the page again.` : ''}` : `publishing it failed (${detail}) \u2014 it is not live yet. ${way}`}`));
+      return done(false, failed(ways.pagePublishFailed(written.publish.detail, doubt)));
     }
     let placement = null;
     // Placing the page in an app is an edit of that app, which pac's `--add-to-sitemap` did with the upload: the page becomes a sub-area of the
@@ -447,7 +447,7 @@ async function deploy(context) {
     // which page; what is published is this request's own placement (its envelope binds the app, title, tables and publication), so the record grants nothing more.
     // A draft resumed under its turn publishes nothing (its turn binds `publication: 'draft'`), so there is no publication to prove, and the backend refuses to finish a draft placement.
     const provingPlacement = !!(resumesCreate && !draft && !completing && addToSitemap && flags['app-id']);
-    if (pageId && flags['app-id'] && (addToSitemap || (dataSourcesOf(tables) || []).length)) {
+    if (pageId && flags['app-id'] && (addToSitemap || reads)) {
       // The title of the page's entry in the navigation is written in the environment's BASE language: a title in a language the environment has not provisioned does not show, and the SDK
       // writes one in its own default, 1033, when it is told nothing - an English entry in a German-only environment, reported as a success. `genpage.js add-to-app` reads the language for the
       // same reason, with the same operation, and so does the run that completes a placement an earlier one began: it is this placement again. An unreadable language fails the placement,
@@ -458,20 +458,8 @@ async function deploy(context) {
         try {
           languageCode = turnContext ? envelopeLanguage : (named.languageCode ?? await genpage.baseLanguage());
         } catch (e) {
-          // The READ failed, not the placement: the app was never read or touched, so the only thing known of its navigation is that this run changed nothing in it, and that is all this says. "NOT added ... add
-          // the page in Maker" would be false for a page an earlier run already put in the app's saved navigation (its publish is what failed) or even in the published one, and it would send the user to add
-          // a page the navigation holds. Only the run that completes a placement an earlier one began (`finishingPlacement`) can be in that case, so only it says it did not look at what that run left; a page
-          // this run created is in no navigation, and one created with no app begins its first placement here. `saved` is not set: it claims a saved navigation, which on a first attempt does not exist.
-          // The marker was written before this (`unfinished: 'place'`), so the same command completes the placement once the language can be read. The read's own words
-          // (`HTTP 503 from .../organizations?$select=languagecode: ...`) do not say what was being read or why it matters here.
-          const left = finishingPlacement ? ', and did not look at what an earlier run saved or published there, so the page may already be in it' : '';
-          const verb = `node scripts/genpage.js add-to-app --env ${flags.env} --app-id ${flags['app-id']} --page-id ${pageId}`;
-          const way = draft
-            ? `Once the language can be read, ${draftPlaceVerb} places it as a draft.${joinToo}`
-            : recorded
-              ? `To finish it, run the same command again with --page-id ${pageId} added and nothing else changed, once the language can be read: the page is already published, so only its placement is made, for this page only (the base marker beside ${flags['code-file']} records that it is not done). Or run ${verb}, which places the page, or finishes a placement that was saved, whichever is left.${joinToo}`
-              : `Once the language can be read, ${verb} places the page, or finishes a placement that was saved, whichever is left.${joinToo}`;
-          return done(false, failed(`page ${pageId} was ${writtenAs}, but its placement in app ${flags['app-id']}'s navigation is unfinished: the environment's base language, which the entry's title is written in, could not be read (${(e && e.message) || e}); no other language is assumed in its place. This run changed nothing in the app's navigation${left}. ${way}`));
+          // `saved` is not set: it claims a saved navigation, which on a first attempt does not exist. The marker was written before this (`unfinished: 'place'`), so the same command completes the placement.
+          return done(false, failed(ways.languageUnread((e && e.message) || e, finishingPlacement)));
         }
       }
       try {
@@ -493,33 +481,20 @@ async function deploy(context) {
         // An answer with no `provedPublished` at all is the backend's no-write return: it READ the published navigation and found the page there, which is the proof.
         if (resumesCreate && (finishingPlacement || provingPlacement) && placement.provedPublished === false) {
           return done(false, {
-            ...failed(`page ${pageId} was ${writtenAs}, and it is placed in app ${flags['app-id']}'s saved navigation, and the app was published, but its published navigation could not be read back to prove that the page shows in it, so the placement is not reported finished. To finish it, run the same command again with the same turn id and nothing else changed: the app's published navigation is read again, and the app is published again and checked unless it already shows the page.`),
+            ...failed(ways.placementUnproven()),
             code: 'GENPAGE_APP_PUBLISH_UNPROVEN',
             ...(warnings.length ? { warnings } : {}),
           });
         }
       } catch (e) {
-        if (e?.code === 'publish-owed') return done(false, { ...failed(`page ${pageId} was ${writtenAs}, but the app's publish is owed: ${e.message}`), code: e.code });
+        // Views alone saved, too: the app's publish is what shows them, and one that may have happened is neither a success nor sent again unseen.
+        if (e?.code === 'publish-owed') return done(false, { ...failed(ways.appPublishOwed(e)), code: e.code });
         if (addToSitemap) {
           // Under a turn the failure carries the backend's code (`GENPAGE_APP_PUBLISH_FAILED`, `GENPAGE_APP_PUBLISH_UNPROVEN`, ...), so a host that retries the turn can tell an
           // unfinished placement from a finished one without reading the words. Without a turn the answer is as it was.
           const coded = turnContext && e && typeof e.code === 'string' ? { code: e.code } : {};
-          // A placement the backend SAVED and could not publish, or whose publish it could not see in what runs (`saved: true`), did not fail: the page is in the app's saved navigation, and the app's publish
-          // is what is left. "NOT added ... add the page in Maker" sent the user to add a page the navigation already holds.
-          if (e && e.saved === true) {
-            // Under a turn with no marker written, the same command still finishes it: the resumed create asks the app (`provingPlacement`) instead of the marker.
-            const finish = recorded && finishing
-              ? ` To finish it, run the same command again with --page-id ${pageId} added and nothing else changed: the page is already published and placed, so only the app is published again and checked (the base marker beside ${flags['code-file']} records that it is not done).`
-              : turnContext && finishing
-                ? ` To finish it, run the same command again with the same turn id and nothing else changed: the app's published navigation is read, and the app is published again and checked unless it already shows the page.`
-                : '';
-            return done(false, { ...failed(`page ${pageId} was ${writtenAs}, and it is placed in app ${flags['app-id']}'s saved navigation, but the app's publish is not finished: ${(e && e.message) || e}.${finish}`), ...coded });
-          }
-          const again = recorded && finishing
-            ? `, or run the same command again with --page-id ${pageId} added and nothing else changed: the page is already published, so only its placement is made, for this page only (the base marker beside ${flags['code-file']} records that it is not done)`
-            : '';
-          return done(false, { ...failed(`page ${pageId} was ${writtenAs}, but NOT added to app ${flags['app-id']}'s navigation: ${(e && e.message) || e}. `
-            + `Add the page to the app navigation with node scripts/genpage.js add-to-app --env ${flags.env} --app-id ${flags['app-id']} --page-id ${pageId}${draft ? ' --draft' : ''}${again}.${joinToo}`), ...coded });
+          // A placement the backend SAVED and could not publish, or whose publish it could not see in what runs (`saved: true`), did not fail: the app's publish is what is left.
+          return done(false, { ...failed(ways[e && e.saved === true ? 'placementSaved' : 'notPlaced']((e && e.message) || e)), ...coded });
         }
         warnings.push(`the page was written, but its tables' default views could not be added to app ${flags['app-id']}'s components, so the maker's "/" picker may not list them (${(e && e.message) || e})`);
       }
@@ -539,10 +514,8 @@ async function deploy(context) {
         const joined = await genpage.addToSolution(pageId, solutionTarget);
         solutionFacts = { solution: where, addedToSolution: !!(joined && joined.added), ...(solutionTarget.systemSolution ? { systemSolution: true } : {}) };
       } catch (e) {
-        const placedText = placement && placement.added && placement.added.length ? ` and placed in app ${flags['app-id']}'s navigation` : '';
         return done(false, {
-          ...failed(`page ${pageId} was ${writtenAs}${placedText}, but it was NOT added to solution ${where}: ${(e && e.message) || e}. `
-            + `Do not create it again: add it with node scripts/add-page-to-solution.js ${flags.env} ${where} --page-ids ${pageId} (a page the solution already holds is accepted, so running it again changes nothing).`),
+          ...failed(ways.solutionAddFailed((e && e.message) || e, !!(placement && placement.added && placement.added.length))),
           code: 'solution-add-failed',
           solution: where,
           addedToSolution: false,
@@ -575,8 +548,9 @@ async function deploy(context) {
   } catch (e) {
     // Everything the backend knows about a failed write goes out with it: the page's id (an unknown outcome has one to look for), whether anything was written, and the SDK's own code; a rerun's refusal adds the one fact it names (recoveryRefusal). The page's id is the one known BEFORE the try or learned in it - a failure after the write cannot drop it.
     const id = (e && e.pageId) || knownPageId;
+    const changed = e && e.code === 'deployed-changed' && Array.isArray(e.differing);
     return done(false, {
-      error: e && e.message ? e.message : String(e),
+      error: changed ? changedPageWays(e, { flags, pageId: id, solution: joins, placing }) : e && e.message ? e.message : String(e),
       ...(id ? { pageId: id, ...(flags['app-id'] ? { appId: flags['app-id'] } : {}) } : {}),
       ...(e && e.outcome ? { outcome: e.outcome } : {}), ...RecoveryRefusal.factsOf(e),
       ...(e && typeof e.code === 'string' && e.code ? { code: e.code } : {}),

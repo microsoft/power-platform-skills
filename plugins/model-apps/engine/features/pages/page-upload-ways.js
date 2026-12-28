@@ -1,0 +1,106 @@
+'use strict';
+// What a page upload (page-upload.js) says when it could not finish: what is done, what is not, and the command that finishes it. Each command is written to be
+// run as it stands: it names what this run named - the app folder (--app-dir), whose workspace holds the pages lease, included - with every value one argument in
+// PowerShell and in a POSIX shell (contract/cli-failure.js). Every stop before the solution step says how the page joins the solution (`notJoined`): the run
+// that finishes the page adds it, and `genpage.js add-to-app` or a publish made in Maker does not.
+const { commandArgOrPlaceholder } = require('../../contract/cli-failure.js');
+
+// A command from its words and the values it names, [flag or '', value, placeholder] each; one that cannot be written in a command is named after it.
+function commandLine(words, values, end = '') {
+  const notes = [];
+  const args = values.filter(([, value]) => value !== undefined && value !== null && value !== '').map(([flag, value, placeholder]) => {
+    const { arg, note } = commandArgOrPlaceholder(value, placeholder);
+    if (note) notes.push(note);
+    return flag ? `${flag} ${arg}` : arg;
+  });
+  return `${[words, ...args].join(' ')}${end}${notes.length ? ` (${notes.join(' ')})` : ''}`;
+}
+
+// The commands that finish a page of the app `flags` name.
+const placePage = (flags, pageId, end = '') => commandLine('node scripts/genpage.js add-to-app', [['--env', flags.env, '<env>'], ['--app-id', flags['app-id'], '<app-id>'],
+  ['--app-dir', flags['app-dir'], '<app-dir>'], ['--page-id', pageId, '<page-id>']], end);
+const joinSolution = (flags, pageId, solution) => commandLine('node scripts/add-page-to-solution.js', [['', flags.env, '<env>'], ['', solution, '<solution>'], ['--page-ids', pageId, '<page-id>']]);
+
+/**
+ * The words of one upload's stops, once its page exists.
+ * @param {object} run
+ *   flags, pageId; `solution` the unique name of the solution the page is to join (null: none, or one that holds every page);
+ *   `draft`; `creating` this run made the page; `finishing` naming the page again completes it; `recorded` the base marker says so; `turn` it runs under a turn id;
+ *   `placing` it was asked to place the page; `reads` the page reads a table, whose default view the app is given
+ */
+function uploadWays({ flags, pageId, solution, draft, creating, finishing, recorded, turn, placing, reads }) {
+  const writtenAs = `${creating ? 'created' : 'saved'} ${draft ? 'as a draft (not published)' : 'and published'}`;
+  const marker = `the base marker beside ${flags['code-file']}`;
+  const again = `run the same command again with --page-id ${pageId} added and nothing else changed`;
+  const nav = `app ${flags['app-id']}'s`;
+  // `byRun`: the way given is a run of this upload, which adds the page itself.
+  const notJoined = (byRun) => (solution ? ` The page is not in solution ${solution} yet: ${byRun ? 'the run that finishes it adds it; after any other way, ' : 'after that, '}run ${joinSolution(flags, pageId, solution)}.` : '');
+
+  return {
+    writtenAs,
+    // The page's own publish failed (`detail`); `doubt`: it may have been applied all the same (its answer lost, cut, or a gateway's), so the page is not said to be live or not, and what is
+    // published is looked at first: another publish puts live whatever the draft holds by then.
+    pagePublishFailed(detail, doubt) {
+      const unknown = `its publish was sent and failed (${detail}), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: `;
+      if (!finishing) {
+        return (doubt
+          ? `page ${pageId} was updated and saved, but ${unknown}run the upload again as an update (--page-id ${pageId}), which publishes it: a page that already holds the content is published, not written again.${reads ? ` If it does, what is left is to add the default views of the tables it reads to the app: ${placePage(flags, pageId)}, which adds any that are missing (publishing the app for them) and does not publish the page again.` : ''}`
+          : `page ${pageId} was updated and saved, but publishing it failed (${detail}) \u2014 the runtime still serves the previously published copy. Run the upload again as an update (--page-id ${pageId}) to publish it: a page that already holds the content is published, not written again.`) + notJoined(true);
+      }
+      // A page that was just created is in no app's navigation, so run as an update it would be refused for that; the marker is what lets exactly this page through.
+      const way = recorded
+        ? `To finish it, ${again}: ${marker} records that this upload created the page and did not finish it, so that run publishes it${placing ? ' and places it in the app' : ''} without the check of the app's navigation an ordinary update makes \u2014 for this page only \u2014 and a page that already holds the content is published, not written again.`
+        : `The base marker that would let this tool finish it could not be written, so publish page ${pageId} in Maker, or delete it (after asking the user \u2014 it is permanent: ${commandLine('node scripts/genpage.js delete', [['--env', flags.env, '<env>'], ['--page-id', pageId, '<page-id>']], ' --allow-destructive')}) and create it again.`;
+      const live = placing ? ` If it does, only its placement is left: ${placePage(flags, pageId)}.`
+        : reads ? ` If it does, what is left is to add the default views of the tables it reads to the app: ${placePage(flags, pageId, ' --views-only')}, which leaves the app's navigation as it is (publishing the app for the views) and does not publish the page again.` : '';
+      return `page ${pageId} was ${creating ? 'created' : 'saved'}, but ${doubt ? `${unknown}${way}${live}` : `publishing it failed (${detail}) \u2014 it is not live yet. ${way}`}${notJoined(recorded)}`;
+    },
+    // The base language could not be read, so the placement was not begun. The READ failed, not the placement: this run changed nothing in the navigation, and that is all it says of it.
+    // `resumed`: it completes a placement an earlier run began, which may have put the page in the app's saved navigation, or the published one, already.
+    languageUnread(detail, resumed) {
+      const left = resumed ? ', and did not look at what an earlier run saved or published there, so the page may already be in it' : '';
+      const way = draft
+        ? `Once the language can be read, ${placePage(flags, pageId, ' --draft')} places it as a draft.`
+        : recorded
+          ? `To finish it, ${again}, once the language can be read: the page is already published, so only its placement is made, for this page only (${marker} records that it is not done). Or run ${placePage(flags, pageId)}, which places the page, or finishes a placement that was saved, whichever is left.`
+          : `Once the language can be read, ${placePage(flags, pageId)} places the page, or finishes a placement that was saved, whichever is left.`;
+      return `page ${pageId} was ${writtenAs}, but its placement in ${nav} navigation is unfinished: the environment's base language, which the entry's title is written in, could not be read (${detail}); no other language is assumed in its place. This run changed nothing in the app's navigation${left}. ${way}${notJoined(!draft && recorded)}`;
+    },
+    // The app was published and its published navigation could not be read back, under a turn whose retry trusts that a finished answer is final.
+    placementUnproven: () => `page ${pageId} was ${writtenAs}, and it is placed in ${nav} saved navigation, and the app was published, but its published navigation could not be read back to prove that the page shows in it, so the placement is not reported finished. To finish it, run the same command again with the same turn id and nothing else changed: the app's published navigation is read again, and the app is published again and checked unless it already shows the page.${notJoined(true)}`,
+    // The app's publish was sent and may have taken effect (`error.code` publish-owed): each way reads what the published app holds before it publishes it again.
+    appPublishOwed(error) {
+      const byRun = placing && finishing && (recorded || turn);
+      const way = byRun
+        ? `${recorded ? again : 'run the same command again with the same turn id and nothing else changed'}: it reads what the published app shows first, and publishes the app again only when the page, or a view it was given, does not show`
+        : `run ${placePage(flags, pageId, placing && !error.savedViewsOnly ? '' : ' --views-only')}: it reads what the published app holds first, and publishes the app again only when ${placing && !error.savedViewsOnly ? 'the page does not show' : 'one of the views is missing'}`;
+      return `page ${pageId} was ${writtenAs}${placing && !error.savedViewsOnly ? `, and it is placed in ${nav} saved navigation` : ''}, but the app's publish is owed: ${error.message} To finish it, ${way}.${notJoined(byRun)}`;
+    },
+    // The navigation was saved and the app's publish failed, or was not seen in what runs: the page is in the saved navigation, and "NOT added" would send the user to add it again.
+    placementSaved(detail) {
+      const finish = recorded && finishing
+        ? ` To finish it, ${again}: the page is already published and placed, so only the app is published again and checked (${marker} records that it is not done).`
+        // With no marker written, a run under the turn still finishes it: the resumed create asks the app instead.
+        : turn && finishing
+          ? " To finish it, run the same command again with the same turn id and nothing else changed: the app's published navigation is read, and the app is published again and checked unless it already shows the page."
+          : ` To finish it, run ${placePage(flags, pageId)}.`;
+      return `page ${pageId} was ${writtenAs}, and it is placed in ${nav} saved navigation, but the app's publish is not finished: ${detail}.${finish}${notJoined(finishing && (recorded || turn))}`;
+    },
+    notPlaced(detail) {
+      const orAgain = recorded && finishing ? `, or ${again}: the page is already published, so only its placement is made, for this page only (${marker} records that it is not done)` : '';
+      return `page ${pageId} was ${writtenAs}, but NOT added to ${nav} navigation: ${detail}. Add the page to the app navigation with ${placePage(flags, pageId, draft ? ' --draft' : '')}${orAgain}.${notJoined(Boolean(orAgain))}`;
+    },
+    // The page was written, published and placed, and only the add to its solution failed.
+    solutionAddFailed: (detail, placed) => `page ${pageId} was ${writtenAs}${placed ? ` and placed in ${nav} navigation` : ''}, but it was NOT added to solution ${solution}: ${detail}. Do not create it again: add it with ${joinSolution(flags, pageId, solution)} (a page the solution already holds is accepted, so running it again changes nothing).`,
+  };
+}
+
+// The page this run was to finish is no longer what the run that created it sent (features/app/finishing-page.js changedSinceSent; `error`): nothing was written.
+// The maker decides whose version stays; each way finishes the page.
+function changedPageWays(error, { flags, pageId, solution, placing }) {
+  const keep = placing ? `publish page ${pageId} in Maker, then run ${placePage(flags, pageId)}` : `publish page ${pageId} in Maker`;
+  return `${error.message} To keep that change, ${keep}${solution ? `${placing ? ', and then' : ', then run'} ${joinSolution(flags, pageId, solution)}` : ''}. `
+    + 'To replace it with what this command gives, run this same command again with --overwrite-deployed added (what the command leaves out stays as the page has it).';
+}
+
+module.exports = { uploadWays, changedPageWays, placePage, joinSolution };

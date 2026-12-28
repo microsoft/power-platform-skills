@@ -78,6 +78,7 @@ function run(m, route, argv, { killAfterWrite, loseAnswerAtWrite, sigintAtWrite,
 // What the machine held at the moment the first `$batch` was handed to the transport, before it was carried out: exactly one record,
 // private, naming the id the change set carries, the name, the request's scope, the SHA-256 of the source sent and every option, typed.
 function assertRecordedAtDispatch(m, first, batch, pageId, argv) {
+  const sha = (text) => createHash('sha256').update(text).digest('hex');
   const held = first.log.recordsAtFirstBatch;
   assert.equal(Array.isArray(held) && held.length, 1, `one record at the first send: ${JSON.stringify(held)}`);
   const record = JSON.parse(held[0].text);
@@ -91,6 +92,7 @@ function assertRecordedAtDispatch(m, first, batch, pageId, argv) {
     name: 'Accounts',
     pageId: id,
     sourceSha256: record.sourceSha256,
+    sent: { source: record.sourceSha256, name: sha('"Accounts"'), dataSources: sha('["account"]'), model: null, connectorBindings: null, actionBindings: null },
     options: { publish: !argv.includes('--draft'), dataSources: 'account', model: null, bindingsSha256: null },
   });
   assert.match(record.sourceSha256, /^[0-9a-f]{64}$/);
@@ -173,6 +175,8 @@ for (const route of ['script', 'dispatch']) {
     ['a record whose page id is a list', field((r) => ({ ...r, pageId: [r.pageId] }))],
     ['a record whose bindings hash is a list', field((r) => ({ ...r, options: { ...r.options, bindingsSha256: ['a'.repeat(64)] } }))],
     ['a record without its draft choice', field((r) => { const { publish, ...options } = r.options; return { ...r, options }; })],
+    ['a record without what it sent', field(({ sent, ...r }) => r)],
+    ['a record of what it sent with a field missing', field((r) => { const { model, ...sent } = r.sent; return { ...r, sent }; })],
     ['a record without its options', field((r) => { const { options, ...rest } = r; return rest; })],
     ['a record whose name is another title', field((r) => ({ ...r, name: 'Contacts' }))],
     ['a record of another environment', field((r) => ({ ...r, env: 'https://fabrikam.crm.dynamics.com' }))],

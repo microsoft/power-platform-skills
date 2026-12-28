@@ -195,7 +195,7 @@ test('PROCESS add-to-app: a publish that fails is exit 1 — the failure line sa
   const failed = run(['add-to-app', '--env', ENV, '--app-id', APP_ID, '--page-id', P2], { pages: PAGES, app: { publishFailures: 1 } });
   assert.strictEqual(failed.status, 1);
   const payload = result(failed);
-  assert.deepStrictEqual([payload.ok, payload.code, payload.saved, payload.appId, payload.pageId], [false, 'GENPAGE_APP_PUBLISH_FAILED', true, APP_ID, P2]);
+  assert.deepStrictEqual([payload.ok, payload.code, payload.saved, payload.appId, payload.pageId], [false, 'publish-owed', true, APP_ID, P2]);
   assert.ok(names(failed.log.app.xml, P2) && !names(failed.log.app.publishedXml, P2), 'saved in the app, and not in what runs');
   workspacesGone(failed);
 });

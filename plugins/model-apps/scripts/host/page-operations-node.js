@@ -104,7 +104,7 @@ function pageOperationPorts(op, { env, input, onWarning }, hands = nodeHands()) 
   const commandPorts = () => stock || (stock = pageCommandPorts(backend(), captured, env, records));
   const members = upload ? Object.keys(uploadBackendPort({})) : Object.keys(pageCommandPorts({}, captured).environment);
   // The upload's own flags, as the backend port reads them (host/page-upload-node.js recordArgs: a create that places its page is handed its record and `warn`).
-  const flags = upload ? { env, 'app-id': input.appId, 'add-to-sitemap': input.addToSitemap, 'page-id': input.pageId, 'turn-id': input.turnId, 'code-file': input.codeFile, solution: input.solution } : null;
+  const flags = upload ? { env, 'app-id': input.appId, 'add-to-sitemap': input.addToSitemap, 'page-id': input.pageId, 'turn-id': input.turnId, 'code-file': input.codeFile, 'app-dir': input.appDir, solution: input.solution } : null;
   const environment = {};
   for (const member of members) {
     environment[member] = upload ? (...args) => uploadBackendPort(backend(), ...recordArgs(flags, records, warn))[member](...args) : (...args) => commandPorts().environment[member](...args);

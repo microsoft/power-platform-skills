@@ -138,7 +138,7 @@ test('REAL BUNDLE: a create whose marker could not be written is finished by the
   assert.strictEqual(first.ok, false, JSON.stringify(first));
   assert.strictEqual(readMarker(file), null);
   assert.match(first.error, /run the same command again with the same turn id/, 'the failure says how to finish it without the marker');
-  assert.strictEqual(first.code, 'GENPAGE_APP_PUBLISH_FAILED');
+  assert.strictEqual(first.code, 'publish-owed', 'a 503 does not say that the publish was not applied');
   const publishes = app.state.publishAttempts;
   const second = await run();
   assert.strictEqual(second.ok, true, JSON.stringify(second));
@@ -154,7 +154,7 @@ test('REAL BUNDLE: a resumed create with no completion marker whose app publish 
   fs.unlinkSync(markerPath(file));
   const second = await run();
   assert.strictEqual(second.ok, false, JSON.stringify(second));
-  assert.strictEqual(second.code, 'GENPAGE_APP_PUBLISH_FAILED');
+  assert.strictEqual(second.code, 'publish-owed');
   assert.strictEqual(second.turn.id, TURN);
   assert.strictEqual(pageEntries(app.state.publishedXml, first.pageId), 0);
   assert.strictEqual(readMarker(file).unfinished, 'place', 'this run recorded what it left unfinished');
@@ -180,13 +180,13 @@ test('REAL BUNDLE: a completion marker that cannot be read refuses a resumed cre
   assert.strictEqual(pageEntries(fresh.app.state.publishedXml, out.pageId), 1);
 });
 
-test('REAL BUNDLE: without --turn-id a placement failure reads as it did — no code is added to the answer', async () => {
+test('REAL BUNDLE: without --turn-id an app publish that may have been applied is coded too — the one thing a turn adds is its turn', async () => {
   const { app, run } = world();
   app.state.failures = 1;
   const out = await run([], []);
   assert.strictEqual(out.ok, false, JSON.stringify(out));
   assert.match(out.error, /saved navigation/);
-  assert.strictEqual(out.code, undefined);
+  assert.strictEqual(out.code, 'publish-owed');
   assert.strictEqual(out.turn, undefined);
 });
 

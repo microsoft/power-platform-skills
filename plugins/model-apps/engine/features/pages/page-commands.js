@@ -117,6 +117,11 @@ async function types({ dataSources, outputFile, detail, detailLevel }, ports) {
   return { ok: true, outputFile: written, dataSources, detail, bytes: utf8ByteLength(text) };
 }
 
+// What finishes an app publish that may have taken effect (`publish-owed`): the command again, which reads what the published app holds before it publishes it. For a page that was in the
+// navigation already only its views were saved, and it is --views-only that reads those.
+const owedAgain = (views) => (views ? 'Then run it again with --views-only added (and no --title): it reads which views the published app holds first, and publishes the app only when one is missing.'
+  : 'Then run the same command again: it reads what the published app holds first, and publishes the app only when something is missing.');
+
 // `viewsOnly` (--views-only) pins the default views of the page's tables and leaves the navigation as it is, as an upload that names an app and asks for no
 // placement does: no page is placed, so no title and no language is needed. A pin an earlier run saved and did not publish is published.
 async function addToApp({ appId, pageId, title, publish, viewsOnly }, ports) {
@@ -127,21 +132,27 @@ async function addToApp({ appId, pageId, title, publish, viewsOnly }, ports) {
   const languageCode = viewsOnly ? undefined : await genpage.baseLanguage();
   // The entry is titled with the name the page was given unless the caller typed a title, which is used exactly as typed.
   const entryTitle = title !== undefined ? title : shownName(page.name);
-  const placed = await genpage.placeInApp(appId, {
-    pages: viewsOnly ? [] : [{ pageId, title: entryTitle }],
-    dataSources: page.dataSources || [],
-    ...(viewsOnly ? {} : { languageCode }),
-    // A draft saves and publishes nothing, so it cannot finish a placement an earlier run saved and never published (that IS a publish): the backend
-    // refuses the two together, and a draft asks only for the save.
-    ...(draft ? { publish: false } : { finishIfUnpublished: true }),
-    ...(viewsOnly && !draft && typeof ports.warn === 'function' ? {
-      publishApp: (send) => {
-        // Advisory only: reporting cannot stop the publish.
-        try { ports.warn(`Publishing app ${appId} for --views-only also publishes every other change saved in the app. Use --draft to save the views without publishing.`); } catch { /* keep publishing */ }
-        return send();
-      },
-    } : {}),
-  });
+  let placed;
+  try {
+    placed = await genpage.placeInApp(appId, {
+      pages: viewsOnly ? [] : [{ pageId, title: entryTitle }],
+      dataSources: page.dataSources || [],
+      ...(viewsOnly ? {} : { languageCode }),
+      // A draft saves and publishes nothing, so it cannot finish a placement an earlier run saved and never published (that IS a publish): the backend
+      // refuses the two together, and a draft asks only for the save.
+      ...(draft ? { publish: false } : { finishIfUnpublished: true }),
+      ...(viewsOnly && !draft && typeof ports.warn === 'function' ? {
+        publishApp: (send) => {
+          // Advisory only: reporting cannot stop the publish.
+          try { ports.warn(`Publishing app ${appId} for --views-only also publishes every other change saved in the app. Use --draft to save the views without publishing.`); } catch { /* keep publishing */ }
+          return send();
+        },
+      } : {}),
+    });
+  } catch (error) {
+    if (error && error.code === 'publish-owed') error.message += ` ${owedAgain(error.savedViewsOnly === true && !viewsOnly)}`;
+    throw error;
+  }
   const warnings = [...(placed.warnings || [])];
   // A page the SDK holds as raw files has no configuration to read its tables from: nothing is said to be pinned for it, and the gap is said.
   if (page.dataSources === null) warnings.push(`page ${pageId} is held as raw files, so the tables it reads are not known and no view was pinned for it`);
