@@ -104,7 +104,8 @@ function ownTransport(base, dispatch, granted) {
         let out;
         try { out = Reflect.apply(value, base, args); } catch (e) { done('thrown', e, told()); throw e; }
         Promise.resolve(out).then((res) => done('res', res, told()), (e) => done('thrown', e, told()));
-        return out;
+        // The answer is judged first (above, registered before this); a tap with an `answer` then says what of it the SDK is handed.
+        return dispatch.answer ? Promise.resolve(out).then(dispatch.answer) : out;
       };
     },
     has: (_, key) => live && Reflect.has(base, key),
