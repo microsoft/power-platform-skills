@@ -10,6 +10,7 @@ const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { replaceFile } = require('./helpers/replace-file.js');
 
 const JOURNAL = path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-create-journal.js');
 const { lookup, createJournal, openJournal, takeOwnership, lineOf } = require(JOURNAL);
@@ -86,6 +87,70 @@ test('a file put in the record\'s place is never written to or removed, and neit
   assert.equal(other.journal.retire().ok, false);
   assert.ok(fs.existsSync(linked), 'a record with a second name is not removed');
 });
+
+// Removed and made again with the same bytes: while the run holds its record, the system gives the record's number to no other file.
+test('a copy put in the record\'s place is neither written to nor removed', async () => {
+  const file = fresh();
+  const made = await createJournal(file, HEADER);
+  const bytes = fs.readFileSync(file);
+  replaceFile(file, bytes);
+  assert.throws(() => made.journal.append({ set: { app: { state: 'A' } } }), { code: 'RECORD_IDENTITY' });
+  assert.equal(made.journal.retire().ok, false);
+  assert.deepEqual(fs.readFileSync(file), bytes);
+});
+
+// Some network drives answer file number 0 for every file. Off (the size, times and content compared for a number of 0 in isHeldFile): the other
+// file is taken for the record, written past and removed.
+test('where every file has number 0 a record is made, added to and removed, and a file put in its place is not', async (t) => {
+  const { lstatSync, fstatSync } = fs;
+  const none = (st) => (st && typeof st.ino === 'bigint' ? Object.assign(st, { ino: 0n }) : Object.assign(st, { ino: 0 }));
+  t.mock.method(fs, 'lstatSync', (...args) => none(lstatSync(...args)));
+  t.mock.method(fs, 'fstatSync', (...args) => none(fstatSync(...args)));
+  const file = await madeWith(fresh(), { app: { state: 'A' } });
+  const again = await openJournal(file);
+  assert.ok(again.journal, again.stop);
+  again.journal.append({ set: { sitemap: { state: 'U' } } });
+  assert.deepEqual(again.journal.retire(), { ok: true });
+  assert.deepEqual(lookup(file), { state: 'absent' });
+
+  for (const [what, change] of [['the same bytes', (b) => b], ['other bytes of the same length', (b) => Buffer.from(b.toString('utf8').replace('Metrics', 'Metricz'))]]) {
+    const other = fresh();
+    const made = await createJournal(other, HEADER);
+    const bytes = change(fs.readFileSync(other));
+    replaceFile(other, bytes);
+    assert.throws(() => made.journal.append({ set: { app: { state: 'A' } } }), { code: 'RECORD_IDENTITY' }, what);
+    assert.equal(made.journal.retire().ok, false, what);
+    assert.deepEqual(fs.readFileSync(other), bytes, `${what}: left as it is`);
+  }
+});
+
+// The lock's file is made in the record's folder: in a folder that is not the user's own it could be made through somebody's link. Off (the
+// lock taken first in openJournal): a lock file is made where the link leads.
+test('a record under a folder that is a link is not opened, and no lock is made there', async (t) => {
+  const file = await madeWith(fresh());
+  const folder = path.dirname(file);
+  fs.renameSync(folder, `${folder}.moved`);
+  fs.symlinkSync(`${folder}.moved`, folder, process.platform === 'win32' ? 'junction' : 'dir');
+  const locks = [];
+  const { openSync } = fs;
+  t.mock.method(fs, 'openSync', (p, ...rest) => { if (/\.lock$/.test(String(p))) locks.push(p); return openSync(p, ...rest); });
+  const opened = await openJournal(file);
+  assert.match(opened.stop || '', /could not be made private/);
+  assert.deepEqual(locks, []);
+});
+
+// The system refuses the link itself where it can be asked to (O_NOFOLLOW: not on Windows, whose folder check above stands alone).
+if (fs.constants.O_NOFOLLOW) {
+  test('a lock file that is a link is not opened, and what it points to is left alone', async () => {
+    const file = fresh();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const target = `${file}.elsewhere`;
+    fs.symlinkSync(target, file.replace(/\.json$/, '.lock'));
+    // The way macOS takes its lock, asked for by name: the refusal of a link is the same call's on Linux.
+    assert.deepEqual(await takeOwnership(file, 'darwin'), { unavailable: 'ELOOP' });
+    assert.equal(fs.existsSync(target), false, 'nothing is made through the link');
+  });
+}
 
 test('a record is removed only by the run that holds it, and once', async () => {
   const file = fresh();

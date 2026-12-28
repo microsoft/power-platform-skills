@@ -10,11 +10,25 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { replaceFile } = require('./helpers/replace-file.js');
 
 const store = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'create-intent-store.js'));
 
 const RECORD = { request: { env: 'https://contoso.crm.dynamics.com', appId: '0f8fad5b-d9cb-469f-a165-70867728950e', title: 'account metrics' }, pageId: '7c9e6679-7425-40de-944b-e07fc1f90ae7' };
 const failing = (code) => () => { throw Object.assign(new Error(`${code}: injected`), { code }); };
+
+// The stats of the record's own descriptor answered by `answer(real, ...)`, every other descriptor's as they are: the lock-down of the record's
+// folder asks for stats too (on Linux and macOS it does all its work through one), and a fault there is the folder's, not the record's.
+function onRecordStats(t, answer) {
+  const { openSync, fstatSync } = fs;
+  let record = null;
+  t.mock.method(fs, 'openSync', (file, flags, ...rest) => {
+    const fd = openSync(file, flags, ...rest);
+    if (flags === 'wx') record = fd;
+    return fd;
+  });
+  t.mock.method(fs, 'fstatSync', (fd, options, ...rest) => (fd === record ? answer(fstatSync(fd, options, ...rest), options) : fstatSync(fd, options, ...rest)));
+}
 
 // A fresh config folder for each test, so a record one test makes is never another's.
 test.beforeEach(() => { process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = makeTempDir('intent-store-'); });
@@ -101,8 +115,7 @@ test('a record that cannot be written in full is removed, and the create goes on
 
 test('a record that a full disk cut short (its size is not what was written) is removed, and the create goes on unrecorded', (t) => {
   const file = store.recordPath('page-create', RECORD.request);
-  const fstatSync = fs.fstatSync;
-  t.mock.method(fs, 'fstatSync', (fd, ...rest) => ({ ...fstatSync(fd, ...rest), size: 3 }));
+  onRecordStats(t, (st) => (typeof st.size === 'number' ? Object.assign(st, { size: 3 }) : st));
   const made = store.createRecord(file, RECORD);
   t.mock.restoreAll();
   assert.equal(made.state, 'unrecorded');
@@ -128,14 +141,12 @@ const made = () => {
   assert.equal(result.state, 'created');
   return { file, owned: result.owned };
 };
-// The file at `file` put back as a NEW file holding `bytes`: another file under the same name.
-const replace = (file, bytes) => { fs.unlinkSync(file); fs.writeFileSync(file, bytes); };
 const kept = (file, bytes, what) => assert.deepEqual(fs.readFileSync(file), Buffer.from(bytes), `${what}: kept, byte for byte`);
 
-test('the record this run made is named by its device and file id, read when it was opened, and holds the bytes written', () => {
+test('the record this run made is named by its device, file id, size and times, and holds the bytes written', () => {
   const { file, owned } = made();
   const st = fs.lstatSync(file, { bigint: true });
-  assert.deepEqual([owned.file, owned.dev, owned.ino], [file, st.dev, st.ino]);
+  assert.deepEqual([owned.file, owned.dev, owned.ino, owned.size, owned.birthtimeNs, owned.mtimeNs], [file, st.dev, st.ino, st.size, st.birthtimeNs, st.mtimeNs]);
   assert.equal(typeof owned.ino, 'bigint');
   assert.deepEqual(owned.bytes, BYTES);
   assert.deepEqual(fs.readFileSync(file), BYTES);
@@ -157,7 +168,7 @@ test('a record still the file this run made, with the bytes it wrote, is removed
 test('a file put in the record\'s place is kept, even one holding the same bytes', () => {
   for (const [what, bytes] of [['the same bytes', BYTES], ['other bytes', 'another run\'s record\n']]) {
     const { file, owned } = made();
-    replace(file, bytes);
+    replaceFile(file, bytes);
     assert.deepEqual(store.removeOwned(owned), { removed: false, reason: 'EREPLACED' }, what);
     kept(file, bytes, what);
     fs.rmSync(file);
@@ -166,13 +177,14 @@ test('a file put in the record\'s place is kept, even one holding the same bytes
 
 // A POSIX file system may give a new file the number of one just removed (ext4 gives the lowest free number of the folder's group; APFS and
 // NTFS give a new one each time), so a file put in the record's place can carry the record's own device and file id, and only its bytes are
-// left to tell it apart. The same bytes are the record: the id in them is minted once per run, so no other run writes them, and removing such
-// a file takes nothing another run knows - that is why the store looks at no time of the file. Other bytes are another run's record, kept.
+// left to tell it apart, with its size and times. It is kept whatever it holds: a copy of the record somebody put back is theirs.
 // The number is brought back for real where the file system gives it back: files are made in the record's folder, each kept while the next is
 // made, until one has the record's number. Where none has it in 256, the replacement's stats answer the record's number instead - the state is
-// tested either way, on every platform. Off (the bytes not compared in removeOwned): the other bytes are removed.
+// tested either way, on every platform. Windows gives a file made within seconds under a removed one's name that one's creation time, so there
+// the time it was last written tells them apart. Off (the times not compared in notTheFile): the record's own bytes are removed.
 function replaceUnderSameId(t, file, owned, bytes) {
   const { dev, ino } = owned;
+  replaceFile(file, bytes);
   fs.unlinkSync(file);
   const tried = [];
   let reused = false;
@@ -193,21 +205,21 @@ function replaceUnderSameId(t, file, owned, bytes) {
   t.mock.method(fs, 'fstatSync', (...args) => answered(fstatSync(...args)));
   return 'the number is answered by the stats';
 }
-for (const [what, bytes, expected] of [
-  ['other bytes', Buffer.from('another run\'s record\n'), { removed: false, reason: 'ECHANGED' }],
-  ['one byte of the record changed', Buffer.concat([BYTES.subarray(0, -2), Buffer.from('x\n')]), { removed: false, reason: 'ECHANGED' }],
-  ['the record\'s own bytes', BYTES, { removed: true }],
+for (const [what, bytes] of [
+  ['other bytes', Buffer.from('another run\'s record\n')],
+  ['one byte of the record changed', Buffer.concat([BYTES.subarray(0, -2), Buffer.from('x\n')])],
+  ['the record\'s own bytes', BYTES],
 ]) {
-  test(`a file put in the record's place that has the record's file id and ${what} is ${expected.removed ? 'removed as the record' : 'kept'}`, (t) => {
+  test(`a file put in the record's place that has the record's file id and ${what} is kept`, (t) => {
     const { file, owned } = made();
     t.diagnostic(replaceUnderSameId(t, file, owned, bytes));
     const st = fs.lstatSync(file, { bigint: true });
     assert.deepEqual([st.dev, st.ino], [owned.dev, owned.ino], 'the replacement answers the record\'s identity');
     const result = store.removeOwned(owned);
     t.mock.restoreAll();
-    assert.deepEqual(result, expected);
-    if (expected.removed) assert.equal(fs.existsSync(file), false);
-    else kept(file, bytes, what);
+    assert.equal(result.removed, false);
+    assert.match(result.reason, /^(EREPLACED|ECHANGED)$/);
+    kept(file, bytes, what);
   });
 }
 
@@ -264,9 +276,9 @@ test('a name that answers this run\'s file id but is a link, or no plain file, i
 
 test('a file whose identity cannot be read, or that names no one file, is never taken for this run\'s record', (t) => {
   const { file, owned } = made();
-  // As handed in: no identity, an identity that is not bigint, or file id 0 (a file system without file ids).
-  for (const [what, bad] of [['none', { file, bytes: BYTES }], ['numbers', { ...owned, dev: Number(owned.dev), ino: Number(owned.ino) }], ['file id 0', { ...owned, ino: 0n }]]) {
-    assert.deepEqual(store.removeOwned(bad), { removed: false, reason: 'EIDENTITY' }, what);
+  // As handed in: no identity, an identity that is not bigint, or another file's.
+  for (const [what, bad, reason] of [['none', { file, bytes: BYTES }, 'EIDENTITY'], ['numbers', { ...owned, dev: Number(owned.dev), ino: Number(owned.ino) }, 'EIDENTITY'], ['file id 0', { ...owned, ino: 0n }, 'EREPLACED']]) {
+    assert.deepEqual(store.removeOwned(bad), { removed: false, reason }, what);
     kept(file, BYTES, what);
   }
   // As the name answers it: a stat that throws, that is not bigint, or that answers file id 0.
@@ -274,7 +286,7 @@ test('a file whose identity cannot be read, or that names no one file, is never 
   for (const [what, answer, reason] of [
     ['a stat that throws', () => { throw Object.assign(new Error('EIO: injected'), { code: 'EIO' }); }, 'EIO'],
     ['a stat that is not bigint', (p) => lstatSync(p), 'EIDENTITY'],
-    ['a stat of file id 0', (p, o) => Object.assign(lstatSync(p, o), { ino: 0n }), 'EIDENTITY'],
+    ['a stat of file id 0', (p, o) => Object.assign(lstatSync(p, o), { ino: 0n }), 'EREPLACED'],
   ]) {
     t.mock.method(fs, 'lstatSync', (p, o) => (p === file ? answer(p, o) : lstatSync(p, o)));
     assert.deepEqual(store.removeOwned(owned), { removed: false, reason }, what);
@@ -351,13 +363,11 @@ test('a name that holds another file once the record was read and closed is refu
 for (const [what, answer] of [
   ['throws', () => { throw Object.assign(new Error('EIO: injected'), { code: 'EIO' }); }],
   ['is missing', () => undefined],
-  ['is not bigint', (real, fd) => real(fd)],
-  ['answers file id 0', (real, fd, o) => Object.assign(real(fd, o), { ino: 0n })],
+  ['is not bigint', (st) => Object.assign(st, { dev: Number(st.dev), ino: Number(st.ino) })],
 ]) {
   test(`a record whose identity, read as it is opened, ${what} is not written and stops the create: no run can tell that file from another`, (t) => {
     const file = store.recordPath('page-create', RECORD.request);
-    const fstatSync = fs.fstatSync;
-    t.mock.method(fs, 'fstatSync', (fd, o, ...rest) => (o && o.bigint ? answer(fstatSync, fd, o) : fstatSync(fd, o, ...rest)));
+    onRecordStats(t, (st, options) => (options && options.bigint ? answer(st) : st));
     const result = store.createRecord(file, RECORD);
     t.mock.restoreAll();
     assert.deepEqual(result, { state: 'stuck', reason: 'it could not be written (EIDENTITY) and could not be removed (EIDENTITY)' });
@@ -365,19 +375,35 @@ for (const [what, answer] of [
   });
 }
 
+// Some network drives answer file id 0 for every file. A create keeps its record there as anywhere, and tells its file from another by the rest.
+// Off (a file id of 0 taken for no identity): the create stops with its record stuck.
+test('where every file has file id 0 the record is made and removed, and a file put in its place is kept', (t) => {
+  const { lstatSync, fstatSync } = fs;
+  const none = (st) => (st && typeof st.ino === 'bigint' ? Object.assign(st, { ino: 0n }) : st);
+  t.mock.method(fs, 'lstatSync', (...args) => none(lstatSync(...args)));
+  t.mock.method(fs, 'fstatSync', (...args) => none(fstatSync(...args)));
+  const first = made();
+  assert.equal(first.owned.ino, 0n);
+  assert.deepEqual(store.removeOwned(first.owned), { removed: true });
+  assert.equal(fs.existsSync(first.file), false);
+  for (const [what, bytes] of [['the same bytes', BYTES], ['other bytes', 'another run\'s record\n']]) {
+    const { file, owned } = made();
+    replaceFile(file, bytes);
+    assert.equal(store.removeOwned(owned).removed, false, what);
+    kept(file, bytes, what);
+    fs.unlinkSync(file);
+  }
+});
+
+// Off (the record closed before it is looked at, and only its number compared): on Linux the other file has that number, and is removed.
 test('a record cut short whose name now holds another file keeps that file and stops the create', (t) => {
   const file = store.recordPath('page-create', RECORD.request);
-  // The other file takes the name once the store has closed its own, before it removes anything: older Windows file layers refuse to reuse
-  // the name of a file that is still open.
-  let failed = false;
+  // The other file takes the name while the store still holds its own open, whose name is moved away: Windows refuses to reuse the name of a
+  // file that is removed and still open.
   t.mock.method(fs, 'fsyncSync', () => {
-    failed = true;
+    fs.renameSync(file, `${file}.moved`);
+    fs.writeFileSync(file, 'another run\'s record\n');
     throw Object.assign(new Error('EIO: injected'), { code: 'EIO' });
-  });
-  const closeSync = fs.closeSync;
-  t.mock.method(fs, 'closeSync', (fd) => {
-    closeSync(fd);
-    if (failed) { failed = false; replace(file, 'another run\'s record\n'); }
   });
   const result = store.createRecord(file, RECORD);
   t.mock.restoreAll();
@@ -397,6 +423,30 @@ test('the record\'s folder is the user\'s alone, and so is the record', () => {
   } else {
     assert.equal(fs.statSync(path.dirname(file)).mode & 0o777, 0o700);
     assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  }
+});
+
+// Each lock-down starts system programs on Windows, a second or more on a slow machine. Off (the folder locked down again for the file in
+// openStore create): the count doubles.
+test('a record makes its folder private once, whatever the platform takes for it', (t) => {
+  const file = store.recordPath('page-create', RECORD.request);
+  if (process.platform === 'win32') {
+    const { spawnResultSync } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'process-runner.js'));
+    const programs = [];
+    const run = (name, ...rest) => { programs.push(name); return spawnResultSync(name, ...rest); };
+    const helper = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'windows-access-helper.js'));
+    try {
+      assert.equal(store.createRecord(file, RECORD, { run, helper }).state, 'created');
+    } finally {
+      helper.end();
+    }
+    assert.deepEqual([programs.filter((p) => p === 'whoami').length, programs.filter((p) => p === 'icacls').length], [1, 1], programs.join());
+  } else {
+    const { fchmodSync } = fs;
+    const modes = [];
+    t.mock.method(fs, 'fchmodSync', (fd, mode) => { modes.push(mode); return fchmodSync(fd, mode); });
+    assert.equal(store.createRecord(file, RECORD).state, 'created');
+    assert.deepEqual(modes, [0o700, 0o600], 'the folder, then the file in it');
   }
 });
 
