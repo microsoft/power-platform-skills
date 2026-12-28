@@ -390,8 +390,8 @@ s118 GET /systemforms(62e907f1-0a0a-4f43-b543-780a39d0d955)?$select=formid #-
 s119 GET /systemforms(e992d54d-2438-48c0-8e92-66e2fd76fc39)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
   <- s119 200 #5405fda76208
 s120 GET /systemforms(62e907f1-0a0a-4f43-b543-780a39d0d955)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,type #-
-s121 GET /systemforms(e992d54d-2438-48c0-8e92-66e2fd76fc39)?$select=formid #-
   <- s120 200 #811ba4fcb193
+s121 GET /systemforms(e992d54d-2438-48c0-8e92-66e2fd76fc39)?$select=formid #-
   <- s121 200 #4a9dc8fcda2b
 s122 PATCH /systemforms(62e907f1-0a0a-4f43-b543-780a39d0d955)?$select=formid #28f29fe6e620 if-match=W/"5504" prefer=return=representation
 s123 GET /systemforms(c9a1f4f1-eaa8-4473-845b-12643ae8883a)?$select=formid #-

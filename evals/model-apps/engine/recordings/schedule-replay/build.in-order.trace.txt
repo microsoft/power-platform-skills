@@ -211,8 +211,8 @@ file replace app/.maker-workspace/views/<new486>.json #e9d7adff9c4e
 s78 POST /savedqueries?$select=savedqueryid #59f41bd8d648 prefer=return=representation
   <- s78 201 #6e954c065ded
 s79 GET /EntityDefinitions(LogicalName='contoso_task')?$select=ObjectTypeCode #-
-file replace app/.maker-workspace/manifest.json #d8d76361108d
   <- s79 200 #87015d43bf0e
+file replace app/.maker-workspace/manifest.json #d8d76361108d
 file replace app/.maker-workspace/views/<new487>.json #ba3ea2dbc380
 s80 POST /savedqueries?$select=savedqueryid #3fb6632020b4 prefer=return=representation
   <- s80 201 #bc0877870861
@@ -354,8 +354,8 @@ file replace app/.maker-workspace/forms/<new496>.json #5a3832f4c9d6
 s109 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,AttributeType,DisplayName&$filter=LogicalName eq 'contoso_title' or LogicalName eq 'contoso_hours' or LogicalName eq 'contoso_done' or LogicalName eq 'contoso_projectid' #-
   <- s109 200 #967858d04a1c
 file replace app/.maker-workspace/forms/<new498>.json #4704958afec3
-file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 s110 POST /systemforms?$select=formid #4676e9c8fab0 prefer=return=representation
+file replace app/.maker-workspace/manifest.json #c16a5032b2f5
   <- s110 201 #d490e0495b08
 file write app/.maker-workspace/.metadata/forms/<new496>.baseline.json #5a3832f4c9d6
 file replace app/.maker-workspace/forms/<new500>.json #bc18efc9a2a9
