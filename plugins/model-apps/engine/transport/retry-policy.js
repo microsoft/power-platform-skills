@@ -575,11 +575,9 @@ function maybeApplied(cause) {
   return retryPolicyFor(cause) !== RETRY.NEVER || causeChain(cause).some((e) => isConnectionError(e) || outcomeLeftOpen(e));
 }
 
-// The failure of a publish its own witness (witnessPublish) showed was not applied - refused by its answer, or never sent, which the error alone does not say - noted for who reports it. Never on the error: it is the SDK's or the caller's.
-const NOT_APPLIED = new WeakSet();
-const witnessedUnapplied = (error) => { if (isObject(error)) NOT_APPLIED.add(error); };
-// What a line says of the published copy after a failed publish, following "the change is SAVED": that the old one is still served only when that is proved.
-const publishedCopy = (cause) => (!causeChain(cause).some((e) => NOT_APPLIED.has(e)) && maybeApplied(cause) ? `and ${require('../support/publication-withheld-text.js').NOT_CONFIRMED}` : 'but the runtime still serves the previously published copy');
+// What a line says of the published copy after a failed publish, following "the change is SAVED": that the old one is still served only when that is proved, by the failure or, `notApplied`,
+// by the publish's own witness (managed/publish-answer.js notedNotApplied).
+const publishedCopy = (cause, notApplied = false) => (!notApplied && maybeApplied(cause) ? `and ${require('../support/publication-withheld-text.js').NOT_CONFIRMED}` : 'but the runtime still serves the previously published copy');
 
 module.exports = {
   RETRY, TRANSIENT_STATUSES, TRANSIENT_SERVICE_CODES, TRANSPORT_CODES, isTransientStatus, refusal, neverRetry, serviceFailure, withCause, judgeFailure, retryPolicyFor, retryFrom, throttleAskOf, markFreshTable, isFreshTableReadLag, freshTableLagAnswer, causeChain, runStopped,
@@ -588,7 +586,7 @@ module.exports = {
   // A governed publish: made witnessed, and said when it failed (build/writer/publication.js, teardown/reset-publishes.js).
   witnessPublish, failureWords, answersEachTarget,
   // A publish the session did not govern (a page's, an app's through the SDK): whether it may have been applied.
-  maybeApplied, publishedCopy, witnessedUnapplied,
+  maybeApplied, publishedCopy,
   // The code of the build's stop before a default view whose copy names no table, and the error it stops with (the SDK's enrichDefaultViews, answered by sdk-build.js defaultViewStop).
   DEFAULT_VIEW_NO_TABLE_CODE, unsentDefaultView,
   // Also the reader of an answer's code for host/entity-provision.js, which recognises an "already exists" refusal by it (isAlreadyExists).

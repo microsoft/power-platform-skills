@@ -4,7 +4,7 @@
 
 const { makeRunner, reportPartialPush } = require('../../features/tables/entity-provision.js');
 const { publishTablesXml, readSavedNotPublished, describeSavedNotPublished } = require('../../managed/table-publish.js');
-const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, lockRefusalText, witnessPublish, runStopped, failureWords, publishedCopy, witnessedUnapplied, answersEachTarget } = require('../../transport/retry-policy.js');
+const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, lockRefusalText, witnessPublish, runStopped, failureWords, publishedCopy, answersEachTarget } = require('../../transport/retry-policy.js');
 const { serviceAnswerText, withCheckedDisplay } = require('../../contract/command-state-contract.js');
 const { BuildHalt } = require('./common.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
@@ -118,8 +118,8 @@ async function publishWitnessed(send, label, stop) {
     stop.owed([[label, failure]], []);
     return OWED;
   }
-  if (failure !== null) witnessedUnapplied(failure);
   if (witnessed.thrown) throw witnessed.error;
+  if (failure !== null) require('../../managed/publish-answer.js').noteNotApplied(value.publish);
   return value;
 }
 
@@ -320,10 +320,11 @@ function publishFailureFacts(error) {
 // what 2.23.0 printed.
 function reportTablePush(result, label, warn, checked) {
   if (!checked || !result || !result.publish || (result.publish.kind !== 'failed' && result.publish.kind !== 'unverifiable')) return reportPartialPush(result, label, warn);
+  const { noteNotApplied, notedNotApplied } = require('../../managed/publish-answer.js');
   const publish = result.publish.kind === 'failed'
     ? { kind: 'failed', error: { message: serviceAnswerText(publishFailureFacts(result.publish.error)), cause: result.publish.error } }
     : { kind: 'unverifiable', reason: 'the published layer was not read back' };
-  reportPartialPush({ ...result, publish }, label, warn);
+  reportPartialPush({ ...result, publish: notedNotApplied(result.publish) ? noteNotApplied(publish) : publish }, label, warn);
   return result;
 }
 

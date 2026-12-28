@@ -220,7 +220,7 @@ function reportPartialPush(result, what, warn, ownCreate = false) {
       : `${label} was already created by an earlier attempt whose answer was lost, and the row is exactly what this build would have written, so it was adopted \u2014 nothing was written again`);
   }
   if (st && st.kind === 'failed') {
-    warn(`publish ${label} FAILED: ${(st.error && st.error.message) || 'unknown error'} \u2014 the change is SAVED ${publishedCopy(st.error)}; the build is idempotent, so re-run it once the cause is cleared`);
+    warn(`publish ${label} FAILED: ${(st.error && st.error.message) || 'unknown error'} \u2014 the change is SAVED ${publishedCopy(st.error, require('./publish-answer.js').notedNotApplied(st))}; the build is idempotent, so re-run it once the cause is cleared`);
   } else if (st && st.kind === 'unverifiable') {
     warn(`publish ${label} could not be CONFIRMED (${st.reason}) \u2014 the publish call succeeded but the published projection was not read back, so treat "live" as unproven`);
   }

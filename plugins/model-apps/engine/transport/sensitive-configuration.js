@@ -254,9 +254,18 @@ const APP_FOLDER = 'apps';
 const MANIFEST = 'manifest.json';
 const ofAnApp = (key) => Array.isArray(key) && (key[0] === APP_FOLDER || (key[0] === METADATA_FOLDER && key[1] === APP_FOLDER) || (key.length === 1 && key[0] === MANIFEST));
 
-// What each storage is held by, under the storage and under its own wrapper: the SDK claims the storage OBJECT it is given for one live session (SESSION_STORAGE_IN_USE), so
-// every session over one storage must be given the same wrapper, or a second live one would never be refused.
-const HOLDERS = new WeakMap();
+// What a storage is held by travels on the storage itself, and on its own wrapper, in a private class field: the SDK claims the storage OBJECT it is given for one live session
+// (SESSION_STORAGE_IN_USE), so every session over one storage must be given the same wrapper, or a second live one would never be refused, and the module keeps no table of storages.
+// Nothing outside this class reads the field, and a copy of a storage has none. The stamping idiom: contract/creates-catalog.js.
+class Stamp {
+  constructor(target) { return target; }
+}
+class HeldStorage extends Stamp {
+  #session;
+  constructor(storage, session) { super(storage); this.#session = session; }
+  /** Makes what ONE session over `storage` is given, or undefined for a storage none has been opened over. */
+  static session(storage) { return #session in storage ? storage.#session() : undefined; }
+}
 
 /**
  * What ONE session is given, `{ storage, hold, release }`: `storage` is what the SDK is given in place of `workspaceStorage` (which it is itself when it is no storage), and
@@ -267,7 +276,8 @@ const HOLDERS = new WeakMap();
  */
 function holdAppRecords(workspaceStorage) {
   if (workspaceStorage === null || typeof workspaceStorage !== 'object' || typeof workspaceStorage.writeTextAtomic !== 'function') return { storage: workspaceStorage, hold: undefined, release() {} };
-  if (HOLDERS.has(workspaceStorage)) return HOLDERS.get(workspaceStorage)();
+  const next = HeldStorage.session(workspaceStorage);
+  if (next) return next;
   let settling = null;
   const settled = (run) => (settling ? settling.then(run) : run());
   let held = null; // key -> { key, text, rest }, in the order of the last write of each; `text` null: deleted
@@ -323,7 +333,7 @@ function holdAppRecords(workspaceStorage) {
     };
     return { storage, hold, release() { letGo(last); last = null; } };
   };
-  HOLDERS.set(workspaceStorage, forSession).set(storage, forSession);
+  for (const one of [workspaceStorage, storage]) new HeldStorage(one, forSession);
   return forSession();
 }
 

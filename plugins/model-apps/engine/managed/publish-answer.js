@@ -24,4 +24,16 @@ const publishAnswerUnaccounted = (answer) => {
   return kind !== 'failed' && !PUBLISH_ANSWERED.has(kind) && !PUBLISH_NOT_REQUESTED.has(kind);
 };
 
-module.exports = { PUBLISH_ANSWERED, PUBLISH_NOT_REQUESTED, publishAnswerProvesPublication, publishAnswerUnaccounted };
+// A failed publish its own witness showed was not applied - refused by its answer, or never sent, which its error alone does not say - noted on the result that carries the failure, for
+// whoever reports it. In a private class field, so the SDK's answer prints, compares and spreads as it did, and nothing is kept once it is gone. The idiom: contract/creates-catalog.js.
+class Stamp {
+  constructor(target) { return target; }
+}
+class NotApplied extends Stamp {
+  #notApplied = true;
+  static holds(publish) { return #notApplied in publish; }
+}
+const noteNotApplied = (publish) => { new NotApplied(publish); return publish; };
+const notedNotApplied = (publish) => publish !== null && typeof publish === 'object' && NotApplied.holds(publish);
+
+module.exports = { PUBLISH_ANSWERED, PUBLISH_NOT_REQUESTED, publishAnswerProvesPublication, publishAnswerUnaccounted, noteNotApplied, notedNotApplied };
