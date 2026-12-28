@@ -174,11 +174,8 @@ function rowIdsOf(record) {
   return record.plan.rows.map((row) => (row !== null && typeof row === 'object' && typeof row.id === 'string' ? row.id : row));
 }
 
-// The journal's last entry when it is a send with no result after it.
-const interruptedSend = (journal) => {
-  const last = journal.entries[journal.entries.length - 1];
-  return last && last.event === 'send' ? last : null;
-};
+// The journal's first send with no result after it. (Only an empty result entry can leave one that is not the last.)
+const interruptedSend = (journal) => journal.entries.find((e, i) => e.event === 'send' && (journal.entries[i + 1] || {}).event !== 'result') || null;
 
 // A send with no result after it, and no batch journal to settle it from (one written before the batch journal existed, or a process
 // that ended between the send entry and the batch journal's first byte): the process ended while a write was in flight, so its rows may
@@ -300,15 +297,8 @@ function onSeam(options, journal) {
 }
 
 const batchLogNameOf = (entry) => `batches-${pad(entry.seq)}-${entry.phase}.jsonl`;
-// RECORDS A RUN BEGAN AND DID NOT WRITE. A private file is made empty and checked before its first byte, so a check with no answer in time leaves an empty one. It is never removed and never written
-// into, but read past where what it stood for is known: an approval or a review is made under the next number, and a send's result entry is what the order of writing makes it. The result's own file
-// comes first, so with it the entry stands for that result, and without it for a refusal: that send sent nothing. An empty send entry stands for nothing known, and is refused by its name.
-function unwrittenResult(name, exists) {
-  const entry = /^journal-(\d+-[a-z]+)-result\.json$/.exec(name);
-  if (!entry) return null;
-  const result = `result-${entry[1]}.json`;
-  return exists(result) ? { result } : { refusedBeforeWrite: {} };
-}
+// AN EMPTY RECORD IS NO RECORD. A private file is made empty and checked before its first byte, so a check with no answer in time leaves an empty one. It proves nothing - no result, and no refusal -
+// and is never removed or written into: its name stays used. A send whose result entry is empty is an interrupted send like any other.
 // Where a record is, or is to be made: `base`, then base-2, base-3, ... while the one before is there and unwritten.
 function usableName(base, isThere, isUnwritten, n = 1) {
   const name = n === 1 ? base : base.replace(/(\.[a-z]+)$/, `-${n}$1`);
@@ -316,23 +306,34 @@ function usableName(base, isThere, isUnwritten, n = 1) {
   return there && isUnwritten(name) ? usableName(base, isThere, isUnwritten, n + 1) : { name, there };
 }
 
+// A journal's entries without the empty result entries. One is looked into where the listing does not show it whole: with no result file of its number, or with another result entry after it. Every one is
+// (`all`) once a reader met one it could not read. A folder whose runs all ended is read as it always was. An entry that names a result which is not there is refused by `read`: the rows of that
+// send would otherwise read as never attempted.
+const resultEntriesWritten = (entries, results, isEmpty, read, all) => entries.filter((e, i) => {
+  if (e.event !== 'result' || !(all || !results.some((r) => r.seq === e.seq) || (entries[i + 1] || {}).event === 'result')) return true;
+  if (isEmpty(e.name)) return false;
+  const { result } = read(e.name, 'DATA_FIX_JOURNAL_UNREADABLE');
+  if (result && !results.some((r) => r.name === result)) read(result, 'DATA_FIX_RESULT_UNREADABLE');
+  return true;
+});
+
 // WHERE A CHECK OF A PRIVATE FILE HAD NO ANSWER IN TIME (host/private-folder.js: `late`). That module says which check it was; what it means for the rows is said here, once for every verb and phase, and
-// only from what this run has seen: `run.sent` is false until a batch was handed to the SDK to send, or an earlier run's send was met. The one command named finds out the rest: it reads what is
-// recorded, never sends a row twice, and gets past a record this run began and did not write (above). Any other failure keeps its own words.
-const nextCommand = (verb, sent) => {
+// only from what this run has seen: `run.sent` is false until a batch was handed to the SDK to send, or an earlier run's send was met (`run.verb` is then `revert` where that send was a revert's: no other verb goes on from it). The one command named finds out the rest: it reads what is
+// recorded, and never sends a row twice. Any other failure keeps its own words.
+const nextCommand = ({ verb, sent }) => {
   if (verb === 'revert') return '`revert` with the same options but without --approve';
   return sent ? '`resume` with the same options' : 'the same command again';
 };
 const sayingLate = (verb, work) => async (args) => {
-  const run = { sent: false };
+  const run = { sent: false, verb };
   try {
     return await work(args, run);
   } catch (err) {
-    if (err && err.late) err.publicMessage = `${err.publicMessage} ${run.sent ? 'Some rows may have been sent.' : 'This run sent no row.'} Run ${nextCommand(verb, run.sent)}.`;
+    if (err && err.late) err.publicMessage = `${err.publicMessage} ${run.sent ? 'Some rows may have been sent.' : 'This run sent no row.'} Run ${nextCommand(run)}.`;
     throw err;
   }
 };
 // `error`, for a refusal of the SDK's whose cause was such a check: the batch journal's first record.
 const lateFrom = (cause, error) => (cause && cause.late ? Object.assign(error, { late: true, publicMessage: cause.publicMessage }) : error);
 
-module.exports = { sayingLate, lateFrom, batchLogNameOf, unwrittenResult, usableName, ROW_STATUSES, PLAN_SOURCE, withBatchJournal, DataFixRunnerError, canonical, pad, resultSummary, textInParts, operationStatus, isVerifiedUnchanged, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText, refusedBeforeWrite, rowIdsOf, interruptedSend, refuseUnknownOutcome, unjournaledRevertState };
+module.exports = { sayingLate, lateFrom, batchLogNameOf, usableName, resultEntriesWritten, ROW_STATUSES, PLAN_SOURCE, withBatchJournal, DataFixRunnerError, canonical, pad, resultSummary, textInParts, operationStatus, isVerifiedUnchanged, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText, refusedBeforeWrite, rowIdsOf, interruptedSend, refuseUnknownOutcome, unjournaledRevertState };

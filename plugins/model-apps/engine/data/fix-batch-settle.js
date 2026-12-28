@@ -569,7 +569,8 @@ function createReconciler({ files, operations, writePrivateJson, isoNow }) {
       lite = { complete, counts, verification, remaining: pending ? { rows: { length: pending } } : null, revert: inverses ? { rows: { length: inverses } } : null, throttle, unavailable, ...(complete ? {} : { stoppedBy: STOPPED }) };
       from = logName;
     }
-    writePrivateJson(dir, `journal-${pad(seq)}-${send.phase}-result.json`, { seq, phase: send.phase, result: resultName, summary: resultSummary(lite), reconciled: { from }, at: isoNow() });
+    // The next free number: the one after the send, unless an empty entry has it.
+    writePrivateJson(dir, `journal-${pad(journal.next)}-${send.phase}-result.json`, { seq: journal.next, phase: send.phase, result: resultName, summary: resultSummary(lite), reconciled: { from }, at: isoNow() });
   }
 
   return { reconcileSend };

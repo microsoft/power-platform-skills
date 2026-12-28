@@ -67,10 +67,14 @@ const contents = (dir) => Object.fromEntries(fs.readdirSync(dir).map((name) => [
 
 async function planned(rows = 3) {
   const s = setup({ rows });
+  const writes = [];
+  s.org.onBatch = async ({ body }) => { writes.push(...writesIn(body)); return null; };
   const plan = await runner.planDataFix({ ...s.base, request: filterFix });
-  return { org: s.org, folder: plan.folder, approve: { ...s.base, planId: plan.planId, approve: plan.planDigest, options: { batchSize: 1 } }, revert: { ...s.base, planId: plan.planId, options: { batchSize: 1 } } };
+  return { org: s.org, writes, folder: plan.folder, approve: { ...s.base, planId: plan.planId, approve: plan.planDigest, options: { batchSize: 1 } }, revert: { ...s.base, planId: plan.planId, options: { batchSize: 1 } } };
 }
 const SECOND = /"event":"intent","index":1/;
+// The writes a request's change sets hold, as "<row id> <what it is set to>": PATCH /api/data/v9.2/contoso_tickets(<id>) HTTP/1.1, its headers, an empty line and the row's JSON.
+const writesIn = (body) => [...String(body).matchAll(/PATCH [^\r\n]*\(([0-9a-f-]{36})\)[^\r\n]*\r?\n(?:[^\r\n]+\r?\n)*\r?\n([^\r\n]*)/gi)].map((m) => `${m[1].toLowerCase()} ${m[2]}`);
 // Where a run starts from.
 const START = {
   planned,
@@ -85,6 +89,12 @@ const START = {
 };
 const reviewed = (start) => async () => { const s = await START[start](); const { revertDigest } = await runner.revertApplied(s.revert); return { ...s, revert: { ...s.revert, approve: revertDigest } }; };
 START['a revert, reviewed'] = reviewed('applied');
+START['a revert whose result was not recorded'] = async () => {
+  const s = await START['a revert, reviewed']();
+  await runner.revertApplied(s.revert);
+  for (const name of ['result-004-revert.json', 'journal-004-revert-result.json']) fs.rmSync(path.join(s.folder, name));
+  return s;
+};
 START['a revert of two parts, reviewed'] = reviewed('applied in two runs');
 const VERB = { apply: ['applyApprovedPlan', 'approve'], resume: ['resumeRemaining', 'approve'], revert: ['revertApplied', 'revert'] };
 
@@ -106,6 +116,7 @@ async function follow(s, message, asked) {
       }
     } catch (error) {
       if (error.code === 'DATA_FIX_ALREADY_REVERTED') return error.details.operation.status;
+      if (/^The batch journal batches-\d+-[a-z]+\.jsonl cannot be read .*; nothing was sent\. Plan again\.$/.test(error.message)) return 'plan again';
       const named = /recorded as (journal-\d+-[a-z]+-send\.json) has no recorded result.*Plan again/.exec(error.message);
       assert.ok(named && !/empty/.test(error.message), error.message);
       return named[1];
@@ -122,7 +133,7 @@ const PHASES = [
   ['apply', 'planned', ['approval.json']],
   ['apply', 'planned', ['journal-001-apply-send.json'], null, 'journal-001-apply-send.json'],
   ['apply', 'planned', ['batches-001-apply.jsonl']],
-  ['apply', 'planned', ['batches-001-apply.jsonl', 'journal-002-apply-result.json']],
+  ['apply', 'planned', ['batches-001-apply.jsonl', 'journal-002-apply-result.json'], null, 'plan again'],
   ['apply', 'planned', ['result-002-apply.json']],
   ['apply', 'planned', ['journal-002-apply-result.json']],
   ['apply', 'planned', ['result-002-apply.json'], /"event":"outcome"/, 'unknown'],
@@ -131,22 +142,25 @@ const PHASES = [
   ['apply', 'an apply whose result was not recorded', ['journal-002-apply-result.json']],
   ['resume', 'an apply that stopped after one batch', ['journal-003-resume-send.json'], null, 'journal-003-resume-send.json'],
   ['resume', 'an apply that stopped after one batch', ['batches-003-resume.jsonl']],
-  ['resume', 'an apply that stopped after one batch', ['batches-003-resume.jsonl', 'journal-004-resume-result.json']],
+  ['resume', 'an apply that stopped after one batch', ['batches-003-resume.jsonl', 'journal-004-resume-result.json'], null, 'plan again'],
   ['resume', 'an apply that stopped after one batch', ['result-004-resume.json']],
   ['resume', 'an apply that stopped after one batch', ['journal-004-resume-result.json']],
   ['resume', 'an apply that stopped after one batch', ['result-004-resume.json'], /"event":"outcome"/, 'unknown'],
+  ['apply', 'a revert whose result was not recorded', ['result-004-revert.json'], null, 'reverted'],
+  ['resume', 'a revert whose result was not recorded', ['result-004-revert.json'], null, 'reverted'],
+  ['revert', 'a revert whose result was not recorded', ['result-004-revert.json']],
   ['resume', 'an apply whose result was not recorded', ['result-002-apply.json']],
   ['resume', 'an apply whose result was not recorded', ['journal-002-apply-result.json']],
   ['revert', 'applied', ['revert-review-']],
   ['revert', 'an apply whose result was not recorded', ['result-002-apply.json']],
   ['revert', 'a revert, reviewed', ['journal-003-revert-send.json'], null, 'journal-003-revert-send.json'],
   ['revert', 'a revert, reviewed', ['batches-003-revert.jsonl']],
-  ['revert', 'a revert, reviewed', ['batches-003-revert.jsonl', 'journal-004-revert-result.json']],
+  ['revert', 'a revert, reviewed', ['batches-003-revert.jsonl', 'journal-004-revert-result.json'], null, 'plan again'],
   ['revert', 'a revert, reviewed', ['result-004-revert.json']],
   ['revert', 'a revert, reviewed', ['journal-004-revert-result.json']],
   ['revert', 'a revert of two parts, reviewed', ['journal-007-revert-send.json'], null, 'journal-007-revert-send.json'],
   ['revert', 'a revert of two parts, reviewed', ['batches-007-revert.jsonl']],
-  ['revert', 'a revert of two parts, reviewed', ['batches-007-revert.jsonl', 'journal-008-revert-result.json']],
+  ['revert', 'a revert of two parts, reviewed', ['batches-007-revert.jsonl', 'journal-008-revert-result.json'], null, 'plan again'],
   ['revert', 'a revert of two parts, reviewed', ['result-008-revert.json']],
   ['revert', 'a revert of two parts, reviewed', ['journal-008-revert-result.json']],
 ];
@@ -161,8 +175,8 @@ test('data fix: whatever record had no answer in time, in one failure or in two,
       const error = await failureOf(lateRunner(new RegExp(`^(?:${records.map((name) => name.replace(/\./g, '\\.')).join('|')})`), full)[method](s[args]));
       const { message } = findingOf(error, 'FALLBACK');
       // What is true is asked of the service: the rows it was sent by this run - or by the earlier run whose result this one was to record.
-      const sent = nonGets(s.org, mark).length > 0 || start === 'an apply whose result was not recorded';
-      const next = verb === 'revert' ? '`revert` with the same options but without --approve' : sent ? '`resume` with the same options' : 'the same command again';
+      const sent = nonGets(s.org, mark).length > 0 || / whose result was not recorded$/.test(start);
+      const next = verb === 'revert' || /^a revert/.test(start) ? '`revert` with the same options but without --approve' : sent ? '`resume` with the same options' : 'the same command again';
       assert.equal(message, `${FILE_LATE} ${sent ? 'Some rows may have been sent.' : 'This run sent no row.'} Run ${next}.`);
       const after = contents(s.folder);
       for (const [name, text] of Object.entries(before)) assert.equal(after[name], text, `${name} is as it was`);
@@ -179,6 +193,46 @@ test('data fix: whatever record had no answer in time, in one failure or in two,
       assert.ok(fs.statSync((await runner.planDataFix({ ...s.base, request: { ...filterFix } })).review).size > 0);
     }
   });
+});
+
+START['a revert that stopped after one batch'] = async () => { const s = await START['a revert, reviewed'](); await lateRunner(/$^/, SECOND).revertApplied(s.revert); return s; };
+START['a revert of two parts'] = async () => { const s = await START['a revert of two parts, reviewed'](); await runner.revertApplied(s.revert); return s; };
+
+test('data fix: an empty record is no record - with each one empty in turn, with and without its batch journal and its result file, no row is ever sent twice', async (t) => {
+  for (const [start, verbs] of [
+    ['an apply that stopped after one batch', ['apply', 'resume', 'resume', 'revert']],
+    ['applied in two runs', ['resume', 'apply', 'resume', 'revert']],
+    ['a revert that stopped after one batch', ['revert', 'revert', 'resume', 'apply']],
+    ['a revert of two parts', ['revert', 'revert', 'resume', 'apply']],
+  ]) {
+    // eslint-disable-next-line no-await-in-loop
+    const names = fs.readdirSync((await START[start]()).folder).filter((name) => (start === 'a revert of two parts' ? /-revert\b/ : /^(?:journal|result|batches)-|^(?:approval|revert-review)/).test(name));
+    for (const name of names) {
+      const number = Number((/-(\d+)-/.exec(name) || [])[1]);
+      const ofSend = (n) => names.filter((other) => /^batches-/.test(other) && Number(/-(\d+)-/.exec(other)[1]) === n);
+      const log = /-(?:send\.json|\w+\.jsonl)$/.test(name) ? ofSend(number) : ofSend(number - 1);
+      const result = names.filter((other) => /^result-/.test(other) && Number(/-(\d+)-/.exec(other)[1]) === (/-send\.json$/.test(name) ? number + 1 : number));
+      const without = Number.isInteger(number) ? [[], log, result, [...log, ...result]] : [[]];
+      for (const gone of without.filter((list, i) => i === 0 || (list.length && !list.includes(name)))) {
+        // eslint-disable-next-line no-await-in-loop
+        await t.test(`${start}: ${name} is empty${gone.length ? `, without ${gone.join(' and ')}` : ''}`, async () => {
+          const s = await START[start]();
+          fs.writeFileSync(path.join(s.folder, name), '');
+          for (const other of gone) fs.rmSync(path.join(s.folder, other));
+          // Every write the service was sent, whether it took it or refused it: what each row was to be set to.
+          for (const verb of verbs) {
+            const [method, args] = VERB[verb];
+            // eslint-disable-next-line no-await-in-loop
+            const answer = await runner[method]({ ...s[args], ...(verb === 'revert' ? { approve: undefined } : {}) }).catch((error) => error);
+            // eslint-disable-next-line no-await-in-loop
+            if (answer.approvalNeeded) await runner.revertApplied({ ...s.revert, approve: answer.revertDigest }).catch((error) => error);
+          }
+          assert.ok(s.writes.length >= 1);
+          assert.deepEqual(s.writes.filter((write, i) => s.writes.indexOf(write) !== i), [], 'sent twice');
+        });
+      }
+    }
+  }
 });
 
 test('data fix: a failure that is no time-out keeps the words it had, before a send and after one', SKIP, async () => {
