@@ -62,6 +62,7 @@
     "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName%2CPrivileges",
     "POST /api/data/v9.0/roles(<id>)/Microsoft.Dynamics.CRM.ReplacePrivilegesRole",
     "POST /api/data/v9.0/AddSolutionComponent",
-    "POST /api/data/v9.0/appmodules(<id>)/appmoduleroles_association/$ref"
+    "POST /api/data/v9.0/appmodules(<id>)/appmoduleroles_association/$ref",
+    "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName%2CMetadataId&$filter=LogicalName%20eq%20%27contoso_project%27"
   ]
 }
