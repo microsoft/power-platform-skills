@@ -37,7 +37,7 @@ function declareRoutes({ served, unserved = [] }) {
 // own fake gates on its entry exactly as a shared fake does.
 const INLINE_ROUTES = Object.freeze({
   // scripts/tests/grant-plan-live-labels.test.js `environment()`: the dry run's reads.
-  'grant-plan-live-labels': declareRoutes({ served: ['WhoAmI', 'businessunits', 'roles', 'EntityDefinitions'], unserved: ['privilegeobjecttypecodeses'] }),
+  'grant-plan-live-labels': declareRoutes({ served: ['WhoAmI', 'businessunits', 'roles', 'roleprivilegescollection', 'EntityDefinitions'], unserved: ['privilegeobjecttypecodeses'] }),
   // scripts/tests/privilege-map-admission.test.js `environment()`: grant admission's reads.
   'privilege-map-admission': declareRoutes({ served: ['businessunits', 'roles', 'EntityDefinitions'], unserved: ['privilegeobjecttypecodeses'] }),
   // engine/tests/app-build-grant-admission.test.js `answer()`: the apply's admission reads.
