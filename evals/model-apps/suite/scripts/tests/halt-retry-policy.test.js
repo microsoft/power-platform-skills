@@ -692,7 +692,7 @@ test('halt policy: the real SDK\'s sentence around a failed publish of the defau
       const sdk = { enrichDefaultViews: enriching.enrichDefaultViews.bind(enriching) };
       const halt = await buildHalt(defaultViewsSpec(table), sdk, ['views']);
       assert.strictEqual(halt.code, 'ENRICH_DEFAULT_VIEWS_PUBLISH_FAILED', `${what}, ${table}: the halt the runner raises for the SDK's own error`);
-      assert.match(halt.cause.message, new RegExp(`^enrichDefaultViews: 2 view\\(s\\) on '${table}' were saved but the publish FAILED, so none of them is live \\(`), `${what}, ${table}: the sentence is the bundle's`);
+      assert.match(halt.cause.message, new RegExp(`^enrichDefaultViews: 2 view\\(s\\) on '${table}' were saved but the (?:publish FAILED, so none of them is live|answer to the publish did not show whether it applied, so they may not be live) \\(`), `${what}, ${table}: the sentence is the bundle's`);
       assert.strictEqual(isTransientHalt(halt), attempts > 1, `${what}, ${table}`);
       assert.deepStrictEqual(await attemptsFor(halt), { attempts, retried: attempts - 1 }, `${what}, ${table}: how often the real retry loop runs the build`);
     }

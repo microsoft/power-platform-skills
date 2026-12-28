@@ -203,6 +203,8 @@ const core = require('../../../../../../plugins/model-apps/scripts/vendor/cds-ma
 const { createMakerSdkFactory } = require('../../../../../../plugins/model-apps/engine/transport/sdk-facade.js');
 const { withVendoredCompiler } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const rejected = [];
+// What an SDK calls a publish it did not see done: `failed`, or `unknown` where the answer proves no refusal (which answers those are differs between SDKs).
+const NOT_PUBLISHED = new Set(['failed', 'unknown']);
 const own = new WeakMap();
 const rejecting = (session) => {
   const answered = Object.create(session);
@@ -212,7 +214,7 @@ const rejecting = (session) => {
     Object.defineProperty(answered, member, { configurable: true, value: async (...args) => {
       const outcome = await publish.apply(session, args);
       for (const result of [].concat(outcome)) {
-        if (result && result.publish && result.publish.kind === 'failed') { rejected.push(result.publish.error); throw result.publish.error; }
+        if (result && result.publish && NOT_PUBLISHED.has(result.publish.kind)) { rejected.push(result.publish.error); throw result.publish.error; }
       }
       return outcome;
     } });
@@ -235,7 +237,7 @@ const envelopeRejecting = (session) => {
   const publish = session.publishArtifacts;
   Object.defineProperty(answered, 'publishArtifacts', { configurable: true, value: async (...args) => {
     const outcome = await publish.apply(session, args);
-    for (const result of [].concat(outcome)) if (result && result.publish && result.publish.kind === 'failed') { rejected.push(result.publish.error); throw result.publish.error; }
+    for (const result of [].concat(outcome)) if (result && result.publish && NOT_PUBLISHED.has(result.publish.kind)) { rejected.push(result.publish.error); throw result.publish.error; }
     return outcome;
   } });
   own.set(answered, session);

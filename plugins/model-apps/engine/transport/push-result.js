@@ -485,16 +485,23 @@ function createPushResultAdapter(core, { typed = answersTypedOutcomes(core) } = 
   }
 
   /**
-   * The answer of `publishArtifact` or, a list, of `publishArtifacts`. A publish answered with a success status over an OData error comes back
-   *   { type, id, shipped: false, publish: { kind: 'unknown', error: { code: 'CONNECTION_ERROR', statusCode: 0, message: '... it may have published ...' } } }
-   * which no publisher here knew a kind for, so it passed for one that was not refused. It is handed on as the lost answer it is worth: the SDK
-   * answers a publish that got none as `failed`. Keep the original evidence as the cause, but mark this failure `publish-owed`
-   * so publishers can stop without confusing it with a refusal even if no SDK error was included. Other answers stay untouched.
+   * The answer of `publishArtifact` or, a list, of `publishArtifacts`. A publish the SDK cannot show refused comes back
+   *   { type, id, shipped: false, publish: { kind: 'unknown', error: { code: 'CONNECTION_ERROR', statusCode: 503, url, cause: <the answer's body> } } }
+   * Which publishes that is depends on the SDK: only a success status over an OData error (statusCode 0, that body as the cause), every one that got
+   * no answer or a gateway's too, or also a plain 500 and a 429. Never a publication, it is handed on as `failed`, the kind every publisher here reads.
+   *
+   * With WHICH error decides what the publisher may do. The SDK sees one answer; the plugin's transport saw every send and classed each answer
+   * (governed-answer.js), so it knows that a service protection 429 or a send that never left was not applied and may be made again, and which 429 is
+   * the customization lock's. That evidence is on, or keyed by, the SDK's own error, so that error is handed on untouched: replacing it would leave a
+   * throttled publish owed for good. The success over an error is the exception: the client took it for a success, so nothing classed it. It, and an
+   * answer with no error, are marked `publish-owed`: open whatever else they carry. Other answers stay untouched.
    */
+  const contradicts = (error) => error.statusCode === 0 && isObject(error.cause) && !(error.cause instanceof Error) && (hasOwn(error.cause, 'error') || hasOwn(error.cause, 'Error'));
   function publication(answer) {
     const one = (result) => {
       if (result?.publish?.kind !== 'unknown') return result;
       const cause = result.publish.error;
+      if (isObject(cause) && !contradicts(cause)) return { ...result, publish: { ...result.publish, kind: 'failed' } };
       const error = Object.assign(new Error(messageOf(cause) || 'The publish answer did not show whether it was applied.', { cause }), { code: 'publish-owed', transient: false });
       hidden(error, Symbol.for('power-platform-skills.model-apps.sdk-unknown-publish'), true);
       return { ...result, publish: { ...result.publish, kind: 'failed', error } };

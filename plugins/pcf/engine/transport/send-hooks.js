@@ -442,7 +442,7 @@ function attemptProved(record) {
 // publish was made with, or the `send` a raw publish ran (sdk-session.js `done`), frozen or not. Nothing is put on the failure: an error can be
 // frozen, a primitive, or shared with another call, and a mark on it would show to its inspection. An owner settled twice proves nothing
 // again, a first null proof included. `refusedFor` vouches only for the very failure the call settled with, or a failed entry of its result
-// whose error is the rejection itself or the transport's wrapper of it (dataverse-shim.js: a status-0 error whose own `cause` is the rejection).
+// whose error is the rejection itself or the transport's wrapper of it (dataverse-shim.js: a status-0 error whose own `cause` is the rejection); some SDKs call that entry `unknown`.
 function ownRefusal(owner, proof) {
   const box = OwnerSettlement.box(owner);
   if (box !== null) { box.proof = null; box.reused = true; } else if (linkable(owner)) new OwnerSettlement(owner, proof);
@@ -468,7 +468,7 @@ function settledWith(proof, failure, rejection) {
     if (failed) return failure === outcome && carries(failure);
     if (failure === outcome && carries(value(outcome, 'thrown')?.value)) return true;
     return [].concat(outcome).some((entry) => { const publish = value(entry, 'publish')?.value;
-      return value(publish, 'kind')?.value === 'failed' && value(publish, 'error')?.value === failure && carries(failure); });
+      return ['failed', 'unknown'].includes(value(publish, 'kind')?.value) && value(publish, 'error')?.value === failure && carries(failure); });
   } catch { return false; }
 }
 

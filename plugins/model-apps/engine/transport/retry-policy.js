@@ -86,6 +86,7 @@ const CERTIFICATE_WORDS = new RegExp([
 // The SDK errors that are typed and are still the service's to explain: the SDK words a sentence of its own around the error it caught and puts that error's message inside it, without
 // attaching it as a cause. `enrichDefaultViews` does so when the publish of the views it has saved fails (a build without --publish):
 //   enrichDefaultViews: 2 view(s) on 'contoso_task' were saved but the publish FAILED, so none of them is live (HTTP 503 from https://<org>/api/data/v9.2/PublishXml: Service Unavailable). Re-publish the entity to make them visible; the saves themselves are unaffected.
+// or, where the SDK does not take that answer for a refusal: `... were saved but the answer to the publish did not show whether it applied, so they may not be live (<the same answer>). ...`
 // That is not a refusal: the answer inside says whether a run again can help (a 503, a customization lock), as it did when the build read the whole message. So rule 4 leaves these codes alone - but ONLY the answer
 // inside is read, never the sentence around it: it names the maker's table, and a logical name has no space in it for a phrase to be read out of, yet it can be a word of the rule (`contoso_customizationlockexception`
 // is a valid name, and the rule matches that word anywhere, in any case). So the sentence is taken apart, anchored at both ends on the SDK's own fixed words, and what is inside the parentheses is read exactly as the
@@ -94,7 +95,7 @@ const CERTIFICATE_WORDS = new RegExp([
 // with a space in it, where nothing says where the answer starts) FAILS CLOSED: it is a typed refusal like any other, and nothing in it is read. A change of the sentence in a later SDK is caught by
 // tests/halt-retry-policy.test.js, which has the real bundle build it.
 const WRAPPED_SERVICE_CODES = Object.freeze(new Set(['ENRICH_DEFAULT_VIEWS_PUBLISH_FAILED']));
-const WRAPPER_SENTENCE = /^enrichDefaultViews: \d+ view\(s\) on '[^'\s]*' were saved but the publish FAILED, so none of them is live \(([\s\S]+)\)\. Re-publish the entity to make them visible; the saves themselves are unaffected\.$/;
+const WRAPPER_SENTENCE = /^enrichDefaultViews: \d+ view\(s\) on '[^'\s]*' were saved but the (?:publish FAILED, so none of them is live|answer to the publish did not show whether it applied, so they may not be live) \(([\s\S]+)\)\. Re-publish the entity to make them visible; the saves themselves are unaffected\.$/;
 const EMBEDDED_ANSWER = /^(?:HTTP (\d{3}) from|Transport failure reaching) (\S+): ([\s\S]*)$/;
 
 // The errors that are typed and WRAP a failure they carry as their `cause` - attached NOT enumerably (the SDK's attachCause, a native Error's `cause`), which
