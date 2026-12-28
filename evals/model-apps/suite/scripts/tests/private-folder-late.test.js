@@ -313,7 +313,7 @@ test('page create: a record that could not be checked in time leaves nothing beh
       const pageId = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
       const genpage = { create: async ({ beforeSend }) => { await beforeSend(pageId, { sourceSha256: 'a'.repeat(64) }); sent += 1; return { pageId }; } };
       const flags = { env: 'https://contoso.crm.dynamics.com', 'app-id': '0f8fad5b-d9cb-469f-a165-70867728950e', 'code-file': 'page.tsx' };
-      assert.deepEqual(await withRecordFolder(way, () => recordedPageCreate(genpage, flags, { name: 'Account Metrics' })), { pageId });
+      assert.deepEqual(await withRecordFolder(way, () => recordedPageCreate(genpage, flags, { name: 'Account Metrics', source: 'export default function Page() { return null; }' })), { pageId });
       assert.equal(sent, 1);
       const dir = path.join(process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR, 'model-apps', 'page-create');
       assert.deepEqual(fs.existsSync(dir) ? fs.readdirSync(dir) : [], []);

@@ -48,7 +48,7 @@ test('every publish of the page code is on the list', () => {
   const files = ['engine/features/pages', 'scripts/host', 'scripts', 'engine/features/app'].flatMap((dir) => fs.readdirSync(path.join(PLUGIN_ROOT, dir)).filter((name) => /^(?:gen)?page.*\.js$|^unpublished-views\.js$|^finishing-page\.js$/.test(name)).map((name) => `${dir}/${name}`));
   assert.ok(files.length > 20, files.join(' '));
   const sends = files.flatMap((file) => read(file).filter((line) => !/^\s*(?:\/\/|\*)/.test(line) && /publishArtifacts?\(|\/PublishXml|PublishAllXml|publishAppComponents\(/.test(line)).map((line) => `${file}: ${line.trim()}`));
-  assert.deepStrictEqual(sends, ['engine/features/app/genpage-backend.js: const outcome = await (through ? through() : sdk.publishArtifact(type, id, options));']);
+  assert.deepStrictEqual(sends, ['engine/features/app/genpage-backend.js: const outcome = await (through ? through(() => sdk.publishArtifact(type, id, options)) : sdk.publishArtifact(type, id, options));']);
   assert.deepStrictEqual(Object.values(PUBLISHES).flatMap((p) => p.again).sort(), RERUNS.map((r) => r.name).sort(), 'each rerun on the list is run below');
 });
 

@@ -57,7 +57,7 @@ async function appCreate() {
 async function pageCreate() {
   if (!has('page-create-record.js')) return 'keeps no record';
   const genpage = { create: async ({ beforeSend }) => { await beforeSend('7c9e6679-7425-40de-944b-e07fc1f90ae7', { sourceSha256: 'a'.repeat(64) }); return {}; } };
-  await require(host('page-create-record.js')).recordedPageCreate(genpage, { env: 'https://contoso.crm.dynamics.com', 'app-id': '0f8fad5b-d9cb-469f-a165-70867728950e', 'code-file': 'page.tsx' }, { name: 'Account Metrics' });
+  await require(host('page-create-record.js')).recordedPageCreate(genpage, { env: 'https://contoso.crm.dynamics.com', 'app-id': '0f8fad5b-d9cb-469f-a165-70867728950e', 'code-file': 'page.tsx' }, { name: 'Account Metrics', source: 'export default function Page() { return null; }' });
   const dir = path.join(process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR, 'model-apps', 'page-create');
   const [name] = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
   return name ? { folder: listOf(dir), file: listOf(path.join(dir, name)) } : 'no record';
