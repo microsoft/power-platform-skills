@@ -52,7 +52,7 @@ const { RETRY } = require('../support/retry.js');
 // An error that says a run again cannot change it (`refusal` makes one; `neverRetry` marks one that exists): engine/support/refusal.js, re-exported below.
 const { refusal, neverRetry } = require('../support/refusal.js');
 const { requirePorts } = require('../support/required-ports.js');
-const { lostWriteStopped, causeChain, OUTCOME_UNKNOWN_CODES, runStopped } = require('./write-outcome.js');
+const { lostWriteStopped, causeChain, OUTCOME_UNKNOWN_CODES, runStopped, outcomeLeftOpen } = require('./write-outcome.js');
 const { CUSTOMIZATION_LOCK_CODES } = require('./send-hooks.js'); // loaded already: the HTTP client, required above, requires it
 
 // The statuses a run again can ride out. 429 is the service's throttle; 502, 503 and 504 are the answers of a gateway or a service that is down or overloaded, never a verdict on the request.
@@ -548,12 +548,24 @@ function failureWords(error) {
   return `${serviceAnswerText({ problem: 'publish-refused', status: status || undefined, dataverseCode, systemCode })}${lockRefusalText(error)}`;
 }
 
+// Whether a publish the session did not govern, which failed with `cause` (undefined: its answer did not account for it), may have been applied, so that it is
+// neither sent again nor said not to be live. Not one proved unapplied, nor a failure that never was the publish's answer and that no run again can
+// change - a file error on the maker's machine, a refusal the SDK or the plugin typed - which is said as it is.
+// Here and not beside provedUnapplied (governed-answer.js): the gates read that module, and this policy knows the App Spec, which they do not.
+function maybeApplied(cause) {
+  if (require('./governed-answer.js').provedUnapplied(cause)) return false;
+  if (cause === undefined) return true;
+  return retryPolicyFor(cause) !== RETRY.NEVER || causeChain(cause).some((e) => isConnectionError(e) || outcomeLeftOpen(e));
+}
+
 module.exports = {
   RETRY, TRANSIENT_STATUSES, TRANSIENT_SERVICE_CODES, TRANSPORT_CODES, isTransientStatus, refusal, neverRetry, serviceFailure, withCause, judgeFailure, retryPolicyFor, retryFrom, throttleAskOf, markFreshTable, isFreshTableReadLag, freshTableLagAnswer, causeChain, runStopped,
   // A publish the customization lock refused: the codes, and the reader the build's wait is chosen by (#848).
   CUSTOMIZATION_LOCK_CODES, publishLockRefusalOf, lockRefusalText, withPublishAnswer,
   // A governed publish: made witnessed, and said when it failed (build/writer/publication.js, teardown/reset-publishes.js).
   witnessPublish, failureWords, answersEachTarget,
+  // A publish the session did not govern (a page's, an app's through the SDK): whether it may have been applied.
+  maybeApplied,
   // The code of the build's stop before a default view whose copy names no table, and the error it stops with (the SDK's enrichDefaultViews, answered by sdk-build.js defaultViewStop).
   DEFAULT_VIEW_NO_TABLE_CODE, unsentDefaultView,
   // Also the reader of an answer's code for host/entity-provision.js, which recognises an "already exists" refusal by it (isAlreadyExists).
