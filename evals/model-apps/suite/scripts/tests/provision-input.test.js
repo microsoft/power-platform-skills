@@ -338,7 +338,7 @@ test('malformed provisioning inputs return errors before writes', async () => {
     createRelationship: async (o) => ({ schemaName: o.schemaName, metadataId: 'rel' }),
     createRecordsBulk: async () => [],
     withTransport() { return this; }, // no transport to read: the sample-data phase seeds through it as it is
-    seedRecordGraph: async () => ({ createdIds: {} }),
+    seedRecordGraph: async (groups) => ({ createdIds: { [groups[0].entityLogical]: groups[0].records.map((_, i) => `00000000-0000-4000-8000-00000000000${i + 1}`) } }),
   };
   const provision = {
     findTables: async () => [],

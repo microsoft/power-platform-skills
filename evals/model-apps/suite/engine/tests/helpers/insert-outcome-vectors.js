@@ -138,13 +138,18 @@ const EMPTY = '00000000-0000-0000-0000-000000000000';
 async function runScenario(outcome, s, names) {
   const run = scriptedSeeder(s.waves.map(([, step]) => step));
   const seeded = s.seeded ? seededWith(s.seeded) : null;
+  // Each row's key value (a keyed group's rows have one each unless the scenario says), and what the seeder's view heard of the wave being made.
+  let wave = null;
   const step = outcome.sampleInsertStep(run.seeder, {
     table: 'contoso_thing', matchOn: s.matchOn, rowNames: names,
+    keyOf: (i) => (s.keys ? s.keys[i] : `k${i}`),
+    heard: () => (wave.heard ? { ids: wave.heard.ids, found: new Map(wave.heard.found || []) } : null),
     ...(s.counting ? { bulkSends: run.bulkSends } : {}),
     seeded, ids: s.ids ? () => ['id-reader'] : null,
   });
   const waves = [];
   for (const [indexes, scripted] of s.waves) {
+    wave = scripted;
     try {
       const got = await step.insert({ table: 'contoso_thing', rows: indexes.length }, { wave: waves.length }, indexes);
       waves.push({ ok: plain(got) });
@@ -187,10 +192,25 @@ async function stepVectors(outcome, evidence) {
     ['keyless seeded one other', { waves: [[[0, 1], { throw: reset, leaves: true }]], counting: true, seeded: [['contoso_other', [ID(9)]]] }],
     ['keyless records seeded', { waves: [[[0, 1, 2, 3], { ids: [ID(1), ID(2), ID(3), ID(4)], leaves: true }]], counting: true, seeded: [], ids: true }],
     ['keyed found nothing sent', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(2)] }]], counting: true }],
-    ['keyed sent ok', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(1)], leaves: true }]], counting: true }],
+    // Two rows with one key value are one row in the environment and share its id; two with different ones cannot.
+    ['keyed sent equal keys', { matchOn: 'contoso_code', keys: ['a', 'a'], waves: [[[0, 1], { ids: [ID(1), ID(1)], leaves: true }]], counting: true }],
+    ['keyed sent one id for two keys', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(1)], leaves: true }]], counting: true }],
+    ['keyed found one id for two keys', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(1)] }]], counting: true }],
+    ['keyed waves one id for two keys', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(2)], leaves: true }], [[2, 3], { ids: [ID(2), ID(3)], leaves: true }]], counting: true }],
+    ['keyed waves one key under two ids', { matchOn: 'contoso_code', keys: ['a', 'b', 'a', 'c'], waves: [[[0, 1], { ids: [ID(1), ID(2)], leaves: true }], [[2, 3], { ids: [ID(3), ID(4)], leaves: true }]], counting: true }],
+    // What the service itself answered, heard by the seeder's view: the found row by its key, the inserted one by its place.
+    ['keyed heard found and inserted', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(2)], leaves: true, heard: { ids: [ID(2).toUpperCase()], found: [['k0', [ID(1)]]] } }]], counting: true }],
+    ['keyed heard equal keys inserted once', { matchOn: 'contoso_code', keys: ['a', 'a'], waves: [[[0, 1], { ids: [ID(1), ID(1)], leaves: true, heard: { ids: [ID(1)] } }]], counting: true }],
+    ['keyed heard another id inserted', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(2)], leaves: true, heard: { ids: [ID(3)], found: [['k0', [ID(1)]]] } }]], counting: true }],
+    ['keyed heard another id found', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(2)], leaves: true, heard: { ids: [ID(2)], found: [['k0', [ID(3)]]] } }]], counting: true }],
+    ['keyed heard an id too many', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(2)], leaves: true, heard: { ids: [ID(2), ID(3)], found: [['k0', [ID(1)]]] } }]], counting: true }],
+    ['keyed heard nothing sent and a row not found', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(2)], heard: { ids: null, found: [['k0', [ID(1)]]] } }]], counting: true }],
+    ['keyless heard', { waves: [[[0, 1], { ids: [ID(1), ID(2)], leaves: true, heard: { ids: [ID(1), ID(2)] } }]], counting: true }],
+    ['keyless heard no list', { waves: [[[0, 1], { ids: [ID(1), ID(2)], leaves: true, heard: { ids: null } }]], counting: true }],
     ['keyed sent empty', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), EMPTY], leaves: true }]], counting: true }],
-    ['keyed loose', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: ['row-1', 'row-2'] }]], counting: false }],
-    ['keyed loose empty', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: ['row-1', ''] }]], counting: false }],
+    ['keyed no view', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(2)] }]], counting: false }],
+    ['keyed no view not ids', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: ['row-1', 'row-2'] }]], counting: false }],
+    ['keyed no view empty', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: ['row-1', ''] }]], counting: false }],
     ['keyed reset', { matchOn: 'contoso_code', waves: [[[0, 1], { throw: reset, leaves: true }]], counting: true }],
     ['keyed waves found then reset', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(2)] }], [[2, 3], { throw: reset, leaves: true }]], counting: true }],
     ['keyed waves sent then dns', { matchOn: 'contoso_code', waves: [[[0, 1], { ids: [ID(1), ID(2)], leaves: true }], [[2, 3], { throw: dns }]], counting: true }],
@@ -214,7 +234,7 @@ async function stepVectors(outcome, evidence) {
 
 // Edges recorded after the first golden, from the same unchanged module: the undici timeouts behind a status-0 failure, the maker's
 // words when more than ten rows (or only unnamed rows) may have been written, a keyed wave the SDK found without sending whose ids are
-// short or blank, and a keyless insert whose second wave is refused outright after the first was written.
+// short or blank (refused since every row's id is checked, sent or not), and a keyless insert whose second wave is refused outright after the first was written.
 async function edgeVectors(outcome, evidence) {
   const out = [];
   for (const [label, causeCode, words] of [
