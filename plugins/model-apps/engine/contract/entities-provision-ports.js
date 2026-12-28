@@ -6,14 +6,17 @@
 //     checkLocalizedLabelLanguages(spec) - refuses (throws) a label in a language the organization has not provisioned, before
 //       anything is written; an unreadable language list does not stop the run;
 //     checkSampleRows(spec) - which tables' sample rows without a key this run adds (engine/features/tables/unkeyed-sample-rows.js),
-//       asked before anything is written, only of a run that adds sample rows; answers what provisionSampleData takes as `unkeyed`;
+//       asked before anything is written; answers what provisionSampleData takes as `unkeyed`. Needed only by a run whose sample rows
+//       include some without a key (ENTITIES_PROVISION_ROW_CHECK, apart): a host that lacks it does every other run;
 //     provisionSolution({ runner, solution }) - the publisher and the solution;
 //     provisionDataModel({ runner, spec, apply, languageCode, localizedLabelsChecked }) - tables, columns, choices, keys and
 //       relationships; answers the data model ({ entities, columns, relationships }) the result is assembled from;
 //     provisionSampleData({ runner, spec, dataModel, unkeyed }) - the sample rows; answers { records }.
 //   The host's methods are the shared provisioning core (scripts/host/entity-provision.js) over its two maker SDK clients.
 const ENTITIES_PROVISION_PORTS = Object.freeze({
-  environment: Object.freeze(['emit', 'checkLocalizedLabelLanguages', 'checkSampleRows', 'provisionSolution', 'provisionDataModel', 'provisionSampleData']),
+  environment: Object.freeze(['emit', 'checkLocalizedLabelLanguages', 'provisionSolution', 'provisionDataModel', 'provisionSampleData']),
 });
 
-module.exports = { ENTITIES_PROVISION_PORTS };
+const ENTITIES_PROVISION_ROW_CHECK = Object.freeze({ environment: Object.freeze(['checkSampleRows']) });
+
+module.exports = { ENTITIES_PROVISION_PORTS, ENTITIES_PROVISION_ROW_CHECK };

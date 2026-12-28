@@ -34,7 +34,7 @@ const pinLegacy = (legacy, members) => {
 };
 
 // A capability the host declared (its inert metadata, checked by gate()) must also be bound: a port by that name that is an object
-// or a function, with every method the operation calls on it (op.calls) a function. This is the first read of a capability's port,
+// or a function, with every method the operation calls on it (op.calls, and the op.conditionalCalls this input adds) a function. This is the first read of a capability's port,
 // made only once the request is admitted and before anything is dispatched, so a declaration the host's bindings do not back is
 // refused as unavailable - never a late OPERATION_FAILED from inside the operation. Each port and each listed method is read ONCE
 // and the operation is handed exactly those values (a port's method still called on its port), so a getter that answers differently
@@ -84,7 +84,8 @@ function pinPorts(ports, op, input, checkMembers = false, touch = () => {}) {
     if (bound === null || (typeof bound !== 'object' && typeof bound !== 'function')) {
       return refused(capabilityUnavailable(op, capability, 'which this host declared but did not bind'));
     }
-    const methods = (op.calls && op.calls[capability]) || [];
+    const added = (op.conditionalCalls || []).filter((c) => c.capability === capability && c.applies(input)).flatMap((c) => c.methods);
+    const methods = [...((op.calls && op.calls[capability]) || []), ...added];
     if (methods.length === 0) {
       pinned[capability] = bound;
       continue;
