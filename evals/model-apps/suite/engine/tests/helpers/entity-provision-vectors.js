@@ -320,14 +320,21 @@ async function sampleVectors(ep, seams) {
   spec.sampleData.contoso_customer.push({ contoso_tier: 'Basic' });
   const dataModel = { entities: { contoso_customer: { logicalName: 'contoso_customer', entitySetName: 'contoso_customers' }, contoso_ticket: { logicalName: 'contoso_ticket', entitySetName: 'contoso_tickets' } }, statusReasonValues: {} };
   // A second customer row with no name and no alternate key: a later build could not match it. The customers are added while their table is
-  // empty; with rows there they are left out, which the tickets that bind to them cannot be; and a table that does not answer stops the phase.
+  // empty; with rows there they are left out, and the tickets that bind to them are left as they are when all are there, and refused when one
+  // is to be added; and a table that does not answer stops the phase.
   const held = (rows) => ({
     PrimaryIdAttribute: () => ({ status: 200, body: { LogicalName: 'contoso_customer', EntitySetName: 'contoso_customers', PrimaryIdAttribute: 'contoso_customerid' } }),
     '$count=true': () => ({ status: 200, body: { '@odata.count': rows, value: rows ? [{ contoso_customerid: '00000000-0000-4000-8000-000000000001' }] : [] } }),
   });
   await run('keyless', spec, dataModel, held(0));
   await run('keylessLeftOut', { ...spec, sampleData: { contoso_customer: spec.sampleData.contoso_customer } }, dataModel, held(3));
-  await run('keylessParentLeftOut', spec, dataModel, held(3));
+  const tickets = (there) => ({
+    "LogicalName='contoso_ticket'": () => ({ status: 200, body: { LogicalName: 'contoso_ticket', EntitySetName: 'contoso_tickets', PrimaryIdAttribute: 'contoso_ticketid' } }),
+    '/contoso_tickets?': (url) => ({ status: 200, body: { value: there ? [...decodeURIComponent(url).matchAll(/(\w+) eq '([^']*)'/g)].map(([, column, value], i) => ({ contoso_ticketid: `00000000-0000-4000-8000-00000000010${i}`, [column]: value })) : [] } }),
+    ...held(3),
+  });
+  await run('keylessParentLeftOut', spec, dataModel, tickets(false));
+  await run('keylessParentLeftOutChildrenThere', spec, dataModel, tickets(true));
   await run('keylessUnread', spec, dataModel);
   const keyed = twoTables();
   keyed.entities[0].alternateKeys = [{ schemaName: 'contoso_NameKey', displayName: 'Name', columns: ['contoso_name'] }];

@@ -9,7 +9,7 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 
 - **Busy publish:** when another customization holds the lock, the build now stops with exit 1 instead of going on. The changes are saved; run the same command again to publish them and finish.
 - Uncertain raw POSTs (except solution component adds) stop, naming a read. Unreadable columns and publishes with invalid retry delays stop builds.
-- **Sample rows without a key** (a unique text alternate key or primary name) are added only to an empty table; one with rows is left alone, with a warning. Repeated keys, and rows whose parent is left out, stop the build before it writes.
+- **Sample rows without a key** (a unique text alternate key or primary name) are added only to an empty table; others are left alone, with a warning. Repeated keys, and new rows whose parent is left out, stop the build before it writes.
 - **Role access needs approval:** new or wider access to an existing table needs the `--authorize` key the build prints; access already held does not.
 - **Stops say when nothing changed**, and that the result is not known when a design document was saved just before the signed-in account changed.
 - **Private work folder:** permissions never widen while securing it, and failures are reported.
