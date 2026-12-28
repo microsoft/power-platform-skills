@@ -501,17 +501,17 @@ function meeting(n) {
   return () => new Promise((resolve) => { waiting.push(resolve); if (waiting.length === n) for (const go of waiting.splice(0)) go(); });
 }
 // One governed raw publish per [session, table], started at once: each enters its own invocation, waits until every one has entered,
-// hands its write to its session's client, and waits again once that write failed - so every invocation is still open while each other
+// hands its write to its session's client through what it was handed for a write made later (`own`), and waits again once that write failed - so every invocation is still open while each other
 // one is told, settles and keeps its receipt. `log` is the order it happened in.
 function overlapping(pairs, log) {
   const entered = meeting(pairs.length);
   const failed = meeting(pairs.length);
-  return pairs.map(([s, table]) => s.plain(undefined, undefined, async () => {
+  return pairs.map(([s, table]) => s.plain(undefined, undefined, async (own) => {
     log.push(`enter ${table}`);
     await entered();
     log.push(`hand ${table}`);
     let settled;
-    try { settled = { value: await tablePublish.publishTablesXml(requestClientOf(s.sdk), [table]) }; } catch (error) { settled = { error }; }
+    try { settled = { value: await own(() => tablePublish.publishTablesXml(requestClientOf(s.sdk), [table])) }; } catch (error) { settled = { error }; }
     log.push(`failed ${table}`);
     await failed();
     if ('error' in settled) throw settled.error;
