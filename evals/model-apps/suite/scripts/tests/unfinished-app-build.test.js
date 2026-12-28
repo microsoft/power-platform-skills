@@ -12,6 +12,7 @@ const path = require('node:path');
 const { environment, UNAVAILABLE, LOCKED, cut, PUBLISH } = require('./helpers/publish-once-env.js');
 const { createLifecycleHarness, kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS } = require('./helpers/lifecycle-harness.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { reportMainFailure } = require('./helpers/build-host-for-test.js');
 
 const UNIQUE = 'contoso_kitchensink';
 const creates = (set) => (r) => r.method === 'POST' && r.where.split('?')[0] === `/${set}`;
@@ -174,13 +175,12 @@ test('with prompts, a changed app is updated after the warning any app that exis
   assert.ok(next.out.log.some((line) => /created by this build and not finished; since then its description was changed\).* already exist\(s\) . this build will UPDATE the existing app/.test(line)), next.out.log.join('\n').slice(0, 1500));
 });
 
-// An edit of the navigation, live: a plain read answers it only then.
+// An edit of the navigation, saved and not published: only the saved copy has it. Off (the navigation read plainly): it is not seen, and overwritten.
 const editNavigation = async (w, edit) => {
   const [map] = mapsOf(w);
   const xml = edit(map.data.sitemapxml);
   assert.notEqual(xml, map.data.sitemapxml);
   await send(w, 'PATCH', `/sitemaps(${map.id})`, { sitemapxml: xml });
-  await send(w, 'POST', '/PublishXml', { ParameterXml: `<importexportxml><sitemaps><sitemap>${map.id}</sitemap></sitemaps></importexportxml>` });
 };
 
 // What a maker did to the app between the two runs. Off (the changes not compared): each is overwritten without a word.
@@ -227,6 +227,25 @@ test('an app edited between the guard\u2019s read and its taking over is left al
   assert.equal(refusedBy(await w.run(undefined, UNATTENDED)).code, 'refused');
 });
 
+// The service can answer both copies of an edited navigation, the published one first. Off (the first row taken): the edit is not seen.
+test('of the two copies of an edited navigation, the saved one is compared', async () => {
+  const { w, id } = await stoppedAt(publishesApp, 'killed before');
+  const before = mapsOf(w)[0].data.sitemapxml;
+  await edits['its navigation was changed'](w);
+  const { request } = w.env.org;
+  let both = 0;
+  w.env.org.request = async (req) => {
+    const answer = await request(req);
+    if (!/\/sitemaps\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple/.test(req.url)) return answer;
+    const { value: [row] } = JSON.parse(answer.body);
+    both += 1;
+    return { ...answer, body: JSON.stringify({ value: [{ ...row, sitemapxml: before, componentstate: 0 }, { ...row, componentstate: 1 }] }) };
+  };
+  const refusal = await w.run(undefined, UNATTENDED);
+  assert.match(refusedBy(refusal).message, /since then its navigation was changed/);
+  assert.ok(both > 0 && !w.apps()[0][1], `${id} is not published`);
+});
+
 // A copy of the maker's folder knows the app's id as well as the folder itself does.
 test('a copied workspace is held to the same: the app as created is finished, an edited one is asked about', async () => {
   const { w, id } = await stoppedAt(publishesApp, 'killed before');
@@ -250,6 +269,17 @@ test('the navigation is told by the id recorded before it was sent: edited and n
   assert.deepEqual(mapsOf(w).map((m) => m.id), [map.id]);
 });
 
+// The spec under another unique name: a new app, and nothing of the old one or of the navigation in its place touched.
+async function renamedApart(w, id, map) {
+  const state = () => JSON.stringify([w.env.org.rowsOf('appmodules').get(id), w.env.org.rowsOf('sitemaps').get(map)]);
+  const as = state();
+  const spec = kitchenSinkSpec();
+  spec.app.uniqueName = 'contoso_kitchen_two';
+  const run = await w.run(spec, UNATTENDED);
+  assert.equal(refusedBy(run).code, 'finished', refusedBy(run).message);
+  assert.equal(state(), as);
+}
+
 // Off (`foreign` not judged): the create's own navigation is sent beside the other one, or the other one is taken for it.
 test('another navigation of this name where the app\u2019s belongs stops the build, with or without the approval, and nothing is made or changed', async () => {
   const { w, id } = await stoppedAt(creates('appmodules'));
@@ -258,9 +288,54 @@ test('another navigation of this name where the app\u2019s belongs stops the bui
   for (const options of [UNATTENDED, { ...UNATTENDED, allowDestructive: true }]) {
     const stopped = await w.run(undefined, options);
     assert.equal(refusedBy(stopped).code, 'app-name-taken', refusedBy(stopped).message);
-    assert.ok(refusedBy(stopped).message.includes(`the navigation ${theirs} in its place is not the one this build recorded for it. Nothing of either was changed.`), refusedBy(stopped).message);
+    assert.ok(refusedBy(stopped).message.includes(`this build has no record of making the navigation ${theirs} in its place (an earlier version of the build did not record it). Nothing of either was changed.`), refusedBy(stopped).message);
     assert.deepEqual([w.apps(), mapsOf(w).map((m) => m.id)], [[[id, false]], [theirs]]);
   }
+  // Both ways out the stop names, each from here.
+  await renamedApart(w, id, theirs);
+  await send(w, 'DELETE', `/sitemaps(${theirs})`);
+  finished(await w.run(undefined, UNATTENDED), w, id);
+});
+
+// An unfinished app of a build that did not record the navigation's id, linked to it yet or not. Off (one way out for both): publishing the app
+// that is not linked leaves the build without a navigation to update, and it stops again.
+for (const [what, when, how] of [['linked', publishesApp, 'killed before'], ['not linked yet', creates('sitemaps'), 'killed after']]) {
+  test(`an unfinished app of an earlier version, its navigation ${what}, stops with ways out that work`, async () => {
+    const { w, id } = await stoppedAt(when, how);
+    const [map] = mapsOf(w);
+    const file = path.join(w.folder.workspaceDir, 'apps', `${id}.json`);
+    const { sitemapId, ...older } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.equal(sitemapId, map.id);
+    fs.writeFileSync(file, JSON.stringify(older, null, 2));
+    const stopped = await w.run(undefined, UNATTENDED);
+    assert.equal(refusedBy(stopped).code, 'app-name-taken', refusedBy(stopped).message);
+    assert.match(refusedBy(stopped).message, how === 'killed before' ? /Either if the app and that navigation are yours, publish the app .* needs --allow-destructive .*; or give the spec another unused app\.uniqueName/ : /Either once you have checked .* delete that navigation, not the app, .*; or give the spec another unused app\.uniqueName/);
+    await renamedApart(w, id, map.id);
+    if (how === 'killed after') {
+      await send(w, 'DELETE', `/sitemaps(${map.id})`);
+      finished(await w.run(undefined, UNATTENDED), w, id);
+      return;
+    }
+    await publish(w, id);
+    assert.equal(refusedBy(await w.run(undefined, UNATTENDED)).code, 'refused');
+    finished(await w.run(undefined, { ...UNATTENDED, allowDestructive: true }), w, id);
+    assert.deepEqual(mapsOf(w).map((m) => m.id), [map.id], 'its own navigation, updated');
+  });
+}
+
+// Off (the ways out told by what was recorded): deleting a navigation the app is linked to is advised.
+test('an unfinished app linked to another navigation since stops, and is updated once it is published and approved', async () => {
+  const { w, id } = await stoppedAt(creates('appmodules'));
+  const theirs = '44444444-0000-4000-8000-000000000004';
+  await send(w, 'POST', '/sitemaps', { sitemapid: theirs, sitemapname: 'Theirs', sitemapnameunique: 'contoso_theirs', sitemapxml: '<SiteMap><Area Id="a"><Group Id="g"><SubArea Id="s" Entity="account" /></Group></Area></SiteMap>' });
+  await send(w, 'POST', '/AddAppComponents', { AppId: id, Components: [{ '@odata.type': 'Microsoft.Dynamics.CRM.sitemap', sitemapid: theirs }] });
+  const stopped = await w.run(undefined, UNATTENDED);
+  assert.equal(refusedBy(stopped).code, 'app-name-taken', refusedBy(stopped).message);
+  assert.ok(refusedBy(stopped).message.includes(`the navigation ${theirs} in its place`) && /Either if the app and that navigation are yours, publish the app/.test(refusedBy(stopped).message), refusedBy(stopped).message);
+  await publish(w, id);
+  assert.equal(refusedBy(await w.run(undefined, UNATTENDED)).code, 'refused');
+  finished(await w.run(undefined, { ...UNATTENDED, allowDestructive: true }), w, id);
+  assert.deepEqual(mapsOf(w), [], 'no second navigation');
 });
 
 test('a navigation another app uses as well is asked about', async () => {
@@ -311,6 +386,10 @@ for (const [what, before] of [
     for (const run of [await w.run(), await w.run()]) {
       assert.equal(run.halt && run.halt.code, 'app-name-taken', run.halt ? run.halt.message : 'the build did not stop');
       assert.equal(run.halt.retry, 'never');
+      // What the command prints for it: a result with the code, and the message. Off (the halt handed on as an error): no result at all.
+      const printed = [];
+      await reportMainFailure(run.halt, { emit: (...args) => printed.push(args) });
+      assert.deepEqual(printed, [[false, { ok: false, code: 'app-name-taken', error: run.halt.message }]]);
       assert.ok(run.halt.message.includes(`its unique name '${UNIQUE}' is taken by "Their Kitchen" (app id ${theirs})`), run.halt.message);
       assert.match(run.halt.message, /publish it in Power Apps, which also makes its unpublished edits live, and run the build again; a run without prompts then still needs --allow-destructive to update it\. Delete it only once you have checked whose it is and what uses it\. Another unused app\.uniqueName in the spec avoids the clash, and leaves that app where it is\.$/);
       assert.deepEqual(run.sent.filter((r) => r.method !== 'GET' && (r.where.includes(theirs) || (r.xml || '').includes(theirs))), [], 'nothing is sent for it');
