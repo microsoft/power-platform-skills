@@ -1,4 +1,4 @@
-# 403 requests, 5 publishes
+# 404 requests, 5 publishes
 ## up to publish 1: importexportxml(entities(entity=contoso_project))
   1x GET /EntityDefinitions(LogicalName='appmodule')?$select=LogicalName,MetadataId,Privileges -> 200
   1x GET /EntityDefinitions(LogicalName='contoso_project') -> 200
@@ -172,6 +172,7 @@
   1x POST /AddAppComponents #55bd8832 -> 204
   1x POST /PublishXml #1b71745d -> 204
 ## up to publish 5: importexportxml(appmodules(appmodule=#id) entities(entity=contoso_project entity=contoso_tag entity=contoso_task))
+  1x GET /EntityDefinitions?$select=LogicalName,MetadataId&$filter=LogicalName eq 'contoso_project' or LogicalName eq 'contoso_task' or LogicalName eq 'contoso_tag' -> 200
   1x GET /WhoAmI() -> 200
   4x GET /appmodulecomponents?$select=objectid&$filter=_appmoduleidunique_value eq <id> and componenttype eq 62 -> 200
   1x GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <id> and componenttype eq 26 -> 200

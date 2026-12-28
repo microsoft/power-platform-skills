@@ -103,9 +103,17 @@ const elide = (text) => String(text).replace(GUID, 'G');
 // (engine/build/writer/charts.js findDescribedChart): the same one request, so it is compared as they sent it.
 const CHART_LOOKUP = '/savedqueryvisualizations?$select=savedqueryvisualizationid';
 const asRecorded = (where) => String(where).replace(`${CHART_LOOKUP},description&`, () => `${CHART_LOOKUP}&`);
+// A build that gives roles access to tables reads those tables' ids once when the grants end (engine/build/writer/grant-recreated.js), which the
+// builds the recordings were made on did not: that one read is left out, and a second would be compared.
+const TABLE_IDS = /^\/EntityDefinitions\?\$select=LogicalName,MetadataId&\$filter=/;
+const isTableIdsLine = (line) => { const m = /^\w+ GET (.*)$/.exec(line); return !!m && TABLE_IDS.test(m[1]); }; // the same read in a trace: `wire GET <where>`
+function sinceRecorded(sent) {
+  const at = sent.findIndex((r) => r.method === 'GET' && TABLE_IDS.test(r.where));
+  return at < 0 ? sent : sent.filter((_, i) => i !== at);
+}
 function observed(env, mark, state) {
   return {
-    requests: env.wire.slice(mark).map((r) => elide(`${r.method} ${asRecorded(r.where)}`)).sort(),
+    requests: sinceRecorded(env.wire.slice(mark)).map((r) => elide(`${r.method} ${asRecorded(r.where)}`)).sort(),
     published: publishesSince(env, mark).map((r) => `${r.faulted ? '!' : ''}${scopes(r.xml)}`),
     credential: state.calls.join(' '),
     clientWaits: state.waits,
@@ -537,7 +545,7 @@ function reconciledView(run) {
     buildWaits: run.buildWaits,
     requests: { count: run.requests.length, sha256: digest(run.requests) },
     warnings: run.warnings.map(listed).sort(),
-    afterRefusal: refused < 0 ? null : run.trace.slice(refused).map((line) => reconciledLine(listed(byTable(line)))).sort(),
+    afterRefusal: refused < 0 ? null : run.trace.slice(refused).filter((line) => !isTableIdsLine(line)).map((line) => reconciledLine(listed(byTable(line)))).sort(),
     sdkTargets: [...run.sdkTargets].sort(),
     ended: run.ended,
   };
