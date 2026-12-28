@@ -24,6 +24,8 @@
 //   - the approved-changes list, counted per scenario: an unlisted, a listed, a stale, an over-broad entry, a pooled count (two differences
 //     in one listed scenario, none in the other), an approved and an unapproved difference together,
 //     open-ended patterns and unknown scenarios refused, pins against edits and deletions, and the command's exit codes;
+//   - the raw POST history (fixtures/raw-post-500-changes.json) is a valid, pinned list of exactly its eight differences, kept out of
+//     the approved-changes list;
 //   - every command line of the plugin has its entry scenarios, and the scenarios a committed baseline holds cannot be removed;
 //   - a renumbering is recognised only when it is proven: one id of the head for one id of the base in every place, every content
 //     digest recomputed and equal; two ids of the base under one id of the head, or a content change beside the ids, stays a difference;
@@ -624,6 +626,31 @@ test('the list refuses open-ended patterns, unknown scenarios and missing fields
   // The committed list and pins pass their own checks.
   const committed = differential.approvedAt(null);
   assert.deepEqual(entriesBetween({ entries: [] }, committed).problems, []);
+});
+
+// fixtures/raw-post-500-changes.json: what sending a raw POST once changed in scenario raw-post-500 since the 2.28.0 release, for
+// `compare <release> <today> --approved` to apply. It is history, not an approval: a comparison of a change with its parent applies
+// the entries the change adds to approved-changes.json, and would count these stale, so they are kept in a list of their own.
+test('the raw POST history names, exactly and pinned, the eight differences of a POST sent once, outside the approved list', () => {
+  const history = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'raw-post-500-changes.json'), 'utf8'));
+  // Without its pins the list's checks would not read them (entriesBetween checks pins only when the list has them).
+  assert.deepEqual(Object.keys(history.pins).sort(), history.entries.map((e) => e.id).sort());
+  assert.deepEqual(entriesBetween({ entries: [] }, history).problems, []);
+  assert.equal(history.entries.length, 8);
+  for (const e of history.entries) {
+    assert.deepEqual([e.match.scenarios, e.count, typeof e.match.subject, e.match.subjectPattern, e.match.platform], [['raw-post-500'], 1, 'string', undefined, undefined], e.id);
+  }
+  const approved = differential.approvedAt(null);
+  assert.deepEqual(history.entries.filter((e) => approved.entries.some((a) => a.id === e.id) || e.id in approved.pins).map((e) => e.id), []);
+  assert.deepEqual(approved.entries.filter((e) => e.match.scenarios.includes('raw-post-500')).map((e) => e.id), []);
+  // The transition: the release's second POST and the answer it printed are gone, and the run stops with exit 1 and an unknown outcome.
+  const of = (part, change) => history.entries.filter((e) => e.match.part === part && e.match.change === change).map((e) => [e.match.subject, e.before, e.after]);
+  assert.deepEqual(of('exit', 'changed'), [['exit', 0, 1]]);
+  assert.deepEqual(of('requests', 'removed').map(([subject, , after]) => [subject, after]), [['POST /api/data/v9.2/contoso_projects', null]]);
+  assert.deepEqual(of('retries', 'removed').map(([subject]) => subject), ['after fault 1 (500) on POST /api/data/v9.2/contoso_projects: sent again with the same token after timeout 2000 (0 other requests open)']);
+  assert.deepEqual(of('retries', 'added').map(([subject]) => subject), ['after fault 1 (500) on POST /api/data/v9.2/contoso_projects: not sent again']);
+  assert.match(of('stderr', 'added')[0][0], /^POST outcome unknown \(HTTP 500\); this attempt was not retried\./);
+  assert.deepEqual([of('stderr', 'added').length, of('stdout', 'removed').length], [2, 2]);
 });
 
 test('compare exits 0 on no difference, 1 on an unexplained one, 0 when the list explains it, 2 when it cannot compare, and 1 on recordings without their texts', () => {
