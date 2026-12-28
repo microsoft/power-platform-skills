@@ -238,10 +238,9 @@ async function securitySteps(callInputs, attemptState, boundary) {
     // left alone. That is what makes it safe to point at a role somebody else owns - and it is also why
     // this surface cannot REVOKE (documented in references/app-spec-schema-advanced.md).
     //
-    // Idempotency comes from Dataverse, not from a read-compare here: re-POSTing a grant the role already
-    // holds at the same depth succeeds and changes nothing. Re-POSTing at a HIGHER depth raises it. We do
-    // not pre-read the role's privileges, because a read-then-write would be racy and the write is
-    // already the converged operation.
+    // A privilege the role already holds at the declared depth or deeper is not sent: over the boundary, the
+    // role is read immediately before the request, and only what it lacks goes out (grant-boundary.js
+    // additiveCall). The write stays additive, so a role that changes between the two loses nothing.
     //
     // Runs AFTER the persona loop so that, if a future change ever allowed both to touch one role, the
     // additive grant lands last rather than being converged away. Today validation rejects that overlap
