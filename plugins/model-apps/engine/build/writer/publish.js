@@ -3,16 +3,13 @@
 
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { formIdentityKey } = require('../../contract/app-spec.js');
-const { appUniqueName } = require('../../contract/app-unique-name.js');
-const { savedArtifacts } = require('../../support/lazy-functions.js').lazyFunctions(() => require('../../managed/named-artifacts.js'));
-const { isDeclaredChart } = require('../../managed/chart-reconcile.js');
+const { chartPublishDebt } = require('../../support/lazy-functions.js').lazyFunctions(() => require('../../managed/chart-publish-debt.js'));
 const { noteAppPublishLock } = require('../../features/app/app-publication-policy.js');
 const { lockRefusalText } = require('../../transport/retry-policy.js');
 
 // The publish phase.
 async function publishPhase(callInputs, attemptState) {
   const { spec, publish } = callInputs;
-  const { sol } = attemptState;
   const { owed, runner, result, managedTables, tablePublication, publishTablesBeforeApp, appPublication, markIncomplete, savedOnTable, viewAsksForTable, chartsToPublish } = attemptState;
 
   // 8. Publish (opt-in). Publish ONE artifact per entity (covers that entity's customizations)
@@ -109,12 +106,9 @@ async function publishPhase(callInputs, attemptState) {
         const withheld = owed.barrier.blocks(logical) || managedOut.withheld.includes(logical) ? { code: 'publication-withheld', message: `the publish of table ${logical} is withheld in this run` } : null;
         appPublication.noteScopePublished('table', logical, withheld ? { error: withheld } : refusedTables.has(logical) ? { error: refusedTables.get(logical) } : {});
       }
-      // A chart's description this publish made live is owed no more (named-artifacts.js): by an answer that proves its table published, never by the lack of a refusal.
+      // A chart whose table was published owes it no more: by an answer that proves the publish, never by the lack of a refusal.
       const provedTables = new Set([...publishedTargets.publishedTargets.map((target) => tableOfTarget.get(target)), ...managedOut.published]);
-      for (const c of spec.charts || []) {
-        const k = String(c.entity).toLowerCase();
-        if (chartsToPublish.has(k) && !isDeclaredChart(c) && provedTables.has(k)) savedArtifacts(callInputs, { app: appUniqueName(spec), solution: sol.uniqueName }).described('chart', { name: c.name, entityLogicalName: k });
-      }
+      for (const k of chartsToPublish.keys()) if (provedTables.has(k)) chartPublishDebt(callInputs).paid(k);
       // Every answer, not only a confirmed one: a failed-by-value publish (e.g. CONNECTION_ERROR after the server ran it)
       // un-proves an exact app; only a WITHHELD / CONFLICT refusal keeps its proof (features/app/app-publication-policy.js).
       if (appTarget && !appWithheld) await appPublication.noteAppPublication(result.created.app, { answer: publishedTargets.appResult });
