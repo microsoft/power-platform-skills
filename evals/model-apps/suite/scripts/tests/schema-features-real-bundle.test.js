@@ -135,7 +135,10 @@ function preflightServer({ columns = ['new_ticketid', 'new_name', 'new_due'], da
     }
     if (verb === 'PUT' && /\/Attributes\(/.test(p)) { if (body && body.DateTimeBehavior) state.due = body.DateTimeBehavior.Value; return { status: 204, headers: {}, body: {} }; }
     if (verb === 'POST' && /\/Attributes$/.test(p)) return { status: 204, headers: { 'OData-EntityId': `${ORIGIN}/api/data/v9.2${p}(${attrId(body.SchemaName)})` }, body: {} };
-    if (verb === 'POST' && /RelationshipDefinitions$|CreateCustomerRelationships$/.test(p)) return { status: 204, headers: { 'OData-EntityId': `${ORIGIN}/api/data/v9.2/RelationshipDefinitions(${attrId('rel')})` }, body: { RelationshipIds: [attrId('rel')], AttributeId: attrId('cust') } };
+    if (verb === 'POST' && /RelationshipDefinitions$/.test(p)) return { status: 204, headers: { 'OData-EntityId': `${ORIGIN}/api/data/v9.2/RelationshipDefinitions(${attrId('rel')})` }, body: {} };
+    // The action answers 200 with the column's id and its two relationships' in the body.
+    // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/createcustomerrelationshipsresponse
+    if (verb === 'POST' && /CreateCustomerRelationships$/.test(p)) return ok({ AttributeId: attrId('cust'), RelationshipIds: [attrId('rel'), attrId('rel2')] });
     if (verb === 'GET' && /RelationshipDefinitions|Relationships/.test(p)) return ok({ value: [] });
     if (verb === 'POST' && /PublishXml$/.test(p)) return { status: 204, headers: {}, body: {} };
     return undefined;
