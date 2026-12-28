@@ -142,10 +142,11 @@ Interpret the decision:
 
 When the reviewed dependency set crosses from Tamagui v2 to v3, also follow
 [version-matched UI migration](../../shared/references/tamagui-versioned-authoring.md#existing-apps).
-The target Host owns its pinned source conversion and transactional validation.
-Review its Tamagui `.rej` findings and proposed patches in the copy, repair
-app-owned API usages, and rerun the full plan. Do not independently install a
-newer codemod, replace Config v5/custom themes, or convert all screens to
+The Host updates dependencies and template files, not customer screens.
+After step 5, migrate app-owned UI in the rehearsal copy even if the Host
+only warns or reports no conflicts. Include these edits in validation, the
+approved diff and rollback. Do not independently install a
+codemod, replace Config v5/custom themes, or convert all screens to
 Tailwind. Preserve generated services, auth/offline behavior and customer
 instructions. After the upgrade, inspect the installed styling context again
 before generating or repairing UI. Unknown older native metadata remains a
@@ -178,6 +179,8 @@ blocker rather than permission to infer runtime counters.
    producer fix. Migration authoring, release tagging, runtime preparation and
    Player build scripts are maintainer tools, not customer upgrade steps.
 5. Apply the clean full-chain plan only to the disposable copy with `upgrade-template --project '<preview_dir>'`, including its validated install. The host composes all required configuration edges before installing only the selected release's final dependencies once; it must not install a broken historical host as an intermediate step. Do not use `--no-install` to simulate state advancement. Record every changed/deleted/created file and dependency, plus the actual before/after protected metadata. Require the selected final target without overshoot, then rerun the dry-run and require no remaining changes. No target migration is needed for host-only repair. If an older selected CLI cannot safely compose the required chain, block for a producer fix rather than implementing a skill-side installer.
+   Compare `app/login.tsx` in the rehearsal copy with the snapshot. If the Host
+   replaced it, reapply customer behavior and branding while retaining `LoginFooter`.
 6. Re-run `mobile-template-lifecycle.js plan --project-root '<preview_dir>' --host-version "<exact-host-version>"`
    and require `kind: "current"` to confirm the selected host/template/runtime
    state was reached. Do not run strict app admission or add a separate lockfile,

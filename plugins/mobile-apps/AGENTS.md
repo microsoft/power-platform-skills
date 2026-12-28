@@ -235,7 +235,8 @@ Do not add preparation rewrites for `scheme`, `package`, `bundleIdentifier`, `sr
     `shared/references/tamagui-versioned-authoring.md` for UI generation and
     migration. New apps use the installed Tamagui v3 Tailwind frontend in both
     build orders; existing apps retain their styling. The Host owns config,
-    platform animation drivers and coordinated source migration. Do not
+    platform animation drivers and dependency migration. The skill migrates
+    app-owned UI in the approved rehearsal copy. Do not
     duplicate providers, infer native counters from Tamagui versions, or add
     the beta native registry. Preview placeholders and seeded helpers must
     match the selected app's styling family.

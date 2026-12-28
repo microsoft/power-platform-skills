@@ -135,12 +135,13 @@ Use `/check-updates` and its isolated rehearsal, supported published
 Host/template selection, approvals and rollback. Do not migrate by copying a
 fresh template over customer files or by independently bumping Tamagui.
 
-A target Host providing v3 migration support plans source conversions with its
-pinned codemod as part of the coordinated upgrade. Review every finding:
-dynamic token constants, control sizing, custom animations, Sheet anatomy,
-toast APIs and components that previously depended on default styling can need
-app-owned fixes. Use the proposed patches as a review aid, never as permission
-to discard customer code. Native runtime numbers are unrelated to Tamagui's
+The Host can complete installation with only a warning. After installation in
+the test copy, inspect the new styling context and review **all** app-owned
+screens, shared components and theme helpers, not just changed files. Migrate
+remaining v2 tokens (including dynamic values), conditional styles, control
+sizes, animations, Sheet and toast APIs. Check numeric line heights even if
+TypeScript passes; preserve pixel values on Tamagui text and leave React Native
+text alone. Native runtime numbers are unrelated to Tamagui's
 major version; missing protected source metadata remains a blocker.
 
 Keep Config v5 and customer design values first. Converting all existing screens

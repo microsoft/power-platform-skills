@@ -8,6 +8,16 @@ const semver = require('./vendor/semver.cjs');
 
 const PACKAGES = ['tamagui', '@tamagui/core', '@tamagui/config', '@tamagui/tailwind', '@tamagui/metro-plugin', '@tamagui/cli'];
 
+// Some transitive Tamagui packages do not export package.json. Inspect the
+// installed tree without loading package code or relying on those exports.
+function installedManifest(from, name) {
+  for (const directory of createRequire(from).resolve.paths(name)) {
+    const file = path.join(directory, name, 'package.json');
+    if (fs.existsSync(file)) return fs.realpathSync(file);
+  }
+  return null;
+}
+
 function inspectTamaguiSupport(projectRoot) {
   const manifestPath = path.join(path.resolve(projectRoot), 'package.json');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
@@ -49,46 +59,29 @@ function inspectTamaguiSupport(projectRoot) {
   if (family === 'v3' && packagePaths['@tamagui/core']) {
     const appCore = fs.realpathSync(packagePaths['@tamagui/core']);
     const appTamagui = packagePaths.tamagui ? fs.realpathSync(packagePaths.tamagui) : null;
-    const consumers = ['tamagui', '@tamagui/tailwind']
-      .filter(name => packagePaths[name])
-      .map(name => ({ name, packagePath: packagePaths[name] }));
-
-    // PowerAppsProvider lives in @microsoft/power-apps-native-host. If the Host
-    // resolves its own nested Tamagui/core subtree, screens and provider end up
-    // on separate React theme contexts even when version strings match.
-    let hostPackagePath = null;
-    try {
-      hostPackagePath = projectRequire.resolve('@microsoft/power-apps-native-host/package.json');
-    } catch (error) {
-      if (error.code !== 'MODULE_NOT_FOUND') throw error;
-    }
-    if (hostPackagePath) {
-      consumers.push({ name: '@microsoft/power-apps-native-host', packagePath: hostPackagePath });
-    }
-
-    for (const { name, packagePath } of consumers) {
-      const consumerRequire = createRequire(packagePath);
-      try {
-        const consumerCore = consumerRequire.resolve('@tamagui/core/package.json');
-        if (fs.realpathSync(consumerCore) !== appCore) {
-          issues.push(`${name} resolves a different @tamagui/core instance. Deduplicate the approved dependency tree before rendering.`);
+    const appWeb = installedManifest(appCore, '@tamagui/web') || installedManifest(manifestPath, '@tamagui/web');
+    const host = installedManifest(manifestPath, '@microsoft/power-apps-native-host');
+    const consumers = new Set([appTamagui, packagePaths['@tamagui/tailwind'], host].filter(Boolean));
+    // Follow the Host's runtime and peer graph. Real paths break cycles and
+    // distinguish separate theme contexts even when package versions match.
+    for (const file of consumers) {
+      const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
+      for (const [name, expected] of [['@tamagui/core', appCore], ['@tamagui/web', appWeb]]) {
+        const actual = installedManifest(file, name);
+        if (expected && actual && actual !== expected) {
+          issues.push(`${pkg.name} resolves a different ${name} instance. Deduplicate the approved dependency tree before rendering.`);
         }
-      } catch (error) {
-        if (error.code !== 'MODULE_NOT_FOUND') throw error;
       }
-      if (name === '@microsoft/power-apps-native-host') {
-        try {
-          const hostTamagui = consumerRequire.resolve('tamagui/package.json');
-          if (appTamagui && fs.realpathSync(hostTamagui) !== appTamagui) {
-            issues.push(`${name} resolves a different tamagui instance. Deduplicate the approved dependency tree before rendering.`);
-          }
-          const hostTamaguiCore = createRequire(hostTamagui).resolve('@tamagui/core/package.json');
-          if (fs.realpathSync(hostTamaguiCore) !== appCore) {
-            issues.push(`${name} resolves a different @tamagui/core instance via tamagui. Deduplicate the approved dependency tree before rendering.`);
-          }
-        } catch (error) {
-          if (error.code !== 'MODULE_NOT_FOUND') throw error;
+      const dependencies = new Set(Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies }));
+      if (file === host) dependencies.add('tamagui');
+      for (const name of dependencies) {
+        if (name !== 'tamagui' && !/^@tamagui\/[a-z0-9_-]+$/i.test(name)) continue;
+        const child = installedManifest(file, name);
+        if (!child) continue;
+        if (file === host && name === 'tamagui' && appTamagui && child !== appTamagui) {
+          issues.push(`${pkg.name} resolves a different tamagui instance. Deduplicate the approved dependency tree before rendering.`);
         }
+        consumers.add(child);
       }
     }
   }

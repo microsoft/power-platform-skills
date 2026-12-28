@@ -74,6 +74,25 @@ test('duplicate same-version cores cannot claim a shared Tailwind theme context'
   assert.match(result.issues.join('\n'), /different @tamagui\/core instance/);
 });
 
+test('transitive controls cannot use a private core or web context at the same version', t => {
+  for (const runtime of ['core', 'web']) {
+    const root = project(t, {
+      tamagui: '3.3.3', '@tamagui/core': '3.3.3', '@tamagui/web': '3.3.3',
+      '@tamagui/tailwind': '3.3.3', '@tamagui/button': '3.3.3',
+    });
+    const modules = path.join(root, 'node_modules');
+    fs.writeFileSync(path.join(modules, 'tamagui/package.json'), JSON.stringify({
+      name: 'tamagui', version: '3.3.3', dependencies: { '@tamagui/button': '3.3.3' },
+    }));
+    const nested = path.join(modules, '@tamagui/button/node_modules/@tamagui', runtime);
+    fs.mkdirSync(nested, { recursive: true });
+    fs.copyFileSync(path.join(modules, '@tamagui', runtime, 'package.json'), path.join(nested, 'package.json'));
+    const result = inspectTamaguiSupport(root);
+    assert.equal(result.tailwindAvailable, false);
+    assert.ok(result.issues.some(issue => issue.includes(`different @tamagui/${runtime} instance`)));
+  }
+});
+
 test('a Host-scoped nested Tamagui/core subtree blocks Tailwind even at matching versions', t => {
   const directNestedRoot = project(t, {
     '@microsoft/power-apps-native-host': '0.5.0',
@@ -98,7 +117,7 @@ test('a Host-scoped nested Tamagui/core subtree blocks Tailwind even at matching
   const nestedResult = inspectTamaguiSupport(nestedTamaguiRoot);
   assert.equal(nestedResult.tailwindAvailable, false);
   assert.match(nestedResult.issues.join('\n'), /@microsoft\/power-apps-native-host resolves a different tamagui instance/);
-  assert.match(nestedResult.issues.join('\n'), /different @tamagui\/core instance via tamagui/);
+  assert.match(nestedResult.issues.join('\n'), /tamagui resolves a different @tamagui\/core instance/);
 });
 
 test('authoring validator allows valid v2/v3 imports and rejects missing, mismatched, or unaligned Tailwind setups', () => {
