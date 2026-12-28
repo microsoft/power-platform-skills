@@ -20,6 +20,7 @@ const { boundRunner } = require('../../managed/bound-runner.js');
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { bpfDef, bpfFilter } = require('../../features/process-flows/bpf-def.js');
 const { BuildHalt, isDeclaredBpfOn, storeIncarnations } = require('./common.js');
+const { declaresGrants } = require('../../support/stages.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { diagnosticText } = require('../../contract/token-shapes.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
@@ -144,9 +145,26 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
   const { spec, opts, provision, bound, defaults: { workflowSettlement: { settleDeclaredBpf } } } = callInputs;
   const { workflow, sol, createdTables, retryFreshRead, owed, runner, result, featureCtx, bindingGroups, ensureInSolution, declaredWorkflowStop, readFresh, holdRemovedWorkflowAttempts } = attemptState;
 
-  // A flow this run just activated: the table activation made is this build's own, as one it created is (created-table-identities.js).
+  // The decision on the grants, read only for a spec that has any: a build that grants nothing reads no new option.
+  const admitted = () => (declaresGrants(spec) ? opts.grantAdmission : undefined);
+  // The table activation makes is this build's own, as one it created is, when this run sent the activating write and the service answered it as
+  // made (created-table-identities.js). Each place below that sends one calls this then, and in no other case.
   const activatedHere = async (table) => {
-    if (opts.grantAdmission) await require('../../features/tables/created-table-identities.js').rememberMadeWith({ createdTables, verdict: opts.grantAdmission, sdk: provision, table, flag: 'IsBPFEntity', sleep: callInputs.ports.lag.sleep });
+    if (admitted()) await require('../../features/tables/created-table-identities.js').rememberMadeWith({ createdTables, verdict: admitted(), sdk: provision, table, flag: 'IsBPFEntity', sleep: callInputs.ports.lag.sleep });
+  };
+
+  // Activate an existing draft so that the answer says whose activation it was: held to the row's version, the service refuses the write (412)
+  // once anyone else has changed or activated the row. Asked for only when a grant needs to know (created-table-identities.js grantedUnseen),
+  // so any other build sends the plain write it always sent. Answers true for this run's own activation, false when the row had moved on or
+  // was read active, which leaves the plain write to the caller; a failure is thrown, as the plain write's is.
+  const activateOwn = async (flowId) => {
+    const rows = await familiesOf(provision).records.queryRecords('workflow', { select: ['workflowid', 'statecode'], filter: `workflowid eq ${flowId}`, top: 1 });
+    const row = (rows || [])[0];
+    if (!row || row.statecode !== 0 || !row['@odata.etag']) return false;
+    const { status } = await requestClientOf(provision).patch(`/workflows(${flowId})`, { statecode: 1, statuscode: 2 }, { headers: { 'If-Match': row['@odata.etag'] } });
+    if (status === 412) return false;
+    if (!(status >= 200 && status < 300)) throw new Error(`HTTP ${status}`);
+    return true;
   };
 
   // 6b-post. Business process flows. Additive discover-reconcile, exactly like business rules and for
@@ -191,9 +209,11 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
           })), { incarnations: storeIncarnations(store) });
         }
         let out;
+        let activatedNow = false;
         try {
           out = await settleDeclaredBpf({
             flow,
+            onActivated: () => { activatedNow = true; },
             sdk: provision,
             store,
             catalog: bpfCatalog,
@@ -243,7 +263,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
         }
         result.created.businessProcessFlows[key] = out.id;
         result.created.bpfBackingTables[key] = backing;
-        if (out.committed === true && out.recovered !== true && (flow.status || 'Active') === 'Active') await activatedHere(backing);
+        if (activatedNow) await activatedHere(backing);
       });
     };
     // A declared flow's attempt still waiting to be proved after its declaration left the spec: the same hold as a declared rule's
@@ -305,9 +325,14 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
         // (nothing to do). statecode 1 / statuscode 2 = Activated; 0 / 1 = Draft. Best-effort, NOT a
         // build halt: a process the platform refuses to toggle should not block an otherwise-good
         // app, and `--verify` reports the real deployed state.
+        const backingTable = String(existing[0].uniquename || bpfUniqueName(flow.name)).toLowerCase();
         const convergeState = async () => {
           if (wantActive === isActive) return null;
           try {
+            if (wantActive && admitted() && require('../../features/tables/created-table-identities.js').grantedUnseen(admitted(), backingTable) && await activateOwn(existingId)) {
+              await activatedHere(backingTable);
+              return true;
+            }
             await provision.updateRecord('workflow', existingId, wantActive ? { statecode: 1, statuscode: 2 } : { statecode: 0, statuscode: 1 });
             return true;
           } catch (e) {
@@ -319,7 +344,6 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
         // is in the process is applied in place, in one push; one that removes or moves a stage or a
         // step is refused, and no stage or step edit of the flow is then applied (its Active/Draft
         // state is still converged below, on its own).
-        let activated = false;
         const stageCheck = await inspectBpfStages(provision, flow, existingId);
         if (stageCheck.kind === 'edit') {
           // The state follows the edit and never precedes it: the SDK conditions the push on the
@@ -336,7 +360,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
               return 'NOT applied: the SDK cannot edit this flow \u2014 see the warning';
             },
           });
-          activated = await convergeState() === true && wantActive;
+          await convergeState();
         } else {
           let note = '';
           if (stageCheck.kind === 'refused') {
@@ -347,7 +371,6 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
             note = 'its stages could not be compared: see the warning';
           }
           const converged = await convergeState();
-          activated = converged === true && wantActive;
           const state = converged === true ? `existed in the wrong state \u2014 ${verb}` : converged === false ? `exists but could not be ${verb}` : 'exists \u2014 reuse';
           runner.skip('business-process-flows', `${flowLabel} (${state}${note ? `; ${note}` : ''})`);
         }
@@ -355,8 +378,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
         // The DEPLOYED backing-table name, read back rather than derived (see the select above). A
         // row with no `uniquename` (an older projection, or a double that does not model the field)
         // falls back to the derivation, which is still the right answer for anything this tool made.
-        result.created.bpfBackingTables[key] = String(existing[0].uniquename || bpfUniqueName(flow.name)).toLowerCase();
-        if (activated) await activatedHere(result.created.bpfBackingTables[key]);
+        result.created.bpfBackingTables[key] = backingTable;
         // Reconcile solution membership on the REUSE path too. `addSolutionComponent` is otherwise
         // only reached by the create branch, so a run where the flow was created but the component
         // add failed (or a flow created by an earlier build of a different solution) would be reused
@@ -444,6 +466,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
         // proven collision-free by the clash checks. Recorded explicitly so the security phase reads
         // ONE map regardless of which branch produced the flow.
         result.created.bpfBackingTables[key] = unique;
+        // The push made the row by a create of its own and activated it held to that create's version, or it would have failed.
         if ((flow.status || 'Active') === 'Active') await activatedHere(unique);
         // componentType 29 (workflow) - a BPF is a workflow row, so it ships in the solution the same
         // way a business rule does. Without this the process is left out of the solution and does not

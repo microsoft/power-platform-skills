@@ -190,9 +190,11 @@ function createCopyGuard({ sdk, artifact, label, noun }) {
  *   effect               a lease's workflow port `effect(record, fn)`, for a build behind an explicit write root: every
  *                        write is opened through it, never through the process-wide context, and `write(child)` sends
  *                        through the child it hands `fn`. Omitted (today's route), every write runs as it always has.
+ *   onStateSent          told `(state)` when a state change THIS call sent, held to a row version, was answered as made; not for one found
+ *                        made, proved by reading, or left without an answer. Omitted: nobody asks
  *   claimed              the settlement runs on the lease's bound runner: a write leaves only inside a claimed apply (within)
  */
-function workflowDriver(hands, { store, sdk, httpClient = null, instanceUrl = null, family, key, label, noun, driftCode, conditionalEdits = false, editRefusedRemedy = '', effect: openEffect = null, claimed = false }) {
+function workflowDriver(hands, { store, sdk, httpClient = null, instanceUrl = null, family, key, label, noun, driftCode, conditionalEdits = false, editRefusedRemedy = '', effect: openEffect = null, claimed = false, onStateSent = null }) {
   if (openEffect !== null && typeof openEffect !== 'function') throw new TypeError('createWorkflowDriver: a workflow port\'s effect must be a function');
   // The contract's own check of the port is that `ops.workflow.effect` is a function; the port is made once, so every
   // fresh record of this driver is handed the same one.
@@ -331,6 +333,7 @@ function workflowDriver(hands, { store, sdk, httpClient = null, instanceUrl = nu
           : await Reflect.apply(hands.withWorkflowEffect, hands.contract, [fresh(), (_record, _child, view) => dispatch(view)]);
       if (res && res.saved === false) return res.error || coded(CODES.notSettled, 'the SDK reported the write as not saved');
       if (res && Number.isInteger(res.status) && (res.status < 200 || res.status >= 300)) return Object.assign(new Error(`HTTP ${res.status}`), { statusCode: res.status, cause: res.body });
+      if (started && onStateSent && effect.effect === 'state' && effect.expectedVersion) onStateSent(effect.desiredState);
       return null;
     } catch (err) {
       // The attempt already found this change made without sending it (a fulfilled record, made by another process
