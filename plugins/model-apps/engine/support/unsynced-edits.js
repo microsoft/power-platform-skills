@@ -55,22 +55,14 @@ async function unconfirmedCreate(sdk, type, id) {
   return root && !more.length && root.pointer === '' && root.type === 'added' && root.newValue && typeof root.newValue === 'object' ? root.newValue : null;
 }
 
-// The unconfirmed drafts of `type` on the table `entityLogicalName` whose name `mayBe(name)` admits, read from the workspace alone. The copies are
-// found in the SDK's manifest, one file -
+// The copies the workspace holds, as the SDK's manifest lists them - one file, one local read:
 //   { artifacts: [{ type: 'form', id: '<id>', name: 'Ticket', entityLogicalName: 'new_ticket' }, ...] }
-// and not by `listArtifacts`, which says of each whether it is edited and so waits for every push of one under way: the forms of a build are
-// created side by side, and each would wait for the others. Fails closed as above.
-async function unconfirmedCreates(sdk, type, entityLogicalName, mayBe) {
-  if (!sdk || typeof familiesOf(sdk).session.getManifest !== 'function' || typeof familiesOf(sdk).session.diffArtifact !== 'function') return [];
+// Not `listArtifacts`, which also says of each whether it is edited and so opens every one. Fails closed as above.
+async function workspaceCopies(sdk) {
+  if (!sdk || typeof familiesOf(sdk).session.getManifest !== 'function') return [];
   const manifest = await familiesOf(sdk).session.getManifest();
-  if (!manifest || !Array.isArray(manifest.artifacts)) throw new Error('the workspace\'s manifest lists no copies');
-  const table = String(entityLogicalName).toLowerCase();
-  const drafts = [];
-  for (const { id } of manifest.artifacts.filter((copy) => copy && copy.type === type && String(copy.entityLogicalName).toLowerCase() === table && mayBe(copy.name))) {
-    const draft = await unconfirmedCreate(sdk, type, id);
-    if (draft) drafts.push({ ...draft, id });
-  }
-  return drafts;
+  if (!manifest || !Array.isArray(manifest.artifacts)) throw new Error('the manifest of the workspace lists no copies');
+  return manifest.artifacts.filter(Boolean);
 }
 
-module.exports = { hasUnsyncedEdits, unconfirmedCreate, unconfirmedCreates };
+module.exports = { hasUnsyncedEdits, unconfirmedCreate, workspaceCopies };

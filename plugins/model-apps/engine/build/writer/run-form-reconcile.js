@@ -10,7 +10,7 @@ const { neverResend } = require('../../support/push-facts.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const { formFieldLogicals, findFieldCellPointer, findFieldCellLocation, declaredSectionByField } = require('../../features/forms/artifact-intent.js');
 const { odataLit } = require('../../contract/odata.js');
-const { hasUnsyncedEdits, unconfirmedCreate, unconfirmedCreates } = require('../../support/unsynced-edits.js');
+const { hasUnsyncedEdits, unconfirmedCreate, workspaceCopies } = require('../../support/unsynced-edits.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
@@ -54,13 +54,14 @@ function setupFormReconcile(run) {
     if (pushed && pushed.error && pushed.error.code === 'ARTIFACT_ALREADY_EXISTS' && pushFailed(pushed)) throw interruptedCreateHalt(type, id, def, pushed.error, how);
     return requireSuccessfulPush(pushed, `${type} ${def.name}`, opts.warn, own);
   };
-  // The fetch of a row that exists. A create an earlier build sent and never saw answered: the draft it sent is pushed right after, before any
-  // edit of this build, so that what the row is held against is what was sent. With no such draft nothing more is sent, and nothing read but
-  // the local copy - before the fetch, which reads that copy too and says less of one that cannot be read. Answers the draft it took, or null.
-  const fetchExisting = async (type, id, def, how) => {
-    let draft;
-    try { draft = await unconfirmedCreate(provision, type, id); } catch (error) { throw unreadableCopyHalt(type, id, def, error); }
-    await familiesOf(provision).session.fetchArtifact(type, id);
+  // The draft an earlier build sent as this row's create and never saw answered, or null. Read before the row is fetched: the fetch reads the
+  // local copy too, and says less of one that cannot be read.
+  const unconfirmedDraft = async (type, id, def) => {
+    try { return await unconfirmedCreate(provision, type, id); } catch (error) { throw unreadableCopyHalt(type, id, def, error); }
+  };
+  // That draft is pushed right after the fetch, before any edit of this build, so that what the row is held against is what was sent. With no such
+  // draft nothing is sent. Answers the draft it took, or null.
+  const takeInterruptedCreate = async (type, id, def, draft, how) => {
     if (!draft) return null;
     // A view's lost answer is checked by one read of its id too, as where it is created; a form's never is (the SDK reads nothing then).
     const push = () => (type === 'view' ? provision.pushArtifact('view', id, { recoverLostView: 'adoptExact' }) : provision.pushArtifact(type, id));
@@ -75,33 +76,37 @@ function setupFormReconcile(run) {
   };
   // The build is about to create `def`, which no row of that name answers. A row an interrupted build made may stand under another name: renamed in
   // Power Apps since (the draft still has the spec's name), or by the maker in the spec (no form or view of the spec has the draft's name).
-  // Either way a create would make a second one. So the workspace's unconfirmed drafts of that table are looked at, and only when there is
-  // one is its id read. Answers the id of the row to go on with, or null to create. `recorded(draft)`: a stop an earlier build recorded, and
-  // told the maker how to go on with; a spec without that view goes on without it.
-  const createLeftBehind = async (type, def, recorded = () => false) => {
-    const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
-    const sameKind = (x) => type !== 'form' || same(x.formType || 'Main', def.formType || 'Main');
+  // Either way a create would make a second one. So the copies the workspace held as this attempt began are looked at (noteWorkspaceCopies), and
+  // only when one of that table is an unconfirmed draft is its id read. Answers a promise of the id of the row to go on with, or null at once:
+  // forms and views are created side by side, and a wait here, however short, would change the order their creates are sent in.
+  // `recorded(draft)`: a stop an earlier build recorded, and told the maker how to go on with; a spec without that view goes on without it.
+  let copies = [];
+  run.noteWorkspaceCopies = async () => { try { copies = await workspaceCopies(provision); } catch (error) { copies = { error }; } };
+  const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  const createLeftBehind = (type, def, recorded = () => false) => {
+    if (copies.error) throw unreadableCopyHalt(type, null, def, copies.error);
     const named = (spec[`${type}s`] || []).filter((x) => x && same(x.entity, def.entityLogicalName)).map((x) => x.name || `${x.entity} form`);
-    const isMine = (name) => same(name, def.name);
-    let drafts;
-    try {
-      drafts = (await unconfirmedCreates(provision, type, def.entityLogicalName, (name) => isMine(name) || !named.some((other) => same(other, name)))).filter(sameKind);
-    } catch (error) { throw unreadableCopyHalt(type, null, def, error); }
-    const [mine, unnamed] = [drafts.filter((d) => isMine(d.name)), drafts.filter((d) => !isMine(d.name))];
+    const found = copies.filter((copy) => copy.type === type && same(copy.entityLogicalName, def.entityLogicalName) && (same(copy.name, def.name) || !named.some((name) => same(name, copy.name))));
+    return found.length ? rowLeftBehind(type, def, found.sort((a, b) => same(b.name, def.name) - same(a.name, def.name)), recorded) : null;
+  };
+  const rowLeftBehind = async (type, def, found, recorded) => {
     const [entity, column] = type === 'form' ? ['systemform', 'formid'] : ['savedquery', 'savedqueryid'];
-    for (const draft of [...mine, ...unnamed]) {
-      const rows = await familiesOf(provision).records.queryRecords(entity, { select: [column], filter: `${column} eq ${draft.id}`, top: 1 });
+    for (const { id } of found) {
+      const draft = await unconfirmedDraft(type, id, def);
+      if (!draft || (type === 'form' && !same(draft.formType || 'Main', def.formType || 'Main'))) continue;
+      const rows = await familiesOf(provision).records.queryRecords(entity, { select: [column], filter: `${column} eq ${id}`, top: 1 });
       if (!rows || !rows.length) continue; // never carried out, or deleted since
-      if (unnamed.includes(draft) && recorded(draft)) continue;
-      if (unnamed.includes(draft)) throw renamedCreateHalt(type, draft.id, draft.name, def);
-      return draft.id;
+      if (same(draft.name, def.name)) return id;
+      if (!recorded(draft)) throw renamedCreateHalt(type, id, draft.name, def);
     }
     return null;
   };
   run.createLeftBehind = createLeftBehind;
 
   const reconcileForm = async (formId, def, how) => {
-    const taken = await fetchExisting('form', formId, def, how);
+    const draft = await unconfirmedDraft('form', formId, def);
+    await familiesOf(provision).session.fetchArtifact('form', formId);
+    const taken = await takeInterruptedCreate('form', formId, def, draft, how);
     // The def's field cells are already push-ready ({ control: { fieldName, isRequired? } }); index by
     // logical so a missing field is re-added with the same intent the create path would emit.
     const wantCellByLogical = {};
@@ -292,7 +297,9 @@ function setupFormReconcile(run) {
   // manual column add in Maker is preserved AND the spec's new lookup columns land), set, push when that
   // changed anything, publish. Editing a view's column set (e.g. to surface a parent lookup) now takes effect.
   const reconcileView = async (viewId, def, authoredQuery, how) => {
-    await fetchExisting('view', viewId, def, how);
+    const draft = await unconfirmedDraft('view', viewId, def);
+    await familiesOf(provision).session.fetchArtifact('view', viewId);
+    await takeInterruptedCreate('view', viewId, def, draft, how);
     const current = await familiesOf(provision).session.getArtifact('view', viewId) || {};
     // The columns, then the maker-facing description (#496: without it, a view's description reached
     // Dataverse only on CREATE - and the most-read view on a table is the platform's auto-generated

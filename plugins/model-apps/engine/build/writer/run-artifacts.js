@@ -155,7 +155,7 @@ function setupArtifacts(run) {
       // the step with the service's answer, and nothing is created.
       const existingId = await readFresh(def.entityLogicalName, () => resolveExistingFormId(provision, def, { tableNotInCache: 'fail' }));
       if (existingId) return await reconcileForm(existingId, def);
-      const leftBehind = await createLeftBehind('form', def);
+      const left = createLeftBehind('form', def); const leftBehind = left && await left;
       if (leftBehind) return await reconcileForm(leftBehind, def, { misnamed: true });
     } else if (type === 'view') {
       if (meta && meta.declared) {
@@ -213,7 +213,7 @@ function setupArtifacts(run) {
       const existingId = await viewCreates.resolve(def, () => readFresh(def.entityLogicalName, () => familiesOf(provision).discovery.findArtifact('view', { name: def.name, entity: def.entityLogicalName })));
       if (existingId) return await reconcileView(existingId, def, !!(meta && meta.authoredQuery));
       // A create an earlier run stopped and recorded is sent again at its own id, below; it is not looked for here.
-      const leftBehind = viewCreates.kept(def) ? null : await createLeftBehind('view', def, viewCreates.recorded);
+      const left = viewCreates.kept(def) ? null : createLeftBehind('view', def, viewCreates.recorded); const leftBehind = left && await left;
       if (leftBehind) return await reconcileView(leftBehind, def, !!(meta && meta.authoredQuery), { misnamed: true });
     }
     // A form cannot be created from a full authored definition (the adapter's createDefault

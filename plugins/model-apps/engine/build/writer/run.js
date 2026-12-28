@@ -306,6 +306,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   setupArtifacts(run);
   const { pendingAiReconfirm, attemptState } = run;
   requireAdmission(spec, opts, 'the build steps', invocation); // the driver's own check of the same verdict (engine/build/grant-admission.js)
+  if (has('views') || has('forms')) await run.noteWorkspaceCopies(); // before anything of this attempt is created
   try { await driveBuildSteps(BUILD_STEPS, callInputs, attemptState); } catch (err) { finishPinHalt(run, err); throw err; }
 
   // 8b. AI feature re-issue + re-confirmation. An app-scope setting write lands in the app's UNPUBLISHED
