@@ -244,7 +244,7 @@ const preflighting = (session, sending) => {
   const send = async (items) => {
     try {
       await sending.client.post(`${sending.instanceUrl}/api/data/v9.2/PublishXml`, { ParameterXml: xmlOf(items) });
-      return items.map(() => ({ publish: { kind: 'published' } }));
+      return items.map(() => ({ shipped: false, publish: { kind: 'submitted' } }));
     } catch (error) {
       return items.map(() => ({ publish: { kind: 'failed', error } }));
     }
@@ -274,9 +274,13 @@ const preflightCore = {
     return scoped;
   },
   createAuthoringSession: (connection, ...rest) => preflighting(core.createAuthoringSession(connection, ...rest), clientOfConnection.get(connection)),
-  // A view of the session sends by the transport it is handed, as the session's own client does.
-  withSessionTransport: (session, transport, ...rest) => preflighting(core.withSessionTransport(own.get(session) || session, transport, ...rest),
-    transport && typeof transport.post === 'function' && clientOfConnection.get(session) ? { client: transport, instanceUrl: clientOfConnection.get(session).instanceUrl } : clientOfConnection.get(session)),
+  // A view of the session sends by the transport its `wrap` makes of the session's own, as the SDK's does.
+  withSessionTransport: (session, wrap, ...rest) => {
+    const sending = clientOfConnection.get(session);
+    let client;
+    const view = core.withSessionTransport(own.get(session) || session, (transport) => (client = wrap(transport)), ...rest);
+    return preflighting(view, sending && { client: client || sending.client, instanceUrl: sending.instanceUrl });
+  },
 };
 const createPreflightSdk = withVendoredCompiler(createMakerSdkFactory(preflightCore, { parseUrl: (text) => new URL(text), isProxy: (value) => require('node:util').types.isProxy(value) }));
 
