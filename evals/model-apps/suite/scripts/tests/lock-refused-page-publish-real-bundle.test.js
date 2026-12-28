@@ -7,14 +7,15 @@
 //   HTTP 429  Retry-After: 40
 //   { "error": { "code": "0x80071151", "message": "Cannot start the requested operation [Publish] because there is another [Import] running at this moment." } }
 //
-// A page's publish is NOT one the build waits longer for (host/retry-policy.js, reconciledPublish): its next run reads the page by id and compares the
-// source, but not the compiled runtime the service publishes (host/genpage-sdk.js, planEdits), so a longer wait would give an import more time to
-// replace a compiled row the next run would publish unseen. It keeps the ordinary wait of 2.27.0 — about 3 s, whatever the Retry-After — and the
-// cases pin that, and what the next run does, over the wire, by a timestamped ledger of every request and the build's waits:
-//   * nothing changed while the build waited: the page is read by id after the wait, NOT written, and published exactly once more — and the
-//     environment publishes the content the build wrote;
-//   * the saved page changed while the build waited (another workspace's draft): the page is read by id after the wait, written by id, and only then
-//     published — and the environment publishes the spec's content, not the other.
+// A publish the lock refused is never sent again in the build that sent it, whatever its Retry-After: the lock is not service protection, and a
+// wait would give the other customization time to replace the compiled page the next publish would put live unseen. The build stops owed with the
+// page saved, says the lock refused its publish, and gives the advice every governed publish the lock refuses gives. The lock's status and code
+// are the ones observed on a real publish; what was not observed is VARIED - the envelope's casing (`error` or `Error`), the Retry-After (none,
+// 0, positive seconds, an HTTP date, malformed), other headers and other body fields - and the outcome must not depend on it. The cases pin
+// that over the wire, by a timestamped ledger of every request and the build's waits:
+//   * nothing changed: one page publish, no wait, no read-back or rewrite of the page, and nothing published;
+//   * another workspace changes the saved page while the lock refuses the publish (inside the refused answer, before the build reads it):
+//     still one page publish, no wait, no rewrite, and the environment publishes neither copy.
 // Only this test's own page's publish is refused, in front of the fake.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -24,6 +25,19 @@ const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 
 const PAGE_TSX = 'src/pages/page.tsx';
 const LOCK = { code: '0x80071151', message: 'Cannot start the requested operation [Publish] because there is another [Import] running at this moment.' };
+// The advice, written out here rather than imported, so a change to it is a change this test sees.
+const LOCK_ADVICE = 'The customization lock was held. Check the saved changes once the other customization has ended, then publish them.';
+const JSON_TYPE = { 'content-type': 'application/json' };
+// Each VARIED form of the lock's answer: its headers and its body.
+const LOCK_ANSWERS = {
+  'Retry-After 40': () => ({ headers: { 'Retry-After': '40', ...JSON_TYPE }, body: { error: LOCK } }),
+  'a capitalised envelope and Retry-After 40': () => ({ headers: { 'Retry-After': '40', ...JSON_TYPE }, body: { Error: LOCK } }),
+  'no Retry-After': () => ({ headers: { ...JSON_TYPE }, body: { error: LOCK } }),
+  'Retry-After 0': () => ({ headers: { 'Retry-After': '0', ...JSON_TYPE }, body: { error: LOCK } }),
+  'Retry-After as an HTTP date': () => ({ headers: { 'Retry-After': new Date(Date.now() + 30000).toUTCString(), ...JSON_TYPE }, body: { error: LOCK } }),
+  'a malformed Retry-After': () => ({ headers: { 'Retry-After': 'soon', ...JSON_TYPE }, body: { error: LOCK } }),
+  'no headers, a capitalised envelope and extra body fields': () => ({ headers: {}, body: { Error: { ...LOCK, innererror: { message: 'held' } }, '@odata.context': 'x' } }),
+};
 const THEIRS = "import * as React from 'react';\nexport default function KitchenPage() { return <div>Imported over the build</div>; }\n";
 
 function lockSpec() {
@@ -50,8 +64,9 @@ const isPageWrite = (r) => r.method !== 'GET' && !/\/PublishXml$/.test(r.url)
 // A read of the page by its id: a GET that names it (the project row, or its file rows filtered by it).
 const isPageRead = (r, id) => r.method === 'GET' && /uxagentproject/i.test(r.url) && decodeURIComponent(r.url).toLowerCase().includes(id);
 
-// One build of lockSpec in which the page's first publish is refused by the lock; `duringWait(org, pageId)` runs inside the build's wait.
-async function lockedBuild(duringWait) {
+// One build of lockSpec in which the page's first publish is refused by the lock; `whileRefused(org, pageId)` runs inside that refusal,
+// after the draft the build saved is recorded and before the 429 reaches the build.
+async function lockedBuild(whileRefused, lockAnswer = LOCK_ANSWERS['Retry-After 40']) {
   const org = createLifecycleOrg();
   const send = org.request;
   const ledger = [];
@@ -66,7 +81,10 @@ async function lockedBuild(duringWait) {
       // What the build saved and was about to publish: what the environment must end up publishing.
       intended = org.pageServer.rowText(pageIdOf(body.ParameterXml), PAGE_TSX);
       ledger.push({ ...entry, status: 429 });
-      return { statusCode: 429, headers: { 'Retry-After': '40', 'content-type': 'application/json' }, body: JSON.stringify({ error: LOCK }) };
+      // The competing customization holds the lock now, and its draft of the page lands while the refusal is still on its way.
+      if (whileRefused) whileRefused(org, pageIdOf(body.ParameterXml));
+      const { headers, body: refusal } = lockAnswer();
+      return { statusCode: 429, headers, body: JSON.stringify(refusal) };
     }
     const answer = await send(request);
     ledger.push({ ...entry, status: answer.statusCode });
@@ -74,58 +92,66 @@ async function lockedBuild(duringWait) {
   };
   const harness = createLifecycleHarness(org, makeTempDir('lock-page-'));
   const sleeps = [];
-  const { result, log } = await harness.build(lockSpec(), {
-    sleep: async (ms) => {
-      sleeps.push(ms);
-      ledger.push({ at: ledger.length, sleep: ms });
-      const refusedPublish = ledger.find((r) => r.status === 429);
-      if (duringWait) duringWait(org, pageIdOf(refusedPublish.body.ParameterXml));
-    },
-  });
+  let error = null;
+  try {
+    await harness.build(lockSpec(), {
+      sleep: async (ms) => {
+        sleeps.push(ms);
+        ledger.push({ at: ledger.length, sleep: ms });
+      },
+    });
+  } catch (e) {
+    error = e;
+  }
   const refusal = ledger.findIndex((r) => r.status === 429);
   const pageId = pageIdOf(ledger[refusal].body.ParameterXml);
-  const wait = ledger.findIndex((r) => r.sleep !== undefined);
-  const after = ledger.slice(wait + 1);
+  const after = ledger.slice(refusal + 1);
   const publishedRow = (org.pageServer.publishedPages.get(pageId) || { files: [] }).files.find((f) => f.filename === PAGE_TSX);
   return {
-    org, result, log, ledger, sleeps, refused, intended, pageId, refusal, wait,
-    // Every publish of the page after the wait, and where in the ledger the first read of it by id, and its writes, fall.
-    publishesAfter: after.flatMap((r, i) => (isPagePublish(r) && pageIdOf(r.body.ParameterXml) === pageId ? [i] : [])),
-    firstRead: after.findIndex((r) => isPageRead(r, pageId)),
-    writesAfter: after.flatMap((r, i) => (isPageWrite(r) ? [i] : [])),
-    writesBetween: ledger.slice(refusal + 1, wait).filter(isPageWrite).length,
+    org, error, ledger, sleeps, refused, intended, pageId, refusal,
+    pagePublishes: ledger.filter((r) => isPagePublish(r) && pageIdOf(r.body.ParameterXml) === pageId).length,
+    readsAfter: after.filter((r) => isPageRead(r, pageId)).length,
+    writesAfter: after.filter(isPageWrite).length,
     published: publishedRow && publishedRow.content ? Buffer.from(publishedRow.content).toString('utf8') : undefined,
   };
 }
 
-test('a page publish the lock refused keeps the ordinary wait of about 3 s; after it the page is read back by id, found unchanged, and published exactly once more — never written blind', async () => {
-  const out = await lockedBuild();
-  assert.strictEqual(out.result.ok, true, out.log.join('\n'));
+function assertStoppedOnce(out) {
+  // What was sent is checked before how the build ended: a wait and a second publish fail on the wire, not only on the exit.
   assert.strictEqual(out.refused, 1);
-  assert.strictEqual(out.sleeps.length, 1, 'one wait, before the one run again');
-  assert.ok(out.sleeps[0] >= 3000 && out.sleeps[0] < 4000, `the ordinary first wait of about 3 s, as in 2.27.0 — not the lock's 30 s, nor the Retry-After of 40 s: ${out.sleeps}`);
-  assert.ok(!out.log.some((l) => /another customization/.test(l)), out.log.join('\n'));
-  assert.strictEqual(out.writesBetween, 0, 'nothing written to the page between the refusal and the wait');
-  assert.strictEqual(out.publishesAfter.length, 1, 'exactly one publish of the page after the wait');
-  assert.ok(out.firstRead >= 0 && out.firstRead < out.publishesAfter[0], `the page is read by id after the wait (${out.firstRead}) and before it is published (${out.publishesAfter[0]})`);
-  assert.deepStrictEqual(out.writesAfter.filter((i) => i < out.publishesAfter[0]), [], 'what the service holds is what the spec asks for: nothing is written again');
+  assert.strictEqual(out.pagePublishes, 1, 'the page is published once in the whole build');
+  assert.deepStrictEqual(out.sleeps, [], 'no wait, neither the ordinary one nor the Retry-After');
+  assert.strictEqual(out.writesAfter, 0, 'the page is not written again');
+  assert.strictEqual(out.readsAfter, 0, 'the page is not read back for a second publish');
+  assert.ok(out.error, 'the build stops');
+  assert.strictEqual(out.error.code, 'publish-owed', out.error.message);
+  assert.strictEqual(out.error.retry, 'never', 'another attempt of the build is never made');
+  assert.match(out.error.message, /refused by the customization lock \(HTTP 429\) and was not sent again/);
+  assert.ok(out.error.message.includes(LOCK_ADVICE), out.error.message);
   assert.ok(out.intended && out.intended.includes('Kitchen'), `the saved page: ${out.intended}`);
-  assert.strictEqual(out.published, out.intended, 'the environment publishes what the build saved');
+  assert.strictEqual(out.published, undefined, 'nothing of the page is published');
   assert.deepStrictEqual(out.org.unexpected, []);
-});
+}
 
-test('a page publish the lock refused, ordinary wait: when the saved page changes during it, the next run reads it by id, writes it again by id, and only then publishes it', async () => {
-  const out = await lockedBuild((org, pageId) => org.pageServer.otherWorkspaceDraft(pageId, PAGE_TSX, THEIRS));
-  assert.strictEqual(out.result.ok, true, out.log.join('\n'));
-  assert.strictEqual(out.refused, 1);
-  assert.strictEqual(out.sleeps.length, 1);
-  assert.ok(out.sleeps[0] >= 3000 && out.sleeps[0] < 4000, `the ordinary wait: ${out.sleeps}`);
-  assert.strictEqual(out.publishesAfter.length, 1, 'exactly one publish of the page after the wait');
-  const publish = out.publishesAfter[0];
-  assert.ok(out.firstRead >= 0 && out.firstRead < publish, `read by id after the wait (${out.firstRead}), before the publish (${publish})`);
-  const rewrite = out.writesAfter.find((i) => i > out.firstRead && i < publish);
-  assert.ok(rewrite !== undefined, `the page is written again between the read (${out.firstRead}) and the publish (${publish}): writes at ${out.writesAfter}`);
-  assert.notStrictEqual(out.intended, THEIRS);
-  assert.strictEqual(out.published, out.intended, 'the environment publishes the spec\'s page, not what replaced it during the wait');
-  assert.deepStrictEqual(out.org.unexpected, []);
-});
+// The halt is the same, word for word, whatever form the lock's answer took.
+const halts = new Map();
+const sameHalt = (out) => {
+  const said = out.error.message.replace(out.pageId, '<page>');
+  halts.set(said, (halts.get(said) || 0) + 1);
+  assert.equal(halts.size, 1, `one halt for every form: ${[...halts.keys()].join(' || ')}`);
+};
+for (const [label, lockAnswer] of Object.entries(LOCK_ANSWERS)) {
+  test(`a page publish the lock refused (${label}) is sent once: the build stops owed with the page saved and gives the lock's advice`, async () => {
+    const out = await lockedBuild(undefined, lockAnswer);
+    assertStoppedOnce(out);
+    sameHalt(out);
+  });
+
+  test(`a page publish the lock refused (${label}) is not sent again even when another workspace changes the saved page inside the refusal: no wait, no rewrite, no second publish`, async () => {
+    const out = await lockedBuild((org, pageId) => org.pageServer.otherWorkspaceDraft(pageId, PAGE_TSX, THEIRS), lockAnswer);
+    assertStoppedOnce(out);
+    sameHalt(out);
+    assert.notStrictEqual(out.intended, THEIRS);
+    assert.strictEqual(out.org.pageServer.rowText(out.pageId, PAGE_TSX), THEIRS, 'the competing draft is what the environment holds saved');
+  });
+}

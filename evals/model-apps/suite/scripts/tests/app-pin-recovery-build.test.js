@@ -50,14 +50,16 @@ async function build(t, lose, { watchCopy = false, members, exact = false, allow
   await server.sdk.initWorkspace();
   const appPublishes = [];
   const publish = server.sdk.publishArtifact.bind(server.sdk);
-  server.sdk.publishArtifact = async (kind, id, options) => {
-    if (kind !== 'app') return publish(kind, id, options);
+  // The build hands a publish a recorder's tap as its last argument; a withheld publish binds it and sends nothing, as the SDK's own withholding does.
+  server.sdk.publishArtifact = async (kind, id, options, tap) => {
+    if (kind !== 'app') return publish(kind, id, options, tap);
     if (appPublishes.length < withhold) {
       appPublishes.push('withheld');
+      if (tap) tap[Symbol.for('power-platform-skills.model-apps.write-recorder')](null);
       return { type: kind, id, shipped: false, publish: { kind: 'failed', error: { code: 'APP_MAIN_FORM_PUBLISH_WITHHELD', message: withheldMessage } } };
     }
     appPublishes.push('sent');
-    return publish(kind, id, options);
+    return publish(kind, id, options, tap);
   };
   const copies = [];
   if (watchCopy) {
@@ -221,9 +223,9 @@ async function placementBuild(t, { exact = false, drift = false, held = false } 
   const ownerPublishes = [];
   if (held) {
     const publishArtifact = server.sdk.publishArtifact.bind(server.sdk);
-    server.sdk.publishArtifact = async (type, id, options) => {
+    server.sdk.publishArtifact = async (type, id, options, tap) => {
       if (type === 'app' && !ownerPublishes.length) server.state.members.add(`60:${FORM_B}`);
-      const answer = await publishArtifact(type, id, options);
+      const answer = await publishArtifact(type, id, options, tap);
       if (type === 'app') ownerPublishes.push(answer.publish.kind === 'failed' ? answer.publish.error.code : answer.publish.kind);
       return answer;
     };

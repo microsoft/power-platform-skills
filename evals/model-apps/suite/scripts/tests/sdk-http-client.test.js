@@ -1857,6 +1857,90 @@ test('a PublishXml that lost a SQL deadlock is re-sent by this client — the on
   }
 });
 
+// A GOVERNED publish - one the session marks (send-hooks.js GOVERNED_ANSWER, the classifier of transport/governed-answer.js) - is sent
+// again only for an answer that proves it did not run AND only while no earlier send to the same request was left in doubt: once one
+// was, a service protection refusal with a positive delay, a deadlock victim and a 401 each prove nothing of that earlier send, and are
+// sent once, with no wait. The same answers to a fresh client are each sent again, as controls.
+// Required when the case runs, so the rest of this file does not depend on them.
+const governedOptions = () => ({
+  [require('../../../../../plugins/model-apps/engine/transport/send-hooks.js').GOVERNED_ANSWER]: require('../../../../../plugins/model-apps/engine/transport/governed-answer.js').rule,
+});
+const GOVERNED_AFTER_DOUBT = [
+  ['a service protection refusal with a positive delay', () => ({ statusCode: 429, headers: { 'retry-after': '5' }, body: '{"error":{"code":"0x80072326","message":"Number of concurrent requests exceeded the limit of 100."}}' }), 2, [5000]],
+  ['a deadlock victim', () => ({ statusCode: 500, headers: {}, body: JSON.stringify({ Error: { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' } }) }), 2, [1000]],
+  ['a 401', () => ({ statusCode: 401, headers: {}, body: '' }), 2, []],
+];
+test('a governed publish after an earlier send to it was left in doubt is sent once, whatever its answer proves; with no such send it is sent again', async () => {
+  for (const [what, refusal, freshSends, freshWaits] of GOVERNED_AFTER_DOUBT) {
+    for (const doubted of [true, false]) {
+      const slept = [];
+      let step = 0;
+      const { request, calls } = fakeTransport(() => {
+        step += 1;
+        if (doubted && step === 1) return { statusCode: 503, headers: {}, body: 'Service Unavailable' };
+        return (doubted ? step === 2 : step === 1) ? refusal() : { statusCode: 204, headers: {}, body: '' };
+      });
+      const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async (ms) => { slept.push(ms); } });
+      if (doubted) {
+        const first = await http.post(PUBLISH, PUBLISH_BODY, governedOptions()).catch((e) => e);
+        assert.strictEqual(first.status, 503, `${what}: the earlier publish left in doubt`);
+        assert.strictEqual(calls.length, 1, `${what}: the publish left in doubt is sent once`);
+      }
+      const before = calls.length;
+      await http.post(PUBLISH, PUBLISH_BODY, governedOptions()).catch((e) => e);
+      // The wire first: how many sends this publish made, and what was waited for.
+      assert.strictEqual(calls.length - before, doubted ? 1 : freshSends, `${what}${doubted ? ' after a send in doubt' : ''}: sends`);
+      assert.deepStrictEqual(slept, doubted ? [] : freshWaits, `${what}${doubted ? ' after a send in doubt' : ''}: waits`);
+    }
+  }
+});
+
+// A governed publish's service protection refusal, answered by a request function that is not one of the two Node sockets (a hosting
+// host's, this double): nothing stamped the reply's own Retry-After lines, so its header view is read - the name in one spelling, one value
+// or a list of exactly one, valid. When a socket DID stamp them (answer-evidence.js stampRetryAfter), the stamp alone decides: exactly one
+// valid line, and an empty stamp is no delay - the view is never read instead (the two sockets: dataverse-request-post-once.test.js).
+test('a governed publish answered by a request double is sent again for one valid Retry-After in its headers; a stamp of the reply\u2019s lines, when there is one, decides alone', async () => {
+  const { stampRetryAfter } = require('../../../../../plugins/model-apps/engine/transport/answer-evidence.js');
+  const body = '{"error":{"code":"0x80072326","message":"Number of concurrent requests exceeded the limit of 100."}}';
+  const outcomes = {};
+  for (const [what, headers, stamped] of [
+    ['retry-after: 5', { 'retry-after': '5' }],
+    ['Retry-After: 5', { 'Retry-After': '5' }],
+    ['a list of one, 5', { 'retry-after': ['5'] }],
+    ['a list of two equal values', { 'retry-after': ['5', '5'] }],
+    ['a list of two conflicting values', { 'retry-after': ['5', '7'] }],
+    ['two spellings', { 'retry-after': '5', 'Retry-After': '7' }],
+    ['a view of 5, stamped 5 and 7', { 'retry-after': '5' }, ['5', '7']],
+    ['a view of 5, stamped with no line', { 'retry-after': '5' }, []],
+    ['a view of 5, stamped with an invalid line', { 'retry-after': '5' }, ['Fri, 30 Feb 2035 15:00:00 GMT']],
+    ['no view, stamped 5', {}, ['5']],
+  ]) {
+    const slept = [];
+    const { request, calls } = fakeTransport(() => {
+      if (calls.length > 1) return { statusCode: 204, headers: {}, body: '' };
+      const refused = { statusCode: 429, headers, body };
+      return stamped ? stampRetryAfter(refused, stamped) : refused;
+    });
+    const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, random: () => 0, sleep: async (ms) => { slept.push(ms); } });
+    const res = await http.post(PUBLISH, PUBLISH_BODY, governedOptions());
+    outcomes[what] = { sends: calls.length, waits: slept, status: res.status };
+  }
+  const again = { sends: 2, waits: [5000], status: 204 };
+  const once = { sends: 1, waits: [], status: 429 };
+  assert.deepStrictEqual(outcomes, {
+    'retry-after: 5': again,
+    'Retry-After: 5': again,
+    'a list of one, 5': again,
+    'a list of two equal values': once,
+    'a list of two conflicting values': once,
+    'two spellings': once,
+    'a view of 5, stamped 5 and 7': once,
+    'a view of 5, stamped with no line': once,
+    'a view of 5, stamped with an invalid line': once,
+    'no view, stamped 5': again,
+  });
+});
+
 test('publish once: a PublishXml that got no answer — a reset, a timeout, an answer cut off — is not sent again', async () => {
   for (const failure of [{ error: 'read ECONNRESET', code: 'ECONNRESET' }, { error: 'Request timed out' }, { error: 'socket hang up', code: 'ECONNRESET' }, { error: 'Response aborted before it completed', incompleteResponse: true, statusCode: 204 }]) {
     const { request, calls } = fakeTransport(() => (calls.length <= 1 ? failure : { statusCode: 204, headers: {}, body: '' }));

@@ -621,3 +621,53 @@ test('on either socket, a protection 429\'s 310-digit delay is sent again, and a
     assert.equal(decisionReads, 0, `${socket} socket: the decision read no clock`);
   });
 });
+
+// A GOVERNED publish (send-hooks.js GOVERNED_ANSWER, the classifier of engine/transport/governed-answer.js) over each real Node socket, the
+// reply read at the loopback environment's own TLS ingress: the service protection 429 observed on a real publish, its Retry-After lines
+// VARIED in number and place. The view a caller is handed keeps the first of two Retry-After lines, and only the first 1000 header lines,
+// so the classifier reads what each socket stamped of the reply's own lines: exactly one valid line is sent again after its wait, two -
+// equal, conflicting, or the second past line 1000 - prove no single delay and are sent once, with no wait. One line past line 1000 is
+// the delay the client waits by, though the view it hands back does not show it.
+const SDK_HTTP = path.join(PLUGIN_ROOT, 'scripts', 'host', 'sdk-http-client.js');
+const NODE_TRANSPORT = path.join(PLUGIN_ROOT, 'scripts', 'host', 'node-transport.js');
+const SEND_HOOKS = path.join(PLUGIN_ROOT, 'engine', 'transport', 'send-hooks.js');
+const GOVERNED = path.join(PLUGIN_ROOT, 'engine', 'transport', 'governed-answer.js');
+const { OBSERVED_PROTECTION_BODY } = require('./helpers/observed-publish-answers.js');
+// `at`: the Retry-After value on each header line that has one, `{ 3: '5', 1500: '7' }`; Content-Type is line 1, `X-Pad` lines fill the rest.
+const protectedAt = (at) => (_req, res) => {
+  res.sendDate = false;
+  const bytes = Buffer.from(OBSERVED_PROTECTION_BODY, 'utf8');
+  const raw = ['Content-Type', 'application/json; odata.metadata=minimal'];
+  for (let line = 2; line <= Math.max(...Object.keys(at).map(Number)); line += 1) raw.push(...(at[line] === undefined ? ['X-Pad', 'p'] : ['Retry-After', at[line]]));
+  res.writeHead(429, [...raw, 'Content-Length', String(bytes.length), 'Connection', 'close']);
+  res.end(bytes);
+};
+const governedPublish = (socket) => ['-e', `const { createAzHttpClient } = require(${JSON.stringify(SDK_HTTP)});
+const { GOVERNED_ANSWER } = require(${JSON.stringify(SEND_HOOKS)});
+const request = ${socket === 'node' ? `require(${JSON.stringify(NODE_TRANSPORT)}).nodeTransport(${JSON.stringify(ORG)}).request` : `require(${JSON.stringify(AUTH)}).makeRequest`};
+const waits = [];
+const http = createAzHttpClient(${JSON.stringify(ORG)}, { getToken: () => ${JSON.stringify(TOKEN)}, request, random: () => 0, sleep: async (ms) => { waits.push(ms); } });
+const governed = { [GOVERNED_ANSWER]: (...args) => require(${JSON.stringify(GOVERNED)}).rule(...args) };
+http.post(${JSON.stringify(`${ORG}/api/data/v9.2/PublishXml`)}, { ParameterXml: '<importexportxml><entities><entity>contoso_task</entity></entities></importexportxml>' }, governed)
+  .then((res) => res.status, (error) => error.status || error.message)
+  .then((status) => process.stdout.write(JSON.stringify({ status, waits })));`];
+const GOVERNED_LINES = [
+  ['one Retry-After line', { 3: '5' }, true],
+  ['one Retry-After line past line 1000', { 1500: '5' }, true],
+  ['two equal Retry-After lines', { 3: '5', 4: '5' }, false],
+  ['two conflicting Retry-After lines', { 3: '5', 4: '7' }, false],
+  ['a second, conflicting, Retry-After line past line 1000', { 3: '5', 1500: '7' }, false],
+  ['two conflicting Retry-After lines, both past line 1000', { 1200: '5', 1500: '7' }, false],
+];
+test('a governed publish refused by service protection over either Node socket is sent again only for ONE valid Retry-After line, wherever it stands', async () => {
+  const cases = GOVERNED_LINES.flatMap(([label, at, valid]) => ['older', 'node'].map((socket) => ({ label, at, valid, socket })));
+  const runs = await Promise.all(cases.map(({ at, socket }) => run(governedPublish(socket), [protectedAt(at), PLAY.status(204)])));
+  cases.forEach((c, i) => assert.ok(runs[i].received.every((r) => r.method === 'POST' && r.path === '/api/data/v9.2/PublishXml'), `${c.label}, ${c.socket} socket`));
+  // The wire first: how many times the publish reached the environment, then what the client waited and handed back - every case in one
+  // table, so a failure shows each one's outcome.
+  const seen = (sends, ended) => ({ sends, ...ended });
+  assert.deepEqual(
+    Object.fromEntries(cases.map((c, i) => [`${c.label}, ${c.socket} socket`, seen(runs[i].received.length, runs[i].stdout ? JSON.parse(runs[i].stdout) : runs[i].stderr.slice(0, 200))])),
+    Object.fromEntries(cases.map((c) => [`${c.label}, ${c.socket} socket`, seen(c.valid ? 2 : 1, { status: c.valid ? 204 : 429, waits: c.valid ? [5000] : [] })])),
+  );
+});
