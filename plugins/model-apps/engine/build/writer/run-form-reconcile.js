@@ -5,12 +5,12 @@
 const { isMainForm, declaredMainForms, listedMainForms, ordersByHand, plannedMainFormSequence } = require('../../contract/form-order.js');
 // From the engine half directly: host/entity-provision.js re-exports both unchanged.
 const { runBestEffort, requireSuccessfulPush, pushFailed } = require('../../features/tables/entity-provision.js');
-const { interruptedCreateHalt, renamedCreateHalt, unreadableCopyHalt } = require('../../managed/push-outcome.js');
+const { interruptedCreateHalt, unreadableCopyHalt } = require('../../managed/push-outcome.js');
 const { neverResend } = require('../../support/push-facts.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const { formFieldLogicals, findFieldCellPointer, findFieldCellLocation, declaredSectionByField } = require('../../features/forms/artifact-intent.js');
 const { odataLit } = require('../../contract/odata.js');
-const { hasUnsyncedEdits, unconfirmedCreate, workspaceCopies } = require('../../support/unsynced-edits.js');
+const { hasUnsyncedEdits, unconfirmedCreate } = require('../../support/unsynced-edits.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
@@ -24,7 +24,6 @@ const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's me
 // and what a later step needs is put back on it as soon as it is declared.
 function setupFormReconcile(run) {
   const {
-    spec,
     opts,
     provision,
     runner,
@@ -49,9 +48,9 @@ function setupFormReconcile(run) {
 
   // The push of a reconciled form or view: a create the service refuses because the row exists is an interrupted build's
   // (push-outcome.js interruptedCreateHalt says what happened and what the maker can do).
-  const pushReconciled = async (type, id, def, push, own, how) => {
+  const pushReconciled = async (type, id, def, push, own) => {
     const pushed = await push();
-    if (pushed && pushed.error && pushed.error.code === 'ARTIFACT_ALREADY_EXISTS' && pushFailed(pushed)) throw interruptedCreateHalt(type, id, def, pushed.error, how);
+    if (pushed && pushed.error && pushed.error.code === 'ARTIFACT_ALREADY_EXISTS' && pushFailed(pushed)) throw interruptedCreateHalt(type, id, def, pushed.error);
     return requireSuccessfulPush(pushed, `${type} ${def.name}`, opts.warn, own);
   };
   // The draft an earlier build sent as this row's create and never saw answered, or null. Read before the row is fetched: the fetch reads the
@@ -61,52 +60,24 @@ function setupFormReconcile(run) {
   };
   // That draft is pushed right after the fetch, before any edit of this build, so that what the row is held against is what was sent. With no such
   // draft nothing is sent. Answers the draft it took, or null.
-  const takeInterruptedCreate = async (type, id, def, draft, how) => {
+  const takeInterruptedCreate = async (type, id, def, draft) => {
     if (!draft) return null;
     // A view's lost answer is checked by one read of its id too, as where it is created; a form's never is (the SDK reads nothing then).
     const push = () => (type === 'view' ? provision.pushArtifact('view', id, { recoverLostView: 'adoptExact' }) : provision.pushArtifact(type, id));
     try {
-      await pushReconciled(type, id, def, push, { ownCreate: true }, how);
+      await pushReconciled(type, id, def, push, { ownCreate: true });
       return draft;
     } catch (error) {
       // A push that may stand without this workspace knowing it. The create is at the one id, so the next build asks about the same row.
       if (error && error.code === 'already-exists') throw error;
-      throw neverResend(error) ? interruptedCreateHalt(type, id, def, error, how) : error;
+      throw neverResend(error) ? interruptedCreateHalt(type, id, def, error) : error;
     }
   };
-  // The build is about to create `def`, which no row of that name answers. A row an interrupted build made may stand under another name: renamed in
-  // Power Apps since (the draft still has the spec's name), or by the maker in the spec (no form or view of the spec has the draft's name).
-  // Either way a create would make a second one. So the copies the workspace held as this attempt began are looked at (noteWorkspaceCopies), and
-  // only when one of that table is an unconfirmed draft is its id read. Answers a promise of the id of the row to go on with, or null at once:
-  // forms and views are created side by side, and a wait here, however short, would change the order their creates are sent in.
-  // `recorded(draft)`: a stop an earlier build recorded, and told the maker how to go on with; a spec without that view goes on without it.
-  let copies = [];
-  run.noteWorkspaceCopies = async () => { try { copies = await workspaceCopies(provision); } catch (error) { copies = { error }; } };
-  const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
-  const createLeftBehind = (type, def, recorded = () => false) => {
-    if (copies.error) throw unreadableCopyHalt(type, null, def, copies.error);
-    const named = (spec[`${type}s`] || []).filter((x) => x && same(x.entity, def.entityLogicalName)).map((x) => x.name || `${x.entity} form`);
-    const found = copies.filter((copy) => copy.type === type && same(copy.entityLogicalName, def.entityLogicalName) && (same(copy.name, def.name) || !named.some((name) => same(name, copy.name))));
-    return found.length ? rowLeftBehind(type, def, found.sort((a, b) => same(b.name, def.name) - same(a.name, def.name)), recorded) : null;
-  };
-  const rowLeftBehind = async (type, def, found, recorded) => {
-    const [entity, column] = type === 'form' ? ['systemform', 'formid'] : ['savedquery', 'savedqueryid'];
-    for (const { id } of found) {
-      const draft = await unconfirmedDraft(type, id, def);
-      if (!draft || (type === 'form' && !same(draft.formType || 'Main', def.formType || 'Main'))) continue;
-      const rows = await familiesOf(provision).records.queryRecords(entity, { select: [column], filter: `${column} eq ${id}`, top: 1 });
-      if (!rows || !rows.length) continue; // never carried out, or deleted since
-      if (same(draft.name, def.name)) return id;
-      if (!recorded(draft)) throw renamedCreateHalt(type, id, draft.name, def);
-    }
-    return null;
-  };
-  run.createLeftBehind = createLeftBehind;
 
-  const reconcileForm = async (formId, def, how) => {
+  const reconcileForm = async (formId, def) => {
     const draft = await unconfirmedDraft('form', formId, def);
     await familiesOf(provision).session.fetchArtifact('form', formId);
-    const taken = await takeInterruptedCreate('form', formId, def, draft, how);
+    const taken = await takeInterruptedCreate('form', formId, def, draft);
     // The def's field cells are already push-ready ({ control: { fieldName, isRequired? } }); index by
     // logical so a missing field is re-added with the same intent the create path would emit.
     const wantCellByLogical = {};
@@ -271,14 +242,14 @@ function setupFormReconcile(run) {
     // It edits the workspace copy only, so the check below sees it: a repaired form is pushed, an unchanged one is not.
     await repairTimelineHost(formId, def);
     // The description (view-defs.js formDescriptionChange has the rule), so that it rides the one push below. What a create just taken sent is
-    // what was last applied to that form; one that sent none says nothing of a text that is there now, which someone typed since.
+    // what was last applied to that form, whatever the last finished build recorded.
     if (def.description) {
       const { description: live } = await familiesOf(provision).session.getArtifact('form', formId) || {};
-      const change = formDescriptionChange(def, live, taken ? taken.description || undefined : appliedFormDescription(opts.baselineSpec, def));
+      const change = formDescriptionChange(def, live, taken ? taken.description : appliedFormDescription(opts.baselineSpec, def));
       // Added to the form itself: the copy of a form without a description has no such member, and an update of one that is not there is refused.
       if (change.write) await provision.addElement('form', formId, '', { description: change.write });
       if (change.kept && typeof opts.warn === 'function') {
-        opts.warn(`form ${def.name}: its description in the environment ${change.kept}, so it was left as it is. To keep it, put it in the spec; to have the spec's, clear it in Power Apps and run the build again.`);
+        opts.warn(`form ${def.name}: its description in the environment ${change.kept}, so it was left as it is. To keep it, put it in the spec; to have the spec's, type that in Power Apps.`);
       }
     }
     // Push only when the copy holds an edit the server has not seen: an unchanged form would be sent back
@@ -296,10 +267,10 @@ function setupFormReconcile(run) {
   // Reconcile an EXISTING author view: fetch it, UNION its current columns with the spec's (so a
   // manual column add in Maker is preserved AND the spec's new lookup columns land), set, push when that
   // changed anything, publish. Editing a view's column set (e.g. to surface a parent lookup) now takes effect.
-  const reconcileView = async (viewId, def, authoredQuery, how) => {
+  const reconcileView = async (viewId, def, authoredQuery) => {
     const draft = await unconfirmedDraft('view', viewId, def);
     await familiesOf(provision).session.fetchArtifact('view', viewId);
-    await takeInterruptedCreate('view', viewId, def, draft, how);
+    await takeInterruptedCreate('view', viewId, def, draft);
     const current = await familiesOf(provision).session.getArtifact('view', viewId) || {};
     // The columns, then the maker-facing description (#496: without it, a view's description reached
     // Dataverse only on CREATE - and the most-read view on a table is the platform's auto-generated

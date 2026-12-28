@@ -29,7 +29,6 @@ function formRun(ports, sends) {
     ports,
     runner: { run: (_phase, _label, fn) => fn() },
     readFresh: async () => null,
-    createLeftBehind: () => null,
     createFormShell: async () => ID,
     createInPlace: async () => {},
     addSubgrids: async () => {},

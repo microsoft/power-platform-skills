@@ -68,22 +68,20 @@ function viewReconcileEdits(current, def) {
 }
 
 // What the build does with the description of a form that already exists: { write: text }, { kept: why } (left as it is, and said), or {}.
-// A form's description was written at its create only, so a maker may have changed it since in Power Apps, and a build of a spec nobody changed must
-// not put the old text back. So the spec's text is written only where the maker's cannot be meant: the form has none, or the spec's own
-// text changed since this workspace last applied it.
+// A maker may have changed it in Power Apps since it was created, so three texts are compared, and the spec's is written only over the very text
+// this workspace last applied. Any other text is somebody's, a cleared one too; a stale record (a copied workspace) then matches nothing newer.
 //   live     what the fetched form holds: a string, none, or something else (a text per language, { "1033": "...", "1036": "..." }), which one
 //            string would replace;
-//   applied  the text the last recorded apply had, '' when it had none, undefined when there is no record of this form.
+//   applied  the text last applied, none when that had none or nothing is recorded: the spec's then goes only to a form without a text.
 // Compared by lines and without outer blanks: the service and an editor may hand back CRLF where the spec has LF.
 const plainText = (text) => String(text === undefined || text === null ? '' : text).replace(/\r\n?/g, '\n').trim();
 function formDescriptionChange(def, live, applied) {
   const wanted = plainText(def.description);
   if (!wanted) return {};
   if (live !== undefined && live !== null && typeof live !== 'string') return { kept: 'is not one plain text (it holds several languages), and one text would replace them all' };
-  const there = plainText(live);
-  if (there === wanted) return {};
-  if (!there || (applied !== undefined && plainText(applied) !== wanted)) return { write: def.description.trim() };
-  return { kept: applied === undefined ? 'differs from the spec\'s, and this workspace has no record of what was last built' : 'differs from the spec\'s, which has not changed since the last build' };
+  if (plainText(live) === wanted) return {};
+  if (plainText(live) === plainText(applied)) return { write: def.description.trim() };
+  return { kept: 'is neither the spec\'s nor the one last built from this workspace' };
 }
 
 // The description of the form `def` in the spec last applied from this workspace (state/deployed-baseline.js), as `applied` above.
@@ -91,7 +89,7 @@ function appliedFormDescription(baseline, def) {
   const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
   const found = ((baseline && Array.isArray(baseline.forms) && baseline.forms) || []).filter((f) => f && same(f.entity, def.entityLogicalName)
     && same(f.name || `${f.entity} form`, def.name) && same(f.formType || 'Main', def.formType || 'Main') && same(f.formId, def.formId));
-  return found.length === 1 ? String(found[0].description || '') : undefined;
+  return found.length === 1 ? found[0].description : undefined;
 }
 
 // The raw-client readers every view-label check shares. `read` is null with no client to ask (a test double), and

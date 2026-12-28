@@ -1225,8 +1225,7 @@ const scanned = () => pluginScan || (pluginScan = guard.scanPlugin());
 // 353 with the lookup of a chart by name that also asks for its published description (engine/build/writer/charts.js).
 // 354 with the read of an app's published row by `add-to-app --views-only` (engine/features/app/unpublished-views.js).
 // 361 with the check for an unconfirmed create (engine/support/unsynced-edits.js, two) and the read of a form's description (run-form-reconcile.js).
-// 364 with the workspace's manifest read for unconfirmed creates (unsynced-edits.js, three) and the read of one by its id; the two fetches of a row that exists are one.
-const ROUTED_SITES = 364;
+const ROUTED_SITES = 361;
 
 test('the plugin reads the SDK only through the family each read is placed in: no finding and no stale exception', () => {
   const { findings, stale, routed, files } = scanned();
