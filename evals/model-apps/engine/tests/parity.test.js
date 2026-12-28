@@ -128,7 +128,10 @@ test('a fixture is graded only on all eight operations, and an operation that cr
 });
 
 test('the former app-preview crash is a structured refusal and the crash list stays empty', async () => {
-  const { spec } = collectFixtures({ tier: 'full' }).find((f) => f.name === 'corpus#1021');
+  // Found by what it holds: its place in the corpus moves whenever the contract tests hand the corpus another spec before it.
+  const crashed = collectFixtures({ tier: 'full' }).filter((f) => f.source === 'corpus' && Array.isArray(f.spec.personas) && f.spec.personas.includes(null));
+  assert.equal(crashed.length, 1, 'one spec of the corpus has a persona that is null');
+  const [{ spec }] = crashed;
   const label = 'spec.render app';
   const { request } = operationsFor(spec).find((o) => o.label === label);
   const [local, hosting] = [await hosts.local(request), JSON.parse(await hosts.hostingText(request))];
