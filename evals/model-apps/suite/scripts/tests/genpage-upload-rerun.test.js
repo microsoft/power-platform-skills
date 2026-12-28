@@ -11,6 +11,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
+const { replaceFile } = require('./helpers/replace-file.js');
 const { makeTempDir, ownConfigDir } = require('./helpers/temp-dirs.js');
 const { makeGenpageSdk } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
 const { readMarker } = require('../../../../../plugins/model-apps/scripts/host/genpage-base.js');
@@ -220,8 +221,7 @@ for (const ingress of Object.keys(INGRESSES)) {
         if (at !== n) return;
         const file = path.join(RECORDS, records()[0]);
         const bytes = fs.readFileSync(file);
-        fs.unlinkSync(file);
-        fs.writeFileSync(file, bytes);
+        replaceFile(file, bytes);
         env.kept = { file, bytes };
       };
     };

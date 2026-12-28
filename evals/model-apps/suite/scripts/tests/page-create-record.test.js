@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { replaceFile } = require('./helpers/replace-file.js');
 const { failedCreate } = require('./helpers/page-upload-failure.js');
 
 const { recordedPageCreate, watchedBackend } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'page-create-record.js'));
@@ -303,8 +304,7 @@ test('recoveryRefusal makes a refusal of a recorded create from one known code a
 const substitute = () => {
   const [file] = records();
   const bytes = fs.readFileSync(file);
-  fs.unlinkSync(file);
-  fs.writeFileSync(file, bytes);
+  replaceFile(file, bytes);
   return { file, bytes };
 };
 const unconfirmedRemoval = (file, reason = 'EREPLACED') => `removal of this run's record could not be confirmed (${reason}). The expected record path is ${file}. Check the environment before clearing this record. ${ESCAPE}`;
@@ -320,7 +320,7 @@ test('a placed page whose record\'s file identity cannot be read leaves that fil
   g.onPlace = () => {
     t.mock.method(fs, 'lstatSync', (p, ...rest) => {
       const st = lstatSync(p, ...rest);
-      return p === file ? Object.assign(Object.create(Object.getPrototypeOf(st)), st, { ino: 0n }) : st;
+      return p === file ? Object.assign(Object.create(Object.getPrototypeOf(st)), st, { ino: undefined }) : st;
     });
   };
   const placed = await watchedBackend(g).placeInApp(APP, { pages: [{ pageId }] });
