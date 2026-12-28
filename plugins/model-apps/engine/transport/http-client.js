@@ -27,7 +27,7 @@ const { takeUrlAnswer } = require('../ports/url.js');
 // `options`, and this client hands it to the send-once predicate, the gate and the low-level `request`.
 const { withRequestScope } = require('../context/request-scope.js');
 // The decisions a caller may inject (send-once, the workflow effect gate, the explicit admission): engine/transport/send-hooks.js.
-const { createSendHooks, dispatching, leaving, answered, refuseDisagreeingSpellings, told } = require('./send-hooks.js');
+const { createSendHooks, dispatching, leaving, answered, refuseDisagreeingSpellings, told, answerClass, governCapture, firstTokenFailed, dueOf } = require('./send-hooks.js');
 const { mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, markRowCreateFailure, markBulkCreateFailure, markWriteAnswerLost, markWriteNotSent, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, writesOnce, refusedUnstarted } = require('./answer-evidence.js');
 const [OWN_JSON_PARSE, callWith] = [JSON.parse, Reflect.apply]; // the language's own parser, as this module loaded: see parseBody
 
@@ -912,13 +912,13 @@ function createHttpClient(orgUrl, deps, options) {
       return history && ctl.rawBody ? Object.defineProperty(ok, HTTP_SEND_HISTORY, { value: history, enumerable: false }) : ok;
     };
 
-    // Retry: refresh the token once on 401 (no backoff); back off on transient 5xx/429.
+    // Retry: on a 401, refresh the token and send again (no backoff) while attempts remain; back off on transient 5xx/429.
     // 6 attempts with capped jittered backoff rides out a per-entity customization lock that
     // can stay held for ~20s while a prior metadata op or publish settles.
     const maxAttempts = 6;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const last = attempt === maxAttempts - 1;
-      const bearer = hostSigned ? null : ensureToken();
+      let bearer = null; if (!hostSigned) try { bearer = ensureToken(); } catch (e) { if (attempt === 0 && publishOnce && !ctl.rawBody && !ctl.bytes && typeof url === 'string' && !earlierSendAmbiguous(`${method_} ${url}`)) firstTokenFailed(options, e); throw e; } // a governed publish's first credential: never sent (send-hooks.js)
       if (bearer !== null && bearer.length >= MIN_SCRUBBED_TOKEN_LENGTH) tokensSent.add(bearer);
       // Told to the host (`noteToken`), which on the command line notes it for everything the process writes, not only for this client's answers: a service may repeat a token it was sent by any client, in an answer that is a success (host/output-redaction.js).
       if (bearer !== null) noteToken(bearer);
@@ -932,7 +932,7 @@ function createHttpClient(orgUrl, deps, options) {
         'OData-Version': '4.0',
         ...(admitted || (options && options.headers) || {}),
       };
-      refuseDisagreeingSpellings(headers);
+      refuseDisagreeingSpellings(headers); if (publishOnce) governCapture(options, headers); // a governed publish's 429 keeps every Retry-After line (send-hooks.js)
       if (ctl.bytes) {
         // A file's content: the bytes as they are. `$value` answers the content, not JSON, so it is asked for as any type.
         if (!(admitted ? Object.keys(admitted).some((h) => h.toLowerCase() === 'accept') : options && options.headers && Object.keys(options.headers).some((h) => h.toLowerCase() === 'accept'))) headers.Accept = '*/*';
@@ -966,8 +966,8 @@ function createHttpClient(orgUrl, deps, options) {
       if (noted) await noted;
       // Read before this answer is recorded: what matters to a caller is whether an EARLIER send was ambiguous.
       const sendKey = `${method_} ${url}`;
-      const history = { sends: attempt + 1, earlierAmbiguous: earlierSendAmbiguous(sendKey) };
-      if (isWrite && isAmbiguousAnswer(res)) rememberAmbiguousSend(sendKey);
+      const history = { sends: attempt + 1, earlierAmbiguous: earlierSendAmbiguous(sendKey) }, classed = publishOnce && !res.error && !(res.statusCode >= 200 && res.statusCode < 300) ? answerClass(options, res, history, now) : null;
+      if (isWrite && (classed ? classed === 'lock' || classed === 'unknown' : isAmbiguousAnswer(res))) rememberAmbiguousSend(sendKey);
       if (res.error) {
         if (conditional) {
           throw markWriteAnswerLost(transportError(res, `Request failed: ${scrubText(res.error)} \u2014 this conditional ${method_} was not re-sent, because it may still commit and a re-send could only be refused as a false version conflict`), res);
@@ -988,7 +988,7 @@ function createHttpClient(orgUrl, deps, options) {
         await sleep(backoffMs(attempt));
         continue;
       }
-      if (res.statusCode === 401 && !last && !once && !hostSigned) {
+      if (res.statusCode === 401 && classed !== 'unknown' && !last && !once && !hostSigned) {
         // The process-wide token memo is safe for ordinary repeats, but a 401 is the server telling us this token was rejected. The retry must bypass that
         // memo or it can only resend the same rejected bearer value and convert a refresh path into a guaranteed second 401. A 401 was refused before it
         // ran: when no fresh credential comes, that is told to the call's receipt (send-hooks.js told), as the reason it is not sent again.
@@ -997,10 +997,10 @@ function createHttpClient(orgUrl, deps, options) {
         if (!token) throw new Error(tokenFailureMessage(clean, `Failed to refresh Azure CLI token for ${clean}. Run 'az login' first.`));
         continue;
       }
-      // A typed write (`writeOnce`) keeps the batch rule below: only a change set of conditional deletes or of column creates is re-sent here. Any other - a page's,
-      // whose update writes carry `If-Match: *` because the SDK compares the version tokens itself before each push - is handed back, so the caller that owns it
-      // sends it again through the SDK (genpage-sdk.js pushThroughThrottle) and a save another writer made during the wait is not written over.
-      if (TRANSIENT.has(res.statusCode) && !last && (writeOnce ? (!isBatch || isConditionalDeleteBatch(bodyOut) || isColumnCreateBatch(bodyOut)) && refusedUnstarted(res, retryAfterMs(res.headers, now(), Infinity, parseDate)) : !noRetry && (!(publishOnce || createOnce) || isServiceProtectionRefusal(res) || (!publishOnce && !bulkCreate && isSqlDeadlockVictim(res))))) {
+      // A typed write (`writeOnce`) keeps the batch rule below: only a change set of conditional deletes or of column creates is re-sent here. Any other - a page's, whose update writes carry `If-Match: *` because the SDK compares the version tokens itself before each push - is handed back, so the caller that owns it sends it again through the SDK (genpage-sdk.js pushThroughThrottle) and a save another writer made during the wait is not written over.
+      // A governed publish (`classed`: send-hooks.js answerClass, transport/governed-answer.js) is sent again here only for the service protection refusal its answer proves; the rule beside it is still read, so the clock is asked as it always was.
+      const transient = TRANSIENT.has(res.statusCode) && !last && (writeOnce ? (!isBatch || isConditionalDeleteBatch(bodyOut) || isColumnCreateBatch(bodyOut)) && refusedUnstarted(res, retryAfterMs(res.headers, now(), Infinity, parseDate)) : !noRetry && (!(publishOnce || createOnce) || isServiceProtectionRefusal(res) || (!publishOnce && !bulkCreate && isSqlDeadlockVictim(res))));
+      if (classed ? classed === 'protection' && !last : transient) {
         // A throttle (HTTP 429) is waited out inside the run's budget when the client has one, and handed back as it came when the wait does not fit (waitOutThrottle). What else is re-sent here - a customization lock or a deadlock victim (500), a gateway (502, 503, 504) - is not throttling, and keeps its own schedule.
         // A row create only on the two answers that prove it did not run (the service protection limits' 429, a deadlock victim rolled back); any other 429 or 5xx goes back as it came, unknown.
         // A bulk create (CreateMultiple) only on that 429, never on a 500. Its answer's text can quote the rows it carries - a SQL timeout that quotes a row:
@@ -1010,10 +1010,10 @@ function createHttpClient(orgUrl, deps, options) {
         // Neither it nor Microsoft Learn (web-service-error-codes; bulk-operations) fixes where this action's answer puts the trailer, so no 500 is proof that its
         // rows rolled back, and a second send writes every row again. The 500 goes up as it came, and the build stops on it as an unknown outcome (transport/insert-outcome.js).
         if (throttle && res.statusCode === 429) {
-          if (await waitOutThrottle({ res, attempt, method: method_, url })) continue;
+          if (await waitOutThrottle({ res: classed ? dueOf(res) : res, attempt, method: method_, url })) continue;
           return deliver(res, history);
         }
-        await sleep(retryWaitMs(res, attempt));
+        await sleep(retryWaitMs(classed ? dueOf(res) : res, attempt));
         continue;
       }
       // A record DELETE or a `$batch` is otherwise never re-sent (see noRetry). Two ANSWERS are the
@@ -1050,7 +1050,7 @@ function createHttpClient(orgUrl, deps, options) {
         continue;
       }
       const deadlocked = !once && !writeOnce && ((recordDelete && isDeleteDeadlockVictim(res))
-        || (publishOnce && isSqlDeadlockVictim(res))
+        || (publishOnce && (classed ? classed === 'victim' : isSqlDeadlockVictim(res)))
         || (conditionalDeleteBatch && isBatchDeadlockVictim(res)));
       if (deadlocked && attempt < DEADLOCK_RESENDS) {
         await sleep(1000 * 2 ** attempt);

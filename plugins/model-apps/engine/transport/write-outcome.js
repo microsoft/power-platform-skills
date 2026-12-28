@@ -215,4 +215,25 @@ const permitWrites = (input) => Object.freeze({ ...input, [WRITE_PERMISSION]: mi
 // The permission an engine input carries (build/apply-root.js, the engine command's root only), or null.
 const inputPermission = (input) => { const held = input !== null && typeof input === 'object' ? input[WRITE_PERMISSION] : null; return WritePermission.holds(held) ? held : null; };
 
-module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW };
+// A GOVERNED PUBLISH that failed (build/writer/publication.js, teardown/reset-publishes.js): whether it was refused before anything was
+// sent. Whether one that was sent may still have been applied is read from its answer by governed-answer.js (leftOpen).
+//
+// Whether a publish made by witnessPublish that failed was refused before anything was sent: true only when the session bound the tap and its
+// own client was handed no write while the call ran, or when a lease refused the call before any transport and marked it so
+// (answer-evidence.js markRefusedUnsent). A session that does not bind the tap (a test double, a view of the public `withTransport`) leaves
+// the publish started: nothing shows it was not sent. A throw, a short answer or a shared failure says nothing of it either way.
+function publishUnstarted(witnessed) {
+  const evidence = witnessed.recorder.seal(witnessed.thrown ? witnessed.error : undefined);
+  return evidence.bound ? evidence.writes.length === 0 : evidence.refused;
+}
+
+// Whether a raw PublishXml (sent through the engine's request client, not the SDK's publish) that threw `error` never left this
+// process: the transport proved it never dispatched (answer-evidence.js markWriteNotSent), or a lease refused it before any transport
+// (markRefusedUnsent, taken here: this is the call that made the write). Nothing else shows it.
+function rawUnstarted(error) {
+  const { writeNotDispatched, takeRefusedUnsent } = require('./answer-evidence.js');
+  return causeChain(error).some((e) => writeNotDispatched(e) || takeRefusedUnsent(e) !== false);
+}
+
+module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
+  publishUnstarted, rawUnstarted };
