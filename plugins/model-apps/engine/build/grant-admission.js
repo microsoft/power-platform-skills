@@ -30,7 +30,7 @@ const { roleRefusalWords, NOT_REMADE } = require('../features/security/role-refu
 const { canonicalPersonaName, SDK_ROLE_MARKER } = require('../contract/app-spec.js');
 const { grantsInBuild } = require('../support/stages.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
-const { readTablesFacts, readTablesAlone, makesTable } = require('./grant-tables.js');
+const { readTablesFacts, readTablesAlone, makesTable, exposesNoPrivileges } = require('./grant-tables.js');
 // Which role each persona has, what each existing role holds now, and how each declared grant stands against it.
 const { APP_READ, query, rowsOf, readPersonaRoles, readSameNameRoles, personaRowsSay, businessUnitState, roleIdOfGrant, readRolePrivileges, grantStanding, grantsNothingNew } = require('./grant-standing.js');
 // This module resolves its map helpers lazily. A grant-free run sends no privilege-map request.
@@ -251,6 +251,7 @@ function decideGrantAdmission(spec, facts, { approved = new Set(), brand, enviro
   }
   for (const [table, fact] of facts.tables) {
     if (fact.presence === 'invalid') return guard(ROLE_GRANT_UNAUTHORIZED, `The table '${table}' read back as a different table or without its id, so no approval can be applied to it.`);
+    if (fact.exposesNone && grants.some((g) => g.table === table)) return guard(ROLE_GRANT_UNAUTHORIZED, `${exposesNoPrivileges(table)}.`);
   }
   // Each declared grant: exempt when its table is declared without `existing: true` AND confirmed absent now (conditional on this
   // invocation's own create), or when the role already holds it (which the write boundary reads again); every other grant needs its key.

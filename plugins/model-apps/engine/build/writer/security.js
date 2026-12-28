@@ -147,6 +147,7 @@ async function securityPhase(callInputs, attemptState) {
     ? require('./grant-boundary.js').createGrantBoundary({ spec, verdict: callInputs.opts.grantAdmission, ...ofInvocation(attemptState.createdTables), provision, flowIdOf: (f) => attemptState.result.created.businessProcessFlows[`${f.entity}|${f.name}`], flowTableOf: (f) => attemptState.result.created.bpfBackingTables[`${f.entity}|${f.name}`], flowPhaseRan: callInputs.has('business-process-flows') })
     : null;
   try {
+    if (boundary) await boundary.findUngrantable();
     await securitySteps(callInputs, attemptState, boundary);
   } catch (err) {
     if (boundary) boundary.haltIfWithheld(err);

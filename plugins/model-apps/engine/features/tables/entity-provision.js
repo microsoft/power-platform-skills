@@ -1765,7 +1765,7 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
 // it cannot replace the error that stopped the phase.
 // Every option the phase reads, here and in its steps (provisionDataModelSteps, lagContext, payOwedLengths, createWaitingKeys,
 // applyStatusReasons, drainLagStatuses): each is read once, then the steps share that copy (engine/support/options-once.js).
-const DATA_MODEL_OPTIONS = ['owedLengths', 'now', 'sleep', 'random', 'sdk', 'provision', 'runner', 'spec', 'apply', 'languageCode', 'warn', 'provisionedLanguages', 'preResolvedLanguageCode', 'reconcileLookupLabels', 'inlineColumns', 'dateBehaviorPreflight', 'authorizedDestructive', 'publicationBarrier', 'createdTables', 'localizedLabelsChecked', 'lengthReceipts', 'priorSchemaText', 'grantAdmission'];
+const DATA_MODEL_OPTIONS = ['owedLengths', 'now', 'sleep', 'random', 'sdk', 'provision', 'runner', 'spec', 'apply', 'languageCode', 'warn', 'provisionedLanguages', 'preResolvedLanguageCode', 'reconcileLookupLabels', 'inlineColumns', 'dateBehaviorPreflight', 'authorizedDestructive', 'publicationBarrier', 'createdTables', 'localizedLabelsChecked', 'lengthReceipts', 'priorSchemaText'];
 const readLengthReceipts = (receipts, spec, owed, apply) => receipts && apply
   ? require('./primary-length-lag.js').readLengthReceipts(receipts, spec, owed) : new Map();
 async function provisionDataModel(options) {
@@ -2269,7 +2269,7 @@ async function settleOwedLengths(options) {
 // `owed` is the Map provisionDataModel keeps (see there): this attempt's tables whose length is to be set, and those an earlier attempt
 // left unset. `carriedIn` is the set of the second kind as the phase found them; `waitingKeys` collects the alternate keys that wait for
 // a length step, for createWaitingKeys to make once the steps have run.
-async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, languageCode, warn, provisionedLanguages, preResolvedLanguageCode, sleep, reconcileLookupLabels = false, inlineColumns = true, dateBehaviorPreflight = false, authorizedDestructive, publicationBarrier, createdTables, localizedLabelsChecked = false, priorSchemaText, lengthReceipts, grantAdmission }, { owed, carriedIn, waitingKeys, waitingStatuses, lag, claims: held, persistedLengths }) {
+async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, languageCode, warn, provisionedLanguages, preResolvedLanguageCode, sleep, reconcileLookupLabels = false, inlineColumns = true, dateBehaviorPreflight = false, authorizedDestructive, publicationBarrier, createdTables, localizedLabelsChecked = false, priorSchemaText, lengthReceipts }, { owed, carriedIn, waitingKeys, waitingStatuses, lag, claims: held, persistedLengths }) {
   // `lookupLabels` records the label each spec lookup column carries once this phase is done
   // (`<referencing>|<lookup logical>` -> { label }), so a later phase that repairs something derived
   // from it - an existing form's cell label - repairs it to what the column now says.
@@ -2903,8 +2903,6 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
       try {
         const res = await acknowledgedCreate(sdk, { family: 'relationship', target: `relationship ${schema}`, intent: `relationship:${schema}`, claims }, (...tap) => sdk.createRelationship(createOpts, ...tap));
         created(res.schemaName || schema, res.metadataId, rel.type === 'OneToMany' ? res.lookupLogicalName : undefined);
-        // Its table, when a grant names it: made with this relationship, under the name the spec gives it or else the relationship's.
-        if (rel.type === 'ManyToMany' && grantAdmission) await require('./created-table-identities.js').rememberMadeWith({ createdTables, verdict: grantAdmission, sdk: provision, table: rel.intersectEntityName || schema, flag: 'IsIntersect', sleep });
       } catch (err) {
         if (ownSettled(err)) throw err;
         // An answer that says nothing of whether the create ran. Read the existing relationship; this answer does not establish who created

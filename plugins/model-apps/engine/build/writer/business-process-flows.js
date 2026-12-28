@@ -151,7 +151,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
   // The table activation makes is this build's own, as one it created is, when this run sent the activating write and the service answered it as
   // made (created-table-identities.js). Each place below that sends one calls this then, and in no other case.
   const activatedHere = async (table) => {
-    if (admitted()) await require('../../features/tables/created-table-identities.js').rememberMadeWith({ createdTables, verdict: admitted(), sdk: provision, table, flag: 'IsBPFEntity', sleep: callInputs.ports.lag.sleep });
+    if (admitted()) await require('../../features/tables/created-table-identities.js').rememberFlowTable({ createdTables, verdict: admitted(), sdk: provision, table, sleep: callInputs.ports.lag.sleep });
   };
 
   // Activate an existing draft so that the answer says whose activation it was: held to the row's version, the service refuses the write (412)

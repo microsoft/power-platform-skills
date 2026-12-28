@@ -795,7 +795,7 @@ test('access to the backing table of a declared flow this build creates and acti
 });
 
 // A table made with something else a build makes counts as this build's own only when the build itself sent the write that makes it and the service
-// answered that very write as made (engine/features/tables/created-table-identities.js rememberMadeWith). Every place that says so is here, each
+// answered that very write as made (engine/features/tables/created-table-identities.js rememberFlowTable). Every place that says so is here, each
 // with a build nobody disturbs, one in which someone else did it a moment before, and one whose answer was lost: only the first may give the
 // access its approval was given for before the table was there.
 const ACTIVATES = (req) => req.method === 'PATCH' && /\/workflows\(/.test(req.url) && /"statecode":1/.test(String(req.body));
@@ -865,7 +865,6 @@ async function overWorkflowWire(how, { adopted = false } = {}) {
   });
 }
 
-const refusedAsTaken = (code) => async (route, req) => { await route.org.request({ ...req, headers: { 'content-type': 'application/json' } }); return odata(400, code, 'It exists already.'); };
 const MADE_HERE = [
   ['a flow the build creates, activated by the same push', ['undisturbed', 'other', 'lost'], (how) => overLifecycle(how, {
     table: 'new_handling', phases: FLOW_RUN, spec: lifecycleSpec('new_handling', { businessProcessFlows: [HANDLING('Active', ['Notes'])] }),
@@ -881,10 +880,6 @@ const MADE_HERE = [
   })],
   ['a declared flow the build creates and activates', ['undisturbed', 'other', 'lost'], (how) => overWorkflowWire(how)],
   ['a declared flow found active and adopted', ['other'], (how) => overWorkflowWire(how, { adopted: true })],
-  ['the table of an N:N relationship', ['undisturbed', 'other', 'lost'], (how) => overLifecycle(how, {
-    table: 'contoso_ticket_note', phases: ['solution', 'data-model', 'security'], spec: lifecycleSpec('contoso_ticket_note', { relationships: [{ type: 'ManyToMany', entity1: 'contoso_ticket', entity2: 'contoso_note', schemaName: 'contoso_ticket_note' }] }),
-    write: (req) => req.method === 'POST' && /\/RelationshipDefinitions$/.test(req.url), first: refusedAsTaken('0x80044363'),
-  })],
 ];
 const HOW = { undisturbed: 'with nobody else there', other: 'when someone else did it a moment before', lost: 'when the answer was lost' };
 for (const [place, hows, go] of MADE_HERE) {
@@ -914,10 +909,9 @@ test('a draft whose activation the service refuses is reported in the service\'s
 test('no other place says that a table was made with something this build made', () => {
   const root = path.join(__dirname, '..', '..', '..', '..', '..', 'plugins', 'model-apps', 'engine');
   const calls = (file, name) => fs.readFileSync(path.join(root, file), 'utf8').split(/\r?\n/).filter((l) => !/^\s*(\/\/|\*)/.test(l) && l.includes(name)).length;
-  const users = fs.readdirSync(root, { recursive: true }).map((f) => String(f).replace(/\\/g, '/')).filter((f) => f.endsWith('.js') && calls(f, 'rememberMadeWith(') > 0).sort();
-  assert.deepEqual(users, ['build/writer/business-process-flows.js', 'features/tables/created-table-identities.js', 'features/tables/entity-provision.js']);
+  const users = fs.readdirSync(root, { recursive: true }).map((f) => String(f).replace(/\\/g, '/')).filter((f) => f.endsWith('.js') && calls(f, 'rememberFlowTable(') > 0).sort();
+  assert.deepEqual(users, ['build/writer/business-process-flows.js', 'features/tables/created-table-identities.js']);
   assert.equal(calls('build/writer/business-process-flows.js', 'await activatedHere('), 3, 'the declared flow, the draft activated and the flow created');
-  assert.equal(calls('features/tables/entity-provision.js', 'rememberMadeWith('), 1, 'the N:N relationship');
 });
 
 // Answers the GETs `match` picks with `answer(req, prior)` in place of the wire's own (`prior` is the wire's own, to edit).

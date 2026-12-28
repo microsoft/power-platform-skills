@@ -115,7 +115,7 @@ function withRoles(wire, { solution = 'BP', appId } = {}) {
     let m = /^EntityDefinitions\(LogicalName='([^']+)'\)$/i.exec(p);
     if (m && method === 'GET') {
       const name = lcName(m[1]);
-      // Read with its privileges, or for its id and kind alone (engine/features/tables/created-table-identities.js rememberMadeWith).
+      // Read with its privileges, or for its id and kind alone (engine/features/tables/created-table-identities.js rememberFlowTable).
       if (/Privileges|MetadataId,IsBPFEntity/.test(q.get('$select') || '')) return tables.has(name) ? json(200, tablesRow(name, q.get('$select'))) : json(404, { error: { code: '0x80060888', message: `Could not find entity ${name}` } });
       if (name === 'roleprivileges') return json(200, { LogicalName: name, EntitySetName: 'roleprivilegescollection' });
       return null;

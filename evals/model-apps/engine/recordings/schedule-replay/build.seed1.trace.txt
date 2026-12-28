@@ -878,7 +878,7 @@ s307 POST /roles #51726ced20e2
 s308 GET /EntityDefinitions?$select=LogicalName,MetadataId,Privileges&$filter=LogicalName eq 'contoso_project' or LogicalName eq 'contoso_task' or LogicalName eq 'appmodule' #-
   <- s308 200 #07d13eaab964
 s309 GET /EntityDefinitions?$select=LogicalName,Privileges #-
-  <- s309 200 #d5b371ae6942
+  <- s309 200 #8f766d11abb1
 s310 POST /roles(<new726>)/Microsoft.Dynamics.CRM.ReplacePrivilegesRole #87a2455f0dc9
   <- s310 204 #01ba4719c80b
 s311 POST /AddSolutionComponent #4864b79fe99a
@@ -895,7 +895,7 @@ s315 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,Privi
 s316 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=LogicalName,MetadataId,Privileges #-
   <- s316 200 #0290c622b0b9
 s317 GET /EntityDefinitions?$select=LogicalName,Privileges #-
-  <- s317 200 #d5b371ae6942
+  <- s317 200 #8f766d11abb1
 s318 POST /roles(11111111-0000-4000-8000-000000000007)/Microsoft.Dynamics.CRM.AddPrivilegesRole #7073d85bf1f3
   <- s318 204 #01ba4719c80b
 log   [56/58] ✓ grant privileges to existing role "Basic User"

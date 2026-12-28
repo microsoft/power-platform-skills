@@ -85,4 +85,4 @@ async function labelGrantPlan(items, spec, { provision, approved }) {
   items.splice(0, items.length, ...labels.map((label) => ({ phase: 'security', label })));
 }
 
-module.exports = { labelGrantPlan };
+module.exports = { labelGrantPlan, getOnly };

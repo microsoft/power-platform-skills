@@ -9,6 +9,10 @@ const { readTableDefinitions, readTableDefinition, rowPrivileges } = lazyFunctio
 
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const lower = (v) => String(v).trim().toLowerCase();
+
+// Said of a table whose whole definition lists no privilege, as the table of an N:N relationship does (live-verified: `"IsIntersect": true,
+// "Privileges": []`): the SDK's own words (getEntityPrivileges), since no approval and no further run makes access to it possible.
+const exposesNoPrivileges = (table) => `Entity '${table}' exposes no privileges (unknown or non-securable entity). No role can be given access to it, so take it out of the spec's grants`;
 const odataString = (v) => String(v).replace(/'/g, "''");
 // The SDK's scope -> CanBe* flag of a privilege.
 const CAN_BE = Object.freeze({ user: 'CanBeBasic', businessUnit: 'CanBeLocal', parentChild: 'CanBeDeep', organization: 'CanBeGlobal' });
@@ -20,7 +24,8 @@ const entityPrivilegesOf = (privileges) => privileges.map((p) => ({ name: p.Name
 /**
  * One table's facts over `read` (a GET of a Web API path): `{ presence: 'absent' }` on a 404, `{ presence: 'invalid' }` on a success
  * that does not carry this table's definition with its id, `{ presence: 'unknown' }` on any other
- * answer that is not a complete definition, else `{ presence: 'present', metadataId, privileges }`. Which tables each of those
+ * answer that is not a complete definition, with `exposesNone` when it is a whole one that lists no privilege, else
+ * `{ presence: 'present', metadataId, privileges }`. Which tables each of those
  * privileges applies to is read separately (privilege-map.js). Admission makes one combined map read if it has privilege IDs to
  * check. The boundary reads the map afresh for each nonempty privilege action; an empty action makes no map read.
  * `{ bpf: true }` also reads `IsBPFEntity` in the same answer (`bpfEntity`), so a flow's backing table is identified as a
@@ -98,7 +103,7 @@ function tableFactsOf(answer, table, bpf = false) {
   // decided later as a table that merely could not be read.
   if (answer && answer.status === 200 && (body === null || typeof body !== 'object' || Array.isArray(body))) return { presence: 'invalid' };
   if (body && (typeof body.LogicalName !== 'string' || lower(body.LogicalName) !== lower(table) || typeof body.MetadataId !== 'string' || !GUID_RE.test(body.MetadataId))) return { presence: 'invalid' };
-  if (!body || !Array.isArray(body.Privileges) || !body.Privileges.length) return { presence: 'unknown' };
+  if (!body || !Array.isArray(body.Privileges) || !body.Privileges.length) return { presence: 'unknown', ...(body && rowPrivileges(body) ? { exposesNone: true } : {}) };
   const metadataId = lower(body.MetadataId);
   const privileges = entityPrivilegesOf(body.Privileges);
   return { presence: 'present', metadataId, privileges, ...(bpf ? { bpfEntity: body.IsBPFEntity === true } : {}) };
@@ -117,4 +122,4 @@ const definitionOf = (table, privileges) => ({
   Privileges: privileges.map((p) => ({ Name: p.name, PrivilegeId: p.privilegeId, PrivilegeType: p.privilegeType, ...Object.fromEntries(Object.entries(CAN_BE).map(([scope, flag]) => [flag, p.scopes.includes(scope)])) })),
 });
 
-module.exports = { definitionOf, readTableFacts, readTablesFacts, readTablesAlone, makesTable, entityPrivilegesOf };
+module.exports = { exposesNoPrivileges, definitionOf, readTableFacts, readTablesFacts, readTablesAlone, makesTable, entityPrivilegesOf };

@@ -210,30 +210,39 @@ test('a table whose create got no usable answer, its access approved: the build 
   exact(r.org);
 });
 
-// The other table a build makes without a create of its own that a grant can name: the one that holds the links of an N:N relationship. (Its
-// having privileges a role can be given is the fake's; the platform's own were not measured.) A spec cannot ask for an activity or a virtual
-// table, so a grant that names one names a table that is there already.
+// The table that holds the links of an N:N relationship exposes no privileges (measured; helpers/fake-lifecycle-metadata.js), so no approval and
+// no further run gives a role access to it: the build says that, before it writes anything when the table is there, else in the run that makes it.
 for (const [what, extra] of [['under its own name', { intersectEntityName: 'new_ticketnotes' }], ['under the relationship\'s name', {}]]) {
   const name = extra.intersectEntityName || 'new_ticket_new_note_nn';
   const linked = (more) => appSpec({ relationships: [{ type: 'ManyToMany', entity1: 'new_ticket', entity2: 'new_note', schemaName: 'new_ticket_new_note_nn', ...extra }], ...more });
   const privileges = [{ entity: name, access: ['read'], scope: 'user' }];
-  for (const [who, spec, key, role] of [
-    ['a new persona role', linked({ personas: [{ persona: 'Dispatcher', jobs: [{ name: 'Work', privileges }] }] }), `grant:role:dispatcher@root/${name}/read=user`, 'Dispatcher'],
-    ['a role someone else made', linked({ personas: [], roleGrants: [{ role: 'PM', privileges }] }), `grant:role:pm@root/${name}/read=user`, 'PM'],
+  const words = new RegExp(`Entity '${name}' exposes no privileges \\(unknown or non-securable entity\\)\\. No role can be given access to it, so take it out of the spec's grants\\.`);
+  for (const [who, spec, key] of [
+    ['a new persona role', linked({ personas: [{ persona: 'Dispatcher', jobs: [{ name: 'Work', privileges }] }] }), `grant:role:dispatcher@root/${name}/read=user`],
+    ['a role someone else made', linked({ personas: [], roleGrants: [{ role: 'PM', privileges }] }), `grant:role:pm@root/${name}/read=user`],
   ]) {
-    test(`access to the table of an N:N relationship this build makes, ${what}, approved before it was there, for ${who}: it is given; to another table of that name it is not`, async () => {
-      for (const replaced of [false, true]) {
-        const r = directWriterRoute({ transport: (request) => async (req) => {
-          const res = await request(req);
-          if (replaced && /MetadataId,IsIntersect$/.test(decodeURIComponent(req.url))) r.org.metadata.tables.get(name).MetadataId = '99999999-0000-4000-8000-000000000092';
-          return res;
-        } });
-        seedPm(r.org);
-        const again = await r.apply(spec, { phases: ALL, authorize: [key], ...quiet });
-        if (!replaced) succeeded(again);
-        else incomplete(again, new RegExp(`the table '${name}' is not the one this build checked: it was deleted and made again since\\. Run the same command again\\.`));
-        assert.deepEqual(roleAccess(r.org, role, [name]), replaced ? {} : { [`${name}/read`]: 1 });
+    const started = async (there) => {
+      const r = directWriterRoute({});
+      seedPm(r.org);
+      if (there) succeeded(await r.apply({ ...spec, personas: [], roleGrants: [] }, { phases: ALL, ...quiet }));
+      return r;
+    };
+    test(`access to the table of an N:N relationship that is there, ${what}, for ${who}: refused before anything is written, with its approval or without`, async () => {
+      const r = await started(true);
+      for (const authorize of [[], [key]]) {
+        const run = await r.apply(spec, { phases: ALL, authorize, ...quiet });
+        assert.match(said(run), words);
+        assert.doesNotMatch(said(run), /same command again|--authorize/);
+        assert.deepEqual(run.sent.filter((q) => q.method !== 'GET').map((q) => `${q.method} ${q.path}`), []);
       }
+    });
+    test(`access to the table of an N:N relationship this build makes, ${what}, for ${who}: the same run says that it cannot be given`, async () => {
+      const r = await started(false);
+      const run = await r.apply(spec, { phases: ALL, authorize: [key], ...quiet });
+      assert.ok(r.org.metadata.tables.has(name), 'the relationship was made');
+      assert.match(said(run), words);
+      assert.doesNotMatch(said(run), /same command again|--authorize/i);
+      assert.deepEqual(privilegeWrites(run), []);
     });
   }
 }

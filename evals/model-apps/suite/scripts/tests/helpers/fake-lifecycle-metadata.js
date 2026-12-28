@@ -481,6 +481,8 @@ function createMetadataStore({ baseLanguage = 1033, userLanguage = baseLanguage,
     const ownedByUser = table.OwnershipType === 'UserOwned';
     table.Privileges = [];
     for (const type of ['Create', 'Read', 'Write', 'Delete', 'Append', 'AppendTo', 'Assign', 'Share'].filter((x) => ownedByUser || !['Assign', 'Share'].includes(x))) table.Privileges.push({ PrivilegeId: freshId((id) => privilegeIdTaken(id, table.Privileges)), Name: `prv${type}${table.SchemaName}`, PrivilegeType: type, CanBeBasic: ownedByUser, CanBeLocal: ownedByUser, CanBeDeep: ownedByUser, CanBeGlobal: true, CanBeEntityReference: false, CanBeParentEntityReference: false });
+    // The table of an N:N relationship has none: GET EntityDefinitions answers `IsIntersect: true, Privileges: []` (live-verified).
+    if (table.IsIntersect) table.Privileges = [];
     addSystemColumns(table);
     for (const attribute of sent.Attributes || []) {
       const made = addAttribute(table, makeAttribute(table, attribute));
