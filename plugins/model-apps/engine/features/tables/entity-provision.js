@@ -77,7 +77,7 @@ const { readColumnSecurity, planColumnSecurity, applyColumnSecurity } = require(
 const { SDK_COLUMN_TYPE } = require('../../contract/column-types.js');
 const { requestClientOf, inspect, inventoryAnswer } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { lostUnknownWrite, markLostWriteStopped, ownSettled, runStopped } = require('../../transport/write-outcome.js');
-const { readBackLostTable, lostTableStopNote, uncertainCreate, sendChangeSet, settledStop, invocationClaims, adoptedTable, settleTable, settleColumn, settleRelationship, confirmCommitted, batchFailure, readColumnInventory, discoveryRows } = require('./lost-table-read-back.js'); const { diagnosticText } = require('../../contract/token-shapes.js');
+const { readBackLostTable, lostTableStopNote, uncertainCreate, sendChangeSet, settledStop, invocationClaims, adoptInLag, adoptedTable, settleTable, settleColumn, settleRelationship, confirmCommitted, batchFailure, readColumnInventory, discoveryRows } = require('./lost-table-read-back.js'); const { diagnosticText } = require('../../contract/token-shapes.js');
 const { foldedKeyAnswers, keyFoldOf, sampleSeedingView } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
 const { lazyFunctions, lazyExport, PREPARE } = require('../../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
 const { unkeyedSampleTables, sampleRowsDecider, unkeyedRowsWarning, leftOutNote } = lazyFunctions(() => require('./unkeyed-sample-rows.js')); // which tables' rows without a key are added
@@ -986,8 +986,6 @@ function columnState(read, logical) {
   return { state: read.complete ? 'absent' : 'unknown' };
 }
 
-const adoptColumnWarning = (window, column, code) => `column ${window.schemaName}.${column.schemaName} was refused (HTTP 400 ${code}) and then found on the table, so it is reused`;
-
 // The change set of a table this attempt created, refused with the table's lag (createColumnsInOneRequest): read, and act on what the read proves.
 // Answers { map, terminal?, fallback? } as createColumnsInOneRequest does:
 //   - every column found: adopted - nothing is sent;
@@ -1018,8 +1016,9 @@ async function recoverRefusedBatch({ sdk, provision, table, tableSchemaName, col
       const logicalName = c.schemaName.toLowerCase();
       const found = columnState(read, logicalName);
       if (found.state === 'present') {
+        const other = adoptInLag(found.id, { window, column: c, code, original, warn, claims });
+        if (other) return { map: confirmed, terminal: other };
         confirmed.set(c, { logicalName, metadataId: found.id });
-        if (typeof warn === 'function') warn(adoptColumnWarning(window, c, code));
       } else if (found.state === 'unknown') unknown += 1;
     }
     if (confirmed.size === columns.length) return { map: confirmed };
@@ -1045,7 +1044,7 @@ async function recoverRefusedBatch({ sdk, provision, table, tableSchemaName, col
 // which the step's halt then says may be run again (LAG_REFUSALS); a read that failed throws that failure. `charge`: the first send is
 // itself one of the check's sends - a column of the lag's own fallback (recoverRefusedBatch), which the caller sends only while the budget has
 // room - and the time it takes is charged to the table's budget like every resend's.
-async function createInLagWindow(create, { window, column, stop, warn, charge = false }) {
+async function createInLagWindow(create, { window, column, stop, warn, claims, charge = false }) {
   try {
     return await (charge ? charged(window, create) : create());
   } catch (err) {
@@ -1060,7 +1059,8 @@ async function createInLagWindow(create, { window, column, stop, warn, charge = 
       if (read.kind === 'failed') throw read.error;
       const found = columnState(read, logicalName);
       if (found.state === 'present') {
-        if (typeof warn === 'function') warn(adoptColumnWarning(window, column, code));
+        const other = adoptInLag(found.id, { window, column, code, original: err, warn, claims });
+        if (other) throw other;
         return { logicalName, metadataId: found.id };
       }
       if (lagSpent(window.budget)) throw persisted(window, err);
@@ -2548,7 +2548,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           if (c.type === 'Customer') return await made('customer', (...tap) => sdk.createCustomerColumn(logical, { schemaName: c.schemaName, displayName: c.displayName || c.schemaName, required: REQUIRED(c), languageCode: resolvedLanguageCode }, ...tap));
           // A Customer column is created by an action of its own, which the lag was not seen on: it is not in the window.
           return await createInLagWindow(() => made('column', (...tap) => sdk.createColumn(logical, columnOptions(c, globalChoiceIds, spec.globalChoices, resolvedLanguageCode), ...tap)), {
-            window, column: c, stop: stopIfRefused, warn, charge: !!inlineFallback && inlineFallback.columns.has(c),
+            window, column: c, stop: stopIfRefused, warn, claims, charge: !!inlineFallback && inlineFallback.columns.has(c),
           });
         } catch (err) {
           // An answer that says nothing of whether the create ran: the column is read by its key and used only when it is the one declared.
