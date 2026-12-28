@@ -220,6 +220,8 @@ function refusalOf(code, lines, brand) {
 }
 
 const HEADLINE = 'This build would grant access to tables it cannot confirm it created in this run. Each grant changes who can reach data that already exists, so it needs your approval. No Dataverse changes were sent; trusted workspace state was not changed.';
+// A build never makes a role `roleGrants` names, so no approval helps when that role is gone.
+const NOT_REMADE = 'If the role was deleted, restore it first or name another role: a build does not make a role that roleGrants names, and an approval cannot replace it.';
 const GUARD_HEADLINE = 'This build stopped before it changed anything: No Dataverse changes were sent; trusted workspace state was not changed.';
 
 const buPhrase = (bu, root) => (bu === undefined || bu === root ? 'in the root business unit' : `in business unit ${bu}`);
@@ -241,7 +243,7 @@ function decideGrantAdmission(spec, facts, { approved = new Set(), brand, enviro
   for (const f of facts.roleGrants) {
     const g = spec.roleGrants[f.index];
     const label = g.roleId ? `roleGrant role id ${lower(g.roleId)}` : `roleGrant "${String(g.role).trim()}"`;
-    if (f.state === 'missing') return guard('role-grant-unresolved', g.roleId ? `${label}: that role does not exist on this environment \u2014 correct the id, or target the role by name.` : `${label}: no security role with that name exists in business unit ${f.businessUnitId || facts.rootBu} \u2014 check the spelling (the name must match EXACTLY), or pin the role with 'roleId'.`);
+    if (f.state === 'missing') return guard('role-grant-unresolved', g.roleId ? `${label}: that role does not exist on this environment \u2014 correct the id, or target the role by name. ${NOT_REMADE}` : `${label}: no security role with that name exists in business unit ${f.businessUnitId || facts.rootBu} \u2014 check the spelling (the name must match EXACTLY), or pin the role with 'roleId'. ${NOT_REMADE}`);
     if (f.state === 'ambiguous') return guard('role-grant-unresolved', `${label}: ${f.count} roles share that name in business unit ${f.businessUnitId} \u2014 pin the one you mean with 'roleId'.`);
     if (f.state !== 'resolved') return guard('role-grant-unresolved', `The role '${g.roleId ? lower(g.roleId) : String(g.role).trim()}' could not be read completely, so no approval can be applied to it.`);
     roleGrantTarget.set(f.index, f);
@@ -308,8 +310,9 @@ function decideGrantAdmission(spec, facts, { approved = new Set(), brand, enviro
     }
     // A role that could not be compared is said, so the maker can tell a grant that is new from one that may only be unread.
     const unread = [...new Set(missing.filter((g) => facts.rolePrivileges.get(roleIdOfGrant(g, facts)) === null).map((g) => g.label))];
+    lines.push(...lackingLines(missing.filter((g) => !unread.includes(g.label)), facts));
     if (unread.length) lines.push(`What this holds now could not be read completely, so this build cannot tell whether the access is new: ${unread.join(', ')}.`);
-    lines.push('Approve each grant, then re-run with every line above.');
+    lines.push(`Once you approve every grant above, run the same command again with these flags added: ${missing.map((g) => `--authorize ${g.key}`).join(' ')}`);
     return { refusal: refusalOf(ROLE_GRANT_UNAUTHORIZED, lines, brand) };
   }
   const calls = callRecordOf(spec, facts, grants, { approved, conditional, held, personaRole, roleGrantTarget });
@@ -386,6 +389,19 @@ function callRecordOf(spec, facts, grants, { approved, conditional, held, person
   } catch (e) {
     return { refusal: `The privileges of this grant could not be compiled: ${e && e.message ? e.message : e}.` };
   }
+}
+
+// Why access an earlier build may have given is asked for again: what the role is found to hold now, said as that and no more. A role that
+// is not there (deleted, never reached by a build that stopped, or never made) and one that lacks the access are told apart; which of
+// those happened is not something this build can read.
+function lackingLines(missing, facts) {
+  const said = (list) => [...new Set(list.map((g) => g.label))].join(', ');
+  const gone = missing.filter((g) => !roleIdOfGrant(g, facts));
+  const lacking = missing.filter((g) => roleIdOfGrant(g, facts));
+  return [
+    ...(gone.length ? [`Not in this environment now, so it holds none of this access: ${said(gone)}. If an earlier build made it, it was deleted since; if that build stopped early, it was never made. This build makes it.`] : []),
+    ...(lacking.length ? [`Does not hold this access now, whatever an earlier build gave it: ${said(lacking)}.`] : []),
+  ];
 }
 
 function describeRole(g, spec, facts, roleGrantTarget, personaRole) {
