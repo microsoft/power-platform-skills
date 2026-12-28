@@ -241,4 +241,4 @@ async function deleteAppWithoutSitemap(client, { appId, appName, sitemapId, refu
   return { warning: `app "${appName}" (${id}) was deleted without its sitemap: its navigation link named sitemap ${sitemapId}, which is in neither the published nor the saved layer (the teardown of another app that shared it can leave an app so), so there was none to delete, and no sitemap was touched` };
 }
 
-module.exports = { danglingSitemapOf, deleteAppWithoutSitemap };
+module.exports = { danglingSitemapOf, deleteAppWithoutSitemap, otherAppsNaming };
