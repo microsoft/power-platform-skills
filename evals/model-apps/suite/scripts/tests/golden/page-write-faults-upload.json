@@ -5449,7 +5449,7 @@
       "ok": false,
       "pageId": "<id-6>",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page <id-6> was created and published, but NOT added to app 22222222-2222-4222-8222-222222222222's navigation: push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push.. Add the page to the app navigation with node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>, or run the same command again with --page-id <id-6> added and nothing else changed: the page is already published, so only its placement is made, for this page only (the base marker beside page.tsx records that it is not done)."
+      "error": "page <id-6> was created and published, but NOT added to app 22222222-2222-4222-8222-222222222222's navigation: push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.. Add the page to the app navigation with node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>, or run the same command again with --page-id <id-6> added and nothing else changed: the page is already published, so only its placement is made, for this page only (the base marker beside page.tsx records that it is not done)."
      }
     },
     "stderr": "",
@@ -12931,7 +12931,7 @@
       "ok": false,
       "pageId": "<id-6>",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page <id-6> was created and published, but NOT added to app 22222222-2222-4222-8222-222222222222's navigation: push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push.. Add the page to the app navigation with node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>, or run the same command again with --page-id <id-6> added and nothing else changed: the page is already published, so only its placement is made, for this page only (the base marker beside page.tsx records that it is not done)."
+      "error": "page <id-6> was created and published, but NOT added to app 22222222-2222-4222-8222-222222222222's navigation: push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.. Add the page to the app navigation with node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>, or run the same command again with --page-id <id-6> added and nothing else changed: the page is already published, so only its placement is made, for this page only (the base marker beside page.tsx records that it is not done)."
      }
     },
     "stderr": "",
@@ -15305,7 +15305,7 @@
       "ok": false,
       "pageId": "<id-6>",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page <id-6> was created and published, but NOT added to app 22222222-2222-4222-8222-222222222222's navigation: push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push.. Add the page to the app navigation with node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>, or run the same command again with --page-id <id-6> added and nothing else changed: the page is already published, so only its placement is made, for this page only (the base marker beside page.tsx records that it is not done)."
+      "error": "page <id-6> was created and published, but NOT added to app 22222222-2222-4222-8222-222222222222's navigation: push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.. Add the page to the app navigation with node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>, or run the same command again with --page-id <id-6> added and nothing else changed: the page is already published, so only its placement is made, for this page only (the base marker beside page.tsx records that it is not done)."
      }
     },
     "stderr": "",
@@ -18731,7 +18731,7 @@
       "appId": "22222222-2222-4222-8222-222222222222",
       "updated": true,
       "warnings": [
-       "the page was written, but its tables' default views could not be added to app 22222222-2222-4222-8222-222222222222's components, so the maker's \"/\" picker may not list them (push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push.)"
+       "the page was written, but its tables' default views could not be added to app 22222222-2222-4222-8222-222222222222's components, so the maker's \"/\" picker may not list them (push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.)"
       ]
      }
     },
@@ -32023,7 +32023,7 @@
       "appId": "22222222-2222-4222-8222-222222222222",
       "updated": true,
       "warnings": [
-       "the page was written, but its tables' default views could not be added to app 22222222-2222-4222-8222-222222222222's components, so the maker's \"/\" picker may not list them (push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push.)"
+       "the page was written, but its tables' default views could not be added to app 22222222-2222-4222-8222-222222222222's components, so the maker's \"/\" picker may not list them (push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.)"
       ]
      }
     },
@@ -36478,7 +36478,7 @@
       "appId": "22222222-2222-4222-8222-222222222222",
       "updated": true,
       "warnings": [
-       "the page was written, but its tables' default views could not be added to app 22222222-2222-4222-8222-222222222222's components, so the maker's \"/\" picker may not list them (push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push.)"
+       "the page was written, but its tables' default views could not be added to app 22222222-2222-4222-8222-222222222222's components, so the maker's \"/\" picker may not list them (push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.)"
       ]
      }
     },
