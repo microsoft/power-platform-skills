@@ -2513,7 +2513,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -2547,7 +2547,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -2581,7 +2581,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -2615,7 +2615,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -2649,7 +2649,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -2683,7 +2683,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -2717,7 +2717,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 4 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta', 'Delta' and 1 more. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 4 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta', 'Delta' and 1 more. These rows have no key a re-run can match them by. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -2751,7 +2751,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 4 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta', 'Delta' and 1 more. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 4 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta', 'Delta' and 1 more. These rows have no key a re-run can match them by. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -2894,7 +2894,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (HTTP 503), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (HTTP 503), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -2938,7 +2938,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The sample rows for contoso_thing were inserted in parts, and a part after the first failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: Request failed: getaddrinfo ENOTFOUND contoso.crm.dynamics.com). The 2 row(s) of the earlier parts are in the contoso_thing table, and they have no key a re-run can match them by, so the build stops here. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The sample rows for contoso_thing were inserted in parts, and a part after the first failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: Request failed: getaddrinfo ENOTFOUND contoso.crm.dynamics.com). The 2 row(s) of the earlier parts are in the contoso_thing table, and they have no key a re-run can match them by, so the build stops here. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -2993,7 +2993,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table (an earlier part of this insert wrote 2 row(s), which are there too). It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Delta' and 1 more. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table (an earlier part of this insert wrote 2 row(s), which are there too). It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Delta' and 1 more. These rows have no key a re-run can match them by. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -3048,7 +3048,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table (an earlier part of this insert wrote 2 row(s), which are there too). It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Delta' and 1 more. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table (an earlier part of this insert wrote 2 row(s), which are there too). It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Delta' and 1 more. These rows have no key a re-run can match them by. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -3093,7 +3093,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key, including contoso_other, contoso_more, whose inserts this build already made. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is (this build already added those of contoso_other, contoso_more). To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -3131,7 +3131,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key, including contoso_other, whose insert this build already made. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. These rows have no key a re-run can match them by. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is (this build already added those of contoso_other). To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -3264,7 +3264,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -3329,7 +3329,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the answer did not carry a valid id for every row), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -3363,7 +3363,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Alpha', 'Beta'. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -3407,7 +3407,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table (an earlier part of this insert found 2 row(s) of contoso_thing already there). It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Delta' and 1 more. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table (an earlier part of this insert found 2 row(s) of contoso_thing already there). It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Delta' and 1 more. A re-run finds this table's rows by contoso_code and inserts only the ones that are missing. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -3597,7 +3597,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 12 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Row 1', 'Row 2', 'Row 3', 'Row 4', 'Row 5', 'Row 6', 'Row 7', 'Row 8', 'Row 9', 'Row 10' and 2 more. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 12 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Row 1', 'Row 2', 'Row 3', 'Row 4', 'Row 5', 'Row 6', 'Row 7', 'Row 8', 'Row 9', 'Row 10' and 2 more. These rows have no key a re-run can match them by. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -3631,7 +3631,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 12 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Row 1', 'Row 2', 'Row 3', 'Row 4', 'Row 5', 'Row 6', 'Row 7', 'Row 8', 'Row 9', 'Row 10' and 2 more. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 12 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named 'Row 1', 'Row 2', 'Row 3', 'Row 4', 'Row 5', 'Row 6', 'Row 7', 'Row 8', 'Row 9', 'Row 10' and 2 more. These rows have no key a re-run can match them by. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -3665,7 +3665,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 3 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named '  ' and 2 more. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 3 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and look for the rows named '  ' and 2 more. These rows have no key a re-run can match them by. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -3699,7 +3699,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and count its rows. These rows have no key a re-run can match them by. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The insert of 2 sample row(s) for contoso_thing got no answer that says whether it ran (the connection was reset), so some or all of them may already be in the contoso_thing table. It was not sent again. Open the contoso_thing table in the environment and count its rows. These rows have no key a re-run can match them by. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -3828,7 +3828,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The sample rows for contoso_thing were inserted in parts, and a part after the first failed (HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: Bad row.). The 2 row(s) of the earlier parts are in the contoso_thing table, and they have no key a re-run can match them by, so the build stops here. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The sample rows for contoso_thing were inserted in parts, and a part after the first failed (HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: Bad row.). The 2 row(s) of the earlier parts are in the contoso_thing table, and they have no key a re-run can match them by, so the build stops here. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
@@ -3883,7 +3883,7 @@
      {
       "threw": {
        "name": "Error",
-       "message": "The sample rows for contoso_thing were inserted in parts, and a part after the first failed (HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: Bad row.). The 2 row(s) of the earlier parts are in the contoso_thing table, and they have no key a re-run can match them by, so the build stops here. The next build with --sample-data inserts the sample rows again for every table whose rows have no key. Before you run it, check those tables and remove the sample rows already there, or run the build without --sample-data.",
+       "message": "The sample rows for contoso_thing were inserted in parts, and a part after the first failed (HTTP 400 from https://contoso.crm.dynamics.com/api/data/v9.0/contoso_things/Microsoft.Dynamics.CRM.CreateMultiple: Bad row.). The 2 row(s) of the earlier parts are in the contoso_thing table, and they have no key a re-run can match them by, so the build stops here. The next build with --sample-data adds sample rows that have no key only to a table that is empty, and leaves a table that has rows as it is. To have it add them all, first remove the sample rows already there.",
        "code": "SAMPLE_DATA_OUTCOME_UNKNOWN",
        "keys": [
         "transient",
