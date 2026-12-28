@@ -87,10 +87,11 @@ function filtersOn(url, column) {
   return text.includes('$filter=') && text.includes(`${column} eq '`);
 }
 // A returned row's identity: every property but the key column and the OData annotations. The SDK selects the key column and the
-// table's primary id, so this is the id; `shown` is how the refusal names it, `stated` the values themselves.
+// table's primary id, so this is the id; `shown` is how the refusal names it, `stated` every value
+// the row states, whatever else came with the two selected columns and whichever of them is the id: the SDK's id must be one of them.
 function idOf(row, column) {
   const rest = Object.keys(row).filter((p) => p !== column && !p.startsWith('@')).sort().map((p) => [p, row[p]]);
-  return { key: JSON.stringify(rest), shown: rest.map(([, v]) => String(v)).join(', '), stated: rest.map(([, v]) => v) };
+  return { key: JSON.stringify(rest), shown: rest.map(([, v]) => String(v)).join(', '), stated: Object.keys(row).filter((p) => !p.startsWith('@')).map((p) => row[p]) };
 }
 function ambiguous(k, value, candidates) {
   const { row } = k.byValue.get(value);
@@ -103,7 +104,7 @@ function ambiguous(k, value, candidates) {
 // its sample row (a group's records are the table's sampleData rows, in order). `table` is the sampleData key as the author wrote it.
 // The gate refuses two rows that are one under the fold, so each fold names one row. `refused` is set when the lookup was refused. `keys` is each
 // row's key value as the SDK compares it (above; null for a row with none), and `found` what the lookup of the insert being made found: such a value
-// -> what the row chosen for it states beside its key, its id (insert-outcome.js joinIds). The step's caller empties it before each insert.
+// -> what the row chosen for it states, its id among it (insert-outcome.js joinIds). The step's caller empties it before each insert.
 function keyFoldOf(group, table) {
   if (!group || !group.matchOn) return null;
   const column = group.matchOn.toLowerCase();
