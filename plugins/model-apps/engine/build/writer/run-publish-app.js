@@ -16,8 +16,7 @@ const {
   describeUnreadAppComponents,
 } = require('../../managed/table-publish.js');
 const { createSolutionMembership, ensureSolutionComponent } = require('../../managed/membership.js');
-const { RETRY } = require('../../transport/retry-policy.js');
-const { noteAppCreated } = require('../../transport/write-outcome.js');
+const { RETRY, causeChain } = require('../../transport/retry-policy.js');
 const { describeWithheldApp } = require('../../support/publication-withheld-text.js');
 const { serviceAnswerText } = require('../../contract/command-state-contract.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
@@ -393,8 +392,25 @@ function setupPublishAndApp(run) {
       await publishTablesBeforeApp(undefined, { addedTables: async () => appWriteTables(spec, await run.resolvedMainForms()), carriesStepAsk });
       const art = await provision.createArtifact('app', def);
       if (art && art.id) appsCreatedByThisRun.add(String(art.id).toLowerCase());
-      noteAppCreated(opts.createdTables);
-      return provision.pushArtifact('app', art.id);
+      try {
+        return await provision.pushArtifact('app', art.id);
+      } catch (error) {
+        throw causeChain(error).some((e) => e && e.statusCode === 400) ? await require('../../features/app/unfinished-app.js').nameTakenHalt(provision, def.uniqueName, error) : error;
+      }
+    },
+    // The app of the spec's unique name that an earlier run created and did not finish: finished here, by that run's own create, and its id answered;
+    // null when there is none. The workspace says whether to look: it holds the app of a create that was not confirmed. This run may then do to it what
+    // it may do to an app it creates.
+    async finishUnfinished(def) {
+      // (A session with no workspace has no listing.)
+      const unsent = new Set((await familiesOf(provision).session.listArtifacts?.('app') || []).filter((a) => a && a.isDirty).map((a) => String(a.id).toLowerCase()));
+      if (!unsent.size) return null;
+      const id = await require('../../features/app/unfinished-app.js').finishUnfinishedApp(provision, def.uniqueName, unsent, async (view, appId) => {
+        await publishTablesBeforeApp(undefined, { addedTables: async () => appWriteTables(spec, await run.resolvedMainForms()) });
+        requireSuccessfulPush(await view.pushArtifact('app', appId), `app ${def.name}`, opts.warn);
+      });
+      if (id) appsCreatedByThisRun.add(id);
+      return id;
     },
     // A push of an existing app: the SDK adds the Main forms of the tables of the navigation it sends on every one, whatever it changes. The app step's and the finalizer's write the spec's
     // navigation into the workspace copy before they push it. The push that only carries the routing description writes none (`resendsCopy`): it re-sends the workspace copy's, which is the
