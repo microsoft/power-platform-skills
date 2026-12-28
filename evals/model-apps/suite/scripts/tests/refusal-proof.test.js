@@ -80,6 +80,16 @@ test('the readers: only a real answer proves a refusal, and only then is anythin
   }
 });
 
+// Off: a second note of one answer throws (a private field is added once), and the build ends in that error instead of saying what failed.
+test('one failed answer that stands for several publishes is said for each of them', async () => {
+  const { publishTargets } = require(`${ENGINE}/build/writer/publication.js`);
+  const shared = Object.freeze({ type: 'table', id: 'a', shipped: false, publish: Object.freeze({ kind: 'failed', error: sdkError(403, failed) }) });
+  const lines = [];
+  const out = await publishTargets({ publishArtifact: async () => shared }, { mapLimit: async (items, _limit, run) => Promise.all(items.map(run)) }, 1, [['view', 'a', 'view A'], ['view', 'b', 'view B']], ['app', 'c', 'app C'], (line) => lines.push(line));
+  assert.equal(out.failed.length, 2);
+  assert.deepEqual(lines.map((line) => /^publish ((?:view|app) \w) FAILED: .* but the runtime still serves the previously published copy/.exec(line)?.[1]), ['view A', 'view B', 'app C']);
+});
+
 test('a dashboard the lock may have published is not said to be unpublished', () => {
   const by = [`dashboard "Overview" ${LOCK_REFUSED}`];
   for (const line of [describeWithheld({ dashboard: 'd', blockedBy: by }), describeWithheldApp({ dashboards: ['d'], blockedBy: by })]) {

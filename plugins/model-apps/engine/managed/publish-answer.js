@@ -33,7 +33,8 @@ class NotApplied extends Stamp {
   #notApplied = true;
   static holds(publish) { return #notApplied in publish; }
 }
-const noteNotApplied = (publish) => { new NotApplied(publish); return publish; };
+// One answer can stand for several targets, or be read twice: a second note of it changes nothing.
+const noteNotApplied = (publish) => { if (!NotApplied.holds(publish)) new NotApplied(publish); return publish; };
 const notedNotApplied = (publish) => publish !== null && typeof publish === 'object' && NotApplied.holds(publish);
 
 module.exports = { PUBLISH_ANSWERED, PUBLISH_NOT_REQUESTED, publishAnswerProvesPublication, publishAnswerUnaccounted, noteNotApplied, notedNotApplied };
