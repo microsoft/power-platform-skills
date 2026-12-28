@@ -339,6 +339,7 @@
     }
   },
   "queryOptions": [
+    "$count",
     "$expand",
     "$filter",
     "$orderby",
@@ -348,7 +349,8 @@
   ],
   "queryOptionsSource": [
     "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query/overview",
-    "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query/page-results"
+    "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query/page-results",
+    "https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query/count-rows"
   ],
   "privilegeMap": {
     "select": [
