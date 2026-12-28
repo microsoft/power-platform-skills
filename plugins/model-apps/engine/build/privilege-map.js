@@ -29,7 +29,7 @@ const PRIVILEGE_TYPES = new Set(['None', 'Create', 'Read', 'Write', 'Delete', 'A
 // let a key no service writes stand for a recognized term.
 const fold = (v) => String(v).replace(/[A-Z]/g, (c) => c.toLowerCase());
 const lower = (v) => String(v).toLowerCase();
-// A source's key, as its callers compile it: a table's own definition (grant-admission.js readTableFacts) is not held to the map's grammar,
+// A source's key, as its callers compile it: a table's own definition (grant-tables.js readTableFacts) is not held to the map's grammar,
 // and every privilege id the build compiles from it is trimmed and lower-cased (`lower` there), e.g. "  8437B585-...-B708CFC5985C " is
 // compiled as "8437b585-...-b708cfc5985c". The source is keyed the same way, so it is compared with its row of the map rather than set
 // aside as unknown under a key no compiled id has. Only the source side is trimmed: the map's own fields are still held to their grammar.
@@ -94,16 +94,72 @@ const privilegeMapReadNeeded = (ids) => ids.length > 0;
 // each request so mutations to them do not carry over.
 const readPrivilegeMap = (read) => read(PRIVILEGE_MAP_PATH, { headers: { Consistency: 'Strong' } });
 
+// Several tables' own definitions in one GET, with the fields a definition read by name asks for:
+//   GET EntityDefinitions?$select=LogicalName%2CMetadataId%2CPrivileges&$filter=LogicalName%20eq%20'contoso_a'%20or%20LogicalName%20eq%20'contoso_b'
+//   -> { "value": [ { "LogicalName": "contoso_a", "MetadataId": "<guid>", "Privileges": [ ... ] }, ... ] }     (a table that is not there has no row)
+// It is the source the map is compared with, never the map: a filtered list cannot show which other tables share a privilege.
+// `Consistency: Strong`, so a table made moments ago in this run is in the answer.
+// See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query-metadata-web-api
+const DEFINITIONS_PATH = `EntityDefinitions?$select=${encodeURIComponent('LogicalName,MetadataId,Privileges')}&$filter=`;
+// The SDK puts the same number of names in one metadata filter, which keeps the URL far under the service's limit.
+const TABLES_PER_READ = 40;
+
+/**
+ * The definitions of `tables`, up to TABLES_PER_READ in one request: each table's row as the service answered it, by its name (lower case).
+ * A table with no row is one these reads settled nothing about, and the caller asks for it by name: only a definition asked for by name and
+ * answered 404 shows that a table is not there. So a list that leaves a table out never does, nor does a refused or partial answer, or one
+ * that names a table nobody asked for or one table twice. A table that would be asked for alone is not asked for here (one request either way).
+ * @returns {Promise<Map<string, object>>}
+ */
+async function readTableDefinitions(read, tables) {
+  const rows = new Map();
+  for (let at = 0; at < tables.length; at += TABLES_PER_READ) {
+    const group = tables.slice(at, at + TABLES_PER_READ);
+    if (group.length < 2 || !group.every((t) => LOGICAL_NAME_RE.test(t))) continue;
+    let answer;
+    try { answer = await read(`${DEFINITIONS_PATH}${encodeURIComponent(group.map((t) => `LogicalName eq '${t}'`).join(' or '))}`, { headers: { Consistency: 'Strong' } }); } catch { continue; } // no answer settles nothing either
+    const data = answer && answer.status === 200 ? answer.data : null;
+    if (!isObject(data) || !own(data, 'value') || !Array.isArray(data.value) || !data.value.length || !listIsWhole(data, 'value', data.value.length)) continue;
+    const wanted = new Set(group.map(lower));
+    const found = new Map();
+    const whole = data.value.every((row) => {
+      if (!isObject(row) || !own(row, 'LogicalName') || typeof row.LogicalName !== 'string') return false;
+      const name = lower(row.LogicalName);
+      if (!wanted.has(name) || found.has(name) || !own(row, 'Privileges') || !Array.isArray(row.Privileges) || !listIsWhole(row, 'Privileges', row.Privileges.length)) return false;
+      found.set(name, row);
+      return true;
+    });
+    if (!whole) continue;
+    for (const [name, row] of found) rows.set(name, row);
+  }
+  return rows;
+}
+
 /**
  * Filter caller-supplied extra headers for the admission, live-plan, and write-boundary readers. Return a fresh
- * `{ Consistency: 'Strong' }` when requested on the map path; return `undefined` otherwise.
+ * `{ Consistency: 'Strong' }` when requested on the map path or on a read of several tables' definitions; return `undefined` otherwise.
  * @param {string} apiPath
  * @param {unknown} options what the read was handed beside its path
  * @returns {{ Consistency: 'Strong' }|undefined}
  */
 function forwardedHeaders(apiPath, options) {
   const asked = options !== null && typeof options === 'object' && options.headers !== null && typeof options.headers === 'object' ? options.headers : undefined;
-  return apiPath === PRIVILEGE_MAP_PATH && asked && asked.Consistency === 'Strong' ? { Consistency: 'Strong' } : undefined;
+  const metadata = apiPath === PRIVILEGE_MAP_PATH || (typeof apiPath === 'string' && apiPath.startsWith(DEFINITIONS_PATH));
+  return metadata && asked && asked.Consistency === 'Strong' ? { Consistency: 'Strong' } : undefined;
+}
+
+// The privilege types one row lists, by privilege id (lower case), or null unless its list is whole and every privilege in it is well formed.
+function rowPrivileges(row) {
+  if (!own(row, 'Privileges') || !Array.isArray(row.Privileges) || !listIsWhole(row, 'Privileges', row.Privileges.length)) return null;
+  const types = new Map();
+  for (const p of row.Privileges) {
+    if (!isObject(p) || !own(p, 'PrivilegeId') || typeof p.PrivilegeId !== 'string' || !GUID_RE.test(p.PrivilegeId)) return null;
+    if (!own(p, 'PrivilegeType') || !PRIVILEGE_TYPES.has(p.PrivilegeType)) return null;
+    const id = lower(p.PrivilegeId);
+    if (types.has(id)) return null;
+    types.set(id, p.PrivilegeType);
+  }
+  return types;
 }
 
 // The rows of a whole, valid answer, or null. Every row and every privilege is held to its grammar before any of it is used, whichever
@@ -120,20 +176,16 @@ function validRows(answer) {
   for (const row of data.value) {
     if (!isObject(row) || !own(row, 'LogicalName') || typeof row.LogicalName !== 'string' || !LOGICAL_NAME_RE.test(row.LogicalName)) return null;
     if (!own(row, 'MetadataId') || typeof row.MetadataId !== 'string' || !GUID_RE.test(row.MetadataId)) return null;
-    if (!own(row, 'Privileges') || !Array.isArray(row.Privileges) || !listIsWhole(row, 'Privileges', row.Privileges.length)) return null;
+    const types = rowPrivileges(row);
+    if (!types) return null;
     const name = lower(row.LogicalName);
     const metadataId = lower(row.MetadataId);
     if (names.has(name) || metadataIds.has(metadataId)) return null;
     names.add(name);
     metadataIds.add(metadataId);
-    const types = new Map();
-    for (const p of row.Privileges) {
-      if (!isObject(p) || !own(p, 'PrivilegeId') || typeof p.PrivilegeId !== 'string' || !GUID_RE.test(p.PrivilegeId)) return null;
-      if (!own(p, 'PrivilegeType') || !PRIVILEGE_TYPES.has(p.PrivilegeType)) return null;
-      const id = lower(p.PrivilegeId);
-      if (types.has(id) || (typeOf.has(id) && typeOf.get(id) !== p.PrivilegeType)) return null;
-      types.set(id, p.PrivilegeType);
-      typeOf.set(id, p.PrivilegeType);
+    for (const [id, type] of types) {
+      if (typeOf.has(id) && typeOf.get(id) !== type) return null;
+      typeOf.set(id, type);
     }
     rows.push({ name, metadataId, types });
   }
@@ -186,4 +238,4 @@ function privilegeTablesOf(answer, ids, sources) {
   return { tables, disagreeing };
 }
 
-module.exports = { listIsWhole, privilegeMapReadNeeded, readPrivilegeMap, privilegeTablesOf, forwardedHeaders, PRIVILEGE_MAP_PATH };
+module.exports = { privilegeMapReadNeeded, readPrivilegeMap, privilegeTablesOf, readTableDefinitions, forwardedHeaders, listIsWhole, rowPrivileges, PRIVILEGE_MAP_PATH };

@@ -979,9 +979,9 @@ for (const [variant, code, change] of NOOP_BYPASS) {
 }
 
 // The fake org models the configuration endpoints only, so a whole build, which a protected --changed-only apply is, ends at the first
-// phase past them: the web-resources phase's read of the webresource table (a 404 here). Reaching it proves the apply ran whole, past
+// phase past them: the web-resources phase's read of its icon (a 404 here). Reaching it proves the apply ran whole, past
 // every configuration step, instead of the flow's no-op.
-const reachedWebResources = (r) => /EntityDefinitions\(LogicalName='webresource'\)/.test(String(r.thrown && r.thrown.message));
+const reachedWebResources = (r) => /\/webresourceset(?:\?|:)/.test(String(r.thrown && r.thrown.message));
 test('protected configuration through the build command: a changed-only apply runs the whole build, so an approved edit is applied and the rerun sends nothing', async () => {
   const spec = protectedSpec();
   const out = await runCommand(spec);

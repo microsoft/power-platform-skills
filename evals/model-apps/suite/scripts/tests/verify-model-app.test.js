@@ -13,6 +13,7 @@ const { validateFlagsFromParsed } = require('./helpers/fake-auth.js');
 const { appSpec, column, nameColumn } = require('./helpers/column-gate-specs.js');
 const dashboardReads = require('./helpers/dashboard-two-language-reads.js');
 const { workbookXml, exportZip, exportAnswer } = require('./helpers/translation-export.js');
+const { measure } = require('./helpers/memory-budget.js');
 
 const GP_OVERVIEW = '13ecbc57-a3a4-4132-b0a2-a6c6b12691e8';
 const GP_DETAIL   = '5c0a4889-45fd-46ea-91a8-ff876914d644';
@@ -336,6 +337,8 @@ function loadVerifyCli({ parseResult, verifyResult = { ok: true, checks: [], mis
       return {
         makeTempWorkspace: (prefix) => fakeFs.mkdtempSync(path.join(os.tmpdir(), prefix)),
         sdkWorkspace: (dirs) => require('../../../../../plugins/model-apps/scripts/host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
+        // Run as the main module, the command has Windows asked who its user is beside its own work, for the workspaces stood in for here.
+        askUserEarly() {},
       };
     }
     if (id === './host/dataverse-auth.js') {
@@ -2613,3 +2616,56 @@ for (const reverse of [false, true]) {
     assert.strictEqual(renamed.stderr.split('\n').filter((l) => l.startsWith('  ✓ view: new_ticket.Twin')).length, 2, renamed.stderr);
   });
 }
+
+// The command signs in while it makes its workspace and loads its SDK (host/verify-node.js overlapSignIn). What is pinned is the order, never a
+// time: one start of the Azure CLI, not waited for where it is started; the modules after it; the first connection after them, so after the token.
+const signInOrder = (extra) => measure({
+  input: 'small', traceGc: false,
+  nodeFlags: ['--require', path.join(__dirname, 'helpers', 'sign-in-order-preload.js')],
+  env: (run) => ({ SIGN_IN_ORDER_FILE: path.join(run, 'order.txt') }),
+  inspect: ({ run }) => fs.readFileSync(path.join(run, 'order.txt'), 'utf8').split('\n').filter(Boolean),
+  ...extra,
+});
+
+test('the command starts the Azure CLI once, loads its SDK and the comparison while it answers, and connects only then', { timeout: 240000 }, async () => {
+  const ran = await signInOrder({ command: 'verify' });
+  assert.strictEqual(ran.status, 0, ran.stderr);
+  const order = ran.inspected;
+  assert.deepStrictEqual(order.filter((line) => line.startsWith('az ')), ['az spawn'], 'one start, and the command did not stand idle for it');
+  const started = order.indexOf('az spawn');
+  const connected = order.indexOf('connect');
+  for (const file of ['scripts/host/maker-sdk.js', 'scripts/host/verify-spec.js', 'scripts/host/deployed-baseline.js', 'scripts/host/genpage-sdk.js']) {
+    const loaded = order.indexOf(`load ${file}`);
+    assert.ok(loaded > started && loaded < connected, `${file} loaded at ${loaded}, after the start at ${started} and before the first connection at ${connected}`);
+  }
+  assert.strictEqual(ran.requests, 9, 'three known collection names need no metadata lookup');
+});
+
+test('a spec the command refuses starts no Azure CLI and connects to nothing', { timeout: 120000 }, async () => {
+  const ran = await signInOrder({
+    command: { name: 'verify-refused', script: 'verify-model-app.js', args: (run) => ['--env', 'https://contoso.crm.dynamics.com', '--spec', `@${path.join(run, 'app', 'app-spec.json')}`] },
+    prepare: (run) => fs.writeFileSync(path.join(run, 'app', 'app-spec.json'), '{"schemaVersion":2,"entities":"none"}'),
+  });
+  assert.strictEqual(ran.status, 1, ran.stderr);
+  assert.strictEqual(JSON.parse(ran.stdout).ok, false);
+  assert.deepStrictEqual(ran.inspected.filter((line) => !line.startsWith('load ')), []);
+});
+
+// The workspace is files alone, so it is opened before the Azure CLI is waited for: one that is refused ends the command there, and the CLI with it.
+test('a workspace the SDK refuses to open ends the command while the Azure CLI has not answered, and the CLI is ended with it', { timeout: 240000 }, async () => {
+  const ran = await signInOrder({
+    command: 'verify',
+    env: (run) => ({ SIGN_IN_ORDER_FILE: path.join(run, 'order.txt'), SIGN_IN_ORDER_REFUSE_OPEN: '1' }),
+    prepare: (run) => {
+      // An Azure CLI that says so when it answers, half a minute on; it is given longer than that.
+      const dir = path.join(run, 'az');
+      const program = path.join(dir, 'slow.js');
+      fs.writeFileSync(program, `const say = (line) => require('fs').appendFileSync(${JSON.stringify(path.join(run, 'order.txt'))}, line + '\\n'); setTimeout(() => { say('az answered'); process.exit(1); }, 30000);`);
+      if (process.platform === 'win32') fs.writeFileSync(path.join(dir, 'az.cmd'), `@"${process.execPath}" "${program}" %*\r\n`);
+      else fs.writeFileSync(path.join(dir, 'az'), `#!/bin/sh\nexec "${process.execPath}" "${program}" "$@"\n`, { mode: 0o755 });
+    },
+  });
+  assert.strictEqual(ran.status, 1, ran.stderr);
+  assert.match(ran.stdout + ran.stderr, /the workspace cannot be opened/);
+  assert.deepStrictEqual(ran.inspected.filter((line) => !line.startsWith('load ')), ['az spawn', 'open refused'], 'the CLI had not answered, and nothing was sent');
+});

@@ -53,6 +53,14 @@ const BUILD_ENTRY_CODES = Object.freeze({ REFUSED: 'build-ops-refused' });
 const CARRIED = Object.freeze(['workspaces', 'runners', 'ordinary', 'configurationView', 'creationPort']);
 const ROOT_OWNED_OPTS = Object.freeze(['operations', 'sdk', 'provisionSdk', 'sendObserver', 'publicationBarrier', 'workflowEffectGate', 'managedCreateGate', 'creates', 'connections', 'bound', ...CARRIED]);
 
+// The command's per-attempt options without the keys the root hands the body itself (a pair's run refuses an option that owns one,
+// even an undefined one, so they are left out rather than cleared).
+function withoutRootOwned(opts) {
+  const rest = {};
+  for (const key of Object.keys(opts)) if (!ROOT_OWNED_OPTS.includes(key)) rest[key] = opts[key];
+  return rest;
+}
+
 const owns = (o, key) => Object.prototype.hasOwnProperty.call(o, key);
 const isObject = (o) => o !== null && (typeof o === 'object' || typeof o === 'function');
 const refused = (message) => Object.assign(new TypeError(`the build was not run: ${message}`), { code: BUILD_ENTRY_CODES.REFUSED });
@@ -287,4 +295,4 @@ function entriesOver(body, { portsOf, defaults, check: checkBuild } = {}, intern
   return { runSdkBuild, createEngineEntry };
 }
 
-module.exports = { entriesOver, BUILD_ENTRY_CODES, ROOT_OWNED_OPTS };
+module.exports = { entriesOver, BUILD_ENTRY_CODES, ROOT_OWNED_OPTS, withoutRootOwned };

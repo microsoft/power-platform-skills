@@ -141,7 +141,7 @@ async function settleDeferredResetPublishes(sdk, ctx) {
     const { witnessPublish, answersEachTarget } = require('../transport/retry-policy.js');
     const leftOpen = (failure, owner) => require('../transport/governed-answer.js').leftOpen(failure, owner);
     const { publishUnstarted } = require('../transport/write-outcome.js');
-    const sentAndOpen = (witnessed, failure) => leftOpen(failure, witnessed.recorder.tap) && !publishUnstarted(witnessed);
+    const sentAndOpen = (witnessed, failure) => failure?.code === 'publish-owed' || (leftOpen(failure, witnessed.recorder.tap) && !publishUnstarted(witnessed));
     const open = [];
     const publishOne = async (target) => {
       const witnessed = await witnessPublish((tap) => sdk.publishArtifact(target.type, target.id, undefined, tap));
@@ -159,7 +159,11 @@ async function settleDeferredResetPublishes(sdk, ctx) {
     // The answer is read only whole: one entry per target, each its own target's.
     const whole = answersEachTarget(outcomes, owed.map((target) => [target.type, target.id]));
     const retry = [];
-    if (whole && !outcomes.some(publishUnproved) && (!outcomes.some((outcome) => { const failed = publishFailure(outcome); return failed && leftOpen(failed, witnessed.recorder.tap); }) || publishUnstarted(witnessed))) {
+    const openAnswer = (outcome) => {
+      const failed = publishFailure(outcome);
+      return publishUnproved(outcome) || (failed !== null && sentAndOpen(witnessed, failed));
+    };
+    if (whole && !outcomes.some(openAnswer)) {
       outcomes.forEach((outcome, i) => {
         if (outcome && outcome.publish && outcome.publish.kind === 'failed') retry.push(owed[i]);
       });
@@ -210,6 +214,7 @@ async function proveResetPublished(sdk, ctx, open) {
       if (why) break;
     }
     if (!why) continue;
+    if (error?.code === 'publish-owed') ctx.publishOwed = true;
     const message = `default-view reset for ${target.table}: its publish was sent and ${error === undefined ? 'its answer did not account for it' : locked ? 'was refused by the customization lock (HTTP 429)' : failureWords(error)}, and ${why}, so it may still take effect; it was not sent again `
       + `\u2014 the reset is saved; the teardown stopped before any relationship delete. ${locked ? `${require('../transport/governed-answer.js').LOCK_ADVICE} Then rerun the teardown` : 'Check the table\'s views once the cause is cleared, then rerun the teardown'}`;
     ctx.warnings.push(message);

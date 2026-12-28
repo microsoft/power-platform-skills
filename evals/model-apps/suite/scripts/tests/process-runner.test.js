@@ -5,7 +5,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const runner = require('../../../../../plugins/model-apps/scripts/host/process-runner.js');
+const { startTree } = require('../../../../../plugins/model-apps/scripts/host/node/engine-node-tokens.js');
 const { clockStartedWith } = require('./helpers/started-clock.js');
+const { runInConsoles, consoleVerdict, STATUS_CONTROL_C_EXIT } = require('./helpers/console-event.js');
 
 const scratchDirs = [];
 const scratch = (prefix) => {
@@ -345,8 +347,8 @@ test('killProcessTree ends the Windows tree with taskkill /T /F, and asks the pr
 function fakePs(rows, now = {}) {
   const runs = [];
   const listing = rows.map(([pid, ppid, started]) => `${String(pid).padStart(5)} ${String(ppid).padStart(5)}${started ? ` ${started}` : ''}`).join('\n');
-  const run = (name, args, options) => {
-    runs.push({ name, args, options });
+  const run = (name, args, options, deps) => {
+    runs.push({ name, args, options, PATH: deps.env.PATH });
     if (args[0] === '-A') return { status: 0, stdout: `${listing}\n` };
     const pid = Number(args[args.indexOf('-p') + 1]);
     const answer = Object.prototype.hasOwnProperty.call(now, pid) ? now[pid] : (rows.find(([p]) => p === pid) || [])[2];
@@ -364,7 +366,8 @@ test('killProcessTree kills a POSIX process and every descendant ps lists under 
   ]);
   const killedPids = [];
   const child = fakeChild(4242);
-  runner.killProcessTree(child, { platform: 'linux', run: ps.run, kill: (pid, signal) => { killedPids.push([pid, signal]); } });
+  runner.killProcessTree(child, { platform: 'linux', env: { PATH: '/opt/az' }, run: ps.run, kill: (pid, signal) => { killedPids.push([pid, signal]); } });
+  assert.deepStrictEqual([...new Set(ps.runs.map((r) => r.PATH))], ['/usr/bin:/bin:/opt/az'], 'ps is found where the system has it, whatever PATH holds');
   assert.deepStrictEqual(ps.runs[0].args, ['-A', '-o', 'pid=,ppid=,lstart='], 'one listing, with each process\'s start time');
   assert.strictEqual(ps.runs[0].options.encoding, 'utf8');
   assert.deepStrictEqual(killedPids.map(([pid]) => pid).sort(), [5000, 5001, 5002], 'the grandchild too; not the parent, its sibling or init');
@@ -545,12 +548,13 @@ test('killProcessTree finds taskkill in System32 through the runner\'s own looku
   assert.strictEqual(first, 'C:\\Windows\\System32\\taskkill.exe');
 });
 
-test('killProcessTree\'s POSIX path is left as it was: ps with its own arguments and options, no Windows lookup path, no hidden-window flag', () => {
+test('killProcessTree\'s POSIX path: ps with its own arguments and options, looked up in the system\'s folders before PATH, no Windows lookup path, no hidden-window flag', () => {
   const runs = [];
-  runner.killProcessTree(fakeChild(4242), { platform: 'linux', env: { PATH: '/usr/bin' }, run: (...a) => { runs.push(a); return { status: 0, stdout: '' }; } });
+  runner.killProcessTree(fakeChild(4242), { platform: 'linux', env: { PATH: '/opt/az', HOME: '/home/maker' }, run: (...a) => { runs.push(a); return { status: 0, stdout: '' }; } });
   assert.strictEqual(runs.length, 1);
   assert.strictEqual(runs[0][0], 'ps');
-  assert.strictEqual(runs[0].length, 3, 'ps is run with its arguments and options only');
+  assert.deepStrictEqual(runs[0].slice(3), [{ env: { PATH: '/usr/bin:/bin:/opt/az', HOME: '/home/maker' } }], 'where ps is looked for, and nothing else');
+  assert.strictEqual(runs[0][2].env, undefined, 'ps itself runs in the environment it always had');
   assert.strictEqual(runs[0][2].windowsHide, undefined);
 });
 
@@ -1005,4 +1009,179 @@ test('runSync with `tree` answers in execFileSync\'s shape and, on a timeout, ha
   } finally {
     for (const pid of pids) { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } }
   }
+});
+
+// ── startTree ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// runSync's tree call, started without waiting for it: the same helper, the same answer, and the same promise about the call's tree, which must
+// hold while this process is too busy to turn its event loop, and when it ends with the call still running.
+const outcomeOf = (call) => {
+  try { return { out: call() }; } catch (error) { return { message: error.message, code: error.code, status: error.status, signal: error.signal, stdout: error.stdout, stderr: error.stderr }; }
+};
+
+test('startTree answers what runSync with `tree` answers, once it has ended: the output, an exit status, a program that is not there', async () => {
+  const env = nodeEnv();
+  const options = { encoding: 'utf8', timeout: 30000, env };
+  for (const [name, args] of [
+    [NODE_NAME, ['-e', "process.stdout.write('TOKEN\\n')"]],
+    [NODE_NAME, ['-e', "process.stdout.write('half'); process.stderr.write('nope'); process.exitCode = 3"]],
+    ['no-such-program-anywhere', []],
+  ]) {
+    const call = startTree(name, args, options);
+    assert.throws(() => call.take(), { code: 'ETREERUNNING' }, 'asked before it has ended, it says so and starts nothing');
+    await call.settled;
+    assert.deepStrictEqual(outcomeOf(() => call.take()), outcomeOf(() => runner.runSync(name, args, options, { tree: true })), `${name} ${args.join(' ')}`);
+  }
+  const over = startTree(NODE_NAME, ['-e', "process.stdout.write('x'.repeat(4096))"], { ...options, maxBuffer: 1024 });
+  await over.settled;
+  assert.strictEqual(outcomeOf(() => over.take()).code, 'ENOBUFS', 'an answer past maxBuffer is an error, never a success');
+});
+
+// A launcher named `holder` on PATH that starts a program, which starts a child of its own holding the output pipe, writes both pids to
+// `pids` and stays: what `az` is to its Python process. `alone`: PATH holds nothing else. `ignoring`: neither of the two ends for a SIGINT,
+// and the program takes the launcher's place.
+function holderOnPath(prefix, { alone = false, ignoring = false } = {}) {
+  const dir = scratch(prefix);
+  const pids = path.join(dir, 'pids.txt');
+  const program = path.join(dir, 'holder.js');
+  const stay = `${ignoring ? "process.on('SIGINT', () => {}); " : ''}setTimeout(() => {}, 120000)`;
+  fs.writeFileSync(program, `const c = require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(stay)}], { stdio: 'inherit' }); require('fs').writeFileSync(${JSON.stringify(pids)}, process.pid + ' ' + c.pid + ' end'); ${stay};\n`, 'utf8');
+  if (process.platform === 'win32') fs.writeFileSync(path.join(dir, 'holder.cmd'), `@echo off\r\n"${process.execPath}" "${program}" %*\r\n`, 'utf8');
+  else {
+    fs.writeFileSync(path.join(dir, 'holder'), `#!/bin/sh\n${ignoring ? 'exec ' : ''}"${process.execPath}" "${program}" "$@"\n`, 'utf8');
+    fs.chmodSync(path.join(dir, 'holder'), 0o755);
+  }
+  const PATH = alone ? dir : `${dir}${path.delimiter}${process.env.PATH}`;
+  const read = () => {
+    let text = '';
+    try { text = fs.readFileSync(pids, 'utf8'); } catch { /* not written yet */ }
+    return / end$/.test(text) ? text.split(' ').slice(0, 2).map(Number) : [];
+  };
+  return { env: { ...process.env, Path: PATH, PATH }, read, pids };
+}
+const endAll = (pids) => { for (const pid of pids) { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } } };
+
+test('startTree: a call starts, and its whole tree is ended on its deadline, while this process never turns its event loop', { timeout: 120000 }, async () => {
+  const { env, read } = holderOnPath('process-runner-started-');
+  // Blocks this thread: no timer, no pipe and no 'close' of this process is served until the test awaits.
+  const stall = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  const call = startTree('holder', [], { encoding: 'utf8', timeout: 6000, env });
+  let pids = [];
+  try {
+    for (const until = Date.now() + 40000; pids.length === 0 && Date.now() < until;) { stall(50); pids = read(); }
+    assert.strictEqual(pids.length, 2, 'the call started with nothing of this process\'s loop to help it');
+    for (const until = Date.now() + 40000; pids.some(processAlive) && Date.now() < until;) stall(50);
+    assert.deepStrictEqual(pids.filter(processAlive), [], 'and was ended, descendants included, by the helper alone');
+    await call.settled;
+    assert.strictEqual(outcomeOf(() => call.take()).code, 'ETIMEDOUT');
+  } finally {
+    endAll(pids);
+  }
+});
+
+// The kill looks for a program of the system's own (`ps`, taskkill.exe): with only the CLI on PATH it has to find that too, or it ends the
+// launcher alone and the program that was working goes on.
+test('startTree: with nothing but the program on PATH, the deadline still ends its whole tree', { timeout: 120000 }, async () => {
+  const { env, read } = holderOnPath('process-runner-alone-', { alone: true });
+  const call = startTree('holder', [], { encoding: 'utf8', timeout: 6000, env });
+  let pids = [];
+  try {
+    for (const until = Date.now() + 40000; pids.length === 0 && Date.now() < until; pids = read()) await pause(50);
+    assert.strictEqual(pids.length, 2);
+    await call.settled;
+    assert.strictEqual(outcomeOf(() => call.take()).code, 'ETIMEDOUT');
+    for (const pid of pids) assert.strictEqual(await goneWithin(pid, 5000), true, `${pid} is gone`);
+  } finally {
+    endAll(pids);
+  }
+});
+
+// PATHEXT is the caller's to set, and `.CMD` alone is enough to start `az.cmd`: taskkill.exe has to be found all the same.
+test('startTree: with a PATHEXT that names no .EXE, the deadline still ends the whole tree', { timeout: 120000 }, async () => {
+  const { env, read } = holderOnPath('process-runner-pathext-', { alone: true });
+  for (const name of Object.keys(env)) if (name.toUpperCase() === 'PATHEXT') delete env[name];
+  const call = startTree('holder', [], { encoding: 'utf8', timeout: 6000, env: { ...env, PathExt: '.CMD' } });
+  let pids = [];
+  try {
+    for (const until = Date.now() + 40000; pids.length === 0 && Date.now() < until; pids = read()) await pause(50);
+    assert.strictEqual(pids.length, 2);
+    await call.settled;
+    assert.strictEqual(outcomeOf(() => call.take()).code, 'ETIMEDOUT');
+    for (const pid of pids) assert.strictEqual(await goneWithin(pid, 5000), true, `${pid} is gone`);
+  } finally {
+    endAll(pids);
+  }
+});
+
+// A person's Ctrl+C while the call runs. On Linux and macOS a terminal sends SIGINT to every process of the command at once; on Windows the
+// console's event reaches the command alone, as the helper has a console of its own.
+test('startTree: Ctrl+C while the call runs ends its whole tree, and the process ends as one that Ctrl+C cancels', { timeout: 180000 }, async (t) => {
+  const TOKENS = path.join(__dirname, '../../../../../plugins/model-apps/scripts/host/node/engine-node-tokens.js');
+  for (const ignoring of process.platform === 'win32' ? [false] : [false, true]) {
+    const { env, read, pids } = holderOnPath('process-runner-interrupted-', { ignoring });
+    const script = path.join(path.dirname(pids), 'interrupted.js');
+    fs.writeFileSync(script, `require(${JSON.stringify(TOKENS)}).startTree('holder', [], { encoding: 'utf8', timeout: 120000 });\n`, 'utf8');
+    let left = [];
+    try {
+      if (process.platform === 'win32') {
+        const [result] = await runInConsoles([{ event: 'CTRL_C', script, args: [], ready: pids, env: { PATH: env.PATH } }]);
+        left = read();
+        const verdict = consoleVerdict(result);
+        if (verdict.kind === 'unavailable' || verdict.kind === 'shared') { t.skip(verdict.reason); return; }
+        assert.deepStrictEqual([result.delivered, result.exited, result.status], [true, true, STATUS_CONTROL_C_EXIT], JSON.stringify(result));
+      } else {
+        // In a process group of its own, as a shell starts a command, so that the signal reaches the group and not this test.
+        const parent = require('node:child_process').spawn(process.execPath, [script], { env, stdio: 'ignore', detached: true });
+        const ended = new Promise((resolve) => { parent.on('close', (code, signal) => resolve([code, signal])); });
+        for (const until = Date.now() + 40000; left.length === 0 && Date.now() < until; left = read()) await pause(50);
+        process.kill(-parent.pid, 'SIGINT');
+        assert.deepStrictEqual(await ended, [null, 'SIGINT'], 'the command ended by the signal');
+      }
+      assert.strictEqual(left.length, 2, 'the call was running');
+      for (const pid of left) assert.strictEqual(await goneWithin(pid, 5000), true, `${pid} is gone (${ignoring ? 'it takes no SIGINT' : 'an ordinary program'})`);
+    } finally {
+      endAll(left);
+    }
+  }
+});
+
+test('startTree: given up, the call has ended its whole tree by the time it settles', { timeout: 120000 }, async () => {
+  const { env, read } = holderOnPath('process-runner-given-up-');
+  const call = startTree('holder', [], { encoding: 'utf8', timeout: 120000, env });
+  let pids = [];
+  try {
+    for (const until = Date.now() + 40000; pids.length === 0 && Date.now() < until; pids = read()) await pause(50);
+    assert.strictEqual(pids.length, 2);
+    call.end();
+    await call.settled;
+    assert.strictEqual(outcomeOf(() => call.take()).code, 'ABORT_ERR');
+    for (const pid of pids) assert.strictEqual(await goneWithin(pid, 1000), true, `${pid} is gone`);
+  } finally {
+    endAll(pids);
+  }
+});
+
+// On Windows the helper is in a job that ends with its parent, so it cannot outlive the parent to end the tree, for this call as for runSync's.
+test('startTree: with the process that made it ended in any way, the call takes its whole tree with it', { timeout: 180000, skip: process.platform === 'win32' && 'the helper ends with its parent on Windows' }, async () => {
+  for (const ending of ['process.exit(0)', "process.kill(process.pid, 'SIGKILL')"]) {
+    const { env, read } = holderOnPath('process-runner-parent-ended-');
+    const script = `require(${JSON.stringify(path.join(__dirname, '../../../../../plugins/model-apps/scripts/host/node/engine-node-tokens.js'))}).startTree('holder', [], { encoding: 'utf8', timeout: 120000 }); process.stdin.once('data', () => { ${ending}; });`;
+    const parent = require('node:child_process').spawn(process.execPath, ['-e', script], { env, stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true });
+    const ended = new Promise((resolve) => { parent.on('close', resolve); });
+    let left = [];
+    try {
+      for (const until = Date.now() + 40000; left.length === 0 && Date.now() < until; left = read()) await pause(50);
+      assert.strictEqual(left.length, 2, `${ending}: the call is running`);
+      parent.stdin.write('end\n');
+      await ended;
+      for (const pid of left) assert.strictEqual(await goneWithin(pid, 30000), true, `${ending}: ${pid} is gone`);
+    } finally {
+      endAll(left);
+    }
+  }
+});
+
+test('startTree starts nothing when runSync has been replaced: the caller\'s own function is the one to ask', () => {
+  const real = runner.runSync;
+  runner.runSync = () => 'mine';
+  try { assert.strictEqual(startTree(NODE_NAME, ['-e', '1']), null); } finally { runner.runSync = real; }
 });

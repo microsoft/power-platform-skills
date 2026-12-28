@@ -5,7 +5,8 @@
 // and records the heap and the external memory (Buffers) left, less what was left before the first of them. Those reads are the pages
 // phase's parser check, which reads every page source once before the build reads any again (pages-check-route.test.js). At the next
 // read of a page source the check is over: the readings are written to `file` as a JSON array and the process ends there (exit 0), as
-// nothing after it is measured. The command line is started with helpers/page-check-retention.js MEASURING_NODE_FLAGS, which says why.
+// nothing after it is measured. A larger `pages` takes the readings on into the build's own scan, which reads every source once more, in
+// order (memory-budget.test.js, the pages scan). The command line is started with helpers/page-check-retention.js MEASURING_NODE_FLAGS, which says why.
 const fs = require('node:fs');
 const path = require('node:path');
 const v8 = require('node:v8');

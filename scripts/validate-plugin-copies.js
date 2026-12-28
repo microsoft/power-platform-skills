@@ -47,6 +47,8 @@ const COPY_SETS = [
       ['engine/transport/stored-text-scrub.js', 'engine/transport/stored-text-scrub.js'],
       ['scripts/host/contract-host.js', 'scripts/host/contract-host.js'],
       ['engine/transport/http-client.js', 'engine/transport/http-client.js'],
+      ['engine/transport/grouped-answer.js', 'engine/transport/grouped-answer.js'],
+      ['engine/transport/change-set-answer.js', 'engine/transport/change-set-answer.js'],
       ['engine/transport/answer-evidence.js', 'engine/transport/answer-evidence.js'],
       ['scripts/host/raw-post-send.js', 'scripts/host/raw-post-send.js'],
       ['engine/context/request-scope.js', 'engine/context/request-scope.js'],

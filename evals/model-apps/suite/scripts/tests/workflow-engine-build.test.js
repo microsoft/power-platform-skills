@@ -989,11 +989,9 @@ for (const kind of ['rule', 'bpf']) {
       const was = linesOf(today);
       const deciding = was.slice(0, was.findIndex((l) => l.startsWith('PATCH ')));
       assert.ok(deciding.length >= 3 && deciding.every((l) => l.startsWith('GET ')), `today's deciding reads: ${deciding}`);
-      // The deciding set asks the workflow table's EntitySetName; the rerun's SDK remembers it, so today's rerun does not ask again.
-      const asked = new Set(deciding.filter((l) => /\?\$select=EntitySetName$/.test(l)));
-      assert.deepEqual(linesOf(engine), [...deciding, REPLAN[kind], ...was.filter((l) => !asked.has(l))], 'one deciding set, one replan GET, then today\'s rerun exactly');
+      assert.deepEqual(linesOf(engine), [...deciding, REPLAN[kind], ...was], 'one deciding set, one replan GET, then today\'s rerun exactly');
       const ops = Object.fromEntries(seen.windows.map((w) => [w.op, w.entries.map(lineOf)]));
-      assert.deepEqual(ops, { readBody: deciding.slice(2), prepareDraft: [REPLAN[kind]] }, 'the private reads: the body, then the replan');
+      assert.deepEqual(ops, { readBody: deciding.slice(1), prepareDraft: [REPLAN[kind]] }, 'the private reads: the body, then the replan');
     }
   });
 }

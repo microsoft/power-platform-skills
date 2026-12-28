@@ -103,7 +103,7 @@ async function dashboardsPhase(callInputs, attemptState) {
   const { spec, opts, provision, defaults: { dashboardSettlement: { openPlainDashboardPublication, withDashboardWorkspaceScope, boundCoordinator, settleDeclaredDashboard, publishDeclaredDashboard }, managedContract } } = callInputs;
   // The workspace, the build lease and the dashboard creation records come from the writer's ports; the dashboard settlements and the managed contract from its defaults (engine/ports/writer.js).
   const { leases, stores } = callInputs.ports;
-  const { sol, owed, runner, result, featureCtx, bindingGroups, managedStop, ensureInSolution, markIncomplete, publication } = attemptState;
+  const { sol, owed, runner, result, featureCtx, bindingGroups, managedStop, ensureInSolution, markIncomplete, publication, tablePublication } = attemptState;
 
   // 6c. Dashboards. createArtifact('dashboard') seeds a dashboard; each chart/list/iframe/webresource
   //     tile is added as a canonical component via addElement('/components') (referencing the
@@ -226,6 +226,7 @@ async function dashboardsPhase(callInputs, attemptState) {
             pub = await publishDeclaredDashboard({ store, barrier: owed.barrier, sdk: workspaceScope.currentSdk, key, id, settle: opts.publicationSettle,
               publication: publication ? publisherOf(publication(workspaceScope.selection)) : undefined });
           } catch (err) {
+            if (require('../../transport/retry-policy.js').causeChain(err).some((cause) => cause.code === 'publish-owed')) tablePublication.owed(label, err, 'dashboards');
             // The refusal keeps its cause: a blocked uncertain publication carries its dispatch as data there (build-model-app.js
             // blockedPublicationOf reads err.cause), never in the message.
             const code = (err && err.code) || 'managed-publication-failed';

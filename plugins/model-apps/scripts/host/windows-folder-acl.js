@@ -43,7 +43,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawnResultSync, withPathFirst, windowsCmd } = require('./process-runner.js');
+const { spawnProcess, spawnResultSync, withPathFirst, windowsCmd } = require('./process-runner.js');
 
 // Access rights (https://learn.microsoft.com/windows/win32/fileio/file-security-and-access-rights): on a FOLDER, FILE_ADD_FILE (0x2) adds a file and FILE_ADD_SUBDIRECTORY (0x4) a folder,
 // FILE_WRITE_EA (0x10) and FILE_WRITE_ATTRIBUTES (0x100) change what is recorded about the folder (and, inherited, about everything in it), FILE_DELETE_CHILD (0x40) removes what is
@@ -209,13 +209,89 @@ function tools(deps) {
 
 // `whoami /user /fo csv /nh` -> "contoso\maker","S-1-5-21-1111111111-2222222222-3333333333-1001" (the name is localized or not; the SID is a SID). A process does not change user, so the real
 // program is asked once; a test that stands in for it gets its own answer every time.
+const WHOAMI_ARGS = Object.freeze(['/user', '/fo', 'csv', '/nh']);
+const sidIn = (who) => ((who && !who.error && who.status === 0 && /"(S-1-\d+(?:-\d+)+)"\s*$/m.exec(String(who.stdout))) || [null, null])[1];
 let knownSid = null;
 function userSidOf(tool, deps) {
   if (!deps.run && knownSid) return knownSid;
-  const who = tool.run('whoami', ['/user', '/fo', 'csv', '/nh'], tool.options, tool.lookup);
-  const found = who && !who.error && who.status === 0 ? /"(S-1-\d+(?:-\d+)+)"\s*$/m.exec(String(who.stdout)) : null;
-  if (found && !deps.run) knownSid = found[1];
-  return found ? found[1] : null;
+  // A question put early that nobody waited for has no answer yet: it is dropped, and the user is asked here as ever.
+  if (!deps.run && early !== null) early.end();
+  const found = sidIn(tool.run('whoami', [...WHOAMI_ARGS], tool.options, tool.lookup));
+  if (found && !deps.run) knownSid = found;
+  return found;
+}
+
+// ASKED EARLY. whoami says the same whenever it is asked, and it is asked for the first workspace of a run, which waits for it. So a command that will make one asks at its start (askUserEarly)
+// and goes on loading what it needs while whoami runs beside it; whoever then makes a workspace, in an async function, first waits for the answer (userAnswer). It is the same program, found the
+// same way, with the same arguments, and its answer comes back through a pipe of this process's own, never through a file somebody could write in. Only the answer userSidOf itself would take is
+// kept. Any other - a whoami that failed, printed something else or too much, could not be started, or did not end within the patience of the one who waits - is no answer: the child is
+// ended, and userSidOf asks as ever. What is DONE with the user's SID - the list set on the folder, read back and judged - has nothing to do with when it was asked for, and stays where it was.
+const EARLY_PATIENCE_MS = 1000;
+const EARLY_MOST_CHARACTERS = 4096; // an account's name and its SID: a few hundred at most
+let early = null;
+
+/**
+ * Starts asking Windows who this user is, and returns at once. Nothing is started anywhere else, nor when it is known or being asked. The child never outlives the process: it is ended as this one exits.
+ * @param {{ platform?: string, start?: typeof spawnProcess, patience?: number }} [deps] test seams
+ */
+function askUserEarly({ platform = process.platform, start = spawnProcess, patience = EARLY_PATIENCE_MS } = {}) {
+  if (platform !== 'win32' || knownSid !== null || early !== null) return;
+  let child;
+  try {
+    child = start('whoami', [...WHOAMI_ARGS], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }, tools({}).lookup);
+  } catch {
+    return;
+  }
+  // Ending a child can fail with an exception of its own (EINVAL, ENOSYS: https://nodejs.org/api/child_process.html#subprocesskillsignal). It must never reach who waits: the answer is not needed.
+  const stop = () => {
+    try { if (child.exitCode === null && child.signalCode === null) child.kill(); } catch { /* it ends by itself; whoami asks nothing and waits for nothing */ }
+  };
+  // Out of file handles (EMFILE, ENFILE), Node hands back a child that never started, with no `stdout` at all, and says why in an 'error' event that follows: unheard, that event ends the process.
+  if (!child.stdout) {
+    child.on('error', () => {});
+    stop();
+    return;
+  }
+  let printed = '';
+  let settle;
+  const settled = new Promise((resolve) => { settle = resolve; });
+  const end = () => {
+    if (early !== asked) return;
+    early = null;
+    process.removeListener('exit', end);
+    try {
+      stop();
+      child.stdout.destroy(); // a child that could not be ended would otherwise keep this process open through its pipe
+    } finally {
+      settle();
+    }
+  };
+  const asked = { settled, end, patience };
+  early = asked;
+  process.once('exit', end);
+  child.on('error', end);
+  child.stdout.on('error', end);
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', (text) => {
+    printed += text;
+    if (printed.length > EARLY_MOST_CHARACTERS) end();
+  });
+  // `close`, not `exit`: only then is everything whoami printed here.
+  child.once('close', (status) => {
+    if (early === asked) knownSid = sidIn({ status, stdout: printed });
+    end();
+  });
+}
+
+/**
+ * The wait for a question put early, for an async function about to make a workspace: a promise that never rejects, or null where nothing is being asked - and then there is nothing to await.
+ * @returns {Promise<void> | null}
+ */
+function userAnswer() {
+  if (early === null) return null;
+  const { settled, end, patience } = early;
+  const timer = setTimeout(end, patience);
+  return settled.then(() => clearTimeout(timer));
 }
 
 // The folder's access list as `icacls` saves it, parsed: `{ dacl }`, or `{ verdict }` - the "no" to answer instead. The list is saved beside the folder, in the folder that holds it (the temp
@@ -364,4 +440,4 @@ function makeWindowsFolderPrivate(folder, deps = {}) {
   }
 }
 
-module.exports = { WRITE_RIGHTS, parseDacl, foreignWriters, windowsFolderIsPrivate, makeWindowsFolderPrivate };
+module.exports = { WRITE_RIGHTS, parseDacl, foreignWriters, windowsFolderIsPrivate, makeWindowsFolderPrivate, askUserEarly, userAnswer };

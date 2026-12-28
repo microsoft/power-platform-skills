@@ -25,8 +25,8 @@
 //   E    D:PAI(A;OICI;FA;;;<the user>)    the one text that means "this folder is the user's alone": protected (P: it takes nothing from its parent), one entry, allow (A), handed to the files
 //                                         and folders made inside (OICI), full control (FA), the user. (AI is a marker the system keeps.)
 //   Ef   D:AI(A;ID;FA;;;<the user>)       what a file made in such a folder has: that one entry, handed down (ID).
-// A folder or a file is the user's alone when the WHOLE reply of the program that was asked is exactly the record expected - the path that was asked and E (Ef), character for character. No function
-// here takes a list apart, classifies an entry or judges whether a text is a well-formed list: text that Windows writes in a way this did not foresee is then simply "not E", and never a list that
+// A folder or a file is the user's alone when the WHOLE reply of the program that was asked is exactly the record expected - the path that was asked and E (Ef), character for character. The
+// target's list is never parsed or classified: text that Windows writes in a way this did not foresee is then simply "not E", and never a list that
 // was misread as private, nor one that is refused for its looks.
 //   the folder                                   what is done to it                         what is read back, and what follows
 //   made here by non-recursive mkdir, with       ONE `icacls` call: inheritance off and     E: private. Anything else - the folder was made where there is nothing to inherit, and was given
@@ -73,8 +73,8 @@
 //                                         the system writes by a two-letter name instead: the three service accounts (SY, LS, NS: S-1-5-18, -19, -20 - a CI agent running as LocalSystem) and the
 //                                         machine's OWN Administrator and Guest (LA, LG: the RIDs 500 and 501 of the machine's own account domain - the account a virtual machine or a CI runner is
 //                                         made with). A RID proves nothing - every domain has an Administrator 500, written in full - so for a SID that COULD be one of the five the machine is
-//                                         asked, once per process and without a file, how it writes E for that SID. Its answer is taken only when it is E with the SID in full, or E with the ONE
-//                                         name the table below gives for that SID; any other answer is not kept, and the folder is refused.
+//                                         asked how it writes E for that SID. If the helper cannot prove either spelling, a bounded icacls check reads a file born private in a disposable
+//                                         folder. Only a proven spelling is kept, and the real folder and file are still read back exactly. Helper overflow always refuses.
 // See: https://learn.microsoft.com/windows-server/administration/windows-commands/icacls , https://learn.microsoft.com/windows-server/administration/windows-commands/cacls (deprecated),
 //      https://learn.microsoft.com/windows-server/administration/windows-commands/whoami , https://learn.microsoft.com/windows/win32/secauthz/security-descriptor-string-format ,
 //      https://learn.microsoft.com/windows/win32/secauthz/sid-strings and https://learn.microsoft.com/windows/win32/fileio/naming-a-file
@@ -97,7 +97,7 @@
 //     And replacing a list that held an OWNER RIGHTS entry, which is how those implicit rights are taken away, gives them back. POSIX reads the owner (uid) through the handle.
 //   - Windows: WHERE WINDOWS POWERSHELL CANNOT BE USED - it cannot be started, is blocked, or is restricted in its language - there is no exact replacement and no helper. A folder that
 //     is already E is found private there as anywhere (what a folder made here needs is said below). REFUSED there, where the releases before this made the folder private in three steps: a folder that was there
-//     already and is not E, a folder made here that the one call of icacls does not leave certified as E (below), a path `cacls` cannot take, and a user the machine writes by a two-letter name. And a folder asked for in another letter case than it is stored in: `cacls` prints the stored spelling, so it is read by its literal name, which is the helper's.
+//     already and is not E, a folder made here that the one call of icacls does not leave certified as E (below), and a path `cacls` cannot take. A two-letter name can still be proved by the spelling check. A folder asked for in another letter case than it is stored in is read by its literal name, which is the helper's.
 //     WHEN THE PLUGIN'S OWN FOLDERS NEED IT. A data fix's plan folder and the folder of an import's settings copy are made by the lock-down (makePrivateFolder, makePrivateTempFolder). THE
 //     RULE: after the one call of icacls, the folder is read back. Where that read certifies it as exactly E, it needs NO REPLACEMENT - even where certifying it asked the helper how the machine
 //     writes a user the table has a two-letter name for (the machine's own Administrator, `LA`: whoami, icacls, cacls, helper.spell, cacls), or read through the helper a path `cacls` cannot take.
@@ -119,7 +119,9 @@
 //   - nothing here keeps out another program that runs as the same user.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { performance } = require('node:perf_hooks');
 const { spawnResultSync, envValue } = require('./process-runner.js');
 
 // How long a tool may take. `whoami`, `cacls` and `icacls` answer in milliseconds; this is the bound of a machine that is not answering, not an expected wait. (The helper has its own bounds.)
@@ -174,7 +176,7 @@ function windowsTools(deps) {
   const root = envValue(env, 'SystemRoot', 'win32') || envValue(env, 'windir', 'win32') || 'C:\\Windows';
   const lookup = { platform: 'win32', env: { PATH: path.win32.join(root, 'System32'), PATHEXT: '.EXE', SystemRoot: root } };
   const options = { encoding: 'utf8', timeout: TOOL_TIMEOUT_MS, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] };
-  const tools = (name, args) => run(name, args, options, lookup);
+  const tools = (name, args, timeout = TOOL_TIMEOUT_MS) => run(name, args, { ...options, timeout }, lookup);
   // What was learnt about the machine is remembered per runner: the process runner for a process, a stand-in for a test.
   tools.runner = run;
   const own = deps.run ? NO_HELPER : require('./windows-access-helper.js');
@@ -229,17 +231,79 @@ function machineOf(key) {
   return machines.get(key);
 }
 
-// How this machine writes the user in a list, for a SID the table gives a two-letter name: the SID in full, or that name. The machine is asked once per process, and what it answers is never
-// put into a text: it only says WHICH of the two texts made here is the machine's. No usable answer - no Windows PowerShell, or an answer that is neither text - is the end of the lock-down.
-function writtenAs(tools, sid, name) {
+// Use icacls, as 2.30.0 did, but grant access on an empty disposable directory before creating the probe so no other user can get a write handle to it at birth.
+// Reset first so even legacy inherited entries can be removed, then strip inheritance and grant the numeric SID together: a refused grant cannot leave a probe without access.
+// The commands share one time budget and none is retried. Save into the same exclusively opened file and read through that handle, not a name substituted after /save.
+function probeSpelling(tools, sid, name, fsx) {
+  // Unlike cacls stdout, the UTF-16 save does not depend on the console code page.
+  const start = path.resolve(os.tmpdir(), 'model-apps-account-');
+  if (win32Respells(start)) return null;
+  const until = performance.now() + TOOL_TIMEOUT_MS;
+  let dir;
+  let identity;
+  let probe;
+  let fd;
+  let opened;
+  const sameDir = () => plainFolder(fsx, dir) === identity;
+  const sameProbe = () => {
+    const at = fsx.lstatSync(probe, { bigint: true });
+    return at.isFile() && at.dev === opened.dev && at.ino === opened.ino && at.nlink === 1n;
+  };
+  try {
+    dir = fsx.mkdtempSync(start);
+    identity = plainFolder(fsx, dir);
+    const icacls = (target, ...args) => {
+      if (!sameDir() || (target === probe && !sameProbe())) return false;
+      const remaining = Math.ceil(until - performance.now());
+      return remaining > 0 && !failed(tools('icacls', [target, ...args, '/L'], remaining));
+    };
+    if (!icacls(dir, '/reset') || !icacls(dir, '/inheritance:r', '/grant:r', `*${sid}:(OI)(CI)F`) || !sameDir()) return null;
+    // Verify the directory from stdout before putting anything in it. cacls may re-encode the parent path, but the generated basename is ASCII.
+    // Hold that spelling independently so a different answer from the saved file cannot prove the other spelling.
+    const remaining = Math.ceil(until - performance.now());
+    if (remaining <= 0) return null;
+    const listed = tools('cacls', [dir, '/S', '/L'], remaining);
+    if (failed(listed) || typeof listed.stdout !== 'string' || !sameDir()) return null;
+    const printed = /^([^"\r\n]+) "([^"\r\n]+)"\r?\n(?:\r?\n)?$/.exec(listed.stdout);
+    if (!printed || printed[0] !== listed.stdout || path.basename(printed[1]) !== path.basename(dir)) return null;
+    const account = [sid, name].find((spelling) => printed[2] === folderList(spelling));
+    if (account === undefined) return null;
+    probe = path.join(dir, 'account');
+    fd = fsx.openSync(probe, 'wx+', 0o600);
+    opened = fsx.fstatSync(fd, { bigint: true });
+    if (!icacls(probe, '/save', probe) || !sameDir() || !sameProbe()) return null;
+    // The native save is UTF-16LE (with or without a BOM): `account\r\nD:AI(A;ID;FA;;;LA)\r\n`.
+    const limit = 1024;
+    const buffer = Buffer.alloc(limit);
+    const size = fsx.fstatSync(fd).size;
+    if (size >= limit || size % 2 !== 0 || fsx.readSync(fd, buffer, 0, size, 0) !== size || performance.now() >= until) return null;
+    const text = buffer.toString('utf16le', 0, size).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+    const record = `account\n${fileList(account)}\n`;
+    return text === record || text === `${record}\n` ? folderList(account) : null;
+  } catch {
+    return null;
+  } finally {
+    // Don't remove anything put in the probe's place, or change its list again to clean up.
+    if (fd !== undefined) try { fsx.closeSync(fd); } catch { /* no maker data */ }
+    if (identity !== undefined && folderAt(fsx, dir) === identity) {
+      if (opened !== undefined) try { if (sameProbe()) fsx.unlinkSync(probe); } catch { /* no maker data */ }
+      try { fsx.rmdirSync(dir); } catch { /* no maker data */ }
+    }
+  }
+}
+
+// Remember only which of the two texts made here Windows proved. Retry a read-only spell once on timeout; without a usable answer, try icacls once.
+// Helper overflow throws before reaching this fallback. Neither path repeats a change to the folder or file being certified.
+function writtenAs(tools, sid, name, fsx) {
   const known = machineOf(tools.helper.key).written;
   if (!known.has(sid)) {
-    let answer = tools.helper.spell(folderList(sid));
-    // A helper that did not answer IN TIME - and only that - is asked once more, of a new helper (the one that timed out has been ended): the request only reads, its answer is held to the same
-    // two texts, and two time-outs end the lock-down as any failure does. A request that changes a list is never repeated (windows-access-helper.js makes each request once).
-    if (answer === null && tools.helper.failure() === 'timeout') answer = tools.helper.spell(folderList(sid));
-    if (answer !== folderList(sid) && answer !== folderList(name)) throw privateError("how this machine writes the current user's account could not be asked");
-    known.set(sid, answer === folderList(sid) ? sid : name);
+    const full = folderList(sid);
+    const alias = folderList(name);
+    let answer = tools.helper.spell(full);
+    if (answer === null && tools.helper.failure() === 'timeout') answer = tools.helper.spell(full);
+    if (answer !== full && answer !== alias) answer = probeSpelling(tools, sid, name, fsx);
+    if (answer !== full && answer !== alias) throw privateError("how this machine writes the current user's account could not be asked");
+    known.set(sid, answer === full ? sid : name);
   }
   return known.get(sid);
 }
@@ -248,12 +312,12 @@ function writtenAs(tools, sid, name) {
 // alone, and nobody is asked anything - so a user whose SID the table has a name for but which Windows prints in full (another domain's Administrator) needs no Windows PowerShell. Only when
 // that is not what is there, and the SID is one of the table's, is the machine asked how it writes the user; a name it gives is then tried, and is tried first from then on. `read` is the
 // exact comparison, between two looks at the folder.
-function userAlone(tools, sid, target, list, read) {
+function userAlone(tools, sid, target, list, read, fsx) {
   const name = twoLetterName(sid);
   const written = name === null ? sid : machineOf(tools.helper.key).written.get(sid);
   if (read(target, list(written === undefined ? sid : written))) return true;
   if (written !== undefined) return false;
-  return writtenAs(tools, sid, name) === name && read(target, list(name));
+  return writtenAs(tools, sid, name, fsx) === name && read(target, list(name));
 }
 
 // Whether the access list of `target` - the folder, or a file in it - is EXACTLY `expected`: the whole reply of the program asked is the record for that path with that list, and nothing else.
@@ -355,7 +419,7 @@ function lockDownWindows(dir, deps, creation = null) {
     same();
     return answer;
   };
-  const is = (target, list) => userAlone(tools, sid, target, list, read);
+  const is = (target, list) => userAlone(tools, sid, target, list, read, fsx);
   // What the one call ended with, kept for the failure's text should the replacement not work either: `icacls exited 5`, `icacls could not be started: ENOENT`.
   let refused = null;
   // The programs are named the path in its absolute form (see certified).

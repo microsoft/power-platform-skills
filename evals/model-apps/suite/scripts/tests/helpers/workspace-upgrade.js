@@ -1,6 +1,6 @@
 'use strict';
 // The upgrade paths of workspace-upgrade-real-bundle.test.js and workspace-upgrade-entry-real-bundle.test.js: an app built by the
-// PREVIOUS release's SDK bundle (helpers/previous-bundle.js) into a workspace, and the first thing a maker then does with this
+// SDK of an EARLIER release (helpers/previous-bundle.js) into a workspace, and the first thing a maker then does with this
 // release on that workspace — each path starting from the state the previous release left, never from one this release has
 // already touched — compared with the same steps on a workspace this release's bundle wrote (the control).
 const fs = require('node:fs');
@@ -82,7 +82,7 @@ async function makerAddsResidualFilter(org) {
   if (res.statusCode >= 300) throw new Error(`the maker's edit answered ${res.statusCode}: ${res.body}`);
 }
 
-// The previous release's bundle predates `withTransport`, which this release requires: its sample-data phase seeds through a view
+// The 2.20.6 bundle predates `withTransport`, which this release requires: its sample-data phase seeds through a view
 // (features/tables/sample-key-answers.js sampleSeedingView), and every security-role write is sent through a checked view of the
 // provisioning SDK (engine/build/writer/grant-boundary.js) — a role write that cannot be is withheld. That bundle's SDK sends every
 // request through its own `dataverse` client, which does have `withTransport`, so a child of the SDK over a view of that client is
@@ -99,10 +99,8 @@ const seedsThroughView = (factory) => (options) => {
   return sdk;
 };
 
-const SDKS = {
-  previous: () => seedsThroughView(withVendoredCompiler(requirePrevious().createMakerSdk)),
-  current: () => createMakerSdk,
-};
+// `which`: an earlier release (`2.30.0`), or `current`, this release's own SDK (the control).
+const sdkOf = (which) => (which === 'current' ? createMakerSdk : seedsThroughView(withVendoredCompiler(requirePrevious(which).createMakerSdk)));
 
 // The state the first SDK leaves: the kitchen sink built by it (and, with `residualFilter`, the maker's residual filter added in
 // Maker and the app rebuilt by the same SDK, so ITS copy of the view holds the filter). With `staleProjection`, every copy is then
@@ -113,7 +111,7 @@ async function startFrom(which, { residualFilter = false, staleProjection = fals
   await seedForeignWork(org);
   const root = makeTempDir(`workspace-upgrade-${which}-`);
   const out = { org, root, seed: org.inventory(), seedContents: org.contents() };
-  const first = createLifecycleHarness(org, root, { createMakerSdk: SDKS[which]() });
+  const first = createLifecycleHarness(org, root, { createMakerSdk: sdkOf(which) });
   out.build = await first.measure(() => first.build(kitchenSinkSpec()));
   if (residualFilter && !out.build.error) {
     await makerAddsResidualFilter(org);

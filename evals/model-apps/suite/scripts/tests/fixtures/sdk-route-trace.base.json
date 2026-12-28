@@ -35,12 +35,6 @@
     "get get",
     "get get",
     "get get",
-    "get get",
-    "get get",
-    "get get",
-    "get get",
-    "get get",
-    "get get",
     "get post",
     "get post",
     "get post",
@@ -73,36 +67,12 @@
    "requests": [
     {
      "method": "GET",
-     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-     "headers": {
-      "Authorization": "Bearer sdk-route-trace-token-0123456789",
-      "Accept": "application/json",
-      "OData-MaxVersion": "4.0",
-      "OData-Version": "4.0",
-      "Consistency": "Strong"
-     },
-     "body": null
-    },
-    {
-     "method": "GET",
      "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoTrace'&$top=1",
      "headers": {
       "Authorization": "Bearer sdk-route-trace-token-0123456789",
       "Accept": "application/json",
       "OData-MaxVersion": "4.0",
       "OData-Version": "4.0"
-     },
-     "body": null
-    },
-    {
-     "method": "GET",
-     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
-     "headers": {
-      "Authorization": "Bearer sdk-route-trace-token-0123456789",
-      "Accept": "application/json",
-      "OData-MaxVersion": "4.0",
-      "OData-Version": "4.0",
-      "Consistency": "Strong"
      },
      "body": null
     },
@@ -225,12 +195,6 @@
     "get get",
     "get get",
     "get get",
-    "get get",
-    "get get",
-    "get get",
-    "get get",
-    "get get",
-    "get get",
     "get post",
     "get post",
     "get post",
@@ -263,36 +227,12 @@
    "requests": [
     {
      "method": "GET",
-     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-     "headers": {
-      "Authorization": "Bearer sdk-route-trace-token-0123456789",
-      "Accept": "application/json",
-      "OData-MaxVersion": "4.0",
-      "OData-Version": "4.0",
-      "Consistency": "Strong"
-     },
-     "body": null
-    },
-    {
-     "method": "GET",
      "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoTrace'&$top=1",
      "headers": {
       "Authorization": "Bearer sdk-route-trace-token-0123456789",
       "Accept": "application/json",
       "OData-MaxVersion": "4.0",
       "OData-Version": "4.0"
-     },
-     "body": null
-    },
-    {
-     "method": "GET",
-     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
-     "headers": {
-      "Authorization": "Bearer sdk-route-trace-token-0123456789",
-      "Accept": "application/json",
-      "OData-MaxVersion": "4.0",
-      "OData-Version": "4.0",
-      "Consistency": "Strong"
      },
      "body": null
     },
@@ -414,12 +354,6 @@
     "get get",
     "get get",
     "get get",
-    "get get",
-    "get get",
-    "get get",
-    "get get",
-    "get get",
-    "get get",
     "get post",
     "get post",
     "get post",
@@ -447,36 +381,12 @@
    "requests": [
     {
      "method": "GET",
-     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-     "headers": {
-      "Authorization": "Bearer sdk-route-trace-token-0123456789",
-      "Accept": "application/json",
-      "OData-MaxVersion": "4.0",
-      "OData-Version": "4.0",
-      "Consistency": "Strong"
-     },
-     "body": null
-    },
-    {
-     "method": "GET",
      "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoTrace'&$top=1",
      "headers": {
       "Authorization": "Bearer sdk-route-trace-token-0123456789",
       "Accept": "application/json",
       "OData-MaxVersion": "4.0",
       "OData-Version": "4.0"
-     },
-     "body": null
-    },
-    {
-     "method": "GET",
-     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
-     "headers": {
-      "Authorization": "Bearer sdk-route-trace-token-0123456789",
-      "Accept": "application/json",
-      "OData-MaxVersion": "4.0",
-      "OData-Version": "4.0",
-      "Consistency": "Strong"
      },
      "body": null
     },
@@ -587,12 +497,6 @@
     "get get",
     "get get",
     "get get",
-    "get get",
-    "get get",
-    "get get",
-    "get get",
-    "get get",
-    "get get",
     "get post",
     "get post",
     "get post",
@@ -625,36 +529,12 @@
    "requests": [
     {
      "method": "GET",
-     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-     "headers": {
-      "Authorization": "Bearer sdk-route-trace-token-0123456789",
-      "Accept": "application/json",
-      "OData-MaxVersion": "4.0",
-      "OData-Version": "4.0",
-      "Consistency": "Strong"
-     },
-     "body": null
-    },
-    {
-     "method": "GET",
      "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoTrace'&$top=1",
      "headers": {
       "Authorization": "Bearer sdk-route-trace-token-0123456789",
       "Accept": "application/json",
       "OData-MaxVersion": "4.0",
       "OData-Version": "4.0"
-     },
-     "body": null
-    },
-    {
-     "method": "GET",
-     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
-     "headers": {
-      "Authorization": "Bearer sdk-route-trace-token-0123456789",
-      "Accept": "application/json",
-      "OData-MaxVersion": "4.0",
-      "OData-Version": "4.0",
-      "Consistency": "Strong"
      },
      "body": null
     },
@@ -777,12 +657,6 @@
     "get get",
     "get get",
     "get get",
-    "get get",
-    "get get",
-    "get get",
-    "get get",
-    "get get",
-    "get get",
     "get post",
     "get post",
     "get post",
@@ -806,36 +680,12 @@
    "requests": [
     {
      "method": "GET",
-     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-     "headers": {
-      "Authorization": "Bearer sdk-route-trace-token-0123456789",
-      "Accept": "application/json",
-      "OData-MaxVersion": "4.0",
-      "OData-Version": "4.0",
-      "Consistency": "Strong"
-     },
-     "body": null
-    },
-    {
-     "method": "GET",
      "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoTrace'&$top=1",
      "headers": {
       "Authorization": "Bearer sdk-route-trace-token-0123456789",
       "Accept": "application/json",
       "OData-MaxVersion": "4.0",
       "OData-Version": "4.0"
-     },
-     "body": null
-    },
-    {
-     "method": "GET",
-     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='publisher')?$select=EntitySetName",
-     "headers": {
-      "Authorization": "Bearer sdk-route-trace-token-0123456789",
-      "Accept": "application/json",
-      "OData-MaxVersion": "4.0",
-      "OData-Version": "4.0",
-      "Consistency": "Strong"
      },
      "body": null
     },

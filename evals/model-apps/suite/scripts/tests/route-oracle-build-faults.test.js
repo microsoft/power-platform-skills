@@ -15,7 +15,7 @@ const { tempDir, runner } = kit;
 const skip = recordingsSkip('route-oracle');
 
 const VIEWS = ['/savedqueries(f0e00000-0000-4000-8000-0000000008c6)?$select=savedqueryid', '/savedqueries(f0e00000-0000-4000-8000-0000000008c7)?$select=savedqueryid'];
-const SET_NAMES = ["/EntityDefinitions(LogicalName='savedquery')?$select=EntitySetName", "/EntityDefinitions(LogicalName='systemform')?$select=EntitySetName"];
+const SIDE_BY_SIDE = ["/savedqueries?$select=savedqueryid%2Clayoutxml%2Cfetchxml&$filter=returnedtypecode%20eq%20'contoso_project'%20and%20name%20eq%20'Open%20Projects'&$top=1", "/systemforms?$select=formid%2Cname&$filter=type%20eq%200%20and%20name%20eq%20'Status%20board'"];
 const RULE = '/duplicaterules';
 const RULE_CONDITION = '/duplicateruleconditions';
 const RECEIPT_ROW = '/webresourceset(f0e00000-0000-4000-8000-0000000008d2)';
@@ -72,8 +72,8 @@ const FAULTS = {
   'the receipt row read and its read-back that traded places': {
     code: kit.swapProductUrls(...RECEIPT_READS),
     // The send line is long, so the diff shows it from a window (`…`) before its op: the first read's offer now carries the read-back's URL.
-    // Offer 8: the SDK remembers the web resource table's set name, so one lookup fewer is offered before it (9 when it was asked again).
-    diff: new RegExp(`^\\s+\\+\\s+\\d+ .*"op":"GET [^"]*${esc(RECEIPT_READS[1])}","call":1,"attempt":1,"offer":8,`, 'm'),
+    // Offer 6: the collection names of the platform's tables are known, so no lookup is offered before it.
+    diff: new RegExp(`^\\s+\\+\\s+\\d+ .*"op":"GET [^"]*${esc(RECEIPT_READS[1])}","call":1,"attempt":1,"offer":6,`, 'm'),
   },
   // The declared form's layout is rewritten conditional on the version read; sent bare it would overwrite a maker's edit.
   'a form layout write sent without its If-Match': {
@@ -99,10 +99,10 @@ const FAULTS = {
     // The diff's window opens at the first change, the request's length: 39 bytes fewer, the three parts' `If-Match: *\r\n`.
     diff: [/^\s+-\s+\d+ .*\["Content-Length","string","3161"\]/m, /^\s+\+\s+\d+ .*\["Content-Length","string","3122"\]/m],
   },
-  'two entity-set reads that traded places': {
+  'two side-by-side reads that traded places': {
     // Verify's reads (the only recordings this fault is planted in) go out on the SDK's own Node transport.
-    code: kit.swapUrls(...SET_NAMES),
-    diff: new RegExp(`^\\s+\\+\\s+\\d+ \\{"ev":"send","op":"GET [^"]*${esc(SET_NAMES[1])}","call":1,"attempt":1,"offer":1,`, 'm'),
+    code: kit.swapUrls(...SIDE_BY_SIDE),
+    diff: new RegExp(`^\\s+\\+\\s+\\d+ \\{"ev":"send","op":"GET [^"]*${esc(SIDE_BY_SIDE[1])}","call":1,"attempt":1,"offer":2,`, 'm'),
   },
 };
 
@@ -113,7 +113,7 @@ const CASES = [
   ['build', 'cold-representative', ['a durable mark missing', 'a header that changed its casing', 'two default-view requests that traded places']],
   ['data', 'build-embedded', ['a durable mark missing', 'a header that changed its casing', 'two default-view requests that traded places']],
   ['data', 'stage-cold', ['a write whose join was dropped', 'a header that changed its casing']],
-  ['verify', 'built-app', ['a write whose join was dropped', 'a header that changed its casing', 'two entity-set reads that traded places']],
+  ['verify', 'built-app', ['a write whose join was dropped', 'a header that changed its casing', 'two side-by-side reads that traded places']],
   // One of each family the build and verify recordings gained for producers no earlier recording reached: duplicate rules, a
   // command-state write, a declared web resource's update, a protected Custom API edit, and verify's caption export.
   ['build', 'duplicate-rule-new', ['a duplicate rule and its condition that traded places']],
@@ -266,13 +266,13 @@ const BUDGET = 'contoso_budget';
 const DUE = 'contoso_due';
 // A set read back short stops, and none of its columns is counted as created: `ok` counts the steps before it.
 const UNKNOWN_BATCH_ROWS = [
-  { what: 'both applied, the first read shows both', state: {}, requests: 22, writes: 5, reads: 2, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
-  { what: 'neither applied', state: { unapplied: [BUDGET, DUE] }, requests: 21, writes: 4, reads: 6, casts: 0, halts: true, ok: 2, skip: 0, error: 1 },
-  { what: 'only budget applied', state: { unapplied: [DUE] }, requests: 20, writes: 4, reads: 4, casts: 1, halts: true, ok: 2, skip: 0, error: 1 },
-  { what: 'both applied, due not found on its first read', state: { reads: [{ hide: [DUE] }, {}] }, requests: 23, writes: 5, reads: 3, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
-  { what: 'both applied, due not found on any read', state: { reads: [{ hide: [DUE] }] }, requests: 20, writes: 4, reads: 4, casts: 1, halts: true, ok: 2, skip: 0, error: 1 },
-  { what: 'both applied, the first read of each 404, then found', state: { reads: [{ status: 404 }, {}] }, requests: 24, writes: 5, reads: 4, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
-  { what: 'both applied, the first read 403', state: { reads: [{ status: 403 }, {}] }, requests: 16, writes: 4, reads: 1, casts: 0, halts: true, ok: 2, skip: 0, error: 1 },
+  { what: 'both applied, the first read shows both', state: {}, requests: 19, writes: 5, reads: 2, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
+  { what: 'neither applied', state: { unapplied: [BUDGET, DUE] }, requests: 18, writes: 4, reads: 6, casts: 0, halts: true, ok: 2, skip: 0, error: 1 },
+  { what: 'only budget applied', state: { unapplied: [DUE] }, requests: 17, writes: 4, reads: 4, casts: 1, halts: true, ok: 2, skip: 0, error: 1 },
+  { what: 'both applied, due not found on its first read', state: { reads: [{ hide: [DUE] }, {}] }, requests: 20, writes: 5, reads: 3, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
+  { what: 'both applied, due not found on any read', state: { reads: [{ hide: [DUE] }] }, requests: 17, writes: 4, reads: 4, casts: 1, halts: true, ok: 2, skip: 0, error: 1 },
+  { what: 'both applied, the first read of each 404, then found', state: { reads: [{ status: 404 }, {}] }, requests: 21, writes: 5, reads: 4, casts: 2, halts: false, ok: 5, skip: 0, error: 0 },
+  { what: 'both applied, the first read 403', state: { reads: [{ status: 403 }, {}] }, requests: 13, writes: 4, reads: 1, casts: 0, halts: true, ok: 2, skip: 0, error: 1 },
 ];
 const DATA_SCENARIOS = path.join(__dirname, 'fixtures', 'route-oracle', 'data', 'scenarios.js');
 for (const row of UNKNOWN_BATCH_ROWS) {

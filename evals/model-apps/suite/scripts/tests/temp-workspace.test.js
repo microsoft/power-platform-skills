@@ -558,7 +558,7 @@ test('a workspace whose record changes between the judgement and the removal —
   assert.ok(fs.existsSync(path.join(dir, 'apps', 'page.json')), 'the workspace is whole');
 });
 
-test('no script of the plugin makes a workspace folder by hand: every one goes through makeTempWorkspace — but the three developer tools', () => {
+test('only the workspace maker, developer tools and the private account probe use the temp root', () => {
   const { SCRIPTS_DIR, productionScripts, withoutComments } = require('./helpers/production-scripts.js');
   // The scripts' code, comments left out, read once: each of the two scans below is over all of it.
   const code = productionScripts().map((file) => ({ name: path.relative(SCRIPTS_DIR, file).split(path.sep).join('/'), text: withoutComments(fs.readFileSync(file, 'utf8')) }));
@@ -566,7 +566,8 @@ test('no script of the plugin makes a workspace folder by hand: every one goes t
   // smoke-eval.js builds a whole app folder (its spec and its own `.maker-workspace`) for a live smoke run against a scratch environment, and
   // regenerate-verified-icons.js runs `npm install` in a scratch folder: a maintainer runs each by hand, and neither is a step of a skill.
   // The write-safety hook reads the temp folder's path to judge where a write goes; it makes no folder.
-  assert.deepStrictEqual(scriptsMatching(/\btmpdir\s*\(/), ['../hooks/validate-write-safety.js', 'host/temp-workspace.js', 'regenerate-verified-icons.js', 'smoke-eval.js']);
+  // The account probe uses a separately named disposable folder, without any workspace data.
+  assert.deepStrictEqual(scriptsMatching(/\btmpdir\s*\(/), ['../hooks/validate-write-safety.js', 'host/private-folder.js', 'host/temp-workspace.js', 'regenerate-verified-icons.js', 'smoke-eval.js']);
   // The test runner, once one of these scripts, is the suite's now (evals/model-apps/suite/scripts/run-tests.js) and is pinned here
   // still: it makes the folder the test suite runs in (its TEMP) under os.tmpdir(), which is not a workspace — a sweep a test makes
   // must not take it for one — and it makes no workspace with the maker.

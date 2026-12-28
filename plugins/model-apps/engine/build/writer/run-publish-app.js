@@ -5,7 +5,7 @@
 const { entityTablesOfSiteMap } = require('../../features/app/genpage-sdk.js');
 const { tableRefs, publishAppComponents, declaredAppPins } = require('../../managed/app-components.js');
 const { reconcileUnconfirmedPin, pinWarningOf } = require('../../features/app/app-pin-recovery.js');
-const { pushFailed, requireSuccessfulPush, reportPartialPush } = require('../../managed/push-outcome.js');
+const { pushFailed, requireSuccessfulPush, reportPartialPush, pushWithPublishProof } = require('../../managed/push-outcome.js');
 const { createAppPublication } = require('../../features/app/app-publication-policy.js');
 const {
   appWriteTables,
@@ -382,13 +382,14 @@ function setupPublishAndApp(run) {
     const own = warnings.lastIndexOf(error.message);
     if (own !== -1) warnings.splice(own, 1);
     reportPartialPush({ warnings: warnings.filter((w) => !pinWarningOf({ warnings: [w] }, appId)) }, label, opts.warn);
-    error.message = `App ${name}: the build could not confirm all intended app components. App publication and the remaining steps were withheld. Earlier changes may remain. Keep this workspace and rerun the full build after checking the app and connection.`;
+    error.message = `App ${name}: the build could not confirm all intended app components. App publication and the remaining steps were withheld. Diagnosis: ${settled.diagnosis}. Earlier changes may remain. Keep this workspace and rerun the full build after checking the app and connection.`;
     error.transient = false;
     run.pinHaltSignal = error;
     run.markIncomplete({ phase: 'app-shell', code: error.code, message: error.message });
     throw error;
   };
   let unfinished = null; // the app this run took over, until its first own write of it (features/app/unfinished-app.js `guarded`)
+  const pushNew = (view, id, name) => pushWithPublishProof(() => view.pushArtifact('app', id), (error) => tablePublication.owed(`app ${name}`, error, 'app-shell'));
   const appWriters = {
     // The SDK's create of a new app: it sends the spec's navigation, adds the active Main forms of its tables and publishes the app by the push that makes it. Answers the push.
     async create(def, carriesStepAsk) {
@@ -400,7 +401,7 @@ function setupPublishAndApp(run) {
       if (art && art.id) appsCreatedByThisRun.add(String(art.id).toLowerCase());
       noteAppCreated(opts.createdTables, 'sent');
       try {
-        const pushed = await provision.pushArtifact('app', art.id);
+        const pushed = await pushNew(provision, art.id, def.name);
         noteAppCreated(opts.createdTables, 'live');
         return pushed;
       } catch (error) {
@@ -420,7 +421,7 @@ function setupPublishAndApp(run) {
         approved: opts.authorizedSitemapRemovals instanceof Set || opts.allowDestructive === true,
         push: async (view, appId) => {
           await publishTablesBeforeApp(undefined, { addedTables: async () => appWriteTables(spec, await run.resolvedMainForms()) });
-          requireSuccessfulPush(await view.pushArtifact('app', appId), `app ${def.name}`, opts.warn);
+          requireSuccessfulPush(await pushNew(view, appId, def.name), `app ${def.name}`, opts.warn);
         },
       });
       if (!unfinished) return null;

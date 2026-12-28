@@ -416,6 +416,20 @@ test('a re-sent publish answered with another error is not sent again', async ()
   assert.match(payload.publishRetryError, /^HTTP 500: .*Sql Number: 2627$/);
 });
 
+test('a re-sent publish answered with an error under a success status is not taken for a publish, and is not sent again', async () => {
+  for (const body of [{ error: { code: '0x80040216', message: 'An unexpected error occurred.' } }, { Error: { code: '0x80044150', message: 'Sql error: Generic SQL error. Sql Number: 1205' } }]) {
+    const answer = { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
+    const { cli, posts } = await runPublishRetry(`publish-retry-both-${Object.keys(body)[0]}`, [answer, publishedAnswer()]);
+
+    assert.equal(cli.exitCode, 1);
+    assert.equal(posts.length, 1);
+    const payload = JSON.parse(cli.stdoutText());
+    assert.equal(payload.ok, false);
+    assert.equal(payload.stage, 'push');
+    assert.equal(payload.publishRetryError, `HTTP 200: ${(body.error || body.Error).message}`);
+  }
+});
+
 test('a re-sent publish whose answer was lost is not sent again', async () => {
   const lost = { error: 'socket hang up', code: 'ECONNRESET' };
   const { cli, posts } = await runPublishRetry('publish-retry-lost', [lost, publishedAnswer()]);

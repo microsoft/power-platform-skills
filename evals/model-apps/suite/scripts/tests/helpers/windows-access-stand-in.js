@@ -1,4 +1,6 @@
 'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
 // A stand-in for the machine that host/private-folder.js asks on Windows: the programs it starts (`whoami`, `cacls`, `icacls` — its `run` seam) and the helper it asks (host/windows-access-helper.js —
 // its `helper` seam). It keeps ONE thing per path, as text: the access list. Nothing here reads a list: `cacls` prints the text a path has, the one `icacls` call and the helper's replacement set a
 // path's text, and what the lock-down makes of a reply is the lock-down's own business — which is what its tests are about.
@@ -58,4 +60,33 @@ function machine({ sid = SID, lists = {}, writes = (account) => account, fileLis
   return { run, helper, calls, lookups, state, deps, listOf };
 }
 
-module.exports = { machine, SID, WIN_ENV, E, EF, exited, notStarted, unprefixed };
+// The probe is only writable after its empty directory is private. Assert that ordering before supplying the saved UTF-16 record.
+function spellingProbe({ trustee = 'LA', folderAcl, failAt, error, record, afterSave } = {}) {
+  const calls = [];
+  let restricted = false;
+  const run = (program, args) => {
+    const [target, flag] = args;
+    const file = path.basename(target) === 'account';
+    const dir = file ? path.dirname(target) : target;
+    if (!path.basename(dir).startsWith('model-apps-account-')) return undefined;
+    calls.push(args);
+    if (flag === failAt) return error;
+    if (program === 'cacls') return exited(0, `${dir} "${folderAcl ?? E(trustee)}"\r\n\r\n`);
+    if (flag === '/reset') {
+      if (file || fs.readdirSync(dir).length !== 0) throw new Error('probe existed before reset');
+    } else if (flag === '/inheritance:r') {
+      if (file || args[2] !== '/grant:r' || fs.readdirSync(dir).length !== 0) throw new Error('probe existed before the private grant');
+      restricted = true;
+    } else if (flag === '/save') {
+      if (!file || !restricted) throw new Error('probe was not born private');
+      fs.writeFileSync(args[2], Buffer.from(record ?? `account\r\n${EF(trustee)}\r\n`, 'utf16le'));
+      afterSave?.(target);
+    }
+    return exited(0);
+  };
+  return { run, calls };
+}
+
+const spellingProbeSteps = ['/reset', '/inheritance:r', '/S', '/save'];
+
+module.exports = { machine, SID, WIN_ENV, E, EF, exited, notStarted, unprefixed, spellingProbe, spellingProbeSteps };

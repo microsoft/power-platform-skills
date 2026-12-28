@@ -193,19 +193,6 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid%2Cuniquename%2Cfriendlyname%2Cismanaged&$filter=uniquename%20eq%20'ContosoCore'&$top=1",
         "headers": {
           "accept": "application/json",
@@ -259,19 +246,6 @@
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='organization')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -766,19 +740,6 @@
     "stderr": "Not a generative page in this environment: 3f8fad5b-d9cb-469f-a165-70867728950e. --page-id takes the id of a page that exists (the page's id, not the app's).\n",
     "files": {},
     "requests": [
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
       {
         "via": "client",
         "method": "GET",

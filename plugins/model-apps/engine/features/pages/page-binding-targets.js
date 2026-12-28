@@ -27,6 +27,7 @@ const { odataLit } = require('../../contract/odata.js');
 const { normalizePageSource } = require('../../contract/app-spec.js');
 const { PAGE_BINDINGS, statedPageBindings } = require('../../contract/page-bindings.js');
 const { getReviewedDataverseOperation } = require('../../contract/dataverse-operations.js');
+const { requestErrorText } = require('../../support/url-query.js'); // the reason is said shortened (`shown`): without the address's query, what the service said has room
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 
 // A filter is bounded: the names of a long list are read in requests of this many, not in one URL.
@@ -187,7 +188,7 @@ async function readDefinitions(reader, ids) {
     }
     for (const id of ids) if (!definitions.has(id)) definitions.set(id, { problem: 'no connector row of that id was found' });
   } catch (error) {
-    for (const id of ids) definitions.set(id, { problem: String((error && error.message) || error) });
+    for (const id of ids) definitions.set(id, { problem: requestErrorText(error) });
   }
   return definitions;
 }
@@ -242,7 +243,7 @@ async function readBindingTargets(provision, pages, seen = bindingReads()) {
         }
         for (const name of wanted) known.set(name, found.has(name) ? { row: found.get(name) } : { none: true });
       } catch (error) {
-        const problem = String((error && error.message) || error);
+        const problem = requestErrorText(error);
         for (const name of fresh) known.set(name.toLowerCase(), { problem });
       }
     }

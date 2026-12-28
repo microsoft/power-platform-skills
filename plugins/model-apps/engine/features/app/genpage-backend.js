@@ -875,17 +875,15 @@ function createGenpageBackend(host) {
       return throttledError(message, { code: 'GENPAGE_UNREADABLE', cause, ...props, statusCode: 429, ...(askedMs > 0 ? { retryAfterMs: askedMs, retryNotBefore: clock() + askedMs } : {}) });
     };
 
-    // Publish the page and prove the published copy is the one just written. The SDK answers `publish.kind`:
-    //   'verified'      the published projection serves exactly what was saved
-    //   'unverifiable'  the publish was submitted but the published projection does not show the page yet (PublishXml is asynchronous)
-    //   'failed'        the publish was refused, or its answer does not account for it (kind 'unknown': managed/publish-answer.js), which is no publish
-    // The answer carries the failure itself as a non-enumerable `cause` (withCause, retry-policy.js) when there was one - the SDK's reported `publish.error`, or what the call threw.
-    // `through`, when given, makes the publish instead of this SDK and answers as `publishArtifact` does (placeInApp's `publishApp`).
+    // Keep the failure as a non-enumerable cause. A contradictory answer leaves publication owed, not refused.
+    // `through` lets the build's guarded app publisher send in place of this session.
     async function publish(sdk, type, id, options, through) {
       try {
         const outcome = await (through ? through() : sdk.publishArtifact(type, id, options));
         const state = (outcome && outcome.publish) || {};
-        const proved = state.kind === 'verified' || state.kind === 'submitted' || require('../../managed/publish-answer.js').publishAnswerProvesPublication(outcome); return withCause({ kind: proved ? state.kind : 'failed', detail: state.reason || (state.error && messageOf(state.error)) || (proved || state.kind === 'failed' ? '' : 'its answer does not say whether it was published') }, state.error);
+        const proved = state.kind === 'verified' || state.kind === 'submitted' || require('../../managed/publish-answer.js').publishAnswerProvesPublication(outcome);
+        const owed = state.kind === 'unknown' || state.error?.code === 'publish-owed';
+        return withCause({ kind: proved ? state.kind : 'failed', detail: state.reason || (state.error && messageOf(state.error)) || (proved || state.kind === 'failed' ? '' : 'its answer does not say whether it was published'), ...(owed ? { code: 'publish-owed' } : {}) }, state.error);
       } catch (error) {
         return withCause({ kind: 'failed', detail: messageOf(error) }, error);
       }
@@ -1503,6 +1501,7 @@ function createGenpageBackend(host) {
           const saved = navigation && pin.length > 0 ? `the navigation of app ${appId} and the default views of the tables the pages read were saved`
             : navigation ? `the navigation of app ${appId} was saved`
               : `the default views of the tables the pages read were saved in app ${appId}`;
+          if (published.code) throw carry(genpageError(`${saved}, but the publish may still take effect. It was not sent again; check the published app before publishing it again.`, { code: published.code, cause: published.cause, saved: true, ...who }));
           throw carry(genpageError(`${saved}, but publishing the app failed (${published.detail}) \u2014 ${navigation ? "the pages are in the app's saved navigation and show once it is published" : 'they take effect once the app is published'}`, { code: 'GENPAGE_APP_PUBLISH_FAILED', saved: true, ...who }));
         }
         const result = { added: added.map((p) => String(p.pageId)), alreadyPlaced, pinnedViews, warnings, appEdited: edited, ...(finishingViews ? { viewsPublished: true } : {}) };
@@ -1630,6 +1629,7 @@ function createGenpageBackend(host) {
         const published = await publish(sdk, 'app', app, undefined);
         if (published.kind === 'failed') {
           const saved = edits.length ? `taken out of the saved navigation of app ${app}` : `already out of the saved navigation of app ${app}`;
+          if (published.code) throw genpageError(`page ${page} was ${saved}, but the publish may still take effect. It was not sent again; check the published app before publishing it again.`, { code: published.code, cause: published.cause, saved: true, appId: app, pageId: page });
           throw genpageError(`page ${page} was ${saved}, but publishing the app failed (${published.detail}) \u2014 it still shows in the app that runs until the app is published`, { code: 'GENPAGE_APP_PUBLISH_FAILED', saved: true, appId: app, pageId: page });
         }
         const result = answer(wasInNavigation, true);

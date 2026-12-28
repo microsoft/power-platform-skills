@@ -15,6 +15,7 @@
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const ROOT_BU = 'b0000000-0000-4000-8000-000000000001';
+const ROLE_AUTHOR = 'ffffffff-0000-4000-8000-000000000001';
 const SOL_ID = 'c0000000-0000-4000-8000-000000000001';
 const ROLE_ID = 'a0000000-0000-4000-8000-000000000001';
 const APP_ID = 'e0000000-0000-4000-8000-000000000001';
@@ -54,7 +55,7 @@ function personaSdk({ marker, associationPages }) {
   const calls = [];
   const rows = {
     businessunit: [{ businessunitid: ROOT_BU }],
-    role: [{ roleid: ROLE_ID, name: 'Agent', description: marker, ismanaged: false }],
+    role: [{ roleid: ROLE_ID, name: 'Agent', description: marker, ismanaged: false, _createdby_value: ROLE_AUTHOR, _modifiedby_value: ROLE_AUTHOR }],
     solution: [{ solutionid: SOL_ID }],
     solutioncomponent: [{ objectid: ROLE_ID, componenttype: 20, rootcomponentbehavior: 0 }],
     appmodule: [{ appmoduleid: APP_ID }],
@@ -102,7 +103,7 @@ async function overlapAnswers(personaRestore, marker) {
   const out = {};
   for (const [label, associationPages] of Object.entries(OVERLAP_CASES)) {
     const sdk = personaSdk({ marker, associationPages });
-    const prover = personaRestore.createPersonaProver({ sdk, appUniqueName: 'contoso_app', solutionUniqueName: 'contoso_sol' });
+    const prover = personaRestore.createPersonaProver({ sdk, appUniqueName: 'contoso_app', solutionUniqueName: 'contoso_sol', callerId: async () => ROLE_AUTHOR });
     const proof = await settled(() => prover.prove('Agent'));
     const held = proof.value && proof.value.ok ? await prover.prove('Agent') : null;
     out[label] = {

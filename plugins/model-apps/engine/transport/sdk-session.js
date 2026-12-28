@@ -58,7 +58,7 @@ const { REQUEST_PORT, createRequestPort } = require('./request-port.js');
 const { FAMILIES, FAMILY_NAMES } = require('../support/sdk-families.js');
 const { DISPATCH_RECEIPT, GOVERNED_ANSWER, GOVERNED_EVIDENCE, governedAttempts, closeAttempt, attemptProved, ownRefusal, armPreflight, disarmPreflight, seatWrite, fillSeats, unsentAccount, viewOfCall, publishCallOf, governedOptions } = require('./send-hooks.js');
 const {
-  createDataverseShim, wordedClient, gateRefusal, GATE_VIEW, isMetadataPath, PLACEMENT, labelledFor, LABELLED_OPERATIONS, assertSessionDeps,
+  createDataverseShim, wordedClient, gateRefusal, GATE_VIEW, isMetadataPath, PLACEMENT, labelledFor, LABELLED_OPERATIONS, assertSessionDeps, KNOWN_SET_NAMES,
 } = require('./dataverse-shim.js');
 // The write permission's names (write-outcome.js), which dataverse-shim.js has loaded by now.
 const { holdsWritePermission, writeAuthorized, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW } = require('./write-outcome.js');
@@ -195,14 +195,14 @@ const sourceConnection = (args) => [(args[0] && args[0][CONNECTION]) || args[0],
 
 // The placed member the retired SDK ran synchronously, and still runs so (it validated and threw before any await); every other placed member was async there.
 const SYNC_MEMBERS = new Set(['setHeaderAndNavigationRefresh']);
-// The members whose answer is a push result, and how each is read back into the shape the plugin's callers know
-// (engine/transport/push-result.js): a single or prepared push may throw, a batch item never does, and an enrichment's deferred record
-// and the receipt on its error are mapped item by item. Wired only for a bundle that answers typed outcomes (`adapter.typed`):
-// on the vendored bundle a push member is the same plain async member as every other, so it settles on the job it always did.
+// Adapt typed outcomes (push-result.js): single pushes may throw, batches and enrichment receipts map item by item,
+// and an unknown publish is a lost answer. Untyped sessions keep the plain async call.
 const PUSH_RESULTS = {
   pushArtifact: { value: (adapter, result) => adapter.single(result, 'pushArtifact') },
   pushPrepared: { value: (adapter, result) => adapter.single(result, 'pushPrepared') },
   pushAll: { value: (adapter, results) => adapter.batch(results), error: (adapter, error) => adapter.batchError(error) },
+  publishArtifact: { value: (adapter, result) => adapter.publication(result) },
+  publishArtifacts: { value: (adapter, results) => adapter.publication(results) },
   enrichDefaultViews: {
     value: (adapter, answer, args) => adapter.enrichment(answer, args),
     error: (adapter, error) => adapter.enrichmentError(error),
@@ -340,7 +340,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // Each table's collection name, kept for this session and its views (one environment): the SDK caches it per client, but each family call makes
   // a fresh client not linked to the connection's caches, so a scan of the other apps asked once per app; remove once the SDK keeps it.
   // Only a settled 2xx naming a valid OData identifier is kept (a failed, lost or malformed lookup is asked again); one in flight is not
-  // shared. A view remembers ABOVE its wrap (`bare` hands the wrap the transport beneath), so its wrap never sees a lookup not sent.
+  // shared; a platform table's is known (KNOWN_SET_NAMES), so it is never asked. A view remembers ABOVE its wrap (`bare` hands the wrap the transport beneath), so its wrap never sees a lookup not sent.
   const setNames = new Map();
   const bare = new WeakMap();
   // A metadata create (CREATE_TAP_AT), e.g. `createColumns(table, options, tap)`, whose last argument is a tap (a frozen holder of WRITE_TAP, read once as own data:
@@ -428,8 +428,8 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
     const view = new Proxy(transport, { get(target, key) {
       const value = Reflect.get(target, key, target);
       return key !== 'get' || typeof value !== 'function' ? value : (url, ...rest) => {
-        if (!/\/EntityDefinitions\(LogicalName='[^']*'\)\?\$select=EntitySetName$/.test(url)) return value.call(target, url, ...rest);
-        const name = setNames.get(url); if (name) return Promise.resolve({ status: 200, headers: {}, body: { EntitySetName: name } });
+        const asked = /\/EntityDefinitions\(LogicalName='([^']*)'\)\?\$select=EntitySetName$/.exec(url); if (!asked) return value.call(target, url, ...rest);
+        const name = Object.hasOwn(KNOWN_SET_NAMES, asked[1]) ? KNOWN_SET_NAMES[asked[1]] : setNames.get(url); if (name) return Promise.resolve({ status: 200, headers: {}, body: { EntitySetName: name } });
         const sent = value.call(target, url, ...rest);
         Promise.resolve(sent).then((a) => a?.status >= 200 && a.status < 300 && /^[A-Za-z_]\w*$/.test(a.body?.EntitySetName ?? '')
           && setNames.set(url, a.body.EntitySetName), () => {});

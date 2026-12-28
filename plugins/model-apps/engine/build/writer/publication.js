@@ -37,7 +37,7 @@ const owe = {
   rawUnstarted: (error) => require('../../transport/write-outcome.js').rawUnstarted(error),
 };
 const LOCK_WORDS = 'was refused by the customization lock (HTTP 429)';
-const sentAndOpen = (witnessed, failure) => owe.leftOpen(failure, witnessed.recorder.tap) && !owe.publishUnstarted(witnessed);
+const sentAndOpen = (witnessed, failure) => failure?.code === 'publish-owed' || (owe.leftOpen(failure, witnessed.recorder.tap) && !owe.publishUnstarted(witnessed));
 // A plain publish's failure (managed/table-publish.js publishTablesXml: `{ ok: false, reason }`, not enumerably carrying the error it threw,
 // `thrown`, or the answer it got, under PUBLISH_RESPONSE, and its status and code, `answered`), as the error the stop reads and words.
 const plainFailure = (outcome) => (outcome.thrown !== undefined ? outcome.thrown : Object.defineProperty(
@@ -159,8 +159,11 @@ async function publishWitnessed(send, label, stop) {
 // `checked` is for a build with commandStates (createTablePublication passes it): every line it prints about a failed publish says only
 // the checked facts of the answer (reportTablePush), never its text. Without it every line is the one 2.23.0 printed. `onProven(target,
 // answer)`: told of each table target as soon as its answer proves its publication (createTablePublication's observer), so a later throw
-// cannot take back what was proven; it is only told, and never changes a request, an answer or what is thrown.
-async function publishTargets(provision, runner, concurrency, entityTargets, appTarget, warn, { keepGoing = false, checked = false, onProven = null, phase = 'publish', createdTables } = {}) {
+// cannot take back what was proven; it is only told, and never changes a request, an answer or what is thrown. `withholdApp(earlier)`: asked right
+// before EVERY send that holds the app - the envelope, and the app alone after a refused or lost envelope or after its tables, which can be
+// seconds later - and answers what the app's publish is answered with instead of being sent, or null to send it (app-publication-policy.js withheldByDrift).
+// `earlier` is what the envelope that held the app came to, { answer } or { error }, once there was one: it was not accepted, and may have reached the server.
+async function publishTargets(provision, runner, concurrency, entityTargets, askedApp, warn, { keepGoing = false, checked = false, onProven = null, phase = 'publish', createdTables, withholdApp = null } = {}) {
   const labelOf = targetLabel;
   const report = (result, label) => reportTablePush(result, label, warn, checked);
   const stop = owedPublishes({ keepGoing, warn, phase, createdTables });
@@ -184,6 +187,17 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
   const { publishAnswerProvesPublication: proves } = require('../../managed/publish-answer.js');
   const failed = [];
   const publishedTargets = [];
+  const together = typeof provision.publishArtifacts === 'function' && entityTargets.length + (askedApp ? 1 : 0) > 1;
+  let earlier;
+  const appAnswerInstead = async () => (askedApp && withholdApp ? withholdApp(earlier) : null);
+  // Withheld before the envelope, the app is left out of it and answered so; the tables are published without it.
+  const heldApp = together ? await appAnswerInstead() : null;
+  if (heldApp) report(heldApp, labelOf(askedApp));
+  const appTarget = heldApp ? null : askedApp;
+  const publishAppAlone = async () => {
+    const held = await appAnswerInstead();
+    return held ? report(held, labelOf(askedApp)) : publishOne(['app', askedApp[1]], askedApp[2]);
+  };
   const all = appTarget ? [...entityTargets, appTarget] : entityTargets;
   const isApp = (target) => !!appTarget && target[0] === 'app' && target[1] === appTarget[1];
   const answers = new Map();
@@ -203,13 +217,17 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
     const results = witnessed.thrown ? null : witnessed.value;
     const whole = answersEachTarget(results, all);
     const anyOpen = whole && results.some((outcome) => refused(outcome) && owe.leftOpen(outcome.publish.error, witnessed.recorder.tap));
-    const settled = whole && results.some(unaccountedFor) ? false : whole ? !anyOpen || owe.publishUnstarted(witnessed) : witnessed.thrown ? !sentAndOpen(witnessed, witnessed.error) : owe.publishUnstarted(witnessed);
+    const explicitlyOwed = whole && results.some((outcome) => refused(outcome) && outcome.publish.error?.code === 'publish-owed');
+    const settled = whole && (explicitlyOwed || results.some(unaccountedFor)) ? false : whole ? !anyOpen || owe.publishUnstarted(witnessed) : witnessed.thrown ? !sentAndOpen(witnessed, witnessed.error) : owe.publishUnstarted(witnessed);
+    if (appTarget && witnessed.thrown) earlier = { error: witnessed.error };
     if (whole && settled) {
       const retry = [];
-      let appResult;
+      let appResult = heldApp || undefined;
       results.forEach((outcome, i) => {
-        if (refused(outcome)) retry.push(all[i]);
-        else {
+        if (refused(outcome)) {
+          retry.push(all[i]);
+          if (isApp(all[i])) earlier = { answer: outcome };
+        } else {
           report(outcome, labelOf(all[i]));
           answers.set(all[i], outcome);
           prove(all[i], outcome);
@@ -218,7 +236,7 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
         }
       });
       for (const target of retry) {
-        const retried = await publishOne(target, labelOf(target));
+        const retried = isApp(target) ? await publishAppAlone() : await publishOne(target, labelOf(target));
         answers.set(target, retried);
         prove(target, retried);
         if (isApp(target)) appResult = retried;
@@ -248,6 +266,7 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
       stop.owed(open, publishedTargets.map(labelOf));
       return { appPublished: proves(appResult), appResult, failed, publishedTargets, answers };
     }
+    if (!earlier) earlier = { answer: undefined };
   }
   const outcomes = await runner.mapLimit(entityTargets, concurrency, (async (target) => {
     const outcome = await publishOne(target, labelOf(target));
@@ -260,7 +279,7 @@ async function publishTargets(provision, runner, concurrency, entityTargets, app
     if (refused(outcome)) failed.push({ target, error: outcome.publish.error });
     else if (proves(outcome)) publishedTargets.push(target);
   });
-  const appResult = appTarget ? await publishOne(['app', appTarget[1]], appTarget[2]) : undefined;
+  const appResult = appTarget ? await publishAppAlone() : heldApp || undefined;
   return { appPublished: proves(appResult), appResult, failed, publishedTargets, answers };
 }
 
@@ -374,14 +393,14 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
       tell((o) => o.observeManaged(flushed, observed));
       return flushed;
     },
-    async sdk(targets, appTarget, { tableOf = () => null, observed = 'sdk-before-app', keepGoing = false, phase } = {}) {
+    async sdk(targets, appTarget, { tableOf = () => null, observed = 'sdk-before-app', keepGoing = false, phase, withholdApp = null } = {}) {
       // Each table is told as its answer proves it (publishTargets' onProven), not once the call returns: a later target that throws
       // ends the call, and the tables already proven stay told.
       const onProven = (target, answer) => {
         const table = tableOf(target);
         if (names(answer, table)) tell((o) => o.observeSdk([table], observed));
       };
-      return thrown(() => publishTargets(provision, runner, concurrency, targets, appTarget, warn, { keepGoing, checked, onProven, createdTables, ...(phase ? { phase } : {}) }));
+      return thrown(() => publishTargets(provision, runner, concurrency, targets, appTarget, warn, { keepGoing, checked, onProven, withholdApp, createdTables, ...(phase ? { phase } : {}) }));
     },
     // The app's own publish (run-publish-app.js appWriters.publish), witnessed as the tables' are; its answer is its caller's to report.
     app(label, send) {
@@ -390,7 +409,10 @@ function createTablePublication({ observer = null, checked = !!observer, provisi
     // The app's publish the page backend made with an SDK of its own (run-publish-app.js placeViews), which failed with `cause`: one that may have
     // been applied (retry-policy.js maybeApplied) stops the build owed, as every other app publish does, so no later step sends it again.
     placed(label, cause) {
-      if (require('../../transport/retry-policy.js').maybeApplied(cause)) owedPublishes({ warn, phase: 'pages', createdTables }).owed([[label, cause]], []);
+      if (cause?.code === 'publish-owed' || require('../../transport/retry-policy.js').maybeApplied(cause)) this.owed(label, cause, 'pages');
+    },
+    owed(label, error, phase) {
+      owedPublishes({ warn, createdTables, phase }).owed([[label, error]], []);
     },
     // A raw PublishXml through the engine's request client (`send`: publishAppComponents), sent as the session's governed publish: one that
     // threw after it may have been sent and applied (governed-answer.js leftOpen, and not write-outcome.js rawUnstarted) stops the build owed

@@ -466,7 +466,9 @@ proves nothing:
   one `Content-ID` (a whole number from 1 to the operations sent), no id twice; each part carries the
   platform's error record (an own, non-blank `message` and a `code` absent or plain text); all parts
   are one kind - a 4xx refusal (not 408, 425 or 429), a service protection 429, or a 500 SQL
-  deadlock; and an outer 200 has exactly one part for each operation sent. A part's headers are
+  deadlock; and an outer 200 has exactly one part for each operation sent, or is the ONE 4xx refusal the
+  service answers a refused change set with: a change set is atomic, so the operation that failed
+  stands for all of them. A part's headers are
   unfolded before its `Content-ID` is read (a folded `1 7` is not `1`); a fold elsewhere is no
   ground for refusal. The same reading is consulted before the table-lag recovery, on the first send
   and on the resend.
@@ -482,11 +484,19 @@ proves nothing:
   and at most one plain `Content-Transfer-Encoding` (`binary`, `7bit` or `8bit`). Each part holds one
   status line and well-formed headers, with no transfer coding, no content coding other than
   `identity`, and at most one `Content-Length`, which equals the UTF-8 length of the part's body. Both
-  closing delimiters are present, and at most one line break follows the batch's. A body that is
+  closing delimiters are present, no delimiter is followed on its line by anything but spaces and tabs
+  (RFC 2046, 5.1.1), and at most one line break follows the batch's. A body that is
   not a multipart answer gives its platform error unless its own headers declare another type than
-  `application/json` (or more than one). Only an outer 200 is held
-  to one part per operation sent; an outer 4xx or 500 change set names the operation that failed, as
-  the service answers it. A success whose body the grammar accepts and whose every part succeeded,
+  `application/json` (or more than one). Only an outer 200 of
+  throttled or deadlocked parts is held to one part per operation sent; any other names the operation
+  that failed, as the service answers it. A 4xx refusal whose body came in chunks reaches the grammar
+  with the chunk framing already off: the HTTP client removes it when the whole answer is framed
+  exactly, the request was one change set and the answer's one part names an operation of it, and the
+  chunk stream is complete and carries the service's error (legal extensions and trailers are discarded)
+  (`engine/transport/grouped-answer.js`). Any other part with a transfer coding stays unread.
+  An answer whose operations' text is not UTF-8 never reaches the grammar as text: the socket hands its
+  bytes on instead (`groupedBody` there), and a body of bytes is an unknown outcome to the SDK too. An
+  octet of a header value may be any (RFC 9110, 5.5) and changes nothing. A success whose body the grammar accepts and whose every part succeeded,
   but whose own headers do not state its type, is confirmed with the quiet wording it had before once
   its columns read back; it proves no refusal.
 - **An adoptable column:** `SourceType` exactly `0`; a choice or yes / no column's cast states

@@ -17,4 +17,15 @@ function postPublishXml(dataverse, parameterXml) {
   return dataverse.post('/PublishXml', { ParameterXml: parameterXml });
 }
 
-module.exports = { postPublishXml };
+/**
+ * Whether `response` says the publish was done: a 2xx that carries no OData error. A 2xx whose body is an error,
+ *   HTTP 200  { "error": { "code": "0x80040216", "message": "..." } }          (some surfaces spell the envelope `Error`)
+ * says both, so it proves neither: it is no publish done, and governed-answer.js classes it as unknown, which leaves the publish owed.
+ */
+function saysPublished(response) {
+  if (!response || !(response.status >= 200 && response.status < 300)) return false;
+  const { body } = response;
+  return !(body && typeof body === 'object' && (body.error || body.Error));
+}
+
+module.exports = { postPublishXml, saysPublished };
