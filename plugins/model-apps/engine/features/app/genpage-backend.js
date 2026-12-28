@@ -1487,6 +1487,9 @@ function createGenpageBackend(host) {
           warnings.push(`app ${appId} was saved and not published, as asked: ${added.length ? 'the pages show in the app once it is published' : "the default views take effect once it is published"}`);
           return { added: added.map((p) => String(p.pageId)), alreadyPlaced, pinnedViews, warnings, appEdited: edited, ...draftState(true) };
         }
+        if (typeof options.beforePublish === 'function') {
+          try { options.beforePublish(); } catch { /* Advisory only: reporting cannot stop the publish. */ }
+        }
         const published = await publish(sdk, 'app', appId, undefined, typeof options.publishApp === 'function' ? options.publishApp : undefined);
         // What the app's publish answered ({ kind, detail }, its failure as `cause`) rides every answer and failure from here on as `appPublish`, not enumerable so that
         // no printed or compared result changes: a caller that keeps its own account of the app's publication (the build's, engine/features/app/app-publication-policy.js) judges this one too.

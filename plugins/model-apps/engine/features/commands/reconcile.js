@@ -456,7 +456,7 @@ async function applyCommandReconcile(plan, { sdk }, ctx = {}) {
       return result;
     }
     if (pushed.outcome === 'refused') {
-      for (const o of updates) result.refused.push(refusal(o.key, pushed.code || 'PUSH_NOT_SAVED', 'the command bar push was refused; nothing was written'));
+      for (const o of updates) result.refused.push(refusal(o.key, pushed.code || 'PUSH_NOT_SAVED', 'the command bar push was refused; the edit was not applied'));
       return result;
     }
   }

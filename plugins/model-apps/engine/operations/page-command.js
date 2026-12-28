@@ -42,7 +42,7 @@ module.exports = {
   calls: CALLS,
   services: [],
   conditionalServices: [],
-  uses: ['failure'],
+  uses: ['failure', 'warn'],
   features: 'none',
   input: {
     type: 'object',
@@ -63,7 +63,7 @@ module.exports = {
       details: { problems: problems.map((p) => p.problem) },
     };
   },
-  async run({ input, ports, failure, CODES }) {
+  async run({ input, ports, failure, CODES, warn }) {
     const { verb, args } = input;
     // The command is handed the pinned methods only, as arrows that look each up at call time (the forms engine-crossings allows).
     const environment = {
@@ -91,7 +91,7 @@ module.exports = {
       writeText: (p, text) => ports.files.writeText(p, text),
       removeFile: (p) => ports.files.removeFile(p),
     } : undefined;
-    const command = () => runPageCommand(verb, args, { environment, ...(files ? { files } : {}) });
+    const command = () => runPageCommand(verb, args, { environment, warn, ...(files ? { files } : {}) });
     try {
       return await (LEASED.has(verb) ? ports.environment.underLease(args.appId, command) : command());
     } catch (error) {

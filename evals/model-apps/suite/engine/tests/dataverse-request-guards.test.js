@@ -97,6 +97,22 @@ function sendOnce(answer, { hosted = false, includeHeaders = true } = {}) {
 }
 const HOSTED = Object.freeze({ now: null });
 
+test('GET and confirmed DELETE refuse a supplied body before dispatch in every mode', async () => {
+  for (const [safe, hosted] of [[false, false], [true, false], [true, HOSTED]]) {
+    for (const method of ['get', 'delete']) {
+      for (const body of [{}, false, '']) {
+        const result = await sendWebApiRequest({
+          input: { env: ENV, method, path: 'accounts', body, confirm: true }, safe, hosted,
+          failure: (code, message, { details }) => ({ code, message, field: details.field }),
+          CODES: { INVALID_INPUT: 'INVALID_INPUT' }, facts: { parseUrl }, boundOrigin: () => ENV,
+          send: async () => assert.fail(`dispatched ${method} with a body`),
+        });
+        assert.deepEqual(result, { code: 'INVALID_INPUT', message: `A ${method.toUpperCase()} carries no body.`, field: 'body' });
+      }
+    }
+  }
+});
+
 // A proxy over `target` that records every look at it, in order: its prototype, a property's descriptor, a read, a key snapshot, a
 // membership test, and a call.
 const recorded = (target, log = []) => {

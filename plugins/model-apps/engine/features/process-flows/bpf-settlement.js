@@ -1038,7 +1038,7 @@ async function settleBpf(hands, input, runFeature = null) {
       if (e.state === 'confirmed') continue;
       // The change's own final state write is settled below.
       if (e.effect === 'state' && e.desiredState === target && live.view.status !== target) continue;
-      if (e.state === 'definitely-unsent') throw coded(CODES.pending, `${label}: an earlier edit of this flow has a write that was never sent`);
+      if (e.state === 'definitely-unsent') throw coded(CODES.pending, `${label}: a write from an earlier edit of this flow was not applied`);
       if (e.effect === 'state') {
         if (e.desiredState === live.view.status) store.confirmEffect(e.token, { observedState: e.desiredState });
         else if (e.desiredState === DRAFT) throw coded(CODES.pending, `${label}: an earlier edit's state change is not proved`);

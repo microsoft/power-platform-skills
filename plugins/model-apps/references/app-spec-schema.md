@@ -439,6 +439,10 @@ same environment leaves it as it is.
 `description` is optional on every artifact below and **recommended on all of them**. It is written
 to Dataverse **at create time**, so it costs nothing extra and needs no backfill pass.
 
+On a rebuild, a table's description and its columns' display names are kept in Dataverse. If the
+build sees a difference, or the existing read does not include the text to compare, it warns that
+the spec won't change it. Edit the table or column properties in Power Apps to change the live text.
+
 | Accepts `description` | Notes |
 |---|---|
 | `entities[]` · `entities[].columns[]` | The highest-value ones — table and column names are cryptic (`new_col3`) without them |

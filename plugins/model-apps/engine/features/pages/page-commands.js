@@ -134,6 +134,9 @@ async function addToApp({ appId, pageId, title, publish, viewsOnly }, ports) {
     // A draft saves and publishes nothing, so it cannot finish a placement an earlier run saved and never published (that IS a publish): the backend
     // refuses the two together, and a draft asks only for the save.
     ...(draft ? { publish: false } : { finishIfUnpublished: true }),
+    ...(viewsOnly && !draft && typeof ports.warn === 'function' ? {
+      beforePublish: () => ports.warn(`Publishing app ${appId} for --views-only also publishes every other change saved in the app. Use --draft to save the views without publishing.`),
+    } : {}),
   });
   const warnings = [...(placed.warnings || [])];
   // A page the SDK holds as raw files has no configuration to read its tables from: nothing is said to be pinned for it, and the gap is said.

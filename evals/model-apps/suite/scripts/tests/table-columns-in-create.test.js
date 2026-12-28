@@ -192,6 +192,7 @@ function fakeDataverse({
   noPostRaw = false,           // a transport that cannot send the body of a change set verbatim (no `postRaw`)
   dropInline = [],             // columns of a change set that the platform accepts and does not list afterwards
   attributeReads = null,       // (n, columns) => response | undefined; overrides the read of a table's columns by id
+  customerFails = null,        // (body) => response | undefined, for the Customer action's own answer
   tableReadBack = null,        // (table) => response | undefined; overrides the read the SDK makes of a table it just created
   lookupLag = 0,               // how many reads of a new table BY NAME answer 404 before it shows (the metadata-read lag)
   keepsAskedLength = false,    // the environment that keeps the length asked of a plain text primary column in a one-attribute create
@@ -435,6 +436,8 @@ function fakeDataverse({
         return created(`EntityDefinitions(LogicalName='${m[1]}')/Keys(${id})`);
       }
       if (p === '/CreateCustomerRelationships') {
+        const failure = customerFails && customerFails(body);
+        if (failure) return refuse(p, failure);
         const t = tables.get(body.OneToManyRelationships[0].ReferencingEntity);
         if (t) {
           const collision = firstTaken(t, [body.Lookup]);
@@ -570,6 +573,37 @@ const posts = (run) => run.dv.log.filter((r) => r.method === 'POST');
 const gets = (run) => run.dv.log.filter((r) => r.method === 'GET');
 const puts = (run) => run.dv.log.filter((r) => r.method === 'PUT');
 const columnPosts = (run) => posts(run).filter((r) => /\/Attributes$/.test(r.path));
+
+test('a new table’s Customer action retries only the metadata-cache refusal and only after a complete read by table id', async () => {
+  const spec = oneTable([{ schemaName: 'new_owner', type: 'Customer' }]);
+  const failure = (code, status = 400) => ({ status, headers: {}, body: { error: { code, message: "The entity with a name = 'new_ticket' with namemapping = 'Logical' was not found in the MetadataCache." } } });
+  for (const scenario of ['absent', 'present', 'unknown', 'other-code', 'other-status']) {
+    let attempts = 0;
+    const waits = [];
+    const run = await provisionOver(spec, { capture: true, random: () => 0, sleep: async (ms) => waits.push(ms), dataverse: {
+      customerFails: () => ++attempts === 1 ? failure(scenario === 'other-code' ? '0x80040216' : '0x80041102', scenario === 'other-status' ? 403 : 400) : undefined,
+      attributeReads: (n, rows) => {
+        if (scenario === 'unknown') return { status: 200, body: { value: [] } };
+        if (scenario === 'absent' && n === 1) return { status: 200, body: { value: rows, '@odata.nextLink': `${API}/next` } };
+        if (scenario === 'present') return { status: 200, body: { value: [...rows, { LogicalName: 'new_owner', MetadataId: attributeId('new_ticket', 'new_owner') }] } };
+      },
+    } });
+    const lookup = `/EntityDefinitions(${run.dv.tables.get('new_ticket').id})/Attributes?$select=MetadataId,LogicalName`;
+    const actions = run.dv.log.filter((r) => r.path === '/CreateCustomerRelationships' || r.path === lookup).map((r) => r.method);
+    if (scenario === 'absent') {
+      assert.ifError(run.error);
+      assert.deepStrictEqual(actions, ['POST', 'GET', 'GET', 'POST']);
+      assert.deepStrictEqual(waits, [1000, 2000]);
+    } else if (scenario === 'present') {
+      assert.ifError(run.error);
+      assert.deepStrictEqual(actions, ['POST', 'GET']);
+      assert.strictEqual(run.result.columns.new_ticket[0].metadataId, attributeId('new_ticket', 'new_owner'));
+    } else {
+      assert.ok(run.error, scenario);
+      assert.deepStrictEqual(actions, scenario === 'unknown' ? ['POST', ...Array(8).fill('GET')] : ['POST']);
+    }
+  }
+});
 const tablePosts = (run) => posts(run).filter((r) => r.path === '/EntityDefinitions');
 // The change sets sent ($batch), and the columns they carry — each operation's body — in the order sent.
 const batchPosts = (run) => posts(run).filter((r) => r.path === '/$batch');

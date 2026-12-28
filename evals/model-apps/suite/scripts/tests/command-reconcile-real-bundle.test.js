@@ -413,9 +413,9 @@ test('an unknown command bar push carries what its facts proved, on the create a
   const edit = await apply(srv, [{ ...baseCommands()[0], label: 'Approve now' }, baseCommands()[1]], ports, []);
   assert.deepStrictEqual(edit.unknown.map((u) => [u.key, u.code, u.message, u.writeReceipt.recording]), [['account/approve', 'ECONNRESET', said(''), null]]);
 });
-// A bar is written a row at a time. "nothing was written" is said of a push the service refused at its first row, and never of one it
+// A bar is written a row at a time. "not applied" is said of a push the service refused at its first row, and never of one it
 // refused after another row was stored: the SDK answers that one as a partial push, which is unknown here.
-test('a command bar push the service refuses says nothing was written only when no row was', async () => {
+test('a command bar push the service refuses says the edit was not applied only when no row changed', async () => {
   for (const conflictAt of [1, 2]) {
     const srv = createCommandBarServer();
     const ports = { managed: fakeManaged(), creates: fakeCreates() };
@@ -435,7 +435,7 @@ test('a command bar push the service refuses says nothing was written only when 
     const said = [...result.refused, ...result.unknown].map((r) => r.message || '');
     assert.strictEqual(said.length, 2, 'both edits are reported');
     if (conflictAt === 1) {
-      assert.deepStrictEqual([result.refused.length, said[0]], [2, 'the command bar push was refused; nothing was written']);
+      assert.deepStrictEqual([result.refused.length, said[0]], [2, 'the command bar push was refused; the edit was not applied']);
     } else {
       assert.strictEqual(result.unknown.length, 2, JSON.stringify(result.refused));
       assert.ok(said.every((message) => message.startsWith('written for certain: ')), said.join('\n'));
