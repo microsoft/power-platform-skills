@@ -8,12 +8,13 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 ## [Unreleased]
 
 - **Busy publish:** when another customization holds the lock, the build now stops with exit 1 instead of going on. The changes are saved; run the same command again to publish them and finish.
-- Uncertain raw POSTs (except solution component adds) stop, naming a read. Unreadable columns, or a publish with an invalid retry delay, stop builds.
+- Uncertain raw POSTs (except solution component adds) stop, naming a read. Unreadable columns and publishes with invalid retry delays stop builds.
 - **Sample rows without a key** (a unique text alternate key or primary name) are added only to an empty table; one with rows is left alone, with a warning. Repeated keys, and rows whose parent is left out, stop the build before it writes.
 - **Role access needs approval:** new or wider access to an existing table needs the `--authorize` key the build prints; access already held does not.
 - **Stops say when nothing changed**, and that the result is not known when a design document was saved just before the signed-in account changed.
 - **Private work folder:** permissions never widen while securing it, and failures are reported.
 - **Custom HTTP clients** without a needed GET, POST, PATCH or DELETE get `CLIENT_VERB_MISSING`, or `PUSH_OUTCOME_UNKNOWN` when a write is left unconfirmed.
+- **Output masks credentials by shape**; error text shows request addresses without their query.
 - **Long previews** no longer lose steps when piped on Linux or macOS.
 - **Less memory:** verifying app roles, downloading an app, and rebuilding a large one.
 - Paused edits keep their record. After a compiler change, `/genpage` checks the page and navigation before offering a new edit.
