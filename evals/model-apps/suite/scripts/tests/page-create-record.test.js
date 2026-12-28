@@ -61,7 +61,7 @@ function backend({ fail } = {}) {
   return g;
 }
 
-const flags = (over = {}) => ({ env: ENV, 'app-id': APP, ...over });
+const flags = (over = {}) => ({ env: ENV, 'app-id': APP, 'code-file': path.join(process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR, 'page.tsx'), ...over });
 const ARGS = { name: 'Account Metrics', source: SOURCE, dataSources: 'account', model: null, publish: true };
 const creates = (g) => g.calls.filter(([what]) => what === 'create').length;
 
@@ -96,7 +96,7 @@ test('a rerun with the content, the options or the spelling of the title changed
       refusal = e;
       assert.equal(e.code, 'page-create-pending', `${what}: ${e.message}`);
       assert.equal(e.outcome, 'nothing', what);
-      assert.match(e.message, new RegExp(`add-to-app --env \\S+ --app-id \\S+ --page-id ${MINTED[0]}\\. The record of the earlier run is `), `${what}: ${e.message}`);
+      assert.match(e.message, new RegExp(`run the same command again with --page-id ${MINTED[0]} added and nothing else changed: .+\\. The record of the earlier run is `), `${what}: ${e.message}`);
       return true;
     });
     const { outcome } = await failedCreate(refusal);

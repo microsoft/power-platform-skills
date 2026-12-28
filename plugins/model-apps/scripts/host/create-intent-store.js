@@ -24,7 +24,7 @@
 //   * Every byte is written (private-file-parts.js writeWhole), the size read back, and the file flushed before it is closed. A record that
 //     was opened and could not be written in full is removed, so no half-written file is ever read as a record; when even that removal fails,
 //     the caller is told (`stuck`) and stops: the file left there would stop the next run with a record it cannot read.
-//   * A removal removes the file THIS run made and no other: a file put in its place, changed or linked is kept, and so is one whose identity
+//   * A removal removes the file THIS run made (or, for a run that finishes that create, the very file it read: recordsOf) and no other: a file put in its place, changed or linked is kept, and so is one whose identity
 //     could not be read. Nothing is ever removed by its name alone, and the file id alone is no proof either: Linux gives a new file the id of
 //     one just removed, so a file put in the record's place can have it. So a finished record is compared (removeOwned) on its device, its id
 //     and every byte - the id of the page in it is drawn once per run, so a file with that id and those bytes is the record or a copy of it.
@@ -67,6 +67,31 @@ function readRecord(file) {
     if (record && typeof record === 'object' && !Array.isArray(record)) return { state: 'present', record };
   } catch { /* reported below */ }
   return { state: 'unusable', reason: 'it does not hold a record this tool wrote', known: 'present' };
+}
+
+/**
+ * Every record of `kind` on this machine: `{ file, record, owned }`, `owned` what removeOwned needs to remove the very file that was read. A file that cannot
+ * be read as one, or told from another, is left out. For a run that finishes what a record's create began: it knows the page, not the name the record is filed under.
+ */
+function recordsOf(kind) {
+  const dir = path.join(rootDir(), 'model-apps', kind);
+  let names;
+  try { names = fs.readdirSync(dir).filter((name) => name.endsWith('.json')); } catch { return []; }
+  return names.flatMap((name) => {
+    const file = path.join(dir, name);
+    let fd;
+    try {
+      fd = fs.openSync(file, 'r');
+      const marks = marksOf(() => fs.fstatSync(fd, { bigint: true }));
+      const bytes = fs.readFileSync(fd);
+      const record = JSON.parse(bytes.toString('utf8'));
+      return marks && record && typeof record === 'object' && !Array.isArray(record) ? [{ file, record, owned: Object.freeze({ file, ...marks, bytes }) }] : [];
+    } catch {
+      return [];
+    } finally {
+      if (fd !== undefined) fs.closeSync(fd);
+    }
+  });
 }
 
 const codeOf = (e) => (e && (e.code === 'PRIVATE_FOLDER' ? e.reason : e.code)) || (e && e.message) || String(e);
@@ -237,4 +262,4 @@ function checkBeforeClearing(file, known) {
   throw new TypeError(`checkBeforeClearing: known must be 'present' or 'unconfirmed', not ${String(known)}`);
 }
 
-module.exports = { recordPath, readRecord, privateFolder, openStore, createRecord, removeOwned, marksOf, notTheFile, checkBeforeClearing };
+module.exports = { recordPath, readRecord, recordsOf, privateFolder, openStore, createRecord, removeOwned, marksOf, notTheFile, checkBeforeClearing };

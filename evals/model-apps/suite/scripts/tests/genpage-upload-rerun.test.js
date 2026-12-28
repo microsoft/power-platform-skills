@@ -14,9 +14,10 @@ const path = require('node:path');
 const { replaceFile } = require('./helpers/replace-file.js');
 const { makeTempDir, ownConfigDir } = require('./helpers/temp-dirs.js');
 const { makeGenpageSdk } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
-const { readMarker } = require('../../../../../plugins/model-apps/scripts/host/genpage-base.js');
+const { readMarker, writeMarker } = require('../../../../../plugins/model-apps/scripts/host/genpage-base.js');
 const uploadMain = require('../../../../../plugins/model-apps/scripts/genpage-upload.js').main;
 const { runPageLine, nodeHands } = require('../../../../../plugins/model-apps/scripts/host/page-operations-node.js');
+const commandMain = require('../../../../../plugins/model-apps/scripts/genpage.js').main;
 const { FakeGenPageServer, INSTANCE, appTransport, APP_ID, APP_EXISTING_PAGE_ID } = require('./helpers/fake-genpage-server.js');
 
 // The records live under the config folder: this file's own, never the real home's.
@@ -39,7 +40,7 @@ function environment() {
   server.seedPage(APP_EXISTING_PAGE_ID, { name: 'Existing' });
   const app = appTransport(server);
   const trace = [];
-  const env = { server, app, trace, unavailable: null, fault: null, slept: [], told: [], beforeWrite: null, onRead: null };
+  const env = { server, app, trace, unavailable: null, fault: null, slept: [], told: [], beforeWrite: null, onRead: null, inSolution: [] };
   let writes = 0;
   let stop;
   env.stopped = new Promise((resolve) => { stop = resolve; });
@@ -48,6 +49,8 @@ function environment() {
     http[verb] = (url, ...rest) => {
       const line = `${verb.replace(/Raw$/, '').toUpperCase()} ${new URL(url).pathname.replace(/^\/api\/data\/v[0-9.]+/, '').replace(GUID, '#')}`;
       trace.push(line);
+      const solution = solutionAnswer(env, line, url, rest[0]);
+      if (solution) return Promise.resolve(solution);
       if (env.unavailable && env.unavailable.test(line)) return Promise.resolve({ status: 503, headers: {}, body: { error: { message: 'unavailable' } } });
       if (line.startsWith('GET ')) return env.onRead ? Promise.resolve(send(url, ...rest)).then((answer) => env.onRead(url, answer)) : send(url, ...rest);
       writes += 1;
@@ -66,6 +69,17 @@ function environment() {
   env.made = () => [...server.state.projects.keys()].filter((id) => id !== APP_EXISTING_PAGE_ID);
   env.held = () => ({ xml: app.state.xml, publishedXml: app.state.publishedXml, appWrites: app.state.writes.length, publishes: app.state.publishAttempts, pages: server.state.projects.size, pageWrites: server.writes().length });
   return env;
+}
+
+// One unmanaged solution, and what is added to it (env.inSolution), as the requests of --solution find it.
+function solutionAnswer(env, line, url, body) {
+  const json = (value, status = 200) => ({ status, headers: {}, body: value });
+  if (line === 'GET /solutions') return json({ value: [{ solutionid: '77777777-7777-4777-8777-777777777777', uniquename: 'ContosoCore', friendlyname: 'Core', version: '1.0.0.0', ismanaged: false }] });
+  if (line === "GET /EntityDefinitions(LogicalName='solution')") return json({ LogicalName: 'solution', EntitySetName: 'solutions' });
+  if (line === "GET /EntityDefinitions(LogicalName='uxagentproject')" && url.includes('ObjectTypeCode')) return json({ LogicalName: 'uxagentproject', ObjectTypeCode: 10372, EntitySetName: 'uxagentprojects' });
+  if (line !== 'POST /AddSolutionComponent') return null;
+  env.inSolution.push([body.SolutionUniqueName, String(body.ComponentId).toLowerCase()]);
+  return json({ id: '88888888-8888-4888-8888-888888888888' });
 }
 
 function codeFile(text = SOURCE) {
@@ -123,7 +137,99 @@ function assertRefusedNaming(result, pageId, what) {
   assert.deepStrictEqual(result.trace.filter((line) => !line.startsWith('GET ')), [], `${what}: no second $batch, placement, publish or solution add`);
   assert.deepStrictEqual(result.env.held(), before, `${what}: the environment is as the first run left it`);
   assert.deepStrictEqual(result.env.made(), made, `${what}: still one page of this create`);
-  assert.deepStrictEqual(readMarker(file), marker, `${what}: the base marker is not replaced`);
+  // What lets the way the message gives finish the page: a marker that says so, made when the first run was stopped too early to make one.
+  const { recordedAt, ...said } = readMarker(file) || {};
+  if (/ --draft\. /.test(second.error)) assert.deepStrictEqual(readMarker(file), marker, `${what}: a draft needs no marker`);
+  else assert.deepStrictEqual([said.pageId, said.appId, said.unfinished], [pageId, APP_ID, 'place'], `${what}: ${JSON.stringify(said)}`);
+}
+
+// The options of a run as each way in takes them, from { flag: value }.
+const asked = (options) => ({ extra: Object.entries(options).flatMap(([flag, value]) => (value === true ? [`--${flag}`] : [`--${flag}`, value])), input: Object.fromEntries(Object.entries(options).map(([flag, value]) => [flag.replace(/-(.)/g, (_, c) => c.toUpperCase()), value])) });
+const isLive = (env, id) => env.server.publishedPages.has(id);
+const placedIn = (xml, id) => xml.toLowerCase().includes(id);
+/** The run the refusal names, made: the command itself with --page-id, or for a draft the page command and then the solution one, as printed. */
+async function follow(ingress, env, file, options, message) {
+  const same = / run the same command again with --page-id (\S+) added and nothing else changed: /.exec(message);
+  if (same) return INGRESSES[ingress](env, file, { appDir: makeTempDir('gp-rerun-app-'), ...asked({ ...options, 'page-id': same[1] }) });
+  const command = /node scripts\/genpage\.js (add-to-app .+? --draft)\. /.exec(message);
+  assert.ok(command, message);
+  const placed = await commandMain([...command[1].split(' '), '--app-dir', makeTempDir('gp-rerun-app-')], { emit: (ok, payload) => ({ ok, ...payload }), makeGenpageSdk: env.makeBackend, stderr: () => {} });
+  const join = /node scripts\/add-page-to-solution\.js \S+ (\S+) --page-ids (\S+)\. /.exec(message);
+  if (join) await env.makeBackend().addToSolution(join[2], await env.makeBackend().solutionTarget(join[1]));
+  return placed;
+}
+
+for (const ingress of Object.keys(INGRESSES)) {
+  // Off (add-to-app advised for every page): the navigation goes live with a page that is not, and the page never joins the solution.
+  for (const [what, fault, live] of [
+    ['the page\u2019s publish was answered 503', { at: 2, kind: 'fail', status: 503 }, false],
+    ['the page\u2019s change set lost its answer', { at: 1, kind: 'lost' }, false],
+    ['it was stopped after the page went live', { at: 2, kind: 'stop' }, true],
+  ]) {
+    for (const options of [{}, { solution: 'ContosoCore' }, { draft: true }, { draft: true, solution: 'ContosoCore' }]) {
+      const draft = options.draft === true;
+      if (draft && fault.at === 2) continue; // a draft's second write is no publish
+      test(`${ingress} ${JSON.stringify(options)}: after a create where ${what}, the way the refusal prints finishes all of it, and the run after is an ordinary one`, async () => {
+        clearRecords();
+        const env = environment();
+        const { second, made: [page], file } = await firstThenRerun(ingress, env, fault, { first: asked(options), rerun: asked(options) });
+        assert.strictEqual(second.code, 'page-create-pending', JSON.stringify(second));
+        assert.deepStrictEqual([isLive(env, page), placedIn(env.app.state.xml, page), env.inSolution], [live, false, []]);
+        const done = await follow(ingress, env, file, options, second.error);
+        assert.strictEqual(done.ok, true, JSON.stringify(done));
+        assert.deepStrictEqual(env.made(), [page], 'one page');
+        assert.deepStrictEqual([isLive(env, page), placedIn(env.app.state.xml, page), placedIn(env.app.state.publishedXml, page)], [!draft, true, !draft]);
+        assert.strictEqual(env.app.state.publishAttempts, draft ? 0 : 1, 'a draft publishes nothing');
+        assert.deepStrictEqual(env.inSolution, options.solution ? [['ContosoCore', page]] : []);
+        assert.deepStrictEqual(records(), [], 'the record is gone');
+        if (!draft) assert.strictEqual(readMarker(file).unfinished, undefined, 'and the marker says the page is finished');
+        const third = await INGRESSES[ingress](env, file, { appDir: makeTempDir('gp-rerun-app-'), ...asked(options) });
+        assert.deepStrictEqual([third.code, third.existingPageId], ['page-name-taken', page], 'refused for its title, as any page that is placed');
+      });
+    }
+  }
+
+  // Off (the hash of the file as it is now recorded as the base): the page, which nobody changed, is taken for changed and the way back is refused.
+  test(`${ingress}: the way back finishes the page with the code file edited since the first run`, async () => {
+    clearRecords();
+    const env = environment();
+    const { second, made: [page], file } = await firstThenRerun(ingress, env, { at: 1, kind: 'lost' }, { between: (code) => fs.writeFileSync(code, EDITED) });
+    const done = await follow(ingress, env, file, {}, second.error);
+    assert.strictEqual(done.ok, true, JSON.stringify(done));
+    assert.deepStrictEqual([env.made(), isLive(env, page), placedIn(env.app.state.publishedXml, page), records()], [[page], true, true, []]);
+    assert.strictEqual((await env.makeBackend().read(page)).source, EDITED);
+  });
+
+  // Off (the hash of the changed page recorded as the base): the other change is written over.
+  test(`${ingress}: the way back does not write over a change someone else made to the page since`, async () => {
+    for (const between of [() => {}, (file) => fs.writeFileSync(file, EDITED)]) {
+      clearRecords();
+      const env = environment();
+      const { second, made: [page], file } = await firstThenRerun(ingress, env, { at: 1, kind: 'lost' }, { between: (code) => {
+        between(code);
+        for (const row of env.server.state.files.values()) if (row.projectId === env.made()[0] && /\.tsx$/.test(row.filename)) row.content = Buffer.from(`${SOURCE}// someone else's\n`);
+      } });
+      assert.strictEqual(second.code, 'page-create-pending', JSON.stringify(second));
+      env.trace.length = 0;
+      const stopped = await follow(ingress, env, file, {}, second.error);
+      assert.strictEqual(stopped.code, 'deployed-changed', JSON.stringify(stopped));
+      assert.deepStrictEqual([env.writes(), placedIn(env.app.state.xml, page), records().length], [[], false, 1]);
+    }
+  });
+
+  // Off (the marker of the other page replaced): that page's next update has no base to compare with.
+  test(`${ingress}: a code file whose base marker is for another page keeps it, and a copy of the file finishes the page`, async () => {
+    clearRecords();
+    const env = environment();
+    const other = { pageId: APP_EXISTING_PAGE_ID, appId: APP_ID, deployedSha256: 'a'.repeat(64), localSha256: 'a'.repeat(64), source: 'download' };
+    const { second, made: [page], file } = await firstThenRerun(ingress, env, { at: 1, kind: 'lost' }, { between: (code) => writeMarker(code, other) });
+    assert.match(second.error, new RegExp(` copy \\S+ to a file of its own first \\(the base marker beside it, .+ is for page ${APP_EXISTING_PAGE_ID} in app ${APP_ID}\\) and run the same command with that file`));
+    assert.strictEqual(readMarker(file).pageId, APP_EXISTING_PAGE_ID);
+    const copy = codeFile();
+    const again = await INGRESSES[ingress](env, copy, { appDir: makeTempDir('gp-rerun-app-') });
+    assert.strictEqual((await follow(ingress, env, copy, {}, again.error)).ok, true);
+    assert.deepStrictEqual([env.made(), isLive(env, page), placedIn(env.app.state.publishedXml, page), records()], [[page], true, true, []]);
+  });
 }
 
 for (const ingress of Object.keys(INGRESSES)) {
