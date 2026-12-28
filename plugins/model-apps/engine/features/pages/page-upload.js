@@ -408,6 +408,7 @@ async function deploy(context) {
     const writtenAs = `${creating ? 'created' : 'saved'} ${draft ? 'as a draft (not published)' : 'and published'}`;
     // A draft placement that is not done is made by the page CLI's own draft placement: naming the page again would be refused (it is in no navigation yet).
     const draftPlaceVerb = `node scripts/genpage.js add-to-app --env ${flags.env} --app-id ${flags['app-id']} --page-id ${pageId} --draft`;
+    const joinToo = solutionTarget && !solutionTarget.systemSolution ? /* said wherever add-to-app is advised */ ` It does not add the page to solution ${solutionTarget.uniqueName}: run node scripts/add-page-to-solution.js ${flags.env} ${solutionTarget.uniqueName} --page-ids ${pageId} after it.` : '';
     const publishFailed = !!(written && written.publish && written.publish.kind === 'failed');
     const placementWanted = addToSitemap && !!flags['app-id'];
     // After the write, not before it is reported: the readback inside recordObservedBase is a read like any other, and the backend is disposed only when this returns.
@@ -427,7 +428,7 @@ async function deploy(context) {
       const way = recorded
         ? `To finish it, run the same command again with --page-id ${pageId} added and nothing else changed: the base marker beside ${flags['code-file']} records that this upload created the page and did not finish it, so that run publishes it${placementWanted ? ' and places it in the app' : ''} without the check of the app's navigation an ordinary update makes \u2014 for this page only \u2014 and a page that already holds the content is published, not written again.`
         : `The base marker that would let this tool finish it could not be written, so publish page ${pageId} in Maker, or delete it (after asking the user \u2014 it is permanent: node scripts/genpage.js delete --env ${flags.env} --page-id ${pageId} --allow-destructive) and create it again.`;
-      return done(false, failed(`page ${pageId} was ${creating ? 'created' : 'saved'}, but ${doubt ? `${unknown}${way}${placementWanted ? ` If it does, only its placement is left: ${addToApp}.` : viewsLeft ? ` If it does, what is left is to add the default views of the tables it reads to the app: ${addToApp} --views-only, which leaves the app's navigation as it is (publishing the app for the views) and does not publish the page again.` : ''}` : `publishing it failed (${detail}) \u2014 it is not live yet. ${way}`}`));
+      return done(false, failed(`page ${pageId} was ${creating ? 'created' : 'saved'}, but ${doubt ? `${unknown}${way}${placementWanted ? ` If it does, only its placement is left: ${addToApp}.${joinToo}` : viewsLeft ? ` If it does, what is left is to add the default views of the tables it reads to the app: ${addToApp} --views-only, which leaves the app's navigation as it is (publishing the app for the views) and does not publish the page again.` : ''}` : `publishing it failed (${detail}) \u2014 it is not live yet. ${way}`}`));
     }
     let placement = null;
     // Placing the page in an app is an edit of that app, which pac's `--add-to-sitemap` did with the upload: the page becomes a sub-area of the
@@ -466,10 +467,10 @@ async function deploy(context) {
           const left = finishingPlacement ? ', and did not look at what an earlier run saved or published there, so the page may already be in it' : '';
           const verb = `node scripts/genpage.js add-to-app --env ${flags.env} --app-id ${flags['app-id']} --page-id ${pageId}`;
           const way = draft
-            ? `Once the language can be read, ${draftPlaceVerb} places it as a draft.`
+            ? `Once the language can be read, ${draftPlaceVerb} places it as a draft.${joinToo}`
             : recorded
-              ? `To finish it, run the same command again with --page-id ${pageId} added and nothing else changed, once the language can be read: the page is already published, so only its placement is made, for this page only (the base marker beside ${flags['code-file']} records that it is not done). Or run ${verb}, which places the page, or finishes a placement that was saved, whichever is left.`
-              : `Once the language can be read, ${verb} places the page, or finishes a placement that was saved, whichever is left.`;
+              ? `To finish it, run the same command again with --page-id ${pageId} added and nothing else changed, once the language can be read: the page is already published, so only its placement is made, for this page only (the base marker beside ${flags['code-file']} records that it is not done). Or run ${verb}, which places the page, or finishes a placement that was saved, whichever is left.${joinToo}`
+              : `Once the language can be read, ${verb} places the page, or finishes a placement that was saved, whichever is left.${joinToo}`;
           return done(false, failed(`page ${pageId} was ${writtenAs}, but its placement in app ${flags['app-id']}'s navigation is unfinished: the environment's base language, which the entry's title is written in, could not be read (${(e && e.message) || e}); no other language is assumed in its place. This run changed nothing in the app's navigation${left}. ${way}`));
         }
       }
@@ -518,7 +519,7 @@ async function deploy(context) {
             ? `, or run the same command again with --page-id ${pageId} added and nothing else changed: the page is already published, so only its placement is made, for this page only (the base marker beside ${flags['code-file']} records that it is not done)`
             : '';
           return done(false, { ...failed(`page ${pageId} was ${writtenAs}, but NOT added to app ${flags['app-id']}'s navigation: ${(e && e.message) || e}. `
-            + `Add the page to the app navigation with node scripts/genpage.js add-to-app --env ${flags.env} --app-id ${flags['app-id']} --page-id ${pageId}${draft ? ' --draft' : ''}${again}.`), ...coded });
+            + `Add the page to the app navigation with node scripts/genpage.js add-to-app --env ${flags.env} --app-id ${flags['app-id']} --page-id ${pageId}${draft ? ' --draft' : ''}${again}.${joinToo}`), ...coded });
         }
         warnings.push(`the page was written, but its tables' default views could not be added to app ${flags['app-id']}'s components, so the maker's "/" picker may not list them (${(e && e.message) || e})`);
       }
