@@ -506,16 +506,30 @@ const digest = (list) => require('node:crypto').createHash('sha256').update(JSON
 // edited view's own presence is checked on each tree by name, not through this view.
 const byTable = (line) => line.replace(/\{view ([^:}]+):[^}]*\}/g, '{view $1}');
 const listed = (warning) => warning.replace(/; publish (.+?) FAILED:/, (_, items) => `; publish ${items.split(', ').sort().join(', ')} FAILED:`);
+// The views finish on independent workers. Their table order reaches the SDK and its combined XML.
+const PROJECT_FIRST = '<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities>';
+const TASK_FIRST = '<entities><entity>contoso_task</entity><entity>contoso_project</entity></entities>';
+const RECONCILED_SDK = 'sdk publishArtifacts [view {view contoso_task}, view {view contoso_project}]';
+const RECONCILED_SDK_REVERSED = 'sdk publishArtifacts [view {view contoso_project}, view {view contoso_task}]';
+// On a lapsed sign-in both SDK view lookups fail before a send. The build reports whichever failure
+// the SDK surfaces from the batch; the comparison still pins both attempted reads and each table's warning.
+const LAPSED_VIEW_LOG = /^(log\s+\[\d+\/\d+\] ✗ app "Kitchen Sink" — Transport failure reaching https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/savedqueries\(\{view contoso_)project(\}\)\?\$select=savedqueryid: Failed to get Azure CLI token for https:\/\/contoso\.crm\.dynamics\.com\. Run 'az login' first\.)$/;
+const reconciledLine = (line) => {
+  if (line === RECONCILED_SDK_REVERSED) return RECONCILED_SDK;
+  if (line === `try POST /PublishXml ${PROJECT_FIRST}`) return `try POST /PublishXml ${TASK_FIRST}`;
+  if (line === `wire POST /PublishXml ${PROJECT_FIRST}`) return `wire POST /PublishXml ${TASK_FIRST}`;
+  return line.replace(LAPSED_VIEW_LOG, '$1task$2');
+};
 function reconciledView(run) {
   const refused = run.trace.findIndex((line) => line.startsWith('wire !'));
   return {
-    published: run.published,
+    published: run.published.map((scope, i) => (i === REBUILD_PLAIN + 1 && scope === PROJECT_FIRST ? TASK_FIRST : scope)),
     credential: run.credential,
     clientWaits: run.clientWaits,
     buildWaits: run.buildWaits,
     requests: { count: run.requests.length, sha256: digest(run.requests) },
     warnings: run.warnings.map(listed).sort(),
-    afterRefusal: refused < 0 ? null : run.trace.slice(refused).map((line) => listed(byTable(line))).sort(),
+    afterRefusal: refused < 0 ? null : run.trace.slice(refused).map((line) => reconciledLine(listed(byTable(line)))).sort(),
     sdkTargets: [...run.sdkTargets].sort(),
     ended: run.ended,
   };

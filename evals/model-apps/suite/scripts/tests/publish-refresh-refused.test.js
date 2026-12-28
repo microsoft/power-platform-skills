@@ -19,6 +19,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const util = require('node:util');
+const { orderTablePair, assertTablePairControl } = require('./helpers/publish-order.js');
 
 const PLUGIN = '../../../../../plugins/model-apps';
 const PRODUCT = `${PLUGIN}/engine`;
@@ -59,7 +60,14 @@ async function sameAsBefore(route, run) {
   for (const mode of MODES) {
     for (const body of BODY_NAMES) {
       const got = summed(await run(body, mode));
-      assert.deepEqual(got, PARENT[route][mode], `${route}, ${body}, ${mode}: as the build before the change (got ${brief(got)})`);
+      const want = PARENT[route][mode];
+      // A thrown envelope uses the parallel fallback; the SDK's resolved refusals retry in sequence.
+      const lastRefusal = want.published.findLastIndex((scope) => scope.startsWith('!'));
+      if (route === 'rejecting' && want.published.length === lastRefusal + 4) {
+        got.published = orderTablePair(got.published, lastRefusal + 1);
+        if (body === BODY_NAMES[0]) assertTablePairControl(want.published, lastRefusal + 1);
+      }
+      assert.deepEqual(got, want, `${route}, ${body}, ${mode}: as the build before the change (got ${brief(got)})`);
     }
   }
 }
