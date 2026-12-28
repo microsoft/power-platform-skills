@@ -764,7 +764,8 @@ finished by running the same command again with the same workspace: it recognise
 by then is finished only while it holds exactly what the build made: its name, texts, icon, navigation and components (tables,
 forms, views, charts, dashboards), in its saved and its published copy, with the role access and settings the build gave it. Role
 access given since stays and asks nothing, and so does a setting, unless it is not published or the App Spec declares it. If
-anything else was changed, added or removed, or the App Spec now drops an entry of that live navigation, it is an app that exists: the run warns, or without prompts
+anything else was changed, added or removed, or the workspace holds no record of what the build made (it was left by an earlier
+version of this plugin, or the build stopped before the app was whole), or the App Spec now drops an entry of that live navigation, it is an app that exists: the run warns, or without prompts
 asks for `--allow-destructive`, as for any other. A stop with `app-name-taken` means the unique name is held by something this build did not make, its own app changed while it ran, or another app uses that app's
 navigation: show the user the message, which names the ways out, and let them decide; never delete or publish another
 app for them unasked. If the build still **halts** (`BuildHalt`) on an

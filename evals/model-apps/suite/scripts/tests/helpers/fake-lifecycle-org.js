@@ -345,9 +345,7 @@ function createLifecycleOrg(options = {}) {
   // Rows. `data` is the saved layer; `published` the published layer of a layered kind (null until a publish copies it).
   const sets = new Map(); // entity set -> Map<id, row>
   const associations = []; // { set, id, nav, toSet, toId }
-  // `createdOnMoves: true`: each create a request makes is a second later than the one before; else every row carries one time, as the recordings hold.
-  let creates = 0;
-  const bornAt = () => (options.createdOnMoves ? new Date(Date.UTC(2026, 9, 1, 0, 0, creates)).toISOString().replace('.000Z', 'Z') : '2026-10-01T00:00:00Z');
+
   const publishes = []; // { entities: [], apps: [], other: [] } per PublishXml, PublishAllXml as { all: true }
 
   const metadata = createMetadataStore({
@@ -381,7 +379,7 @@ function createLifecycleOrg(options = {}) {
     const version = nextVersion();
     // Every row carries its creation time; the platform's default views of a table are made together, which is how the SDK tells
     // the generated "Active"/"Inactive" pair from other views (helpers/fake-dataverse.js seedDefaultViews does the same).
-    const row = { set, id, data: { createdon: bornAt(), modifiedon: '2026-10-01T00:00:00Z', ...clone(data), [info.id]: id, versionnumber: version }, version, published: null, publishedVersion: null };
+    const row = { set, id, data: { createdon: '2026-10-01T00:00:00Z', modifiedon: '2026-10-01T00:00:00Z', ...clone(data), [info.id]: id, versionnumber: version }, version, published: null, publishedVersion: null };
     rowsOf(set).set(id, row);
     if (published) publishRow(row);
     return row;
@@ -615,7 +613,9 @@ function createLifecycleOrg(options = {}) {
   function checkRead(set, query, kind, where) {
     const schema = schemaOf(set);
     for (const option of Object.keys(query || {})) if (!READ_OPTIONS[kind].includes(option)) throw new Unmodelled(`the query option ${option} is not modelled on ${where}`);
-    const column = (name, clause) => { if (!knows(schema, name)) throw new Unmodelled(`${schema.info.logical} has no column ${name} (${clause} on ${where})`); };
+    // A form row has no time it was made: naming the column is refused, in either layer (live-verified).
+    const column = (name, clause) => { if (set === 'systemforms' && name === 'createdon') throw Object.assign(new Error('refused'), { refusal: failure(400, '0x80060888', "Could not find a property named 'createdon' on type 'Microsoft.Dynamics.CRM.systemform'.") });
+      if (!knows(schema, name)) throw new Unmodelled(`${schema.info.logical} has no column ${name} (${clause} on ${where})`); };
     if (query.$select !== undefined) for (const name of listOf(query.$select)) column(name, '$select');
     if (query.$orderby !== undefined) {
       for (const item of listOf(query.$orderby)) {
@@ -854,8 +854,7 @@ function createLifecycleOrg(options = {}) {
       if (data.statecode === undefined) data.statecode = 0;
       if (data.statuscode === undefined) data.statuscode = 1;
     }
-    creates += 1;
-    const row = insertRow(set, { ...data, [info.id]: id, createdon: bornAt(), modifiedon: '2026-10-01T00:00:00Z' });
+    const row = insertRow(set, { ...data, [info.id]: id, createdon: '2026-10-01T00:00:00Z', modifiedon: '2026-10-01T00:00:00Z' });
     if (set === 'appmodules' && options.newAppDefaults) {
       associations.push({ set, id, nav: 'appmoduleroles_association', toSet: 'roles', toId: IDS.systemCustomizer });
       insertRow('appsettings', { _parentappmoduleid_value: id, _settingdefinitionid_value: [...rowsOf('settingdefinitions').values()].find((s) => s.data.uniquename === 'AppChannel').id, value: '1' });
@@ -1676,6 +1675,7 @@ function createLifecycleOrg(options = {}) {
       recorded.status = answer && answer.statusCode;
       return answer;
     } catch (error) {
+      if (error && error.refusal) { recorded.status = error.refusal.statusCode; return error.refusal; }
       unexpected.push(`${method} ${where}: ${error && error.message}`);
       return failure(501, '0x80040265', `fake-lifecycle-org does not model ${method} ${where}: ${error && error.message}`);
     }

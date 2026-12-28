@@ -107,6 +107,15 @@ test('a site map is in the plain reads as soon as it is created, and RetrieveUnp
   assert.equal((await send(org, 'GET', `/sitemaps(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()`)).status, 400);
 });
 
+test('a form has no time it was made: a read that names the column is refused as the service refuses it', async () => {
+  const org = createLifecycleOrg();
+  for (const set of ['systemforms', 'systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()']) {
+    const read = await send(org, 'GET', `/${set}?$select=formid,createdon&$filter=objecttypecode eq 'contact'`);
+    assert.deepEqual([read.status, read.body.error.code], [400, '0x80060888'], JSON.stringify(read.body));
+  }
+  assert.deepEqual(org.unexpected, []);
+});
+
 test('a site map keeps the token its create answered when its app is first published, so a release that takes the app back can delete both with it', async () => {
   const org = createLifecycleOrg({ siteMapKeepsToken: true });
   const [APP, MAP] = ['abcdef00-0000-4000-8000-000000000001', 'abcdef00-0000-4000-8000-000000000002'];

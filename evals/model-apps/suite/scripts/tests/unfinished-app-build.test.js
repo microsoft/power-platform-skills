@@ -549,6 +549,9 @@ const madeSince = async (w, set, key, id, is) => {
 };
 const formMadeSince = (w) => madeSince(w, 'systemforms', 'formid', FORM_SINCE, (d) => d.objecttypecode === 'contoso_project' && Number(d.type) === 2);
 const viewMadeSince = (w) => madeSince(w, 'savedqueries', 'savedqueryid', VIEW_SINCE, (d) => d.returnedtypecode === 'contoso_project' && Number(d.querytype) === 0);
+const chartMadeSince = (w) => madeSince(w, 'savedqueryvisualizations', 'savedqueryvisualizationid', 'abcdef00-0000-4000-8000-0000000000f4', (d) => d.primaryentitytypecode === 'contoso_project');
+/** The file the first run's create left of what it sent (features/app/app-sent-record.js). */
+const sentFile = (w, id) => path.join(w.folder.workspaceDir, '.metadata', 'apps', `${id}.sent.json`);
 /** The saved copy of the app given a layer of its own, and a view taken out of that layer or of the published one. */
 async function inOneLayer(w, id, layer) {
   const app = appRow(w, id);
@@ -581,7 +584,7 @@ const PLAIN = [
   ['a setting removed', 'its settings were changed', (w, id) => send(w, 'DELETE', `/appsettings(${settingNamed(w, id, 'HeaderAndNavigationRefresh').id})`)],
   ['a setting the spec declares set', 'its settings were changed', async (w, id) => { await addSetting(w, id, 'NewLookAlwaysOn', 'false'); await publish(w, id); }],
   ['a setting nobody published yet', 'its settings were changed', (w, id) => send(w, 'PATCH', `/appsettings(${settingNamed(w, id, 'AppChannel').id})`, { value: '2' })],
-  // Made after the app, and put in it: the create that is replayed today would list it as well. Off (the time not looked at): taken for one the create sent, and an exact list takes it out.
+  // Made after the app, and put in it: a create made now would send it as well. Off (what was sent worked out from today's tables): taken for one the create sent, and an exact list takes it out.
   ['a form made since added', 'a form or dashboard was added to it', async (w, id) => send(w, 'POST', '/AddAppComponents', { AppId: id, Components: [{ '@odata.type': 'Microsoft.Dynamics.CRM.systemform', formid: await formMadeSince(w) }] })],
   ['a view made since added', 'a component was added to it', async (w, id) => send(w, 'POST', '/AddAppComponents', { AppId: id, Components: [{ '@odata.type': 'Microsoft.Dynamics.CRM.savedquery', savedqueryid: await viewMadeSince(w) }] })],
   // An edit that is not published gives the saved copy a layer of its own, with components of its own. Off (one layer read): the other's change is not seen.
@@ -628,13 +631,13 @@ for (const [what, told, edit] of MATRIX) {
 }
 
 // The service gives every new app a role and a setting by itself (the fake does too). Off (an added role or setting counted): refused unattended, on every healthy run.
-test('a role given access, a setting nobody declares and a form nobody put in the app, all since its create, ask nothing, and the first two stay', async () => {
+test('a role given access, a setting nobody declares and a form, a view and a chart nobody put in the app, all since its create, ask nothing, and the first two stay', async () => {
   const { w, id } = await liveUnconfirmed();
   assert.equal(settingNamed(w, id, 'AppChannel').data.value, '1');
   await addRole(w, id);
   await send(w, 'PATCH', `/appsettings(${settingNamed(w, id, 'AppChannel').id})`, { value: '2' });
   await publish(w, id);
-  await formMadeSince(w);
+  for (const made of [formMadeSince, viewMadeSince, chartMadeSince]) await made(w);
   const roles = await rolesOf(w, id);
   assert.equal(roles.length, 3, 'the role its create sent, the one of the service and the added one');
   finished(await w.run(undefined, UNATTENDED), w, id);
@@ -643,16 +646,98 @@ test('a role given access, a setting nobody declares and a form nobody put in th
   assert.equal(settingNamed(w, id, 'AppChannel').data.value, '2');
 });
 
-// `createdon` counts whole seconds. Off (such a form taken for an earlier or a later one): finished, whichever it was.
-test('a form of the app\u2019s own second, or with no time, may be either, so the app is asked about', async () => {
-  for (const time of [(app) => app.data.createdon, () => '']) {
+test('what the create sent is in the workspace before its publish goes out, holds what the app then has, and is gone once the app is confirmed', async () => {
+  const w = world();
+  let atPublish = null;
+  let folder = null;
+  const seen = (r) => { if (publishesApp(r) && !atPublish) atPublish = fs.readdirSync(folder(), { recursive: true }).map(String).filter((name) => name.endsWith('.sent.json')); return publishesApp(r); };
+  // The run's own folder is known only once it has ended, so the newest of this file's is looked at.
+  folder = () => { const root = process.env.TEMP || require('node:os').tmpdir(); const [newest] = fs.readdirSync(root).filter((name) => name.startsWith('unfinished-app-')).map((name) => path.join(root, name)).sort((a, b) => fs.statSync(b).birthtimeMs - fs.statSync(a).birthtimeMs); return newest; };
+  await w.run(undefined, { stop: { when: seen, how: 'lost' }, authorize: [] });
+  assert.equal(atPublish.length, 1, 'written before the publish reached the service');
+  const [[id]] = w.apps();
+  const kept = JSON.parse(fs.readFileSync(sentFile(w, id), 'utf8'));
+  assert.deepEqual(kept.components.map(([x, type]) => `${type}:${x}`).sort(), membersOf(w, id).map((c) => `${c.data.componenttype}:${c.data.objectid}`).sort());
+  assert.ok(kept.components.filter(([, type]) => type === 60).length > 3, 'several forms, and a dashboard');
+  assert.deepEqual([kept.version, kept.app, kept.roles.length, kept.settings.map(([, value]) => value)], [1, id, 1, ['2']]);
+  finished(await w.run(undefined, UNATTENDED), w, id);
+  assert.equal(fs.existsSync(sentFile(w, id)), false);
+  assert.equal(fs.readdirSync(healthy.w.folder.workspaceDir, { recursive: true }).filter((name) => String(name).endsWith('.sent.json')).length, 0, 'a healthy build leaves none');
+});
+
+// Off (a record that does not read taken for an empty or a whole one): finished with nothing compared, or refused for a change nobody made.
+test('a live app with no record of what its create sent, or one that is damaged, is not compared: the build asks, and --allow-destructive updates it', async () => {
+  const ways = {
+    missing: (file) => fs.rmSync(file),
+    empty: (file) => fs.writeFileSync(file, ''),
+    'cut short': (file) => fs.writeFileSync(file, fs.readFileSync(file, 'utf8').slice(0, -20)),
+    ...Object.fromEntries(Object.entries({
+      'of another version': (kept) => ({ ...kept, version: 2 }),
+      'of another app': (kept) => ({ ...kept, app: OTHER }),
+      'with no navigation': (kept) => ({ ...kept, components: kept.components.filter(([, type]) => type !== 62) }),
+      'with no roles': ({ roles, ...kept }) => kept,
+      'with an id that is none': (kept) => ({ ...kept, components: [...kept.components, ['form-1', 60]] }),
+    }).map(([what, edit]) => [what, (file) => fs.writeFileSync(file, JSON.stringify(edit(JSON.parse(fs.readFileSync(file, 'utf8')))))])),
+  };
+  for (const [what, damage] of Object.entries(ways)) {
     const { w, id } = await liveUnconfirmed();
-    await formMadeSince(w);
-    const form = w.env.org.rowsOf('systemforms').get(FORM_SINCE);
-    for (const copy of [form.data, form.published]) if (copy) copy.createdon = time(appRow(w, id));
+    damage(sentFile(w, id));
     const refusal = await w.run(undefined, UNATTENDED);
-    assert.match(refusedBy(refusal).message, /since then it could not be compared with what its create sent\)/);
-    assert.deepEqual(refusal.sent.filter((r) => r.method !== 'GET'), []);
+    assert.match(refusedBy(refusal).message, /since then it could not be compared with what its create sent\)/, `${what}: ${refusedBy(refusal).message}`);
+    assert.deepEqual(refusal.sent.filter((r) => r.method !== 'GET'), [], what);
+    if (what === 'missing') finished(await w.run(undefined, { ...UNATTENDED, allowDestructive: true }), w, id);
+  }
+});
+
+// A maker publishes what a run stopped in the middle of the create left. Off (a record of a part taken for a whole one): finished, though it may hold less than its create would have sent.
+test('an app whose create was stopped before its publish, and that is live all the same, has no record and is asked about', async () => {
+  const { w, id } = await stoppedAt(creates('AddAppComponents'), 'killed after');
+  assert.equal(fs.existsSync(sentFile(w, id)), false);
+  await publish(w, id);
+  assert.match(refusedBy(await w.run(undefined, UNATTENDED)).message, /since then it could not be compared with what its create sent\)/);
+});
+
+// What a push notes, by what each write is answered. Off (each): a role the app never had counts as removed, on every run; a lost one does not; or the build stops for a note.
+test('the record of a create leaves out a role the service refused, keeps one that is there already or whose answer was lost, holds a setting as the push leaves it, and stops nothing when it cannot be written', async () => {
+  const { notingSent, sentRecord } = require('../../../../../plugins/model-apps/engine/features/app/app-sent-record.js');
+  const { AUTHORIZED_VIEW } = require('../../../../../plugins/model-apps/engine/transport/write-outcome.js');
+  const { APP_SENT_RECORD } = require('../../../../../plugins/model-apps/engine/transport/sensitive-configuration.js');
+  const [APP, MAP, DEFINITION, ...ROLES] = ['01', '02', '03', '04', '05', '06', '07'].map((n) => `abcdef00-0000-4000-8000-0000000001${n}`);
+  const refusal = (statusCode, code) => ({ status: statusCode, headers: {}, body: { error: { code, message: '' } } });
+  const answers = { [ROLES[0]]: { status: 204 }, [ROLES[1]]: refusal(403, '0x80040220'), [ROLES[2]]: refusal(400, '0x80040237') };
+  const files = new Map();
+  const transport = {
+    get: async () => ({ status: 200, body: { value: [{ appsettingid: ROLES[0], value: '1' }] } }),
+    patch: async () => ({ status: 204 }),
+    post: async (url, body) => { const role = ROLES.find((id) => String((body || {})['@odata.id']).includes(id)); if (role === ROLES[3]) throw cut(); return answers[role] || { status: 204 }; },
+  };
+  for (const writable of [true, false]) {
+    let through;
+    const view = { [APP_SENT_RECORD]: async (op, id, text) => { if (op === 'read') return files.get(id); if (!writable) throw new Error('EACCES'); files.set(id, text); return undefined; }, [AUTHORIZED_VIEW]: (wrap) => { through = wrap(transport); return {}; } };
+    files.clear();
+    notingSent(view, APP);
+    await through.post('/AddAppComponents', { AppId: APP, Components: [{ '@odata.type': 'Microsoft.Dynamics.CRM.sitemap', sitemapid: MAP }, { '@odata.id': `contoso_tables(${ROLES[0]})` }] });
+    for (const role of ROLES) await through.post(`/appmodules(${APP})/appmoduleroles_association/$ref`, { '@odata.id': `https://contoso.crm.dynamics.com/api/data/v9.0/roles(${role})` }).catch(() => {});
+    await through.get(`/appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appsettingid%2Cvalue&$filter=_parentappmoduleid_value%20eq%20${APP}%20and%20_settingdefinitionid_value%20eq%20${DEFINITION}`);
+    await through.patch(`/appsettings(${ROLES[0]})`, { value: '2' });
+    assert.equal((await through.post('/PublishXml', { ParameterXml: '' })).status, 204, 'the publish goes out');
+    const kept = await sentRecord(view, APP);
+    if (!writable) assert.equal(kept, null);
+    else assert.deepEqual([[...kept.components], [...kept.roles], [...kept.settings]], [[[MAP, 62], [ROLES[0], 1]], [ROLES[0], ROLES[2], ROLES[3]], [[DEFINITION, '2']]]);
+  }
+});
+
+// The run that finishes a draft notes what IT sends. Off (only a create noted): the run after it asks, or compares with the first run's.
+test('an app finished from its draft whose publish answer is lost again is finished by the next run', async () => {
+  for (const stopped of [creates('AddAppComponents'), publishesApp]) {
+    const { w, id } = await stoppedAt(stopped, 'killed before');
+    await formMadeSince(w); // the second run's push adds it to the app
+    const second = await w.run(undefined, { ...UNATTENDED, stop: { when: publishesApp, how: 'lost' } });
+    assert.equal(second.halt.code, 'publish-owed', second.halt.message);
+    assert.ok(membersOf(w, id).some((c) => c.data.objectid === FORM_SINCE));
+    // The setting is there from the first run where that got so far, and is not sent again: it is noted all the same.
+    assert.deepEqual(JSON.parse(fs.readFileSync(sentFile(w, id), 'utf8')).settings.map(([, value]) => value), ['2']);
+    finished(await w.run(undefined, UNATTENDED), w, id);
   }
 });
 
@@ -868,26 +953,62 @@ test('a spec that leaves out an entry of the live app\u2019s navigation, whateve
   }
 });
 
-// The command's own dry run (runBuildCommand, over the plan host) of a maker's folder: its closing line. Its requests go to the fake over an in-memory socket.
-async function dryRunOf(w, options = {}) {
+// The build command itself (runBuildCommand) in a maker's folder: what it wrote on stderr, and its result. Its requests go to the fake over an in-memory socket, each through `answer`.
+async function commandIn(w, folder, spec, options, answer = (req) => w.env.org.request(req)) {
   const host = require('../../../../../plugins/model-apps/scripts/host/node-transport.js');
   const auth = require('../../../../../plugins/model-apps/scripts/host/dataverse-auth.js');
   const was = [host.processSocket, auth.getAuthToken, process.stderr.write];
-  const socket = require('./helpers/in-memory-https.js').inMemoryHttps((req) => w.env.org.request(req));
+  const socket = require('./helpers/in-memory-https.js').inMemoryHttps((req) => answer({ ...req, body: req.body === undefined ? undefined : req.body.toString('utf8') }));
   let said = '';
+  let ended;
+  // Every request of the command, its own reads before the build among them, goes out on Node's own agent when it is given none.
+  const https = require('node:https');
+  const agent = https.globalAgent;
+  https.globalAgent = socket.agent;
   try {
     host.processSocket = () => Object.freeze({ agents: Object.freeze({ https: socket.agent }) });
     auth.getAuthToken = () => 'test-token';
     const { runBuildCommand } = require('../../../../../plugins/model-apps/scripts/build-model-app.js');
     process.stderr.write = (text) => { said += text; return true; };
     const env = w.env.org.origin;
-    await runBuildCommand({ env, spec: kitchenSinkSpec(), workspaceDir: w.folder.workspaceDir, opts: { env, appDir: w.folder.appDir, workspaceDir: w.folder.workspaceDir, apply: false, ...UNATTENDED, ...options } });
+    ended = await runBuildCommand({ env, spec, workspaceDir: folder.workspaceDir, opts: { env, appDir: folder.appDir, workspaceDir: folder.workspaceDir, ...UNATTENDED, ...options } }).catch((error) => ({ error }));
   } finally {
     [host.processSocket, auth.getAuthToken, process.stderr.write] = was;
+    https.globalAgent = agent;
     socket.close();
   }
-  return said.split('\n').find((line) => line.includes('dry run \u2014')) || said;
+  return { said, ...ended };
 }
+/** The closing line of its dry run. */
+const dryRunOf = async (w, options = {}) => { const { said } = await commandIn(w, w.folder, kitchenSinkSpec(), { apply: false, ...options }); return said.split('\n').find((line) => line.includes('dry run \u2014')) || said; };
+
+// The writer is handed its SDK by the command's own write root, over leases of its own. Off (the record noted only on a session a test opens): nothing is kept where makers run it.
+test('the command itself, over its own write root: a lost first publish leaves the record, and the same command finishes the app unasked', async () => {
+  const w = world();
+  const appDir = makeTempDir('unfinished-app-command-');
+  const folder = { appDir, workspaceDir: path.join(appDir, '.maker-workspace') };
+  fs.copyFileSync(path.join(healthy.w.folder.appDir, 'KitchenPage.tsx'), path.join(appDir, 'KitchenPage.tsx'));
+  const spec = kitchenSinkSpec();
+  delete spec.personas;
+  delete spec.roleGrants;
+  for (const form of spec.forms) delete form.securityRoles;
+  let lost = 0;
+  const first = await commandIn(w, folder, spec, { apply: true }, async (req) => {
+    const answer = await w.env.org.request(req);
+    if (/PublishXml$/.test(new URL(req.url).pathname) && /<appmodule>/.test(String(req.body)) && (lost += 1) === 1) return { reset: true };
+    return answer;
+  });
+  assert.equal(first.error && first.error.code, 'publish-owed', first.error ? first.error.message : JSON.stringify(first.payload) + first.said.slice(-1500));
+  const [[id, live]] = w.apps();
+  assert.equal(live, true);
+  assert.equal(fs.existsSync(path.join(folder.workspaceDir, '.metadata', 'apps', `${id}.sent.json`)), true, 'the record is kept');
+  const map = mapsOf(w)[0].id;
+  const second = await commandIn(w, folder, spec, { apply: true });
+  assert.equal(second.error, undefined, second.error && second.error.message);
+  assert.equal(second.ok, true, JSON.stringify(second.payload) + second.said.slice(-1500));
+  assert.deepEqual([w.apps(), mapsOf(w).map((m) => m.id)], [[[id, true]], [map]]);
+  assert.equal(fs.existsSync(path.join(folder.workspaceDir, '.metadata', 'apps', `${id}.sent.json`)), false);
+});
 // Off (the workspace not asked): the dry run says of the app the next run finishes unasked that it will be refused.
 test('a dry run, verify and a teardown say the same of that live app', async () => {
   const { w } = await liveUnconfirmed();

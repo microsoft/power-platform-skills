@@ -241,6 +241,7 @@
       "engine/features/app/app-pin-recovery.js": 0,
       "engine/features/app/app-publication-policy.js": 0,
       "engine/features/app/app-roles.js": 0,
+      "engine/features/app/app-sent-record.js": 0,
       "engine/features/app/app-sitemap-dangling.js": 0,
       "engine/features/app/app-theme-identity.js": 0,
       "engine/features/app/app-theme-reads.js": 0,

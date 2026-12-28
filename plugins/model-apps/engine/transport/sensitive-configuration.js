@@ -240,6 +240,8 @@ function legacyCopyWarning(root, folders) {
 //   ['apps', '<id>.json']                          the app
 //   ['.metadata', 'apps', '<id>.baseline.json']    the state it was synced at
 //   ['.metadata', 'apps', '<id>.meta.json']        the header that selects it; written last, and what makes the copy read as synced
+// and beside them, the plugin's own and never the SDK's, from just before that publish until it is confirmed:
+//   ['.metadata', 'apps', '<id>.sent.json']        what the create sent (features/app/app-sent-record.js)
 // An app with no header is what the next run finishes (features/app/unfinished-app.js). An SDK that keeps an app whose publish it cannot show to have worked writes
 // the header all the same, and would so take away the only note that the app is to be finished; to put the note back afterwards leaves a moment, a stop in which
 // has the next run create the app a second time. So the note is never taken away: from before the push, what the SDK writes of an app stays in memory, where the SDK
@@ -248,6 +250,7 @@ function legacyCopyWarning(root, folders) {
 //
 // Every other key, and every key while nothing is held, is the storage's own.
 const HOLD_APP_RECORD = Symbol.for('power-platform-skills.model-apps.hold-app-record');
+const APP_SENT_RECORD = Symbol.for('power-platform-skills.model-apps.app-sent-record');
 
 const APP_FOLDER = 'apps';
 // The list of artifacts too, which the push writes between them, so that all are written in the SDK's own order.
@@ -273,14 +276,17 @@ class HeldStorage extends Stamp {
  * `release()` is called once the session is disposed, once or more. A disposed session writes nothing to an app's record: what it holds is forgotten, so the workspace goes on saying that the
  * app is not finished, which the next run settles, and it can never write over what a later session recorded. The one exception is a confirmation that had already started: until that write
  * has settled, whatever touches an app's record waits for it (`settling`).
+ * `sent(op, id, text)` reads, saves or removes the create evidence. It is persisted before publishing and removed after the app record is confirmed.
  */
 function holdAppRecords(workspaceStorage) {
-  if (workspaceStorage === null || typeof workspaceStorage !== 'object' || typeof workspaceStorage.writeTextAtomic !== 'function') return { storage: workspaceStorage, hold: undefined, release() {} };
+  if (workspaceStorage === null || typeof workspaceStorage !== 'object' || typeof workspaceStorage.writeTextAtomic !== 'function') return { storage: workspaceStorage, hold: undefined, sent: undefined, release() {} };
   const next = HeldStorage.session(workspaceStorage);
   if (next) return next;
   let settling = null;
   const settled = (run) => (settling ? settling.then(run) : run());
   let held = null; // key -> { key, text, rest }, in the order of the last write of each; `text` null: deleted
+  const noted = new Set(); // the apps whose record of what was sent this storage was given
+  const sentKey = (id) => [METADATA_FOLDER, APP_FOLDER, `${String(id).toLowerCase()}.sent.json`];
   const put = (key, text, rest) => { const at = key.join('/'); held.delete(at); held.set(at, { key: [...key], text, rest }); };
   const entry = (key) => (held && ofAnApp(key) ? held.get(key.join('/')) : undefined);
   async function replaceHeld(key, expected, text, rest) {
@@ -318,6 +324,17 @@ function holdAppRecords(workspaceStorage) {
     let last = null; // what this session began to hold
     let disposed = false;
     const letGo = (kept) => { if (kept !== null && held === kept) held = null; };
+    async function sent(op, id, text) {
+      if (disposed) throw new Error('The app record session has ended.');
+      return settled(async () => {
+        if (disposed) throw new Error('The app record session has ended.');
+        if (op === 'read') return workspaceStorage.readText(sentKey(id));
+        if (op === 'write') { await workspaceStorage.writeTextAtomic(sentKey(id), text); noted.add(id); }
+        else if (op === 'remove') { await workspaceStorage.deleteFile(sentKey(id)); noted.delete(id); }
+        else throw new TypeError('Unknown app record operation.');
+        return undefined;
+      });
+    }
     const hold = () => {
       if (disposed) return { async confirm() {}, drop() {} };
       const mine = last = held = new Map();
@@ -326,14 +343,17 @@ function holdAppRecords(workspaceStorage) {
       return {
         async confirm() {
           if (!end() || disposed) return;
-          const written = settled(() => writeAll(mine));
+          const written = settled(() => noted.size === 0 ? writeAll(mine) : (async () => {
+            await writeAll(mine);
+            for (const id of noted) try { await workspaceStorage.deleteFile(sentKey(id)); noted.delete(id); } catch { /* already confirmed */ }
+          })());
           const done = settling = written.then(() => {}, () => {}).then(() => { if (settling === done) settling = null; });
           await written;
         },
         drop() { end(); },
       };
     };
-    return { storage, hold, release() { disposed = true; letGo(last); } };
+    return { storage, hold, sent, release() { disposed = true; letGo(last); } };
   };
   for (const one of [workspaceStorage, storage]) new HeldStorage(one, forSession);
   return forSession();
@@ -342,6 +362,7 @@ function holdAppRecords(workspaceStorage) {
 module.exports = {
   holdAppRecords,
   HOLD_APP_RECORD,
+  APP_SENT_RECORD,
   keepSensitiveConfigurationInMemory,
   checkLegacyConfigurationPair,
   legacyCopyWarning,

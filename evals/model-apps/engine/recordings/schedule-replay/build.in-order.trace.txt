@@ -1,4 +1,4 @@
-# build: 407 sends, 407 releases, 204 record operations
+# build: 407 sends, 407 releases, 206 record operations
 s1 GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 #-
   <- s1 200 #20574a442957
 s2 GET /WhoAmI #-
@@ -605,6 +605,7 @@ s186 GET /appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$sele
   <- s186 200 #c8b78defcc1b
 s187 POST /appsettings #1dc0d7bc8f32
   <- s187 204 #162b426996bb
+file write app/.maker-workspace/.metadata/apps/<new686>.sent.json #be959db57e13
 s188 POST /PublishXml #b09b53e0f580 publish=importexportxml(appmodules(appmodule=#id))
   <- s188 204 #01ba4719c80b
 s189 GET /appmodules(<new686>)?$select=appmoduleid #-
@@ -613,6 +614,7 @@ file replace app/.maker-workspace/apps/<new686>.json #2fc93bf2a4e2
 file replace app/.maker-workspace/manifest.json #4a354656b9bc
 file write app/.maker-workspace/.metadata/apps/<new686>.baseline.json #2fc93bf2a4e2
 file write app/.maker-workspace/.metadata/apps/<new686>.meta.json #d9056f83dde8
+file remove app/.maker-workspace/.metadata/apps/<new686>.sent.json
 s190 POST /AddSolutionComponent #c5bc522b3d64
   <- s190 200 #37b5fdd5dc37
 s191 GET /sitemaps?$select=sitemapid&$filter=sitemapnameunique eq 'contoso_kitchensink'&$top=1 #-

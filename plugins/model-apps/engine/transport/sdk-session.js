@@ -52,7 +52,7 @@ const { guardPageNesting } = require('../support/page-nesting.js');
 const { guardTableLists } = require('./collection-answers.js');
 const { guardAppHeaderWrites } = require('./app-header-writes.js');
 const { scrubStoredText } = require('./stored-text-scrub.js');
-const { keepSensitiveConfigurationInMemory, legacyCopyWarning, holdAppRecords, HOLD_APP_RECORD } = require('./sensitive-configuration.js');
+const { keepSensitiveConfigurationInMemory, legacyCopyWarning, holdAppRecords, HOLD_APP_RECORD, APP_SENT_RECORD } = require('./sensitive-configuration.js');
 const { createPushResultAdapter, markGuardedDeletes, sendsWritesOnce } = require('./push-result.js');
 const { REQUEST_PORT, createRequestPort } = require('./request-port.js');
 const { FAMILIES, FAMILY_NAMES } = require('../support/sdk-families.js');
@@ -457,7 +457,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // defaults, the globals and its own digest.
   const base = core.createDataverseConnection({ instanceUrl, httpClient: remembered(wordedClient(core, sendsWritesOnce(liveClient, typed))), deadlockResend: false, ...(readConcurrency !== undefined ? { readConcurrency } : {}), ...(host !== undefined ? { host } : {}) });
   const connection = solutionUniqueName ? core.withSolution(base, solutionUniqueName) : base;
-  const { storage, hold, release } = holdAppRecords(workspaceStorage);
+  const { storage, hold, sent, release } = holdAppRecords(workspaceStorage);
   const session = core.createAuthoringSession(connection, defined({
     workspaceStorage: storage, languageCode, cacheStalenessMs, createRecovery, genPageIteration, typescript, collectionLimits,
   }));
@@ -509,7 +509,7 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
     Object.defineProperty(sessionView, AUTHORIZED_VIEW, { value: (wrap) => transportView(sessionLike, over, client, clients, wrap, held, heard) });
     const port = createRequestPort(core, { instanceUrl, httpClient: client, solutionUniqueName, readConcurrency: settings.readConcurrency, callEntryOf, host, kept: dataverse, worded: (transport) => wordedClient(core, transport) });
     Object.defineProperty(sessionView, REQUEST_PORT, { value: port });
-    Object.defineProperties(sessionView, { [GOVERNED_PUBLISH]: { value: governing(heard) }, [HOLD_APP_RECORD]: { value: hold }, [REFUSED_WRITES]: { value: refusals } });
+    Object.defineProperties(sessionView, { [GOVERNED_PUBLISH]: { value: governing(heard) }, [HOLD_APP_RECORD]: { value: hold }, [APP_SENT_RECORD]: { value: sent }, [REFUSED_WRITES]: { value: refusals } });
     const familyMembers = Object.fromEntries(FAMILY_NAMES.map((family) => [family, {}]));
     for (const [family, members] of Object.entries(PLACEMENT)) {
       const api = families[family];
