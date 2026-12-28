@@ -3,7 +3,7 @@
 // column on its own, of a Customer column, of a relationship, or the change set that creates a new table's ordinary columns. When a metadata
 // create's answer is uncertain, the build reads the intended metadata. It continues only when the required identities match; otherwise it
 // stops without sending that create again in this run. docs/architecture.md, "Metadata creates whose answer is uncertain", gives the rules.
-const { mustNotResend, markLostWriteStopped, settledStop, ownSettled, invocationClaims, acknowledgedIds, runStopped } = require('../../transport/write-outcome.js');
+const { mustNotResend, markLostWriteStopped, settledStop, ownSettled, invocationClaims, takeId, runStopped } = require('../../transport/write-outcome.js');
 const { SQL_DEADLOCK_VICTIM } = require('../../transport/http-client.js');
 const { writeNotDispatched, takeRefusedUnsent, SERVICE_PROTECTION_CODES } = require('../../transport/answer-evidence.js');
 const { createProvedUnsent } = require('../../transport/unanswered-create.js');
@@ -358,20 +358,29 @@ function stopped(original, target, last, warn, claims, said) {
   return settledStop(markLostWriteStopped(refusal(note, { cause: original })), { createFailure: original, readFailure: readFailureOf(last), ...('error' in last ? { readError: last.error } : {}) }, claims);
 }
 
-// The claims of one invocation, both ways: lower-case id -> intent ('table:<logical>', 'column:<table>.<column>', 'relationship:<schema>', the
-// last case-sensitive as its key is), and intent -> id. One id is never adopted as two things, nor one intent under two ids. `lead` says what
-// was uncertain; a claim that does not hold throws the stop. An id a create of this invocation was answered with (acknowledgedIds) is that thing's.
+// Takes `id`, as something read back states it, for `intent` ('table:<logical>', 'column:<table>.<column>', 'relationship:<schema>', the last
+// case-sensitive as its key is) in the invocation's ledger (write-outcome.js takeId): answers null, or the stop of one that does not hold. `lead`
+// says what was uncertain.
+function takeRead(claims, id, intent, lead, original) {
+  const clash = claims instanceof Map ? takeId(claims, id, intent) : null;
+  if (!clash) return null;
+  const why = clash.owner ? `is the one already found for ${clash.owner}` : `is not the one already found for it (${clash.had})`;
+  return settledStop(refusal(`${lead}, and the id it reads back with (${id.toLowerCase()}) ${why}, so it is not used and the create is not sent again in this run`, { cause: original }), { createFailure: original }, claims);
+}
+// The same for a column refused with its new table's lag (HTTP 400 `code`) and then read on it (entity-provision.js recoverRefusedBatch,
+// createInLagWindow): it is reused, and `warn` says so, once no other thing has its id. Answers null, or the stop.
+function adoptInLag(id, { window, column, code, original, warn, claims }) {
+  const refused = `column ${window.schemaName}.${column.schemaName} was refused (HTTP 400 ${code})`;
+  const stop = takeRead(claims, id, `column:${window.logical}.${column.schemaName.toLowerCase()}`, refused, original);
+  if (!stop && typeof warn === 'function') warn(`${refused} and then found on the table, so it is reused`);
+  return stop;
+}
+// The same for what was adopted after an uncertain create: it is kept in the claims too, lower-case id -> intent and intent -> id, so that a later
+// attempt reads it again by its key. Throws the stop.
 function claim(claims, id, intent, lead, original) {
-  if (!(claims instanceof Map)) return;
-  const key = id.toLowerCase();
-  const held = claims.get(key) || acknowledgedIds(claims).get(key);
-  const had = claims.get(intent);
-  if ((held === undefined || held === intent) && (had === undefined || had === key)) {
-    claims.set(key, intent).set(intent, key);
-    return;
-  }
-  const why = held !== undefined && held !== intent ? `is the one already found for ${held.replace(/^[a-z]+:/, '')}` : `is not the one already found for it (${had})`;
-  throw settledStop(refusal(`${lead}, and the id it reads back with (${key}) ${why}, so it is not used and the create is not sent again in this run`, { cause: original }), { createFailure: original }, claims);
+  const stop = takeRead(claims, id, intent, lead, original);
+  if (stop) throw stop;
+  if (claims instanceof Map) claims.set(id.toLowerCase(), intent).set(intent, id.toLowerCase());
 }
 // Every column of `map` claimed for `table`; answers the stop of a claim that does not hold, else null.
 function claimColumns(claims, map, table, lead, original) {
@@ -574,6 +583,6 @@ async function readColumnInventory(raw, logical) {
 // names agree; else null.
 const discoveryRows = (rows) => inventoryAnswer({ status: 200, body: { value: rows } }, ['logicalName', 'schemaName']).rows;
 module.exports = {
-  readBackLostTable, lostTableStopNote, uncertainCreate, decideBatch, sendChangeSet, settledStop, ownSettled, runStopped, invocationClaims, adoptedTable,
+  readBackLostTable, lostTableStopNote, uncertainCreate, decideBatch, sendChangeSet, settledStop, ownSettled, runStopped, invocationClaims, adoptInLag, adoptedTable,
   settleTable, settleColumn, settleRelationship, settleBatch, confirmCommitted, batchFailure, readColumnInventory, discoveryRows,
 };

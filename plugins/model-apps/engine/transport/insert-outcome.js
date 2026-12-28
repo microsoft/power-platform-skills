@@ -265,7 +265,7 @@ function namedForSdk(answer, family, id) {
   return { ...answer, headers: { ...Object.fromEntries(entries.filter(([name]) => name.toLowerCase() !== 'odata-entityid')), 'odata-entityid': `/${CREATED_IN[family]}(${id})` } };
 }
 // The tap one such create is sent with (transport/sdk-session.js `hearing`): it judges the answer of the call's first write, when it is a success, the
-// moment it arrives - before the SDK goes on with it - and `taken(id)` says whose id it already is, or null. Once the answer is refused, `halted()`
+// moment it arrives - before the SDK goes on with it - and `taken(id)` says why it cannot be this thing's, or null. Once the answer is refused, `halted()`
 // answers the error every later request of the call is refused with, unsent: a table's create goes on to read the table by that id and to set its
 // name column's level. `said()`: what was judged, or null when no answer of the call was heard as a success.
 function openIdentityTap(family, taken) {
@@ -277,8 +277,8 @@ function openIdentityTap(family, taken) {
     // Heard beside the SDK's own reading of the answer, so nothing may be thrown from here: what cannot be read names nothing.
     try { said = createdIdentity(answer, family); } catch { said = { fault: 'it could not be read' }; }
     heard = answer;
-    const owner = said.id ? taken(said.id) : null;
-    if (owner) said = { fault: `it states the id of ${owner}` };
+    const clash = said.id ? taken(said.id) : null;
+    if (clash) said = { fault: clash };
   };
   const dispatch = () => {
     writes += 1;
@@ -291,20 +291,18 @@ function openIdentityTap(family, taken) {
   return { tap: Object.freeze({ [WRITE_TAP]: bind }), said: () => said };
 }
 // Makes one metadata create, `send(...tap)`, and answers what the SDK answered once the create's own answer names what it made (openIdentityTap) and
-// no other create of this invocation was given that id. The id is kept with the invocation's acknowledged creates (write-outcome.js acknowledgedIds)
-// as `intent`'s ('column:contoso_ticket.contoso_size'), told apart from the `claims` of what was read back after an uncertain answer, which a later
-// attempt reads again. Otherwise the create ran and what it made is not known, and another attempt of this invocation cannot settle that: the build
+// no other create of this invocation was given that id. The id is taken for `intent`
+// ('column:contoso_ticket.contoso_size') in the invocation's ledger (write-outcome.js takeId), and a later attempt is held to it. Otherwise the create ran and what it made is not known, and another attempt of this invocation cannot settle that: the build
 // stops as it does on a create whose answer was uncertain (settledStop), whatever the SDK made of the answer - it can throw on it. Any other failure
 // is thrown as it is. A facade with no request port of the engine's (a test double) hands over no answer to hear, so its create is made as it is; an
 // engine session that does not bind the tap is not trusted without it.
 async function acknowledgedCreate(sdk, { family, target, intent, claims }, send) {
   const { REQUEST_PORT } = require('./dataverse-requests.js');
   if (sdk[REQUEST_PORT] === undefined) return send();
-  const { settledStop, acknowledgedIds } = require('./write-outcome.js');
-  const acknowledged = acknowledgedIds(claims);
+  const { settledStop, takeId } = require('./write-outcome.js');
   const { tap, said } = openIdentityTap(family, (id) => {
-    const owner = acknowledged.get(id) || claims.get(id);
-    return owner === undefined || owner === intent ? null : `another thing this run made or found (${owner.replace(/^[a-z]+:/, '')})`;
+    const clash = takeId(claims, id, intent, true);
+    return clash && (clash.owner ? `it states the id of another thing this run made or found (${clash.owner})` : `it states another id than the one this run already has for it (${clash.had})`);
   });
   let value;
   let failure = null;
@@ -315,7 +313,7 @@ async function acknowledgedCreate(sdk, { family, target, intent, claims }, send)
       + 'Run the build again: it looks for it by name before it creates anything', failure ? { cause: failure.error } : {}), failure ? { createFailure: failure.error } : {}, claims);
   }
   if (failure) throw failure.error;
-  acknowledged.set(answer.id, intent);
+  takeId(claims, answer.id, intent);
   return value;
 }
 
