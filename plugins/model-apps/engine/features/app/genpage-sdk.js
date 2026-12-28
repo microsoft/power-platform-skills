@@ -120,6 +120,47 @@ function describeOf(page, id) {
   };
 }
 
+// The compiled output that a page's change set carries, as text, or undefined when it carries none. The SDK renders the change set as one string and refuses a value that
+// holds its boundary, so a line `--changeset_<id>` is a delimiter and nothing else:
+//   Content-Type: multipart/mixed;boundary=changeset_<id>
+//   --changeset_<id>
+//   Content-Type: application/http            the part's own headers, a blank line, then the request: its line and headers, a blank line, and the bytes
+//
+//   PATCH https://<org>/api/data/v9.0/uxagentprojectfiles(<id>)/filecontent HTTP/1.1
+//   x-ms-file-name: page.compiled
+//
+//   "use strict"; ...
+function compiledOutputIn(body) {
+  const boundary = typeof body === 'string' && /boundary=(changeset_[^\s;]+)/.exec(body);
+  if (!boundary) return undefined;
+  for (const part of body.split(`\r\n--${boundary[1]}`)) {
+    const request = part.indexOf('\r\n\r\n') + 4;
+    const content = part.indexOf('\r\n\r\n', request);
+    if (request > 3 && content > 0 && /\r\nx-ms-file-name: page\.compiled(?:\r\n|$)/i.test(part.slice(request, content))) return part.slice(content + 4);
+  }
+  return undefined;
+}
+
+// The fields of a page that an update compares and a settle checks. An absent key and an `undefined` one are the same here, which
+// isDeepStrictEqual does not say.
+function projectionOf(page) {
+  const out = {};
+  const put = (key, value) => { if (value !== undefined) out[key] = value; };
+  put('source', page.source);
+  put('name', page.name);
+  put('dataSources', page.dataSources === undefined ? [] : page.dataSources);
+  put('model', page.model);
+  put('connectorBindings', page.connectorBindings);
+  put('actionBindings', page.actionBindings);
+  return out;
+}
+
+// The text of the first thing the user said in a page's conversation, or undefined: the prompt the page was created with.
+const firstUserMessage = (page) => {
+  const entry = ((page && page.conversation) || []).find((e) => e && e.sender === 'user');
+  return entry && typeof entry.message === 'string' ? entry.message : undefined;
+};
+
 module.exports = {
-  suppliedButBlank, sourceText, unescapePacName, missingTableOf, holdsWhatWasSent, describeDivergence, genPagesOfSiteMap, entityTablesOfSiteMap, turnRecorded, describeOf,
+  suppliedButBlank, sourceText, unescapePacName, missingTableOf, holdsWhatWasSent, describeDivergence, genPagesOfSiteMap, entityTablesOfSiteMap, turnRecorded, describeOf, compiledOutputIn, projectionOf, firstUserMessage,
 };

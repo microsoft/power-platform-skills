@@ -105,9 +105,9 @@
 // and the page proven gone from the published navigation. The publish is not optional: the app's users see the page until it is published, and the platform keeps an app's reference to a page until a sitemap
 // without it is published, so the page cannot be deleted before. That holds for an app that was NEVER published as well - nothing runs from it, but the removal publishes it, which puts everything the app has
 // saved live, and a warning says so. A page the navigation does not name is reported as not in it, and nothing is written - when that is KNOWN: the published navigation was read and does not name it, or the app
-// has no published form. When the saved navigation does not name the page and the published one cannot be read (a removal whose publish failed looks exactly like that on its re-run), the app is published
-// again, as add-to-app does, `wasInNavigation` is null and `provedPublished` false unless the read-back works; and when the SDK failed before it could tell whether the app has a published form at all the
-// answer is `GENPAGE_APP_UNREADABLE` with nothing changed. Dataverse accepts an app whose navigation has no entry when the
+// has no published form. When the saved navigation does not name the page and the published one cannot be read (a removal whose publish failed looks exactly like that on its re-run), or the SDK failed
+// before it could tell whether the app has a published form at all, the answer is `GENPAGE_APP_UNREADABLE` with nothing changed or published: a publish puts live whatever the app has saved. add-to-app
+// stops the same way. Dataverse accepts an app whose navigation has no entry when the
 // app already exists (it refuses one only when a sitemap is created), so nothing in the platform stops an app being left to open on nothing; this refuses it (`GENPAGE_NAVIGATION_WOULD_BE_EMPTY`, nothing
 // written) unless --allow-empty-navigation says it is meant, in the way the build asks for --allow-destructive before it empties a navigation.
 //

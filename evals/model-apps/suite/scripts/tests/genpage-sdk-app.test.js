@@ -345,8 +345,10 @@ test('placeInApp finish: an app publish that took no effect is not a finished pl
   assert.strictEqual(sdk.count('publishArtifact'), 1, 'the app was published');
 });
 
-test('placeInApp finish: a published navigation that cannot be read contradicts nothing — the app WAS published, so it answers with a warning and says it proved nothing — and a publish that fails is the failure it always was, with nothing read back', async () => {
-  const unreadable = savedButUnpublished({ records: { ...publishedRecords(''), sitemap: () => [] } });
+test('placeInApp finish: a published navigation that cannot be read after the publish contradicts nothing — the app WAS published, so it answers with a warning and says it proved nothing — and a publish that fails is the failure it always was, with nothing read back', async () => {
+  const unreadable = savedButUnpublished();
+  const publishUnreadable = unreadable.sdk.publishArtifact.bind(unreadable.sdk);
+  unreadable.sdk.publishArtifact = async (...args) => { const answer = await publishUnreadable(...args); unreadable.sdk.records.sitemap = () => []; return answer; };
   const out = await backend(unreadable.sdk).placeInApp(APP, { pages: [{ pageId: P1 }], finish: true });
   assert.strictEqual(out.provedPublished, false);
   assert.strictEqual(out.appEdited, false);

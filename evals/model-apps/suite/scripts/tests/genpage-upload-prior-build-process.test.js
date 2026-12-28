@@ -126,6 +126,11 @@ for (const name of ['create', 'update', 'paused', 'solution', 'solution-missing'
       before.stdout = { ...saidBefore, code: '', error: '' };
       assert.strictEqual(now.stderr.includes(said.error), before.stderr.includes(saidBefore.error));
       now.stderr = now.stderr.replace(said.error, '');
+      // The base marker of the unfinished page also keeps the hashes of what was sent, which the run that finishes it is held to.
+      const marker = Object.keys(now.files).find((name) => name.endsWith('.genpage-base.json'));
+      const { sent, ...kept } = JSON.parse(now.files[marker]);
+      assert.deepStrictEqual([kept.unfinished, Object.values(sent).filter(Boolean).length > 2], ['place', true]);
+      now.files[marker] = `${JSON.stringify(kept, null, 2)}\n`;
       before.stderr = before.stderr.replace(saidBefore.error, '');
     }
     assert.deepStrictEqual(now, before);
@@ -144,6 +149,20 @@ const RESUMED = {
   retry: 'retry-other-source', 'retry-page-differs': 'retry-other-source', 'retry-update': 'retry-update-other-source', 'retry-solution-case': 'retry-solution-other',
   race: 'race-other', 'race-update': 'race-update-other',
 };
+
+// A retry publishes nothing before it has read the published copy (page-republish-rule.test.js), which the earlier build did not read: these reads, added in one place each, are
+// taken out of the answer, and everything else has to be the earlier build's, in its order.
+const PUBLISHED_READ = /^GET \/(?:uxagentprojects\([0-9a-f-]{36}\)\?\$select=uxagentprojectid,name$|appmodules\?|appmodulecomponents\?|sitemaps\?)/;
+function beforePublishedReads(answer, prior) {
+  const sent = [];
+  const added = [];
+  let at = prior.sent.length;
+  for (const line of [...answer.sent].reverse()) {
+    if (at > 0 && line === prior.sent[at - 1]) { sent.unshift(line); at -= 1; } else added.unshift(line);
+  }
+  assert.ok(added.length <= 5 && added.every((line) => PUBLISHED_READ.test(line)), `only reads of what is published are added: ${added.join(', ')}`);
+  return { ...answer, sent };
+}
 
 for (const [name, shape] of Object.entries(RESUMED)) {
   test(`a turn the earlier build bound (${name}) is refused as an incomplete record when that build is not equivalent: reads only, nothing written`, () => {
@@ -166,8 +185,8 @@ for (const [name, shape] of Object.entries(RESUMED)) {
     assert.deepStrictEqual(answer.files, planted ? { ...answer.before, [RECORD]: PRIOR[planted].files[RECORD] } : answer.before, 'the record and every other file are as they were');
   });
 
-  test(`a turn the earlier build bound (${name}) resumes exactly as that build's own run when this build lists it as equivalent`, () => {
-    assert.deepStrictEqual(run(name, EQUIVALENT), PRIOR[name]);
+  test(`a turn the earlier build bound (${name}) resumes as that build's own run when this build lists it as equivalent - but that a retry reads what is published first`, () => {
+    assert.deepStrictEqual(beforePublishedReads(run(name, EQUIVALENT), PRIOR[name]), PRIOR[name]);
   });
 }
 
@@ -344,6 +363,6 @@ test('at the socket: with the same evidence on both sides the alias is equivalen
   const alias = identityAlias(SHIPPED_IDENTITY, provenance.compilerEvidence, provenance.compilerEvidence);
   assert.strictEqual(alias.compileEquivalent, true);
   const { socket, ...answer } = run('retry', planted(alias), { socket: true });
-  assert.deepStrictEqual(answer, PRIOR.retry);
+  assert.deepStrictEqual(beforePublishedReads(answer, PRIOR.retry), PRIOR.retry);
   assert.deepStrictEqual(writesOf(socket), writesOf(PRIOR.retry.sent).map((line) => line.replace(/ [0-9a-f]{64}$/, '')));
 });

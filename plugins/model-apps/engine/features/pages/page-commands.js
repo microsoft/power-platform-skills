@@ -177,7 +177,13 @@ async function addToApp({ appId, pageId, title, publish, viewsOnly }, ports) {
 async function removeFromApp({ appId, pageId, allowEmpty, publish }, ports) {
   const { environment: genpage } = takePorts('remove-from-app', ports, PAGE_COMMAND_PORTS['remove-from-app']);
   // A draft's answer carries `published` (false), `pendingPublish`, `placementState` and `liveState` (what the published navigation was read to say), and goes out as it is.
-  const removal = await genpage.removeFromApp(appId, pageId, { allowEmpty, ...(publish === false ? { publish: false } : {}) });
+  let removal;
+  try {
+    removal = await genpage.removeFromApp(appId, pageId, { allowEmpty, ...(publish === false ? { publish: false } : {}) });
+  } catch (error) {
+    if (error && error.code === 'publish-owed') error.message += ' Then run the same command again: it reads the published navigation first, and publishes the app only when that still names the page.';
+    throw error;
+  }
   const { warnings, ...rest } = removal;
   return { ok: true, appId, pageId, ...rest, ...(warnings && warnings.length ? { warnings } : {}) };
 }

@@ -162,18 +162,17 @@ test('removeFromApp: a removal that was saved and never published is published �
   assert.deepStrictEqual(state.published, [P2], 'and what runs no longer names the page');
 });
 
-// A removal whose app publish failed (`GENPAGE_APP_PUBLISH_FAILED`, `saved: true`) says to run it again. The re-run finds the saved navigation without the page and, if it can be read, the published one still naming
-// it. When it CANNOT be read, "not in the navigation" would be a success the app that runs contradicts, so the app is published again — what `placeInApp` does for a placement it cannot see in what runs.
-// `wasInNavigation` is null then: `false` is for a page neither layer is KNOWN to name. `provedPublished` says what the read-back could not.
-test('removeFromApp: a saved removal re-run while the published navigation cannot be read is published again — not reported as "not in the navigation" — and says it could not be proved', async () => {
+// A removal whose app publish failed (`saved: true`) says to run it again. The re-run finds the saved navigation without the page and, if it can be read, the published one still naming
+// it. When it CANNOT be read, "not in the navigation" would be a success the app that runs may contradict, and a publish would put live whatever the app has saved: it stops.
+test('removeFromApp: a saved removal re-run while the published navigation cannot be read stops with nothing published — not reported as "not in the navigation"', async () => {
   const { sdk, state } = appWorld(oneGroup(entityEntry, pageEntry(P2, 'Two')), { published: [P1, P2], unreadable: true });
-  const out = await backend(sdk).removeFromApp(APP, P1);
-  assert.deepStrictEqual([out.wasInNavigation, out.appEdited, out.published, out.provedPublished, out.removed, out.entriesLeft], [null, false, true, false, [], 2]);
-  assert.deepStrictEqual([sdk.count('updateElement'), sdk.count('pushArtifact'), sdk.count('publishArtifact')], [0, 0, 1], 'nothing to write, and the app is published');
-  assert.strictEqual(out.warnings.length, 2);
-  assert.match(out.warnings[0], new RegExp(`the published navigation of app ${APP} could not be read \\(.*sitemap-xml-unreadable.*\\), so it is not known whether page ${P1} still shows in the app that runs — the app was published so that what runs is its saved navigation, which does not name the page`));
-  assert.match(out.warnings[1], new RegExp(`app ${APP} was published, but its published navigation could not be read back to confirm that page ${P1} no longer shows`));
-  assert.deepStrictEqual(state.published, [P2], 'what runs is the saved navigation now, although it cannot be read back');
+  await assert.rejects(backend(sdk).removeFromApp(APP, P1), (e) => {
+    assert.deepStrictEqual([e.code, e.outcome, e.appId, e.pageId], ['GENPAGE_APP_UNREADABLE', 'nothing', APP, P1]);
+    assert.match(e.message, new RegExp(`the published navigation of app ${APP} could not be read \\(.*sitemap-xml-unreadable.*\\), so it is not known what is live\\. Nothing was changed or published`));
+    return true;
+  });
+  assert.strictEqual(writes(sdk), 0);
+  assert.deepStrictEqual(state.published, [P1, P2], 'what runs is as it was');
 });
 
 test('removeFromApp: an app that was never published has no published navigation to show the page — a page its saved navigation does not name is in neither layer: nothing is written or published, and nothing is "not known"', async () => {
@@ -197,9 +196,9 @@ test('removeFromApp: a published navigation that cannot even be LOOKED UP — th
   assert.strictEqual(writes(sdk), 0);
 });
 
-test('removeFromApp: a published navigation that cannot be read, with an EMPTY saved navigation, is refused like any removal that would leave an app with no entry — publishing it would put the empty navigation in what runs', async () => {
+test('removeFromApp: a published navigation that cannot be read, with an EMPTY saved navigation, stops too — publishing it would put the empty navigation in what runs', async () => {
   const { sdk } = appWorld(oneGroup(), { published: [P1], unreadable: true });
-  await assert.rejects(backend(sdk).removeFromApp(APP, P1), (e) => e.code === 'GENPAGE_NAVIGATION_WOULD_BE_EMPTY' && e.outcome === 'nothing');
+  await assert.rejects(backend(sdk).removeFromApp(APP, P1), (e) => e.code === 'GENPAGE_APP_UNREADABLE' && e.outcome === 'nothing');
   assert.strictEqual(writes(sdk), 0);
 });
 
@@ -262,19 +261,29 @@ test('removeFromApp: a navigation whose last entry is the page, still named by t
 
 test('removeFromApp: a publish that fails says the removal WAS saved — and one that is accepted and has not taken effect is not a finished removal: the page is named, nothing is proved', async () => {
   const failing = appWorld(oneGroup(entityEntry, pageEntry(P1, 'One')), { published: [P1] });
-  failing.sdk.script('publish', { publish: { kind: 'failed', error: new Error('PublishXml refused') } });
+  failing.sdk.script('publish', { publish: { kind: 'failed', error: connectionError(403, 'PublishXml refused') } });
   await assert.rejects(backend(failing.sdk).removeFromApp(APP, P1), (e) => {
     assert.strictEqual(e.code, 'GENPAGE_APP_PUBLISH_FAILED');
     assert.strictEqual(e.saved, true);
     assert.deepStrictEqual([e.appId, e.pageId], [APP, P1]);
-    assert.match(e.message, /was taken out of the saved navigation of app .*, but publishing the app failed \(PublishXml refused\) — it still shows in the app that runs until the app is published/);
+    assert.match(e.message, /was taken out of the saved navigation of app .*, but publishing the app failed \(.*PublishXml refused\) — it still shows in the app that runs until the app is published/);
     return true;
   });
   assert.strictEqual(failing.sdk.of('queryRecords').filter((c) => c.args[0] === 'sitemap').length, 0, 'a publish that failed proves nothing and is not read back');
 
+  // A publish whose answer proves nothing may have been applied. Off (mayHaveApplied in removalPublishFailure): it says that the page still shows.
+  const owed = appWorld(oneGroup(entityEntry, pageEntry(P1, 'One')), { published: [P1] });
+  owed.sdk.script('publish', { publish: { kind: 'failed', error: connectionError(504, 'gateway timeout') } });
+  await assert.rejects(backend(owed.sdk).removeFromApp(APP, P1), (e) => {
+    assert.deepStrictEqual([e.code, e.saved, e.appId, e.pageId], ['publish-owed', true, APP, P1]);
+    assert.match(e.message, /was taken out of the saved navigation of app .*gateway timeout\), and that publish may still take effect, so it is not known whether the page still shows/);
+    assert.doesNotMatch(e.message, /it still shows in the app that runs/);
+    return true;
+  });
+
   // The removal had been saved by someone else: the same failure says so in its own words.
   const earlier = appWorld(oneGroup(entityEntry), { published: [P1] });
-  earlier.sdk.script('publish', { publish: { kind: 'failed', error: new Error('PublishXml refused') } });
+  earlier.sdk.script('publish', { publish: { kind: 'failed', error: connectionError(403, 'PublishXml refused') } });
   await assert.rejects(backend(earlier.sdk).removeFromApp(APP, P1), (e) => e.code === 'GENPAGE_APP_PUBLISH_FAILED' && /already out of the saved navigation of app/.test(e.message));
 
   const slow = appWorld(oneGroup(entityEntry, pageEntry(P1, 'One')), { published: [P1], takesEffect: false });
@@ -320,11 +329,11 @@ test('a published navigation whose read THROWS — an SDK failure, not an unread
   assert.deepStrictEqual([placed.appEdited, placed.provedPublished], [true, false]);
   assert.match(placed.warnings[0], /was published again, but its published navigation could not be read back to confirm that the page shows \(could not read the published navigation of app .*service unavailable/);
 
-  // A page the saved navigation names, whose published navigation cannot be read: the app is published, and the placement proved when it can be.
+  // A page the saved navigation names, whose published navigation cannot be read: nothing says that it is not live, so nothing is published.
   const saved = appWorld(oneGroup(pageEntry(P1, 'One')), { published: [] });
   saved.sdk.records.appmodule = (o) => { if (/^appmoduleid eq /.test(o.filter) && saved.sdk.count('publishArtifact') === 0) throw connectionError(503, 'service unavailable'); return /^appmoduleid eq /.test(o.filter) ? [{ uniquename: 'contoso_app' }] : [{ appmoduleid: APP, appmoduleidunique: LAYER }]; };
-  const finished = await backend(saved.sdk).placeInApp(APP, { pages: [{ pageId: P1 }], finishIfUnpublished: true });
-  assert.deepStrictEqual([finished.alreadyPlaced, finished.provedPublished, saved.sdk.count('publishArtifact')], [[P1], true, 1]);
+  await assert.rejects(backend(saved.sdk).placeInApp(APP, { pages: [{ pageId: P1 }], finishIfUnpublished: true }), (e) => e.code === 'GENPAGE_APP_UNREADABLE' && e.outcome === 'nothing' && e.pageId === P1);
+  assert.strictEqual(writes(saved.sdk), 0);
 });
 
 test('removeFromApp: an app that cannot be read, a push that is not saved and an edit the SDK refuses each fail with the page still in the app — and nothing is published', async () => {
