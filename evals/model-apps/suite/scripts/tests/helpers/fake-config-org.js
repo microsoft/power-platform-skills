@@ -487,7 +487,8 @@ function createConfigOrg(options = {}) {
     const table = tables.get(lc(logical));
     if (!table) return failure(404, '0x80060888', `Could not find an entity with name ${logical}`);
     const select = (query.$select || '').split(',').filter(Boolean);
-    const out = { MetadataId: randomUUID(), LogicalName: table.logicalName };
+    table.metadataId = table.metadataId || randomUUID(); // one id for a table, whoever reads it
+    const out = { MetadataId: table.metadataId, LogicalName: table.logicalName };
     for (const col of select) {
       if (col === 'IsDuplicateDetectionEnabled') out.IsDuplicateDetectionEnabled = { Value: table.duplicateDetectionEnabled, CanBeChanged: true, ManagedPropertyLogicalName: 'canmodifyduplicatedetectionsettings' };
       else if (col === 'LogicalName' || col === 'MetadataId') continue;
