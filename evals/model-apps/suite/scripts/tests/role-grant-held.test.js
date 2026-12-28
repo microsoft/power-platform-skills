@@ -49,7 +49,7 @@ async function built(spec = appSpec()) {
 }
 const said = (run) => String((run.refusal && run.refusal.message) || (run.error && run.error.message) || (run.result && JSON.stringify(run.result.errors || run.result.error)));
 const privilegeWrites = (run) => run.sent.filter((r) => r.method === 'POST' && /PrivilegesRole$/.test(r.path));
-const keysIn = (text) => [...text.matchAll(/--authorize (\S+)/g)].map((m) => m[1]);
+const keysIn = (text) => [...new Set([...text.matchAll(/--authorize (\S+)/g)].map((m) => m[1]))];
 function refusedWith(run, keys) {
   assert.ok(run.refusal, `the build was let through: ${said(run)}`);
   assert.equal(run.refusal.code, REFUSED);
@@ -57,7 +57,7 @@ function refusedWith(run, keys) {
   assert.deepEqual(writesOf(run.sent), [], 'not one write of any kind');
 }
 const succeeded = (run) => assert.equal(run.result && run.result.ok, true, said(run));
-// The read of what one role holds: GET roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq <id>
+// The read of what one role holds: GET roleprivilegescollection?$select=roleid,privilegeid,privilegedepthmask&$filter=roleid eq <id>
 const isRoleRead = (req, roleid) => req.method === 'GET' && /\/roleprivilegescollection\?/.test(req.url) && decodeURIComponent(req.url).includes(roleid);
 const dispatcherId = (org) => org.find('roles', (x) => x.name === 'Dispatcher')[0].roleid;
 
@@ -167,19 +167,39 @@ test('a held privilege that also applies to another table needs no key and is no
 // --- a role that was not read whole holds nothing this build can rely on ------------------------------------------------------------
 
 const json = (res, change) => ({ ...res, body: JSON.stringify(change(JSON.parse(res.body))) });
+const isLater = (req) => /skiptoken/.test(req.url);
+// The whole answer cut in two, the second page behind `link(req)` (a link that asks the same question, unless told otherwise), each page
+// with what `first` and `last` add to it.
+// The second page is served to whatever the link asks, with the rest of the role's own rows, so only the link or the counts are at fault.
+const twoPages = ({ link = (req) => `${req.url}&$skiptoken=p2`, first = {}, last = {} } = {}) => {
+  let all;
+  return (req, res) => {
+    if (isLater(req)) return { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value: all.slice(1), ...last }) };
+    all = JSON.parse(res.body).value;
+    return json(res, () => ({ value: all.slice(0, 1), ...first, '@odata.nextLink': link(req) }));
+  };
+};
 const UNREADABLE = {
   'is refused': (req, res) => ({ ...res, statusCode: 403, body: JSON.stringify({ error: { code: '0x80040220', message: 'no read access' } }) }),
   'says more records exist': (req, res) => json(res, (b) => ({ ...b, '@Microsoft.Dynamics.CRM.morerecords': true })),
   'links to a page of something else': (req, res) => json(res, (b) => ({ ...b, '@odata.nextLink': `${new URL(req.url).origin}/api/data/v9.2/roles?$skiptoken=2` })),
   'links back to itself': (req, res) => json(res, (b) => ({ ...b, '@odata.nextLink': req.url })),
-  'has a row with no privilege id': (req, res) => json(res, (b) => ({ ...b, value: [...b.value, { privilegedepthmask: 8 }] })),
+  'links to the same rows with another role in the filter': twoPages({ link: (req) => `${req.url.replace(/roleid%20eq%20[0-9a-f-]+/, `roleid%20eq%20${PM}`)}&$skiptoken=p2` }),
+  'links to a page with no filter': twoPages({ link: (req) => `${req.url.replace(/&(\$|%24)filter=[^&]+/, '')}&$skiptoken=p2` }),
+  'links to a page that asks one thing more': twoPages({ link: (req) => `${req.url}&$top=1&$skiptoken=p2` }),
+  'counts more rows on its first page than the pages hold': twoPages({ first: { '@odata.count': 99 } }),
+  'says on its first page that no more records exist, and links to more': twoPages({ first: { '@Microsoft.Dynamics.CRM.morerecords': false } }),
+  'has a row of another role': (req, res) => json(res, (b) => ({ ...b, value: b.value.map((row, i) => (i === 0 ? { ...row, roleid: PM } : row)) })),
+  'has a row that names no role': (req, res) => json(res, (b) => ({ ...b, value: b.value.map(({ roleid, ...row }) => row) })),
+  'lists one privilege twice': (req, res) => json(res, (b) => ({ ...b, value: [...b.value, b.value[0]] })),
+  'has a row with no privilege id': (req, res) => json(res, (b) => ({ ...b, value: [...b.value, { roleid: b.value[0].roleid, privilegedepthmask: 8 }] })),
   'gives one privilege at two depths': (req, res) => json(res, (b) => ({ ...b, value: [...b.value, { ...b.value[0], privilegedepthmask: b.value[0].privilegedepthmask === 8 ? 1 : 8 }] })),
 };
 for (const [how, answer] of Object.entries(UNREADABLE)) {
   test(`a role whose privilege read ${how} matches nothing: its grants need their keys, and with them they are sent whole`, async () => {
     const { org, run, state } = await built();
     const role = dispatcherId(org);
-    state.answer = (req, res) => (isRoleRead(req, role) ? answer(req, res) : undefined);
+    state.answer = (req, res) => (isRoleRead(req, role) || isLater(req) ? answer(req, res) : undefined);
     const refused = await run(appSpec());
     refusedWith(refused, [TICKET_KEY, NOTE_KEY]);
     assert.match(refused.refusal.message, /could not be read completely, so this build cannot tell whether the access is new: Persona role 'Dispatcher'\./);
@@ -189,11 +209,36 @@ for (const [how, answer] of Object.entries(UNREADABLE)) {
   });
 }
 
-test('a depth the read does not decode holds nothing, for its own privilege alone', async () => {
+test('the same two pages, linked by the same question and counted alike, are the whole role: no key is needed', async () => {
+  const { org, run, state } = await built();
+  const role = dispatcherId(org);
+  const answer = twoPages({ first: { '@odata.count': 4, '@Microsoft.Dynamics.CRM.morerecords': true }, last: { '@odata.count': 4, '@Microsoft.Dynamics.CRM.morerecords': false } });
+  state.answer = (req, res) => (isRoleRead(req, role) || isLater(req) ? answer(req, res) : undefined);
+  const again = await run(appSpec());
+  succeeded(again);
+  assert.deepEqual(privilegeWrites(again), []);
+});
+
+// The hole this closes: the first page is this role's, its link leads to a role that holds what this one lost.
+test('access another role holds, reached through a page link, is not taken as this role\'s', async () => {
+  const { org, run, state } = await built();
+  const role = dispatcherId(org);
+  const whole = org.find('roleprivilegescollection', (r) => r.roleid === role).map((r) => ({ ...r }));
+  const note = privilegeIdOf(org, 'new_note', 'read').toLowerCase();
+  await setRoleAccess(org, 'Dispatcher', DISPATCHER_HOLDS.filter(([t]) => t !== 'new_note'));
+  state.answer = (req, res) => {
+    if (isLater(req)) return { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value: whole.filter((r) => r.privilegeid.toLowerCase() === note).map(({ privilegeid, privilegedepthmask }) => ({ roleid: PM, privilegeid, privilegedepthmask })) }) };
+    return isRoleRead(req, role) ? json(res, (b) => ({ ...b, '@odata.nextLink': `${req.url.replace(/roleid%20eq%20[0-9a-f-]+/, `roleid%20eq%20${PM}`)}&$skiptoken=p2` })) : undefined;
+  };
+  refusedWith(await run(appSpec()), [NOTE_KEY, TICKET_KEY].sort().reverse());
+});
+
+// The column is a bitmask of 1, 2, 4 and 8; 16 is another kind of depth, and 24 carries it beside organization depth.
+for (const mask of [0, -1, 16, 24, 2.5, '8', null]) test(`a depth of ${JSON.stringify(mask)} holds nothing, for its own privilege alone`, async () => {
   const { org, run, state } = await built();
   const note = privilegeIdOf(org, 'new_note', 'read').toLowerCase();
   const role = dispatcherId(org);
-  state.answer = (req, res) => (isRoleRead(req, role) ? json(res, (b) => ({ ...b, value: b.value.map((row) => (row.privilegeid.toLowerCase() === note ? { ...row, privilegedepthmask: 0 } : row)) })) : undefined);
+  state.answer = (req, res) => (isRoleRead(req, role) ? json(res, (b) => ({ ...b, value: b.value.map((row) => (row.privilegeid.toLowerCase() === note ? { ...row, privilegedepthmask: mask } : row)) })) : undefined);
   refusedWith(await run(appSpec()), [NOTE_KEY]);
 });
 
@@ -205,9 +250,9 @@ test('a role whose privileges come in several pages is read to the last one', as
     if (!isRoleRead(req, role)) return undefined;
     pages += 1;
     const at = Number((/\$skiptoken=p(\d+)$/.exec(decodeURIComponent(req.url)) || [])[1] || 0);
-    return { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value: [rows[at]], ...(at + 1 < rows.length ? { '@odata.nextLink': `${new URL(req.url).origin}/api/data/v9.0/roleprivilegescollection?$filter=roleid eq ${role}&$skiptoken=p${at + 1}` } : {}) }) };
+    return { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ '@odata.count': rows.length, '@Microsoft.Dynamics.CRM.morerecords': at + 1 < rows.length, value: [rows[at]], ...(at + 1 < rows.length ? { '@odata.nextLink': `${new URL(req.url).origin}/api/data/v9.0/roleprivilegescollection?$select=roleid,privilegeid,privilegedepthmask&$filter=roleid eq ${role}&$skiptoken=p${at + 1}` } : {}) }) };
   };
-  const rows = org.find('roleprivilegescollection', (x) => x.roleid === role).map(({ privilegeid, privilegedepthmask }) => ({ privilegeid, privilegedepthmask }));
+  const rows = org.find('roleprivilegescollection', (x) => x.roleid === role).map(({ roleid, privilegeid, privilegedepthmask }) => ({ roleid, privilegeid, privilegedepthmask }));
   const again = await run(appSpec());
   succeeded(again);
   assert.deepEqual(privilegeWrites(again), []);
