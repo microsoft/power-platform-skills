@@ -34,7 +34,11 @@ const FAULTS = {
   'the lock\u2019s 429 after the publish': { readers: [raw(429, lock), sdkError(429, lock), carried(raw(429, lock))], wire: LOCKED, sends: 1 },
   'no answer, after a throttle': { readers: [sdkError(0, Object.assign(ended(), { cause: raw(429, failed) }))], wire: (n) => { if (n === 1) return PROTECTED('1'); throw ended(); }, sends: 2 },
 };
-const REFUSED = [raw(403, failed), raw(403, ''), sdkError(403, failed), sdkError(403, undefined), carried(raw(403, failed))];
+// Every form a refusal comes in. The last two are the SDK's typed errors for a 412: they hold no status, and the second says that its change set WAS sent.
+const conflict = (code, message) => Object.assign(new Error(message), { code });
+const REFUSED = [[403, raw(403, failed)], [403, raw(403, '')], [403, sdkError(403, failed)], [403, sdkError(403, undefined)], [403, carried(raw(403, failed))],
+  [412, conflict('VERSION_CONFLICT', `Version conflict (412) from ${URL_OF_PUBLISH}`)],
+  [412, conflict('APP_MAIN_FORM_PUBLISH_CONFLICT', 'App \'a\': the guarded publish change set WAS sent, and its guard refused it (412). Nothing was published.')]];
 const CLAIMS = /refused before anything|previously published copy|HTTP 403|not applied/;
 
 test('the readers: only a real answer proves a refusal, and only then is anything said to be refused, not applied or not live', async () => {
@@ -60,10 +64,10 @@ test('the readers: only a real answer proves a refusal, and only then is anythin
       assert.equal(owed > 0, !lockHeld(failure), `${label}: the build stops with its publish owed, or in the lock's words`);
     }
   }
-  for (const [i, failure] of REFUSED.entries()) {
-    assert.deepEqual([provedUnapplied(failure), leftOpen(failure), maybeApplied(failure)], [true, false, false], `a real 403, form ${i}`);
+  for (const [i, [status, failure]] of REFUSED.entries()) {
+    assert.deepEqual([provedUnapplied(failure), leftOpen(failure), maybeApplied(failure)], [true, false, false], `a real ${status}, form ${i}`);
     const { text, owed } = await said(failure);
-    for (const claim of [/refused before anything of it was applied/, /previously published copy/, /HTTP 403/]) assert.match(text, claim, `a real 403, form ${i}`);
+    for (const claim of [/refused before anything of it was applied/, /previously published copy/, new RegExp(`HTTP ${status}`)]) assert.match(text, claim, `a real ${status}, form ${i}`);
     assert.equal(owed, 0);
   }
 });

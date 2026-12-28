@@ -154,9 +154,11 @@ function classOf(failure, owner) {
   return classed || (answered ? classify(answered.status, answered.body, answered.res, null, () => NaN) : 'unknown');
 }
 // WHAT PROVES A REFUSAL, stated here for every place that says a write was refused, was not applied or is not published, or that sends it again:
-// a status and a body the service ANSWERED with, never a number found on something else. Three things are such an answer:
+// a status and a body the service ANSWERED with, never a number found on something else. Four things are such an answer:
 //   { status: 403, headers, body }                                                 a raw one, as the HTTP client or a host's port hands it over
 //   { code: 'CONNECTION_ERROR', statusCode: 403, url, cause: <the parsed body> }   the SDK's error for one (an empty body leaves no `cause`)
+//   { code: 'VERSION_CONFLICT' } or { code: 'APP_MAIN_FORM_PUBLISH_CONFLICT' }    the SDK's typed error for a 412, which holds no status: the request's own
+//                                                                                  guard, or that of the change set an app's guarded publish is sent in
 //   an error that carries a raw one under PUBLISH_RESPONSE                         the plugin's own, for a publish it sent itself
 // and these are not, whatever number they hold:
 //   Object.assign(new Error('socket hang up'), { code: 'ECONNRESET', statusCode: 403 })   a request that ended without a whole answer
@@ -164,7 +166,9 @@ function classOf(failure, owner) {
 //                                                                                  for a success that holds an error (`cause`: that body)
 //   { error: { message: '...', status: 403 } }                                     a status written INSIDE an answer
 // So below an answer, or an SDK error that says there was none, only the marks the client and the session put there are read.
+const ANSWERED_412 = new Set(['VERSION_CONFLICT', 'APP_MAIN_FORM_PUBLISH_CONFLICT']);
 function wholeAnswerOf(item) {
+  if (ANSWERED_412.has(item.code)) return { status: 412, body: undefined, res: item };
   const status = [item.statusCode, item.status].find((s) => Number.isInteger(s) && s > 0);
   if (item.code === 'CONNECTION_ERROR') return { status: status || 0, body: item.cause, res: item };
   return status && !(item instanceof Error) && 'body' in item ? { status, body: item.body, res: item } : null;

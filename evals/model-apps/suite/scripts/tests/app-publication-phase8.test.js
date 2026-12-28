@@ -202,9 +202,10 @@ test('phase 8: an app publish that throws after the server ran it un-proves the 
 
 for (const code of ['APP_MAIN_FORM_PUBLISH_WITHHELD', 'APP_MAIN_FORM_PUBLISH_CONFLICT']) {
   test(`phase 8: a ${code} refusal (nothing was published) keeps the earlier proof`, async () => {
-    // The SDK refuses before any request is made, so the session reports that nothing was sent.
+    // The SDK withholds before any request is made, so the session reports that nothing was sent. A conflict is its change set refused by the guard (HTTP 412): it WAS sent,
+    // and the answer alone shows that nothing was published. Off (that answer not read): the build stops with a publish owed that cannot take effect.
     const { port, reports, error } = await build(async (_run, kind, id, tap) => {
-      if (tap) tap[Symbol.for('power-platform-skills.model-apps.write-recorder')](null);
+      if (tap && code === 'APP_MAIN_FORM_PUBLISH_WITHHELD') tap[Symbol.for('power-platform-skills.model-apps.write-recorder')](null);
       return { type: kind, id, shipped: false, publish: { kind: 'failed', error: sdkError(code) } };
     });
     assert.equal(error, undefined, error && error.stack);
