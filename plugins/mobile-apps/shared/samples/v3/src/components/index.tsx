@@ -1788,20 +1788,22 @@ export function ToastBanner({
 
 // ─── Stepper ─────────────────────────────────────────────────────────────────
 
-/**
- * Normalizes floating-point arithmetic (e.g. `0.2 + 0.1 === 0.30000000000000004`) to the decimal
- * precision of `step` so fractional step bounds and emitted values remain exact.
- */
-export function normalizeStepValue(candidate: number, step: number): number {
-  const stepText = String(step).toLowerCase();
-  let decimals = 0;
-  if (stepText.includes('e-')) {
-    const [mantissa, exp] = stepText.split('e-');
-    const frac = mantissa.split('.')[1]?.length ?? 0;
-    decimals = frac + Number(exp);
-  } else {
-    decimals = stepText.split('.')[1]?.length ?? 0;
+function decimalPlaces(num: number): number {
+  const text = String(num).toLowerCase();
+  if (text.includes('e-')) {
+    const [mantissa, exp] = text.split('e-');
+    return (mantissa.split('.')[1]?.length ?? 0) + Number(exp);
   }
+  return text.split('.')[1]?.length ?? 0;
+}
+
+/**
+ * Normalizes floating-point arithmetic (e.g. `0.2 + 0.1 === 0.30000000000000004`) to the higher
+ * decimal precision of `origin` and `step` so fractional offsets (`value={0.5}, step={1}`) and
+ * fractional steps (`value={0.05}, step={0.1}`) both stay exact.
+ */
+export function normalizeStepValue(candidate: number, step: number, origin = 0): number {
+  const decimals = Math.max(decimalPlaces(origin), decimalPlaces(step));
   const normalized = Number(candidate.toFixed(Math.min(decimals, 12)));
   return Object.is(normalized, -0) ? 0 : normalized;
 }
@@ -1822,8 +1824,8 @@ export function Stepper({
   onChange: (next: number) => void;
 }) {
   const theme = useTheme();
-  const nextDec = normalizeStepValue(value - step, step);
-  const nextInc = normalizeStepValue(value + step, step);
+  const nextDec = normalizeStepValue(value - step, step, value);
+  const nextInc = normalizeStepValue(value + step, step, value);
   const canDec = nextDec >= min;
   const canInc = nextInc <= max;
 
