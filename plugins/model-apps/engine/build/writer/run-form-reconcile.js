@@ -79,7 +79,8 @@ function setupFormReconcile(run) {
     // A description a build wrote into the copy and was stopped before it sent. It is taken back, so that the fetch brings the environment's and the
     // rule below judges that one, by the spec as it is now; left in, it would be taken for the environment's and ride the next push.
     const unsent = edits.find((change) => change && change.pointer === '/description');
-    if (unsent) await (unsent.oldValue === undefined ? provision.removeElement('form', formId, '/description') : provision.addElement('form', formId, '', { description: unsent.oldValue }));
+    if (unsent && unsent.oldValue === undefined) await provision.removeElement('form', formId, '/description');
+    else if (unsent) await provision.addElement('form', formId, '', { description: unsent.oldValue });
     await familiesOf(provision).session.fetchArtifact('form', formId);
     const taken = await takeInterruptedCreate('form', formId, def, draft);
     // The def's field cells are already push-ready ({ control: { fieldName, isRequired? } }); index by
