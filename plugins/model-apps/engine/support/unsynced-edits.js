@@ -42,4 +42,18 @@ async function hasUnsyncedEdits(sdk, type, id, { rethrow } = {}) {
   }
 }
 
-module.exports = { hasUnsyncedEdits };
+// Whether the workspace holds a draft at `id` that was never confirmed: the SDK's difference is then the whole artifact, once -
+//   { changes: [{ pointer: '', type: 'added', newValue: { id: '<id>', ... } }] }
+// (engine/managed/creates-local.js has every shape). A local read, no request. Not known - no such method, or a read that fails - is not
+// pending: the push at the end of the reconcile then meets the service's refusal and stops the same way.
+async function holdsUnconfirmedCreate(sdk, type, id) {
+  if (typeof familiesOf(sdk).session.diffArtifact !== 'function') return false;
+  try {
+    const diff = await familiesOf(sdk).session.diffArtifact(type, id);
+    return Boolean(diff && Array.isArray(diff.changes) && diff.changes.length === 1 && diff.changes[0].pointer === '' && diff.changes[0].type === 'added');
+  } catch {
+    return false;
+  }
+}
+
+module.exports = { hasUnsyncedEdits, holdsUnconfirmedCreate };

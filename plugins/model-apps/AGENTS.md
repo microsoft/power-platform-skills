@@ -6658,6 +6658,15 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   adoptedExisting: true }` having written nothing, so `pushFailed` (`host/entity-provision.js`) does not
   count it as a failure and `reportPartialPush` says it happened. An inexact row, a Quick Create form,
   or an environment that answers a replayed create with 404 halts as before, now with the SDK's reason.
+  A build KILLED as a form or view create was on its way leaves the draft it sent, never confirmed, and the next
+  build finds the row by its name. `takeInterruptedCreate` (`engine/build/writer/run-form-reconcile.js`) then pushes
+  that draft before the reconcile edits it, so the same SDK check decides (a view's push also asks for
+  `recoverLostView: 'adoptExact'`): an exact row is taken and the reconcile goes on over it, a changed spec included;
+  any other row, an edited draft, a Quick Create, Quick View or Card form, or a check with no usable answer stops with
+  `already-exists`, the row and the draft as they were, and two ways out a maker has: delete the one draft file (the row
+  is then updated like any existing one), or delete the row in Power Apps (it is made again). No SDK call is named.
+  Without such a draft nothing more is sent or read from the service (`rebuild-writes-real-bundle.test.js`,
+  `unfinished-app-build.test.js`).
   The header-carrying `sdk` does not get the option: it does no workspace I/O, so it never creates forms.
 - **An AI override saved but not yet published is `pendingPublish`** — see the AI features note above.
 - **A form or dashboard is read and written only as its own kind**
