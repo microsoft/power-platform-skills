@@ -614,7 +614,8 @@ function defineTests() {
   const FAKE_PLATFORM = path.join(__dirname, 'helpers', 'fake-power-platform-preload.js');
 
   const ENV = 'https://contoso.crm.dynamics.com';
-  const TMP = makeTempDir('sample-key-pass-');
+  // By its real name, as a child's `process.cwd()` gives it (on macOS the temporary folder is reached through a link).
+  const TMP = fs.realpathSync(makeTempDir('sample-key-pass-'));
   const PROBE = `--require "${__filename.replace(/\\/g, '/')}"`;
   const withProbe = (out, extra = {}) => ({
     NODE_OPTIONS: [process.env.NODE_OPTIONS, PROBE].filter(Boolean).join(' '),
