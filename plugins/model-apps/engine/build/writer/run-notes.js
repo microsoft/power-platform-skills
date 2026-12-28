@@ -9,11 +9,12 @@ const { declaredViewKey } = require('../../managed/view-reconcile.js');
 // and what a later step needs is put back on it as soon as it is declared.
 function setupNotes(run) {
   const { spec, opts, ops, provision, has, runner, result, appPublication } = run;
-  // Work the maker asked for that the build could not finish or prove (a pin whose outcome stays unknown, an exact
-  // Main-form list Dataverse did not read back, a publication still owed). Collected while the phases run, so one such
-  // entry never cuts the rest of the build short, and turned into ONE halt after the last phase (below): never a
-  // warning only. The change is saved; the halt is RETRY.NEVER because running the same attempt again cannot prove it -
-  // the maker re-runs once the cause is cleared.
+  // Work the maker asked for that the build could not finish or prove (an exact Main-form list Dataverse did not read back,
+  // a publication still owed). Collected while the phases run, so one such entry never cuts the rest of the build short,
+  // and turned into ONE halt after the last phase (below): never a warning only. The change is saved; the halt is
+  // RETRY.NEVER because running the same attempt again cannot prove it - the maker re-runs once the cause is cleared.
+  // An app's component pin that stays unconfirmed is recorded here too, but stops the build at once (run-publish-app.js
+  // pinUnconfirmedHalt): its halt carries this list, earlier entries included.
   const incomplete = [];
   run.incomplete = incomplete;
   const markIncomplete = (entry) => { incomplete.push(entry); };
