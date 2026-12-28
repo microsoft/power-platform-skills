@@ -10,6 +10,7 @@ const fs = require('node:fs');
 // An apply that names no app folder and no workspace gets a workspace of its own, which holds its build lease (helpers/own-app-folder.js): its specs name
 // page source that is not on disk, which an app folder would make the build check.
 const { inOwnWorkspace } = require('./helpers/own-app-folder.js');
+const { sampleRowId } = require('./helpers/sample-row-id.js');
 const { buildModelApp: buildModelAppInPlace, isTransientHalt, discoverOpDiffState, parseLanguageCode, assertSnapshotInvalidated } = require('./helpers/build-host-for-test.js');
 const buildModelApp = inOwnWorkspace(buildModelAppInPlace);
 const { verifySpec } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'verify-spec.js'));
@@ -45,7 +46,7 @@ function mockSdk() {
     fetchEntityMetadata: async (l) => ({ logicalName: l, displayName: l, entitySetName: `${l}s`, attributes: [], relationships: [] }),
     createRecordsBulk: async (e, rows) => { calls.push(['createRecordsBulk', e]); return rows.map((_, i) => `${e}-${i}`); },
     withTransport() { return this; }, // no transport to read: the sample-data phase seeds through it as it is
-    seedRecordGraph: async (groups) => { calls.push(['seedRecordGraph', groups]); const createdIds = {}; for (const g of groups) createdIds[g.entityLogical] = g.records.map((_, i) => `${g.entityLogical}-${i}`); return { createdIds }; },
+    seedRecordGraph: async (groups) => { calls.push(['seedRecordGraph', groups]); const createdIds = {}; for (const g of groups) createdIds[g.entityLogical] = g.records.map((_, i) => sampleRowId(g.entityLogical, i)); return { createdIds }; },
     enrichDefaultViews: async (logical) => { calls.push(['enrichDefaultViews', logical]); return { updated: [`defview-${logical}`] }; },
     createArtifact: (t, def) => {
       calls.push(['createArtifact', t]);
