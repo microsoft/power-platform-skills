@@ -507,14 +507,14 @@ async function confirmInlineColumns(provision, table, columns, { sleep, attempts
 }
 
 // What each part of a committed change set's answer states its column's id to be, the part `Content-ID: 2` for the second column, as the SDK numbers
-// them: column -> `{ id }` or `{ fault }` (insert-outcome.js partIdentity). Null when the call's evidence holds no parts - no recorder was bound, or the
+// them: column -> `{ id }`, `{ fault }` or, stating none, `{}` (insert-outcome.js partIdentity). Null when the call's evidence holds no parts - no recorder was bound, or the
 // answer is one only the SDK could read - and then the table's own columns are all there is to confirm it by.
 function statedIds(evidence, columns) {
   const made = evidence && evidence.bound && evidence.writes.length === 1 ? evidence.writes[0].made : null;
   return made ? new Map(columns.map((c, i) => [c, partIdentity(made.find((p) => p.id === i + 1))])) : null;
 }
-// A change set the platform answered as committed: adopted only when its answer names every column, the table's collection confirms each under
-// that id, consistently across its reads, and each claim holds. Anything else stops the build, `terminal`, at the column loop's first column, naming the read it made.
+// A change set the platform answered as committed: adopted only when the table's collection confirms every column, consistently across its reads,
+// under the id its part of the answer states - or, when that part states none, under the id the read gives - and each claim holds. Anything else stops the build, `terminal`, at the column loop's first column, naming the read it made.
 async function confirmCommitted(provision, table, tableSchemaName, columns, { sleep, claims, evidence } = {}) {
   const lead = `the request that creates the ${columns.length} ordinary column(s) of table ${tableSchemaName} was answered as committed`;
   const get = `GET ${columnsPath(table)}?$select=MetadataId,LogicalName`;
@@ -528,7 +528,7 @@ async function confirmCommitted(provision, table, tableSchemaName, columns, { sl
     const missing = columns.filter((c) => !map.has(c)).map((c) => c.schemaName.toLowerCase());
     return stop(`columns not confirmed: ${missing.join(', ')} ${readerOf(provision) ? `did not read back after ${ROUNDS} reads a second apart` : 'could not be read: there is no request client to read with'} (${get})`);
   }
-  const other = ids && columns.find((c) => ids.get(c).id !== map.get(c).metadataId.toLowerCase());
+  const other = ids && columns.find((c) => ids.get(c).id && ids.get(c).id !== map.get(c).metadataId.toLowerCase());
   if (other) return stop(`but the answer states id ${ids.get(other).id} for column ${other.schemaName} and ${get} read it under ${map.get(other).metadataId}`);
   const held = claimColumns(claims, map, table, lead);
   return held ? { map: new Map(), terminal: held } : { map };
