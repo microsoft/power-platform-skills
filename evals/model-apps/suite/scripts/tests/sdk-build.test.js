@@ -5610,7 +5610,9 @@ function securityWrites(sent) {
   return i < 0 ? [] : sent.slice(i).filter((r) => r.method !== 'GET');
 }
 const roleIdOf = (org, name) => org.find('roles', (r) => r.name === name)[0].roleid;
-const roleAddsOf = (sent) => securityWrites(sent).filter((r) => r.path === '/AddSolutionComponent' && r.body.ComponentType === 20).map((r) => r.body.ComponentId);
+// Only the security phase adds a role to the solution, and a rebuild whose roles hold their access sends no role write to mark where that
+// phase starts, so these are looked for in the whole run.
+const roleAddsOf = (sent) => sent.filter((r) => r.method !== 'GET' && r.path === '/AddSolutionComponent' && r.body.ComponentType === 20).map((r) => r.body.ComponentId);
 const roleLinksOf = (sent) => securityWrites(sent).filter((r) => r.method === 'POST' && /\/appmoduleroles_association\/\$ref$/.test(r.path));
 const isRoleLink = (req) => req.method === 'POST' && /\/appmoduleroles_association\/\$ref$/.test(new URL(req.url).pathname);
 function dropRoleMembership(org, roleId) {
@@ -5664,10 +5666,10 @@ test('security phase: a role solution-membership failure FAILS the build (not si
 test('security phase: a REUSED role is STILL added to the solution (idempotent re-add repairs membership)', async () => {
   const route = personaRoute();
   assert.ok((await route.build()).result);
-  // Both roles missed their add (created, add failed, then reused): the rebuild — whose grants now need the keys — repairs it.
+  // Both roles missed their add (created, add failed, then reused): the rebuild repairs it, though it has no privilege to write.
   const ids = ['Ticket Agent', 'Dispatcher'].map((n) => roleIdOf(route.org, n));
   ids.forEach((id) => dropRoleMembership(route.org, id));
-  const run = await route.build({ authorize: PERSONA_KEYS });
+  const run = await route.build();
   assert.ok(run.result, run.error && run.error.message);
   assert.deepStrictEqual(roleAddsOf(run.sent).sort(), ids.sort(), 'both reused roles re-ensured in the solution');
 });
@@ -5685,7 +5687,7 @@ test('rebuild writes: a reused role the solution already holds is not added agai
   const route = personaRoute();
   assert.ok((await route.build()).result);
   dropRoleMembership(route.org, roleIdOf(route.org, 'Dispatcher'));
-  const run = await route.build({ authorize: PERSONA_KEYS });
+  const run = await route.build();
   assert.ok(run.result, run.error && run.error.message);
   assert.deepStrictEqual(roleAddsOf(run.sent), [roleIdOf(route.org, 'Dispatcher')]);
 });
