@@ -2,20 +2,20 @@
  "win32": {
   "build": {
    "stream": {
-    "sha256": "be452a951ac904f4d66474a54b93002709415676cfa2f8f2ea2bc50ebda4ccf0",
-    "size": 829
+    "sha256": "6e07d0d3f0c3cb61a502eaa19889c488dcf6eb822af9512350833925fb5c6e56",
+    "size": 836
    },
    "exit": {
     "sha256": "2ec609998ce235304f1ad6349751ff172d6b042da39e0da338fa78eeabe57004",
     "size": 2
    },
    "modules": {
-    "sha256": "9bc1ed8d29ee3630e5b195a9435b92cc83a3b8e44803522c449ae1e1b4c439c3",
-    "size": 570
+    "sha256": "907ae4fb9ca841e5b152047e788a9b0beb10432a1fee6070791c7c93e4473e10",
+    "size": 571
    },
    "exports": {
-    "sha256": "6b7143fa7df22dcee6ff92ed0b46a0665acfe0c4a1144877fc2da2ac515c3d42",
-    "size": 210
+    "sha256": "ccca7524b3a58810eac7cdff3ce9f146eef880d39890b494f87c699936d66330",
+    "size": 225
    },
    "client": {
     "sha256": "264d029f2619e2f2bba39c7e1d04dd275b1032dc042ce9b0a8d3625fa1b7b8eb",
@@ -26,7 +26,7 @@
     "size": 0
    },
    "counts": {
-    "sha256": "3c9d46dbad0a9d555b2522bcd98b81efb288a4f10ff7f592685faa0c13e26604",
+    "sha256": "e0217459871babd04dcea5f8abd175b8e07062e73be61958ed4dd17d331bccb8",
     "size": 15
    }
   },
@@ -62,50 +62,50 @@
   },
   "build, publish throttled": {
    "stream": {
-    "sha256": "6793d3978b82ec3de21367046c95f6ba7af976258865b4fdc15703a8b4730a98",
-    "size": 834
+    "sha256": "654ece2d8413f6366d9fd19b21992b4e64e1e8b7e5bb4831df8c27007e7a72ba",
+    "size": 841
    },
    "exit": {
     "sha256": "2ec609998ce235304f1ad6349751ff172d6b042da39e0da338fa78eeabe57004",
     "size": 2
    },
    "modules": {
-    "sha256": "e11232e69dc40021ef9257592668d1dfb988e8851ba1a2e20d8c83e23f7d2444",
-    "size": 570
+    "sha256": "d5602d273d01a625fdcb3ba12c28af15bba0bfde5ea75c64b8b7c22dccdfbbf1",
+    "size": 571
    },
    "exports": {
-    "sha256": "6b7143fa7df22dcee6ff92ed0b46a0665acfe0c4a1144877fc2da2ac515c3d42",
-    "size": 210
+    "sha256": "ccca7524b3a58810eac7cdff3ce9f146eef880d39890b494f87c699936d66330",
+    "size": 225
    },
    "client": {
     "sha256": "264d029f2619e2f2bba39c7e1d04dd275b1032dc042ce9b0a8d3625fa1b7b8eb",
     "size": 217
    },
    "waits": {
-    "sha256": "de0d504407bf65ebddd76f3216758da5a8413b3e36ee110a7b83ff4b0e59a85b",
+    "sha256": "23ec0b47da915127c418cef07d93b9c123bfe4e6f2ed473d469c12e5eb312d94",
     "size": 2
    },
    "counts": {
-    "sha256": "9ea39b5863ee0f10375ea1f69834a2542c52f2bbe8daf7f0047a34195bee2c21",
+    "sha256": "096aad06cb930e91f9c0360eb7b8a9d0a2efeb990c0a677ba7778c40f37b5b41",
     "size": 16
    }
   },
   "build, reads throttled": {
    "stream": {
-    "sha256": "1781d20ed9ba61d6891860ed40cd0a07e1c9e1b141b42ec78082b2a6e8306242",
-    "size": 541
+    "sha256": "4612d9135059639ea7050774e34178b78679acf0f1d18e1e4b89b9987c78e4e5",
+    "size": 548
    },
    "exit": {
     "sha256": "2ec609998ce235304f1ad6349751ff172d6b042da39e0da338fa78eeabe57004",
     "size": 2
    },
    "modules": {
-    "sha256": "5a21f4e7499092b216bf599a196d710f9d61cf658c0ef8067bff4f4c6cb19467",
-    "size": 579
+    "sha256": "0c76d59e0ae4727d474182a73c7732e0cfb48497d1331984abbe2013ca85b1e2",
+    "size": 580
    },
    "exports": {
-    "sha256": "d51b03ae74e6d596609e344b882b9961d90657b69e04c52aa5daa223bcf2c7ca",
-    "size": 255
+    "sha256": "6727a72a70e079045339131153e1530c38f9288a97658b3ef0e826ec0ab01925",
+    "size": 270
    },
    "client": {
     "sha256": "a3e2f8ee55b6feecf77f13a05cef83ba0d5c34363123c3b8c949a0789b5ce3b8",
@@ -116,7 +116,7 @@
     "size": 7
    },
    "counts": {
-    "sha256": "71a90d8e3776b47fdbfcfa827b107557f5f3b84e1d9c3af1302e11e110107452",
+    "sha256": "6d26ab36677191bf4b8be9fcc3568b736d3e34b7e04d5a01debff6cd7a33eaca",
     "size": 15
    }
   },

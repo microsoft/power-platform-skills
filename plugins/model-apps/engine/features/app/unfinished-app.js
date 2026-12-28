@@ -24,7 +24,6 @@
 // Loaded only when the workspace holds such an app, or when a create was refused for its name: a healthy build reads and loads nothing for it.
 const { collectionRows } = require('../../managed/app-components.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js');
-const { envelopeOf } = require('../../transport/governed-answer.js');
 const { causeChain, RETRY, serviceFailure } = require('../../transport/retry-policy.js');
 const { BuildHalt } = require('../../transport/halt.js');
 const { canonicalXml, parseXml } = require('./create-canonical.js');
@@ -36,6 +35,7 @@ const { currentSitemapRows, liveNavEntries } = require('./sitemap-pages.js');
 const { subAreaTargetKey } = require('./sitemap-merge.js');
 const { AI_APP_SETTING, resolveAiFlags } = require('../../contract/ai-app-settings.js');
 const { sentRecord, forgetSent } = require('./app-sent-record.js');
+const envelopeOf = (body) => require('../../transport/governed-answer.js').envelopeOf(body);
 
 const ROW = 'name,description,aiappdescription,webresourceid,clienttype,formfactor,navigationtype';
 const NAME_TAKEN = '0x80050135';

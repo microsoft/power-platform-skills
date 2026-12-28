@@ -9,7 +9,6 @@
 //   { "version": 1, "app": "<id>", "components": [["<id>", 60], ...], "roles": ["<id>", ...], "settings": [["<setting definition id>", "2"], ...] }
 
 const { AUTHORIZED_VIEW } = require('../../transport/write-outcome.js');
-const { envelopeOf } = require('../../transport/governed-answer.js');
 const APP_SENT_RECORD = Symbol.for('power-platform-skills.model-apps.app-sent-record'); // transport/sensitive-configuration.js holdAppRecords `sent`
 
 const VERSION = 1;
@@ -53,7 +52,7 @@ function notingSent(view, id) {
       if (role) roles.add(role);
       const answer = await transport.post(url, body, ...rest);
       // The push goes on without a role the service refused, so the app never had it. One whose answer was lost stays noted.
-      if (role && answer.status >= 400 && (envelopeOf(answer.body) || {}).code !== DUPLICATE) roles.delete(role);
+      if (role && answer.status >= 400 && (require('../../transport/governed-answer.js').envelopeOf(answer.body) || {}).code !== DUPLICATE) roles.delete(role);
       return answer;
     },
     async patch(transport, url, body, ...rest) {
