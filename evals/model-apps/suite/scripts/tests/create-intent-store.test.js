@@ -164,6 +164,53 @@ test('a file put in the record\'s place is kept, even one holding the same bytes
   }
 });
 
+// A POSIX file system may give a new file the number of one just removed (ext4 gives the lowest free number of the folder's group; APFS and
+// NTFS give a new one each time), so a file put in the record's place can carry the record's own device and file id, and only its bytes are
+// left to tell it apart. The same bytes are the record: the id in them is minted once per run, so no other run writes them, and removing such
+// a file takes nothing another run knows - that is why the store looks at no time of the file. Other bytes are another run's record, kept.
+// The number is brought back for real where the file system gives it back: files are made in the record's folder, each kept while the next is
+// made, until one has the record's number. Where none has it in 256, the replacement's stats answer the record's number instead - the state is
+// tested either way, on every platform. Off (the bytes not compared in removeOwned): the other bytes are removed.
+function replaceUnderSameId(t, file, owned, bytes) {
+  const { dev, ino } = owned;
+  fs.unlinkSync(file);
+  const tried = [];
+  let reused = false;
+  for (let n = 0; !reused && n < 256; n += 1) {
+    const next = `${file}.${n}`;
+    fs.writeFileSync(next, bytes);
+    const st = fs.lstatSync(next, { bigint: true });
+    reused = st.dev === dev && st.ino === ino;
+    if (reused) fs.renameSync(next, file); else tried.push(next);
+  }
+  for (const other of tried) fs.unlinkSync(other);
+  if (reused) return 'the file system gave the number again';
+  fs.writeFileSync(file, bytes);
+  const replacement = fs.lstatSync(file, { bigint: true });
+  const { lstatSync, fstatSync } = fs;
+  const answered = (st) => (st && st.dev === replacement.dev && st.ino === replacement.ino ? Object.assign(st, { dev, ino }) : st);
+  t.mock.method(fs, 'lstatSync', (...args) => answered(lstatSync(...args)));
+  t.mock.method(fs, 'fstatSync', (...args) => answered(fstatSync(...args)));
+  return 'the number is answered by the stats';
+}
+for (const [what, bytes, expected] of [
+  ['other bytes', Buffer.from('another run\'s record\n'), { removed: false, reason: 'ECHANGED' }],
+  ['one byte of the record changed', Buffer.concat([BYTES.subarray(0, -2), Buffer.from('x\n')]), { removed: false, reason: 'ECHANGED' }],
+  ['the record\'s own bytes', BYTES, { removed: true }],
+]) {
+  test(`a file put in the record's place that has the record's file id and ${what} is ${expected.removed ? 'removed as the record' : 'kept'}`, (t) => {
+    const { file, owned } = made();
+    t.diagnostic(replaceUnderSameId(t, file, owned, bytes));
+    const st = fs.lstatSync(file, { bigint: true });
+    assert.deepEqual([st.dev, st.ino], [owned.dev, owned.ino], 'the replacement answers the record\'s identity');
+    const result = store.removeOwned(owned);
+    t.mock.restoreAll();
+    assert.deepEqual(result, expected);
+    if (expected.removed) assert.equal(fs.existsSync(file), false);
+    else kept(file, bytes, what);
+  });
+}
+
 test('the record changed where it is - its length kept or not - is kept', () => {
   for (const [what, bytes] of [['one byte changed', Buffer.concat([BYTES.subarray(0, -2), Buffer.from('x\n')])], ['written over', '{}\n']]) {
     const { file, owned } = made();
