@@ -422,7 +422,8 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // The combined closure also includes the plan/apply split, early sign-in, grouped answers and shared grant reads.
 // `unpublished-views.js` is a lazy edge for `add-to-app --views-only`; an ordinary build does not load it.
 // The unfinished-app check adds two lazy candidates: unfinished-app.js and its navigation comparison, create-canonical.js.
-const TODAYS_ROUTE = { modules: 791, sha256: 'c598515a4763ba447e0513f3720f2df37f33129d992288aafe532dbca48b5ff3' };
+// The primary name length retry and workspace receipt add two lazy edges for explicit lengths, unrelated to stable identity.
+const TODAYS_ROUTE = { modules: 793, sha256: 'bea2926c39447f5b0bd3ebdb5f045000fc6e0e06a8189fa6ae8b98485eb9ffed' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
@@ -432,7 +433,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   const STABLE_IDENTITY = stableIdentity();
   assert.ok(STABLE_IDENTITY.length && STABLE_IDENTITY.every((f) => fs.existsSync(path.join(PLUGIN, f))), `every stable-identity module is where the list (and the fold's moves) say: ${STABLE_IDENTITY.join(', ')}`);
   assert.deepEqual(reached.filter((f) => STABLE_IDENTITY.includes(f)), [], 'today\'s route loads no stable-identity module');
-  assert.deepEqual({ modules: reached.length, sha256: crypto.createHash('sha256').update(reached.join('\n')).digest('hex') }, TODAYS_ROUTE, 'today\'s route loads exactly the modules it did');
+  assert.deepEqual({ modules: reached.length, sha256: crypto.createHash('sha256').update(reached.join('\n')).digest('hex') }, TODAYS_ROUTE, 'today\'s route has exactly the expected dependency closure');
   assert.ok(graph.has(path.join(SCRIPTS, 'host', 'sdk-build.js')), 'the walk reaches the engine (control)');
   // ... and every part of it: a gated edge named for a part the walk never reads would hold nothing. A part moved into the engine leaves
   // its library path as a binding for the callers that still require it there; the command requires the engine's module, so the walk
