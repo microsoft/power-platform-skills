@@ -643,7 +643,9 @@ function defineTests() {
   const FAKE_PLATFORM = path.join(__dirname, 'helpers', 'fake-power-platform-preload.js');
 
   const ENV = 'https://contoso.crm.dynamics.com';
-  const TMP = makeTempDir('plan-owned-parse-');
+  // By its real name: on macOS the temporary folder is reached through a link (/var is /private/var), and the probe names a run's folder by
+  // the child's `process.cwd()`, which is the real one.
+  const TMP = fs.realpathSync(makeTempDir('plan-owned-parse-'));
   // The plans a scenario's child ran, as the probe recorded them, kept beside the scenario's results.
   const PLANS = Symbol('plans');
   const PROBE = `--require "${__filename.replace(/\\/g, '/')}"`;
@@ -1038,7 +1040,8 @@ function defineTests() {
       ['an input larger than the walk allows', RICH, null, { PLAN_OWNED_PARSE_INPUT_NODES: '40' }, 1, { ok: false, code: 'INVALID_INPUT', resultOk: null, cause: 'none' },
         /^INVALID_INPUT: invalid input: the request is not plain data \(too-large at input\/spec\//, [], 'files.openPlanHost', [], null],
       ['a plan that throws', RICH, 'no scratch folder', {}, 1, { ok: false, code: 'OPERATION_FAILED', resultOk: null, cause: 'hidden' },
-        /^ENOENT: no such file or directory, mkdtemp '<side>/, PORTS, 'validate', [], null],
+        // A folder under a path that is a file: Windows answers ENOENT, Linux and macOS ENOTDIR.
+        /^(?:ENOENT: no such file or|ENOTDIR: not a) directory, mkdtemp '<side>/, PORTS, 'validate', [], null],
     ];
     // Strict code throws on a write to a frozen object, so the write is seen; these modules are sloppy, where such a write is silently
     // ignored - and the same write to the full path's writable copy would change what the command prints.

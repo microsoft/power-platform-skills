@@ -304,9 +304,11 @@ test('a caller\'s transport: request-http.js loads before the stale page stages 
     }
     return wrapped;
   };
-  // The stale page stages are found by listing the output folder from host/node/page-tree-swap.js removeStalePageStages.
+  // The stale page stages are found by listing the output folder from host/node/page-tree-swap.js removeStalePageStages, which lists it by its real
+  // name (host/safe-fs.js assertSafeOutputDir): the temporary folder's own may go through a link (macOS: /var) or be a short name (Windows: RUNNER~1).
+  const outReal = fs.realpathSync.native(outDir);
   fs.readdirSync = function listed(dir, ...rest) {
-    if (path.resolve(String(dir)) === path.resolve(outDir) && /page-tree-swap\.js/.test(new Error().stack)) events.push('stale page stages listed');
+    if (path.resolve(String(dir)) === outReal && /page-tree-swap\.js/.test(new Error().stack)) events.push('stale page stages listed');
     return realReaddir.call(this, dir, ...rest);
   };
   let downloaded;
