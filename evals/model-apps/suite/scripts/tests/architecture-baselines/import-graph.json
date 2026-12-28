@@ -39,6 +39,7 @@
       "engine/build/entry-pair.js": 0,
       "engine/build/grant-admission.js": 0,
       "engine/build/grant-plan.js": 0,
+      "engine/build/grant-standing.js": 0,
       "engine/build/host-select.js": 0,
       "engine/build/js-scopes.js": 0,
       "engine/build/lease-makers.js": 0,

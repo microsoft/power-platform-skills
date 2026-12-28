@@ -5,7 +5,8 @@
 // invocation may grant, and neither stands for the other. Each case runs the real command line in a fresh process over the repository's
 // fake environment (helpers/memory-budget.js measure), and reads what reached the fake.
 //   - a cold apply of a persona sends the requests the last tree whose command-line apply admitted its grants sent, its grant included;
-//   - a rebuild of the same persona (its table made by an earlier invocation) without the key is refused with the key, by GETs alone,
+//   - a rebuild of the same persona, whose role still holds what it declares, needs no key and sends no privilege write;
+//   - one whose role has lost it (its table made by an earlier invocation) without the key is refused with the key, by GETs alone,
 //     and leaves the app and workspace folders byte for byte as they were; with the key it replaces the persona's privileges once;
 //   - the native entry (app.build through the Node engine host, helpers/engine-app-build-preload.js) admits over its own binding;
 //   - an adapter handed a token the command line did not mint, one that drops the binding, and a pair handed a decision another pair
@@ -15,6 +16,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { measure, COMMANDS } = require('./helpers/memory-budget.js');
+const { setRoleAccess } = require('./helpers/role-access.js');
 // Loaded at the top of the file, so its removal of the temp folders is the file's root hook, not the hook of one of the cases below.
 require('./helpers/temp-dirs.js');
 
@@ -164,12 +166,22 @@ test('the stock command line\'s cold apply of a persona sends the accepted reque
   assert.deepEqual(inDeclaredOrder(lines), EXPECTED);
 });
 
-test('the stock command line\'s rebuild of a persona without its key is refused with the key, by GETs alone, and changes no file', { timeout: 300000 }, async () => {
+// An administrator takes from the persona's role what the first build gave it.
+const withdraw = (run, { org }) => setRoleAccess(org, 'Kitchen Planner');
+
+test('the stock command line\'s unchanged rebuild of a persona needs no key and sends no privilege write', { timeout: 300000 }, async () => {
+  const { seen, observe } = recorder();
+  const result = await measure({ command: rebuild(), input: 'persona', traceGc: false, observe });
+  assert.equal(result.status, 0, result.stderr.slice(-2000));
+  assert.deepEqual(grantsOf(seen), []);
+});
+
+test('the stock command line\'s rebuild of a persona whose role lost its access, without its key, is refused with the key, by GETs alone, and changes no file', { timeout: 300000 }, async () => {
   const { seen, observe } = recorder();
   let before;
   const result = await measure({
     command: rebuild(), input: 'persona', traceGc: false, observe,
-    prepare: (run) => { before = filesOf(run); },
+    prepare: async (run, env) => { before = filesOf(run); await withdraw(run, env); },
     inspect: ({ run }) => filesOf(run),
   });
   assert.equal(result.status, 1, result.stderr.slice(-2000));
@@ -180,9 +192,9 @@ test('the stock command line\'s rebuild of a persona without its key is refused 
   assert.deepEqual(result.inspected, before, 'no file of the app folder or its workspace was written, created or removed');
 });
 
-test('the stock command line\'s rebuild of a persona with its exact key replaces the persona\'s privileges once', { timeout: 300000 }, async () => {
+test('the stock command line\'s rebuild of a persona whose role lost its access, with its exact key, replaces the persona\'s privileges once', { timeout: 300000 }, async () => {
   const { seen, observe } = recorder();
-  const result = await measure({ command: rebuild('--authorize', KEY), input: 'persona', traceGc: false, observe });
+  const result = await measure({ command: rebuild('--authorize', KEY), input: 'persona', traceGc: false, observe, prepare: withdraw });
   assert.equal(result.status, 0, result.stderr.slice(-2000));
   assert.deepEqual(grantsOf(seen).map((r) => r.line), ['POST /api/data/v9.0/roles(<id>)/Microsoft.Dynamics.CRM.ReplacePrivilegesRole']);
 });
