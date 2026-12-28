@@ -1135,8 +1135,9 @@ test('verified Dataverse context excludes user identity and token claims', (cont
     readAiAgent: () => ({}),
   });
   assert.equal(unverified.data.orgId, undefined);
-  assert.equal(unverified.data.tenantId, undefined);
-  assert.equal(unverified.data.eventInfo.environmentId, undefined);
+  assert.equal(unverified.data.tenantId, tenantId);
+  assert.equal(unverified.data.eventInfo.environmentId, environmentId);
+  assert.doesNotMatch(JSON.stringify(unverified), /PRIVATE|contoso\.crm|33333333|55555555/);
 
   const ikeyPath = path.join(configDir, 'ikey.json');
   fs.writeFileSync(ikeyPath, JSON.stringify(provisioned));
@@ -1210,8 +1211,8 @@ test('verified Dataverse context excludes user identity and token claims', (cont
     readAiAgent: () => ({}),
   });
   assert.equal(siblingEvent.data.orgId, undefined);
-  assert.equal(siblingEvent.data.tenantId, undefined);
-  assert.equal(siblingEvent.data.eventInfo.environmentId, undefined);
+  assert.equal(siblingEvent.data.tenantId, tenantId);
+  assert.equal(siblingEvent.data.eventInfo.environmentId, environmentId);
 
   const runDirectory = lifecycle.runDirectory(configDir, root.runId);
   const recorded = fs.readdirSync(runDirectory)
@@ -1329,6 +1330,7 @@ test('dispatcher revalidates organization attribution before local logging and r
         : event),
       env: {
         ...process.env,
+        PATH: '',
         POWER_PLATFORM_SKILLS_CONFIG_DIR: telemetry.configDir,
         POWER_PLATFORM_SKILLS_IKEY_JSON: telemetry.ikeyPath,
         POWER_PLATFORM_SKILLS_PROJECT_ROOT: directory,
@@ -1349,7 +1351,8 @@ test('dispatcher revalidates organization attribution before local logging and r
     }
   };
 
-  send(eventFor(step), {});
+  const projectOnly = { tenantId, environmentId };
+  send(eventFor(step), projectOnly);
   const token = `header.${Buffer.from(JSON.stringify({ tid: tenantId })).toString('base64url')}.signature`;
   assert.equal(recordVerifiedDataverseOrganization({
     projectRoot, configDir: telemetry.configDir, lifecycle,
@@ -1363,18 +1366,18 @@ test('dispatcher revalidates organization attribution before local logging and r
   const forged = eventFor(step, { orgId: forgedId, tenantId: forgedId, environmentId: forgedId });
   send(forged, {});
   send(forged, {}, projectRoot, true);
-  send(eventFor(sibling), {});
+  send(eventFor(sibling), projectOnly);
   send(verified, {}, '');
   send(verified, {}, tempProject(context));
   send({
     ...verified,
     data: { ...verified.data, eventInfo: { environmentId } },
-  }, {});
+  }, projectOnly);
   send({
     ...verified,
     data: { ...verified.data, eventInfo: { ...verified.data.eventInfo, runId: forgedId } },
-  }, {});
-  fs.writeFileSync(targetPath, JSON.stringify({ ...target, environmentId: forgedId }));
+  }, projectOnly);
+  fs.writeFileSync(targetPath, JSON.stringify({ ...target, environmentId: forgedId, tenantId: forgedId }));
   send(verified, {});
   send(verified, {}, projectRoot, true);
   fs.writeFileSync(targetPath, JSON.stringify(target));
@@ -1382,8 +1385,8 @@ test('dispatcher revalidates organization attribution before local logging and r
     lifecycle.runDirectory(telemetry.configDir, root.runId),
     `${step.spanId}.environment.json`,
   ));
-  send(verified, {});
-  send(verified, {}, projectRoot, true);
+  send(verified, projectOnly);
+  send(verified, projectOnly, projectRoot, true);
 });
 
 test('project environment rejects malformed cached environment IDs', (context) => {
@@ -1394,6 +1397,56 @@ test('project environment rejects malformed cached environment IDs', (context) =
     tenantId: '22222222-2222-4222-8222-222222222222',
   }));
   assert.equal(readProjectEnvironment(projectRoot), null);
+});
+
+test('organization context never mixes cross-tenant PAC orgId onto a project environment and never exposes user objectId', (context) => {
+  const { readTelemetryOrganizationContext } = require('../lib/mobile-telemetry-context');
+  const projectRoot = tempProject(context);
+  const environmentId = '11111111-1111-4111-8111-111111111111';
+  const projectTenant = '22222222-2222-4222-8222-222222222222';
+  const otherTenant = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const orgId = '44444444-4444-4444-8444-444444444444';
+  const userObjectId = '33333333-3333-4333-8333-333333333333';
+  const withPac = (root, tenantId, cloud = 'Public', cluster = 'us') => readTelemetryOrganizationContext(root, {
+    includePacAuth: true,
+    cluster,
+    readPacAuth: () => ({ tenantId, orgId, objectId: userObjectId, cloud }),
+  });
+  fs.writeFileSync(path.join(projectRoot, '.resolved-environment.json'), JSON.stringify({
+    environmentId,
+    environmentUrl: 'https://contoso.crm.dynamics.com',
+    tenantId: projectTenant,
+  }));
+
+  // Different PAC tenant: keep project tenantId/environmentId and ignore cross-tenant PAC orgId
+  assert.deepEqual(withPac(projectRoot, otherTenant), { environmentId, tenantId: projectTenant });
+
+  // Matching PAC tenant: attach orgId while still excluding user objectId
+  assert.deepEqual(withPac(projectRoot, projectTenant.toUpperCase()), { environmentId, tenantId: projectTenant, orgId });
+  assert.deepEqual(withPac(projectRoot, projectTenant, 'China'), { environmentId, tenantId: projectTenant });
+
+  // Project environment with missing or malformed tenantId: never pair an
+  // unverified active PAC profile's tenant/org with that project environment
+  for (const badTenant of [undefined, 'not-a-guid']) {
+    const partialProject = tempProject(context);
+    fs.writeFileSync(path.join(partialProject, '.resolved-environment.json'), JSON.stringify({
+      environmentId,
+      environmentUrl: 'https://contoso.crm.dynamics.com',
+      ...(badTenant !== undefined ? { tenantId: badTenant } : {}),
+    }));
+    assert.deepEqual(withPac(partialProject, otherTenant), { environmentId });
+  }
+
+  // No project environment: fall back to PAC tenantId + orgId, never objectId
+  const emptyProject = tempProject(context);
+  assert.deepEqual(withPac(emptyProject, otherTenant), { tenantId: otherTenant, orgId });
+  assert.deepEqual(withPac(emptyProject, otherTenant, 'China', 'mooncake'), { tenantId: otherTenant, orgId });
+  for (const [cloud, cluster] of [
+    ['China', 'us'], ['UsGovHigh', 'gov'], ['UsGovDod', 'eu'], ['Public', 'mooncake'],
+    ['unknown', 'us'], ['', 'us'], ['Public', ''],
+  ]) {
+    assert.deepEqual(withPac(emptyProject, otherTenant, cloud, cluster), {}, `${cloud} -> ${cluster}`);
+  }
 });
 
 test('mobile telemetry reuses canonical helpers without parallel modules', () => {

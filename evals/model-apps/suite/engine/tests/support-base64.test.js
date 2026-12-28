@@ -1,14 +1,19 @@
 'use strict'; // @test area=support layer=unit kind=behaviour
 // engine/support/base64.js and hex.js against Buffer. Encoding is Buffer#toString('base64' | 'base64url' | 'hex'). Decoding comes
 // in two kinds:
-//   - lenient: exactly Buffer.from(text, 'base64' | 'base64url' | 'hex'), quirks included, because the callers that decode
-//     that way today (sdk-build.js, web-resource-reconcile.js, pages/manifest.js, the token claims read, the identity GUID and the
-//     approval nonce) must see the same bytes after they move. The quirks are sampled hard below: characters outside the
-//     alphabet skipped (base64) or ending the decode (hex), '=' ending it, both alphabets taken by both base64 names, a
-//     trailing partial group dropped, and a UTF-16 code unit above 0xFF read by its low byte.
+//   - lenient: Buffer.from(text, 'base64' | 'base64url' | 'hex') as Node read it when the callers moved off Buffer (sdk-build.js,
+//     web-resource-reconcile.js, pages/manifest.js, the token claims read, the identity GUID and the approval nonce), quirks
+//     included, so they see the same bytes on every Node. The quirks are sampled hard below: characters outside the alphabet
+//     skipped (base64) or ending the decode (hex), '=' ending it, both alphabets taken by both base64 names, a trailing partial
+//     group dropped, and a UTF-16 code unit above 0xFF read by its low byte.
+//     That last quirk is the engine's on every Node but no longer Buffer's on every Node: Node 22.24.0's Buffer.from does not read
+//     such a unit by its low byte (Buffer.from('\u0141\u0141', 'hex') is empty there, [0xaa] on 22.23.5 and 26.13.0). So a text is compared
+//     with live Buffer only through lowBytes below, which is the text itself when every unit is at most 0xFF and otherwise the
+//     text with each unit replaced by its low byte - read the same way by every Node - and the named samples pin the decoder's
+//     answer for such units as literal bytes.
 //   - strict: decodeBase64Strict is the one check a caller makes today (translation-labels.js: a length that is a multiple of
 //     four and /^[A-Za-z0-9+/]*={0,2}$/), so it answers null for anything that check refuses and Buffer's bytes otherwise;
-//     decodeHexStrict answers null unless the text is an even number of hex digits.
+//     decodeHexStrict answers null unless the text is an even number of hex digits. Neither accepts a unit above 0x7F.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -27,6 +32,11 @@ function noisy(next, valid, length, noiseRate) {
   for (let i = 0; i < length; i += 1) s += next() < noiseRate ? NOISE[int(next, NOISE.length)] : valid[int(next, valid.length)];
   return s;
 }
+
+// `text` with every UTF-16 code unit replaced by its low byte ('\u0141' -> 'A', '\u013d' -> '='): the text the decoders read. Its
+// units are all at most 0xFF, which every Node's Buffer.from reads the same way; a text that is already so is returned unchanged.
+const lowBytes = (text) => text.replace(/[\u0100-\uffff]/g, (c) => String.fromCharCode(c.charCodeAt(0) & 0xff));
+const aboveLatin1 = (text) => /[\u0100-\uffff]/.test(text);
 
 function byteSamples(seed) {
   const next = seeded(seed);
@@ -63,10 +73,34 @@ test('encoding answers what Buffer#toString does, with and without padding', () 
   }
 });
 
-test('the lenient base64 decodes answer what Buffer.from does, byte for byte, on every input', () => {
+test('the lenient base64 decodes answer what Buffer.from does for the text\'s low bytes, byte for byte, on every input', () => {
+  let above = 0;
   for (const text of textSamples(302, [B64, URL64, B64 + URL64])) {
-    assert.deepEqual(Buffer.from(decodeBase64(text)), Buffer.from(text, 'base64'), `base64 ${JSON.stringify(text)}`);
-    assert.deepEqual(Buffer.from(decodeBase64Url(text)), Buffer.from(text, 'base64url'), `base64url ${JSON.stringify(text)}`);
+    const read = lowBytes(text);
+    if (read !== text) above += 1;
+    assert.deepEqual(Buffer.from(decodeBase64(text)), Buffer.from(read, 'base64'), `base64 ${JSON.stringify(text)}`);
+    assert.deepEqual(Buffer.from(decodeBase64Url(text)), Buffer.from(read, 'base64url'), `base64url ${JSON.stringify(text)}`);
+  }
+  assert.ok(above > 1000, `only ${above} samples hold a code unit above 0xFF`);
+});
+
+test('a code unit above 0xFF is read by its low byte in base64, on every Node', () => {
+  const cases = [
+    ['\u0141\u0141\u0141\u0141', [0x00, 0x00, 0x00], '"\u0141" is "A"'],
+    ['Q\u0155JD', [0x41, 0x42, 0x43], '"\u0155" is "U"'],
+    ['\u012b\u012f\u012b\u012f', [0xfb, 0xff, 0xbf], 'the standard alphabet\'s "+" and "/"'],
+    ['\u012d\u015f\u012d\u015f', [0xfb, 0xff, 0xbf], 'the url alphabet\'s "-" and "_"'],
+    ['\u0151\u0151\u013d\u0141', [0x41], '"\u013d" is "=", so the decode ends there'],
+    ['QUJD\u013dQUJD', [0x41, 0x42, 0x43], 'an "=" low byte ends it mid-text'],
+    ['QU\u2014JD\u0100', [0x41, 0x42, 0x43], 'a low byte outside the alphabet (0x14, 0x00) is skipped'],
+    // U+1F600 is the two units \ud83d \ude00: the first one's low byte is '=', so the decode ends before anything is read.
+    ['\ud83d\ude00QUJD', [], 'a surrogate pair whose first low byte is "="'],
+    ['QUJD\ud83c\udf41', [0x41, 0x42, 0x43], 'a surrogate pair whose low bytes (0x3c, 0x41) leave one stray "A"'],
+  ];
+  for (const [text, bytes, why] of cases) {
+    assert.deepEqual([...decodeBase64(text)], bytes, `base64 ${JSON.stringify(text)}: ${why}`);
+    assert.deepEqual([...decodeBase64Url(text)], bytes, `base64url ${JSON.stringify(text)}: ${why}`);
+    assert.equal(decodeBase64Strict(text), null, `strict ${JSON.stringify(text)}`);
   }
 });
 
@@ -93,17 +127,26 @@ test('the strict base64 decode refuses exactly what translation-labels.js refuse
   assert.equal(decodeBase64Strict('-_-_'), null, 'the URL alphabet');
 });
 
-test('the hex decodes answer what Buffer.from(text, "hex") does, and the strict one refuses all but even hex digits', () => {
+test('the hex decodes answer what Buffer.from(text, "hex") does for the text\'s low bytes, and the strict one refuses all but even hex digits', () => {
   const HEX = '0123456789abcdefABCDEF';
   const next = seeded(305);
   const texts = ['', '4', '41', '414', '41g2', 'g241', '4 1', '0x41', 'AbCd', '\u0141\u0141', '\u0130\u0131'];
   for (let i = 0; i < 12000; i += 1) texts.push(noisy(next, HEX, int(next, 40), [0, 0.02, 0.1, 0.4][i % 4]));
   for (const bytes of byteSamples(306)) texts.push(Buffer.from(bytes).toString('hex'), Buffer.from(bytes).toString('hex').toUpperCase());
+  let above = 0;
   for (const text of texts) {
-    assert.deepEqual(Buffer.from(decodeHex(text)), Buffer.from(text, 'hex'), JSON.stringify(text));
+    if (aboveLatin1(text)) above += 1;
+    assert.deepEqual(Buffer.from(decodeHex(text)), Buffer.from(lowBytes(text), 'hex'), JSON.stringify(text));
     const strict = decodeHexStrict(text);
     if (/^(?:[0-9a-fA-F]{2})*$/.test(text)) assert.deepEqual(Buffer.from(strict), Buffer.from(text, 'hex'));
     else assert.equal(strict, null, JSON.stringify(text));
+  }
+  assert.ok(above > 1000, `only ${above} samples hold a code unit above 0xFF`);
+  // A code unit above 0xFF is read by its low byte, on every Node: U+0141 is 'A', U+0130 and U+0131 are '0' and '1', U+0167 is 'g'.
+  const cases = [['\u0141\u0141', [0xaa]], ['\u0130\u0131', [0x01]], ['4\u0131\u0141', [0x41]], ['41\u0167\u0130', [0x41]], ['\u0100\u0141', []]];
+  for (const [text, bytes] of cases) {
+    assert.deepEqual([...decodeHex(text)], bytes, JSON.stringify(text));
+    assert.equal(decodeHexStrict(text), null, `strict ${JSON.stringify(text)}`);
   }
 });
 
@@ -147,11 +190,15 @@ test('a canonical base64 text is decoded into one array of its exact size; every
   }
   canonical.push('QUJDR', 'QQ===', '\u0141\u0141\u0141\u0141');
   const lenient = ['QUJD\nRA==', ' QUJDRA== ', 'QU*JDRA==', 'QU=JD', '=QUJD', 'QQ==QQ==', 'QUJD\u2014', 'QUJDRA==\n'];
+  // The two texts with a code unit above 0xFF, as literal bytes and arrays made; the lowBytes reading below agrees, on every Node.
+  assert.deepEqual(decodeCounted(decodeBase64, '\u0141\u0141\u0141\u0141').made, [3]);
+  assert.deepEqual([...decodeBase64('\u0141\u0141\u0141\u0141')], [0x00, 0x00, 0x00]);
+  assert.deepEqual([...decodeBase64('QUJD\u2014')], [0x41, 0x42, 0x43]);
   for (const decode of [decodeBase64, decodeBase64Url, decodeBase64Strict]) {
     for (const text of [...canonical, ...lenient]) {
       if (decode === decodeBase64Strict && decodeBase64Strict(text) === null) continue;
       const { bytes, made } = decodeCounted(decode, text);
-      const want = Buffer.from(text, 'base64');
+      const want = Buffer.from(lowBytes(text), 'base64');
       assert.deepEqual(Buffer.from(bytes), want, JSON.stringify(text));
       assert.equal(Object.getPrototypeOf(bytes), Uint8Array.prototype);
       assert.equal(bytes.byteOffset, 0, JSON.stringify(text));

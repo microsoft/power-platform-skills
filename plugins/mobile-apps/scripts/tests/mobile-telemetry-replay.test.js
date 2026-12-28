@@ -152,6 +152,7 @@ test('null results stay local and the first non-null cluster dispatches history 
     clusterEnvironment: 'Prod', clusterGeoName: 'EU' } }));
   const first = run('current');
   assert.deepEqual(first.map(event => event.data.session_Id), ['previous', 'waiting', 'current']);
+  assert.ok(first.every(event => event.data.tenantId === environmentId && event.data.environmentId === environmentId));
   assert.equal(first[0].time, previousTime);
   assert.equal(first[1].time, JSON.parse(waitingRecord).time);
   assert.equal(fs.readFileSync(waitingPath, 'utf8'), waitingRecord);
@@ -164,6 +165,8 @@ test('null results stay local and the first non-null cluster dispatches history 
   fs.writeFileSync(path.join(root, 'power.config.json'), '{bad json');
   const second = run('next');
   assert.deepEqual(second.map(event => event.data.session_Id), ['next']);
+  assert.equal(second[0].data.tenantId, undefined);
+  assert.equal(second[0].data.environmentId, undefined);
   assert.equal(fs.readFileSync(appPath, 'utf8'), savedApp);
   assert.equal(fs.readFileSync(authPath, 'utf8'), '{bad json');
   assert.equal(fs.existsSync(path.join(root, '.resolved-environment.json')), false);
@@ -171,7 +174,14 @@ test('null results stay local and the first non-null cluster dispatches history 
   assert.equal(records.length, 4);
   for (const record of records) {
     assert.deepEqual(Object.keys(record).sort(), ['data', 'name', 'time']);
-    assert.deepEqual(record.data, dataFor(record.data.sessionId));
+    const expectedData = record.data.sessionId === 'current'
+      ? {
+        ...dataFor('current'),
+        tenantId: environmentId,
+        eventInfo: { appInstanceId, environmentId },
+      }
+      : dataFor(record.data.sessionId);
+    assert.deepEqual(record.data, expectedData);
   }
 });
 
@@ -220,7 +230,123 @@ test('dispatcher preserves the original event shape for unresolved, opted-out an
       skillName: 'create-mobile-app',
       eventName: 'skill_started',
       sessionId,
-      eventInfo: { appInstanceId },
+      tenantId: environmentId,
+      eventInfo: { appInstanceId, environmentId },
     });
   }
+});
+
+test('automatic replay on first cluster resolution preserves rejected org fields without transmitting bookkeeping', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mobile-replay-rejected-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const configDir = path.join(root, 'config');
+  const probePath = path.join(root, 'probe.json');
+  const trustedTenant = '33333333-3333-4333-8333-333333333333';
+  const forgedId = '99999999-9999-4999-8999-999999999999';
+  const env = {
+    ...process.env,
+    PATH: '',
+    POWER_PLATFORM_SKILLS_CONFIG_DIR: configDir,
+    POWER_PLATFORM_SKILLS_PROJECT_ROOT: root,
+    POWER_PLATFORM_SKILLS_IKEY_JSON: path.resolve(__dirname, '../lib/telemetry/ikey.json'),
+    POWER_PLATFORM_SKILLS_FAKE_HTTPS: probePath,
+    POWER_PLATFORM_SKILLS_TELEMETRY_MOBILE_APP_OPTOUT: '',
+  };
+  fs.writeFileSync(
+    path.join(root, 'app.json'),
+    JSON.stringify({ expo: { extra: { telemetry: { appInstanceId, cluster: null } } } }),
+  );
+  const dispatchEvent = (data) => {
+    const result = spawnSync(
+      process.execPath,
+      [path.resolve(__dirname, '../lib/mobile-telemetry-dispatcher.js')],
+      {
+        cwd: os.tmpdir(),
+        env,
+        encoding: 'utf8',
+        timeout: 5000,
+        input: JSON.stringify({ name: 'event', data }),
+      },
+    );
+    assert.equal(result.status, 0, result.stderr);
+  };
+
+  // While unresolved: log one clean event and one event with forged org IDs.
+  dispatchEvent({
+    pluginName: 'mobile-app',
+    skillName: 'create-mobile-app',
+    eventName: 'skill_started',
+    sessionId: 'clean-prior',
+    eventInfo: { appInstanceId },
+  });
+  dispatchEvent({
+    pluginName: 'mobile-app',
+    skillName: 'create-mobile-app',
+    eventName: 'skill_started',
+    sessionId: 'forged-prior',
+    tenantId: forgedId,
+    orgId: forgedId,
+    eventInfo: { appInstanceId, environmentId: forgedId },
+  });
+  assert.equal(fs.existsSync(probePath), false);
+
+  // First cluster resolution triggered by an event with a forged tenantId (and
+  // legitimately absent environmentId) replays all buffered events together.
+  fs.writeFileSync(
+    path.join(root, '.resolved-environment.json'),
+    JSON.stringify({
+      environmentId,
+      environmentUrl: 'https://contoso.crm4.dynamics.com',
+      tenantId: trustedTenant,
+      clusterEnvironment: 'Prod',
+      clusterGeoName: 'EU',
+    }),
+  );
+  dispatchEvent({
+    pluginName: 'mobile-app',
+    skillName: 'create-mobile-app',
+    eventName: 'skill_started',
+    sessionId: 'forged-trigger',
+    tenantId: forgedId,
+    eventInfo: { appInstanceId },
+  });
+
+  const captured = JSON.parse(fs.readFileSync(probePath, 'utf8'));
+  assert.doesNotMatch(captured.body, /rejectedOrganizationFields/);
+  assert.doesNotMatch(captured.body, new RegExp(forgedId, 'i'));
+
+  const bySession = new Map(
+    captured.body
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+      .map((envelope) => [envelope.data.session_Id, envelope]),
+  );
+  assert.deepEqual([...bySession.keys()].sort(), [
+    'clean-prior',
+    'forged-prior',
+    'forged-trigger',
+  ]);
+
+  // Clean prior record gets backfilled on replay.
+  const cleanEnv = bySession.get('clean-prior');
+  assert.equal(cleanEnv.data.tenantId, trustedTenant);
+  assert.equal(cleanEnv.data.environmentId, environmentId);
+
+  // Forged prior record keeps all three rejected fields omitted.
+  const forgedPrior = bySession.get('forged-prior');
+  const forgedPriorDims = JSON.parse(forgedPrior.data.customDimensions);
+  assert.equal(forgedPrior.data.tenantId, undefined);
+  assert.equal(forgedPrior.data.environmentId, undefined);
+  assert.equal(forgedPriorDims.tenantId, undefined);
+  assert.equal(forgedPriorDims.orgId, undefined);
+  assert.equal(forgedPriorDims.eventInfo.environmentId, undefined);
+
+  // Triggering record preserves its rejected tenantId while keeping absent environmentId enriched.
+  const forgedTrigger = bySession.get('forged-trigger');
+  const forgedTriggerDims = JSON.parse(forgedTrigger.data.customDimensions);
+  assert.equal(forgedTrigger.data.tenantId, undefined);
+  assert.equal(forgedTriggerDims.tenantId, undefined);
+  assert.equal(forgedTrigger.data.environmentId, environmentId);
+  assert.equal(forgedTriggerDims.eventInfo.environmentId, environmentId);
 });

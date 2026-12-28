@@ -36,7 +36,9 @@ function waitForTelemetryDispatchers(configDir) {
       try {
         process.kill(pid, 0);
       } catch (error) {
-        if (error.code === 'ESRCH') break;
+        // ESRCH means the dispatcher exited; EPERM on a PID we spawned means
+        // the OS recycled that PID to a protected/other-user process after exit.
+        if (error.code === 'ESRCH' || error.code === 'EPERM') break;
         throw error;
       }
       if (Date.now() >= deadline) throw new Error(`Telemetry dispatcher ${pid} did not exit`);
