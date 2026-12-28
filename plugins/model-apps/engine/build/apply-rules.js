@@ -168,12 +168,12 @@ function completionFor(run, { ok, payload, error }) {
 // (engine/managed/form-caption-sharing.js; a non-enumerable property on the halt or an error it wraps). The note may quote maker form names and
 // captions, so it is never part of the message - the message is what buildModelApp's journal persists (build-log.jsonl and
 // build-status.json) - and is joined to it here, for the console only, after everything the message says.
-// `app-name-taken` is printed as a result with its code, for a caller that has to tell it from another stop (skills/app-builder/SKILL.md); stderr
-// has the same words either way.
+// A stop the skill tells its caller to act on by its code (skills/app-builder/SKILL.md) is printed as a result with that code; stderr has the same words either way.
+const PRINTED_CODES = new Set(['app-name-taken', 'publish-owed', 'pages-publish-failed']);
 function haltDisplay(err) {
   const note = captionSharingNoteOf(err);
   const shown = note && err instanceof Error ? new Error(`${err.message}\n${note}`) : err;
-  return err && err.code === 'app-name-taken' ? { ok: false, code: err.code, error: shown.message } : shown;
+  return err && PRINTED_CODES.has(err.code) ? { ok: false, code: err.code, error: shown.message } : shown;
 }
 
 // The three that need no host are held under one name: the entry re-exports each by identity, and the module's own top-level exports stay
