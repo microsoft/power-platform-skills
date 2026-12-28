@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 // Generative pages through the bundled SDK: the plugin's one page backend (it replaced the `pac model genpage` wrapper).
 //
 //   const genpage = makeGenpageSdk(env, deps);
@@ -363,7 +364,7 @@ function createGenpageBackend(host) {
     };
     const project = await get(`/uxagentprojects(${id})?$select=uxagentprojectid,name`, 'the page\'s row');
     if (project.status === 404) return null;
-    const rows = await familiesOf(sdk).records.queryRecords('uxagentprojectfile', { select: ['uxagentprojectfileid', 'filename', 'filetype'], filter: `_uxagentprojectid_value eq ${id}`, paginate: true });
+    const rows = await familiesOf(sdk).records.queryRecords('uxagentprojectfile', { select: ['uxagentprojectfileid', 'filename', 'filetype'], filter: `_uxagentprojectid_value eq ${odataGuid(id)}`, paginate: true });
     const textRows = (rows || []).filter((row) => row && Number(row.filetype) === TEXT_ROW_TYPE && typeof row.filename === 'string');
     const sources = textRows.filter((row) => row.filename.includes('page.tsx'));
     const settings = textRows.filter((row) => row.filename === 'config.json');
@@ -428,7 +429,7 @@ function createGenpageBackend(host) {
       }
       return response;
     };
-    const rows = listed || (await get(`/uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq ${id}`, 'the page\'s files')).body?.value;
+    const rows = listed || (await get(`/uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq ${odataGuid(id)}`, 'the page\'s files')).body?.value;
     const compiled = (Array.isArray(rows) ? rows : []).filter((row) => row && Number(row.filetype) === COMPILED_ROW_TYPE && typeof row.filename === 'string' && row.filename.includes('page.compiled'));
     if (compiled.length !== 1) return null;
     const fileId = String(compiled[0].uxagentprojectfileid || '').replace(/[{}]/g, '').toLowerCase();
@@ -440,7 +441,7 @@ function createGenpageBackend(host) {
 
   // The unique name of an app's PUBLISHED form (its appmodule row), or null when it has none - never published, or not there. It throws what the SDK's read throws.
   async function publishedFormOf(sdk, appId) {
-    const rows = await familiesOf(sdk).records.queryRecords('appmodule', { select: ['uniquename'], filter: `appmoduleid eq ${String(appId).toLowerCase()}`, top: 1 });
+    const rows = await familiesOf(sdk).records.queryRecords('appmodule', { select: ['uniquename'], filter: `appmoduleid eq ${odataGuid(appId).toLowerCase()}`, top: 1 });
     return (rows && rows[0] && rows[0].uniquename) || null;
   }
 
@@ -1815,7 +1816,7 @@ function createGenpageBackend(host) {
             const chunk = ids.slice(at, at + PAGE_VERSION_CHUNK);
             const rows = await familiesOf(sdk).records.queryRecords('uxagentprojectfile', {
               select: ['uxagentprojectfileid', 'versionnumber', '_uxagentprojectid_value'],
-              filter: chunk.map((id) => `_uxagentprojectid_value eq ${id}`).join(' or '),
+              filter: chunk.map((id) => `_uxagentprojectid_value eq ${odataGuid(id)}`).join(' or '),
               paginate: true,
             });
             for (const row of rows || []) {
@@ -1854,7 +1855,7 @@ function createGenpageBackend(host) {
             const chunk = ids.slice(at, at + PAGE_VERSION_CHUNK);
             const rows = await familiesOf(sdk).records.queryRecords('uxagentproject', {
               select: ['uxagentprojectid', 'versionnumber'],
-              filter: chunk.map((id) => `uxagentprojectid eq ${id}`).join(' or '),
+              filter: chunk.map((id) => `uxagentprojectid eq ${odataGuid(id)}`).join(' or '),
               paginate: true,
             });
             for (const row of rows || []) {
@@ -2078,7 +2079,7 @@ function createGenpageBackend(host) {
   // The unique name of the app with this id, from its saved layer, or null when no app has it (see `appUniqueName`).
   async function readAppUniqueName(sdk, id) {
     const { collectionRows } = modules.appComponents();
-    const rows = await collectionRows(requestClientOf(sdk), `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq ${id}`, `app ${id}`);
+    const rows = await collectionRows(requestClientOf(sdk), `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq ${odataGuid(id)}`, `app ${id}`);
     const row = (rows || []).find((r) => r && String(r.appmoduleid || '').replace(/[{}]/g, '').toLowerCase() === id && r.uniquename);
     return row ? String(row.uniquename) : null;
   }
@@ -2088,9 +2089,9 @@ function createGenpageBackend(host) {
   async function appDetails(sdk, named, savedOnly) {
     const known = new Map();
     try {
-      const { odataLit } = require('../../contract/odata.js');
+      const { odataFilterLiteral } = require('../../contract/odata.js');
       const { collectionRows } = modules.appComponents();
-      const filter = named.map((unique) => `uniquename eq '${odataLit(unique)}'`).join(' or ');
+      const filter = named.map((unique) => `uniquename eq ${odataFilterLiteral(unique, { preserveSpelling: true })}`).join(' or ');
       const rows = await collectionRows(requestClientOf(sdk), `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename&$filter=${filter}`, 'the apps that name the page');
       for (const row of rows) if (row && row.uniquename && row.appmoduleid) known.set(String(row.uniquename).toLowerCase(), { appId: String(row.appmoduleid).toLowerCase(), name: row.name });
     } catch { /* the unique names are the answer; an id and a name are added when they can be read */ }

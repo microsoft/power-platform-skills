@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 // The teardown of a published app whose SiteMap component names a sitemap that no longer exists: proving that sitemap gone, then deleting the app alone.
 //
 // WHY. An app is two rows, the appmodule and its sitemap, and the bundled SDK deletes them together (one change set) once it has resolved the sitemap
@@ -92,8 +93,8 @@ async function readLink(client, appId) {
 //   GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid&$filter=sitemapid eq <id>  { "value": [] }
 // A row that is some other sitemap proves nothing either way.
 const LAYER_READS = {
-  published: (id) => `/sitemaps?$select=sitemapid&$filter=sitemapid eq ${id}`,
-  saved: (id) => `/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid&$filter=sitemapid eq ${id}`,
+  published: (id) => `/sitemaps?$select=sitemapid&$filter=sitemapid eq ${odataGuid(id)}`,
+  saved: (id) => `/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid&$filter=sitemapid eq ${odataGuid(id)}`,
 };
 async function sitemapIn(client, layer, sitemapId) {
   let rows;
@@ -114,7 +115,7 @@ async function sitemapIn(client, layer, sitemapId) {
 //   GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid&$filter=appmoduleidunique eq <layer>  { "value": [ { "appmoduleid": "<app>" } ] }
 async function otherAppsNaming(client, sitemapId, appId, ownLayer) {
   const rows = await collectionRows(client,
-    `/appmodulecomponents?$select=_appmoduleidunique_value&$filter=componenttype eq ${SITEMAP_COMPONENT} and objectid eq ${sitemapId}`,
+    `/appmodulecomponents?$select=_appmoduleidunique_value&$filter=componenttype eq ${SITEMAP_COMPONENT} and objectid eq ${odataGuid(sitemapId)}`,
     `the apps whose navigation names sitemap '${sitemapId}'`);
   const layers = new Set();
   for (const row of rows) {
@@ -125,7 +126,7 @@ async function otherAppsNaming(client, sitemapId, appId, ownLayer) {
   const others = [];
   for (const layer of layers) {
     const apps = await collectionRows(client,
-      `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid&$filter=appmoduleidunique eq ${layer}`,
+      `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid&$filter=appmoduleidunique eq ${odataGuid(layer)}`,
       `the app of layer '${layer}'`);
     for (const app of apps) {
       const id = guidKey(app && app.appmoduleid);
@@ -163,8 +164,8 @@ async function appRowVersion(client, appId) {
 //   GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid&$filter=appmoduleid eq <id>  { "value": [] }
 async function appGone(client, appId) {
   try {
-    const published = await collectionRows(client, `/appmodules?$select=appmoduleid&$filter=appmoduleid eq ${appId}`, `app '${appId}' in the published layer`);
-    const saved = await collectionRows(client, `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid&$filter=appmoduleid eq ${appId}`, `app '${appId}' in the saved layer`);
+    const published = await collectionRows(client, `/appmodules?$select=appmoduleid&$filter=appmoduleid eq ${odataGuid(appId)}`, `app '${odataGuid(appId)}' in the published layer`);
+    const saved = await collectionRows(client, `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid&$filter=appmoduleid eq ${odataGuid(appId)}`, `app '${odataGuid(appId)}' in the saved layer`);
     return { ok: true, gone: published.length === 0 && saved.length === 0 };
   } catch (error) {
     return { ok: false, why: reasonOf(error) };

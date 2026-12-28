@@ -40,7 +40,8 @@ const ROLE_GRANT_UNAUTHORIZED = 'ROLE_GRANT_UNAUTHORIZED';
 
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const lower = (v) => String(v).trim().toLowerCase();
-const odataString = (v) => String(v).replace(/'/g, "''");
+const odataLit = (value) => require('../contract/odata.js').odataLit(value);
+const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
 // The SDK's scope -> depth name of a privilege, and the access -> PrivilegeType it resolves.
 const DEPTH_OF_SCOPE = Object.freeze({ user: 'Basic', businessUnit: 'Local', parentChild: 'Deep', organization: 'Global' });
 const SCOPE_OF_DEPTH = Object.freeze(Object.fromEntries(Object.entries(DEPTH_OF_SCOPE).map(([s, d]) => [d, s])));
@@ -90,7 +91,7 @@ async function readGrantFacts(spec, { read, callerId, alone, keyed = true }) {
     }
     const bu = g.businessUnitId ? lower(g.businessUnitId) : facts.rootBu;
     if (!bu) { facts.roleGrants.push({ index, state: 'unknown' }); continue; }
-    const rows = rowsOf(await read(`roles${query([['$select', 'roleid,name,ismanaged,_businessunitid_value'], ['$filter', `name eq '${odataString(String(g.role).trim())}' and _businessunitid_value eq ${bu}`]])}`));
+    const rows = rowsOf(await read(`roles${query([['$select', 'roleid,name,ismanaged,_businessunitid_value'], ['$filter', `name eq '${odataLit(String(g.role).trim())}' and _businessunitid_value eq ${odataGuid(bu)}`]])}`));
     // The filter asks for that business unit; a row that reads back in another one is an answer this build cannot trust, not a match.
     if (!rows || !rows.every((r) => r && typeof r.roleid === 'string' && GUID_RE.test(r.roleid) && typeof r._businessunitid_value === 'string' && lower(r._businessunitid_value) === bu)) { facts.roleGrants.push({ index, state: 'unknown' }); continue; }
     const ids = [...new Set(rows.map((r) => lower(r.roleid)))];

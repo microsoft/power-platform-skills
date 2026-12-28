@@ -120,8 +120,9 @@ function entityByLogical(spec, logical) {
 // The encoded length of the seed filter, built as the SDK builds it: one clause per distinct value, single quotes doubled,
 // the whole filter through encodeURIComponent, e.g. `contoso_name eq 'Task 1' or contoso_name eq 'O''Brien'`.
 function seedQueryLength(column, values) {
+  const { odataLit } = require('./odata.js');
   const distinct = [...new Set(values.filter((v) => v !== undefined && v !== null && v !== '').map(String))];
-  return encodeURIComponent(distinct.map((v) => `${column} eq '${v.replace(/'/g, "''")}'`).join(' or ')).length;
+  return encodeURIComponent(distinct.map((v) => `${column} eq '${odataLit(v)}'`).join(' or ')).length;
 }
 
 // The column sample rows are matched on (sampleRowKeyResolved, app-spec.js - a single-column alternate key on a text column, else the

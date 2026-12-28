@@ -103,9 +103,9 @@ function heldPlan(heldByKey, kind, key, label, source, client, next) {
 //   200 { "value": [ { "savedqueryid": "<guid>" }, ... ] }
 // A quote in the name is doubled (an OData string literal). A read that fails names none; the stop still says why it stopped.
 async function namesakes(client, intent) {
-  const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
+  const { odataLit } = require('../contract/odata.js');
   try {
-    const res = await client.get(`/savedqueries?$select=savedqueryid&$filter=${encodeURIComponent(`returnedtypecode eq ${q(intent.entity)} and name eq ${q(intent.name)}`)}`);
+    const res = await client.get(`/savedqueries?$select=savedqueryid&$filter=${encodeURIComponent(`returnedtypecode eq '${odataLit(intent.entity)}' and name eq '${odataLit(intent.name)}'`)}`);
     const body = typeof res.body === 'string' ? JSON.parse(res.body) : res.body;
     return res.status >= 200 && res.status < 300 && Array.isArray(body.value) ? body.value.map((v) => normalizeGuid(String(v.savedqueryid))).filter(Boolean) : [];
   } catch {

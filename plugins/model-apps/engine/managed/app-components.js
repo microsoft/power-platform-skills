@@ -146,7 +146,7 @@ async function currentAppLayer(client, appId) {
 }
 
 async function publishedAppLayer(sdk, { appId, appUnique, query } = {}) {
-  const filter = appUnique !== undefined ? `uniquename eq '${odataLit(appUnique)}'` : `appmoduleid eq ${appId}`;
+  const filter = appUnique !== undefined ? `uniquename eq '${odataLit(appUnique)}'` : `appmoduleid eq ${requireGuid(appId, 'app id')}`;
   // `query`: a verify reader's single-flighted read, else the records family's own; each arm names its table, for the preview's read walk.
   const rows = typeof query === 'function'
     ? await query('appmodule', { select: ['appmoduleid', 'appmoduleidunique'], filter, top: 1 })
@@ -188,7 +188,7 @@ function unplaceableRows(rows, componentType) {
 
 async function appComponentRows(reader, appModuleIdUnique, componentType, opts = {}) {
   const parent = guidKey(appModuleIdUnique);
-  const filter = `_appmoduleidunique_value eq ${parent} and componenttype eq ${componentType}`;
+  const filter = `_appmoduleidunique_value eq ${requireGuid(parent, 'app layer id')} and componenttype eq ${componentType}`;
   // opts.query (a verify reader's single-flighted read), else the reader's records family's, when it holds one, else its raw client.
   const rows = typeof opts.query === 'function'
     ? await opts.query('appmodulecomponent', { select: ['objectid', 'componenttype'], filter, ...(opts.top ? { top: opts.top } : { paginate: true }) })
@@ -523,7 +523,7 @@ async function classifyFormIds(client, ids, { savedLayer = false } = {}) {
   const unique = [...new Set(ids.map((id) => requireGuid(id, 'form component objectid')))];
   const rows = [];
   for (let start = 0; start < unique.length; start += 50) {
-    const filter = unique.slice(start, start + 50).map((id) => `formid eq ${id}`).join(' or ');
+    const filter = unique.slice(start, start + 50).map((id) => `formid eq ${requireGuid(id, 'form id')}`).join(' or ');
     if (savedLayer) rows.push(...await collectionRows(client, `/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,name,type,objecttypecode&$filter=${filter}`, 'classifying app form components'));
     else rows.push(...await collectionRows(client, `/systemforms?$select=formid,name,type,objecttypecode&$filter=${filter}`, 'classifying app form components'));
   }

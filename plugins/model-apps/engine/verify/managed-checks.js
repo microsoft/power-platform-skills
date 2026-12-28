@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
 // Configuration and the managed manifest groups (declared forms, dashboards, rules and process flows).
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
@@ -242,7 +243,7 @@ function registerManaged(ctx) {
         let rows = [];
         let readError = null;
         try {
-          rows = await read.queryRecords(t[0], { select: [t[1]], filter: `${t[1]} eq ${g.root.id}`, top: 1 });
+          rows = await read.queryRecords(t[0], { select: [t[1]], filter: `${t[1]} eq ${odataGuid(g.root.id)}`, top: 1 });
         } catch (error) {
           readError = error;
         }

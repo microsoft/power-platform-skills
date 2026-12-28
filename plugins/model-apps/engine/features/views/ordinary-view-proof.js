@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 // Whether the view at a kept id is the view an earlier run's create sent, decided from reads alone (ordinary-view-continuation.js).
 //
 // WHY. A rerun sent the kept create at its original id and the SDK settled it - answered 201, or met by the platform's 412 and adopted
@@ -37,8 +38,8 @@ const ELIGIBLE = 'PREVIEW_CREATE_ADOPTION_ELIGIBLE';
 // own; no answer is made up here. Every other request passes as it came.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveunpublishedmultiple
 function savedLayerProbe(client, id) {
-  const probe = `/savedqueries?$select=savedqueryid&$filter=savedqueryid%20eq%20${id}`;
-  const saved = `/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid&$filter=savedqueryid%20eq%20${id}`;
+  const probe = `/savedqueries?$select=savedqueryid&$filter=savedqueryid%20eq%20${odataGuid(id)}`;
+  const saved = `/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid&$filter=savedqueryid%20eq%20${odataGuid(id)}`;
   return { get: (url, options) => client.get(typeof url === 'string' && url.endsWith(probe) ? url.slice(0, -probe.length) + saved : url, options) };
 }
 

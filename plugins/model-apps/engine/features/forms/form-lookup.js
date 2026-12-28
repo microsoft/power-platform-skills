@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 // Which deployed form a spec form names, and the one spelling of a form id the build, verify and teardown compare.
 // Kept out of sdk-build.js so verify, teardown and the settlement modules can read it without loading the build engine.
 const { FORM_TYPE_CODE, FORM_GUID_RE } = require('../../contract/app-spec.js');
@@ -20,7 +21,7 @@ const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's me
 async function resolveExistingFormId(provision, def, { tableNotInCache = 'absent' } = {}) {
   if (def.formId) {
     if (!FORM_GUID_RE.test(String(def.formId))) throw refusal(`form "${def.name}": formId '${def.formId}' is not a valid GUID`);
-    const rows = await familiesOf(provision).records.queryRecords('systemform', { select: ['formid', 'objecttypecode', 'type', 'name'], filter: `formid eq ${def.formId}`, top: 1 });
+    const rows = await familiesOf(provision).records.queryRecords('systemform', { select: ['formid', 'objecttypecode', 'type', 'name'], filter: `formid eq ${odataGuid(def.formId)}`, top: 1 });
     const row = rows && rows[0];
     // A pinned id names an EXISTING form to reconcile. If it's ABSENT this is a stale/wrong pin, NOT a
     // create trigger - returning null would drop to the create path and mint a NEW form on EVERY rerun

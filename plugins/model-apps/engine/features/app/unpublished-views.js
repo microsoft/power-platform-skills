@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 // Whether an app's PUBLISHED layer lacks a view its saved layer holds: an earlier run saved the pin and the app's publish never came (the
 // customization lock refused it, or the run was a draft). The two layers are two rows of one app, each with a key of its own that its
 // components hang on; a plain read answers the published one, and none for an app that was never published, which so lacks every view:
@@ -23,7 +24,7 @@ const isRowOf = (row, appId) => Boolean(row) && guidKey(row.appmoduleid) === gui
 async function viewsUnpublished(sdk, appId, ids, appComponentRows) {
   if (!ids.length) return false;
   try {
-    const rows = await familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid', 'appmoduleidunique'], filter: `appmoduleid eq ${appId}`, top: 2 });
+    const rows = await familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid', 'appmoduleidunique'], filter: `appmoduleid eq ${odataGuid(appId)}`, top: 2 });
     if (!Array.isArray(rows) || rows.length > 1 || hasMoreOf(rows) === true || (rows.length === 1 && !isRowOf(rows[0], appId))) throw new Error('its row did not read back as one published app');
     if (!rows.length) return true;
     const live = new Set((await appComponentRows(sdk, rows[0].appmoduleidunique, VIEW, { strict: true })).map((row) => guidKey(row.objectid)));

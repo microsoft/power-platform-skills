@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 // One attempt's run state, part 9: reconciling a form and a view, the default form, the main-form order and creating in place.
 // Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
@@ -352,7 +353,7 @@ function setupFormReconcile(run) {
         try {
           const rows = await familiesOf(provision).records.queryRecords('systemform', {
             select: ['formid', 'isdefault'],
-            filter: `formid eq ${siblingId}`,
+            filter: `formid eq ${odataGuid(siblingId)}`,
             top: 1,
           });
           const sibling = rows && rows[0];

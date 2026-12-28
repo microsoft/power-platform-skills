@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 // Protected configuration (`configurationIdentity: "stable-v1"`): the build side of exact ids and a binding store for the
 // declared environment variables, connection references, Custom APIs and duplicate detection rules.
 //
@@ -462,7 +463,7 @@ async function adoptionOf(env, item, declaredKey) {
   const listed = [];
   for (const [childKind, k] of Object.entries(B.KINDS)) {
     if (!k.parentSet || k.parentSet !== B.KINDS[kind].set) continue;
-    const page = await B.readAllPages(dataverse, `/${k.set}?$select=${k.pk},${k.parentColumn}&$filter=${k.parentColumn} eq ${id}`);
+    const page = await B.readAllPages(dataverse, `/${k.set}?$select=${k.pk},${k.parentColumn}&$filter=${k.parentColumn} eq ${odataGuid(id)}`);
     if (!page.complete) return refuse('the rows under it could not be listed completely');
     for (const r of page.rows) {
       const childId = r && typeof r[k.pk] === 'string' ? normalizeGuid(r[k.pk]) : '';

@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 // The explicit managed download's persona proof (download-model-app.js --include-managed --managed-manifest <file>): a persona a
 // restored declared process flow's `securityRoles` name, read back from the role a build made for it - written only when a
 // rebuild of the downloaded spec provably leaves that role EXACTLY as it is.
@@ -127,7 +128,7 @@ function createPersonaProver({ sdk, appUniqueName, solutionUniqueName, callerId 
   async function privilegeNames(ids) {
     const shown = ids.slice(0, SERVICE_ROLE_PRIVILEGES.length + 3);
     try {
-      const rows = await query('privilege', { select: ['privilegeid', 'name'], filter: shown.map((id) => `privilegeid eq ${id}`).join(' or ') });
+      const rows = await query('privilege', { select: ['privilegeid', 'name'], filter: shown.map((id) => `privilegeid eq ${odataGuid(id)}`).join(' or ') });
       if (Array.isArray(rows) && hasMoreOf(rows) !== true && rows.length === shown.length) {
         const names = new Map(rows.map((r) => [bare(r && r.privilegeid), r && r.name]));
         if (new Set(names.values()).size === shown.length && shown.every((id) => typeof names.get(id) === 'string' && names.get(id))) return names;
@@ -178,7 +179,7 @@ function createPersonaProver({ sdk, appUniqueName, solutionUniqueName, callerId 
     // roleprivileges rows: { "privilegeid": "<guid>", "privilegedepthmask": 8 } - the mask is a bitmask (depthFromMask).
     let privRows;
     try {
-      privRows = await query('roleprivileges', { select: ['privilegeid', 'privilegedepthmask'], filter: `roleid eq ${roleId}`, paginate: true });
+      privRows = await query('roleprivileges', { select: ['privilegeid', 'privilegedepthmask'], filter: `roleid eq ${odataGuid(roleId)}`, paginate: true });
     } catch (e) {
       return refuse(`the privileges of its role could not be read (${messageOf(e)})`);
     }

@@ -36,7 +36,7 @@ async function dashboardsInSolution(sdk, solutionUniqueName, ids) {
     const chunk = wanted.slice(i, i + 25);
     const rows = await familiesOf(sdk).records.queryRecords('solutioncomponent', {
       select: ['objectid'],
-      filter: `_solutionid_value eq ${solutionId} and componenttype eq ${COMPONENT_TYPE.dashboard} and (${chunk.map((id) => `objectid eq ${id}`).join(' or ')})`,
+      filter: `_solutionid_value eq ${odataGuid(solutionId)} and componenttype eq ${COMPONENT_TYPE.dashboard} and (${chunk.map((id) => `objectid eq ${odataGuid(id)}`).join(' or ')})`,
       top: 50,
     });
     for (const r of rows || []) {
@@ -69,9 +69,10 @@ async function findDashboardsByName(sdk, name) {
 // `type` 0) is a wrong pin and throws: pointing a nav entry at a form would break it. Shared by build,
 // verify and teardown, so all three bind the same dashboard.
 async function findPinnedDashboard(sdk, pin) {
+  const { odataGuid } = require('../../contract/odata-guid.js');
   const id = String(pin === undefined || pin === null ? '' : pin).trim().replace(/^\{|\}$/g, '').toLowerCase();
   if (!FORM_GUID_RE.test(id)) return null;
-  const rows = await familiesOf(sdk).records.queryRecords('systemform', { select: ['formid', 'name', 'type'], filter: `formid eq ${id}`, top: 1 });
+  const rows = await familiesOf(sdk).records.queryRecords('systemform', { select: ['formid', 'name', 'type'], filter: `formid eq ${odataGuid(id)}`, top: 1 });
   const row = rows && rows[0];
   if (!row) return null;
   if (row.type !== undefined && row.type !== null && Number(row.type) !== 0) {

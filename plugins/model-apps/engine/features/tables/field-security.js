@@ -22,6 +22,7 @@
 // what a non-administrator can actually see - that is a live check the build cannot make.
 
 const { odataLit } = require('../../contract/odata.js');
+const odataGuid = (id) => require('../../contract/odata-guid.js').odataGuid(id);
 const { serviceCodeOf } = require('../../transport/retry-policy.js');
 // pushFailed is the one rule for a push that failed by value.
 const { pushFailed } = require('../../managed/push-outcome.js');
@@ -210,12 +211,12 @@ async function readProfile(reader, profileId) {
       return { ok: false, reason: `the read failed${e && e.statusCode ? ` (HTTP ${e.statusCode})` : ''}` };
     }
   };
-  const head = await answer(() => raw.get(`/fieldsecurityprofiles(${id})?$select=name,description`));
+  const head = await answer(() => raw.get(`/fieldsecurityprofiles(${odataGuid(id)})?$select=name,description`));
   if (!head.ok) return { complete: false, reason: `the profile could not be read (${head.reason})` };
   const permissions = [];
   const seen = new Set();
   const links = new Set();
-  let page = await answer(() => raw.get(`/fieldpermissions?$select=${PERMISSION_SELECT}&$filter=_fieldsecurityprofileid_value eq ${id}&$orderby=fieldpermissionid`));
+  let page = await answer(() => raw.get(`/fieldpermissions?$select=${PERMISSION_SELECT}&$filter=_fieldsecurityprofileid_value eq ${odataGuid(id)}&$orderby=fieldpermissionid`));
   for (;;) {
     if (!page.ok) return { complete: false, reason: `its permissions could not be read (${page.reason})` };
     if (!Array.isArray(page.body.value)) return { complete: false, reason: 'its permissions are not a list' };
@@ -368,7 +369,6 @@ async function applyFieldSecurity(plan, ctx) {
 }
 
 function associationPath(profileId, which, principalId) {
-  const { odataGuid } = require('../../contract/odata-guid.js');
   const a = ASSIGNEES[which];
   return `/fieldsecurityprofiles(${odataGuid(profileId)})/${a.relationshipName}?$select=${a.key}&$filter=${a.key} eq ${odataGuid(principalId)}`;
 }

@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
 // The pass's choice reader, and how a declared view or form is identified: by the binding the build recorded, by its pinned id, or by name.
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
@@ -148,7 +149,7 @@ function registerBindingIdentity(ctx) {
   const readBoundFormId = async (f, who) => {
     let rows;
     try {
-      rows = await read.queryRecords('systemform', { select: ['formid', 'objecttypecode', 'type'], filter: `formid eq ${who.id}`, top: 1 });
+      rows = await read.queryRecords('systemform', { select: ['formid', 'objecttypecode', 'type'], filter: `formid eq ${odataGuid(who.id)}`, top: 1 });
     } catch (e) {
       throw new Error(`its bound form ${who.id} could not be read: ${String((e && e.message) || e)}`);
     }

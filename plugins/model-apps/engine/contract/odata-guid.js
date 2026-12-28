@@ -23,9 +23,13 @@ function idComparisonKey(id) {
 function odataGuid(id) {
   const value = typeof id === 'string' ? id.replace(/^\{(.*)\}$/, '$1') : '';
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)) {
-    throw new TypeError('Expected a GUID for the Dataverse request; the invalid value was not sent.');
+    throw new InvalidODataGuid();
   }
   return value;
 }
 
-module.exports = { odataGuid, idComparisonKey };
+class InvalidODataGuid extends TypeError {
+  constructor() { super('Expected a GUID for the Dataverse request; the invalid value was not sent.'); }
+}
+
+module.exports = { odataGuid, idComparisonKey, InvalidODataGuid };

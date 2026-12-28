@@ -38,7 +38,8 @@ async function resolveRoleBusinessUnit(q, businessUnitId, cache = {}) {
 // treats an unresolved BU as fail-closed before calling this. `bu` is GUID-validated by
 // resolveRoleBusinessUnit, so interpolation is injection-safe.
 function roleBuClause(bu) {
-  return bu && FORM_GUID_RE.test(String(bu)) ? ` and _businessunitid_value eq ${bu}` : '';
+  const { odataGuid } = require('../../contract/odata-guid.js');
+  return bu ? ` and _businessunitid_value eq ${odataGuid(bu)}` : '';
 }
 
 module.exports = { resolveRoleBusinessUnit, roleBuClause };

@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 // The rules of the configuration recovery command (#807): inspect a workspace's interrupted default configuration creates, prepare a
 // resolution and resolve it (accept-current, defer, cancel-unsent), or move an unreadable receipt aside (quarantine-unreadable). Moved
 // from scripts/configuration-recovery.js unchanged in order and wording; the command line's contract (what it reads, prints, writes and
@@ -139,7 +140,7 @@ function createConfigurationRecoveryRun(host) {
           const k = B.KINDS[bindingKind];
           const columns = B.DEFAULT_READ_COLUMNS[bindingKind].filter((col) => col !== k.privateColumn);
           // GET /customapirequestparameters?$select=customapirequestparameterid,uniquename,...&$filter=_customapiid_value eq <api id>
-          const page = await B.readAllPages(dataverse, `/${k.set}?$select=${[k.pk, ...columns].join(',')}&$filter=${k.parentColumn} eq ${rootId}`);
+          const page = await B.readAllPages(dataverse, `/${k.set}?$select=${[k.pk, ...columns].join(',')}&$filter=${k.parentColumn} eq ${odataGuid(rootId)}`);
           if (!page || page.complete !== true || !Array.isArray(page.rows)) return { ok: false };
           for (const row of page.rows) children.push({ kind: childTag, row });
         }

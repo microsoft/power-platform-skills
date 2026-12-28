@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
 // What a solution already holds, read once per build, so a rebuild adds only the components it is missing.
 //
 // The build re-asserts the solution membership of every component it REUSES - views, forms, charts, business
@@ -80,7 +81,7 @@ async function readSolutionMembers(read, solutionUniqueName, componentTypes) {
   // solution is read in full, and a paging fault throws (and so reads as unknown) rather than as a short list.
   const rows = await familiesOf(read).records.queryRecords('solutioncomponent', {
     select: ['objectid', 'componenttype', 'rootcomponentbehavior'],
-    filter: `_solutionid_value eq ${solutionId} and (${asked.map((type) => `componenttype eq ${type}`).join(' or ')})`,
+    filter: `_solutionid_value eq ${odataGuid(solutionId)} and (${asked.map((type) => `componenttype eq ${type}`).join(' or ')})`,
     paginate: true,
   });
   if (!Array.isArray(rows)) return null;

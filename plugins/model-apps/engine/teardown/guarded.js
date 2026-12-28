@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
 // The handlers a teardown uses on an SDK whose remote deletes are GUARDED (engine/transport/push-result.js guardedDeletesOf), in place of
 // their kinds' own (host/sdk-teardown.js KIND_HANDLERS, teardownHandlers). The runner calls each only through its run guard, as it calls
 // every handler. Made with host/sdk-teardown.js's own "not found" test, handed in, so this module requires nothing of it.
@@ -63,7 +64,7 @@ function guardedHandlers({ isNotFound, isLastMainFormRefusal, isInUseRefusal }) 
   // filter) proves nothing: false, and the row stays unresolved. A read that throws is false too (delete-outcomes.js proves()).
   const savedLayerAbsent = (set, idField) => async (sdk, item) => {
     if (!FORM_GUID_RE.test(String(item.id)) || !sdk || !requestClientOf(sdk)) return false;
-    const rows = await collectionRows(requestClientOf(sdk), `/${set}/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${idField}&$filter=${idField} eq ${item.id}`, `the saved layer of ${set}(${item.id})`);
+    const rows = await collectionRows(requestClientOf(sdk), `/${set}/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${idField}&$filter=${idField} eq ${odataGuid(item.id)}`, `the saved layer of ${set}(${odataGuid(item.id)})`);
     return Array.isArray(rows) && rows.length === 0;
   };
   const forms = savedLayerAbsent('systemforms', 'formid');
@@ -143,7 +144,7 @@ function guardedHandlers({ isNotFound, isLastMainFormRefusal, isInUseRefusal }) 
       // either - the role stays unresolved, never absent.
       async confirmAbsent(sdk, item) {
         if (!FORM_GUID_RE.test(String(item.id))) return false;
-        const rows = await familiesOf(sdk).records.queryRecords('role', { select: ['roleid'], filter: `roleid eq ${item.id}`, paginate: true });
+        const rows = await familiesOf(sdk).records.queryRecords('role', { select: ['roleid'], filter: `roleid eq ${odataGuid(item.id)}`, paginate: true });
         return Array.isArray(rows) && rows.length === 0 && hasMoreOf(rows) !== true;
       },
     },

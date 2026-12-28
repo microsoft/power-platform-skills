@@ -1,4 +1,6 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
+const odataLit = (value) => require('../../contract/odata.js').odataLit(value);
 // The security phase: roles, their privileges, the app's availability to them, and field security assignments.
 // Moved from host/sdk-build.js unchanged.
 
@@ -99,7 +101,7 @@ async function ensureAppNotAvailableToRole(sdk, appId, roleId) {
 // shipped roles). It IS surfaced in the returned detail so the log says what was touched.
 async function resolveRoleGrantTarget(provision, grant, buCache) {
   if (grant.roleId) {
-    const rows = await familiesOf(provision).records.queryRecords('role', { select: ['roleid', 'name', 'ismanaged'], filter: `roleid eq ${grant.roleId}`, top: 1 });
+    const rows = await familiesOf(provision).records.queryRecords('role', { select: ['roleid', 'name', 'ismanaged'], filter: `roleid eq ${odataGuid(grant.roleId)}`, top: 1 });
     const row = rows && rows[0];
     if (!row) throw refusal(`roleGrant: pinned roleId ${grant.roleId} does not exist on this environment \u2014 correct the id, or target the role by name. ${require('../../features/security/role-refusal-words.js').NOT_REMADE}`);
     return { roleId: String(row.roleid), name: row.name || '', managed: row.ismanaged === true };
@@ -112,7 +114,7 @@ async function resolveRoleGrantTarget(provision, grant, buCache) {
   if (!bu) throw refusal(`roleGrant "${name}": could not resolve the business unit to scope the role lookup \u2014 pin the role with 'roleId' instead`);
   const rows = await familiesOf(provision).records.queryRecords('role', {
     select: ['roleid', 'name', 'ismanaged'],
-    filter: `name eq '${String(name).replace(/'/g, "''")}'${roleBuClause(bu)}`,
+    filter: `name eq '${odataLit(name)}'${roleBuClause(bu)}`,
     top: 5,
   });
   // Count DISTINCT role ids (a paginating server can repeat a row, which is still one role), and refuse a

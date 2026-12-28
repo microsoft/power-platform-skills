@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 // What an unnamed `apps.js create` does with its journal, shared by the run that writes it and the rerun that finishes it: the account of an
 // answer the client boundary saw, the SDK's three optional lookups (the System Administrator role, the header setting's definition, the app's
 // existing row of it) as journal lines, the success a finished create prints, and the rerun's executor - fold, observe, decide, then the
@@ -56,7 +57,7 @@ const { ROLE_ABSENT, SETTING_ABSENT, warningOf } = K;
 const LOOKUP_PATHS = {
   role: () => `/roles?$select=roleid%2C_parentrootroleid_value&$filter=_roletemplateid_value%20eq%20${K.ROLE_TEMPLATE}`,
   definition: () => `/settingdefinitions?$select=settingdefinitionid%2Cuniquename%2Cdisplayname&$filter=uniquename%20eq%20'${K.SETTING_NAME}'`,
-  existing: (m, b) => `/appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appsettingid%2Cvalue&$filter=_parentappmoduleid_value%20eq%20${m.app.id}%20and%20_settingdefinitionid_value%20eq%20${b.definitionId}`,
+  existing: (m, b) => `/appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appsettingid%2Cvalue&$filter=_parentappmoduleid_value%20eq%20${odataGuid(m.app.id)}%20and%20_settingdefinitionid_value%20eq%20${odataGuid(b.definitionId)}`,
 };
 
 /** The lookup the next operation of `s` still needs, or null: 'role', 'definition' or 'existing'. */

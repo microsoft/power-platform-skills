@@ -178,7 +178,8 @@ async function readDefinitions(reader, ids) {
   try {
     if (!reader) throw new Error('the rows cannot be read here');
     for (let at = 0; at < ids.length; at += CHUNK) {
-      const filter = ids.slice(at, at + CHUNK).map((id) => `connectorid eq ${id}`).join(' or ');
+      const { odataGuid } = require('../../contract/odata-guid.js');
+      const filter = ids.slice(at, at + CHUNK).map((id) => `connectorid eq ${odataGuid(id)}`).join(' or ');
       for (const row of (await familiesOf(reader).records.queryRecords('connector', { select: ['connectorid', 'openapidefinition'], filter, paginate: true })) || []) {
         const id = row && typeof row.connectorid === 'string' ? row.connectorid.toLowerCase() : '';
         if (!ids.includes(id) || definitions.has(id)) continue;

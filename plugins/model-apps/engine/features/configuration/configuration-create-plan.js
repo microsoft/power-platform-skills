@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 
 // Closed, flat create units for the default (non-protected) configuration path (#807).
 //
@@ -413,7 +414,7 @@ async function captureConfigurationBaseline(dataverse, { kind, rootId } = {}, { 
   for (const childTag of rootKind.childKinds) {
     const k = B.KINDS[CONFIGURATION_CREATE_KIND_TABLE[childTag].bindingKind];
     const columns = B.DEFAULT_READ_COLUMNS[CONFIGURATION_CREATE_KIND_TABLE[childTag].bindingKind].filter((col) => col !== k.privateColumn);
-    const page = await readAllPages(dataverse, `/${k.set}?$select=${[k.pk, ...columns].join(',')}&$filter=${k.parentColumn} eq ${id}`);
+    const page = await readAllPages(dataverse, `/${k.set}?$select=${[k.pk, ...columns].join(',')}&$filter=${k.parentColumn} eq ${odataGuid(id)}`);
     if (!isPlain(page) || page.complete !== true || !Array.isArray(page.rows)) return unreadable((page && page.reason) || `the ${childTag} rows could not be read completely`);
     for (const row of page.rows) {
       const childId = isPlain(row) && typeof row[k.pk] === 'string' ? normalizeGuid(row[k.pk]) : '';

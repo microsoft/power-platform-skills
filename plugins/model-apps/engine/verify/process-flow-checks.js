@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
 // Business rules and business process flows.
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
@@ -30,7 +31,7 @@ async function checkBoundWorkflow(read, kind, name, bound, wantActive, { add, un
   const want = String(bound.id).toLowerCase().replace(/^\{|\}$/g, '');
   let rows;
   try {
-    rows = await read.queryRecords('workflow', { select: ['workflowid', 'statecode'], filter: `workflowid eq ${bound.id}`, top: 1 });
+    rows = await read.queryRecords('workflow', { select: ['workflowid', 'statecode'], filter: `workflowid eq ${odataGuid(bound.id)}`, top: 1 });
   } catch (e) {
     unverified.push(`${kind}:${name} (its bound row ${bound.id} could not be read: ${diagnosticText((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 200)})`);
     return;

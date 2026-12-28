@@ -13,7 +13,8 @@ const { listIsWhole } = lazyFunctions(() => require('./privilege-map.js')); // l
 
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const lower = (v) => String(v).trim().toLowerCase();
-const odataString = (v) => String(v).replace(/'/g, "''");
+const odataLit = (value) => require('../contract/odata.js').odataLit(value);
+const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
 const query = (pairs) => `?${pairs.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
 // The privilege the build adds to every persona role on its own (engine/features/app/persona-role-spec.js), unless it opts out.
 const APP_READ = Object.freeze({ entity: 'appmodule', access: ['read'], scope: 'organization' });
@@ -41,7 +42,7 @@ const MAX_ROLE_PRIVILEGE_PAGES = 20;
  */
 async function readRolePrivileges(read, roleId) {
   const held = new Map();
-  const asked = [['$select', 'roleid,privilegeid,privilegedepthmask'], ['$filter', `roleid eq ${lower(roleId)}`]];
+  const asked = [['$select', 'roleid,privilegeid,privilegedepthmask'], ['$filter', `roleid eq ${odataGuid(lower(roleId))}`]];
   const first = `roleprivilegescollection${query(asked)}`;
   const tokens = new Set(['']);
   const pages = [];
@@ -97,7 +98,7 @@ const rowsOf = (answer) => (answer && answer.status === 200 && answer.data && Ar
 // What role-privileges.js classifyPersonaRow judges of a role.
 const PERSONA_ROW = 'roleid,description,ismanaged,_createdby_value,_modifiedby_value';
 // The roles of one persona's name in its business unit, or null when they could not be read completely; and what such rows say, as text.
-const readPersonaRoles = async (read, name, bu) => rowsOf(await read(`roles${query([['$select', PERSONA_ROW], ['$filter', `name eq '${odataString(name)}' and _businessunitid_value eq ${bu}`]])}`));
+const readPersonaRoles = async (read, name, bu) => rowsOf(await read(`roles${query([['$select', PERSONA_ROW], ['$filter', `name eq '${odataLit(name)}' and _businessunitid_value eq ${odataGuid(bu)}`]])}`));
 const personaRowsSay = (rows) => JSON.stringify(rows && rows.map((r) => r && PERSONA_ROW.split(',').map((f) => r[f])));
 // The same-name roles of several personas in one read, by persona name; a persona it holds nothing for is asked for alone.
 // The service compares names by its own rules (case, accents and trailing spaces do not count), so a row belongs to a persona only when its
@@ -113,7 +114,7 @@ async function readSameNameRoles(read, wanted) {
   for (let at = 0; at + 1 < wanted.length; at += 20) {
     const group = wanted.slice(at, at + 20);
     let rows;
-    try { rows = rowsOf(await read(`roles${query([['$select', `name,_businessunitid_value,${PERSONA_ROW}`], ['$filter', group.map((w) => `(name eq '${odataString(w.name)}' and _businessunitid_value eq ${w.bu})`).join(' or ')]])}`)); } catch { continue; } // no answer settles nothing: each is asked for alone
+    try { rows = rowsOf(await read(`roles${query([['$select', `name,_businessunitid_value,${PERSONA_ROW}`], ['$filter', group.map((w) => `(name eq '${odataLit(w.name)}' and _businessunitid_value eq ${odataGuid(w.bu)})`).join(' or ')]])}`)); } catch { continue; } // no answer settles nothing: each is asked for alone
     const ownerOf = (r) => group.find((w) => r && r.name === w.name && typeof r._businessunitid_value === 'string' && lower(r._businessunitid_value) === w.bu);
     const isId = (v) => typeof v === 'string' && GUID_RE.test(v);
     const isWhole = (r) => isId(r.roleid) && (r.description === null || typeof r.description === 'string') && typeof r.ismanaged === 'boolean' && isId(r._createdby_value) && isId(r._modifiedby_value);
@@ -164,7 +165,7 @@ async function holdsExactly(read, wanted, live, added = new Map(), known = new M
   if (unnamed.some((id) => missed.has(id))) return false;
   for (const id of unnamed) missed.add(id);
   let rows;
-  try { rows = rowsOf(await read(`privileges${query([['$select', 'privilegeid,name'], ['$filter', unnamed.map((id) => `privilegeid eq ${id}`).join(' or ')]])}`)); } catch { return false; }
+  try { rows = rowsOf(await read(`privileges${query([['$select', 'privilegeid,name'], ['$filter', unnamed.map((id) => `privilegeid eq ${odataGuid(id)}`).join(' or ')]])}`)); } catch { return false; }
   const names = new Map((rows || []).map((r) => [bareGuid(r && r.privilegeid), r && r.name]));
   if (!rows || rows.length !== unnamed.length || new Set(names.values()).size !== unnamed.length || !unnamed.every((id) => typeof names.get(id) === 'string' && names.get(id))) return false;
   for (const id of unnamed) known.set(id, SERVICE_ROLE_PRIVILEGES.includes(names.get(id)));

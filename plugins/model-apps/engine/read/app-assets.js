@@ -1,4 +1,6 @@
 'use strict';
+const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
+const odataLit = (value) => require('../contract/odata.js').odataLit(value);
 // The app download's assets besides pages and tables: the icon web resources its sitemap names (iconWebResources), the theme's
 // logo (classifyThemeLogo), the sitemap entries a spec cannot hold, and the app's solution and publisher prefix, recovered from
 // the app's components when the app does not name them.
@@ -69,7 +71,7 @@ async function iconWebResources(sdk, icons, customRefs, ownPrefix, prefixResolve
   const allowedTypeFor = (key) => (navRefSet.has(key) ? null : tableRefSet.has(key) ? new Set([11]) : IMAGE_WR_TYPES); // null = any type
   const candidateUnresolved = new Map();  // key -> original name; a path ref we could NOT re-declare in PASS 1
   const queryWr = async (name) =>
-    (await familiesOf(sdk).records.queryRecords('webresource', { select: ['name', 'displayname', 'webresourcetype', 'content', 'ismanaged'], filter: `name eq '${String(name).replace(/'/g, "''")}'`, top: 1 }))?.[0];
+    (await familiesOf(sdk).records.queryRecords('webresource', { select: ['name', 'displayname', 'webresourcetype', 'content', 'ismanaged'], filter: `name eq '${odataLit(name)}'`, top: 1 }))?.[0];
   const isCustomImage = (wr) => !!(wr && wr.content && wr.ismanaged === false && IMAGE_WR_TYPES.has(wr.webresourcetype));
 
   // PASS 1 - path-derived custom icons (safety-gated). Done FIRST so a name referenced BOTH by a platform
@@ -203,7 +205,7 @@ function droppedSubareaCount(app, spec) {
 async function recoverAppSolution(sdk, appId) {
   let real;
   try {
-    const comps = await familiesOf(sdk).records.queryRecords('solutioncomponent', { select: ['_solutionid_value'], filter: `objectid eq ${appId}`, paginate: true });
+    const comps = await familiesOf(sdk).records.queryRecords('solutioncomponent', { select: ['_solutionid_value'], filter: `objectid eq ${odataGuid(appId)}`, paginate: true });
     const solIds = [...new Set((comps || []).map((c) => c && c._solutionid_value).filter(Boolean))];
     if (!solIds.length) return null;
     const sols = await rowsByIds(sdk, 'solution', 'solutionid', solIds, ['solutionid', 'uniquename', 'friendlyname', 'ismanaged', 'description'], (r) => r);
@@ -212,6 +214,7 @@ async function recoverAppSolution(sdk, appId) {
       .filter((s) => s && s.ismanaged === false && !isRestrictedSolution(s.uniquename))
       .sort((a, b) => compareText(a.uniquename, b.uniquename));
   } catch (e) {
+    if (e instanceof require('../contract/odata-guid.js').InvalidODataGuid) throw e;
     return { unreadable: (e && e.message) ? diagnosticText(e.message).slice(0, 200) : 'read failed' };
   }
   if (!real.length) return null;

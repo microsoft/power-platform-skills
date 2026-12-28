@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 'use strict';
+const odataGuid = (value) => require('../engine/contract/odata-guid.js').odataGuid(value);
+const odataLit = (value) => require('../engine/contract/odata.js').odataLit(value);
 // Layer 4 - scripted live smoke eval: build a canonical throwaway app, assert key server-side
 // outcomes (default-view enrichment + sitemap icons + app exists), then tear down. The deterministic
 // pieces (buildSmokeSpec / runSmokeAssertions) are unit-tested; the live run is gated on --env.
 //
 // Usage (LIVE - writes + deletes a throwaway app; run only against a scratch env):
 //   node scripts/smoke-eval.js --env <orgUrl> [--prefix smk]
-// It shells out to the tested build-model-app.js / dataverse-request.js / teardown-model-app.js.
-
 const os = require('node:os');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -88,7 +88,7 @@ async function runSmokeAssertions(spec, appId, read) {
   const ent = spec.entities[0].schemaName.toLowerCase();
   const results = [];
 
-  const views = (await read.queryRecords('savedquery', { select: ['name', 'layoutxml'], filter: `returnedtypecode eq '${ent}' and querytype eq 0` })) || [];
+  const views = (await read.queryRecords('savedquery', { select: ['name', 'layoutxml'], filter: `returnedtypecode eq '${odataLit(ent)}' and querytype eq 0` })) || [];
   const enriched = views.some((v) => /new_status/.test(v.layoutxml || ''));
   results.push({ name: 'default view enriched (has new_status column)', ok: enriched, detail: `${views.length} querytype-0 views` });
 
@@ -208,7 +208,7 @@ async function main(env, prefix) {
           const app = dvGet(env, `appmodules(${id})?$select=appmoduleidunique`);
           const unique = app && app.appmoduleidunique;
           if (!unique) return '';
-          const comp = dvGet(env, `appmodulecomponents?$filter=_appmoduleidunique_value eq ${unique} and componenttype eq 62&$select=objectid`);
+          const comp = dvGet(env, `appmodulecomponents?$filter=_appmoduleidunique_value eq ${odataGuid(unique)} and componenttype eq 62&$select=objectid`);
           const smId = comp && comp.value && comp.value[0] && comp.value[0].objectid;
           if (!smId) return '';
           const sm = dvGet(env, `sitemaps(${smId})?$select=sitemapxml`);

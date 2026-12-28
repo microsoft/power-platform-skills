@@ -595,7 +595,25 @@ test('delete: EVERY app is looked at — one that only SAVED the page into its n
     assert.doesNotMatch(e.message, /contoso_sales[^,]*\[saved/);
     return true;
   });
+
   assert.strictEqual(sdk.count('deleteRemoteArtifact'), 0);
+});
+
+test('delete looks up an app with query characters as one name, not as URL options', async () => {
+  const unique = 'app&$top=1#x';
+  const world = appsWorld([{ unique, name: 'Sales', published: [P1] }]);
+  const sdk = new FakeSdk({ records: world.records, onGet: async (path) => {
+    if (!path.includes('$select=appmoduleid,name,uniquename')) return world.onGet(path);
+    const url = new URL(path, ENV);
+    if (url.searchParams.get('$filter') !== `uniquename eq '${unique}'` || url.searchParams.has('$top') || url.hash) return { status: 400 };
+    return world.onGet(path);
+  } }).seedPage(folderOf());
+  await assert.rejects(backend(sdk).delete(P1), (error) => {
+    assert.equal(error.code, 'GENPAGE_IN_APP');
+    assert.deepEqual(error.apps, [{ uniqueName: unique, savedOnly: false, appId: appIdOf(0), name: 'Sales' }]);
+    return true;
+  });
+  assert.equal(sdk.count('deleteRemoteArtifact'), 0);
 });
 
 test('delete: when the display names and ids of the apps cannot be read the refusal names them by unique name — it does not stop being a refusal', async () => {

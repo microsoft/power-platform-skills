@@ -79,7 +79,8 @@ async function readThemeSettingIdentity(client, appId, expectedVersionName, make
   const theme = definitions.filter((row) => isObject(row) && row.uniquename === THEME_SETTING && isGuid(row.settingdefinitionid));
   if (theme.length !== 1 || definitions.length !== 1) throw makeError(READ_INCOMPLETE, 'app.theme: the theme setting definition did not read back as one definition; nothing is concluded.');
   const definitionId = lower(theme[0].settingdefinitionid);
-  const filter = `_parentappmoduleid_value eq ${app} and (_settingdefinitionid_value eq ${definitionId})`;
+  const { odataGuid } = require('../../contract/odata-guid.js');
+  const filter = `_parentappmoduleid_value eq ${odataGuid(app)} and (_settingdefinitionid_value eq ${odataGuid(definitionId)})`;
   const plain = await readCollection(client, `/appsettings${query([['$select', 'appsettingid,value,_settingdefinitionid_value'], ['$filter', filter]])}`, makeError, 'published theme setting');
   const unpublished = await readCollection(client, `/appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()${query([['$select', 'appsettingid,value,componentstate,_settingdefinitionid_value'], ['$filter', filter]])}`, makeError, 'unpublished theme setting');
   const placed = (rows) => rows.length <= 1 && rows.every((row) => isObject(row) && isGuid(row.appsettingid) && typeof row.value === 'string');

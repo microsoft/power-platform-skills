@@ -1,4 +1,5 @@
 'use strict';
+const odataLit = (value) => require('../contract/odata.js').odataLit(value);
 // What the app download reads about the app itself besides its pages and tables: the tables, icons and links its sitemap names
 // (collectSitemap), its command bar, shell settings and the descriptions of its components, and the field security profiles a
 // rebuild would not bring. Each read goes through the SDK it is handed; what cannot be read is reported, not left out quietly.
@@ -7,7 +8,7 @@ const { withDescription } = require('../features/app/hydrate-spec.js');
 const { omission } = require('../contract/managed-restore-report.js');
 const { isRestrictedSolution } = require('../managed/system-solutions.js');
 const { isPlatformIconRef, webResourceNameFromRef } = require('../contract/app-spec.js');
-const { odataGuid, idComparisonKey } = require('../contract/odata-guid.js');
+const { odataGuid, idComparisonKey, InvalidODataGuid } = require('../contract/odata-guid.js');
 const { APP_COMPONENT_ENTITY_SOURCES, appComponentRows, currentAppLayer, prepareReads: prepareComponentReads } = require('../managed/app-components.js');
 const { SYSTEM_ADMIN_PROFILE_ID, SYSTEM_ADMIN_PROFILE_NAME } = require('../features/tables/schema-feature-contract.js');
 const { compareText } = require('../contract/compare-text.js');
@@ -87,7 +88,7 @@ async function readCommandInventory(sdk, appId, tables) {
   const names = [...new Set((tables || []).map((t) => String(t || '').toLowerCase()).filter(Boolean))].sort(compareText);
   const out = [];
   for (let i = 0; i < names.length; i += 20) {
-    const onTables = names.slice(i, i + 20).map((t) => `contextvalue eq '${t.replace(/'/g, "''")}'`).join(' or ');
+    const onTables = names.slice(i, i + 20).map((t) => `contextvalue eq '${odataLit(t)}'`).join(' or ');
     const rows = await familiesOf(sdk).records.queryRecords('appaction', {
       select: ['appactionid', 'name', 'buttonlabeltext', 'contextvalue', 'type', 'statecode', '_appmoduleid_value'],
       filter: `ismanaged eq false and (${onTables})`,
@@ -128,7 +129,7 @@ async function readAppShellSettings(sdk, appId) {
   try {
     const defs = await familiesOf(sdk).records.queryRecords('settingdefinition', {
       select: ['settingdefinitionid', 'uniquename'],
-      filter: Object.keys(SHELL_SETTINGS).map((n) => `uniquename eq '${n}'`).join(' or '),
+      filter: Object.keys(SHELL_SETTINGS).map((n) => `uniquename eq '${odataLit(n)}'`).join(' or '),
       top: 10,
     });
     const byId = new Map((defs || []).map((d) => [odataGuid(d.settingdefinitionid).toLowerCase(), d.uniquename]));
@@ -243,8 +244,7 @@ async function readDescriptionInventory(sdk, appId, solutionScope, referencedGlo
   if (!solutionError) {
     try {
       for (const name of [].concat(solutionScope || []).filter((n) => n && !isRestrictedSolution(n))) {
-        const esc = String(name).replace(/'/g, "''");
-        const sols = await familiesOf(sdk).records.queryRecords('solution', { select: ['solutionid'], filter: `uniquename eq '${esc}'`, top: 1 });
+        const sols = await familiesOf(sdk).records.queryRecords('solution', { select: ['solutionid'], filter: `uniquename eq '${odataLit(name)}'`, top: 1 });
         if (sols && sols[0] && sols[0].solutionid) solIds.push(sols[0].solutionid);
       }
     } catch (err) {
@@ -268,7 +268,7 @@ async function readDescriptionInventory(sdk, appId, solutionScope, referencedGlo
     // mislabelling somebody's classic workflow as a business rule is the failure mode here.
     const ids = [];
     for (const solId of solIds) {
-      const comps = await familiesOf(sdk).records.queryRecords('solutioncomponent', { select: ['objectid', 'componenttype'], filter: `_solutionid_value eq ${solId} and componenttype eq 29`, paginate: true });
+      const comps = await familiesOf(sdk).records.queryRecords('solutioncomponent', { select: ['objectid', 'componenttype'], filter: `_solutionid_value eq ${odataGuid(solId)} and componenttype eq 29`, paginate: true });
       ids.push(...(comps || []).map((r) => r && r.objectid).filter(Boolean));
     }
     // rowsByIds de-duplicates, so a rule in two of the candidate solutions is listed once.
@@ -278,6 +278,7 @@ async function readDescriptionInventory(sdk, appId, solutionScope, referencedGlo
       inventory.businessRules.push(withDescription({ id: r.workflowid, name: r.name, entity: r.primaryentity }, r.description));
     }
   } catch (err) {
+    if (err instanceof InvalidODataGuid) throw err;
     // FAIL CLOSED, not silent. This used to swallow the error as "an inspection aid, not a rebuild
     // prerequisite", which was defensible while nothing consumed the list. It is not any more:
     // `notRoundTrippedSummary` now reports business rules as a class that does not round-trip, and it
@@ -331,7 +332,7 @@ async function readDescriptionInventory(sdk, appId, solutionScope, referencedGlo
     if (solutionError) throw solutionError;
     const owned = new Set();
     for (const solId of solIds) {
-      const comps = await familiesOf(sdk).records.queryRecords('solutioncomponent', { select: ['objectid'], filter: `_solutionid_value eq ${solId} and componenttype eq 9`, paginate: true });
+      const comps = await familiesOf(sdk).records.queryRecords('solutioncomponent', { select: ['objectid'], filter: `_solutionid_value eq ${odataGuid(solId)} and componenttype eq 9`, paginate: true });
       for (const r of comps || []) if (r && r.objectid) owned.add(idComparisonKey(r.objectid).toLowerCase());
     }
     const referenced = new Set([...(referencedGlobalChoices || [])].map((n) => String(n).toLowerCase()));
@@ -350,6 +351,7 @@ async function readDescriptionInventory(sdk, appId, solutionScope, referencedGlo
       );
     }
   } catch (err) {
+    if (err instanceof InvalidODataGuid) throw err;
     fail('globalChoices', err);
   }
 
@@ -399,10 +401,11 @@ async function readFieldSecurityProfiles(sdk, inventory, { solIds = [], solution
   try {
     if (solutionError) throw solutionError;
     for (const solId of solIds) {
-      const comps = await familiesOf(sdk).records.queryRecords('solutioncomponent', { select: ['objectid'], filter: `_solutionid_value eq ${solId} and componenttype eq 70`, paginate: true });
+      const comps = await familiesOf(sdk).records.queryRecords('solutioncomponent', { select: ['objectid'], filter: `_solutionid_value eq ${odataGuid(solId)} and componenttype eq 70`, paginate: true });
       ids.push(...(comps || []).map((r) => r && r.objectid).filter(Boolean));
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof InvalidODataGuid) throw error;
     failed = true;
   }
   // One request per table, naming its secured columns, so the read is bounded by what the download emits.
@@ -413,11 +416,10 @@ async function readFieldSecurityProfiles(sdk, inventory, { solIds = [], solution
     if (!byTable.has(t)) byTable.set(t, new Set());
     byTable.get(t).add(String(column).toLowerCase());
   }
-  const esc = (v) => v.replace(/'/g, "''");
   for (const table of [...byTable.keys()].sort(compareText)) {
     try {
-      const columns = [...byTable.get(table)].sort(compareText).map((c) => `attributelogicalname eq '${esc(c)}'`).join(' or ');
-      const rows = await familiesOf(sdk).records.queryRecords('fieldpermission', { select: ['_fieldsecurityprofileid_value'], filter: `entityname eq '${esc(table)}' and (${columns})`, paginate: true });
+      const columns = [...byTable.get(table)].sort(compareText).map((c) => `attributelogicalname eq '${odataLit(c)}'`).join(' or ');
+      const rows = await familiesOf(sdk).records.queryRecords('fieldpermission', { select: ['_fieldsecurityprofileid_value'], filter: `entityname eq '${odataLit(table)}' and (${columns})`, paginate: true });
       ids.push(...(rows || []).map((r) => r && r._fieldsecurityprofileid_value).filter(Boolean));
     } catch {
       failed = true;

@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 // What the process flows given to a persona add to its role, for the write boundary (./grant-boundary.js): each flow's backing table, read
 // back once and kept for the whole build, and the fixed accesses the build gives on it.
 //
@@ -69,7 +70,7 @@ function createFlowTables({ verdict, checkedView, flowIdOf, flowTableOf, flowPha
     const select = ['workflowid', 'category', 'type', 'businessprocesstype', 'primaryentity', 'uniquename'];
     const asked = workflowId === undefined
       ? { select: [...select, 'name'], filter: require('../../features/process-flows/bpf-def.js').bpfFilter(flow, entity), top: 2 }
-      : { select, filter: `workflowid eq ${lower(workflowId)}`, top: 2 };
+      : { select, filter: `workflowid eq ${odataGuid(workflowId).toLowerCase()}`, top: 2 };
     let rows;
     try {
       // Read where the SDK places the member (support/sdk-families.js): the records family holds the session's own queryRecords, so

@@ -113,7 +113,7 @@ async function judge(provision, uniqueName, { id, changes, foreign, links, share
     throw stopOf(`the app '${uniqueName}' (app id ${id}) this build created is not finished, and this build has no record of making the navigation ${foreign} in its place (an earlier version of the build did not record it). Nothing of either was changed. ${way ? `Either ${way}; or ${another}` : `The app is linked to a navigation that is not there, so publishing it does not help: ${another}`} both of these where they are.`);
   }
   if (shared.length) {
-    const apps = await collectionRows(client, saved('appmodules', 'appmoduleid,name', shared.map((app) => `appmoduleid eq ${app}`).join(' or ')), 'the apps that use the navigation');
+    const apps = await collectionRows(client, saved('appmodules', 'appmoduleid,name', shared.map((app) => `appmoduleid eq ${odataGuid(app)}`).join(' or ')), 'the apps that use the navigation');
     throw stopOf(`the navigation of the app '${uniqueName}' (app id ${id}) this build created is also used by ${apps.map((row) => `"${row.name}" (app id ${lower(row.appmoduleid)})`).join(' and ') || `app ${shared.join(', ')}`}, which would change with it, so the build does not finish this app, with --allow-destructive or without. The navigation was not changed: ${another} both apps where they are.`);
   }
   if (changes.length && !approved) throw stopOf(`the app '${uniqueName}' (app id ${id}) this build created is no longer as it left it: ${changes.join(', ')}. That was kept. Run the same command again: it is then an app that exists, which a run without prompts updates only with --allow-destructive.`);

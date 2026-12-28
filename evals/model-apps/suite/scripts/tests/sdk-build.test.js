@@ -41,6 +41,7 @@ const runSdkBuild = (spec, opts = {}) => runSdkBuildWithRealWaits(spec, { proofD
 // through the GenPageId/GUID extractors in a test MUST be real 36-char GUIDs.
 const APP_ID = 'a1b2c3d4-0000-4000-8000-000000000001';
 const SELF_UNIQUE_VALUE = 'c0ffee00-0000-4000-8000-00000000dddd';
+const otherLayerId = (i) => `00000000-0000-4000-8000-${String(i + 200).padStart(12, '0')}`;
 const otherSitemapId = (i) => `00000000-0000-4000-8000-${String(i + 100).padStart(12, '0')}`;
 const SELF_SITEMAP_ID = '5111e0f2-0000-4000-8000-0000000000aa';
 // A never-published app (mockSdk opts.draftApps) has a layer key and a sitemap id of its own, both real GUIDs: the layer key goes into a Dataverse filter, so the scan refuses one that is not.
@@ -171,12 +172,12 @@ function mockSdk(opts = {}) {
         const m = filter.match(/uniquename eq '([^']+)'/);
         if (m) {
           const oi = (opts.otherApps || []).findIndex((a) => a.uniquename === m[1]);
-          if (oi >= 0) return [{ appmoduleid: opts.otherApps[oi].appmoduleid || `app-${oi + 2}`, appmoduleidunique: `uv-${oi + 2}`, uniquename: m[1] }];
+          if (oi >= 0) return [{ appmoduleid: opts.otherApps[oi].appmoduleid || `app-${oi + 2}`, appmoduleidunique: otherLayerId(oi), uniquename: m[1] }];
           return [{ appmoduleid: APP_ID, appmoduleidunique: SELF_UNIQUE_VALUE, uniquename: m[1], ...(opts.existingAppIconId ? { webresourceid: opts.existingAppIconId } : {}) }];
         }
         if (opts.failAppList) throw new Error('appmodule list failed'); // shared-check fail-closed
         const rows = [{ appmoduleid: APP_ID, appmoduleidunique: SELF_UNIQUE_VALUE, uniquename: opts.selfAppUnique }];
-        (opts.otherApps || []).forEach((a, i) => rows.push({ appmoduleid: a.appmoduleid || `app-${i + 2}`, appmoduleidunique: `uv-${i + 2}`, uniquename: a.uniquename }));
+        (opts.otherApps || []).forEach((a, i) => rows.push({ appmoduleid: a.appmoduleid || `app-${i + 2}`, appmoduleidunique: otherLayerId(i), uniquename: a.uniquename }));
         return rows;
       }
       if (e === 'appmodulecomponent') {
@@ -190,7 +191,7 @@ function mockSdk(opts = {}) {
           if (opts.draftApps[dj].componentReadFails) throw new Error('component read failed');
           return opts.draftApps[dj].noSitemapComponent ? [] : [{ objectid: draftSitemapId(dj), componenttype: 62 }];
         }
-        const idx = (opts.otherApps || []).findIndex((_, i) => `uv-${i + 2}` === uv);
+        const idx = (opts.otherApps || []).findIndex((_, i) => otherLayerId(i) === uv);
         return [{ objectid: otherSitemapId(idx), componenttype: 62 }];
       }
       if (e === 'sitemap') {
@@ -503,7 +504,7 @@ function mockSdk(opts = {}) {
       if (/^\/appmodules\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)/.test(url)) {
         if (opts.draftAppsError) return { status: 503, body: null };
         const value = [{ appmoduleid: APP_ID, appmoduleidunique: SELF_UNIQUE_VALUE, uniquename: opts.selfAppUnique, componentstate: 0 }];
-        (opts.otherApps || []).forEach((a, i) => value.push({ appmoduleid: a.appmoduleid || `app-${i + 2}`, appmoduleidunique: `uv-${i + 2}`, uniquename: a.uniquename, componentstate: 0 }));
+        (opts.otherApps || []).forEach((a, i) => value.push({ appmoduleid: a.appmoduleid || `app-${i + 2}`, appmoduleidunique: otherLayerId(i), uniquename: a.uniquename, componentstate: 0 }));
         (opts.draftApps || []).forEach((d, j) => value.push({ appmoduleid: d.appmoduleid || `draft-${j}`, appmoduleidunique: draftLayerKey(j), uniquename: d.uniquename, componentstate: 1 }));
         return { status: 200, body: { value } };
       }
@@ -8108,10 +8109,10 @@ test('pages: another app whose sitemap read fails for a moment makes the scan ru
       SAVED_URL,
       'appmodule (all)',
       'appmodule uniquename eq \'contoso_secondapp\'',
-      'appmodulecomponent _appmoduleidunique_value eq uv-2 and componenttype eq 62',
+      `appmodulecomponent _appmoduleidunique_value eq ${otherLayerId(0)} and componenttype eq 62`,
       `sitemap sitemapid eq ${otherSitemapId(0)}`,
       'appmodule uniquename eq \'contoso_thirdapp\'',
-      'appmodulecomponent _appmoduleidunique_value eq uv-3 and componenttype eq 62',
+      `appmodulecomponent _appmoduleidunique_value eq ${otherLayerId(1)} and componenttype eq 62`,
       `sitemap sitemapid eq ${otherSitemapId(1)}`,
     ].sort());
   } finally { fs.rmSync(s.appDir, { recursive: true, force: true }); }

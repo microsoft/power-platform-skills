@@ -24,8 +24,8 @@ const GP_DETAIL   = '5c0a4889-45fd-46ea-91a8-ff876914d644';
 function stubSdk({ webresource = [], sitemap = null } = {}) {
   return {
     queryRecords: async (set) => {
-      if (set === 'appmodule') return [{ appmoduleid: 'app-uuid-1', appmoduleidunique: 'uid-1' }];
-      if (set === 'appmodulecomponent') return sitemap ? [{ objectid: 'sm-1', componenttype: 62 }] : [];
+      if (set === 'appmodule') return [{ appmoduleid: '00000000-0000-4000-8000-000000000012', appmoduleidunique: '00000000-0000-4000-8000-000000000033' }];
+      if (set === 'appmodulecomponent') return sitemap ? [{ objectid: '00000000-0000-4000-8000-000000000031', componenttype: 62 }] : [];
       if (set === 'sitemap') return sitemap ? [{ sitemapxml: sitemap }] : [];
       if (set === 'webresource') return webresource;
       return [];
@@ -212,7 +212,7 @@ test('readerFor + verifySpec reads deployed fetchxml and systemform.isdefault th
           fetchxml: '<fetch><entity name="new_ticket"><filter><condition attribute="ownerid" operator="eq-userid"/></filter></entity></fetch>',
         }];
       }
-      if (set === 'systemform') return [{ formid: 'form-1', isdefault: false }];
+      if (set === 'systemform') return [{ formid: '00000000-0000-4000-8000-000000000034', isdefault: false }];
       return [];
     },
     fetchEntityMetadata: async () => ({ Relationships: [] }),
@@ -233,7 +233,7 @@ test('readerFor + verifySpec reads deployed fetchxml and systemform.isdefault th
   assert.ok(r.missing.some((m) => m.kind === 'form-default' && /isdefault is false/.test(m.detail)), 'the real reader must surface systemform.isdefault to the default-form oracle');
   const viewQuery = calls.find((c) => c.set === 'savedquery');
   assert.ok(viewQuery.opts.select.includes('fetchxml'), 'view reads must request savedquery.fetchxml');
-  const formDefaultQuery = calls.find((c) => c.set === 'systemform' && /formid eq form-1/.test(c.opts.filter));
+  const formDefaultQuery = calls.find((c) => c.set === 'systemform' && /formid eq 00000000-0000-4000-8000-000000000034/.test(c.opts.filter));
   assert.ok(formDefaultQuery, 'default-form proof must read the deployed form row by id');
   assert.ok(formDefaultQuery.opts.select.includes('isdefault'), 'default-form proof must request systemform.isdefault');
 });
@@ -243,11 +243,11 @@ test('appIdFor returns the deployed app id or undefined when the app is already 
   const sdk = {
     queryRecords: async (set, opts) => {
       filters.push(opts.filter);
-      return /missing/.test(opts.filter) ? [] : [{ appmoduleid: 'app-uuid-1' }];
+      return /missing/.test(opts.filter) ? [] : [{ appmoduleid: '00000000-0000-4000-8000-000000000012' }];
     },
   };
 
-  assert.strictEqual(await appIdFor(sdk, 'contoso_app'), 'app-uuid-1');
+  assert.strictEqual(await appIdFor(sdk, 'contoso_app'), '00000000-0000-4000-8000-000000000012');
   assert.strictEqual(await appIdFor(sdk, 'missing_app'), undefined);
   assert.ok(filters.every((f) => /uniquename eq '/.test(f)), 'app lookup stays name-scoped');
 });
@@ -257,7 +257,7 @@ test('readerFor.appRoleIds reads the deployed appmoduleroles_association rows', 
   const sdk = {
     queryRecords: async (set, opts) => {
       calls.push({ set, opts });
-      if (set === 'appmodule') return [{ appmoduleid: 'app-id-1' }];
+      if (set === 'appmodule') return [{ appmoduleid: '00000000-0000-4000-8000-000000000012' }];
       return [];
     },
     findTables: async () => [],
@@ -278,12 +278,12 @@ test('readerFor.appRoleIds reads the deployed appmoduleroles_association rows', 
 
   assert.strictEqual(res.ok, true);
   assert.deepStrictEqual(res.roleIds, ['role-agent', 'role-manager']);
-  assert.ok(calls.some((c) => c.url && /appmodules\(app-id-1\)\/appmoduleroles_association/.test(c.url)), 'must read the actual app-role association navigation property');
+  assert.ok(calls.some((c) => c.url && /appmodules\(00000000-0000-4000-8000-000000000012\)\/appmoduleroles_association/.test(c.url)), 'must read the actual app-role association navigation property');
 });
 
 test('readerFor.appRoleIds fails closed when the association rows cannot be read', async () => {
   const sdk = {
-    queryRecords: async (set) => (set === 'appmodule' ? [{ appmoduleid: 'app-id-1' }] : []),
+    queryRecords: async (set) => (set === 'appmodule' ? [{ appmoduleid: '00000000-0000-4000-8000-000000000012' }] : []),
     findTables: async () => [],
     findColumns: async () => [],
     dataverse: { get: async () => ({ status: 403, headers: {}, body: { error: { message: 'forbidden' } } }) },
@@ -1442,7 +1442,7 @@ function componentsSdk({ componentIds = [], calls = [], resolve = META, noApp = 
     queryRecords: async (set, opts) => {
       calls.push({ set, opts });
       if (noApp) return [];
-      if (set === 'appmodule') return [{ appmoduleid: 'app-uuid-1', appmoduleidunique: 'uid-1' }];
+      if (set === 'appmodule') return [{ appmoduleid: '00000000-0000-4000-8000-000000000012', appmoduleidunique: '00000000-0000-4000-8000-000000000033' }];
       if (set === 'appmodulecomponent') return componentIds.map((id) => ({ objectid: id, componenttype: 1 }));
       return [];
     },
@@ -1564,7 +1564,7 @@ test('readerFor + verifySpec: a dashboard whose artifact cannot be read is unver
     const sdk = {
       findTables: async () => [],
       findColumns: async () => [],
-      queryRecords: async (set) => (set === 'systemform' ? [{ formid: 'dash-1', formxml: '<form/>' }] : []),
+      queryRecords: async (set) => (set === 'systemform' ? [{ formid: '00000000-0000-4000-8000-000000000032', formxml: '<form/>' }] : []),
       listArtifacts: async () => [],
       dataverse: { get: async () => ({ status: 200, body: { formxml: '<form/>', '@odata.etag': 'W/"1"' } }) },
       fetchArtifact: async () => {},
@@ -1600,15 +1600,15 @@ test('readerFor + verifySpec: a dashboard whose draft or workspace copy is not w
     findColumns: async () => [],
     queryRecords: async (set, o) => {
       // The published row carries its own token, which a write to the draft does not move.
-      if (set === 'systemform' && o && o.select && o.select.includes('formxml')) { reads += 1; return [{ formid: 'dash-1', formxml: xml(), '@odata.etag': 'W/"9"' }]; }
-      if (set === 'systemform') return [{ formid: 'dash-1', formxml: '<form/>' }];
+      if (set === 'systemform' && o && o.select && o.select.includes('formxml')) { reads += 1; return [{ formid: '00000000-0000-4000-8000-000000000032', formxml: xml(), '@odata.etag': 'W/"9"' }]; }
+      if (set === 'systemform') return [{ formid: '00000000-0000-4000-8000-000000000032', formxml: '<form/>' }];
       if (set === 'savedqueryvisualization') return [{ primaryentitytypecode: 'new_ticket' }];
       if (set === 'savedquery') return [{ returnedtypecode: 'new_ticket' }];
       return [];
     },
-    listArtifacts: async (type) => (type === 'dashboard' ? [{ type, id: 'dash-1', isDirty: dirty }] : []),
+    listArtifacts: async (type) => (type === 'dashboard' ? [{ type, id: '00000000-0000-4000-8000-000000000032', isDirty: dirty }] : []),
     dataverse: { get: async (url) => {
-      assert.strictEqual(url, '/systemforms(dash-1)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml');
+      assert.strictEqual(url, '/systemforms(00000000-0000-4000-8000-000000000032)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml');
       reads += 1;
       const token = laterVersion && reads > 2 ? laterVersion : version;
       return { status: draftStatus, body: { formxml: later && reads > 2 ? later : draftXml, ...(token === null ? {} : { '@odata.etag': token }) } };
@@ -1623,11 +1623,11 @@ test('readerFor + verifySpec: a dashboard whose draft or workspace copy is not w
   };
   const check = async (sdk) => (await verifySpec(spec, readerFor(sdk, 'new_supportdesk', {}))).checks.find((c) => c.kind === 'dashboard');
   for (const [what, opts, detail] of [
-    ['an unpublished draft', { draftXml: '<form><changed/></form>' }, /dashboard dash-1 has changes that are not published — publish it in Power Apps, then run verify again/],
-    ['a draft that cannot be read', { draftStatus: 503 }, /the draft of dashboard dash-1 could not be read \(HTTP 503\)/],
-    ['a dashboard that changed while it was read', { later: '<form><changed/></form>' }, /dashboard dash-1 changed while it was being read — verify again/],
-    ['a draft saved and put back while it was read', { laterVersion: 'W/"3"' }, /dashboard dash-1 changed while it was being read — verify again/],
-    ['a draft read with no version', { version: null }, /the version of dashboard dash-1 could not be read/],
+    ['an unpublished draft', { draftXml: '<form><changed/></form>' }, /dashboard 00000000-0000-4000-8000-000000000032 has changes that are not published — publish it in Power Apps, then run verify again/],
+    ['a draft that cannot be read', { draftStatus: 503 }, /the draft of dashboard 00000000-0000-4000-8000-000000000032 could not be read \(HTTP 503\)/],
+    ['a dashboard that changed while it was read', { later: '<form><changed/></form>' }, /dashboard 00000000-0000-4000-8000-000000000032 changed while it was being read — verify again/],
+    ['a draft saved and put back while it was read', { laterVersion: 'W/"3"' }, /dashboard 00000000-0000-4000-8000-000000000032 changed while it was being read — verify again/],
+    ['a draft read with no version', { version: null }, /the version of dashboard 00000000-0000-4000-8000-000000000032 could not be read/],
   ]) {
     const chk = await check(sdkWith(opts));
     assert.strictEqual(chk.present, false, what);
@@ -1716,9 +1716,9 @@ function dashboardLayers({ published, draft, laterPublished, laterDraft, laterVe
       if (set === 'systemform' && o && o.select && o.select.includes('formxml')) {
         reads += 1;
         const token = reads > 2 && laterPublishedVersion !== undefined ? laterPublishedVersion : publishedVersion;
-        return [{ formid: 'dash-1', formxml: laterPublished !== undefined && reads > 2 ? laterPublished : published, ...(token === undefined ? {} : { '@odata.etag': token }) }];
+        return [{ formid: '00000000-0000-4000-8000-000000000032', formxml: laterPublished !== undefined && reads > 2 ? laterPublished : published, ...(token === undefined ? {} : { '@odata.etag': token }) }];
       }
-      if (set === 'systemform') return [{ formid: 'dash-1', name: 'Field Ops Overview' }];
+      if (set === 'systemform') return [{ formid: '00000000-0000-4000-8000-000000000032', name: 'Field Ops Overview' }];
       if (set === 'savedqueryvisualization') { owners.push(set); return [{ primaryentitytypecode: chartOwner }]; }
       if (set === 'savedquery') { owners.push(set); return [{ returnedtypecode: 'new_workorder' }]; }
       return [];
@@ -1729,7 +1729,7 @@ function dashboardLayers({ published, draft, laterPublished, laterDraft, laterVe
         orgReads.push(url);
         return typeof orgLanguage === 'string' ? { status: Number(orgLanguage), body: {} } : { status: 200, body: { value: [{ languagecode: orgLanguage }] } };
       }
-      assert.strictEqual(url, '/systemforms(dash-1)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml');
+      assert.strictEqual(url, '/systemforms(00000000-0000-4000-8000-000000000032)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml');
       reads += 1;
       const later = reads > 2;
       return { status: 200, body: { formxml: later && laterDraft !== undefined ? laterDraft : draft, '@odata.etag': later && laterVersion ? laterVersion : version } };
@@ -1746,7 +1746,7 @@ const dashboardVerify = async (layers) => {
   const r = await verifySpec(DASH_SPEC, readerFor(sdk, 'new_fieldops', {}));
   return { check: r.checks.find((c) => c.kind === 'dashboard'), jobs: r.checks.filter((c) => c.kind === 'job-surface'), sdk };
 };
-const NOT_PUBLISHED = /its tiles could not be read \(dashboard dash-1 has changes that are not published — publish it in Power Apps, then run verify again\) — unverified, not proven correct/;
+const NOT_PUBLISHED = /its tiles could not be read \(dashboard 00000000-0000-4000-8000-000000000032 has changes that are not published — publish it in Power Apps, then run verify again\) — unverified, not proven correct/;
 
 test('readerFor + verifySpec: a published dashboard whose saved read carries a second language\u2019s captions too verifies — its tiles are checked, and its job passes with it', async () => {
   const draft = withCellCaptionsIn(PUBLISHED_DASHBOARD);
@@ -1756,7 +1756,7 @@ test('readerFor + verifySpec: a published dashboard whose saved read carries a s
   const r = await verifySpec(DASH_SPEC, readerFor(sdk, 'new_fieldops', {}));
   const check = r.checks.find((c) => c.kind === 'dashboard');
   assert.deepStrictEqual([check.present, check.detail], [true, '']);
-  assert.deepStrictEqual(sdk.fetches, [['dashboard', 'dash-1']], 'the tiles were read');
+  assert.deepStrictEqual(sdk.fetches, [['dashboard', '00000000-0000-4000-8000-000000000032']], 'the tiles were read');
   assert.deepStrictEqual(sdk.owners, ['savedqueryvisualization', 'savedquery', 'savedqueryvisualization', 'savedquery'], 'and each chart tile\u2019s chart and view were checked');
   assert.deepStrictEqual(r.checks.filter((c) => c.kind === 'job-surface'), [], 'the job whose surface the dashboard is passes with it');
   // It is the tiles that decide: a chart tile cross-wired to another table still fails over the same two reads.
@@ -1834,7 +1834,7 @@ test('readerFor + verifySpec: on two layers in two languages, a dashboard that c
   ]) {
     const { check } = await dashboardVerify({ published: PUBLISHED_DASHBOARD, draft, ...later });
     assert.strictEqual(check.present, false, what);
-    assert.match(check.detail, /dashboard dash-1 changed while it was being read — verify again/, what);
+    assert.match(check.detail, /dashboard 00000000-0000-4000-8000-000000000032 changed while it was being read — verify again/, what);
   }
 });
 
@@ -1922,7 +1922,7 @@ test('readerFor + verifySpec: a published dashboard read by a user whose own lan
   const r = await verifySpec(DASH_SPEC, readerFor(sdk, 'new_fieldops', {}));
   const check = r.checks.find((c) => c.kind === 'dashboard');
   assert.deepStrictEqual([check.present, check.detail], [true, '']);
-  assert.deepStrictEqual(sdk.fetches, [['dashboard', 'dash-1']], 'the tiles were read');
+  assert.deepStrictEqual(sdk.fetches, [['dashboard', '00000000-0000-4000-8000-000000000032']], 'the tiles were read');
   assert.deepStrictEqual(sdk.owners, ['savedqueryvisualization', 'savedquery', 'savedqueryvisualization', 'savedquery'], 'and each chart tile\u2019s chart and view were checked');
   assert.deepStrictEqual(r.checks.filter((c) => c.kind === 'job-surface'), [], 'the job whose surface the dashboard is passes with it');
   // It is still the tiles that decide: a chart tile cross-wired to another table fails over the same two reads.
@@ -1976,7 +1976,7 @@ test('readerFor + verifySpec: for a user of the base language the dashboard chec
     const r = await verifySpec(DASH_SPEC, readerFor(sdk, 'new_fieldops', {}));
     const check = r.checks.find((c) => c.kind === 'dashboard');
     assert.deepStrictEqual([check.present, check.detail], [true, ''], what);
-    assert.deepStrictEqual(sdk.fetches, [['dashboard', 'dash-1']], `${what}: the tiles were read`);
+    assert.deepStrictEqual(sdk.fetches, [['dashboard', '00000000-0000-4000-8000-000000000032']], `${what}: the tiles were read`);
   }
   // The published read of this user carries one language, so its caption in that language is the text rule's alone: a 1033 caption saved and not
   // published is a change whatever the two versions say.
@@ -2080,9 +2080,9 @@ test('readerFor + verifySpec: for a user of the second language, a dashboard tha
   for (const [what, later, detail] of [
     // Moved and published again: both layers are at the new version, so the second check passes, and the published FormXML is not the first one.
     ['published again with a tile moved', { laterPublished: swapFirstTwoCells(published), laterDraft: swapFirstTwoCells(saved), laterPublishedVersion: MOVED_VERSION, laterVersion: MOVED_VERSION },
-      /dashboard dash-1 changed while it was being read — verify again/],
+      /dashboard 00000000-0000-4000-8000-000000000032 changed while it was being read — verify again/],
     // A draft saved while the tiles were read moves the saved layer's version off the published row's: the second check no longer has its word.
-    ['a draft saved while it was read', { laterVersion: MOVED_VERSION }, /dashboard dash-1 has changes that are not published — publish it in Power Apps, then run verify again/],
+    ['a draft saved while it was read', { laterVersion: MOVED_VERSION }, /dashboard 00000000-0000-4000-8000-000000000032 has changes that are not published — publish it in Power Apps, then run verify again/],
   ]) {
     const { check } = await dashboardVerify({ published, draft: saved, ...AT_ROW_VERSION, ...later });
     assert.strictEqual(check.present, false, what);
@@ -2146,7 +2146,7 @@ test('readerFor + verifySpec: a cross-wired dashboard chart tile fails verify th
     findTables: async () => [],
     findColumns: async () => [],
     queryRecords: async (set, opts) => {
-      if (set === 'systemform') return [{ formid: 'dash-1', formxml: '<form/>' }];
+      if (set === 'systemform') return [{ formid: '00000000-0000-4000-8000-000000000032', formxml: '<form/>' }];
       if (set === 'savedqueryvisualization') return [{ primaryentitytypecode: 'new_customer' }];
       if (set === 'savedquery') return [{ returnedtypecode: 'new_ticket' }];
       return [];
@@ -2170,7 +2170,7 @@ test('readerFor + verifySpec: a cross-wired dashboard chart tile fails verify th
   assert.ok(chk, 'a dashboard check must be produced');
   assert.strictEqual(chk.present, false);
   assert.match(chk.detail, /shows new_ticket, but its chart belongs to new_customer/);
-  assert.deepStrictEqual(calls, [['fetchArtifact', 'dashboard', 'dash-1'], ['getArtifact', 'dashboard', 'dash-1']], 'the tiles come from the SDK artifact of THAT dashboard');
+  assert.deepStrictEqual(calls, [['fetchArtifact', 'dashboard', '00000000-0000-4000-8000-000000000032'], ['getArtifact', 'dashboard', '00000000-0000-4000-8000-000000000032']], 'the tiles come from the SDK artifact of THAT dashboard');
 });
 
 test('readerFor + verifySpec reads isdefault and formxml once per verify, and re-reads on the next', async () => {
@@ -2184,9 +2184,9 @@ test('readerFor + verifySpec reads isdefault and formxml once per verify, and re
     queryRecords: async (set, opts) => {
       calls.push({ set, opts });
       if (set !== 'systemform') return [];
-      if (opts && opts.filter && /name eq/.test(opts.filter)) return [{ formid: 'form-1' }];
-      if (opts && opts.filter && /formid eq form-1/.test(opts.filter)) {
-        return [{ formid: 'form-1', name: 'Main', objecttypecode: 'contoso_task', type: 2, isdefault: true, formxml: xml }];
+      if (opts && opts.filter && /name eq/.test(opts.filter)) return [{ formid: '00000000-0000-4000-8000-000000000034' }];
+      if (opts && opts.filter && /formid eq 00000000-0000-4000-8000-000000000034/.test(opts.filter)) {
+        return [{ formid: '00000000-0000-4000-8000-000000000034', name: 'Main', objecttypecode: 'contoso_task', type: 2, isdefault: true, formxml: xml }];
       }
       return [];
     },

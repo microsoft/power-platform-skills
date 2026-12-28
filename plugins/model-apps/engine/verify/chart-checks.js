@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
 // Charts: presence and content.
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
@@ -49,7 +50,7 @@ function registerCharts(ctx) {
     let row;
     let ambiguous = false;
     if (bound) {
-      const rows = await read.queryRecords('savedqueryvisualization', { select: chartSelect, filter: `savedqueryvisualizationid eq ${bound.id}`, top: 1 });
+      const rows = await read.queryRecords('savedqueryvisualization', { select: chartSelect, filter: `savedqueryvisualizationid eq ${odataGuid(bound.id)}`, top: 1 });
       const got = rows && rows[0];
       // Present only when the row answered IS the bound row, on the chart's table where the row says which.
       const sameTable = !got || got.primaryentitytypecode == null || String(got.primaryentitytypecode).toLowerCase() === entity;
@@ -59,7 +60,7 @@ function registerCharts(ctx) {
       }
       row = got;
     } else {
-      const rows = await read.queryRecords('savedqueryvisualization', { select: chartSelect, filter: `primaryentitytypecode eq '${entity}' and name eq '${odataLit(ch.name)}'`, top: 2 });
+      const rows = await read.queryRecords('savedqueryvisualization', { select: chartSelect, filter: `primaryentitytypecode eq '${odataLit(entity)}' and name eq '${odataLit(ch.name)}'`, top: 2 });
       const list = Array.isArray(rows) ? rows : [];
       // A row that says it is on another table is not this chart (a reader that did not apply the table filter).
       const onTable = list.filter((r) => r && (r.primaryentitytypecode == null || String(r.primaryentitytypecode).toLowerCase() === entity));

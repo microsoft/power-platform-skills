@@ -245,20 +245,19 @@ async function fetchSitemap(sdk, appUnique, { currentLayer, includeSitemapId, qu
   let sms;
   try {
     const { odataGuid } = require('../../contract/odata-guid.js');
-    const id = odataGuid(smId);
     if (currentLayer !== undefined) {
       const response = await requestClientOf(sdk).get(
-        `/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapxml,componentstate&$filter=sitemapid eq ${id}`);
+        `/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapxml,componentstate&$filter=sitemapid eq ${odataGuid(smId)}`);
       if (!response || response.status < 200 || response.status >= 300) throw new Error(`current sitemap read returned HTTP ${response && response.status}`);
       const rows = response.body && response.body.value;
       if (!Array.isArray(rows)) throw new Error('current sitemap read returned no readable result set');
       sms = currentSitemapRows(rows);
     } else {
       sms = typeof query === 'function'
-        ? await query('sitemap', { select: ['sitemapxml'], filter: `sitemapid eq ${id}`, top: 1 })
+        ? await query('sitemap', { select: ['sitemapxml'], filter: `sitemapid eq ${odataGuid(smId)}`, top: 1 })
         : await familiesOf(sdk).records.queryRecords('sitemap', {
           select: ['sitemapxml'],
-          filter: `sitemapid eq ${id}`,
+          filter: `sitemapid eq ${odataGuid(smId)}`,
           top:    1,
         });
     }

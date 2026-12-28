@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
 // app.read - read a deployed model-driven app back into an App Spec, and publish the spec and its page tree into the output
 // folder the host grants. Read-only towards the environment; what it writes is the maker's folder, and only through the staging
 // port's one commit.
@@ -144,7 +145,7 @@ module.exports = {
       // so a host that opens the read again for the app found (host/app-read-download.js) tells the maker when it was found, not after.
       if (resolved.matchedBy === 'displayName') warn(displayNameResolved(input.app, resolved.uniqueName));
       if (!bindName({ appId, ...(named === undefined ? {} : { uniqueName: named }) })) return notSelected({ appId, ...(typeof named === 'string' ? { uniqueName: named } : {}) });
-      const appRows = await familiesOf(facade).records.queryRecords('appmodule', { select: ['uniquename'], filter: `appmoduleid eq ${appId}`, top: 1 });
+      const appRows = await familiesOf(facade).records.queryRecords('appmodule', { select: ['uniquename'], filter: `appmoduleid eq ${odataGuid(appId)}`, top: 1 });
       const appUnique = appRows && appRows[0] && appRows[0].uniquename;
       if (!bindName({ uniqueName: appUnique })) return boundName === null ? notSelected({ appId, ...(typeof appUnique === 'string' ? { uniqueName: appUnique } : {}) }) : { refusal: nothing(changedTo(appUnique)) };
       const includeCapabilities = input.includeCapabilities === true;

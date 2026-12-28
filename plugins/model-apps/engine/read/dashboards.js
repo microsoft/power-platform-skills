@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
 // The app download's dashboards: the system dashboards the app's sitemap and membership name, read through the SDK and written
 // as dashboards[] entries, with what a dashboard holds that the spec cannot state reported rather than dropped silently.
 const { withDescription } = require('../features/app/hydrate-spec.js');
@@ -27,6 +28,7 @@ async function readDashboards(sdk, app, warn) {
   }
   const out = [];
   for (const [id, title] of ids) {
+    odataGuid(id);
     let art;
     // Keep going on a single unreadable dashboard - one bad artifact must not sink the whole
     // download - but SAY SO. A dropped subarea with no stated cause is what made this untraceable.
@@ -38,7 +40,7 @@ async function readDashboards(sdk, app, warn) {
     let description;
     let nameError = null;
     try {
-      const rows = await familiesOf(sdk).records.queryRecords('systemform', { select: ['name', 'description'], filter: `formid eq ${id}`, top: 1 });
+      const rows = await familiesOf(sdk).records.queryRecords('systemform', { select: ['name', 'description'], filter: `formid eq ${odataGuid(id)}`, top: 1 });
       if (rows && rows[0] && rows[0].name) name = rows[0].name;
       description = rows && rows[0] && rows[0].description;
     } catch (e) { nameError = e; }

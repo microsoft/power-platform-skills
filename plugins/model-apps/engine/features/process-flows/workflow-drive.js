@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 // The workflow writes of a declared workflow family on the managed settlement layer, shared by business rules
 // (./rule-settlement.js) and business process flows (./bpf-settlement.js). Both own ONE `workflows` row per
 // declaration and change it with the same three kinds of write - a create, a body write, a state change - so how a
@@ -221,7 +222,7 @@ function workflowDriver(hands, { store, sdk, httpClient = null, instanceUrl = nu
   async function readVersion(id) {
     let rows;
     try {
-      rows = await familiesOf(sdk).records.queryRecords('workflow', { select: ['workflowid', 'statecode', 'statuscode'], filter: `workflowid eq ${id}` });
+      rows = await familiesOf(sdk).records.queryRecords('workflow', { select: ['workflowid', 'statecode', 'statuscode'], filter: `workflowid eq ${odataGuid(id)}` });
     } catch (err) {
       throw coded(CODES.notSettled, `${label}: the workflow row ${id} could not be read`, { cause: err });
     }

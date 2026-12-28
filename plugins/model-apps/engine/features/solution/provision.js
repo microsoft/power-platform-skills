@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 // Creating a Dataverse solution: choose its publisher, then create it. The logic of scripts/provision-solution.js, moved here so the
 // hosting worker runs the same steps; it reaches the environment only through the two functions it is handed (the maker SDK's
 // queryRecords and createSolution on the command line, the host's environment port when hosted), so it carries no Node.
@@ -35,10 +36,11 @@ async function findPublisher(query, publisherUniqueName) {
     const solRows = await query('solution', { select: ['_publisherid_value'], filter: "uniquename eq 'Default'", top: 1 });
     const defaultPublisherId = solRows && solRows.length > 0 ? solRows[0]._publisherid_value : null;
     if (defaultPublisherId) {
-      const pubRows = await query('publisher', { select: [...PUBLISHER_COLUMNS], filter: `publisherid eq ${defaultPublisherId}`, top: 1 });
+      const pubRows = await query('publisher', { select: [...PUBLISHER_COLUMNS], filter: `publisherid eq ${odataGuid(defaultPublisherId)}`, top: 1 });
       if (pubRows && pubRows.length > 0) return pubRows[0];
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof require('../../contract/odata-guid.js').InvalidODataGuid) throw error;
     // A failed Default-solution probe falls through to the broad fallback below, as it always has.
   }
 

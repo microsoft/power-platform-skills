@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 // What a rerun of an interrupted unnamed `apps.js create` reads to find each operation's effect, and what each read proves: the observation
 // create-reconcile.js `decide` takes, one per operation, plus the app's layer and the target solution. Every read is declared here, addressed by
 // the ids the create recorded (never by a name alone), and each answer is projected through the canonical decoders of create-canonical.js:
@@ -16,14 +17,14 @@ const q = (text) => text.replace(/ /g, '%20');
 
 /** The reads, by what they find. Each is the shape the platform's Web API answers (and the shape the SDK's own reads use). */
 const READS = {
-  app: (m) => q(`/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,name,uniquename,description,componentstate,clienttype,formfactor,navigationtype,webresourceid&$filter=appmoduleid eq ${m.app.id}`),
-  sitemap: (m) => q(`/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapnameunique,sitemapname,sitemapxml&$filter=sitemapid eq ${m.sitemap.id}`),
-  components: (layer, type) => q(`/appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq ${layer} and componenttype eq ${type}`),
+  app: (m) => q(`/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,name,uniquename,description,componentstate,clienttype,formfactor,navigationtype,webresourceid&$filter=appmoduleid eq ${odataGuid(m.app.id)}`),
+  sitemap: (m) => q(`/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=sitemapid,sitemapnameunique,sitemapname,sitemapxml&$filter=sitemapid eq ${odataGuid(m.sitemap.id)}`),
+  components: (layer, type) => q(`/appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq ${odataGuid(layer)} and componenttype eq ${type}`),
   roles: () => q(`/roles?$select=roleid,_parentrootroleid_value&$filter=_roletemplateid_value eq ${K.ROLE_TEMPLATE}`),
   association: (m) => q(`/appmodules(${m.app.id})/appmoduleroles_association?$select=roleid`),
   definitions: () => q(`/settingdefinitions?$select=settingdefinitionid,uniquename&$filter=uniquename eq '${K.SETTING_NAME}'`),
-  settings: (m, definitionId) => q(`/appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appsettingid,value,_settingdefinitionid_value,_parentappmoduleid_value&$filter=_parentappmoduleid_value eq ${m.app.id} and _settingdefinitionid_value eq ${definitionId}`),
-  member: (m, type, id) => q(`/solutioncomponents?$select=solutioncomponentid,componenttype,objectid&$filter=_solutionid_value eq ${m.solution.id} and componenttype eq ${type} and objectid eq ${id}`),
+  settings: (m, definitionId) => q(`/appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appsettingid,value,_settingdefinitionid_value,_parentappmoduleid_value&$filter=_parentappmoduleid_value eq ${odataGuid(m.app.id)} and _settingdefinitionid_value eq ${odataGuid(definitionId)}`),
+  member: (m, type, id) => q(`/solutioncomponents?$select=solutioncomponentid,componenttype,objectid&$filter=_solutionid_value eq ${odataGuid(m.solution.id)} and componenttype eq ${type} and objectid eq ${odataGuid(id)}`),
   solution: (m) => q(`/solutions?$select=solutionid,uniquename,ismanaged&$filter=uniquename eq ${odataFilterLiteral(m.solution.uniqueName, { preserveSpelling: true })}`),
   pageType: () => '/EntityDefinitions(LogicalName=\'uxagentproject\')?$select=ObjectTypeCode',
 };

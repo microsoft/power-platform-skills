@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
 // Dashboards: which deployed dashboard is the spec's, and its presence and tiles.
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
@@ -45,7 +46,7 @@ function registerDashboards(ctx) {
   const ownerTable = async (table, idColumn, entityColumn, id) => {
     if (!id) return undefined;
     try {
-      const rows = await read.queryRecords(table, { select: [entityColumn], filter: `${idColumn} eq ${id}`, top: 1 });
+      const rows = await read.queryRecords(table, { select: [entityColumn], filter: `${idColumn} eq ${odataGuid(id)}`, top: 1 });
       return rows && rows[0] ? String(rows[0][entityColumn] || '').toLowerCase() : null; // null = no such row
     } catch { return undefined; } // undefined = could not look
   };

@@ -507,7 +507,7 @@ async function readEveryPage(sdk, entity, idField, filter, select, what) {
 
 async function readViews(sdk, { table, name, queryType, select } = {}) {
   const logical = tableName(table, 'the table');
-  let filter = `returnedtypecode eq '${logical}' and name eq ${keyLiteral(name, 'the view name')}`;
+  let filter = `returnedtypecode eq '${odataLit(logical)}' and name eq ${keyLiteral(name, 'the view name')}`;
   if (queryType !== undefined) filter += ` and querytype eq ${wholeNumber(queryType, 'the query type')}`;
   return readEveryPage(sdk, 'savedquery', 'savedqueryid', filter, projection(select, 'savedqueryid'), `the views of ${logical} by name`);
 }
@@ -526,8 +526,7 @@ async function readDashboardsByName(sdk, { name, select } = {}) {
 // Every app that uses a role - the complete answer, every page, not the top-one probe a caller uses to ask whether ANY app does. The
 // role id is sent as the caller gave it.
 async function readAppsUsingRole(sdk, { roleId } = {}) {
-  const role = bareGuid(roleId, 'the role');
-  return readEveryPage(sdk, 'appmodule', 'appmoduleid', `appmoduleroles_association/any(x:x/roleid eq ${role})`, ['appmoduleid'], 'the apps that use the role');
+  return readEveryPage(sdk, 'appmodule', 'appmoduleid', `appmoduleroles_association/any(x:x/roleid eq ${bareGuid(roleId, 'the role')})`, ['appmoduleid'], 'the apps that use the role');
 }
 
 // --- Collections read through a Dataverse request client, every page (managed/app-components.js collectionRows) ---

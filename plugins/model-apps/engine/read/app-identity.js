@@ -1,4 +1,5 @@
 'use strict';
+const odataLit = (value) => require('../contract/odata.js').odataLit(value);
 
 // Resolve `--app` to an app GUID. Accepts the app's id, its immutable `uniquename`, or - as a convenience - its DISPLAY name.
 // Identity order matters: an id and a uniquename are unique and authoritative, so they are tried first and a display-name query is
@@ -17,11 +18,10 @@ const { lazyFunctions, PREPARE } = require('../support/lazy-functions.js'); cons
 async function resolveAppId(sdk, appArg) {
   if (/^[0-9a-fA-F-]{36}$/.test(appArg)) return { appId: appArg };
   // OData string literals escape a single quote by DOUBLING it: O'Brien -> 'O''Brien'.
-  const esc = String(appArg).replace(/'/g, "''");
-  const byUnique = await familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${esc}'`, top: 1 });
+  const byUnique = await familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid'], filter: `uniquename eq '${odataLit(appArg)}'`, top: 1 });
   if (byUnique && byUnique[0] && byUnique[0].appmoduleid) return { appId: byUnique[0].appmoduleid, matchedBy: 'uniqueName' };
 
-  const byName = await familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid', 'uniquename', 'name'], filter: `name eq '${esc}'`, top: 50 });
+  const byName = await familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid', 'uniquename', 'name'], filter: `name eq '${odataLit(appArg)}'`, top: 50 });
   // Count DISTINCT apps (a paginating server can repeat a row), and refuse an answer the server said is incomplete exactly like an
   // ambiguous one: one row of a cut-short answer does not prove the name is unique. `byName` is judged before any copy - the SDK's
   // `hasMore` is non-enumerable (engine/support/query-completeness.js).

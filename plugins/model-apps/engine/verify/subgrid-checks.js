@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
 // Where a declared subgrid sits on its form, and which view it shows.
 
 const { odataLit } = require('../contract/odata.js');
@@ -59,7 +60,7 @@ async function resolveSubgridView(spec, sg, child, read, viewIdentity) {
 async function boundSubgridView(read, child, label, who) {
   let rows;
   try {
-    rows = await read.queryRecords('savedquery', { select: ['savedqueryid', 'returnedtypecode', 'querytype'], filter: `savedqueryid eq ${who.id}`, top: 1 });
+    rows = await read.queryRecords('savedquery', { select: ['savedqueryid', 'returnedtypecode', 'querytype'], filter: `savedqueryid eq ${odataGuid(who.id)}`, top: 1 });
   } catch (error) {
     return { unverified: `${label} could not be read: ${String((error && error.message) || error)}` };
   }

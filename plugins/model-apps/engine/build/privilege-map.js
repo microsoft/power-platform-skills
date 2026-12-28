@@ -117,7 +117,8 @@ async function readTableDefinitions(read, tables) {
     const group = tables.slice(at, at + TABLES_PER_READ);
     if (group.length < 2 || !group.every((t) => LOGICAL_NAME_RE.test(t))) continue;
     let answer;
-    try { answer = await read(`${DEFINITIONS_PATH}${encodeURIComponent(group.map((t) => `LogicalName eq '${t}'`).join(' or '))}`, { headers: { Consistency: 'Strong' } }); } catch { continue; } // no answer settles nothing either
+    const { odataLit } = require('../contract/odata.js');
+    try { answer = await read(`${DEFINITIONS_PATH}${encodeURIComponent(group.map((t) => `LogicalName eq '${odataLit(t)}'`).join(' or '))}`, { headers: { Consistency: 'Strong' } }); } catch { continue; } // no answer settles nothing either
     const data = answer && answer.status === 200 ? answer.data : null;
     if (!isObject(data) || !own(data, 'value') || !Array.isArray(data.value) || !data.value.length || !listIsWhole(data, 'value', data.value.length)) continue;
     const wanted = new Set(group.map(lower));
@@ -147,7 +148,8 @@ const IDS_PATH = `EntityDefinitions?$select=${encodeURIComponent('LogicalName,Me
  */
 async function readTableIds(read, tables) {
   if (!tables.every((t) => LOGICAL_NAME_RE.test(t))) return null;
-  const filter = tables.length <= TABLES_PER_READ ? `&$filter=${encodeURIComponent(tables.map((t) => `LogicalName eq '${t}'`).join(' or '))}` : '';
+  const { odataLit } = require('../contract/odata.js');
+  const filter = tables.length <= TABLES_PER_READ ? `&$filter=${encodeURIComponent(tables.map((t) => `LogicalName eq '${odataLit(t)}'`).join(' or '))}` : '';
   let answer;
   try { answer = await read(`${IDS_PATH}${filter}`, { headers: { Consistency: 'Strong' } }); } catch { return null; }
   const data = answer && answer.status === 200 ? answer.data : null;

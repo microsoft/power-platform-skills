@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
 // Teardown engine: reverse the app-builder build - delete exactly the artifacts a given
 // App Spec declares, in dependency-safe order, via the SDK's delete methods. This is the
 // first-class, classifier-safe counterpart to the manual delete recipe used during live
@@ -700,10 +701,10 @@ function createTeardownApply(ports) {
         // cut short - stops the whole teardown (delete-outcomes.js readRoleInventory): never an empty list, which read as "not found".
         const rows = await readRoleInventory(() => familiesOf(sdk).records.queryRecords('role', {
           select: ['roleid', 'name', 'description', 'ismanaged'],
-          filter: `name eq '${odataStr(target.name)}'${roleBuClause(bu)}`,
+          filter: `name eq '${odataLit(target.name)}'${roleBuClause(bu)}`,
           paginate: true,
         }));
-        if (this.guarded === true) return guardedRoleListing({ rows, name: target.name, marker: SDK_ROLE_MARKER, appsUsing: (id) => familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid'], filter: `appmoduleroles_association/any(x:x/roleid eq ${id})`, top: 1 }) }); // every row read whole, each kept one said why (engine/teardown/delete-outcomes.js)
+        if (this.guarded === true) return guardedRoleListing({ rows, name: target.name, marker: SDK_ROLE_MARKER, appsUsing: (id) => familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid'], filter: `appmoduleroles_association/any(x:x/roleid eq ${odataGuid(id)})`, top: 1 }) }); // every row read whole, each kept one said why (engine/teardown/delete-outcomes.js)
         // Marker + unmanaged + in-BU proves WE authored this role. One more guard against cross-app data
         // loss: teardown deletes the app FIRST, so if the role is STILL associated with any app module, that
         // association belongs to ANOTHER app that shares this (same name+BU) persona - deleting the role
@@ -728,7 +729,7 @@ function createTeardownApply(ports) {
             // OData `any()` over the appmodule<->role N:N (live-verified). id is a Dataverse GUID (Edm.Guid,
             // unquoted) that settleRoleRows validated, so interpolation is injection-safe.
             // Zero associations prove the role unused only on a complete answer (delete-outcomes.js roleUseOf, the guarded route's rule too).
-            provedUnused = roleUseOf(await familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid'], filter: `appmoduleroles_association/any(x:x/roleid eq ${id})`, top: 1 })) === 'unused';
+            provedUnused = roleUseOf(await familiesOf(sdk).records.queryRecords('appmodule', { select: ['appmoduleid'], filter: `appmoduleroles_association/any(x:x/roleid eq ${odataGuid(id)})`, top: 1 })) === 'unused';
           } catch {
             // Unreadable association (403, transient 5xx, an old bundle): treat exactly like "still in
             // use". We did not learn that it is unused, so we have not earned the right to delete it.
@@ -889,7 +890,7 @@ function createTeardownApply(ports) {
           for (let attempt = 1; ; attempt++) {
             let rows;
             try {
-              rows = await familiesOf(sdk).records.queryRecords('workflow', { select: ['workflowid'], filter: `workflowid eq ${item.id}`, top: 1 });
+              rows = await familiesOf(sdk).records.queryRecords('workflow', { select: ['workflowid'], filter: `workflowid eq ${odataGuid(item.id)}`, top: 1 });
             } catch {
               // A failed probe is not evidence either way; keep waiting until the budget runs out.
               rows = [{ unknown: true }];

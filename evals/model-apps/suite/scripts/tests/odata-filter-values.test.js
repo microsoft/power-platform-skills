@@ -9,6 +9,7 @@ const engine = path.join(PLUGIN_ROOT, 'engine');
 const { odataGuid } = require(path.join(engine, 'contract', 'odata-guid.js'));
 const { readPublishedIds } = require(path.join(engine, 'features', 'app', 'app-list.js'));
 const { rowsByIds } = require(path.join(engine, 'read', 'download-basics.js'));
+const { findPublisher } = require(path.join(engine, 'features', 'solution', 'provision.js'));
 
 // The SDK encodes a complete filter passed as an option. A raw URL has no such layer.
 function allowed(tokens, sdk) {
@@ -22,24 +23,39 @@ function allowed(tokens, sdk) {
 function candidates(source) {
   const tokens = tokenize(source);
   const found = [];
+  const inspected = new Set();
   const marker = /(?:\$filter|%24filter)=/i;
+  const comparison = /\b(?:eq|ne|gt|ge|lt|le)(?:\s|%20)+(?:'|"|\s)*$/i;
   // A literal starting a new option is not part of the filter, even when the URL is split across strings.
   const endsFilter = (token) => token?.type === 'string' && /^[&#]/.test(token.value);
   function nextChunk(pos) {
     for (let j = pos + 1; j < tokens.length; j++) if (tokens[j].depth === tokens[pos].depth && tokens[j].type.startsWith('template')) return j;
     return tokens.length;
   }
+  function protectedValue(expr, sdk) {
+    if (allowed(expr, sdk) || (['requireGuid', 'bareGuid'].includes(expr[0]?.value) && expr[1]?.value === '(' && closesCall(expr))) return true;
+    if (sdk && ['keyLiteral', 'wholeNumber'].includes(expr[0]?.value) && expr[1]?.value === '(' && closesCall(expr)) return true;
+    if (expr[0]?.value === 'encodeURIComponent' && expr[1]?.value === '(' && closesCall(expr)) {
+      const body = expr.slice(2, -1);
+      if (allowed(body, true)) return true;
+    }
+    return false;
+  }
+  function closesCall(expr) {
+    return expr.findIndex((token, i) => i > 1 && token.depth === expr[0].depth && token.value === ')') === expr.length - 1;
+  }
   function inspectTemplate(index, sdk) {
     let active = sdk;
     let j = index;
     for (; tokens[j]?.type === 'template-head'; j = nextChunk(j)) {
       const chunk = tokens[j];
+      inspected.add(j);
       const left = chunk.value.split(marker).at(-1);
       if (!sdk && marker.test(chunk.value)) active = true;
       if (!sdk && /[&#]/.test(left)) active = false;
       if (!active) continue;
       const expr = tokens.slice(j + 1, nextChunk(j));
-      if (!allowed(expr, sdk)) found.push([chunk.line, sdk ? 'SDK' : 'URL', left, expr.map((t) => t.value).join('')]);
+      if (!protectedValue(expr, sdk)) found.push([chunk.line, sdk ? 'SDK' : 'URL', left, expr.map((t) => t.value).join('')]);
     }
     if (active && tokens[j]?.type === 'template' && (sdk || !(/[&#]/.test(tokens[j].value) || endsFilter(tokens[j + 2]))) && tokens[j + 1]?.value === '+') {
       found.push([tokens[j].line, sdk ? 'SDK' : 'URL', 'filter:', '+' + (tokens[j + 2]?.value || '')]);
@@ -58,13 +74,22 @@ function candidates(source) {
         let j = i + 2;
         while (j < tokens.length && !(tokens[j].depth <= value.depth && [',', '}', ';'].includes(tokens[j].value))) j++;
         const expr = tokens.slice(i + 2, j);
-        if (!allowed(expr, true)) found.push([t.line, 'SDK', 'filter:', expr.map((x) => x.value).join('')]);
+        if (!protectedValue(expr, true)) found.push([t.line, 'SDK', 'filter:', expr.map((x) => x.value).join('')]);
       }
     }
     if (t.type === 'template-head' && marker.test(t.value)) inspectTemplate(i, false);
     if ((t.type === 'string' || t.type === 'template') && marker.test(t.value) && tokens[i + 1]?.value === '+' && !endsFilter(tokens[i + 2])) {
       found.push([t.line, 'URL', t.value.split(marker).at(-1), '+' + (tokens[i + 2]?.value || '')]);
     }
+  }
+  // Also check operands of complete filters built separately from the sink, including nested OR clauses.
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (t.type !== 'template-head' || inspected.has(i) || marker.test(t.value) || !comparison.test(t.value)) continue;
+    if (t.value.startsWith('/') || t.value.includes('?')) continue;
+    const expr = tokens.slice(i + 1, nextChunk(i));
+    const value = expr.map((token) => token.value).join('');
+    if (!protectedValue(expr, true) && !/^\d+$/.test(value)) found.push([t.line, 'SDK', t.value, value]);
   }
   return found;
 }
@@ -90,6 +115,15 @@ test('raw app lookups encode query characters and keep ordinary request spelling
   const names = calls.map((p) => new URL(p, 'https://contoso.crm.dynamics.com').searchParams.get('$filter'));
   assert.deepEqual(names, ["uniquename eq 'R&D'", "uniquename eq 'R#D'", "uniquename eq 'R+D'", "uniquename eq 'R%26D'", "uniquename eq 'Maker''s App'"]);
   assert.equal(calls.at(-1), "/appmodules?$select=appmoduleid&$filter=uniquename eq 'Maker''s App'");
+});
+
+test('an invalid default publisher ID refuses the request rather than choosing an unrelated publisher', async () => {
+  const calls = [];
+  await assert.rejects(findPublisher(async (set) => {
+    calls.push(set);
+    return [{ _publisherid_value: 'not a GUID' }];
+  }), /Expected a GUID/);
+  assert.deepEqual(calls, ['solution']);
 });
 
 test('filter scan detects unproved values, including later members of the same URL filter', () => {

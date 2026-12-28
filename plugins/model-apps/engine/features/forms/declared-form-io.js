@@ -1,4 +1,5 @@
 'use strict';
+const odataLit = (value) => require('../../contract/odata.js').odataLit(value);
 // The declared form's own read and restore (forms[].reconcile "declared"): the fresh read of one form that verify and the explicit
 // managed download hold a stored form to, and the download's restore of the forms a binding store file still certifies. Nothing here
 // writes, binds, clears a debt or publishes. The store file is read through the `store` port (readManagedFormFile, the read-only
@@ -150,7 +151,7 @@ async function readLibrary(sdk, publisher, name) {
   try {
     rows = await familiesOf(sdk).records.queryRecords('webresource', {
       select: ['webresourceid', 'name', 'displayname', 'webresourcetype', 'content', 'ismanaged'],
-      filter: `name eq '${String(name).replace(/'/g, "''")}'`,
+      filter: `name eq '${odataLit(name)}'`,
       top: 2,
     });
   } catch (e) {

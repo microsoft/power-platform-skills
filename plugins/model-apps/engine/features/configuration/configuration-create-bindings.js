@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 
 // The protected create driver of the four configuration families - environment variables, connection references,
 // Custom APIs and duplicate detection rules - over the managed create lifecycle (managed-create-context.js) and its
@@ -931,7 +932,6 @@ async function readComponentTypes(dataverse) {
   return { complete: true, types };
 }
 
-const lit = (v) => `'${encodeURIComponent(odataLit(v))}'`;
 
 // The namesake query of one planned create row, and how a returned row is judged: 'hit' (a namesake), 'other' (a row
 // the query may return that is no namesake: another parameter of the same API, another condition of the same rule)
@@ -951,12 +951,12 @@ function conflictQueryOf(row) {
   if (ROOT_KINDS.has(row.kind)) {
     const name = row.expected[k.nameField];
     return {
-      path: `/${k.set}?$select=${k.pk},${k.name}&$filter=${k.name} eq ${lit(name)}`,
+      path: `/${k.set}?$select=${k.pk},${k.name}&$filter=${k.name} eq '${encodeURIComponent(odataLit(name))}'`,
       judge: (r) => (typeof r[k.name] === 'string' && lower(r[k.name]) === lower(name) ? 'hit' : BAD),
     };
   }
   const parentOk = (r) => normalizeGuid(r[k.parentColumn]) === row.parentId;
-  const base = `/${k.set}?$filter=${k.parentColumn} eq ${row.parentId}&$select=`;
+  const base = `/${k.set}?$filter=${k.parentColumn} eq ${odataGuid(row.parentId)}&$select=`;
   if (row.kind === 'environmentVariableValue') {
     return { path: `${base}${k.pk},${k.parentColumn}`, judge: (r) => (parentOk(r) ? 'hit' : BAD) };
   }
@@ -1036,14 +1036,14 @@ async function readMembers(dataverse, planned) {
   const want = planned.plan.members;
   if (!want.length) return [];
   const unknown = () => want.map((m) => ({ id: m.id, state: 'unknown' }));
-  const sol = await readAllPages(dataverse, `/solutions?$select=solutionid,uniquename&$filter=uniquename eq ${lit(planned.solution)}`);
+  const sol = await readAllPages(dataverse, `/solutions?$select=solutionid,uniquename&$filter=uniquename eq '${encodeURIComponent(odataLit(planned.solution))}'`);
   if (!sol.complete || sol.rows.length !== 1) return unknown();
   const s = sol.rows[0];
   const sid = isPlain(s) && typeof s.solutionid === 'string' ? normalizeGuid(s.solutionid) : '';
   if (!sid || typeof s.uniquename !== 'string' || lower(s.uniquename) !== lower(planned.solution)) return unknown();
   const classic = (m) => A.CLASSIC_MEMBERSHIP_TYPES[m.kind];
   const types = [...new Set(want.flatMap((m) => [m.componentType, ...(classic(m) ? [classic(m)] : [])]))].sort((a, b) => a - b);
-  const filter = `_solutionid_value eq ${sid} and (${types.map((t) => `componenttype eq ${t}`).join(' or ')})`;
+  const filter = `_solutionid_value eq ${odataGuid(sid)} and (${types.map((t) => `componenttype eq ${t}`).join(' or ')})`;
   const comps = await readAllPages(dataverse, `/solutioncomponents?$select=objectid,componenttype,_solutionid_value&$filter=${filter}`);
   if (!comps.complete) return unknown();
   const present = new Set();
@@ -1088,7 +1088,7 @@ async function readChildGraph(dataverse, planned, exact) {
   const unexpected = [];
   for (const [childKind, k] of Object.entries(KINDS)) {
     if (!k.parentSet || k.parentSet !== KINDS[planned.kind].set) continue;
-    const read = await readAllPages(dataverse, `/${k.set}?$select=${k.pk},${k.parentColumn}&$filter=${k.parentColumn} eq ${rootId}`);
+    const read = await readAllPages(dataverse, `/${k.set}?$select=${k.pk},${k.parentColumn}&$filter=${k.parentColumn} eq ${odataGuid(rootId)}`);
     if (!read.complete) return { state: 'unknown' };
     const listed = new Set();
     for (const r of read.rows) {

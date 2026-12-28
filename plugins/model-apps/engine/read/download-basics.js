@@ -49,7 +49,7 @@ async function rowsByIds(sdk, set, idField, ids, select, mapRow) {
   const out = [];
   const clean = [...new Set((ids || []).filter((id) => id != null && id !== '').map(odataGuid))];
   for (let i = 0; i < clean.length; i += 20) {
-    const filter = clean.slice(i, i + 20).map((id) => `${idField} eq ${id}`).join(' or ');
+    const filter = clean.slice(i, i + 20).map((id) => `${idField} eq ${odataGuid(id)}`).join(' or ');
     const rows = await familiesOf(sdk).records.queryRecords(set, { select, filter, paginate: true });
     for (const r of rows || []) out.push(mapRow(r));
   }

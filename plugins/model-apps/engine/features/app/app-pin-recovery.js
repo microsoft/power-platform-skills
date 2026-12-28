@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 
 // Bounded recovery after an app push whose component pin has an UNKNOWN outcome.
 //
@@ -166,7 +167,7 @@ async function currentMembership(client, appId) {
   const layer = await currentAppLayer(client, appId);
   if (!layer.ok) throw recoveryError('APP_PIN_UNCONFIRMED', `the app's current layer could not be read (${layer.reason})`);
   const rows = await collectionRows(client,
-    `/appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq ${layer.appModuleIdUnique}`,
+    `/appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq ${odataGuid(layer.appModuleIdUnique)}`,
     'app components', { code: 'APP_PIN_UNCONFIRMED' }).catch((error) => {
     throw recoveryError('APP_PIN_UNCONFIRMED', `the app component list could not be read (${readReasonOf(error)})`);
   });

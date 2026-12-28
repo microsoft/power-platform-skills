@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
 // Personas, role grants and business process flow role grants.
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
@@ -138,7 +139,7 @@ function registerSecurity(ctx) {
     let row;
     try {
       if (g.roleId) {
-        const rows = await read.queryRecords('role', { select: ['roleid', 'name'], filter: `roleid eq ${g.roleId}`, top: 1 });
+        const rows = await read.queryRecords('role', { select: ['roleid', 'name'], filter: `roleid eq ${odataGuid(g.roleId)}`, top: 1 });
         row = (rows || [])[0];
       } else {
         // Same fail-closed BU scoping as the apply path: a name-only fallback could verify against a
@@ -221,7 +222,7 @@ function registerSecurity(ctx) {
       const want = String(boundFlow.id).toLowerCase().replace(/^\{|\}$/g, '');
       let list;
       try {
-        list = Array.from((await read.queryRecords('workflow', { select: ['workflowid', 'uniquename'], filter: `workflowid eq ${boundFlow.id}`, top: 1 })) || []);
+        list = Array.from((await read.queryRecords('workflow', { select: ['workflowid', 'uniquename'], filter: `workflowid eq ${odataGuid(boundFlow.id)}`, top: 1 })) || []);
       } catch (e) {
         unverified.push(`bpf-roles:${f.name} (its bound row ${boundFlow.id} could not be read: ${diagnosticText((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 200)})`);
         continue;

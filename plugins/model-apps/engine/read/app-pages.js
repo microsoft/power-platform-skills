@@ -1,4 +1,5 @@
 'use strict';
+const odataLit = (value) => require('../contract/odata.js').odataLit(value);
 // The app download's pages: exactly the pages the app's sitemap names, read through the page SDK a few at a time, keyed (the page
 // manifest, then the earlier spec's keys) and put in the page sink the download is handed (readAppPages). Every refusal comes before
 // a page is read or anything written, so a refused download leaves the output folder as it was.
@@ -45,7 +46,7 @@ async function readAppPages(sdk, { genpage, outDir, appUnique, smPages, allowLos
   // Durable manifest (stable key->id bindings + v2 semantics). Best-effort: a missing or corrupt
   // manifest falls back to fresh key minting (no v2 semantics for a first-ever download).
   if (appUnique) {
-    const rows = await familiesOf(sdk).records.queryRecords('webresource', { select: ['content'], filter: `name eq '${manifestResourceName(appUnique).replace(/'/g, "''")}'`, top: 1 });
+    const rows = await familiesOf(sdk).records.queryRecords('webresource', { select: ['content'], filter: `name eq '${odataLit(manifestResourceName(appUnique))}'`, top: 1 });
     if (rows && rows[0] && rows[0].content) manifest = parseManifestBase64(rows[0].content);
   }
 

@@ -272,16 +272,14 @@ function defaultViewStop(err, table) {
 // additionally scope by TYPE (see FORM_TYPE_CODE - a name is unique only per (entity, type)). Returns null
 // for types without a stable identity query.
 function artifactIdentityQuery(type, def) {
-  const name = odataLit(def.name);
-  const entity = odataLit(def.entityLogicalName);
   switch (type) {
-    case 'view': return { set: 'savedquery', idField: 'savedqueryid', filter: `returnedtypecode eq '${entity}' and name eq '${name}'` };
-    case 'chart': return { set: 'savedqueryvisualization', idField: 'savedqueryvisualizationid', filter: `primaryentitytypecode eq '${entity}' and name eq '${name}'` };
+    case 'view': return { set: 'savedquery', idField: 'savedqueryid', filter: `returnedtypecode eq '${odataLit(def.entityLogicalName)}' and name eq '${odataLit(def.name)}'` };
+    case 'chart': return { set: 'savedqueryvisualization', idField: 'savedqueryvisualizationid', filter: `primaryentitytypecode eq '${odataLit(def.entityLogicalName)}' and name eq '${odataLit(def.name)}'` };
     case 'form': {
       // Scope by type when the formType is known so a Main-form identity never collides with a same-named
       // Quick View / Card. An unknown/absent formType falls back to name-only (back-compat).
       const t = FORM_TYPE_CODE[def.formType];
-      return { set: 'systemform', idField: 'formid', filter: `objecttypecode eq '${entity}' and name eq '${name}'${t != null ? ` and type eq ${t}` : ''}` };
+      return { set: 'systemform', idField: 'formid', filter: `objecttypecode eq '${odataLit(def.entityLogicalName)}' and name eq '${odataLit(def.name)}'${t != null ? ` and type eq ${t}` : ''}` };
     }
     // The app is keyed by its (deterministic) unique name. Reusing it on a re-run avoids a duplicate
     // appmodule (Dataverse 400s on a duplicate uniquename). NOTE: reuse does not re-push the sitemap,

@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 // The business process flows phase and the edit of a flow's stages. Moved from host/sdk-build.js unchanged.
 
 const { unreadableAnswer } = require('../../transport/collection-answers.js');
@@ -159,7 +160,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
   // so any other build sends the plain write it always sent. Answers true for this run's own activation, false when the row had moved on or
   // was read active, which leaves the plain write to the caller; a failure is thrown, as the plain write's is.
   const activateOwn = async (flowId) => {
-    const rows = await familiesOf(provision).records.queryRecords('workflow', { select: ['workflowid', 'statecode'], filter: `workflowid eq ${flowId}`, top: 1 });
+    const rows = await familiesOf(provision).records.queryRecords('workflow', { select: ['workflowid', 'statecode'], filter: `workflowid eq ${odataGuid(flowId)}`, top: 1 });
     const row = (rows || [])[0];
     if (!row || row.statecode !== 0 || !row['@odata.etag']) return false;
     const { status, body } = await requestClientOf(provision).patch(`/workflows(${flowId})`, { statecode: 1, statuscode: 2 }, { headers: { 'If-Match': row['@odata.etag'] } });
@@ -256,7 +257,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
         const TABLE_NAME = /^[a-z][a-z0-9_]{0,127}$/;
         let backing = out.uniqueName && TABLE_NAME.test(String(out.uniqueName).toLowerCase()) ? String(out.uniqueName).toLowerCase() : null;
         if (!backing) {
-          const rows = await familiesOf(provision).records.queryRecords('workflow', { select: ['workflowid', 'uniquename'], filter: `workflowid eq ${out.id}`, top: 1 });
+          const rows = await familiesOf(provision).records.queryRecords('workflow', { select: ['workflowid', 'uniquename'], filter: `workflowid eq ${odataGuid(out.id)}`, top: 1 });
           const row = (rows || []).find((w) => w && String(w.workflowid).toLowerCase() === out.id.toLowerCase());
           if (row && typeof row.uniquename === 'string' && TABLE_NAME.test(row.uniquename.toLowerCase())) backing = row.uniquename.toLowerCase();
           else {

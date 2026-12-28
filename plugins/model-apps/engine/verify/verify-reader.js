@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
 // The reader a verify pass reads the deployed app through (engine/verify/verify-spec.js `read`), and the app's sitemap XML. Pure: every
 // read goes to the SDK, the page backend and the clients the caller hands in, and the little Node work the reader needs - the translation
 // export's request, the declared artifacts' live reads, the configuration and theme modules loaded where they are first needed, the
@@ -47,7 +48,7 @@ async function sitemapXmlFor(sdk, appUnique) {
   const comps = await appComponentRows(sdk, app.appmoduleidunique, 62, { top: 1 });
   const smId = comps && comps[0] && comps[0].objectid;
   if (!smId) return '';
-  const sms = await familiesOf(sdk).records.queryRecords('sitemap', { select: ['sitemapxml'], filter: `sitemapid eq ${smId}`, top: 1 });
+  const sms = await familiesOf(sdk).records.queryRecords('sitemap', { select: ['sitemapxml'], filter: `sitemapid eq ${odataGuid(smId)}`, top: 1 });
   return (sms && sms[0] && sms[0].sitemapxml) || '';
 }
 
@@ -206,7 +207,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     rolePrivileges: async (roleId) => {
       const rows = await recordQuery('roleprivileges', {
         select: ['privilegeid', 'privilegedepthmask'],
-        filter: `roleid eq ${roleId}`,
+        filter: `roleid eq ${odataGuid(roleId)}`,
         // Follow @odata.nextLink to completion rather than capping with `top`. Verified live: a
         // System Administrator role returned EXACTLY 5000 rows against the previous `top: 5000`,
         // i.e. it was silently truncated at the cap. A truncated page is the worst shape for this
@@ -238,7 +239,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     formRow: async (_entity, formId) => {
       const rows = await recordQuery('systemform', {
         select: ['formid', 'isdefault', 'formxml'],
-        filter: `formid eq ${formId}`,
+        filter: `formid eq ${odataGuid(formId)}`,
         top: 1,
       });
       const row = rows && rows[0];
@@ -251,7 +252,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     formDefaultState: async (_entity, formId) => {
       const rows = await recordQuery('systemform', {
         select: ['formid', 'isdefault'],
-        filter: `formid eq ${formId}`,
+        filter: `formid eq ${odataGuid(formId)}`,
         top: 1,
       });
       const row = rows && rows[0];
@@ -264,7 +265,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     formTopology: async (_entity, formId) => {
       const rows = await recordQuery('systemform', {
         select: ['formid', 'formxml'],
-        filter: `formid eq ${formId}`,
+        filter: `formid eq ${odataGuid(formId)}`,
         top: 1,
       });
       const row = rows && rows[0];
@@ -353,7 +354,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     },
     dashboardComponents: async (dashboardId) => {
       const publishedDashboard = async () => {
-        const [row] = (await recordQuery('systemform', { select: ['formid', 'formxml'], filter: `formid eq ${dashboardId}`, top: 1 })) || [];
+        const [row] = (await recordQuery('systemform', { select: ['formid', 'formxml'], filter: `formid eq ${odataGuid(dashboardId)}`, top: 1 })) || [];
         const draft = await requestClientOf(sdk).get(`/systemforms(${dashboardId})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml`);
         // `dataverse.get` RESOLVES on a non-2xx, so the status is checked explicitly.
         if (!draft || draft.status < 200 || draft.status >= 300) throw new Error(`the draft of dashboard ${dashboardId} could not be read (HTTP ${draft && draft.status})`);

@@ -124,7 +124,8 @@ const markUnknown = (run, appId) => { if (run) run.unknown.add(lower(appId)); };
 const isUnknown = (run, appId) => Boolean(run && run.unknown.has(lower(appId)));
 
 const query = (params) => `?${params.map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('&')}`;
-const literal = (text) => String(text).replace(/'/g, "''");
+const odataLit = (value) => require('../../contract/odata.js').odataLit(value);
+const odataGuid = (value) => require('../../contract/odata-guid.js').odataGuid(value);
 const succeeded = (response) => response && response.status >= 200 && response.status < 300;
 async function rowsOf(client, path, what) {
   const response = await client.get(path);
@@ -136,7 +137,7 @@ async function rowsOf(client, path, what) {
 //   GET /webresourceset?$select=webresourceid,name,webresourcetype&$filter=name eq 'contoso_/images/logo.svg'
 //   { "value": [ { "webresourceid": "<id>", "name": "contoso_/images/logo.svg", "webresourcetype": 11 } ] }
 async function webResourceByName(client, name) {
-  const rows = await rowsOf(client, `/webresourceset${query([['$select', 'webresourceid,name,webresourcetype'], ['$filter', `name eq '${literal(name)}'`]])}`, 'web resource lookup');
+  const rows = await rowsOf(client, `/webresourceset${query([['$select', 'webresourceid,name,webresourcetype'], ['$filter', `name eq '${odataLit(name)}'`]])}`, 'web resource lookup');
   if (rows.length > 1) throw themeError(READ_INCOMPLETE, 'app.theme: a web resource lookup answered more than one resource; nothing is concluded from it.');
   return rows.length ? { id: lower(rows[0].webresourceid), name: rows[0].name, type: rows[0].webresourcetype } : null;
 }
@@ -164,9 +165,8 @@ async function appSettingType(run, sdk) {
   return rows[0].solutioncomponenttype;
 }
 
-//   GET /solutioncomponents?$select=objectid,componenttype&$filter=_solutionid_value eq <solution> and (objectid eq <a> or objectid eq <b>)
 async function membersOf(client, solutionId, wanted) {
-  const rows = await rowsOf(client, `/solutioncomponents${query([['$select', 'objectid,componenttype'], ['$filter', `_solutionid_value eq ${lower(solutionId)} and (${wanted.map((member) => `objectid eq ${member.id}`).join(' or ')})`]])}`, 'solution membership');
+  const rows = await rowsOf(client, `/solutioncomponents${query([['$select', 'objectid,componenttype'], ['$filter', `_solutionid_value eq ${odataGuid(lower(solutionId))} and (${wanted.map((member) => `objectid eq ${odataGuid(member.id)}`).join(' or ')})`]])}`, 'solution membership');
   const present = new Set(rows.map((row) => `${row.componenttype}:${lower(row.objectid)}`));
   return wanted.filter((member) => !present.has(`${member.type}:${member.id}`));
 }
