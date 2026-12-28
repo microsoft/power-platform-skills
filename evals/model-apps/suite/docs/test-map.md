@@ -11,19 +11,19 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1287 stamped files.
+1292 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 55 | 4 | 0 | 61 |
-| build | 293 | 63 | 8 | 38 | 0 | 402 |
+| build | 295 | 63 | 9 | 38 | 0 | 405 |
 | cli | 43 | 16 | 9 | 8 | 0 | 76 |
-| download | 50 | 9 | 2 | 5 | 0 | 66 |
+| download | 51 | 9 | 2 | 5 | 0 | 67 |
 | engine-core | 116 | 11 | 8 | 5 | 0 | 140 |
 | features | 115 | 5 | 1 | 10 | 0 | 131 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 94 | 3 | 0 | 10 | 0 | 107 |
-| hosts | 128 | 4 | 16 | 8 | 0 | 156 |
+| hosts | 129 | 4 | 16 | 8 | 0 | 157 |
 | support | 50 | 4 | 7 | 1 | 0 | 62 |
 | teardown | 33 | 7 | 5 | 2 | 0 | 47 |
 
@@ -359,6 +359,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/header-nav-real-bundle.test.js`
     - `scripts/tests/hold-route-locks.test.js`
     - `scripts/tests/lcid-real-bundle.test.js`
+    - `scripts/tests/leased-final-outcome-veto.test.js`
     - `scripts/tests/lifecycle-matrix-real-bundle.test.js`
     - `scripts/tests/lifecycle-no-tables-real-bundle.test.js`
     - `scripts/tests/lifecycle-pages-first-real-bundle.test.js`
@@ -461,6 +462,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/managed-create-batch.test.js`
     - `scripts/tests/pages-check-route.test.js`
     - `scripts/tests/publish-halt-warning.test.js`
+    - `scripts/tests/sample-key-pass.test.js`
     - `scripts/tests/sample-key-repeats.test.js`
     - `scripts/tests/sample-row-keys.test.js`
     - `scripts/tests/sdk-build-declared.test.js`
@@ -471,6 +473,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - guard
     - `scripts/tests/build-construction.test.js`
     - `scripts/tests/build-route-edges.test.js`
+    - `scripts/tests/plan-owned-parse.test.js`
     - `scripts/tests/route-oracle-build-faults.test.js`
   - pin
     - `scripts/tests/app-build-unloadable-module.test.js`
@@ -686,6 +689,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/download-managed-lifecycle.test.js`
     - `scripts/tests/download-managed-on-demand.test.js`
     - `scripts/tests/download-model-app.test.js`
+    - `scripts/tests/download-on-demand.test.js`
     - `scripts/tests/download-sign-in.test.js`
     - `scripts/tests/download-stale-stages.test.js`
   - guard
@@ -1327,6 +1331,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/process-socket.test.js`
     - `scripts/tests/rename-retry.test.js`
     - `scripts/tests/result-whole-before-exit.test.js`
+    - `scripts/tests/shape-prefilter.test.js`
     - `scripts/tests/temp-workspace.test.js`
     - `scripts/tests/unreadable-collection-answers.test.js`
     - `scripts/tests/verify-host-binding.test.js`
