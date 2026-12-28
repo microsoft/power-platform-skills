@@ -3,7 +3,7 @@
 // column on its own, of a Customer column, of a relationship, or the change set that creates a new table's ordinary columns. When a metadata
 // create's answer is uncertain, the build reads the intended metadata. It continues only when the required identities match; otherwise it
 // stops without sending that create again in this run. docs/architecture.md, "Metadata creates whose answer is uncertain", gives the rules.
-const { mustNotResend, markLostWriteStopped, settledStop, ownSettled, invocationClaims, runStopped } = require('../../transport/write-outcome.js');
+const { mustNotResend, markLostWriteStopped, settledStop, ownSettled, invocationClaims, acknowledgedIds, runStopped } = require('../../transport/write-outcome.js');
 const { SQL_DEADLOCK_VICTIM } = require('../../transport/http-client.js');
 const { writeNotDispatched, takeRefusedUnsent, SERVICE_PROTECTION_CODES } = require('../../transport/answer-evidence.js');
 const { createProvedUnsent } = require('../../transport/unanswered-create.js');
@@ -360,11 +360,11 @@ function stopped(original, target, last, warn, claims, said) {
 
 // The claims of one invocation, both ways: lower-case id -> intent ('table:<logical>', 'column:<table>.<column>', 'relationship:<schema>', the
 // last case-sensitive as its key is), and intent -> id. One id is never adopted as two things, nor one intent under two ids. `lead` says what
-// was uncertain; a claim that does not hold throws the stop.
+// was uncertain; a claim that does not hold throws the stop. An id a create of this invocation was answered with (acknowledgedIds) is that thing's.
 function claim(claims, id, intent, lead, original) {
   if (!(claims instanceof Map)) return;
   const key = id.toLowerCase();
-  const held = claims.get(key);
+  const held = claims.get(key) || acknowledgedIds(claims).get(key);
   const had = claims.get(intent);
   if ((held === undefined || held === intent) && (had === undefined || had === key)) {
     claims.set(key, intent).set(intent, key);
