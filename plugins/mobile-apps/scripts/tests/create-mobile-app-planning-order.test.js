@@ -190,7 +190,7 @@ test('screens are planned, built, and previewed before any architecture or data-
   // The preview gate also offers the app on a phone, from the same server, without taking the
   // browser preview out of the plan's phone frame: no `--stage` on that call.
   const previewGate = section(phaseA, '#### 8.1 — The preview gate', '**On `Change screens`,**');
-  assert.match(previewGate, /npx --no-install qrcode -o "\$METRO_QR" "<lan-url>"/);
+  assert.match(previewGate, /scripts\/render-qr\.js" --text "<lan-url>" --output "\$METRO_QR"/);
   assert.match(previewGate, /app-docs\.js" --working-dir '<working_dir>' phone --qr-image "\$METRO_QR" --qr-url "<lan-url>"\n/);
   assert.ok(previewGate.indexOf('phone --qr-image') < previewGate.indexOf('**Question header:** `Preview`'),
     'the code is up before the user is asked to judge the app');
