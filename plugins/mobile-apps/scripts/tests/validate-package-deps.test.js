@@ -7,7 +7,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const {
   HOST, fixtureRelease, createFixture, writeJson, modifyJson, installPackage,
-  addDependency, runValidator,
+  addDependency, runValidator, runCli,
 } = require('./helpers/mobile-release-fixture');
 
 function blocked(result, expression = /BLOCKED:/) {
@@ -72,6 +72,71 @@ test('explicit validation reuses one installed inventory per invocation without 
   const changed = invoke();
   blocked(changed, /Native\/runtime dependency|Unreviewed native/);
   assert.equal(changed.stdout, '1', 'Fresh validation must rescan once rather than retain stale package evidence');
+});
+
+test('custom native pins support local edits without granting fixed-runtime admission', t => {
+  const fixture = createFixture(t);
+  const { projectRoot } = fixture;
+  const profile = path.join(projectRoot, 'node_modules', HOST, 'compatibility/current.json');
+  writeJson(profile, { managedDependencies: {} });
+  addDependency(projectRoot, 'expo-example', '1.0.0');
+  modifyJson(path.join(projectRoot, 'package.json'), pkg => {
+    pkg.powerAppsCustomNative = { schemaVersion: 1, packages: { 'expo-example': '1.0.0' }, modules: [] };
+  });
+  const local = () => runCli(fixture, ['--project-root', projectRoot, '--local-development']);
+  assert.equal(JSON.parse(local().stdout).nativeBuild, 'custom');
+  const result = runValidator(fixture, { input: { validation_scope: 'local-development' } });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, /rebuilt development client/);
+  blocked(runValidator(fixture), /reviewed baseline/);
+  for (const section of ['managedDependencies', 'managedDevDependencies']) {
+    writeJson(profile, { managedDependencies: {}, [section]: { 'expo-example': '^1.0.0' } });
+    const managed = local();
+    assert.equal(JSON.parse(managed.stdout).nativeBuild, 'custom-invalid');
+    assert.match(managed.stderr, /Host-managed package expo-example/);
+    const validation = runValidator(fixture, { input: { validation_scope: 'local-development' } });
+    assert.equal(validation.status, 0, validation.stderr);
+    assert.match(validation.stderr, /Host-managed package expo-example.*Do not use Preview or Wrap/);
+  }
+  writeJson(profile, { managedDependencies: {} });
+  addDependency(projectRoot, 'expo-example', '2.0.0');
+  const stale = local();
+  assert.equal(stale.status, 0, stale.stderr);
+  assert.equal(JSON.parse(stale.stdout).nativeBuild, 'custom-invalid');
+  assert.match(stale.stderr, /stale powerAppsCustomNative/);
+});
+
+test('local SDK-only projects report a custom build without claiming release compatibility', t => {
+  const fixture = createFixture(t);
+  const local = () => runCli(fixture, ['--project-root', fixture.projectRoot, '--local-development']);
+  assert.equal(JSON.parse(local().stdout).nativeBuild, 'standard');
+  modifyJson(path.join(fixture.projectRoot, 'package.json'), pkg => {
+    pkg.powerAppsCustomNative = { schemaVersion: 1, packages: {}, modules: ['local-bridge'] };
+  });
+  const missing = local();
+  assert.equal(JSON.parse(missing.stdout).nativeBuild, 'custom-invalid');
+  assert.match(missing.stderr, /modules\/local-bridge\/expo-module\.config\.json/);
+  writeJson(path.join(fixture.projectRoot, 'modules/local-bridge/expo-module.config.json'), { platforms: ['android'] });
+  const manifest = path.join(fixture.projectRoot, 'modules/local-bridge/package.json');
+  writeJson(manifest, { name: 'local-bridge', private: true });
+  assert.match(local().stderr, /unique package name and exact version/);
+  writeJson(manifest, { name: 'local-bridge', version: '1.0.0', private: true });
+  const result = local();
+  assert.equal(result.status, 0, result.stderr);
+  const summary = JSON.parse(result.stdout);
+  assert.equal(summary.nativeBuild, 'custom');
+  assert.equal(summary.packageCompatibility, 'unverified');
+  assert.match(result.stderr, /Preview and Wrap will not work/);
+  const validation = spawnSync(process.execPath, [
+    path.join(fixture.pluginRoot, 'scripts/validate-mobile-files.js'),
+    '--project-root', fixture.projectRoot, '--local-development', '--file', manifest,
+  ], { encoding: 'utf8' });
+  assert.equal(validation.status, 0, validation.stderr);
+  assert.match(validation.stderr, /rebuilt development client/);
+  modifyJson(path.join(fixture.projectRoot, 'package.json'), pkg => { delete pkg.powerAppsCustomNative; });
+  const orphan = local();
+  assert.equal(JSON.parse(orphan.stdout).nativeBuild, 'custom-invalid');
+  assert.match(orphan.stderr, /Unrecorded local Expo module/);
 });
 
 test('blocks a new ambiguous dependency without exact plan approval', (t) => {

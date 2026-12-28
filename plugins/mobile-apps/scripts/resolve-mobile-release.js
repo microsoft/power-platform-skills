@@ -9,7 +9,7 @@ function fail(message) {
 
 function main(argv) {
   const {
-    selectRelease, resolveProjectRelease, selectProjectRelease, summarizeRelease,
+    selectRelease, resolveProjectRelease, selectProjectRelease, summarizeRelease, nativeBuildStatus,
   } = require('./lib/mobile-release');
   const values = {};
   const flags = new Set(['--project-root', '--release', '--host-version', '--template-version', '--default', '--platform', '--base-version', '--base-fingerprint', '--base-runtime-version', '--requirements-only', '--local-development']);
@@ -62,6 +62,9 @@ function main(argv) {
       validationScope: 'local-development-only', packageCompatibility: 'unverified',
       warnings: ['Native compatibility is not checked; local installation/startup may continue. Use /debug-app if Dev Player fails.'],
     };
+    const build = nativeBuildStatus(values['--project-root']);
+    summary.nativeBuild = build.kind;
+    if (build.warning) summary.warnings = [build.warning];
     // Read recorded requirements only: local startup must not wait on registry
     // access, inspect the dependency tree, or pretend to admit a native release.
     try {

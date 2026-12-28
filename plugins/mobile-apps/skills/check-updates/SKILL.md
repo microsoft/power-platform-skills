@@ -10,7 +10,16 @@ model: opus
 
 # Check Updates (`/check-updates`)
 
-Resolve `<working_dir>` from `--working-dir <path>` or use the current directory. Require `package.json` and `node_modules/`, then run on every invocation. Read [mobile-release-lifecycle.md](../../shared/references/mobile-release-lifecycle.md). If the user names one package, scope discovery to it; a native/runtime package still belongs to Step 2's coupled release, not an independent bump. Explain the coupled changes and ask permission; naming a package does not approve them. Otherwise run Steps 2-4 in order.
+Resolve `<working_dir>` from `--working-dir <path>` or use the current directory. Require `package.json` and `node_modules/`, then run on every invocation. Read [mobile-release-lifecycle.md](../../shared/references/mobile-release-lifecycle.md). If the user names one package, scope discovery to it; a managed native/runtime package still belongs to Step 2's coupled release, not an independent bump. Explain the coupled changes and ask permission; naming a package does not approve them. Otherwise run Steps 2-4 in order.
+
+For [custom native builds](../../shared/shared-instructions.md#custom-native-builds),
+exclude recorded custom packages from JS updates and route their updates to
+`/add-native-library`. Compare recorded packages with the target Host's
+`managedDependencies` and `managedDevDependencies`; if ownership changes, follow
+the shared custom-native reconciliation path in the rehearsal and include its
+exact cleanup in application approval. Otherwise preserve the record, pins,
+modules and plugin registrations. Keep the normal Host and JS drift checks. Require
+a custom rebuild rather than a Player update for native testing.
 
 The former local diagnostic artifact mode is retired. Never substitute local
 archives or a bundled template when a finalized publication is missing.

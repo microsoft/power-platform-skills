@@ -230,6 +230,11 @@ Keep installation approval separate from process control. This is the only
 bounded exception to `/debug-app`'s normal no-restart rule; it is not permission
 to kill another app's server, clear caches by default, or bypass `predev`.
 
+- For [custom native builds](../../../shared/shared-instructions.md#custom-native-builds),
+  skip the next two Player launch bullets. Follow the custom client prerequisites
+  and `predev`/`expo start --dev-client` sequence there. Stop for reconciliation
+  on `custom-invalid` or if Player tunnel options were requested; do not silently
+  switch transport. Verify opening in the rebuilt client, not via Player QR.
 - Use the canonical `npm run dev` from the same app root so every
   template-owned lifecycle hook still executes. With no `devArgs`, run exactly
   `npm run dev`. With validated `devArgs`, forward them after npm's separator:
