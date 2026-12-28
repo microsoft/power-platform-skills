@@ -57,6 +57,7 @@ function serviceError(status, code, message) {
 // the solutions and publishers it holds, and `fail`, the answers a scenario scripts (method → function(args, count) → an error to throw, or
 // undefined). Every call is logged with its arguments, as plain data.
 function environment({ tables = {}, solutions = [], publishers = [], fail = {}, raw = true, gets = {}, post } = {}) {
+  const seededRows = {};
   const log = [];
   const counts = {};
   const state = { tables: JSON.parse(JSON.stringify(tables)), solutions: solutions.slice(), publishers: publishers.slice() };
@@ -122,7 +123,9 @@ function environment({ tables = {}, solutions = [], publishers = [], fail = {}, 
     seedRecordGraph: async (groups, opts) => {
       call('seedRecordGraph', [groups, opts]);
       const g = groups[0];
-      return { createdIds: { [g.entityLogical]: g.records.map((_, i) => GUID(900 + i)) } };
+      // A row's own id, by the order its table's rows are first seen in: the rows of a hierarchy come in several calls, and no two share one.
+      const seen = (seededRows[g.entityLogical] = seededRows[g.entityLogical] || []);
+      return { createdIds: { [g.entityLogical]: g.records.map((r) => { const row = JSON.stringify(r.body); if (!seen.includes(row)) seen.push(row); return GUID(900 + seen.indexOf(row)); }) } };
     },
   };
   // The raw client's reads, answered from the state: a table by its logical name (with its keys), its columns by its id or name, the
