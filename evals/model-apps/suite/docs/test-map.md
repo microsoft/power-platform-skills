@@ -16,7 +16,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 55 | 4 | 0 | 61 |
-| build | 305 | 63 | 10 | 39 | 0 | 417 |
+| build | 306 | 63 | 10 | 39 | 0 | 418 |
 | cli | 50 | 16 | 9 | 8 | 0 | 83 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
 | engine-core | 119 | 11 | 8 | 5 | 0 | 143 |
@@ -356,6 +356,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/engine-build-host.test.js`
     - `scripts/tests/exact-edit-authority.test.js`
     - `scripts/tests/exact-edit-route-lock.test.js`
+    - `scripts/tests/exact-publish-refused-build.test.js`
     - `scripts/tests/fresh-table-read-lag-real-bundle.test.js`
     - `scripts/tests/governed-raw-publish-evidence.test.js`
     - `scripts/tests/hardening2-real-bundle.test.js`

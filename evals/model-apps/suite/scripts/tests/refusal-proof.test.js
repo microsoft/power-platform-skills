@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=root kind=behaviour
 // WHAT PROVES A REFUSAL (engine/transport/governed-answer.js wholeAnswerOf): a status and a body the service answered with. Never a number on an error that ended the
 // request, an error inside a success, a status written inside an answer, the customization lock's 429 - which can follow a publish that ran - nor what an earlier send
-// of the same publish was answered. One table: each of those five, after a publish that DID run, against every place that says a write was refused, was not applied or
+// of the same publish was answered. One table: each of those, after a publish that DID run, against every place that says a write was refused, was not applied or
 // is not published, or that sends it again - the readers themselves, and every publish a whole build makes.
 // Off (any reader taking a number for an answer): the envelope of tables and app is sent again as three publishes, and a new app that is live is said to be refused.
 const test = require('node:test');
@@ -26,17 +26,25 @@ const json = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'ap
 const failed = { error: { code: '0x80040216', message: 'An unexpected error occurred.' } };
 const nested = { status: 403, statusCode: 403, error: { message: 'Forbidden.', status: 403, statusCode: 403, body: {} } };
 
+// The SDK's error for a change set the service answered whole and refused; `status` is the refused part's. A 5xx around one is worded as any other answer.
+const BATCH = 'https://contoso.crm.dynamics.com/api/data/v9.0/$batch';
+const partRefused = (status, cause) => Object.assign(new Error(`HTTP ${status} from ${BATCH}: The guarded publish of app '${'1'.repeat(8)}-0000-4000-8000-000000000001' was refused and rolled back: POST /PublishXml answered HTTP ${status} ${cause.error.code}: ${cause.error.message}. Nothing was committed: the change set is atomic.`), { code: 'CONNECTION_ERROR', statusCode: status, url: BATCH, cause });
+const around = (status, words) => Object.assign(new Error(`HTTP ${status} from ${BATCH}: ${words}`), { code: 'CONNECTION_ERROR', statusCode: status, url: BATCH, cause: failed });
+
 // `readers`: the failure in each form a reader is handed it; `wire(n)`: the answer to the n-th send of that publish, made after it ran; `sends`: how often it may be sent.
 const FAULTS = {
   'an error with a status on it': { readers: [ended(), sdkError(0, ended())], wire: () => { throw ended(); }, sends: 1 },
   'a 200 with an error': { readers: [raw(200, failed), sdkError(0, failed), carried(raw(200, failed))], wire: () => json(200, failed), sends: 1 },
   'a 200 with a status inside': { readers: [raw(200, nested), sdkError(0, nested), carried(raw(200, nested))], wire: () => json(200, nested), sends: 1 },
   'the lock\u2019s 429 after the publish': { readers: [raw(429, lock), sdkError(429, lock), carried(raw(429, lock))], wire: LOCKED, sends: 1 },
+  'the lock\u2019s 429 inside a change set': { readers: [partRefused(429, lock)], sends: 0 },
+  'a 5xx around a change set': { readers: [around(500, failed.error.message), around(500, 'The update of app \'a\' was refused and rolled back: POST /x answered HTTP 412'), around(503, 'x: the publish of app \'a\' was refused and rolled back: POST /x answered HTTP 503')], sends: 0 },
   'no answer, after a throttle': { readers: [sdkError(0, Object.assign(ended(), { cause: raw(429, failed) }))], wire: (n) => { if (n === 1) return PROTECTED('1'); throw ended(); }, sends: 2 },
 };
 // Every form a refusal comes in. The last two are the SDK's typed errors for a 412: they hold no status, and the second says that its change set WAS sent.
 const conflict = (code, message) => Object.assign(new Error(message), { code });
 const REFUSED = [[403, raw(403, failed)], [403, raw(403, '')], [403, sdkError(403, failed)], [403, sdkError(403, undefined)], [403, carried(raw(403, failed))],
+  [500, partRefused(500, failed)], [429, partRefused(429, failed)], [503, partRefused(503, failed)],
   [412, conflict('VERSION_CONFLICT', `Version conflict (412) from ${URL_OF_PUBLISH}`)],
   [412, conflict('APP_MAIN_FORM_PUBLISH_CONFLICT', 'App \'a\': the guarded publish change set WAS sent, and its guard refused it (412). Nothing was published.')]];
 const CLAIMS = /refused before anything|previously published copy|HTTP 403|not applied/;
@@ -110,7 +118,7 @@ const PLACES = [
   ['the app after its pages', '<appmodules><appmodule>G</appmodule></appmodules>', {}],
   ['the tables and the app together', '<entities><entity>contoso_project</entity><entity>contoso_task</entity></entities><appmodules><appmodule>G</appmodule></appmodules>', {}],
 ];
-for (const [what, { wire, sends }] of Object.entries(FAULTS)) {
+for (const [what, { wire, sends }] of Object.entries(FAULTS).filter(([, { wire: sent }]) => sent)) { // the two of a change set: exact-publish-refused-build.test.js
   test(`every publish of a build that ran and was answered with ${what}: never said to be refused or not published, and sent again only after its target was written again`, { timeout: 10 * 60 * 1000 }, async () => {
     for (const [at, [place, scope, { rewrites = false }]] of PLACES.entries()) {
       const env = environment({ observer: { clientDeps: { sleep: async () => {} } } });

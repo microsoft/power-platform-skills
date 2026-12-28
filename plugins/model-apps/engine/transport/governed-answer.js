@@ -151,26 +151,37 @@ function classOf(failure, owner) {
   // The invocation that made the publish kept, privately, that this very failure was its 401 refused before it ran (send-hooks.js refusedFor).
   if (owner !== undefined && refusedFor(owner, failure)) return 'definitive';
   const { classed, answered } = answerIn(failure);
+  if (answered && answered.refusedWhole) return classify(answered.status, answered.body, answered.res, null, () => NaN) === 'lock' ? 'lock' : 'definitive';
   return classed || (answered ? classify(answered.status, answered.body, answered.res, null, () => NaN) : 'unknown');
 }
 // WHAT PROVES A REFUSAL, stated here for every place that says a write was refused, was not applied or is not published, or that sends it again:
-// a status and a body the service ANSWERED with, never a number found on something else. Four things are such an answer:
+// a status and a body the service ANSWERED with, never a number found on something else. Five things are such an answer:
 //   { status: 403, headers, body }                                                 a raw one, as the HTTP client or a host's port hands it over
 //   { code: 'CONNECTION_ERROR', statusCode: 403, url, cause: <the parsed body> }   the SDK's error for one (an empty body leaves no `cause`)
 //   { code: 'VERSION_CONFLICT' } or { code: 'APP_MAIN_FORM_PUBLISH_CONFLICT' }    the SDK's typed error for a 412, which holds no status: the request's own
 //                                                                                  guard, or that of the change set an app's guarded publish is sent in
 //   an error that carries a raw one under PUBLISH_RESPONSE                         the plugin's own, for a publish it sent itself
+//   { code: 'CONNECTION_ERROR', statusCode: 500, url: '<...>/$batch', message }    the SDK's error for a change set the service answered whole and refused, where
+//                                                                                  the status is the refused part's (ROLLED_BACK below)
 // and these are not, whatever number they hold:
 //   Object.assign(new Error('socket hang up'), { code: 'ECONNRESET', statusCode: 403 })   a request that ended without a whole answer
 //   { code: 'CONNECTION_ERROR', statusCode: 0, cause }                             the SDK's error for no answer (`cause`: the error above), or
 //                                                                                  for a success that holds an error (`cause`: that body)
 //   { error: { message: '...', status: 403 } }                                     a status written INSIDE an answer
 // So below an answer, or an SDK error that says there was none, only the marks the client and the session put there are read.
+// A change set is one transaction: a whole answer that refuses one part of it says that nothing of it was committed, WHATEVER that part's status - a 500 or a 429 proves
+// nothing of a publish sent alone. An app that holds an exact Main-form list is published so (a guard on its version, then PublishXml). The SDK raises this error only for an
+// answer it read whole, and leaves a 5xx AROUND the change set, a cut answer and no answer unknown (statusCode 0), in other words:
+//   HTTP 500 from https://<org>/api/data/v9.0/$batch: The guarded publish of app '<id>' was refused and rolled back: POST /PublishXml answered HTTP 500 0x80040216: <words>. Nothing was ...
+// Only the SDK's own part of the text is read, from its start. The customization lock inside one stays the lock.
+// See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/execute-batch-operations-using-web-api#change-sets
+const ROLLED_BACK = /^HTTP (\d{3}) from \S+\/\$batch: [A-Z][a-z ]+ of app '[^']+' was refused and rolled back: [A-Z]+ \S+ answered HTTP \1\b/;
+const rolledBack = (item, status) => typeof item.url === 'string' && item.url.endsWith('/$batch') && (ROLLED_BACK.exec(String(item.message)) || [])[1] === String(status);
 const ANSWERED_412 = new Set(['VERSION_CONFLICT', 'APP_MAIN_FORM_PUBLISH_CONFLICT']);
 function wholeAnswerOf(item) {
   if (ANSWERED_412.has(item.code)) return { status: 412, body: undefined, res: item };
   const status = [item.statusCode, item.status].find((s) => Number.isInteger(s) && s > 0);
-  if (item.code === 'CONNECTION_ERROR') return { status: status || 0, body: item.cause, res: item };
+  if (item.code === 'CONNECTION_ERROR') return { status: status || 0, body: item.cause, res: item, refusedWhole: rolledBack(item, status) };
   return status && !(item instanceof Error) && 'body' in item ? { status, body: item.body, res: item } : null;
 }
 // What a failure holds of its answer, down its chain of causes and carried answers: the class it was given (`classed`), else the first
