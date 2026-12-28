@@ -185,7 +185,7 @@ function createRedactionScope(redact) {
       }
       return redactShapes(out, form);
     };
-    // A member named as a credential: in the tool's own words its value is one whatever it looks like, in what a caller asked for when it looks like one.
+    // A member named as a credential: in the tool's own words its value is one whatever it looks like, in what a caller asked for only an opaque run.
     const named = (key, item) => namesCredential(key, item) || form === 'text' && look(() => carries(item)) && (shapeReplacer(key, 1) !== 1 || NAMED.has(key.toLowerCase()));
     return (value, where) => walk(value, where, text, named);
   }
