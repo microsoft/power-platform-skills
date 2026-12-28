@@ -106,8 +106,7 @@ function listedIn(line) {
   assert.ok(body, `a list of what is saved but not published: ${line}`);
   return body[1].split('; ').flatMap((part) => part.slice(part.indexOf(': ') + 2).split(', ')).sort();
 }
-// The reads of what is saved on whole tables, not the build's lookup of one view or chart by its name.
-const READS = (fake, mark = 0) => fake.requests.slice(mark).filter((e) => /RetrieveUnpublishedMultiple/.test(e.path) && /componentstate/.test(String(e.query && e.query.$select)));
+const READS = (fake, mark = 0) => fake.requests.slice(mark).filter((e) => /RetrieveUnpublishedMultiple/.test(e.path));
 
 // --------------------------------------------------------------------------------------------- with the real SDK
 

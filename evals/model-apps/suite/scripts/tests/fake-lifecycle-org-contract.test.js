@@ -1056,20 +1056,35 @@ test("fake contract: a page's files and conversation are read with their own fil
   assert.deepEqual((await values(`/agentconversationmessages?$select=message&$filter=_regardingobjectid_value eq ${DRAFT_PAGE}&$orderby=versionnumber desc&$top=1`)).map((row) => row.message), ['Done']);
 });
 
-test('fake contract: a view or chart that was never published answers 404 to a plain read by id, and its saved row to RetrieveUnpublished, until its table is published', async () => {
+// Source: measured live on 2026-12-27 by creating one of each directly over the Web API and sending no publish: the plain read by id and the
+// plain filtered list answered the row at once and 30 s later, with `componentstate` 0, and so did RetrieveUnpublished (not read for a
+// site map); a view and a chart also on a table that was itself never published. An app module is the exception (helpers/fake-apps-org.js).
+test('fake contract: a view, chart, form, dashboard and site map are found by id and by name right after their create, with no publish; an app module is not', async () => {
   const org = createLifecycleOrg();
   const read = async (where) => { const res = await send(org, 'GET', where); return [res.status, res.body]; };
-  for (const [set, id, table, extra] of [['savedqueries', 'savedqueryid', 'returnedtypecode', { querytype: 0, fetchxml: '<fetch />', layoutxml: '<grid />' }], ['savedqueryvisualizations', 'savedqueryvisualizationid', 'primaryentitytypecode', { datadescription: '<datadefinition />', presentationdescription: '<Chart />' }]]) {
-    const key = '0c0c0c0c-0000-4000-8000-000000000001';
-    const made = await send(org, 'POST', `/${set}`, { [id]: key, name: 'Draft', [table]: 'account', ...extra });
-    assert.equal(made.status, 204, set);
-    const [status, body] = await read(`/${set}(${key})?$select=${id}`);
-    assert.deepEqual([status, body.error.code], [404, '0x80040217'], set);
-    const [saved, row] = await read(`/${set}(${key})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=${id},componentstate`);
-    assert.deepEqual([saved, row[id], row.componentstate], [200, key, 1], set);
-    await send(org, 'POST', '/PublishXml', { ParameterXml: '<importexportxml><entities><entity>account</entity></entities></importexportxml>' });
-    assert.equal((await read(`/${set}(${key})?$select=${id}`))[0], 200, set);
+  const key = '0c0c0c0c-0000-4000-8000-000000000001';
+  const FORM = '<form><tabs><tab><labels><label description="General" languagecode="1033" /></labels><columns><column width="100%"><sections /></column></columns></tab></tabs></form>';
+  for (const [what, set, id, name, fields] of [
+    ['view', 'savedqueries', 'savedqueryid', 'name', { returnedtypecode: 'account', querytype: 0, fetchxml: '<fetch />', layoutxml: '<grid />' }],
+    ['chart', 'savedqueryvisualizations', 'savedqueryvisualizationid', 'name', { primaryentitytypecode: 'account', datadescription: '<datadefinition />', presentationdescription: '<Chart />' }],
+    ['form', 'systemforms', 'formid', 'name', { objecttypecode: 'account', type: 2, formxml: FORM }],
+    ['dashboard', 'systemforms', 'formid', 'name', { objecttypecode: 'none', type: 0, formxml: FORM }],
+    ['site map', 'sitemaps', 'sitemapid', 'sitemapname', { sitemapnameunique: 'contoso_draft', sitemapxml: '<SiteMap />' }],
+  ]) {
+    const rowId = what === 'dashboard' ? key.replace(/1$/, '2') : key;
+    const made = await send(org, 'POST', `/${set}`, { [id]: rowId, [name]: `Draft ${what}`, ...fields });
+    assert.equal(made.status, 204, `${what}: ${JSON.stringify(made)}`);
+    const [status, row] = await read(`/${set}(${rowId})?$select=${id},componentstate`);
+    assert.deepEqual([status, row[id], row.componentstate], [200, rowId, 0], what);
+    const [listed, list] = await read(`/${set}?$select=${id},componentstate&$filter=${name} eq 'Draft ${what}'`);
+    assert.deepEqual([listed, list.value.map((r) => [r[id], r.componentstate])], [200, [[rowId, 0]]], what);
+    if (what === 'site map') continue;
+    const [saved, unpublished] = await read(`/${set}(${rowId})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=${id},componentstate`);
+    assert.deepEqual([saved, unpublished.componentstate], [200, 0], what);
   }
+  const app = await send(org, 'POST', '/appmodules', { appmoduleid: key, name: 'Draft app', uniquename: 'contoso_draftapp', clienttype: 4 });
+  assert.equal(app.status, 204, JSON.stringify(app));
+  assert.deepEqual([(await read(`/appmodules(${key})?$select=appmoduleid`))[0], (await read("/appmodules?$select=appmoduleid&$filter=name eq 'Draft app'"))[1].value], [404, []]);
 });
 
 test('fake contract: a record read applies its options — $expand by id, values, counts — and a write answers its $select', async () => {

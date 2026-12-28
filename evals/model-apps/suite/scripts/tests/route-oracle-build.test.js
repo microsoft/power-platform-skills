@@ -472,7 +472,7 @@ const REACH = [
   // re-sends the read that failed; an unproved workflow effect whose declaration is gone stops the build with nothing read or
   // written for the rule, and a legacy (unreconciled) rule over that effect is skipped by the phase before any request.
   { id: 'build.attempt.transient-retry', producer: 'engine/build/apply-body.js:374', code: /retrying \(attempt \$\{retriesUsed\}\/\$\{maxRetries\}\)/, scenario: 'build/whole-build-retry', witness: { printed: { words: ' — retrying (attempt ', text: /^\n⟳ transient error in views — retrying \(attempt 1\/3\) after \d+ms/, cause: VIEW_LOOKUP, causeOutcome: 503 } }, send: VIEW_LOOKUP, outcome: 200 },
-  { id: 'workflow.undeclared.pending-stop', producer: 'engine/build/writer/run-artifacts.js:427', code: /is still waiting to be proved, and the spec no longer declares it/, scenario: 'build/workflow-rule-undeclared-pending', witness: { printed: { words: 'is still waiting to be proved, and the spec no longer declares it, so this run did not finish it', text: /declared business rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
+  { id: 'workflow.undeclared.pending-stop', producer: 'engine/build/writer/run-artifacts.js:420', code: /is still waiting to be proved, and the spec no longer declares it/, scenario: 'build/workflow-rule-undeclared-pending', witness: { printed: { words: 'is still waiting to be proved, and the spec no longer declares it, so this run did not finish it', text: /declared business rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
   { id: 'workflow.legacy.fenced-skip', producer: 'engine/build/writer/business-rules.js:411', code: /runner\.skip\('business-rules'/, scenario: 'build/workflow-rule-legacy-fenced', witness: { printed: { words: '(not read, created or changed: declared rule "', text: /business rule "Hide notes when closed" on contoso_project \(not read, created or changed: declared rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
 ];
 const PLUGIN = path.join(PLUGIN_ROOT);
@@ -989,18 +989,18 @@ test('the build recordings reach a cold build, unchanged rebuilds in full and ch
   assert.equal(end('refused-write'), 1);
   // Interrupted: the view create in flight when SIGINT ends the run, never answered.
   const VIEW = /^POST \/savedqueries\?/;
-  for (const name of ['interrupted', 'interrupted-visible', 'managed-create-interrupted']) {
+  for (const name of ['interrupted', 'managed-create-interrupted']) {
     assert.deepEqual(endOf('build', name), { ev: 'end', cancelled: 'SIGINT' }, name);
     assert.equal(linesOf('build', name).filter((l) => l.ev === 'cancel').length, 1, name);
     assert.deepEqual(outcomes('build', name, VIEW), ['none'], name);
   }
   // Its rerun takes the lock over from the build that ended, then sends the same create again. When the service never received the first it
   // is the same row under a new id, as a new process mints one (the SDK refuses a minted id its workspace already holds): 201. When it
-  // carried the first out, the rerun finds the view - by the id the first run recorded where plain reads do not show a view never published,
-  // else by its name - and reconciles it as an existing row (412, adopted), sending that create once, with its first id: no second view.
+  // carried the first out, the rerun finds the view by its name - a create is published at once - and reconciles it as an existing
+  // row (412, adopted), sending that create once, with its first id: no second view.
   const create = (name) => sent('build', name, VIEW)[0].body;
   const minted = (body) => ({ ...body, text: body.text.replace(/dec0de00-0000-4000-8000-[0-9a-f]{12}/g, '<minted>'), sha256: undefined });
-  for (const [name, first, outcome] of [['interrupted-rerun-unsent', 'interrupted', 201], ['interrupted-rerun-applied', 'interrupted', 412], ['interrupted-visible-rerun-applied', 'interrupted-visible', 412]]) {
+  for (const [name, first, outcome] of [['interrupted-rerun-unsent', 'interrupted', 201], ['interrupted-rerun-applied', 'interrupted', 412]]) {
     assert.match(stderrOf('build', name), /released the build lock .* is no longer running/, name);
     assert.deepEqual(outcomes('build', name, VIEW), [outcome], name);
     if (outcome === 412) assert.deepEqual(create(name), create(first), `${name} sends ${first}'s create again`);
@@ -1010,12 +1010,6 @@ test('the build recordings reach a cold build, unchanged rebuilds in full and ch
     }
     // The SDK's typed answer says only "adopted", so the build claims no creator.
     if (outcome === 412) assert.match(stderrOf('build', name), /an existing row at that id was adopted as it stands/, name);
-    // Where the name does not show it, the rerun asks for the one id the first run recorded.
-    if (name !== 'interrupted-visible-rerun-applied') {
-      const id = /"savedqueryid":"([^"]+)"/.exec(create(first).text)[1];
-      const looked = sendsOf('build', name).map((s) => /\/savedqueries\(([^)]+)\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)\?\$select=savedqueryid,name,returnedtypecode,ismanaged/.exec(decodeURIComponent(route(s)))).filter(Boolean).map((m) => m[1]);
-      assert.deepEqual(looked, [id], `${name} looks the view up by the id the first run recorded`);
-    }
     assert.equal(end(name), 0, name);
   }
   // A managed create interrupted: its rerun refuses the local create the service never acknowledged and writes nothing; once
