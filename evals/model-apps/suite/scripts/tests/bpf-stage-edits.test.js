@@ -780,8 +780,8 @@ const xamlSteps = (row) => [...row.xaml.matchAll(/DisplayName="StepStep\d+: ([^"
 // the build's own app folder workspace — edited by this release's SDK on that SAME workspace, the first thing it does there. The stage
 // plan fetches the flow with `overwrite: true`, so the old copy is replaced by a current one and pushed: the edit goes over the wire and
 // lands exactly as it does for a flow this release created.
-const { skipWithoutPrevious, requirePrevious } = require('./helpers/previous-bundle.js');
-for (const [staleProjection, copy] of [[false, 'its copy'], [true, 'its copy stamped one projection version older']]) test(`REAL BUNDLES: a flow the previous release created, ${copy} still in the workspace, is edited by this release as one it created`, { skip: skipWithoutPrevious() }, async () => {
+const { PREVIOUS_RELEASES, skipWithoutPrevious, requirePrevious } = require('./helpers/previous-bundle.js');
+for (const release of PREVIOUS_RELEASES) for (const [staleProjection, copy] of [[false, 'its copy'], [true, 'its copy stamped one projection version older']]) test(`REAL BUNDLES: a flow release ${release} created, ${copy} still in the workspace, is edited by this release as one it created`, { skip: skipWithoutPrevious(release) }, async () => {
   const d = DEPLOYED();
   const want = flowOf([{ ...d.stages[0], name: 'Intake' }, stage('Resolve', 'Notes:new_notes', 'Confirmed with customer:new_owner', 'Region:new_region'), d.stages[2], stage('Archive', 'Notes:new_notes')]);
   const run = async (creatorBundle, stale) => {
@@ -810,7 +810,7 @@ for (const [staleProjection, copy] of [[false, 'its copy'], [true, 'its copy sta
     const row = fake.rows.get(art.id);
     return { projection: meta.projectionVersion - (stale ? 1 : 0), pushed, wire: fake.log.map((l) => `${l.verb} ${l.keys.join(',')} ${l.ifMatch ? 'If-Match' : ''}`), stages: xamlStages(row), steps: xamlSteps(row), statecode: row.statecode };
   };
-  const upgrade = await run(requirePrevious(), staleProjection);
+  const upgrade = await run(requirePrevious(release), staleProjection);
   const control = await run(require(BUNDLE), false);
   if (staleProjection) assert.strictEqual(upgrade.projection, control.projection - 1, 'the copy is stamped older than this release\'s projection');
   else assert.ok(upgrade.projection <= control.projection, `the previous release's copy is stamped no newer than this release's (${upgrade.projection} <= ${control.projection})`);
@@ -1131,4 +1131,43 @@ test('REAL BUNDLE: a fallback edit whose activation exhausts the lock waits succ
   await sdk.updateElement('bpf', id, '/stages/0/name', 'Screen');
   assert.strictEqual((await settleBpfWaits(t, sdk.pushArtifact('bpf', id))).saved, true);
   assert.deepStrictEqual(xamlStages(row()), ['Screen', 'Resolve', 'Close']);
+});
+
+// A refused change set's one part can carry its body in chunks: whole, it is the same refusal as without them - said as the refusal it is, sent once, nothing
+// applied - and one that is cut leaves the outcome unknown. The edit goes through the HTTP client the build gives the SDK.
+test('REAL BUNDLE: a stage edit refused in a change set is told as that refusal, its body in chunks or not; a body that is cut is an unknown outcome', async () => {
+  const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
+  const ORG = 'https://contoso.crm.dynamics.com';
+  const REFUSED = '{"error":{"code":"0x80040220","message":"Principal user is missing privilege."}}';
+  const size = REFUSED.length.toString(16);
+  const told = {};
+  for (const [how, lines] of Object.entries({
+    plain: ['', REFUSED], 'in chunks': ['Transfer-Encoding: chunked', '', size, REFUSED, '0', '', ''], cut: ['Transfer-Encoding: chunked', '', size, REFUSED],
+  })) {
+    const { fake, id, row } = await realBpf();
+    let sends = 0;
+    const request = async ({ url, method, headers, body }) => {
+      if (method === 'GET') { const read = await fake.client.get(url); return { statusCode: read.status, headers: read.headers, body: JSON.stringify(read.body) }; }
+      assert.ok(method === 'POST' && url.endsWith('/$batch'), `${method} ${url}`);
+      sends += 1;
+      return { statusCode: 200, headers: { 'content-type': 'multipart/mixed; boundary=batchresponse_x' }, body: ['--batchresponse_x', 'Content-Type: multipart/mixed; boundary=changesetresponse_x', '',
+        '--changesetresponse_x', 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', `Content-ID: ${/Content-ID: *(\S+)/i.exec(body)[1]}`, '',
+        'HTTP/1.1 403 Forbidden', 'Content-Type: application/json', ...lines, '--changesetresponse_x--', '--batchresponse_x--', ''].join('\r\n') };
+    };
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bpf-refused-'));
+    tempDirs.push(dir);
+    const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: ORG, httpClient: createAzHttpClient(ORG, { getToken: () => 'TOK', sleep: async () => {}, request }) });
+    await sdk.initWorkspace();
+    const want = flowOf([{ ...DEPLOYED().stages[0], name: 'Intake' }, DEPLOYED().stages[1], DEPLOYED().stages[2]]);
+    const inspected = await inspectBpfStages(sdk, want, id);
+    const error = await applyBpfStages(sdk, want, id, inspected.plan, {}).then(() => null, (e) => e);
+    assert.ok(error, how);
+    assert.strictEqual(sends, 1, `${how}: sent once`);
+    assert.deepStrictEqual(xamlStages(row()), names(DEPLOYED().stages), `${how}: nothing applied`);
+    told[how] = [error.code, error.message.split(id).join('<id>')];
+  }
+  assert.match(told.plain[1], /^HTTP 403 .*Principal user is missing privilege\.$/);
+  assert.deepStrictEqual(told['in chunks'], told.plain);
+  assert.strictEqual(told.cut[0], 'PUSH_OUTCOME_UNKNOWN');
 });

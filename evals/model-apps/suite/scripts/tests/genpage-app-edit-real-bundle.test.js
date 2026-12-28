@@ -79,6 +79,41 @@ async function inWorld(fn, { defaultViewPinned = true } = {}) {
 const sorted = (ids) => [...ids].sort();
 const namesPage = (xml, id) => xml.toLowerCase().includes(`genpageid="${id}"`);
 const viewRef = (id) => ({ '@odata.type': 'Microsoft.Dynamics.CRM.savedquery', savedqueryid: id });
+function contradictPublish(t, http) {
+  const original = http.post;
+  let sent = 0;
+  t.mock.method(http, 'post', (url, ...rest) => {
+    if (!url.endsWith('/PublishXml')) return original(url, ...rest);
+    sent += 1;
+    return { status: 200, headers: {}, body: { error: { code: '0x80040216', message: 'An unexpected error occurred.' } } };
+  });
+  return () => sent;
+}
+
+test('REAL BUNDLE: a page placement stopped by a contradictory app publish is saved and publish-owed', async (t) => {
+  await inWorld(async ({ app, world, genpage }) => {
+    const publishes = contradictPublish(t, world.http);
+    await assert.rejects(genpage.placeInApp(APP_ID, { pages: [{ pageId: OTHER, title: 'Other' }] }), (error) => error.code === 'publish-owed' && error.saved === true);
+    assert.equal(publishes(), 1);
+    assert.ok(namesPage(app.state.xml, OTHER));
+    assert.ok(!namesPage(app.state.publishedXml, OTHER));
+  });
+});
+
+test('REAL BUNDLE: a page upload stopped by a contradictory publish reports publish-owed and never places the page', async (t) => {
+  await inWorld(async ({ app, world, makeBackend }) => {
+    const publishes = contradictPublish(t, world.http);
+    const file = path.join(tmp(), 'page.tsx');
+    fs.writeFileSync(file, SOURCE);
+    const out = await upload(['--env', INSTANCE, '--app-id', APP_ID, '--code-file', file, '--name', 'Fresh page', '--prompt', 'p', '--agent-message', 'm', '--add-to-sitemap'], {
+      makeGenpageSdk: makeBackend, emit: (ok, payload) => ({ ok, ...payload }),
+    });
+    assert.equal(out.code, 'publish-owed', JSON.stringify(out));
+    assert.equal(out.ok, false);
+    assert.equal(publishes(), 1);
+    assert.ok(out.pageId && !namesPage(app.state.xml, out.pageId));
+  });
+});
 // The app's current layer is as the maker left it — the table, the one form, the default view when it is pinned and no chart: nothing the edit under test did added to it — and
 // none of what the maker took out was ever in a body the app received.
 function assertMembership(world, { views = [APP_VIEW_ID] } = {}) {
@@ -335,6 +370,24 @@ test('REAL BUNDLE: `genpage.js add-to-app --views-only` asks for the default vie
     assert.deepStrictEqual([out.ok, out.published, app.state.publishAttempts, world.additions().length], [true, false, 0, 0], JSON.stringify(out));
     assert.strictEqual(asked, 1);
   });
+});
+
+test('REAL BUNDLE: `add-to-app --views-only` leaves an unconfirmed publish of a saved view owed without sending it again', async (t) => {
+  await inWorld(async ({ app, world, makeBackend }) => {
+    const run = (more = []) => genpageVerbs(['add-to-app', '--env', INSTANCE, '--app-id', APP_ID, '--page-id', OTHER, '--views-only', ...more], {
+      makeGenpageSdk: makeBackend, emit: (ok, payload) => ({ ok, ...payload }), stderr: () => {},
+    });
+    const draft = await run(['--draft']);
+    assert.deepStrictEqual([draft.ok, draft.published, ...app.state.views], [true, false, APP_VIEW_ID]);
+    const publishes = contradictPublish(t, world.http);
+    const writes = app.state.writes.slice();
+    const result = await run();
+    assert.deepStrictEqual([result.ok, result.code], [false, 'publish-owed'], JSON.stringify(result));
+    assert.match(result.error, /the default views.*were saved.*publish may still take effect/i);
+    assert.equal(publishes(), 1);
+    assert.deepStrictEqual(app.state.writes, writes, 'the saved pin was not sent again');
+    assert.deepStrictEqual([...app.state.publishedViews], []);
+  }, { defaultViewPinned: false });
 });
 
 test('REAL BUNDLE: `genpage.js add-to-app --views-only` whose published layer is not known publishes nothing and says so — the app row refused, cut short, or its components refused; an app never published is published', async () => {

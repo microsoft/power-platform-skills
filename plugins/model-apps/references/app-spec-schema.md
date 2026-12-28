@@ -2353,7 +2353,8 @@ privilege removes it — the role converges to the spec).
 <store file>` that restores a declared business process flow whose `securityRoles` name a persona the
 downloaded spec lacks writes that persona from its role, but only when a rebuild provably leaves the
 role exactly as it is: one role of that name in the root business unit, made by a build and unmanaged,
-in the app's solution, holding only table privileges that compile back to exactly what it holds, the
+made and last changed by the account the download runs as (a build under that account refuses any
+other), in the app's solution, holding only table privileges that compile back to exactly what it holds, the
 flow's grants included. The persona has one job, `Privileges read from the environment`, and
 `appAccess: false` when the app is not associated with the role — read from every page of the app's
 role associations; an association answer that is incomplete, malformed or refused proves nothing, so

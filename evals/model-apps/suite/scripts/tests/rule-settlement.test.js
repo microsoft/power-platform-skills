@@ -130,7 +130,6 @@ test('a new declared rule is created Draft, proved by a read, then activated by 
   assert.equal(out.result.committed, true);
   // The complete request list, reads included.
   assert.deepEqual(wire.lines(out.from), [
-    'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows?$select',
     'GET EntityDefinitions(LogicalName=\'account\')/Attributes?$select',
@@ -166,7 +165,6 @@ test('a new declared rule is created Draft, proved by a read, then activated by 
   assert.equal(again.result.noop, true);
   // The complete request list, reads included.
   assert.deepEqual(wire.lines(again.from), [
-    'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
     'GET workflows(<id>)/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson',
@@ -383,7 +381,6 @@ test('with the switch, an Active rule is edited as Draft, body, Active: three wr
   assert.ifError(out.error);
   // The complete request list, reads included.
   assert.deepEqual(wire.lines(out.from), [
-    'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
     'GET workflows(<id>)/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson',
@@ -825,7 +822,6 @@ test('a state-only change is one conditional state write with no body, and is re
   assert.ifError(out.error);
   // The complete request list, reads included.
   assert.deepEqual(wire.lines(out.from), [
-    'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
     'GET workflows(<id>)/Microsoft.Dynamics.CRM.RetrieveProcessWithWfomJson',

@@ -68,7 +68,7 @@ test('a direct app.build with a folder where the build journal goes builds what 
   const [want, got] = await Promise.all([runs.journalFolder.command, runs.journalFolder.direct]);
   assert.equal(want.exit, 0, want.stderr);
   assert.equal(got.exit, 0, got.stderr || got.stdout);
-  assert.equal(want.sends.length, 80);
+  assert.equal(want.sends.length, 73);
   assert.deepEqual(got.sends, want.sends);
   assert.deepEqual(got.marks, want.marks);
   assert.deepEqual(got.tree, want.tree);

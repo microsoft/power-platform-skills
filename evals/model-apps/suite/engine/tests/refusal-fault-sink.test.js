@@ -60,10 +60,12 @@ const PINNED = Object.freeze([
   { file: 'transport/read-only-session.js', text: 'if (claimed.error) return refuseRead(url, snapshot.value, claimed.error.message, claimed.error);' },
   // The run's entry check answers its refusal untold; the checked transport tells it, as every refusal of its own.
   { file: 'transport/read-only-session.js', text: 'if (barred) return refuseRead(url, options, barred.message, barred);' },
-  // The facade: `no` tells the sink and answers the error; a result it does not approve is refused through it (ownedCall's `refused`).
+  // The facade: `no` tells the sink and answers the error; a result it does not approve is refused through it (ownedCall's `refused`) -
+  // but for an optional read's (`chain({ optional: true })`), whose caller is refused it untold and reads the data another way.
   { file: 'transport/read-only-session.js', text: 'const no = (error) => { if (refused) refused(error); return error; };' },
   { file: 'transport/read-only-session.js', text: 'const closed = () => no(makeError(SESSION_CLOSED' },
-  { file: 'transport/read-only-session.js', text: 'ownedCall(() => Reflect.apply(target[0], target[1], args), makeError, onSettle, no, ' },
+  { file: 'transport/read-only-session.js', text: 'const run = (target, args, onSettle, how, refusal = no) => tracker.run(() => ownedCall(() => Reflect.apply(target[0], target[1], args), makeError, onSettle, refusal, how));' },
+  { file: 'transport/read-only-session.js', text: '}, rawRead, optional ? (error) => error : no);' },
   { file: 'transport/read-only-session.js', text: 'const unapproved = refused(makeError(RESULT_UNAPPROVED' },
   // The run transport: its fence tells each refusal; the gate's admission and its handoff check are funnelled to the same sink.
   { file: 'transport/run-transport.js', text: 'const tell = (req, error) => { if (sink) sink(scopeOf(req), error); return Promise.reject(error); };' },
@@ -185,6 +187,15 @@ test('the sink wrappers and funnels are as pinned, and every exemption still nam
   // No scope is exempt: the gate run tells every refusal of a view, a theme read scope's included.
   assert.doesNotMatch(read('gates/gate-run.js'), /themeScoped|if \(!themes\.[a-zA-Z]+\(lineage\)\) told/);
   assert.doesNotMatch(read('gates/session-root.js'), /const sink = \(scope, error\) => \{?\s*if/);
+});
+
+test('an optional read\'s unapproved result is the one refusal of the facade that is not told: every other call takes `no`', () => {
+  const text = read('transport/read-only-session.js');
+  const facade = text.slice(text.indexOf('function readOnlyFacade('));
+  const handed = [...facade.matchAll(/\brun\((?:bound|target), args, /g)];
+  assert.equal(handed.length, 4, 'the calls the facade makes');
+  assert.equal((facade.match(/\(error\) => error\b/g) || []).length, 1, 'one of them can go untold');
+  assert.match(facade, /const optional = options\.optional === true; if \(optional && \(calls === null \|\| calls\.optional !== true\)\) return null;/);
 });
 
 test('the negative control: a refusal added without the sink is found', () => {

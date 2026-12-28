@@ -17,7 +17,6 @@
     "scripts/host/dataverse-auth.js",
     "scripts/host/default-view-holds.js",
     "scripts/host/deployed-baseline.js",
-    "scripts/host/engine-build-deps.js",
     "scripts/host/injected-socket.js",
     "scripts/host/node-command-run.js",
     "scripts/host/node-transport.js",

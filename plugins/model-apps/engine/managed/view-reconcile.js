@@ -54,6 +54,7 @@ const {
   bindsUnchanged,
   canonicalJson,
   pushIfChanged,
+  pushRefusalText,
   commitPublication,
   normalizeGuid,
   rulesOf,
@@ -434,7 +435,7 @@ async function applyViewPlan(plan, sdk, ctx) {
     result.pendingPublish.push({ key: plan.key, scope: { type: 'view', id, table: plan.intent.entity } });
     result.managedBindings.push(record());
   } else if (pushed.outcome === 'refused') {
-    result.refused.push({ ...refusal(plan.key, 'view-rejected', 'the SDK refused the view edit before anything was sent'), rules: pushed.rules || [] });
+    result.refused.push({ ...refusal(plan.key, 'view-rejected', pushRefusalText(pushed, 'the view edit')), rules: pushed.rules || [] });
   } else {
     // The write may have been stored: recorded (withheld) for the publication barrier.
     result.pendingPublish.push({ key: plan.key, scope: { type: 'view', id, table: plan.intent.entity } });

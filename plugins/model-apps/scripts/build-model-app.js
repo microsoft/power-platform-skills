@@ -38,13 +38,21 @@ const { randomUUID } = require('node:crypto');
 const { sha256 } = require('../engine/support/hash.js');
 require('./host/lexer-alone.js'); /* MODEL_APPS_LEXER_ALONE is sampled as this entry loads, as when it loaded the page readers */ const { lazyFunctions, lazyExport, PREPARE } = require('../engine/support/lazy-functions.js'); const { validateAppSpec, migrateAppSpec, normalizePageSource, normalizeLanguageCode } = lazyFunctions(() => require('./host/app-spec.js'));
 const { createEngineEntry, openApplyEntry, commandLineEngineEntry, openBuildBindingGroups, protectedConfigurationInPlay, appUniqueName, compileFormIntent, resolveExistingFormId, normalizeFormId, settleOwedPublishes, collectOwedPublishes, settleOwedLengths, [PREPARE]: loadSdkBuild } = lazyFunctions(() => require('./host/sdk-build.js'));
-const { stagePhasesOrResolve, PHASES } = require('../engine/support/stages.js');
+const { stagePhasesOrResolve, PHASES, ownedPlanSpecArg } = require('../engine/support/stages.js');
+// The ordinary offline plan (engine/support/stages.js ownedPlanSpecArg: `--env`, `--spec`, `--no-live-plan` and little else), when this file is the
+// command itself and is still loading. That plan sends nothing and writes nothing, so it is made over a composition of its own
+// (host/build-plan-ports.js offlinePlan) and the parts only an apply, a live plan or an importer uses are not loaded: over half of what this
+// command otherwise loads. `offline` stands in, member by member, for the modules it replaces below; null is every other run and every import,
+// which load each module here, in this order, as they always did. A run cannot be told so by a caller: nothing but these two reads decides it.
+const offline = require.main === module && module.loaded === false && ownedPlanSpecArg(process.argv.slice(2)) !== null ? require('./host/build-plan-ports.js').offlinePlan() : null;
+const NOT_LOADED = Object.freeze({});
+const unlessOffline = (load) => (offline ? NOT_LOADED : load());
 // #455: resolves the authoring LCID over the transport hatch, BEFORE constructing the SDK that
 // bakes it into the App/Form/Dashboard adapters.
 const { isTransientHalt } = require('../engine/build/build-halts.js'); const { resolveAuthoringLanguage, findExistingTable, entityHasLocalizedLabels } = lazyFunctions(() => require('./host/entity-provision.js'));
 const { nodeTransport } = require('./host/node-transport.js');
 const { createPublicationBarrier, describeWithheld } = lazyFunctions(() => require('./host/publication-barrier.js'));
-const { commandStateAuthorizationKeys } = require('./host/command-state-contract.js');
+const { commandStateAuthorizationKeys } = unlessOffline(() => require('./host/command-state-contract.js'));
 const { workspaceBindingError, probeWorkspaceBindingError } = require('./host/workspace-binding.js');
 const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('./host/dataverse-auth.js');
 const { openJournal } = lazyFunctions(() => require('./host/build-journal.js'));
@@ -56,47 +64,47 @@ const applySnapshotStore = require('./host/apply-snapshot-store.js');
 // Unattended-mode detection lives in one module so /app-builder and /genpage cannot drift apart
 // on what "unattended" means. Re-exported from here because callers and tests already import it
 // from this file.
-const { envTruthy } = require('./host/interaction-mode.js');
+const { envTruthy } = offline || require('./host/interaction-mode.js');
 // Auto-verify: after a successful --apply the build can reconcile the spec against what actually
 // deployed, so a silent partial build surfaces in the same run instead of only on a separate manual
 // `verify-model-app.js` pass. Reuses the read-only reconcile core + the SDK reader (DRY - same code the
 // standalone verifier runs). The sibling CLI is safe to require (it has a `require.main` guard).
 const { verifySpec } = lazyFunctions(() => require('./host/verify-spec.js'));
-const verifyCli = require('./verify-model-app.js'); // its readerFor is taken at the first inline verify, not at --help
+const verifyCli = unlessOffline(() => require('./verify-model-app.js')); // its readerFor is taken at the first inline verify, not at --help
 const { makeGenpageSdk } = lazyFunctions(() => require('./host/genpage-sdk.js'));
-const { engineBuildDeps } = require('./host/engine-build-deps.js');
-const { createPassthroughCreates } = require('./host/creates-passthrough.js');
+const { engineBuildDeps } = unlessOffline(() => require('./host/engine-build-deps.js'));
+const { createPassthroughCreates } = offline || require('./host/creates-passthrough.js');
 // The configuration kinds (host/configuration-artifacts.js): the --authorize tokens they claim, the --deployment-settings bindings, the
 // send-once scope of their writes (host/configuration-transport.js), and the connection inventory a reference's binding is proven
 // against, read as list-connections.js reads it (the SDK first, pac when the SDK's route is refused).
 const { configurationAuthorizationKeys, readDeploymentBindings } = require('./host/configuration-artifacts.js');
 const { readConnections } = lazyFunctions(() => require('./list-connections.js'));
-const { createAuthorizationKeys } = require('../engine/build/apply-authorize.js');
-const { createApplyRules, outcomeRules: { assertSnapshotInvalidated, completionFor, haltDisplay } } = require('../engine/build/apply-rules.js');
-const { createOpDiffDiscovery } = require('../engine/build/apply-discovery.js');
+const { createAuthorizationKeys } = offline || require('../engine/build/apply-authorize.js');
+const { createApplyRules, outcomeRules: { assertSnapshotInvalidated, completionFor, haltDisplay } } = offline || require('../engine/build/apply-rules.js');
+const { createOpDiffDiscovery } = unlessOffline(() => require('../engine/build/apply-discovery.js'));
 const { isDeclaredForm, formLayoutKey } = lazyFunctions(() => require('./host/form-layout-reconcile.js'));
 const { isDeclaredDashboard, dashboardKey } = lazyFunctions(() => require('./host/dashboard-reconcile.js'));
-const { isDeclaredWebResource } = require('../engine/features/web-resources/web-resource-reconcile.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { isDeclaredWebResource } = unlessOffline(() => require('../engine/features/web-resources/web-resource-reconcile.js'));
+const { makeWritesBlocking, readWholeOnce } = require('./host/output-redaction.js');
 // The lease one apply of an app holds for the whole of its work in the workspace (host/app-operation-lease.js). The binding-group openers are handed the one writer port they read (engine/ports/writer.js leases.workspaceOf), the lease binding's own function, rather than the whole Node writer ports (host/sdk-build.js nodeWriterPorts): a sample-data run (data.plan, data.add) opens the binding store and never ran the build facade (op-closure.test.js). On these two lines so that no line after them moves.
 const { withAppBuildLease, applyWorkspaceOf } = require('./host/app-operation-lease.js'); const OPENER_PORTS = Object.freeze({ leases: Object.freeze({ workspaceOf: applyWorkspaceOf }) });
-const { assertConfigurationCreatesClear, acknowledgeQuarantines } = require('./host/configuration-create-guard.js');
+const { assertConfigurationCreatesClear, acknowledgeQuarantines } = offline || require('./host/configuration-create-guard.js');
 // A member of a host this entry hands the engine: calls the entry's own binding bare, with the caller's arguments, at each call.
 const bare = (fn) => (...args) => fn(...args);
 // The dry run's half of this command (engine/build/plan-run.js and plan-body.js) and the Node ports it reads this machine through.
 const { planPortsOver, legacyCopiesCheck, planModuleLoader } = require('./host/build-plan-ports.js');
 // The apply's half: its Node ports and the dry run's Node supplies (host/build-apply-ports.js).
-const { nodePlanOver, applyHostOver, applyPortsOver } = require('./host/build-apply-ports.js');
+const { nodePlanOver, applyHostOver, applyPortsOver, approvalFilesOver } = unlessOffline(() => require('./host/build-apply-ports.js'));
 const { runPlanCommand } = lazyFunctions(() => require('../engine/build/plan-run.js'));
 const { planBody } = lazyFunctions(() => require('../engine/build/plan-body.js'));
 const { publicationRiskApproval } = lazyFunctions(() => require('./host/managed-bindings.js'));
 const { readVerifyManifest } = lazyFunctions(() => require('./host/declared-form-io.js'));
 const { emitSkillCompleted, createStepTally } = lazyFunctions(() => require('./lib/telemetry/skill-completed.js'));
 const { createStockBuildCliPlanEngineInternal, runStockBuildCliPlanInternal, ownPlanEntry, readOwnedPlanSpec, rethrow } = require('./host/engine-node-core.js');
-const { buildHostOf } = require('../engine/build/host-select.js');
+const { buildHostOf } = unlessOffline(() => require('../engine/build/host-select.js'));
 const { isTranslationExport } = lazyFunctions(() => require('./host/translation-labels.js'));
-const { configurationSendOnce } = require('./host/configuration-transport.js');
-// The destructive-approval record's rules (engine/build/apply-approvals.js); its file I/O is below (readApprovalRecord, writeApprovalRecord).
+const { configurationSendOnce } = unlessOffline(() => require('./host/configuration-transport.js'));
+// The destructive-approval record's rules (engine/build/apply-approvals.js); its file I/O is made below (approvalFilesOver).
 const { normalizeApprovalRecord } = lazyFunctions(() => require('../engine/build/apply-approvals.js').createApplyApprovals({ normalizeFormId: (...args) => normalizeFormId(...args) }));
 const buildSendOnce = (method, url, scope) => isTranslationExport(method, url) || configurationSendOnce(method, url, scope); // sent once, never retried
 
@@ -139,60 +147,16 @@ function inlineVerifyReader(made, spec, { genpage, workspaceDir, ...readers }) {
   });
 }
 // The preflight's reads (engine/build/apply-discovery.js) over this entry's own bindings; `provision` is the header-less SDK client.
-const opDiff = createOpDiffDiscovery({
+const opDiff = offline ? NOT_LOADED : createOpDiffDiscovery({
   appUniqueName: bare(appUniqueName), compileFormIntent: bare(compileFormIntent), resolveExistingFormId: bare(resolveExistingFormId),
   isDeclaredForm: bare(isDeclaredForm), findExistingTable: bare(findExistingTable), entityHasLocalizedLabels: bare(entityHasLocalizedLabels),
 }); const { discoverOpDiffState } = opDiff; // its checkCollisions is taken when this entry's is obtained (below), not at --help
 
-function destructiveApprovalPath(workspaceDir) {
-  return workspaceDir ? path.join(workspaceDir, require('../engine/build/apply-approvals.js').DESTRUCTIVE_APPROVAL_FILE) : null;
-}
-
-// One read yields both the record and the fingerprint of the bytes it was parsed from, so the record a
-// build compares with and the one it later claims as "the record I saw" cannot differ.
-function readApprovalRecord(workspaceDir) {
-  const file = destructiveApprovalPath(workspaceDir);
-  if (!file) return { exists: false, file, record: null, fingerprint: null };
-  let raw;
-  try {
-    raw = fs.readFileSync(file);
-  } catch (err) {
-    if (err && err.code === 'ENOENT') return { exists: false, file, record: null, fingerprint: null };
-    return { exists: true, file, error: err, fingerprint: `unreadable:${(err && err.code) || 'error'}` };
-  }
-  const fingerprint = sha256(raw);
-  try {
-    const record = normalizeApprovalRecord(JSON.parse(raw.toString('utf8')));
-    if (!record) throw new Error('record has an unsupported shape');
-    return { exists: true, file, record, fingerprint };
-  } catch (err) {
-    return { exists: true, file, error: err, fingerprint };
-  }
-}
-
-// The content fingerprint of the record on disk, or null when there is none. A file that cannot be
-// read gets a fingerprint no build ever wrote, so an owner check never consumes or replaces it.
-function approvalFingerprint(workspaceDir) {
-  return readApprovalRecord(workspaceDir).fingerprint;
-}
-
-// Writes atomically and returns the fingerprint of what it wrote.
-function writeApprovalRecord(workspaceDir, removals, runId) {
-  const file = destructiveApprovalPath(workspaceDir);
-  if (!file) return null;
-  // Same rule as the workspace check above: a link at the workspace, or at the approval
-  // file name, must not be followed. writeFileSafe replaces a plain file and refuses a link.
-  assertSafeOutputDir(workspaceDir, { create: true });
-  const text = JSON.stringify({ schemaVersion: 1, generatedAt: new Date().toISOString(), ...removals, runId }, null, 2) + '\n';
-  writeFileSafe(file, text);
-  return sha256(text);
-}
-
-function deleteApprovalRecord(workspaceDir) {
-  const file = destructiveApprovalPath(workspaceDir);
-  if (!file) return;
-  try { fs.unlinkSync(file); } catch (err) { if (!err || err.code !== 'ENOENT') throw err; }
-}
+// The destructive-approval record's file I/O (host/build-apply-ports.js approvalFilesOver), over the functions this entry took as it
+// loaded; the record's own rules module is loaded at the first call that has a workspace, as it always was.
+const { readApprovalRecord, approvalFingerprint, writeApprovalRecord, deleteApprovalRecord } = offline ? NOT_LOADED : approvalFilesOver({
+  fs, path, sha256, assertSafeOutputDir, writeFileSafe, normalizeApprovalRecord, approvals: () => require('../engine/build/apply-approvals.js'),
+});
 async function buildModelApp(spec, opts, deps) {
   const v = validateForBuild(spec, opts);
   if (!v.ok) {
@@ -216,7 +180,7 @@ async function buildModelApp(spec, opts, deps) {
 // port, the connection inventory and a publication barrier, each through this entry's own binding at the moment the body asks. An apply
 // is buildModelAppHeld below.
 const NODE_URL = Object.freeze({ parse: (text) => require('./host/contract-host.js').parseUrlFacts(text) });
-const NODE_PLAN = nodePlanOver(entryCaptures, NODE_URL);
+const NODE_PLAN = offline ? NOT_LOADED : nodePlanOver(entryCaptures, NODE_URL);
 
 // The bindings an apply's body and its run call (host/build-apply-ports.js applyHostOver, applyPortsOver): this entry's own, taken above
 // as it loaded (or in their lazy groups, at the first call of any), so an apply calls each as this entry always called it.
@@ -227,11 +191,11 @@ const applyCaptures = () => ({
   applyWorkspaceOf, normalizeFormId, openJournal, readBaseline, baselineForBuild, persistAppliedBaseline, protectedConfigurationFull,
   assertSnapshotInvalidated, transport: nodeTransport, readOrgLanguageCode, preflightAuth, resolveAuthoringLanguage, dataverseOrigin,
   gates: gatePredicates, makeGenpageSdk, verifySpec, inlineVerifyReader, engineBuildDeps, validateForBuild, runChangedOnlyApply, resolveLiveIdentity,
-  probeWorkspaceBindingError, makerSdk: () => entryRequire('./host/maker-sdk.js'), buildModelApp, createEngineEntry: openApplyEntry,
+  signIn: () => require('./host/build-write-parts.js').SIGN_IN, probeWorkspaceBindingError, makerSdk: () => entryRequire('./host/maker-sdk.js'), buildModelApp, createEngineEntry: openApplyEntry,
 });
 
 // The body of an apply (engine/build/apply-body.js), made over this entry's host the first time an apply runs.
-const APPLY_HOST = applyHostOver(applyCaptures, NODE_PLAN, OPENER_PORTS);
+const APPLY_HOST = offline ? NOT_LOADED : applyHostOver(applyCaptures, NODE_PLAN, OPENER_PORTS);
 const { buildModelAppHeld } = lazyFunctions(() => require('../engine/build/apply-body.js').createApplyBody(APPLY_HOST));
 
 // The ports of an apply (engine/contract/app-apply-ports.js) over the make of the host runBuildCommand chose: progress goes to this
@@ -265,6 +229,7 @@ async function main() {
   const startedAt = Date.now();
   const argv = process.argv.slice(2);
   const { positional, flags } = parseArgs(argv);
+  if (offline) offline.assertPlanFlags(flags, positional);
   const USAGE =
     'Usage: node scripts/build-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--sample-data] [--publish] [--verify] [--changed-only] [--no-live-plan] [--preview-push] [--stage <data|ui|app|publish>] [--only|--skip <phases>] [--from|--to <phase>] [--language-code|--languageCode <lcid>] [--non-interactive] [--allow-destructive] [--authorize <key>]... [--deployment-settings <file>] [--workspace <dir>] [--acknowledge-quarantined-configuration <id>[,<id>...]]';
   // The declared flag contract, enforced before anything else runs.
@@ -314,7 +279,7 @@ async function main() {
   const commandLine = flags.apply === true && require.main === module ? require('./host/command-line-build.js').ownBuildEntry(module) : null; /* Mint only for an apply, before the first await while the main module is loading. */ const planEntry = flags.apply !== true && require.main === module ? ownPlanEntry(module, argv, planFiles) : null; /* a dry run's own token, minted then too, with the builder of its files ports: the engine runStockBuildCliPlanInternal composes over them alone validates as the stock command line, and the ordinary offline plan's spec is read and parsed by host/engine-node-core.js readOwnedPlanSpec, so the engine can take that parse as it is */ const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
   const owned = planEntry && readOwnedPlanSpec(planEntry); const spec = migrateAppSpec(owned ? owned.value : readJsonArg('@' + specPath));
   const workspaceDir = flags.workspace || path.join(path.dirname(specPath), '.maker-workspace');
-  const decided = await require('./host/dashboard-decision-command.js').recordDashboardDecision(argv, { apply: flags.apply === true, workspaceDir, env, appUniqueName: appUniqueName(spec), solutionUniqueName: spec.solution && spec.solution.uniqueName, warn: (m) => process.stderr.write(`\u26a0 ${m}\n`) }); if (decided) return emitResult(decided.ok, decided.ok ? { ok: true, message: decided.message } : new Error(`\u2717 ${decided.message}`)); // a dashboard key: record it, then stop
+  const decided = await (offline || require('./host/dashboard-decision-command.js')).recordDashboardDecision(argv, { apply: flags.apply === true, workspaceDir, env, appUniqueName: (offline || { appUniqueName }).appUniqueName(spec), solutionUniqueName: spec.solution && spec.solution.uniqueName, warn: (m) => process.stderr.write(`\u26a0 ${m}\n`) }); if (decided) return emitResult(decided.ok, decided.ok ? { ok: true, message: decided.message } : new Error(`\u2717 ${decided.message}`)); // a dashboard key: record it, then stop
   const authorization = authorizationKeys(argv, spec);
   if (authorization.error) {
     makeWritesBlocking(process.stdout, process.stderr);
@@ -378,6 +343,9 @@ async function main() {
       && !phases.some((p) => LANGUAGE_CONSUMING_PHASES.includes(p))) {
     process.stderr.write(`\u26a0 --language-code ${languageCode} has no effect for the selected phases (${phases.join('\u00b7')}) \u2014 none of them create labels (${LANGUAGE_CONSUMING_PHASES.join(', ')} do).\n`);
   }
+  // Nothing is left to refuse here, and a dashboard decision has ended the command above: a plan makes a throwaway workspace, so Windows is
+  // asked who the user is while the rest loads (host/windows-folder-acl.js). An apply signs in first, and starts nothing before that.
+  if (require.main === module && flags.apply !== true) require('./host/temp-workspace.js').askUserEarly();
   const opts = {
     apply: flags.apply === true,
     sampleData: flags['sample-data'] === true,
@@ -437,7 +405,10 @@ async function main() {
 
 // The end of main(), for an apply and a dry run alike: skill_completed for an apply (completionRun), then the result.
 async function finishBuild(outcome) {
-  await reportCompletion(completionRun, { ok: outcome.ok, payload: outcome.payload }); if (process.stderr.writableLength) await require('./host/drain-writes.js').drainWrites(process.stderr); /* the lines still queued: emitResult exits */ emitResult(outcome.ok, outcome.payload);
+  await reportCompletion(completionRun, { ok: outcome.ok, payload: outcome.payload }); if (process.stderr.writableLength) await require('./host/drain-writes.js').drainWrites(process.stderr); /* the lines still queued: emitResult exits */
+  // The ordinary offline plan is plain data this process made of the spec: it is serialised once, and that text is read (host/output-redaction.js).
+  if (offline && outcome.ok) readWholeOnce(outcome.payload);
+  emitResult(outcome.ok, outcome.payload);
 }
 
 // The apply this process is running, for skill_completed telemetry; null for a dry run or before an apply starts.
@@ -453,7 +424,8 @@ function planThroughEngine(entry, { env, spec, languageCode, changedOnly, worksp
 }
 // The dry run's files ports (host/build-plan-ports.js), built only as its engine is composed, and the source check through this entry's own binding (host/content-hash.js, the lazy group the diff's hashing shares). A declaration: main() hands it to ownPlanEntry while this module is still being evaluated.
 function planFiles() {
-  return { ...planPortsOver(entryCaptures, (text) => process.stderr.write(text), () => require('./host/build-plan-host.js').planBuildHost), appSourceFileErrors: (s, appDir) => appSourceFileErrors(s, appDir) };
+  const captures = offline ? () => ({ ...entryCaptures(), createEngineEntry: offline.createEngineEntry }) : entryCaptures;
+  return { ...planPortsOver(captures, (text) => process.stderr.write(text), () => (offline || require('./host/build-plan-host.js')).planBuildHost), appSourceFileErrors: (s, appDir) => appSourceFileErrors(s, appDir) };
 }
 // main()'s failure: skill_completed telemetry for an apply that ran, then the error printed (haltDisplay) and exit 1 (emitResult).
 async function reportMainFailure(err, { emit = emitResult } = {}) {

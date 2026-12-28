@@ -339,10 +339,11 @@ function spawnRun({ plugin, script, args, budget, run, port, ca, azDir, azConfig
  * started have exited (spawnRun), and registered with the suite's temporary folders in case this does not get that far.
  * For a recorder: `observe(arrival)` sees every request that reached the fake during the measured run (startService);
  * `setupNodeFlags` / `setupEnv(run)` are the set-up runs' own flags and variables; `tokenGenerations` makes each token fetch answer a
- * new token (TOKEN_GENERATION_PREFIX + its number); `closeStdin` ends the measured run's stdin at once; `timeoutMs` kills it after
+ * new token (TOKEN_GENERATION_PREFIX + its number); `tokenText` is the token itself, `{{generation}}` in it being the number of the fetch;
+ * `closeStdin` ends the measured run's stdin at once; `timeoutMs` kills it after
  * that long (`timedOut`). The result also has `stdoutBytes` / `stderrBytes`, the output as written.
  */
-async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root, keep = false, traceGc = true, nodeFlags = [], answer = null, observe = null, prepare = null, env = {}, inspect = null, setupNodeFlags = [], setupEnv = null, tokenGenerations = false, closeStdin = false, timeoutMs = 600000 }) {
+async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root, keep = false, traceGc = true, nodeFlags = [], answer = null, observe = null, prepare = null, env = {}, inspect = null, setupNodeFlags = [], setupEnv = null, tokenGenerations = false, tokenText = null, closeStdin = false, timeoutMs = 600000 }) {
   // A command is a name of COMMANDS or a command of the same shape ({ script, args(run), setup? }): a recorder runs command lines
   // this list does not hold (a script's help, the dispatcher) through the same fake, folders and preload.
   const spec = typeof command === 'string' ? COMMANDS[command] : command;
@@ -361,7 +362,7 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
     fs.mkdirSync(azDir);
     // tokenGenerations: each token fetch answers a new token, `memory-budget-fake-token-g<n>-…` for the n-th fetch of the scenario (set-up
     // runs included), so a recorder can tell a refreshed token from the one it replaced (helpers/fake-pac-program.js `{{generation}}`).
-    const token = tokenGenerations ? `${TOKEN_GENERATION_PREFIX}{{generation}}-${'0123456789abcdef'.repeat(4)}` : TOKEN;
+    const token = tokenText ?? (tokenGenerations ? `${TOKEN_GENERATION_PREFIX}{{generation}}-${'0123456789abcdef'.repeat(4)}` : TOKEN);
     const az = installFakePac(azDir, { name: 'az', responses: [{ match: ['account', 'get-access-token'], status: 0, stdout: `${token}\n` }, { match: ['account', 'show'], status: 0, stdout: '{"user":{"name":"maker@contoso.onmicrosoft.com"}}\n' }] });
     const common = { plugin, run, port: service.port, ca: path.join(certificate.dir, 'cert.pem'), azDir, azConfig: az.configPath, setupNodeFlags, setupEnv: setupEnv ? setupEnv(run) : {} };
     const setupPids = [];

@@ -1,6 +1,6 @@
 'use strict';
 // A live dry run's grant lines: what the environment says now about the roles and tables the build would grant on, read as the apply's
-// admission reads it (engine/build/grant-admission.js readGrantFacts) and decided as it decides (decideGrantAdmission, with the keys
+// admission reads it (engine/build/grant-admission.js readGrantFacts) and decided as it decides (settleGrantDecision, with the keys
 // the dry run was given), so the dry run and the apply cannot disagree on a fact both read.
 //
 // Read only: the reader handed to discovery is a GET of the dry run's own client (engine/transport/dataverse-requests.js
@@ -19,8 +19,8 @@
 // observation that would make the apply refuse is never printed as something the apply would do.
 const { requestClientOf } = require('../transport/dataverse-requests.js');
 const { grantPlanLines } = require('../features/security/grant-approval.js');
-const { readGrantFacts, decideGrantAdmission, GUARD_HEADLINE } = require('./grant-admission.js');
-const { grantStanding } = require('./grant-standing.js');
+const { readGrantFacts, settleGrantDecision, GUARD_HEADLINE } = require('./grant-admission.js');
+const { grantStanding, wholePersonas } = require('./grant-standing.js');
 const { forwardedHeaders } = require('./privilege-map.js');
 const { canonicalPersonaName } = require('../contract/app-spec.js');
 
@@ -28,7 +28,7 @@ const lower = (v) => String(v).trim().toLowerCase();
 
 // A GET of the dry run's client, answering `{ status, data }` as admission's reader does. A thrown request becomes status 0
 // (unread, rather than evidence of absence). The only caller-supplied extra header this reader forwards is `Consistency: Strong`,
-// on the map request (privilege-map.js `forwardedHeaders`).
+// on the map request and a read of several tables' definitions (privilege-map.js `forwardedHeaders`).
 function getOnly(provision) {
   const client = requestClientOf(provision);
   return async (apiPath, options) => {
@@ -52,18 +52,20 @@ function getOnly(provision) {
  */
 async function labelGrantPlan(items, spec, { provision, approved }) {
   const read = getOnly(provision);
-  const facts = await readGrantFacts(spec, {
+  const ports = {
     read,
     callerId: async () => { const who = await read('WhoAmI'); return who.status === 200 && who.data ? who.data.UserId : undefined; },
-  });
-  const decided = decideGrantAdmission(spec, facts, { approved: approved instanceof Set ? approved : new Set() });
+  };
+  const given = { approved: approved instanceof Set ? approved : new Set() };
+  const { facts, ...decided } = await settleGrantDecision(spec, await readGrantFacts(spec, { ...ports, keyed: given.approved.size > 0 }), ports, given);
   const refusals = decided.refusal && decided.refusal.lines[0] === GUARD_HEADLINE ? decided.refusal.lines.slice(1) : [];
   let labels;
   if (refusals.length) {
     labels = refusals.map((line) => `The apply refuses: ${line}`);
   } else {
     const personas = new Map(facts.personas.map((f) => [lower(f.name), f.state]));
-    const { held, whole } = grantStanding(spec, facts);
+    const { held } = grantStanding(spec, facts);
+    const whole = await wholePersonas(spec, facts, read);
     labels = grantPlanLines(spec, {
       persona: (p) => {
         const name = lower(canonicalPersonaName(p));

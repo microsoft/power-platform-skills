@@ -86,7 +86,7 @@ function createTeardownRun(ports) {
       await guard.effect('publish', () => settleDeferredResetPublishes(deps.sdk, deferredResetPublishes));
       if (guard.stopped) warnStoppedResetPublishes(deferredResetPublishes);
       if (deferredResetPublishes.warnings.length && result) result.warnings = deferredResetPublishes.warnings;
-      if (guard.stopped && result) Object.assign(result, { ok: false, survivors: guard.survivors() }, guard.settled().length ? { settled: guard.settled() } : {});
+      if (guard.stopped && result) Object.assign(result, { ok: false, survivors: guard.survivors() }, deferredResetPublishes.publishOwed ? { code: 'publish-owed' } : {}, guard.settled().length ? { settled: guard.settled() } : {});
     }
   }
 

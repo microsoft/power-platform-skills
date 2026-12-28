@@ -27,7 +27,7 @@ const PAGE_B = '1f8fad5b-d9cb-469f-a165-70867728950e';
 const appsArgv = ['create', '--env', ENV, '--name', 'Account Metrics', '--solution', 'ContosoCore', '--page-id', PAGE_A, '--page-id', PAGE_B, '--publish'];
 const appsOrg = probing(fake('fake-apps-org-preload.js', { FAKE_APPS_ORG: JSON.stringify({ pages: [{ id: PAGE_A, name: 'Overview' }, { id: PAGE_B, name: 'Details' }], baseLanguage: 1033 }) }));
 const APPS = {
-  'first-read': { path: "^/EntityDefinitions\\(LogicalName='solution'\\)", answers: ['401', 'drop'] },
+  'first-read': { path: '^/solutions\\?', answers: ['401', 'drop'] },
   'app-create': { method: 'POST', path: '^/appmodules$', answers: ['412', '500', 'drop', 'lost'] },
   'sitemap-create': { method: 'POST', path: '^/sitemaps', answers: ['500', 'lost'] },
   'solution-component': { method: 'POST', path: '^/AddSolutionComponent', nth: 1, answers: ['500'] },
@@ -108,7 +108,7 @@ test('a reference added to its solution before a failed read or patch is answere
     };
   });
   const READS = ['GET /connectionreferences', 'GET /connectionreferences(<id>)', "GET /EntityDefinitions(LogicalName='connectionreference')",
-    "GET /EntityDefinitions(LogicalName='solution')", 'GET /solutions', "GET /EntityDefinitions(LogicalName='solutioncomponent')", 'GET /solutioncomponents'];
+    'GET /solutions', 'GET /solutioncomponents'];
   const ADDED = [...READS, 'POST /AddSolutionComponent', 'GET /connectionreferences(<id>)'];
   const refused = (stderr, sent, outcome) => ({ exit: 1, stderr, outcome: [outcome], sent });
   const NOT_READ = 'Create connection reference contoso_weather failed (CONNECTION_ERROR). Nothing was written.\n';

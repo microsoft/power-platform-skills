@@ -384,7 +384,7 @@ function createGateRun({ managedCreate = null, dispatch = null, issue = null, on
             if (admission && admission.conn === conn) admission.issued = issuanceOf(signing, token);
           },
           sendOnce: (method, url, scope) => {
-            const once = configurationSendOnce(method, url, scope) === true || (!!sendOnce && sendOnce(method, url, scope) === true);
+            const once = configurationSendOnce(method, url, scope) === true || !!(scope && scope.readCall && scope.readCall.once === true) || (!!sendOnce && sendOnce(method, url, scope) === true); // readCall: read-calls.js
             const admission = admissions.get(scope);
             if (once && admission) admission.once = true;
             return once;

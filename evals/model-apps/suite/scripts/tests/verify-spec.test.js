@@ -3718,7 +3718,7 @@ test('REAL BUNDLE: verify fails a column deployed with another type, says so by 
   assert.strictEqual(legacy.result.ok, true);
   assert.strictEqual(legacy.result.unverified, undefined);
   assert.deepStrictEqual(legacy.result.checks.map((c) => c.kind), ['entity', 'column', 'column']);
-  assert.deepStrictEqual(legacy.requests, ['/EntityDefinitions', "/EntityDefinitions(LogicalName='appmodule')", "/EntityDefinitions(LogicalName='new_ticket')/Attributes"]);
+  assert.deepStrictEqual(legacy.requests, ['/EntityDefinitions', '/appmodules', "/EntityDefinitions(LogicalName='new_ticket')/Attributes"]);
   assert.deepStrictEqual(wrong.requests, legacy.requests);
 });
 

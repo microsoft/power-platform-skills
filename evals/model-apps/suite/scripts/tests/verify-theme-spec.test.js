@@ -126,7 +126,6 @@ async function verifyCli(env) {
 // of SPEC makes, the theme check's own app-id lookup (only when the spec has a theme), the checks of SPEC's table and sitemap, then
 // the theme reads; a read added, dropped, repeated or reordered — another lookup, a retried page, a read past a failure — fails.
 const get = (where, status = 200) => `GET ${where} ${status}`;
-const ENTITY_SET = (name) => get(`/EntityDefinitions(LogicalName='${name}')?$select=EntitySetName`);
 const APP_IDS = get(`/appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq '${APP}'&$top=1`);
 const COMPONENTS = (type, top = '') => get(`/appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <appmodules "Reach" idunique> and componenttype eq ${type}${top}`);
 const BOTH = '_settingdefinitionid_value eq <theme themeDefinition> or _settingdefinitionid_value eq <theme headerDefinition>';
@@ -139,12 +138,9 @@ const THEME_FILE = "name eq 'contoso_/apptheme/0123456789abcdef.xml'";
 
 function expectedTrace({ theme, until }) {
   const reads = [
-    ENTITY_SET('appmodule'),
     get('/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity'),
     APP_IDS,
     get("/EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,SchemaName,DisplayName,AttributeType,IsCustomAttribute"),
-    // Each table's set name is read once in the run: the app's was read above, the components' only here.
-    ENTITY_SET('appmodulecomponent'),
     APP_IDS,
     // The theme check's app-id lookup (verify-model-app.js readerFor appTheme).
     ...(theme ? [get(`/appmodules?$select=appmoduleid&$filter=uniquename eq '${APP}'&$top=1`)] : []),
@@ -152,7 +148,6 @@ function expectedTrace({ theme, until }) {
     get("/EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId"),
     COMPONENTS(62, '&$top=1'),
     get("/EntityDefinitions(LogicalName='entity')?$select=MetadataId", 404),
-    ENTITY_SET('sitemap'),
     get('/sitemaps?$select=sitemapxml&$filter=sitemapid eq <sitemaps "Reach">&$top=1'),
   ];
   if (!theme) return reads;

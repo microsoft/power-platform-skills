@@ -90,6 +90,9 @@ const NODE_SOCKET_ANSWER = Object.freeze({
   toHostBytes: asBuffer,
 });
 const NODE_SOCKET_READING = Object.freeze({ ...NODE_SOCKET_ANSWER, parseDate: Date.parse });
+// The reading of a run that signs its own sends: the socket's, with the words the caller's token source gives a token it could not get
+// (host/node/engine-node-tokens.js tokenFailureText).
+const socketReadingOver = (tokenFailureText) => Object.freeze({ ...NODE_SOCKET_READING, describeTokenFailure: tokenFailureText });
 
 // The command line's http port for one environment, the one both nodeTransport (under the policy, which signs) and the engine's
 // download (nodeEngineHttp, whose run signs with `tokens`) send through: the same allow-list, limits and Node request client, so
@@ -257,4 +260,89 @@ function processSocket() {
   return Object.freeze({ agents: Object.freeze({ https: https.globalAgent }) });
 }
 
-module.exports = { nodeTransport, nodeEngineHttp, evidencedEngineHttp, processSocket, LOCAL_MAX_BYTES, LOCAL_ANSWER_LIMITS, NODE_SOCKET_READING };
+// The plan host's one body (host/build-plan-host.js says what the plan host is), made over what a composition holds: that module's for every
+// plan but the command line's offline one, whose own (host/build-plan-ports.js) loads none of the build root's parts. This module requires
+// nothing for it, and `processSocket` and `evidencedEngineHttp` are handed in too, as the composition took them when it loaded.
+function planBuildOver({
+  takeSocket, processSocket, auth, evidencedEngineHttp, createNodeClock, createNodeEntropy, createNodeUrl, createNodeCancel, UNREACHABLE_DEADLINE_MS,
+  LOCAL_MAX_BYTES, SOCKET_READING, createRunTransport, makeBuildBases, probeWorkspaceBindingNote, makerPorts, readOnlyHttpClient, usesCommandStates,
+  withoutRootOwned, report, rules: { makeError, UNSIGNED, admitPlanSend, SETTLED_OK, outcomeAsItIs, REFUSING_CREATES },
+}) {
+  /**
+   * One plan or preview's construction.
+   * @param {{ env: string, spec: object, workspaceDir: string, throttle: object, previewPush: boolean, authoringLanguageCode?: number,
+   *   seal: Function, run: Function, getToken?: Function }} input `seal` and `run`: the invocation's engine entry pair (engine/build/entry-pair.js);
+   *   `getToken(origin, { fresh })`: the dispatcher's per-operation token source (engine-node-host.js), in place of the process memo
+   */
+  async function makePlanBuild(input) {
+    const { env, spec, workspaceDir, throttle, previewPush, authoringLanguageCode, seal, run, getToken } = input;
+    const { agents, lookup, cancel } = takeSocket(processSocket());
+    const target = auth.dataverseOrigin(String(env));
+    if (!target) {
+      throw new Error(`Invalid Dataverse org URL "${env}": expected the environment's https:// origin only (e.g. https://contoso.crm.dynamics.com).`);
+    }
+    const clock = createNodeClock();
+    const { port } = evidencedEngineHttp(env, UNSIGNED, { agents, ...(lookup ? { lookup } : {}), clock });
+    const transport = createRunTransport({
+      http: port,
+      clock,
+      entropy: createNodeEntropy(),
+      url: createNodeUrl(),
+      cancel: cancel || createNodeCancel().signal,
+      dataverseOrigin: (text) => auth.dataverseOrigin(text),
+      target,
+      makeError,
+      deadlineMs: UNREACHABLE_DEADLINE_MS,
+      maxResponseBytes: LOCAL_MAX_BYTES,
+      reading: SOCKET_READING,
+      tokenFailure: (origin) => auth.tokenFailureKind(origin),
+      throttle,
+      // The standalone command signs with the process memo, one command one account. A batch hands each operation its own tokens
+      // (`getToken`), because the memo is keyed by resource alone: a sign-in change between two plans would not reach the second.
+      getToken: typeof getToken === 'function' ? (origin, options) => getToken(origin, options) : (origin, options) => auth.getAuthToken(origin, options),
+    });
+    // A clean-up step of the session that failed (a cancel listener that threw) is told on stderr; stdout carries the JSON result.
+    const session = transport.openSession({ admitSend: admitPlanSend, report });
+    const client = session.client;
+    let open = true;
+    const close = () => { if (!open) return; open = false; session.close(); };
+    let bases;
+    try {
+      bases = await makeBuildBases({ env, spec, workspaceDir, authoringLanguageCode, persistent: false }, client);
+    } catch (err) {
+      close();
+      throw err;
+    }
+    let folderNote = null;
+    try {
+      // The preview did not open the app folder's workspace, so it cannot be refused by it - but an --apply would be, and the operator is
+      // better told now. The probe reads the folder read-only and answers null on any failure.
+      folderNote = await probeWorkspaceBindingNote(makerPorts.sdk, makerPorts.workspaceStorage(workspaceDir), { env, workspaceDir, httpClient: client });
+    } catch (err) {
+      bases.release();
+      close();
+      throw err;
+    }
+    const { sdk, provisionSdk } = bases;
+    const sealed = seal(Object.freeze({}), {
+      state: () => (open ? 'ready' : 'ended'), sdk, provisionSdk, creates: REFUSING_CREATES, bound: Object.freeze({}),
+    });
+    const cleanup = () => {
+      try { bases.release(); } finally { close(); }
+    };
+    const previewHttpClient = previewPush ? readOnlyHttpClient(client).client : undefined;
+    const commandStateClient = usesCommandStates(spec) ? client : undefined;
+    const made = Object.freeze({ sdk, provisionSdk, cleanup, folderNote, previewHttpClient, commandStateClient });
+    return Object.freeze({
+      route: 'plan', folderNote, previewHttpClient, connections: undefined, publicationBarrier: undefined, made,
+      runBuild: (s, o) => run(s, withoutRootOwned(o), sealed),
+      latchBindingGroups: () => {}, settle: async () => SETTLED_OK, settleOuter: outcomeAsItIs,
+    });
+  }
+
+  return makePlanBuild;
+}
+
+module.exports = {
+  nodeTransport, nodeEngineHttp, evidencedEngineHttp, processSocket, LOCAL_MAX_BYTES, LOCAL_ANSWER_LIMITS, NODE_SOCKET_READING, socketReadingOver, planBuildOver,
+};

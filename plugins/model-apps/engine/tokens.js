@@ -6,7 +6,7 @@
 //   identity()          -> an opaque string naming who the host would sign in as right now, or null when it cannot tell. It is read once
 //                         per operation (a snapshot), so a change of signed-in account is seen by the NEXT operation - the rule a CLI that
 //                         is a process per step has always had - and never half-way through one.
-//   read({ resource, identity })
+//   read({ resource, identity, fresh? })
 //                       -> { token, expiresOn, identity? } (expiresOn: epoch milliseconds, or null when the host cannot tell), or
 //                         { token: null, failure } (failure: a short kind the host's wording knows, e.g. 'timeout' | 'missing' | 'failed').
 //                         `identity` in the question is the operation's snapshot (null when the host named no one). A host that can
@@ -40,7 +40,7 @@ const IDENTITY_CHANGED_MESSAGE = 'The signed-in account changed while this opera
   + 'the new account\'s token. Run the operation again; it will run as the account that is signed in now.';
 
 /**
- * @param {{ read: (q: { resource: string, identity: string | null }) => { token: string | null, expiresOn?: number | null, identity?: string | null, failure?: string },
+ * @param {{ read: (q: { resource: string, identity: string | null, fresh?: boolean }) => { token: string | null, expiresOn?: number | null, identity?: string | null, failure?: string },
  *           now: () => number, refreshBeforeMs?: number }} source
  */
 function createTokenCache({ read, now, refreshBeforeMs = DEFAULT_REFRESH_BEFORE_MS }) {
@@ -68,7 +68,7 @@ function createTokenCache({ read, now, refreshBeforeMs = DEFAULT_REFRESH_BEFORE_
     reads.count += 1;
     let answer;
     try {
-      answer = read({ resource, identity: identity === '' ? null : identity });
+      answer = read(fresh ? { resource, identity: identity === '' ? null : identity, fresh: true } : { resource, identity: identity === '' ? null : identity });
     } catch {
       answer = { token: null, failure: 'failed' };
     }

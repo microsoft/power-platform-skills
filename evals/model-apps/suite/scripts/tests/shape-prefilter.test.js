@@ -2,7 +2,8 @@
 // The build command's own printers skip the token-shape grammar for a string that holds no word any rule of the grammar's `data` or `stream` form needs
 // (engine/contract/token-shapes.js mayHoldShape), and only they: host/output-redaction.js binds that once, while `node build-model-app.js` is still loading as
 // the process's main module, and keeps it to its own serialisation of a result and its own two streams. Every other caller, serialiser, form and export reads
-// every string as before, and the printed bytes are the same either way.
+// every string as before, and the printed bytes are the same either way. The offline plan's own result, plain data the command made, is serialised once and that
+// text read whole (readWholeOnce, mayHoldInResult): printed as it was read, or dropped and the result read string by string.
 // How it is shown:
 //   - the words are DERIVED from the rule sources here: every rule of the two forms has a run of fixed items that spells one of them in every way it can;
 //   - children run the real command line with a probe preloaded (`--require`) that counts full grammar scans (by regular expression) and looks for the words
@@ -225,6 +226,27 @@ test('the words: one rule each, ASCII spellings only, no form but data and strea
   assert.equal(shapes.resultReplacer.name, 'resultReplacer');
 });
 
+// What the replacer changes in a value has a word in the value's own JSON: whatever the string or the member, wherever in the result it stands.
+test('the text of a result with nothing to look for is the text the replacer would have made of it', () => {
+  const DIAGNOSTICS = ['error', 'errors', 'warnings'];
+  const places = (text) => [text, [text], { ok: true, data: [text] }, { ok: false, note: text }, { ok: false, error: text }, { ok: false, errors: [{ step: 's', message: text }] },
+    { ok: true, data: [{ said: JSON.stringify({ said: text }) }] }, { ok: false, error: { said: JSON.stringify({ said: JSON.stringify([text]) }) } }];
+  const named = (name) => [`member-value-${name.length}`, 7, { a: 1 }, ['x']].flatMap((value) => [{ ok: true, [name]: value }, { ok: false, error: { [name]: value } }, { ok: false, warnings: [{ in: { [name]: value } }] },
+    { ok: false, note: JSON.stringify({ [name]: value }) }, { ok: true, data: [{ [name]: value }] }]);
+  let changed = 0;
+  let clear = 0;
+  for (const value of [...[...POSITIVES, ...NEAR_MISSES, ...FALSE_POSITIVES, ...MIXED, ...PLAIN].flatMap(places), ...INTERNALS.FORM_KEYS.split('|').flatMap(named)]) {
+    const json = JSON.stringify(value);
+    const read = JSON.stringify(value, shapes.resultReplacer(DIAGNOSTICS));
+    if (read !== json) {
+      changed += 1;
+      assert.equal(shapes.mayHoldInResult(json), true, `read string by string: ${json.slice(0, 200)}`);
+    } else if (!shapes.mayHoldInResult(json)) clear += 1;
+  }
+  assert.ok(changed > 200 && clear > 50, `both kinds were met (control): ${changed}, ${clear}`);
+  for (const value of [undefined, null, 7]) assert.equal(shapes.mayHoldInResult(value), true, 'anything that is no text has to be read');
+});
+
 // The probe: preloaded into a child, it counts every full scan of a grammar form and every look for the words, records what the process writes and every effect
 // it has (in order, with how many of each), and at exit reads its inputs through the host module the command line loaded, one measured call at a time.
 function probe() {
@@ -323,9 +345,13 @@ function probe() {
   const realStringify = JSON.stringify;
   let held = null;
   let holding = false;
+  // The large texts made (the wide plan's result alone is one): as they are, or through a replacer.
+  const large = { plain: 0, read: 0 };
   const stringify = function stringify(value, replacer, space) {
     if (holding) held = replacer;
-    return realStringify(value, replacer, space);
+    const text = realStringify(value, replacer, space);
+    if (typeof text === 'string' && text.length > 1e6) large[typeof replacer === 'function' ? 'read' : 'plain'] += 1;
+    return text;
   };
   JSON.stringify = stringify;
   const recorded = [];
@@ -379,7 +405,7 @@ function probe() {
   };
   process.on('exit', (code) => {
     tracing = false;
-    const out = { code, run: { ...counts }, requests, touched: touched.slice(), wrapped: { ...wrapped }, modules: moduleList(), firstModules, writeCounts: { ...writes },
+    const out = { code, run: { ...counts }, large: { ...large }, requests, touched: touched.slice(), wrapped: { ...wrapped }, modules: moduleList(), firstModules, writeCounts: { ...writes },
       trace: traced() };
     const host = require(cfg.host);
     collected = [];
@@ -443,6 +469,18 @@ function probe() {
         ((both) => ({ ok: false, data: [both], error: { detail: both } }))({ password: 'both-member-value' }),
       ];
       out.payloads = payloads.map((p) => delta(() => host.composedJson(p)));
+      // The same payloads, and each string as data and as the tool's own words, allowed to be read whole: once, then as ever.
+      const whole = (make) => {
+        const p = make();
+        host.readWholeOnce(p);
+        const first = delta(() => host.composedJson(p));
+        return { first, again: delta(() => host.composedJson(p)).d, plain: host.composedJson(make()) };
+      };
+      out.whole = cases.strings.map((s) => whole(() => ({ ok: true, data: [s] })));
+      out.wholeOwn = [...cases.strings.map((s) => whole(() => ({ ok: false, note: s, error: s }))), ...payloads.map((p) => whole(() => (Array.isArray(p) ? [...p] : { ...p })))];
+      const elsewhereSerialised = { ok: true, data: ['plain'] };
+      host.readWholeOnce(elsewhereSerialised);
+      out.wholeElsewhere = [delta(() => host.composedJson(elsewhereSerialised, (value, replacer) => realStringify(value, replacer))), delta(() => host.composedJson(elsewhereSerialised))];
       // A value serialised differently each time it is visited, and a serialiser of the caller's: each visited, and called, once.
       const changing = (first, second) => { let n = 0; return { visits: () => n, value: { toJSON() { n += 1; return n === 1 ? first : second; } } }; };
       const plainFirst = changing('plain stateful value', `Bearer ${cfg.opaque}`);
@@ -453,6 +491,9 @@ function probe() {
         delta(() => host.composedJson({ ok: true, data: ['plain custom value', `Bearer ${cfg.opaque}`] }, ownSerialiser))];
       out.visits = [plainFirst.visits(), wordFirst.visits(), serialised];
       host.noteToken(cfg.known);
+      const knownWhole = { ok: true, data: [`plain ${cfg.known} value`] };
+      host.readWholeOnce(knownWhole);
+      out.knownWhole = host.composedJson(knownWhole);
       out.known = [delta(() => host.composedJson({ ok: true, data: [`plain ${cfg.known} value`] })), delta(() => write(`plain ${cfg.known} value`))];
       // Callers that are not the command's own printers - another stream, an export, a forged form, a serialiser or replacer a caller holds, a late or other
       // copy of the module: each reads an anchor-free text in full, never looks for the words, and has no effect; each masks a positive and prints what it
@@ -599,7 +640,7 @@ const GUARDED = process.platform === 'win32';
 const measured = (p) => ({ json: p.json, text: p.text, writes: p.writes, payloads: p.payloads, stateful: p.stateful, known: p.known, replay: p.replay && [p.replay, p.replay.positive],
   origin: p.origin && Object.values(p.origin), originPositive: p.originPositive && Object.values(p.originPositive) });
 
-test('the wide plan: the same bytes, no request, every data string skipped and no anchor-free write scanned', async () => {
+test('the wide plan: the same bytes, no request, its result made and read once, as one text, and no anchor-free write scanned', async () => {
   const { wideBound: bound, wideUnbound: unbound } = await runs();
   for (const r of [bound, unbound]) {
     assert.equal(r.code, 0, r.stderr.toString().slice(-2000));
@@ -607,15 +648,17 @@ test('the wide plan: the same bytes, no request, every data string skipped and n
   }
   assert.ok(bound.stdout.equals(unbound.stdout), 'stdout, byte for byte');
   assert.ok(bound.stderr.equals(unbound.stderr), 'stderr, byte for byte');
-  // The unbound twin scans every data string of the result (91,812) and, where the guard is on (GUARDED), every write; the bound run looks each one up for the
-  // words and scans none of them.
+  // The unbound twin scans every data string of the result (91,812) and, where the guard is on (GUARDED), every write; the bound run looks for the words once
+  // in the whole result and once in each guarded write, and scans none of them.
   assert.equal(unbound.probed.run.data, 91812);
   const lines = unbound.probed.writeCounts.stdout + unbound.probed.writeCounts.stderr;
   assert.ok(lines > 30000, JSON.stringify(unbound.probed.writeCounts));
   assert.equal(unbound.probed.run.stream, GUARDED ? lines : 0, JSON.stringify(unbound.probed.run));
   assert.equal(unbound.probed.run.anchors, 0, 'the unbound twin never looks for the words');
-  const { data, stream } = unbound.probed.run;
-  assert.deepEqual(bound.probed.run, { text: unbound.probed.run.text, data: 0, stream: 0, anchors: data + stream });
+  const { stream } = unbound.probed.run;
+  assert.deepEqual(bound.probed.run, { text: unbound.probed.run.text, data: 0, stream: 0, anchors: 1 + stream });
+  const { plain } = unbound.probed.large;
+  assert.deepEqual([bound.probed.large, unbound.probed.large], [{ plain: plain + 1, read: 0 }, { plain, read: 1 }], 'the result is serialised once, and not through a replacer');
   // Every captured write, written again through the bound guard, put on for it where the plan had none: kept as it was, and none scanned; one with a word is.
   const { value: replay, d, positive } = bound.probed.replay;
   assert.ok(replay.writes === lines && replay.kept === replay.writes && replay.same === replay.writes, JSON.stringify(replay));
@@ -632,7 +675,12 @@ test('the same effects: every file opened, read or written, clock, id, port, req
     assert.deepEqual([r.probed.wrapped.stdout !== null, r.probed.wrapped.stderr !== null], [GUARDED, GUARDED], 'guarded where the plan starts a program, as before');
     assert.deepEqual(r.probed.wrapped, twin.probed.wrapped, 'the guard goes on at the same point');
     // The twin loads the host module from the preload, so the ORDER of what is loaded and read differs from the command's; what, and how often, does not.
-    assert.deepEqual(sorted(r.probed.modules), sorted(twin.probed.modules), 'the modules at exit');
+    // One module depends on the reader and not on the run: the wait for lines a pipe has not taken yet, loaded only where stderr still holds some at the end
+    // (host/drain-writes.js; never on Windows). Either of the two runs may meet that, so it is left out of both, and only it.
+    const DRAIN = '<repo>/plugins/model-apps/scripts/host/drain-writes.js';
+    if (process.platform === 'win32') assert.ok(![r, twin].some((run) => run.probed.modules.includes(DRAIN)), 'no line is left queued on Windows');
+    const settled = (list) => sorted(list).filter((file) => file !== DRAIN);
+    assert.deepEqual(settled(r.probed.modules), settled(twin.probed.modules), 'the modules at exit');
     assert.deepEqual(sorted(r.probed.firstModules), sorted(twin.probed.firstModules), 'the modules at the first write');
     const own = (counts) => Object.fromEntries(Object.entries(counts).filter(([label]) => !label.startsWith('load ')));
     // The module loader's reads are the twin's own (it loads the host early); every other effect is the build's, and is the same.
@@ -674,6 +722,29 @@ test('the printers: the same bytes, returns, callbacks and last match bound and 
   });
   const masked = (bytes) => Buffer.from(bytes.b64, 'base64').toString('latin1');
   for (const entry of [...bound.probed.bytes.flat(), ...bound.probed.refused]) for (const secret of [OPAQUE, SHAPED_KEY]) assert.ok(!entry.kept.some((k) => masked(k).includes(secret)), secret);
+});
+
+test('a result read whole is printed as one read string by string is, and only the first time; any other serialiser reads it as before', async () => {
+  const { smallBound: bound, smallUnbound: unbound } = await runs();
+  for (const key of ['whole', 'wholeOwn']) {
+    assert.deepEqual(bound.probed[key].map((x) => x.first.value), unbound.probed[key].map((x) => x.first.value), key);
+    for (const r of [bound, unbound]) for (const x of r.probed[key]) assert.equal(x.first.value, x.plain, `${key}: ${x.plain.slice(0, 200)}`);
+    assert.deepEqual(bound.probed[key].map((x) => x.first.s), unbound.probed[key].map((x) => x.first.s), `${key}: the last match of a regular expression`);
+    for (const x of bound.probed[key]) assert.deepEqual(x.first.e, [], key);
+  }
+  STRINGS.forEach((s, i) => {
+    const word = shapes.mayHoldShape(s, 'data');
+    // Read whole and printed: one look, no scan. With a word, or a credential's name, the whole text is dropped and the string read on its own.
+    const { first, again } = bound.probed.whole[i];
+    if (shapes.mayHoldInResult(JSON.stringify({ ok: true, data: [s] }))) assert.deepEqual(first.d, { text: 0, data: word ? 1 : 0, stream: 0, anchors: 2 }, s);
+    else assert.deepEqual(first.d, { text: 0, data: 0, stream: 0, anchors: 1 }, s);
+    assert.deepEqual(again, bound.probed.json[i].d, `a second time, as any other result: ${s}`);
+    assert.deepEqual(unbound.probed.whole[i].first.d, unbound.probed.json[i].d, `not in the build command, so not at all: ${s}`);
+  });
+  // The caller's serialiser is handed the replacer, and the permission is spent on it.
+  assert.deepEqual(bound.probed.wholeElsewhere.map((x) => x.d), [{ text: 0, data: 1, stream: 0, anchors: 0 }, { text: 0, data: 0, stream: 0, anchors: 1 }]);
+  // A token this process obtained is taken out of the text that was read whole.
+  for (const r of [bound, unbound]) assert.equal(r.probed.knownWhole, JSON.stringify({ ok: true, data: ['plain <token> value'] }));
 });
 
 test('what the printers own, the final layers and the text form stay as they were; each value is visited and serialised once', async () => {

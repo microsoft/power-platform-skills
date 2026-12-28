@@ -8,6 +8,7 @@
 //   'beforeCommit'  the answer is lost and nothing was applied
 //   'afterCommit'   the set was applied, then the answer was lost
 //   'held'          the set is kept unapplied (a late original); `landLateOriginal()` applies it later, guard and all
+//   'acknowledgedWithoutCommit'  a success answer without the membership change
 //   undefined       applied and answered normally
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/execute-batch-operations-using-web-api
 
@@ -141,7 +142,7 @@ function appPinServer(t, { lose = [], members, rows: answerRows = {}, wrapHttp, 
       if (mode === 'afterCommit') { applySet(parts); throw lost(); }
       if (mode === 'beforeCommit') throw lost();
       if (mode === 'held') { state.late = parts; throw lost(); }
-      const committed = applySet(parts);
+      const committed = mode === 'acknowledgedWithoutCommit' || applySet(parts);
       // Committed: one answer per part, the last PATCH (the echo) returning the row's new version; refused: the guard alone, 412.
       const lines = ['--batchresponse_x', 'Content-Type: multipart/mixed; boundary=changesetresponse_x', ''];
       const answers = committed ? parts.map((part, index) => (index === parts.length - 1 && part.method === 'PATCH' ? 200 : 204)) : [412];

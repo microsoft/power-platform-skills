@@ -9,7 +9,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeGenpageSdk } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
-const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
+const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, batchType } = require('./helpers/fake-genpage-server.js');
 const { evidencedRoot, serve, settle } = require('./helpers/write-root-probe.js');
 
 const TOKEN = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.write-root-genpage-probe';
@@ -39,7 +39,7 @@ async function pageService() {
     const bytes = a.body instanceof Uint8Array;
     return {
       status: a.status,
-      headers: { ...(a.headers || {}), ...(bytes ? { 'Content-Type': 'application/octet-stream' } : {}) },
+      headers: { ...(a.headers || {}), ...(bytes ? { 'Content-Type': 'application/octet-stream' } : {}), ...batchType(a.body) },
       body: a.body === undefined || a.body === null ? undefined : text ? a.body.split(INSTANCE).join(origin) : a.body,
     };
   });

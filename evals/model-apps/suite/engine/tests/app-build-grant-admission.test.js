@@ -49,6 +49,7 @@ const privilegesOf = (t) => TYPES.map((type) => ({ Name: `prv${type}${t}`, Privi
 // The Web API answers the admission reads. Paths arrive without their leading slash, e.g.
 //   businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value%20eq%20null&$top=1
 //   EntityDefinitions(LogicalName='contoso_task')?$select=LogicalName,MetadataId,Privileges
+//   EntityDefinitions?$select=LogicalName%2CMetadataId%2CPrivileges&$filter=LogicalName%20eq%20'contoso_task'%20or%20...   those tables alone
 //   EntityDefinitions?$select=LogicalName%2CPrivileges   every table, each with its MetadataId, as the platform answers it; an unrelated
 //                                                        table with no privileges is listed with `Privileges: []`
 //   privilegeobjecttypecodeses?...                       404: a live environment does not serve this set
@@ -60,12 +61,14 @@ function answer(method, apiPath, { allTables = (b) => b, ownTable = (d) => d } =
   if (/^businessunits\?/.test(apiPath)) return { status: 200, data: { value: [{ businessunitid: ROOT_BU }] } };
   if (/^roles\?/.test(apiPath)) return { status: 200, data: { value: [] } };
   if (/^appmodules\?/.test(apiPath)) return { status: 200, data: { value: [] } };
-  const table = /^EntityDefinitions\(LogicalName='([^']+)'\)/.exec(apiPath);
-  if (table) {
-    const t = table[1];
+  const definitionOf = (t) => {
     const definition = { LogicalName: t, MetadataId: metadataIdOf(t), Privileges: privilegesOf(t) };
-    return { status: 200, data: t === 'contoso_task' ? ownTable(definition) : definition };
-  }
+    return t === 'contoso_task' ? ownTable(definition) : definition;
+  };
+  const table = /^EntityDefinitions\(LogicalName='([^']+)'\)/.exec(apiPath);
+  if (table) return { status: 200, data: definitionOf(table[1]) };
+  const asked = [...decodeURIComponent(apiPath).matchAll(/LogicalName eq '([^']+)'/g)].map((m) => m[1]);
+  if (/^EntityDefinitions\?/.test(apiPath) && asked.length) return { status: 200, data: { value: asked.map(definitionOf) } };
   if (/^EntityDefinitions\?/.test(apiPath) && /Privileges/.test(decodeURIComponent(apiPath))) {
     const value = [...PRESENT.map((t) => ({ LogicalName: t, MetadataId: metadataIdOf(t), Privileges: privilegesOf(t) })), { LogicalName: 'contoso_unrelated', MetadataId: metadataIdOf('contoso_unrelated'), Privileges: [] }];
     return { status: 200, data: allTables({ value }) };
@@ -196,6 +199,7 @@ test('the same plain apply with its key is admitted and handed to the build with
   assert.ok(seen[0].grantAdmission && typeof seen[0].grantAdmission === 'object', 'the build is handed the decision');
 });
 
+const DEFINITIONS = "EntityDefinitions?$select=LogicalName%2CMetadataId%2CPrivileges&$filter=LogicalName%20eq%20'contoso_task'%20or%20LogicalName%20eq%20'appmodule'";
 // `Consistency: Strong` requests the most recent cached metadata for this GET. It does not lock metadata through the subsequent role write.
 test('an admitted apply sends one combined map request with Consistency: Strong and does not request the historical reverse route', async () => {
   const { engine, ports } = portsFor({ transient: true });
@@ -206,9 +210,9 @@ test('an admitted apply sends one combined map request with Consistency: Strong 
   assert.deepEqual(ports.trace.filter(([name, , apiPath]) => name === 'request' && /privilegeobjecttypecodes/i.test(apiPath)), []);
 });
 
-// The reader admission is handed forwards one request header, on one read: `Consistency: Strong` on the privilege map's own path. Headers
+// The reader admission is handed forwards one request header, on two reads: `Consistency: Strong` on the privilege map's own path and on a read of several tables' definitions. Headers
 // handed with any other path, or beside that one, never become the request's extra headers.
-test('the reader admission is handed sends Consistency: Strong on the map read alone, and no other header it is handed', async () => {
+test('the reader admission is handed sends Consistency: Strong on the map read and the definitions read alone, and no other header it is handed', async () => {
   const opened = [];
   const { engine, ports } = portsFor({ transient: true, opened });
   const envelope = await engine.run(request(grantingSpec(), { authorizedRoleGrants: [KEY] }));
@@ -219,10 +223,12 @@ test('the reader admission is handed sends Consistency: Strong on the map read a
   await read('roles?$select=roleid', { headers: { Consistency: 'Strong' } });
   await read(MAP, { headers: { Consistency: 'Strong', MSCRMCallerID: '12121212-0000-4000-8000-000000000012', Prefer: 'odata.maxpagesize=1' } });
   await read(MAP, { headers: { Consistency: 'Eventual' } });
+  await read(DEFINITIONS, { headers: { Consistency: 'Strong', Prefer: 'odata.maxpagesize=1' } });
   assert.deepEqual(ports.trace.filter(([name]) => name === 'request').map(([, method, apiPath, headers]) => [method, apiPath, headers]), [
     ['GET', 'roles?$select=roleid', {}],
     ['GET', MAP, { Consistency: 'Strong' }],
     ['GET', MAP, {}],
+    ['GET', DEFINITIONS, { Consistency: 'Strong' }],
   ]);
 });
 

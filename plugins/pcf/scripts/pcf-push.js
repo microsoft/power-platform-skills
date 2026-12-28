@@ -371,8 +371,43 @@ async function readRegistration({ envOrigin, solution, publisherPrefix, manifest
       prefix,
     };
   } catch (err) {
-    return { ok: false, reason: scrubSecrets(errorReason(err)) };
+    const reason = errorReason(err);
+    const split = verifiedHttpReason(err, reason);
+    if (!split) return { ok: false, reason: scrubSecrets(reason) };
+    const scrubbed = scrubSplit(split);
+    const registered = { ok: false, reason: joinSplit(scrubbed) };
+    verifiedReasons.set(registered, scrubbed);
+    return registered;
   }
+}
+
+// From SDK commit 49ea472bb2626ceda10de0094d0ad38d578b72b0 on, the message of an SDK HTTP error names the url without its query:
+//   HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/customcontrols: Principal lacks read access
+// scrubSecrets cuts a url to its host, and its url pattern takes a `:` that ends the url with it (a query used to end the url before
+// the separator), so the scrubbed reason would read `…/… Principal lacks read access`. For such an error the lead is rebuilt from the
+// error's own `statusCode` and `url` with the SDK's expression - never read out of the prose, so a service text that merely looks like
+// a lead is not split - and the lead and the service's text are scrubbed apart and joined with `: `. The split is kept in this map,
+// keyed by the registration object, so each later sanitize pass keeps the separator too; nothing in the output marks it.
+const verifiedReasons = new WeakMap();
+
+function verifiedHttpReason(err, reason) {
+  try {
+    const { statusCode, url } = err;
+    if (!Number.isInteger(statusCode) || statusCode <= 0 || typeof url !== 'string') return null;
+    const lead = `HTTP ${statusCode} from ${url.replace(/^([^?#]*)\?[^#]*/, '$1')}`;
+    if (!reason.startsWith(`${lead}: `)) return null;
+    return { lead, text: reason.slice(lead.length + 2) };
+  } catch {
+    return null;
+  }
+}
+
+function scrubSplit(split) {
+  return { lead: scrubSecrets(split.lead), text: scrubSecrets(split.text) };
+}
+
+function joinSplit(split) {
+  return `${split.lead}: ${split.text}`;
 }
 
 function stripPrivateRegistration(registered) {
@@ -383,9 +418,17 @@ function stripPrivateRegistration(registered) {
 
 function sanitizeRegistration(registered) {
   const clean = {};
+  // A reason readRegistration split (verifiedReasons) is scrubbed by its parts, while it is still the text they were joined into.
+  const split = registered ? verifiedReasons.get(registered) : undefined;
   for (const [key, value] of Object.entries(registered || {})) {
     if (['ok', 'version', 'expected', 'componentState', 'reason', 'prefix'].includes(key)) {
-      clean[key] = typeof value === 'string' ? scrubSecrets(value) : value;
+      if (key === 'reason' && split && value === joinSplit(split)) {
+        const scrubbed = scrubSplit(split);
+        clean.reason = joinSplit(scrubbed);
+        verifiedReasons.set(clean, scrubbed);
+      } else {
+        clean[key] = typeof value === 'string' ? scrubSecrets(value) : value;
+      }
     }
   }
   return clean;
@@ -438,4 +481,4 @@ if (require.main === module) {
   main().catch((err) => emitResult(false, err));
 }
 
-module.exports = { main, pushCompletion };
+module.exports = { main, pushCompletion, readRegistration, sanitizeRegistration };

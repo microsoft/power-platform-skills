@@ -18,7 +18,8 @@ const assert = require('node:assert/strict');
 const { runSdkBuild, personaRoleSpecFor } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { validateAppSpec, BPF_ROLE_ACCESS } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 const { JOB_NAME } = require('../../../../../plugins/model-apps/engine/features/app/persona-restore.js');
-const { withRoles, CHILD_BU, ORG_OWNED } = require('./helpers/role-wire.js');
+const { withRoles, CHILD_BU, ORG_OWNED, CALLER } = require('./helpers/role-wire.js');
+const OTHER = 'a0000000-0000-4000-8000-0000000000c2'; // an account other than the one that builds and downloads
 const { openManagedBindings, attemptProvenUnsent } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
 const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
 const { createAttemptSendObserver } = require('../../../../../plugins/model-apps/scripts/host/managed-feature-contract.js');
@@ -632,7 +633,7 @@ test('verify lists a reader that cannot read a flow as unverified, and a flow th
 // The command line's download (download-model-app.js main) over the wire (helpers/managed-download.js): the app's read answers the spec
 // a download of this app hydrates, which holds no process flow (a plain download reconstructs none), or `plain` if given; `spec`
 // answers that spec instead, and `read` the whole read (helpers/managed-download.js).
-async function download(wire, out, argv, { plain, personas, appId, spec, read } = {}) {
+async function download(wire, out, argv, { plain, personas, appId, spec, read, signIn } = {}) {
   const downloaded = specWith([]);
   delete downloaded.businessProcessFlows;
   if (plain) downloaded.businessProcessFlows = plain;
@@ -640,7 +641,7 @@ async function download(wire, out, argv, { plain, personas, appId, spec, read } 
   // `appId` is the app's id in the app's lookups, which the persona proof needs to read the roles the app is associated with.
   if (personas) downloaded.personas = personas;
   const mark = wire.log.length;
-  const { emitted, said } = await managedDownload({ request: wire.request, origin: ORIGIN, app: APP, ...(appId ? { appId } : {}), out, argv, read: read || (() => ({ spec: spec || downloaded })) });
+  const { emitted, said } = await managedDownload({ request: wire.request, origin: ORIGIN, app: APP, ...(appId ? { appId } : {}), out, argv, ...(signIn ? { signIn } : {}), read: read || (() => ({ spec: spec || downloaded })) });
   const specFile = path.join(out, 'app-spec.json');
   return { emitted, said, calls: wire.log.slice(mark), written: fs.existsSync(specFile) ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : null };
 }
@@ -811,6 +812,29 @@ test('the explicit managed download writes a persona a restored flow names from 
   });
 });
 
+test('the account a persona\'s role is judged by is the sign-in check\'s; one it did not name is asked for once more, and only for a persona', async () => {
+  await withBpf(true, async () => {
+    const r = await rolesBuilt();
+    let checks = 0;
+    const naming = (from) => async () => { checks += 1; return checks >= from ? { ok: true, userId: CALLER } : { ok: false, inconclusive: true, error: 'the sign-in could not be checked' }; };
+    const personasOf = (got) => (got.emitted[0].payload.managedBpfs.personas || []).map((p) => p.name);
+    const known = await download(r.wire, makeTempDir('declared-bpf-'), r.flags, { appId: APP_ID, signIn: naming(1) });
+    assert.deepEqual(personasOf(known), ['Dispatcher']);
+    assert.equal(checks, 1);
+    assert.deepEqual(known.calls.filter((c) => /WhoAmI/i.test(c.path)), [], 'the run asks for nothing it was told');
+    checks = 0;
+    assert.deepEqual(personasOf(await download(r.wire, makeTempDir('declared-bpf-'), r.flags, { appId: APP_ID, signIn: naming(2) })), ['Dispatcher']);
+    assert.equal(checks, 2);
+    checks = 0;
+    const never = await download(r.wire, makeTempDir('declared-bpf-'), r.flags, { appId: APP_ID, signIn: naming(9) });
+    assert.match(never.emitted[0].payload.managedBpfs.stale[0].reason, /the account this download runs as could not be read, so it is not known whether a build may change its role/);
+    assert.equal(checks, 2);
+    checks = 0;
+    await download(r.wire, makeTempDir('declared-bpf-'), r.flags, { appId: APP_ID, personas: [DISPATCHER], signIn: naming(9) });
+    assert.equal(checks, 1, 'no persona is read from its role');
+  });
+});
+
 test('a persona the managed download wrote for one flow is proved again for the next flow that names it', async () => {
   await withBpf(true, async () => {
     // Groups are restored in key order, so 'Zeta process' comes after 'Ticket process' and finds the persona already written.
@@ -874,9 +898,20 @@ test('the explicit managed download writes no persona it cannot prove from its r
   await withBpf(true, async () => {
     const cases = [
       ['a privilege no table carries', {}, (r) => r.role.held.set(r.roles.plainPrivilege('prvExportToExcel'), 8), /its role holds 1 privilege\(s\) no table carries \(prvExportToExcel\); a persona declares table privileges only, so a build would remove them$/],
+      ['a service privilege at the wrong depth', {}, (r) => r.role.held.set(r.roles.plainPrivilege('prvReadSharePointData'), 2), /its role holds 1 privilege\(s\) no table carries \(prvReadSharePointData\)/],
+      ['an incomplete service privilege name read', {}, (r) => {
+        const id = r.roles.plainPrivilege('prvReadSharePointData');
+        r.role.held.set(id, 8);
+        answerGets(r, (req) => /\/privileges\?/.test(req.url), (req) => json({ value: [{ privilegeid: id, name: 'prvReadSharePointData' }], '@odata.nextLink': `${req.url}&$skiptoken=2` }));
+      }, /its role holds 1 privilege\(s\) no table carries/],
       ['its role in a child business unit only', {}, (r) => { r.role._businessunitid_value = CHILD_BU; }, /no role named 'Dispatcher' is in the root business unit$/],
       ['a role a build did not make', {}, (r) => { r.role.description = 'Made by hand'; }, /a role named 'Dispatcher' in the root business unit is managed or was not made by a build, and a build refuses to change it$/],
       ['a managed role', {}, (r) => { r.role.ismanaged = true; }, /is managed or was not made by a build/],
+      // A build reuses a persona's role only for the account that made it and changed it last (engine/build/grant-admission.js), so a persona
+      // written from any other would stop the next build of whoever downloaded it.
+      ['a role another account made', {}, (r) => { r.role._createdby_value = OTHER; }, /its role was made by another account than the one this download runs as, and a build under this one refuses to change it$/],
+      ['a role another account changed since', {}, (r) => { r.role._modifiedby_value = OTHER; }, /its role was last changed by another account than the one this download runs as, and a build under this one refuses to change it$/],
+      ['a role that does not say who made it', {}, (r) => { r.role._createdby_value = null; }, /who made its role and changed it last could not be read$/],
       ['a second role made by a build', {}, (r) => r.roles.addRole({ name: 'Dispatcher' }), /more than one role made by a build is named 'Dispatcher' in the root business unit$/],
       ['no flow grants', { grants: false }, () => {}, /its role does not hold prvCreate\w+, prvRead\w+, prvWrite\w+ and 1 more at organization scope on the flow's backing table '\w+', which a build would grant$/],
       ['the app associated without its read', {}, (r) => r.role.held.delete(r.appRead), /a persona read from its role would not rebuild it exactly \(a build would add prvReadAppmodule at Global\)$/],

@@ -39,6 +39,7 @@
 const { normalizeGuid } = require('../contract/declared-reconcile.js');
 const { odataLit } = require('../contract/odata.js');
 const { utf8ByteLength } = require('../support/utf8.js');
+const { captionSharingNoteOf } = require('../contract/reconcile-common.js'); // the note's lookup, which the failure display shares
 
 const LIMITS = Object.freeze({
   maxRoots: 8,
@@ -575,22 +576,6 @@ function attachFormCaptionSharing(error, text) {
     // A proxy or frozen error keeps its stop as it is.
   }
   return error;
-}
-
-/**
- * The caption-sharing note a stop carries (attachFormCaptionSharing): looked up by that property along the cause chain only - a
- * declared-form or table-publisher halt keeps the managed publication stop as its `cause`, and a retry halt wraps that - never
- * recovered from a message, and at most eight errors deep. Answers the text or null; never throws.
- */
-function captionSharingNoteOf(cause) {
-  let error = cause;
-  for (let depth = 0; depth < 8 && error && typeof error === 'object'; depth += 1) {
-    let note;
-    try { note = Object.prototype.hasOwnProperty.call(error, 'formCaptionSharingNote') ? error.formCaptionSharingNote : undefined; } catch { note = undefined; }
-    if (typeof note === 'string' && note) return note;
-    try { error = error.cause; } catch { return null; }
-  }
-  return null;
 }
 
 module.exports = {

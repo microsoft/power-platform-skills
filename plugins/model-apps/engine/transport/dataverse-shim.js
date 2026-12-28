@@ -27,6 +27,19 @@ const { writeNotDispatched, markRefusedUnsent } = require('./answer-evidence.js'
 //   - a transport rejection becomes the SDK's ConnectionError (status 0), an SdkError passes through unchanged.
 const METADATA_COLLECTIONS = new Set(['entitydefinitions', 'relationshipdefinitions', 'globaloptionsetdefinitions']);
 
+// The collection names of the platform tables this plugin's commands look up, so a session answers those lookups itself. Dataverse defines
+// these tables, and their `EntitySetName` is documented and the same in every environment, e.g. `webresource` -> `webresourceset`:
+//   https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/webresource
+// Only a table whose name is documented there is listed; any other table - every custom one - is still asked, since a maker can choose its
+// collection name. A test holds each entry to the names recorded from an environment (tests/fixtures/dataverse-route-names.json).
+const KNOWN_SET_NAMES = Object.freeze({
+  appaction: 'appactions', appmodule: 'appmodules', appmodulecomponent: 'appmodulecomponents', businessunit: 'businessunits',
+  connectionreference: 'connectionreferences', environmentvariabledefinition: 'environmentvariabledefinitions', organization: 'organizations',
+  privilege: 'privileges', publisher: 'publishers', role: 'roles', roleprivileges: 'roleprivilegescollection', savedquery: 'savedqueries',
+  savedqueryvisualization: 'savedqueryvisualizations', sitemap: 'sitemaps', solution: 'solutions', solutioncomponent: 'solutioncomponents',
+  systemform: 'systemforms', webresource: 'webresourceset', workflow: 'workflows',
+});
+
 // Whether a Web API path's first resource segment is a metadata collection: `/EntityDefinitions(...)` or, from an absolute URL,
 // `/api/data/v9.0/EntityDefinitions?...`. The name must be the whole segment up to its key - `EntityDefinitionsX` is not one.
 function isMetadataPath(path) {
@@ -350,5 +363,6 @@ function assertSessionDeps(core, parseUrl) {
 }
 
 module.exports = {
+  KNOWN_SET_NAMES,
   createDataverseShim, wordedClient, gateRefusal, GATE_VIEW, isMetadataPath, PLACEMENT, labelledFor, LABELLED_OPERATIONS, assertSessionDeps,
 };

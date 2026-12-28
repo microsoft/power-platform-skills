@@ -304,6 +304,16 @@ const IDS = {
   system: '11111111-0000-4000-8000-000000000008',
 };
 
+// What the platform itself puts into every new role, each at organization depth (mask 8), and which of them it leaves there when a
+// replacement does not name them. Measured on a live environment (December 2026, root business unit, roles made with a plain create): the
+// nine are there right after the create; after every ReplacePrivilegesRole the four SharePoint ones still are, and everything else that was
+// not named is gone (the five plug-in ones, a Note or Account read added in between). fake-lifecycle-role-privileges.test.js holds this.
+const SERVICE_ROLE_PRIVILEGES = Object.freeze([
+  ['prvCreateSharePointData', true], ['prvReadSharePointData', true], ['prvReadSharePointDocument', true], ['prvWriteSharePointData', true],
+  ['prvReadPluginAssembly', false], ['prvReadPluginType', false], ['prvReadSdkMessage', false], ['prvReadSdkMessageProcessingStep', false], ['prvReadSdkMessageProcessingStepImage', false],
+].map(([name, kept], i) => Object.freeze({ id: `5e5b1ce0-0000-4000-8000-${String(i + 1).padStart(12, '0')}`, name, kept })));
+const KEPT_BY_SERVICE = new Set(SERVICE_ROLE_PRIVILEGES.filter((p) => p.kept).map((p) => p.id));
+
 class Unmodelled extends Error {}
 
 function createLifecycleOrg(options = {}) {
@@ -371,6 +381,8 @@ function createLifecycleOrg(options = {}) {
     if (published) publishRow(row);
     return row;
   }
+  // A row of the platform's own making, beside those a request makes: it takes no id and no version from their sequences.
+  const placeRow = (set, id, data) => rowsOf(set).set(id, { set, id, data: { createdon: '2026-10-01T00:00:00Z', modifiedon: '2026-10-01T00:00:00Z', ...data, [infoOfSet(set).id]: id, versionnumber: 1 }, version: 1, published: null, publishedVersion: null });
   // A publish copies the saved layer to the published one and MOVES the row's token (measured: the SDK re-baselines the copies it
   // holds after a publish of its own because the platform rotates them; helpers/fake-dataverse.js `publishBumpsVersion`,
   // helpers/fake-genpage-server.js publishProject) — so a copy held across a publish the SDK did not make is stale.
@@ -831,6 +843,7 @@ function createLifecycleOrg(options = {}) {
       if (data.statuscode === undefined) data.statuscode = 1;
     }
     const row = insertRow(set, { ...data, [info.id]: id, createdon: '2026-10-01T00:00:00Z', modifiedon: '2026-10-01T00:00:00Z' });
+    if (set === 'roles') for (const [i, p] of SERVICE_ROLE_PRIVILEGES.entries()) placeRow('roleprivilegescollection', `5e5b1ce${i + 1}${id.slice(8)}`, { roleid: id, privilegeid: p.id, privilegedepthmask: 8 });
     // A business process flow's create makes its backing table, named by the flow's unique name, organization-owned, with its
     // privileges — modelled only when a test asks for it (`processFlowTables`), as a test that grants a persona the right to run the
     // flow needs that table's privileges. See: https://learn.microsoft.com/en-us/power-automate/business-process-flows-code
@@ -977,6 +990,7 @@ function createLifecycleOrg(options = {}) {
     for (const p of table.Privileges || []) insertRow('privileges', { privilegeid: p.PrivilegeId, name: p.Name, accessright: p.PrivilegeType, canbebasic: p.CanBeBasic, canbelocal: p.CanBeLocal, canbedeep: p.CanBeDeep, canbeglobal: p.CanBeGlobal });
   }
   for (const [logical, info] of Object.entries(systemTables)) seedSystemTable(logical, info);
+  for (const p of SERVICE_ROLE_PRIVILEGES) placeRow('privileges', p.id, { name: p.name, accessright: /^prv(Create|Read|Write)/.exec(p.name)[1], canbebasic: false, canbelocal: false, canbedeep: false, canbeglobal: true });
   // The two stock tables the platform relates every File and Image column to (fake-lifecycle-metadata.js mediaRelationshipOf), as
   // definitions only: nothing reads or writes their rows. MEASURED: `fileattachment` reads back `IsCustomEntity: false`.
   for (const [logical, otc] of [['fileattachment', 55], ['imagedescriptor', 1007]]) {
@@ -1169,7 +1183,7 @@ function createLifecycleOrg(options = {}) {
       if (!role) return failure(404, '0x80040217', `role With Id = ${roleAction[1]} Does Not Exist`);
       const mask = { Basic: 1, Local: 2, Deep: 4, Global: 8 };
       const held = rowsOf('roleprivilegescollection');
-      if (roleAction[2] === 'ReplacePrivilegesRole') for (const [id, row] of [...held]) if (bare(row.data.roleid) === role.id) held.delete(id);
+      if (roleAction[2] === 'ReplacePrivilegesRole') for (const [id, row] of [...held]) if (bare(row.data.roleid) === role.id && !KEPT_BY_SERVICE.has(bare(row.data.privilegeid))) held.delete(id);
       for (const grant of body.Privileges || []) {
         const existing = [...held.values()].find((row) => bare(row.data.roleid) === role.id && bare(row.data.privilegeid) === bare(grant.PrivilegeId));
         const depth = mask[grant.Depth] || Number(grant.Depth) || 1;
@@ -1778,4 +1792,4 @@ function createLifecycleOrg(options = {}) {
   };
 }
 
-module.exports = { createLifecycleOrg, SYSTEM_TABLES, RECORD_SCHEMA, IDS, ROUTES };
+module.exports = { createLifecycleOrg, SYSTEM_TABLES, RECORD_SCHEMA, IDS, ROUTES, SERVICE_ROLE_PRIVILEGES };

@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeGenpageSdk, pageFolderFiles, contentFingerprint } = require('../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
 const { workspaceParent } = require('../../../../../plugins/model-apps/scripts/host/temp-workspace.js');
-const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE: accountTable } = require('./helpers/fake-genpage-server.js');
+const { FakeGenPageServer, INSTANCE, batchType, ACCOUNT_TABLE: accountTable } = require('./helpers/fake-genpage-server.js');
 const { sha256 } = require('../../../../../plugins/model-apps/engine/support/hash.js');
 
 const SOURCE = "import * as React from 'react';\nexport default function Page() { return <div>Hello</div>; }\n";
@@ -1094,19 +1094,19 @@ test('REAL BUNDLE: a refused change set that is not a COMPLETE refusal — a mix
     ['the same beside a 403', 403, declaredAbsent, 1],
     ['a declared change-set boundary the delimiters do not use, around a complete 429', RETRY_429, otherBoundary, 1],
     ['a body shorter than the Content-Length its response declares, on a 429', RETRY_429, shortBody, 1],
-    ['a body shorter than the Content-Length its response declares, on a 403', 403, shortBody, 2],
+    ['a body shorter than the Content-Length its response declares, on a 403', 403, shortBody, 1],
     ['a chunked body with no terminal chunk, on a 429', RETRY_429, noTerminalChunk, 1],
-    ['the same on a 403', 403, noTerminalChunk, 2],
+    ['the same on a 403', 403, noTerminalChunk, 1],
     ['a first chunk longer than the body that follows it, on a 429', RETRY_429, longChunk, 1],
-    ['the same on a 403', 403, longChunk, 2],
+    ['the same on a 403', 403, longChunk, 1],
     ['a response that says it is chunked and has no chunk stream, on a 429', RETRY_429, noChunkStream, 1],
-    ['the same on a 403', 403, noChunkStream, 2],
+    ['the same on a 403', 403, noChunkStream, 1],
     ['a chunk size that is not hexadecimal, on a 429', RETRY_429, badChunkSize, 1],
-    ['the same on a 403', 403, badChunkSize, 2],
+    ['the same on a 403', 403, badChunkSize, 1],
     ['a chunked trailer that is cut off, on a 429', RETRY_429, cutTrailer, 1],
-    ['the same on a 403', 403, cutTrailer, 2],
+    ['the same on a 403', 403, cutTrailer, 1],
     ['a chunked body that is whole, on a 429 — a transfer coding is not read', RETRY_429, wholeChunks, 1],
-    ['the same on a 403', 403, wholeChunks, 2],
+    ['the same on a 403', 403, wholeChunks, 1],
     ['a 409', 409, (answer) => answer, 2],
     ['a 412', 412, (answer) => answer, 2],
     ['a 500', 500, (answer) => answer, 1],
@@ -1156,7 +1156,8 @@ test('REAL BUNDLE: through the production HTTP client a change set refused with 
               : method === 'PATCH' && Buffer.isBuffer(body) ? await raw.patchRaw(url, body, { headers })
                 : await raw[method.toLowerCase()](url, typeof body === 'string' ? JSON.parse(body) : body, { headers });
         const text = typeof answer.body === 'string' || Buffer.isBuffer(answer.body) ? answer.body : JSON.stringify(answer.body === undefined ? null : answer.body);
-        return { statusCode: answer.status, headers: answer.headers || {}, body: method === 'POST' && url.endsWith('/$batch') ? rewrite(text) : text };
+        // The fake gives its `$batch` answer no headers; a service declares the boundary the body opens with.
+        return method === 'POST' && url.endsWith('/$batch') ? { statusCode: answer.status, headers: { ...batchType(text), ...answer.headers }, body: rewrite(text) } : { statusCode: answer.status, headers: answer.headers || {}, body: text };
       },
     });
   };
@@ -1169,6 +1170,20 @@ test('REAL BUNDLE: through the production HTTP client a change set refused with 
     assert.strictEqual(forbidden.batches.length, 1);
   }, { ...first.deps, httpClient: productionClient(forbidden) });
   assert.deepStrictEqual(first.slept, []);
+
+  // The same refusal with its body in chunks, whole, is the same refusal: nothing was written, and it is sent once.
+  const inChunks = makeServer();
+  inChunks.failOn = (_method, _path, batched) => (batched ? { status: 403, body: { error: { code: '0x80040220', message: 'Principal user is missing privilege.' } } } : undefined);
+  const rewritten = [];
+  const chunk = (text) => text.replace(/(OData-Version: 4\.0\r\n[^\r\n]+)\r\n\r\n([^\r\n]+)\r\n/, (_, head, body) => `${head}\r\nTransfer-Encoding: chunked\r\n\r\n${Buffer.byteLength(body).toString(16)}\r\n${body}\r\n0\r\n\r\n`);
+  const chunked = quickly();
+  await withBackend(inChunks, async (genpage) => {
+    const error = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' }).then(() => null, (e) => e);
+    assert.strictEqual(error.outcome, 'nothing', error.message);
+    assert.match(error.message, /HTTP 403/);
+    assert.strictEqual(inChunks.batches.length, 1);
+  }, { ...chunked.deps, httpClient: productionClient(inChunks, (text) => { rewritten.push(chunk(text)); return rewritten.at(-1); }) });
+  assert.ok(rewritten.length === 1 && rewritten[0].includes('Transfer-Encoding: chunked'), 'the refusal came in chunks');
 
   const throttled = makeServer();
   let refused = 0;

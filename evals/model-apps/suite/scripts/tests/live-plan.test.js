@@ -200,6 +200,51 @@ test('#559 a failed artifact query is unknown, not a silent create', async () =>
   assert.match(plan[0].stateWhy, /query refused/);
 });
 
+// The SDK's own error for a refused read: its message quotes the address as it was sent, and it carries the address and the status beside it:
+//   HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid&$filter=name eq 'Open': Principal user is missing a privilege
+function refusedRead(route, status = 403) {
+  const url = `https://contoso.crm.dynamics.com/api/data/v9.0${route}`;
+  const lead = status ? `HTTP ${status} from ${url}` : `Transport failure reaching ${url}`;
+  return Object.assign(new Error(`${lead}: Principal user is missing a privilege`), { name: 'ConnectionError', url, statusCode: status });
+}
+
+// A plan line is copied into logs and issues: it says the status, the address and the service's reason, and leaves out the query, which names records and filters.
+test('a table, a view or an app the live plan could not read is said with the address, and without its query', async () => {
+  const plan = [
+    { phase: 'data-model', label: 'table new_gone', key: { kind: 'table', entity: 'new_gone' } },
+    { phase: 'data-model', label: 'table new_loc', key: { kind: 'table', entity: 'new_loc' } },
+    { phase: 'views', label: 'view "Open" for new_t', key: { kind: 'view', entity: 'new_t', name: 'Open' } },
+    { phase: 'app-shell', label: 'app module "Orders"', key: { kind: 'app', uniqueName: 'new_orders' } },
+  ];
+  const { provision } = reader({ tables: { new_t: { columns: [] } } });
+  const answered = provision.dataverse.get;
+  provision.dataverse.get = async (url) => { if (/new_t'/.test(url)) return answered(url); throw refusedRead(url); };
+  provision.findTables = async () => { throw refusedRead("/EntityDefinitions(LogicalName='new_gone')?$select=LogicalName&$filter=LogicalName eq 'new_gone'"); };
+  provision.queryRecords = async (set, o) => { throw refusedRead(`/${set}?$select=${o.select}&$filter=${o.filter}&$top=1`, set.startsWith('app') ? 0 : 403); };
+  const spec = { entities: [{ schemaName: 'new_loc', displayName: { 1033: 'Localized', 3082: 'Localizada' }, columns: [] }] };
+  await annotateLivePlan(plan, { spec, provision });
+
+  assert.deepStrictEqual(plan.map((p) => p.state), ['unknown', 'unknown', 'unknown', 'unknown']);
+  const [gone, localized, view, app] = plan.map((p) => p.stateWhy);
+  assert.strictEqual(gone, "HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='new_gone'): Principal user is missing a privilege");
+  assert.match(localized, /table 'new_loc' already exists \(HTTP 403 from https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/EntityDefinitions\(LogicalName='new_loc'\): Principal user/);
+  assert.match(view, /^HTTP 403 from https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/\w+: Principal user is missing a privilege$/);
+  assert.match(app, /^Transport failure reaching https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/\w+: Principal user is missing a privilege$/);
+  for (const why of [gone, localized, view, app]) assert.doesNotMatch(why, /\$select|\$filter/);
+});
+
+test('the warning for columns the live plan could not read says the address without its query', async () => {
+  const plan = [{ phase: 'data-model', label: 'column new_t.new_a', key: { kind: 'column', entity: 'new_t', name: 'new_a' } }];
+  const { provision } = reader({ tables: { new_t: { columns: [] } } });
+  const answered = provision.dataverse.get;
+  provision.dataverse.get = async (url) => { if (/\/Attributes/.test(url)) throw refusedRead(url, 0); return answered(url); };
+  const said = [];
+  await annotateLivePlan(plan, { spec: {}, provision, warn: (text) => said.push(text) });
+  assert.strictEqual(plan[0].state, 'unknown');
+  assert.strictEqual(said.length, 1);
+  assert.match(said[0], /^could not read existing columns for new_t \(Transport failure reaching https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/EntityDefinitions\(LogicalName='new_t'\)\/Attributes: Principal user is missing a privilege\)/);
+});
+
 test('#796 a form on a table that reads present, whose lookup meets the metadata-cache lag, is unknown, not create', async () => {
   // The answer that also means "no such table":
   //   HTTP 400 {"error":{"code":"0x80041102","message":"The entity with a name = 'new_t' with namemapping = 'Logical' was not found in the MetadataCache..."}}

@@ -15,6 +15,7 @@
 //     teardown op set (so the gate and the engine can never disagree about what will be deleted). A teardown-mode
 //     caller hands its steps in as `opts.teardownPlan`; the teardown operation (engine/operations/app-teardown.js) does.
 const { formFieldLogicals } = require('../forms/artifact-intent.js');
+const { exactMainFormsRemovals } = require('../../contract/form-order.js');
 
 // Walk a sitemap CONTAINER ({ areas: [{ groups: [{ subAreas: [...] }] }] }) - the shape both the spec's
 // `appShell` and a deployed app's structured `.siteMap` use (built by appDef, sdk-build.js:486-527, and
@@ -110,22 +111,6 @@ function classifyOps(spec, discovered = {}, opts = {}) {
   if (col && col.appExists) destructive.push(...exactMainFormsRemovals(spec));
 
   return { destructive, hasDestructive: destructive.length > 0 };
-}
-
-// The 'app-main-forms-removal' ops of app.mainFormsOnUpdate "exact", one per table listed in app.mainForms, whether or
-// not the app exists: the caller knows that (classifyOps from its collision probe, the build's dry run from its live plan).
-function exactMainFormsRemovals(spec) {
-  const app = spec && spec.app;
-  if (!app || app.mainFormsOnUpdate !== 'exact' || !app.mainForms || typeof app.mainForms !== 'object') return [];
-  return Object.keys(app.mainForms).map((table) => {
-    const logical = table.toLowerCase();
-    return {
-      kind: 'app-main-forms-removal',
-      key: `app.mainForms.${logical}`,
-      label: `app Main forms of ${logical}`,
-      detail: `removes other Main forms of ${logical} from the app's membership; no form is deleted`,
-    };
-  });
 }
 
 module.exports = { classifyOps, sitemapTargets, formRemovals, exactMainFormsRemovals };

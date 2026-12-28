@@ -483,9 +483,10 @@ function createReconciler({ files, operations, writePrivateJson, isoNow }) {
       if (own(top, 'stoppedBy') === complete || (own(top, 'stoppedBy') && JSON.stringify(top.stoppedBy) !== JSON.stringify(STOPPED))) refuse();
     } else {
       // The SDK's: its stop (or none) and its waits must be a way the run can have ended (runEnds), its stop in the SDK's own form and
-      // words, and the time it waited a whole number of the SDK's wait units within its budget.
+      // words, and the time it waited a whole number of the SDK's wait units within its budget. A run that ends complete leaves
+      // `stoppedBy` out: the SDK never writes `"stoppedBy": null`, so a null here is an edited file, not a run with no stop.
+      if (own(top, 'stoppedBy') && !isSdkStop(top.stoppedBy)) refuse();
       const stop = own(top, 'stoppedBy') ? top.stoppedBy : null;
-      if (stop !== null && !isSdkStop(stop)) refuse();
       const status = stop && own(stop, 'httpStatus') ? stop.httpStatus : undefined;
       const fits = (e) => e.code === (stop ? stop.code : null) && e.waits === throttle.waits && (e.status === 'any' || (e.status === 'none' ? status === undefined : status === e.status));
       if (!ends.some(fits) || !isWaited(throttle.waitedMs, throttle.waits)) refuse();
