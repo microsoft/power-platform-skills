@@ -10,7 +10,8 @@
 // 503), a provisioning run, a publish an SDK caller makes on its own through the single and the plural member (each answered, and answered
 // 503) and the pcf plugin's push (published, its publish step a deadlock victim sent again, and answered 503) and upgrade. The governed
 // routes are a build, its rebuild, a teardown and an app create with --publish (all answered), and a build whose publish is throttled (the
-// faulted route). The build before this change is stored as each part's digest (fixtures/publish-route-trace.base.json).
+// faulted route). The baseline stores each part's digest (fixtures/publish-route-trace.base.json). On a rebuild,
+// the leased push guard's pre-read runs one extra SDK cache-age check, with no extra network request or file write.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
