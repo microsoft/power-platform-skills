@@ -199,8 +199,8 @@ function nameWhatRerunNeeds(halted, createdTables, spec) {
       : ` ${RUN_AGAIN}: it reads the app and writes what is missing.`;
   } else if (lost && made === 'sent') {
     halted.message += ' If the app is published by then, the next run updates an app that exists: a run without prompts (--non-interactive) refuses that unless it is given --allow-destructive.';
-  } else if (!(halted.code === 'app-name-taken' || (lost && made) || (made === 'sent' && halted.message.includes(RUN_AGAIN)))) return;
-  if ((made || halted.code === 'app-name-taken') && ((spec.personas || []).length || (spec.roleGrants || []).length)) halted.message += ' If this build stopped before it gave the spec\u2019s roles their access, the next run also asks for approval of that access, and lists the --authorize keys.';
+  } else if (!(halted.code === 'app-name-taken' || halted.code === 'metadata-not-ready' || (lost && made) || (made === 'sent' && halted.message.includes(RUN_AGAIN)))) return;
+  if ((made || halted.code === 'app-name-taken' || halted.code === 'metadata-not-ready') && ((spec.personas || []).length || (spec.roleGrants || []).length)) halted.message += ' If this build stopped before it gave the spec\u2019s roles their access, the next run also asks for approval of that access, and lists the --authorize keys.';
 }
 
 // A failure is transient (safe to auto-retry, since the build is idempotent) when the SERVICE said so, by the

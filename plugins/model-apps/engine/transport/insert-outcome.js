@@ -152,8 +152,8 @@ function sampleRowsNotIdentified({ table, matchOn, names, earlier, seeded }) {
     + `A re-run looks them up by ${matchOn} again. ${rerunWords(seeded, table)}`, { code: SAMPLE_DATA_OUTCOME_UNKNOWN });
 }
 // The words of a keyless step that stops after an earlier insert of it ran (a self-referencing table inserts in waves): those rows are written.
-function sampleInsertPartial(error, { table, earlier, seeded }) {
-  return refusal(`The sample rows for ${table} were inserted in parts, and a part after the first failed (${error && error.message ? error.message : error}). The ${earlier} row(s) of the earlier parts `
+function sampleInsertPartial(error, { table, earlier, seeded, why }) {
+  return refusal(`The sample rows for ${table} were inserted in parts, and a part after the first failed (${why || (error && error.message ? error.message : error)}). The ${earlier} row(s) of the earlier parts `
     + `are in the ${table} table, and they have no key a re-run can match them by, so the build stops here. ${rerunWords(seeded, table)}`, { code: SAMPLE_DATA_OUTCOME_UNKNOWN, cause: error });
 }
 
@@ -178,8 +178,9 @@ function reuseSeededThisRun(seeded, { table, label, runner, createdIds, records 
 // insert's), and `heard()` what that view heard of the insert being made, `{ ids, found }` (joinIds; null when there is no view: the seeder's
 // own return is then all there is to check). `keyOf(index)` is a row's key value, for a group with a `matchOn`. A keyless group is proved only by a
 // valid id for each of its rows, none a repeat; once every row is in, it is kept in `seeded` with `ids` (a reader of the ids the step made) so a
-// later run of the phases in this invocation does not insert it again.
-function sampleInsertStep(seeder, { table, matchOn, rowNames, bulkSends = () => null, heard = () => null, keyOf = () => null, seeded = null, ids = null }) {
+// later run of the phases in this invocation does not insert it again. `late(error)` answers what a refused insert's wait for a new lookup ran out on (features/tables/new-metadata-lag.js
+// insertStop), or null.
+function sampleInsertStep(seeder, { table, matchOn, rowNames, late = () => null, bulkSends = () => null, heard = () => null, keyOf = () => null, seeded = null, ids = null }) {
   let inserted = 0;
   const earlier = { wrote: 0, found: 0, resolved: 0 };
   let held = new Map();
@@ -194,8 +195,9 @@ function sampleInsertStep(seeder, { table, matchOn, rowNames, bulkSends = () => 
       const unanswered = bulkInsertOutcomeUnknown(err, { sent: before !== null && after !== null && after > before });
       if (unanswered) throw sampleInsertUnknown(err, unanswered, { table, matchOn, names, earlier, seeded });
       // This insert proved not to have run, but an earlier one of a keyless step did: a re-run would write those rows again.
-      if (!matchOn && inserted > 0) throw sampleInsertPartial(err, { table, earlier: inserted, seeded });
-      throw err;
+      const waited = late(err);
+      if (!matchOn && inserted > 0) throw sampleInsertPartial(err, { table, earlier: inserted, seeded, why: waited && waited.why });
+      throw waited ? waited.stop() : err;
     }
     const got = isObject(out) && isObject(out.createdIds) ? out.createdIds[String(table).toLowerCase()] : undefined;
     // `sent`: true or false when the counting view saw whether this call sent an insert; null when there is no view. A call is not done without

@@ -386,6 +386,7 @@
       "engine/features/tables/lookup-labels.js": 0,
       "engine/features/tables/lookup-tables.js": 0,
       "engine/features/tables/lost-table-read-back.js": 0,
+      "engine/features/tables/new-metadata-lag.js": 0,
       "engine/features/tables/org-language.js": 0,
       "engine/features/tables/primary-length-lag.js": 0,
       "engine/features/tables/provision-input.js": 0,

@@ -2697,6 +2697,12 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   next create, before any further POST, even of one a read proved absent — with the original refusal (`retry: NEVER`) and a halt —
   printed after the build lease is let go — that says the build may be run again. Neither code is read as "already exists" or as a reason to run the build again, and a table that existed
   or any other error keeps its existing handling. Pinned by `post-create-lag.test.js`.
+  Two answers name what is new themselves and need no read, since they are refusals before anything was written
+  (`engine/features/tables/new-metadata-lag.js`): a relationship's create refused with 400 `0x80041102` for a table of it, and the
+  bulk insert of sample rows refused with 400 `0x80048d19` for a lookup the rows bind. The same request is sent again within the same
+  limits, only when the code, the words and the request all fit and the table, or the lookup, is one this run's own create made
+  (an earlier attempt's included). Of rows that go in parts only the refused part is sent again. When the time is up the build
+  stops with `metadata-not-ready` and says whether the same command finishes it. Pinned by `new-metadata-lag-real-bundle.test.js`.
 - **One apply of an app at a time in its workspace (the build lease).** Two builds of the same app that overlap both read
   "missing" and both create — measured over the real bundle: two lookups of the generated `<app>_icon`, two creates, two
   icons in the solution — and the same check-then-create reaches the app, the authored web resources, the views, forms,

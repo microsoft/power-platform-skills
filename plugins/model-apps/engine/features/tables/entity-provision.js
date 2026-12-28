@@ -79,7 +79,7 @@ const { readColumnSecurity, planColumnSecurity, applyColumnSecurity } = require(
 
 const { SDK_COLUMN_TYPE } = require('../../contract/column-types.js');
 const { requestClientOf, inspect, inventoryAnswer } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
-const { lostUnknownWrite, markLostWriteStopped, ownSettled, runStopped } = require('../../transport/write-outcome.js');
+const { lostUnknownWrite, markLostWriteStopped, ownSettled, runStopped, lookupsMade } = require('../../transport/write-outcome.js');
 const { readBackLostTable, lostTableStopNote, uncertainCreate, sendChangeSet, settledStop, invocationClaims, adoptInLag, adoptedTable, settleTable, settleColumn, settleRelationship, confirmCommitted, batchFailure, readColumnInventory, discoveryRows } = require('./lost-table-read-back.js'); const { diagnosticText } = require('../../contract/token-shapes.js');
 const { countingWrites, foldedKeyAnswers, keyFoldOf, sampleSeedingView } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
 const { lazyFunctions, lazyExport, PREPARE } = require('../../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
@@ -865,6 +865,7 @@ const LAG_SINGLE_RESENDS = 4;
 const LAG_DELAYS_MS = Object.freeze([1000, 2000, 4000, 8000]);
 const LAG_JITTER = 0.25;
 const LAG_SKIP = 'refused just after the table was created \u2014 retrying after the other schema creates';
+const LAG_RULES = Object.freeze({ charged: (...a) => charged(...a), spent: (budget) => lagSpent(budget), wait: (...a) => lagWait(...a), limit: LAG_SINGLE_RESENDS }); // these waits and limits, as new-metadata-lag.js takes them, which is loaded once an answer of its kind has come
 const LAG_REMEDY = ' \u2014 the refusal persisted after the bounded check. The table was created. Run the build again to reconcile what is already there; a refusal that is not lag will persist';
 // The refusals a budget ran out on: the halt the runner raises around one adds LAG_REMEDY (operatorRemedy). Kept beside the error and not in
 // its words, so that the error the step reports while it runs, and every rule that reads an error, see the SDK's error exactly as it was.
@@ -2900,9 +2901,10 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     await runner.run('data-model', label, async () => {
       // One an earlier attempt of this invocation adopted after an uncertain create is read by its key again, never created.
       if (earlier.has(`relationship:${schema}`)) return adopt(refusal(`an earlier attempt of this run found relationship ${schema} after its create, and this attempt's probe leaves it out`));
+      const send = () => acknowledgedCreate(sdk, { family: 'relationship', target: `relationship ${schema}`, intent: `relationship:${schema}`, claims }, (...tap) => sdk.createRelationship(createOpts, ...tap));
       try {
-        const res = await acknowledgedCreate(sdk, { family: 'relationship', target: `relationship ${schema}`, intent: `relationship:${schema}`, claims }, (...tap) => sdk.createRelationship(createOpts, ...tap));
-        created(res.schemaName || schema, res.metadataId, rel.type === 'OneToMany' ? res.lookupLogicalName : undefined);
+        const res = await send().catch((error) => { if (serviceCodeOf(error) !== '0x80041102') throw error; return require('./new-metadata-lag.js').createRelationshipLater(error, { send, createOpts, result, createdTables, claims, lag, rules: LAG_RULES }); });
+        created(res.schemaName || schema, res.metadataId, rel.type === 'OneToMany' ? res.lookupLogicalName : undefined); if (rel.type === 'OneToMany') lookupsMade(createdTables instanceof Set ? createdTables : result).add(`${createOpts.referencingEntity}|${createOpts.lookupSchemaName.toLowerCase()}`);
       } catch (err) {
         if (ownSettled(err)) throw err;
         // An answer that says nothing of whether the create ran. Read the existing relationship; this answer does not establish who created
@@ -3335,9 +3337,9 @@ function sampleDataHalt(err) {
 }
 // `unkeyed` is what the caller's look before its first write decided for the rows without a key (unkeyed-sample-rows.js), and `createdTables`
 // the tables the invocation made, both optional: without them each such table this run's data model did not make is read here.
-// `writeStderr` takes the warning each such table gets.
+// `writeStderr` takes the warning each such table gets. `now`, `sleep` and `random`: the waits for a lookup this run has just made (new-metadata-lag.js); without them nothing waits.
 async function provisionSampleData(options) {
-  const args = options === null || options === undefined ? options : optionsOnce(options, ['sdk', 'provision', 'runner', 'spec', 'dataModel', 'seeded', 'writeStderr', 'unkeyed', 'createdTables']);
+  const args = options === null || options === undefined ? options : optionsOnce(options, ['sdk', 'provision', 'runner', 'spec', 'dataModel', 'seeded', 'writeStderr', 'unkeyed', 'createdTables', 'now', 'sleep', 'random']);
   requirePorts('provisionSampleData', args, { writeStderr: null });
   const { sdk, provision, runner, spec, dataModel, seeded = null, writeStderr, unkeyed: prior = null, createdTables = null } = args;
   if (dataModel === null || dataModel === undefined) throw Object.assign(new TypeError('provisionSampleData: the caller must supply the dataModel provisionDataModel answered'), { code: 'INVALID_INPUT' });
@@ -3360,14 +3362,14 @@ async function provisionSampleData(options) {
   // here, with nothing written. The view shares the SDK's caches and connection and sends nothing itself, so the seed's requests are
   // the SDK's own. A test double that answers itself (`live` false) has no transport to read, and its steps report as they always have.
   // `heard`: what the view heard of the insert being made - the ids its answer named and the rows its lookup found (insert-outcome.js joinIds).
-  let writes = 0, bulkSends = 0, keyFold = null, view = null, heard = null;
+  let writes = 0, bulkSends = 0, keyFold = null, view = null, heard = null, inserting = null, late = null;
   if (topoOrderEntities(spec).some((e) => sampleRecordsFor(spec, e).length)) {
     const counted = countingWrites((verb, at) => {
       writes += 1;
       if (!isBulkInsertUrl(at)) return undefined;
       bulkSends += 1;
       return ((to) => (res) => { to.ids = insertedIds(res); })(heard);
-    });
+    }, typeof args.sleep === 'function' ? (request, send) => send().then((answer) => (answer && answer.status === 400 && isBulkInsertUrl(request[0]) ? (late = late || require('./new-metadata-lag.js').rowsLater(args, { ...inserting, rules: LAG_RULES })).insert(answer, request, send) : answer)) : null);
     try { view = sampleSeedingView(sdk, (t) => foldedKeyAnswers(() => keyFold)(counted(t))); } catch (err) { throw sampleDataHalt(err); }
   }
   for (const e of topoOrderEntities(spec)) {
@@ -3393,7 +3395,7 @@ async function provisionSampleData(options) {
 
       // One bulk insert of the rows at `indexes` (their primary names are the maker's words should its answer be lost); the view's count of inserts says whether a failure came after one left.
       // A lookup the view refused (two rows a sample row could be) fails the SDK's call: the step stops on the view's own refusal.
-      const { insert } = sampleInsertStep(seeder, { table: e.schemaName, matchOn: group.matchOn, rowNames: records.map((r) => r && r[e.primaryAttribute.schemaName]), bulkSends: () => (live ? bulkSends : null), heard: () => (live ? heard : null), keyOf: (i) => keyFold.keys[i], seeded, ids: () => createdIds[e.schemaName.toLowerCase()] });
+      inserting = { table: e.schemaName, group }; late = null; const { insert } = sampleInsertStep(seeder, { late: (error) => late && late.stop(error), table: e.schemaName, matchOn: group.matchOn, rowNames: records.map((r) => r && r[e.primaryAttribute.schemaName]), bulkSends: () => (live ? bulkSends : null), heard: () => (live ? heard : null), keyOf: (i) => keyFold.keys[i], seeded, ids: () => createdIds[e.schemaName.toLowerCase()] });
       const seed = (...args) => {
         heard = { ids: null, found: new Map() }; if (keyFold) keyFold.found = heard.found;
         return insert(...args).catch((err) => { throw (keyFold && keyFold.refused) || err; });

@@ -196,6 +196,15 @@ function takeId(claims, id, intent, ask = false) {
   if (!ask) ledger.set(key, intent).set(intent, key);
   return null;
 }
+// What the ledger holds for an intent (its id) or an id (its intent), or null.
+const taken = (claims, key) => (claims instanceof Map && claims[LEDGER] instanceof Map && claims[LEDGER].get(key)) || null;
+// The lookups the invocation's own acknowledged creates made, `contoso_task|contoso_projectid`, kept on what outlives the step that made them: the invocation's `createdTables`, or the
+// data model's result where a caller has no such set. One found, or adopted after an answer that was lost, is not among them.
+const LOOKUPS_MADE = Symbol('lookupsMade');
+function lookupsMade(holder) {
+  if (!Object.hasOwn(holder, LOOKUPS_MADE)) Object.defineProperty(holder, LOOKUPS_MADE, { value: new Set() });
+  return holder[LOOKUPS_MADE];
+}
 const runStopped = (held) => {
   const claims = held instanceof Set ? held[CLAIMS] : held;
   return claims instanceof Map && claims[STOPPED] === true;
@@ -257,5 +266,5 @@ function rawUnstarted(error) {
   return causeChain(error).some((e) => writeNotDispatched(e) || takeRefusedUnsent(e) !== false);
 }
 
-module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, noteAppCreated, appCreated, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
+module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, taken, lookupsMade, noteAppCreated, appCreated, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
   publishUnstarted, rawUnstarted };

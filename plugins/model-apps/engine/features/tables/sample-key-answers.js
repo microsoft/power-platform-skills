@@ -127,17 +127,17 @@ function keyFoldOf(group, table) {
 // transport, at call time), and a write first calls `onWrite(verb, path)`. Every other property, symbol-keyed ones included (a gate run's
 // call entry, engine/context/scope-lineage.js), is read through from the transport by the prototype. A listener `onWrite` answers hears that
 // write's answer before whoever sent it does (it is told first), and changes nothing of it. A verb is looked up when
-// it is read, so one the transport does not have reads as undefined. The view is a plain object, never the transport or a Proxy
+// it is read, so one the transport does not have reads as undefined. `post(args, send)`, when given, sends each POST in the transport's place and answers for it. The view is a plain object, never the transport or a Proxy
 // over it: the SDK puts its own guard Proxy around what `wrap` returns, and that may not answer for a frozen property.
 const WRITE_VERBS = ['post', 'patch', 'delete', 'put', 'postRaw', 'patchRaw'];
-const countingWrites = (onWrite) => (transport) => {
+const countingWrites = (onWrite, post = null) => (transport) => {
   const view = Object.create(transport);
   for (const v of ['get', ...WRITE_VERBS]) {
     Object.defineProperty(view, v, {
       enumerable: true,
       configurable: true,
       get: () => (typeof transport[v] === 'function' ? (...args) => {
-        const listener = v !== 'get' && onWrite(v, args[0]), sent = transport[v](...args);
+        const listener = v !== 'get' && onWrite(v, args[0]), sent = post && v === 'post' ? post(args, () => transport.post(...args)) : transport[v](...args);
         if (listener) Promise.resolve(sent).then(listener, () => {});
         return sent;
       } : transport[v]),

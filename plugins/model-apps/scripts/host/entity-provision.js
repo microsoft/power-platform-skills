@@ -54,9 +54,9 @@ const settleOwedLengths = promised((options) => {
 // The phase's stderr port, which takes the warning for sample rows with no key, goes to the process's stderr, as download-model-app does.
 const provisionSampleData = promised((args) => {
   if (args === null || args === undefined) sampleParameter(args);
-  const { dataModel, writeStderr } = args;
+  const { dataModel, writeStderr, now, sleep, random } = args;
   if (dataModel === null || dataModel === undefined) entitiesOf(dataModel);
-  return engine.provisionSampleData(over(args, { dataModel, writeStderr: orElse(writeStderr, (text) => process.stderr.write(text)) }));
+  return engine.provisionSampleData(over(args, { dataModel, writeStderr: orElse(writeStderr, (text) => process.stderr.write(text)), now: orElse(now, Date.now), sleep: orElse(sleep, realSleep), random: orElse(random, Math.random) }));
 });
 
 // Without a `languages` port, a read the caller does not inject is dataverse-auth's; with one, the engine reads through it (and refuses
