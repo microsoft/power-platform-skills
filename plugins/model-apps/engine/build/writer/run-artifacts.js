@@ -477,6 +477,7 @@ function setupArtifacts(run) {
     // Set by the publish phase when it published the app: an override the SDK saved in the app's unpublished layer
     // (`pendingPublish`) is then in force, and only needs proving (8b), not writing again.
     appPublishedByPublishPhase: false,
+    unkeyedSampleRows: run.unkeyedSampleRows,
     createdTables: undefined,
     retryFreshRead: undefined,
     entitySetFor: null,

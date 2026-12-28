@@ -303,13 +303,13 @@ async function dataModelVectors(ep, seams) {
 
 async function sampleVectors(ep, seams) {
   const out = {};
-  const run = async (name, spec, dataModel, seeded) => {
-    const env = environment();
+  const run = async (name, spec, dataModel, gets = {}) => {
+    const env = environment({ gets });
     const io = { events: [], warnings: [], waits: [], stderr: [] };
     const s = seams(io);
     const runner = ep.makeRunner({ emit: (e) => io.events.push(plain(e)), total: 9 });
     try {
-      io.answer = plain(await ep.provisionSampleData({ sdk: env.sdk, provision: env.provision, runner, spec, dataModel, ...(seeded ? { seeded } : {}), writeStderr: s.writeStderr }));
+      io.answer = plain(await ep.provisionSampleData({ sdk: env.sdk, provision: env.provision, runner, spec, dataModel, writeStderr: s.writeStderr }));
     } catch (err) {
       io.answer = thrown(err);
     }
@@ -319,8 +319,16 @@ async function sampleVectors(ep, seams) {
   const spec = twoTables();
   spec.sampleData.contoso_customer.push({ contoso_tier: 'Basic' });
   const dataModel = { entities: { contoso_customer: { logicalName: 'contoso_customer', entitySetName: 'contoso_customers' }, contoso_ticket: { logicalName: 'contoso_ticket', entitySetName: 'contoso_tickets' } }, statusReasonValues: {} };
-  // A second customer row with no name and no alternate key: a re-run could not find it, so the phase refuses it before it sends anything.
-  await run('keyless', spec, dataModel);
+  // A second customer row with no name and no alternate key: a later build could not match it. The customers are added while their table is
+  // empty; with rows there they are left out, which the tickets that bind to them cannot be; and a table that does not answer stops the phase.
+  const held = (rows) => ({
+    PrimaryIdAttribute: () => ({ status: 200, body: { LogicalName: 'contoso_customer', EntitySetName: 'contoso_customers', PrimaryIdAttribute: 'contoso_customerid' } }),
+    '$count=true': () => ({ status: 200, body: { '@odata.count': rows, value: rows ? [{ contoso_customerid: '00000000-0000-4000-8000-000000000001' }] : [] } }),
+  });
+  await run('keyless', spec, dataModel, held(0));
+  await run('keylessLeftOut', { ...spec, sampleData: { contoso_customer: spec.sampleData.contoso_customer } }, dataModel, held(3));
+  await run('keylessParentLeftOut', spec, dataModel, held(3));
+  await run('keylessUnread', spec, dataModel);
   const keyed = twoTables();
   keyed.entities[0].alternateKeys = [{ schemaName: 'contoso_NameKey', displayName: 'Name', columns: ['contoso_name'] }];
   await run('keyed', keyed, dataModel);
