@@ -53,13 +53,24 @@ function recoveryError(code, message) {
 // notices (APP_PIN_REBASE_REQUIRED, APP_PIN_TOKEN_UNCONFIRMED, APP_PIN_ECHO_MISSING) say the action was acknowledged or
 // refused, so they stay reported as they are and never become a retry.
 const OUTCOME_UNKNOWN = /^APP_PIN_OUTCOME_UNKNOWN: App '([^']+)':/;
-// The one unknown outcome whose answer says an operation of the change set FAILED, under a status that failure does not explain:
-//   APP_PIN_OUTCOME_UNKNOWN: App '<app id>': the change set adding its components was sent, but its answer contradicts itself (HTTP 503, and an operation in it that disagrees); ...
-// or, from an SDK that says how it does (a reply that only "reports no failed operation" names none that failed):
-//   ... but its answer contradicts itself: HTTP 503 with a reply that answers an operation with HTTP 403, which its own status does not explain; ...
-//   ... but its answer contradicts itself: HTTP 200 with a reply that reports a failed operation beside another answer, which one atomic set cannot have; ...
-// Whether it ran is still read back, but a request the service may have refused is not sent again.
-const OPERATION_FAILED = /, but its answer contradicts itself(?: \(HTTP \d{3}, and an operation in it that disagrees\)|: HTTP \d{3} with a reply that (?:answers an operation|reports a failed operation) )/;
+// Why it is unknown, in the SDK's words after "was sent, but". Only for these reasons is what is missing added by one more push: each says that nothing
+// in the answer refused an operation. By the first the answer never came; by the others it came and tells of no failure.
+//   ... was sent, but its answer was lost (<the transport's words>); it may have committed, ...
+//   ... was sent, but its answer (HTTP 502) could not be read as a change set; ...          (also "... within the configured collection limit; ...")
+//   ... was sent, but its answer reported 1 result(s) for 2 operation(s); ...
+//   ... was sent, but its answer contradicts itself (HTTP 503, but no operation in it failed); ...
+//   ... was sent, but its answer contradicts itself: HTTP 503 with a reply that reports no failed operation; ...        (a later SDK's words for it)
+// Any other reason - one that names an operation that failed under a status that does not explain it, or words this build does not know - may be a refusal,
+//   ... was sent, but its answer contradicts itself (HTTP 503, and an operation in it that disagrees); ...
+//   ... was sent, but its answer contradicts itself: HTTP 503 with a reply that answers an operation with HTTP 403, which its own status does not explain; ...
+// so whether it ran is still read back, but nothing is sent again.
+const REPAIRABLE = new RegExp(`, but its answer (?:${[
+  'was lost \\([\\s\\S]*\\)',
+  '\\(HTTP \\d{3}\\) could not be read as a change set(?: within the configured collection limit)?',
+  'reported \\d+ result\\(s\\) for \\d+ operation\\(s\\)',
+  'contradicts itself \\(HTTP \\d{3}, but no operation in it failed\\)',
+  'contradicts itself: HTTP \\d{3} with a reply that reports no failed operation',
+].join('|')}); it may have committed, `);
 
 function pinWarningOf(pushed, appId) {
   if (!pushed || !Array.isArray(pushed.warnings)) return null;
@@ -233,7 +244,7 @@ async function reconcileUnconfirmedPin({ provision, appId, intent, pushed, push 
   if (!missing.length) {
     return { outcome: 'confirmed', pushed: keep(pushed.warnings, `app '${appId}': its component pin's answer was lost, but every intended component is present; nothing was re-sent.`), missing };
   }
-  if (OPERATION_FAILED.test(trigger)) return incomplete('its answer reports a failed operation under another status', missing);
+  if (!REPAIRABLE.test(trigger)) return incomplete('its answer may be a refusal, so what is missing was not sent again', missing);
   let second;
   try {
     await applyAppMainForms(provision, appId, intent.mainFormsByTable, { mainFormsOnUpdate: intent.mainFormsOnUpdate });

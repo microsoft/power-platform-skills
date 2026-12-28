@@ -219,6 +219,30 @@ test('build: the repair push losing its answer too stops the build incomplete, w
   assert.deepEqual(warnings, [`app Membership: Allow-listed Main forms are not in app '${APP}' after the push for table 'contoso_item': [${FORM_A}]; re-push to retry.`]);
 });
 
+// Why the SDK says it does not know, in its words of today and of a later version, and whether what is missing is sent once more: only for a reason known to name no
+// refusal. Off (every other wording repaired): the words below that name a 403 are answered with a second change set, which the service may have refused.
+for (const [reason, sends] of [
+  ['its answer was lost (Request failed: HTTP request timed out)', 2],
+  ['its answer (HTTP 502) could not be read as a change set', 2],
+  ['its answer (HTTP 200) could not be read as a change set within the configured collection limit', 2],
+  ['its answer reported 1 result(s) for 2 operation(s)', 2],
+  ['its answer contradicts itself (HTTP 503, but no operation in it failed)', 2],
+  ['its answer contradicts itself: HTTP 503 with a reply that reports no failed operation', 2],
+  ['its answer contradicts itself (HTTP 503, and an operation in it that disagrees)', 1],
+  ['its answer contradicts itself: HTTP 503 with a reply that answers an operation with HTTP 403, which its own status does not explain', 1],
+  ['its answer contradicts itself: HTTP 200 with a reply that answers an operation with a success that carries an error', 1],
+  ['the reply names HTTP 403 for one of its operations', 1],
+  ['its answer was lost behind a gateway that says HTTP 403', 1],
+]) {
+  test(`build: a pin whose outcome is unknown because ${reason}: ${sends === 2 ? 'what is missing is added once' : 'nothing is sent again, and the build stops'}`, async (t) => {
+    const reworded = (pushed) => ({ ...pushed, warnings: (pushed.warnings || []).map((line) => (sameAppTrigger(line) ? line.replace(/was sent, but [^;]*;/, () => `was sent, but ${reason};`) : line)) });
+    const { error, changeSets } = await build(t, ['beforeCommit'], { answerPush: reworded });
+    assert.equal(changeSets.length, sends, changeSets.join('\n'));
+    assert.equal(error && error.code, sends === 2 ? undefined : 'APP_PIN_UNCONFIRMED', error && error.stack);
+    if (sends === 1) assert.equal(error.message, unconfirmed('Membership', 'its answer may be a refusal, so what is missing was not sent again'));
+  });
+}
+
 // The words the build stops with when the app's components could not be confirmed (writer/run-publish-app.js pinUnconfirmedHalt).
 function unconfirmed(name, diagnosis = "the repair push's pin answer was lost too") {
   return `App ${name}: the build could not confirm all intended app components. App publication and the remaining steps were withheld. Diagnosis: ${diagnosis}. Earlier changes may remain. Keep this workspace and rerun the full build after checking the app and connection.`;
