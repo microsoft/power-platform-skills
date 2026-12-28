@@ -79,6 +79,7 @@ const IMPLEMENTATIONS = Object.freeze({
   },
   'app.read': () => {
     require('../contract/app-spec.js');
+    require('../contract/odata-guid.js');
     require('../read/prior-snapshot.js');
     require('../read/prior-spec.js');
     require('../read/navigation-language.js');

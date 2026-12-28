@@ -743,14 +743,14 @@ test('teardown deletes only the dashboards the app\'s solution holds, never anot
     const sdk = {
       resolveArtifact: async (kind) => {
         if (failLookup && kind === 'dashboard') throw new Error(failLookup);
-        return kind === 'dashboard' ? ids.map((id) => ({ id, name: 'Operations' })) : kind === 'solution' ? [{ id: 'sol-1', name: 'ContosoSln' }] : [];
+        return kind === 'dashboard' ? ids.map((id) => ({ id, name: 'Operations' })) : kind === 'solution' ? [{ id: '00000000-0000-4000-8000-000000000100', name: 'ContosoSln' }] : [];
       },
       deleteRemoteArtifact: async (type, id) => { deleted.push(id); },
       deleteAppCascade: async () => {},
       deleteSolution: async (id) => { deleted.push(`solution ${id}`); },
       queryRecords: async (set, opts) => {
         if (failRead && set === 'solutioncomponent') throw new Error(failRead);
-        if (set === 'solution') return solutionExists ? [{ solutionid: 'sol-1' }] : [];
+        if (set === 'solution') return solutionExists ? [{ solutionid: '00000000-0000-4000-8000-000000000100' }] : [];
         if (set === 'solutioncomponent') return (inSolution || []).filter((id) => opts.filter.includes(`objectid eq ${id}`)).map((objectid) => ({ objectid }));
         return [];
       },
@@ -758,11 +758,11 @@ test('teardown deletes only the dashboards the app\'s solution holds, never anot
     const which = noSolution ? { app: spec.app, entities: [], dashboards: spec.dashboards } : sln ? { ...spec, solution: { ...spec.solution, uniqueName: sln } } : spec;
     const r = await runTeardown(which, { apply: true }, { sdk, emit: (e) => events.push(e) });
     const skip = events.find((e) => e.status === 'skip' && /^dashboard "Operations"/.test(e.label));
-    return { deleted: deleted.filter((d) => !/^solution /.test(d)), skip, r, events, solutionDeleted: deleted.includes('solution sol-1') };
+    return { deleted: deleted.filter((d) => !/^solution /.test(d)), skip, r, events, solutionDeleted: deleted.includes('solution 00000000-0000-4000-8000-000000000100') };
   };
-  assert.deepStrictEqual((await run(['d-foreign', 'd-ours'], { inSolution: ['d-ours'] })).deleted, ['d-ours'], 'the namesake outside the solution survives');
-  assert.deepStrictEqual((await run(['d-1', 'd-2'], { inSolution: ['d-1', 'd-2'] })).deleted, ['d-1', 'd-2'], 'every one the solution holds is this app\'s');
-  const foreign = await run(['d-foreign'], { inSolution: [] });
+  assert.deepStrictEqual((await run(['00000000-0000-4000-8000-000000000101', '00000000-0000-4000-8000-000000000102'], { inSolution: ['00000000-0000-4000-8000-000000000102'] })).deleted, ['00000000-0000-4000-8000-000000000102'], 'the namesake outside the solution survives');
+  assert.deepStrictEqual((await run(['00000000-0000-4000-8000-000000000103', '00000000-0000-4000-8000-000000000104'], { inSolution: ['00000000-0000-4000-8000-000000000103', '00000000-0000-4000-8000-000000000104'] })).deleted, ['00000000-0000-4000-8000-000000000103', '00000000-0000-4000-8000-000000000104'], 'every one the solution holds is this app\'s');
+  const foreign = await run(['00000000-0000-4000-8000-000000000101'], { inSolution: [] });
   assert.deepStrictEqual(foreign.deleted, [], 'a lone namesake the solution does not hold is not this build\'s');
   assert.ok(foreign.skip && /none is in this app's solution 'ContosoSln'/.test(foreign.skip.label) && foreign.skip.skip === 'kept', JSON.stringify(foreign.skip));
   // An unreadable solution proves nothing, so nothing is deleted — and it is a FAILED step, not a skip.
@@ -770,7 +770,7 @@ test('teardown deletes only the dashboards the app\'s solution holds, never anot
   // tell this app's dashboards from same-named ones. A read error that says "not found" (a proxy's 404)
   // must not slip through runTeardown's not-found shortcut either.
   for (const failRead of ['HTTP 503', 'HTTP 404 Not Found']) {
-    const unreadable = await run(['d-ours'], { inSolution: ['d-ours'], failRead });
+    const unreadable = await run(['00000000-0000-4000-8000-000000000102'], { inSolution: ['00000000-0000-4000-8000-000000000102'], failRead });
     assert.deepStrictEqual(unreadable.deleted, [], `${failRead}: nothing is deleted`);
     assert.strictEqual(unreadable.r.ok, false, `${failRead}: the step fails`);
     assert.ok(unreadable.r.errors.some((e) => /^dashboard "Operations"/.test(e.step) && e.message.includes(`could not read solution 'ContosoSln'`) && e.message.includes(failRead)), JSON.stringify(unreadable.r.errors));
@@ -779,24 +779,24 @@ test('teardown deletes only the dashboards the app\'s solution holds, never anot
     assert.ok(unreadable.events.some((e) => e.phase === 'solution' && e.status === 'skip' && e.skip === 'kept' && /kept — 1 earlier step\(s\) failed/.test(e.label)), JSON.stringify(unreadable.events.filter((e) => e.phase === 'solution')));
   }
   // …and so does a failed NAME lookup, which a "not found" in its message made look like an absent dashboard.
-  const lookup = await run(['d-ours'], { inSolution: ['d-ours'], failLookup: 'HTTP 404 Not Found' });
+  const lookup = await run(['00000000-0000-4000-8000-000000000102'], { inSolution: ['00000000-0000-4000-8000-000000000102'], failLookup: 'HTTP 404 Not Found' });
   assert.deepStrictEqual(lookup.deleted, [], 'a failed lookup deletes nothing');
   assert.ok(lookup.r.errors.some((e) => /^dashboard "Operations"/.test(e.step) && e.message.includes("could not look up dashboards named 'Operations'")), JSON.stringify(lookup.r.errors));
   assert.strictEqual(lookup.solutionDeleted, false, 'and the solution survives for the re-run');
-  assert.strictEqual((await run(['d-ours'], { inSolution: ['d-ours'] })).solutionDeleted, true, 'a readable solution is still deleted once every step succeeds');
+  assert.strictEqual((await run(['00000000-0000-4000-8000-000000000102'], { inSolution: ['00000000-0000-4000-8000-000000000102'] })).solutionDeleted, true, 'a readable solution is still deleted once every step succeeds');
   // The named solution is gone (e.g. a re-run after a completed teardown): a lone namesake can only
   // be somebody else's now, so it is kept — the name posture would have deleted it.
-  const gone = await run(['d-foreign'], { solutionExists: false });
+  const gone = await run(['00000000-0000-4000-8000-000000000101'], { solutionExists: false });
   assert.deepStrictEqual(gone.deleted, []);
   assert.match(gone.skip.label, /solution 'ContosoSln' no longer exists/);
   // No real solution to ask — the built-in container a download may leave in the spec holds every
   // dashboard, so it proves nothing. A lone match used to be deleted here, and a re-run after this
   // app's own was gone then deleted another app's namesake; now none is deleted, single or several.
-  const lone = await run(['d-1'], { sln: 'Default' });
+  const lone = await run(['00000000-0000-4000-8000-000000000103'], { sln: 'Default' });
   assert.deepStrictEqual(lone.deleted, [], 'a lone match may be another app\'s namesake');
   assert.ok(lone.skip && lone.skip.skip === 'kept' && /solution 'Default' is a built-in container that holds every dashboard/.test(lone.skip.label), JSON.stringify(lone.skip));
-  assert.deepStrictEqual((await run(['d-1', 'd-2'], { sln: 'Default' })).deleted, [], 'several cannot be told apart either');
-  const unnamed = await run(['d-1'], { noSolution: true });
+  assert.deepStrictEqual((await run(['00000000-0000-4000-8000-000000000103', '00000000-0000-4000-8000-000000000104'], { sln: 'Default' })).deleted, [], 'several cannot be told apart either');
+  const unnamed = await run(['00000000-0000-4000-8000-000000000103'], { noSolution: true });
   assert.deepStrictEqual(unnamed.deleted, []);
   assert.match(unnamed.skip.label, /this spec names no solution, so nothing proves a dashboard named 'Operations' is this app's/);
 });
@@ -812,13 +812,13 @@ test('teardown finds a pinned dashboard renamed since the download, and still as
   const run = async ({ inSolution, pinned = { formid: PIN, name: 'Event operations', type: 0 }, failPin = false, byName = [] }) => {
     const deleted = [];
     const sdk = {
-      resolveArtifact: async (kind) => (kind === 'solution' ? [{ id: 'sol-1', name: 'ContosoSln' }] : kind === 'dashboard' ? byName : []),
+      resolveArtifact: async (kind) => (kind === 'solution' ? [{ id: '00000000-0000-4000-8000-000000000100', name: 'ContosoSln' }] : kind === 'dashboard' ? byName : []),
       deleteRemoteArtifact: async (type, id) => { deleted.push(id); },
       deleteAppCascade: async () => {},
       deleteSolution: async () => {},
       queryRecords: async (set, opts) => {
         if (set === 'systemform' && opts.filter === `formid eq ${PIN}`) { if (failPin) throw new Error('HTTP 503'); return pinned ? [pinned] : []; }
-        if (set === 'solution') return [{ solutionid: 'sol-1' }];
+        if (set === 'solution') return [{ solutionid: '00000000-0000-4000-8000-000000000100' }];
         if (set === 'solutioncomponent') return inSolution.filter((id) => opts.filter.includes(`objectid eq ${id}`)).map((objectid) => ({ objectid }));
         return [];
       },
@@ -850,13 +850,13 @@ test('teardown keeps the solution while an earlier step failed, so a re-run can 
     const calls = [];
     const events = [];
     const sdk = {
-      resolveArtifact: async (kind) => (kind === 'dashboard' ? [{ id: 'd-ours', name: 'Operations' }] : kind === 'solution' ? [{ id: 'sol-1', name: 'ContosoSln' }] : []),
+      resolveArtifact: async (kind) => (kind === 'dashboard' ? [{ id: '00000000-0000-4000-8000-000000000102', name: 'Operations' }] : kind === 'solution' ? [{ id: '00000000-0000-4000-8000-000000000100', name: 'ContosoSln' }] : []),
       deleteRemoteArtifact: async (type, id) => { calls.push(`delete ${type} ${id}`); if (failDashboard) throw new Error('HTTP 429 Too Many Requests'); },
       deleteAppCascade: async () => {},
       deleteSolution: async (id) => { calls.push(`delete solution ${id}`); },
       queryRecords: async (set, opts) => {
-        if (set === 'solution') return [{ solutionid: 'sol-1' }];
-        if (set === 'solutioncomponent') return opts.filter.includes('objectid eq d-ours') ? [{ objectid: 'd-ours' }] : [];
+        if (set === 'solution') return [{ solutionid: '00000000-0000-4000-8000-000000000100' }];
+        if (set === 'solutioncomponent') return opts.filter.includes('objectid eq 00000000-0000-4000-8000-000000000102') ? [{ objectid: '00000000-0000-4000-8000-000000000102' }] : [];
         return [];
       },
     };
@@ -865,11 +865,11 @@ test('teardown keeps the solution while an earlier step failed, so a re-run can 
   };
   const failed = await run(true);
   assert.strictEqual(failed.r.ok, false);
-  assert.ok(!failed.calls.includes('delete solution sol-1'), 'the solution survives a failed step');
+  assert.ok(!failed.calls.includes('delete solution 00000000-0000-4000-8000-000000000100'), 'the solution survives a failed step');
   assert.ok(failed.solutionSkip && failed.solutionSkip.skip === 'kept' && /kept — 1 earlier step\(s\) failed/.test(failed.solutionSkip.label), JSON.stringify(failed.solutionSkip));
   const clean = await run(false);
   assert.strictEqual(clean.r.ok, true, JSON.stringify(clean.r.errors));
-  assert.ok(clean.calls.includes('delete solution sol-1'), 'a clean teardown still deletes it');
+  assert.ok(clean.calls.includes('delete solution 00000000-0000-4000-8000-000000000100'), 'a clean teardown still deletes it');
 });
 
 // A built-in container is never deleted and proves nothing about ownership, so after a failed step it
@@ -889,21 +889,21 @@ test('a built-in solution keeps its own skip after a failed step, never the "kep
 // findDashboardsByName). Teardown must still find — and delete — it.
 test('teardown deletes the app\'s dashboard even when it sorts beyond the first lookup page', async () => {
   const spec = { solution: { uniqueName: 'ContosoSln', publisherPrefix: 'new' }, app: { name: 'A' }, entities: [], dashboards: [{ name: 'Operations', tiles: [] }] };
-  const foreign = Array.from({ length: 10 }, (_, i) => ({ id: `d-foreign-${i}`, name: 'Operations' }));
+  const foreign = Array.from({ length: 10 }, (_, i) => ({ id: `00000000-0000-4000-8000-00000000020${i}`, name: 'Operations' }));
   const deleted = [];
   const sdk = {
     resolveArtifact: async (kind) => (kind === 'dashboard' ? foreign : []),
     deleteRemoteArtifact: async (type, id) => { deleted.push(id); },
     deleteAppCascade: async () => {},
     queryRecords: async (set, opts) => {
-      if (set === 'systemform') return [...foreign, { id: 'd-ours' }].map((d) => ({ formid: d.id, name: 'Operations' }));
-      if (set === 'solution') return [{ solutionid: 'sol-1' }];
-      if (set === 'solutioncomponent') return opts.filter.includes('objectid eq d-ours') ? [{ objectid: 'd-ours' }] : [];
+      if (set === 'systemform') return [...foreign, { id: '00000000-0000-4000-8000-000000000102' }].map((d) => ({ formid: d.id, name: 'Operations' }));
+      if (set === 'solution') return [{ solutionid: '00000000-0000-4000-8000-000000000100' }];
+      if (set === 'solutioncomponent') return opts.filter.includes('objectid eq 00000000-0000-4000-8000-000000000102') ? [{ objectid: '00000000-0000-4000-8000-000000000102' }] : [];
       return [];
     },
   };
   const r = await runTeardown(spec, { apply: true }, { sdk });
-  assert.deepStrictEqual(deleted, ['d-ours'], JSON.stringify(r.skipped));
+  assert.deepStrictEqual(deleted, ['00000000-0000-4000-8000-000000000102'], JSON.stringify(r.skipped));
 });
 
 // #587 item 6: `existing: true` is ONE ownership policy across tables, relationships and global
@@ -990,8 +990,8 @@ test('apply without an sdk throws', async () => {
 test('apply deletes every declared artifact in dependency order', async () => {
   const spec = fullSpec();
   const sdk = mockSdk({
-    appmodules: { new_supportdesk: { appmoduleid: 'app-1', name: 'Support Desk', appModuleIdUnique: 'u-app-1' } },
-    dashboards: { Operations: { formid: 'dash-1', name: 'Operations' } },
+    appmodules: { new_supportdesk: { appmoduleid: '00000000-0000-4000-8000-000000000120', name: 'Support Desk', appModuleIdUnique: '00000000-0000-4000-8000-000000000121' } },
+    dashboards: { Operations: { formid: '00000000-0000-4000-8000-000000000122', name: 'Operations' } },
     appactions: { new_ticket: [{ appactionid: 'act-1', buttonlabeltext: 'Escalate' }, { appactionid: 'act-2', buttonlabeltext: 'Btn2' }] },
     forms: {
       'new_customer:Customer': { formid: 'form-1', name: 'Customer' },
@@ -1010,7 +1010,7 @@ test('apply deletes every declared artifact in dependency order', async () => {
     relationships: ['new_customer_new_ticket', 'new_ticket_new_comment'],
     webresources: { 'new_ticket.js': { webresourceid: 'wr-1', name: 'new_ticket.js' } },
     tables: ['new_customer', 'new_ticket', 'new_comment'],
-    solutions: { ContosoSupportDesk: { solutionid: 'sol-1', uniquename: 'ContosoSupportDesk' } },
+    solutions: { ContosoSupportDesk: { solutionid: '00000000-0000-4000-8000-000000000123', uniquename: 'ContosoSupportDesk' } },
   });
   const r = await runTeardown(spec, { apply: true }, { sdk });
   assert.strictEqual(r.ok, true);
@@ -2746,7 +2746,7 @@ function pageTeardownRun({ pageDelete, manifestRead, liveQuery, declareManifest 
   const manifest = Buffer.from(JSON.stringify({ schemaVersion: 1, pages: [{ key: 'overview', name: 'Overview', pageId: PAGE_1 }] }), 'utf8').toString('base64');
   const sdk = {
     resolveArtifact: async (kind, identity) => {
-      if (kind === 'app') return state.app ? [{ id: 'app-1', name: 'Pages App', appModuleIdUnique: 'app-u-1' }] : [];
+      if (kind === 'app') return state.app ? [{ id: '00000000-0000-4000-8000-000000000130', name: 'Pages App', appModuleIdUnique: '00000000-0000-4000-8000-000000000131' }] : [];
       if (kind === 'webResource') {
         const id = state.resources.get(String(identity.name).toLowerCase());
         return id ? [{ id, name: identity.name }] : [];
@@ -2760,8 +2760,8 @@ function pageTeardownRun({ pageDelete, manifestRead, liveQuery, declareManifest 
         if (manifestRead) manifestRead();
         return state.resources.has(manifestName.toLowerCase()) ? [{ content: manifest }] : [];
       }
-      if (entity === 'appmodule') return state.app ? [{ appmoduleid: 'app-1', appmoduleidunique: 'app-u-1' }] : [];
-      if (entity === 'appmodulecomponent') return [{ objectid: 'sitemap-1', componenttype: 62 }];
+      if (entity === 'appmodule') return state.app ? [{ appmoduleid: '00000000-0000-4000-8000-000000000130', appmoduleidunique: '00000000-0000-4000-8000-000000000131' }] : [];
+      if (entity === 'appmodulecomponent') return [{ objectid: '00000000-0000-4000-8000-000000000132', componenttype: 62 }];
       if (entity === 'sitemap') return [{ sitemapxml: `<SiteMap><Area><Group><SubArea GenPageId="${PAGE_1}" /></Group></Area></SiteMap>` }];
       return [];
     },

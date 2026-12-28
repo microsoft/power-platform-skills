@@ -245,16 +245,16 @@ test('fetchAppsForPages: an id in TWO apps sitemaps is reported under both (shar
   // (also has GP_OVERVIEW). Both apps appear in the unfiltered appmodule list.
   const smXmlById = {
     [SITEMAP_ID]: XML,
-    'sm-2': `<SiteMap><Area><Group><SubArea GenPageId="${GP_OVERVIEW}" Title="Reused"/></Group></Area></SiteMap>`,
+    '00000000-0000-4000-8000-000000000022': `<SiteMap><Area><Group><SubArea GenPageId="${GP_OVERVIEW}" Title="Reused"/></Group></Area></SiteMap>`,
   };
-  const smIdByAppUnique = { ua: SITEMAP_ID, ub: 'sm-2' };
+  const smIdByAppUnique = { '00000000-0000-4000-8000-000000000011': SITEMAP_ID, '00000000-0000-4000-8000-000000000012': '00000000-0000-4000-8000-000000000022' };
   const sdk = {
     queryRecords: async (entity, o) => {
       const filter = (o && o.filter) || '';
       if (entity === 'appmodule') {
         const all = [
-          { appmoduleid: 'a', uniquename: 'app-a', appmoduleidunique: 'ua' },
-          { appmoduleid: 'b', uniquename: 'app-b', appmoduleidunique: 'ub' },
+          { appmoduleid: '00000000-0000-4000-8000-000000000001', uniquename: 'app-a', appmoduleidunique: '00000000-0000-4000-8000-000000000011' },
+          { appmoduleid: '00000000-0000-4000-8000-000000000002', uniquename: 'app-b', appmoduleidunique: '00000000-0000-4000-8000-000000000012' },
         ];
         const m = filter.match(/uniquename eq '([^']+)'/);
         return m ? all.filter((a) => a.uniquename === m[1]) : all;
@@ -311,8 +311,8 @@ test('fetchAppsForPages enumerates with paginate:true and NO top — the complet
     queryRecords: async (entity, o) => {
       if (entity === 'appmodule') {
         const all = [
-          { appmoduleid: 'a', uniquename: 'app-a', appmoduleidunique: 'ua' },
-          { appmoduleid: 'b', uniquename: 'app-b', appmoduleidunique: 'ub' },
+          { appmoduleid: '00000000-0000-4000-8000-000000000001', uniquename: 'app-a', appmoduleidunique: '00000000-0000-4000-8000-000000000011' },
+          { appmoduleid: '00000000-0000-4000-8000-000000000002', uniquename: 'app-b', appmoduleidunique: '00000000-0000-4000-8000-000000000012' },
         ];
         // The top-level enumeration passes NO filter; per-app fetchSitemap passes a uniquename filter.
         // Capture only the enumeration's options (the one under test) and answer the per-app lookup exactly.
@@ -321,11 +321,11 @@ test('fetchAppsForPages enumerates with paginate:true and NO top — the complet
         return m ? all.filter((a) => a.uniquename === m[1]) : all;
       }
       // Both apps' sitemaps reference the page so the scan resolves them (proves the full list is walked).
-      if (entity === 'appmodulecomponent') return [{ objectid: 'sm', componenttype: 62 }];
+      if (entity === 'appmodulecomponent') return [{ objectid: SITEMAP_ID, componenttype: 62 }];
       if (entity === 'sitemap') return [{ sitemapxml: `<SiteMap><Area><Group><SubArea GenPageId="${GP_OVERVIEW}"/></Group></Area></SiteMap>` }];
       return [];
     },
-    dataverse: { get: async (url) => (url.startsWith('/appmodules/') ? NO_DRAFT_APPS : { status: 200, body: { value: [{ sitemapid: 'sm', sitemapxml: `<SiteMap><Area><Group><SubArea GenPageId="${GP_OVERVIEW}"/></Group></Area></SiteMap>`, componentstate: 0 }] } }) },
+    dataverse: { get: async (url) => (url.startsWith('/appmodules/') ? NO_DRAFT_APPS : { status: 200, body: { value: [{ sitemapid: SITEMAP_ID, sitemapxml: `<SiteMap><Area><Group><SubArea GenPageId="${GP_OVERVIEW}"/></Group></Area></SiteMap>`, componentstate: 0 }] } }) },
   };
   const r = await fetchAppsForPages(sdk, [GP_OVERVIEW]);
   assert.strictEqual(r.ok, true, 'a large/complete list no longer halts — pagination covers it');
@@ -359,7 +359,7 @@ test('fetchAppsForPages records (does not fail on) an app whose sitemap is unrea
     queryRecords: async (entity, o) => {
       const filter = (o && o.filter) || '';
       if (entity === 'appmodule') {
-        const all = [{ appmoduleid: 'b', uniquename: 'app-b', appmoduleidunique: 'ub' }];
+        const all = [{ appmoduleid: '00000000-0000-4000-8000-000000000002', uniquename: 'app-b', appmoduleidunique: '00000000-0000-4000-8000-000000000012' }];
         const m = filter.match(/uniquename eq '([^']+)'/);
         return m ? all.filter((a) => a.uniquename === m[1]) : all;
       }
