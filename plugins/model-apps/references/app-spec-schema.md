@@ -2172,11 +2172,13 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   (`withTransport`); an SDK without one is refused before any sample row is looked up or written.
 - **Rows with no key** (a row with no name, and no alternate key every row fills) are a warning, never an error by
   themselves. A run that adds sample data (a build, or the page flow's table provisioning) adds them only where
-  none can be there already: to a table that run creates, or one that a read of its rows shows is empty. It says that later builds
-  cannot match them. A table that **already has rows** is left as it is: its keyless rows are not added, a warning
+  none can be there already: to a table that run creates, or one that a read of its rows, right before the first row is added,
+  shows is empty. Two runs that read it in the same moment can still both add them, so run one at a time. It says that later builds
+  cannot match them. A table that **already has rows**, or whose answer does not show that it is empty, is left as it is: its keyless rows are not added, a warning
   names the table, how many rows it has and how to add a key, and the run goes on and exits as a healthy one. Two
-  things stop the run before it writes: a table whose rows cannot be read (`SAMPLE_DATA_STATE_UNREAD`), and rows
-  to add that bind through `$parent` to a row that is left out (`SAMPLE_DATA_PARENT_NOT_ADDED`, naming both tables).
+  things stop the run: a table whose rows cannot be read (`SAMPLE_DATA_STATE_UNREAD`, before any sample row is added), and rows
+  to add that bind through `$parent` to a row that is left out (`SAMPLE_DATA_PARENT_NOT_ADDED`, naming both tables, before
+  anything is written).
   A child table whose rows have a key and are all there already is left as it is, with a warning, so an unchanged
   rebuild finishes; give a **parent** table's rows a key to add more child rows later.
 - **`$parents`** is the array form of `$parent` — each entry binds one lookup, so a junction/intersect
