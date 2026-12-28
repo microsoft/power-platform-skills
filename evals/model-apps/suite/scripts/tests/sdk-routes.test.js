@@ -1216,8 +1216,8 @@ const findingsOf = (text, options, file = 'engine/planted.js') => guard.scanSour
 let pluginScan;
 const scanned = () => pluginScan || (pluginScan = guard.scanPlugin());
 // The routed read sites, pinned exactly; an independent token count below finds the same sites.
-// 352 with the load of a chart an earlier build wrote whose table still owes the publish (engine/build/writer/charts.js).
-const ROUTED_SITES = 352;
+// 353 with the lookup of a chart by name that also asks for its published description (engine/build/writer/charts.js).
+const ROUTED_SITES = 353;
 
 test('the plugin reads the SDK only through the family each read is placed in: no finding and no stale exception', () => {
   const { findings, stale, routed, files } = scanned();
