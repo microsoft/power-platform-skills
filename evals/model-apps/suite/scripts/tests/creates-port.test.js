@@ -413,8 +413,8 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // 773 with scripts/host/drain-writes.js, the wait for printed lines a pipe has not taken yet, which the command makes before its result and exit. A
 // lazy edge: it is loaded only when stderr holds such lines, so the runtime counts are unchanged - no stable-identity module.
 // 776 with engine/build/grant-standing.js, which reads what access a role holds before a grant asks for approval; engine/features/tables/unkeyed-sample-rows.js,
-// which adds sample rows without a key only to an empty table; and engine/managed/named-artifacts.js, the ids of the ordinary views and charts a
-// build created, so that a build run again finds its own - they choose no id, so none is a stable-identity module.
+// which adds sample rows without a key only to an empty table; and engine/managed/chart-publish-debt.js, the tables that
+// owe a publish for a chart - no stable-identity module.
 const TODAYS_ROUTE = { modules: 776, sha256: '3bd4a175b569128b71cca732e7ca7e3c5b6d02ce381904935105978ca12040cc' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {

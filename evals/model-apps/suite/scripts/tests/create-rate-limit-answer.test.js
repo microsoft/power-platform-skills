@@ -8,9 +8,6 @@
 // with the same bytes at the same id. Any other 429 — no body, an HTML page, another code, a Retry-After alone — stops the run with
 // one create sent, and so does a 408, a 425 or a 503 that names a lock: the build's whole-run retry drafts a form or an ordinary view
 // afresh under a NEW id, so a create that ran would be made twice.
-// The older model of the fake, in which a view or chart read back by id before its first publish answers its saved row (the service answers
-// 404): what these tests follow a create through rests on that read (helpers/fake-lifecycle-org.js, `neverPublishedReads`).
-process.env.FAKE_NEVER_PUBLISHED_READS = 'saved';
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { appFolder } = require('./helpers/build-command-harness.js');

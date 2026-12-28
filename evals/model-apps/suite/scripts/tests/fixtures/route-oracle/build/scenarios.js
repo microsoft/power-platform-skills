@@ -124,12 +124,6 @@ const PRIVILEGE_REFUSAL = org.odataError(403, '0x80040220', "Principal user (Id=
 // A rebuild of an app that exists: run without --non-interactive, as a maker runs it (a non-interactive run refuses to update an
 // existing app unless --allow-destructive authorizes it).
 const REBUILD = ['--env', org.ENVIRONMENT, '--spec', '@app-spec.json', '--apply', '--publish'];
-// An environment whose plain reads show a view (a layered component) before its first publish: the other branch of the hidden draft.
-const VISIBLE = { org: { newRowsVisible: true } };
-// The older model of the plain read by id of a view or chart never published: it answers the saved row (helpers/fake-lifecycle-org.js
-// `neverPublishedReads`), which the read-back of a declared one's create, and the SDK's read of a view whose create lost its answer,
-// rest on. Where that read answers 404 instead, such a build stops, and the next one finds the view (ordinary-view-proof.test.js).
-const READ_BACK = { org: { neverPublishedReads: 'saved' } };
 // The service's refusal of a write conditional on a row version the row no longer has (If-Match), as a prior build's cut and as the
 // recorded run's answer. See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api
 const VERSION_REFUSAL = { statusCode: 412, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80060882', message: 'The version of the existing record doesn\'t match the RowVersion property provided.' } }) };
@@ -306,7 +300,7 @@ const scenarios = {
     argv: APPLY,
     cwd: '<run>/app',
     setup: org.setupSpec(managedSpec()),
-    answer: org.answerWith({ ...READ_BACK, inject: [{ op: /^POST \/savedqueries\?/, answer: org.lost(false) }] }),
+    answer: org.answerWith({ inject: [{ op: /^POST \/savedqueries\?/, answer: org.lost(false) }] }),
     facts: [{ kind: 'end', status: 1 }],
   },
   'managed-value-retry': {
@@ -375,7 +369,7 @@ const scenarios = {
     argv: APPLY,
     cwd: '<run>/app',
     setup: org.setupSpec(viewSpec()),
-    answer: org.answerWith({ ...READ_BACK, inject: [{ op: /^POST \/savedqueries\?/, answer: org.lost(true) }] }),
+    answer: org.answerWith({ inject: [{ op: /^POST \/savedqueries\?/, answer: org.lost(true) }] }),
     facts: [{ kind: 'end', status: 0 }],
   },
   interrupted: {
@@ -399,29 +393,12 @@ const scenarios = {
     facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: VIEW_CREATE, count: 1 }],
   },
   'interrupted-rerun-applied': {
-    summary: 'the same rerun, the service having carried out the view create whose answer the interrupt cut off, in an environment whose plain reads do not show a view never published (a scripted branch: whether a new SavedQuery is visible before a publish is not established here): the rerun finds the view in the saved layer, sends the first create again at its id and adopts the row there',
+    summary: 'the same rerun, the service having carried out the view create whose answer the interrupt cut off: the rerun finds the view by its name, sends the first create again at its id and adopts the row there',
     argv: APPLY,
     idsFrom: CHAINED_IDS,
     cwd: '<run>/app',
     setup: org.setupSpec(viewSpec(), { chain: { scenario: 'interrupted', commit: true } }),
     answer: org.answerWith({}),
-    facts: [{ kind: 'end', status: 0 }],
-  },
-  'interrupted-visible': {
-    summary: 'the interrupted apply (interrupted) in an environment whose plain reads show a view before its first publish (a scripted branch, as interrupted-rerun-applied\'s is the other)',
-    argv: APPLY,
-    cwd: '<run>/app',
-    setup: org.setupSpec(viewSpec()),
-    answer: org.answerWith(VISIBLE),
-    cancel: { op: VIEW_CREATE, call: 1, attempt: 1 },
-    facts: [{ kind: 'end', cancelled: 'SIGINT' }],
-  },
-  'interrupted-visible-rerun-applied': {
-    summary: 'the rerun over what interrupted-visible left, the service having carried out the view create the interrupt cut off: the view read back by name before any create',
-    argv: APPLY,
-    cwd: '<run>/app',
-    setup: org.setupSpec(viewSpec(), { chain: { scenario: 'interrupted-visible', commit: true, options: VISIBLE } }),
-    answer: org.answerWith(VISIBLE),
     facts: [{ kind: 'end', status: 0 }],
   },
   'configuration-reads-retried': {
@@ -525,7 +502,7 @@ const scenarios = {
     argv: APPLY,
     cwd: '<run>/app',
     setup: org.setupSpec(managedSpec(), { chain: { scenario: 'managed-create-interrupted', commit: false, after: discardLocalView } }),
-    answer: org.answerWith(READ_BACK),
+    answer: org.answerWith({}),
     facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: VIEW_CREATE, count: 1 }],
   },
   'dashboard-declared-published': {
@@ -607,7 +584,7 @@ const scenarios = {
     argv: APPLY,
     cwd: '<run>/app',
     setup: org.setupSpec(managedSpec()),
-    answer: org.answerWith({ ...READ_BACK, inject: [{ op: /^POST \/PublishXml$/, answer: CONFIGURATION_ANSWERS[429] }] }),
+    answer: org.answerWith({ inject: [{ op: /^POST \/PublishXml$/, answer: CONFIGURATION_ANSWERS[429] }] }),
     facts: [{ kind: 'end', status: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/PublishXml`, count: 1 }],
   },
   'configuration-version-update': {

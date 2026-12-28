@@ -27,9 +27,6 @@
 //
 // The cases after the slice pin what else a caller reaches through the session — the raw `dataverse` client, a transport view, the
 // remembered collection names, the members it lacks — on each HOME (HOMES) that hands it out: the session's own view and the facade over it.
-// The older model of the fake, in which a view or chart read back by id before its first publish answers its saved row (the service answers
-// 404): what these tests follow a create through rests on that read (helpers/fake-lifecycle-org.js, `neverPublishedReads`).
-process.env.FAKE_NEVER_PUBLISHED_READS = 'saved';
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -1219,7 +1216,7 @@ const findingsOf = (text, options, file = 'engine/planted.js') => guard.scanSour
 let pluginScan;
 const scanned = () => pluginScan || (pluginScan = guard.scanPlugin());
 // The routed read sites, pinned exactly; an independent token count below finds the same sites.
-// 352 with the load of a chart an earlier build saved and never published (engine/build/writer/charts.js).
+// 352 with the load of a chart an earlier build wrote whose table still owes the publish (engine/build/writer/charts.js).
 const ROUTED_SITES = 352;
 
 test('the plugin reads the SDK only through the family each read is placed in: no finding and no stale exception', () => {

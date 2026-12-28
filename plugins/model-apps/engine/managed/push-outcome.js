@@ -364,7 +364,7 @@ function createPushOutcomeReaders(ports) {
   // origin and its workspace. A caller that passes neither (an in-process caller, as the older suites are) gets no record: the record
   // module is not loaded, nothing is read or written for it, the create is sent as it was, and a lost view create stops without promising
   // that a rerun keeps its id. host/sdk-build.js asks this at its first ordinary view only, so a build with none never reaches it.
-  const NO_RECORD = Object.freeze({ resolve: (def, lookup) => lookup(), kept: () => null, unpublished: () => false, drafted: (def, made) => made, push: (def, send) => send(),
+  const NO_RECORD = Object.freeze({ resolve: (def, lookup) => lookup(), kept: () => null, drafted: (def, made) => made, push: (def, send) => send(),
     lost: (def, error, what) => (what.type === 'view' && lostViewAnswer(error) ? viewUnrecordedHalt(what.id, error) : unansweredCreateHalt(error, what) || error) });
   const httpsOrigin = (env) => { const u = parse(env); return !!u && u.protocol === 'https:' && !u.username && !u.password; };
   const viewCreatesIn = (scope, load) => (scope.dir && httpsOrigin(scope.env) ? load(scope) : NO_RECORD);
