@@ -133,7 +133,7 @@ for (const name of Object.keys(CASES)) {
       assert.ok(refused ? expected.length > 0 : expected.length === 0);
       assert.deepEqual(sends, []);
     } else {
-      assert.deepEqual(sends.map((s) => `${s.method} ${wire(s.url)}`), expected.map((e) => e.request), 'the same requests, in order');
+      assert.deepEqual(sends.map((s) => `${s.method} ${normalize(wire(s.url))}`), expected.map((e) => e.request), 'the same requests, in order');
       assert.deepEqual(sends.map(pairsOf), expected.map((e) => e.pairs.slice(0, -2)), 'the same raw header pairs, in order and case');
     }
 
