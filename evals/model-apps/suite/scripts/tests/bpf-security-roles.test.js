@@ -1077,6 +1077,37 @@ test('a flow\'s own table made again after its access was given: the run is inco
   assert.deepStrictEqual(privilegeWrites(again), []);
 });
 
+// A flow whose step the run leaves out is found by its table and name, and what the role holds of its access is kept: its table is looked at
+// when the grants end like every other.
+for (const [what, authorize, change, writes] of [
+  ['unchanged', [], undefined, []],
+  ['replaced with a wider set', [WIDER_KEY], WIDER, ['ReplacePrivilegesRole']],
+]) {
+  test(`a flow found by its name, its role ${what}, its table replaced before the grants end: the run is incomplete, and names the table`, async () => {
+    const ids = /\/EntityDefinitions\?\$select=LogicalName,MetadataId&.*'contoso_ticketprocess'/;
+    const healthy = await flowRefusing();
+    const well = await healthy.run(change, { ...NO_FLOWS, authorize });
+    await heldAfter(healthy, well);
+    assert.strictEqual(well.sent.filter((r) => ids.test(r.path)).length, 1);
+    const app = await flowRefusing();
+    const table = app.org.metadata.tables.get('contoso_ticketprocess');
+    let replaced = false;
+    app.state.sent = (req) => {
+      if (replaced || !/\/EntityDefinitions\?\$select=LogicalName,MetadataId&/.test(decodeURIComponent(req.url))) return undefined;
+      replaced = true;
+      const gone = new Set(table.Privileges.map((p) => String(p.PrivilegeId).toLowerCase()));
+      table.MetadataId = '99999999-0000-4000-8000-000000000094';
+      table.Privileges = table.Privileges.map((p, i) => ({ ...p, PrivilegeId: `99999999-0000-4000-8000-0000000002${10 + i}` }));
+      for (const [id, row] of [...app.org.rowsOf('roleprivilegescollection')]) if (gone.has(String(row.data.privilegeid).toLowerCase())) app.org.rowsOf('roleprivilegescollection').delete(id);
+      return undefined;
+    };
+    const again = await app.run(change, { ...NO_FLOWS, authorize });
+    assert.ok(replaced);
+    assert.match(String(again.error && again.error.message), /Role 'Dispatcher': its access to 'contoso_ticketprocess' is not confirmed: the table 'contoso_ticketprocess' was deleted and made again while this build ran\..*Run the same command again\./);
+    assert.deepStrictEqual(privilegeWrites(again), writes);
+  });
+}
+
 test('a role that lacks part of the flow\'s access, with the definition refused, is given nothing', async () => {
   const app = await flowRefusing();
   const drop = String(app.org.metadata.tables.get('contoso_ticketprocess').Privileges.find((p) => p.PrivilegeType === 'Write').PrivilegeId).toLowerCase();

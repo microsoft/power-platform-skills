@@ -18,6 +18,7 @@ const { runSdkBuild } = require('../../../../../../plugins/model-apps/scripts/ho
 const { createLifecycleOrg } = require('./fake-lifecycle-org.js');
 const { admitForTest } = require('./grant-admission-for-test.js');
 const { makeTempDir } = require('./temp-dirs.js');
+const { untrackedGrants } = require('./tracked-grants.js');
 
 // A token long enough for the client's scrubber, never sent anywhere: the transport is the fake.
 const TOKEN = 'direct-writer-route-token-0123456789';
@@ -28,13 +29,15 @@ const TOKEN = 'direct-writer-route-token-0123456789';
  */
 function directWriterRoute({ orgOptions, org = createLifecycleOrg(orgOptions), transport, failing } = {}) {
   const request = transport ? transport(org.request) : org.request;
-  const client = createAzHttpClient(org.origin, { getToken: () => TOKEN, request, sleep: async () => {} });
+  const asked = []; // every request the client makes, those a test answers itself included
+  const client = createAzHttpClient(org.origin, { getToken: () => TOKEN, request: (req) => { asked.push(req); return request(req); }, sleep: async () => {} });
   const appDir = makeTempDir('direct-writer-');
 
   // The writer's run of `phases` of `spec`, as the apply runs it: admitted first, with the maker's `authorize` keys. Answers the writer's
   // result, the halt it threw, or the admission's refusal, with every request the run sent (admission's reads included).
   async function apply(spec, { phases, authorize = [], ...opts } = {}) {
     const mark = org.mark();
+    asked.length = 0;
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('direct-sdk-')), instanceUrl: org.origin, httpClient: client, solutionUniqueName: spec.solution.uniqueName, languageCode: 1033 });
     const provisionSdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(path.join(appDir, '.maker-workspace')), instanceUrl: org.origin, httpClient: client, languageCode: 1033, createRecovery: 'adoptExact' });
     await provisionSdk.initWorkspace();
@@ -44,6 +47,9 @@ function directWriterRoute({ orgOptions, org = createLifecycleOrg(orgOptions), t
     if (admitted.refusal) return { refusal: admitted.refusal, sent: org.since(mark) };
     try {
       const result = await (admitted.runBuild || runSdkBuild)(spec, { ...admitted.opts, sdk, provisionSdk: provision });
+      // Whatever a test is about: no run ends well that gave a role access on a table the last read does not cover.
+      const untracked = result && result.ok ? untrackedGrants(org, spec, asked) : [];
+      if (untracked.length) throw new Error(`access the last read of the tables' ids does not cover: ${untracked.join(', ')}`);
       return { result, sent: org.since(mark) };
     } catch (error) {
       return { error, sent: org.since(mark) };

@@ -13,52 +13,50 @@ const { readTableIds } = require('../privilege-map.js');
 const RERUN = 'Run the same command again.';
 
 /**
- * The tables of `ids` (Map<table, the id it was read with>) that are not shown to be the ones they were, each with `why`. One read of all
+ * The pairs of `ids`, [[table, the id it was read with], ...], whose table is not shown to be the one it was, each with `why`. One read of all
  * their ids; a table it does not show with its id is asked for by name, and the two answers must agree: a list without the table, or with
  * another id, beside a definition that says otherwise tells nothing. A list that says nothing leaves the answer to the definition alone.
- * @returns {Promise<{ table: string, why: string }[]>}
+ * @returns {Promise<{ table: string, id: string, why: string }[]>}
  */
 async function notAsRead({ read, ids }) {
-  const listed = await readTableIds(read, [...ids.keys()]);
+  const listed = await readTableIds(read, [...new Set(ids.map(([table]) => table))]);
+  const named = new Map();
   const out = [];
   for (const [table, id] of ids) {
     if (listed && listed.get(table) === id) continue;
-    let own;
-    try { own = await readTableFacts(read, table); } catch { own = { presence: 'unknown' }; }
+    if (!named.has(table)) {
+      try { named.set(table, await readTableFacts(read, table)); } catch { named.set(table, { presence: 'unknown' }); }
+    }
+    const own = named.get(table);
     const now = { present: own.metadataId, absent: null }[own.presence]; // undefined: not told
-    if (now === undefined || (listed && (listed.get(table) || null) !== now)) out.push({ table, why: 'could not be read for sure when its access was checked' });
-    else if (now !== id) out.push({ table, why: now ? 'was deleted and made again while this build ran' : 'was deleted while this build ran' });
+    if (now === undefined || (listed && (listed.get(table) || null) !== now)) out.push({ table, id, why: 'could not be read for sure when its access was checked' });
+    else if (now !== id) out.push({ table, id, why: now ? 'was deleted and made again while this build ran' : 'was deleted while this build ran' });
   }
   return out;
 }
 
 /**
- * The calls of one boundary that ended well, each with the ids of the tables it was settled on (`note`), and the one look at those tables
- * when the grants end (`check`), which records as withheld every call on a table that is not the one it was.
+ * The calls of one boundary that ended well, each with the tables its access is on, by the ids it was settled with (`note`), and the one look
+ * at those tables when the grants end (`check`), which records as withheld every call on a table that is not the one it was.
  * @param {{ recordWithheld: Function, incomplete: () => boolean }} input `incomplete` says whether a call was already withheld: the run
  *   then ends incomplete whatever these tables are, so they are not read
  */
 function tableCheck({ recordWithheld, incomplete }) {
   const settled = [];
   let reader;
-  // The app's own table is the platform's and is not deleted; a call that names no other table has nothing to compare.
-  const note = ({ call, name, persona, members, read, ids }) => {
-    const tables = new Map(members.filter((m) => ids && (!m.injected || m.checked)).map((m) => [m.table, ids.get(m.table)]));
-    if (!tables.size) return;
+  const note = ({ call, name, persona, keys, read, ids = [] }) => {
+    if (!ids.length) return;
     reader = read;
-    settled.push({ call, name, persona, tables, keys: members.map((m) => m.key).filter(Boolean) });
+    settled.push({ call, name, persona, keys, tables: new Map(ids.map((pair) => [JSON.stringify(pair), pair])) });
   };
   async function check() {
     if (!settled.length || incomplete()) return;
-    // Two calls can have been settled on two tables of one name: the ids of the first are read for all, and any other id is not the one there.
-    const first = new Map();
-    for (const [table, id] of settled.flatMap((c) => [...c.tables])) if (!first.has(table)) first.set(table, id);
-    const changed = new Map((await notAsRead({ read: reader, ids: first })).map(({ table, why }) => [table, why]));
+    const all = new Map(settled.flatMap((c) => [...c.tables]));
+    const changed = new Map((await notAsRead({ read: reader, ids: [...all.values()] })).map(({ table, id, why }) => [JSON.stringify([table, id]), why]));
     for (const c of settled) {
-      for (const [table, id] of c.tables) {
-        const why = changed.get(table) || (id !== first.get(table) ? 'was deleted and made again while this build ran' : undefined);
-        if (!why) continue;
-        const reason = `the table '${table}' ${why}`;
+      for (const [pair, [table]] of c.tables) {
+        if (!changed.has(pair)) continue;
+        const reason = `the table '${table}' ${changed.get(pair)}`;
         recordWithheld({ call: c.call, name: c.name, persona: c.persona, outcome: { kind: 'unconfirmed' }, reason, keys: c.keys, lines: [`Role '${c.persona || c.name}': its access to '${table}' is not confirmed: ${reason}. Changes already sent may remain; the run is incomplete. ${RERUN}`] });
       }
     }

@@ -328,7 +328,7 @@ test('the write boundary\'s reader sends Consistency: Strong on the map read and
 
 const replaceTable = (org, name) => { org.metadata.tables.get(name).MetadataId = '99999999-0000-4000-8000-000000000099'; };
 
-test('a table made in this run and replaced inside the persona call, after its role create: the privilege replacement is refused unsent, with its key', async () => {
+test('a table made in this run and replaced inside the persona call, after its role create: the privilege replacement is refused unsent, and the next step is to run again', async () => {
   let r;
   r = route({ transport: (request) => async (req) => {
     const res = await request(req);
@@ -337,7 +337,8 @@ test('a table made in this run and replaced inside the persona call, after its r
   } });
   const run = await r.apply(personaSpec(), { phases: PHASES, emit: () => {}, warn: () => {} });
   assert.equal((haltOf(run) || {}).code, REFUSED, messageOf(run));
-  assert.ok(messageOf(run).includes('--authorize grant:role:dispatcher@root/new_ticket/read=user'), messageOf(run));
+  assert.match(messageOf(run), /the table 'new_ticket' is not the one this build checked: it was deleted and made again since\. Run the same command again\./);
+  assert.doesNotMatch(messageOf(run), /--authorize/, 'a key given now would be for a table nobody saw');
   assert.deepEqual(privilegeOrMembership(run.sent), []);
 });
 

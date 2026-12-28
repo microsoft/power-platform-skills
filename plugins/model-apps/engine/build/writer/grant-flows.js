@@ -136,7 +136,7 @@ function createFlowTables({ verdict, checkedView, flowIdOf, flowTableOf, flowPha
   const unbuilt = new Map(); // recorded flow -> the promise of its grant
   async function lookUp(f) {
     const now = await readDefinition(undefined, f.entity, f.name);
-    if (now.table) return { table: now.table, privileges: now.fact.privileges, accesses: FLOW_ACCESSES, scope: FLOW_SCOPE };
+    if (now.table) return { table: now.table, metadataId: now.fact.metadataId, privileges: now.fact.privileges, accesses: FLOW_ACCESSES, scope: FLOW_SCOPE };
     if (now.rows === 0 && !flowPhaseRan) return {};
     return { why: `process flow '${f.name}' was not built in this run, and ${now.why || 'it was not found'}` };
   }
@@ -145,22 +145,24 @@ function createFlowTables({ verdict, checkedView, flowIdOf, flowTableOf, flowPha
   /**
    * What the recorded `flows` give a role: `added`, Map<privilege id, depth>, and `unknown`, one phrase for each flow of which that is not
    * proved. A flow in `unknown` may still be in `added` (byRecordedTable): a role that holds all of it is seen to be unchanged, and any
-   * other must not be replaced.
+   * other must not be replaced. `ids`, [[table, id], ...], names every table `added` is on: the last read compares it (grant-recreated.js).
    */
   async function flowPrivileges(flows, read) {
     const added = new Map();
+    const ids = [];
     const unknown = [];
     const grants = await Promise.all(flows.map((f) => (flowIdOf(f) === undefined ? byName(f) : flowGrant(flowIdOf(f), f.entity, f.name))));
     for (const [i, f] of flows.entries()) {
       const grant = grants[i].unread ? await byRecordedTable(f, grants[i].why, read) : grants[i];
       let why = grants[i].why;
       if (grant && grant.table) {
+        ids.push([grant.table, grant.metadataId]);
         const requests = grant.accesses.map((access) => ({ entity: grant.table, access: [access], scope: grant.scope }));
         try { for (const [id, v] of compileRolePrivileges(requests, new Map([[grant.table, grant.privileges]]))) added.set(id, v.depth); } catch { why = why || `the privileges of the table '${grant.table}' of process flow '${f.name}' could not be read`; }
       }
       if (why) unknown.push(why);
     }
-    return { added, unknown };
+    return { added, ids, unknown };
   }
 
   return { frozenFlow, flowBackingTable, flowPrivileges };
