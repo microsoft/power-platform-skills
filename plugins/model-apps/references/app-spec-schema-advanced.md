@@ -544,6 +544,8 @@ A `roleId` grant is keyed `id:<role id>`; a `businessUnitId` replaces `root`. Wh
 table cannot be read completely, the build stops before it sends anything. When a table the build was to create cannot be
 confirmed as created, or the role loses the access before the build reaches it, the grant is withheld and the run ends incomplete.
 
+A build never makes a role that `roleGrants[]` names. If that role was deleted, no key helps: restore it first, or name another role.
+
 **Field reference**
 - `role` **or** `roleId` (**required**, exactly one) — the existing role's display name, or its GUID. Setting both is rejected: they can disagree and only one can be honoured.
 - `businessUnitId` (optional GUID) — scopes a lookup by `role` name. Rejected alongside `roleId`, where nothing would consult it.
