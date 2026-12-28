@@ -176,8 +176,7 @@ test('REAL BUNDLE: an app with none has no key, refuses an update, and gets it A
   const fetched = await sdk.fetchArtifact('app', APP_ID);
   assert.ok(!('aiDescription' in fetched), 'a fetched app carries the key only when the row has a value');
   // The contract the helper's add-vs-update branch exists for.
-  // sdk-async-ok: the promise is handed to assert.rejects, which awaits it.
-  await assert.rejects(sdk.updateElement('app', APP_ID, '/aiDescription', WANT), (e) => e && e.code === 'PATH_NOT_FOUND');
+  await assert.rejects(async () => await sdk.updateElement('app', APP_ID, '/aiDescription', WANT), (e) => e && e.code === 'PATH_NOT_FOUND');
 
   assert.strictEqual(await applyAppAiDescription(sdk, spec(WANT), APP_ID), true);
   const res = await sdk.pushArtifact('app', APP_ID);
@@ -303,8 +302,7 @@ test('REAL BUNDLE: an app edit a failed push left behind is reported dirty, and 
   const edited = spec(undefined);
   edited.appShell.areas[0].groups[0].subAreas[0].label = 'Tickets';
   await sdk.updateElement('app', APP_ID, '/siteMap', appDef(edited, { forms: {}, views: {}, charts: {} }).siteMap);
-  // sdk-async-ok: the push is expected to fail, and only the copy it leaves behind matters here.
-  await sdk.pushArtifact('app', APP_ID).catch(() => {});
+  try { await sdk.pushArtifact('app', APP_ID); } catch { /* only the copy left after the push matters here */ }
   assert.strictEqual((await listed()).isDirty, true, 'the unpushed rewrite is still in the copy');
   await sdk.fetchArtifact('app', APP_ID);
   assert.strictEqual((await listed()).isDirty, true, 'and a plain fetch keeps it while the server has not moved');
@@ -317,8 +315,7 @@ test('REAL BUNDLE: a never-published app THROWS its header refusal, and pushAppH
   const raw = await freshSdk({ headerStatus: 400 });
   await raw.sdk.fetchArtifact('app', APP_ID);
   await applyAppAiDescription(raw.sdk, spec(WANT), APP_ID);
-  // sdk-async-ok: the promise is handed to assert.rejects, which awaits it.
-  await assert.rejects(raw.sdk.pushArtifact('app', APP_ID), (e) => e && e.code === 'APP_DRAFT_HEADER_NOT_WRITABLE');
+  await assert.rejects(async () => await raw.sdk.pushArtifact('app', APP_ID), (e) => e && e.code === 'APP_DRAFT_HEADER_NOT_WRITABLE');
   // CONTROL — why the halt resets the copy: without it, once the operator publishes (the server moves), the
   // re-run's plain fetch refuses to discard the refused push's edits, and the re-run halts again.
   Object.assign(raw.state, { headerStatus: 204, etag: 'W/"8"' });
