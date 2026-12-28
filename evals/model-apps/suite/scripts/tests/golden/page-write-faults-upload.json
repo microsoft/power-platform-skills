@@ -4920,7 +4920,7 @@
     "answer": {
      "ok": false,
      "payload": {
-      "error": "nothing was written: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
+      "error": "nothing was sent: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. To finish that page, run the same command again with --page-id <id-6> added and nothing else changed: it publishes the page, places it in the app, and stops instead of writing over a change someone made to the page since. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
       "outcome": "nothing",
       "existingPageId": "<id-6>",
       "code": "page-create-pending"
@@ -5304,7 +5304,7 @@
     "answer": {
      "ok": false,
      "payload": {
-      "error": "nothing was written: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
+      "error": "nothing was sent: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. To finish that page, run the same command again with --page-id <id-6> added and nothing else changed: it publishes the page, places it in the app, and stops instead of writing over a change someone made to the page since. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
       "outcome": "nothing",
       "existingPageId": "<id-6>",
       "code": "page-create-pending"
@@ -7984,7 +7984,7 @@
     "answer": {
      "ok": false,
      "payload": {
-      "error": "nothing was written: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
+      "error": "nothing was sent: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. To finish that page, run the same command again with --page-id <id-6> added and nothing else changed: it publishes the page, places it in the app, and stops instead of writing over a change someone made to the page since. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
       "outcome": "nothing",
       "existingPageId": "<id-6>",
       "code": "page-create-pending"
@@ -8548,7 +8548,7 @@
     "answer": {
      "ok": false,
      "payload": {
-      "error": "nothing was written: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
+      "error": "nothing was sent: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. To finish that page, run the same command again with --page-id <id-6> added and nothing else changed: it publishes the page, places it in the app, and stops instead of writing over a change someone made to the page since. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
       "outcome": "nothing",
       "existingPageId": "<id-6>",
       "code": "page-create-pending"
@@ -10328,7 +10328,7 @@
     "answer": {
      "ok": false,
      "payload": {
-      "error": "nothing was written: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
+      "error": "nothing was sent: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. To finish that page, run the same command again with --page-id <id-6> added and nothing else changed: it publishes the page, places it in the app, and stops instead of writing over a change someone made to the page since. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
       "outcome": "nothing",
       "existingPageId": "<id-6>",
       "code": "page-create-pending"
@@ -10892,7 +10892,7 @@
     "answer": {
      "ok": false,
      "payload": {
-      "error": "nothing was written: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
+      "error": "nothing was sent: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. To finish that page, run the same command again with --page-id <id-6> added and nothing else changed: it publishes the page, places it in the app, and stops instead of writing over a change someone made to the page since. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
       "outcome": "nothing",
       "existingPageId": "<id-6>",
       "code": "page-create-pending"
@@ -12666,7 +12666,7 @@
     "answer": {
      "ok": false,
      "payload": {
-      "error": "nothing was written: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
+      "error": "nothing was sent: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. To finish that page, run the same command again with --page-id <id-6> added and nothing else changed: it publishes the page, places it in the app, and stops instead of writing over a change someone made to the page since. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
       "outcome": "nothing",
       "existingPageId": "<id-6>",
       "code": "page-create-pending"
@@ -13230,7 +13230,7 @@
     "answer": {
      "ok": false,
      "payload": {
-      "error": "nothing was written: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
+      "error": "nothing was sent: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. To finish that page, run the same command again with --page-id <id-6> added and nothing else changed: it publishes the page, places it in the app, and stops instead of writing over a change someone made to the page since. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
       "outcome": "nothing",
       "existingPageId": "<id-6>",
       "code": "page-create-pending"
@@ -15004,7 +15004,7 @@
     "answer": {
      "ok": false,
      "payload": {
-      "error": "nothing was written: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
+      "error": "nothing was sent: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. To finish that page, run the same command again with --page-id <id-6> added and nothing else changed: it publishes the page, places it in the app, and stops instead of writing over a change someone made to the page since. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
       "outcome": "nothing",
       "existingPageId": "<id-6>",
       "code": "page-create-pending"
@@ -15568,7 +15568,7 @@
     "answer": {
      "ok": false,
      "payload": {
-      "error": "nothing was written: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. Place that page instead: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id <id-6>. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
+      "error": "nothing was sent: an earlier run of this create already made page <id-6> (\"Accounts\") and did not place it in app 22222222-2222-4222-8222-222222222222's navigation, so creating it again would make a second page. To finish that page, run the same command again with --page-id <id-6> added and nothing else changed: it publishes the page, places it in the app, and stops instead of writing over a change someone made to the page since. The record of the earlier run is <CONFIG>/model-apps/page-create/eec59315edd9e38c620adb878984b56f15f57c37cfc5329ead394528146a11ea.json. Check the environment before clearing this record.",
       "outcome": "nothing",
       "existingPageId": "<id-6>",
       "code": "page-create-pending"
