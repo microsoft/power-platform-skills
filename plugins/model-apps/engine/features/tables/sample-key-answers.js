@@ -103,14 +103,16 @@ function keyFoldOf(group, table) {
   const column = group.matchOn.toLowerCase();
   const byFold = new Map();
   const byValue = new Map();
+  const valueOfRow = [];
   group.records.forEach((r, row) => {
     const v = r && r.body ? r.body[column] : undefined;
     if (v === null || v === undefined || v === '') return;
     const entry = { value: String(v), row };
+    valueOfRow[row] = entry.value;
     byFold.set(dashboardNameKey(entry.value), entry);
     byValue.set(entry.value, entry);
   });
-  return { column, table, byFold, byValue, refused: null };
+  return { column, table, byFold, byValue, valueOfRow, refused: null };
 }
 
 // The SDK a sample-data phase seeds through: a view of `sdk` whose transport is `wrap(transport)` (sdk.withTransport), so the step can

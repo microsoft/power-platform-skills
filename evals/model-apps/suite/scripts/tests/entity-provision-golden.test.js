@@ -71,8 +71,9 @@ decision('the library module binds what a caller does not hand: Node\'s clock, t
   const lib = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
   const { vectors, direct } = await capturingStderr((seams) => entityProvisionVectors(lib, { seams }), { omit: ['writeStderr'] });
   assert.equal(text(vectors), readGolden());
-  // The one thing the stderr writer carries is the warning of a sample group with no key: added to an empty table, and left out of one with rows.
-  assert.equal(direct, 2, 'only those two warnings reach the process\'s stderr');
+  // The one thing the stderr writer carries is the warning of a sample group: with no key, added to an empty table or left out of one with rows (twice), and
+  // with a key and bound to rows left out, left as it is.
+  assert.equal(direct, 4, 'only those four warnings reach the process\'s stderr');
   // A create meets no wait: the clock, timer and jitter the module binds itself give the run the golden pins.
   const create = await dataModelRun(lib, environment(), ticketSpec(), {}, (io) => ({ warn: (m) => io.warnings.push(String(m)) }));
   assert.equal(JSON.stringify(create), JSON.stringify(golden().dataModel.create));
