@@ -602,10 +602,10 @@ So the build uses an answered create only once that answer, as the service sent 
   `MetadataId`, where they are present) each state a bare GUID, not the empty one, for that kind of
   thing, and they agree.
 - **A Customer column:** the body of `CreateCustomerRelationships` states the column's `AttributeId`, which
-  is not one of its `RelationshipIds`. The SDK does not hand that id on, and neither does the build.
+  is not one of its `RelationshipIds`. A header that names a column has to agree; any other is left to the SDK. The SDK does not hand that id on, and neither does the build.
 - **The columns created together:** the read of the table's columns that already confirms them.
 - **Sample rows:** the insert's `Ids`, one for each row sent, and for a row found by its key the id of the
-  row the lookup chose. Rows with one key value may share an id; no other two rows may.
+  row the lookup chose. Rows with one key value may share an id or have their own; no other two rows may share one.
 
 No id is taken for two things in one run, whichever way each was learned. An answer that fails any of this
 stops the build: the create ran, so it is not sent again in this run, and nothing it named is used - no
