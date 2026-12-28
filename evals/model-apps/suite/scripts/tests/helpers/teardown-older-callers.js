@@ -91,7 +91,7 @@ const IMPORTED = {
     'lock-refused-page-publish-real-bundle.test.js', 'metadata-create-settlement.test.js', 'push-preview.test.js', 'role-grant-approval.test.js',
     'role-grant-approval-keyed.test.js', 'role-grant-boundary.test.js', 'role-grant-lost-create.test.js', 'sample-insert-once-real-bundle.test.js', 'sample-row-keys.test.js', 'sdk-options-real-bundle.test.js',
     'sdk-publication-real-bundle.test.js', 'table-create-lost-answer.test.js', 'teardown-apply-page-readers.test.js', 'teardown-apply-routes.test.js',
-    'teardown-managed-debt.test.js', 'transport-entry-socket.test.js', 'verify-theme-root.test.js', 'verify-theme-spec.test.js', 'view-key-refusal.test.js',
+    'teardown-managed-debt.test.js', 'transport-entry-socket.test.js', 'verify-theme-root.test.js', 'unkeyed-sample-rows.test.js', 'verify-theme-spec.test.js', 'view-key-refusal.test.js',
     'workspace-upgrade-format.test.js', 'workspace-upgrade-real-bundle.test.js',
   ],
   'helpers/app-read-replay.js': [
@@ -153,7 +153,7 @@ const IMPORTED = {
     'cli-sdk-defaults.test.js',
   ],
   'helpers/publish-once-env.js': [
-    'governed-raw-publish-evidence.test.js', 'publish-answer-shapes.test.js', 'publish-first-credential.test.js', 'publish-refresh-refused.test.js',
+    'busy-publish-rerun.test.js', 'governed-raw-publish-evidence.test.js', 'publish-answer-shapes.test.js', 'publish-first-credential.test.js', 'publish-refresh-refused.test.js',
   ],
 };
 const IMPORTERS = Object.freeze(Object.fromEntries(Object.entries(IMPORTED).map(([helper, files]) => [helper, Object.freeze({ kind: 'imports', reason: WHY[helper], files: Object.freeze(files) })])));
