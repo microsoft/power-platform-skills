@@ -329,13 +329,12 @@ for (const row of UNKNOWN_BATCH_ROWS) {
   });
 }
 
-// The two interrupted-apply reruns count their ids on from CHAINED_IDS, as a new process mints new ids. Restarted at zero instead,
-// the rerun mints the very view id the interrupted apply left in its workspace — a collision no real process makes (a randomUUID
-// does not repeat). Since SDK commit 4e3a1001250e the SDK refuses that create before it sends it, whether or not the service carried
-// out the first: the build stops, says so, and sends no view create (the released bundle re-sent the id and recovered on the
-// answer). An accepted, safer refusal, pinned here because the recorded reruns no longer reach it. The runner is loaded through a
+// The interrupted-apply reruns count their ids on from CHAINED_IDS, as a new process mints new ids. Restarted at zero instead, the
+// rerun of a create the service never received mints the very view id the interrupted apply left in its workspace — a collision no real process makes (a randomUUID
+// does not repeat). Since SDK commit 4e3a1001250e the SDK refuses that create before it sends it: the build stops, says so, and sends no view create (the released bundle re-sent the id and recovered on the
+// answer). An accepted, safer refusal, pinned here because the recorded reruns no longer reach it. (A create the service did carry out is found by name and no id is minted for it.) The runner is loaded through a
 // wrapper that takes the scenario's idsFrom away and states the facts of the refusal, so the recorder holds them too.
-for (const name of ['interrupted-rerun-unsent', 'interrupted-rerun-applied']) {
+for (const name of ['interrupted-rerun-unsent']) {
   test(`build/${name} with the id counter restarted at zero: the minted view id the workspace already holds is refused, no view is created`, { skip }, (t) => {
     const work = tempDir(t, 'id-collision');
     const wrapper = path.join(work, 'same-ids.js');

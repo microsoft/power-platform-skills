@@ -6,7 +6,7 @@
 // ones. Nothing here reads a clock or draws a random number: the jitter of a wait is the caller's `random` (Node's Math.random on the
 // command line).
 const { BuildHalt } = require('../transport/halt.js');
-const { RETRY, judgeFailure } = require('../transport/retry-policy.js');
+const { RETRY, judgeFailure, causeChain } = require('../transport/retry-policy.js');
 const { appCreated } = require('../transport/write-outcome.js');
 const { SQL_DEADLOCK_VICTIM } = require('../transport/http-client.js');
 const { authorizeFlag } = require('../contract/cli-failure.js');
@@ -39,6 +39,21 @@ function blockedPublicationOf(err) {
 }
 
 const scopeLabel = (scope) => (scope.type === 'table' ? `table ${scope.table}` : `dashboard ${scope.id}`);
+
+// A build that stops on a publish the customization lock refused (a solution import or another publish was running) says, last, where that
+// leaves the maker: the halt's own words name what was not published, and a run of the same command publishes it and does the steps this one
+// did not reach. Only a refused PublishXml: a create the lock refused has its own words. Changes the halt's message; answers the halt.
+function sayRunAgainAfterLock(halted, err) {
+  // Told by the code first, so no other halt's chain of causes is read here: the governed publish's own stop, or the app's push, whose request
+  // its cause names. (A web resource's and a page's publish the lock refused already say to run the command again.)
+  const publish = halted.code === 'publish-owed'
+    || (halted.code === 'PUSH_OUTCOME_UNKNOWN' && causeChain(err).some((e) => typeof e.url === 'string' && /\/PublishXml$/.test(e.url)));
+  if (publish && require('../transport/governed-answer.js').lockHeld(err)) {
+    halted.message = `${halted.message} Everything saved before that publish stays saved; count what it was to publish as not published. When the other customization has finished, `
+      + 'run the same command again: it publishes that and goes on with the rest of the build.';
+  }
+  return halted;
+}
 
 // What a halt over such a publish offers the maker: the remedy and the typed approval the refusal names, exactly as the
 // refusal carries them, for the NEXT run. It records nothing. The approval names the dispatch it is printed for, and a run
@@ -214,4 +229,4 @@ function lockWaitMs(attempt, random) {
   return LOCK_WAITS_MS[Math.min(attempt, LOCK_WAITS_MS.length) - 1] + Math.floor(random() * 1000);
 }
 
-module.exports = { blockedPublicationOf, offerPublicationRisk, recordPublicationRisk, acceptPublicationRiskAtStart, stoppedAfterEarlierAttempts, nameWhatRerunNeeds, isTransientHalt, backoffMs, lockWaitMs };
+module.exports = { sayRunAgainAfterLock, blockedPublicationOf, offerPublicationRisk, recordPublicationRisk, acceptPublicationRiskAtStart, stoppedAfterEarlierAttempts, nameWhatRerunNeeds, isTransientHalt, backoffMs, lockWaitMs };
