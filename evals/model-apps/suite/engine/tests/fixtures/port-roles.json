@@ -74,6 +74,10 @@
       "args": 1,
       "lent": {}
     },
+    "environment.checkSampleRows": {
+      "args": 1,
+      "lent": {}
+    },
     "environment.checkWorkspace": {
       "args": 1,
       "lent": {}

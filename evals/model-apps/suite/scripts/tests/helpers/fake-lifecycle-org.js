@@ -275,7 +275,9 @@ const RECORD_SCHEMA = {
 };
 // The query options each kind of read takes.
 const READ_OPTIONS = {
-  collection: ['$select', '$filter', '$orderby', '$top', '$expand'],
+  // `$count=true` answers `@odata.count`, every matching row up to 5000, whatever page the answer carries.
+  // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query/count-rows
+  collection: ['$select', '$filter', '$orderby', '$top', '$expand', '$count'],
   single: ['$select', '$expand'],
   navigation: ['$select', '$filter', '$orderby', '$top'],
   unpublished: ['$select'],
@@ -1333,7 +1335,11 @@ function createLifecycleOrg(options = {}) {
     // Column security is modelled for reading only: a write to a profile, a permission or a profile's links is not modelled.
     if (method !== 'GET' && Object.values(FIELD_SECURITY_TABLES).some((t) => t.set === set)) throw new Unmodelled(`${method} ${p}: a write to column security is not modelled`);
     if (!key && !rest) {
-      if (method === 'GET') return json(200, { value: readRows(set, query, { kind: 'collection', where: p }) });
+      if (method === 'GET') {
+        const rows = readRows(set, query, { kind: 'collection', where: p });
+        if (query.$count !== undefined && (query.$count !== 'true' || query.$top !== undefined)) throw new Unmodelled(`$count=${query.$count} on ${p}`);
+        return json(200, { ...(query.$count ? { '@odata.count': Math.min(rows.length, 5000) } : {}), value: rows });
+      }
       if (method === 'POST') { checkRead(set, query, 'write', p); return createRow(set, body, headers, query); }
     }
     if (key && !rest) {

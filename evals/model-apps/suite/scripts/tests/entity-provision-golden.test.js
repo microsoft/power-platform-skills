@@ -67,13 +67,12 @@ decision('table provisioning sends, says and answers what the golden holds (Node
   assert.equal(direct, 0, 'a run handed a stderr writer writes nothing to the process\'s stream');
 });
 
-decision('the library module binds what a caller does not hand: Node\'s clock, timer and jitter; and nothing reaches the process\'s stderr', async () => {
+decision('the library module binds what a caller does not hand: Node\'s clock, timer and jitter, and the process\'s stderr for the warnings of sample rows with no key', async () => {
   const lib = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
   const { vectors, direct } = await capturingStderr((seams) => entityProvisionVectors(lib, { seams }), { omit: ['writeStderr'] });
   assert.equal(text(vectors), readGolden());
-  // The one line the stderr writer carried (a keyless sample group's warning) is now a refusal, so the writer the module binds when
-  // a caller hands none is reached by nothing.
-  assert.equal(direct, 0, 'nothing reaches the process\'s stderr');
+  // The one thing the stderr writer carries is the warning of a sample group with no key: added to an empty table, and left out of one with rows.
+  assert.equal(direct, 2, 'only those two warnings reach the process\'s stderr');
   // A create meets no wait: the clock, timer and jitter the module binds itself give the run the golden pins.
   const create = await dataModelRun(lib, environment(), ticketSpec(), {}, (io) => ({ warn: (m) => io.warnings.push(String(m)) }));
   assert.equal(JSON.stringify(create), JSON.stringify(golden().dataModel.create));

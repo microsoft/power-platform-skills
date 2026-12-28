@@ -32,6 +32,7 @@ const {
 } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { BuildHalt, makeRunner, requireSuccessfulPush, findExistingTable, resolveLanguageCode, checkLocalizedLabelLanguages } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
+const { decideUnkeyedSampleRows } = require('../../../../../plugins/model-apps/engine/features/tables/unkeyed-sample-rows.js');
 const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
 const { SdkError, ConnectionError, createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const { serviceFailure } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
@@ -63,6 +64,9 @@ const POLICY = {
   'view-continuation-refused': { kinds: ['never'] },
   'version-conflict': { kinds: ['never'] },
   'table-probe-inconclusive': { kinds: ['by-failure'] },
+  // Sample rows with no key (engine/features/tables/unkeyed-sample-rows.js): their table could not be read, and rows that bind to rows left out.
+  'SAMPLE_DATA_STATE_UNREAD': { kinds: ['by-failure'] },
+  'SAMPLE_DATA_PARENT_NOT_ADDED': { kinds: ['never'] },
   // The table list the build falls back to, answered with a success that is no list of tables (engine/transport/collection-answers.js): a run again reads the same answer, and signing in
   // again is the maker's. Its message quotes the table's name in lower case, so it is held by a test of its own below rather than by a row of ROWS.
   'table-list-unreadable': { kinds: ['never'], via: 'unreadable-table-list-callers.test.js' },
@@ -485,7 +489,18 @@ const ROWS = {
   'language-not-provisioned': () => haltOf(() => resolveLanguageCode({ spec: {}, languageCode: 1031, provisionedLanguages: async () => [1033] })),
   'localized-label-language-not-provisioned': () => haltOf(() => checkLocalizedLabelLanguages({ entities: [{ schemaName: LABEL, displayName: { 1033: 'Name', 3082: 'Nombre' }, columns: [] }] }, async () => [1033])),
   'table-probe-inconclusive': ({ failure }) => haltOf(() => findExistingTable({ dataverse: { get: async () => { throw failure || Object.assign(new Error('bad request'), { statusCode: 400 }); } } }, LABEL, { hasLocalizedLabels: true, attempts: 1 })),
+  'SAMPLE_DATA_STATE_UNREAD': ({ failure }) => haltOf(() => decideUnkeyedSampleRows({ spec: keylessSpec(), provision: { dataverse: { get: async () => { throw failure || Object.assign(new Error('bad request'), { statusCode: 400 }); } } } })),
+  'SAMPLE_DATA_PARENT_NOT_ADDED': () => haltOf(() => decideUnkeyedSampleRows({ spec: keylessSpec(), provision: { dataverse: { get: async (url) => ({ status: 200, body: /EntityDefinitions/.test(url) ? { EntitySetName: 'contoso_logs', PrimaryIdAttribute: 'contoso_logid' } : { '@odata.count': 1, value: [{ contoso_logid: APP }] } }) } } })),
 };
+// A table named as a transient error reads, whose one sample row has no key, and a row of another table bound to it.
+function keylessSpec() {
+  const table = (schemaName) => ({ schemaName, displayName: schemaName, primaryAttribute: { schemaName: 'contoso_name' }, columns: [] });
+  return {
+    entities: [table(LABEL), table('contoso_entry')],
+    relationships: [{ type: 'OneToMany', referenced: LABEL, referencing: 'contoso_entry', lookup: { schemaName: 'contoso_parentid' } }],
+    sampleData: { [LABEL]: [{ contoso_note: 'first' }], contoso_entry: [{ contoso_name: 'E', $parent: { entity: LABEL, match: { contoso_note: 'first' } } }] },
+  };
+}
 
 for (const [code, make] of Object.entries(ROWS)) {
   const row = POLICY[code];
