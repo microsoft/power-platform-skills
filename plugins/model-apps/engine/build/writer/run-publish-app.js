@@ -17,12 +17,14 @@ const {
 } = require('../../managed/table-publish.js');
 const { createSolutionMembership, ensureSolutionComponent } = require('../../managed/membership.js');
 const { RETRY, causeChain } = require('../../transport/retry-policy.js');
+const { noteAppCreated } = require('../../transport/write-outcome.js');
 const { describeWithheldApp } = require('../../support/publication-withheld-text.js');
 const { serviceAnswerText } = require('../../contract/command-state-contract.js');
 // Readers, resolvers and projections that verify, teardown and the settlement modules share with the build: each lives in a module of
 // its own, so those callers read them without loading this file.
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { BuildHalt } = require('./common.js');
+const { takePorts } = require('../../support/required-ports.js');
 const { pushAppHeader } = require('./app-header.js');
 const { reconciledPublishHalt } = require('./publication.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
@@ -391,23 +393,28 @@ function setupPublishAndApp(run) {
     // The SDK's create of a new app: it sends the spec's navigation, adds the active Main forms of its tables and publishes the app by the push that makes it. Answers the push.
     async create(def, carriesStepAsk) {
       await publishTablesBeforeApp(undefined, { addedTables: async () => appWriteTables(spec, await run.resolvedMainForms()), carriesStepAsk });
-      // The navigation's id is chosen here, so that the workspace holds it before the create is sent, as it holds the app's: a run after a stop knows by it
-      // which navigation is this app's (engine/features/app/unfinished-app.js). Without one the SDK draws it as it sends.
-      const art = await provision.createArtifact('app', { ...def, sitemapId: run.ports.entropy.uuid() });
+      // The navigation's id is chosen here, so that the workspace holds it before the create is sent, as it holds the app's: a run after a stop knows by it which navigation is this
+      // app's (engine/features/app/unfinished-app.js). It is drawn when the SDK reads it, after the SDK drew the app's own, as the SDK drew it itself when it sent.
+      let drawn = null;
+      const art = await provision.createArtifact('app', { ...def, get sitemapId() { if (!drawn) { const { uuid } = takePorts('the app\u2019s create', run.ports, { entropy: ['uuid'] }).entropy; drawn = uuid(); } return drawn; } });
       if (art && art.id) appsCreatedByThisRun.add(String(art.id).toLowerCase());
+      noteAppCreated(opts.createdTables, 'sent');
       try {
-        return await provision.pushArtifact('app', art.id);
+        const pushed = await provision.pushArtifact('app', art.id);
+        noteAppCreated(opts.createdTables, 'live');
+        return pushed;
       } catch (error) {
-        throw causeChain(error).some((e) => e && e.statusCode === 400) ? await require('../../features/app/unfinished-app.js').nameTakenHalt(provision, def.uniqueName, error) : error;
+        const { nameTakenHalt, withoutRemovalAdvice } = require('../../features/app/unfinished-app.js');
+        throw causeChain(error).some((e) => e && e.statusCode === 400) ? await nameTakenHalt(provision, def.uniqueName, withoutRemovalAdvice(error)) : withoutRemovalAdvice(error);
       }
     },
-    // The app of the spec's unique name that an earlier run created and did not finish: finished here, by that run's own create, and its id answered;
-    // null when there is none. The workspace says whether to look: it holds the app of a create that was not confirmed. This run may then do to it what it may do
-    // to an app it creates: an app changed since comes this far only once the guard let it be updated.
+    // The app of the spec's unique name that an earlier run created and did not finish: finished here, by that run's own create, and its id answered; null when there is none. The
+    // workspace says whether to look: it holds the app of a create that was not confirmed. This run may then do to it what it may do to an app it creates: one changed since comes this
+    // far only once the guard let it be updated. (A session with no workspace has no listing.)
     async finishUnfinished(def) {
-      // (A session with no workspace has no listing.)
       const unsent = new Set((await familiesOf(provision).session.listArtifacts?.('app') || []).filter((a) => a && a.isDirty).map((a) => String(a.id).toLowerCase()));
       if (!unsent.size) return null;
+      noteAppCreated(opts.createdTables, 'sent');
       unfinished = await require('../../features/app/unfinished-app.js').finishUnfinishedApp(provision, def.uniqueName, unsent, {
         // The first is set by the guard for an app it met as one that exists (build/apply-preflight.js); the flag alone stands where the guard could not read it.
         approved: opts.authorizedSitemapRemovals instanceof Set || opts.allowDestructive === true,
@@ -417,6 +424,7 @@ function setupPublishAndApp(run) {
         },
       });
       if (!unfinished) return null;
+      noteAppCreated(opts.createdTables, 'live');
       appsCreatedByThisRun.add(unfinished.id);
       return unfinished.id;
     },
@@ -447,8 +455,7 @@ function setupPublishAndApp(run) {
       let intent;
       const send = () => pushAppHeader(provision, appId, name, headerChanged, mainFormsByTable, opts.warn,
         { mainFormsOnUpdate, declared, onIntent: (recorded) => { intent = recorded; } });
-      const taken = unfinished;
-      unfinished = null;
+      const taken = unfinished; unfinished = null;
       const pushed = await (taken && taken.id === String(appId).toLowerCase() ? taken.guarded(send) : send());
       // The saved exact list is owed a publication until one is accepted (the caller's publishApp, or the final flush once
       // more when that one was withheld); recordExact pays it at once when the push itself published the proven layer.

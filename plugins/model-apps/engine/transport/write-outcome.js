@@ -174,6 +174,11 @@ function invocationClaims(createdTables) {
   if (!(createdTables[CLAIMS] instanceof Map)) Object.defineProperty(createdTables, CLAIMS, { value: new Map(), enumerable: false });
   return createdTables[CLAIMS];
 }
+// Whether the invocation made its app: `sent` before its create, or before a create an earlier run left unfinished is finished, and `live` once that ended in its publish. Noted by the one
+// writer that creates it (build/writer/run-publish-app.js), and read once the build stops.
+const APP_CREATED = Symbol('appCreated');
+const noteAppCreated = (createdTables, state) => { Object.defineProperty(invocationClaims(createdTables), APP_CREATED, { value: state, enumerable: false, configurable: true }); };
+const appCreated = (createdTables) => invocationClaims(createdTables)[APP_CREATED] || null;
 // The ledger of one invocation, kept on its claims but apart from them: every id it took for something it made or found, both ways, lower-case id ->
 // intent and intent -> id, whoever stated it - the answer of a create (insert-outcome.js acknowledgedCreate), a global choice made or reused, or a read
 // after an uncertain, refused or unconfirmed create (lost-table-read-back.js). No id is two things and nothing has two ids, across the attempts of the
@@ -252,5 +257,5 @@ function rawUnstarted(error) {
   return causeChain(error).some((e) => writeNotDispatched(e) || takeRefusedUnsent(e) !== false);
 }
 
-module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
+module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, takeId, noteAppCreated, appCreated, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
   publishUnstarted, rawUnstarted };

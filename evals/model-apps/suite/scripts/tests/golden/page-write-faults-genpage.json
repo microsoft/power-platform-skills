@@ -284,7 +284,7 @@
      "ok": false,
      "payload": {
       "ok": false,
-      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push.",
+      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.",
       "code": "PUSH_OUTCOME_UNKNOWN"
      }
     },
@@ -4671,7 +4671,7 @@
      "ok": false,
      "payload": {
       "ok": false,
-      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push.",
+      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.",
       "code": "PUSH_OUTCOME_UNKNOWN"
      }
     },
@@ -6160,7 +6160,7 @@
      "ok": false,
      "payload": {
       "ok": false,
-      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push.",
+      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.",
       "code": "PUSH_OUTCOME_UNKNOWN"
      }
     },
@@ -7815,7 +7815,7 @@
      "ok": false,
      "payload": {
       "ok": false,
-      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push.",
+      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.",
       "code": "PUSH_OUTCOME_UNKNOWN"
      }
     },
@@ -9383,7 +9383,7 @@
      "ok": false,
      "payload": {
       "ok": false,
-      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push.",
+      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.",
       "code": "PUSH_OUTCOME_UNKNOWN"
      }
     },
@@ -9922,7 +9922,7 @@
      "ok": false,
      "payload": {
       "ok": false,
-      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the app and reconcile it before the next push.",
+      "error": "push app 22222222-2222-4222-8222-222222222222: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again.",
       "code": "PUSH_OUTCOME_UNKNOWN"
      }
     },
