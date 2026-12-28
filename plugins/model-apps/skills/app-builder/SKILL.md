@@ -757,9 +757,11 @@ had just created the app, the stop also says what the next run needs: without pr
 exists, unless the maker approves that with `--allow-destructive`. A page publish that was refused, and did not succeed when it was retried, stops with `pages-publish-failed`: the change is
 saved and the old copy stays live until a re-run publishes it. A teardown reads the views it reset instead, and stops at a table whose views do not read as saved, or whose reset
 publish the lock refused. A build that stopped after it created the app and before that app was published is finished by
-running the same command again with the same workspace: it recognises the app it made by its id. `app-name-taken` means
-another app has the unique name and this build did not make it: show the user the app the message names and let them
-decide; never delete or publish it for them unasked. If the build still **halts** (`BuildHalt`) on an
+running the same command again with the same workspace: it recognises the app it made by its id. If
+that app was edited or published since, it is an app that exists: the run warns, or without prompts asks for
+`--allow-destructive`, as for any other. `app-name-taken` means the unique name is held by something this build did not
+make, or its own app changed while it ran: show the user the message and let them decide; never delete or publish
+another app for them unasked. If the build still **halts** (`BuildHalt`) on an
 unrecoverable error, surface it and ask the user how to proceed via `AskUserQuestion` (adjust the
 spec / cancel), then re-run. Everything is scoped to a dedicated unmanaged solution; **`--publish`
 gates the final *bulk* publish**, which also carries the edits made to existing views and forms.

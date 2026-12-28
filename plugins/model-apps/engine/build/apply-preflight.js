@@ -67,9 +67,9 @@ async function destructivePreflight(spec, opts, deps, held, found) {
       //     human to see a warning and Ctrl-C (design section 11). Interactively we preserve today's behavior:
       //     warn + proceed to UPDATE the existing app.
       if (col.appExists || col.solutionExists) {
-        const which = [col.appExists ? `app '${col.appUnique}'` : null, col.solutionExists ? `solution '${col.solutionName}'` : null].filter(Boolean).join(' and ');
+        const which = [col.appExists ? `app '${col.appUnique}'${col.changed ? ` (created by this build and not finished; since then ${col.changed.changes.join(', ')})` : ''}` : null, col.solutionExists ? `solution '${col.solutionName}'` : null].filter(Boolean).join(' and ');
         if (col.appExists && nonInteractive && !allowDestructive) {
-          const msg = `${which} already exist(s) and this is a non-interactive run \u2014 refusing to overwrite an existing app. Re-run with --allow-destructive to authorize, or use a different app name.`;
+          const msg = `${which} already exist(s) and this is a non-interactive run \u2014 refusing to overwrite an existing app. Re-run with --allow-destructive to authorize updating it, which also makes its unpublished edits live, or give the spec another unused app.uniqueName, which leaves this app where it is.`;
           log(`\n\u2717 ${msg}`);
           if (journal) journal.close({ status: 'halt', phase: 'preflight', label: which, detail: 'app-collision (non-interactive)', ...counts });
           return { ok: false, errors: [msg] };
