@@ -7,19 +7,20 @@ evidence and trade-offs behind a change live in its PR, in `docs/`, or in the li
 
 ## [Unreleased]
 
-- Uncertain raw POSTs (except solution component adds) stop, naming a read. A publish the customization lock refuses is not sent again, nor one with an invalid retry delay. Unreadable columns stop builds.
+- **Busy publish:** when another customization holds the lock, the build now stops with exit 1 instead of going on. The changes are saved; run the same command again to publish them and finish.
+- Uncertain raw POSTs (except solution component adds) stop, naming a read. Unreadable columns, or a publish with an invalid retry delay, stop builds.
 - **Sample rows without a key** (a unique text alternate key or primary name) are added only to an empty table; one with rows is left alone, with a warning. Repeated keys, and rows whose parent is left out, stop the build before it writes.
 - **Role access needs approval:** new or wider access to an existing table needs the `--authorize` key the build prints; access already held does not.
-- **Stops say when nothing changed:** a command that stops before it touches anything now says nothing changed; a design document saved just before the signed-in account changed now says the result is not known.
-- **Private work folder and stale locks:** Permissions never widen while securing the folder, and failures are reported. Data fixes reclaim locks from dead local runs.
-- **Custom HTTP clients:** requests that need a GET, POST, PATCH or DELETE your client lacks report `CLIENT_VERB_MISSING`; a write that leaves unconfirmed reports `PUSH_OUTCOME_UNKNOWN`, and earlier writes may have succeeded.
+- **Stops say when nothing changed**, and that the result is not known when a design document was saved just before the signed-in account changed.
+- **Private work folder:** permissions never widen while securing it, and failures are reported.
+- **Custom HTTP clients** without a needed GET, POST, PATCH or DELETE get `CLIENT_VERB_MISSING`, or `PUSH_OUTCOME_UNKNOWN` when a write is left unconfirmed.
 - **Long previews** no longer lose steps when piped on Linux or macOS.
 - **Less memory:** verifying app roles, downloading an app, and rebuilding a large one.
 - Paused edits keep their record. After a compiler change, `/genpage` checks the page and navigation before offering a new edit.
 - **Repairs** never resend throttled rows after a failed wait, keep confirmed results if the clock or ID service fails, mark rows with unreadable replies uncertain, and reject invalid batch callbacks.
 - If you edit during or after push preparation, prepare again.
-- Internal: the SDK build no longer has a `--v2` switch.
-- Data fixes record each batch, so an interrupted fix resumes without reapplying, or says to plan again.
+- Internal: no `--v2` SDK build switch.
+- Data fixes record each batch and reclaim locks from dead local runs, so an interrupted fix resumes without reapplying, or says to plan again.
 
 ## [2.30.0]
 
