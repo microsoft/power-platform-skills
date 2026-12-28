@@ -15,6 +15,7 @@ const path = require('node:path');
 const { mainRun, engineEntryOver, ENVIRONMENT } = require('./helpers/engine-entry-route.js');
 const { makeOrg, spec: orgSpec } = require('./helpers/route-oracle-org.js');
 const { appFolder } = require('./helpers/build-command-harness.js');
+const { setRoleAccess } = require('./helpers/role-access.js');
 const realSdkBuild = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 
 const REFUSED = 'ROLE_GRANT_UNAUTHORIZED';
@@ -39,14 +40,19 @@ function orgWithTeam() {
   orgOf.seedRow('teams', { teamid: TEAM, name: 'Team A', _businessunitid_value: orgOf.IDS.businessUnit });
   return orgOf;
 }
-// The app as its first build left it: that build created every table it grants on, so it needed no key.
-async function builtApp(t, options) {
+// The app as its first build left it: that build created every table it grants on, so it needed no key. Its role holds what it gave.
+async function firstBuild(t, spec) {
   const orgOf = orgWithTeam();
-  const spec = personaSpec(options);
   const folder = appFolder(spec);
   const first = await mainRun(t, spec, { folder, orgOf });
   assert.equal(first.settled.exitCode, 0, `the first build creates its tables, so it needs no key:\n${first.run.cli.stderrText()}`);
   return { orgOf, folder, spec };
+}
+// The same app after an administrator took from the persona's role what that build gave it, so a rebuild would grant it anew.
+async function builtApp(t, options) {
+  const app = await firstBuild(t, personaSpec(options));
+  await setRoleAccess(app.orgOf, 'Dispatcher');
+  return app;
 }
 
 // Every file under a folder with its bytes, so a file created or removed fails as well as one rewritten.
@@ -136,6 +142,37 @@ test('a rebuild with its key replaces the persona\'s privileges once', async (t)
   assert.equal(run.settled.exitCode, 0, run.text);
   assert.equal(writesOn(run.route.wire).filter((w) => /ReplacePrivilegesRole$/.test(w)).length, 1, writesOn(run.route.wire).join('\n'));
 });
+
+// --- a rebuild of access the roles already hold --------------------------------------------------------------------------------------
+
+// A persona on both tables, one of which it only reads, and a role grant on a role this build did not make.
+const HELD_SPEC = () => ({ ...personaSpec({ withTask: true }), roleGrants: [{ role: 'Basic User', privileges: [{ entity: 'contoso_task', access: ['read'], scope: 'organization' }] }] });
+const SAME_COMMAND = [...REBUILD, '--sample-data'];
+const privilegeWrites = (run) => writesOn(run.route.wire).filter((w) => /PrivilegesRole$/.test(w));
+
+test('the same command run again on an app with a persona and a role grant succeeds with no --authorize and sends no privilege write', async (t) => {
+  const run = await measured(t, await firstBuild(t, HELD_SPEC()), { argv: SAME_COMMAND });
+  assert.equal(run.settled.exitCode, 0, run.text);
+  assert.deepEqual(privilegeWrites(run), [], 'the roles hold it all already');
+  assert.doesNotMatch(run.text, /--authorize/);
+});
+
+for (const [what, widen, key] of [
+  ['a persona given one more access', (s) => { s.personas[0].jobs[0].privileges[0].access.push('write'); }, 'grant:role:dispatcher@root/contoso_project/read=user,write=user'],
+  ['a persona given a deeper read', (s) => { s.personas[0].jobs[0].privileges[1].scope = 'businessUnit'; }, 'grant:role:dispatcher@root/contoso_task/read=businessUnit'],
+  ['a role grant given one more access', (s) => { s.roleGrants[0].privileges[0].access.push('delete'); }, 'grant:role:basic%20user@root/contoso_task/read=organization,delete=organization'],
+]) {
+  test(`${what} is refused with exactly that key, exit 1 and no write`, async (t) => {
+    const app = await firstBuild(t, HELD_SPEC());
+    widen(app.spec);
+    fs.writeFileSync(app.folder.specPath, JSON.stringify(app.spec));
+    const run = await measured(t, app, { argv: SAME_COMMAND });
+    assertNoWrite(run);
+    assert.equal(run.settled.exitCode, 1);
+    assert.equal(run.payload.code, REFUSED, JSON.stringify(run.payload));
+    assert.deepEqual([...refusalText(run).matchAll(/--authorize (\S+)/g)].map((m) => m[1]), [key], 'the widened grant alone is asked for');
+  });
+}
 
 // A write planted inside the apply, before the admission decides: the engine entry the apply opens (sdk-build.js openApplyEntry, the
 // opener the apply hands its admission binding to) is the product's own, with its

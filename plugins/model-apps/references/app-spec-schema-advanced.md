@@ -513,8 +513,8 @@ spec with no `personas[]` leaves the roles an existing app has as they are — `
 applies it with `ReplacePrivilegesRole`, so every privilege not in the spec is **removed**. That is
 right for a role the spec created and catastrophic for one it did not — pointing a persona at an
 existing role to add one table would silently strip everything else that role held. A `roleGrant`
-compiles to `AddPrivilegesRole` instead, which is purely **additive**: it re-asserts what you declare
-and leaves everything else alone.
+compiles to `AddPrivilegesRole` instead, which is purely **additive**: it adds what the role does not
+hold yet and leaves everything else alone.
 
 | | `personas[]` | `roleGrants[]` |
 |---|---|---|
@@ -529,9 +529,10 @@ and leaves everything else alone.
 tell a privilege this spec granted from one the role already held (or one a second spec granted) —
 stripping the latter is exactly the outcome this surface exists to avoid. **Revoke in Maker.**
 
-**Each grant needs the maker's approval.** A role grant changes who can reach a table's existing data, so an apply needs an
-`--authorize grant:role:…` key for each role and table, unless the table is one this spec declares (without `existing: true`) and
-the build confirms it created that table in the same run. The plan and the refusal print each key exactly as it must be passed;
+**New or wider access needs the maker's approval.** It changes who can reach a table's existing data, so an apply needs an
+`--authorize grant:role:…` key for each role and table, unless the role already holds that access at the same depth or deeper, or
+the table is one this spec declares (without `existing: true`) and the build confirms it created that table in the same run. What the
+role already holds is not sent again, and a deeper depth it has is kept. The plan and the refusal print each key exactly as it must be passed;
 for the example above:
 
 ```text
@@ -541,7 +542,7 @@ for the example above:
 
 A `roleId` grant is keyed `id:<role id>`; a `businessUnitId` replaces `root`. When a key is missing, or a role, business unit or
 table cannot be read completely, the build stops before it sends anything. When a table the build was to create cannot be
-confirmed as created, its grant is withheld and the run ends incomplete.
+confirmed as created, or the role loses the access before the build reaches it, the grant is withheld and the run ends incomplete.
 
 **Field reference**
 - `role` **or** `roleId` (**required**, exactly one) — the existing role's display name, or its GUID. Setting both is rejected: they can disagree and only one can be honoured.

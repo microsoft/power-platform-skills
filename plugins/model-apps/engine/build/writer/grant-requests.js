@@ -96,6 +96,7 @@ const exactRoleCreate = (b) => (hasExactly(b, ROLE_CREATE_FIELDS) ? deepFreeze({
 const exactMembership = (b) => (hasExactly(b, ['@odata.id']) ? deepFreeze({ '@odata.id': b['@odata.id'] }) : undefined);
 const exactPrivileges = (b) => (vectorOf(b) ? deepFreeze({ Privileges: b.Privileges.map((e) => ({ Depth: e.Depth, PrivilegeId: e.PrivilegeId })) }) : undefined);
 
+const privilegeIdOf = (entry) => lower(entry.PrivilegeId).replace(/[{}]/g, '');
 // The privilege vector a privilege request carries: `{ Privileges: [{ Depth, PrivilegeId }] }` (a privilege replacement or addition), as a map
 // of privilege id -> depth; null when it is not exactly that shape or names one privilege twice.
 function vectorOf(body) {
@@ -103,7 +104,7 @@ function vectorOf(body) {
   const out = new Map();
   for (const p of body.Privileges) {
     if (!hasExactly(p, ['Depth', 'PrivilegeId']) || typeof p.PrivilegeId !== 'string' || typeof p.Depth !== 'string') return null;
-    const id = lower(p.PrivilegeId).replace(/[{}]/g, '');
+    const id = privilegeIdOf(p);
     if (out.has(id)) return null;
     out.set(id, p.Depth);
   }
@@ -111,4 +112,4 @@ function vectorOf(body) {
 }
 const sameVector = (a, b) => !!a && !!b && a.size === b.size && [...a].every(([id, depth]) => b.get(id) === depth);
 
-module.exports = { GUID, GUID_RE, lower, snapshotBody, snapshotOptions, WRITE_VERBS, apiPathOf, acknowledgedRoleId, apiRootOf, readOver, exactRoleCreate, exactMembership, exactPrivileges, vectorOf, sameVector };
+module.exports = { GUID, GUID_RE, lower, snapshotBody, snapshotOptions, WRITE_VERBS, apiPathOf, acknowledgedRoleId, apiRootOf, readOver, exactRoleCreate, exactMembership, exactPrivileges, privilegeIdOf, vectorOf, sameVector };
