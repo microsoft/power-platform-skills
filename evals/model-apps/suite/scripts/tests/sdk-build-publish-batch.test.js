@@ -150,6 +150,19 @@ for (const [route, sdkOptions, sent] of [
   });
 }
 
+test('an envelope whose answers stand at other targets\' places proves none of them: the build stops owed, and nothing is sent again', async () => {
+  const answerOf = ([type, id]) => ({ type, id, shipped: type === 'view', publish: { kind: type === 'view' ? 'verified' : 'notApplicable' } });
+  const [view, app] = [['view', 'v1'], ['app', '0A000000-0000-4000-8000-000000000001', 'app One']];
+  const singles = [];
+  const runner = { mapLimit: (items, limit, fn) => Promise.all(items.map(fn)) };
+  const publish = (answers) => publishTargets({ publishArtifacts: async () => answers, publishArtifact: async (type, id) => { singles.push(id); return { type, id, publish: { kind: 'verified' } }; } }, runner, 1, [view], app, () => {});
+  await assert.rejects(publish([answerOf(app), answerOf(view)]), (e) => e.code === 'publish-owed' && e.retry === 'never' && /publish of view v1; app One was sent/.test(e.message));
+  // In place, each answer is its own target's, its id in whatever form.
+  const out = await publish([answerOf(view), { ...answerOf(app), id: `{${app[1].toLowerCase()}}` }]);
+  assert.deepEqual([out.appPublished, out.publishedTargets], [false, [view]], 'the app is published by its own answer alone');
+  assert.deepEqual(singles, []);
+});
+
 test('publishTargets counts a publish only by a kind that proves one: the app is not published by `unknown`, `notApplicable` or no kind', async () => {
   const runner = { mapLimit: async (items, _limit, fn) => { const out = []; for (const item of items) out.push(await fn(item)); return out; } };
   for (const [publish, proved, warned] of [
