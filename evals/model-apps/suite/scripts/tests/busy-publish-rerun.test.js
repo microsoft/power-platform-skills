@@ -1,8 +1,9 @@
 'use strict'; // @test area=build layer=root kind=behaviour
 // A publish the customization lock refused (a solution import or another publish was running: HTTP 429, code 0x80071151) stops the build. The
 // same command run again once the lock is gone publishes what is owed and finishes the app, and creates nothing a second time - not even a
-// view or chart the stopped run saved and no publish made visible, which the SDK's lookup by name does not see
-// (engine/managed/named-artifacts.js). Over the REAL vendored SDK, the plugin's HTTP client and the stateful fake environment.
+// view or chart the stopped run saved and no publish made visible, which the SDK's lookup by name does not see. It finds those by the id it
+// recorded for each (engine/managed/named-artifacts.js), so another maker's unpublished view or chart of the same name is neither changed nor
+// taken for its own. Over the REAL vendored SDK, the plugin's HTTP client and the stateful fake environment.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { environment, publishesSince, LOCKED, scopes } = require('./helpers/publish-once-env.js');
@@ -33,7 +34,12 @@ async function build(env, publish, spec = SPEC) {
   try { return (await env.harness.build(spec, { publish, verify: false, sleep: async () => {} })).result; } catch (halt) { return { halt }; }
 }
 const idsIn = (env) => Object.fromEntries(MADE.map((set) => [set, env.org.find(set, () => true).map((row) => JSON.stringify([row.name || row.uniquename || row.contoso_name || row.sitemapname, row.querytype, row.type])).sort()]));
-const savedLookups = (env, from) => env.wire.slice(from).filter((r) => r.method === 'GET' && /\/(savedqueries|savedqueryvisualizations)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?.*name eq '/.test(r.where));
+// The reads this build makes of a view or chart it recorded: by its id, in the saved layer, with the columns that say which row it is.
+const RECORDED = /^\/(savedqueries|savedqueryvisualizations)\([0-9a-f-]{36}\)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)\?\$select=\w+id,name,\w+,ismanaged,componentstate$/;
+const recordedReads = (env, from) => env.wire.slice(from).filter((r) => r.method === 'GET' && RECORDED.test(r.where));
+// The creates sent, by collection: the service may answer a repeated one as if nothing happened, so they are counted where they are sent.
+const creates = (env, from, to) => env.wire.slice(from, to).filter((r) => r.method === 'POST').map((r) => /^\/(\w+)(\/Microsoft\.Dynamics\.CRM\.CreateMultiple)?(\?|$)/.exec(r.where)).filter((m) => m && MADE.includes(m[1])).map((m) => m[1]).sort();
+const keys = (env) => MADE.flatMap((set) => env.org.find(set, () => true).map((row) => row[Object.keys(row).find((k) => /^(publisherid|solutionid|savedqueryid|savedqueryvisualizationid|formid|webresourceid|contoso_logid|appmoduleid|sitemapid)$/.test(k))])).filter(Boolean).sort();
 
 // [what is refused, --publish, its place among the publishes of a first build, its scopes, whether the app is there when the build stops]
 const CASES = [
@@ -49,7 +55,7 @@ for (const [what, publish, at, refused, appThere] of CASES) {
     const healthy = environment();
     const fromHealthy = healthy.arm();
     assert.equal((await build(healthy, publish)).ok, true);
-    assert.deepEqual(savedLookups(healthy, fromHealthy), [], 'a first build asks the saved layer nothing: it made the table');
+    assert.deepEqual(recordedReads(healthy, fromHealthy), [], 'a first build looks for no view or chart it recorded: it made the table');
 
     const env = environment();
     let from = env.arm({ at, answer: async () => LOCKED() });
@@ -64,6 +70,7 @@ for (const [what, publish, at, refused, appThere] of CASES) {
     assert.doesNotMatch(halt.message, OTHER_ADVICE);
     assert.equal(env.org.find('appmodules', () => true).length, appThere ? 1 : 0);
 
+    const [first, before] = [creates(env, from), keys(env)];
     from = env.arm();
     const again = await build(env, publish);
     assert.equal(again.ok, true, again.halt && again.halt.message);
@@ -72,6 +79,10 @@ for (const [what, publish, at, refused, appThere] of CASES) {
     assert.deepEqual(env.org.unpublished().filter((row) => /^savedqueries /.test(row)), healthy.org.unpublished().filter((row) => /^savedqueries /.test(row)));
     if (publish) assert.deepEqual(env.org.unpublished(), [], 'nothing is left unpublished');
     assert.deepEqual(idsIn(env), idsIn(healthy), 'one of everything, as a build that met no lock leaves');
+    // The SDK takes back an app it made whose first publish failed, so only that app and its site map are made again.
+    const undone = refused === APP ? ['appmodules', 'sitemaps'] : [];
+    assert.deepEqual([...first, ...creates(env, from)].sort(), [...creates(healthy, fromHealthy), ...undone].sort(), 'and no other create is sent a second time');
+    assert.deepEqual(before.filter((id) => !keys(env).includes(id)), [], 'what the stopped run made is what the app has');
   });
 }
 
@@ -119,18 +130,123 @@ test('a dashboard\'s publish refused by the lock: the stop names the dashboard a
   assert.deepEqual([env.org.find('systemforms', (row) => row.name === 'Overview').length, env.org.find('appmodules', () => true).length], [1, 1]);
 });
 
-test('an unchanged rebuild asks the saved layer nothing, and two saved views of one name stop the build before it makes a third', { timeout: 240000 }, async () => {
+test('an unchanged rebuild looks for no recorded view or chart', { timeout: 240000 }, async () => {
   const env = environment();
   assert.equal((await build(env, true)).ok, true);
   const from = env.arm();
   assert.equal((await build(env, true)).ok, true);
-  assert.deepEqual(savedLookups(env, from), []);
+  assert.deepEqual(recordedReads(env, from), []);
+});
 
-  const { findNamedArtifact } = require('../../../../../plugins/model-apps/engine/managed/named-artifacts.js');
-  const asked = [];
-  const sdk = (layer, answers) => ({ withTransport: (wrap) => { wrap({ get: async (url) => { asked.push(url); return {}; } }).get('/api/data/v9.0/savedqueries?$select=savedqueryid'); return sdk('saved', answers); }, findArtifact: async () => answers[layer]() });
-  const twice = () => { throw Object.assign(new Error('Found 2 view rows'), { code: 'AMBIGUOUS_ARTIFACT' }); };
-  await assert.rejects(findNamedArtifact(sdk('published', { published: () => null, saved: twice }), 'view', { name: 'All Logs', entity: 'contoso_log' }), { code: 'AMBIGUOUS_ARTIFACT' });
-  assert.deepEqual(asked, ['/api/data/v9.0/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid']);
-  assert.equal(await findNamedArtifact(sdk('published', { published: () => null, saved: twice }), 'view', { name: 'All Logs', entity: 'contoso_log' }, { madeHere: true }), null);
+// ---- A chart whose table only its own publish makes live ---------------------------------------------------------------------------
+// The kinds table has a chart, and no view, form or place in the navigation, and joins a spec whose app is there, which so holds nothing of
+// it: nothing but the chart asks for its publish.
+const chartOnly = (description) => ({
+  ...SPEC,
+  entities: [...SPEC.entities, { schemaName: 'contoso_kind1', displayName: 'Kind', pluralName: 'Kinds', enrichDefaultViews: false, primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [{ schemaName: 'contoso_state', displayName: 'State', type: 'Choice', options: ['A', 'B'] }] }],
+  charts: [...SPEC.charts, { entity: 'contoso_kind1', name: 'Kinds by State', chartType: 'Pie', groupBy: 'contoso_state', measure: 'count', ...(description ? { description } : {}) }],
+});
+const KINDS = '<entity>contoso_kind1</entity>';
+const chartOf = (env) => env.org.find('savedqueryvisualizations', (row) => row.name === 'Kinds by State');
+const firstWith = (env, from, scope) => publishesSince(env, from).findIndex((r) => r.xml.includes(scope));
+
+test('a chart on a table nothing else publishes: refused by the lock, the same command run again publishes it, and the next one does not', { timeout: 240000 }, async () => {
+  const env = environment();
+  assert.equal((await build(env, true)).ok, true);
+  let from = env.arm({ at: 0, answer: async () => LOCKED() });
+  assert.ok((await build(env, true, chartOnly())).halt);
+  assert.ok(publishesSince(env, from)[0].xml.includes(KINDS));
+  const [made] = chartOf(env);
+  from = env.arm();
+  const again = await build(env, true, chartOnly());
+  assert.equal(again.ok, true, again.halt && again.halt.message);
+  assert.notEqual(firstWith(env, from, KINDS), -1, 'the table of the chart is published');
+  assert.deepEqual([env.org.unpublished(), chartOf(env).map((row) => row.savedqueryvisualizationid)], [[], [made.savedqueryvisualizationid]]);
+  assert.ok(!creates(env, from).includes('savedqueryvisualizations'));
+  from = env.arm();
+  assert.equal((await build(env, true, chartOnly())).ok, true);
+  assert.deepEqual([firstWith(env, from, KINDS), recordedReads(env, from)], [-1, []]);
+
+  // The same for a description written on the chart that is there: it is saved, and only a publish of the table shows it.
+  from = env.arm({ at: 0, answer: async () => LOCKED() });
+  assert.ok((await build(env, true, chartOnly('Kinds, by state.'))).halt);
+  assert.ok(publishesSince(env, from)[0].xml.includes(KINDS));
+  from = env.arm();
+  assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
+  assert.notEqual(firstWith(env, from, KINDS), -1, 'the description is published');
+  assert.deepEqual(env.org.unpublished(), []);
+  from = env.arm();
+  assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
+  assert.equal(firstWith(env, from, KINDS), -1);
+});
+
+// ---- Another maker's unpublished work of the same name -----------------------------------------------------------------------------
+const bare = { ...SPEC, views: [], charts: [] };
+const post = async (env, set, body) => assert.ok((await env.org.request({ method: 'POST', url: `${env.org.origin}/api/data/v9.2/${set}`, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).statusCode < 300, set);
+const THEIRS = ['0a0a0a0a-0000-4000-8000-000000000001', '0a0a0a0a-0000-4000-8000-000000000002'];
+const theirs = (env) => [['savedqueries', 'savedqueryid'], ['savedqueryvisualizations', 'savedqueryvisualizationid']].map(([set, key], i) => JSON.stringify(env.org.find(set, (row) => row[key] === THEIRS[i])));
+async function withTheirDrafts() {
+  const env = environment();
+  assert.equal((await build(env, true, bare)).ok, true);
+  await post(env, 'savedqueries', { savedqueryid: THEIRS[0], name: 'All Logs', description: 'Mine, not finished', returnedtypecode: 'contoso_log', querytype: 0,
+    fetchxml: '<fetch version="1.0" mapping="logical"><entity name="contoso_log"><attribute name="contoso_name" /></entity></fetch>', layoutxml: '<grid name="resultset" object="1" jump="contoso_name" select="1" icon="1" preview="1"><row name="result" id="contoso_logid"><cell name="contoso_name" width="100" /></row></grid>' });
+  await post(env, 'savedqueryvisualizations', { savedqueryvisualizationid: THEIRS[1], name: 'Logs by Kind', description: 'Mine, not finished', primaryentitytypecode: 'contoso_log', datadescription: '<datadefinition />', presentationdescription: '<Chart />' });
+  return env;
+}
+const ours = (env) => [env.org.find('savedqueries', (row) => row.name === 'All Logs' && row.savedqueryid !== THEIRS[0]).map((row) => row.savedqueryid), env.org.find('savedqueryvisualizations', (row) => row.name === 'Logs by Kind' && row.savedqueryvisualizationid !== THEIRS[1]).map((row) => row.savedqueryvisualizationid)];
+
+test('another maker\'s unpublished view and chart of the same names are left as they are: the build makes its own, and finds those again after a stop', { timeout: 240000 }, async () => {
+  const env = await withTheirDrafts();
+  const before = theirs(env);
+  let from = env.arm({ at: 0, answer: async () => LOCKED() });
+  assert.ok((await build(env, true)).halt);
+  assert.deepEqual([recordedReads(env, from), creates(env, from).filter((set) => /^savedquer/.test(set))], [[], ['savedqueries', 'savedqueryvisualizations']]);
+  assert.deepEqual(theirs(env), before);
+  const mine = ours(env);
+  assert.deepEqual(mine.map((ids) => ids.length), [1, 1]);
+  // The run again takes the rows the stopped one recorded, by their ids, and writes nothing on the others or their place in the solution.
+  from = env.arm();
+  const again = await build(env, true);
+  assert.equal(again.ok, true, again.halt && again.halt.message);
+  assert.deepEqual([ours(env), creates(env, from).filter((set) => /^savedquer/.test(set)), recordedReads(env, from).length], [mine, [], 2]);
+  // Publishing the table makes every saved row of it live, theirs too, as it always has; the row itself is as they left it.
+  const content = (rows) => rows.map((row) => row.replace(/"versionnumber":\d+/, ''));
+  assert.deepEqual(content(theirs(env)), content(before));
+  assert.deepEqual(env.wire.slice(from).filter((r) => r.method !== 'GET' && THEIRS.some((id) => r.where.includes(id))), []);
+  assert.deepEqual(env.org.find('solutioncomponents', (row) => THEIRS.includes(row.objectid)), []);
+});
+
+// ---- What the lookups may answer ---------------------------------------------------------------------------------------------------
+test('a recorded view or chart that cannot be read is not created again; one that is gone, managed, on another table or renamed is not taken', { timeout: 480000 }, async () => {
+  const refused = async () => ({ statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'no privilege' } }) });
+  const gone = async () => ({ statusCode: 404, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040217', message: 'Does Not Exist' } }) });
+  const changed = (change) => async (req, forward) => { const res = await forward(req); return { ...res, body: JSON.stringify({ ...JSON.parse(res.body), ...change }) }; };
+  const names = /^\/(savedqueries|savedqueryvisualizations)\?.*name eq '(All Logs|Logs by Kind)'/;
+  for (const [what, match, answer, code] of [
+    ['its lookup by name refused', names, refused, null],
+    ['refused', RECORDED, refused, 'SAVED_ARTIFACT_UNREAD'],
+    ['a 404 that does not say it is gone', RECORDED, async () => ({ statusCode: 404, headers: {}, body: '' }), 'SAVED_ARTIFACT_UNREAD'],
+    ['a row without its id', RECORDED, changed({ savedqueryid: undefined, savedqueryvisualizationid: undefined }), 'SAVED_ARTIFACT_UNREAD'],
+    ['a row that does not say its state', RECORDED, changed({ componentstate: undefined }), 'SAVED_ARTIFACT_UNREAD'],
+    ['gone', RECORDED, gone],
+    ['deleted', RECORDED, changed({ componentstate: 3 })],
+    ['managed', RECORDED, changed({ ismanaged: true })],
+    ['on another table', RECORDED, changed({ returnedtypecode: 'contact', primaryentitytypecode: 'contact' })],
+    ['renamed', RECORDED, changed({ name: 'Renamed' })],
+  ]) {
+    for (const [set, spec] of [['savedqueries', { ...SPEC, charts: [] }], ['savedqueryvisualizations', { ...SPEC, views: [] }]]) {
+      const env = environment();
+      env.arm({ at: 1, answer: async () => LOCKED() });
+      assert.ok((await build(env, true, spec)).halt, what);
+      const from = env.arm(null, async (where, req, forward) => (match.test(where) && where.includes(set) ? answer(req, forward) : null), { early: true });
+      const r = await build(env, true, spec);
+      const sent = creates(env, from).filter((name) => name === set).length;
+      if (code === undefined) assert.equal(sent, 1, `${what}: the build makes its own ${set}`);
+      else {
+        assert.ok(r.halt, `${what}: ${set}`);
+        if (code) assert.equal(r.halt.code, code, r.halt.message);
+        assert.equal(sent, 0, `${what}: ${set}`);
+      }
+    }
+  }
 });
