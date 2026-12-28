@@ -26,7 +26,7 @@
 // the role again immediately before it sends, so a role changed since is not granted access on the strength of an old comparison.
 const { declaredGrants, ACCESS_ORDER, SCOPE_ORDER, describeAccesses } = require('../features/security/grant-approval.js');
 const { compileRolePrivileges, privilegesBeyond } = require('../features/security/role-privileges.js');
-const { roleRefusalWords } = require('../features/security/role-refusal-words.js');
+const { roleRefusalWords, NOT_REMADE } = require('../features/security/role-refusal-words.js');
 const { canonicalPersonaName } = require('../contract/app-spec.js');
 const { grantsInBuild } = require('../support/stages.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
@@ -220,8 +220,6 @@ function refusalOf(code, lines, brand) {
 }
 
 const HEADLINE = 'This build would grant access to tables it cannot confirm it created in this run. Each grant changes who can reach data that already exists, so it needs your approval. No Dataverse changes were sent; trusted workspace state was not changed.';
-// A build never makes a role `roleGrants` names, so no approval helps when that role is gone.
-const NOT_REMADE = 'If the role was deleted, restore it first or name another role: a build does not make a role that roleGrants names, and an approval cannot replace it.';
 const GUARD_HEADLINE = 'This build stopped before it changed anything: No Dataverse changes were sent; trusted workspace state was not changed.';
 
 const buPhrase = (bu, root) => (bu === undefined || bu === root ? 'in the root business unit' : `in business unit ${bu}`);
@@ -393,14 +391,22 @@ function callRecordOf(spec, facts, grants, { approved, conditional, held, person
 
 // Why access an earlier build may have given is asked for again: what the role is found to hold now, said as that and no more. A role that
 // is not there (deleted, never reached by a build that stopped, or never made) and one that lacks the access are told apart; which of
-// those happened is not something this build can read.
+// those happened is not something this build can read. Access on a table that did not answer, or held at a depth that did not decode,
+// was not compared, so nothing is said of whether the role holds it.
 function lackingLines(missing, facts) {
-  const said = (list) => [...new Set(list.map((g) => g.label))].join(', ');
+  const said = (list) => [...new Set(list.map((g) => g.label))].map((l) => `${l} (${list.filter((g) => g.label === l).map((g) => g.table).join(', ')})`).join(', ');
+  const unchecked = (g) => {
+    const { presence = 'unknown', privileges = [] } = facts.tables.get(g.table) || {};
+    return presence === 'unknown' || privileges.some((p) => (facts.rolePrivileges.get(roleIdOfGrant(g, facts)) || new Map()).get(lower(p.privilegeId)) === '');
+  };
   const gone = missing.filter((g) => !roleIdOfGrant(g, facts));
-  const lacking = missing.filter((g) => roleIdOfGrant(g, facts));
+  const there = missing.filter((g) => roleIdOfGrant(g, facts));
+  const lacking = there.filter((g) => !unchecked(g));
+  const unknown = there.filter(unchecked);
   return [
     ...(gone.length ? [`Not in this environment now, so it holds none of this access: ${said(gone)}. If an earlier build made it, it was deleted since; if that build stopped early, it was never made. This build makes it.`] : []),
     ...(lacking.length ? [`Does not hold this access now, whatever an earlier build gave it: ${said(lacking)}.`] : []),
+    ...(unknown.length ? [`Could not be checked, so this build cannot tell whether the access is new: ${said(unknown)}. The table, or the depth the role holds on it, did not read back; running the same command again may be enough.`] : []),
   ];
 }
 

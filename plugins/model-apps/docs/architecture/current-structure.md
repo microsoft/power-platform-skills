@@ -116,7 +116,7 @@ else, tracked or new, whatever this doc says.
 | `engine/features/forms/` | 5 | 8 | ~3,700 |
 | `engine/features/pages/` | 5 | 39 | ~15,900 |
 | `engine/features/process-flows/` | 5 | 9 | ~3,600 |
-| `engine/features/security/` | 5 | 4 | ~480 |
+| `engine/features/security/` | 5 | 4 | ~490 |
 | `engine/features/solution/` | 5 | 5 | ~1,400 |
 | `engine/features/tables/` | 5 | 21 | ~7,900 |
 | `engine/features/views/` | 5 | 8 | ~1,200 |
