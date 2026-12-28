@@ -17,19 +17,21 @@
 // the file is checked against it (verifyFile) through the descriptor that made or opened it, before its first byte is written or read. The
 // descriptor is held for the whole invocation; Node opens it non-inheritable, so no child process holds it. Before each line, and before the file
 // is removed, the name must still be that file (same device and file number, one name): a file put in its place is never written, read or removed.
+// While the descriptor is held the system gives its number to no other file. A file system without file numbers (some network drives) answers 0
+// for every file: there the size, the times and the content of the two are compared instead (host/create-intent-store.js says why).
 //
 // OWNERSHIP: two runs of the same command must never act on one record at once, and exclusive creation alone does not stop two later runs from
 // both reading it. So a run takes the record's lock before it reads the record or makes it, and keeps it until the record is closed or removed.
 // The system frees the lock when the process dies, so a run that was killed never blocks the next; a lock that is held stops the run (there is no
 // waiting and no taking over after a time):
 //   Windows        <sha256>.lock opened with UV_FS_O_EXLOCK (an exclusive share mode): a second open fails EBUSY
-//   macOS / BSD    <sha256>.lock opened with O_EXLOCK | O_NONBLOCK: a second open fails EWOULDBLOCK
+//   macOS / BSD    <sha256>.lock opened with O_EXLOCK | O_NONBLOCK, never through a link: a second open fails EWOULDBLOCK
 //   Linux          an abstract-namespace socket named after the record (no file): a second listen fails EADDRINUSE
-// Anywhere else there is no lock to take: a first run goes on unrecorded, and a record that is there is not acted on.
+// The lock's file is made in the record's folder, so the folder is made the user's alone first. Anywhere else there is no lock to take: a first run goes on unrecorded, and a record that is there is not acted on.
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
-const { privateFolder } = require('./create-intent-store.js');
+const { privateFolder, marksOf, notTheFile } = require('./create-intent-store.js');
 const { writeWhole } = require('./private-file-parts.js');
 
 const MAX_LINE_BYTES = 64 * 1024;
@@ -75,9 +77,9 @@ async function takeOwnership(file, platform = process.platform) {
       });
     });
   }
-  const { O_RDWR, O_CREAT, O_NONBLOCK } = fs.constants;
+  const { O_RDWR, O_CREAT, O_NONBLOCK, O_NOFOLLOW } = fs.constants;
   const flags = platform === 'win32' ? O_RDWR | O_CREAT | WINDOWS_EXLOCK
-    : ['darwin', 'freebsd', 'openbsd'].includes(platform) ? O_RDWR | O_CREAT | BSD_EXLOCK | O_NONBLOCK : null;
+    : ['darwin', 'freebsd', 'openbsd'].includes(platform) ? O_RDWR | O_CREAT | BSD_EXLOCK | O_NONBLOCK | (O_NOFOLLOW || 0) : null;
   if (flags === null) return { unavailable: `no lock can be taken on ${platform}` };
   let fd;
   try {
@@ -95,20 +97,46 @@ async function takeOwnership(file, platform = process.platform) {
   };
 }
 
+// Whether two descriptors hold the same bytes, for files no number tells apart. A record is small (MAX_LINES short lines).
+function sameContent(a, b, size) {
+  const [x, y] = [a, b].map((fd) => {
+    const bytes = Buffer.alloc(size);
+    for (let at = 0; at < size;) {
+      const n = fs.readSync(fd, bytes, at, size - at, at);
+      if (n === 0) return null;
+      at += n;
+    }
+    return bytes;
+  });
+  return x !== null && y !== null && x.equals(y);
+}
+
+// Whether the plain file at `file`, looked at as `byPath`, is the one held as `fd`, looked at as `byFd`.
+function isHeldFile(file, fd, byPath, byFd) {
+  if (!byPath.isFile() || byPath.dev !== byFd.dev || byPath.ino !== byFd.ino || byFd.nlink !== 1n) return false;
+  if (byFd.ino !== 0n) return true;
+  const held = marksOf(() => byFd);
+  if (!held || notTheFile(byPath, held)) return false;
+  const named = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
+  try {
+    return sameContent(named, fd, Number(byFd.size));
+  } finally {
+    fs.closeSync(named);
+  }
+}
+
 // The journal over a held descriptor. `size` is what is in the file, `seq` the next line's number (the first is 1).
 function journalOver({ file, fd, owner, size, seq }) {
   let open = true;
   const check = () => {
     if (!open) throw failed('the record is closed', 'RECORD_CLOSED');
-    let byPath;
-    let byFd;
+    let held;
     try {
-      byPath = fs.lstatSync(file, { bigint: true });
-      byFd = fs.fstatSync(fd, { bigint: true });
+      held = isHeldFile(file, fd, fs.lstatSync(file, { bigint: true }), fs.fstatSync(fd, { bigint: true }));
     } catch (e) {
       throw failed(`the record could not be looked at (${codeOf(e)})`, 'RECORD_IDENTITY');
     }
-    if (!byPath.isFile() || byPath.dev !== byFd.dev || byPath.ino !== byFd.ino || byFd.nlink !== 1n) throw failed('the record is not the file this run holds', 'RECORD_IDENTITY');
+    if (!held) throw failed('the record is not the file this run holds', 'RECORD_IDENTITY');
   };
   const close = () => {
     if (!open) return;
@@ -211,19 +239,16 @@ function readLines(fd) {
 }
 
 /**
- * A LATER run's record, which lookup() found: the lock taken, the folder made private, the file opened without following a link, checked against
+ * A LATER run's record, which lookup() found: the folder made private, the lock taken, the file opened without following a link, checked against
  * the folder and against the name, and read. `{ journal, lines }`, or `{ stop: reason }` - another run holds it, or it cannot be trusted -
  * with `unusable: true` when its first line cannot be read.
  */
 async function openJournal(file) {
+  const made = privateFolder(path.dirname(file));
+  if (made.unavailable) return { stop: made.unavailable };
   const owner = await takeOwnership(file);
   if (owner.contended) return { stop: 'another run of this create holds its record' };
   if (owner.unavailable) return { stop: `its lock could not be taken (${owner.unavailable})` };
-  const made = privateFolder(path.dirname(file));
-  if (made.unavailable) {
-    owner.release();
-    return { stop: made.unavailable };
-  }
   const { O_RDWR, O_APPEND, O_NOFOLLOW } = fs.constants;
   let fd;
   try {
@@ -248,4 +273,4 @@ async function openJournal(file) {
   return { journal: journalOver({ file, fd, owner, size: read.size, seq: read.seq }), lines: read.lines };
 }
 
-module.exports = { lookup, createJournal, openJournal, takeOwnership, lineOf, MAX_LINE_BYTES, MAX_LINES };
+module.exports = { lookup, createJournal, openJournal, takeOwnership, lineOf };
