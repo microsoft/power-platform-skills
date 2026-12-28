@@ -49,7 +49,8 @@ test('page.upload answers a failed publish of a created page as OPERATION_FAILED
   assert.equal(answer.ok, false);
   assert.equal(answer.error.code, 'OPERATION_FAILED');
   assert.equal(answer.error.details.outcome.pageId, memory.PAGE);
-  assert.match(answer.error.details.outcome.error, /publishing it failed \(the publish timed out\)/);
+  // A failure that proves nothing (no answer behind it) may have been applied, so the page is not said to be live or not.
+  assert.match(answer.error.details.outcome.error, /its publish was sent and failed \(the publish timed out\), so it may have taken effect: whether the page is live is not known\. Check the published page first\./);
 });
 
 test('the upload rule, called as the command line calls it, makes the operation\'s calls but the lease, and answers its result', async () => {
