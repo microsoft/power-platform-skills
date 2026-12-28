@@ -154,10 +154,10 @@ async function todays() {
 // Renaming the SDK core changed only the loaded-module digest; the requests and turn count are unchanged.
 // Modules 3b70334109fd9045 since change-set responses are read by engine/transport/change-set-answer.js, which
 // engine/transport/dataverse-requests.js loads and which joined the loaded set; reads, turns and requests are unchanged.
-// Turns 853 (from 851) and modules f1ac59352fedf945 since the build decides its sample rows without a key before its first write
-// (engine/features/tables/unkeyed-sample-rows.js, two promises and no request for a spec without any) and notes the
-// tables that owe a publish for a chart (engine/managed/chart-publish-debt.js): both joined the loaded set; reads and requests are unchanged.
-const TODAY = Object.freeze({ reads: '03ae64632b89eeea', turns: 853, wire: 'b78bea3ecc0d30bc', modules: 'f1ac59352fedf945' });
+// Turns 853 (from 851) since the build decides its sample rows without a key before its first write (two promises and no request for a spec
+// without any). engine/features/tables/unkeyed-sample-rows.js, and engine/managed/chart-publish-debt.js, which notes the tables that owe a
+// publish for a chart, load only when a build has such rows or a chart, so neither is in this set; reads and requests are unchanged.
+const TODAY = Object.freeze({ reads: '03ae64632b89eeea', turns: 853, wire: 'b78bea3ecc0d30bc', modules: '3b70334109fd9045' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();
