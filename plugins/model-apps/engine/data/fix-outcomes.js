@@ -174,6 +174,13 @@ function rowIdsOf(record) {
   return record.plan.rows.map((row) => (row !== null && typeof row === 'object' && typeof row.id === 'string' ? row.id : row));
 }
 
+// A batch journal is made only after its send entry is on the disk. One without it shows that a send was made and its record is gone: nothing of the folder can say what may be sent again.
+function refuseLostSend(entries, batches) {
+  const sends = new Set(entries.filter((e) => e.event === 'send').map(batchLogNameOf));
+  const lost = [...batches].find((name) => !sends.has(name));
+  if (lost) throw new DataFixRunnerError('DATA_FIX_OUTCOME_UNKNOWN', `The batch journal ${lost} has no send entry beside it: its rows may or may not have been written, and nothing was sent now. Plan again \u2014 a fresh plan reads the rows as they are now.`);
+}
+
 // The journal's first send with no result after it. (Only an empty result entry can leave one that is not the last.)
 const interruptedSend = (journal) => journal.entries.find((e, i) => e.event === 'send' && (journal.entries[i + 1] || {}).event !== 'result') || null;
 
@@ -336,4 +343,4 @@ const sayingLate = (verb, work) => async (args) => {
 // `error`, for a refusal of the SDK's whose cause was such a check: the batch journal's first record.
 const lateFrom = (cause, error) => (cause && cause.late ? Object.assign(error, { late: true, publicMessage: cause.publicMessage }) : error);
 
-module.exports = { sayingLate, lateFrom, batchLogNameOf, usableName, resultEntriesWritten, ROW_STATUSES, PLAN_SOURCE, withBatchJournal, DataFixRunnerError, canonical, pad, resultSummary, textInParts, operationStatus, isVerifiedUnchanged, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText, refusedBeforeWrite, rowIdsOf, interruptedSend, refuseUnknownOutcome, unjournaledRevertState };
+module.exports = { refuseLostSend, sayingLate, lateFrom, batchLogNameOf, usableName, resultEntriesWritten, ROW_STATUSES, PLAN_SOURCE, withBatchJournal, DataFixRunnerError, canonical, pad, resultSummary, textInParts, operationStatus, isVerifiedUnchanged, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText, refusedBeforeWrite, rowIdsOf, interruptedSend, refuseUnknownOutcome, unjournaledRevertState };

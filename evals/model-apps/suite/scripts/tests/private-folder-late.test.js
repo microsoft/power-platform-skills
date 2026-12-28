@@ -235,6 +235,36 @@ test('data fix: an empty record is no record - with each one empty in turn, with
   }
 });
 
+test('data fix: a batch journal without its send entry is a send whose record is gone - every verb refuses, names it and sends nothing', async (t) => {
+  for (const start of ['applied', 'an apply that stopped after one batch', 'an apply whose result was not recorded', 'applied in two runs', 'a revert that stopped after one batch', 'a revert whose result was not recorded', 'a revert of two parts']) {
+    // eslint-disable-next-line no-await-in-loop
+    const names = fs.readdirSync((await START[start]()).folder);
+    for (const send of names.filter((name) => /-send\.json$/.test(name))) {
+      const [, number, phase] = /^journal-(\d+)-([a-z]+)-/.exec(send);
+      const next = String(Number(number) + 1).padStart(3, '0');
+      const [entry, result] = [`journal-${next}-${phase}-result.json`, `result-${next}-${phase}.json`];
+      // As it is; with an empty result entry; and with that and no result file.
+      for (const [what, act] of [['', () => {}], [', its result entry empty', (dir) => fs.writeFileSync(path.join(dir, entry), '')], [', its result entry empty and no result file', (dir) => { fs.writeFileSync(path.join(dir, entry), ''); fs.rmSync(path.join(dir, result), { force: true }); }]]) {
+        // eslint-disable-next-line no-await-in-loop
+        await t.test(`${start}: without ${send}${what}`, async () => {
+          const s = await START[start]();
+          fs.rmSync(path.join(s.folder, send));
+          act(s.folder);
+          const sent = s.writes.length;
+          const before = fs.readdirSync(s.folder).sort();
+          for (const verb of ['apply', 'resume', 'revert']) {
+            const [method, args] = VERB[verb];
+            // eslint-disable-next-line no-await-in-loop
+            await assert.rejects(runner[method]({ ...s[args], ...(verb === 'revert' ? { approve: undefined } : {}) }), (error) => error.code === 'DATA_FIX_OUTCOME_UNKNOWN' && error.message.includes(`batches-${number}-${phase}.jsonl`), verb);
+          }
+          assert.equal(s.writes.length, sent);
+          assert.deepEqual(fs.readdirSync(s.folder).sort(), before);
+        });
+      }
+    }
+  }
+});
+
 test('data fix: a failure that is no time-out keeps the words it had, before a send and after one', SKIP, async () => {
   const withheld = 'The operation failed; its own error text is not shown, because it can quote a record value.';
   for (const record of ['approval.json', 'journal-001-apply-send.json', 'result-002-apply.json', 'journal-002-apply-result.json']) {

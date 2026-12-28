@@ -46,7 +46,7 @@ const { sha256 } = require('../support/hash.js');
 const { GUID_RE, readOnlyHttpClient, isNonEmptyString, findingOf } = require('../support/readonly-operations.js');
 const { takePorts } = require('../support/required-ports.js');
 const { familiesOf } = require('../support/sdk-families.js'); // the SDK's members where the SDK places them
-const { ROW_STATUSES, PLAN_SOURCE, withBatchJournal, DataFixRunnerError, canonical, pad, resultSummary, textInParts, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText, refusedBeforeWrite, rowIdsOf, interruptedSend, refuseUnknownOutcome, unjournaledRevertState, sayingLate, batchLogNameOf, usableName, resultEntriesWritten, lateFrom } = require('./fix-outcomes.js');
+const { ROW_STATUSES, PLAN_SOURCE, withBatchJournal, DataFixRunnerError, canonical, pad, resultSummary, textInParts, foldRows, zeroCounts, zeroVerification, operationOf, unrevertibleOf, withUnrevertible, unrevertibleText, refusedBeforeWrite, rowIdsOf, interruptedSend, refuseUnknownOutcome, unjournaledRevertState, refuseLostSend, sayingLate, batchLogNameOf, usableName, resultEntriesWritten, lateFrom } = require('./fix-outcomes.js');
 // The batch journal's modules (data/fix-batch-log.js and what it loads, data/fix-revert-state.js) are NOT loaded here: a run that neither
 // writes nor reads a batch journal - a plan, an approval, a revert's review of a folder written before the journal existed, every
 // command that is not a data fix - loads the modules it loaded before the journal existed, and no more (batchModules below loads them on
@@ -277,9 +277,9 @@ function createDataFixRunner(ports) {
     const results = files.readdir(dir).map((name) => RESULT_RE.exec(name)).filter(Boolean)
       .map((m) => ({ seq: Number(m[1]), phase: m[2], name: m[0] })).sort((a, b) => a.seq - b.seq);
     if (batches.size) {
-      for (const list of [entries, results]) {
-        if (list.some((e, i) => i > 0 && list[i - 1].seq === e.seq)) throw new DataFixRunnerError('DATA_FIX_JOURNAL_UNREADABLE', 'The operation\'s journal holds two records of one step; nothing was sent. Plan again.');
-      }
+      const twice = (list) => list.some((e, i) => i > 0 && list[i - 1].seq === e.seq);
+      if (twice(entries) || twice(results)) throw new DataFixRunnerError('DATA_FIX_JOURNAL_UNREADABLE', 'The operation\'s journal holds two records of one step; nothing was sent. Plan again.');
+      refuseLostSend(entries, batches);
     }
     return { entries: resultEntriesWritten(entries, results, (name) => isEmpty(files.join(dir, name)), (name, code) => readJson(files.join(dir, name), code), all), results, batches, next: entries.length ? entries[entries.length - 1].seq + 1 : 1 };
   }
