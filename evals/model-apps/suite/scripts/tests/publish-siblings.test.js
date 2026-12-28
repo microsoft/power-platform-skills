@@ -30,6 +30,21 @@ test('a governed publish that names a table left in doubt keeps the protection: 
   }
 });
 
+// PublishAllXml publishes everything, whatever its body holds: a body that names a table does not make it that table's publish.
+for (const action of ['PublishAllXml', 'Microsoft.Dynamics.CRM.PublishAllXml']) {
+  test(`${action} with a body that names one table stands for everything: a table left in doubt doubts it, and it leaves every table in doubt`, async () => {
+    const all = (s) => s.sdk[GOVERNED](() => s.sdk.dataverse.post(`/${action}`, publishXml('contoso_task')));
+    const after = publishSession({ answers: { contoso_project: [UNAVAILABLE], contoso_task: [REFUSED, DONE] } });
+    await after.governed('contoso_project');
+    assert.equal((await all(after)).status, 401, 'the 401 proves nothing of the publish in doubt');
+    assert.deepEqual(after.sent, ['contoso_project', 'contoso_task'], 'sent once, not again after a refresh');
+    const before = publishSession({ answers: { contoso_task: [UNAVAILABLE], contoso_project: [REFUSED, DONE] } });
+    assert.equal((await all(before)).status, 503);
+    assert.equal((await before.governed('contoso_project')).status, 401);
+    assert.deepEqual(before.sent, ['contoso_task', 'contoso_project']);
+  });
+}
+
 test('what a publish leaves in doubt is read from all of its targets, and one whose targets cannot be read stands for everything', () => {
   const { sendKeys } = require('../../../../../plugins/model-apps/engine/transport/send-hooks.js');
   const doubts = (first, second) => { const left = new Set(sendKeys('POST', 'u', first).leaves); return sendKeys('POST', 'u', second).meets.some((key) => left.has(key)); };

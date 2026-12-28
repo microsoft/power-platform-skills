@@ -575,11 +575,11 @@ function governedOptions(given) {
 // sent, null for none; undefined for any other request), each target by its kind and name:
 //   { "ParameterXml": "<importexportxml><entities><entity>contoso_task</entity></entities><appmodules><appmodule>{GUID}</appmodule></appmodules></importexportxml>" }
 //   -> 'publish entity contoso_task', 'publish appmodule guid'
-// so a publish is doubted when any target of it is. One not made of these groups of plainly written names alone (PublishAllXml, with {} or no body, another element, an attribute, a target with no name, `&#116;` for a `t`) publishes everything: it is doubted by any publish left in doubt, and leaves every later one in doubt.
+// so a publish is doubted when any target of it is. One not made of these groups of plainly written names alone (PublishAllXml by the request's `path`, whatever its body holds, no body, another element, an attribute, a target with no name, `&#116;` for a `t`) publishes everything: it is doubted by any publish left in doubt, and leaves every later one in doubt.
 const PUBLISH_TARGETS = ' entities>entity appmodules>appmodule dashboards>dashboard webresources>webresource uxagentprojects>uxagentproject optionsets>optionset sitemaps>sitemap ';
-function sendKeys(method, url, published) {
+function sendKeys(method, url, published, path) {
   if (published === undefined) { const key = `${method} ${url}`; return { meets: [key], leaves: [key] }; }
-  const names = []; let xml; try { xml = /^\s*<importexportxml>([^]*)<\/importexportxml>\s*$/.exec(JSON.parse(published).ParameterXml); } catch { xml = null; }
+  const names = []; let xml = null; if (!/\/(?:Microsoft\.Dynamics\.CRM\.)?PublishAllXml$/i.test(path)) try { xml = /^\s*<importexportxml>([^]*)<\/importexportxml>\s*$/.exec(JSON.parse(published).ParameterXml); } catch { xml = null; }
   const rest = xml && xml[1].replace(/<([a-z]+)>\s*((?:<([a-z]+)>\s*[\w{}-]+\s*<\/\3>\s*)*)<\/\1>/g, (whole, group, items) => {
     const own = [...items.matchAll(/<([a-z]+)>\s*([\w{}-]+)/g)]; if (!PUBLISH_TARGETS.includes(` ${group}>`) || own.some(([, kind]) => !PUBLISH_TARGETS.includes(` ${group}>${kind} `))) return whole;
     names.push(...own.map(([, kind, name]) => `publish ${kind} ${name.replace(/[{}]/g, '')}`.toLowerCase())); return ''; }).trim();
