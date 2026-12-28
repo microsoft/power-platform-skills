@@ -409,6 +409,22 @@ test('a column the read shows after its refusal is adopted with the id the read 
   assert.ok(run.warnings.includes('column contoso_ticket.contoso_title was refused (HTTP 400 0x80040216) and then found on the table, so it is reused'), JSON.stringify(run.warnings));
 });
 
+// The read that shows a refused column gives it the id of its table - which this run already has for the table - so the column is not taken for it.
+const underTableId = async (inlineColumns) => {
+  const env = await lagEnv();
+  const matches = inlineColumns ? isBatch : columnPost('contoso_ticket', 'contoso_title');
+  const lagged = inlineColumns ? batchRefused({ code: '0x80040216', message: UNEXPECTED }) : refused('0x80040216');
+  env.fault('POST', matches, async (req) => { await env.through(req); return lagged; });
+  const tableOf = () => [...env.org.metadata.tables.values()].find((t) => t.LogicalName === 'contoso_ticket').MetadataId;
+  env.fault('GET', isProbe, reworked(env, (rows) => rows.map((a) => (a.LogicalName === 'contoso_title' ? { ...a, MetadataId: tableOf() } : a))));
+  const run = await phase(env, lagSpec(), { inlineColumns });
+  assert.ok(haltOf(run).message.includes(`column contoso_ticket.contoso_title was refused (HTTP 400 0x80040216), and the id it reads back with (${tableOf()}) is the one already found for contoso_ticket, so it is not used`), run.error.message);
+  assert.strictEqual(posts(run, matches).length, 1, 'not sent again');
+  assert.deepStrictEqual(run.warnings.filter((w) => /contoso_title .* so it is reused/.test(w)), []);
+  assert.deepStrictEqual(steps(run, 'column contoso_ticket.').map((e) => e.status), ['error']);
+};
+test('a column the read shows after its refusal under the id of its table is not adopted: the build stops', () => underTableId(false));
+decision('a column of a refused change set that the read shows under the id of its table is not adopted: the build stops', () => underTableId(true));
 test('a different refusal of the column sent again is not sent again: it is the failure, final as any 400', async () => {
   const env = await lagEnv();
   env.fault('POST', columnPost('contoso_ticket', 'contoso_title'), (req, n) => (n === 1 ? refused('0x80040216') : refused('0x80040203', 'Invalid argument.')));

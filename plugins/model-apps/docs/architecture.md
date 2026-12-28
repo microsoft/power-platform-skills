@@ -599,22 +599,30 @@ A create that succeeded names what it made in its own answer, and everything aft
 So the build uses an answered create only once that answer, as the service sent it, names one usable id:
 
 - **A table, a column, a relationship:** the `OData-EntityId` header (and `Location`, and the body's
-  `MetadataId`, where they are present) each state a bare GUID, not the empty one, for that kind of
-  thing, and they agree.
+  `MetadataId`, where they are present) each state a GUID, in braces or not and not the empty one, for
+  that kind of thing, and they agree. A column's header names its table before the column, and the SDK takes
+  the first id it finds, so the SDK is handed the checked one: it is what a renderer is bound to and what the
+  build reports.
 - **A Customer column:** the body of `CreateCustomerRelationships` states the column's `AttributeId`, which
   is not one of its `RelationshipIds`. A header that names a column has to agree; any other is left to the SDK. The SDK does not hand that id on, and neither does the build.
-- **The columns created together:** the read of the table's columns that already confirms them.
+- **The columns created together:** each part of the answer, matched to its column by its `Content-ID`, and
+  then the read of the table's columns that already confirms them, which has to show the same id.
+- **A global choice, made or found by its name:** the id the SDK hands on, before a column is bound to it.
 - **Sample rows:** the insert's `Ids`, one for each row sent, and for a row found by its key the id of the
   row the lookup chose. Rows with one key value may share an id or have their own; no other two rows may share one.
 
-No id is taken for two things in one run, whichever way each was learned. An answer that fails any of this
+No id is taken for two things in one run, and nothing has two ids, whichever way each was learned - an answer,
+a read after an uncertain or refused create, or a later attempt of the same run (`takeId` in
+`engine/transport/write-outcome.js`). The same id again is the same thing. An answer that fails any of this
 stops the build: the create ran, so it is not sent again in this run, and nothing it named is used - no
 request of the same call follows it, no child row or renderer is bound to it, and the step is not reported
 as done. A metadata create stops as an uncertain one does; sample rows stop with
 `SAMPLE_DATA_OUTCOME_UNKNOWN`. The next run looks for the table, column, relationship or keyed row by name
-before it creates anything.
+before it creates anything. It leaves the length of an existing table's name column as it is, so the stop of a
+table whose spec asks for one names that length as a setting to check. When a lookup found every sample row, so
+that nothing was sent, the stop says that nothing was inserted.
 
-A sound answer changes nothing: no request, wait or output is added, and the ids are reported as they came.
+A sound answer adds no request, wait or output.
 The answer is heard through the session's own transport (`hearing` in `engine/transport/sdk-session.js`,
 `acknowledgedCreate` and `sampleInsertStep` in `engine/transport/insert-outcome.js`). A facade that is not
 one of the engine's sessions has no answer to hear, so its creates are used as they are.
