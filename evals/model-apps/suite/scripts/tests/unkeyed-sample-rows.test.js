@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=entry kind=behaviour
 // Sample rows with no key a later build could find them by (engine/features/tables/unkeyed-sample-rows.js). They are added only where no
 // row can be there to match: a table the run made, or one that one read answers is empty. A table that has rows is left as it is with a
-// warning, and the rest of the run goes on as a healthy run. A table that cannot be read, and rows that bind to a parent row that is left
+// warning, and the rest of the run goes on as a healthy run. A table that cannot be read, and rows to add that bind to a parent row that is left
 // out, stop the run before it writes anything. A build that adds no sample data, or whose rows all have a key, asks nothing.
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
@@ -113,20 +113,79 @@ test('a build whose sample rows all have a key sends no read of its own for them
   }
 });
 
-test('rows that bind to rows left out stop the build before any write, naming both tables; rows left out themselves do not', { timeout: 240000 }, async () => {
+const there = (name, rows, column) => `WARNING: the ${rows} sample row(s) for ${name} are already there (found by ${column}) and were left as they are: they bind to sample rows without a key, which this build cannot match.\n`;
+const child = (rows) => spec({ contoso_log: NO_KEY, contoso_entry: rows });
+const BOUND = [{ contoso_name: 'E1', ...ofLog('first') }, { contoso_name: "E'2", ...ofLog('second') }];
+
+test('an unchanged rebuild leaves keyed rows bound to rows without a key as they are, warns and finishes; what binds to them in turn still finds them', { timeout: 240000 }, async () => {
   const env = environment();
-  const keyedChild = spec({ contoso_log: NO_KEY, contoso_entry: [{ contoso_name: 'E1', ...ofLog('first') }] });
-  const first = await env.build(keyedChild);
+  const first = await env.build(child(BOUND));
   assert.equal(first.result && first.result.ok, true, JSON.stringify(first.thrown || first.result).slice(0, 800));
-  assert.equal(env.rows('contoso_entries').length + env.rows('contoso_entrys').length, 1);
-  const again = await env.build(keyedChild);
-  assert.deepEqual([again.thrown && again.thrown.code, again.writes], ['SAMPLE_DATA_PARENT_NOT_ADDED', []], JSON.stringify(again.result));
-  assert.equal(again.thrown.message, 'the sample rows of contoso_entry bind to sample rows of contoso_log, and those are not added: contoso_log already has 2 rows and its sample rows have no key, '
+  const before = env.rows('contoso_entrys').map((row) => JSON.stringify(row)).sort();
+  assert.equal(before.length, 2);
+  const again = await env.build(child(BOUND));
+  assert.equal(again.result && again.result.ok, true, JSON.stringify(again.thrown || again.result).slice(0, 800));
+  assert.deepEqual([inserts(again.sent), again.said], [[], [left('contoso_log', 2, '2 rows'), there('contoso_entry', 2, 'contoso_name')]]);
+  assert.deepEqual(env.rows('contoso_entrys').map((row) => JSON.stringify(row)).sort(), before, 'the rows are as they were, their parents included');
+  // A new row of a third table, bound to one of the rows left as they are: it is added, to that row.
+  const deeper = child(BOUND);
+  deeper.entities.push(table('contoso_step', 'Step'));
+  deeper.relationships.push({ type: 'OneToMany', referenced: 'contoso_entry', referencing: 'contoso_step', lookup: { schemaName: 'contoso_entryref', displayName: 'Entry' } });
+  deeper.sampleData.contoso_step = [{ contoso_name: 'S', $parent: { entity: 'contoso_entry', match: { contoso_name: "E'2" } } }];
+  const third = await env.build(deeper);
+  assert.equal(third.result && third.result.ok, true, JSON.stringify(third.thrown || third.result).slice(0, 800));
+  const [step] = env.rows('contoso_steps');
+  assert.equal(step._contoso_entryref_value, env.rows('contoso_entrys').find((row) => row.contoso_name === "E'2").contoso_entryid);
+});
+
+test('a row that has to be added and binds to a row left out stops the build before any write, naming both tables; rows left out themselves do not', { timeout: 240000 }, async () => {
+  const env = environment();
+  await env.build(child(BOUND));
+  const grown = await env.build(child([...BOUND, { contoso_name: 'E3', ...ofLog('first') }]));
+  assert.deepEqual([grown.thrown && grown.thrown.code, grown.writes], ['SAMPLE_DATA_PARENT_NOT_ADDED', []], JSON.stringify(grown.result));
+  assert.equal(grown.thrown.message, 'sample rows of contoso_entry have to be added, and they bind to sample rows of contoso_log that are not added: contoso_log already has 2 rows and its sample rows have no key, '
     + `so nothing says which row is the parent. Nothing was written. For contoso_log: ${ADVICE} Or run the command without --sample-data.`);
   // Both tables without a key, and both with rows: neither is added, so no row needs its parent.
-  const twoKeyless = await env.build(spec({ contoso_log: NO_KEY, contoso_entry: [{ contoso_note: 'e', ...ofLog('first') }] }));
+  const twoKeyless = await env.build(child([{ contoso_note: 'e', ...ofLog('first') }]));
   assert.equal(twoKeyless.result && twoKeyless.result.ok, true, JSON.stringify(twoKeyless.thrown || twoKeyless.result).slice(0, 800));
-  assert.deepEqual([inserts(twoKeyless.sent), twoKeyless.said], [[], [left('contoso_log', 2, '2 rows'), left('contoso_entry', 1, '1 row')]]);
+  assert.deepEqual([inserts(twoKeyless.sent), twoKeyless.said], [[], [left('contoso_log', 2, '2 rows'), left('contoso_entry', 1, '2 rows')]]);
+});
+
+test('keyed rows bound to rows left out whose own table cannot be read, or holds two rows for one key, stop the build before any write', { timeout: 240000 }, async () => {
+  const env = environment();
+  await env.build(child(BOUND));
+  const refused = { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'no privilege' } }) };
+  const lookup = (req) => /contoso_entrys\?/.test(req.url) && decodeURIComponent(req.url).includes("contoso_name eq '");
+  const cut = await env.build(child(BOUND), {}, (req) => (lookup(req) ? refused : null));
+  assert.deepEqual([cut.thrown && cut.thrown.code, cut.writes], ['SAMPLE_DATA_STATE_UNREAD', []], JSON.stringify(cut.result));
+  assert.match(cut.thrown.message, /^could not read whether the sample rows of contoso_entry are already there \(.+\)\. They bind to rows without a key, so they can only be left as they are, and not added\. Nothing was written\. /);
+  const two = { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value: [1, 2].map((n) => ({ contoso_name: 'E1', contoso_entryid: `00000000-0000-4000-8000-00000000000${n}` })) }) };
+  const doubled = await env.build(child(BOUND), {}, (req) => (lookup(req) ? two : null));
+  assert.deepEqual([doubled.thrown && doubled.thrown.code, doubled.writes], ['SAMPLE_DATA_MATCH_AMBIGUOUS', []], JSON.stringify(doubled.result));
+});
+
+test('many keyed rows are looked up in parts a request line can hold, every page read, and one missing row is found out', async () => {
+  const names = Array.from({ length: 300 }, (_, i) => `${'x'.repeat(60)} ${i}`);
+  const s = child(names.map((name) => ({ contoso_name: name, ...ofLog('first') })));
+  const world = (held) => {
+    const asked = [];
+    const rowsFor = (url) => [...decodeURIComponent(url).matchAll(/contoso_name eq '([^']*)'/g)].map((m) => m[1]).filter((name) => held.includes(name)).map((name) => ({ contoso_name: name, contoso_entryid: `id ${names.indexOf(name)}` }));
+    const get = async (url) => {
+      const logical = (/LogicalName='([^']+)'/.exec(url) || [])[1];
+      if (logical) return { status: 200, body: { EntitySetName: `${logical}s`, PrimaryIdAttribute: `${logical}id` } };
+      if (url.includes('$count=true')) return page(1, { '@odata.count': 1 });
+      asked.push(url);
+      const rows = rowsFor(url);
+      return { status: 200, body: { value: rows.slice(0, 5), '@odata.nextLink': `${ENV}/next?${asked.length - 1}` } };
+    };
+    const getAbsolute = async (url) => ({ status: 200, body: { value: rowsFor(asked[Number(url.split('?')[1])]).slice(5) } });
+    return { asked, provision: { dataverse: { get, getAbsolute } } };
+  };
+  const all = world(names);
+  const decided = await decideUnkeyedSampleRows({ spec: s, provision: all.provision, stage: 'run' });
+  assert.deepEqual(decided.get('contoso_entry'), { state: 'there', ids: names.map((_, i) => `id ${i}`), column: 'contoso_name' });
+  assert.ok(all.asked.length > 1 && all.asked.every((url) => url.length < 10000), String(all.asked.map((url) => url.length)));
+  await assert.rejects(decideUnkeyedSampleRows({ spec: s, provision: world(names.slice(0, -1)).provision, stage: 'run' }), { code: 'SAMPLE_DATA_PARENT_NOT_ADDED' });
 });
 
 test('a table that cannot be read stops the build before any write, whether its rows or the table itself are what cannot be read', { timeout: 240000 }, async () => {
