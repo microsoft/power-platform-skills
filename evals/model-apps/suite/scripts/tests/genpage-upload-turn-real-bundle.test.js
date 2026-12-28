@@ -4,6 +4,8 @@
 // history. Anything else the upload would do differently under the same id is refused with nothing written. Without the flags nothing changes.
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
+// A page create placed in an app keeps its record on this machine, under the config folder: this file's own, never the real home's.
+require('./helpers/temp-dirs.js').ownConfigDir();
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
