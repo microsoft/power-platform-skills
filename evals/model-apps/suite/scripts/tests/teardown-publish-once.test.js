@@ -9,6 +9,10 @@ const { runTeardown: engineTeardown, KIND_HANDLERS } = require('../../../../../p
 
 const runTeardown = (spec, opts, deps) => engineTeardown(spec, { env: 'https://contoso.crm.dynamics.com', ...opts }, deps);
 const PARTIAL_ENRICHMENT = Symbol.for('cds-maker-sdk.partialDefaultViewEnrichment');
+const WRITE_TAP = Symbol.for('power-platform-skills.model-apps.write-recorder');
+// A publish the service refused by its answer (an HTTP 400): nothing was applied, so the teardown may send it again on its own. A failure
+// that does not prove that is never sent again (publish-once-build.test.js).
+const answered400 = (message) => Object.assign(new Error(message), { statusCode: 400 });
 const bundleWorkspaces = [];
 
 test.after(() => {
@@ -45,6 +49,7 @@ function teardownSpec(resetCount) {
 function makeTeardownSdk({
   envelope,
   envelopeThrows,
+  refusedUnsent = false,
   publishOne,
   partialFailure,
   withBatch = true,
@@ -85,8 +90,10 @@ function makeTeardownSdk({
     },
   };
   if (withBatch) {
-    sdk.publishArtifacts = async (targets) => {
+    sdk.publishArtifacts = async (targets, options, tap) => {
       calls.push({ method: 'publishArtifacts', targets });
+      // A refusal before anything was sent: the session bound the call's tap and its client was handed no write (sdk-session.js watching).
+      if (refusedUnsent && tap) tap[WRITE_TAP](null);
       if (typeof envelopeThrows === 'function') throw envelopeThrows(targets);
       if (envelopeThrows) throw envelopeThrows;
       if (typeof envelope === 'function') return envelope(targets);
@@ -288,10 +295,10 @@ test('envelope failure falls back per target, names only the unpublished table, 
       type,
       id,
       shipped: false,
-      publish: { kind: 'failed', error: new Error('envelope failed') },
+      publish: { kind: 'failed', error: answered400('envelope failed') },
     })),
     publishOne: async (type, id) => {
-      if (id === 'view-cnt_child3') return { type, id, shipped: false, publish: { kind: 'failed', error: new Error('single publish failed') } };
+      if (id === 'view-cnt_child3') return { type, id, shipped: false, publish: { kind: 'failed', error: answered400('single publish failed') } };
       return { type, id, shipped: true, publish: { kind: 'verified' } };
     },
   });
@@ -316,14 +323,16 @@ test('a thrown publishArtifacts preflight still falls back, and a later emit fai
   const refused = makeTeardownSdk({
     partialFailure: { cnt_child2: true },
     envelopeThrows: new Error('target not in workspace'),
+    refusedUnsent: true,
   });
   const result = await runTeardown(teardownSpec(2), { apply: true }, { sdk: refused.sdk, emit: () => {} });
-  assert.equal(result.ok, true);
+  // What was sent comes first: the envelope once, then each target on its own.
   assert.equal(count(refused.calls, 'publishArtifacts'), 1);
   assert.deepEqual(
     refused.calls.filter((call) => call.method === 'publishArtifact').map((call) => call.id),
     ['view-cnt_child1', 'view-cnt_child2'],
   );
+  assert.equal(result.ok, true);
 
   const thrown = makeTeardownSdk();
   await assert.rejects(

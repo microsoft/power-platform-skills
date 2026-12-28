@@ -37,6 +37,7 @@ const OLDER_CALLERS = Object.freeze({
   'lifecycle-recovery-real-bundle.test.js': { kind: 'older', reason: HARNESS },
   'lifecycle-scenarios-real-bundle.test.js': { kind: 'older', reason: HARNESS },
   'prototype-member-names-real-bundle.test.js': { kind: 'older', reason: HARNESS },
+  'publish-once-build.test.js': { kind: 'older', reason: `${HARNESS}; it tears down to show a reset publish whose answer was lost is read back, not sent again` },
   'teardown-dangling-sitemap-real-bundle.test.js': { kind: 'older', reason: HARNESS },
   'workspace-upgrade-entry-real-bundle.test.js': { kind: 'older', reason: HARNESS },
   'download-rebuild-teardown.test.js': { kind: 'older', reason: BODY },
@@ -72,7 +73,9 @@ const WHY = Object.freeze({
   'helpers/replay-plant-child.js': 'the planted schedule replay child (over the lifecycle harness)',
   'helpers/read-recording.js': 'reads a schedule recording (helpers/read-recording.js, from the schedule replays)',
   'helpers/teardown-plan-effects-child.js': 'the teardown-plan effects child (over the app-read replay)',
+  'helpers/publish-once-env.js': 'the publish-once build environment (helpers/publish-once-env.js, over the lifecycle harness); it builds and never tears down',
   'helpers/cli-sdk-host-probe.js': 'the command line\'s SDK-connection probe (helpers/cli-sdk-host-probe.js): a download over the lifecycle harness and a teardown plan, in a process of its own',
+  'helpers/publish-refresh-runs.js': 'the refused-refresh publish runs (helpers/publish-refresh-runs.js, over the publish-once build environment): a build, an app create and a teardown\'s reset publish',
 });
 const IMPORTED = {
   'helpers/lifecycle-harness.js': [
@@ -83,7 +86,7 @@ const IMPORTED = {
     'download-prior-spec.test.js', 'download-retry-parity.test.js', 'download-schema-options-real-bundle.test.js',
     'download-sign-in.test.js', 'fake-lifecycle-org-contract.test.js', 'feature-verify.test.js',
     'fresh-table-read-lag-real-bundle.test.js', 'genpage-app-edit-real-bundle.test.js', 'helpers/app-read-replay.js',
-    'helpers/cli-sdk-host-probe.js', 'helpers/download-oracle.js', 'helpers/read-closure-driver.js', 'helpers/replay-lifecycle.js',
+    'helpers/cli-sdk-host-probe.js', 'helpers/download-oracle.js', 'helpers/publish-once-env.js', 'helpers/publish-refresh-runs.js', 'helpers/read-closure-driver.js', 'helpers/replay-lifecycle.js',
     'helpers/teardown-plan-oracle.js', 'helpers/workspace-upgrade.js', 'lifecycle-trail-golden-real-bundle.test.js',
     'lock-refused-page-publish-real-bundle.test.js', 'metadata-create-settlement.test.js', 'push-preview.test.js', 'role-grant-approval.test.js',
     'role-grant-approval-keyed.test.js', 'role-grant-boundary.test.js', 'role-grant-lost-create.test.js', 'sample-insert-once-real-bundle.test.js', 'sample-row-keys.test.js', 'sdk-options-real-bundle.test.js',
@@ -148,6 +151,9 @@ const IMPORTED = {
   ],
   'helpers/cli-sdk-host-probe.js': [
     'cli-sdk-defaults.test.js',
+  ],
+  'helpers/publish-once-env.js': [
+    'governed-raw-publish-evidence.test.js', 'publish-answer-shapes.test.js', 'publish-first-credential.test.js', 'publish-refresh-refused.test.js',
   ],
 };
 const IMPORTERS = Object.freeze(Object.fromEntries(Object.entries(IMPORTED).map(([helper, files]) => [helper, Object.freeze({ kind: 'imports', reason: WHY[helper], files: Object.freeze(files) })])));
