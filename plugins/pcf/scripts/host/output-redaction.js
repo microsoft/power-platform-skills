@@ -111,17 +111,26 @@ function ownResult(diagnostics, own) {
   return { replacer: own ? function readOwnMember(key, value) { return open && typeof value === 'string' && readsAsData(this) && !mayHoldShape(value, 'data') && !namesCredential(key, value) ? value : replacer.call(this, key, value); } : replacer, close() { open = false; } };
 }
 
+// The bytes a view covers - a Buffer, a typed array of any element, a DataView - as a Uint8Array over the same memory, or null for anything that is no view: what a stream and a file writer take, and write as its raw bytes
+// (redactFileData). Throws for a view other than a Uint8Array whose memory is gone (detached).
+function viewBytes(data) {
+  if (isUint8Array(data)) return data;
+  return isArrayBufferView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : null;
+}
+
 // The rule's maskWith answers a masked copy as a plain Uint8Array; every caller here has always been handed a Buffer (a stream's write
 // and a file writer take either, but a caller may ask Buffer.isBuffer), so the copy is handed back as a Buffer over the same memory - no second copy. The very bytes, when nothing was masked, are handed back as they came.
-function maskWith(prepared, bytes, edges, from = 0, again = null) {
+function maskWith(prepared, data, edges, from = 0, again = null) {
+  const bytes = viewBytes(data);
+  if (bytes === null || bytes.length === 0) return data;
   const masked = bytesRule.maskWith(prepared, bytes, edges, from, again);
-  return masked === bytes ? bytes : Buffer.from(masked.buffer, masked.byteOffset, masked.byteLength);
+  return masked === bytes ? data : Buffer.from(masked.buffer, masked.byteOffset, masked.byteLength);
 }
 
 // ---- Bytes, for a caller that is not this process's guard --------------------------------------------------------------------------------------------------------------------------
 
 /**
- * `bytes` (a Buffer or a Uint8Array) with every token in `tokens` masked - each needle and spelling of it, byte for byte, with as many `*` - in a copy; with `edges`, also a needle's beginning of 24 bytes or more at their
+ * `bytes` (any view: viewBytes) with every token in `tokens` masked - each needle and spelling of it, byte for byte, with as many `*` - in a copy; with `edges`, also a needle's beginning of 24 bytes or more at their
  * end and a needle's end at their start (from `from`, as for redactTokens). The very bytes when they hold none, and anything that is not bytes as it is.
  * @template T
  * @param {T} bytes
@@ -131,7 +140,7 @@ function maskWith(prepared, bytes, edges, from = 0, again = null) {
  */
 function maskTokenBytes(bytes, tokens, { edges = false, from = 0, again = null } = {}) {
   const prepared = prepare(Array.isArray(tokens) ? tokens : []);
-  return prepared === null || !isUint8Array(bytes) || bytes.length === 0 ? bytes : maskWith(prepared, bytes, edges === true, edges === true ? from : 0, edges === true ? again : null);
+  return prepared === null ? bytes : maskWith(prepared, bytes, edges === true, edges === true ? from : 0, edges === true ? again : null);
 }
 
 // ---- The tokens this process obtained -------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -237,7 +246,7 @@ function redactFileData(data, opts) {
 function redactWritten(chunk, { from = 0, again = null } = {}) {
   if (obtained.size === 0) return chunk;
   if (typeof chunk === 'string') return chunk === '' ? chunk : redactWith(preparedNow(), chunk, true, from, again);
-  return isUint8Array(chunk) && chunk.length > 0 ? maskWith(preparedNow(), chunk, true, from, again) : chunk;
+  return maskWith(preparedNow(), chunk, true, from, again);
 }
 
 // ---- The streams, an error that ends the process, and the SDK's workspace --------------------------------------------------------------------------------------------------------------------------
@@ -299,7 +308,7 @@ function writeReading(write, name, read) {
 // The bytes a chunk given to a stream stands for - a view, or a string in a binary encoding (decoded as the stream would decode it) - or null for any other chunk.
 function chunkBytes(chunk, encoding) {
   if (typeof chunk === 'string') return typeof encoding === 'string' && BINARY_ENCODINGS.test(encoding) ? Buffer.from(chunk, encoding) : null;
-  return isUint8Array(chunk) ? chunk : null;
+  return viewBytes(chunk);
 }
 
 // Where a shape is in BYTES: in the UTF-8 text they spell, read as that text is (a no-break space ends a value in both). Bytes that are not whole UTF-8 (a write
@@ -319,7 +328,7 @@ function byteSpans(given, whole, from) {
 /**
  * Makes `stream.write` take a token's SHAPE out of each write, READ ON ITS OWN. Nothing is held: every write is handed to the stream's own `write` before this returns, at the same moment and in the same order as without
  * this layer, with the stream's own callback and answer - a prompt with no line break (`Password: `) is on the terminal at once, and stderr never overtakes stdout. A write that holds no shape is passed on as the very
- * chunk. A text is read as text (`<token>` takes a shape's place); bytes - a Buffer, a Uint8Array, a string in a binary encoding - as byteSpans reads them, a shape's bytes masked with as many `*` in a copy, so the
+ * chunk. A text is read as text (`<token>` takes a shape's place); bytes - any view, a string in a binary encoding (chunkBytes) - as byteSpans reads them, a shape's bytes masked with as many `*` in a copy, so the
  * length stays. A write that could not be read writes WITHHELD instead. Each write is read by the grammar's `stream` form (engine/contract/token-shapes.js): it may be serialised JSON, and that form reads no member by
  * its NAME (a column a query aliased `sig` is the caller's) and never reaches across a string's quote or into an escape, so JSON stays the same JSON, with the same members (`{"message":"Server=S;Password=","ok":true}`
  * holds no quoted password). What the tool composes was read whole, value by value, before it was serialised. NOT COVERED, by design: a shape split between two writes (`write('Authorization: Bearer ')`, then
@@ -354,7 +363,7 @@ function shapeLayer(stream, own) {
 
 /**
  * Makes `stream.write` take the tokens out of everything it is given. The wrapper is the stream's own `write` property, put where the original was: whatever replaces it later replaces it whole, and a caller that wraps it
- * (`const write = stream.write; stream.write = ...`) wraps it with the guard inside. A text is given to `redact`; so are bytes - a Buffer or a Uint8Array, and the bytes a string in a binary encoding stands for (decoded as
+ * (`const write = stream.write; stream.write = ...`) wraps it with the guard inside. A text is given to `redact`; so are bytes - those any view covers, and the bytes a string in a binary encoding stands for (decoded as
  * the stream would decode it) - and where `redact` hands back other bytes, those are written in their place, with the same encoding argument (a stream ignores it for bytes): never a text made of bytes and turned back.
  * The callback and what `write` returns are the stream's own. A write that ends inside an escape is remembered (a few characters), and the next write is read from after the units that finish it and from its
  * start (readOver), with `{ from, again }` given to `redact`. Returns false for a stream that is already guarded or has no `write`.

@@ -137,6 +137,58 @@ test('maskTokenBytes: the very bytes given when they hold no token (a Buffer, a 
   assert.equal(Buffer.from(maskTokenBytes(wide, [TOKEN])).toString(), `日本語 ${'*'.repeat(TOKEN.length)} 🧪`);
 });
 
+test('any view a stream takes - a typed array of wider elements, a DataView, at an offset - is read as the bytes it covers: a token and a shape are masked in a copy, and a view with neither is the very one', () => {
+  const plain = (text) => { const bytes = Buffer.from(text + ' '.repeat((8 - (Buffer.byteLength(text) % 8)) % 8)); const whole = new ArrayBuffer(bytes.length + 16); new Uint8Array(whole).set(bytes, 8); return { whole, length: bytes.length, bytes }; };
+  const VIEWS = [
+    (w, n) => new DataView(w, 8, n), (w, n) => new Uint8Array(w, 8, n), (w, n) => new Int8Array(w, 8, n), (w, n) => new Uint8ClampedArray(w, 8, n), (w, n) => new Uint16Array(w, 8, n / 2), (w, n) => new Int32Array(w, 8, n / 4),
+    (w, n) => new Float64Array(w, 8, n / 8), (w, n) => new BigUint64Array(w, 8, n / 8),
+  ];
+  const raw = (view) => Buffer.from(view.buffer, view.byteOffset, view.byteLength).toString('latin1');
+  const shape = 'syntheticSharedKeyValue0123';
+  for (const viewOf of VIEWS) {
+    for (const [guard, text, expected] of [
+      [(s) => guardStream(s, (chunk, options) => redaction.maskTokenBytes(chunk, [TOKEN], { edges: true, ...options })), `é rejected ${TOKEN} twice`, `é rejected ${stars(TOKEN)} twice`],
+      [redaction.guardShapes, `AccountName=x;AccountKey=${shape};S=1`, `AccountName=x;AccountKey=${stars(shape)};S=1`],
+    ]) {
+      const given = [];
+      const stream = { write(chunk) { given.push(chunk); return true; } };
+      guard(stream);
+      const hit = plain(text);
+      const view = viewOf(hit.whole, hit.length);
+      stream.write(view);
+      assert.equal(raw(given[0]).trimEnd(), Buffer.from(expected).toString('latin1'), view.constructor.name);
+      assert.ok(Buffer.isBuffer(given[0]), 'what a stream always takes');
+      assert.equal(raw(view), hit.bytes.toString('latin1'), 'the memory of the caller is not written into');
+      const clean = plain('nothing to take out of it');
+      const kept = viewOf(clean.whole, clean.length);
+      stream.write(kept);
+      assert.equal(given[1], kept);
+      // An escape cut in a view is remembered as one cut in a text is.
+      stream.write(viewOf(...((made) => [made.whole, made.length])(plain('0123456\\'))));
+      stream.write('n is a line break');
+      assert.equal(given[3], 'n is a line break');
+    }
+    const masked = redaction.maskTokenBytes(viewOf(...((made) => [made.whole, made.length])(plain(`x ${TOKEN}`))), [TOKEN]);
+    assert.equal(raw(masked).trimEnd(), `x ${stars(TOKEN)}`);
+  }
+  // A view whose memory is gone cannot be read: the notice, and never an error out of the guard.
+  const given = [];
+  const stream = { write(chunk) { given.push(chunk); return true; } };
+  guardStream(stream, (chunk) => chunk);
+  const gone = new DataView(new ArrayBuffer(8));
+  structuredClone(gone.buffer, { transfer: [gone.buffer] });
+  stream.write(gone);
+  assert.match(given[0], /^\[output withheld/);
+});
+
+test('REAL PROCESS: a Uint16Array and a DataView that hold the token reach the descriptor without it', () => {
+  const run = script(`${NOTE}
+    const bytes = Buffer.from('rejected ' + ${JSON.stringify(TOKEN)} + ' '.repeat(16)); const size = bytes.length - (bytes.length % 2);
+    const whole = new ArrayBuffer(size); new Uint8Array(whole).set(bytes.subarray(0, size));
+    for (const view of [new Uint16Array(whole), new DataView(whole)]) { try { process.stdout.write(view); } catch (error) { if (error.code !== 'ERR_INVALID_ARG_TYPE') throw error; } }`);
+  assert.equal(run.stdout.toString().replace(/ +/g, ' ').trim(), `rejected ${stars(TOKEN)} rejected ${stars(TOKEN)}`);
+});
+
 test('a guarded stream hands bytes to the write beneath it with everything else as it was — the encoding, the callback, the receiver and what write returns — and masks only where the token is', () => {
   const { maskTokenBytes } = redaction;
   const chunks = [];
