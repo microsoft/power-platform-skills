@@ -473,14 +473,13 @@ module.exports = {
       } },
     { reason: "report-only-pins", boundary: "note", call: "pins#0", plan: "recorded open", histories: ["h1","h2","h3","h4","h5","h6","h7"],
       cells: {
-        "/value/dataSources": "remove null add",
+        "/value/dataSources": "add",
         "/value/dataSources[0]": "substitute remove duplicate",
         "/value/dataSources[1]": "substitute remove duplicate",
         "/value/warnings": "add",
       } },
     { reason: "pinned-views", boundary: "note", call: "pins#0", plan: "refused-at POST /AddAppComponents", histories: ["h1","h3","h5","h6","h7"],
       cells: {
-        "/value/viewIds": "remove null",
         "/value/viewIds[0]": "substitute remove",
         "/value/viewIds[1]": "substitute remove",
       } },
@@ -1497,7 +1496,6 @@ module.exports = {
       } },
     { reason: "pinned-views", boundary: "note", call: "pins#0", plan: "recorded open", histories: ["h2","h4"],
       cells: {
-        "/value/viewIds": "remove null",
         "/value/viewIds[0]": "substitute remove",
         "/value/viewIds[1]": "substitute remove",
       } },
