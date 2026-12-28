@@ -60,6 +60,7 @@ const OLDER_CALLERS = Object.freeze({
 // it use it for what is said here.
 const WHY = Object.freeze({
   'helpers/lifecycle-harness.js': 'uses the lifecycle harness for its fake organisation and its build, download or read commands',
+  'helpers/unfinished-app-build.js': 'builds and resumes apps through the lifecycle harness; the shared fixture also hands the full harness to the teardown controls',
   'helpers/app-read-replay.js': 'replays the app read or the teardown plan (helpers/app-read-replay.js, over the lifecycle harness)',
   'helpers/download-oracle.js': 'the download recordings (helpers/download-oracle.js, over the lifecycle harness)',
   'helpers/replay-lifecycle.js': 'the schedule replays (helpers/replay-lifecycle.js, over the lifecycle harness)',
