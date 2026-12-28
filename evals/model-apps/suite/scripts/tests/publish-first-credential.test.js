@@ -42,8 +42,8 @@ const TASK = '<entities><entity>contoso_task</entity></entities>';
 
 // The SDK invalidates its saved-copy cache on a sibling's write. The forms of these builds are kept in one order (helpers/publish-refresh-runs.js
 // formsApart), so none is read again; FORM_RECHECK is what one is read again by when a sibling's write does land there. The views of a rebuild are
-// not: depending on which concurrent view worker finishes first, a saved view can be looked up again (VIEW_RECHECK, 2 reads), so the full baseline
-// plus exactly those is accepted there. Every other read count and every write still contributes to the digest.
+// not: either worker's saved view can be looked up again (VIEW_RECHECK, 2 reads), independently. The full baseline plus one or two exact
+// pairs is accepted there. Every other read count and every write still contributes to the digest.
 const FORM_LOOKUP = 'GET /systemforms(G)?$select=formid';
 const FORM_SAVED = 'GET /systemforms(G)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber';
 const VIEW_LOOKUP = 'GET /savedqueries(G)?$select=savedqueryid';
@@ -51,6 +51,7 @@ const VIEW_SAVED = 'GET /savedqueries(G)/Microsoft.Dynamics.CRM.RetrieveUnpublis
 const requestDigest = (requests) => ({ count: requests.length, sha256: crypto.createHash('sha256').update(JSON.stringify(requests)).digest('hex') });
 const FORM_RECHECK = [FORM_LOOKUP, FORM_LOOKUP, FORM_SAVED];
 const VIEW_RECHECK = [VIEW_LOOKUP, VIEW_SAVED];
+const BOTH_VIEW_RECHECKS = [...VIEW_RECHECK, ...VIEW_RECHECK];
 function withoutRecheck(requests, reads) {
   const left = [...requests];
   for (const read of reads) {
@@ -291,9 +292,16 @@ test('a refused refresh preserves the nonempty reconciled-table fallback before 
       // 5. As the build before the change: its halt, retry, warnings, credential requests, sends, waits and what followed the refusal.
       const actual = eitherView(runs.reconciledView(run));
       // A sibling can invalidate the saved-view copy before the refresh outcome is known, in either sign-in case.
-      const expected = withRecheck(eitherView(RECONCILED[mode]), actual, run.requests, VIEW_RECHECK);
+      const reads = run.requests.length === RECONCILED[mode].requests.count + BOTH_VIEW_RECHECKS.length ? BOTH_VIEW_RECHECKS : VIEW_RECHECK;
+      const expected = withRecheck(eitherView(RECONCILED[mode]), actual, run.requests, reads);
       assert.deepEqual(actual, expected, `${label}: as the build before the change`);
-      if (body === BODY_NAMES[0]) assertRecheckControl(run.requests, RECONCILED[mode].requests, VIEW_RECHECK);
+      if (body === BODY_NAMES[0]) {
+        assertRecheckControl(run.requests, RECONCILED[mode].requests, reads);
+        const baseline = reads === VIEW_RECHECK ? withoutRecheck(run.requests, VIEW_RECHECK) : withoutRecheck(run.requests, BOTH_VIEW_RECHECKS);
+        const original = run.requests.length === RECONCILED[mode].requests.count ? run.requests : baseline;
+        assert.ok(matchesRecheck([...original, ...BOTH_VIEW_RECHECKS].sort(), RECONCILED[mode].requests, BOTH_VIEW_RECHECKS));
+        assert.ok(!matchesRecheck([...original, ...BOTH_VIEW_RECHECKS, ...VIEW_RECHECK].sort(), RECONCILED[mode].requests, BOTH_VIEW_RECHECKS), 'a third pair still fails');
+      }
       if (mode === RESUMED && body === BODY_NAMES[0]) {
         const index = runs.REBUILD_PLAIN + 1;
         const published = run.published;
