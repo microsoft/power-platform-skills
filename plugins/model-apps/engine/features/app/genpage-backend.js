@@ -58,7 +58,7 @@ const { genpageError, sourceText, dataSourcesOf, bindingOf, contentFingerprint, 
 const { unescapePacName, promptTranscript, configJson, pageFolderFiles } = require('../pages/page-folder.js');
 // The helpers that need nothing of the host (a blank provenance value, a missing table, the pages and tables of a navigation, whether a page holds what a create sent):
 // engine/features/app/genpage-sdk.js, where the build writer takes them from too.
-const { suppliedButBlank, missingTableOf, holdsWhatWasSent, describeDivergence, genPagesOfSiteMap, entityTablesOfSiteMap, turnRecorded, describeOf, compiledOutputIn, projectionOf, firstUserMessage } = require('./genpage-sdk.js');
+const { suppliedButBlank, missingTableOf, holdsWhatWasSent, describeDivergence, genPagesOfSiteMap, entityTablesOfSiteMap, turnRecorded, turnHeldIn, describeOf, projectionOf, firstUserMessage } = require('./genpage-sdk.js');
 const { makeThrottleBudget, waitDoesNotFit, spentNote } = require('../../transport/throttle-budget.js');
 const { isRestrictedSolution } = require('../../managed/system-solutions.js');
 const { readTargetSolution, readPageComponentType, pageComponent } = require('../pages/solution.js');
@@ -210,13 +210,10 @@ function createGenpageBackend(host) {
   // receiver still reaches the client, and a frozen client is never written to. (An `Object.create(client)` with `postRaw` assigned on it ran every other method with the wrapper as `this` -
   // "Cannot read private member #... from an object whose class did not declare it" - and could not be made over a frozen client's own `postRaw`: "Cannot assign to read only property".)
   // See: https://www.rfc-editor.org/rfc/rfc9110#field.retry-after and https://www.rfc-editor.org/rfc/rfc6585#section-4 (429)
-  // `sending(body)`, when given, hears a change set before it is sent, and one that answers a promise is waited for: a throw of it sends nothing.
-  function watchThrottles(client, record, now = ambient.currentDateNow(), refused, sending) {
+  function watchThrottles(client, record, now = ambient.currentDateNow(), refused) {
     if (!client || typeof client.postRaw !== 'function') return client;
     const { retryAfterMs, batchRetryAfterMs, isBatchThrottled, completeBatchStatus } = modules.httpClient();
     const postRaw = async (...args) => {
-      const wait = typeof sending === 'function' ? sending(args[1]) : undefined;
-      if (wait) await wait;
       const answer = await client.postRaw(...args);
       if (answer && (answer.status === 429 || answer.status >= 500)) {
         const asked = Math.max(retryAfterMs(answer.headers, now(), Infinity), batchRetryAfterMs({ body: answer.body }, now(), Infinity));
@@ -516,20 +513,9 @@ function createGenpageBackend(host) {
     let asked = 0;
     // What the answer to this push proved when it was a change set the service refused AS A WHOLE ({ status, outer, url }, as watchThrottles heard it): cleared with `asked`, and read only through provenRefusal.
     let refusal = null;
-    // The compiled output the last push of a page sent (compiledOutputIn), or undefined when it sent none; and what runs once, awaited, before the next change set goes out (see `gate` in create).
-    let compiledSent;
-    let beforeDispatch = null;
-    const sending = (body) => {
-      compiledSent = compiledOutputIn(body);
-      const run = beforeDispatch;
-      beforeDispatch = null;
-      return run ? run() : undefined;
-    };
-    // The marks of what a page holds after this write, on the write's answer and not enumerable: for the caller's own record of it (state/page-content-marks.js). Made when read.
-    const withHeld = (answer, page) => {
-      const sent = compiledSent;
-      return Object.defineProperty(answer, 'held', { enumerable: false, get: () => finishingPage().contentMarks(sent === undefined ? page : { ...page, runtimeSha256: sha256Of(sent) }, sha256Of) });
-    };
+    // The marks of what the page holds after this write (state/page-content-marks.js), for the caller's own record of it: read from the SDK's copy of THIS page, which a push
+    // leaves as what it sent, the compiled output included. Not enumerable, and local: nothing is sent.
+    const withHeld = (answer, sdk) => Object.defineProperty(answer, 'held', { enumerable: false, value: async () => finishingPage().contentMarks(await sdk.getArtifact('genPage', answer.pageId), sha256Of) });
     const random = deps.random || ambient.currentMathRandom();
     // The clock `retryNotBefore` is stamped on: the moment before which nothing may be sent, for the layer that runs the build again. A test seam, with `sleep` and `random`.
     const clock = deps.now || ambient.currentDateNow();
@@ -691,7 +677,7 @@ function createGenpageBackend(host) {
               // answered: a post the limit answers itself (an AddAppComponents left with nothing to add) never reached the service.
               // `deps.publicationBarrier` (host/managed-standalone-fence.js): the managed debt of the app's workspace, checked at every publish request this transport sends, as a build's is.
               // `deps.request`: the socket the client sends on, which an entry script composes (host/node-transport.js); absent, the client's own default. `deps.getToken`: the caller's signer (an operation's own tokens); absent, the client's own sign-in.
-              httpClient: appScope.wrap(watchThrottles(deps.httpClient || (deps.createHttpClient || createAzHttpClient)(env, { throttle: deps.throttle, ...(deps.publicationBarrier ? { request: deps.publicationBarrier.gateRequest(deps.request) } : deps.request ? { request: deps.request } : {}), ...(deps.getToken ? { getToken: deps.getToken } : {}) }), (ms) => { asked = Math.max(asked, ms); }, deps.now, (found) => { refusal = found; }, sending)),
+              httpClient: appScope.wrap(watchThrottles(deps.httpClient || (deps.createHttpClient || createAzHttpClient)(env, { throttle: deps.throttle, ...(deps.publicationBarrier ? { request: deps.publicationBarrier.gateRequest(deps.request) } : deps.request ? { request: deps.request } : {}), ...(deps.getToken ? { getToken: deps.getToken } : {}) }), (ms) => { asked = Math.max(asked, ms); }, deps.now, (found) => { refusal = found; })),
               // A page's file downloads overlap (four at a time): a read of a page is its rows' bytes, one request each.
               readConcurrency: 4,
               ...(options.languageCode ? { languageCode: options.languageCode } : {}),
@@ -753,7 +739,6 @@ function createGenpageBackend(host) {
     async function pushOnce(sdk, id) {
       asked = 0;
       refusal = null;
-      compiledSent = undefined;
       // What the answer to THIS push proved, when the SDK could not account for it. A change set the service refuses as a whole is answered HTTP 200 with the one part that failed, which the SDK reports as a ConnectionError of
       // status 200 on the `$batch` ("cannot be confirmed": one result for N operations) - so by its status that error is an unknown outcome, like any answer the SDK cannot read. The parts say more: when watchThrottles read every
       // part of this push's `$batch` answer, and every part was the same 400, 403, 404 or 429, the change set was refused - nothing in it committed (it is atomic) - and for a 429 it is a throttle, waited out like any other.
@@ -861,6 +846,7 @@ function createGenpageBackend(host) {
     }
 
     const ALREADY_LIVE = 'the published copy, read first, is what the page holds';
+    const alreadyLive = async (sdk, id, page) => finishingPage().publishedAlready(await finishingPage().publishedCopy(() => readPublishedPage(sdk, id, { runtime: true }), id), page, sha256Of);
     const label = (name, id) => (name ? `"${name}" (${id})` : String(id));
     // The hash of the compiled output the page's DRAFT holds right now - read just BEFORE the publish, so it is what the publish copies - for a caller that asked (`runtimeEvidence: true`) because it keeps a record of what it
     // published and certifies the RUNTIME in it (host/page-publish-records.js; `publishedDiffers` compares the published copy with it). It is evidence and nothing more: a read that fails, or a page with no compiled row, answers
@@ -963,7 +949,6 @@ function createGenpageBackend(host) {
       // the result, because the caller must still record that the page exists.
       async create(args = {}) {
         // A caller's turn id: the request is normalized and held to the id's record before anything else (turnRequestOf), and the create goes on with the normalized values.
-        const asGiven = args; // `finishing` (see update) and `recordsCompiled` are the run's, not part of a turn's request
         const turnReq = turnRequested(args) ? await turnRequestOf('create', undefined, args) : null;
         if (turnReq) args = turnReq.args;
         const name = args.name === undefined || args.name === null || !String(args.name).trim() ? 'Generative page' : String(args.name);
@@ -1007,18 +992,12 @@ function createGenpageBackend(host) {
         // A page found under the id, after a send (the loop below) or, under a turn, before anything was staged (below). Answers the result when the page was brought to this create
         // by an update, and nothing when the page holds what this create asks for and goes on to be published as it is. `said`: what the open sends said, for a warning.
         // The caller's gate before anything is sent (`beforeSend` above): awaited once per create, and a throw stops the create with nothing sent by this call.
-        // `recordsCompiled`: the caller's record names the compiled output too, which the SDK makes in the push - so its gate runs as the change set is about to go out (`gateRefusal`: its throw, said as any refusal before a send).
-        let gateRefusal = null;
-        const gate = async (dispatching) => {
+        const gate = async () => {
           if (typeof args.beforeSend !== 'function') return;
-          if (!dispatching && args.recordsCompiled === true && madeHere.has(sdk)) {
-            beforeDispatch = () => gate(true);
-            return;
-          }
           try {
-            await args.beforeSend(id, { ...sentNow, ...(dispatching && compiledSent !== undefined ? { runtimeSha256: sha256Of(compiledSent) } : {}) });
+            await args.beforeSend(id, { ...sentNow });
           } catch (error) {
-            throw gateRefusal = notSent(error);
+            throw notSent(error);
           }
         };
         // `gateFirst`: the page was found before this call sent anything (the turn pre-read below), so the caller's gate has not run yet - it runs after the page is known
@@ -1030,16 +1009,15 @@ function createGenpageBackend(host) {
           if (!holdsWhatWasSent(sent, page)) {
             throw genpageError(`generative page ${who} (${id}) exists, but it is not a page any create under this id sent: ${describeDivergence(sent, page)}. It was not adopted, not sent again and not published; read the page before going on.`, { code: 'GENPAGE_CREATE_DIVERGED', outcome: 'unknown', pageId: id });
           }
-          // Nothing but this create was ever sent under the id - its caller names no earlier one (`sentBefore`), and a turn's record binds the whole request - so a field that differs is someone else's change since,
-          // which is not put back: the run stops. A caller resuming a create of its own may have asked for something else then (a build; its list may be empty), and brings its page to what it asks for now (below).
-          if (args.caller !== 'build' && !Array.isArray(args.sentBefore)) {
-            const { finishing } = asGiven;
-            if (!(finishing && finishing.replace)) finishingPage().changedSinceSent((finishing && finishing.sent) || finishingPage().contentMarks({ ...fields, runtimeSha256: compiledSent === undefined ? undefined : sha256Of(compiledSent) }, sha256Of), page, id, sha256Of, gateFirst ? 'nothing' : 'unknown');
-          }
-          if (gateFirst) await gate(true);
           // A turn binds whether the binding lists are merged into the page's entries or replace them, and that holds here too: an App Spec's lists (spec-merge) are read
           // against the page's entries, so an entry keeps what the spec could not state. Without a turn id, a create plans as it always did.
           const edits = turnReq ? planEdits(fields, page, { specBindings: turnReq.request.specBindings }) : planEdits(fields, page);
+          // The page's conversation holds this very turn: the create was applied, so a field that differs is someone's change since, which is not put back (finishing-page.js).
+          if (turnReq && turnReq.held && turnHeldIn(page.conversation, turn)) {
+            const own = turnReq.request.specBindings ? { connectorBindings: page.connectorBindings, actionBindings: page.actionBindings } : {};
+            finishingPage().changedSinceSent(finishingPage().contentMarks({ ...fields, ...own, ...Object.fromEntries(edits.map((e) => [e.key, e.value])) }, sha256Of), page, id, sha256Of);
+          }
+          if (gateFirst) await gate();
           if (edits.length) {
             // Ours, but it holds what an earlier create under the id sent (another model, other data sources or bindings, or a name this one does not): brought to what this
             // create asks for by the ordinary update, which reads it again, writes only what differs, records this create's turn, publishes it and proves the publish. Publishing
@@ -1067,17 +1045,13 @@ function createGenpageBackend(host) {
           return null;
         };
         // The end of a create whose page is written: a draft is left unpublished; any other is published and the publish proven. `pushed`: the send that wrote it, when this call made one.
-        // `live`: the page's published copy as a retry read it (THE RULE, finishing-page.js), null for a page that has none; undefined for a create, whose publish is its first.
-        const finish = async (pushed, warnings, live, page) => {
-          if (live !== undefined && finishingPage().publishedAlready(live, page, sha256Of)) {
-            return withHeld({ pageId: id, name, publish: { kind: 'skipped', detail: ALREADY_LIVE }, fingerprint, ...turnOut, warnings }, page);
-          }
+        const finish = async (pushed, warnings) => {
           if (draft) {
             return { pageId: id, name, publish: draftPublish(), saved: true, pendingPublish: true, draftFingerprint: fingerprint, ...turnOut, warnings: [...warnings, ...warningsOf(pushed, draftPublish(), `page ${label(name, id)}`)] };
           }
           const runtimeSha256 = await runtimeEvidenceOf(sdk, id, args);
           const published = await publish(sdk, 'genPage', id, { verify: true });
-          return withHeld({ pageId: id, name, publish: published, fingerprint, ...turnOut, ...(runtimeSha256 ? { runtimeSha256 } : {}), warnings: [...warnings, ...warningsOf(pushed, published, `page ${label(name, id)}`)] }, page || fields);
+          return withHeld({ pageId: id, name, publish: published, fingerprint, ...turnOut, ...(runtimeSha256 ? { runtimeSha256 } : {}), warnings: [...warnings, ...warningsOf(pushed, published, `page ${label(name, id)}`)] }, sdk);
         };
         // Under a turn, a page already under the id is read BEFORE anything is staged. A workspace that knows the page (this backend wrote or read it before) sends a staged create
         // as a change to that page, which succeeds - so nothing would read the page, and the binding lists would replace its entries whatever mode the turn bound. Read first, a
@@ -1086,14 +1060,17 @@ function createGenpageBackend(host) {
         // create stages and sends as it always did.
         if (turnReq && given !== undefined) {
           const warnings = [];
-          const unread = {}; // the stop of a published copy that cannot be read: said only of a page that is there
-          const live = draft ? undefined : await finishingPage().publishedCopy(() => readPublishedPage(sdk, id, { runtime: true }), id).catch((error) => { unread.error = error; });
           const found = await readServer(sdk, id);
           if (found.kind === 'unreadable') {
             throw genpageError(`generative page ${who} was not sent: page ${id} could not be read first (${messageOf(found.error)}), and a create an earlier build sent under that id was never accounted for, so whether page ${id} exists is not known. Look for page ${id} before creating it again.`, { code: 'GENPAGE_UNREADABLE', cause: found.error, outcome: 'unknown', pageId: id });
           }
-          if (found.kind === 'present' && unread.error) throw unread.error;
-          if (found.kind === 'present') return (await takeOver(found.page, messageOf(open[0]), warnings, budgetOf(args), true)) || finish(undefined, warnings, live, found.page);
+          if (found.kind === 'present') {
+            const done = await takeOver(found.page, messageOf(open[0]), warnings, budgetOf(args), true);
+            if (done) return done;
+            // Nothing to write: THE RULE (finishing-page.js).
+            if (!draft && await alreadyLive(sdk, id, found.page)) return withHeld({ pageId: id, name, publish: { kind: 'skipped', detail: ALREADY_LIVE }, fingerprint, ...turnOut, warnings }, sdk);
+            return finish(undefined, warnings);
+          }
           try {
             await dropLocalCopy(sdk, id);
           } catch (error) {
@@ -1116,8 +1093,6 @@ function createGenpageBackend(host) {
         const warnings = [];
         const budget = budgetOf(args);
         let pushed = await pushOnce(sdk, id);
-        beforeDispatch = null;
-        if (gateRefusal) throw gateRefusal;
         // A first send the service refused with a throttle wrote nothing, and is waited out and sent again under the same id (pushThroughThrottle). Not when a send is already open - a resumed create: what the refusal says is then
         // about this send alone, and the request an earlier call gave up on can still land, so the refusal is judged below, by reading the page, as it always was.
         const waited = [];
@@ -1198,15 +1173,14 @@ function createGenpageBackend(host) {
         // A caller's turn id (see create): normalized and held to its record before the page is read, and bound once its turn is known - after the page is read, before
         // anything is planned or sent. An update a create continues under its own turn was bound by that create.
         const continued = args[TURN_CONTINUATION];
-        // A run that finishes the page an earlier upload created (finishing-page.js): `{ sent }`, the marks of what that run sent, and `replace: true` to write over whatever the page holds instead of stopping. Not part of a turn's request.
+        // A run that finishes what an earlier upload left (finishing-page.js): `{ sent }`, the marks of what that run sent; `owed: true` when that was an update whose publish is owed, which counts only while this one has nothing to write;
+        // and `replace: true` to write over whatever the page holds instead of stopping. Not part of a turn's request.
         const { finishing } = args;
         const turnReq = !turnRequested(args) ? null : continued !== undefined ? continuedTurnOf(id, args, continued) : await turnRequestOf('update', id, args);
         if (turnReq) args = turnReq.args;
         const fields = contentFieldsOf(args);
         const draft = draftOf(args);
         const sdk = await getSdk();
-        // Undefined for an ordinary update. A turn whose record is held is a retry (THE RULE, finishing-page.js).
-        const live = !draft && (finishing || (turnReq && turnReq.held)) ? await finishingPage().publishedCopy(() => readPublishedPage(sdk, id, { runtime: true }), id) : undefined;
         const declinedBefore = declinedCount(args);
         const found = await readServer(sdk, id);
         if (found.kind === 'absent') throw genpageError(`page ${id} does not exist in this environment \u2014 nothing was changed`, { code: 'GENPAGE_NOT_FOUND', outcome: 'nothing', pageId: id });
@@ -1222,7 +1196,6 @@ function createGenpageBackend(host) {
         if (typeof baseline.source !== 'string') {
           throw genpageError(`page ${who()} has no source this tool can edit: its rows are not laid out as the maker lays them out, so it is held as raw files. Nothing was changed \u2014 edit it in Maker.`, { code: 'GENPAGE_NO_SOURCE', outcome: 'nothing', pageId: id });
         }
-        if (finishing && finishing.sent && !finishing.replace) finishingPage().changedSinceSent(finishing.sent, baseline, id, sha256Of);
         // The turn this update records carries its identity from here on. The SDK derives the ids of the turn's two messages from it, so a
         // send that is repeated - ours, or one still in flight from before - addresses the SAME message rows: the atomic change set that comes
         // second collides on them and is rolled back whole, and the conversation never holds the turn twice. The SDK mints an identity of its
@@ -1239,8 +1212,13 @@ function createGenpageBackend(host) {
         const planFor = (page) => planEdits(fields, page, { specBindings });
         const fingerprint = fingerprintOf(fields);
         let edits = planFor(baseline);
-        // Replacing a page of which only the compiled output was changed: the SDK keeps the output of a source that is the same, so it is taken out of the copy and made again.
-        const recompile = !edits.length && Boolean(finishing && finishing.replace && finishing.sent && finishing.sent.runtime) && finishingPage().contentMarks(baseline, sha256Of).runtime !== finishing.sent.runtime;
+        if (finishing && !finishing.replace && (!finishing.owed || !edits.length)) finishingPage().changedSinceSent(finishing.sent, baseline, id, sha256Of);
+        // This very turn was applied (the page's conversation holds it): a field that differs is someone's change since, not this update's to write again.
+        if (edits.length && turnReq && turnReq.held && turnHeldIn(baseline.conversation, turn)) {
+          finishingPage().changedSinceSent(finishingPage().contentMarks({ ...projectionOf(baseline), ...Object.fromEntries(edits.map((e) => [e.key, e.value])) }, sha256Of), baseline, id, sha256Of);
+        }
+        // Replacing a page whose compiled output is not what was sent: the SDK keeps the output of a source and tables that are the same, so it is taken out of the copy and made again.
+        const recompile = Boolean(finishing && finishing.replace && finishing.sent.runtime) && ![null, finishing.sent.runtime].includes(finishingPage().contentMarks(baseline, sha256Of).runtime);
         if (!edits.length && !recompile) {
           // A draft of a page that already holds the content saves nothing, and whether the content is live is not known here (see above): not published, and not said to be pending either.
           // It answers as a draft even when the caller also handed in a receipt of a publish - the receipt only ever stops a publish, a draft sends none, and a `fingerprint` in a draft's
@@ -1260,12 +1238,13 @@ function createGenpageBackend(host) {
             && await publishedCopyHolds(sdk, id, fields, { specBindings })) {
             return { pageId: id, unchanged: true, publish: { kind: 'skipped', detail: 'the page already holds this content, the caller recorded that this content was published before its binding lists were stated, and the published copy holds them' }, fingerprint, receiptUpgraded: true, ...turnOut, warnings: [] };
           }
-          if (live !== undefined && finishingPage().publishedAlready(live, baseline, sha256Of)) {
-            return withHeld({ pageId: id, unchanged: true, publish: { kind: 'skipped', detail: ALREADY_LIVE }, fingerprint, ...turnOut, warnings: [] }, baseline);
+          // Undone by an earlier run, and nothing to write: THE RULE (finishing-page.js).
+          if ((finishing || (turnReq && turnReq.held)) && await alreadyLive(sdk, id, baseline)) {
+            return withHeld({ pageId: id, unchanged: true, publish: { kind: 'skipped', detail: ALREADY_LIVE }, fingerprint, ...turnOut, warnings: [] }, sdk);
           }
           const runtimeSha256 = await runtimeEvidenceOf(sdk, id, args);
           const published = await publish(sdk, 'genPage', id, { verify: true });
-          return withHeld({ pageId: id, unchanged: true, publish: published, fingerprint, ...(runtimeSha256 ? { runtimeSha256 } : {}), ...turnOut, warnings: warningsOf(null, published, `page ${who()}`) }, baseline);
+          return withHeld({ pageId: id, unchanged: true, publish: published, fingerprint, ...(runtimeSha256 ? { runtimeSha256 } : {}), ...turnOut, warnings: warningsOf(null, published, `page ${who()}`) }, sdk);
         }
 
         // Where to look before an update that may have landed is run again.
@@ -1340,7 +1319,7 @@ function createGenpageBackend(host) {
           }
           baseline = now.page;
           edits = planFor(baseline);
-          if (!edits.length) break;
+          if (!edits.length && !recompile) break;
           try {
             await apply();
           } catch (error) {
@@ -1355,7 +1334,7 @@ function createGenpageBackend(host) {
         }
         const runtimeSha256 = await runtimeEvidenceOf(sdk, id, args);
         const published = await publish(sdk, 'genPage', id, { verify: true });
-        return withHeld({ pageId: id, publish: published, fingerprint, ...(runtimeSha256 ? { runtimeSha256 } : {}), ...turnOut, warnings: [...warnings, ...warningsOf(pushed, published, `page ${who()}`)] }, { ...wanted(), bag: baseline.bag });
+        return withHeld({ pageId: id, publish: published, fingerprint, ...(runtimeSha256 ? { runtimeSha256 } : {}), ...turnOut, warnings: [...warnings, ...warningsOf(pushed, published, `page ${who()}`)] }, sdk);
       },
 
       // Place pages into an app that exists, as the app designer does: each page becomes a sub-area of the app's navigation (the shape
@@ -1374,7 +1353,7 @@ function createGenpageBackend(host) {
       // `finish` is for a caller COMPLETING a placement an earlier run began (an upload that created the page and could not place it). That run may
       // have saved the navigation and then failed to publish the app, and a saved placement is not a published one: the page shows in the app only
       // once the app is published. So with `finish` the app is published even when its saved navigation already names the page and nothing is left
-      // to write - unless its published layer, read first, shows the page and the views already (THE RULE, finishing-page.js): that publish may have taken effect - and the placement is not reported done while the app's PUBLISHED navigation can be read and does not name every page asked for
+      // to write - unless its published layer, read first, shows the page and the views already (THE RULE, finishing-page.js): that publish may have taken effect. The placement is not reported done while the app's PUBLISHED navigation can be read and does not name every page asked for
       // (`GENPAGE_APP_PUBLISH_UNPROVEN`); `provedPublished` says it was seen to. Without `finish`, a placement that has nothing to do touches nothing -
       // not even a publish.
       // `finishIfUnpublished` is the same completion for a caller that has no record of an earlier run to say one is owed - `add-to-app` - and asks the APP: a page this call adds is
@@ -1412,12 +1391,10 @@ function createGenpageBackend(host) {
         }
         const placed = new Set(genPagesOfSiteMap(app.siteMap).map((p) => p.pageId.toLowerCase()));
         const wantedPages = (options.pages || []).filter((p) => p && p.pageId);
-        // Read before anything is staged: a page the published navigation shows is not placed again, whatever the saved one says - someone may have taken it out since.
         const finish = options.finish === true && wantedPages.length > 0;
         const unread = { code: finish ? 'publish-owed' : 'GENPAGE_APP_UNREADABLE', appId, ...(wantedPages.length === 1 ? { pageId: String(wantedPages[0].pageId) } : {}) };
-        const shownFirst = finish && finishingPage().appShows(wantedPages, await publishedPagesOf(sdk, appId), unread);
-        const alreadyPlaced = wantedPages.filter((p) => shownFirst || placed.has(String(p.pageId).toLowerCase())).map((p) => String(p.pageId));
-        const added = shownFirst ? [] : wantedPages.filter((p) => !placed.has(String(p.pageId).toLowerCase()));
+        const alreadyPlaced = wantedPages.filter((p) => placed.has(String(p.pageId).toLowerCase())).map((p) => String(p.pageId));
+        const added = wantedPages.filter((p) => !placed.has(String(p.pageId).toLowerCase()));
         let edited = false;
 
         if (added.length) {
@@ -1451,7 +1428,8 @@ function createGenpageBackend(host) {
         }
         // Nothing missing: an ordinary placement writes nothing. A completing one still has to see the app published (see `finish`, above): the earlier run may
         // have saved the navigation and failed to publish it, which leaves nothing to write and everything still to publish.
-        let finishing = finish && (edited || !shownFirst);
+        // What this call has staged is published as any edit is; with nothing staged, what is published is read first (THE RULE, finishing-page.js).
+        let finishing = finish && (edited || !finishingPage().appShows(wantedPages, await publishedPagesOf(sdk, appId), unread));
         const viewsLeft = () => require('./unpublished-views.js').viewsUnpublished(sdk, appId, heldViews, modules.appComponents().appComponentRows);
         const finishingViews = !edited && !wantedPages.length && options.finishIfUnpublished === true && await viewsLeft();
         if (finish && !finishing) {
@@ -1464,8 +1442,8 @@ function createGenpageBackend(host) {
           if (added.length) {
             finishing = true;
           } else {
-            // An app that was never published shows none of them.
-            finishing = !finishingPage().appShows(wantedPages, await publishedPagesOf(sdk, appId), unread);
+            // An app that was never published shows none of them; nor, for a call that has views to publish anyway, does one that cannot be read.
+            finishing = !finishingPage().appShows(wantedPages, await publishedPagesOf(sdk, appId), edited ? null : unread);
           }
         }
         // A draft's state is said apart from the publish: `pendingPublish` is true for what it saved, and not known (null) when it saved nothing - an earlier save may be unpublished.

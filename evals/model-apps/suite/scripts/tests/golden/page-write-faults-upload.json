@@ -17753,7 +17753,7 @@
       "ok": false,
       "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was updated and saved, but its publish was sent and failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Request failed: socket hang up), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: run the upload again as an update (--page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb), which publishes it: a page that already holds the content is published, not written again. If it does, what is left is to add the default views of the tables it reads to the app: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb, which adds any that are missing (publishing the app for them) and does not publish the page again."
+      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was updated and saved, but its publish was sent and failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Request failed: socket hang up), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: run the upload again as an update (--page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb), which publishes it: a page that already holds the content is published, not written again. If it does, what is left is to add the default views of the tables it reads to the app: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb --views-only, which leaves the app's navigation as it is (publishing the app for the views) and does not publish the page again."
      }
     },
     "stderr": "",
@@ -18183,42 +18183,6 @@
      ],
      [
       "GET",
-      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid,name",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/EntityDefinitions(LogicalName='uxagentprojectfile')?$select=EntitySetName",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-2>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-4>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
-      "/uxagentprojectfiles(<id-3>)/filecontent/$value",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
       "direct",
       ""
@@ -18256,6 +18220,42 @@
      [
       "GET",
       "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid,name",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/EntityDefinitions(LogicalName='uxagentprojectfile')?$select=EntitySetName",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles?$select=uxagentprojectfileid%2Cfilename%2Cfiletype&$filter=_uxagentprojectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles(<id-2>)/filecontent/$value",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles(<id-4>)/filecontent/$value",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojectfiles(<id-3>)/filecontent/$value",
       "direct",
       ""
      ],
@@ -22413,12 +22413,6 @@
      ],
      [
       "GET",
-      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid,name",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
       "direct",
       ""
@@ -22456,6 +22450,12 @@
      [
       "GET",
       "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid,name",
       "direct",
       ""
      ],
@@ -26778,12 +26778,6 @@
      ],
      [
       "GET",
-      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid,name",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
       "direct",
       ""
@@ -26821,6 +26815,12 @@
      [
       "GET",
       "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid,name",
       "direct",
       ""
      ],
@@ -30713,7 +30713,7 @@
       "ok": false,
       "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was updated and saved, but its publish was sent and failed (HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Number of requests exceeded the limit of 6000 over time window of 300 seconds.), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: run the upload again as an update (--page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb), which publishes it: a page that already holds the content is published, not written again. If it does, what is left is to add the default views of the tables it reads to the app: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb, which adds any that are missing (publishing the app for them) and does not publish the page again."
+      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was updated and saved, but its publish was sent and failed (HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Number of requests exceeded the limit of 6000 over time window of 300 seconds.), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: run the upload again as an update (--page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb), which publishes it: a page that already holds the content is published, not written again. If it does, what is left is to add the default views of the tables it reads to the app: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb --views-only, which leaves the app's navigation as it is (publishing the app for the views) and does not publish the page again."
      }
     },
     "stderr": "",
@@ -31143,12 +31143,6 @@
      ],
      [
       "GET",
-      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid,name",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
       "direct",
       ""
@@ -31186,6 +31180,12 @@
      [
       "GET",
       "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid,name",
       "direct",
       ""
      ],
@@ -35076,7 +35076,7 @@
       "ok": false,
       "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was updated and saved, but its publish was sent and failed (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: injected), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: run the upload again as an update (--page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb), which publishes it: a page that already holds the content is published, not written again. If it does, what is left is to add the default views of the tables it reads to the app: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb, which adds any that are missing (publishing the app for them) and does not publish the page again."
+      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was updated and saved, but its publish was sent and failed (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: injected), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: run the upload again as an update (--page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb), which publishes it: a page that already holds the content is published, not written again. If it does, what is left is to add the default views of the tables it reads to the app: node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb --views-only, which leaves the app's navigation as it is (publishing the app for the views) and does not publish the page again."
      }
     },
     "stderr": "",
@@ -35506,12 +35506,6 @@
      ],
      [
       "GET",
-      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid,name",
-      "direct",
-      ""
-     ],
-     [
-      "GET",
       "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid%2Cname",
       "direct",
       ""
@@ -35549,6 +35543,12 @@
      [
       "GET",
       "/agentconversationmessages?$select=agentconversationmessageid%2Cmessage%2Cmessagesender%2Ccreatedon&$filter=_regardingobjectid_value%20eq%20bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&$orderby=createdon%20asc%2Cversionnumber%20asc",
+      "direct",
+      ""
+     ],
+     [
+      "GET",
+      "/uxagentprojects(bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb)?$select=uxagentprojectid,name",
       "direct",
       ""
      ],

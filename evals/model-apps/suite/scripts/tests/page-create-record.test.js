@@ -44,7 +44,7 @@ function backend({ fail } = {}) {
     async create(args) {
       calls.push(['create', args]);
       const id = MINTED[draws++];
-      await args.beforeSend(id, { name: args.name, sourceSha256: sha(args.source), ...(args.recordsCompiled ? { runtimeSha256: 'c'.repeat(64) } : {}) });
+      await args.beforeSend(id, { name: args.name, sourceSha256: sha(args.source) });
       g.seenAtSend = records().map((file) => JSON.parse(fs.readFileSync(file, 'utf8')));
       if (g.afterSend) g.afterSend(id);
       if (fail) throw fail;
@@ -78,7 +78,7 @@ test('the record is made before the first send, exclusively and in full, and the
     name: 'Account Metrics',
     pageId: MINTED[0],
     sourceSha256: sha(SOURCE),
-    sent: { source: sha(SOURCE), name: sha('"Account Metrics"'), dataSources: sha('["account"]'), model: null, connectorBindings: sha('{"a":1}'), actionBindings: null, runtime: 'c'.repeat(64) },
+    sent: { source: sha(SOURCE), name: sha('"Account Metrics"'), dataSources: sha('["account"]'), model: null, connectorBindings: sha('{"a":1}'), actionBindings: null, runtime: null },
     options: { publish: true, dataSources: 'account', model: null, bindingsSha256: sha(JSON.stringify({ connectorBindings: { a: 1 }, actionBindings: null })) },
   }]);
 });

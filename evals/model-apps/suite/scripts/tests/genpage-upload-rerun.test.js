@@ -275,8 +275,8 @@ for (const ingress of Object.keys(INGRESSES)) {
         else {
           let reads = 0;
           env.onRead = (url, answer) => {
-            // The page's own row is read by the upload's check, then its published copy by the update, and then the page the update writes from.
-            if (new URL(url).pathname.toLowerCase().endsWith(`/uxagentprojects(${page})`) && ++reads === 3) { otherMaker(env, page, change); return env.server.http().get(url, { headers: { 'MSCRM.IncludeUnpublished': 'true' } }); }
+            // The page's own row is read once by the upload's check and once more by the update.
+            if (new URL(url).pathname.toLowerCase().endsWith(`/uxagentprojects(${page})`) && ++reads === 2) { otherMaker(env, page, change); return env.server.http().get(url, { headers: { 'MSCRM.IncludeUnpublished': 'true' } }); }
             return answer;
           };
         }
@@ -586,22 +586,6 @@ for (const ingress of Object.keys(INGRESSES)) {
     }
   });
 }
-
-// The record is made as the change set is about to go out, so that it names the compiled output. Off (`gateRefusal` not looked at after the push): the refusal is read as an answer
-// that was lost, and the page is sent after all.
-test('a create whose record cannot be made at that moment sends nothing, and says so', async () => {
-  const env = environment();
-  const genpage = env.makeBackend();
-  const seen = [];
-  await assert.rejects(genpage.create({ name: 'Overview', source: SOURCE, recordsCompiled: true, beforeSend: async (id, sent) => { seen.push(sent.runtimeSha256); throw new Error('the record could not be made.'); } }), (e) => {
-    assert.deepStrictEqual([e.outcome, /was not created \(nothing was written\): the record could not be made\./.test(e.message)], ['nothing', true], e.message);
-    return true;
-  });
-  await genpage.dispose();
-  assert.strictEqual(seen.length, 1);
-  assert.match(seen[0], /^[0-9a-f]{64}$/);
-  assert.deepStrictEqual([env.writes(), env.made()], [[], []]);
-});
 
 test('a placed create under --turn-id that lost its answer keeps no record: its turn is how it is retried', async () => {
   clearRecords();

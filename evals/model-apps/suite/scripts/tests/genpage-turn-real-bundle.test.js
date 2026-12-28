@@ -273,9 +273,7 @@ const PINNED = '12121212-3434-4565-8787-909090909090';
 const HELD = { logicalName: 'contoso_service', connectorId: CONNECTOR, dataset: 'before', connectionId: CONNECTION };
 const STATED = { logicalName: 'contoso_service', connectorId: CONNECTOR, dataset: 'after' };
 const MERGED = [{ ...HELD, dataset: 'after' }];
-// The create that wrote the page before, as whoever resumes it names it. A create that names none is not told of any, and stops at a page that differs (page-republish-rule.test.js).
-const EARLIER = [{ name: 'Bound', sourceSha256: sha256(SOURCE) }];
-const pinnedCreate = (extra) => ({ pageId: PINNED, name: 'Bound', source: SOURCE, dataSources: ['account'], connectorBindings: [STATED], prompt: 'again', sentBefore: EARLIER, ...extra });
+const pinnedCreate = (extra) => ({ pageId: PINNED, name: 'Bound', source: SOURCE, dataSources: ['account'], connectorBindings: [STATED], prompt: 'again', ...extra });
 
 test('REAL BUNDLE: a create under a spec-merge turn, from the backend that wrote the page before, merges the spec\'s lists — and every backend refuses that turn in another mode, nothing written', async () => {
   await inWorld(async ({ server, genpage, open }) => {
@@ -393,7 +391,7 @@ test('REAL BUNDLE: a spec-merge create whose page an earlier create lands on jus
     const earlier = open();
     // The page is not there when the create looks, so it stages it — and an earlier create under the id lands before the staged page is sent.
     const created = await genpage.create(pinnedCreate({
-      specBindings: true, turnId: TURN,
+      specBindings: true, turnId: TURN, sentBefore: [{ name: 'Bound', sourceSha256: sha256(SOURCE) }],
       beforeSend: async () => { await earlier.create({ pageId: PINNED, name: 'Bound', source: SOURCE, dataSources: ['account'], connectorBindings: [HELD] }); },
     }));
     assert.strictEqual(created.turn.id, TURN);
@@ -425,29 +423,6 @@ test('REAL BUNDLE: a create under a turn whose page cannot be read first sends n
     assert.deepStrictEqual((await genpage.read(PINNED)).connectorBindings, [HELD]);
   });
 });
-test('REAL BUNDLE: a create under a turn whose page is known to be gone is made again though its published copy cannot be read - what is live matters only for a page that is there', async () => {
-  for (const there of [false, true]) {
-    await inWorld(async ({ server, genpage, open }) => {
-      const args = { pageId: PINNED, name: 'Bound', source: SOURCE, dataSources: ['account'], prompt: 'again', turnId: TURN };
-      await genpage.create(args);
-      if (!there) {
-        await open().delete(PINNED, { allowDestructive: true });
-        for (const message of server.messagesOf(PINNED)) server.state.messages.delete(message.id);
-      }
-      const at = mark(server);
-      // The published row alone: its $select is not encoded as the SDK's read of the saved one is.
-      server.failOn = (method, requestPath) => (method === 'GET' && requestPath.endsWith(`uxagentprojects(${PINNED})?$select=uxagentprojectid,name`) ? 503 : undefined);
-      if (there) {
-        await assert.rejects(open().create(args), (e) => e.code === 'publish-owed' && e.outcome === 'nothing');
-        assertNothingWritten(server, at);
-      } else {
-        const again = await open().create(args).then((out) => out, (e) => e);
-        assert.ok(server.state.projects.has(PINNED), `the page is made again: ${again && again.message}`);
-      }
-    });
-  }
-});
-
 test('REAL BUNDLE: an upload create retried with the page id its unfinished first attempt returned is the same create — one page, one turn — and the same turn as an upload update is refused', async () => {
   await inWorld(async ({ server, open }) => {
     const context = { operation: 'upload-create', appId: null, solution: null, overwriteDeployed: false, navigation: null };
@@ -967,9 +942,7 @@ test('REAL BUNDLE: the record a partial refusal saved is read back whole by anot
       assert.ok(again.error && reused(again.error) && /turn intent given with it is that of another request/.test(again.error.message) && /Nothing was changed\./.test(again.error.message), `${what}: ${again.error && again.error.message}`);
       assert.deepStrictEqual(Object.keys(again.error).sort(), Object.keys(first.error).sort(), `${what}: the same fields`);
       assert.deepStrictEqual([again.error.code, again.error.turnId, again.error.boundPageId], [first.error.code, first.error.turnId, first.error.boundPageId]);
-      // The update's record is held now, so this is a retry: it looks at the published copy first (this page has none: one read).
-      const publishedFirst = what === 'update' ? [`GET /uxagentprojects(${OTHER})?$select=uxagentprojectid,name`] : [];
-      assert.deepStrictEqual(getsSince(server, requests), [...publishedFirst, ...firstSent], `${what}: the same reads, and nothing sent after them`);
+      assert.deepStrictEqual(getsSince(server, requests), firstSent, `${what}: the same reads, and nothing sent after them`);
       assertNothingWritten(server, at);
       const after = fs.statSync(recordFile(turnsDir));
       assert.deepStrictEqual([fs.readFileSync(recordFile(turnsDir), 'utf8'), after.ino, after.mtimeMs, fs.readdirSync(turnsDir)], [text, stat.ino, stat.mtimeMs, [`${TURN}.json`]], `${what}: not written again`);
