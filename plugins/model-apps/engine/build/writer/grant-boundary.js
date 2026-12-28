@@ -94,7 +94,7 @@ class GrantBoundaryRefusal extends Error {
  * The boundary of one apply's security phase. `null` when there is nothing to guard (a dry run, or a spec with no persona or grant).
  * @param {{ spec: object, verdict: object, createdTableIds: Map<string,string>|undefined, provision: object }} input
  */
-function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowIdOf = () => undefined, flowTableOf = () => undefined }) {
+function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowIdOf = () => undefined, flowTableOf = () => undefined, flowPhaseRan = true }) {
   if (!isAdmitted(verdict)) {
     throw new BuildHalt('the security phase was reached without an admitted verdict for its grants, so nothing was sent.', { phase: 'security', code: ROLE_GRANT_UNAUTHORIZED, recoverable: false, retry: RETRY.NEVER });
   }
@@ -205,7 +205,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
     const mapping = privilegeMapReadNeeded(ids) ? privilegeTablesOf(await readPrivilegeMap(read), ids, new Map(tables.filter((t) => facts.get(t).presence === 'present').map((t) => [t, facts.get(t)]))) : { tables: new Map(), disagreeing: new Set() };
     const scopeProblem = checkPrivilegeScope(requests, covered, privilegesOf, (id) => mapping.tables.get(id) || null, mapping.disagreeing, live);
     if (scopeProblem) return { problem: scopeProblem };
-    return { vector: new Map([...compiled].map(([id, v]) => [id, v.depth])), beyond, same: (added) => samePrivileges(compiled, live, added) };
+    return { vector: new Map([...compiled].map(([id, v]) => [id, v.depth])), beyond, live, same: (added) => samePrivileges(compiled, live, added) };
   }
   // Why a grant admitted without a key, because its role held it, is not let through now.
   const unheldReason = ({ unheld, unread }) => {
@@ -277,7 +277,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
     const view = provision.withTransport(wrap);
     return view && view !== provision ? view : null;
   };
-  const { frozenFlow, flowBackingTable, flowPrivileges } = createFlowTables({ verdict, checkedView, flowIdOf, flowTableOf, Refusal: GrantBoundaryRefusal });
+  const { frozenFlow, flowBackingTable, flowPrivileges } = createFlowTables({ verdict, checkedView, flowIdOf, flowTableOf, flowPhaseRan, Refusal: GrantBoundaryRefusal });
   const halt = (lines) => new BuildHalt(lines.join('\n'), { phase: 'security', code: ROLE_GRANT_UNAUTHORIZED, recoverable: false, retry: RETRY.NEVER });
   const keyLines = (list) => list.map((g) => `  --authorize ${g.key}`);
 
@@ -356,8 +356,11 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
           if (binding.kind !== 'reuse') return exactPrivileges(snap);
           const flows = await flowPrivileges(calls.flows.filter((f) => f.personas.includes(lower(roleName))), readOver(transport, apiRootOf(path)));
           if (exp.same(flows.added)) return ALREADY_HELD;
-          if (flows.unknown.length) refuse(`${flows.unknown.join('; ')}, so the access this role must keep is not known and its privileges were not replaced`);
-          return exactPrivileges(snap);
+          if (flows.kept.size && !exp.live) flows.unknown.push('what this role holds now could not be read completely');
+          if (flows.unknown.length) refuse(`${flows.unknown.join('; ')}, so the access this role must keep is not known and its privileges were not replaced${flowPhaseRan ? '' : '; run a full build, which reads each flow it builds'}`);
+          // What it holds of a flow that no step of this run gives again goes into the replacement: kept, never given.
+          const kept = [...flows.kept].filter(([id, Depth]) => exp.live && exp.live.get(id) === Depth && !exp.vector.has(id));
+          return exactPrivileges({ Privileges: [...exactPrivileges(snap).Privileges, ...kept.map(([PrivilegeId, Depth]) => ({ Depth, PrivilegeId }))] });
         }, 'the privilege replacement did not complete');
         if (is2xx(res)) state.replaced = true;
         return res;
