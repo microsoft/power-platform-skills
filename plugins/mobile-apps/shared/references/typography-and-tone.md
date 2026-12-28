@@ -12,6 +12,8 @@ Choose based on `design-planning.md`. For static files, map every used numeric w
 
 Best for: content-heavy apps, journaling, reading, note-taking. Serif headings create warmth; sans-serif UI stays functional.
 
+Spread the default steps under your own in every pairing below, `size: { ...defaultConfig.fonts.body.size, 4: 16 }`, and the same for `lineHeight`. Titles, values, and the shared parts use steps up to 9, and a font without them leaves that text unsized.
+
 ```tsx
 // tamagui.config.ts
 import { createFont } from '@tamagui/core'
@@ -97,7 +99,7 @@ const monoFont = createFont({
 })
 ```
 
-Use `fontFamily="$mono"` for: IDs, timestamps, coordinates, measurements, serial numbers, currency amounts.
+Use the mono font for IDs, serial numbers, readings, and coordinates. Prices, dates, and times stay in Inter.
 
 ### Pairing 5: Playfair Display + Inter (Refined / Elegant)
 
@@ -190,7 +192,7 @@ Usage in components:
 ```tsx
 <H3 fontFamily="$heading">Screen Title</H3>
 <Text fontFamily="$body" fontSize="$3" color="$color10">Metadata label</Text>
-<Paragraph fontFamily="$heading" fontSize="$5" lineHeight={28}>Body prose on detail screens</Paragraph>
+<Paragraph fontFamily="$heading" fontSize="$5" lineHeight="$6">Body prose on detail screens</Paragraph>
 ```
 
 ---

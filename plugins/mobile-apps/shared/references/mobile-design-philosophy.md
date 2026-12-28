@@ -1,6 +1,7 @@
 # Mobile Design Philosophy
 
-Required reading for `screen-builder` and `native-app-planner`. Defines **why** screens look a certain way. Companion docs: `screen-templates.md` (archetypes), `tamagui-component-recipes.md` (snippets), `accessibility-checklist.md` (a11y).
+Required reading for `screen-builder` and `native-app-planner`. Defines **why** screens look a certain way.
+Colour and size names here are the app's own theme names. Write them bare in a v3 app (`text0`, or `text-text0` as a class) and with a `$` in a v2 app (`$text0`). Companion docs: `screen-templates.md` (archetypes), `tamagui-component-recipes.md` (snippets), `accessibility-checklist.md` (a11y).
 
 ---
 
@@ -16,14 +17,15 @@ Every screen has exactly one primary action and one primary piece of information
 
 | Role | Tamagui | Size |
 |---|---|---|
-| Screen title | `H3`/`H4` | 20–23px |
-| Section header | `Text fontSize="$5" fontWeight="600"` | 16px |
-| Body / row title | `Text fontSize="$5"` | 16px |
-| Secondary | `Paragraph color="$color10"` | 14px |
-| Caption / meta | `Text fontSize="$3" color="$color9"` | 13px |
+| Screen title | `ScreenHeader` | 28px |
+| Hero value or title | `Hero` | 18px and up, bold |
+| Section header | `SectionHeader`, size 5, weight 600 | 16px |
+| Row title and body | size 4 or 5, `text0` | 15–16px |
+| Secondary | size 3, `text1` | 14px |
+| Caption / meta | size 2, `text1` | 13px |
 
 - **Weight:** `700` titles, `600` section headers, `400` body. Never bold body text.
-- **Color:** Primary `$color12`, secondary `$color10`, tertiary `$color9`. Accent (`$blue10`) for interactive only.
+- **Color:** Primary `text0`, secondary `text1`. Accent (`accentBase`) for the primary action, what is selected, and at most one intentional focal highlight per screen.
 - **Spacing:** More space = more importance. If two texts are equally spaced, user assumes equal importance.
 
 ### Typography Pairing
@@ -32,35 +34,35 @@ When the aesthetic direction calls for it (Editorial, Soft/Organic), pair a **se
 
 | Aesthetic direction | Heading font | Body/UI font | Headline tracking | Body lineHeight |
 |---|---|---|---|---|
-| Editorial | Serif (Lora, Playfair) | Inter (default) | -0.5 to -1.0 at `$7`+ | 1.6x |
-| Soft / Organic | Rounded sans (Nunito) | Inter | -0.3 at `$7`+ | 1.5x |
-| Industrial | Inter mono-weight stack | Inter + `$mono` for data | 0 (weight only) | 1.4x |
-| Refined Minimal (default) | Inter | Inter | -0.3 at `$8`+ only | 1.5x |
+| Editorial | Serif (Lora, Playfair) | Inter (default) | -0.5 to -1.0 at size 7 and up | 1.6x |
+| Soft / Organic | Rounded sans (Nunito) | Inter | -0.3 at size 7 and up | 1.5x |
+| Industrial | Inter mono-weight stack | Inter, with `mono` for codes | 0 (weight only) | 1.4x |
+| Refined Minimal (default) | Inter | Inter | -0.3 at size 8 and up | 1.5x |
 | Bold / Expressive | DM Sans bold | DM Sans lighter weight | -0.5 to -0.8 | 1.5x |
 
-**Negative tracking on headlines:** Apply `letterSpacing` of -0.5 to -1.0 on `fontSize="$7"` and above. Never apply negative tracking below `$6`. This pulls letters closer and makes headings feel authoritative, not loose.
+**Negative tracking on headlines:** Apply `letterSpacing` of -0.5 to -1.0 at text size 7 (22px) and above, and never below size 6. This pulls letters closer and makes headings feel authoritative, not loose.
 
 **Line height for body:** Long-form body text (detail screen descriptions, onboarding copy) uses 1.5–1.6x line height for reading comfort. Dense list rows use tighter default (1.3x).
 
-**Column width for prose:** On content-heavy screens (detail, onboarding), wrap prose in `<YStack maxW={520}>` (roughly 62ch at 16px). On phones this is naturally satisfied; apply Config v5 `$sm` variants only to preserve readable width on larger surfaces without changing the native workflow.
+**Column width for prose:** On content-heavy screens (detail, onboarding), keep prose to about 62 characters a line with `max-w-[520px]`. A phone does this by itself; it matters on a tablet and in a wide browser.
 
 **Full pairing configs and font loading instructions** → see `typography-and-tone.md`.
 
 ---
 
-## 2. Spatial Rhythm (4px Grid)
+## 2. Spatial Rhythm
 
-Tokens: `$1`=4, `$2`=8, `$3`=12, `$4`=16, `$5`=20, `$6`=24. No hardcoded px.
+Use the theme's spacing steps, whose real sizes are in [tamagui-versioned-authoring.md](tamagui-versioned-authoring.md#sizes). They are not Tailwind's 4px grid: step 4 is 18px.
 
-| Area | Value |
+| Area | Step |
 |---|---|
-| Screen horizontal padding | `px="$4"` to `px="$5"` |
-| Between sections | `gap="$5"` to `gap="$6"` |
-| Between list items | `gap="$3"` |
-| Card internal padding | `p="$4"` to `p="$5"` |
-| Label to input | `gap="$2"` |
+| Page margin, left and right | 4 (18px), the same on every section |
+| Between sections | 5 (24px) |
+| Between cards or rows | 3 (13px) |
+| Inside a card | 4 (18px) |
+| Label to input | 2 (7px) |
 
-All text shares the same left margin. Never mix center-aligned and left-aligned in the same flow.
+**One left edge.** The header title, section headings, cards, and the first item of a sideways row all start at the page margin. `ScreenHeader`, `ScrollRow`, and `FilterChipRow` already do, so keep them outside any wrapper that adds its own margin.
 
 ---
 
@@ -71,13 +73,21 @@ All text shares the same left margin. Never mix center-aligned and left-aligned 
 - **Forms:** 3–5 visible fields before scroll. Group with section headers.
 - **Glance Test:** Can user understand this screen in 2 seconds from title + one visual element alone?
 
-### Home Screen Dashboard
+### Home Screen
 
-For most useful mobile apps, Home is a dashboard, not a welcome page and not a duplicate of the first list. It should answer three questions in one glance: what matters now, what changed recently, and what should I do next?
+Design Home for **this app's actual first job** — never stamp one cookie-cutter layout across different apps.
 
-Home should usually contain: a compact context header, one current/next item card, a progress/status/priority strip when relevant, 2–4 summary tiles, 3–5 recent/upcoming/recommended rows, and one bottom primary CTA. Keep the list/detail tabs for browsing everything; Home summarizes and routes.
+- **Pick the opening that fits the domain:** a slim 1-row action strip (such as a compact scan or quick-capture bar), a search + visual shelf straight into items, a live day-strip or timeline, an editorial or photo banner, a large typographic metric/progress summary, a search-first queue, or an optional `<Hero>` card when it genuinely earns its height.
+- **Show real content in the first viewport.** Never bury Home behind welcome filler, boilerplate status boxes, or tall 2×2 / 3-column KPI number grids that truncate labels and push actual items below the fold. Use one compact `MetricPill` row when filterable counts help, or skip counts altogether when browsing or scheduling is the point.
+- **Match the visual medium to the subject.** Show verified imagery (`MediaCard` / `expo-image`) when people recognise or choose items by sight (products, food/drinks, physical equipment, venues, books); otherwise lead with crisp typography, `AvatarInitials`, times, amounts, or status rows.
+- **Keep chrome quiet and honest.** Show the primary action once (never repeated in the header, banner, and FAB), use the app's own domain words, keep a single `px-4` (18px) left gutter (`ScrollRow` for horizontal rows), and give every section its own next-step empty state.
 
-The structure is generic, but the content must be domain-specific: inspection apps show assignment/progress/defects; learning apps show next lesson/streak/progress; finance apps show balance/due items/recent activity; healthcare apps show next appointment/tasks; CRM apps show pipeline/follow-ups. Do not copy a field-ops dashboard shape into domains where another current-state summary is more natural.
+### Images, Counts, and Tab Bars
+
+- **Use photos where they help people recognise or choose something.** Render an entity's image field with `MediaCard` or `Image` (`resizeMode="cover"`), and an `onError` fallback to an `accentSoft` icon tile so an offline view still looks intentional. An entity with no image field gets a text-first row, not a stand-in picture.
+- **Keep counts on one line.** A row of `MetricPill` filters without pushing real content down the screen; `StatTile` takes at most two per row.
+- **Keep tab labels to one short word** (about 10 characters), so they still fit at larger text sizes.
+- **Let the navigator size the tab bar.** Its default height and padding include the home indicator or Android's navigation buttons. A `height` or `paddingBottom` in `tabBarStyle` replaces that space and puts the labels underneath them.
 
 ---
 
@@ -100,27 +110,25 @@ The structure is generic, but the content must be domain-specific: inspection ap
 
 ## 5. Color — 60/30/10 Rule
 
-| Share | Role | Tokens |
+| Share | Role | Names |
 |---|---|---|
-| **60%** | Neutral base | `$background`, `$surface0`, `$color12`, `$color2` |
-| **30%** | Complementary surfaces | `$color4`, `$color5`, `$borderColor` |
-| **10%** | Accent — interactive only | `$blue10`/`$accentBase`, `$red10`, `$green10` |
+| **60%** | The page and its text | `surface0`, `text0`, `text1` |
+| **30%** | Cards, fields, dividers | `surface1` with a `surface3` border, `accentSoft` for a soft tint |
+| **10%** | What matters now | `accentBase`, and the status pairs |
 
 >3 non-neutral colors visible at once = too busy. Strip one.
 
-**No raw grays.** Never use `#f5f5f5`, `#e0e0e0`, `#1a1a1a` or similar pure gray hex values. Always use Tamagui tokens (`$background`, `$color2`, `$color12`) which carry subtle hue tinting. Raw grays make the app feel like a wireframe.
+**No raw colours.** A hex value, `white`, or a stock grey stays the same in dark mode and ignores the brand. The theme's names follow both.
 
-**Surfaces: fill, not borders.** Cards separate from the background via fill difference (`bg="$color2"` on `$background`), not `borderWidth={1}` on everything. Reserve borders for: list item separators (`borderBottomWidth={0.5}`), input fields, and intentional dividers between concepts. If every surface has a border, the screen looks like a wireframe.
+**Cards have an edge.** A card is `surface1` with a 1px `surface3` border. In light mode the page and the card are close in colour, so without the border a card disappears. `surface2` is a plain mid-grey that belongs to no brand: use `accentSoft` for a tinted fill and `surface3` for a track or divider.
 
-**Status colors: desaturate for most apps.** Raw `$red10`/`$green10` on white pills scream. For non-field apps, use tinted backgrounds with text-weight color: `bg="$green3" color="$green10"`, `bg="$red3" color="$red10"`. Only field/ops apps keep fully saturated pills for outdoor visibility. See `color-palette-architecture.md` for desaturation values.
+**Status colours come in pairs.** Use `statusPendingBg` with `statusPending` text, and the same for `Complete`, `Overdue`, `InProgress`, `Draft`, and `Cancelled`. Each pair is readable in both modes; a mix such as white on a status colour is not. Always add a word or an icon, never colour alone.
 
-**Dark mode:** elevation via lighter surfaces (not shadow). Reduce text contrast one step. Accent colors brighter. Never pure `#000000` background or pure `#ffffff` text — use hue-tinted near-black and warm cream. See `color-palette-architecture.md` dark mode rules.
+**On the Hero, everything is `accentOnAccent`.** Accent and status colours disappear against it, so progress uses `ProgressBar` with `onAccent`, and a legend uses words.
 
-**Status colors:** Error `$red10`, Success `$green10`, Warning `$yellow10`, Info `$blue10`. Never color alone — pair with text/icon.
+**Dark mode** comes from the same names. Never pick a colour by checking the theme.
 
-**Contrast floor for mobile chrome:** inactive tabs, helper text, metadata that users need to act on, picker chevrons, modal body copy, and icon affordances use `$color10` or stronger. `$color8` and below are decorative/faint only, not readable UI text.
-
-**Yellow/orange status badges:** do not put white text on yellow/orange fills unless a measured contrast check proves AA. Prefer `bg="$yellow3" color="$yellow11"` or `bg="$orange3" color="$orange11"`.
+**Readable text only.** Helper text, inactive tabs, metadata, chevrons, and icons people act on use `text1` or stronger.
 
 ---
 
@@ -130,7 +138,7 @@ The structure is generic, but the content must be domain-specific: inspection ap
 
 **Empty:** Icon + title ("No inspections yet") + subtitle (what to do) + CTA button. Centered in available space.
 
-**Error:** Inline, not modal. `$red10` text + "Try again" button. Auth errors → redirect to login.
+**Error:** Inline, not modal: `ErrorState`, or `statusOverdue` text beside a field, with a named retry. Auth errors → redirect to login.
 
 **Offline/interruption:** Global connectivity banner for no connection. Form submit failures keep the user's input in place and offer retry. Long-running workflows should be resumable after app backgrounding or navigation away.
 
@@ -142,7 +150,7 @@ The structure is generic, but the content must be domain-specific: inspection ap
 |---|---|---|---|---|---|
 | Enterprise/LOB | Medium-high | Minimal accent, blue CTA | Inter, no decorative | Standard 44pt | Dense rows, metadata-rich |
 | Consumer | Lower | Brand accent prominent | Custom font OK | Standard | Larger radius, imagery |
-| Field/Ops | High | High contrast, status colors | Larger body `$5`–`$6` | 52pt+ | Camera/scan forward, offline indicator |
+| Field/Ops | High | High contrast, status colors | Larger body, 5 or 6 | 52pt+ | Camera/scan forward, offline indicator |
 | Finance | Medium | Blue dominant, conservative | High-contrast, no decorative | Standard | Whitespace, trust signals |
 | Healthcare | Lower | Warm, approachable | Rounded sans-serif | Standard | Friendly illustrations, compassionate copy |
 | Education | Medium | Bright, playful | Slightly rounded | Standard | Gamification, streaks |
@@ -156,7 +164,7 @@ Inspection, dispatch, safety, maintenance, aviation, warehouse, and route apps n
 
 | Workflow | Mobile UX shape |
 |---|---|
-| Active assignment | Assignment hero, progress/step bar, KPI strip, recent activity, bottom primary CTA |
+| Active assignment | `Hero` with the assignment and its action, `ProgressBar` when it has steps, one `MetricPill` row, recent activity |
 | Walkaround / ordered checklist | Sticky step header, Step N / total, previous/next controls, evidence capture, defect chips, completion gate |
 | Scan / location gate | Camera/scan target or manual fallback, GPS confidence state, retry path, supervisor override with audit note |
 | Severity triage | Segmented severity filters, status chips, dense asset rows, active-filter count, high contrast status text |
@@ -169,15 +177,15 @@ Use saturated status/accent colors only when they improve field readability. Yel
 
 ## 8. Micro-Details (Quality Signals)
 
-1. **Consistent radius:** One for cards (`$4`), one for buttons (`$3`), circular for avatars.
+1. **Consistent radius:** `rounded-4` for cards and photos, like the shared parts, one other for buttons and fields, and a circle for avatars.
 2. **Text truncation:** Titles `numberOfLines={1}`, descriptions `numberOfLines={2}`.
 3. **Separator vs gap:** `<Separator />` between different concepts, `gap` within same section.
-4. **Button hierarchy:** One primary using a confirmed theme such as `theme="blue"`, or explicit Tamagui 2 frame/text composition (`<Button bg="$blue10"><Button.Text color="$color1">Save</Button.Text></Button>`); rest secondary. Do not put text-style props directly on `Button`, and do not use `theme="active"` unless that theme exists in the project config. Destructive styling uses verified danger tokens or a confirmed theme only in confirm dialogs.
+4. **Button hierarchy:** One primary, `accentBase` with `accentOnAccent` text on `Button.Text`; the rest are outlined or quiet. Never `theme="blue"`, `"active"`, or `"primary"`: they ignore the brand. A delete is a quiet button that opens `ConfirmDialog`.
 5. **Icon + text:** Icon-only OK in headers. In body, always pair with label.
 6. **Consistent row structure:** Same height, padding, info architecture in a list.
 7. **Header weight:** Background difference or bottom border — never floating.
 8. **Intentional space:** Use `mt="auto"` to push actions to bottom naturally.
-9. **Monospace for data:** IDs, timestamps, coordinates, currency → `fontFamily="$mono"`.
+9. **Codes people read out or compare,** such as a serial number, may use `fontFamily="mono"` when the look has one. Prices, dates, and times stay in the body font.
 
 ---
 
@@ -212,23 +220,22 @@ Endings: brief confirmation after save, undo after delete, silent draft save on 
 
 ### Cards vs. bare content
 
-**Don't use cards for:** Dense lists (>7 items) → edge-to-edge rows. Key-value data → info rows. Sequential content → timeline flow. Reading/prose (detail body, help text) → bare on `$background`.
+**Don't use cards for:** Dense lists (>7 items) → edge-to-edge rows. Key-value data → info rows. Sequential content → timeline flow. Reading/prose (detail body, help text) → straight on the page.
 
 **Use cards for:** Genuinely grouped content. Different semantic levels. Interactive items (drag/reorder). Stats/summary data that needs visual separation.
 
-Cards add visual noise to reading flows. If a screen's primary purpose is reading or writing, render text directly on `$background` with no card wrapper. Cards are for grouped interactive content or visually distinct data units.
+Cards add visual noise to reading flows. If a screen's primary purpose is reading or writing, put the text straight on the page with no card. Cards are for grouped interactive content or visually distinct data units.
 
 ### Section break spacing
 
-Between major content sections, use `gap="$8"` to `gap="$10"` (32–40px). This is dramatically more generous than the `$5`–`$6` guidance in Section 2 and is the single biggest visual quality lever. Within a section, keep tight spacing (`$2`–`$3`).
+Between major sections use step 5 (24px), and step 6 (32px) on screens people read. Inside a section keep to steps 2 and 3, so what belongs together looks together.
 
-| Content type | Container | Between sections | Internal gap |
+| Content type | Container | Between sections | Inside |
 |---|---|---|---|
-| Prose/reading (detail body, help) | Bare on `$background` | `gap="$8"` to `gap="$10"` | `gap="$3"` |
-| Data list (rows of records) | Edge-to-edge rows | `Separator` between items | `gap="$2"` within row |
-| Dashboard (stat cards, charts) | Cards on `$background` | `gap="$5"` between card groups | `gap="$2"` within card |
-| Form fields | Bare on `$background` | `gap="$6"` between field groups | `gap="$2"` label-to-input |
-| Mixed (text + data + actions) | Alternating bare/card | `gap="$8"` between content types | varies |
+| Reading (detail body, help) | Straight on `surface0`, no card | 6 | 3 |
+| Rows of records | One card per row, or one card with dividers | 3 between cards | 2 |
+| Home | `Hero`, then cards and rows | 5 | 3 |
+| Form fields | Straight on `surface0` | 5 between groups | 2 from label to input |
 
 ### Layout follows content type, not component type
 
@@ -239,7 +246,7 @@ Do not default to "wrap everything in a Card." Ask: is this content meant to be 
 
 ### Structured asymmetry
 
-Monospace date on left, title center, badge right. Vary spacing: tight within groups (`gap="$2"`), generous between sections (`gap="$8"`+).
+Rows need not be symmetrical: a date on the left, the title in the middle, the status on the right. Keep each group tight and the space between groups generous.
 
 **Centered text is wrong** outside of empty states and onboarding. Left-align all content flows.
 
@@ -247,9 +254,7 @@ Monospace date on left, title center, badge right. Vary spacing: tight within gr
 
 ## 12. Shadows & Polish
 
-Two-layer shadows feel natural. Use `shadows.sm/md/lg` from `tamagui-component-recipes.md`.
-
-**Dark mode:** No shadows — use surface elevation (`$color3` on `$color2`) + hairline borders.
+A card's border does the work; `shadows.sm` from `@/tokens` adds a little depth in light mode. In dark mode a shadow is invisible, so the `surface3` border is what separates a card from the page.
 
 **Hairline rules:** `borderBottomWidth={0.5}` between list items. 0.5px on retina = refined; 1px = clunky.
 
@@ -267,7 +272,7 @@ Before returning, check none of these are present:
 - [ ] Skeleton shapes that don't match populated layout
 - [ ] Same border radius on everything
 - [ ] Engineer-facing strings shown to users
-- [ ] Emoji as icons (use Lucide)
+- [ ] Emoji as icons (use `Ionicons`)
 - [ ] Generic "No items" empty state without icon/explanation/CTA
 - [ ] Long forms with no progress indicator
 - [ ] Long/multi-step forms with no draft or resume path
@@ -275,9 +280,9 @@ Before returning, check none of these are present:
 - [ ] Primary action only in the top-right corner on a phone screen
 - [ ] `allowFontScaling={false}` on readable text
 - [ ] >3 non-neutral colors visible at once
-- [ ] Borders on every card/surface — cards should use background fill difference (`$color2` on `$background`), not `borderWidth={1}` on everything. Reserve borders for list item separators only (`borderBottomWidth={0.5}`)
-- [ ] Fully saturated status pills — desaturate status colors for non-field apps (see `color-palette-architecture.md`). Use `$color3`/`$color10` tinted pills, not raw `$red10`/`$green10` fills on white text
-- [ ] Pure gray palette with no hue — if the plan specifies a custom palette or industry, apply the named palette (see `color-palette-architecture.md`). Even default apps should use Tamagui's built-in hue-tinted tokens, not raw gray hex values
-- [ ] Dark mode uses pure black (#000) or raw white (#fff) — dark surfaces should be near-black with a hue tint, text should be warm cream not pure white (see `color-palette-architecture.md` dark mode rules)
+- [ ] A card with no visible edge, or a grid of number tiles where one `MetricPill` row would do
+- [ ] A status shown in anything but its own pair, or by colour alone
+- [ ] Stock greys (`surface2`, `color4`, hex) where a brand colour name exists
+- [ ] A pale strip behind the status bar in dark mode, because `SafeAreaView` has no `backgroundColor`
 
 If 3+ are present, fix before returning.

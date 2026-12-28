@@ -426,3 +426,13 @@ test('no instruction promises a browser window during an orchestrated run', () =
     }
   }
 });
+
+test('stylistic sweep excludes kept template routes and unapproved or stale-digest Home', () => {
+  const sweep = fs.readFileSync(
+    path.resolve(__dirname, '..', '..', 'skills', 'create-mobile-app', 'references', 'stylistic-sweep.md'), 'utf8',
+  ).replace(/\r\n/g, '\n');
+  assert.match(sweep, /authorized to edit/);
+  assert.match(sweep, /kept `app\/\(app\)\/home\.tsx`/);
+  assert.match(sweep, /stale\/mismatched/);
+  assert.match(sweep, /Never scan or auto-fix a kept or unapproved screen/);
+});

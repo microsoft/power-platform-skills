@@ -1,124 +1,86 @@
-# Mobile gesture recipes
+# Mobile gestures
 
-Single source of truth for the gesture patterns the planner can request and the screen-builder must implement. If the spec in `native-app-plan.md` mentions any of these, follow the recipe verbatim — do not reinvent.
+The one guide to which gestures a screen has, for every app and both build orders.
+A gesture is a shortcut. Everything it does is also a visible control, because nobody can see a gesture and some people cannot make it.
 
-Match recipes to the installed Host's Gesture Handler/Reanimated versions; never change native dependencies to fit an example.
+## Which gestures to plan
 
-## Motion and interruption
+| Gesture | Plan it when | Build it with | The visible way |
+|---|---|---|---|
+| Pull down | Every list of saved records | `RefreshControl` wired to the list hook's `refreshing` and `onRefresh` | `Try again` in the error state |
+| Swipe a row left | People act on rows without opening them: approve, complete, archive, delete. One to three actions | `SwipeableRow` from `@/components`. A swipe reveals the actions and a tap runs one | The same actions as buttons on the screen the row opens |
+| Swipe sideways | A row of counts, chips, or cards | `ScrollRow`, with `itemWidth` for cards so each swipe stops on a whole card. Part of the next card shows that there is more | A `See all` link when the row is a sample of a list |
+| Long-press a row | People act on several rows at once | [Long-press](#long-press) | A `Select` button in the header |
+| Drag a sheet down | Short choices, filters, or a quick add in a `Sheet` | Tamagui `Sheet` with a `Sheet.Handle` and `dismissOnSnapToBottom` | A close button |
+| Swipe from the left edge | Every pushed screen; the native stack provides it | Nothing. Turn it off only while unsaved work would be lost, with `gestureEnabled: false` | A back button |
+| Scroll a form | Every form | `keyboardDismissMode="on-drag"` and `keyboardShouldPersistTaps="handled"` on the scroll view | The keyboard's own Done key |
+| Tap the current tab again | Every list or long screen that is a tab | `useScrollToTop(ref)` from `expo-router`, with the list's ref | The status bar on iPhone |
+| Pinch a photo | People need to read detail in it: a receipt, a fault, a plan | [Zoom](#zoom) | An `Open photo` button |
 
-Approved motion policy and OS reduced motion override examples: remove translation, scale, parallax and overshoot when reduced; retain gentle color/opacity feedback. Use installed Reanimated system-reduction support, and avoid routine entrance choreography. A cancelled animation must not commit an action: check its completion `finished` flag. With React Compiler enabled, prefer supported shared-value `.get()`/`.set()` APIs; use Worklets scheduling only when the installed release supports it. See [Expo animation guidance](https://github.com/expo/skills/tree/main/plugins/expo/skills/expo-animation).
+Haptics confirm something that is already visible, such as a scan that matched or a task completed.
+Plan them as the `haptics` capability when a moment like that is the point of the app, and never on every tap.
 
-> **Native target:** these recipes are for iOS and Android. Do not add alternate pointer-only patterns; provide accessible visible actions only as secondary fallbacks for users who cannot perform the gesture.
+Dragging rows into a new order needs a package the app does not ship. Offer `Move up` and `Move down` instead.
 
----
+## Rules
 
-## Prerequisite — `<GestureHandlerRootView>` at app root
+- A swipe or a long-press never saves, sends, or deletes by itself. It reveals the choice, and a tap makes it. Deleting still asks first, or can be undone.
+- One gesture per direction. A row that swipes left does not also sit inside a row that scrolls sideways.
+- Rows are at least 56pt tall where they swipe, and every revealed action is at least 44pt wide.
+- When reduced motion is on, content fades instead of moving. A cancelled animation must not run its action: check its completion `finished` flag.
+- `PowerAppsProvider` already supplies `GestureHandlerRootView`. Do not add another or edit `app/_layout.tsx` for a gesture.
 
-`react-native-gesture-handler` requires a `<GestureHandlerRootView>` wrapping the entire app. Without it, `Swipeable` and other gesture components silently do nothing on Android.
-
-Verify in `app/_layout.tsx`:
-
-```tsx
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
-
-export default function RootLayout() {
-  return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <Stack>{/* ... */}</Stack>
-    </GestureHandlerRootView>
-  );
-}
-```
-
-If missing, add it as a one-line template fix before writing any gesture code. The template is expected to ship this; verify on first builder pass.
-
----
-
-## Recipe A — Swipe-to-delete on list rows
-
-**When to use:** spec mentions "swipe to delete", "swipe action", or any list row destructive action. This is the iOS Mail / Photos / Messages convention. Native users expect it.
-
-**When NOT to use:** spec explicitly asks for visible multi-select controls, or list rows are < 56pt tall (swipe area too narrow).
+## Long-press
 
 ```tsx
-import { Swipeable, GestureHandlerRootView } from 'react-native-gesture-handler';
-import { Pressable, Text, YStack } from 'tamagui';
-
-function InspectionRow({ row, onDelete }: Props) {
-  const renderRightActions = () => (
-    <Pressable
-      onPress={onDelete}
-      bg="$red9"
-      justify="center"
-      items="center"
-      px="$4"
-      minW={88}
-      aria-label={`Delete ${row.title}`}
-      role="button"
-    >
-      <Text color="white" fontWeight="600">Delete</Text>
-    </Pressable>
-  );
-
-  return (
-    <Swipeable
-      renderRightActions={renderRightActions}
-      overshootRight={false}
-      rightThreshold={80}
-    >
-      <RowContent row={row} />
-    </Swipeable>
-  );
-}
-```
-
-**Mandatory rules:**
-
-1. `rightThreshold: 80` minimum — prevents accidental delete from list scroll. Smaller values cause false positives on fast scroll.
-2. `overshootRight: false` — destructive actions never auto-trigger. The user must tap the revealed `Delete` button as a second confirmation. Swipe-release alone NEVER deletes.
-3. Provide an overflow `…` menu in the row as a secondary accessibility path, with a `Delete` item.
-4. The Tamagui `Delete` button MUST have `aria-label` (VoiceOver/TalkBack users may not swipe — the label is their access path).
-
----
-
-## Recipe B — Long-press for multi-select / context menu
-
-**When to use:** spec mentions "long press to select", "bulk operations", "contextual menu", or "drag to reorder" (where long-press picks up the row).
-
-**When NOT to use:** as the primary action on a screen (long-press is undiscoverable — primary actions need a visible trigger).
-
-```tsx
-import { Pressable } from 'tamagui';
+import { Pressable } from 'react-native';
 
 <Pressable
-  onPress={onTap}
-  onLongPress={onLongPress}
+  onPress={() => (selecting ? toggle(item.id) : open(item.id))}
+  onLongPress={() => startSelecting(item.id)}
   delayLongPress={400}
+  accessibilityRole="button"
+  accessibilityState={{ selected: selectedIds.has(item.id) }}
 >
-  {/* ... */}
+  {/* the row */}
 </Pressable>
 ```
 
-**Mandatory rules:**
+Starting a selection changes the screen at once: the row shows a check, and a bar with the count, the bulk action, and `Cancel` replaces the header.
+Never put a primary action such as Save or Continue behind a long-press.
 
-1. `delayLongPress: 400` — matches iOS Mail / Photos / Messages. The React Native default of 500 ms feels sluggish; native iOS apps trigger at ~400 ms.
-2. Pair the long-press trigger with a visible state change (selection-mode toolbar, highlighted row, action sheet). Without a visible cue, users can't tell the long-press registered.
-3. Reserve for: multi-select entry, contextual action sheets, reorder grip activation. Never for primary actions like Save / Submit / Continue.
-4. If the action is critical, expose the same action via a visible overflow menu in the row so users do not have to discover long-press.
+## Zoom
 
----
+```tsx
+import { ScrollView } from 'react-native';
 
-## Out of scope for v0
+<ScrollView maximumZoomScale={4} minimumZoomScale={1} contentContainerStyle={{ flex: 1 }}>
+  <Image source={{ uri: photoUri }} style={{ flex: 1 }} resizeMode="contain" />
+</ScrollView>
+```
 
-- **Pinch-to-zoom for image preview** — needs `react-native-reanimated` + `PinchGestureHandler`. Recipe is medium-complexity (worklets + matrix transforms). Defer until image-heavy app types ship.
-- **Drag-to-reorder lists** — needs `react-native-draggable-flatlist` (NOT in template deps — would require upstream addition).
-- **Pan-to-dismiss sheets** — Tamagui `Sheet` handles this internally; nothing for builder to do.
-- **Edge-swipe back navigation customisation** — covered by screen-builder back-button rule (§31 / §32), not a gesture recipe.
+This pinches on iPhone only, because Android's scroll view does not zoom. Show the photo full screen at its full width on both, so nothing depends on zooming.
 
----
+## Swiping a row in a Tamagui v2 app
 
-## Cross-references
+`SwipeableRow` comes with v3 apps. In a v2 app, build the same behaviour:
 
-- Pull-to-refresh enforcement: `agents/screen-builder.md` rule 23
-- Hardware back button (Android) + swipe-back (iOS): `agents/screen-builder.md` rules 31 + 32
-- Animation vocabulary the planner uses: `agents/screen-planner.md` Step 4
+```tsx
+import { Pressable } from 'react-native';
+import { Swipeable } from 'react-native-gesture-handler';
+import { Text, YStack } from 'tamagui';
+
+<Swipeable
+  rightThreshold={40}
+  overshootRight={false}
+  renderRightActions={() => (
+    <Pressable onPress={() => confirmDelete(item)} accessibilityRole="button" accessibilityLabel={`Delete ${item.title}`}>
+      <YStack bg="$red3" width={88} flex={1} items="center" justify="center">
+        <Text color="$red11" fontWeight="600">Delete</Text>
+      </YStack>
+    </Pressable>
+  )}
+>
+  {/* the row */}
+</Swipeable>
+```

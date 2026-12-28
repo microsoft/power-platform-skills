@@ -1,163 +1,161 @@
 # Direction: Polished Inspection
 
-**The MVP-first-run default for inspection / field-ops / asset-tracking apps.** Light surface, restrained Power-Platform green brand, status-loud pills, large tap targets. Demo-friendly polish without sacrificing field-ops ergonomics.
+For staff who do hands-on work with equipment, vehicles, sites, or stock: inspections, maintenance, field service, deliveries, and asset tracking. Warm neutral surfaces, a deep forest-emerald accent, clear status, and large tap targets. It looks polished indoors and stays usable with gloves on.
 
-> Use this when the app needs to look "modern enterprise SaaS" in a demo room AND remain genuinely usable by an inspector with gloves. If the user wants outdoor-only dark + safety-orange (true field-utility look), pass `--direction inspection` to opt into that instead.
+> For full-shift outdoor work in direct sun, pass `--direction inspection` to use the dark slate and safety-orange look instead.
 
 ## Reference apps
 
-Microsoft Dynamics 365 Field Service mobile, Salesforce Field Service, ServiceTitan (light theme), the equipment-inspector Power Apps template (`plugins/mobile-apps/template`), Procore (light), Notion enterprise
+Microsoft Dynamics 365 Field Service mobile, Salesforce Field Service, ServiceTitan (light theme), Procore (light)
 
 ## Gestalt
 
-> "Polished, type-confident, status-loud. Reads modern enterprise app in a demo room AND a warehouse. Field-ops bones, SaaS skin."
+> "Polished, type-confident, status-loud. Reads as a modern enterprise app in a meeting room and in a warehouse."
 
 ## Bundle
 
 ```yaml
 direction: polished-inspection
-surface: white-cards-on-cool-gray-canvas
-background: light-default (system light/dark, light is default)
-palette: cool-gray + power-platform-green
+surface: warm-neutral-cards
+background: warm-neutral (light) / slate-midnight (dark)
+palette: warm-neutral + deep-forest-emerald
 typography: sans-only
 heading_font: Inter
 body_font: Inter
 body_size_min: 16pt
 list_style: card-with-status-stripe
 density: comfortable
-motion: functional-only (skeleton + press + screen-enter)
-status_saturation: full (kept on pills + stripes only)
+motion: functional-only
+status_saturation: full
 status_pill_style: soft-tint-bg-with-full-hue-text
 empty_state: icon-sentence-bigbutton
-primary_action_shape: bottom-right-FAB-OR-rectangular-bottom-pinned
-primary_action_min_height: 56pt
-accent_color: power-platform-green (#007d48)
-secondary_accents: none — no decorative colors
-status_palette:
-  overdue:    "#d30005"    # source: equipment-inspector "Out of Service"
-  in_progress: "#0078d4"    # added — Microsoft Azure blue (WCAG AA on white)
-  open:        "#b45309"    # added — warm amber (WCAG AA on white)
-  closed:      "#007d48"    # source: equipment-inspector "Active"
-tone: professional-utilitarian
+primary_action_shape: rectangular-bottom-pinned
+primary_action_min_height: 48pt
+accent_color: deep-forest-emerald
+secondary_accents: none (status colors carry operational meaning only)
+tone: professional-calm
 ```
 
-## Provenance
+## Tokens
 
-- **Brand color `#007d48`** — pulled directly from `plugins/mobile-apps/template` line 7 ("Active — success green"). Identical to / adjacent to Microsoft Power Platform green family. Production-validated.
-- **Danger color `#d30005`** — same source, line 9 ("Out of Service — danger red"). Production-validated.
-- **Muted text `#707072`** — same source, line 8 ("Retired — muted").
-- **Icon-only `#9e9ea0`** — same source, line 70 (chevron-forward color).
-- **In-progress `#0078d4`** — added (source has no blue). Microsoft Azure blue (`btn-primary` standard). Passes WCAG AA against white (4.83:1).
-- **Open `#b45309`** — added (source has no amber). Warm amber. Passes WCAG AA against white (4.93:1).
+The source for `brand/tokens.ts` (Light) and `brand/tokens.dark.ts` (Dark). Every text, link, button, and status colour here meets WCAG AA on its own surfaces, so check contrast again if you change one.
+
+| Key | Light | Dark | Used for |
+|---|---|---|---|
+| `bg` | `#F7F7F5` | `#0C1418` | Screen background |
+| `surface` | `#FFFFFF` | `#141F25` | Cards, inputs, sheets |
+| `primary` | `#0F3D2E` | `#6EE7B7` | Primary buttons, links, active tab |
+| `accent` | `#E3EFE9` | `#16352B` | Soft tint: selected rows, photo fallback tiles |
+| `text` | `#0F172A` | `#F1F5F9` | Titles and body |
+| `textMuted` | `#475569` | `#B4C0CC` | Secondary text |
+| `border` | `#E5E7EB` | `#26353E` | Card borders and dividers |
+| `statusSuccess` | `#0F5132` | `#6EE7B7` | Done, active |
+| `statusWarning` | `#92400E` | `#FCD34D` | Due soon, waiting |
+| `statusDanger` | `#C81E1E` | `#FCA5A5` | Overdue, failed |
+| `statusInfo` | `#0067B8` | `#93C5FD` | In progress |
 
 ## Visual rules
 
 ### Surface
-- **Background:** light by default (`#ffffff` page, `#f9fafb` canvas behind cards)
-- **Theme:** system light/dark — light is the demo default
-- **Cards:** `#ffffff` with 1px hairline border (`#e2e8f0`) AND a 4px **left status stripe** (color = status meaning)
-- **Shadow:** single tier, very subtle — Tamagui 2 `boxShadow="0 2px 8px rgba(15, 23, 42, 0.04)"` for raised cards. NO heavy drop shadows
-- **Card spacing:** `gap="$3"` (~12pt) between cards — comfortable, not crammed
+- **Cards:** `surface` fill with a 1px `border` hairline on the `bg` canvas. No heavy shadows.
+- **Card spacing:** `gap-3` between cards, comfortable rather than crammed.
 
 ### Palette
-- **Brand primary:** Power-Platform green `#007d48` — used ONLY for: primary CTA fill, FAB, active tab indicator, active tab text, links. Sparse usage (max 3-4 spots per screen)
-- **Text:** `#0f172a` ink (NEVER pure black per Airbnb-influenced restraint), `#707072` muted body, `#9e9ea0` icons-only (fails AA at text size — hook will block text use)
-- **Status colors (full saturation, kept on pills + stripes only):**
-  - Overdue / Critical: `#d30005`
-  - In progress: `#0078d4`
-  - Open / Pending: `#b45309`
-  - Done / Closed: `#007d48`
+- **Brand primary:** the primary action, the active tab, selected filters, links, and an optional compact scan/action bar when hands-on work starts from one action. Nothing else.
+- **Status colors:** pills and stripes only.
 - **No decorative colors.** Every color carries meaning.
 
 ### Typography
-- **Family:** Inter (default Tamagui font) — never serifs, never display fonts
-- **Sizes:** body min 16pt, titles 18-22pt, page titles 28pt (modest weights — Airbnb-influenced restraint, NOT 36-52pt billboard sizes)
-- **Weight:** 400 body, 600 titles, 700 page headers
-- **Line-height:** 1.5 body, 1.25 titles
-- **Numerals:** tabular for IDs, timestamps, counts (`fontFamily="$mono"` per source `EquipmentRow.tsx` line 65)
-- **Status case:** sentence case ("Overdue", "In progress") — NOT UPPERCASE (less aggressive, more enterprise)
+- **Family:** Inter. No serifs and no display fonts.
+- **Sizes:** body at least 16pt, titles 18-22pt, page titles 28pt.
+- **Weight:** 400 body, 600 titles, 700 page headers.
+- **Line height:** 1.5 body, 1.25 titles.
+- **Numerals:** tabular for counts and times.
+- **Status case:** sentence case ("In progress"), never uppercase.
 
-### List rows (card-with-status-stripe)
+### Home and list rows
 
-Source pattern from `EquipmentRow.tsx`:
+Follow [mobile-design-philosophy.md#home-screen](../../../../shared/references/mobile-design-philosophy.md#home-screen). In this direction:
+
+- Keep the opening compact so real work sits in the first viewport: when scanning a tag starts the job, a slim 1-row scan action bar leads cleanly into search, one `MetricPill` filter strip, and items needing attention.
+- Rows are cards with a 4px status stripe: title left, the matching `StatusPill` right, supporting facts on the second line. The stripe lets people scan a long list; the pill says what it means.
+- When the entity has an image field, add a `64×64` thumbnail, or a full-width photo on the few items that need attention.
+- Let long names wrap to a second line instead of cutting them short.
+
+Source pattern (v3 / `@tamagui/tailwind` for new apps):
 
 ```tsx
-<Card flexDirection="row" overflow="hidden" borderWidth={1} borderColor="$borderColor">
-  <YStack width={4} bg={statusColor(item.status)} />
-  <YStack flex={1} p="$4" gap="$2">
-    <XStack justify="space-between" items="center">
-      <Text fontSize="$5" fontWeight="600" color="$color12" flex={1}>{item.title}</Text>
+const STATUS_STRIPE_CLASS: Record<StatusVariant, string> = {
+  overdue: 'bg-statusOverdue',
+  'in-progress': 'bg-statusInProgress',
+  pending: 'bg-statusPending',
+  complete: 'bg-statusComplete',
+  draft: 'bg-statusDraft',
+  cancelled: 'bg-statusCancelled',
+};
+
+<View className="flex-row overflow-hidden rounded-4 bg-surface1 border border-surface3">
+  <View className={`w-[4px] ${STATUS_STRIPE_CLASS[item.status]}`} />
+  <View className="flex-1 gap-2 p-3">
+    <View className="flex-row items-start gap-2">
+      <Text className="flex-1 text-5 font-semibold text-left text-text0">{item.title}</Text>
       <StatusPill status={item.status} />
-    </XStack>
-    <Text fontSize="$3" color="$color10">{item.meta}</Text>
-  </YStack>
-</Card>
+    </View>
+    <Text className="text-3 text-left text-text1">{item.meta}</Text>
+  </View>
+</View>
 ```
 
-- 4px left bar = status hue (color-coded)
-- Title left, status pill right, meta on second line
-- Tap target: entire card, 64pt+ tall
-- Mono font (`fontFamily="$mono"`) for serial numbers / IDs / timestamps
+- The whole card is the tap target, at least 64pt tall.
 
 ### Status pills (soft-tinted)
 
-```tsx
-<YStack bg={statusBg(item.status)} px="$2" py="$1" rounded="$10">
-  <Text color={statusFg(item.status)} fontSize="$2" fontWeight="600">{label}</Text>
-</YStack>
-```
-
-Where `statusBg` returns hue at ~10-15% alpha (`#fbe5e6` for red, `#e6f0fa` for blue, `#fef3c7` for amber, `#e0f2e8` for green) and `statusFg` returns the full hue. Sentence case label, weight 600. NEVER UPPERCASE.
+Use the Host's semantic pairs (`statusCompleteBg`/`statusComplete`, `statusInProgressBg`/`statusInProgress`, `statusPendingBg`/`statusPending`, `statusOverdueBg`/`statusOverdue`). Sentence-case label, weight 600.
 
 ### Primary action
-- Bottom-right FAB (56pt circle) for single obvious create action — Power-Platform green fill, soft shadow
-- OR rectangular bottom-pinned button (full-width, 56pt tall) for confirmation flows
-- Color: `#007d48` on light bg
-- Label: action verb + object — `"+ New inspection"`, `"Mark complete"`, `"Save & next"` — never `"Submit"` / `"OK"`
+- One rectangular button, full width and 48–52pt tall, pinned to the bottom or placed directly after the item it acts on.
+- Label: verb and object, such as `"Start inspection"`, `"Mark complete"`, or `"Log issue"`. Never `"Submit"` or `"OK"`.
 
 ### Empty state
-- Medium Ionicon (size 48) at top
-- One-line explanation in 16pt
-- Big primary action button below (bottom-aligned or near it)
-- Sentence-case copy: `"No inspections yet"` not `"NO RECORDS FOUND"`
+- Medium Ionicon (size 48), one 16pt sentence, and the action that fills it.
+- Sentence case: `"No inspections yet"`, not `"NO RECORDS FOUND"`.
 
 ### Loading
-- Solid skeleton blocks matching card shape (NOT shimmer — distracting)
-- 3-5 cards visible
+- Solid skeleton blocks that match the card shape, 3-5 of them. No shimmer.
 
 ### Motion
-- **Functional-only:** skeleton-while-loading, press feedback (`pressStyle={{ scale: 0.98 }}`), screen-enter (200ms fade-in)
-- No parallax, no celebration, no list stagger
+- **Functional only:** skeletons while loading, press feedback, and a 200ms fade when a screen opens.
+- No parallax, no celebration, no list stagger.
 
 ### Tone
-- **Professional, sentence-case:** `"Overdue"` not `"OVERDUE"`, `"In progress"` not `"IN PROGRESS"`
-- **No exclamation marks**: `"Inspection saved"` not `"Inspection saved!"`
-- **Errors are statements, not apologies:** `"Couldn't sync. Tap to retry."` not `"We're sorry, your sync didn't go through."`
+- **Professional, sentence case:** `"Overdue"`, `"In progress"`.
+- **No exclamation marks:** `"Inspection saved"`.
+- **Errors are statements, not apologies:** `"Couldn't sync. Tap to retry."`
 
-## Hard rules (encoded so screen-builders don't drift)
+## Hard rules
 
-The owning mobile workflow checks these rules explicitly with the contrast and screen-quality validators.
+The owning mobile workflow checks these with the contrast and screen-quality validators.
 
 | # | Rule | Enforced by |
 |---|---|---|
-| 1 | `#9e9ea0` MUST NOT be used for text smaller than 18pt — only icons, dividers, dot separators | `validate-color-contrast.js` |
-| 2 | All status meaning MUST be carried by 2+ channels: color hue + text label, OR color hue + 4px stripe + text label. Never status-by-color-alone | `validate-screen-quality.js` |
-| 3 | Brand `#007d48` is the ONLY brand accent. Status hues live in pills + stripes ONLY, never on chrome (FAB stays green, tab indicator stays green) | `validate-screen-quality.js` (palette warmth) |
-| 4 | Status pills MUST be soft-tinted (bg = hue at ~10% alpha, text = full hue) — never solid saturated fills | `validate-screen-quality.js` (status pill style) |
-| 5 | Touch targets ≥ 52pt (cards 64pt, FAB 56pt, buttons 48pt minimum) | `mobile-design-philosophy.md` Section 12 |
+| 1 | Icon-only grays (`#9e9ea0`) never color text smaller than 18pt | `validate-color-contrast.js` |
+| 2 | Status always uses a second cue: a text label, or a stripe with a text label. Never color alone | `validate-screen-quality.js` |
+| 3 | The brand accent is the only accent. Status hues stay in pills and stripes, never on navigation or buttons | `validate-screen-quality.js` (palette warmth) |
+| 4 | Status pills are soft-tinted, never solid saturated fills | `validate-screen-quality.js` (status pill style) |
+| 5 | Touch targets are at least 48pt (cards 64pt, FAB 56pt) | `mobile-design-philosophy.md` Section 12 |
 
 ## When this fits well
 
-- Power Apps / Dynamics 365 / Microsoft-stack inspection apps
-- Field-ops apps where the demo audience is enterprise IT / stakeholders (not field workers)
-- Apps that need to look polished out-of-the-box for first-run impressions
-- Inspection / asset-tracking / equipment apps with status-driven workflows
-- ~70% of mobile-app traffic (the new MVP default)
+- Inspection, maintenance, field-service, delivery, warehouse, and asset-tracking apps
+- Work driven by status, due dates, and evidence
+- Apps shown to office stakeholders and used by people on site
 
 ## When this misfits
 
-- True outdoor-only field apps (full sun, full shift) → use `--direction inspection` (dark slate + safety orange)
-- Consumer-facing marketplaces with photo content → use `--direction product` or a brand-specific spec
-- Long-form content / reading apps → use `--direction product` (editorial typography)
-- Apps that need celebration / playful motion → use `--direction product`
-- Aviation / airline apps → carve-out exists, use `--direction airline` (FlightCheck preset)
+[Choosing a default](./design-directions.md#choosing-a-default) routes these elsewhere:
+
+- Requests, approvals, customers, money, or projects → `saas`
+- Learning, wellness, or personal progress → `product`
+- Customers browsing or buying → `showcase`
+- Airline operations → `airline`
+- Full-shift outdoor work → `--direction inspection`

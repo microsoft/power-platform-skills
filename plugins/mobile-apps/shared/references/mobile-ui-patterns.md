@@ -2,6 +2,8 @@
 
 Build screens that feel native and polished. This internal reference enforces screen archetypes, required states, and accessibility for Tamagui + Expo apps.
 
+Its code is for existing Tamagui v2 apps. A new app's builder uses the shared parts in `@/components` and [tamagui-versioned-authoring.md](tamagui-versioned-authoring.md) instead, and does not need this file.
+
 ## When to use
 
 - Building any new screen from the plan.md screen inventory
@@ -74,19 +76,11 @@ Required:
 
 Top-level tab destination. Usually wraps a list or home screen.
 
-### Home dashboard pattern
+### Home
 
-First screen after sign-in. Use this instead of a generic welcome page when the app has meaningful current state: work, progress, requests, approvals, schedules, inspections, dispatch, alerts, goals, balances, projects, bookings, recommendations, or saved activity.
-
-Required shape:
-- Context header: role, date, account, team, route, goal, project, course, booking, or user cue
-- Current/next item card with status or priority and one clear action
-- Progress/status/priority strip when the domain has steps, goals, workflow, risk, or freshness
-- 2-4 summary tiles that matter today
-- 3-5 recent/upcoming/recommended rows with tap-through
-- One bottom primary CTA for the most common next action
-
-Avoid duplicating the first List tab. Home summarizes and routes; the List tab browses everything.
+The first screen after sign-in, and never a generic welcome page.
+Design it for this app's actual first job per [mobile-design-philosophy.md#home-screen](mobile-design-philosophy.md#home-screen).
+Avoid duplicating the first List tab: Home summarises and routes; the List tab browses everything.
 
 ### Modal / Sheet archetype
 
@@ -114,10 +108,11 @@ First-run or empty-account state. Elements: illustration, 1-sentence value prop,
 
 ## Universal checklist (every screen)
 
-- [ ] Each safe-area edge has one owner: native chrome/scroll adjustment or explicit safe-area padding, never both
-- [ ] Uses Tamagui `YStack`/`XStack` for layout, not raw `View`
-- [ ] All spacing via tokens (`$1`-`$10`), not literals
-- [ ] All colors via verified theme tokens (`$background`, `$color12`), not hex
+- [ ] Each safe-area edge has one owner (native chrome/scroll adjustment or explicit `SafeAreaView` from `react-native-safe-area-context`, never both: `edges={['top']}` inside bottom `<Tabs>` navigators; `edges={['top', 'bottom']}` on standalone non-tab screens)
+- [ ] Layout matches the app's Tamagui major: `View`/`Text` from `@tamagui/tailwind` with `className` for v3/Tailwind apps (`text-left` on `<Text>` inside `<Pressable>` on web), or Tamagui `YStack`/`XStack` for v2 apps
+- [ ] Spacing and colors use verified theme tokens (bare names or Tailwind utilities such as `p-4 bg-surface0 text-text0` in v3/Tailwind; `$1`-`$10` and `$background`/`$color12` in v2), never raw hex
+- [ ] Pixel `lineHeight` on Tamagui v3 text uses explicit `"px"` strings or `leading-[Npx]` (never bare numbers `>= 4`, which multiply font size on Android/iOS)
+- [ ] WAI-ARIA props (`aria-label`, `role`, `aria-live`) on Tamagui v3 elements so Expo Web renders with zero React DOM prop warnings
 - [ ] Has loading, empty, and error state components
 - [ ] Works in light AND dark mode (test by toggling)
 - [ ] `aria-label` on every icon-only Tamagui Pressable

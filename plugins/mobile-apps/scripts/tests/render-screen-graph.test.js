@@ -149,3 +149,31 @@ test('a Drawer graph is refused at the gate unless the app installs @react-navig
   fs.mkdirSync(path.join(root, 'node_modules', '@react-navigation', 'drawer'), { recursive: true });
   assert.equal(renderScreenGraph({ workingDir: root }).status, 'ok', 'an app that installs it may use Drawer');
 });
+
+test('a Drawer graph is accepted on Expo SDK 57 apps using built-in expo-router/drawer', (t) => {
+  const drawer = { ...graph(), navigation: 'Drawer' };
+  const root = project(t, drawer, '# App\n\n## Screens\n');
+  fs.mkdirSync(path.join(root, 'node_modules', 'expo-router', 'build', 'react-navigation', 'drawer'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'node_modules', 'react-native-drawer-layout'), { recursive: true });
+  assert.equal(renderScreenGraph({ workingDir: root }).status, 'ok', 'built-in expo-router/drawer satisfies Drawer');
+});
+
+test('tab icons come from the plan and are checked before the maker approves it', (t) => {
+  const tabs = graph();
+  tabs.navigation = 'Tabs + Stack';
+  tabs.list[1].icon = 'today-outline';
+  tabs.list.push({ ...tabs.list[2], name: 'Border checks', route: '/(app)/border', file: 'app/(app)/border/index.tsx', icon: 'clipbord-outline' });
+  tabs.list[2] = { ...tabs.list[2], name: 'Reports', route: '/(app)/reports', file: 'app/(app)/reports/index.tsx', icon: 'today-outline' };
+  tabs.list[1].opens = [];
+  const root = project(t, tabs);
+  const layout = path.join(root, 'app', '(app)', '_layout.tsx');
+  fs.mkdirSync(path.dirname(layout), { recursive: true });
+  fs.copyFileSync(path.resolve(__dirname, '../../template/app/(app)/_layout.tsx'), layout);
+  const names = path.join(root, 'node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps');
+  fs.mkdirSync(names, { recursive: true });
+  fs.writeFileSync(path.join(names, 'Ionicons.json'), JSON.stringify({ 'today-outline': 1, 'clipboard-outline': 2 }));
+
+  const { problems, warnings } = checkGraph(tabs, { root });
+  assert.ok(problems.some((p) => /'Border checks' has icon 'clipbord-outline', which is not an Ionicons name/.test(p)), problems.join('\n'));
+  assert.ok(warnings.some((w) => /Today and Reports share the icon 'today-outline'/.test(w)), warnings.join('\n'));
+});

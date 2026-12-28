@@ -12,10 +12,11 @@ Pick the row style that surfaces what matters for the entity. Never pick `status
 
 | Key | Use when | Visual |
 |---|---|---|
-| `status-stripe-card` | Entity has a status field that's the most important signal | Left colored border (4px, status color) + title + 1-2 metadata lines |
+| `status-stripe-card` | Entity has a status field that's the most important signal | 4px stripe down the left edge in the status colour, title, the matching `StatusPill`, and one line of facts |
 | `avatar-row` | Entity is a person, company, or assigned-to record | Circular avatar/initials (40pt) + name + subtitle + chevron |
 | `stat-card` | Entity has a key numeric metric (count, amount, percentage, duration) | Large number prominent, entity name secondary, supporting metadata tertiary |
 | `media-tile` | Entity has a photo or image field | Square/rect image left or top, title + metadata text right/below |
+| `media-showcase-card` | People choose or recognise items by picture, and the entity has an image field | Full-width image on top (`132–168px`, `resizeMode="cover"`, `onError` falls back to an `accentSoft` icon tile), optional overlay badge, left-aligned title (`text-left`), the one or two facts that decide the choice, and an inline 44pt+ action when there is one |
 | `sentence-row` | Entity reads naturally as a sentence (activity, event, log entry) | No card border, full-width separator only, icon left, text right |
 | `timeline-row` | Entity is time-ordered with a date/time as primary signal | Date displayed prominently (left column or above title), no card bg |
 | `checklist-row` | Entity is a task or completable item | Checkbox left, title + metadata, strike-through on completed |
@@ -26,7 +27,7 @@ Pick the hero treatment that matches the entity. Never default to "H2 title + In
 
 | Key | Use when | Visual |
 |---|---|---|
-| `status-header-band` | Status/approval is the primary signal | Full-width colored bar at top with large status text (white on color), entity name below |
+| `status-header-band` | Status/approval is the primary signal | Full-width band in the status's own pair (`statusPendingBg` with `statusPending` text, and so on), large status text, entity name below |
 | `stat-grid` | Entity has 3–6 key numeric metrics | 2×N grid of stat tiles with large numbers and small labels, below a compact title |
 | `image-hero` | Entity has a photo field | Full-width image (200–280pt tall), title overlaid at bottom with gradient scrim |
 | `identity-block` | Entity is a person/organization | Large avatar (72pt), name as H1, role/company as subtitle, action row below |
@@ -36,12 +37,13 @@ Pick the hero treatment that matches the entity. Never default to "H2 title + In
 
 ### Operational pattern keys (Home + workflow screens)
 
-Use these pattern names when the user's app has dashboard or workflow behavior. These are still implemented as the normal archetypes (List/Detail/Form/Tab-root), but naming the pattern prevents builders from reducing them to generic CRUD. `home-dashboard` is cross-domain; the rest are common in inspection, dispatch, safety, warehouse, maintenance, aviation, and field-service workflows.
+Use these pattern names when the user's app has dashboard or workflow behavior. These are still implemented as the normal archetypes (List/Detail/Form/Tab-root), but naming the pattern prevents builders from reducing them to generic CRUD. `home-dashboard` and `visual-catalog-home` are cross-domain; the rest are common in inspection, dispatch, safety, warehouse, maintenance, aviation, and field-service workflows.
 
 | Key | Use when | Required layout pieces |
 |---|---|---|
-| `home-dashboard` | The first screen after sign-in needs to summarize current state, progress, recent/upcoming activity, and next action | Context header, current/next item card, progress/status/priority strip, 2–4 summary tiles, 3–5 recent/upcoming/recommended rows, one bottom primary CTA |
-| `assignment-dashboard` | A worker starts from one active assignment, route, job, visit, or flight | Current assignment hero, progress/step bar, 2–4 KPI tiles, recent activity rows, one bottom primary CTA |
+| `home-dashboard` | Home summarises the current state and the next action, in any kind of app | Domain-authentic opening and sections per [mobile-design-philosophy.md#home-screen](mobile-design-philosophy.md#home-screen), with real content and one clear primary action in the first viewport |
+| `visual-catalog-home` | People open the app to find or choose items by picture | Search and categories, a short row of suggested `media-showcase-card` items in the first view, the full collection below, and a summary bar once something is selected. No counts above the collection |
+| `assignment-dashboard` | A worker starts from one active assignment, route, job, visit, or flight | `Hero` with the current assignment and its action, a `ProgressBar` when the job has steps, one `MetricPill` row when its records have statuses, recent activity rows |
 | `walkaround-stepper` | A task has ordered zones/steps that can be revisited | Sticky step header with Step N / total, previous/next controls, evidence section, per-step defect chips, completion gate copy |
 | `wizard-progress-stepper` | A workflow is split into multiple form-like steps: onboarding, appointment creation, quote/order creation, request forms | Current step and total steps, optional step labels, Back/Next/Save or Finish, current-step validation gate, draft preservation across steps, dirty-cancel confirmation, final save action |
 | `floating-action-menu` | One screen needs 2-5 related quick actions from a compact trigger: create visit/event/order, add item, import/export | Visible trigger button, Sheet/Popover/Menu, `ActionRow` items with icon + label, dismiss on outside/back/select, safe-area aware position above tabs/home indicator, route/action per item |
@@ -61,7 +63,7 @@ Calendar management screens should use `react-native-calendars` when the approve
 | `calendar-list-range` | Users browse date ranges across multiple months | `CalendarList`, range or multi-dot marking, sticky selected-range summary, rows filtered by visible date/range |
 | `timeline-day-list` | The app intentionally wants a lightweight schedule timeline without adding a calendar dependency | Horizontal date chip strip, date-grouped `FlatList`, today shortcut, empty day state |
 
-For TWEED-style field-sales calendars, use `expandable-calendar-agenda` for Personal, Team, and POS calendar views, and `month-agenda` for appointment lists.
+When people switch between their own calendar and a shared one, use `expandable-calendar-agenda` for the calendar views and `month-agenda` for appointment lists.
 
 ### Control pattern keys (field and row controls)
 
@@ -76,7 +78,7 @@ Use these keys when a screen needs a specialized control that is more specific t
 | `segmented-control` | 2-5 bounded mutually-exclusive options should be switched quickly: mode, status filter, calendar scope, order type, priority, view type | Horizontal buttons/chips, selected state, generated option const mapping for Dataverse choices, optional counts, accessible selected state, no wrapping into card grid |
 | `recurrence-rule-editor` | A user configures a repeating schedule: appointments, recurring visits, maintenance, tasks, classes, sessions | Recurrence pattern, start date, optional end date, start/end time when applicable, weekday selection for weekly recurrence, data-model mapping for explicit days or numeric weekday mask, summary text, invalid-combination validation |
 
-Prefer `line-item-stepper-row` for TWEED-style product/order rows. Prefer plain `numeric-stepper` for standalone form fields such as attendees, room count, serving count, or score.
+Prefer `line-item-stepper-row` when a row shows an item and its quantity. Prefer plain `numeric-stepper` for standalone form fields such as attendees, room count, serving count, or score.
 
 When a per-screen spec emits `Operational pattern: <key>`, the screen-builder MUST include the listed layout pieces. The archetype (List/Detail/etc.) is the implementation shell; the operational pattern is the UX contract.
 
@@ -119,12 +121,7 @@ Example:
 - Error (message + retry)
 - Populated (the happy path)
 
-**Tamagui components:**
-- Wrapper: `YStack flex={1} bg="$background"`
-- Header: `XStack items="center" justify="space-between" p="$4"`
-- Search: `Input size="$4"` with leading icon
-- List: `FlatList` (React Native built-in)
-- Rows: `ListItem` or custom `XStack` with `pressStyle`
+**Parts:** `ScreenHeader`, `SearchField` and `FilterChipRow` when there is something to narrow, then a `FlatList` of rows in the key's style. The worked example in `screen-builder.md` shows the frame around them.
 
 ## Archetype: Detail
 
@@ -147,7 +144,7 @@ Example:
 
 **Required:**
 - Back button (native Expo Router header handles this)
-- Destructive actions via `AlertDialog` confirmation
+- `ConfirmDialog` with `destructive` before anything that cannot be undone
 - Loading + error states for the fetch
 
 ## Archetype: Form
@@ -155,36 +152,31 @@ Example:
 **Purpose:** create or edit one entity.
 
 **Required:**
-- `react-hook-form` with `zodResolver(schema)`
-- `KeyboardAvoidingView` around the form body, not the whole screen (behavior="padding" on iOS)
-- Header/chrome outside the keyboard-adjusted body so the keyboard does not shove the whole screen upward
+- `react-hook-form` with a `zod` schema. Validate with `schema.safeParse(values)` in the submit handler and pass each issue to `setError`; `@hookform/resolvers` is not installed
+- `keyboardDismissMode="on-drag"` and `keyboardShouldPersistTaps="handled"` on the scroll view
+- `DateField` for every date and time in a v3 app
+- `KeyboardAvoidingView` around the form body, not the whole screen, so the header stays put
 - Labels **above** inputs, not as placeholders
-- Validation on blur
-- Error text: red, below field, icon + text
-- Submit disabled until `formState.isValid`
-- Submit shows spinner, disables form during save
-- If form is dirty on cancel/back, show confirm dialog
+- Save stays enabled: on press, show each problem under its own field and scroll to the first. A greyed-out Save does not tell anyone what is missing
+- Each error is one plain sentence in `statusOverdue` text, with an icon
+- Save shows `Saving…` and the form is disabled while it runs
+- If the form has changes on cancel or back, ask before discarding them
 
-**Tamagui pattern:**
 ```tsx
-<Form onSubmit={handleSubmit(onSubmit)}>
-  <YStack gap="$4">
-    <Label htmlFor="title">Title</Label>
-    <Controller control={control} name="title" render={({ field, fieldState }) => (
-      <YStack gap="$1">
-        <Input {...field} size="$4" />
-        {fieldState.error && <Text color="$red10">{fieldState.error.message}</Text>}
-      </YStack>
-    )} />
-    <Form.Trigger asChild>
-      <Button bg="$blue10" disabled={!formState.isValid || formState.isSubmitting}>
-        <Button.Text color="$color1">
-          {formState.isSubmitting ? 'Saving…' : 'Save'}
-        </Button.Text>
-      </Button>
-    </Form.Trigger>
-  </YStack>
-</Form>
+<View className="gap-5 p-4">
+  <Controller control={control} name="title" render={({ field, fieldState }) => (
+    <FormField label="Title">
+      <Input value={field.value} onChangeText={field.onChange} onBlur={field.onBlur}
+        size="md" minH={44} aria-label="Title" aria-invalid={!!fieldState.error} />
+      {fieldState.error && (
+        <Text className="text-3 text-statusOverdue" role="alert">{fieldState.error.message}</Text>
+      )}
+    </FormField>
+  )} />
+  <Button bg="accentBase" minH={44} disabled={formState.isSubmitting} onPress={handleSubmit(onSubmit)}>
+    <Button.Text color="accentOnAccent">{formState.isSubmitting ? 'Saving…' : 'Save title'}</Button.Text>
+  </Button>
+</View>
 ```
 
 ## Archetype: Auth
@@ -210,47 +202,9 @@ Example:
 
 Usually wraps a List archetype or a Home/Feed. The tab itself is configured in `app/(tabs)/_layout.tsx`.
 
-### Home Dashboard Pattern
+### Home
 
-Home is the first screen after sign-in and should usually be a dashboard, not a welcome page. Use this when the app has meaningful current state: work, progress, tasks, inspections, approvals, schedules, dispatch, learning progress, requests, alerts, goals, balances, projects, bookings, recommendations, or saved activity.
-
-**Purpose:** answer "what matters now, what changed recently, and what should I do next?" in one glance.
-
-**Layout:**
-```
-┌─────────────────────────┐
-│ Context / current role  │
-│ ┌─ current / next item ┐│
-│ │ title + status + CTA ││
-│ └──────────────────────┘│
-│ Progress / status strip │
-│ ┌ KPI ┐ ┌ KPI ┐ ┌ KPI ┐│
-│ Upcoming / Recent rows  │
-│ [Bottom primary CTA]    │
-└─────────────────────────┘
-```
-
-**Required:**
-- Context header: user, shift, team, date, route, assignment, or other domain cue
-- Current/next item card: one thing to start, resume, review, or approve
-- Progress/status strip when the domain has steps or workflow state
-- 2–4 KPI tiles only; avoid stat confetti
-- 3–5 recent/upcoming rows with tap-through to the relevant list/detail
-- One primary CTA near the bottom or in native bottom chrome
-
-**Domain variants:**
-- Field/inspection: current assignment, step progress, defect count, recent inspections
-- Learning: next lesson, course progress, streak, recommended practice
-- Finance: balance/health summary, upcoming due item, recent activity, review CTA
-- Healthcare/wellness: next appointment/task, care-plan progress, reminders, check-in CTA
-- CRM/sales: pipeline summary, overdue follow-ups, recent accounts, log interaction CTA
-- Consumer/service: upcoming booking/order, saved item, recommendations, support CTA
-
-**Don't:**
-- Do not show a generic "Welcome" hero with no operational content
-- Do not make Home a duplicate of the first list tab
-- Do not show more than 4 stats above the fold
-- Do not hide the primary next action in the top-right header
+Home is the first screen after sign-in. Design it for this app's actual first job per [mobile-design-philosophy.md#home-screen](mobile-design-philosophy.md#home-screen) rather than stamping one layout across apps.
 
 ## Archetype: Modal / Sheet
 
@@ -266,7 +220,7 @@ Home is the first screen after sign-in and should usually be a dashboard, not a 
 **Purpose:** first-run or empty-account state.
 
 **Elements:**
-- Illustration (not a generic icon)
+- An icon from this app's subject, or the brand's own artwork
 - Headline (what the screen *will* show)
 - 1-sentence value prop
 - Primary CTA to the first meaningful action
@@ -309,9 +263,8 @@ See `./accessibility-checklist.md`.
 
 Every empty state should have a visual element beyond just text. In priority order:
 
-1. **Ionicon** (available via `@expo/vector-icons`, already in the upstream template) — always available, zero config. Resolve a muted theme color first, for example `const theme = useTheme()` and then `color={theme.color10.val}`.
-2. **Custom SVG** — if the brand provides illustrations, import via `react-native-svg`. Place in `assets/illustrations/`.
-3. **Placeholder image** — Expo Image `<Image source={require('../assets/empty-state.png')} contentFit="contain" />`. Must provide light + dark variants.
+1. **Ionicon** (available via `@expo/vector-icons`, already in the upstream template) — always available, zero config. `EmptyState` takes its name as `icon`.
+2. **The brand's own illustration** — an image in `assets/illustrations/`, shown with `expo-image` and `contentFit="contain"`, in a light and a dark version. SVG files need `react-native-svg`, which new apps do not have.
 
 **Never** use: generic stock photos, AI-generated images in the app itself, or emojis as primary illustration.
 
@@ -333,7 +286,7 @@ Every empty state should have a visual element beyond just text. In priority ord
 
 - Always use `expo-image` (not React Native `Image`) for remote images — it handles caching, progressive loading, and placeholder blur.
 - Provide `contentFit="cover"` for hero images, `contentFit="contain"` for logos.
-- Add a `$color4` background behind images so there's no flash of white during load.
+- Put `surface3` behind an image so nothing flashes white while it loads.
 - For user avatars, always include a fallback with initials (see Avatar recipe in `tamagui-component-recipes.md`).
 
 ### Dark mode assets
@@ -347,17 +300,17 @@ If using custom illustrations:
 
 ## Typography by Archetype
 
-When the plan's `## Design` specifies a font pairing (e.g., `Typography: paired: heading=Lora, body=Inter`), apply the heading/body split per archetype as shown below. If `Typography: single-family`, use weight differentiation only — the `$heading`/`$body` distinction still applies via font weight.
+When the plan's `## Design` specifies a font pairing (e.g., `Typography: paired: heading=Lora, body=Inter`), apply the heading/body split per archetype as shown below. If `Typography: single-family`, use weight differentiation only — the `heading`/`body` distinction still applies via font weight.
 
 | Archetype | Title treatment | Body treatment | Special rules |
 |---|---|---|---|
-| **List** | `fontFamily="$heading"` on screen title only; rows use `$body` | Row titles `fontWeight="600"`, descriptions `$color10` | Monospace (`$mono`) for IDs/timestamps in row metadata |
-| **Detail** | `fontFamily="$heading"` on entity title + section headers | Body prose at `lineHeight` 1.6x, `maxW={520}` | Negative tracking on hero title (`letterSpacing` -0.5 to -1.0 at `$7`+) |
-| **Form** | `fontFamily="$body"` throughout | Labels `fontSize="$3"`, inputs `fontSize="$4"` | No serif in forms — forms are UI chrome, serif slows scanning |
-| **Auth** | `fontFamily="$heading"` on app name/tagline only | Everything else `$body` | Centered title is acceptable here (exception to left-align rule) |
-| **Tab-root** | Inherits from child archetype (usually List) | N/A | Tab bar labels always `$body`, `fontSize="$1"` |
-| **Modal/Sheet** | `fontFamily="$body"` throughout | Compact sizing, tighter line-height | Sheet titles `fontWeight="700"` for emphasis |
-| **Empty/Onboarding** | `fontFamily="$heading"` on headline | Description at generous `lineHeight` 1.6x, `maxW={420}` | Centered layout is acceptable here |
+| **List** | `fontFamily="heading"` on screen title only; rows use `body` | Row titles `fontWeight="600"`, descriptions `text1` | `mono`, if the look has one, only for codes such as a serial number |
+| **Detail** | `fontFamily="heading"` on entity title + section headers | Body prose at `leading-[26px]` for 16px text, `max-w-[520px]` | Negative tracking on a title of size 7 or more (`letterSpacing` -0.5 to -1.0) |
+| **Form** | `fontFamily="body"` throughout | Labels size 3, inputs size 4 or 5 | No serif in forms — forms are UI chrome, serif slows scanning |
+| **Auth** | `fontFamily="heading"` on app name/tagline only | Everything else `body` | Centered title is acceptable here (exception to left-align rule) |
+| **Tab-root** | Inherits from child archetype (usually List) | N/A | Tab bar labels always `body`, size 1 |
+| **Modal/Sheet** | `fontFamily="body"` throughout | Compact sizing, tighter line-height | Sheet titles `fontWeight="700"` for emphasis |
+| **Empty/Onboarding** | `fontFamily="heading"` on headline | Description at `leading-[26px]` for 16px text, `max-w-[420px]` | Centered layout is acceptable here |
 
 ---
 
@@ -408,49 +361,20 @@ When the plan's `## Design` specifies a copy tone (e.g., `Copy tone: Warm`), use
 
 Apply these to every screen. They are the difference between an app that feels cheap and one that feels polished.
 
-> **Haptics:** When the approved screen spec includes tactile feedback, call `triggerImpact`, `triggerSelection`, or `triggerNotification` from `src/native/haptics.ts`. Use light/medium impact for deliberate presses, selection feedback for changed choices, and notification feedback only after the final success/warning/error outcome. Haptics are supplemental: retain visual feedback such as `pressStyle={{ scale: 0.98 }}`, banners, inline errors, and visible selected/switch state.
+> **Haptics:** When the approved screen spec includes tactile feedback, call `triggerImpact`, `triggerSelection`, or `triggerNotification` from `src/native/haptics.ts`. Use light/medium impact for deliberate presses, selection feedback for changed choices, and notification feedback only after the final success/warning/error outcome. Haptics are supplemental: retain visual feedback such as a press state, banners, inline errors, and visible selected/switch state.
 
 ---
 
 ### Skeleton shimmer (initial data load)
 
-Every data-driven screen must show a skeleton while loading — never a spinner, never blank. Use the `ShimmerBox` component from [universal-patterns.md](universal-patterns.md) Section 3.
+Every data-driven screen shows a skeleton while loading, never a spinner and never blank. `LoadingState` from `@/components` covers a list, a detail screen, and a form. For any other shape, draw the content's own blocks:
 
-**List screen skeleton:**
 ```tsx
-function ListSkeleton() {
-  return (
-    <YStack gap="$3" p="$4">
-      {[...Array(6)].map((_, i) => (
-        <XStack key={i} items="center" gap="$3">
-          <ShimmerBox width={40} height={40} borderRadius={20} />
-          <YStack gap="$2" flex={1}>
-            <ShimmerBox width="70%" height={14} />
-            <ShimmerBox width="40%" height={12} />
-          </YStack>
-        </XStack>
-      ))}
-    </YStack>
-  )
-}
-```
-
-**Detail screen skeleton:**
-```tsx
-function DetailSkeleton() {
-  return (
-    <YStack gap="$4" p="$4">
-      <ShimmerBox width="100%" height={200} borderRadius={12} />
-      <ShimmerBox width="60%" height={24} />
-      <ShimmerBox width="40%" height={16} />
-      <YStack gap="$2" mt="$2">
-        {[...Array(4)].map((_, i) => (
-          <ShimmerBox key={i} width={`${90 - i * 10}%`} height={14} />
-        ))}
-      </YStack>
-    </YStack>
-  )
-}
+<View className="gap-3 p-4" aria-label="Loading">
+  <View className="h-[160px] rounded-4 bg-surface3" />
+  <View className="w-3/5 h-[20px] rounded-2 bg-surface3" />
+  <View className="w-2/5 h-[14px] rounded-2 bg-surface3" />
+</View>
 ```
 
 **Rule:** skeleton layout must match the real content layout — same row heights, same spacing, same avatar size. Mismatched skeletons cause a jarring layout shift on load.
@@ -459,35 +383,22 @@ function DetailSkeleton() {
 
 ### Press / active states
 
-Every tappable element needs a visible press state. Use Tamagui's `pressStyle` — never rely on the OS default highlight alone.
+Every tappable element needs a visible press state. With `Pressable`, read `pressed`; on a stack or `Button`, use a flat value.
 
-| Element | pressStyle |
+| Element | Press state |
 |---|---|
-| Full-width list row | `pressStyle={{ bg: '$color3' }}` |
-| Standalone card | Restrained scale/dim only when motion policy allows |
-| Primary button | `pressStyle={{ scale: 0.96, opacity: 0.9 }}` (Tamagui Button has this built in) |
-| Icon button (chromeless) | `pressStyle={{ opacity: 0.5 }}` |
+| Row or card in a `Pressable` | `style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}` |
+| Stack with `onPress` | `opacity="1 press:0.85"` |
+| `Button` | Built in; the shared components add `scale="press:0.98"` |
 | Tab bar item | Handled by Expo Router — do not override |
-| Large FAB | `pressStyle={{ scale: 0.94 }}` |
 
-```tsx
-// Card with press feedback
-<Pressable onPress={onPress}>
-  {({ pressed }) => (
-    <Animated.View style={{ transform: [{ scale: pressed ? 0.98 : 1 }], opacity: pressed ? 0.85 : 1 }}>
-      <YStack bg="$color2" rounded="$4" p="$4" gap="$2" borderWidth={1} borderColor="$borderColor">
-        {/* card content */}
-      </YStack>
-    </Animated.View>
-  )}
-</Pressable>
-```
+In a v2 app the same thing is `pressStyle={{ opacity: 0.85 }}`.
 
 ---
 
 ### State transition animations
 
-When data loads or a UI state changes, never snap between states — always animate.
+These are for apps whose motion policy asks for them. Otherwise show the new state at once: routine screens should feel instant.
 
 | Transition | Animation |
 |---|---|
@@ -512,14 +423,9 @@ When data loads or a UI state changes, never snap between states — always anim
 
 ---
 
-### Swipe-to-act
+### Swipe a row
 
-For any list that supports quick actions (delete, archive, complete), use swipe-to-act from [universal-patterns.md](universal-patterns.md) Section 28. Rules for when to add it:
-
-- Add swipe-to-delete only if the delete action appears in the detail screen too
-- Always pair with an undo toast (3-second window)
-- Left swipe = destructive (red), right swipe = non-destructive (green/blue)
-- Do NOT add swipe-to-act on read-only lists
+Follow [mobile-gesture-recipes.md](mobile-gesture-recipes.md): a swipe reveals one to three actions, a tap runs one, and the same actions are buttons on the screen the row opens.
 
 ### Search screen copy
 

@@ -132,6 +132,11 @@ connector wiring.
     ```
 
     Describe the app you want to build; the skill guides you through the setup.
+    New screens use Tamagui Tailwind in either build order, without a styling
+    prompt. Creation needs a published template that includes `@tamagui/tailwind`;
+    editing or upgrading an existing app does not convert its screens to Tailwind.
+    The screen plan can replace an untouched starter Home. If you brought your
+    own template or edited Home, you can keep it or approve replacing the file you reviewed.
 
     The template includes this host package and the required Expo / React Native
     runtime dependencies. The skill updates the app in place as it designs and

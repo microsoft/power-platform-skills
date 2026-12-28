@@ -149,11 +149,23 @@ function findJsxOpeningTags(content, componentNames) {
         continue;
       }
 
-      if (char === '"' || char === "'" || char === '`') quote = char;
+      // An apostrophe in a comment between props is not the start of a string:
+      //   <Pressable // The row's main action opens the order
+      if (char === '/' && (content[index + 1] === '/' || content[index + 1] === '*')) {
+        const close = content[index + 1] === '/' ? '\n' : '*/';
+        const stop = content.indexOf(close, index + 2);
+        if (stop < 0) break;
+        index = stop + close.length - 1;
+      } else if (char === '"' || char === "'" || char === '`') quote = char;
       else if (char === '{') braceDepth += 1;
       else if (char === '}') braceDepth = Math.max(0, braceDepth - 1);
       else if (char === '>' && braceDepth === 0) {
-        tags.push({ name: startMatch[1], tag: content.slice(startMatch.index, index + 1) });
+        tags.push({
+          name: startMatch[1],
+          tag: content.slice(startMatch.index, index + 1),
+          start: startMatch.index,
+          end: index + 1,
+        });
         startRe.lastIndex = index + 1;
         break;
       }
@@ -161,6 +173,31 @@ function findJsxOpeningTags(content, componentNames) {
   }
   return tags;
 }
+
+const isSelfClosing = (tag) => /\/\s*>$/.test(tag);
+
+/** The content between an opening tag and its own closing tag, however many tags of that name sit inside. */
+function jsxBody(content, { name, end }) {
+  // `<Button.Text>` is a part of a Button, not another one, and closes with its own tag.
+  const nested = findJsxOpeningTags(content.slice(end), new Set([name]))
+    .filter(({ tag }) => !isSelfClosing(tag) && tag[name.length + 1] !== '.')
+    .map(({ start }) => start + end);
+  const closeRe = new RegExp(`</${name}\\s*>`, 'g');
+  closeRe.lastIndex = end;
+  let depth = 1;
+  let close;
+  while ((close = closeRe.exec(content)) !== null) {
+    while (nested.length && nested[0] < close.index) {
+      nested.shift();
+      depth += 1;
+    }
+    depth -= 1;
+    if (depth === 0) return content.slice(end, close.index);
+  }
+  return null;
+}
+
+const usesTailwind = (content) => /from\s+['"]@tamagui\/tailwind['"]/.test(content);
 
 // ─── Rule 1b: Unsupported semantic button themes ────────────────────────────
 // Generic theme names like theme="active" are not guaranteed by generated
@@ -212,6 +249,22 @@ function findRawHex(content) {
       match: `${m[1]}="${m[2]}"`,
       fix: `Replace with a Tamagui token from tamagui.config.ts (e.g. ${m[1]}="$color12" / ${m[1]}="$accentBase"). Raw hex breaks dark-mode swap and brand consistency. If this hex is intentional and brand-locked, append \`// brand-exception\` on the same line.`,
     });
+  }
+
+  // className="bg-[#ffffff]", or a stock colour such as bg-white, stays the same in dark mode.
+  const classRe = /(?<![\w-])(?:bg|text|border(?:-[trblxy])?)-(?:\[#[0-9a-fA-F]{3,8}\]|(?:white|black)(?![\w-])|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|green|emerald|teal|sky|blue|indigo|violet|purple|pink|rose)-\d{2,3})[^\n]*/g;
+  if (usesTailwind(content)) {
+    while ((m = classRe.exec(content)) !== null) {
+      if (/brand-exception/.test(m[0])) continue;
+      const name = /^\S+?(?=["'`\s]|$)/.exec(m[0])[0];
+      // White or black text is right on a photo or a coloured band; as a fill it breaks dark mode.
+      if (/^text-(?:white|black)$/.test(name)) continue;
+      violations.push({
+        rule: 'raw-hex',
+        match: name,
+        fix: 'Use a theme colour class, which follows dark mode and the brand: bg-surface0, bg-surface1, bg-accentSoft, text-text0, text-text1, border-surface3, or a status pair such as bg-statusPendingBg with text-statusPending.',
+      });
+    }
   }
 
   const styleObjRe = /\b(color|backgroundColor|borderColor|borderTopColor|borderBottomColor|borderLeftColor|borderRightColor|tintColor)\s*:\s*['"](#[0-9a-fA-F]{3,8})['"][^\n]*/g;
@@ -292,6 +345,19 @@ function findSafeAreaProblems(content) {
   // custom chrome establishes a local need; a bare list cannot prove one.
   const hasCustomChrome = /<ScreenHeader\b/.test(content);
 
+  // Outside its children a SafeAreaView shows the navigator's own light background, which leaves a
+  // pale strip behind the status bar in dark mode. Only a device shows it: a browser has no inset.
+  if (usesTailwind(content)) {
+    for (const { tag } of findJsxOpeningTags(content, new Set(['SafeAreaView']))) {
+      if (/backgroundColor/.test(tag) || /\bstyle=\{(?!\{)/.test(tag)) continue;
+      violations.push({
+        rule: 'safe-area-unpainted',
+        match: tag.slice(0, 180),
+        fix: 'Paint it: <SafeAreaView edges={...} style={{ flex: 1, backgroundColor: theme.surface0.val }}>, with const theme = useTheme() from tamagui.',
+      });
+    }
+  }
+
   if (hasCustomChrome && !hasScreenChrome) {
     violations.push({
       rule: 'missing-safe-area-chrome',
@@ -358,10 +424,6 @@ function findScannerOverlayProblems(content) {
 
 // ─── Rule 6: Icon-only controls need labels + roles ─────────────────────────
 
-function hasTextChildren(tag) {
-  return />\s*(?:[^<\s]|\{)[\s\S]*<\//.test(tag);
-}
-
 function findA11yControlProblems(content) {
   const violations = [];
 
@@ -374,34 +436,30 @@ function findA11yControlProblems(content) {
     });
   }
 
-  const buttonRe = /<Button(?=\s|\/?>)[\s\S]{0,500}?(?:\/>|>[\s\S]{0,120}<\/Button>)/g;
-  let m;
-  while ((m = buttonRe.exec(content)) !== null) {
-    let tag = m[0];
-    if (!tag.includes('</Button>')) {
-      const closeIdx = content.indexOf('</Button>', m.index);
-      if (closeIdx >= 0 && closeIdx - m.index < 1200) {
-        tag = content.slice(m.index, closeIdx + '</Button>'.length);
-      }
-    }
-    const iconOnly = /\bicon=/.test(tag) && !hasTextChildren(tag);
-    if (iconOnly && !/\baria-label=/.test(tag)) {
+  for (const button of findJsxOpeningTags(content, new Set(['Button']))) {
+    const { tag } = button;
+    if (/^<Button\./.test(tag)) continue;
+    const body = isSelfClosing(tag) ? '' : jsxBody(content, button);
+    const iconOnly = body !== null && (body.trim() === ''
+      ? /\bicon=/.test(tag)
+      : /^\s*<Ionicons\b[^<]*\/>\s*$/.test(body));
+    if (iconOnly && !/\b(?:aria-label|accessibilityLabel)=/.test(tag)) {
       violations.push({
         rule: 'icon-only-control-missing-label',
         match: tag.slice(0, 180),
         fix: 'Every icon-only Tamagui Button/Pressable needs `aria-label`; custom controls also need the appropriate `role` when the component does not provide one.',
       });
     }
-    if (/\bsize=["']\$[12]["']/.test(tag) && !/\bhitSlop=/.test(tag)) {
+    if (/\bsize=["'](?:\$[12]|xs|sm)["']/.test(tag) && !/\bhitSlop=|\bminH=|\bheight=/.test(tag)) {
       violations.push({
         rule: 'small-touch-target-without-hitslop',
         match: tag.slice(0, 180),
-        fix: 'Buttons with size="$1" or size="$2" are visually too small for mobile touch. Use size="$3"+ or add hitSlop={8} so the target is at least 44x44 pt.',
+        fix: 'This button size is under 44pt tall. Add minH={44}, or hitSlop={8} when it has to stay visually small.',
       });
     }
   }
 
-  const stackTags = findJsxOpeningTags(content, new Set(['XStack', 'YStack', 'ZStack', 'Stack']));
+  const stackTags = findJsxOpeningTags(content, new Set(['XStack', 'YStack', 'ZStack', 'Stack', 'View']));
   for (const { tag } of stackTags) {
     if (!/\bonPress\s*=/.test(tag)) continue;
     if (!/\brole=/.test(tag)) {
@@ -413,15 +471,25 @@ function findA11yControlProblems(content) {
     }
   }
 
-  const tappableContainerRe = /<(Button|Pressable|TouchableOpacity|TouchableHighlight|TouchableWithoutFeedback|XStack|YStack|ZStack|Stack|View)\b(?=[^>]*\bonPress=)[^>]*>([\s\S]{0,1800}?)<\/\1>/g;
-  while ((m = tappableContainerRe.exec(content)) !== null) {
-    const block = m[0];
-    const body = m[2] || '';
-    const nestedInteractive = /<(Button|Pressable|TouchableOpacity|TouchableHighlight|TouchableWithoutFeedback|Link)(?=\s|\/?>)|<(XStack|YStack|ZStack|Stack|View)(?=\s|\/?>)(?=[^>]*\bonPress=)/.test(body);
-    if (nestedInteractive) {
+  // Use brace-aware opening-tag parsing so self-closing controls with JSX props
+  // (e.g. `<Button onPress={...} icon={<Ionicons ... />} />`) do not terminate early
+  // at the inner `>` and falsely swallow a later sibling `<Button>`.
+  const interactiveParents = findJsxOpeningTags(
+    content,
+    new Set(['Button', 'Pressable', 'TouchableOpacity', 'TouchableHighlight', 'TouchableWithoutFeedback', 'XStack', 'YStack', 'ZStack', 'Stack', 'View']),
+  );
+  for (const parent of interactiveParents) {
+    if (!/\bonPress\s*=/.test(parent.tag) || isSelfClosing(parent.tag)) continue;
+    const body = jsxBody(content, parent);
+    if (body === null) continue;
+    const nested = findJsxOpeningTags(body, new Set(['Button', 'Pressable', 'TouchableOpacity', 'TouchableHighlight', 'TouchableWithoutFeedback', 'Link', 'XStack', 'YStack', 'ZStack', 'Stack', 'View']))
+      .some(({ name, tag }) => !/^<Button\./.test(tag)
+        && (/^(?:XStack|YStack|ZStack|Stack|View)$/.test(name) ? /\bonPress\s*=/.test(tag) : true)
+        && !/pointerEvents=["']none["']/.test(tag));
+    if (nested) {
       violations.push({
         rule: 'nested-touch-targets',
-        match: block.slice(0, 220),
+        match: content.slice(parent.start, parent.start + 220),
         fix: 'Do not nest tappable controls inside another onPress parent. Give the row/card a single press owner, move child actions to siblings, or make decorative child overlays pointerEvents="none" so they do not intercept the parent tap.',
       });
     }
@@ -434,15 +502,6 @@ function findA11yControlProblems(content) {
 
 function findStatusVisualProblems(content) {
   const violations = [];
-  const statusStripeWithPill = /\bborderLeft(?:Width|Color)\b[\s\S]{0,800}<(StatusPill|Badge)\b|<(StatusPill|Badge)\b[\s\S]{0,800}\bborderLeft(?:Width|Color)\b/.test(content);
-  if (statusStripeWithPill) {
-    violations.push({
-      rule: 'redundant-status-cues',
-      match: 'left status stripe plus filled StatusPill/Badge in the same row/card',
-      fix: 'Use one strong status cue plus text: either a left stripe with plain status text, or a status pill. Do not combine both in list rows unless the spec explicitly calls for emergency/outdoor mode.',
-    });
-  }
-
   const largeRedHeaderRe = /<(YStack|XStack|View|Stack)\b[^>]*(?:bg|background|backgroundColor)=["']\$(?:red|status(?:Fail|Error|Danger))[89]|<(YStack|XStack|View|Stack)\b[^>]*(?:bg|background|backgroundColor)=["']\$(?:red|status(?:Fail|Error|Danger))1[0-2]/g;
   let m;
   while ((m = largeRedHeaderRe.exec(content)) !== null) {
@@ -504,6 +563,7 @@ function buildBlockMessage(filePath, violations) {
     'inline-shadow': 'Inline shadow props (skip dark-mode elevation fallback)',
     'empty-state-branched-above-flatlist': 'EmptyState branched above FlatList (breaks pull-to-refresh on empty list)',
     'missing-safe-area-chrome': 'Screen content can clip under the status/header area',
+    'safe-area-unpainted': 'SafeAreaView has no background (pale strip behind the status bar in dark mode)',
     'absolute-bottom-without-inset': 'Bottom-anchored controls can collide with tab bar/home indicator',
     'loading-branch-missing-safe-area': 'Loading branch can bypass safe-area wrapper',
     'error-branch-missing-safe-area': 'Error branch can bypass safe-area wrapper',
@@ -513,7 +573,6 @@ function buildBlockMessage(filePath, violations) {
     'custom-pressable-missing-role': 'Custom tappable stacks missing accessibility roles',
     'nested-touch-targets': 'Nested touch targets can intercept parent taps',
     'dynamic-type-disabled': 'Dynamic type disabled on readable text',
-    'redundant-status-cues': 'Noisy redundant status styling',
     'dominant-red-detail-header': 'Over-dominant failure/error header treatment',
   };
 

@@ -50,6 +50,7 @@ Design-system and Tamagui integration are complementary, not alternatives. `/des
 
 - `working_dir` — absolute path to project root (auto-detected or passed by orchestrator)
 - Optional flags: `--brand-doc`, `--logo`, `--from-url`, `--design-spec`, `--from-canvas-app`, `--from-code-app`, `--from-figma`, `--stylesheet`, `--power-pages-mode`
+- Optional: `--direction <name>` — polished-inspection | saas | product | showcase | airline | inspection
 - Optional: `--refresh <dimension>` — palette | typography | components | density | negatives | motion
 - Optional: `--reskin` — full theme swap
 - Optional: `--add-dark-mode` — derive + wire dark theme
@@ -137,9 +138,8 @@ You're building {{app_name}} — a {{industry}} app.
 
 Do you have any brand input? (skip with Enter):
 
-(1) Skip — use Field/Ops industry defaults
-    No brand assets. I'll pick a direction from 3 visual styles (or you can skip style-picking entirely). High
-    contrast, large tap targets, safety-first colors.
+(1) Skip — use a look that fits your app
+    No brand assets. I'll choose it from who uses the app and what they do in it, or you can pick from 3 visual styles.
 
 (2) Free-text notes
     > "Slate-blue accent, no orange. Must look at home next to ServiceTitan."
@@ -197,17 +197,15 @@ Show the cost picker, adapting the intro and option set to brand input.
 | c | Brand preview | Apply brand to List + Form + Detail mockups; skip style picker and component sheets. | ~30 sec, ~2k tokens |
 | d | Skip everything | Use palette with industry defaults; no previews. | <5 sec, ~0 tokens |
 
-**If NO brand input, print:** `No brand input — defaulting to polished-inspection (white surface + Power-Platform green accent + status-stripe cards + soft-tinted pills; source: references/vibe/direction-polished-inspection.md).` Default: **c**.
+**If NO brand input,** choose the direction with [Choosing a default](./references/vibe/design-directions.md#choosing-a-default), then print: `No brand input — using the {{direction}} look, because {{who uses the app and for what}}.` Default: **c**.
 
 | Option | Label | Behavior | Cost |
 |---|---|---|---|
 | a | Full design | See 3 browser styles, pick one, then get component reference; biggest visual quality gain. | ~3 min, ~30k tokens |
 | b | Spec + reference | Pick a style in chat, write full design spec, see component reference sheet. | ~1 min, ~12k tokens |
-| c | Apply defaults | Apply polished-inspection tokens and open a 3-screen preview. MVP-friendly zero-click default. | ~30 sec, ~3k tokens |
+| c | Apply defaults | Apply the chosen direction's tokens and open a 3-screen preview. Zero-click default. | ~30 sec, ~3k tokens |
 
-**Default rationale:** `(c)` is the MVP-first-run default — Enter through every prompt and the app comes out styled with the **polished-inspection** direction (which fits ~70% of mobile-app traffic — inspection / field-ops / asset-tracking apps that demo to enterprise stakeholders). Users who want to compare 3 styles side-by-side opt INTO `(a)` explicitly. This trades "highest possible design quality on first run" (path a) for "zero clicks to a styled MVP" (path c) — the right tradeoff at MVP because the user can always re-run `/design-system` to upgrade later.
-
-**Outdoor-only opt-in:** for true field-utility apps (full sun, full shift, gloves), pass `--direction inspection` to use the dark slate + safety-orange preset instead. The MVP default is light + green because that demos better and remains usable; the outdoor-dark preset is a deliberate opt-in.
+**Default rationale:** `(c)` lets a maker press Enter through every prompt and still get an app styled for the people who will use it. Makers who want to compare 3 styles side by side choose `(a)`, and anyone can re-run `/design-system` later.
 
 **Note:** Option (c) "Brand preview" only appears when brand input was provided (there's nothing to preview without brand tokens).
 
@@ -217,18 +215,16 @@ only after the applicable approval.
 **Branches:**
 - **(a)** → style picker (Sub-step 3), then Sub-step 3.5 before Sub-steps 4–7 (~3 min)
 - **(b)** → skip Sub-step 3 (style picker), run Sub-step 3.5 before Sub-steps 4–7 (spec + gallery + review)
-- **(c) Brand preview** → prepare the brand-token candidate, run Sub-step 3.5 before applying it, then render key screen mockups (List + Form + Detail), open browser on standalone runs only (otherwise print the path), and proceed to Sub-step 7. Skip style picking and full-spec generation, not the write boundary. No extra question about how many screens — always shows 3 key screens.
+- **(c) Brand preview** → prepare both `brand/tokens.ts` and `brand/tokens.dark.ts` from the chosen direction's `## Tokens` table with the extracted brand primary applied (you can run `node "${PLUGIN_ROOT}/scripts/apply-look.js" --working-dir '<working_dir>' --direction <name> --primary '<hex>'` after approval — it automatically shifts any brand colour that would fail WCAG AA on light or dark surfaces and computes matching soft `accent` tints), run Sub-step 3.5 before applying it, then render key screen mockups (List + Form + Detail), open browser on standalone runs only (otherwise print the path), and proceed to Sub-step 7. Skip style picking and full-spec generation, not the write boundary. No extra question about how many screens — always shows 3 key screens.
 - **(c) Apply defaults / (d) — no-brand path** → skip Sub-steps 3, 5. Run these in order:
-  1. **Minimal Sub-step 4** — prepare `brand/tokens.ts` from the industry's direction preset, then run Sub-step 3.5 before writing it.
-     **Source-of-truth lookup order for the preset bundle:**
-    1. If the user passed `--direction <name>` (e.g. `inspection`, `saas`, `product`), load `${PLUGIN_ROOT}/skills/design-system/references/vibe/direction-<name>.md` and use its tokens.
-    2. **Airline / aviation / commercial-flight carve-out (HARD RULE).** If the brief contains any of `airline`, `aviation`, `flight`, `aircraft`, `carrier`, `pilot`, `cabin crew`, `boarding`, `departure`, `tarmac`, `turnaround`, `ground ops`, OR the app name contains those tokens, DO NOT load the `signature` preset (safety-orange would clash with airline brand expectations). Instead **load [`${PLUGIN_ROOT}/skills/design-system/references/vibe/direction-airline.md`](./references/vibe/direction-airline.md)** — deep aviation blue (`#0A4F8F`), white surfaces, hi-vis status pills, hairline borders. Token bundle is the canonical FlightCheck tokens (proven in production). After approval, record in `memory-bank.md` as `direction: airline`.
-    3. **Else (true "all defaults" path) → load [`${PLUGIN_ROOT}/skills/design-system/references/vibe/direction-polished-inspection.md`](./references/vibe/direction-polished-inspection.md) as the canonical `polished-inspection` preset** — white surface, Power-Platform green `#007d48` accent (Power Platform–aligned default), status-stripe cards, soft-tinted status pills, large tap targets. This is the polished MVP default that fits any inspection / field-ops / asset-tracking app (~70% of mobile-app traffic) AND demos cleanly to enterprise stakeholders. The previous `signature` preset (slate dark + safety orange, sourced from `uber-design.md`) is now opt-in via `--direction inspection` for true outdoor-only field apps.
-     4. As a last fallback, if the source file is unreadable, use the inspection direction inlined in [`references/design-system-schema.md`](./references/design-system-schema.md).
+  1. **Minimal Sub-step 4** — prepare the token pair, `brand/tokens.ts` and `brand/tokens.dark.ts`, from the chosen direction's preset, then run Sub-step 3.5 before writing it.
+     **Which direction to load:** the one `--direction <name>` names, otherwise the first row that fits in [Choosing a default](./references/vibe/design-directions.md#choosing-a-default). Read it from `${PLUGIN_ROOT}/skills/design-system/references/vibe/direction-<name>.md`. If that file cannot be read, return `BLOCKED` naming it.
 
-     For first-time defaults, skip the full `brand/design-system.md` write — only `brand/tokens.ts` is needed. If a prior full design exists, do not silently replace its tokens with defaults: Sub-step 3.5 must approve the concrete token delta and corresponding spec-section updates together, or preserve both unchanged. Record the chosen source in `memory-bank.md` only after approval under `## Design`: `direction: polished-inspection (default — white + Power-Platform green, demo-friendly enterprise polish)` so future runs know what was picked.
-  2. **Mini-preview (Sub-step 6.5 lite)** — skip it when the context carries `live_preview: <url>`, for the reason given in Sub-step 6.5. Otherwise render exactly 3 screens (List + Form + Detail archetypes from the plan's `## Screens`; if fewer exist, render whichever do) using the same HTML preview template + Tamagui-to-HTML mapping as `screen-planner`, with `brand/tokens.ts` values substituted. Write to `<working_dir>/_plan_preview.html` — the canonical filename. `/create-mobile-app` takes its screen carousel from that file and the build plan links it, so writing anything else leaves both empty on this path. Open it in the browser on standalone runs only; in orchestrator mode print the path, because the build plan already links it. Print: `"→ Polished-inspection preview ready at file://<working_dir>/_plan_preview.html — confirm the look (or re-run /design-system --direction <inspection|saas|product> to switch)."`
-  3. **Return DONE** so the orchestrator's Step 9.2 (screens first) or Step 9b (data model first) picks up `brand/tokens.ts` and applies [`references/tamagui-integration.md`](./references/tamagui-integration.md) in brand-import mode.
+     **Write both palettes.** The direction's `## Tokens` table fills `brand/tokens.ts` from its Light column and `brand/tokens.dark.ts` from its Dark column, and Sub-step 3.5 approves them together. The Dark column is this design's approved dark palette, so the owner wires it through [Approved dark palette](./references/tamagui-integration.md#approved-dark-palette-conditional). Never ship the light accent into dark mode: a deep brand color is close to invisible on a dark screen.
+
+     For first-time defaults, skip the full `brand/design-system.md` write; only the two token files are needed. If a prior full design exists, do not silently replace its tokens with defaults: Sub-step 3.5 must approve the concrete token delta and corresponding spec-section updates together, or preserve both unchanged. Record the chosen source in `memory-bank.md` only after approval under `## Design`, as `direction: {{name}} (default: {{who uses the app and for what}})`, so future runs know what was picked and why.
+  2. **Mini-preview (Sub-step 6.5 lite)** — skip it when the context carries `live_preview: <url>`, for the reason given in Sub-step 6.5. Otherwise render exactly 3 screens (List + Form + Detail archetypes from the plan's `## Screens`; if fewer exist, render whichever do) using the same HTML preview template + Tamagui-to-HTML mapping as `screen-planner`, with `brand/tokens.ts` values substituted. Write to `<working_dir>/_plan_preview.html` — the canonical filename. `/create-mobile-app` takes its screen carousel from that file and the build plan links it, so writing anything else leaves both empty on this path. Open it in the browser on standalone runs only; in orchestrator mode print the path, because the build plan already links it. Print: `"→ {{Direction}} preview ready at file://<working_dir>/_plan_preview.html — confirm the look (or re-run /design-system --direction <name> to switch)."`
+  3. **Return DONE** so the orchestrator's Step 9.2 (screens first) or Step 9b (data model first) picks up both token files and applies [`references/tamagui-integration.md`](./references/tamagui-integration.md) in brand-import mode.
 
   **Return DONE only after the approved tokens are available** (written after the boundary, or unchanged existing tokens reused). Cancellation or missing approval never authorizes a write to satisfy this requirement. The label promises "applied defaults"; the implementation must deliver tokens AND a preview (the live app counts when `live_preview` is set), otherwise the user has no way to verify the look short of waiting for full screen-builders + emulator boot. The preview is fast (HTML, no JS execution) and uses the same renderer Sub-step 6.5 uses for paths (a)/(b).
 
@@ -408,7 +404,7 @@ Generated: {{ISO timestamp}} | Direction: {{direction name}}
 - Direction, industry, brand notes, generator version, source
 ```
 
-**Write `brand/tokens.ts`:**
+**Write `brand/tokens.ts` and `brand/tokens.dark.ts`,** starting from the direction's `## Tokens` table. Its Light column fills `brand/tokens.ts` and its Dark column fills `brand/tokens.dark.ts` (using the `darkTokens` export shape in [Approved dark palette](./references/tamagui-integration.md#approved-dark-palette-conditional)), with any brand input applied to **both** so dark mode never inherits a dark-on-dark light primary. Keep `color.accent` as a soft surface tint (it maps to `accentSoft`, never the saturated primary), and keep `statusSuccess`/`statusWarning`/`statusDanger`/`statusInfo` as readable foreground text colours (never pastel fills). For a standard direction or `--primary '<hex>'` tint, `scripts/apply-look.js` generates contrast-verified light and dark files deterministically:
 
 ```typescript
 // Auto-generated by /design-system — do not hand-edit without running drift check
@@ -653,7 +649,7 @@ the locked messages below apply only to confirmed designs.
 - visual_companion: {{yes|no|skip}}
 - design_system_locked: {{ISO timestamp}}
 - brand_notes: "{{notes or 'none'}}"
-- design_system_files: brand/design-system.md, brand/design-system.html, brand/tokens.ts
+- design_system_files: brand/design-system.md, brand/design-system.html, brand/tokens.ts{{, brand/tokens.dark.ts when written}}
 ```
 
 **Return to orchestrator (Mode A):**
@@ -662,6 +658,7 @@ the locked messages below apply only to confirmed designs.
 DONE
 brand_path: brand/design-system.md
 tokens_path: brand/tokens.ts
+dark_tokens_path: {{brand/tokens.dark.ts | none}}
 preview_path: brand/design-system.html
 direction: {{direction name}}
 visual_companion: {{yes|no|skip}}
@@ -721,7 +718,7 @@ See [`references/refresh-flow.md`](./references/refresh-flow.md) for full detail
 1. Auto-derive dark palette using luminance inversion rules:
    - surface: invert luminance (#ffffff → #0d0d0d)
    - text: invert (#1a1a1a → #f0f0f0)
-   - primary: bump saturation +10%, reduce luminance -15%
+   - primary: lighten it until it reaches 4.5:1 on the dark surface; most light-mode brand colors are too dark there
    - status colors: bump saturation +5%, ensure 4.5:1 contrast
    - borders: lighten dark surface by 8%
    - shadows: replace with elevation overlay

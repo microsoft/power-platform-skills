@@ -41,11 +41,11 @@ Power Pages sites are detected by:
 | Bootstrap variable | Our token |
 |---|---|
 | `--bs-primary` | palette.primary |
-| `--bs-secondary` | palette.accent |
-| `--bs-success` | status.success |
-| `--bs-warning` | status.warning |
-| `--bs-danger` | status.danger |
-| `--bs-info` | status.info |
+| `--bs-secondary` (or 10% `--bs-primary` over surface) | palette.accent (soft surface tint for `accentSoft`, never a saturated dark fill) |
+| `--bs-success` | status.success (readable foreground text colour, >= 4.5:1 on soft tint) |
+| `--bs-warning` | status.warning (readable foreground text colour, >= 4.5:1 on soft tint) |
+| `--bs-danger` | status.danger (readable foreground text colour, >= 4.5:1 on soft tint) |
+| `--bs-info` | status.info (readable foreground text colour, >= 4.5:1 on soft tint) |
 | `--bs-body-bg` | palette.bg |
 | `--bs-body-color` | palette.text |
 | `--bs-body-font-family` | typography.body.family |

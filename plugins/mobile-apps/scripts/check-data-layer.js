@@ -63,10 +63,10 @@ const SKIPPED_DIRS = new Set(['node_modules', '.expo', '.git', 'dist', 'dist-web
 // the data layer.
 const ALLOWED_GENERATED = /(^|\/)generated\/connectorSchemas$/;
 
-// The barcode scanner is a native *view*, not a function a device action can wrap, so the one
-// screen that scans embeds `src/native/barcodeScanner.tsx` directly once it is wired (see
-// preview-data-layer.md, "Device actions"). Before wiring the file does not exist, so a premature
-// import still fails TypeScript and the web bundle.
+// `barcodeScanner` renders a native camera view component rather than a pure async helper, so
+// the screen that hosts it may import that exact wrapper module once `/add-native` creates it
+// (see preview-data-layer.md, "Device actions"). Async wrappers such as `pdfViewer` and
+// `penInput` stay behind `device.ts`.
 const ALLOWED_NATIVE_VIEWS = /^src\/native\/barcodeScanner$/;
 
 // The signed-in layout mounts the two app-wide notification sessions that `/add-native` adds: push

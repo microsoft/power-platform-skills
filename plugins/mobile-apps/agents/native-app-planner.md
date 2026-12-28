@@ -643,6 +643,8 @@ EnterPlanMode with the locked graph (Navigation + Screen Map + Navigation Contra
 
 > "This is a graph-only review. Add/remove screens, change archetypes, rename routes, or revise shared conventions here. Per-screen specs (layouts, fields, animations, states) come at Gate 4 after this is locked. Approve when the screen list and conventions are right."
 
+**Home replacement check (at Gate 3):** if the Screen Map assigns `app/(app)/home.tsx` and that file already exists, compare its SHA-256 against `starterHomeSha256` from this app's template acquisition. When it matches `starterHomeSha256`, normal Gate 3 approval authorizes replacing the untouched starter. When `starterHomeSha256` is unavailable or differs, show the maker what `app/(app)/home.tsx` currently contains and offer **Keep my Home** or **Replace this Home with [planned screen]** in this same gate; record Keep or the approved SHA-256 so Step 10.8b enforces the exact decision.
+
 Reject loop = re-spawn with `phase: graph` and the user's feedback. Approve = proceed to 5b.2.
 
 #### 5b.2 — Spawn planner with `phase: specs`

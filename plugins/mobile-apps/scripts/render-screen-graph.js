@@ -31,8 +31,9 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { optionalFileSha256 } = require('./lib/mobile-package-artifacts');
 const {
-  Blocked, ENTRY_FILE, expoRoute, isTemplateKept, navigationProblem, normalizeGraph,
+  Blocked, ENTRY_FILE, expoRoute, isTemplateKept, navigationIcons, navigationProblem, normalizeGraph,
 } = require('./scaffold-preview-screens');
 
 const GRAPH_SECTIONS = ['Navigation Pattern', 'Screen Map', 'Navigation Contracts', 'Shared Conventions', 'Data Contract'];
@@ -69,6 +70,11 @@ function checkGraph(graph, { root } = {}) {
     }
     const unbuildable = root ? navigationProblem(root, navigation) : null;
     if (unbuildable) problems.push(unbuildable);
+    if (root) {
+      const icons = navigationIcons(root, navigation, screens);
+      problems.push(...icons.problems);
+      warnings.push(...icons.warnings);
+    }
   } catch (error) {
     if (!(error instanceof Blocked)) throw error;
     problems.push(error.message);
@@ -245,6 +251,7 @@ function renderScreenGraph({ workingDir, screensFile = '.tmp/screens.json', plan
   const graph = JSON.parse(fs.readFileSync(path.resolve(root, screensFile), 'utf8'));
   const { problems, warnings } = checkGraph(graph, { root });
   if (problems.length) return { status: 'blocked', problems, warnings };
+  const existingHomeSha256 = optionalFileSha256(root, ENTRY_FILE);
   const planPath = path.resolve(root, planFile);
   const plan = fs.existsSync(planPath) ? fs.readFileSync(planPath, 'utf8') : '';
   fs.writeFileSync(planPath, mergeIntoPlan(plan, renderSections(graph)));
@@ -253,6 +260,7 @@ function renderScreenGraph({ workingDir, screensFile = '.tmp/screens.json', plan
     plan: path.relative(root, planPath),
     screens: graph.list.filter((s) => !isTemplateKept(s)).length,
     entities: list(graph.contract && graph.contract.entities).length,
+    existingHomeSha256,
     warnings,
   };
 }

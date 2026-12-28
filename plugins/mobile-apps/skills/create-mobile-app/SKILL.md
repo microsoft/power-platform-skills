@@ -27,11 +27,11 @@ to their phase; this marker never skips those gates.
 
 ## Build orders
 
-Both build orders make the same app to the same quality bar, and in both the user approves the screens, the architecture, and the data model before they are built. They differ in what is built first and when the app first runs.
+Both orders require a Tailwind-enabled template; never ask for a styling preference. The user approves the screens, architecture and data model in either order.
 
 | Build order | Flow | What the user sees |
 |---|---|---|
-| **Screens first** (recommended) | [`references/screens-first.md`](references/screens-first.md) (Steps 1-8), then [`references/make-it-real.md`](references/make-it-real.md) (Steps 9-17) | The screens are planned and built on sample data, and the app runs live in the build plan's phone within minutes, each screen appearing as it finishes; once they are all built, the user picks the app registration it signs in with and a QR code puts the same app on their phone. The design system, architecture, data model, and connections follow, and the running app switches to real data in place. |
+| **Screens first** (recommended) | [`references/screens-first.md`](references/screens-first.md) (Steps 1-8), then [`references/make-it-real.md`](references/make-it-real.md) (Steps 9-17) | The screens are planned and built on sample data, and the app runs live in the build plan's phone within minutes, each screen appearing as it finishes; once they are all built, a QR code puts the same sample-data app right on the user's phone in Power Apps Mobile Preview with no sign-in needed yet. The design system, architecture, data model, Entra ID sign-in, and connections follow, and the running app switches to real data in place. |
 | **Data model first** | [`references/data-model-first.md`](references/data-model-first.md) (Steps 1-13) | The architecture, data model, and screen specifications are approved up front, and the tables, connectors, and services exist before any screen is written. The app first runs at the end, on real data. |
 
 Read only the chosen flow. The other flow's steps, phases, and gates never apply to the run, even where their step numbers match.
@@ -208,8 +208,8 @@ This is a recommendation, not a decision: the architecture gate still asks the u
 
 Then write `<working_dir>/.tmp/requirements.json` with the `Write` tool.
 Every value in it came from the user, so none of it goes through a shell argument:
-`{"appName","slug","platforms":"iOS and Android","aesthetic","industry","brief","features":[],"environmentId","dataPlanningMode"}`.
-`industry` is the domain the brief implies, in a few words ("warehouse operations"), and `dataPlanningMode` is the classification above.
+`{"appName","slug","platforms":"iOS and Android","aesthetic","direction","industry","brief","features":[],"environmentId","dataPlanningMode"}`.
+`direction` is the look that fits these users, by [Choosing a default](../design-system/references/vibe/design-directions.md#choosing-a-default); `industry` is the domain the brief implies, in a few words ("warehouse operations"), and `dataPlanningMode` is the classification above.
 Both flows read the requirements from this file and ask none of them again.
 
 #### Choose the build order

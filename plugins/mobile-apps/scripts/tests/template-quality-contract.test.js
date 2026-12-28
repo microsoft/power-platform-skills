@@ -21,17 +21,19 @@ test('inset checks allow navigator-owned edges without forcing duplicate screen 
   const source = read('hooks/validate-screen-quality.js');
   const body = /function findSafeAreaProblems\(content\) \{[\s\S]*?\n\}/.exec(source)?.[0];
   assert.ok(body);
-  const check = vm.runInNewContext(`(${body})`);
+  const check = vm.runInNewContext(`(${body})`, { usesTailwind: () => false });
   assert.strictEqual(check('<FlatList contentInsetAdjustmentBehavior="automatic" />').length, 0);
   assert.strictEqual(check('<StatusBar style="auto" /><FlatList />').length, 0);
   assert.strictEqual(check("<SafeAreaView edges={['top']}><BottomActionBar /></SafeAreaView>").length, 0);
   assert.ok(check('<ScreenHeader title="Custom" />').some(issue => issue.rule === 'missing-safe-area-chrome'));
 });
 
-test('native search explicitly enables its Stack header and motion obeys policy', () => {
+test('each screen has one header with its search, and motion obeys policy', () => {
   const builder = read('agents/screen-builder.md');
-  const search = builder.slice(builder.indexOf('40. **Tab-root List'), builder.indexOf('41. **Connectivity'));
-  assert.match(search, /headerShown: true/);
+  const header = builder.slice(builder.indexOf('40. **One header per screen'), builder.indexOf('41. **Connectivity'));
+  assert.match(header, /layout hides the native header, as tabs do, use `ScreenHeader`/);
+  assert.match(header, /`SearchField` under it bound to the list's query/);
+  assert.match(header, /layout shows a native header[^.]*draw none of your own/);
   const start = builder.indexOf('42. **List motion');
   const motion = builder.slice(start, builder.indexOf('44. **', start));
   assert.match(motion, /motion policy and OS reduced motion take precedence/);
@@ -191,12 +193,15 @@ test('keyboard and preview recipes preserve usable controls on supported platfor
   assert.doesNotMatch(builder, /keyboardVerticalOffset=\{insets\.top \+ 44\}/);
   assert.match(keyboard, /Android `pan` plus `padding` double-adjusts/);
   for (const source of [builder, preview]) {
-    assert.match(source, /Tamagui `AlertDialog`/);
-    assert.match(source, /editable web|Date entry must remain editable/);
+    assert.match(source, /`ConfirmDialog`[^.]*`Alert\.alert`, which does nothing on web/);
+    assert.match(source, /`DateField`/);
     assert.match(source, /NEEDS_CONTEXT/);
   }
+  // The shared field is what keeps dates editable in the browser and native on a phone.
+  const components = read('shared/samples/v3/src/components/index.tsx');
+  assert.match(components, /export function DateField[\s\S]*?Platform\.OS === 'web'[\s\S]*?createElement\('input'/);
   assert.doesNotMatch(builder, /without web substitutes|use it only to confirm a destructive action/);
-  assert.match(read('agents/screen-planner.md'), /orchestrator provide a missing wrapper before dispatching builders/);
+  assert.match(read('agents/screen-planner.md'), /name `DateField` for every date or time/);
 });
 
 test('the screen skeleton reuses its data owner without duplicate insets or refresh loaders', () => {
@@ -205,15 +210,17 @@ test('the screen skeleton reuses its data owner without duplicate insets or refr
   const skeleton = builder.slice(start, builder.indexOf('### Adapt the skeleton', start));
   assert.ok(start >= 0);
   assert.match(skeleton, /useInspectionList\(\)/);
-  assert.match(skeleton, /if \(loading && data\.length === 0\)/);
-  assert.match(skeleton, /if \(error && data\.length === 0\)/);
+  assert.match(skeleton, /loading && items\.length === 0/);
+  assert.match(skeleton, /error && items\.length === 0/);
+  assert.match(skeleton, /<SafeAreaView edges=\{\['top'\]\} style=\{\{ flex: 1, backgroundColor: theme\.surface0\.val \}\}>/);
   assert.match(skeleton, /onRefresh=\{onRefresh\}/);
   assert.doesNotMatch(skeleton, /const load =|setLoading|pt=\{insets\.top\}|pb=\{insets\.bottom\}/);
-  assert.match(builder, /Do not assume `refetchOnMount` or Query's app-focus defaults/);
-  assert.match(builder, /cancel or invalidate pending work in cleanup/);
-  assert.doesNotMatch(builder, /Do NOT pair `useQuery` with `useFocusEffect`/);
-  assert.match(builder, /`useCursorListData` and `useSourceQuery` do not/);
-  assert.match(builder, /invoke its stable `refetch`/);
+  const legacy = read('shared/references/screen-builder-legacy-mode.md');
+  assert.match(legacy, /Do not assume `refetchOnMount` or Query's app-focus defaults/);
+  assert.match(legacy, /cancel or invalidate pending work in cleanup/);
+  assert.doesNotMatch(legacy, /Do NOT pair `useQuery` with `useFocusEffect`/);
+  assert.match(legacy, /`useCursorListData` and `useSourceQuery` do not/);
+  assert.match(legacy, /invoke its stable `refetch`/);
   assert.match(builder, /Guard retries and focus refresh with the query's prerequisites/);
   assert.doesNotMatch(builder, /Shared data hooks already manage focus/);
 });
