@@ -9,6 +9,10 @@ Scan the user's description for these signals, then offer the inferred items as 
 | Signal in description | Infer |
 |---|---|
 | "log", "record", "submit", "fill out" | Data entry / form screens |
+| "shop", "catalog", "store", "menu", "order", "cart" | Visual item shelf (`MediaCard`) + category switch + quantity stepper & quick-add cart sheet |
+| "book", "reserve", "room", "desk", "appointment", "slot", "schedule" | Interactive day timeline & availability view + quick-book confirmation sheet |
+| "track goal", "habit", "meal", "fitness", "wellness", "progress", "streak" | Daily goal rings & 7-day trend summary + one-tap quick-log sheet |
+| "deliver", "dispatch", "route", "work order", "maintenance", "ticket" | Priority queue with quick swipe actions + live status timeline + photo/signature proof |
 | "photo", "attach", "image", "camera" | Camera capability; storage target is resolved at the architecture gate |
 | "scan", "barcode", "QR", "QR code", "SKU scan", "asset tag" | Barcode / QR scanner capability (`barcode-scanner`) |
 | "pick file", "upload PDF", "import document", "attach file" | Document-picker capability; storage target is resolved at the architecture gate |

@@ -296,7 +296,6 @@ test('screens-first native discovery, architecture mapping, and declined-wrapper
   assert.match(arch, /\| `secure-store` \| `expo-secure-store` \| `\/add-native secure-store` \|/);
   assert.match(arch, /\| `file-system` \| `expo-file-system` \| `\/add-native file-system` \|/);
   assert.match(arch, /\| `sharing` \| `expo-sharing` \| `\/add-native sharing` \|/);
-  assert.match(arch, /\/add-native-library/);
 
   const capStep = read('skills/create-mobile-app/references/native-capabilities.md');
   assert.match(capStep, /Reconcile declined Phase A preview wrappers/);

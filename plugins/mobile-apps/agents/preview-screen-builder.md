@@ -60,7 +60,7 @@ Prompt gives `working_dir`, `screen_name`, `route`, `target_file` (absolute), `s
 - A mutation resolves to `{ ok: true, value } | { ok: false, message }`: branch on `result.ok`, show `message` inline, and keep the user's input.
 - A device action resolves to `{ ok: true, value } | { ok: false, reason, message? }`: use `value` on success, leave the screen as it was on `cancelled`, and show an inline message with a retry for `denied`, `unavailable`, and `error`. Embed `@/native/barcodeScanner` or host `<FilePicker>`/`<ImagePicker>` directly on native (with web fallback); call async wrappers (`pdfViewer`, `penInput`) through `@/hooks/data`.
 - An `image` or `file` field is a URI named `<field>Uri` on the type (`photo` is `photoUri`).
-- Import shared UI from `@/components` (`Hero`, `ScreenHeader`, `SectionHeader`, `LoadingState`, `ErrorState`, `EmptyState`, `BottomActionBar`, `StatusPill`, `MediaCard`, `MetricPill`, `ProgressBar`, `ScrollRow`, `FilterChipRow`, `SearchField`, `FormField`, `DateField`, `SwipeableRow`, `ConfirmDialog`, `AvatarInitials`, `InfoRow`, and the rest of its exports) and helpers from `@/utils` (`formatDate`, `formatDateTime`, `formatRelative`, `pluralize` — note `pluralize(n, 'deal')` already includes `n`).
+- Import shared UI from `@/components` (chrome/states: `Hero`, `ScreenHeader`, `SectionHeader`, `LoadingState`, `ErrorState`, `EmptyState`, `BottomActionBar`, `OfflineBanner`, `ToastBanner`; data/viz: `StatusPill`, `MediaCard`, `MetricPill`, `StatTile`, `ProgressBar`, `ProgressRing`, `Sparkline`, `BarStrip`, `ScrollRow`, `TimelineItem`, `AvatarInitials`, `AvatarGroup`, `InfoRow`, `ActionRow`; inputs/sheets: `FilterChipRow`, `SegmentedControl`, `SearchField`, `BottomSheet`, `SelectSheet`, `SwitchRow`, `Stepper`, `FormField`, `DateField`, `SwipeableRow`, `ConfirmDialog`) and helpers from `@/utils` (`formatDate`, `formatDateTime`, `formatRelative`, `pluralize`).
 - Your one file is the whole change: shared folders, layouts, and packages belong to the orchestrator, and the app runs on the packages already installed.
 
 ### Navigation
@@ -105,17 +105,14 @@ Prompt gives `working_dir`, `screen_name`, `route`, `target_file` (absolute), `s
   columns; use WAI-ARIA (`aria-label`, `role`, `aria-live`); and use `"px"` /
   `leading-[20px]` for pixel `lineHeight` (bare numbers multiply on v3).
 - Build the sections your row's `layout` names, and add no others.
-  Design Home for this app's actual first job — never stamp one layout across different apps (choose a compact action strip, visual shelf, schedule/timeline, typographic stat, search-first list, or an optional `<Hero>` card, with real content in the first viewport and no bulky KPI grids).
-  Show a photo only for a contract `image` field on visual items, with `MediaCard`, or `Image` with an `onError` fallback; otherwise keep rows text-first or `AvatarInitials`-first.
-  Match the direction's visual craft from `brand/tokens.ts`: use tight display tracking (`tracking-tight`) on large titles, `fontVariant: ['tabular-nums']` on live counts/metrics, subtle card elevation (`shadows.sm` from `@/tokens`) when `surface.cardShadow !== 'none'`, and crisp press feedback on every tappable card or row.
-  Every sideways row is a `ScrollRow` (`itemWidth` for cards), which lines up with the page's `px-4`.
-  Put filterable status counts in one horizontal `MetricPill` row; use `StatTile` at most two per row.
+  Design Home for this app's first job — never stamp one layout across apps (compact action strip, visual shelf, schedule/timeline, typographic stat, search-first list, or optional `<Hero>` card; real content in the first viewport, no bulky KPI grids).
+  Show a photo only for a contract `image` field on visual items (`MediaCard`, or `Image` with `onError` fallback); otherwise keep rows text-first or `AvatarInitials`-first.
+  Match `brand/tokens.ts` craft: `tracking-tight` on large titles, `tabular-nums` on counts/metrics, `shadows.sm` when `surface.cardShadow !== 'none'`, and press feedback on tappable cards/rows.
+  Use `ScrollRow` (`itemWidth` for cards) for sideways rows; keep filterable counts in one `MetricPill` row and `StatTile` at most two per row.
 - Icons are `Ionicons` from `@expo/vector-icons`.
-- Cover each safe-area edge once, and paint it: `<SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: theme.surface0.val }}>` inside bottom `<Tabs>` (never `'bottom'`, which double-counts the tab bar inset), and default compact `BottomActionBar` (`includeSafeArea` only on standalone non-tab screens).
-- Content reads left-aligned, Tamagui's default; centre only empty states.
-- Give icon-only controls an `aria-label`, a pressable `View` or stack `role="button"` with `tabIndex={0}`, and every touch target at least 44pt.
-  Put `relative` on the parent of anything `absolute`.
-- Dates display through `Intl.DateTimeFormat(undefined, {...})` or the `@/utils` formatters, and save as ISO strings.
+- Cover each safe-area edge once and paint it: `<SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: theme.surface0.val }}>` inside `<Tabs>` (never `'bottom'`), and default compact `BottomActionBar` (`includeSafeArea` only on non-tab screens).
+- Left-align content (centre only empty states). Give icon-only controls `aria-label`, pressable views `role="button"` + `tabIndex={0}`, every touch target >= 44pt, and `relative` on parents of `absolute` children.
+- Format dates via `Intl.DateTimeFormat` or `@/utils`; save ISO strings.
 
 ## Return status
 

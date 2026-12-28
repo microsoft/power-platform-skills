@@ -198,7 +198,8 @@ node -e "process.stdout.write(JSON.stringify({environmentId: require('./power.co
 node "$DOCS" --working-dir . set --section environment --json-file .tmp/environment.json
 
 # 3.4 Look, scaffold gate, schema map, memory bank
-node "${PLUGIN_ROOT}/scripts/apply-look.js" --working-dir . --direction "$(req direction)" | tee .tmp/look.json
+PRIMARY=$(req primaryColor)
+node "${PLUGIN_ROOT}/scripts/apply-look.js" --working-dir . --direction "$(req direction)" ${PRIMARY:+--primary "$PRIMARY"} | tee .tmp/look.json
 npx --no-install tsc --noEmit || exit 37
 npm run generate-schemas || exit 38
 node "${PLUGIN_ROOT}/scripts/seed-memory-bank.js" --working-dir . --requirements .tmp/requirements.json --environment .tmp/environment.json --cli-binary pa --visual-companion '<visual_companion>' || echo "WARN memory bank not seeded"
