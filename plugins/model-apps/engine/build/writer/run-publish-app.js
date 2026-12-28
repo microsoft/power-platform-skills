@@ -390,7 +390,9 @@ function setupPublishAndApp(run) {
     // The SDK's create of a new app: it sends the spec's navigation, adds the active Main forms of its tables and publishes the app by the push that makes it. Answers the push.
     async create(def, carriesStepAsk) {
       await publishTablesBeforeApp(undefined, { addedTables: async () => appWriteTables(spec, await run.resolvedMainForms()), carriesStepAsk });
-      const art = await provision.createArtifact('app', def);
+      // The navigation's id is chosen here, so that the workspace holds it before the create is sent, as it holds the app's: a run after a stop knows by it
+      // which navigation is this app's (engine/features/app/unfinished-app.js). Without one the SDK draws it as it sends.
+      const art = await provision.createArtifact('app', { ...def, sitemapId: run.ports.entropy.uuid() });
       if (art && art.id) appsCreatedByThisRun.add(String(art.id).toLowerCase());
       try {
         return await provision.pushArtifact('app', art.id);
@@ -399,15 +401,18 @@ function setupPublishAndApp(run) {
       }
     },
     // The app of the spec's unique name that an earlier run created and did not finish: finished here, by that run's own create, and its id answered;
-    // null when there is none. The workspace says whether to look: it holds the app of a create that was not confirmed. This run may then do to it what
-    // it may do to an app it creates.
+    // null when there is none. The workspace says whether to look: it holds the app of a create that was not confirmed. This run may then do to it what it may do
+    // to an app it creates: an app changed since comes this far only once the guard let it be updated.
     async finishUnfinished(def) {
       // (A session with no workspace has no listing.)
       const unsent = new Set((await familiesOf(provision).session.listArtifacts?.('app') || []).filter((a) => a && a.isDirty).map((a) => String(a.id).toLowerCase()));
       if (!unsent.size) return null;
-      const id = await require('../../features/app/unfinished-app.js').finishUnfinishedApp(provision, def.uniqueName, unsent, async (view, appId) => {
-        await publishTablesBeforeApp(undefined, { addedTables: async () => appWriteTables(spec, await run.resolvedMainForms()) });
-        requireSuccessfulPush(await view.pushArtifact('app', appId), `app ${def.name}`, opts.warn);
+      const id = await require('../../features/app/unfinished-app.js').finishUnfinishedApp(provision, def.uniqueName, unsent, {
+        approved: opts.authorizedSitemapRemovals instanceof Set, // set by the guard for an app it met as one that exists (build/apply-preflight.js)
+        push: async (view, appId) => {
+          await publishTablesBeforeApp(undefined, { addedTables: async () => appWriteTables(spec, await run.resolvedMainForms()) });
+          requireSuccessfulPush(await view.pushArtifact('app', appId), `app ${def.name}`, opts.warn);
+        },
       });
       if (id) appsCreatedByThisRun.add(id);
       return id;
