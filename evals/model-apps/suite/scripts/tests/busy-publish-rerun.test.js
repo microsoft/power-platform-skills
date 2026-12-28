@@ -23,11 +23,14 @@ const SPEC = {
   appShell: { areas: [{ label: 'Work', groups: [{ label: 'Records', subAreas: [{ entity: 'contoso_log', title: 'Logs' }] }] }] },
 };
 const MADE = ['publishers', 'solutions', 'savedqueries', 'savedqueryvisualizations', 'systemforms', 'webresourceset', 'contoso_logs', 'appmodules', 'sitemaps'];
+const RUN_AGAIN = 'When the other customization has finished, run the same command again: it publishes that and goes on with the rest of the build.';
+// The other instructions a stop on a publish may give, none of which holds for one the lock refused.
+const OTHER_ADVICE = /repair and rerun|fetch the app|reconcile it before/i;
 const TABLE = '<entities><entity>contoso_log</entity></entities>';
 const APP = '<appmodules><appmodule>G</appmodule></appmodules>';
 
-async function build(env, publish) {
-  try { return (await env.harness.build(SPEC, { publish, verify: false, sleep: async () => {} })).result; } catch (halt) { return { halt }; }
+async function build(env, publish, spec = SPEC) {
+  try { return (await env.harness.build(spec, { publish, verify: false, sleep: async () => {} })).result; } catch (halt) { return { halt }; }
 }
 const idsIn = (env) => Object.fromEntries(MADE.map((set) => [set, env.org.find(set, () => true).map((row) => JSON.stringify([row.name || row.uniquename || row.contoso_name || row.sitemapname, row.querytype, row.type])).sort()]));
 const savedLookups = (env, from) => env.wire.slice(from).filter((r) => r.method === 'GET' && /\/(savedqueries|savedqueryvisualizations)\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)\?.*name eq '/.test(r.where));
@@ -55,8 +58,10 @@ for (const [what, publish, at, refused, appThere] of CASES) {
     assert.equal(sent[at], refused, sent.join(' | '));
     assert.ok(halt, 'the build stops');
     assert.equal(halt.retry, 'never', 'and is not run again by itself');
-    assert.ok(halt.message.endsWith('Everything saved before that publish stays saved; count what it was to publish as not published. When the other customization has finished, '
-      + 'run the same command again: it publishes that and goes on with the rest of the build.'), halt.message);
+    assert.ok(halt.message.endsWith(refused === APP
+      ? `app-shell failed: the publish of the app was refused by the customization lock (HTTP 429) and was not sent again, and the build stopped. Everything saved before it stays saved; the app is not published. ${RUN_AGAIN}`
+      : `Everything saved before that publish stays saved; count what it was to publish as not published. ${RUN_AGAIN}`), halt.message);
+    assert.doesNotMatch(halt.message, OTHER_ADVICE);
     assert.equal(env.org.find('appmodules', () => true).length, appThere ? 1 : 0);
 
     from = env.arm();
@@ -69,6 +74,50 @@ for (const [what, publish, at, refused, appThere] of CASES) {
     assert.deepEqual(idsIn(env), idsIn(healthy), 'one of everything, as a build that met no lock leaves');
   });
 }
+
+test('the publish of an app that is there already refused by the lock: one instruction, and the same command run again publishes it', { timeout: 240000 }, async () => {
+  const env = environment();
+  assert.equal((await build(env, false)).ok, true);
+  const grown = { ...SPEC, appShell: { areas: [{ label: 'Work', groups: [{ label: 'Records', subAreas: [{ entity: 'contoso_log', title: 'All the logs' }] }] }] } };
+  let from = env.arm();
+  assert.equal((await build(env, false, grown)).ok, true);
+  const at = publishesSince(env, from).map((r) => scopes(r.xml)).indexOf(APP);
+  const again = { ...SPEC, appShell: { areas: [{ label: 'Work', groups: [{ label: 'Records', subAreas: [{ entity: 'contoso_log', title: 'Every log' }] }] }] } };
+  from = env.arm({ at, answer: async () => LOCKED() });
+  const { halt } = await build(env, false, again);
+  assert.equal(scopes(publishesSince(env, from).find((r) => r.faulted).xml), APP);
+  assert.ok(halt && halt.message.endsWith(RUN_AGAIN), halt && halt.message);
+  assert.doesNotMatch(halt.message, OTHER_ADVICE);
+  from = env.arm();
+  const done = await build(env, false, again);
+  assert.equal(done.ok, true, done.halt && done.halt.message);
+  assert.ok(publishesSince(env, from).some((r) => scopes(r.xml) === APP));
+  assert.equal(env.org.find('appmodules', () => true).length, 1);
+});
+
+test('a dashboard\'s publish refused by the lock: the stop names the dashboard and the app and gives the one instruction, and the same command run again publishes both', { timeout: 240000 }, async () => {
+  const spec = { ...SPEC, dashboards: [{ name: 'Overview', tiles: [{ type: 'list', view: 'All Logs', name: 'Logs' }] }] };
+  const DASHBOARD = '<dashboards><dashboard>G</dashboard></dashboards>';
+  const healthy = environment();
+  const start = healthy.arm();
+  assert.equal((await build(healthy, true, spec)).ok, true);
+  const at = publishesSince(healthy, start).map((r) => scopes(r.xml)).indexOf(DASHBOARD);
+
+  const env = environment();
+  let from = env.arm({ at, answer: async () => LOCKED() });
+  const { halt } = await build(env, true, spec);
+  assert.equal(scopes(publishesSince(env, from).find((r) => r.faulted).xml), DASHBOARD);
+  assert.ok(halt, 'the build stops');
+  assert.match(halt.message, /^app-shell failed: the app was not written or published: it goes live only after dashboard "Overview" \(its publish was refused by the customization lock, HTTP 429, and was not sent again\)\. Everything saved stays saved; that dashboard and the app are not published\. /);
+  assert.ok(halt.message.endsWith(RUN_AGAIN), halt.message);
+  assert.doesNotMatch(halt.message, OTHER_ADVICE);
+  from = env.arm();
+  const done = await build(env, true, spec);
+  assert.equal(done.ok, true, done.halt && done.halt.message);
+  const published = publishesSince(env, from).map((r) => scopes(r.xml));
+  assert.ok(published.includes(DASHBOARD) && published.some((xml) => xml.includes(APP)), published.join(' | '));
+  assert.deepEqual([env.org.find('systemforms', (row) => row.name === 'Overview').length, env.org.find('appmodules', () => true).length], [1, 1]);
+});
 
 test('an unchanged rebuild asks the saved layer nothing, and two saved views of one name stop the build before it makes a third', { timeout: 240000 }, async () => {
   const env = environment();
