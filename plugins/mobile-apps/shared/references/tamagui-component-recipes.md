@@ -451,15 +451,43 @@ const shadows = {
 
 ## Date field
 
-New apps have `DateField` in `@/components`. In a v2 app without it, use the installed native picker on phones and an editable field in the browser:
+New apps have `DateField` in `@/components`. In a v2 app without it, render an editable browser `<input type="date">` on web and the installed native picker on iOS/Android:
 
 ```tsx
+import React, { useState } from 'react';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Platform } from 'react-native';
+import { Text, XStack, useTheme } from 'tamagui';
 
 const [date, setDate] = useState<Date>(new Date());
 const [open, setOpen] = useState(false);
+const theme = useTheme();
+const isoDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
+if (Platform.OS === 'web') {
+  return React.createElement('input', {
+    type: 'date',
+    value: isoDate,
+    'aria-label': 'Due date',
+    onChange: (event: { target: { value: string } }) => {
+      const [y, m, d] = event.target.value.split('-').map(Number);
+      if (y && m && d) setDate(new Date(y, m - 1, d));
+    },
+    style: {
+      boxSizing: 'border-box',
+      width: '100%',
+      height: 44,
+      padding: '0 12px',
+      borderRadius: 8,
+      border: `1px solid ${theme.borderColor.val}`,
+      background: theme.background.val,
+      color: theme.color12.val,
+      fontSize: 16,
+    },
+  });
+}
+
+// iOS / Android native picker
 <XStack borderWidth={1} borderColor="$borderColor" rounded="$3" p="$3" minH={44} items="center"
   role="button" aria-label="Due date" onPress={() => setOpen(true)}>
   <Text flex={1}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date)}</Text>

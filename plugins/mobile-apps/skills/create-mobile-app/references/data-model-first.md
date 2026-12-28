@@ -1596,8 +1596,13 @@ If no cross-screen patterns are found (e.g. only 2 screens total with no overlap
 
 #### 10.8b — Generate screen skeletons
 
-The UI imports below are for new apps. When `/edit-app` reuses a skeleton,
-match the existing app's styling instead; do not introduce a Tailwind dependency.
+The UI imports below are for new Tamagui v3 apps. When `/edit-app` reuses a
+skeleton in an existing Tamagui v2 app, match the app's styling instead: import
+`YStack`, `XStack`, `Text`, `Input`, and `AlertDialog` from `tamagui` (never
+introduce a Tailwind dependency), omit v3-only `@/components` exports
+(`SearchField`, `DateField`, `ConfirmDialog`), and use the
+[v2 Date field recipe](${PLUGIN_ROOT}/shared/references/tamagui-component-recipes.md#date-field)
+for date inputs.
 
 For each screen in the plan's Screen Map that will be built by a screen-builder, write a **typed skeleton** file at its `target_file` path. The skeleton contains:
 

@@ -113,4 +113,12 @@ export default function Home() { const router = useRouter(); router.push({ pathn
   const dropped = run(root);
   assert.equal(dropped.status, 1, 'the last shorthand name counts too');
   assert.deepEqual(JSON.parse(dropped.stdout).findings[0].missingParams, { zone: 'query' });
+
+  // Escaped quotes inside string values must not terminate the string early and hide following params.
+  fs.writeFileSync(path.join(root, 'app/(app)/items/form.tsx'), screen('title?: string'));
+  fs.writeFileSync(path.join(root, 'app/(app)/home.tsx'), `import { useRouter } from 'expo-router';
+export default function Home() { const router = useRouter(); router.push({ pathname: '/(app)/items/form', params: { title: 'Don\\'t forget', zone: 'north' } }); return null; }`);
+  const escaped = run(root);
+  assert.equal(escaped.status, 1, 'params after an escaped quote must still be checked');
+  assert.deepEqual(JSON.parse(escaped.stdout).findings[0].missingParams, { zone: 'query' });
 });

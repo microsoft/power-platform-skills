@@ -164,9 +164,12 @@ function objectKeys(text) {
   const entries = [''];
   let depth = 0;
   let quote = null;
+  let escaped = false;
   for (const char of text) {
     if (quote) {
-      if (char === quote) quote = null;
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === quote) quote = null;
     } else if (char === '"' || char === "'" || char === '`') quote = char;
     else if ('{[('.includes(char)) depth += 1;
     else if ('}])'.includes(char)) {

@@ -103,7 +103,9 @@ For each screen in the Screen Map that a screen-builder will build, write a **ty
 3. The hook calls from the spec's `**Data**` field
 4. An empty return with a `// TODO: screen-builder fills JSX here` marker
 
-The UI imports below are for a Tamagui v3 app. In a v2 app import `YStack`, `XStack`, `Text`, and the controls from `tamagui` instead, and never add a Tailwind dependency.
+The UI imports below are for a Tamagui v3 app. In a v2 app:
+- Import `YStack`, `XStack`, `Text`, and controls from `tamagui` instead of `@tamagui/tailwind` (never add a Tailwind dependency).
+- Omit v3-only `@/components` exports (`SearchField`, `DateField`, `ConfirmDialog`) that do not exist in the v2 scaffold: use `Input` from `tamagui` for search, `AlertDialog` from `tamagui` for confirmations, and the [v2 Date field recipe](${PLUGIN_ROOT}/shared/references/tamagui-component-recipes.md#date-field) for date inputs.
 
 **Cursor List screen (`Pagination: cursor`):**
 ```tsx

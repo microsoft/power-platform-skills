@@ -68,12 +68,35 @@ test('faint text is caught in every spelling', () => {
   ]);
 });
 
-test('class names are read from literals, never from compared values or half-built names', () => {
+test('class names are read from real JSX attributes only, skipping conditions, comments, and ordinary strings', () => {
   const names = (source) => classNames(source).map(({ name }) => name);
   assert.deepEqual(names('<View className="p-4 gap-2" />'), ['p-4', 'gap-2']);
   assert.deepEqual(names("<View className={status === 'open' ? 'bg-a' : \"bg-b\"} />"), ['bg-a', 'bg-b']);
   assert.deepEqual(names("<View className={`p-4 ${late && 'border-x'} bg-${tone} flex-1`} />"), ['p-4', 'border-x', 'flex-1']);
   assert.deepEqual(names('<View style={{ flex: 1 }} title="not a class" />'), []);
+  // Condition arguments (such as Array#includes) and unsupported helper calls are not class names.
+  assert.deepEqual(
+    names("<View className={['overdue', 'late'].includes(item.status) ? 'bg-surface1' : 'bg-surface0'} />"),
+    ['bg-surface1', 'bg-surface0'],
+  );
+  assert.deepEqual(
+    names("<View className={`p-4 ${['overdue', 'late'].includes(item.status) && 'border-x'}`} />"),
+    ['p-4', 'border-x'],
+  );
+  assert.deepEqual(names("<View className={buildClasses('overdue', 'late')} />"), []);
+  // Comments, ordinary strings, and JSX text are never JSX className attributes.
+  assert.deepEqual(
+    names(`
+      // Removed className="shadow-sm"
+      /* Old: className="bg-gray-100" */
+      const doc = 'Example: className="shadow-sm"';
+      const tpl = \`Use className="text-muted"\`;
+      export const Screen = () => <Text>className="shadow-sm"</Text>;
+    `),
+    [],
+  );
+  // Comparisons with `<` before JSX still allow scanning subsequent real JSX tags.
+  assert.deepEqual(names('if (a < b && c > 0) return <View className="p-4" />;'), ['p-4']);
 });
 
 test('a class the installed theme does not know is blocked, with its line', (t) => {

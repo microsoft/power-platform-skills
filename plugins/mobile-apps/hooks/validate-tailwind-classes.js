@@ -23,12 +23,14 @@ const Module = require('node:module');
 const path = require('node:path');
 
 /**
- * Class names in a file with their offsets. Reads literals only:
+ * Class names in real JSX `className` attributes, with their character offsets.
+ *
+ * Skips comments, ordinary JS strings, JSX text, condition operands (`['overdue', 'late'].includes(x)`),
+ * glued template fragments (`bg-${tone}`), and unsupported expressions (treated as unverified rather
+ * than producing false positives):
  *   className="p-4 bg-surface1"
- *   className={selected ? 'bg-accentSoft' : 'bg-surface1'}
- *   className={`p-4 ${late && 'border-statusOverdue'}`}
- * A string that is compared (`status === 'open'`) is data, and a name glued to an interpolation
- * (`bg-${tone}`) is only part of one, so neither is reported.
+ *   className={['overdue', 'late'].includes(status) ? 'bg-a' : 'bg-b'}
+ *   className={`p-4 ${late && 'border-x'} bg-${tone} flex-1`}
  */
 function classNames(content) {
   const found = [];
@@ -36,50 +38,249 @@ function classNames(content) {
     for (const match of text.matchAll(/\S+/g)) found.push({ name: match[0], index: offset + match.index });
   };
 
-  // Scans an expression from just inside its opening brace and returns the offset after the closing one.
-  const scan = (start) => {
-    let index = start;
-    let depth = 1;
-    while (index < content.length) {
-      const char = content[index];
-      if (char === '{') depth += 1;
-      else if (char === '}') {
-        depth -= 1;
-        if (depth === 0) return index + 1;
-      } else if (char === '"' || char === "'") {
-        const close = content.indexOf(char, index + 1);
-        if (close < 0) return content.length;
-        const compared = /[=!]==?\s*$/.test(content.slice(Math.max(0, index - 6), index))
-          || /^\s*[=!]==?/.test(content.slice(close + 1, close + 6));
-        if (!compared) add(content.slice(index + 1, close), index + 1);
-        index = close;
-      } else if (char === '`') {
-        let from = index + 1;
-        let cursor = from;
-        while (cursor < content.length && content[cursor] !== '`') {
-          if (content[cursor] === '$' && content[cursor + 1] === '{') {
-            add(content.slice(from, cursor).replace(/\S+$/, ''), from);
-            cursor = scan(cursor + 2);
-            const glued = /^[^\s`$]*/.exec(content.slice(cursor))[0].length;
-            cursor += glued;
-            from = cursor;
-          } else cursor += 1;
-        }
-        add(content.slice(from, cursor), from);
-        index = cursor;
-      }
-      index += 1;
+  /** Index right after a quoted string starting at `open`, honouring backslash escapes. */
+  const skipString = (open) => {
+    const quote = content[open];
+    let i = open + 1;
+    while (i < content.length) {
+      if (content[i] === '\\') { i += 2; continue; }
+      if (content[i] === quote) return i + 1;
+      i += 1;
     }
-    return index;
+    return content.length;
   };
 
-  const attribute = /\bclassName\s*=\s*(?:"([^"]*)"|'([^']*)'|\{)/g;
-  let match;
-  while ((match = attribute.exec(content)) !== null) {
-    const literal = match[1] ?? match[2];
-    if (literal === undefined) attribute.lastIndex = scan(attribute.lastIndex);
-    else add(literal, match.index + match[0].length - 1 - literal.length);
+  /** Index right after a `//` or `/*` comment starting at `open`, or `open` if none. */
+  const skipComment = (open) => {
+    if (content[open] === '/' && content[open + 1] === '/') {
+      const nl = content.indexOf('\n', open + 2);
+      return nl < 0 ? content.length : nl + 1;
+    }
+    if (content[open] === '/' && content[open + 1] === '*') {
+      const end = content.indexOf('*/', open + 2);
+      return end < 0 ? content.length : end + 2;
+    }
+    return open;
+  };
+
+  /** Index right after a balanced `{...}` block whose `{` is at `open`. */
+  const skipBraces = (open) => {
+    let i = open + 1;
+    let depth = 1;
+    while (i < content.length && depth > 0) {
+      const afterComment = skipComment(i);
+      if (afterComment > i) { i = afterComment; continue; }
+      const ch = content[i];
+      if (ch === '"' || ch === "'") { i = skipString(i); continue; }
+      if (ch === '`') { i = skipTemplate(i); continue; }
+      if (ch === '{') depth += 1;
+      else if (ch === '}') depth -= 1;
+      i += 1;
+    }
+    return i;
+  };
+
+  /** Index right after a template literal whose opening backtick is at `open`. */
+  const skipTemplate = (open) => {
+    let i = open + 1;
+    while (i < content.length) {
+      if (content[i] === '\\') { i += 2; continue; }
+      if (content[i] === '`') return i + 1;
+      if (content[i] === '$' && content[i + 1] === '{') { i = skipBraces(i + 1); continue; }
+      i += 1;
+    }
+    return content.length;
+  };
+
+  /** Trim leading and trailing whitespace and comments from slice `[start, end)`. */
+  const trimRange = (start, end) => {
+    let s = start;
+    let e = end;
+    while (s < e) {
+      if (/\s/.test(content[s])) { s += 1; continue; }
+      const after = skipComment(s);
+      if (after > s && after <= e) { s = after; continue; }
+      break;
+    }
+    while (e > s && /\s/.test(content[e - 1])) e -= 1;
+    // Strip trailing `/* ... */` comments if any.
+    while (e - s >= 4 && content[e - 2] === '*' && content[e - 1] === '/') {
+      const open = content.lastIndexOf('/*', e - 2);
+      if (open < s) break;
+      e = open;
+      while (e > s && /\s/.test(content[e - 1])) e -= 1;
+    }
+    return [s, e];
+  };
+
+  /**
+   * Extract class names from a single class-producing JS expression slice `[rawStart, rawEnd)`.
+   * Unsupported expressions (function calls, arrays, identifiers, etc.) are treated as unverified
+   * and skipped so condition arguments like `['overdue', 'late'].includes(s)` never false-positive.
+   */
+  const extractExpr = (rawStart, rawEnd) => {
+    let [start, end] = trimRange(rawStart, rawEnd);
+    if (start >= end) return;
+
+    // Unwrap matching outer parentheses `(expr)`.
+    while (content[start] === '(' && content[end - 1] === ')') {
+      let depth = 0;
+      let wrapsAll = true;
+      for (let i = start; i < end; ) {
+        const after = skipComment(i);
+        if (after > i) { i = after; continue; }
+        const ch = content[i];
+        if (ch === '"' || ch === "'") { i = skipString(i); continue; }
+        if (ch === '`') { i = skipTemplate(i); continue; }
+        if (ch === '(') depth += 1;
+        else if (ch === ')') {
+          depth -= 1;
+          if (depth === 0 && i < end - 1) { wrapsAll = false; break; }
+        }
+        i += 1;
+      }
+      if (!wrapsAll || depth !== 0) break;
+      [start, end] = trimRange(start + 1, end - 1);
+      if (start >= end) return;
+    }
+
+    // 1. Plain quoted string literal covering the entire expression.
+    if ((content[start] === '"' || content[start] === "'") && skipString(start) === end) {
+      add(content.slice(start + 1, end - 1), start + 1);
+      return;
+    }
+
+    // 2. Template literal covering the entire expression.
+    if (content[start] === '`' && skipTemplate(start) === end) {
+      let from = start + 1;
+      let i = from;
+      while (i < end - 1) {
+        if (content[i] === '\\') { i += 2; continue; }
+        if (content[i] === '$' && content[i + 1] === '{') {
+          const before = content.slice(from, i);
+          const gluedLeft = before.length > 0 && !/\s$/.test(before);
+          add(gluedLeft ? before.replace(/\S+$/, '') : before, from);
+          const exprEnd = skipBraces(i + 1);
+          const gluedRight = exprEnd < end - 1 && !/^\s/.test(content[exprEnd]);
+          if (!gluedLeft && !gluedRight) extractExpr(i + 2, exprEnd - 1);
+          i = exprEnd;
+          if (gluedRight) {
+            while (i < end - 1 && !/\s/.test(content[i]) && !(content[i] === '$' && content[i + 1] === '{')) i += 1;
+          }
+          from = i;
+          continue;
+        }
+        i += 1;
+      }
+      add(content.slice(from, end - 1), from);
+      return;
+    }
+
+    // Scan top-level operators at paren/bracket/brace depth 0.
+    let depth = 0;
+    let ternaryQ = -1;
+    let ternaryColon = -1;
+    let ternaryNest = 0;
+    let logicalOp = null; // { kind: '&&' | '||' | '??', index }
+    for (let i = start; i < end; ) {
+      const after = skipComment(i);
+      if (after > i) { i = after; continue; }
+      const ch = content[i];
+      if (ch === '"' || ch === "'") { i = skipString(i); continue; }
+      if (ch === '`') { i = skipTemplate(i); continue; }
+      if ('([{'.includes(ch)) { depth += 1; i += 1; continue; }
+      if (')]}'.includes(ch)) { depth -= 1; i += 1; continue; }
+      if (depth === 0) {
+        const two = content.slice(i, i + 2);
+        if (two === '??') {
+          if (ternaryQ < 0 && !logicalOp) logicalOp = { kind: '??', index: i };
+          i += 2;
+          continue;
+        }
+        if (ch === '?' && content[i + 1] !== '.') {
+          if (ternaryQ < 0) ternaryQ = i;
+          else ternaryNest += 1;
+          i += 1;
+          continue;
+        }
+        if (ch === ':' && ternaryQ >= 0) {
+          if (ternaryNest === 0) { ternaryColon = i; break; }
+          ternaryNest -= 1;
+          i += 1;
+          continue;
+        }
+        if ((two === '||' || two === '&&') && ternaryQ < 0) {
+          // Lower-precedence `||` splits ahead of `&&`.
+          if (!logicalOp || (two === '||' && logicalOp.kind === '&&')) logicalOp = { kind: two, index: i };
+          i += 2;
+          continue;
+        }
+      }
+      i += 1;
+    }
+
+    // 3. Ternary: condition is data (skip); both result branches produce classes.
+    if (ternaryQ >= 0 && ternaryColon > ternaryQ) {
+      extractExpr(ternaryQ + 1, ternaryColon);
+      extractExpr(ternaryColon + 1, end);
+      return;
+    }
+
+    // 4. Logical operators: `cond && classes` skips `cond`; `a || b` / `a ?? b` inspect both sides.
+    if (logicalOp) {
+      if (logicalOp.kind !== '&&') extractExpr(start, logicalOp.index);
+      extractExpr(logicalOp.index + 2, end);
+    }
+  };
+
+  // Walk source to find actual JSX opening tags and their `className=` attributes only.
+  for (let i = 0; i < content.length; ) {
+    const afterComment = skipComment(i);
+    if (afterComment > i) { i = afterComment; continue; }
+    const ch = content[i];
+    if (ch === '"' || ch === "'") { i = skipString(i); continue; }
+    if (ch === '`') { i = skipTemplate(i); continue; }
+
+    if (ch === '<' && /[A-Za-z_]/.test(content[i + 1] || '')) {
+      let j = i + 1;
+      while (j < content.length && /[\w.$]/.test(content[j])) j += 1;
+      // Only a JSX opening tag if followed by whitespace, `/`, or `>`.
+      if (j < content.length && /[\s/>]/.test(content[j])) {
+        while (j < content.length) {
+          while (j < content.length) {
+            if (/\s/.test(content[j])) { j += 1; continue; }
+            const c = skipComment(j);
+            if (c > j) { j = c; continue; }
+            break;
+          }
+          if (j >= content.length || content[j] === '>') { j += 1; break; }
+          if (content[j] === '/' && content[j + 1] === '>') { j += 2; break; }
+          if (content[j] === '{') { j = skipBraces(j); continue; }
+          if (!/[A-Za-z_]/.test(content[j])) break; // Not a JSX tag (e.g., `a < b && c`).
+          const attrStart = j;
+          while (j < content.length && /[\w:-]/.test(content[j])) j += 1;
+          const attrName = content.slice(attrStart, j);
+          while (j < content.length && /\s/.test(content[j])) j += 1;
+          if (content[j] !== '=') continue; // Boolean attribute such as `disabled`.
+          j += 1;
+          while (j < content.length && /\s/.test(content[j])) j += 1;
+          if (content[j] === '"' || content[j] === "'") {
+            const valEnd = skipString(j);
+            if (attrName === 'className') add(content.slice(j + 1, valEnd - 1), j + 1);
+            j = valEnd;
+          } else if (content[j] === '{') {
+            const valEnd = skipBraces(j);
+            if (attrName === 'className') extractExpr(j + 1, valEnd - 1);
+            j = valEnd;
+          } else break;
+        }
+        i = j;
+        continue;
+      }
+    }
+    i += 1;
   }
+
   return found;
 }
 
