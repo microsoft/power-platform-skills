@@ -121,6 +121,13 @@ test('an SDK that shows nothing of its requests is held to the ids it returns: t
   assert.deepEqual((await seed({ tickets: [row('Alpha')], sdk: answering([ID(1)]) })).records, { contoso_ticket: [ID(1)] });
 });
 
+test('ids handed on in another order than the service answered them stop the build: each row keeps the id at its own place', async () => {
+  const { sdk, inserts } = await sampleSdk({ ids: () => [ID(1), ID(2)] });
+  // An SDK whose requests are heard, and which hands on the ids of the two new rows the other way round.
+  const turned = { withTransport: (wrap) => { const view = sdk.withTransport(wrap); return { seedRecordGraph: async (...args) => ({ createdIds: { contoso_ticket: (await view.seedRecordGraph(...args)).createdIds.contoso_ticket.reverse() } }) }; } };
+  assertRowsNotProved(await seed({ tickets: [row('Alpha'), row('Beta')], notes: [row('N1', 'Alpha')], sdk: turned }), [], 'turned round');
+  assert.deepEqual(inserts.map((i) => i.set), ['contoso_tickets'], 'one insert');
+});
 test('found and inserted rows keep their own ids, and each child row is bound to its parent by the parent\'s place in the spec', async () => {
   const run = await seed({
     tickets: [row('Alpha'), row('Beta'), row('Gamma'), row('Delta')], notes: [row('N1', 'Delta'), row('N2', 'Alpha'), row('N3', 'Beta')],
@@ -393,6 +400,19 @@ test('columns created together and then read back under the id of the table they
   assert.match(String(run.error && run.error.message), /is the one already found for contoso_ticket, so it is not used/);
   assert.equal(run.wire.filter((r) => r.path === '/$batch').length, 1);
   assert.equal(run.wire.filter((r) => r.method === 'POST' && KINDS.column.is(r.path)).length, 0, 'and none is created on its own');
+});
+
+test('a stop names what was created, and a name that reads as "it is there already" does not turn it into a reuse', async () => {
+  const nameless = (res) => header(res, res.headers['odata-entityid'].replace(/\([^()]*\)$/, `(${NIL})`));
+  const stops = async (is, spec, target) => {
+    const env = await modelEnv();
+    env.on('POST', is, async (req) => nameless(await env.org.request(req)));
+    const run = await phase(env, spec);
+    assert.match(String(run.error && run.error.message), new RegExp(`the create of ${target} was answered as done, but the answer does not name what it made`));
+    assert.equal(run.events.filter((e) => e.status === 'skip').length, 0, 'nothing is reused');
+  };
+  await stops((where) => where === '/EntityDefinitions', { ...modelSpec([]), entities: [table('contoso_duplicate', 'Duplicate')] }, 'table contoso_duplicate');
+  await stops(KINDS.relationship.is, modelSpec([], { relationships: [{ ...PARENTED, schemaName: 'contoso_duplicate_link' }] }), 'relationship contoso_duplicate_link');
 });
 
 test('a session of the engine\'s that does not show the create\'s answer is not trusted without it', async () => {
