@@ -2836,8 +2836,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   // spec carrying one (the view without its filter) - so the structural profile and read-only verification (`viewKeys: 'warn'`) take it as a
   // warning in the same words, and an app built from such a spec can still be torn down, previewed and verified.
   const viewKeyFindings = profile === 'structural' || opts.viewKeys === 'warn' ? warnings : errors;
-  // Where a sample-data key problem goes (sampleRowKey; see the sampleData gate below), by the same arrangement again: a build would add
-  // a row it cannot find on a re-run again, so every profile that builds or plans a build keeps it an error, while a release before the
+  // Where a sample-data key problem goes (sampleRowKey; the sampleData gate below; no key at all is always a warning), by the same arrangement: every profile that builds or plans a build keeps it an error, while a release before the
   // check accepted and built such a spec - so the structural profile and read-only verification (`sampleDataKeys: 'warn'`) take it as a
   // warning in the same words. A repeated value in the chosen key is older than this and stays an error everywhere.
   const sampleDataKeyFindings = profile === 'structural' || opts.sampleDataKeys === 'warn' ? warnings : errors;
@@ -4428,13 +4427,14 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         // 100000000) are ONE key (#586 item 2); a row resolved alone, or on the stock plan copy with one resolver per traversal. Not decided while
         // any row is not a record (refused above): its finding would only name a row the maker must rewrite anyway. Routed by sampleRowKeyRoute: a
         // value repeated exactly in a single-column alternate key is an error in every profile; a whole key over several columns or on a lookup,
-        // repeated, is an error where the spec is built and nothing where it is only read. The rest - no key, a value equal to another only to the
+        // repeated, is an error where the spec is built and nothing where it is only read. No key at all is a warning in
+        // every profile: the build decides by the table's own rows (features/tables/unkeyed-sample-rows.js). The rest - a value equal to another only to the
         // collation, a key column of mixed types, another text key's value equal only to the collation - could be added again on every re-run; a
         // release before built such specs, so the structural profile and read-only verification take them as warnings in the same words.
         const isRow = (r) => r && typeof r === 'object' && !Array.isArray(r);
         if (ent && v.every(isRow)) {
           const { problem } = (stockCopy ? sampleRowKeyResolvedOnce : sampleRowKeyResolved)(ent, v, spec);
-          const into = sampleRowKeyRoute(problem, errors, sampleDataKeyFindings); if (into) into.push(sampleRowKeyFinding(k, ent, problem, v));
+          const into = sampleRowKeyRoute(problem, errors, warnings, sampleDataKeyFindings); if (into) into.push(sampleRowKeyFinding(k, ent, problem, v));
         }
         const tokensOf = stockCopy ? choiceTokenChecker(spec, ent) : null;
         for (const rec of v) {

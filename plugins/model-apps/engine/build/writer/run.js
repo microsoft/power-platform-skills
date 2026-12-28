@@ -196,6 +196,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   const checkLabelLanguagesEarly = has('data-model');
   run.checkLabelLanguagesEarly = checkLabelLanguagesEarly;
   if (checkLabelLanguagesEarly) await checkLocalizedLabelLanguages(spec, opts.provisionedLanguages);
+  run.unkeyedSampleRows = await require('./sample-data.js').checkUnkeyedSampleRows(callInputs); // sample rows with no key: which tables take them, asked of the tables' own rows before anything is written
   runner.stopIfRefused('preflight');
   setupFeatureState(run);
   const { result, featureIncomplete, settledPublishes, settleFeatureResult, bindingGroups, managedStop, unconfirmedRetirements } = run;

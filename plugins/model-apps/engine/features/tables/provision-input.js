@@ -309,15 +309,15 @@ function validateProvisionInput(input, opts = {}) {
           // the solution and data model had already been written.
           validateSampleDataRows(entityKey, records, errors);
           // The key a re-run finds the rows by, decided by the SAME sampleRowKey validateAppSpec's gate and the loader's chooseMatchOn
-          // (entity-provision.js) call. Without it here, rows with no key - or a repeated key value - were refused by the loader only
+          // (entity-provision.js) call. Without it here, rows with a repeated key value were refused by the loader only
           // after the solution and the data model had been written. Checked only when the rows will be created: a document whose
           // rows this run leaves alone is not refused for them, nor while a row is not a record (refused just above). Every problem is
-          // worded as the App Spec gate words it.
+          // worded as the App Spec gate words it. Rows with no key at all are not refused: the run asks their table (unkeyed-sample-rows.js).
           const ent = entityByLower.get(entityKey.toLowerCase());
           const isRow = (r) => r && typeof r === 'object' && !Array.isArray(r);
           if (opts.sampleData === true && ent && typeof ent === 'object' && records.every(isRow)) {
             const { problem } = sampleRowKeyResolved(ent, records, input);
-            if (problem) errors.push(sampleRowKeyFinding(entityKey, ent, problem, records));
+            if (problem && problem.kind !== 'unkeyed') errors.push(sampleRowKeyFinding(entityKey, ent, problem, records));
           }
         }
       }

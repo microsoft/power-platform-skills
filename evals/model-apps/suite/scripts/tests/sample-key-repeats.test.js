@@ -190,7 +190,7 @@ test('rows that do not repeat a whole key are accepted, and found by their names
   });
 });
 
-test('a whole key that repeats beside a finding the long-standing checks make leaves that finding as it was, alone', () => {
+test('a whole key that repeats beside a repeat of the chosen key leaves that finding as it was, alone; beside a row with no name it is the finding', () => {
   const at = "sampleData['contoso_ticket']";
   const cases = [
     ['an exact repeat of the primary name', [{ contoso_name: 'T', contoso_code: 'X', contoso_count: 5 }, { contoso_name: 'T', contoso_code: 'X', contoso_count: 5 }],
@@ -200,9 +200,7 @@ test('a whole key that repeats beside a finding the long-standing checks make le
       `${at}[1]: contoso_name value 't' and row 0's 'T' are one value to Dataverse (Dataverse's default collation ignores case and accents, and trailing spaces); a re-run finds `
         + 'sample rows by contoso_name, so it would take one row for the other and add the second again. Make the two values differ by more than case, accents or trailing spaces.'],
     ['a row with no primary name', [{ contoso_name: 'T0', contoso_code: 'X', contoso_count: 5 }, { contoso_code: 'X', contoso_count: 5 }],
-      `${at}[1]: this row has no contoso_name value, and contoso_ticket has no single-column text alternate key that every row fills, so a re-run could not find this row and `
-        + 'would add it again. A multi-column alternate key, or one on a lookup or non-text column, cannot be used to find a sample row. Give every row a unique contoso_name, or '
-        + 'declare a single-column alternate key on a text column and give every row a unique value in it.'],
+      repeat('contoso_codecount', '0 and 1', "contoso_code 'X', contoso_count 5")],
   ];
   for (const [what, rows, finding] of cases) {
     const s = spec(rows, { keys: [CODE_COUNT] });

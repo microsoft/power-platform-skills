@@ -11,6 +11,7 @@ const { takePorts } = require('../../support/required-ports.js');
 const { ENTITIES_PROVISION_PORTS } = require('../../contract/entities-provision-ports.js');
 const { validateProvisionInput } = require('./provision-input.js');
 const { makeRunner, relationshipsInCreateOrder } = require('./entity-provision.js');
+const { unkeyedSampleTables } = require('./unkeyed-sample-rows.js');
 const { quickCreateEnabledFor, askedPrimaryNameLength, keyWaitsForNameLength } = require('../../contract/app-spec.js');
 
 // Count the total steps in the plan for makeRunner's [n/total] narration.
@@ -97,9 +98,10 @@ function buildPlan(input, opts) {
   }
 
   if (opts.sampleData && input.sampleData) {
+    const unkeyed = new Set(unkeyedSampleTables(input).map((t) => t.table));
     for (const [entityKey, records] of Object.entries(input.sampleData)) {
       if (Array.isArray(records) && records.length > 0) {
-        plan.push(`${records.length} record(s) -> ${entityKey}`);
+        plan.push(`${records.length} record(s) -> ${entityKey}${unkeyed.has(entityKey) ? ' (no key: added only while the table is empty)' : ''}`);
       }
     }
   }
@@ -225,6 +227,10 @@ function entitiesProvisionRun(ports) {
     // unreadable language list does not stop the build). The data-model phase is told, so the list is read once.
     await environment.checkLocalizedLabelLanguages(spec);
 
+    // Sample rows with no key are asked about here too, before the solution: a table that cannot be read stops the run with nothing written.
+    const addsRows = Boolean(opts.sampleData && spec.sampleData);
+    const unkeyed = addsRows ? await environment.checkSampleRows(spec) : null;
+
     await environment.provisionSolution({ runner, solution: spec.solution });
 
     // The host threads its `warn`, so a fallback to the default label LCID is REPORTED here too: this command is the genpage
@@ -234,8 +240,8 @@ function entitiesProvisionRun(ports) {
     const dataModel = await environment.provisionDataModel({ runner, spec, apply: true, languageCode, localizedLabelsChecked: true });
 
     let sampleResult = { records: {} };
-    if (opts.sampleData && spec.sampleData) {
-      sampleResult = await environment.provisionSampleData({ runner, spec, dataModel });
+    if (addsRows) {
+      sampleResult = await environment.provisionSampleData({ runner, spec, dataModel, unkeyed });
     }
 
     return assembleResult(spec, dataModel, sampleResult);
