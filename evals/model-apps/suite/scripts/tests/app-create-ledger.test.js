@@ -29,23 +29,23 @@ const READS = [
 
 /**
  * One first run up to its app POST, with the suffix drawn as `hex` and the pinned views' warnings read as `warnings`; its app sent to `service`;
- * its record answered `made` (host/app-create-journal.js createJournal).
+ * its record answered `made` (host/app-create-journal.js createJournal). `pins` replaces fields of the pinned views' answer, and `reads` the reads.
  */
-async function firstRun(hex, warnings, service = SERVICE, made = { unrecorded: 'not in this test' }) {
+async function firstRun(hex, warnings, service = SERVICE, made = { unrecorded: 'not in this test' }, { pins = {}, reads = READS } = {}) {
   const opened = [];
   const sent = [];
   const transport = {
-    get: async (url) => ({ status: 200, body: READS.find(([u]) => u === url)[1] }),
+    get: async (url) => ({ status: 200, body: reads.find(([u]) => u === url)[1] }),
     post: async (url, body) => { sent.push({ url, body }); return { status: 204, headers: {}, body: '' }; },
   };
   // By default the journal could not be set up: the create goes on unrecorded, so a manifest the ledger accepted is seen sent.
   const createJournal = async (file, line) => { opened.push(line); return made; };
   const ledger = createLedger({ input: INPUT, file: 'unused', createJournal, origin: INPUT.env });
   const client = ledger.wrap(transport);
-  for (const [url] of READS) await client.get(url);
+  for (const [url, , unread] of reads) if (!unread) await client.get(url);
   ledger.note('hex', hex);
   ledger.note('newId', SITEMAP);
-  ledger.note('pins', { viewIds: [], dataSources: [], warnings });
+  ledger.note('pins', { viewIds: [], dataSources: [], warnings, ...pins });
   // The body the SDK would build from the same draw, so a shape the ledger let through would be sent (a draw it cannot even name an app by
   // gets a placeholder name: that one is refused either way).
   let uniqueName = 'placeholder';
@@ -149,6 +149,48 @@ test('the suffix and the pinned views\' warnings are taken only in the shapes th
       assert.deepEqual(r.sent, [], `${what}: nothing is sent`);
     });
   }
+});
+
+// The producer (host/app-create-node.js readViewPins) always answers lists. Off (the check of each list in manifestOf): the app is sent, without
+// the views its pages need, and the record says none was asked for.
+test('the pinned views and the tables the pages read are taken only as lists', async (t) => {
+  await t.test('empty lists, given as such: the app is sent', async () => {
+    const r = await firstRun('1a2b3c4d', [], SERVICE, undefined, { pins: { viewIds: [], dataSources: [] } });
+    assert.equal(r.error, null, `${r.error && r.error.message}`);
+    assert.equal(r.sent.length, 1);
+  });
+  for (const [field, words] of [['viewIds', /the pinned views were not read as a list/], ['dataSources', /the tables the pages read were not read as a list/]]) {
+    for (const [what, value] of [['missing', undefined], ['null', null], ['text', 'account'], ['an object', { length: 0 }]]) {
+      await t.test(`${field} ${what}: nothing is recorded or sent`, async () => {
+        const r = await firstRun('1a2b3c4d', [], SERVICE, undefined, { pins: { [field]: value } });
+        assert.ok(r.error, 'the app POST is refused');
+        assert.match(r.why, words);
+        assert.deepEqual([r.opened, r.sent], [[], []]);
+      });
+    }
+  }
+});
+
+// The service may answer the pages in parts. The reader follows each part's link (engine/managed/app-components.js collectionRows), so the
+// ledger takes every part it reads. Off (the link not followed in noteRead): the rows are dropped, and a healthy create is refused.
+test('pages answered in parts are read to their end, and the app is sent; a part never read refuses it', async (t) => {
+  const LINK = `${SERVICE}/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$skiptoken=%3Ccookie%20pagenumber=%222%22%20/%3E`;
+  const pagesAt = READS.findIndex(([url]) => url.includes('/uxagentprojects/'));
+  const parts = (first, second, unread) => READS.flatMap((r, i) => (i !== pagesAt ? [r] : [[r[0], { value: first, '@odata.nextLink': LINK }], [LINK, { value: second }, unread]]));
+  const row = READS[pagesAt][1].value[0];
+  for (const [what, first, second] of [['the page in the first part', [row], []], ['the page in the second part', [], [row]]]) {
+    await t.test(what, async () => {
+      const r = await firstRun('1a2b3c4d', [], SERVICE, undefined, { reads: parts(first, second) });
+      assert.equal(r.error, null, `${r.error && r.error.message}`);
+      assert.deepEqual(r.opened[0].manifest.report.titles, ['Overview']);
+      assert.equal(r.sent.length, 1);
+    });
+  }
+  await t.test('a second part that is not read', async () => {
+    const r = await firstRun('1a2b3c4d', [], SERVICE, undefined, { reads: parts([row], [], true) });
+    assert.match(r.why, /the pages were not read to their end/);
+    assert.deepEqual([r.opened, r.sent], [[], []]);
+  });
 });
 
 // A rerun compares the record's manifest with the command it was given (the host's recovery calls this before any read or send). The command
