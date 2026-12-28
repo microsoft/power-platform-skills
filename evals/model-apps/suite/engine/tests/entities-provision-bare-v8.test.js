@@ -21,8 +21,8 @@ const PROVISION_DOCUMENT = {
 const provisionCase = (input) => ({
   op: 'entities.provision',
   input,
-  methods: { environment: ['emit', 'checkLocalizedLabelLanguages', 'provisionSolution', 'provisionDataModel', 'provisionSampleData'] },
-  async: ['environment.checkLocalizedLabelLanguages', 'environment.provisionSolution', 'environment.provisionDataModel', 'environment.provisionSampleData'],
+  methods: { environment: ['emit', 'checkLocalizedLabelLanguages', 'checkSampleRows', 'provisionSolution', 'provisionDataModel', 'provisionSampleData'] },
+  async: ['environment.checkLocalizedLabelLanguages', 'environment.checkSampleRows', 'environment.provisionSolution', 'environment.provisionDataModel', 'environment.provisionSampleData'],
   answer: (port, name) => ({
     provisionDataModel: {
       entities: { cto_ticket: { logicalName: 'cto_ticket', entitySetName: 'cto_tickets', metadataId: '00000000-0000-4000-8000-000000000002' } },
@@ -44,11 +44,11 @@ test('entities.provision checks, then provisions the solution, the data model an
     records: { cto_ticket: ['00000000-0000-4000-8000-000000000005'] },
   });
   assert.deepEqual(calls.map(([port, name]) => `${port}.${name}`), [
-    'environment.checkLocalizedLabelLanguages', 'environment.provisionSolution', 'environment.provisionDataModel', 'environment.provisionSampleData',
+    'environment.checkLocalizedLabelLanguages', 'environment.checkSampleRows', 'environment.provisionSolution', 'environment.provisionDataModel', 'environment.provisionSampleData',
   ]);
-  assert.equal(calls[2][2].apply, true);
-  assert.equal(calls[2][2].languageCode, 1033);
-  assert.equal(calls[2][2].localizedLabelsChecked, true);
+  assert.equal(calls[3][2].apply, true);
+  assert.equal(calls[3][2].languageCode, 1033);
+  assert.equal(calls[3][2].localizedLabelsChecked, true);
 });
 
 test('entities.provision plans a dry run, and refuses a document it cannot use, in the realm as on Node, calling no port', async () => {

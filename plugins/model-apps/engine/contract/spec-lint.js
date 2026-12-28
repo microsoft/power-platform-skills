@@ -548,12 +548,12 @@ function lintAppSpec(spec) {
     if (!e) continue; // unknown-entity is already an error in validateAppSpec
     // #5 (edit-loop safety): a table whose PRIMARY is auto-numbered has no author-supplied name in its sample rows (the number is
     // server-assigned), so unless the rows fill a single-column alternate key on a text column, a re-run has nothing to find them by.
-    // The build refuses such rows before anything is written (validateAppSpec's sampleData gate); this says why, and what to add, in
+    // The build adds such rows only while the table is empty (features/tables/unkeyed-sample-rows.js); this says why, and what to add, in
     // the words of the auto-number. Decided by the SAME sampleRowKey the gate and the loader call, so it cannot disagree with them.
     if (Array.isArray(recs) && recs.length && e.primaryAttribute && e.primaryAttribute.autoNumberFormat) {
       const { problem } = sampleRowKeyResolved(e, recs, spec);
       if (problem && problem.kind === 'unkeyed') {
-        W(`sampleData['${ent}']: ${ent}'s primary column is auto-numbered, so its ${recs.length} sample row(s) carry no name a re-run could find them by, and no single-column text alternate key every row fills: the build refuses them before anything is written. Declare a single-column alternate key on a text column (a natural key) and give every row a unique value in it.`);
+        W(`sampleData['${ent}']: ${ent}'s primary column is auto-numbered, so its ${recs.length} sample row(s) carry no name a re-run could find them by, and no single-column text alternate key every row fills: a build adds them only while the table is empty, and leaves them out once it has rows. Declare a single-column alternate key on a text column (a natural key) and give every row a unique value in it.`);
       }
     }
     const declaredReasons = new Set((e.statusReasons || []).map((s) => lc(s.label)));

@@ -34,9 +34,9 @@ function filledKeyValue(x) {
 // the loader (chooseMatchOn and the check before any group is sent, entity-provision.js), the provision-entities input check, the
 // request policy's sampleDataKeyed rule and the auto-number lint, so they cannot disagree.
 //
-// Why a key is required: the loader hands seedRecordGraph a `matchOn` column, and a re-run looks every row up by it (a server
-// `$filter=<col> eq '<v>' or ...`) before inserting. A row with no key value cannot be looked up, so each build would insert it again,
-// and an insert whose answer was lost could never be told apart from one that never happened.
+// Why a key matters: the loader hands seedRecordGraph a `matchOn` column, and a re-run looks every row up by it (a server
+// `$filter=<col> eq '<v>' or ...`) before inserting. A row with no key value cannot be looked up, so it is added only
+// to a table that has no rows, and left out of any other (features/tables/unkeyed-sample-rows.js).
 //
 // A key is, in this order: the first SINGLE-COLUMN alternate key on a TEXT column that every row fills, else the primary name column
 // when every row fills it. Not a key:
@@ -59,8 +59,9 @@ function filledKeyValue(x) {
 // accent-sensitive collation would tell 'Caf\u00e9' and 'Cafe' apart, and is still refused such a pair.
 //
 // The checks, in order, each answered by the first row that fails it:
-//   1. 'unkeyed'      - no key: no text single-column key every row fills, and no primary name every row fills - unless a declared
-//                       single-column key holds one value, exactly, in two rows: that is check 2's 'duplicate', always an error;
+//   1. 'unkeyed'      - no key: no text single-column key every row fills, and no primary name every row fills. Such rows can still be
+//                       added (to an empty table: features/tables/unkeyed-sample-rows.js), so it is answered only when no declared key
+//                       holds one value in two rows, which Dataverse would refuse partway: those are checks 2, 5 and 6, found first;
 //   2. 'duplicate'    - the same value, exactly, in two rows: first in the chosen key, then in every other single-column alternate
 //                       key (Dataverse enforces each of them unique, so a second row would be refused mid-seed). Found before any
 //                       fold, so a pair that differs only by case cannot hide a later exact repeat;
@@ -117,6 +118,7 @@ function sampleRowKeyDecision(entity, rows, facts, indexed) {
     }
     return null;
   };
+  const folded = indexed ? (v) => indexedFoldKey(v, collationKey) : (v) => collationKey(String(v));
   let column = textKeys.find(everyRowFills) || null;
   let source = column ? 'alternateKey' : null;
   if (!column && primary && everyRowFills(primary)) { column = primary; source = 'primaryName'; }
@@ -132,12 +134,18 @@ function sampleRowKeyDecision(entity, rows, facts, indexed) {
       ? Object.keys(rec).find((k) => k !== k.toLowerCase() && candidates.includes(k.toLowerCase()) && filledKeyValue(rec[k]))
       : undefined;
     const miscased = written === undefined ? null : { written, column: written.toLowerCase() };
-    // An exact repeat in a declared single-column key is the long-standing error that no profile downgrades. It is found before the
-    // rows are called unkeyed (which verification takes as a warning), so a table with no key cannot hide it.
+    // A repeat in a declared key is found before the rows are called unkeyed, which is only a warning, so a table with no key cannot
+    // hide it: Dataverse refuses the second row whatever the rows are looked up by.
     for (const col of singles) {
       const exact = firstRepeat(col, exactKey);
       if (exact) return { column: null, source: null, problem: { ...exact, kind: 'duplicate', column: col, source: 'otherKey' } };
     }
+    for (const col of textKeys) {
+      const same = firstRepeat(col, folded);
+      if (same) return { column: null, source: null, problem: { ...same, kind: 'key-duplicate', column: col } };
+    }
+    const whole = wholeKeyRepeat(entity, list, facts);
+    if (whole) return { column: null, source: null, problem: whole };
     return { column: null, source: null, problem: { kind: 'unkeyed', column: primary, row, value, unusableKey, undeclaredKeys, miscased } };
   }
   const others = singles.filter((c) => c !== column);
@@ -145,7 +153,6 @@ function sampleRowKeyDecision(entity, rows, facts, indexed) {
     const exact = firstRepeat(col, exactKey);
     if (exact) return { column, source, problem: { ...exact, kind: 'duplicate', column: col, source: col === column ? source : 'otherKey' } };
   }
-  const folded = indexed ? (v) => indexedFoldKey(v, collationKey) : (v) => collationKey(String(v));
   const same = firstRepeat(column, folded);
   if (same) return { column, source, problem: { ...same, kind: 'same-text', column, source } };
   const firstType = typeof valueOf(list[0], column);
@@ -374,12 +381,14 @@ function rowParents(spec, entity, rec, relationshipOf) {
   }
 }
 
-// Where the gate puts a problem (app-spec.js validateAppSpec): `keyFindings` is the errors list for a build and the warnings list for
+// Where the gate puts a problem (app-spec.js validateAppSpec). Rows with no key are a warning in every profile: a build adds them where
+// that cannot add one twice, and leaves them out where it could (features/tables/unkeyed-sample-rows.js). `keyFindings` is the errors list for a build and the warnings list for
 // the structural profile and read-only verification. An exact repeat in a single-column key is an error everywhere, as it always was.
 // A repeated whole key is a finding only where the spec is built: read-only verification and the structural profile (teardown,
 // preview) never write a sample row, and read such a spec as they did. Null: nothing to report.
-function sampleRowKeyRoute(problem, errors, keyFindings) {
+function sampleRowKeyRoute(problem, errors, warnings, keyFindings) {
   if (!problem) return null;
+  if (problem.kind === 'unkeyed') return warnings;
   if (problem.kind === 'duplicate') return errors;
   if (problem.kind === 'key-repeat') return keyFindings === errors ? errors : null;
   return keyFindings;
@@ -387,6 +396,12 @@ function sampleRowKeyRoute(problem, errors, keyFindings) {
 
 // What the same-text findings say of the fold, in one place.
 const FOLD_WORDS = 'Dataverse\'s default collation ignores case and accents, and trailing spaces';
+
+// How to give a table's sample rows a key, one sentence: said wherever rows are found to have none.
+function sampleRowKeyAdvice(entity) {
+  const name = entity && entity.primaryAttribute && entity.primaryAttribute.schemaName;
+  return `${name ? `Give every row a unique ${String(name).toLowerCase()}, or declare` : 'Declare'} a single-column alternate key on a text column and give every row a unique value in it.`;
+}
 
 // The words for a sampleRowKeyOf problem, the same at the gate, the loader and the provision-entities input check, so a maker sees
 // one finding wherever the spec is refused. `table` is the sampleData key as the author wrote it; `authored`, when given, are the
@@ -437,8 +452,7 @@ function sampleRowKeyFinding(table, entity, problem, authored) {
     const unusable = problem.unusableKey ? ' A multi-column alternate key, or one on a lookup or non-text column, cannot be used to find a sample row.' : '';
     const undeclared = (problem.undeclaredKeys || []).map((col) => ` The spec does not declare ${col}, so the type of its alternate key is not known and it cannot be `
       + `used to find a sample row: declare ${col} among ${table}'s columns, with its type.`).join('');
-    return `${at}: ${missing}, and ${table} has no single-column text alternate key that every row fills, so a re-run could not find this row and would add it again.${miscased}${unusable}${undeclared} `
-      + `${primary ? `Give every row a unique ${primary}, or declare` : 'Declare'} a single-column alternate key on a text column and give every row a unique value in it.`;
+    return `${at}: ${missing}, and ${table} has no single-column text alternate key that every row fills, so a later build cannot match this row: a build adds these rows only while the table is empty.${miscased}${unusable}${undeclared} ${sampleRowKeyAdvice(entity)}`;
   }
   if (problem.kind === 'mixed-types') {
     return `${at}: ${problem.column} value ${q(problem.value)} is a ${typeof problem.value}, but row ${problem.otherRow} gives a ${typeof problem.otherValue} (${q(problem.otherValue)}). `
@@ -451,4 +465,4 @@ function sampleRowKeyFinding(table, entity, problem, authored) {
   return `${pair}; ${why}. Make the two values differ by more than case, accents or trailing spaces.`;
 }
 
-module.exports = { sampleKeyIdentity, sampleRecordValue, filledKeyValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, statusReasonTargets, sampleRowKeyRoute, sampleRowKeyFinding, FOLD_WORDS };
+module.exports = { sampleKeyIdentity, sampleRecordValue, filledKeyValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, statusReasonTargets, sampleRowKeyRoute, sampleRowKeyAdvice, sampleRowKeyFinding, FOLD_WORDS };
