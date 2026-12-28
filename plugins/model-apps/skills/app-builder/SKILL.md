@@ -761,9 +761,10 @@ when it was retried, stops with `pages-publish-failed`: the change is saved and 
 publishes it. Each of the codes named here is in the JSON that stop prints on stdout, `{ "ok": false, "code", "error" }`. A teardown reads the views it reset instead, and stops at a table whose views do not read as saved, or whose reset
 publish the lock refused. A build that stopped after it created the app and before that app's first publish was confirmed is
 finished by running the same command again with the same workspace: it recognises the app it made by its id. An app that is live
-by then is finished only while it holds exactly what the build made: its name, texts, icon, navigation, components (tables, forms,
-views, charts, dashboards), role access and settings, in its saved and its published copy. If anything of it was changed, added or
-removed, or the App Spec now drops an entry of that live navigation, it is an app that exists: the run warns, or without prompts
+by then is finished only while it holds exactly what the build made: its name, texts, icon, navigation and components (tables,
+forms, views, charts, dashboards), in its saved and its published copy, with the role access and settings the build gave it. Role
+access given since stays and asks nothing, and so does a setting, unless it is not published or the App Spec declares it. If
+anything else was changed, added or removed, or the App Spec now drops an entry of that live navigation, it is an app that exists: the run warns, or without prompts
 asks for `--allow-destructive`, as for any other. A stop with `app-name-taken` means the unique name is held by something this build did not make, its own app changed while it ran, or another app uses that app's
 navigation: show the user the message, which names the ways out, and let them decide; never delete or publish another
 app for them unasked. If the build still **halts** (`BuildHalt`) on an

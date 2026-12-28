@@ -13,8 +13,11 @@
 // navigation's, only what is missing and the publish (one exception, with the approval: `plain`). It is compared again before that publish, and before the build's own first write of the
 // navigation, which is bound to the version it read (`guarded`). Nothing taken over here is ever deleted.
 // An app that is LIVE (its first publish took effect with its answer lost) was made whole, since the publish is the last thing a create sends. So it is one to finish only while everything
-// the create sent is there as sent, and nothing more: rows, navigation, components, roles and settings, saved and published. Nothing of it is then sent again, and nothing published.
+// the create sent is there as sent, saved and published, and of its navigation and components nothing more. The service itself gives a new app a role and a setting no create sends
+// (live-verified), and this build takes neither away, so an added one counts only where the build would write over it, or publish it for somebody (`memberChanges`). Nothing of the app is
+// then sent again, and nothing published.
 // Not closed: a change made between the last comparison and a PublishXml goes live with it, as with any publish of an app (Dataverse takes no version there).
+// Once this run has written the navigation the app is as any this build made: a rename between two attempts of the run is then written over.
 // The create's answers named no version to compare: the app's has none, and the SDK keeps the navigation's only once the create is confirmed.
 //
 // Loaded only when the workspace holds such an app, or when a create was refused for its name: a healthy build reads and loads nothing for it.
@@ -30,6 +33,7 @@ const { familiesOf } = require('../../support/sdk-families.js');
 const { RUN_AGAIN } = require('../../support/publication-withheld-text.js');
 const { currentSitemapRows, liveNavEntries } = require('./sitemap-pages.js');
 const { subAreaTargetKey } = require('./sitemap-merge.js');
+const { AI_APP_SETTING, resolveAiFlags } = require('../../contract/ai-app-settings.js');
 
 const ROW = 'name,description,aiappdescription,webresourceid,clienttype,formfactor,navigationtype';
 const NAME_TAKEN = '0x80050135';
@@ -41,7 +45,7 @@ const pathOf = (url) => String(url).split('?')[0];
 // The id a reference ends in: `contoso_projects(<id>)`, `https://contoso.crm.dynamics.com/api/data/v9.0/roles(<id>)`, or the bare id.
 const idIn = (value) => (/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?=\)?$)/i.exec(String(value)) || [''])[0].toLowerCase();
 const saved = (set, select, filter) => `/${set}/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${select}&$filter=${filter}`;
-const savedApps = (provision, uniqueName) => collectionRows(requestClientOf(provision), saved('appmodules', `appmoduleid,appmoduleidunique,${ROW}`, `uniquename eq ${odataFilterLiteral(uniqueName, { preserveSpelling: true })}`), 'the apps of this unique name, unpublished ones included');
+const savedApps = (provision, uniqueName) => collectionRows(requestClientOf(provision), saved('appmodules', `appmoduleid,appmoduleidunique,createdon,${ROW}`, `uniquename eq ${odataFilterLiteral(uniqueName, { preserveSpelling: true })}`), 'the apps of this unique name, unpublished ones included');
 const created = (url, id) => ({ status: 204, headers: { 'odata-entityid': `${pathOf(url)}(${id})` }, body: '' });
 const refused = async () => ({ status: 403, headers: {}, body: { error: { code: '0x80040220', message: 'not sent: an app this build took over is not removed' } } });
 const stopOf = (message, cause) => new BuildHalt(message, { phase: 'app-shell', code: 'app-name-taken', recoverable: true, retry: RETRY.NEVER, ...(cause ? { cause } : {}) });
@@ -50,26 +54,36 @@ const changedMeanwhile = (uniqueName, id) => stopOf(`the app '${uniqueName}' (ap
 // The types of the components a create names by '@odata.type'; a table is named as `contoso_projects(<id>)`.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/appmodulecomponent
 const COMPONENT = { systemform: 60, savedquery: 26, savedqueryvisualization: 59, sitemap: 62 };
+// The settings of the app this spec has the build write after its create, by unique name (build/writer/app-settings.js, app-theme.js, ai-features.js).
+const declaredSettings = ({ app = {}, ...spec }) => [...(app.newLook ? ['NewLookAlwaysOn'] : []), ...(app.theme === undefined ? [] : ['CustomThemeDefinition']), ...Object.keys(resolveAiFlags(spec) || {}).map((flag) => AI_APP_SETTING[flag])];
 // What the recorded create of app `id` sends: the SDK makes the push over a transport that sends no write, and lets a read through only before the app's create (the pages of a
 // navigation are read first). For a live app (`whole`) the push goes on to its publish, which is refused: its writes are answered here, and so are its reads of what it wrote. A
-// push whose publish is refused leaves the app not confirmed in the workspace.
-async function recordedCreate(provision, id, whole) {
-  const sent = { components: new Map(), roles: new Set(), settings: [], whole: false };
+// push whose publish is refused leaves the app not confirmed in the workspace. The create took every active Main form, view and chart of its tables; the replay lists today's, so one made
+// after the app (`born`, a time) is left out. `createdon` counts whole seconds: one of the app's own second, or with no time, may be either, so the app is then not compared, and asked about.
+async function recordedCreate(provision, id, whole, born) {
+  const sent = { components: new Map(), roles: new Set(), settings: new Map(), whole: false };
   const post = async (url, body) => {
     const path = pathOf(url);
     if (/\/appmodules$/.test(path)) { sent.app = body; return created(url, id); }
     if (/\/sitemaps$/.test(path)) sent.map = body;
-    if (/\/PublishXml$/.test(path)) sent.whole = true;
-    if (!whole || sent.whole) return refused();
+    if (/\/PublishXml$/.test(path)) sent.whole = !sent.untold;
+    if (!whole || /\/PublishXml$/.test(path)) return refused();
     if (/\/AddAppComponents$/.test(path)) for (const component of body.Components) sent.components.set(Object.values(component).map(idIn).find(Boolean), COMPONENT[String(component['@odata.type']).split('.').pop()] || 1);
     if (/\/appmoduleroles_association\/\$ref$/.test(path)) sent.roles.add(idIn(body['@odata.id']));
-    if (/\/appsettings$/.test(path)) sent.settings.push(`${idIn(body['settingdefinitionid@odata.bind'])}=${body.value}`);
+    if (/\/appsettings$/.test(path)) sent.settings.set(idIn(body['settingdefinitionid@odata.bind']), String(body.value));
     return { status: 201, headers: {}, body: { sitemapid: body.sitemapid } };
   };
   const get = async (transport, url, ...rest) => {
     if (!sent.app) return transport.get(url, ...rest);
     const own = /\/appmodulecomponents$/.test(pathOf(url)) ? [...sent.components].map(([objectid, componenttype]) => ({ objectid, componenttype })).filter((row) => decodeURIComponent(url).endsWith(`componenttype eq ${row.componenttype}`)) : /\/appsettings\b/.test(pathOf(url)) ? [] : null;
-    return !whole ? refused() : own ? { status: 200, headers: {}, body: { value: own } } : transport.get(url, ...rest);
+    if (!whole) return refused();
+    if (own) return { status: 200, headers: {}, body: { value: own } };
+    if (!/(objecttypecode|returnedtypecode|primaryentitytypecode) eq /.test(decodeURIComponent(url))) return transport.get(url, ...rest);
+    const answer = await transport.get(/\bcreatedon\b/.test(url) ? url : url.replace('$select=', '$select=createdon,'), ...rest); // a continuation names it already
+    if (!answer.body || !Array.isArray(answer.body.value)) return answer;
+    const value = answer.body.value.filter((row) => !(Date.parse(row.createdon) > born));
+    if (value.some((row) => !(Date.parse(row.createdon) < born))) sent.untold = true;
+    return { ...answer, body: { ...answer.body, value } };
   };
   try { await provision.withTransport((transport) => ({ get: (...args) => get(transport, ...args), post, patch: refused, delete: refused, postRaw: refused })).pushArtifact('app', id); } catch { /* it cannot succeed */ }
   return sent;
@@ -96,22 +110,26 @@ async function publishedAsSent(client, live, own, sent, behind) {
   return maps.length ? maps.length === 1 && !mapChanges(maps[0], sent.map).length : behind;
 }
 // What a live app holds that its create did not send, or no longer holds, in words. `OWN`: what this build does itself between taking the app over and its first write of the navigation
-// (app.tables and commands pinned, a role's access, a setting), none of which that write takes away again. The write does put back what was removed, and an exact list takes out forms.
-const OWN = ['a component was added to it', 'a role was given access to it', 'its settings were changed'];
-async function memberChanges(client, app, sent) {
+// (app.tables and commands pinned, a setting), none of which that write takes away again. The write does put back what was removed, and an exact list takes out forms.
+const OWN = ['a component was added to it', 'its settings were changed'];
+// The components are those of each layer: an edit that is not published gives the app's saved copy a new `appmoduleidunique`, with components of its own (live-verified).
+async function memberChanges(client, app, live, sent) {
   const id = lower(app.appmoduleid);
-  const settings = async (from) => (await collectionRows(client, `/appsettings${from}?$select=value,_settingdefinitionid_value&$filter=_parentappmoduleid_value eq ${odataGuid(id)}`, `the settings of app ${id}`)).map((row) => `${lower(row._settingdefinitionid_value)}=${row.value}`).sort().join();
-  const held = new Map((await collectionRows(client, `/appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq ${odataGuid(app.appmoduleidunique).toLowerCase()}`, `the components of app ${id}`)).map((row) => [lower(row.objectid), row.componenttype]));
+  const settings = async (from) => new Map((await collectionRows(client, `/appsettings${from}?$select=value,_settingdefinitionid_value&$filter=_parentappmoduleid_value eq ${odataGuid(id)}`, `the settings of app ${id}`)).map((row) => [lower(row._settingdefinitionid_value), String(row.value)]));
+  const [mine, theirs] = [await settings('/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()'), await settings('')]; // saved, published
+  const declared = !sent.declared.length ? [] : (await collectionRows(client, `/settingdefinitions?$select=settingdefinitionid&$filter=${sent.declared.map((name) => `uniquename eq ${odataFilterLiteral(name, { preserveSpelling: true })}`).join(' or ')}`, 'the settings the App Spec declares')).map((row) => lower(row.settingdefinitionid));
+  const held = [];
+  for (const layer of new Set([app, live].map((copy) => lower(copy.appmoduleidunique)))) held.push(new Map((await collectionRows(client, `/appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq ${odataGuid(layer)}`, `the components of app ${id}`)).map((row) => [lower(row.objectid), row.componenttype])));
   const roles = new Set((await collectionRows(client, `/appmodules(${id})/appmoduleroles_association?$select=roleid`, `the roles of app ${id}`)).map((row) => lower(row.roleid)));
-  const added = [...held].filter(([component]) => !sent.components.has(component)).map(([, type]) => type);
-  const set = [...sent.settings].sort().join();
+  const added = held.flatMap((layer) => [...layer].filter(([component]) => !sent.components.has(component)).map(([, type]) => type));
+  // One the create did not send counts where the spec has the build write over it, and where its two layers differ: that is somebody's unpublished work, which the next publish would put live.
+  const set = [...new Set([...mine.keys(), ...theirs.keys()])].some((key) => !sent.settings.has(key) && (mine.get(key) !== theirs.get(key) || declared.includes(key)));
   return Object.entries({
-    'a component of it was removed': [...sent.components.keys()].some((component) => !held.has(component)),
+    'a component of it was removed': [...sent.components.keys()].some((component) => held.some((layer) => !layer.has(component))),
     'a form or dashboard was added to it': added.includes(60),
     [OWN[0]]: added.some((type) => type !== 60),
     'the access of a role to it was removed': [...sent.roles].some((role) => !roles.has(role)),
-    [OWN[1]]: [...roles].some((role) => !sent.roles.has(role)),
-    [OWN[2]]: set !== await settings('/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()') || set !== await settings(''),
+    [OWN[1]]: set || [...sent.settings].some(([key, value]) => mine.get(key) !== value || theirs.get(key) !== value),
   }).filter(([, changed]) => changed).map(([what]) => what);
 }
 const linksOf = async (client, app) => (await collectionRows(client, `/appmodulecomponents?$select=objectid&$filter=componenttype eq 62 and _appmoduleidunique_value eq ${odataGuid(app.appmoduleidunique).toLowerCase()}`, `the navigation of app ${lower(app.appmoduleid)}`)).map((row) => lower(row.objectid));
@@ -126,7 +144,7 @@ const usable = async (client, links) => links.length > 0 && (await collectionRow
  * comparison (`recorded`): the workspace no longer says it once the app is finished; `live` whether it is published. `draft`: it was not when this
  * run took it over, so only its rows are compared. Reads only.
  */
-async function unfinishedApp(provision, uniqueName, unsent, recorded, draft = false) {
+async function unfinishedApp(provision, uniqueName, unsent, recorded, draft = false, spec = {}) {
   const app = (await savedApps(provision, uniqueName)).find((row) => unsent.has(lower(row.appmoduleid)));
   if (!app) return null;
   const id = odataGuid(app.appmoduleid).toLowerCase();
@@ -134,14 +152,14 @@ async function unfinishedApp(provision, uniqueName, unsent, recorded, draft = fa
   // The saved copy, the one a maker's edit is in before it is published: a plain read answers the published copy, on which such an edit does not show.
   const maps = await collectionRows(client, saved('sitemaps', 'sitemapid,sitemapname,sitemapxml,componentstate', `sitemapnameunique eq ${odataFilterLiteral(uniqueName, { preserveSpelling: true })}`), 'the navigation of this unique name');
   const links = await linksOf(client, app);
-  const [live] = await collectionRows(client, `/appmodules?$select=appmoduleid,${ROW}&$filter=appmoduleid eq ${odataGuid(id)}`, `the published app ${id}`);
-  const sent = recorded || await recordedCreate(provision, id, !!live);
+  const [live] = await collectionRows(client, `/appmodules?$select=appmoduleid,appmoduleidunique,createdon,${ROW}&$filter=appmoduleid eq ${odataGuid(id)}`, `the published app ${id}`);
+  const sent = recorded || { ...await recordedCreate(provision, id, !!live, live && Math.min(Date.parse(app.createdon), Date.parse(live.createdon))), declared: declaredSettings(spec) };
   const own = lower(sent.map && sent.map.sitemapid);
   const [map = null] = currentSitemapRows(maps);
   const foreign = [...maps.map((row) => lower(row.sitemapid)), ...links].find((value) => value !== own) || null;
   const changes = [...appChanges(app, sent.app), ...(map && !foreign ? mapChanges(map, sent.map) : [])];
   if (live && !changes.length && !await publishedAsSent(client, live, own, sent, draft)) changes.push(PUBLISHED);
-  if (live && !draft) changes.push(...designChanges([app, live], sent.app), ...(sent.whole ? await memberChanges(client, app, sent) : ['it could not be compared with what its create sent']));
+  if (live && !draft) changes.push(...designChanges([app, live], sent.app), ...(sent.whole ? await memberChanges(client, app, live, sent) : ['it could not be compared with what its create sent']));
   const shared = map && !foreign ? await otherAppsNaming(client, own, id, lower(app.appmoduleidunique)) : [];
   return { id, live: !!live, map, changes, foreign, links, shared, sent };
 }
@@ -196,8 +214,8 @@ async function judge(provision, uniqueName, { id, changes, foreign, links, share
  * `push(view, id)` makes the push over the view. `guarded(send)` makes the build's first own write of that app: `send` pushes a copy fetched before, on the version of that
  * fetch, so what was changed until then is met by the comparison here, and what is changed after it by the service (HTTP 412).
  */
-async function finishUnfinishedApp(provision, uniqueName, unsent, { approved, push, judged }) {
-  const found = await unfinishedApp(provision, uniqueName, unsent, judged && judged.sent);
+async function finishUnfinishedApp(provision, uniqueName, unsent, { approved, push, judged, spec }) {
+  const found = await unfinishedApp(provision, uniqueName, unsent, judged && judged.sent, false, spec);
   if (!found) return null;
   const { id, live, map, sent } = found;
   const but = (own, changes) => changes.filter((change) => !own.includes(change));

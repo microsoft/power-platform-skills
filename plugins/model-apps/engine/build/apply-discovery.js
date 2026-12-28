@@ -44,7 +44,7 @@ async function checkCollisions(spec, provision) {
   // left it, it is no app to ask about: the build finishes it. Changed since, it is an app that exists (`changed`: features/app/unfinished-app.js). Read only
   // when the workspace holds a create not confirmed, of this very app when it is live.
   const unsent = await unconfirmedApps(provision, live);
-  const own = unsent.size ? await require('../features/app/unfinished-app.js').unfinishedApp(provision, appUnique, unsent) : null;
+  const own = unsent.size ? await require('../features/app/unfinished-app.js').unfinishedApp(provision, appUnique, unsent, undefined, false, spec) : null;
   // One the build will not finish whatever is approved is left to the stop that says so; a live one of these is an app that exists, as any other.
   const ours = own && !own.foreign && !own.shared.length ? own : null;
   const changed = ours && ours.changes.length ? ours : null;

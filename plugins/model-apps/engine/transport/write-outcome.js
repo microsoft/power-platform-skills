@@ -178,8 +178,12 @@ function invocationClaims(createdTables) {
 // Whether the invocation made its app: `sent` before its create, or before a create an earlier run left unfinished is finished, and `live` once that ended in its publish. Noted by the one
 // writer that creates it (build/writer/run-publish-app.js), and read once the build stops.
 const APP_CREATED = Symbol('appCreated');
-const noteAppCreated = (createdTables, state) => { Object.defineProperty(invocationClaims(createdTables), APP_CREATED, { value: state, enumerable: false, configurable: true }); };
-// The app of the spec's unique name the preflight judged: `{ id, sent }`, `id` null when there was none, `sent` what the create of a live app this run may finish unasked sent
+const noteAppCreated = (createdTables, state, id) => {
+  const judged = id && appJudged(createdTables);
+  if (judged) judged.id = String(id).toLowerCase(); // the app of a later attempt is this one
+  Object.defineProperty(invocationClaims(createdTables), APP_CREATED, { value: state, enumerable: false, configurable: true });
+};
+// The app of the spec's unique name the preflight judged: `{ id, sent, approved }`, `id` null when there was none, `approved` whether the run may update an app that exists, `sent` what the create of a live app this run may finish unasked sent
 // (features/app/unfinished-app.js). One object for every attempt; null when no preflight ran, or it could not read.
 const APP_JUDGED = Symbol('appJudged');
 const noteAppJudged = (createdTables, judged) => { Object.defineProperty(invocationClaims(createdTables), APP_JUDGED, { value: judged, enumerable: false, configurable: true }); };

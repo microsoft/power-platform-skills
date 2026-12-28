@@ -536,6 +536,29 @@ const componentEdit = (name, action) => async (w, id) => {
   await send(w, 'POST', `/${action}AppComponents`, { AppId: id, Components: [ref(which)] });
 };
 const rolesOf = (w, id) => w.env.org.request({ method: 'GET', url: `${w.env.org.origin}/api/data/v9.0/appmodules(${id})/appmoduleroles_association?$select=roleid`, headers: {} }).then((answer) => JSON.parse(answer.body).value.map((row) => row.roleid));
+const settingNamed = (w, id, name) => settingsOf(w, id).find((row) => w.env.org.rowsOf('settingdefinitions').get(row.data._settingdefinitionid_value).data.uniquename === name);
+const addSetting = (w, id, name, value) => send(w, 'POST', '/appsettings', { 'parentappmoduleid@odata.bind': `/appmodules(${id})`, 'settingdefinitionid@odata.bind': `/settingdefinitions(${[...w.env.org.rowsOf('settingdefinitions').values()].find((s) => s.data.uniquename === name).id})`, value });
+const addRole = async (w, id) => { const held = await rolesOf(w, id); await send(w, 'POST', `/appmodules(${id})/appmoduleroles_association/$ref`, { '@odata.id': `${w.env.org.origin}/api/data/v9.0/roles(${[...w.env.org.rowsOf('roles').keys()].find((x) => !held.includes(x))})` }); };
+const [FORM_SINCE, VIEW_SINCE] = ['abcdef00-0000-4000-8000-0000000000f1', 'abcdef00-0000-4000-8000-0000000000f2'];
+/** A Main form or a public view of a table of the app, made now: a copy of the first the table has. */
+const madeSince = async (w, set, key, id, is) => {
+  const { data } = [...w.env.org.rowsOf(set).values()].find((row) => is(row.data));
+  const { createdon, modifiedon, versionnumber, publishedon, componentstate, ...rest } = data;
+  await send(w, 'POST', `/${set}`, { ...rest, [key]: id, name: 'Made since', isdefault: false });
+  return id;
+};
+const formMadeSince = (w) => madeSince(w, 'systemforms', 'formid', FORM_SINCE, (d) => d.objecttypecode === 'contoso_project' && Number(d.type) === 2);
+const viewMadeSince = (w) => madeSince(w, 'savedqueries', 'savedqueryid', VIEW_SINCE, (d) => d.returnedtypecode === 'contoso_project' && Number(d.querytype) === 0);
+/** The saved copy of the app given a layer of its own, and a view taken out of that layer or of the published one. */
+async function inOneLayer(w, id, layer) {
+  const app = appRow(w, id);
+  const [published, own] = [app.data.appmoduleidunique, 'abcdef00-0000-4000-8000-0000000000f3'];
+  const rows = w.env.org.rowsOf('appmodulecomponents');
+  for (const row of membersOf(w, id)) { const copy = `${row.id.slice(0, -2)}${row.id.endsWith('ee') ? 'ef' : 'ee'}`; rows.set(copy, { ...row, id: copy, data: { ...row.data, appmodulecomponentid: copy, _appmoduleidunique_value: own } }); }
+  app.data = { ...app.data, appmoduleidunique: own };
+  const from = layer === 'saved' ? own : published;
+  rows.delete([...rows.values()].find((row) => row.data._appmoduleidunique_value === from && row.data.componenttype === 26).id);
+}
 const settingsOf = (w, id) => [...w.env.org.rowsOf('appsettings').values()].filter((row) => row.data._parentappmoduleid_value === id);
 const iconOf = (w, id) => [...w.env.org.rowsOf('webresourceset').keys()].find((icon) => icon !== appRow(w, id).data.webresourceid);
 const patchApp = (body) => (w, id) => send(w, 'PATCH', `/appmodules(${id})`, typeof body === 'function' ? body(w, id) : body);
@@ -549,15 +572,21 @@ const LAYERED = [
   ['an entry of its navigation changed', 'its navigation was changed', edits['its navigation was changed']],
   ['an entry of its navigation removed', 'its navigation was changed', (w) => editNavigation(w, (xml) => xml.replace(/<SubArea [^>]*Entity="contoso_task"[\s\S]*?<\/SubArea>/, ''))],
   ['an entry added to its navigation', 'its navigation was changed', (w) => editNavigation(w, (xml) => xml.replace('</Group>', '<SubArea Id="mine" Url="https://contoso.com" /></Group>'))],
-  ['a setting changed', 'its settings were changed', (w, id) => send(w, 'PATCH', `/appsettings(${settingsOf(w, id)[0].id})`, { value: '0' })],
+  ['a setting changed', 'its settings were changed', (w, id) => send(w, 'PATCH', `/appsettings(${settingNamed(w, id, 'HeaderAndNavigationRefresh').id})`, { value: '0' })],
 ];
 const PLAIN = [
   ...Object.keys(COMPONENTS).flatMap((name) => [[`a ${name} removed`, 'a component of it was removed', componentEdit(name, 'Remove')],
     [`a ${name} added`, COMPONENTS[name].type === 60 ? 'a form or dashboard was added to it' : 'a component was added to it', componentEdit(name, 'Add')]]),
-  ['the access of a role removed', 'the access of a role to it was removed', async (w, id) => send(w, 'DELETE', `/appmodules(${id})/appmoduleroles_association(${(await rolesOf(w, id))[0]})/$ref`)],
-  ['a role given access', 'a role was given access to it', async (w, id) => { const held = await rolesOf(w, id); await send(w, 'POST', `/appmodules(${id})/appmoduleroles_association/$ref`, { '@odata.id': `${w.env.org.origin}/api/data/v9.0/roles(${[...w.env.org.rowsOf('roles').keys()].find((x) => !held.includes(x))})` }); }],
-  ['a setting removed', 'its settings were changed', (w, id) => send(w, 'DELETE', `/appsettings(${settingsOf(w, id)[0].id})`)],
-  ['a setting added', 'its settings were changed', (w, id) => send(w, 'POST', '/appsettings', { 'parentappmoduleid@odata.bind': `/appmodules(${id})`, 'settingdefinitionid@odata.bind': `/settingdefinitions(${[...w.env.org.rowsOf('settingdefinitions').keys()].find((x) => x !== settingsOf(w, id)[0].data._settingdefinitionid_value)})`, value: '1' })],
+  ['the access of a role removed', 'the access of a role to it was removed', async (w, id) => send(w, 'DELETE', `/appmodules(${id})/appmoduleroles_association(${(await rolesOf(w, id)).find((role) => w.env.org.rowsOf('roles').get(role).data.name === 'System Administrator')})/$ref`)],
+  ['a setting removed', 'its settings were changed', (w, id) => send(w, 'DELETE', `/appsettings(${settingNamed(w, id, 'HeaderAndNavigationRefresh').id})`)],
+  ['a setting the spec declares set', 'its settings were changed', async (w, id) => { await addSetting(w, id, 'NewLookAlwaysOn', 'false'); await publish(w, id); }],
+  ['a setting nobody published yet', 'its settings were changed', (w, id) => send(w, 'PATCH', `/appsettings(${settingNamed(w, id, 'AppChannel').id})`, { value: '2' })],
+  // Made after the app, and put in it: the create that is replayed today would list it as well. Off (the time not looked at): taken for one the create sent, and an exact list takes it out.
+  ['a form made since added', 'a form or dashboard was added to it', async (w, id) => send(w, 'POST', '/AddAppComponents', { AppId: id, Components: [{ '@odata.type': 'Microsoft.Dynamics.CRM.systemform', formid: await formMadeSince(w) }] })],
+  ['a view made since added', 'a component was added to it', async (w, id) => send(w, 'POST', '/AddAppComponents', { AppId: id, Components: [{ '@odata.type': 'Microsoft.Dynamics.CRM.savedquery', savedqueryid: await viewMadeSince(w) }] })],
+  // An edit that is not published gives the saved copy a layer of its own, with components of its own. Off (one layer read): the other's change is not seen.
+  ['a view removed from its published layer alone', 'a component of it was removed', (w, id) => inOneLayer(w, id, 'published')],
+  ['a view removed from its saved layer alone', 'a component of it was removed', (w, id) => inOneLayer(w, id, 'saved')],
 ];
 // The saved copy put back once the edit is published: only the copy people use has it.
 const publishedAlone = (edit) => async (w, id) => {
@@ -597,6 +626,35 @@ for (const [what, told, edit] of MATRIX) {
     assert.equal(refusedBy(await later.w.run(undefined, UNATTENDED)).code, 'refused');
   });
 }
+
+// The service gives every new app a role and a setting by itself (the fake does too). Off (an added role or setting counted): refused unattended, on every healthy run.
+test('a role given access, a setting nobody declares and a form nobody put in the app, all since its create, ask nothing, and the first two stay', async () => {
+  const { w, id } = await liveUnconfirmed();
+  assert.equal(settingNamed(w, id, 'AppChannel').data.value, '1');
+  await addRole(w, id);
+  await send(w, 'PATCH', `/appsettings(${settingNamed(w, id, 'AppChannel').id})`, { value: '2' });
+  await publish(w, id);
+  await formMadeSince(w);
+  const roles = await rolesOf(w, id);
+  assert.equal(roles.length, 3, 'the role its create sent, the one of the service and the added one');
+  finished(await w.run(undefined, UNATTENDED), w, id);
+  const after = await rolesOf(w, id);
+  assert.deepEqual(roles.filter((role) => !after.includes(role)), []);
+  assert.equal(settingNamed(w, id, 'AppChannel').data.value, '2');
+});
+
+// `createdon` counts whole seconds. Off (such a form taken for an earlier or a later one): finished, whichever it was.
+test('a form of the app\u2019s own second, or with no time, may be either, so the app is asked about', async () => {
+  for (const time of [(app) => app.data.createdon, () => '']) {
+    const { w, id } = await liveUnconfirmed();
+    await formMadeSince(w);
+    const form = w.env.org.rowsOf('systemforms').get(FORM_SINCE);
+    for (const copy of [form.data, form.published]) if (copy) copy.createdon = time(appRow(w, id));
+    const refusal = await w.run(undefined, UNATTENDED);
+    assert.match(refusedBy(refusal).message, /since then it could not be compared with what its create sent\)/);
+    assert.deepEqual(refusal.sent.filter((r) => r.method !== 'GET'), []);
+  }
+});
 
 test('a live app changed since its create was never confirmed is updated with --allow-destructive', async () => {
   for (const edit of [edits['its name was changed'], componentEdit('form', 'Add'), publishedAlone(edits['its navigation was changed'])]) {
@@ -638,7 +696,7 @@ test('a live app of this name the workspace has no record of making is an app th
 // Compared by the guard, as the app is taken over, and before the build's own first write of its navigation. What the build has pinned itself by then is no change of anybody's.
 // Off (the last comparison left out): each is written over, put back, or taken out by an exact list.
 const BEFORE_ITS_NAVIGATION = (r) => r.method === 'POST' && r.where === '/$batch';
-for (const [what, , edit] of MATRIX.filter(([row]) => !/^a (table|view|chart) added|^a role given|setting|style/.test(row))) {
+for (const [what, , edit] of MATRIX.filter(([row]) => !/^a (table|view|chart|view made since) added|setting|style|layer alone/.test(row))) {
   test(`a live app being finished, ${what}, before the build writes its navigation: stops there with that kept, and the next run asks`, async () => {
     const { w, id } = await liveUnconfirmed();
     let edited;
@@ -721,10 +779,53 @@ test('an app finished from its draft: an edit published right after that publish
   finished(await slow.w.run(undefined, { ...UNATTENDED, stop: { when: behind, how: () => ({ statusCode: 200, headers: {}, body: JSON.stringify({ value: [] }) }) } }), slow.w, slow.id);
 });
 
+const OTHER = 'abcdef00-0000-4000-8000-00000000007a';
+/** Somebody else's app of this name, live, with a navigation of its own. */
+const appears = async (w) => {
+  const MAP = 'abcdef00-0000-4000-8000-00000000007b';
+  await send(w, 'POST', '/appmodules', { appmoduleid: OTHER, name: 'Kitchen Sink', uniquename: UNIQUE, clienttype: 4 });
+  await send(w, 'POST', '/sitemaps', { sitemapid: MAP, sitemapname: 'Theirs', sitemapnameunique: UNIQUE, sitemapxml: '<SiteMap><Area Id="a" ShowGroups="true"><Titles><Title LCID="1033" Title="Theirs" /></Titles><Group Id="g"><Titles><Title LCID="1033" Title="Theirs" /></Titles><SubArea Id="s" Entity="contact" /></Group></Area></SiteMap>' });
+  await send(w, 'POST', '/AddAppComponents', { AppId: OTHER, Components: [{ '@odata.type': 'Microsoft.Dynamics.CRM.sitemap', sitemapid: MAP }] });
+  await publish(w, OTHER);
+};
+// Where the guard found no app, the one that appears is as one it had found. Off (stopped whatever was approved): a run a maker sits at is stopped, which 2.30.0 finished.
+test('an app that appears after the guard found none is updated by a run with prompts, or with --allow-destructive', async () => {
+  for (const options of [{}, { ...UNATTENDED, allowDestructive: true }]) {
+    const w = world();
+    const run = await w.run(undefined, { ...options, stop: { when: (r) => r.method === 'GET' && r.where.startsWith('/webresourceset'), first: () => appears(w) } });
+    assert.equal(run.halt, undefined, run.halt && run.halt.message);
+    assert.equal(run.out.result.ok, true);
+    assert.deepEqual(w.apps(), [[OTHER, true]]);
+  }
+});
+// Off (the app this run made not noted as the one it goes on with): its own second attempt is stopped as if somebody else had made the app.
+test('a new app this run made is its own in a second attempt of the run', async () => {
+  const w = world();
+  let live = false;
+  const fails = (r) => { live = live || publishesApp(r); return live && r.method === 'GET' && r.where.startsWith('/roles'); };
+  const run = await w.run(undefined, { ...UNATTENDED, maxRetries: 3, stop: { when: fails, times: 6, how: UNAVAILABLE } });
+  assert.equal(run.halt, undefined, run.halt && run.halt.message);
+  assert.ok(run.out.log.some((line) => /retrying \(attempt 1\/3\)/.test(line)));
+  finished(run, w, w.apps()[0][0]);
+});
+// Off (an app this run took over no longer held to its id): the second attempt writes the other app, unasked.
+test('an app that takes the place of the one this run took over, before the run tries again, is not written', async () => {
+  for (const options of [UNATTENDED, {}]) {
+    const { w, id } = await liveUnconfirmed();
+    let [taken, failures, as] = [false, 0, null];
+    const fails = (r) => { taken = taken || creates('AddAppComponents')(r); return taken && r.method === 'GET' && r.where.startsWith('/webresourceset') && (failures += 1) > 0; };
+    const run = await w.run(undefined, { ...options, maxRetries: 3, stop: { when: fails, times: 6, how: async () => {
+      if (failures === 1) { await send(w, 'DELETE', `/appmodules(${id})`); for (const map of mapsOf(w)) await send(w, 'DELETE', `/sitemaps(${map.id})`); await appears(w); as = await stateOf(w, OTHER); }
+      return UNAVAILABLE();
+    } } });
+    assert.equal(refusedBy(run).code, 'app-name-taken', refusedBy(run).message);
+    assert.match(refusedBy(run).message, /found now \(app id abcdef00-0000-4000-8000-00000000007a\)/);
+    assert.equal(await stateOf(w, OTHER), as);
+  }
+});
+
 // Off (the step's app not held to the one the guard judged): the other app is updated, unasked.
 test('an app of the name that is not the one the guard judged is not written: one that appears, and one in the place of the live app', async () => {
-  const OTHER = 'abcdef00-0000-4000-8000-00000000007a';
-  const appears = async (w) => { await send(w, 'POST', '/appmodules', { appmoduleid: OTHER, name: 'Kitchen Sink', uniquename: UNIQUE, clienttype: 4 }); await publish(w, OTHER); };
   const atIcon = (r) => r.method === 'GET' && r.where.startsWith('/webresourceset');
   const fresh = world();
   const { w, id } = await liveUnconfirmed();
@@ -733,7 +834,7 @@ test('an app of the name that is not the one the guard judged is not written: on
     assert.equal(refusedBy(run).code, 'app-name-taken', refusedBy(run).message);
     assert.match(refusedBy(run).message, /found now \(app id abcdef00-0000-4000-8000-00000000007a\) is not what was checked before this build began writing/);
     assert.deepEqual(world_.apps(), [[OTHER, true]]);
-    assert.deepEqual(membersOf(world_, OTHER), []);
+    assert.equal(membersOf(world_, OTHER).length, 1, 'its own navigation, and nothing of this build');
   }
 });
 
@@ -791,7 +892,7 @@ async function dryRunOf(w, options = {}) {
 test('a dry run, verify and a teardown say the same of that live app', async () => {
   const { w } = await liveUnconfirmed();
   const NEEDS = 'app \'contoso_kitchensink\' already exists, and updating it needs --allow-destructive.';
-  const MAY = ` An unattended apply (--non-interactive) may refuse: ${NEEDS} An earlier run in this workspace created it and stopped before its first publish was confirmed. The apply needs no flag only while the app holds exactly what that run made (its name, texts, icon, navigation, components, role access and settings, saved and published) and this spec keeps every entry of its navigation. Pass that flag only`;
+  const MAY = ` An unattended apply (--non-interactive) may refuse: ${NEEDS} An earlier run in this workspace created it and stopped before its first publish was confirmed. The apply needs no flag only while the app holds exactly what that run made (its name, texts, icon, navigation and components, saved and published, with the role access and settings that run gave it) and this spec keeps every entry of its navigation. Pass that flag only`;
   for (const options of [{}, { phases: require('../../../../../plugins/model-apps/engine/support/stages.js').STAGES.data }]) {
     const said = await dryRunOf(w, options);
     assert.ok(said.includes(MAY), said);

@@ -399,7 +399,7 @@ function setupPublishAndApp(run) {
       let drawn = null;
       const art = await provision.createArtifact('app', { ...def, get sitemapId() { if (!drawn) { const { uuid } = takePorts('the app\u2019s create', run.ports, { entropy: ['uuid'] }).entropy; drawn = uuid(); } return drawn; } });
       if (art && art.id) appsCreatedByThisRun.add(String(art.id).toLowerCase());
-      noteAppCreated(opts.createdTables, 'sent');
+      noteAppCreated(opts.createdTables, 'sent', art && art.id);
       try {
         const pushed = await pushNew(provision, art.id, def.name);
         noteAppCreated(opts.createdTables, 'live');
@@ -418,7 +418,7 @@ function setupPublishAndApp(run) {
       noteAppCreated(opts.createdTables, 'sent');
       unfinished = await require('../../features/app/unfinished-app.js').finishUnfinishedApp(provision, def.uniqueName, unsent, {
         // The first is set by the guard for an app it met as one that exists (build/apply-preflight.js); the flag alone stands where the guard could not read it.
-        judged, approved: opts.authorizedSitemapRemovals instanceof Set || opts.allowDestructive === true,
+        judged, spec, approved: opts.authorizedSitemapRemovals instanceof Set || opts.allowDestructive === true,
         push: async (view, appId) => {
           await publishTablesBeforeApp(undefined, { addedTables: async () => appWriteTables(spec, await run.resolvedMainForms()) });
           requireSuccessfulPush(await pushNew(view, appId, def.name), `app ${def.name}`, opts.warn);

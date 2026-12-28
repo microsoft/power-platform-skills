@@ -300,6 +300,7 @@ const IDS = {
   defaultPublisher: '11111111-0000-4000-8000-000000000004',
   defaultSolution: '11111111-0000-4000-8000-000000000005',
   systemAdministrator: '11111111-0000-4000-8000-000000000006',
+  systemCustomizer: '11111111-0000-4000-8000-0000000000c5',
   basicUser: '11111111-0000-4000-8000-000000000007',
   // The SYSTEM user the platform installs the stock roles as: not the caller, so a stock role is never the caller's own.
   system: '11111111-0000-4000-8000-000000000008',
@@ -344,6 +345,9 @@ function createLifecycleOrg(options = {}) {
   // Rows. `data` is the saved layer; `published` the published layer of a layered kind (null until a publish copies it).
   const sets = new Map(); // entity set -> Map<id, row>
   const associations = []; // { set, id, nav, toSet, toId }
+  // `createdOnMoves: true`: each create a request makes is a second later than the one before; else every row carries one time, as the recordings hold.
+  let creates = 0;
+  const bornAt = () => (options.createdOnMoves ? new Date(Date.UTC(2026, 9, 1, 0, 0, creates)).toISOString().replace('.000Z', 'Z') : '2026-10-01T00:00:00Z');
   const publishes = []; // { entities: [], apps: [], other: [] } per PublishXml, PublishAllXml as { all: true }
 
   const metadata = createMetadataStore({
@@ -377,7 +381,7 @@ function createLifecycleOrg(options = {}) {
     const version = nextVersion();
     // Every row carries its creation time; the platform's default views of a table are made together, which is how the SDK tells
     // the generated "Active"/"Inactive" pair from other views (helpers/fake-dataverse.js seedDefaultViews does the same).
-    const row = { set, id, data: { createdon: '2026-10-01T00:00:00Z', modifiedon: '2026-10-01T00:00:00Z', ...clone(data), [info.id]: id, versionnumber: version }, version, published: null, publishedVersion: null };
+    const row = { set, id, data: { createdon: bornAt(), modifiedon: '2026-10-01T00:00:00Z', ...clone(data), [info.id]: id, versionnumber: version }, version, published: null, publishedVersion: null };
     rowsOf(set).set(id, row);
     if (published) publishRow(row);
     return row;
@@ -850,7 +854,12 @@ function createLifecycleOrg(options = {}) {
       if (data.statecode === undefined) data.statecode = 0;
       if (data.statuscode === undefined) data.statuscode = 1;
     }
-    const row = insertRow(set, { ...data, [info.id]: id, createdon: '2026-10-01T00:00:00Z', modifiedon: '2026-10-01T00:00:00Z' });
+    creates += 1;
+    const row = insertRow(set, { ...data, [info.id]: id, createdon: bornAt(), modifiedon: '2026-10-01T00:00:00Z' });
+    if (set === 'appmodules' && options.newAppDefaults) {
+      associations.push({ set, id, nav: 'appmoduleroles_association', toSet: 'roles', toId: IDS.systemCustomizer });
+      insertRow('appsettings', { _parentappmoduleid_value: id, _settingdefinitionid_value: [...rowsOf('settingdefinitions').values()].find((s) => s.data.uniquename === 'AppChannel').id, value: '1' });
+    }
     if (set === 'roles') for (const [i, p] of SERVICE_ROLE_PRIVILEGES.entries()) placeRow('roleprivilegescollection', `5e5b1ce${i + 1}${id.slice(8)}`, { roleid: id, privilegeid: p.id, privilegedepthmask: 8 });
     // A business process flow's create makes its backing table, named by the flow's unique name, organization-owned, with its
     // privileges — modelled only when a test asks for it (`processFlowTables`), as a test that grants a persona the right to run the
@@ -1020,7 +1029,9 @@ function createLifecycleOrg(options = {}) {
   for (const [id, name, template] of [[IDS.systemAdministrator, 'System Administrator', '627090ff-40a3-4053-8790-584edc5be201'], [IDS.basicUser, 'Basic User', null]]) {
     insertRow('roles', { roleid: id, name, description: null, _businessunitid_value: IDS.businessUnit, _parentrootroleid_value: id, _parentroleid_value: null, _roletemplateid_value: template, ismanaged: true, iscustomizable: { Value: false }, _createdby_value: IDS.system, _modifiedby_value: IDS.system });
   }
-  for (const name of options.settingDefinitions || ['NewLookAlwaysOn', 'HeaderAndNavigationRefresh']) {
+  // `newAppDefaults: true`: what the service gives every new app by itself (live-verified: an app whose create sent the role System Administrator and one setting had these too).
+  if (options.newAppDefaults) insertRow('roles', { roleid: IDS.systemCustomizer, name: 'System Customizer', description: null, _businessunitid_value: IDS.businessUnit, _parentrootroleid_value: IDS.systemCustomizer, _parentroleid_value: null, _roletemplateid_value: '119f245c-3cc8-4b62-b31c-d1a046ced15d', ismanaged: true, iscustomizable: { Value: false }, _createdby_value: IDS.system, _modifiedby_value: IDS.system });
+  for (const name of options.settingDefinitions || ['NewLookAlwaysOn', 'HeaderAndNavigationRefresh', ...(options.newAppDefaults ? ['AppChannel'] : [])]) {
     insertRow('settingdefinitions', { settingdefinitionid: randomUUID(), uniquename: name, displayname: name, datatype: name === 'HeaderAndNavigationRefresh' ? 0 : 2, defaultvalue: name === 'HeaderAndNavigationRefresh' ? '0' : 'false', isoverridable: true, overridablelevel: 0 });
   }
 

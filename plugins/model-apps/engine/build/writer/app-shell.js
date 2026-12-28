@@ -18,7 +18,7 @@ const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js')
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { BuildHalt } = require('./common.js');
-const { appCreated, appJudged } = require('../../transport/write-outcome.js');
+const { appJudged } = require('../../transport/write-outcome.js');
 const { ensureAppIcon, ensureSitemapInSolution } = require('./app-artifacts.js');
 const { appHasPageSubareas, existingAppSitemapIsWritten, pagesFirstRule } = require('./page-checks.js');
 const { appDef, applyAppHeader, refuseUnpushedAppCopy, warnAppIconNotApplied } = require('./app-header.js');
@@ -99,9 +99,14 @@ async function appShellPhase(callInputs, attemptState) {
       // An app this build created and did not get to publish is not found by that lookup, and one whose first publish took effect with its answer lost is: the workspace
       // still holds its create as not confirmed. Either is finished first, and is an existing app from here on.
       const liveId = await familiesOf(provision).discovery.findArtifact('app', { uniqueName: def.uniqueName });
-      // It must be the app the preflight judged, unless this run made it: another one was never asked about.
+      // It must be the app the preflight judged, or the one this run made since, in every attempt: another one was never asked about. Where there was none, a run that may update an app that
+      // exists (one with prompts, or --allow-destructive) goes on with the one it finds, as it would have when the preflight had found it.
       const judged = appJudged(opts.createdTables);
-      if (judged && liveId && String(liveId).toLowerCase() !== judged.id && !appCreated(opts.createdTables)) throw require('../../features/app/unfinished-app.js').anotherAppHalt(def.uniqueName, liveId, judged.id);
+      const found = String(liveId || '').toLowerCase();
+      if (judged && found && found !== judged.id) {
+        if (judged.id || !judged.approved) throw require('../../features/app/unfinished-app.js').anotherAppHalt(def.uniqueName, liveId, judged.id);
+        judged.id = found;
+      }
       const existingId = await appWriters.finishUnfinished(def, liveId, judged) || liveId;
       // Before anything below publishes the app: see publishTablesBeforeApp and publishReconciledTables. This step makes the request for the whole build, whether or not it writes the app
       // itself (it also pays the publishes the reconciles deferred), and says whether the app is pushed by a write it is sure to make, and that write sends the spec's navigation: a new app is
