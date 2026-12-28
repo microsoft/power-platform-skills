@@ -665,8 +665,15 @@ const GOLDEN = {
 };
 
 // What was asked of the environment. The app step's lookup that finds no app is followed by a listing of the workspace's own files, for an app an
-// earlier run created and did not finish (engine/features/app/unfinished-app.js): it asks nothing of the environment, and is left out here.
-const asked = (calls) => calls.filter(([name], i) => !(name === 'listArtifacts' && i > 0 && calls[i - 1][0] === 'findArtifact'));
+// earlier run created and did not finish (engine/features/app/unfinished-app.js): it asks nothing of the environment, and is left out here. So is the
+// navigation's id a new app's create names: it is drawn, here now and by the SDK before.
+const asked = (calls) => calls.filter(([name], i) => !(name === 'listArtifacts' && i > 0 && calls[i - 1][0] === 'findArtifact'))
+  .map((call) => {
+    if (call[0] !== 'createArtifact' || call[1] !== 'app') return call;
+    const { sitemapId, ...def } = call[2];
+    assert.match(sitemapId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    return [call[0], call[1], def, ...call.slice(3)];
+  });
 const calledSameAs = (all, golden, what) => {
   const calls = asked(all);
   assert.deepStrictEqual({ calls: calls.length, sha: digest(calls) }, golden, `${what}: the requests changed — ${JSON.stringify(calls.map((c) => c[0]))}`);
