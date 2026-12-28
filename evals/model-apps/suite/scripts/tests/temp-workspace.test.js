@@ -566,8 +566,8 @@ test('only the workspace maker, developer tools and the private account probe us
   // smoke-eval.js builds a whole app folder (its spec and its own `.maker-workspace`) for a live smoke run against a scratch environment, and
   // regenerate-verified-icons.js runs `npm install` in a scratch folder: a maintainer runs each by hand, and neither is a step of a skill.
   // The write-safety hook reads the temp folder's path to judge where a write goes; it makes no folder.
-  // The account probe uses a separately named disposable folder, without any workspace data.
-  assert.deepStrictEqual(scriptsMatching(/\btmpdir\s*\(/), ['../hooks/validate-write-safety.js', 'host/private-folder.js', 'host/temp-workspace.js', 'regenerate-verified-icons.js', 'smoke-eval.js']);
+  // The account probe and the read of an access list without PowerShell use separately named disposable folders, without any workspace data.
+  assert.deepStrictEqual(scriptsMatching(/\btmpdir\s*\(/), ['../hooks/validate-write-safety.js', 'host/temp-workspace.js', 'host/windows-without-helper.js', 'regenerate-verified-icons.js', 'smoke-eval.js']);
   // The test runner, once one of these scripts, is the suite's now (evals/model-apps/suite/scripts/run-tests.js) and is pinned here
   // still: it makes the folder the test suite runs in (its TEMP) under os.tmpdir(), which is not a workspace — a sweep a test makes
   // must not take it for one — and it makes no workspace with the maker.

@@ -1019,6 +1019,7 @@
       "scripts/host/windows-access-helper-worker.js": 2,
       "scripts/host/windows-access-helper.js": 0,
       "scripts/host/windows-folder-acl.js": 2,
+      "scripts/host/windows-without-helper.js": 2,
       "scripts/host/withhold-all-batch-ports.js": 0,
       "scripts/host/withhold-all-batch.js": 0,
       "scripts/host/worker-output-node.js": 0,

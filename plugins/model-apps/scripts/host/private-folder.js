@@ -95,16 +95,14 @@
 //   - Windows: THE OWNER IS NOT READ. "Never wider" is about what the access list grants to accounts other than the user. A folder's owner other than the user - a folder made by an elevated user is
 //     owned by Administrators, so requiring the user as owner would refuse what earlier releases made private - keeps an owner's implicit rights: to read the list and to rewrite it, whatever it says.
 //     And replacing a list that held an OWNER RIGHTS entry, which is how those implicit rights are taken away, gives them back. POSIX reads the owner (uid) through the handle.
-//   - Windows: WHERE WINDOWS POWERSHELL CANNOT BE USED - it cannot be started, is blocked, or is restricted in its language - there is no exact replacement and no helper. A folder that
-//     is already E is found private there as anywhere (what a folder made here needs is said below). REFUSED there, where the releases before this made the folder private in three steps: a folder that was there
-//     already and is not E, a folder made here that the one call of icacls does not leave certified as E (below), and a path `cacls` cannot take. A two-letter name can still be proved by the spelling check. A folder asked for in another letter case than it is stored in is read by its literal name, which is the helper's.
-//     WHEN THE PLUGIN'S OWN FOLDERS NEED IT. A data fix's plan folder and the folder of an import's settings copy are made by the lock-down (makePrivateFolder, makePrivateTempFolder). THE
-//     RULE: after the one call of icacls, the folder is read back. Where that read certifies it as exactly E, it needs NO REPLACEMENT - even where certifying it asked the helper how the machine
-//     writes a user the table has a two-letter name for (the machine's own Administrator, `LA`: whoami, icacls, cacls, helper.spell, cacls), or read through the helper a path `cacls` cannot take.
-//     Where the read finds a list that is not E, or finds NO list (`cacls` exits with a failure, or the helper reads nothing), the list is replaced whole through the helper and read back again,
-//     and a folder that then reads back E is private. Where any step fails - the helper gives no usable answer to how the user is written, prints more than an answer can be, or does
-//     not replace (as where it cannot be started), or the read-back is not E - the folder is REFUSED, and NOTHING IS ROLLED BACK: a write that completed before the failure (the one call of
-//     icacls, the replacement) stays as it was written. (makePrivateTempFolder then removes the empty folder it made, where the name is still that folder; makePrivateFolder leaves it.)
+//   - Windows: WHERE THE HELPER GIVES NO USABLE ANSWER - Windows PowerShell is absent, blocked, held to the constrained language, or has no answer in time - what the releases before it did with the
+//     system's own programs is done instead (windows-without-helper.js), and certified as exactly: a folder this run has just made, which holds nothing, is given the user's list by `icacls`, and a
+//     path `cacls` cannot take is read by `icacls /save` into a private folder of the run's own. REFUSED there: a folder that was there already and is not E, and a path Win32 spells another way
+//     (`plan.`), which `icacls` would take for its neighbour.
+//     WHEN THE PLUGIN'S OWN FOLDERS NEED THE EXACT REPLACEMENT. A data fix's plan folder and the folder of an import's settings copy are made by the lock-down (makePrivateFolder,
+//     makePrivateTempFolder), given the one call of icacls, and read back. Where that read is not exactly E, the list is replaced whole and read back again. Where any step fails, or the read-back
+//     is not E, the folder is REFUSED, and NOTHING IS ROLLED BACK: a write that completed before the failure stays as it was written. (makePrivateTempFolder then removes the empty folder it made,
+//     where the name is still that folder; makePrivateFolder leaves it.)
 //     Nothing about the parent is read to decide this: only what the folder
 //     reads back. What the one call leaves depends on what the folder holds and on the file system, so the following are OBSERVATIONS, measured for the lists tested
 //     (private-folder-lockdown.test.js, helpers/windows-parent-kinds.js), and not guarantees that follow from a parent's flags alone:
@@ -114,14 +112,12 @@
 //         `%LOCALAPPDATA%\Temp` - a hosted Windows runner's temporary folder among them) handing down SYSTEM, Administrators and the user: on NTFS the call kept those entries, protected
 //         (never wider than the folder was made), so the folder did not read back E and was replaced whole; on ReFS the call took them away, and the folder read back E. A parent whose
 //         list is not auto-inherited and hands down another list - the user's own full grant alone, say - is not covered by these observations: what the folder reads back decides.
-//     A folder made where its parent hands nothing down holds its maker's default list as entries of its own, which the call keeps. The helper is needed too when the call fails, when the
+//     A folder made where its parent hands nothing down holds its maker's default list as entries of its own, which the call keeps. The helper is asked too when the call fails, when the
 //     folder's path is one `cacls` cannot take or is given in another letter case than stored, when the first look returns EPERM, and for a user the machine writes by a two-letter name.
 //   - nothing here keeps out another program that runs as the same user.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
-const { performance } = require('node:perf_hooks');
 const { spawnResultSync, envValue } = require('./process-runner.js');
 
 // How long a tool may take. `whoami`, `cacls` and `icacls` answer in milliseconds; this is the bound of a machine that is not answering, not an expected wait. (The helper has its own bounds.)
@@ -183,18 +179,24 @@ function windowsTools(deps) {
   const given = deps.helper || own;
   // A helper that printed more than its bounds is not a helper without an answer: that request FAILS (host/windows-access-helper.js), and the lock-down ends with it - a folder is not taken
   // for "not the user's alone" on the strength of it, so nothing is replaced and no file is made.
-  const failure = () => (typeof given.failure === 'function' ? given.failure() : null);
   // Whether a request of the step being made ran out of time: each step clears it first.
   tools.late = false;
+  const machine = machineOf(given);
+  const failure = () => machine.noHelper || (typeof given.failure === 'function' ? given.failure() : null);
   const asked = (request) => {
     try {
-      const answer = request();
+      const answer = machine.noHelper ? null : request();
       if (failure() === 'timeout') tools.late = true;
       return answer;
     } catch (error) {
       if (error && error.code === 'HELPER_OVERFLOW') throw privateError('the access helper printed more than an answer can be');
       throw error;
     }
+  };
+  tools.withoutHelper = (work) => {
+    const answer = work(withoutHelper());
+    if (answer !== null) machine.noHelper = failure();
+    return answer === true;
   };
   tools.helper = { read: (literal) => asked(() => given.read(literal, env)), replace: (literal, list) => asked(() => given.replace(literal, list, env)), spell: (list) => asked(() => given.spell(list, env)), key: given, failure };
   return tools;
@@ -243,70 +245,16 @@ const namedForFastPath = (target) => String(target).length < 260 && !/[^\x20-\x7
 // What the machine was found to be, per runner and per helper (a process has one of each): that `cacls` cannot be started, and how the machine writes E for a SID. Nothing about a folder or a file.
 const machines = new WeakMap();
 function machineOf(key) {
-  if (!machines.has(key)) machines.set(key, { noCacls: false, written: new Map() });
+  if (!machines.has(key)) machines.set(key, { noCacls: false, noHelper: null, written: new Map() });
   return machines.get(key);
 }
 
-// Use icacls, as 2.30.0 did, but grant access on an empty disposable directory before creating the probe so no other user can get a write handle to it at birth.
-// Reset first so even legacy inherited entries can be removed, then strip inheritance and grant the numeric SID together: a refused grant cannot leave a probe without access.
-// The commands share one time budget and none is retried. Save into the same exclusively opened file and read through that handle, not a name substituted after /save.
-function probeSpelling(tools, sid, name, fsx) {
-  // Unlike cacls stdout, the UTF-16 save does not depend on the console code page.
-  const start = path.resolve(os.tmpdir(), 'model-apps-account-');
-  if (win32Respells(start)) return null;
-  const until = performance.now() + TOOL_TIMEOUT_MS;
-  let dir;
-  let identity;
-  let probe;
-  let fd;
-  let opened;
-  const sameDir = () => plainFolder(fsx, dir) === identity;
-  const sameProbe = () => {
-    const at = fsx.lstatSync(probe, { bigint: true });
-    return at.isFile() && at.dev === opened.dev && at.ino === opened.ino && at.nlink === 1n;
-  };
-  try {
-    dir = fsx.mkdtempSync(start);
-    identity = plainFolder(fsx, dir);
-    const icacls = (target, ...args) => {
-      if (!sameDir() || (target === probe && !sameProbe())) return false;
-      const remaining = Math.ceil(until - performance.now());
-      return remaining > 0 && !failed(tools('icacls', [target, ...args, '/L'], remaining));
-    };
-    if (!icacls(dir, '/reset') || !icacls(dir, '/inheritance:r', '/grant:r', `*${sid}:(OI)(CI)F`) || !sameDir()) return null;
-    // Verify the directory from stdout before putting anything in it. cacls may re-encode the parent path, but the generated basename is ASCII.
-    // Hold that spelling independently so a different answer from the saved file cannot prove the other spelling.
-    const remaining = Math.ceil(until - performance.now());
-    if (remaining <= 0) return null;
-    const listed = tools('cacls', [dir, '/S', '/L'], remaining);
-    if (failed(listed) || typeof listed.stdout !== 'string' || !sameDir()) return null;
-    const printed = /^([^"\r\n]+) "([^"\r\n]+)"\r?\n(?:\r?\n)?$/.exec(listed.stdout);
-    if (!printed || printed[0] !== listed.stdout || path.basename(printed[1]) !== path.basename(dir)) return null;
-    const account = [sid, name].find((spelling) => printed[2] === folderList(spelling));
-    if (account === undefined) return null;
-    probe = path.join(dir, 'account');
-    fd = fsx.openSync(probe, 'wx+', 0o600);
-    opened = fsx.fstatSync(fd, { bigint: true });
-    if (!icacls(probe, '/save', probe) || !sameDir() || !sameProbe()) return null;
-    // The native save is UTF-16LE (with or without a BOM): `account\r\nD:AI(A;ID;FA;;;LA)\r\n`.
-    const limit = 1024;
-    const buffer = Buffer.alloc(limit);
-    const size = fsx.fstatSync(fd).size;
-    if (size >= limit || size % 2 !== 0 || fsx.readSync(fd, buffer, 0, size, 0) !== size || performance.now() >= until) return null;
-    const text = buffer.toString('utf16le', 0, size).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
-    const record = `account\n${fileList(account)}\n`;
-    return text === record || text === `${record}\n` ? folderList(account) : null;
-  } catch {
-    return null;
-  } finally {
-    // Don't remove anything put in the probe's place, or change its list again to clean up.
-    if (fd !== undefined) try { fsx.closeSync(fd); } catch { /* no maker data */ }
-    if (identity !== undefined && folderAt(fsx, dir) === identity) {
-      if (opened !== undefined) try { if (sameProbe()) fsx.unlinkSync(probe); } catch { /* no maker data */ }
-      try { fsx.rmdirSync(dir); } catch { /* no maker data */ }
-    }
-  }
-}
+// What is done with the system's own programs where the helper gives no usable answer (windows-without-helper.js), loaded only then.
+const withoutHelper = () => require('./windows-without-helper.js')({ failed, plainFolder, folderAt, win32Respells, folderList, fileList, TOOL_TIMEOUT_MS });
+// Whether the helper gave no usable answer - it could not start, is blocked, is held to the constrained language, had no answer in time. A `no` is an answer, and stands. Once what is done instead
+// has given its own, the helper is not started again for the rest of the process: each start could take its whole bound.
+const NO_ANSWER = new Set(['unavailable', 'ended', 'malformed', 'timeout']);
+const noAnswer = (tools) => NO_ANSWER.has(tools.helper.failure());
 
 // Remember only which of the two texts made here Windows proved. Retry a read-only spell once on timeout; without a usable answer, try icacls once.
 // Helper overflow throws before reaching this fallback. Neither path repeats a change to the folder or file being certified.
@@ -318,7 +266,7 @@ function writtenAs(tools, sid, name, fsx) {
     const before = tools.late;
     let answer = tools.helper.spell(full);
     if (answer === null && tools.helper.failure() === 'timeout') answer = tools.helper.spell(full);
-    if (answer !== full && answer !== alias) answer = probeSpelling(tools, sid, name, fsx);
+    if (answer !== full && answer !== alias) answer = withoutHelper().probeSpelling(tools, sid, name, fsx);
     if (answer !== full && answer !== alias) throw stepError(tools, "how this machine writes the current user's account could not be asked", "it was asked how this machine writes the current user's account");
     // A time-out made good by icacls is not why a later comparison fails.
     tools.late = before;
@@ -345,7 +293,7 @@ function userAlone(tools, sid, target, list, read, fsx) {
 // the name as it is STORED - asked for `C:\WORK\PLAN` it prints `C:\work\plan` - so a reply that does not begin with the path as it was asked is no record of it, whatever it holds: the
 // list is then read by the path's literal name, through the helper, whose answer is compared as exactly. Every other reply - another list, no list (`D:NO_ACCESS_CONTROL`), two records, a
 // status - is "no", and is looked at no further.
-function certified(tools, target, expected) {
+function certified(tools, sid, target, expected, fsx) {
   const asked = path.resolve(target);
   const machine = machineOf(tools.runner);
   if (!machine.noCacls && namedForFastPath(asked)) {
@@ -362,6 +310,7 @@ function certified(tools, target, expected) {
   // The form of the path Node's own file calls open: `\\?\C:\work\plan.` - a name as it is written.
   const literal = path.toNamespacedPath(asked);
   const read = tools.helper.read(literal);
+  if (!read && noAnswer(tools) && !win32Respells(asked)) return tools.withoutHelper((without) => without.reads(tools, sid, asked, expected, fsx));
   return Boolean(read) && read.name === literal && read.access === expected;
 }
 
@@ -434,7 +383,7 @@ function lockDownWindows(dir, deps, creation = null) {
   };
   const read = (target, expected) => {
     same();
-    const answer = certified(tools, target, expected);
+    const answer = certified(tools, sid, target, expected, fsx);
     same();
     return answer;
   };
@@ -454,7 +403,9 @@ function lockDownWindows(dir, deps, creation = null) {
   if (!is(dir, folderList)) {
     // THE EXACT REPLACEMENT (see the top of this file). What is written is made here, from the SID, and is the same whatever the folder held: nothing a program replied is in it.
     same(); tools.late = false;
-    if (!tools.helper.replace(path.toNamespacedPath(named), folderList(sid))) throw stepError(tools, `the folder's access list could not be replaced${refused ? `: ${refused}` : ''}`, `${REPLACING}${refused ? `, after ${refused}` : ''}`);
+    const replaced = tools.helper.replace(path.toNamespacedPath(named), folderList(sid))
+      || (made !== null && noAnswer(tools) && !win32Respells(named) && tools.withoutHelper((without) => without.replaceMade(tools, sid, named, first, fsx)));
+    if (!replaced) throw stepError(tools, `the folder's access list could not be replaced${refused ? `: ${refused}` : ''}`, `${REPLACING}${refused ? `, after ${refused}` : ''}`);
     if (!is(dir, folderList)) throw stepError(tools, "the folder's access list is not the current user's alone", "the folder's access list was read");
   }
   return {

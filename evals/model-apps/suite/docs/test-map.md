@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1329 stamped files.
+1330 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -23,7 +23,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | features | 119 | 5 | 2 | 10 | 0 | 136 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 98 | 3 | 0 | 10 | 0 | 111 |
-| hosts | 134 | 4 | 16 | 8 | 0 | 162 |
+| hosts | 135 | 4 | 16 | 8 | 0 | 163 |
 | support | 51 | 4 | 7 | 1 | 0 | 63 |
 | teardown | 34 | 7 | 5 | 2 | 0 | 48 |
 
@@ -1360,6 +1360,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/pages-lock-dead-owner.test.js`
     - `scripts/tests/printers-whole-before-exit.test.js`
     - `scripts/tests/private-folder-lockdown.test.js`
+    - `scripts/tests/private-folder-without-powershell.test.js`
     - `scripts/tests/private-folder.test.js`
     - `scripts/tests/process-owner.test.js`
     - `scripts/tests/process-runner.test.js`
