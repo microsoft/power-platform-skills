@@ -12,13 +12,15 @@ const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js')
 const { chartDef } = require('./view-defs.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
+const { causeChain } = require('../../transport/write-outcome.js');
 
 // A chart by its name, as the SDK's `findArtifact` finds it, and its PUBLISHED description from the same request: a plain filtered list answers
 // the published row (measured live, see the read of the saved one below), so the one column asked for besides the id is the text the
 // app's users are served.
 //   GET /savedqueryvisualizations?$select=savedqueryvisualizationid,description&$filter=primaryentitytypecode eq '<table>' and name eq '<name>'&$top=2
 //   { "value": [ { "savedqueryvisualizationid": "<guid>", "description": "Cases by status." } ] }      no description: null
-// `published` is undefined when the answer did not pass through here (an SDK that cannot make such a view), and says nothing then.
+// `published` is undefined when the answer did not pass through here (an SDK that cannot make such a view), or its row holds neither a text
+// nor null there: it says nothing then, and nothing is published on the strength of it.
 const LOOKUP = /(\/savedqueryvisualizations\?\$select=savedqueryvisualizationid)(?=&)/;
 async function findDescribedChart(provision, by) {
   if (typeof provision.withTransport !== 'function') return { id: await familiesOf(provision).discovery.findArtifact('chart', by) };
@@ -32,8 +34,13 @@ async function findDescribedChart(provision, by) {
   }));
   const id = await familiesOf(maker).discovery.findArtifact('chart', by);
   const row = id && rows.find((r) => r && String(r.savedqueryvisualizationid).toLowerCase() === String(id).toLowerCase());
-  return { id, published: row ? String(row.description || '') : undefined };
+  const said = row ? row.description : undefined;
+  return { id, published: said === null ? '' : typeof said === 'string' ? said : undefined };
 }
+
+// Whether the service answered that it did not take a write: a 4xx, but for the three that can follow an earlier send of it (408, 425, 429). The
+// SDK reports a 412 by its code alone.
+const refusedWrite = (err) => causeChain(err).some((e) => e.code === 'VERSION_CONFLICT' || (e.statusCode >= 400 && e.statusCode < 500 && ![408, 425, 429].includes(e.statusCode)));
 
 // The charts phase.
 async function chartsPhase(callInputs, attemptState) {
@@ -110,6 +117,7 @@ async function chartsPhase(callInputs, attemptState) {
         // `|| ''`, and writing that would blank a maker's text), and only when it DIFFERS.
         const wantDescription = typeof def.description === 'string' ? def.description.trim() : '';
         let reconciled = false;
+        let sent = false;
         if (wantDescription && typeof provision.updateRecord === 'function') {
           try {
             // Read through the SDK's artifact surface, NOT `queryRecords`. Measured live: a chart
@@ -125,6 +133,7 @@ async function chartsPhase(callInputs, attemptState) {
             await familiesOf(provision).session.fetchArtifact('chart', existingId);
             const current = await familiesOf(provision).session.getArtifact('chart', existingId) || {};
             if (String(current.description || '') !== wantDescription) {
+              sent = true;
               await provision.updateRecord('savedqueryvisualization', existingId, { description: wantDescription });
               reconciled = true;
               // The PATCH writes the UNPUBLISHED layer, so the entity must be published for the new
@@ -145,9 +154,9 @@ async function chartsPhase(callInputs, attemptState) {
             // not be SILENT either: the skip line below says "chart edits aren't applied on rebuild",
             // so an operator whose write was rejected would read that as expected and never look.
             // Silence here would recreate the exact non-convergence #496 exists to remove, one layer
-            // down.
+            // down. It says nothing of what the app's users see: the table may be published for something else of it in this same run.
             if (typeof opts.warn === 'function') {
-              opts.warn(`chart "${def.name}": could not reconcile its description (${(err && err.message) || err}); the deployed chart keeps its previous description.`);
+              opts.warn(`chart "${def.name}": could not reconcile its description (${(err && err.message) || err}); ${sent && !refusedWrite(err) ? 'whether it was written is not known' : 'it was not written'}, and the next build tries again.`);
             }
           }
         }
