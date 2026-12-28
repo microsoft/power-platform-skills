@@ -157,8 +157,8 @@ async function main() {
   } finally {
     cleanup();
   }
-  // emitResult() calls process.exit(), so emit AFTER cleanup() has run.
-  emitResult(r.ok, r);
+  // emitResult() calls process.exit(), so emit AFTER cleanup() has run and the lines still queued are handed on.
+  if (process.stderr.writableLength) await require('./host/drain-writes.js').drainWrites(process.stderr); emitResult(r.ok, r);
 }
 
 if (require.main === module) {
