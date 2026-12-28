@@ -232,7 +232,7 @@ function errorRecord(body) {
   return { code: code === ABSENT ? null : code.value.toLowerCase(), message };
 }
 const jsonOf = (text) => { try { return JSON.parse(text); } catch { return null; } };
-const { framingOf, changeSetOf } = require('./change-set-answer.js').changeSetAnswerOf(errorRecord, jsonOf, ownString);
+const { framingOf, changeSetOf } = require('./change-set-answer.js').changeSetAnswerOf(errorRecord, jsonOf);
 // The HTTP client's account of the sends of the request an answer came from (http-client.js HTTP_SEND_HISTORY, `{ sends, earlierAmbiguous }`
 // on the answer, or on a failure's body; accountOf reads one as the client told it to a receipt): 'clean' (sends a whole number from 1, no
 // earlier send of it left in doubt), 'doubt', 'absent' (no account at all), or 'malformed' (anything else, a getter's included - never run).
@@ -329,7 +329,8 @@ function inventoryRows(list, keys) {
     const spelt = {};
     const level = stated(row, ['RequiredLevel', 'requiredLevel'], once, false, spelt);
     if (level === null) return null;
-    rows.push(level === undefined ? { logicalName: name } : { logicalName: name, [spelt.key]: level });
+    // The id comes with every metadata row, asked for or not; kept off the row's own list of members, so a reader of levels sees what it saw before.
+    rows.push(Object.defineProperty(level === undefined ? { logicalName: name } : { logicalName: name, [spelt.key]: level }, 'metadataId', { value: ownValue(row, 'MetadataId') }));
   }
   return named && rows;
 }

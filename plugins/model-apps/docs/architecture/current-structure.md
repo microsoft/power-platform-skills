@@ -124,7 +124,7 @@ else, tracked or new, whatever this doc says.
 | `engine/managed/` | 4 | 54 | ~16,500 |
 | `engine/gates/` | 3 | 41 | ~9,800 |
 | `engine/state/` | 3 | 14 | ~2,500 |
-| `engine/transport/` | 2 | 44 | ~11,500 |
+| `engine/transport/` | 2 | 44 | ~11,600 |
 | `engine/context/` | 1 | 9 | ~1,600 |
 | `engine/codec/` | 0 | 5 | ~1,500 |
 | `engine/contract/` | 0 | 98 | ~17,400 |
