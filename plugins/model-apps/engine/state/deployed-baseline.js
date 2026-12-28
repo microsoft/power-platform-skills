@@ -174,10 +174,13 @@ function baselineForBuild(baseline) {
   if (!baseline) return baseline;
   const held = Object.fromEntries(BUILD_READS.filter((key) => Object.prototype.hasOwnProperty.call(baseline, key)).map((key) => [key, baseline[key]]));
   const tables = (Array.isArray(baseline.entities) ? baseline.entities : []).filter((e) => typeof e?.schemaName === 'string');
-  // A plain last-applied label has no recorded LCID. In particular, spec.languageCode may have been overridden on that apply.
-  const schemaText = tables.map((e) => [e.schemaName.toLowerCase(), { columns: Object.fromEntries([e.primaryAttribute, ...(Array.isArray(e.columns) ? e.columns : [])]
-    .filter((c) => typeof c?.schemaName === 'string' && c.displayName && typeof c.displayName === 'object' && !Array.isArray(c.displayName))
-    .map((c) => [c.schemaName.toLowerCase(), c.displayName])) }]).filter(([, entry]) => Object.keys(entry.columns).length);
+  // Plain labels have no recorded LCID. Keep them only as authored text for a spec-to-spec comparison.
+  const schemaText = tables.map((e) => [e.schemaName.toLowerCase(), {
+    ...(typeof e.description === 'string' ? { description: e.description } : {}),
+    columns: Object.fromEntries([e.primaryAttribute, ...(Array.isArray(e.columns) ? e.columns : [])]
+      .filter((c) => typeof c?.schemaName === 'string' && (typeof c.displayName === 'string' || (c.displayName && typeof c.displayName === 'object' && !Array.isArray(c.displayName))))
+      .map((c) => [c.schemaName.toLowerCase(), c.displayName])),
+  }]).filter(([, entry]) => entry.description !== undefined || Object.keys(entry.columns).length);
   if (schemaText.length) held.schemaText = Object.fromEntries(schemaText);
   return held;
 }

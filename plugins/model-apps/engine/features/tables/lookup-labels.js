@@ -186,19 +186,25 @@ function schemaTextWarnings(warn, entity, prior, languageCode) {
     const labels = labelsByLcid(live, true);
     const user = live?.UserLocalizedLabel;
     if (typeof user?.Label === 'string' && Number.isInteger(user.LanguageCode) && !Object.hasOwn(labels, user.LanguageCode)) labels[user.LanguageCode] = user.Label;
+    // Comparing two authored strings does not identify any live language. An already-read equal value is enough to keep the warning quiet.
+    if (typeof desired === 'string' && typeof previous === 'string') return desired !== previous && live !== desired && labels[languageCode] !== desired ? 'spec' : null;
     const priorLabels = previous && typeof previous === 'object' ? previous : {};
     return Object.entries(byLanguage(desired)).some(([lcid, asked]) => {
       const known = labels[lcid] ?? priorLabels[lcid];
       return typeof known === 'string' && known !== asked;
-    });
+    }) ? 'language' : null;
   };
-  const say = (target, field, where) => warn(`${target}: a rebuild does not apply the requested ${field}; the live ${field} stays as it is. To change it, edit the ${where} properties in Power Apps.`);
+  const say = (target, field, where, source) => {
+    if (!source) return;
+    const change = source === 'spec' ? `the ${field} changed in the spec; a rebuild does not write it` : `a rebuild does not apply the requested ${field}; the live ${field} stays as it is`;
+    warn(`${target}: ${change}. To change it, edit the ${where} properties in Power Apps.`);
+  };
   return {
     table(live) {
-      if (entity.description !== undefined && differed(entity.description, live, prior?.description)) say(`table ${entity.schemaName}`, 'description', 'table');
+      if (entity.description !== undefined) say(`table ${entity.schemaName}`, 'description', 'table', differed(entity.description, live, prior?.description));
     },
     column(column, live) {
-      if (column?.displayName && differed(column.displayName, live, prior?.columns?.[column.schemaName.toLowerCase()])) say(`column ${entity.schemaName}.${column.schemaName}`, 'display name', 'column');
+      if (column?.displayName) say(`column ${entity.schemaName}.${column.schemaName}`, 'display name', 'column', differed(column.displayName, live, prior?.columns?.[column.schemaName.toLowerCase()]));
     },
   };
 }

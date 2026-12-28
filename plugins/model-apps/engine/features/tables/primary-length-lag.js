@@ -13,7 +13,7 @@ function isPrimaryLengthLag(error, table, columnId) {
   return typeof answer?.code === 'string' && answer.code.toLowerCase() === '0x80041103' && named?.[1].toLowerCase() === columnId;
 }
 
-async function retryPrimaryLength({ error, logical, tableId, columnId, wait, resend, limit, keep }) {
+async function retryPrimaryLength({ error, logical, tableId, columnId, wait, resend, limit, keep, actual, asked }) {
   if (!isPrimaryLengthLag(error, `logicalname='${logical}'`, columnId)) throw error;
   let last = error;
   for (let i = 0; i < limit && await wait(i); i += 1) {
@@ -22,7 +22,9 @@ async function retryPrimaryLength({ error, logical, tableId, columnId, wait, res
       last = again;
     }
   }
-  const remedy = keep() ? 'The next build in this workspace will try again if the column still has the wrong length.' : 'The pending length could not be recorded here; change it in Power Apps.';
+  const remedy = keep()
+    ? `The primary name column is still ${actual} characters. The next build of this app in this workspace will retry setting it to ${asked} characters if the recorded length is unchanged.`
+    : 'The pending length could not be recorded here; change it in Power Apps.';
   throw serviceFailure(`${last.message}. ${remedy}`, { cause: last });
 }
 
@@ -32,8 +34,14 @@ function readLengthReceipts(receipts, spec, owed) {
     const table = entity.schemaName.toLowerCase();
     const debt = receipts.read(table);
     if (!debt) continue;
+    // The in-memory debt survives the whole build. A receipt cannot replace that debt or authorize writing to another table.
+    const carriedId = owed.get(table)?.tableId;
+    if (typeof carriedId === 'string' && carriedId.toLowerCase() !== debt.tableId.toLowerCase()) {
+      receipts.clear(table, debt);
+      continue;
+    }
     persisted.set(table, debt);
-    owed.set(table, { ...debt });
+    if (!owed.has(table)) owed.set(table, { ...debt });
   }
   return persisted;
 }

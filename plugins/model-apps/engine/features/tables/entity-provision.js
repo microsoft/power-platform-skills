@@ -556,7 +556,7 @@ async function alignPrimaryNameLength({ runner, sdk, provision, entity, logical,
             const tableId = guidOf(debt?.tableId), columnId = read?.metadataId, budget = lag?.budgets.get(logical), window = { lag, budget };
             if (!tableId || !columnId || !budget) throw error;
             const write = () => updateTextColumnLengthById(sdk, { tableId, columnId, entityLogicalName: logical, columnLogicalName: primaryLogical, maxLength: asked });
-            await require('./primary-length-lag.js').retryPrimaryLength({ error, logical, tableId, columnId, wait: (i) => !lagSpent(budget) && lagWait(window, i), resend: () => charged(window, write), limit: LAG_SINGLE_RESENDS, keep: () => receipts?.note(logical, { ...debt, columnId, expectedLength: actual }) });
+            await require('./primary-length-lag.js').retryPrimaryLength({ error, logical, tableId, columnId, wait: (i) => !lagSpent(budget) && lagWait(window, i), resend: () => charged(window, write), limit: LAG_SINGLE_RESENDS, keep: () => receipts?.note(logical, { ...debt, columnId, expectedLength: actual }), actual, asked });
           }
         } catch (err) {
           // Nothing was written: the request that answered 404 is the one that was refused. The step is a skip, as the proof's refusal is.
