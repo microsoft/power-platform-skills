@@ -167,7 +167,8 @@ async function readRelationshipsOf(client, entityLogical, kind, cache, options) 
   // fetchEntityMetadata fallback and recreate a relationship that already exists.
   const value = res.body && res.body.value;
   if (!Array.isArray(value)) return finish({ ok: false, status: res.status, error: 'relationship collection response had no value array' });
-  return finish({ ok: true, rows: value.filter(Boolean).map((raw) => mapCollectionRow(raw, kind, logical)) });
+  // The id comes with every metadata row, asked for or not; not enumerable, so a row prints, caches and compares as it did.
+  return finish({ ok: true, rows: value.filter(Boolean).map((raw) => Object.defineProperty(mapCollectionRow(raw, kind, logical), 'metadataId', { value: raw.MetadataId })) });
 }
 
 // readRelationshipsOf's lookup-details mode, for lookup discovery only. Differences from the default read, each deliberate:

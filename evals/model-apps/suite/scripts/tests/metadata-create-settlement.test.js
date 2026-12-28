@@ -2577,7 +2577,7 @@ test('write evidence has one issuer, and one strict reading of a change set feed
   const bind = eager[1].parent.parent;
   assert.ok(ts.isCallExpression(bind) && ts.isPropertyAccessExpression(bind.expression)
     && bind.expression.name.text === 'changeSetAnswerOf', 'the change-set reader comes from the factory');
-  assert.deepEqual(bind.arguments.map((n) => n.getText()), ['errorRecord', 'jsonOf', 'ownString'], 'the factory takes the existing body readers');
+  assert.deepEqual(bind.arguments.map((n) => n.getText()), ['errorRecord', 'jsonOf'], 'the factory takes the existing body readers');
   assert.equal(callsIn('dvr', sf).filter((c) => c === 'changeSetAnswerOf').length, 1, 'one factory call binds the reader');
   assert.ok(ts.isVariableDeclaration(bind.parent) && ts.isObjectBindingPattern(bind.parent.name), 'the request module binds returned functions directly');
   assert.deepEqual(bind.parent.name.elements.map((n) => n.getText()), ['framingOf', 'changeSetOf']);
