@@ -2384,8 +2384,9 @@ written and the flow is left out instead, with the reason (see the business proc
 
 **Approving a persona's grants.** Every table in this example already exists, so the build does not create it, and a grant on it
 the role does not already hold changes who can reach data that is already there. An apply therefore needs one approval per role and
-table, printed by the plan and by the refusal exactly as it must be passed (a grant on a table the build creates in the same run
-needs none; one an earlier run created does):
+table, printed by the plan and by the refusal exactly as it must be passed. A grant on a table the build creates in the same run
+needs none. One on a table an earlier run created needs a key only when the role does not hold that access now: the spec asks for
+more, the role was deleted or lost the access, or the earlier run stopped before it granted it.
 
 ```text
 --authorize grant:role:field%20technician@root/msdyn_workorder/read=businessUnit,write=businessUnit
@@ -2401,7 +2402,8 @@ build adds for `appAccess` needs none. When a key is missing the build stops bef
 Access the role already holds, at the same depth or deeper, needs no key: an unchanged rebuild asks for nothing, and when the role
 holds exactly the persona's whole set its privileges are not written again. Dropping an access or narrowing a depth needs no key
 either. The build compares with the role itself, and reads it again just before it writes; a role whose privileges cannot be read
-completely counts as holding nothing. A live plan marks such a grant "Already held: no approval needed"; an offline plan cannot see
+completely counts as holding nothing. The refusal says which roles do not hold the access now, and ends with the flags to add to the
+same command. A live plan marks such a grant "Already held: no approval needed"; an offline plan cannot see
 the role, so it prints every key.
 
 **Field reference**
