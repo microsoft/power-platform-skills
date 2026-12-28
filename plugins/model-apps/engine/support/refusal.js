@@ -43,7 +43,7 @@ const FAILURE_CODES = Object.freeze([
   'publish-owed', 'reconciled-publish-failed', 'relationship-name-taken', 'role-grant-duplicate-target', 'role-grant-failed',
   'role-grant-persona-overlap', 'role-grant-unresolved', 'security-role-failed', 'sitemap-removal-unapproved',
   'table-list-unreadable', 'table-probe-inconclusive', 'throttle-budget-exhausted', 'version-conflict', 'view-continuation-refused',
-  'view-filter-label-unresolved',
+  'view-filter-label-unresolved', 'workspace-copy-unreadable',
   // a create stop (contract/creates-identity.js)
   'create-completion-required', 'create-identity-conflict', 'create-identity-invalid', 'create-identity-unsupported',
   'create-identity-unverified', 'create-outcome-unknown', 'create-ownership-required',

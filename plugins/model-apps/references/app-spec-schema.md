@@ -490,6 +490,9 @@ lands, and an edited `app.description` reaches the app on the next build (a neve
 description is localized, is left as it is with a warning — see `app.name` and `app.description` above). These write only when the spec
 **explicitly sets** a description **and** it differs from the deployed value, so an ordinary rebuild
 issues no extra write and an omitted description never blanks text a maker typed in the UI.
+A **form's** text has one guard more: it is written only when the spec's own text changed since the last
+successful build from this workspace, or the form has none. Otherwise a different text in the environment is
+taken for a maker's: it is kept, and the build says so. A text held in several languages is never replaced.
 
 Everything else is **create-only** — the description reaches Dataverse when the artifact is first
 created and is not revisited: tables, columns, the solution, global choices, `webResources[]`,

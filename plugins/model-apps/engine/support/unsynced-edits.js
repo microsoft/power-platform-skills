@@ -42,18 +42,35 @@ async function hasUnsyncedEdits(sdk, type, id, { rethrow } = {}) {
   }
 }
 
-// Whether the workspace holds a draft at `id` that was never confirmed: the SDK's difference is then the whole artifact, once -
-//   { changes: [{ pointer: '', type: 'added', newValue: { id: '<id>', ... } }] }
-// (engine/managed/creates-local.js has every shape). A local read, no request. Not known - no such method, or a read that fails - is not
-// pending: the push at the end of the reconcile then meets the service's refusal and stops the same way.
-async function holdsUnconfirmedCreate(sdk, type, id) {
-  if (typeof familiesOf(sdk).session.diffArtifact !== 'function') return false;
-  try {
-    const diff = await familiesOf(sdk).session.diffArtifact(type, id);
-    return Boolean(diff && Array.isArray(diff.changes) && diff.changes.length === 1 && diff.changes[0].pointer === '' && diff.changes[0].type === 'added');
-  } catch {
-    return false;
-  }
+// The draft the workspace holds at `id` when its create was never confirmed, or null. The SDK's difference is then the whole artifact, once -
+//   { changes: [{ pointer: '', type: 'added', newValue: { id: '<id>', name: 'Ticket', ... } }] }
+// (engine/managed/creates-local.js has every shape). A local read, no request. FAILS CLOSED, unlike the check above: a read that throws, or
+// answers no list of changes, throws - an edit made over a draft nobody could read would change what was sent, and nothing could then prove
+// the row is that create's. An SDK without the method has no such drafts to tell, so the build goes on as it did.
+async function unconfirmedCreate(sdk, type, id) {
+  if (!sdk || typeof familiesOf(sdk).session.diffArtifact !== 'function') return null;
+  const diff = await familiesOf(sdk).session.diffArtifact(type, id);
+  if (!diff || !Array.isArray(diff.changes)) throw new Error('the SDK answered no list of changes');
+  const [root, ...more] = diff.changes;
+  return root && !more.length && root.pointer === '' && root.type === 'added' && root.newValue && typeof root.newValue === 'object' ? root.newValue : null;
 }
 
-module.exports = { hasUnsyncedEdits, holdsUnconfirmedCreate };
+// The unconfirmed drafts of `type` on the table `entityLogicalName` whose name `mayBe(name)` admits, read from the workspace alone. The copies are
+// found in the SDK's manifest, one file -
+//   { artifacts: [{ type: 'form', id: '<id>', name: 'Ticket', entityLogicalName: 'new_ticket' }, ...] }
+// and not by `listArtifacts`, which says of each whether it is edited and so waits for every push of one under way: the forms of a build are
+// created side by side, and each would wait for the others. Fails closed as above.
+async function unconfirmedCreates(sdk, type, entityLogicalName, mayBe) {
+  if (!sdk || typeof familiesOf(sdk).session.getManifest !== 'function' || typeof familiesOf(sdk).session.diffArtifact !== 'function') return [];
+  const manifest = await familiesOf(sdk).session.getManifest();
+  if (!manifest || !Array.isArray(manifest.artifacts)) throw new Error('the workspace\'s manifest lists no copies');
+  const table = String(entityLogicalName).toLowerCase();
+  const drafts = [];
+  for (const { id } of manifest.artifacts.filter((copy) => copy && copy.type === type && String(copy.entityLogicalName).toLowerCase() === table && mayBe(copy.name))) {
+    const draft = await unconfirmedCreate(sdk, type, id);
+    if (draft) drafts.push({ ...draft, id });
+  }
+  return drafts;
+}
+
+module.exports = { hasUnsyncedEdits, unconfirmedCreate, unconfirmedCreates };

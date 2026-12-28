@@ -28,6 +28,10 @@ const { createAzHttpClient } = require('../../../../../plugins/model-apps/script
 const { pushFailed, requireSuccessfulPush, reportPartialPush } = require('../../../../../plugins/model-apps/scripts/host/entity-provision.js');
 const { RETRY, retryPolicyFor } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
 const { unansweredCreateHalt } = require('../../../../../plugins/model-apps/scripts/host/push-outcome.js');
+const { appFolder } = require('./helpers/build-command-harness.js');
+const { PROJECT } = require('./helpers/engine-entry-route.js');
+const routeOrg = require('./helpers/route-oracle-org.js');
+const { inProcess } = require('./helpers/ordinary-view-processes.js');
 
 const scriptsDir = path.join(PLUGIN_ROOT, 'scripts');
 const BUNDLE = path.join(scriptsDir, 'host', 'sdk-bundle.js');
@@ -308,4 +312,186 @@ test('reportPartialPush tells the operator an adoption happened, and stays silen
   assert.match(said[0], /form Contact/);
   reportPartialPush({ saved: true, publish: { kind: 'notRequested' } }, 'form Contact', (m) => said.push(m));
   assert.strictEqual(said.length, 1);
+});
+
+// --- the build command after a build killed as it created a form or view -----------------------------------------------
+//
+// Every build below is build-model-app.js main() in a process of its own (helpers/ordinary-view-processes.js) over one environment and one app
+// folder; "killed" ends that process as the create was carried out, before its answer. rebuild-writes-real-bundle.test.js has the engine's side.
+
+const TABLE = 'contoso_project';
+const KINDS = {
+  form: { set: 'systemforms', id: 'formid', name: 'Project main', layer: 'formxml' },
+  view: { set: 'savedqueries', id: 'savedqueryid', name: 'Open Projects', layer: 'layoutxml' },
+};
+const appSpec = ({ form = {}, view = {} } = {}) => routeOrg.spec({ entities: [PROJECT],
+  forms: [{ entity: TABLE, name: KINDS.form.name, layout: 'auto', ...form }],
+  views: [{ entity: TABLE, name: KINDS.view.name, columns: ['contoso_name'], ...view }] });
+function app() {
+  const orgOf = routeOrg.makeOrg();
+  const folder = appFolder(appSpec());
+  const rowsOf = (kind) => [...orgOf.rowsOf(KINDS[kind].set).values()].filter((r) => r.data[kind === 'form' ? 'objecttypecode' : 'returnedtypecode'] === TABLE && (kind === 'form' ? r.data.name !== 'Information' : /^(Open|Renamed|Elsewhere)/.test(r.data.name)));
+  // The service answers `formpresentation` 0 on a form made through the Web API (measured); the shared fake leaves the column out.
+  const settle = () => { for (const r of rowsOf('form')) if (r.data.formpresentation === undefined) r.data.formpresentation = 0; };
+  const languages = (req) => (req.method === 'GET' && /\/RetrieveProvisionedLanguages$/.test(req.url) ? { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ RetrieveProvisionedLanguages: [1033] }) } : null);
+  const a = {
+    orgOf, folder, rowsOf,
+    row: (kind) => { const rows = rowsOf(kind); assert.equal(rows.length, 1, `one ${kind}: ${rows.map((r) => r.data.name)}`); return rows[0]; },
+    file: (kind, id) => path.join(folder.workspaceDir, `${kind}s`, `${id}.json`),
+    // A maker's save in Power Apps: the row changes and moves on; published too, so that every layer answers it.
+    change(row, columns) { Object.assign(row.data, columns); row.version += 1; if (row.published) { Object.assign(row.published, columns); } },
+    async build(spec) {
+      settle();
+      const run = await inProcess({ kind: 'build', route: 'engine', spec, folder }, { orgOf, answer: async (req) => languages(req) });
+      settle();
+      const writes = run.wire.filter((w) => w.method !== 'GET' && /\/(systemforms|savedqueries)\b/.test(w.url)).map((w) => `${w.method} ${/systemforms/.test(w.url) ? 'form' : 'view'}${/formxml|layoutxml/.test(w.body || '') ? '' : ' flag'}`);
+      return { ...run, writes, said: (re) => run.stderr.split('\n').filter((line) => re.test(line)).length };
+    },
+    async killed(kind, spec) {
+      await assert.rejects(inProcess({ kind: 'build', route: 'engine', spec, folder }, { orgOf, answer: async (req) => {
+        if (req.method !== 'POST' || !new URL(req.url).pathname.endsWith(`/${KINDS[kind].set}`)) return languages(req);
+        await orgOf.request(req);
+        throw new Error('killed');
+      } }), /killed/);
+      settle();
+      const row = a.row(kind);
+      return { row, id: row.data[KINDS[kind].id] };
+    },
+    remove: (kind, id) => orgOf.rowsOf(KINDS[kind].set).delete(id),
+  };
+  return a;
+}
+const ok = (run) => { assert.equal(run.exit, 0, run.stderr.slice(-2500)); return run; };
+// The same stop twice, the row and the draft as they were, and nothing made; answers its words.
+async function stops(a, kind, spec, id) {
+  // The row but for what a publish of its table moves (another form or view of the build was saved before the stop).
+  const state = () => JSON.stringify([a.rowsOf(kind).map(({ data: { versionnumber, publishedon, ...rest } }) => rest), fs.readFileSync(a.file(kind, id), 'utf8')]);
+  const before = state();
+  const words = [];
+  for (let i = 0; i < 2; i += 1) {
+    const run = await a.build(spec);
+    assert.equal(run.exit, 1, run.stderr.slice(-1500));
+    assert.equal(state(), before, 'nothing made, changed or discarded');
+    assert.ok(run.stderr.includes(id), run.stderr.slice(-2500));
+    assert.doesNotMatch(run.stderr, /fetchArtifact|adoptExact|createRecovery|overwrite: ?true/);
+    words.push(run.stderr);
+  }
+  return words[1];
+}
+
+// Off (the spec's text written whenever it differs): the maker's text is gone after a build of a spec nobody changed.
+test('build command: a form description edited in Power Apps outlives a rebuild of an unchanged spec, and gives way to one the spec changes', async () => {
+  const a = app();
+  const spec = appSpec({ form: { description: 'From the spec.' } });
+  ok(await a.build(spec));
+  const row = a.row('form');
+  a.change(row, { description: 'Typed by a maker.' });
+  const kept = ok(await a.build(spec));
+  assert.equal(row.data.description, 'Typed by a maker.');
+  assert.ok(!kept.writes.includes('PATCH form'), kept.writes.join());
+  assert.equal(kept.said(/its description in the environment differs from the spec's, which has not changed since the last build, so it was left as it is/), 1);
+  // No record of what was applied: another text is kept, and said once; the record itself is not needed where there is no text.
+  fs.rmSync(path.join(a.folder.workspaceDir, 'last-applied.json'));
+  const unknown = ok(await a.build(appSpec({ form: { description: 'Changed in the spec, unknown to the record.' } })));
+  assert.equal(row.data.description, 'Typed by a maker.');
+  assert.equal(unknown.said(/this workspace has no record of what was last built, so it was left as it is/), 1);
+  const changed = ok(await a.build(appSpec({ form: { description: 'Changed again.' } })));
+  assert.deepEqual([row.data.description, changed.writes.filter((w) => w === 'PATCH form').length, changed.said(/its description in the environment/)], ['Changed again.', 1, 0]);
+  a.change(row, { description: null });
+  ok(await a.build(appSpec({ form: { description: 'Changed again.' } })));
+  assert.equal(row.data.description, 'Changed again.', 'a form with none gets the spec\'s');
+});
+
+test('build command: a form taken after a kill keeps a description typed since, when its create sent none', async () => {
+  const a = app();
+  const { row, id } = await a.killed('form', appSpec());
+  a.change(row, { description: 'Typed by a maker.' });
+  const next = ok(await a.build(appSpec({ form: { description: 'Added to the spec.' } })));
+  assert.equal(a.row('form').data.formid, id);
+  assert.equal(row.data.description, 'Typed by a maker.');
+  assert.equal(next.said(/its description in the environment differs from the spec's/), 1);
+});
+
+// Off (the drafts not looked at before a create): the name is not found, and the build makes a second one and ends 0.
+for (const kind of ['form', 'view']) {
+  const { name } = KINDS[kind];
+  test(`build command: a ${kind} renamed in Power Apps after the kill is not made a second time, and either name puts it right`, async () => {
+    for (const renamed of ['spec', 'environment']) {
+      const a = app();
+      const { row, id } = await a.killed(kind, appSpec());
+      a.change(row, { name: 'Renamed' });
+      const words = await stops(a, kind, appSpec(), id);
+      assert.match(words, new RegExp(`it differs from what that build sent, in its name: .*To keep it, give it the name '${name}' in Power Apps, or give the spec's ${kind} the name it has there, because the build finds a ${kind} by its name`));
+      if (renamed === 'environment') a.change(row, { name });
+      fs.rmSync(a.file(kind, id));
+      ok(await a.build(appSpec(renamed === 'spec' ? { [kind]: { name: 'Renamed' } } : {})));
+      assert.equal(a.row(kind).data[KINDS[kind].id], id);
+    }
+  });
+
+  test(`build command: a ${kind} renamed in the spec after the kill is not made a second time under the new name`, async () => {
+    const a = app();
+    const { row, id } = await a.killed(kind, appSpec());
+    const spec = appSpec({ [kind]: { name: 'Elsewhere' } });
+    const words = await stops(a, kind, spec, id);
+    assert.ok(words.includes(`the spec has no ${kind} of that name now, and the spec's ${kind} 'Elsewhere' is not there.`), words.slice(-2500));
+    a.change(row, { name: 'Elsewhere' });
+    fs.rmSync(a.file(kind, id));
+    ok(await a.build(spec));
+    assert.equal(a.row(kind).data[KINDS[kind].id], id);
+  });
+
+  // Off (a failed read taken for "no draft"): the reconcile edits the draft first, and the stop then says the workspace is as it was.
+  test(`build command: a ${kind} whose local copy cannot be read stops the build before anything edits it`, async () => {
+    const a = app();
+    const { id } = await a.killed(kind, appSpec());
+    // Where the SDK keeps what it last synced, a folder: the draft itself reads, and what it differs in does not.
+    const synced = path.join(a.folder.workspaceDir, '.metadata', `${kind}s`, `${id}.baseline.json`);
+    fs.mkdirSync(synced, { recursive: true });
+    const changed = appSpec({ [kind]: kind === 'form' ? { description: 'Later.' } : { columns: ['contoso_name', 'contoso_status'] } });
+    const words = await stops(a, kind, changed, id);
+    assert.match(words, new RegExp(`the workspace's copy of it, ${kind}s/${id}\\.json, could not be read \\(.*This build stopped before it changed anything of this ${kind}, there or in the workspace\\.`));
+    fs.rmSync(synced, { recursive: true });
+    ok(await a.build(changed));
+    assert.equal(a.row(kind).data[KINDS[kind].id], id);
+  });
+
+  // Off (the text left at "delete the file"): the maker's words are written over, or the delete is refused, with no word of it.
+  test(`build command: the stop at a changed ${kind} says what to copy first and how to delete it, and both ways end well`, async () => {
+    const a = app();
+    const spec = appSpec({ [kind]: { description: 'From the spec.', ...(kind === 'form' ? { isDefault: true } : {}) } });
+    const { row, id } = await a.killed(kind, spec);
+    a.change(row, { description: 'Typed by a maker.' });
+    const words = await stops(a, kind, spec, id);
+    const [copy, file] = [words.indexOf(kind === 'form' ? 'first copy into the spec what was changed in it' : 'first copy its description into the spec'), words.indexOf(`${kind}s/${id}.json`)];
+    assert.ok(copy > 0 && copy < file, 'what to copy comes before the file to delete');
+    assert.match(words, kind === 'form' ? /take it out of the apps that list it and out of the forms that show it as a quick view, .*make another one the default\. The build makes the new form the default again if the spec sets isDefault/
+      : /take it out of the apps, sub-grids and dashboards that show it, .*set another view as the default\. The spec cannot name a default view, so set the new one as the default in Power Apps after the build/);
+    const copied = `${a.folder.appDir}-copy`;
+    fs.cpSync(a.folder.workspaceDir, copied, { recursive: true });
+    fs.rmSync(a.file(kind, id));
+    ok(await a.build(kind === 'form' ? spec : appSpec({ view: { description: 'Typed by a maker.' } })));
+    assert.deepEqual([a.row(kind).data[KINDS[kind].id], row.data.description], [id, 'Typed by a maker.']);
+    fs.rmSync(a.folder.workspaceDir, { recursive: true });
+    fs.renameSync(copied, a.folder.workspaceDir);
+    a.remove(kind, id);
+    ok(await a.build(spec));
+    assert.notEqual(a.row(kind).data[KINDS[kind].id], id);
+    if (kind === 'form') assert.equal(a.row(kind).data.isdefault, true, 'the default the spec asks for is set on the new form');
+  });
+}
+
+// Off (texts compared as they are, or one that is not text turned into one): a needless save, or every translation replaced.
+test('build command: line ends make no form description different, and one held in several languages is left as it is', async () => {
+  const a = app();
+  ok(await a.build(appSpec({ form: { description: 'One.' } })));
+  const row = a.row('form');
+  a.change(row, { description: 'First line.\r\nSecond line.' });
+  const same = ok(await a.build(appSpec({ form: { description: 'First line.\nSecond line.' } })));
+  assert.deepEqual([same.writes.filter((w) => w === 'PATCH form'), same.said(/its description in the environment/), row.data.description], [[], 0, 'First line.\r\nSecond line.']);
+  const languages = { 1033: 'One.', 1036: 'Un.' };
+  a.change(row, { description: languages });
+  const next = ok(await a.build(appSpec({ form: { description: 'Two.' } })));
+  assert.deepEqual([row.data.description, next.writes.filter((w) => w === 'PATCH form')], [languages, []]);
+  assert.equal(next.said(/its description in the environment is not one plain text \(it holds several languages\), and one text would replace them all, so it was left as it is/), 1);
 });

@@ -247,13 +247,15 @@ test('the build holds only what it reads of a baseline: each reader answers as i
       entities: [{ schemaName: 'new_Project', description: 'Track work', primaryAttribute: { schemaName: 'new_Name', displayName: 'Name', maxLength: 120 }, columns: [{ schemaName: 'new_Code', type: 'Text', displayName: { 1033: 'Code', 1036: 'Code FR' } }] }],
       sampleData: { new_project: Array.from({ length: 50 }, (_, i) => ({ new_name: `P${i}` })) },
       webResources: [{ name: 'new_script.js', type: 'js', content: '/* long */' }],
+      forms: [{ entity: 'new_project', name: 'Project', layout: { tabs: [{ name: 'long' }] }, description: 'The record.' }],
     };
     writeBaseline(ws, deployed, { appDir: dir, environment: ENV, appUniqueName: 'new_a', created: { pages: { home: 'p-1' } } });
     const whole = readBaseline(ws, { environment: ENV, appUniqueName: 'new_a' });
     assert.ok(whole && whole.sampleData && whole.webResources, 'the snapshot itself still records the whole spec');
     const held = baselineForBuild(whole);
-    assert.deepStrictEqual(Object.keys(held).sort(), ['__deployedIds', 'appShell', 'pages', 'schemaText']);
+    assert.deepStrictEqual(Object.keys(held).sort(), ['__deployedIds', 'appShell', 'forms', 'pages', 'schemaText']);
     assert.deepStrictEqual(held.schemaText, { new_project: { description: 'Track work', columns: { new_name: 'Name', new_code: { 1033: 'Code', 1036: 'Code FR' } } } });
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(held.forms)), [{ entity: 'new_project', name: 'Project', description: 'The record.' }], 'what names a form and its text, never its layout');
     assert.strictEqual(held.pages, whole.pages, 'the same objects, not copies');
     assert.deepStrictEqual([...chromeByTargetKey(held, {})], [...chromeByTargetKey(whole, {})]);
     assert.ok(chromeByTargetKey(held, {}).size > 0, 'the chrome is found through the recorded page id');

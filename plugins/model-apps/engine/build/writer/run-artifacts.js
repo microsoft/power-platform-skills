@@ -114,6 +114,7 @@ function setupArtifacts(run) {
     firstFieldSectionRowsPointer,
     reconcileForm,
     reconcileView,
+    createLeftBehind,
     promoteDefaultForm,
     applyMainFormOrder,
     createInPlace,
@@ -136,7 +137,7 @@ function setupArtifacts(run) {
     entropy: ['uuid'],
   }, { hash: ['sha256Hex'] });
   // An ordinary view create an earlier run stopped with its outcome unknown is sent again at its own id, never minted afresh (engine/features/views/ordinary-view-continuation.js, its records the writer's stores.viewContinuations; the proof's SDK the writer's makerSdk). Made on an ordinary view's first lookup, so a build with none loads, reads and writes nothing more; the language is read by a proof alone.
-  let views = null; const viewCreates = { resolve: (...a) => (views = views || require('../../managed/push-outcome.js').createPushOutcomeReaders(ports).viewCreatesIn({ dir: ports.leases.workspaceOf(opts), env: opts.env, app: appUniqueName(spec), solution: sol.uniqueName, sdk: provision, prove: (job) => require('../../features/views/ordinary-view-proof.js').proveViewCreate({ ...job, language: opts.preResolvedLanguageCode || opts.languageCode || undefined, makerSdk: ports.makerSdk }) }, (scope) => require('../../features/views/ordinary-view-continuation.js').createViewContinuations(ports).forBuild(scope))).resolve(...a), kept: (d) => views && views.kept(d), drafted: (d, made) => (views ? views.drafted(d, made) : made), push: (d, send, what) => (views ? views.push(d, send, what) : send()), lost: (d, error, what) => (views ? views.lost(d, error, what) : require('../../managed/push-outcome.js').createPushOutcomeReaders(ports).unansweredCreateHalt(error, what) || error) };
+  let views = null; const viewCreates = { resolve: (...a) => (views = views || require('../../managed/push-outcome.js').createPushOutcomeReaders(ports).viewCreatesIn({ dir: ports.leases.workspaceOf(opts), env: opts.env, app: appUniqueName(spec), solution: sol.uniqueName, sdk: provision, prove: (job) => require('../../features/views/ordinary-view-proof.js').proveViewCreate({ ...job, language: opts.preResolvedLanguageCode || opts.languageCode || undefined, makerSdk: ports.makerSdk }) }, (scope) => require('../../features/views/ordinary-view-continuation.js').createViewContinuations(ports).forBuild(scope))).resolve(...a), kept: (d) => views && views.kept(d), recorded: (d) => Boolean(views && views.recorded && views.recorded(d)), drafted: (d, made) => (views ? views.drafted(d, made) : made), push: (d, send, what) => (views ? views.push(d, send, what) : send()), lost: (d, error, what) => (views ? views.lost(d, error, what) : require('../../managed/push-outcome.js').createPushOutcomeReaders(ports).unansweredCreateHalt(error, what) || error) };
   const buildArtifact = (type, def, meta) => runner.run(`${type}s`, `${type} "${def.name}"`, async () => {
     // Update-in-place: editing a deployed spec must land, so a form is reconciled (fields +
     // sub-grids) and a view has its columns reconciled, instead of the artifact being reused
@@ -154,6 +155,8 @@ function setupArtifacts(run) {
       // the step with the service's answer, and nothing is created.
       const existingId = await readFresh(def.entityLogicalName, () => resolveExistingFormId(provision, def, { tableNotInCache: 'fail' }));
       if (existingId) return await reconcileForm(existingId, def);
+      const leftBehind = await createLeftBehind('form', def);
+      if (leftBehind) return await reconcileForm(leftBehind, def, { misnamed: true });
     } else if (type === 'view') {
       if (meta && meta.declared) {
         // A declared view (views[].reconcile "declared", engine/managed/view-reconcile.js) is resolved, created through the creation port and
@@ -209,6 +212,9 @@ function setupArtifacts(run) {
       }
       const existingId = await viewCreates.resolve(def, () => readFresh(def.entityLogicalName, () => familiesOf(provision).discovery.findArtifact('view', { name: def.name, entity: def.entityLogicalName })));
       if (existingId) return await reconcileView(existingId, def, !!(meta && meta.authoredQuery));
+      // A create an earlier run stopped and recorded is sent again at its own id, below; it is not looked for here.
+      const leftBehind = viewCreates.kept(def) ? null : await createLeftBehind('view', def, viewCreates.recorded);
+      if (leftBehind) return await reconcileView(leftBehind, def, !!(meta && meta.authoredQuery), { misnamed: true });
     }
     // A form cannot be created from a full authored definition (the adapter's createDefault
     // serializes authored tabs BEFORE minting ids and throws on the id-less cells); build its body

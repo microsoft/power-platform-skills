@@ -99,7 +99,7 @@ function scenario(fakeOptions = {}) {
     // An SDK without the dirty-tracking method: a method the engine finds missing must make it write as before.
     return new Proxy(real, ownFamilies({ get: (target, key) => (key === 'diffArtifact' ? undefined : key === FAMILIES ? familiesWith(target, { diffArtifact: undefined }) : (typeof target[key] === 'function' ? target[key].bind(target) : target[key])) }));
   };
-  async function build(spec, { publish = true, phases, sdk, warnings = [] } = {}) {
+  async function build(spec, { publish = true, phases, sdk, baselineSpec, warnings = [] } = {}) {
     const mark = fake.mark();
     const useSdk = sdk || await sdkOver();
     // A build that throws is usually one the test provokes (a failed write) and checks with assert.rejects; the one-off failure
@@ -107,7 +107,7 @@ function scenario(fakeOptions = {}) {
     // is gone afterwards. The error is rethrown as it was; what the two folders held is printed only if the test fails.
     let result;
     try {
-      result = await runSdkBuild(spec, { sdk: useSdk, apply: true, publish, phases: phases || PHASES, warn: (w) => warnings.push(String(w)) });
+      result = await runSdkBuild(spec, { sdk: useSdk, apply: true, publish, phases: phases || PHASES, warn: (w) => warnings.push(String(w)), ...(baselineSpec ? { baselineSpec } : {}) });
     } catch (error) {
       throw recordBuildFailure(error, [{ label: 'scenario workspace', dir }, { label: 'app folder', dir: ownAppFolder({ apply: true }).appDir }]);
     }
@@ -981,7 +981,8 @@ for (const [formType, spelled] of [['QuickCreate', 'Quick Create'], ['QuickView'
   });
 }
 
-// Off (the description left to the create): the build ends green and the form keeps the old text.
+// Off (the description left to the create): the build ends green and the form keeps the old text. When a maker's text is kept:
+// form-create-recovery-real-bundle.test.js, through the build command.
 test('rebuild writes: a form description the spec changes is pushed once; an unchanged one, a padded one and one the spec leaves out are not', async () => {
   const s = scenario();
   const [form] = [() => rowsOf(s, FORM)[0].data];
@@ -989,7 +990,7 @@ test('rebuild writes: a form description the spec changes is pushed once; an unc
   await s.build(described(' First. '));
   assert.deepEqual((await s.build(described(' First. '))).writes, { 'POST PublishXml': 1 });
   const layout = form().formxml;
-  const changed = await s.build(described('Second.'));
+  const changed = await s.build(described('Second.'), { baselineSpec: described(' First. ') }); // the spec last applied, as the command reads it
   assert.deepEqual(changed.writes, { 'PATCH systemforms': 1, 'POST PublishXml': 1 });
   assert.deepEqual([form().description, form().formxml], ['Second.', layout]);
   assert.deepEqual(s.fake.unpublished(), []);
