@@ -121,7 +121,11 @@ for (const rerun of RERUNS) {
       if (rerun.first) ok(await rerun.first(env));
       env.fault = { at: rerun.at, applied: published !== 'lacks it' };
       const before = failed(await rerun.before(env));
-      assert.ok(['publish-owed', undefined].includes(before.code), JSON.stringify(before));
+      // The run whose publish got no answer says that it may have been carried out, never that what runs is still as it was.
+      // Off (mayHaveApplied always false): an app's row says that its publish failed, and a removal that the page still shows, also when it is gone.
+      assert.match(before.error, /HTTP 504 .*(?:so it may have taken effect: whether the page is live is not known|that publish may still take effect)/);
+      assert.strictEqual(before.code, rerun.at === 'app' ? 'publish-owed' : undefined, JSON.stringify(before));
+      if (rerun.name.includes('remove')) assert.match(before.error, /so it is not known whether the page still shows in the app that runs\..*run the same command again: it reads the published navigation first, and publishes the app only when that still names the page/);
       assert.strictEqual(env.fault, null, 'the publish was answered 504');
       const page = env.page();
       // Another maker's unrelated change of the app, saved and not published since.
