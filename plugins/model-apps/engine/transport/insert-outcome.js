@@ -73,34 +73,33 @@ function insertedIds(res) {
   const count = ids.kind === 'data' && isList(ids.value) ? inspect(ids.value, 'length').value : null;
   return Number.isInteger(count) ? Array.from({ length: count }, (_, i) => inspect(ids.value, String(i)).value) : null;
 }
-// Joins the ids an insert handed back (`got`, one per row of it, in order) to the rows at `indexes`: answers the step's map of rows and ids with
+// Joins the ids an insert handed back (`got`, one per row of it, in order) to the rows at `indexes`: answers the step's map of ids and their rows with
 // this insert's added, or null when one id is not proved to be its row's - and then none of them is. Each must be usable, and:
-//   - by row: rows with one key value (`keyOf(index)`, as the SDK compares it; null for a row with none) are one row in the environment and may
-//     share its id. Any other row has an id of its own, and a key value keeps its id, across the step's inserts too (`held`);
+//   - by row: rows with one key value (`keyOf(index)`, as the SDK compares it; null for a row with none) may share an id, and may each have their
+//     own - both are rows of that key. No two other rows share one, across the step's inserts too (`held`: id -> row);
 //   - by evidence, when the seeder's view heard the service (`heard`): a row whose key the lookup found (`heard.found`, key -> what the row it
-//     chose states beside its key) has the id that row states; every other row was inserted, and has the id at its place in the insert's own
-//     answer (`heard.ids`), which names one id for each row sent - the SDK sends rows with one key value once - and no more. With nothing sent,
+//     chose states) has an id that row states; every other row was inserted, and has the next id of the insert's own answer (`heard.ids`) - or
+//     the id a row with its key took there, as the SDK sends rows with one key value once - and the answer names no more. With nothing sent,
 //     every row must have been found.
 // See `foldedKeyAnswers` (features/tables/sample-key-answers.js) and the vendored seedRecordGraph.
 function joinIds(got, indexes, { keyOf, heard, sent, held }) {
   if (!Array.isArray(got) || got.length !== indexes.length) return null;
-  const joined = { idOf: new Map(held.idOf), rowOf: new Map(held.rowOf) };
+  const joined = new Map(held);
   const inserted = new Set();
   const raw = (sent && heard && heard.ids) || [];
   for (let i = 0; i < indexes.length; i += 1) {
     const id = usableId(got[i]);
     const key = keyOf(indexes[i]);
     const row = key === null ? `row ${indexes[i]}` : `key ${key}`;
-    if (id === null || (joined.idOf.has(row) && joined.idOf.get(row) !== id) || (joined.rowOf.has(id) && joined.rowOf.get(id) !== row)) return null;
-    joined.idOf.set(row, id);
-    joined.rowOf.set(id, row);
+    if (id === null || (joined.has(id) && joined.get(id) !== row)) return null;
+    joined.set(id, row);
     if (!heard) continue;
     const found = key === null ? undefined : heard.found.get(key);
     if (found) {
       if (!found.some((stated) => usableId(stated) === id)) return null;
-    } else if (!inserted.has(row)) {
+    } else if (!inserted.has(id)) {
       if (usableId(raw[inserted.size]) !== id) return null;
-      inserted.add(row);
+      inserted.add(id);
     }
   }
   return heard && raw.length !== inserted.size ? null : joined;
@@ -169,7 +168,7 @@ function reuseSeededThisRun(seeded, { table, label, runner, createdIds, records 
 function sampleInsertStep(seeder, { table, matchOn, rowNames, bulkSends = () => null, heard = () => null, keyOf = () => null, seeded = null, ids = null }) {
   let inserted = 0;
   const earlier = { wrote: 0, found: 0, resolved: 0 };
-  let held = { idOf: new Map(), rowOf: new Map() };
+  let held = new Map();
   async function insert(seedGroup, options, indexes) {
     const names = indexes.map((i) => rowNames[i]);
     const before = bulkSends();
@@ -211,7 +210,8 @@ function sampleInsertStep(seeder, { table, matchOn, rowNames, bulkSends = () => 
 // for the kind of thing created, else `{ fault }`, in the maker's words.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/create-update-entity-definitions-using-web-api
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/createcustomerrelationships
-const CREATED_IN = Object.freeze({ table: 'EntityDefinitions', column: 'Attributes', relationship: 'RelationshipDefinitions' });
+// A Customer column's header, if one is ever sent, may name one of the two relationships the action makes too: only one that names a column is held to it.
+const CREATED_IN = Object.freeze({ table: 'EntityDefinitions', column: 'Attributes', customer: 'Attributes', relationship: 'RelationshipDefinitions' });
 function createdIdentity(answer, family) {
   const { inspect, ABSENT, isList, isRecord, snapshotOwn } = require('./dataverse-requests.js');
   const { headers, body } = snapshotOwn(answer, ['headers', 'body']);
@@ -221,7 +221,8 @@ function createdIdentity(answer, family) {
     if (typeof name !== 'string' || !/^(?:odata-entityid|location)$/i.test(name)) continue;
     const { value } = inspect(headers, name);
     const at = typeof value === 'string' ? /\/([A-Za-z_.]+)\(([^()]*)\)\/?$/.exec(value.split('?')[0]) : null;
-    stated.push(at && (customer || at[1] === CREATED_IN[family]) ? at[2] : null);
+    const named = at !== null && at[1] === CREATED_IN[family];
+    if (named || !customer) stated.push(named ? at[2] : null);
   }
   const own = isRecord(body) ? inspect(body, customer ? 'AttributeId' : 'MetadataId') : ABSENT;
   if (own !== ABSENT) stated.push(own.value);
