@@ -1077,6 +1077,63 @@ test('a flow\'s own table made again after its access was given: the run is inco
   assert.deepStrictEqual(privilegeWrites(again), []);
 });
 
+// A grant may name the backing table of a flow this build activates, its approval given before the table is there: that table is this build's
+// own, made by its activation, so the approval counts for it and for no other of that name.
+const BACKING = bpfUniqueName(FLOW.name);
+const BACKING_ACCESS = [{ entity: BACKING, access: ['read'], scope: 'organization' }];
+const HAND_ROLE = '44444444-4444-4444-4444-444444444444';
+const TICKET_KEY = 'grant:role:dispatcher@root/contoso_ticket/read=user';
+const namesBacking = (who) => {
+  const s = base();
+  if (who === 'persona') s.personas = [{ ...PERSONA, jobs: [...PERSONA.jobs, { name: 'Run', privileges: BACKING_ACCESS }] }];
+  else s.roleGrants = [{ role: 'PM', privileges: BACKING_ACCESS }];
+  return s;
+};
+const idReads = (run) => run.sent.filter((r) => /^\/EntityDefinitions\(LogicalName='new_tickethandling'\)\?\$select=LogicalName,MetadataId,IsBPFEntity$/.test(r.path)).length;
+for (const [what, who, prepare] of [
+  ['a new persona role', 'persona', () => {}],
+  ['a persona role that is there already', 'persona', async (app) => { const first = await app.apply({ ...base(), businessProcessFlows: [] }, { phases: FLOW_PHASES, emit: () => undefined }); assert.ok(first.result && first.result.ok, String((first.error || first.refusal || {}).message)); }],
+  ['a role someone else made', 'grant', () => {}],
+  ['a persona role, the flow a draft until now', 'persona', (app) => app.org.seedRow('workflows', { workflowid: FLOW_ID, name: FLOW.name, category: 4, type: 1, businessprocesstype: 0, primaryentity: 'contoso_ticket', statecode: 0, statuscode: 1, createdon: '2020-01-01', uniquename: BACKING })],
+]) {
+  const authorize = [who === 'persona' ? `grant:role:dispatcher@root/${BACKING}/read=organization` : `grant:role:pm@root/${BACKING}/read=organization`, TICKET_KEY];
+  const start = async (options) => {
+    const app = flowRoute(options);
+    app.org.seedRow('roles', { roleid: HAND_ROLE, name: 'PM', description: null, _businessunitid_value: app.org.IDS.businessUnit, _parentrootroleid_value: HAND_ROLE, _parentroleid_value: null, _roletemplateid_value: null, ismanaged: false, iscustomizable: { Value: true }, _createdby_value: app.org.IDS.user, _modifiedby_value: app.org.IDS.user });
+    await prepare(app);
+    return app;
+  };
+  const holdsRead = (app) => { const id = String(app.org.metadata.tables.get(BACKING).Privileges.find((p) => p.PrivilegeType === 'Read').PrivilegeId).toLowerCase(); return app.org.find('roleprivilegescollection', (r) => r.roleid === (who === 'persona' ? app.roleOf('Dispatcher') : HAND_ROLE) && String(r.privilegeid).toLowerCase() === id).length; };
+
+  test(`access to the backing table of a flow this build activates, approved before it was there, for ${what}: it is given`, async () => {
+    const app = await start();
+    const run = await app.apply(namesBacking(who), { phases: FLOW_PHASES, emit: () => undefined, authorize });
+    assert.ok(run.result && run.result.ok, String((run.error || run.refusal || {}).message));
+    assert.strictEqual(holdsRead(app), 1);
+    assert.strictEqual(idReads(run), 1, 'its id is read once, right after the activation');
+  });
+
+  test(`the same for ${what}, the table another one of that name by the time it is given: nothing is given, and the run stops`, async () => {
+    let app;
+    let read = false;
+    app = await start({ transport: (request) => async (req) => {
+      const res = await request(req);
+      if (!read && /MetadataId,IsBPFEntity$/.test(decodeURIComponent(req.url))) { read = true; app.org.metadata.tables.get(BACKING).MetadataId = '99999999-0000-4000-8000-000000000093'; }
+      return res;
+    } });
+    const run = await app.apply(namesBacking(who), { phases: FLOW_PHASES, emit: () => undefined, authorize });
+    assert.ok(read);
+    assert.match(String(run.error && run.error.message), /the table 'new_tickethandling' is not the one this build checked: it was deleted and made again since\. Run the same command again\./);
+    assert.strictEqual(holdsRead(app), 0);
+  });
+}
+
+test('a flow\'s table no grant names is not looked up by its id after the activation', async () => {
+  const run = await flowRoute().apply(base({ securityRoles: { personas: ['Dispatcher'] } }), { phases: FLOW_PHASES, emit: () => undefined });
+  assert.ok(run.result && run.result.ok, String((run.error || run.refusal || {}).message));
+  assert.strictEqual(idReads(run), 0);
+});
+
 // A flow whose step the run leaves out is found by its table and name, and what the role holds of its access is kept: its table is looked at
 // when the grants end like every other.
 for (const [what, authorize, change, writes] of [

@@ -919,6 +919,8 @@ function createLifecycleOrg(options = {}) {
     // The window after a create closes with the next save (modelled; see the header).
     if (dashboard && row.createdContent) { row.published = row.createdContent; delete row.createdContent; }
     Object.assign(row.data, coerce(bindLookups(set, body)), { modifiedon: '2026-10-01T00:00:01Z' });
+    // Activating a flow that was a draft makes its backing table too (see createRow).
+    if (set === 'workflows' && options.processFlowTables && body.statecode === 1 && Number(row.data.category) === 4 && row.data.uniquename) processFlowTable(String(row.data.uniquename).toLowerCase());
     if (set === 'roles') row.data._modifiedby_value = IDS.user;
     row.version = nextVersion();
     row.data.versionnumber = row.version;

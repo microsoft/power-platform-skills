@@ -51,8 +51,14 @@ test('the same unconfirmed create with its exact key given up front: the run sto
   assert.match(said, /could not confirm it created 'contoso_project' in this run, and an approval counts only for a table it made or checked\. Run the same command again\./);
   assert.doesNotMatch(said, /--authorize/);
   assert.deepEqual(writes.filter((w) => /ReplacePrivilegesRole$/.test(w)), []);
-  // The other tables of the persona are there now too, made by a run that did not get to its role: they need their keys like any other.
-  const next = await again(KITCHEN_SINK_GRANT_KEYS);
+  // The persona's other table is there now too, made by a run that did not get to its role. It needs its key like any other table that is there,
+  // and the stop said so.
+  assert.match(said, /The next run may ask you to approve access to a table this run already made: 'contoso_task'\./);
+  const asked = await again([PLANNER_PROJECT]);
+  assert.equal(asked.code, 'ROLE_GRANT_UNAUTHORIZED');
+  const printed = [...new Set([...String(asked.message || asked.error).matchAll(/--authorize (\S+)/g)].map((m) => m[1]))];
+  assert.ok(printed.length > 0 && !printed.includes(PLANNER_PROJECT), 'only what has no key yet is asked for');
+  const next = await again([PLANNER_PROJECT, ...printed]);
   assert.equal(next.ok, true, String(next.message || next.error || JSON.stringify(next.errors)));
 });
 
@@ -101,5 +107,6 @@ test('two grants on two roles, each on a table whose create this run could not c
   assert.match(said, /could not confirm it created 'new_note' in this run/);
   assert.match(said, /Role 'PM': access to 'new_ticket' was not granted: this build could not confirm it created 'new_ticket' in this run, .*Run the same command again\./);
   assert.doesNotMatch(said, /--authorize grant:role:pm@/, 'the key that was given is not asked for again');
+  assert.doesNotMatch(said, /The next run may ask/, 'no table of theirs is known to be this run\'s, and each key that is missing is printed');
   assert.deepEqual(writes.filter((w) => /PrivilegesRole$/.test(w)), []);
 });
