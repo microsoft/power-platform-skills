@@ -575,11 +575,11 @@ function maybeApplied(cause) {
   return retryPolicyFor(cause) !== RETRY.NEVER || causeChain(cause).some((e) => isConnectionError(e) || outcomeLeftOpen(e));
 }
 
-// The failure of a publish its own witness (witnessPublish) showed was not applied - refused by its answer, or never sent, which the error alone does not say - marked so (not enumerable) for who reports it.
-const NOT_APPLIED = Symbol('a publish its witness showed was not applied');
-const witnessedUnapplied = (error) => { if (isObject(error) && Object.isExtensible(error)) Object.defineProperty(error, NOT_APPLIED, { value: true, configurable: true }); };
+// The failure of a publish its own witness (witnessPublish) showed was not applied - refused by its answer, or never sent, which the error alone does not say - noted for who reports it. Never on the error: it is the SDK's or the caller's.
+const NOT_APPLIED = new WeakSet();
+const witnessedUnapplied = (error) => { if (isObject(error)) NOT_APPLIED.add(error); };
 // What a line says of the published copy after a failed publish, following "the change is SAVED": that the old one is still served only when that is proved.
-const publishedCopy = (cause) => (!causeChain(cause).some((e) => e[NOT_APPLIED] === true) && maybeApplied(cause) ? `and ${require('../support/publication-withheld-text.js').NOT_CONFIRMED}` : 'but the runtime still serves the previously published copy');
+const publishedCopy = (cause) => (!causeChain(cause).some((e) => NOT_APPLIED.has(e)) && maybeApplied(cause) ? `and ${require('../support/publication-withheld-text.js').NOT_CONFIRMED}` : 'but the runtime still serves the previously published copy');
 
 module.exports = {
   RETRY, TRANSIENT_STATUSES, TRANSIENT_SERVICE_CODES, TRANSPORT_CODES, isTransientStatus, refusal, neverRetry, serviceFailure, withCause, judgeFailure, retryPolicyFor, retryFrom, throttleAskOf, markFreshTable, isFreshTableReadLag, freshTableLagAnswer, causeChain, runStopped,
