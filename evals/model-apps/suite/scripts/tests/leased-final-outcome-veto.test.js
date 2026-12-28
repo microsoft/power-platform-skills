@@ -270,7 +270,9 @@ test('one invocation installs once without violating proxy invariants: only the 
     assert.equal(provision[LEASED](wrap, { other: true }), state, 'the same wrapper gets its own state back');
     assert.equal(provision[LEASED](() => {}, state), null, 'another wrapper gets nothing');
     for (const key of ['getArtifact', 'createArtifact', 'fetchArtifact', '__proto__', 'toString']) kinds[key] = typeof provision[key];
+    // sdk-async-ok: the SDK promise is awaited through Promise.resolve().catch().
     await Promise.resolve(provision.getArtifact('view', A)).catch(() => null);
+    // sdk-async-ok: the SDK promise is awaited through Promise.resolve().catch().
     await Promise.resolve(familiesOf(provision).session.getArtifact('view', A)).catch(() => null);
     assert.deepEqual(calls, [], 'no other member is routed');
     for (const on of [provision, familiesOf(provision).session]) {
