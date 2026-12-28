@@ -180,12 +180,13 @@ function sameLabel(a, b) {
 // A language observed live wins over the last spec. With neither observation, a difference isn't established.
 function schemaTextWarnings(warn, entity, prior, languageCode) {
   if (typeof warn !== 'function') return { table() {}, column() {} };
-  const byLanguage = (value) => typeof value === 'string' || value === null ? { [languageCode]: value ?? '' } : value || {};
+  const byLanguage = (value) => typeof value === 'string' ? { [languageCode]: value } : value || {};
   const differed = (desired, live, previous) => {
-    const labels = typeof live === 'object' && live !== null ? labelsByLcid(live, true) : byLanguage(live);
+    // Scalar discovery labels are in the caller's language, not necessarily the build's.
+    const labels = labelsByLcid(live, true);
     const user = live?.UserLocalizedLabel;
     if (typeof user?.Label === 'string' && Number.isInteger(user.LanguageCode) && !Object.hasOwn(labels, user.LanguageCode)) labels[user.LanguageCode] = user.Label;
-    const priorLabels = byLanguage(previous);
+    const priorLabels = previous && typeof previous === 'object' ? previous : {};
     return Object.entries(byLanguage(desired)).some(([lcid, asked]) => {
       const known = labels[lcid] ?? priorLabels[lcid];
       return typeof known === 'string' && known !== asked;

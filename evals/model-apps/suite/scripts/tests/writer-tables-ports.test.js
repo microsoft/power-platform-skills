@@ -183,6 +183,18 @@ test('data model: driven directly with no write permission, the refused change s
   assert.equal(keyed.length, 6, 'each of the two columns is read by its key, three rounds');
 });
 
+test('data model forwards the last-applied schema text to the column warning without fetching labels', async () => {
+  const env = environment({ tables: { contoso_ticket: { schemaName: 'contoso_ticket', entitySetName: 'contoso_tickets', metadataId: 'aaaaaaaa-0000-4000-8000-000000000001', primary: 'contoso_name', columns: { contoso_name: {}, contoso_title: {}, contoso_priority: {} } } } });
+  const { callInputs, attemptState } = dataModelInputs(createMemoryWriterPorts().ports, env);
+  const warnings = [];
+  callInputs.opts.warn = (text) => warnings.push(text);
+  callInputs.opts.baselineSpec = { schemaText: { contoso_ticket: { columns: { contoso_title: { 1033: 'Old title' } } } } };
+  await dataModelPhase(callInputs, attemptState);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /column contoso_ticket\.contoso_title.*live display name stays/);
+  assert.ok(!env.log.some(([, url]) => typeof url === 'string' && url.includes('$select=DisplayName')));
+});
+
 test('data model: with no lag port the phase is refused by name, before it sends anything', async () => {
   const memory = createMemoryWriterPorts();
   const { lag, ...withoutLag } = memory.ports;

@@ -3303,7 +3303,7 @@ test('a fresh primary name length PUT retries only its own cache refusal, and an
       return fail(id, scenario === 'wrong-code' ? '0x80041102' : undefined);
     } });
     const dir = makeTempDir('primary-length-receipt-');
-    const open = () => require('../../../../../plugins/model-apps/scripts/host/primary-length-receipts.js').openPrimaryLengthReceipts({ workspaceDir: dir, environment: ORG, solution: spec.solution.uniqueName });
+    const open = () => require('../../../../../plugins/model-apps/scripts/host/primary-length-receipts.js').openPrimaryLengthReceipts({ workspaceDir: dir, environment: ORG, solution: spec.solution.uniqueName, app: 'new_tickets' });
     const first = await provisionAgain(dv, spec, { lengthReceipts: open(), random: () => 0, sleep: async (ms) => waits.push(ms) });
     assert.ifError(first.error);
     const table = dv.tables.get('new_ticket');
@@ -3344,6 +3344,72 @@ test('a fresh primary name length PUT retries only its own cache refusal, and an
     assert.deepStrictEqual(withStore, dv.log.slice(again), 'a healthy rebuild adds no request');
     assert.strictEqual(attempts, 6);
   }
+});
+
+const lengthReceiptStore = (spec, workspaceDir, over = {}) => require('../../../../../plugins/model-apps/scripts/host/primary-length-receipts.js').openPrimaryLengthReceipts({ workspaceDir, environment: ORG, solution: spec.solution.uniqueName, app: 'new_tickets', ...over });
+const recordedLength = (table) => ({ table: 'new_ticket', column: 'new_name', asked: 32, expectedLength: 850, tableId: table.id, columnId: table.columns.get('new_name').row.MetadataId });
+
+test('a receipt is discarded if the spec no longer asks for the length or the maker changed the live length', async () => {
+  for (const reason of ['omitted', 'different request', 'maker']) {
+    const spec = oneTable([], { schemaName: 'new_name', maxLength: 32 });
+    const dv = fakeDataverse({ updateFails: () => refusal() });
+    await provisionAgain(dv, spec);
+    const table = dv.tables.get('new_ticket');
+    const dir = makeTempDir('held-length-');
+    const receipts = lengthReceiptStore(spec, dir);
+    assert.ok(receipts.note('new_ticket', recordedLength(table)));
+    if (reason === 'omitted') delete spec.entities[0].primaryAttribute.maxLength;
+    else if (reason === 'different request') spec.entities[0].primaryAttribute.maxLength = 60;
+    else table.primaryLength = 200;
+    const sdk = await realSdk(dv.httpClient);
+    const from = dv.log.length;
+    await require('../../../../../plugins/model-apps/scripts/host/sdk-build.js').runSdkBuild(asApp(spec), { sdk, provisionSdk: sdk, apply: true, env: ORG, appDir: dir, workspaceDir: dir,
+      phases: ['data-model'], preResolvedLanguageCode: 1033, provisionedLanguages: async () => [1033], warn: () => {} });
+    assert.strictEqual(receipts.read('new_ticket'), null, reason);
+    assert.strictEqual(table.primaryLength, reason === 'maker' ? 200 : 850);
+    assert.strictEqual(dv.log.slice(from).filter((r) => r.method === 'PUT').length, 0);
+  }
+});
+
+test('another app cannot read, clear or replace a primary-length receipt in the same workspace', () => {
+  const spec = oneTable([]);
+  const dir = makeTempDir('length-apps-');
+  const a = lengthReceiptStore(spec, dir);
+  const b = lengthReceiptStore(spec, dir, { app: 'new_other' });
+  const debt = { table: 'new_ticket', column: 'new_name', asked: 32, expectedLength: 850, tableId: tableId('new_ticket'), columnId: attributeId('new_ticket', 'new_name') };
+  assert.ok(a.note('new_ticket', debt));
+  assert.strictEqual(b.read('new_ticket'), null);
+  b.clear('new_ticket', debt);
+  assert.ok(b.note('new_ticket', { ...debt, asked: 200 }));
+  assert.strictEqual(a.read('new_ticket').asked, 32);
+});
+
+test('a damaged primary-length receipt reads quietly and a new note replaces it', () => {
+  const spec = oneTable([]);
+  const dir = makeTempDir('length-invalid-');
+  const warnings = [];
+  const receipts = lengthReceiptStore(spec, dir, { warn: (text) => warnings.push(text) });
+  const debt = { table: 'new_ticket', column: 'new_name', asked: 32, expectedLength: 850, tableId: tableId('new_ticket'), columnId: attributeId('new_ticket', 'new_name') };
+  assert.ok(receipts.note('new_ticket', debt));
+  const receiptDir = path.join(dir, 'primary-length-receipts');
+  const root = fs.existsSync(receiptDir) ? receiptDir : dir;
+  fs.writeFileSync(path.join(root, fs.readdirSync(root).find((f) => f.endsWith('.json'))), '{');
+  assert.strictEqual(receipts.read('new_ticket'), null);
+  assert.ok(receipts.note('new_ticket', { ...debt, expectedLength: 200 }));
+  assert.strictEqual(receipts.read('new_ticket').expectedLength, 200);
+  assert.deepStrictEqual(warnings, []);
+});
+
+test('recreating a table clears the old ID receipt even if the fresh length cannot be set', async () => {
+  const spec = oneTable([], { schemaName: 'new_name', maxLength: 32 });
+  const receipts = lengthReceiptStore(spec, makeTempDir('length-replaced-'));
+  assert.ok(receipts.note('new_ticket', { table: 'new_ticket', column: 'new_name', asked: 32, expectedLength: 850,
+    tableId: 'aaaaaaaa-0000-4000-8000-000000000001', columnId: attributeId('new_ticket', 'new_name') }));
+  const dv = fakeDataverse({ updateFails: () => refusal() });
+  const run = await provisionAgain(dv, spec, { lengthReceipts: receipts });
+  assert.ifError(run.error);
+  assert.strictEqual(receipts.read('new_ticket'), null);
+  assert.ok(!gets({ dv }).some((r) => r.path.endsWith('?$select=MetadataId,PrimaryNameAttribute')), 'no read to re-identify the old table');
 });
 // What a table the build created and could not set the length of is recorded as: the names, the length asked, whether an attempt tried
 // it, and the MetadataIds of the table and of its name column — the ids that tell this table from another that comes to answer to the

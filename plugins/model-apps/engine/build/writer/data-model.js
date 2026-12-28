@@ -6,6 +6,7 @@
 // instead, which on the local route is those same three, each looked up when called (sdk-build.js nodeWriterPorts).
 const { provisionDataModel } = require('../../features/tables/entity-provision.js');
 const { takePorts } = require('../../support/required-ports.js');
+const { appUniqueName } = require('../../contract/app-unique-name.js');
 
 // The data-model phase: the tables, columns and relationships.
 async function dataModelPhase(callInputs, attemptState) {
@@ -14,8 +15,7 @@ async function dataModelPhase(callInputs, attemptState) {
   const { spec, opts, sdk, apply, provision } = callInputs;
   const { createdTables, owed, runner, checkLabelLanguagesEarly, result } = attemptState;
   {
-    const lengthReceipts = apply && spec.entities.some((e) => e.primaryAttribute?.maxLength !== undefined)
-      ? callInputs.ports.primaryLengths?.open({ workspaceDir: callInputs.ports.leases.workspaceOf(opts), environment: opts.env, solution: spec.solution.uniqueName, warn: opts.warn }) : undefined;
+    const lengthReceipts = apply && spec.entities.length && callInputs.ports.primaryLengths?.open({ workspaceDir: callInputs.ports.leases.workspaceOf(opts), environment: opts.env, solution: spec.solution.uniqueName, app: appUniqueName(spec), hasExplicitLength: spec.entities.some((e) => e.primaryAttribute?.maxLength !== undefined), warn: opts.warn });
     attemptState.dataModel = await provisionDataModel({ sdk, provision, runner, spec, apply, languageCode: opts.languageCode, warn: opts.warn, provisionedLanguages: opts.provisionedLanguages, preResolvedLanguageCode: opts.preResolvedLanguageCode, reconcileLookupLabels: true, owedLengths: owed.lengths, createdTables, dateBehaviorPreflight: true, now, sleep, random, authorizedDestructive: opts.authorizedDestructive, publicationBarrier: owed.barrier, localizedLabelsChecked: checkLabelLanguagesEarly, lengthReceipts, priorSchemaText: opts.baselineSpec?.schemaText });
     Object.assign(result.created.entities, attemptState.dataModel.entities);
   }
