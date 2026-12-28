@@ -225,17 +225,16 @@ function sampleInsertStep(seeder, { table, matchOn, rowNames, bulkSends = () => 
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/createcustomerrelationships
 // A Customer column's header, if one is ever sent, may name one of the two relationships the action makes too: only one that names a column is held to it.
 const CREATED_IN = Object.freeze({ table: 'EntityDefinitions', column: 'Attributes', customer: 'Attributes', relationship: 'RelationshipDefinitions' });
-function createdIdentity(answer, family) {
+function createdIdentity(answer, family, places) {
   const { inspect, ABSENT, isList, isRecord, snapshotOwn } = require('./dataverse-requests.js');
   const { headers, body } = snapshotOwn(answer, ['headers', 'body']);
   const customer = family === 'customer';
   const stated = [];
-  for (const name of isRecord(headers) ? Reflect.ownKeys(headers) : []) {
-    if (typeof name !== 'string' || !/^(?:odata-entityid|location)$/i.test(name)) continue;
-    const { value } = inspect(headers, name);
+  const named = (name) => typeof name === 'string' && /^(?:odata-entityid|location)$/i.test(name);
+  for (const value of places || (isRecord(headers) ? Reflect.ownKeys(headers).filter(named).map((name) => inspect(headers, name).value) : [])) {
     const at = typeof value === 'string' ? /\/([A-Za-z_.]+)\(([^()]*)\)\/?$/.exec(value.split('?')[0]) : null;
-    const named = at !== null && at[1] === CREATED_IN[family];
-    if (named || !customer) stated.push(named ? at[2] : null);
+    const own = at !== null && at[1] === CREATED_IN[family];
+    if (own || !customer) stated.push(own ? at[2] : null);
   }
   const own = isRecord(body) ? inspect(body, customer ? 'AttributeId' : 'MetadataId') : ABSENT;
   if (own !== ABSENT) stated.push(own.value);
@@ -248,6 +247,8 @@ function createdIdentity(answer, family) {
   const relationships = Array.from({ length: count }, (_, i) => usableId(unbraced(inspect(others.value, String(i)).value)));
   return relationships.includes(ids[0]) ? { fault: 'the id it states for the column is the id of one of its relationships' } : { id: ids[0] };
 }
+// The same of one part of a change set's answer (change-set-answer.js `made`) that created a column; `part` is undefined when the answer has none for it.
+const partIdentity = (part) => (part ? createdIdentity({ body: part.stated === undefined ? null : { MetadataId: part.stated } }, 'column', part.places) : { fault: 'it has no part for it' });
 // The answer the SDK is handed once its id is checked. The SDK takes the `MetadataId` of the body, else the FIRST id in brackets of the OData-EntityId
 // header (vendor/cds-maker-sdk.core.cjs, `/\(([0-9a-fA-F-]{36})\)/`) - and a column's header names its table before it:
 //   OData-EntityId: https://contoso.crm.dynamics.com/api/data/v9.2/EntityDefinitions(<table id>)/Attributes(<column id>)
@@ -333,4 +334,4 @@ function choiceId(sdk, name, id, claims) {
     + 'Check the choice in Maker, then run the build again: it looks for it by name before it creates anything'), {}, claims);
 }
 
-module.exports = { choiceId, sampleInsertStep, insertedIds, acknowledgedCreate, reuseSeededThisRun, bulkInsertOutcomeUnknown, isBulkInsertUrl, SAMPLE_DATA_OUTCOME_UNKNOWN };
+module.exports = { choiceId, sampleInsertStep, insertedIds, acknowledgedCreate, partIdentity, reuseSeededThisRun, bulkInsertOutcomeUnknown, isBulkInsertUrl, SAMPLE_DATA_OUTCOME_UNKNOWN };

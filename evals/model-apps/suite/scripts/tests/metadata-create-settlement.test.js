@@ -796,7 +796,9 @@ test('a text column whose string cast first reads as missing is read again, and 
 });
 
 test('an id read back for a column that another column already holds is not used: the build refuses', async () => {
-  const out = await settled(settleColumn, { provision: readerAnswering(titleAnswers({ MetadataId: ID, AutoNumberFormat: null, FormatName: { Value: 'Text' } })), tableLogical: TABLE, tableSchemaName: TABLE, column: { schemaName: 'contoso_title', type: 'Text' }, claims: new Map([[ID, 'column:contoso_ticket.contoso_note']]) });
+  const claims = new Map();
+  assert.equal(require('../../../../../plugins/model-apps/engine/transport/write-outcome.js').takeId(claims, ID, 'column:contoso_ticket.contoso_note'), null);
+  const out = await settled(settleColumn, { provision: readerAnswering(titleAnswers({ MetadataId: ID, AutoNumberFormat: null, FormatName: { Value: 'Text' } })), tableLogical: TABLE, tableSchemaName: TABLE, column: { schemaName: 'contoso_title', type: 'Text' }, claims });
   assert.ok(out.error, 'the id is held by another column');
   assert.equal(causeChain(out.error).some(lostWriteStopped), false);
 });
@@ -2575,7 +2577,7 @@ test('write evidence has one issuer, and one strict reading of a change set feed
   const bind = eager[1].parent.parent;
   assert.ok(ts.isCallExpression(bind) && ts.isPropertyAccessExpression(bind.expression)
     && bind.expression.name.text === 'changeSetAnswerOf', 'the change-set reader comes from the factory');
-  assert.deepEqual(bind.arguments.map((n) => n.getText()), ['errorRecord', 'jsonOf'], 'the factory takes the existing body readers');
+  assert.deepEqual(bind.arguments.map((n) => n.getText()), ['errorRecord', 'jsonOf', 'ownString'], 'the factory takes the existing body readers');
   assert.equal(callsIn('dvr', sf).filter((c) => c === 'changeSetAnswerOf').length, 1, 'one factory call binds the reader');
   assert.ok(ts.isVariableDeclaration(bind.parent) && ts.isObjectBindingPattern(bind.parent.name), 'the request module binds returned functions directly');
   assert.deepEqual(bind.parent.name.elements.map((n) => n.getText()), ['framingOf', 'changeSetOf']);
