@@ -579,6 +579,25 @@ test('a stop names what was created, and a name that reads as "it is there alrea
   await stops(KINDS.relationship.is, modelSpec([], { relationships: [{ ...PARENTED, schemaName: 'contoso_duplicate_link' }] }), 'relationship contoso_duplicate_link');
 });
 
+test('the stop of a table names the name column\'s length as what a re-run leaves, and a re-run does leave it', async () => {
+  for (const length of [212, undefined]) {
+    const env = await modelEnv();
+    const spec = modelSpec([], { required: true });
+    if (length) spec.entities[1].primaryAttribute.maxLength = length;
+    let bad = true;
+    env.on('POST', KINDS.table.is, async (req) => { const res = await env.org.request(req); return bad ? header(res, `${ORIGIN}/api/data/v9.0/EntityDefinitions(${NIL})`) : res; });
+    const { error } = await phase(env, spec);
+    assert.match(String(error && error.message), /Run the build again: it looks for it by name before it creates anything/);
+    if (!length) { assert.doesNotMatch(error.message, /length/); continue; }
+    assert.match(error.message, /It does not finish the name column: the spec asks for a length of 212, which may not have been applied .*so check the maximum length of contoso_name in Maker and set it to 212 there/);
+    bad = false;
+    const again = await phase(env, spec);
+    assert.equal(again.error, null, again.error && again.error.stack);
+    assert.deepEqual(again.wire.filter((r) => r.method === 'PUT').map((r) => bodyOf(r).MaxLength).filter((n) => n === 212), [], 'the length is not set by the re-run');
+    assert.ok(again.events.some((e) => e.status === 'skip' && /^primary column length contoso_ticket\.contoso_name/.test(e.label)), 'which says that it keeps it');
+  }
+});
+
 test('a session of the engine\'s that does not show the create\'s answer is not trusted without it', async () => {
   const env = await modelEnv();
   // A wrapper that hands on the SDK's own arguments only.
