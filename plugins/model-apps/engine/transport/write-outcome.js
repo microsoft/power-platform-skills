@@ -174,10 +174,14 @@ function invocationClaims(createdTables) {
   if (!(createdTables[CLAIMS] instanceof Map)) Object.defineProperty(createdTables, CLAIMS, { value: new Map(), enumerable: false });
   return createdTables[CLAIMS];
 }
-// Whether the invocation made its app: noted by the one writer that creates it (build/writer/run-publish-app.js), and read once the build stops on a publish it owes.
-const APP_CREATED = Symbol('appCreated');
-const noteAppCreated = (createdTables) => { Object.defineProperty(invocationClaims(createdTables), APP_CREATED, { value: true, enumerable: false, configurable: true }); };
-const appCreated = (createdTables) => invocationClaims(createdTables)[APP_CREATED] === true;
+// The ids this invocation's metadata creates were answered with (insert-outcome.js acknowledgedCreate), lower-case id -> intent, kept on its claims
+// but apart from them: a later attempt of the build reads again, by its key, everything the claims name (features/tables/entity-provision.js
+// `earlier`), and a create that was acknowledged needs no such read. No id is given to two things: each side asks both before it takes one.
+const ACKNOWLEDGED = Symbol('acknowledgedCreates');
+function acknowledgedIds(claims) {
+  if (!(claims[ACKNOWLEDGED] instanceof Map)) Object.defineProperty(claims, ACKNOWLEDGED, { value: new Map(), enumerable: false });
+  return claims[ACKNOWLEDGED];
+}
 const runStopped = (held) => {
   const claims = held instanceof Set ? held[CLAIMS] : held;
   return claims instanceof Map && claims[STOPPED] === true;
@@ -239,5 +243,5 @@ function rawUnstarted(error) {
   return causeChain(error).some((e) => writeNotDispatched(e) || takeRefusedUnsent(e) !== false);
 }
 
-module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, noteAppCreated, appCreated, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
+module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES, settledStop, ownSettled, invocationClaims, acknowledgedIds, runStopped, mintWritePermission, holdsWritePermission, writeAuthorized, permitWrites, inputPermission, WRITE_PERMISSION, INSTALL_WRITE_PERMISSION, AUTHORIZED_VIEW,
   publishUnstarted, rawUnstarted };
