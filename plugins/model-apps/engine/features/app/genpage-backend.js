@@ -515,7 +515,7 @@ function createGenpageBackend(host) {
     let refusal = null;
     // The marks of what the page holds after this write (state/page-content-marks.js), for the caller's own record of it: read from the SDK's copy of THIS page, which a push
     // leaves as what it sent, the compiled output included. Not enumerable, and local: nothing is sent.
-    const withHeld = (answer, sdk) => Object.defineProperty(answer, 'held', { enumerable: false, value: async () => finishingPage().contentMarks(await sdk.getArtifact('genPage', answer.pageId), sha256Of) });
+    const withHeld = (answer, sdk) => Object.defineProperty(answer, 'held', { enumerable: false, value: async () => finishingPage().contentMarks(await familiesOf(sdk).session.getArtifact('genPage', answer.pageId), sha256Of) });
     const random = deps.random || ambient.currentMathRandom();
     // The clock `retryNotBefore` is stamped on: the moment before which nothing may be sent, for the layer that runs the build again. A test seam, with `sleep` and `random`.
     const clock = deps.now || ambient.currentDateNow();
