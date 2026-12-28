@@ -6,9 +6,6 @@
 // attempt unsent; the build stops with one definite line, and an unchanged later build sends the same create at the same id, once.
 // Each build is an OS process of its own (helpers/ordinary-view-processes.js), on either route after either, sharing only the app
 // folder on disk and the organisation this process holds.
-// The older model of the fake, in which a view or chart read back by id before its first publish answers its saved row (the service answers
-// 404): what these tests follow a create through rests on that read (helpers/fake-lifecycle-org.js, `neverPublishedReads`).
-process.env.FAKE_NEVER_PUBLISHED_READS = 'saved';
 const { describe, test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
