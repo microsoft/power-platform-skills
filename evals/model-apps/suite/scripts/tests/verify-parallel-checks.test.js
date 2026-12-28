@@ -689,6 +689,9 @@ const BUNDLE = path.resolve(PLUGIN_ROOT, 'scripts', 'host', 'sdk-bundle.js');
 function recordingHttpClient() {
   const gets = [];
   const stats = { inFlight: 0, maxInFlight: 0 };
+  const roles = new Map(['Agent', 'Dispatcher', 'Auditor'].map((name, i) => [
+    name, '00000000-0000-4000-8000-00000000000' + (i + 1),
+  ]));
   const reply = (body) => ({ status: 200, headers: {}, body });
   const httpClient = {
     get: async (url) => {
@@ -703,7 +706,8 @@ function recordingHttpClient() {
         if (/\/businessunits\?/.test(decoded)) return reply({ value: [{ businessunitid: ROOT_BU }] });
         if (/\/roles\?/.test(decoded)) {
           const name = /name eq '([^']+)'/.exec(decoded);
-          return reply({ value: name && decoded.includes(`_businessunitid_value eq ${ROOT_BU}`) ? [{ roleid: `role-${name[1]}`, description: SDK_ROLE_MARKER, ismanaged: false }] : [] });
+          const roleid = roles.get(name?.[1]);
+          return reply({ value: roleid && decoded.includes(`_businessunitid_value eq ${ROOT_BU}`) ? [{ roleid, description: SDK_ROLE_MARKER, ismanaged: false }] : [] });
         }
         if (/\/savedquerys\?|\/savedqueryvisualizations\?/.test(decoded)) return reply({ value: [{ savedqueryid: 'sq', savedqueryvisualizationid: 'sv' }] });
         return reply({ value: [] });
