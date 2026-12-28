@@ -747,8 +747,8 @@ refused and how long it waited: run the same command again once that operation h
 may have received a publish, or another customization holds the lock, the build does not send that publish again. It
 tells you what still needs publishing. When Dataverse confirms it refused a request, the build may retry or publish the
 items separately. For a generative page the build reads the published copy back: when it holds what this build saved, the
-build goes on; otherwise it stops with `publish-owed`, and running the same command again finishes the page. A page
-publish that was refused, and did not succeed when it was retried, stops with `pages-publish-failed`: the change is
+build goes on; otherwise it stops with `publish-owed`, and running the same command again finishes the page. The
+same stop follows an app publish made to list a page's tables, when it may have been received. A page publish that was refused, and did not succeed when it was retried, stops with `pages-publish-failed`: the change is
 saved and the old copy stays live until a re-run publishes it. A teardown reads the views it reset instead, and stops at a table whose views do not read as saved, or whose reset
 publish the lock refused. If the build still **halts** (`BuildHalt`) on an
 unrecoverable error, surface it and ask the user how to proceed via `AskUserQuestion` (adjust the
