@@ -5,6 +5,8 @@
 // The page manifest's stored text was decoded with Buffer (base64, then UTF-8 with replacement); the engine decodes it with its own
 // helpers, so the manifest contents include malformed base64 and ill-formed UTF-8, and the `decode` table pins Buffer's answer for
 // each apart from the call site. The record is never regenerated to make this pass: a difference is a behaviour change to explain.
+// Changed since: the three page publishes whose failure does not say the publish was refused (a 429 with no service protection code, words only,
+// nothing) stop `publish-owed`, where they stopped `pages-publish-failed` and were sent again.
 const test = require('node:test');
 const assert = require('node:assert');
 const GOLDEN = require('./fixtures/writer-leaves-golden.json');
