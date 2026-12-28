@@ -73,6 +73,16 @@ test('an app never published is in the saved layer alone, and its unique name is
   assert.equal((await send(org, 'POST', '/appmodules', app('contoso_sales_2'))).status, 204);
 });
 
+test('a site map is in the plain reads as soon as it is created, and RetrieveUnpublished of one is refused', async () => {
+  const org = createLifecycleOrg();
+  const id = '66666666-0000-4000-8000-000000000006';
+  assert.ok((await send(org, 'POST', '/sitemaps', { sitemapid: id, sitemapname: 'Sales', sitemapnameunique: 'contoso_sales', sitemapxml: '<SiteMap />' })).status < 300);
+  const byId = await send(org, 'GET', `/sitemaps(${id})?$select=sitemapid,componentstate`);
+  assert.deepEqual([byId.status, byId.body.componentstate], [200, 0]);
+  assert.deepEqual((await send(org, 'GET', "/sitemaps?$select=sitemapid&$filter=sitemapnameunique eq 'contoso_sales'")).body.value.map((row) => row.sitemapid), [id]);
+  assert.equal((await send(org, 'GET', `/sitemaps(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()`)).status, 400);
+});
+
 test('dashboard layers: a create publishes; a saved-only edit leaves the plain reads old; an app publish copies the saved non-label content under one token, not the caption text; a dashboard publish copies — a Main form keeps its rules', async () => {
   const org = await empty();
   const app = '33333333-0000-4000-8000-000000000010';
