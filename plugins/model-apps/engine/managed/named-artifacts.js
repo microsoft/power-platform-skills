@@ -97,7 +97,11 @@ function savedArtifacts({ ports, opts, provision }, { app, solution }) {
     try { const scope = scopeOf(type, def); store.amendRecord(dir, fileOf(scope), (now) => change(now, scope)); } catch { /* no record: see the head of this file */ }
   };
   return {
-    note: (type, def, id, wrote = 'create') => amend(type, def, (now, scope) => ({ schemaVersion: SCHEMA_VERSION, ...scope, id: normalizeGuid(id), wrote })),
+    note: (type, def, id, wrote = 'create') => {
+      const own = normalizeGuid(id);
+      // An id that is no GUID names no row, and a record of it would stop the next attempt on a read of nothing.
+      if (own) amend(type, def, (now, scope) => ({ schemaVersion: SCHEMA_VERSION, ...scope, id: own, wrote }));
+    },
     find: (type, def) => { const record = read(type, def); return record && recordedRow(provision, record, def.name); },
     owesDescription: (type, def, id) => { const record = read(type, def); return Boolean(record) && record.wrote === 'description' && record.id === normalizeGuid(id); },
     described: (type, def) => amend(type, def, (now) => (now && now.wrote === 'description' ? false : null)),
