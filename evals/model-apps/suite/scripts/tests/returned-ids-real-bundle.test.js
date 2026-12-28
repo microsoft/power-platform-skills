@@ -318,9 +318,9 @@ for (const [name, kind] of Object.entries(KINDS)) {
       const { env, run } = await answering(kind, change);
       assert.equal(run.error, null, run.error && run.error.stack);
       const got = name === 'table' ? run.result.entities[TICKET] : name === 'column' ? run.result.columns[TICKET][0] : run.result.relationships[0];
-      // The SDK reads the first id of a header, which for a column's (`EntityDefinitions(<table id>)/Attributes(<column id>)`) is its table's. The
-      // build reports what the SDK answers, as it always has; what is checked and kept is the column's own.
-      assert.equal(got.metadataId, name === 'column' && !change ? env.org.metadata.tables.get(TICKET).MetadataId : kind.id(env));
+      // The SDK reads the first id of a header, which for a column's (`EntityDefinitions(<table id>)/Attributes(<column id>)`) is its table's, so it
+      // is handed the checked one: what the build reports is the column's own id.
+      assert.equal(got.metadataId, kind.id(env));
       if (kind.follows) assert.equal(run.wire.filter(kind.follows).length, 1, 'the write that follows it is sent');
       if (name === 'relationship') assert.deepEqual(Object.values(run.result.lookupLabels), [{ label: 'Parent' }]);
     }
@@ -432,6 +432,26 @@ test('a column created with its renderer in one call: a bad id keeps the rendere
   assert.deepEqual(env.wire.slice(from).map((r) => r.method), ['POST'], 'the create alone');
 });
 
+test('a column created with its renderer in one call has the renderer bound to the column, not to the table its header names first', async () => {
+  const answers = [
+    (res, { own, table: id }) => header(res, `${ORIGIN}/api/data/v9.0/EntityDefinitions(${id})/Attributes(${own})`),
+    (res, { own, table: id }) => { const { 'odata-entityid': _, ...headers } = res.headers; return { ...res, headers: { ...headers, 'OData-EntityId': `${ORIGIN}/api/data/v9.0/EntityDefinitions(${id})/Attributes(${own.toUpperCase()})` } }; },
+    (res, { own }) => { const { 'odata-entityid': _, ...headers } = res.headers; return { ...res, headers: { ...headers, location: `${ORIGIN}/api/data/v9.0/EntityDefinitions(LogicalName='${TICKET}')/Attributes(${own})` } }; },
+    (res, { own }) => inBody(res, { MetadataId: own }),
+  ];
+  for (const change of answers) {
+    const env = await modelEnv();
+    assert.equal((await phase(env, modelSpec([]))).error, null);
+    env.on('POST', KINDS.column.is, async (req) => change(await env.org.request(req), { own: KINDS.column.id(env), table: env.org.metadata.tables.get(TICKET).MetadataId }));
+    const from = env.wire.length;
+    const made = await acknowledgedCreate(env.sdk, { family: 'column', target: 'column contoso_ticket.contoso_rating', intent: 'column:contoso_ticket.contoso_rating', claims: new Map() },
+      (...tap) => env.sdk.createColumn(TICKET, { schemaName: 'contoso_rating', displayName: 'Rating', type: 'integer', languageCode: 1033, visualization: 'StarRating' }, ...tap));
+    const bound = env.wire.slice(from).filter((r) => r.method === 'POST' && r.path === '/controlconfigurations').map((r) => Object.entries(bodyOf(r)).filter(([k]) => /attribute@odata\.bind$/i.test(k)).map(([, v]) => v));
+    assert.deepEqual(bound, [[`/attributes(${KINDS.column.id(env)})`]]);
+    assert.equal(made.metadataId, KINDS.column.id(env));
+  }
+});
+
 test('columns created together and then read back under the id of the table they belong to are not used', async () => {
   const env = await modelEnv();
   const columns = ['contoso_size', 'contoso_weight'].map((schemaName) => ({ schemaName, displayName: schemaName, type: 'Integer' }));
@@ -506,6 +526,11 @@ const difference = (a, b) => { try { assert.deepEqual(a, b); return null; } catc
 test('a sound build sends, reads, waits for, says and answers exactly what it did before its answers were checked', async () => {
   const base = await trail({ heard: false });
   const candidate = await trail({ heard: true });
+  // The one difference is the id a column is reported with: the SDK alone takes the first id of the answer's header, the table's.
+  const column = base.result.columns[TICKET].find((c) => c.schemaName === 'contoso_rating');
+  assert.equal(column.metadataId, base.result.entities[TICKET].metadataId);
+  column.metadataId = candidate.result.columns[TICKET].find((c) => c.schemaName === 'contoso_rating').metadataId;
+  assert.notEqual(column.metadataId, base.result.entities[TICKET].metadataId);
   assert.deepEqual(candidate, base);
   assert.ok(base.wire.length > 10 && base.reads.length > base.wire.length, 'the comparison holds the whole build');
   // The comparison sees one request more, and one id changed.
