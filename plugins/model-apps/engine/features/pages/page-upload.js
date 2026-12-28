@@ -427,7 +427,11 @@ async function deploy(context) {
     const recorded = pageId ? await recordObservedBase({ genpage, flags, pageId, base, warnings, checkedText, unfinished }) : null;
     if (publishFailed) {
       const detail = written.publish.detail;
+      // One that may have been applied (its answer lost, cut, or a gateway's) is not said to be live or not: a second publish puts live whatever the draft holds by then, so the published page is looked at first.
+      const doubt = require('../../transport/governed-answer.js').maybeApplied(written.publish.cause);
+      const unknown = `its publish was sent and failed (${detail}), so it may have taken effect: whether the page is live is not known. Check the published page first. If it does not show this content: `;
       if (!finishing) {
+        if (doubt) return done(false, failed(`page ${pageId} was updated and saved, but ${unknown}run the upload again as an update (--page-id ${pageId}), which publishes it: a page that already holds the content is published, not written again.`));
         return done(false, failed(`page ${pageId} was updated and saved, but publishing it failed (${detail}) \u2014 `
           + `the runtime still serves the previously published copy. Run the upload again as an update (--page-id ${pageId}) to publish it: a page that already holds the content is published, not written again.`));
       }
@@ -435,7 +439,7 @@ async function deploy(context) {
       const way = recorded
         ? `To finish it, run the same command again with --page-id ${pageId} added and nothing else changed: the base marker beside ${flags['code-file']} records that this upload created the page and did not finish it, so that run publishes it${placementWanted ? ' and places it in the app' : ''} without the check of the app's navigation an ordinary update makes \u2014 for this page only \u2014 and a page that already holds the content is published, not written again.`
         : `The base marker that would let this tool finish it could not be written, so publish page ${pageId} in Maker, or delete it (after asking the user \u2014 it is permanent: node scripts/genpage.js delete --env ${flags.env} --page-id ${pageId} --allow-destructive) and create it again.`;
-      return done(false, failed(`page ${pageId} was ${creating ? 'created' : 'saved'}, but publishing it failed (${detail}) \u2014 it is not live yet. ${way}`));
+      return done(false, failed(`page ${pageId} was ${creating ? 'created' : 'saved'}, but ${doubt ? `${unknown}${way}${placementWanted ? ` If it does, only its placement is left: node scripts/genpage.js add-to-app --env ${flags.env} --app-id ${flags['app-id']} --page-id ${pageId}.` : ''}` : `publishing it failed (${detail}) \u2014 it is not live yet. ${way}`}`));
     }
     let placement = null;
     // Placing the page in an app is an edit of that app, which pac's `--add-to-sitemap` did with the upload: the page becomes a sub-area of the
