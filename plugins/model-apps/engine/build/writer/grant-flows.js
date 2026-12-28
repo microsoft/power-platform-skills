@@ -5,6 +5,9 @@
 // A flow that does not read back is UNKNOWN, never a flow that adds nothing. Replacing a persona's privileges takes its flows' access
 // away, and their own step adds it again only when they read back, so a role would lose that access for good on the strength of a refused
 // read. What is unknown is therefore named to the caller, which then replaces nothing.
+//
+// A flow this run did not build has no step that adds its access again. It is looked for once by its table and name, only when a role is
+// about to be replaced, and what the role holds of its access is kept in the replacement itself (`kept`).
 const { compileRolePrivileges } = require('../../features/security/role-privileges.js');
 const { readTableFacts, canonicalEnvironment } = require('../grant-admission.js');
 const { familiesOf } = require('../../support/sdk-families.js');
@@ -17,9 +20,10 @@ const FLOW_SCOPE = 'organization';
 
 /**
  * @param {{ verdict: object, checkedView: Function, flowIdOf: Function, flowTableOf: Function, Refusal: Function }} input `flowIdOf` and
- *   `flowTableOf` answer, for a recorded flow, the workflow id and the backing table this run's flow phase built or settled it with
+ *   `flowTableOf` answer, for a recorded flow, the workflow id and the backing table this run's flow phase built or settled it with;
+ *   `flowPhaseRan` is false when the run's phases leave the flow phase out
  */
-function createFlowTables({ verdict, checkedView, flowIdOf, flowTableOf, Refusal }) {
+function createFlowTables({ verdict, checkedView, flowIdOf, flowTableOf, flowPhaseRan = true, Refusal }) {
   // A flow -> the one grant frozen for it: the workflow id it was read by, its table's stored unique name, that table's MetadataId, and
   // the fixed accesses at organization depth. `why` is set on one known only by the table the flow phase recorded (byRecordedTable): it
   // says what could not be read, and such a grant may only find the access already there. A flow is its table (lower case) and its name
@@ -43,6 +47,8 @@ function createFlowTables({ verdict, checkedView, flowIdOf, flowTableOf, Refusal
   // one. That table is then read, in the same reading view, and must be a process-flow table (`IsBPFEntity`); its MetadataId is kept,
   // and the grant later sent on it must find the same incarnation (grant-boundary.js expectation). Answers `{ table, fact }`, or
   // `{ why, unread }` when any of that does not read back exactly; `unread` when no answer came, rather than one that says otherwise.
+  // `workflowId` undefined asks by the flow's table and name instead (the filter the flow phase finds a flow with), and then answers
+  // `{ rows: 0 }` when no such flow is there; any one row is held to the same checks.
   async function readDefinition(workflowId, entity, flow) {
     const noDefinition = { why: `the definition of process flow '${flow}' could not be read`, unread: true };
     // A view of the SDK that may only read: the workflow query goes through it, and the first read names the Web API root the table
@@ -59,20 +65,27 @@ function createFlowTables({ verdict, checkedView, flowIdOf, flowTableOf, Refusal
       return view;
     });
     if (!reader) return noDefinition;
+    const select = ['workflowid', 'category', 'type', 'businessprocesstype', 'primaryentity', 'uniquename'];
+    const asked = workflowId === undefined
+      ? { select: [...select, 'name'], filter: require('../../features/process-flows/bpf-def.js').bpfFilter(flow, entity), top: 2 }
+      : { select, filter: `workflowid eq ${lower(workflowId)}`, top: 2 };
     let rows;
     try {
       // Read where the SDK places the member (support/sdk-families.js): the records family holds the session's own queryRecords, so
       // this is the request the member by name sent, sent at the same point; a flat test double answers itself as the family.
-      rows = await familiesOf(reader).records.queryRecords('workflow', { select: ['workflowid', 'category', 'type', 'businessprocesstype', 'primaryentity', 'uniquename'], filter: `workflowid eq ${lower(workflowId)}`, top: 2 });
+      rows = await familiesOf(reader).records.queryRecords('workflow', asked);
     } catch {
       return noDefinition;
     }
     if (!Array.isArray(rows)) return noDefinition;
+    if (workflowId === undefined && !rows.length) return { rows: 0 };
+    if (workflowId === undefined && rows.length > 1) return { why: `more than one process flow '${flow}' is on table '${entity}'` };
     const row = rows[0] || {};
     const is = (value, n) => typeof value === 'number' && value === n;
     const definition = rows.length === 1 && is(row.category, 4) && is(row.type, 1) && is(row.businessprocesstype, 0);
-    if (!definition || lower(row.workflowid || '') !== lower(workflowId) || lower(row.primaryentity || '') !== lower(entity) || typeof row.uniquename !== 'string' || !row.uniquename
-      || !seen.root || canonicalEnvironment(seen.root) !== verdict.environment) return { why: `process flow '${flow}' did not read back as the definition this build made or settled` };
+    const itself = workflowId === undefined ? GUID_RE.test(row.workflowid) && lower(row.name || '') === lower(flow) : lower(row.workflowid || '') === lower(workflowId);
+    if (!definition || !itself || lower(row.primaryentity || '') !== lower(entity) || typeof row.uniquename !== 'string' || !row.uniquename
+      || !seen.root || canonicalEnvironment(seen.root) !== verdict.environment) return { why: `process flow '${flow}' did not read back as that flow's definition` };
     const table = lower(row.uniquename);
     const fact = await readTableFacts(readOver(seen.transport, seen.root), table, { bpf: true });
     if (fact.presence === 'unknown') return { why: `the table '${table}' of process flow '${flow}' could not be read`, unread: true };
@@ -104,25 +117,38 @@ function createFlowTables({ verdict, checkedView, flowIdOf, flowTableOf, Refusal
     return fact.presence === 'present' && fact.bpfEntity === true ? freezeFlow(f.name, f.entity, flowIdOf(f), lower(table), fact, why) : undefined;
   }
 
+  // A flow this run did not build, by its table and name, once for the run. None there when the flow phase was left out of the run: the
+  // flow has no access to keep. None there although the flow phase ran and passed it over (an earlier change of it is not proved yet, and
+  // its row may not be visible): unknown.
+  const unbuilt = new Map(); // recorded flow -> the promise of its grant
+  async function lookUp(f) {
+    const now = await readDefinition(undefined, f.entity, f.name);
+    if (now.table) return { table: now.table, privileges: now.fact.privileges, accesses: FLOW_ACCESSES, scope: FLOW_SCOPE, kept: true };
+    if (now.rows === 0 && !flowPhaseRan) return {};
+    return { why: `process flow '${f.name}' was not built in this run, and ${now.why || 'it was not found'}` };
+  }
+  const byName = (f) => { if (!unbuilt.has(f)) unbuilt.set(f, lookUp(f)); return unbuilt.get(f); };
+
   /**
    * What the recorded `flows` give a role: `added`, Map<privilege id, depth>, and `unknown`, one phrase for each flow of which that is not
    * proved. A flow in `unknown` may still be in `added` (byRecordedTable): a role that holds all of it is seen to be unchanged, and any
-   * other must not be replaced.
+   * other must not be replaced. `kept` is the part of `added` no later step of this run gives again.
    */
   async function flowPrivileges(flows, read) {
     const added = new Map();
+    const kept = new Map();
     const unknown = [];
-    const grants = await Promise.all(flows.map((f) => flowGrant(flowIdOf(f), f.entity, f.name)));
+    const grants = await Promise.all(flows.map((f) => (flowIdOf(f) === undefined ? byName(f) : flowGrant(flowIdOf(f), f.entity, f.name))));
     for (const [i, f] of flows.entries()) {
       const grant = grants[i].unread ? await byRecordedTable(f, grants[i].why, read) : grants[i];
       let why = grants[i].why;
       if (grant && grant.table) {
         const requests = grant.accesses.map((access) => ({ entity: grant.table, access: [access], scope: grant.scope }));
-        try { for (const [id, v] of compileRolePrivileges(requests, new Map([[grant.table, grant.privileges]]))) added.set(id, v.depth); } catch { why = why || `the privileges of the table '${grant.table}' of process flow '${f.name}' could not be read`; }
+        try { for (const [id, v] of compileRolePrivileges(requests, new Map([[grant.table, grant.privileges]]))) for (const into of grant.kept ? [added, kept] : [added]) into.set(id, v.depth); } catch { why = why || `the privileges of the table '${grant.table}' of process flow '${f.name}' could not be read`; }
       }
       if (why) unknown.push(why);
     }
-    return { added, unknown };
+    return { added, kept, unknown };
   }
 
   return { frozenFlow, flowBackingTable, flowPrivileges };
