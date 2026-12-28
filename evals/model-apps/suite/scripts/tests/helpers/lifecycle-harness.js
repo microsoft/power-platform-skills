@@ -30,9 +30,10 @@ const TOKEN = 'lifecycle-matrix-token-0123456789';
 const PAGE_SOURCE = "import * as React from 'react';\nexport default function KitchenPage() { return <div>Kitchen</div>; }\n";
 const ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M2 2h12v12H2z"/></svg>';
 
-// The approvals a build of the kitchen sink passes (--authorize) once its tables exist: every grant its persona and its role grant make.
-// The FIRST build needs none — each grant is on a table that build creates and confirms — but a rebuild, or an edit, creates no table, so
-// it cannot show it created what it grants on, and each grant then needs the maker's exact key. That is the behaviour, kept visible here.
+// The approvals a build of the kitchen sink passes (--authorize) when its tables exist and its roles do not hold the access it declares:
+// every grant its persona and its role grant make. The FIRST build needs none, since each grant is on a table that build creates and
+// confirms; a rebuild, or an edit, needs none either while the roles still hold what that build gave them. A build that must grant it
+// anew (the role was deleted, its access was taken away, an earlier run stopped before it) needs each exact key.
 const KITCHEN_SINK_GRANT_KEYS = Object.freeze([
   'grant:role:kitchen%20planner@root/contoso_project/read=businessUnit,create=businessUnit,write=businessUnit',
   'grant:role:kitchen%20planner@root/contoso_task/read=user',

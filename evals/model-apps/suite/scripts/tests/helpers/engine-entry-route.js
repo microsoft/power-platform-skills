@@ -152,14 +152,14 @@ const RULE = { entity: 'contoso_project', name: 'Hide notes when closed', reconc
   conditions: [{ key: 'closed', field: 'contoso_status', operator: 'Equals', value: '100000001', dataType: 'Picklist' }],
   actions: [{ key: 'hide-notes', type: 'SetVisibility', field: 'contoso_notes', visible: false }] };
 const ruleSpec = () => orgSpec({ minimumPluginVersion: '2.21.0', entities: [RULE_TABLE], businessRules: [RULE] });
-// The grant admission's reads (engine/build/grant-admission.js readGrantFacts): the root business unit, roles, a table's definition
+// The grant admission's reads (engine/build/grant-admission.js readGrantFacts): the root business unit, roles and what they hold, a table's definition
 // with its privileges, and every table's privileges (which tables each privilege applies to), sent with the headers the admission asks
 // for. Nothing else is the command's to send on the engine route.
 // The first resource is checked first (ROUTES, below): the pattern then holds the rest of the path, never the name.
-const ADMISSION_READ = /^(?:businessunits\?|roles[?(]|EntityDefinitions\?\$select=LogicalName%2CPrivileges$|EntityDefinitions\(LogicalName='[^']+'\)\?\$select=LogicalName%2CMetadataId%2CPrivileges$)/;
+const ADMISSION_READ = /^(?:businessunits\?|roles[?(]|roleprivilegescollection\?|EntityDefinitions\?\$select=LogicalName%2CPrivileges$|EntityDefinitions\(LogicalName='[^']+'\)\?\$select=LogicalName%2CMetadataId%2CPrivileges$)/;
 // The first resources this route sends on (helpers/fake-routes.js): the grant admission's reads, the sign-in, and the workflow table's.
 // Each forwarding below checks it before its pattern, so no pattern can choose or widen a first name.
-const ROUTES = declareRoutes({ served: ['businessunits', 'roles', 'EntityDefinitions', 'WhoAmI', 'workflows'] });
+const ROUTES = declareRoutes({ served: ['businessunits', 'roles', 'roleprivilegescollection', 'EntityDefinitions', 'WhoAmI', 'workflows'] });
 const isAdmissionRead = (apiPath) => ROUTES.admits(apiPath) && ADMISSION_READ.test(apiPath);
 // The lifecycle organisation does not model `workflows`; the in-memory workflow table of the declared-rule tests does
 // (helpers/workflow-wire.js: rules created Draft, If-Match enforced), so the entry's socket hands it those requests.
