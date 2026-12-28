@@ -19,7 +19,7 @@ const PCF = 'plugins/pcf';
 // The names the suite and the plugins give their roots (helpers/plugin-root.js and the files that spell their own).
 const rootsFor = (file) => {
   const plugin = file.startsWith(`${PCF}/`) || file.startsWith('evals/pcf/') ? PCF : PLUGIN;
-  return { PLUGIN_ROOT: plugin, PLUGIN_DIR: plugin, TESTS_ROOT: SUITE, SUITE_ROOT: SUITE, TESTS_DIR: `${SUITE}/scripts/tests`, REPO_ROOT: '' };
+  return { PLUGIN_ROOT: plugin, PLUGIN_DIR: plugin, TESTS_ROOT: SUITE, SUITE_ROOT: SUITE, TESTS_DIR: `${SUITE}/scripts/tests`, SORTED_TESTS_DIR: `${SUITE}/scripts/tests`, REPO_ROOT: '' };
 };
 // Folders of code. Naming one is how a path to a file in it starts, so it is not a reference to everything in it. A test that
 // walks one (a guard over the whole tree) is picked by what it is, not by this graph (test-changed.js, treeReaders).
