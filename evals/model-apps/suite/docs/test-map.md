@@ -11,19 +11,19 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1297 stamped files.
+1312 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 2 | 0 | 55 | 4 | 0 | 61 |
-| build | 299 | 63 | 9 | 38 | 0 | 409 |
-| cli | 43 | 16 | 9 | 8 | 0 | 76 |
+| build | 298 | 63 | 9 | 39 | 0 | 409 |
+| cli | 50 | 16 | 9 | 8 | 0 | 83 |
 | download | 51 | 9 | 2 | 5 | 0 | 67 |
 | engine-core | 116 | 11 | 8 | 5 | 0 | 140 |
-| features | 116 | 5 | 1 | 10 | 0 | 132 |
+| features | 117 | 5 | 2 | 10 | 0 | 134 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
-| genpage | 94 | 3 | 0 | 10 | 0 | 107 |
-| hosts | 129 | 4 | 16 | 8 | 0 | 157 |
+| genpage | 96 | 3 | 0 | 10 | 0 | 109 |
+| hosts | 133 | 4 | 16 | 8 | 0 | 161 |
 | support | 50 | 4 | 7 | 1 | 0 | 62 |
 | teardown | 33 | 7 | 5 | 2 | 0 | 47 |
 
@@ -389,6 +389,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/rebuild-writes-real-bundle.test.js`
     - `scripts/tests/relationship-identity.test.js`
     - `scripts/tests/retry-policy.test.js`
+    - `scripts/tests/returned-ids-real-bundle.test.js`
     - `scripts/tests/route-oracle-paired.test.js`
     - `scripts/tests/run-cleanup.test.js`
     - `scripts/tests/run-settlements.test.js`
@@ -431,6 +432,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - guard
     - `scripts/tests/build-root-containment-scan.test.js`
   - pin
+    - `scripts/tests/app-component-recovery-build.test.js`
     - `scripts/tests/app-exact-pins-real-bundle.test.js`
     - `scripts/tests/app-pin-recovery-build.test.js`
     - `scripts/tests/app-pin-recovery-real-bundle.test.js`
@@ -548,6 +550,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - root
   - behaviour
     - `scripts/tests/apps.test.js`
+    - `scripts/tests/create-sitemap-xml-real-bundle.test.js`
     - `scripts/tests/list-command-states.test.js`
     - `scripts/tests/list-languages-real-bundle.test.js`
     - `scripts/tests/list-tables.test.js`
@@ -561,6 +564,12 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - entry
   - behaviour
     - `scripts/tests/acquired-read-cold.test.js`
+    - `scripts/tests/app-rerun-cli.test.js`
+    - `scripts/tests/app-rerun-evidence-shapes.test.js`
+    - `scripts/tests/app-rerun-histories.test.js`
+    - `scripts/tests/app-rerun-record-shapes.test.js`
+    - `scripts/tests/app-rerun-repeated.test.js`
+    - `scripts/tests/app-rerun-request-binding.test.js`
     - `scripts/tests/apps-real-bundle.test.js`
     - `scripts/tests/check-auth.test.js`
     - `scripts/tests/check-version.test.js`
@@ -874,7 +883,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/ai-candidates.test.js`
     - `scripts/tests/ai-prompt.test.js`
     - `scripts/tests/ai-summary-optin.test.js`
+    - `scripts/tests/app-create-reconcile-pure.test.js`
     - `scripts/tests/app-header-writes-paired.test.js`
+    - `scripts/tests/app-rerun-pairs-pure.test.js`
     - `scripts/tests/app-theme-default-path.test.js`
     - `scripts/tests/app-theme-reads.test.js`
     - `scripts/tests/app-theme.test.js`
@@ -1005,6 +1016,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/rule-settlement.test.js`
   - golden
     - `scripts/tests/dashboard-settle-sends.test.js`
+  - guard
+    - `scripts/tests/app-create-inventory.test.js`
   - pin
     - `scripts/tests/app-theme-wiring.test.js`
 - recorded
@@ -1143,6 +1156,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/genpage-turn-real-bundle.test.js`
     - `scripts/tests/genpage-upload-language-real-bundle.test.js`
     - `scripts/tests/genpage-upload-name-taken.test.js`
+    - `scripts/tests/genpage-upload-rerun.test.js`
     - `scripts/tests/genpage-upload-turn-real-bundle.test.js`
     - `scripts/tests/genpage-verbs-real-bundle.test.js`
     - `scripts/tests/genpage.test.js`
@@ -1169,6 +1183,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/genpage-process.test.js`
     - `scripts/tests/genpage-shared-check.test.js`
     - `scripts/tests/genpage-upload-prior-build-process.test.js`
+    - `scripts/tests/genpage-upload-rerun-cli.test.js`
     - `scripts/tests/genpage-upload.test.js`
     - `scripts/tests/genpage-worker-output.test.js`
     - `scripts/tests/griffel-styles.test.js`
@@ -1203,6 +1218,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/transport-legacy-request.test.js`
     - `engine/tests/transport-typed-write-once.test.js`
     - `scripts/tests/app-build-lease.test.js`
+    - `scripts/tests/app-create-journal.test.js`
+    - `scripts/tests/app-create-ledger.test.js`
     - `scripts/tests/app-header-text-raw.test.js`
     - `scripts/tests/app-header-text.test.js`
     - `scripts/tests/artemis-service.test.js`
@@ -1211,6 +1228,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-write-parts-compat.test.js`
     - `scripts/tests/build-write-parts.test.js`
     - `scripts/tests/concurrency-stress.test.js`
+    - `scripts/tests/create-intent-store.test.js`
     - `scripts/tests/environment-port-conformance.test.js`
     - `scripts/tests/host-node-conformance.test.js`
     - `scripts/tests/host-node-ports-factory.test.js`
@@ -1229,6 +1247,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/output-redaction-differential.test.js`
     - `scripts/tests/output-redaction-rule.test.js`
     - `scripts/tests/output-shape-sinks.test.js`
+    - `scripts/tests/page-create-record.test.js`
     - `scripts/tests/page-operations-node.test.js`
     - `scripts/tests/page-upload-ports-conformance.test.js`
     - `scripts/tests/plan-ports-conformance.test.js`

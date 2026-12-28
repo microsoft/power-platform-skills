@@ -69,18 +69,15 @@ const REQUIRED = ['makeError', 'loadCompiler', 'parseUrl', 'redact', 'listLegacy
 const WRITE_TAP = Symbol.for('power-platform-skills.model-apps.write-recorder');
 // The key of a view's governed raw publish (`governing`, below): registered, so the build reads it without requiring this module.
 const GOVERNED_PUBLISH = Symbol.for('power-platform-skills.model-apps.governed-publish');
-// The transport of ONE metadata create (hearing), over the transport `base` its connection already sends through: a Proxy over an empty object
-// of its own, so it holds nothing of `base` and no Proxy invariant ties the two. While the SDK checks it (`withTransport` asks for get, post,
-// patch and delete as functions, and put, postRaw, patchRaw as absent or functions) it answers the four as forwarders and nothing else, so the
-// check reads nothing of `base`. Once `open`, each member is read from `base` when the SDK reads it - one read, in the order the SDK makes it,
-// as on the connection's own transport - and called on `base`. Each write takes a slot of the call's recorder when it is dispatched
-// (`dispatch(exact)`, `exact` for a `postRaw` of a `$batch`) and completes it once, with its own response or rejection
-// (dataverse-requests.js openRecorder) and, for an exact one, what the plugin's HTTP client told the receipt it carried in a copy of its options
-// (send-hooks.js told). The receipt is carried only when `granted`: the session holds the write permission of a stock apply composition
-// (write-outcome.js), so every layer between this transport and the plugin's own client is one that composition chose itself. Without it
-// nothing is carried, so nothing a caller's client, wrapper or recorder does or says reaches the recorder as the plugin's account of the send.
-// Only this call's requests go through it, so nothing is matched by contents. A tap whose dispatch has a `halted` (insert-outcome.js openIdentityTap)
-// is asked it before each request: the error it answers is that request's failure, and the request is not sent.
+// The transport of ONE metadata create (hearing), over the transport `base` its connection already sends through: a Proxy over an empty object of its own, so it holds nothing of `base`
+// and no Proxy invariant ties the two. While the SDK checks it (`withTransport` asks for get, post, patch and delete as functions, and put, postRaw, patchRaw as absent or functions) it
+// answers the four as forwarders and nothing else, so the check reads nothing of `base`. Once `open`, each member is read from `base` when the SDK reads it - one read, in the order the
+// SDK makes it, as on the connection's own transport - and called on `base`. Each write takes a slot of the call's recorder when it is dispatched (`dispatch(exact)`, `exact` for a
+// `postRaw` of a `$batch`) and completes it once, with its own response or rejection (dataverse-requests.js openRecorder) and, for an exact one, what the plugin's HTTP client told the
+// receipt it carried in a copy of its options (send-hooks.js told). The receipt is carried only when `granted`: the session holds the write permission of a stock apply composition
+// (write-outcome.js), so every layer between this transport and the plugin's own client is one that composition chose itself. Without it nothing is carried, so nothing a caller's
+// client, wrapper or recorder does or says reaches the recorder as the plugin's account of the send. Only this call's requests go through it, so nothing is matched by contents. A tap
+// whose dispatch has a `halted` (insert-outcome.js openIdentityTap) is asked it before each request: the error it answers is that request's failure, and the request is not sent.
 const WRITE_VERBS = new Set(['post', 'put', 'patch', 'delete', 'postRaw', 'patchRaw']);
 // Where a metadata create takes its tap: after the SDK's own arguments (hearing).
 const CREATE_TAP_AT = Object.freeze({ __proto__: null, createTable: 1, createColumn: 2, createColumns: 2, createCustomerColumn: 2, createRelationship: 1 });
@@ -345,13 +342,12 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
   // shared. A view remembers ABOVE its wrap (`bare` hands the wrap the transport beneath), so its wrap never sees a lookup not sent.
   const setNames = new Map();
   const bare = new WeakMap();
-  // A metadata create (CREATE_TAP_AT), e.g. `createColumns(table, options, tap)`, whose last argument is a tap (a frozen holder of WRITE_TAP, read
-  // once as own data: dataverse-requests.js openRecorder, insert-outcome.js openIdentityTap) is made, without that argument, through a schema
-  // family of its own over the same connection `over` with a transport of its own (ownTransport), so the writes the tap hears are this call's and
-  // no other's. It binds the tap once, and uses only what this view already read where it always read it: `withTransport` as the request port
-  // holds it (request-port.js) and `createSchemaApi` as familiesOver read it - no second read of either export. A call without a tap, an SDK
-  // without either, or a tap already bound is made as it always was, with the SDK's own arguments alone. `held()` is the write permission the view
-  // holds (`view`), read when the call is made and handed to the tap when it is bound: what may be decided of a change set is decided by it.
+  // A metadata create (CREATE_TAP_AT), e.g. `createColumns(table, options, tap)`, whose last argument is a tap (a frozen holder of WRITE_TAP, read once as own data:
+  // dataverse-requests.js openRecorder, insert-outcome.js openIdentityTap) is made, without that argument, through a schema family of its own over the same connection `over` with a
+  // transport of its own (ownTransport), so the writes the tap hears are this call's and no other's. It binds the tap once, and uses only what this view already read where it always
+  // read it: `withTransport` as the request port holds it (request-port.js) and `createSchemaApi` as familiesOver read it - no second read of either export. A call without a tap, an
+  // SDK without either, or a tap already bound is made as it always was, with the SDK's own arguments alone. `held()` is the write permission the view holds (`view`), read when the
+  // call is made and handed to the tap when it is bound: what may be decided of a change set is decided by it.
   const hearing = (member, port, kept, adapt, over, args, direct, held) => {
     let bind;
     try { const own = Reflect.getOwnPropertyDescriptor(Object(args[CREATE_TAP_AT[member]]), WRITE_TAP); bind = own && own.value; } catch { bind = undefined; }
@@ -367,14 +363,12 @@ function openCheckedSession(core, { parseUrl, pushResults, host } = {}, options)
     tap.open();
     return api[member](...(adapt ? adapt(stripped) : stripped));
   };
-  // A `publishArtifacts(items, options, tap)` or `publishArtifact(type, id, options, tap)` whose last argument is a recorder's tap is made
-  // without it, while the tap's recorder hears each write the session's own client is handed (`guarded`, `watched`): a slot that is never
-  // completed, so a write of another call made meanwhile is counted too - which can only make a publish look started, never unstarted. The
-  // build asks it whether the publish was refused before anything was sent (write-outcome.js publishUnstarted). Each write is handed to the
-  // tap's dispatch with its verb and arguments, which a reset's tap reads for the definitions it wrote. A view of the public
-  // `withTransport` binds nothing: its wrap is a caller's and may send by another client, so nothing it does is heard as the session's. A call
-  // without a tap, or with one already bound, is made as it always was.
-  // The call itself is made through a view of the session whose every `post` says whose it is (`over`: viewOfCall), so the client governs it alone.
+  // A `publishArtifacts(items, options, tap)` or `publishArtifact(type, id, options, tap)` whose last argument is a recorder's tap is made without it, while the tap's recorder hears
+  // each write the session's own client is handed (`guarded`, `watched`): a slot that is never completed, so a write of another call made meanwhile is counted too - which can only make
+  // a publish look started, never unstarted. The build asks it whether the publish was refused before anything was sent (write-outcome.js publishUnstarted). Each write is handed to the
+  // tap's dispatch with its verb and arguments, which a reset's tap reads for the definitions it wrote. A view of the public `withTransport` binds nothing: its wrap is a caller's and
+  // may send by another client, so nothing it does is heard as the session's. A call without a tap, or with one already bound, is made as it always was. The call itself is made through
+  // a view of the session whose every `post` says whose it is (`over`: viewOfCall), so the client governs it alone.
   const watching = (at, args, direct, held, heard, over) => {
     let bind;
     try { const own = Reflect.getOwnPropertyDescriptor(Object(args[at]), WRITE_TAP); bind = own && own.value; } catch { bind = undefined; }
