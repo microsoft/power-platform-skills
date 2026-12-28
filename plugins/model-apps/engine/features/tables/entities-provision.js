@@ -11,7 +11,7 @@ const { takePorts } = require('../../support/required-ports.js');
 const { ENTITIES_PROVISION_PORTS } = require('../../contract/entities-provision-ports.js');
 const { validateProvisionInput } = require('./provision-input.js');
 const { makeRunner, relationshipsInCreateOrder } = require('./entity-provision.js');
-const { unkeyedSampleTables } = require('./unkeyed-sample-rows.js');
+const { unkeyedSampleTables } = require('../../support/lazy-functions.js').lazyFunctions(() => require('./unkeyed-sample-rows.js'));
 const { quickCreateEnabledFor, askedPrimaryNameLength, keyWaitsForNameLength } = require('../../contract/app-spec.js');
 
 // Count the total steps in the plan for makeRunner's [n/total] narration.
