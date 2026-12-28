@@ -425,7 +425,8 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // The primary name length retry and workspace receipt add two lazy edges for explicit lengths, unrelated to stable identity.
 // The grant boundary adds grant-recreated.js, loaded only when the build checks role access.
 // Page recovery adds finishing-page.js, page-content-marks.js and the upload advice in page-upload-ways.js.
-const TODAYS_ROUTE = { modules: 797, sha256: '0c4261fb28e7ea6595f592c6b0151156765f41ada1cd95e205f43a7e902fb251' };
+// The new-metadata lag helper is reachable, but loads only after a matching refusal.
+const TODAYS_ROUTE = { modules: 798, sha256: '3f90ffc01a0019187c93fbf8b6caa0e6d43086d79c0c5abea9dd5bc1baddb64a' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
