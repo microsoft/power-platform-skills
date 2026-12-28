@@ -481,7 +481,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
   const flowBackingTable = async (...of) => ((await flowTableFact(...of)) || {}).table;
   async function flowTableFact(workflowId, entity, flow) {
     if (typeof workflowId !== 'string' || !GUID_RE.test(workflowId) || typeof entity !== 'string' || !entity) return undefined;
-    // A flow is read back once; a second reading for the same flow by another id is no evidence about the first.
+    // A flow's first reading, which its role may be compared with, holds for the build: another id, or another table (below), is refused.
     const was = frozenFlow(flow, entity);
     if (was && was.workflowId !== lower(workflowId)) return undefined;
     // A view of the SDK that may only read: the workflow query goes through it, and the first read names the Web API root the table
@@ -515,6 +515,8 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
     if (!seen.root || canonicalEnvironment(seen.root) !== verdict.environment) return undefined;
     const fact = await readTableFacts(readOver(seen.transport, seen.root), table, { bpf: true });
     if (fact.presence !== 'present' || fact.bpfEntity !== true) return undefined;
+    const first = frozenFlow(flow, entity);
+    if (first && (first.table !== table || first.metadataId !== fact.metadataId)) return undefined;
     freezeFlow(flow, entity, Object.freeze({ workflowId: lower(workflowId), entity: lower(entity), table, metadataId: fact.metadataId, accesses: FLOW_ACCESSES, scope: FLOW_SCOPE }));
     return { table, privileges: fact.privileges };
   }
