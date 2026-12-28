@@ -3,7 +3,8 @@
 // command run again in a FRESH process: the rerun must not make a second page. Each run is a real process (helpers/page-upload-rerun-child.js)
 // through each way in - genpage-upload.js and modelapps.js page.upload - over the fake page tables; the rerun's fake holds what the first run
 // committed. The rerun is refused (exit 1) and names the first run's page under its name and id, sends nothing, and leaves the code file's base
-// marker and the record as they were; a record it cannot trust stops it the same way, naming the record instead.
+// marker and the record as they were; a record it cannot trust stops it the same way, naming the record instead. A first run whose record
+// another run made meanwhile, or that can neither be made whole nor removed, stops before its first send. An update keeps no record at all.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,9 +14,11 @@ const { createHash } = require('node:crypto');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { APP_ID, APP_EXISTING_PAGE_ID, fakeWorld } = require('./helpers/fake-genpage-server.js');
-const { readMarker } = require('../../../../../plugins/model-apps/scripts/host/genpage-base.js');
+const { OTHER_RECORD } = require('./helpers/page-record-fault-preload.js');
+const { readMarker, writeMarker, pageHash } = require('../../../../../plugins/model-apps/scripts/host/genpage-base.js');
 
 const CHILD = path.join(__dirname, 'helpers', 'page-upload-rerun-child.js');
+const RECORD_FAULT = path.join(__dirname, 'helpers', 'page-record-fault-preload.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 // LF whatever the checkout gave the sample.
 const SOURCE = fs.readFileSync(path.join(PLUGIN_ROOT, 'samples', '1-account-grid.tsx'), 'utf8').replace(/\r\n/g, '\n');
@@ -267,3 +270,78 @@ for (const route of ['script', 'dispatch']) {
     }
   });
 }
+
+// The record of a placed create that cannot be this run's: another run made its own in the moment between this run's look and its record, or
+// this run's could not be flushed and then not removed. Both ways in, the run stops at that point: nothing is handed to the transport after
+// it, the file at the record's path stays byte for byte, and the same command run again is stopped by that file instead of sending.
+// Off (the throw for that state in page-create-record.js beforeSend): the page's change set is sent.
+const RECORD_STOPS = [
+  ['contended', 'another run made its record first', 'another run of this create made its record while this one was starting, so this one sent nothing.', (text) => assert.equal(text, OTHER_RECORD)],
+  ['stuck', 'its record could be neither kept nor removed', 'this run\'s record could not be made: it could not be written (EIO) and could not be removed (EPERM), so the page was not sent.',
+    (text) => assert.equal(JSON.parse(text).name, 'Accounts')],
+];
+for (const route of ['script', 'dispatch']) {
+  for (const [fault, what, words, holds] of RECORD_STOPS) {
+    test(`${route}: a placed create that finds, as it makes its record, that ${what}, sends nothing and leaves that file`, async () => {
+      const m = machine();
+      const marker = readMarker(path.join(m.work, 'page.tsx'));
+      const first = await run(m, route, PLACED, { execArgv: ['--require', RECORD_FAULT], extraEnv: { PAGE_RECORD_FAULT: fault } });
+      assertNothingSent(m, first, what, { xml: NAVIGATION, marker });
+      const handed = Number(fs.readFileSync(path.join(m.dir, `run-${m.runs}.log.json.gate`), 'utf8'));
+      assert.ok(handed > 0, 'the run had read the environment before it made its record');
+      assert.equal(first.attempts.length, handed, 'and handed over no request after that');
+      const file = path.join(recordsDir(m), records(m)[0]);
+      const text = fs.readFileSync(file, 'utf8');
+      holds(text);
+      assert.equal(first.result.error, `generative page "Accounts" was not created (nothing was written): ${words} The expected record path is ${file}. `
+        + 'Check the environment before clearing this record. To create a different page, give it another name.');
+      assert.deepEqual([first.result.outcome, first.result.existingPageId], ['nothing', undefined]);
+      const second = await run(m, route, PLACED);
+      assertNothingSent(m, second, `${what}, run again`, { xml: NAVIGATION, marker });
+      assert.deepEqual([second.result.code, second.result.record], ['page-create-unresolved', file]);
+      assert.equal(fs.readFileSync(file, 'utf8'), text, 'the record is not touched');
+    });
+  }
+}
+
+// An update (--page-id) of a page the app has: a file that is the deployed page is not written again, a changed one is written by one change
+// set, and everything else the two send is the same; both ways in send the same requests and answer the same. Neither looks for a record.
+// Off (the source compared in the page backend's planEdits): the unchanged page is written too.
+test('an update of an existing page writes it once when the file changed and not at all when it did not, the same by both ways in, with no record', async () => {
+  const UPDATE = ['--env', ENV, '--app-id', APP_ID, '--page-id', APP_EXISTING_PAGE_ID, '--code-file', 'page.tsx', '--prompt', 'Show accounts', '--agent-message', 'Here it is', '--name', 'Existing', '--data-sources', 'account', '--app-dir', 'app'];
+  const update = async (route, text) => {
+    const m = machine();
+    m.pages = [{ ...SEEDED[0], source: SOURCE }, SEEDED[1]];
+    const code = path.join(m.work, 'page.tsx');
+    fs.writeFileSync(code, text);
+    writeMarker(code, { pageId: APP_EXISTING_PAGE_ID, appId: APP_ID, deployedSha256: pageHash(SOURCE), localSha256: pageHash(SOURCE), source: 'download' });
+    const out = await run(m, route, UPDATE);
+    assert.equal(out.code, 0, `${route}: ${out.stdout}${out.stderr}`);
+    assert.equal(fs.existsSync(recordsDir(m)), false, `${route}: no record folder is made`);
+    assert.deepEqual(out.log.pages.map((p) => p.id).sort(), m.pages.map((p) => p.id).sort(), `${route}: no page made`);
+    assert.equal(readMarker(code).deployedSha256, pageHash(text), `${route}: the marker holds what is deployed now`);
+    const sent = out.attempts.filter((a) => a.method !== 'GET');
+    return {
+      requests: out.attempts.map((a) => `${a.method} ${a.url}`),
+      content: sent.filter((a) => a.url.endsWith('/$batch')),
+      others: sent.filter((a) => !a.url.endsWith('/$batch')).map(({ method, url, body }) => ({ method, url, body })),
+      result: out.result,
+    };
+  };
+  const script = { same: await update('script', SOURCE), changed: await update('script', EDITED) };
+  const dispatch = { same: await update('dispatch', SOURCE), changed: await update('dispatch', EDITED) };
+  const answer = { ok: true, pageId: APP_EXISTING_PAGE_ID, appId: APP_ID, updated: true };
+  for (const [route, { same, changed }] of Object.entries({ script, dispatch })) {
+    assert.deepEqual(same.result, { ...answer, unchanged: true }, route);
+    assert.deepEqual(changed.result, answer, route);
+    assert.deepEqual(same.content, [], `${route}: an unchanged page is not written`);
+    assert.equal(changed.content.length, 1, `${route}: a changed page is written once`);
+    assert.ok(String(changed.content[0].body).toLowerCase().includes(APP_EXISTING_PAGE_ID), `${route}: under its own id`);
+    assert.ok(same.others.some((a) => a.url.endsWith('/PublishXml')), `${route}: an unchanged page is published all the same`);
+    assert.deepEqual(changed.others, same.others, `${route}: everything sent beside the page's content is the same`);
+  }
+  for (const what of ['same', 'changed']) {
+    assert.deepEqual(dispatch[what].requests, script[what].requests, `${what}: the same requests, in the same order`);
+    assert.deepEqual(dispatch[what].others, script[what].others, `${what}: with the same bodies`);
+  }
+});
