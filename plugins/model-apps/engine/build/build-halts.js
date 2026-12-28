@@ -7,6 +7,7 @@
 // command line).
 const { BuildHalt } = require('../transport/halt.js');
 const { RETRY, judgeFailure } = require('../transport/retry-policy.js');
+const { appCreated } = require('../transport/write-outcome.js');
 const { SQL_DEADLOCK_VICTIM } = require('../transport/http-client.js');
 const { authorizeFlag } = require('../contract/cli-failure.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
@@ -145,6 +146,15 @@ function stoppedAfterEarlierAttempts(err, attempt, owedPublishes, owedLengths, w
   return halt;
 }
 
+// A build that stops with a publish owed says to run again, and the run after the one that MADE the app finds it there: unattended, that is an overwrite, which the preflight refuses without
+// --allow-destructive (apply-preflight.js). So every such stop (`publish-owed`, whichever publish it is) names that here, in one text, when this invocation made the app. A stop before
+// the security phase also leaves the roles' access to be granted on tables the next run did not create, which needs approval by key (grant-admission.js, whose refusal lists them).
+function nameWhatRerunNeeds(halted, createdTables, spec) {
+  if (!halted || halted.code !== 'publish-owed' || !appCreated(createdTables)) return;
+  halted.message += ' This build created the app, so the next run updates an app that exists: a run without prompts (--non-interactive) refuses that unless it is given --allow-destructive. Pass that flag only when the maker has approved updating this app, or run the build interactively.'
+    + ((spec.personas || []).length || (spec.roleGrants || []).length ? ' If this build stopped before it gave the spec\u2019s roles their access, the next run also asks for approval of that access, and lists the --authorize keys.' : '');
+}
+
 // A failure is transient (safe to auto-retry, since the build is idempotent) when the SERVICE said so, by the
 // structure of its answer: the HTTP status it answered (429, 502, 503, 504), a timeout or a reset of the
 // transport, or a condition it names by the `error.code` of its answer (a customization or solution lock, SQL
@@ -204,4 +214,4 @@ function lockWaitMs(attempt, random) {
   return LOCK_WAITS_MS[Math.min(attempt, LOCK_WAITS_MS.length) - 1] + Math.floor(random() * 1000);
 }
 
-module.exports = { blockedPublicationOf, offerPublicationRisk, recordPublicationRisk, acceptPublicationRiskAtStart, stoppedAfterEarlierAttempts, isTransientHalt, backoffMs, lockWaitMs };
+module.exports = { blockedPublicationOf, offerPublicationRisk, recordPublicationRisk, acceptPublicationRiskAtStart, stoppedAfterEarlierAttempts, nameWhatRerunNeeds, isTransientHalt, backoffMs, lockWaitMs };
