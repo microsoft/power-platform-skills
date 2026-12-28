@@ -6531,7 +6531,8 @@
       "ok": false,
       "pageId": "<id-6>",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page <id-6> was created and published, and it is placed in app 22222222-2222-4222-8222-222222222222's saved navigation, but the app's publish is not finished: the navigation of app 22222222-2222-4222-8222-222222222222 and the default views of the tables the pages read were saved, but publishing the app failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Request failed: socket hang up) — the pages are in the app's saved navigation and show once it is published. To finish it, run the same command again with --page-id <id-6> added and nothing else changed: the page is already published and placed, so only the app is published again and checked (the base marker beside page.tsx records that it is not done)."
+      "error": "page <id-6> was created and published, and it is placed in app 22222222-2222-4222-8222-222222222222's saved navigation, but the app's publish is owed: the navigation of app 22222222-2222-4222-8222-222222222222 and the default views of the tables the pages read were saved, but publishing the app failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Request failed: socket hang up), and that publish may still take effect. It was not sent again; check the published app before publishing it again. To finish it, run the same command again with --page-id <id-6> added and nothing else changed: it reads what the published app shows first, and publishes the app again only when the page, or a view it was given, does not show.",
+      "code": "publish-owed"
      }
     },
     "stderr": "",
@@ -13934,7 +13935,8 @@
       "ok": false,
       "pageId": "<id-6>",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page <id-6> was created and published, and it is placed in app 22222222-2222-4222-8222-222222222222's saved navigation, but the app's publish is not finished: the navigation of app 22222222-2222-4222-8222-222222222222 and the default views of the tables the pages read were saved, but publishing the app failed (HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Number of requests exceeded the limit of 6000 over time window of 300 seconds.) — the pages are in the app's saved navigation and show once it is published. To finish it, run the same command again with --page-id <id-6> added and nothing else changed: the page is already published and placed, so only the app is published again and checked (the base marker beside page.tsx records that it is not done)."
+      "error": "page <id-6> was created and published, and it is placed in app 22222222-2222-4222-8222-222222222222's saved navigation, but the app's publish is owed: the navigation of app 22222222-2222-4222-8222-222222222222 and the default views of the tables the pages read were saved, but publishing the app failed (HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Number of requests exceeded the limit of 6000 over time window of 300 seconds.), and that publish may still take effect. It was not sent again; check the published app before publishing it again. To finish it, run the same command again with --page-id <id-6> added and nothing else changed: it reads what the published app shows first, and publishes the app again only when the page, or a view it was given, does not show.",
+      "code": "publish-owed"
      }
     },
     "stderr": "",
@@ -16272,7 +16274,8 @@
       "ok": false,
       "pageId": "<id-6>",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "error": "page <id-6> was created and published, and it is placed in app 22222222-2222-4222-8222-222222222222's saved navigation, but the app's publish is not finished: the navigation of app 22222222-2222-4222-8222-222222222222 and the default views of the tables the pages read were saved, but publishing the app failed (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: injected) — the pages are in the app's saved navigation and show once it is published. To finish it, run the same command again with --page-id <id-6> added and nothing else changed: the page is already published and placed, so only the app is published again and checked (the base marker beside page.tsx records that it is not done)."
+      "error": "page <id-6> was created and published, and it is placed in app 22222222-2222-4222-8222-222222222222's saved navigation, but the app's publish is owed: the navigation of app 22222222-2222-4222-8222-222222222222 and the default views of the tables the pages read were saved, but publishing the app failed (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: injected), and that publish may still take effect. It was not sent again; check the published app before publishing it again. To finish it, run the same command again with --page-id <id-6> added and nothing else changed: it reads what the published app shows first, and publishes the app again only when the page, or a view it was given, does not show.",
+      "code": "publish-owed"
      }
     },
     "stderr": "",
@@ -20334,15 +20337,13 @@
   "lost@5": {
    "first": {
     "answer": {
-     "ok": true,
+     "ok": false,
      "payload": {
-      "ok": true,
+      "ok": false,
       "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "updated": true,
-      "warnings": [
-       "the page was written, but its tables' default views could not be added to app 22222222-2222-4222-8222-222222222222's components, so the maker's \"/\" picker may not list them (the default views of the tables the pages read were saved in app 22222222-2222-4222-8222-222222222222, but publishing the app failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Request failed: socket hang up) — they take effect once the app is published)"
-      ]
+      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was saved and published, but the app's publish is owed: the default views of the tables the pages read were saved in app 22222222-2222-4222-8222-222222222222, but publishing the app failed (Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Request failed: socket hang up), and that publish may still take effect. It was not sent again; check the published app before publishing it again. To finish it, run node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb --views-only: it reads what the published app holds first, and publishes the app again only when one of the views is missing.",
+      "code": "publish-owed"
      }
     },
     "stderr": "",
@@ -33411,15 +33412,13 @@
   "429@5": {
    "first": {
     "answer": {
-     "ok": true,
+     "ok": false,
      "payload": {
-      "ok": true,
+      "ok": false,
       "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "updated": true,
-      "warnings": [
-       "the page was written, but its tables' default views could not be added to app 22222222-2222-4222-8222-222222222222's components, so the maker's \"/\" picker may not list them (the default views of the tables the pages read were saved in app 22222222-2222-4222-8222-222222222222, but publishing the app failed (HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Number of requests exceeded the limit of 6000 over time window of 300 seconds.) — they take effect once the app is published)"
-      ]
+      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was saved and published, but the app's publish is owed: the default views of the tables the pages read were saved in app 22222222-2222-4222-8222-222222222222, but publishing the app failed (HTTP 429 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: Number of requests exceeded the limit of 6000 over time window of 300 seconds.), and that publish may still take effect. It was not sent again; check the published app before publishing it again. To finish it, run node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb --views-only: it reads what the published app holds first, and publishes the app again only when one of the views is missing.",
+      "code": "publish-owed"
      }
     },
     "stderr": "",
@@ -37770,15 +37769,13 @@
   "500@5": {
    "first": {
     "answer": {
-     "ok": true,
+     "ok": false,
      "payload": {
-      "ok": true,
+      "ok": false,
       "pageId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       "appId": "22222222-2222-4222-8222-222222222222",
-      "updated": true,
-      "warnings": [
-       "the page was written, but its tables' default views could not be added to app 22222222-2222-4222-8222-222222222222's components, so the maker's \"/\" picker may not list them (the default views of the tables the pages read were saved in app 22222222-2222-4222-8222-222222222222, but publishing the app failed (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: injected) — they take effect once the app is published)"
-      ]
+      "error": "page bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb was saved and published, but the app's publish is owed: the default views of the tables the pages read were saved in app 22222222-2222-4222-8222-222222222222, but publishing the app failed (HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml: injected), and that publish may still take effect. It was not sent again; check the published app before publishing it again. To finish it, run node scripts/genpage.js add-to-app --env https://contoso.crm.dynamics.com --app-id 22222222-2222-4222-8222-222222222222 --page-id bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb --views-only: it reads what the published app holds first, and publishes the app again only when one of the views is missing.",
+      "code": "publish-owed"
      }
     },
     "stderr": "",

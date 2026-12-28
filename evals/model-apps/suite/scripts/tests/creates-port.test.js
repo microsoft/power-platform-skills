@@ -422,7 +422,8 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // The combined closure also includes the plan/apply split, early sign-in, grouped answers and shared grant reads.
 // `unpublished-views.js` is a lazy edge for `add-to-app --views-only`; an ordinary build does not load it.
 // The unfinished-app check adds two lazy candidates: unfinished-app.js and its navigation comparison, create-canonical.js.
-const TODAYS_ROUTE = { modules: 791, sha256: 'c598515a4763ba447e0513f3720f2df37f33129d992288aafe532dbca48b5ff3' };
+// 794 with finishing-page.js and page-content-marks.js, a lazy edge of the page backend taken for a run that finishes a page or a placement or for an app publish that failed; and page-upload-ways.js, the upload's own words, moved out of page-upload.js.
+const TODAYS_ROUTE = { modules: 794, sha256: '6e0fe2563e5771de7d38d4087058bd834d9f0c4b825d8e40f12f1ff51c9aad68' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

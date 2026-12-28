@@ -225,7 +225,7 @@ test('placeInApp: an app that cannot be read, a push that is not saved, and a pu
   await assert.rejects(backend(refused).placeInApp(APP, { pages: [{ pageId: P1 }] }), (e) => e.code === 'VALIDATION_ERROR' && /app .* was not changed: SiteMap needs a non-empty Area/.test(e.message));
   assert.strictEqual(refused.count('publishArtifact'), 0);
 
-  const unpublished = placing(appArtifact()).script('publish', { publish: { kind: 'failed', error: new Error('PublishXml refused') } });
+  const unpublished = placing(appArtifact()).script('publish', { publish: { kind: 'failed', error: publishRefused() } });
   await assert.rejects(backend(unpublished).placeInApp(APP, { pages: [{ pageId: P1 }] }), (e) => {
     assert.strictEqual(e.code, 'GENPAGE_APP_PUBLISH_FAILED');
     assert.strictEqual(e.saved, true);
@@ -234,8 +234,38 @@ test('placeInApp: an app that cannot be read, a push that is not saved, and a pu
     assert.deepStrictEqual([e.appPublish.kind, e.appPublish.cause.message], ['failed', 'PublishXml refused'], 'the failure carries what the publish answered');
     return true;
   });
-  const several = placing(appArtifact()).script('publish', { publish: { kind: 'failed', error: new Error('PublishXml refused') } });
+  const several = placing(appArtifact()).script('publish', { publish: { kind: 'failed', error: publishRefused() } });
   await assert.rejects(backend(several).placeInApp(APP, { pages: [{ pageId: P1 }, { pageId: P2 }] }), (e) => e.appId === APP && e.pageId === undefined && JSON.stringify(e.pageIds) === JSON.stringify([P1, P2]));
+});
+
+// A publish the service refused (HTTP 403), which so was not applied; one that proves nothing is owed (below).
+function publishRefused() {
+  return Object.assign(new Error('PublishXml refused'), { name: 'ConnectionError', code: 'CONNECTION_ERROR', statusCode: 403, url: 'https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml' });
+}
+
+// Off (maybeApplied in placementPublishFailure): each is reported as a publish that failed.
+test('placeInApp: a publish whose answer proves nothing is owed — a lost answer, a 504 — and says when views alone were saved', async () => {
+  const placed = appArtifact();
+  placed.siteMap.areas[0].groups[0].subAreas.push({ id: 'sub_p', type: 'GenPage', genPageId: P1, title: 'Overview' });
+  for (const error of [new Error('socket hang up'), Object.assign(publishRefused(), { message: 'gateway timeout', statusCode: 504 })]) {
+    for (const [artifact, viewsOnly] of [[placed, true], [appArtifact(), undefined]]) {
+      const sdk = placing(artifact, viewRecords()).script('publish', { publish: { kind: 'failed', error } });
+      await assert.rejects(backend(sdk).placeInApp(APP, { pages: [{ pageId: P1, title: 'Overview' }], dataSources: ['account'] }), (e) => {
+        assert.deepStrictEqual([e.code, e.saved, e.savedViewsOnly, e.pageId, e.appPublish.cause], ['publish-owed', true, viewsOnly, P1, error]);
+        assert.match(e.message, new RegExp(`publishing the app failed \\(${error.message}\\), and that publish may still take effect\\. It was not sent again; check the published app before publishing it again\\.$`));
+        return true;
+      });
+    }
+  }
+});
+
+// Off (appShowsAll): the app is published again. A view that is saved and not published is not shown by the navigation alone.
+test('placeInApp finish: a placement that already shows in what runs is not published again; one whose view does not, or cannot be read, is', async () => {
+  const live = savedButUnpublished();
+  live.published.xml = navXml(P1);
+  const out = await backend(live.sdk).placeInApp(APP, { pages: [{ pageId: P1, title: 'Overview' }], finish: true });
+  assert.deepStrictEqual([out.alreadyPlaced, out.appEdited, out.provedPublished], [[P1], false, undefined]);
+  assert.strictEqual(live.sdk.count('publishArtifact'), 0);
 });
 
 // What a failed publish says was SAVED is what this call saved: the navigation when it added a page (or finished a placement an earlier run saved), the default views of the tables when it pinned any —
@@ -243,7 +273,7 @@ test('placeInApp: an app that cannot be read, a push that is not saved, and a pu
 test('placeInApp: a publish that fails says what was saved — views only is not "the navigation" — and the unproven publish carries the ids too', async () => {
   const placed = appArtifact();
   placed.siteMap.areas[0].groups[0].subAreas.push({ id: 'sub_p', type: 'GenPage', genPageId: P1, title: 'Overview' });
-  const refuse = (sdk) => sdk.script('publish', { publish: { kind: 'failed', error: new Error('PublishXml refused') } });
+  const refuse = (sdk) => sdk.script('publish', { publish: { kind: 'failed', error: publishRefused() } });
 
   const viewsOnly = refuse(placing(placed, viewRecords()));
   await assert.rejects(backend(viewsOnly).placeInApp(APP, { pages: [{ pageId: P1, title: 'Overview' }], dataSources: ['account'] }), (e) => {
@@ -325,10 +355,10 @@ test('placeInApp finish: a published navigation that cannot be read contradicts 
   assert.match(out.warnings[0], new RegExp(`app ${APP} was published again, but its published navigation could not be read back to confirm that the page shows \\(.*sitemap-xml-unreadable.*\\) — treat it as live only once seen to be`));
 
   const failing = savedButUnpublished();
-  failing.sdk.script('publish', { publish: { kind: 'failed', error: new Error('PublishXml refused') } });
+  failing.sdk.script('publish', { publish: { kind: 'failed', error: publishRefused() } });
   await assert.rejects(backend(failing.sdk).placeInApp(APP, { pages: [{ pageId: P1 }], finish: true }), (e) => e.code === 'GENPAGE_APP_PUBLISH_FAILED' && e.saved === true && /PublishXml refused/.test(e.message)
     && new RegExp(`^the navigation of app ${APP} was saved, but publishing the app failed`).test(e.message), 'a placement saved earlier and finished now: what is left unpublished is the navigation, though nothing was edited');
-  assert.strictEqual(failing.sdk.of('queryRecords').filter((c) => c.args[0] === 'appmodule').length, 0, 'a publish that failed proves nothing and is not read back');
+  assert.strictEqual(failing.sdk.of('queryRecords').filter((c) => c.args[0] === 'appmodule').length, 2, 'one read of the published navigation, before the publish and not after: a publish that failed proves nothing');
 });
 
 test('placeInApp finish: a page the saved navigation does not hold yet is added, pushed and published as any placement is — and proved like a completion', async () => {

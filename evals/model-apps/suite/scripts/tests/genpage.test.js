@@ -595,6 +595,19 @@ test('add-to-app: a placement the backend refuses or could not finish is the fai
   assert.deepStrictEqual(payload, { ok: false, error: 'the navigation was saved, but publishing the app failed', code: 'GENPAGE_APP_PUBLISH_FAILED', saved: true });
 });
 
+// Off (owedAgain): the message says to check the app, and names nothing that checks it.
+test('add-to-app: an app publish that may have taken effect says to run the command again, which looks first — with --views-only when views alone were saved', async () => {
+  for (const [flags, savedViewsOnly, said] of [
+    [[], undefined, /owed\. Then run the same command again: it reads what the published app holds first, /],
+    [[], true, /owed\. Then run it again with --views-only added \(and no --title\): it reads which views the published app holds first, /],
+    [['--views-only'], true, /owed\. Then run the same command again: /],
+  ]) {
+    const owed = Object.assign(new Error('the publish is owed.'), { code: 'publish-owed', saved: true, ...(savedViewsOnly ? { savedViewsOnly } : {}) });
+    const payload = failed(await run([...addArgs(), ...flags], fakeGenpage({ pages: [pageOf(P1)], placement: () => { throw owed; } })));
+    assert.deepStrictEqual([payload.code, payload.saved, said.test(payload.error)], ['publish-owed', true, true], payload.error);
+  }
+});
+
 // ── remove-from-app ──────────────────────────────────────────────────────────────────────────────────────────────
 
 test('remove-from-app: what the backend did is what is printed, with the ids — and --allow-empty-navigation is the backend\'s allowEmpty, only when given', async () => {

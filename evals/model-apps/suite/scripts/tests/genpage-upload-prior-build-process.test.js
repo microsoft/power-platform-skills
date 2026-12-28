@@ -116,7 +116,19 @@ for (const name of ['create', 'update', 'paused', 'solution', 'solution-missing'
   test(`a new turn (${name}) answers as the earlier build did, but for its intent and the record's two request hashes`, () => {
     const answer = run(name);
     assert.deepStrictEqual(answer.physical, []);
-    assert.deepStrictEqual(withoutIdentity(answer), withoutIdentity(PRIOR[name]));
+    const [now, before] = [withoutIdentity(answer), withoutIdentity(PRIOR[name])];
+    // The app's publish answered 503: the earlier build said that it failed, and it may have been applied. Only what is said of it differs - the code and the words.
+    if (name.startsWith('paused')) {
+      const [said, saidBefore] = [now, before].map((run) => (typeof run.stdout === 'string' ? JSON.parse(run.stdout) : run.stdout));
+      assert.deepStrictEqual([said.code, saidBefore.code], ['publish-owed', 'GENPAGE_APP_PUBLISH_FAILED']);
+      assert.match(said.error, /, but the app's publish is owed: .+ run the same command again /);
+      now.stdout = { ...said, code: '', error: '' };
+      before.stdout = { ...saidBefore, code: '', error: '' };
+      assert.strictEqual(now.stderr.includes(said.error), before.stderr.includes(saidBefore.error));
+      now.stderr = now.stderr.replace(said.error, '');
+      before.stderr = before.stderr.replace(saidBefore.error, '');
+    }
+    assert.deepStrictEqual(now, before);
     if (answer.files[RECORD]) {
       const record = JSON.parse(answer.files[RECORD]);
       assert.notStrictEqual(record.requestSha256, JSON.parse(PRIOR[name].files[RECORD]).requestSha256, 'the compiler identity is part of the request');

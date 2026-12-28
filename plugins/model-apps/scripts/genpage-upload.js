@@ -34,8 +34,8 @@
 //   One update is different: `--page-id` for a page THIS TOOL created and did not finish - its publish failed, or the
 //   `--add-to-sitemap` placement it was asked for did - completes it. The base marker beside the code file records that
 //   (`unfinished`), the page is published and, with `--add-to-sitemap`, placed, and the proof of the page's place in the app's
-//   navigation that every other update makes is replaced by that marker, for that page only. The failure that leaves a page
-//   unfinished says to run the same command again with `--page-id <id>` added.
+//   navigation that every other update makes is replaced by that marker, for that page only. A page someone changed since the create, in any field it sent, stops it (`deployed-changed`,
+//   nothing written), and what is live already is not published again. The failure that leaves a page unfinished says to run the same command again with `--page-id <id>` added.
 //
 //   `--add-to-sitemap` writes the page's entry in the app's navigation with a title in the environment's BASE language (read with the
 //   backend's `baseLanguage()`, as `genpage.js add-to-app` does; also when this completes a placement an earlier run began): a title in a

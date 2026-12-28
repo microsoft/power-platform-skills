@@ -1163,7 +1163,12 @@ follow what `error` says for each case: publishing again also puts live whatever
 the **same command again with `--page-id '<page-id>'` added** and nothing else changed (keep `--add-to-sitemap`
 if it was given): that publishes the page and places it, without the check of the app's navigation an ordinary
 update makes — for that page only — and a page that already holds the content is published, not written again.
-Never create the page a second time.
+Never create the page a second time. If that run stops with `"code": "deployed-changed"`, someone changed the page since the
+create: apply the choice below for that code; `error` gives the command for each answer.
+
+**`"code": "publish-owed"`** means a publish — the page's, or that of the app it was placed in or its tables' default views
+were added to — may have taken effect. Follow `error`: the command it gives reads what is published first, and publishes only
+what is missing. When it says the page is not in the solution yet, that step is part of it.
 
 **A name the app already has.** A create with `--add-to-sitemap` is refused, nothing written, with
 `"code": "page-name-taken"` when the app's navigation already has a page with that title; `existingPageId` is

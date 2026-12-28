@@ -92,6 +92,34 @@ function entityTablesOfSiteMap(siteMap) {
   return tables;
 }
 
+// Whether the conversation `now` is `before` plus the turn `turn` - the user's prompt and, when there is one, the agent's reply, in
+// that order, at the end. An entry is `{ sender: 'user' | 'agent', message, createdOn }`; its id is not exposed, so the turn is
+// recognised by what it says and where it sits.
+function turnRecorded(now, before, turn) {
+  const had = (before || []).length;
+  const tail = (now || []).slice(had);
+  const expected = [{ sender: 'user', message: turn.prompt }, ...(turn.agentMessage ? [{ sender: 'agent', message: turn.agentMessage }] : [])];
+  return (now || []).length === had + expected.length
+    && tail.every((entry, i) => entry.sender === expected[i].sender && entry.message === expected[i].message);
+}
+
+// What a page's folder holds and how long its conversation is, from the page as the SDK projects it - for a caller that reports what it is about to remove (`delete`) or must
+// pin views for (`add-to-app`): `fileRows` counts the four rows the maker lays out (the ids the adapter keeps in `bag.rows`) and every other row (`files`); `editable` says the page has a
+// source this tool can read and write (a page held as raw files has none); `dataSources` is the page's own tables, or `null` when the SDK does not project the page's configuration -
+// "reads no table" and "not known" are different facts, and a caller that pins one view per table must not take the second for the first.
+function describeOf(page, id) {
+  const editable = typeof page.source === 'string';
+  const managedRows = Object.values((page.bag && page.bag.rows) || {}).filter(Boolean).length;
+  return {
+    pageId: id,
+    name: page.name === undefined || page.name === null ? '' : String(page.name),
+    editable,
+    dataSources: editable ? (Array.isArray(page.dataSources) ? [...page.dataSources] : []) : null,
+    fileRows: managedRows + (Array.isArray(page.files) ? page.files.length : 0),
+    conversationMessages: Array.isArray(page.conversation) ? page.conversation.length : 0,
+  };
+}
+
 module.exports = {
-  suppliedButBlank, sourceText, unescapePacName, missingTableOf, holdsWhatWasSent, describeDivergence, genPagesOfSiteMap, entityTablesOfSiteMap,
+  suppliedButBlank, sourceText, unescapePacName, missingTableOf, holdsWhatWasSent, describeDivergence, genPagesOfSiteMap, entityTablesOfSiteMap, turnRecorded, describeOf,
 };

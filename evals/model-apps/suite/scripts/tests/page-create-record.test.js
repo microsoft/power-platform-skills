@@ -78,6 +78,7 @@ test('the record is made before the first send, exclusively and in full, and the
     name: 'Account Metrics',
     pageId: MINTED[0],
     sourceSha256: sha(SOURCE),
+    sent: { source: sha(SOURCE), name: sha('"Account Metrics"'), dataSources: sha('["account"]'), model: null, connectorBindings: sha('{"a":1}'), actionBindings: null },
     options: { publish: true, dataSources: 'account', model: null, bindingsSha256: sha(JSON.stringify({ connectorBindings: { a: 1 }, actionBindings: null })) },
   }]);
 });

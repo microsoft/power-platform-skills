@@ -1059,16 +1059,32 @@ test('a create that did not finish has not joined the solution yet — the same 
   assert.strictEqual(genpage.of('create').length, 1);
 });
 
-// add-to-app places a page and joins it to nothing. Off (its half of the way left unsaid): the page followed there never joins the solution.
-test('a run given a solution that advises add-to-app says it leaves the page out of the solution, and what adds it', async () => {
+// Every stop after the page is written and before the solution step. Off (`notJoined` left out of one): the page followed there never joins the solution.
+test('a run given a solution that stops before the solution step says the page is not in it, and what adds it', async () => {
   const lost = { publish: { kind: 'failed', detail: 'the publish timed out' } };
-  const noPlacement = () => { throw new Error('the app could not be saved'); };
+  const noPlacement = (error) => () => { throw error; };
+  const owed = Object.assign(new Error('the views were saved, but the publish may still take effect.'), { code: 'publish-owed', saved: true, savedViewsOnly: true });
   const named = (name) => NAMED.map((arg, i) => (NAMED[i - 1] === '--name' ? name : arg)); // a title of its own: each run leaves a record under it
-  const join = (solution) => new RegExp(`add-to-app .+ It does not add the page to solution ${solution}: run node scripts/add-page-to-solution\\.js \\S+ ${solution} --page-ids ${NEW_ID} after it\\.`);
-  for (const [what, options, extra] of [['placement', { placement: noPlacement }, []], ['draft placement', { placement: noPlacement }, ['--draft']], ['publish in doubt', { onCreate: () => lost }, []]]) {
-    const report = async (...solution) => (await run(createArgs(codeFile(), [...named(`Join ${what} ${solution}`), '--add-to-sitemap', ...extra, ...solution]), environment(options))).payload.error;
+  const join = (solution) => new RegExp(` The page is not in solution ${solution} yet: .*run node scripts/add-page-to-solution\\.js \\S+ ${solution} --page-ids ${NEW_ID}\\.$`);
+  for (const [what, options, extra] of [
+    ['placement', { placement: noPlacement(new Error('the app could not be saved')) }, ['--add-to-sitemap']],
+    ['draft placement', { placement: noPlacement(new Error('the app could not be saved')) }, ['--add-to-sitemap', '--draft']],
+    ['placement saved', { placement: noPlacement(Object.assign(new Error('refused'), { code: 'GENPAGE_APP_PUBLISH_FAILED', saved: true })) }, ['--add-to-sitemap']],
+    ['app publish owed', { placement: noPlacement(owed) }, ['--add-to-sitemap']],
+    ['app publish owed for views alone', { placement: noPlacement(owed) }, ['--data-sources', 'account']],
+    ['publish in doubt', { onCreate: () => lost }, ['--add-to-sitemap']],
+    ['publish in doubt, views left', { onCreate: () => lost }, ['--data-sources', 'account']],
+    ['publish refused', { onCreate: REFUSED_PUBLISH }, ['--add-to-sitemap']],
+  ]) {
+    const report = async (...solution) => (await run(createArgs(codeFile(), [...named(`Join ${what} ${solution}`), ...extra, ...solution]), environment(options))).payload.error;
     assert.match(await report('--solution', 'ContosoCore'), join('ContosoCore'), what);
     for (const none of [await report(), await report('--solution', 'Default')]) assert.doesNotMatch(none, /add-page-to-solution/, `${what}: no solution to join`);
+  }
+  for (const [what, onUpdate] of [['in doubt', () => lost], ['refused', REFUSED_PUBLISH]]) {
+    const file = codeFile();
+    seedBase(file);
+    const { error } = (await run([...updateArgs(file), '--solution', 'ContosoCore'], environment({ onUpdate }))).payload;
+    assert.match(error, new RegExp(` The page is not in solution ContosoCore yet: .*run node scripts/add-page-to-solution\\.js \\S+ ContosoCore --page-ids ${PAGE}\\.$`), `an update's publish ${what}`);
   }
 });
 

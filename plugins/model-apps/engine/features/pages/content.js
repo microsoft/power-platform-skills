@@ -119,6 +119,18 @@ function contentFieldsOf(args) {
     actionBindings: bindingOf(args.actionBindings, 'actionBindings'),
   };
 }
+
+// The content of the page a `create` given `args` makes, with what it fills in: the default name, and no table.
+function createdFieldsOf(args) {
+  return {
+    source: sourceText(args.source),
+    name: args.name === undefined || args.name === null || !String(args.name).trim() ? 'Generative page' : String(args.name),
+    dataSources: dataSourcesOf(args.dataSources) || [],
+    model: args.model ? String(args.model) : undefined,
+    connectorBindings: args.connectorBindings,
+    actionBindings: args.actionBindings,
+  };
+}
 const { isPlainJson } = require('../../contract/page-content.js');
 
-module.exports = { genpageError, sourceText, suppliedButBlank, dataSourcesOf, bindingOf, contentFingerprint, contentFieldsOf, isPlainJson };
+module.exports = { genpageError, sourceText, suppliedButBlank, dataSourcesOf, bindingOf, contentFingerprint, contentFieldsOf, createdFieldsOf, isPlainJson };
