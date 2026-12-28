@@ -162,6 +162,11 @@ test('live: grants the roles already hold are marked as needing no approval, wit
   assert.strictEqual(requests.filter(([, apiPath]) => /roleprivilegescollection/.test(apiPath)).length, 2, 'one read for each role');
 });
 
+test('live: a persona a process flow is given to is said to be replaced only when it holds more than its set and its flows\' access, which a plan does not read', async () => {
+  const { lines } = await dryRun(spec({ roleGrants: false }), { env: { ...REBUILT, holds: { [ROLE]: [...WHOLE, ['contact', 'Read', 8]] } } });
+  assert.match(lines[1], /its complete privilege set is replaced, unless it holds exactly these and its process flows' own access\./);
+});
+
 test('live: a grant held at a shallower depth, and one on a role that could not be read, still print their keys', async () => {
   const shallow = await dryRun(spec({ flow: false }), { env: { ...REBUILT, holds: { [ROLE]: [...WHOLE, ['account', 'Write', 1]], [MANAGER]: [['contact', 'Read', 1]] } } });
   assert.match(shallow.lines[0], /its complete privilege set is replaced/, 'it holds a privilege the spec does not declare');

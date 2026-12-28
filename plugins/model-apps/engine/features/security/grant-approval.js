@@ -173,14 +173,14 @@ const hasGrants = (spec) => !!spec && ((Array.isArray(spec.personas) && spec.per
 // sentence; every other grant needs its key. The accesses the build adds on its own are marked so, and a persona's assignments are
 // "requested", not claimed as done.
 //
-// `live` (engine/build/grant-plan.js, a live dry run) labels a line only with a fact it read: `persona(p)` 'new', 'reuse' or
-// 'unchanged' (its role holds exactly this set), `roleGrant(index)` the role's description, `table(name)` 'present' or 'absent', `held(g)`
+// `live` (engine/build/grant-plan.js, a live dry run) labels a line only with a fact it read: `persona(p)` 'new', 'reuse',
+// 'unchanged' (its role holds exactly this set) or 'withFlow' (it does not, and a flow, whose table a plan does not read, may be why), `roleGrant(index)` the role's description, `table(name)` 'present' or 'absent', `held(g)`
 // true when the role holds all of that grant, which then needs no key and prints none. Offline, what a role holds is not known, so every
 // key is printed. A fact it did not read answers undefined: a persona or
 // role line keeps its offline text, and a table line needs its key, as the apply treats a table it could not read; so an unread fact
 // never reads as a confirmed one. No live answer adds a key: each line's key is the spec's.
 const PERSONA_OFFLINE = 'If a same-name role in this business unit is eligible for reuse, its complete privilege set is replaced; if absent, a new role is created; otherwise apply refuses.';
-const PERSONA_LIVE = Object.freeze({ new: 'a new role is created with these privileges.', reuse: 'an existing role is eligible for reuse; its complete privilege set is replaced.', unchanged: 'an existing role is reused; it already holds exactly these privileges, so they are not replaced.' });
+const PERSONA_LIVE = Object.freeze({ new: 'a new role is created with these privileges.', reuse: 'an existing role is eligible for reuse; its complete privilege set is replaced.', unchanged: 'an existing role is reused; it already holds exactly these privileges, so they are not replaced.', withFlow: 'an existing role is eligible for reuse; its complete privilege set is replaced, unless it holds exactly these and its process flows\' own access.' });
 function grantPlanLines(spec, live) {
   const lines = [];
   const declaredNew = new Set((Array.isArray(spec && spec.entities) ? spec.entities : [])
