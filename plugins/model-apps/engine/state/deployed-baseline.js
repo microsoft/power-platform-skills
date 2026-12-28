@@ -167,13 +167,19 @@ function readBaseline(workspaceDir, { environment, appUniqueName }, ports) {
 // What an apply reads of the baseline it holds from before its first phase to its last: each subarea's chrome (`appShell`, through
 // sitemap-merge.js chromeByTargetKey, for the sitemap rewrite and the inline verify), each page's recorded source hash (`pages`,
 // through content-hash.js recordedContentSha, for the pages phase and the baseline the apply writes) and the deployed ids
-// (`__deployedIds`, read by both). Nothing reads the rest: the sample rows and the web resources' content were the whole previous
-// spec, held beside the one being applied for the length of the build. These are the same objects readBaseline returned, not copies,
-// so every reader's answer is unchanged; a key the snapshot lacks stays absent, and no snapshot stays null.
+// (`__deployedIds`, read by both). The table phase also checks for edits to authored schema text. Keep just those fields rather than
+// holding the previous spec's columns, sample rows, or resource content for the whole build. No snapshot stays null.
 const BUILD_READS = Object.freeze(['appShell', 'pages', IDS_KEY]);
 function baselineForBuild(baseline) {
   if (!baseline) return baseline;
-  return Object.fromEntries(BUILD_READS.filter((key) => Object.prototype.hasOwnProperty.call(baseline, key)).map((key) => [key, baseline[key]]));
+  const held = Object.fromEntries(BUILD_READS.filter((key) => Object.prototype.hasOwnProperty.call(baseline, key)).map((key) => [key, baseline[key]]));
+  const tables = (Array.isArray(baseline.entities) ? baseline.entities : []).filter((e) => typeof e?.schemaName === 'string');
+  if (tables.length) held.schemaText = Object.fromEntries(tables.map((e) => [e.schemaName.toLowerCase(), {
+    description: e.description,
+    columns: Object.fromEntries([e.primaryAttribute, ...(Array.isArray(e.columns) ? e.columns : [])]
+      .filter((c) => typeof c?.schemaName === 'string' && c.displayName !== undefined).map((c) => [c.schemaName.toLowerCase(), c.displayName])),
+  }]));
+  return held;
 }
 
 module.exports = { baselinePath, confinedReader, deployedIdsFor, writeBaseline, readBaseline, baselineForBuild };

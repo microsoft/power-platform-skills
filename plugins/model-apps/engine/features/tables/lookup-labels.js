@@ -25,12 +25,12 @@ const { requestClientOf } = require('../../transport/dataverse-requests.js'); //
 // `UserLocalizedLabel` is the label in the CALLING USER's language, which is not necessarily the
 // language the build stamps on the label it writes - so the labels are read by language code instead.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/label
-function labelsByLcid(label) {
+function labelsByLcid(label, includeEmpty = false) {
   const out = {};
   const rows = label && Array.isArray(label.LocalizedLabels) ? label.LocalizedLabels : [];
   for (const row of rows) {
     const lcid = Number(row && row.LanguageCode);
-    if (Number.isInteger(lcid) && lcid > 0 && typeof row.Label === 'string' && row.Label.trim()) out[String(lcid)] = row.Label;
+    if (Number.isInteger(lcid) && lcid > 0 && typeof row.Label === 'string' && (includeEmpty || row.Label.trim())) out[String(lcid)] = row.Label;
   }
   return out;
 }
@@ -176,16 +176,30 @@ function sameLabel(a, b) {
   return false;
 }
 
-// The narrow rebuild reads sometimes omit text. Tell the maker what is kept without fetching labels ahead of localized creates.
-// When the read includes labels, only compare the languages the spec declares, not the environment's other translations.
-function warnKeptSchemaText(warn, target, field, desired, live, languageCode, where) {
-  if (typeof warn !== 'function' || (!desired && desired !== '')) return;
-  const asked = typeof desired === 'string' ? { [languageCode]: desired } : desired;
-  const labels = live === null || typeof live === 'string' ? { [languageCode]: live ?? '' } : labelsByLcid(live);
-  const user = live && live.UserLocalizedLabel;
-  if (user && typeof user.Label === 'string' && !Object.hasOwn(labels, user.LanguageCode)) labels[user.LanguageCode] = user.Label;
-  if (Object.entries(asked).every(([lcid, text]) => labels[lcid] === text)) return;
-  warn(`${target}: a rebuild does not apply the requested ${field}; the live ${field} stays as it is. To change it, edit ${where} in Power Apps.`);
+// The narrow reads deliberately omit labels: another metadata label read can strip translations from later creates.
+// A language observed live wins over the last spec. With neither observation, a difference isn't established.
+function schemaTextWarnings(warn, entity, prior, languageCode) {
+  if (typeof warn !== 'function') return { table() {}, column() {} };
+  const byLanguage = (value) => typeof value === 'string' || value === null ? { [languageCode]: value ?? '' } : value || {};
+  const differed = (desired, live, previous) => {
+    const labels = typeof live === 'object' && live !== null ? labelsByLcid(live, true) : byLanguage(live);
+    const user = live?.UserLocalizedLabel;
+    if (typeof user?.Label === 'string' && Number.isInteger(user.LanguageCode) && !Object.hasOwn(labels, user.LanguageCode)) labels[user.LanguageCode] = user.Label;
+    const priorLabels = byLanguage(previous);
+    return Object.entries(byLanguage(desired)).some(([lcid, asked]) => {
+      const known = labels[lcid] ?? priorLabels[lcid];
+      return typeof known === 'string' && known !== asked;
+    });
+  };
+  const say = (target, field, where) => warn(`${target}: a rebuild does not apply the requested ${field}; the live ${field} stays as it is. To change it, edit the ${where} properties in Power Apps.`);
+  return {
+    table(live) {
+      if (entity.description !== undefined && differed(entity.description, live, prior?.description)) say(`table ${entity.schemaName}`, 'description', 'table');
+    },
+    column(column, live) {
+      if (column?.displayName && differed(column.displayName, live, prior?.columns?.[column.schemaName.toLowerCase()])) say(`column ${entity.schemaName}.${column.schemaName}`, 'display name', 'column');
+    },
+  };
 }
 
-module.exports = { labelsByLcid, pickLabel, readMetadata: read, readTableLabel, readColumnLabels, makeTableLabelReader, lookupKey, sameLabel, warnKeptSchemaText };
+module.exports = { labelsByLcid, pickLabel, readMetadata: read, readTableLabel, readColumnLabels, makeTableLabelReader, lookupKey, sameLabel, schemaTextWarnings };

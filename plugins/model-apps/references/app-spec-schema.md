@@ -439,9 +439,9 @@ same environment leaves it as it is.
 `description` is optional on every artifact below and **recommended on all of them**. It is written
 to Dataverse **at create time**, so it costs nothing extra and needs no backfill pass.
 
-On a rebuild, a table's description and its columns' display names are kept in Dataverse. If the
-build sees a difference, or the existing read does not include the text to compare, it warns that
-the spec won't change it. Edit the table or column properties in Power Apps to change the live text.
+On a rebuild, a table's description and its columns' display names are kept in Dataverse. The build
+warns when the requested text differs from what it can already read or what the workspace last applied.
+Edit the table or column properties in Power Apps to change the live text.
 
 | Accepts `description` | Notes |
 |---|---|

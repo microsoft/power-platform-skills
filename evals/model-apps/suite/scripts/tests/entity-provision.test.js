@@ -61,32 +61,40 @@ test('provisionDataModel skips an existing table (idempotent)', async () => {
   assert.ok(!m.calls.some((c) => c[0] === 'createTable'), 'existing table not re-created');
 });
 
-test('rebuild keeps table descriptions and column display names, warning only of differences when the existing reads have text', async () => {
+test('rebuild is quiet for unchanged or unknown schema text, and warns once per known table or column edit', async () => {
   const { sdk, provision, calls } = mockSdk();
   const warnings = [];
   const reads = [];
   const label = (text, LanguageCode = 1033) => ({ Label: text, LanguageCode });
   const labels = (...rows) => ({ LocalizedLabels: rows });
+  let liveText = false;
   provision.dataverse = { get: async (url) => {
     reads.push(url);
     return { status: 200, body: url.includes('/Attributes') ? { value: [
-      { LogicalName: 'new_name', DisplayName: labels(label('Old title')) },
+      { LogicalName: 'new_name' },
       { LogicalName: 'new_same', DisplayName: labels(label('Same'), label('Igual', 3082)) },
-      { LogicalName: 'new_known', DisplayName: labels(label('Known'), label('Anterior', 3082)) },
+      { LogicalName: 'new_known', ...(liveText ? { DisplayName: labels(label('Known'), label('Anterior', 3082)) } : {}) },
       { LogicalName: 'new_unknown' },
-    ] } : { LogicalName: 'new_ticket', EntitySetName: 'new_tickets', Description: labels(label('Old description')) } };
+    ] } : { LogicalName: 'new_ticket', EntitySetName: 'new_tickets', ...(liveText ? { Description: labels(label('Old description')) } : {}) } };
   } };
   const entity = { schemaName: 'new_ticket', description: 'New description', primaryAttribute: { schemaName: 'new_name', displayName: 'New title' }, columns: [
     { schemaName: 'new_same', displayName: 'Same' }, { schemaName: 'new_known', displayName: { 1033: 'Known', 3082: 'Nuevo' } },
     { schemaName: 'new_unknown', displayName: 'Unknown' },
   ] };
-  await provisionDataModel({ sdk, provision, runner: makeRunner({ emit: () => {}, total: 10 }),
-    spec: { solution: { uniqueName: 'S', publisherPrefix: 'new' }, entities: [entity], relationships: [] },
-    apply: true, preResolvedLanguageCode: 1033, warn: (text) => warnings.push(text) });
-  assert.deepStrictEqual(reads, ["/EntityDefinitions(LogicalName='new_ticket')?$select=LogicalName,EntitySetName", "/EntityDefinitions(LogicalName='new_ticket')/Attributes?$select=LogicalName,RequiredLevel"]);
-  assert.deepStrictEqual(calls, []);
-  assert.deepStrictEqual(warnings.map((w) => w.split(':')[0]), ['table new_ticket', 'column new_ticket.new_name', 'column new_ticket.new_known', 'column new_ticket.new_unknown']);
-  for (const warning of warnings) assert.match(warning, /live .+ stays as it is.*properties in Power Apps/);
+  const build = async (priorSchemaText, targets) => {
+    await provisionDataModel({ sdk, provision, runner: makeRunner({ emit: () => {}, total: 10 }),
+      spec: { solution: { uniqueName: 'S', publisherPrefix: 'new' }, entities: [entity], relationships: [] },
+      apply: true, preResolvedLanguageCode: 1033, priorSchemaText, warn: (text) => warnings.push(text) });
+    assert.deepStrictEqual(reads.splice(0), ["/EntityDefinitions(LogicalName='new_ticket')?$select=LogicalName,EntitySetName", "/EntityDefinitions(LogicalName='new_ticket')/Attributes?$select=LogicalName,RequiredLevel"]);
+    assert.deepStrictEqual(calls, []);
+    for (const warning of warnings) assert.match(warning, /live .+ stays as it is.*properties in Power Apps/);
+    assert.deepStrictEqual(warnings.splice(0).map((w) => w.split(':')[0]), targets);
+  };
+  await build(undefined, []);
+  await build({ new_ticket: { description: 'New description', columns: { new_name: 'New title' } } }, []);
+  await build({ new_ticket: { description: 'Old description', columns: { new_name: 'Old title', new_same: 'Old name' } } }, ['table new_ticket', 'column new_ticket.new_name']);
+  liveText = true;
+  await build(undefined, ['table new_ticket', 'column new_ticket.new_known']);
 });
 
 test('provisionDataModel recovers from createTable already-exists error and rediscovers entitySetName', async () => {
@@ -459,7 +467,7 @@ test('a reused table whose name column can be read converges to an explicit requ
   const run = async (level) => {
     const m = mockSdk({ new_ticket: true });
     m.sdk.createTable = async () => { throw new Error('the table is not created again'); };
-    m.provision.findColumns = async () => [{ logicalName: 'new_name', schemaName: 'new_name', displayName: 'Name', RequiredLevel: { Value: level } }];
+    m.provision.findColumns = async () => [{ logicalName: 'new_name', schemaName: 'new_name', RequiredLevel: { Value: level } }];
     return { m, ...(await buildPrimary(m, primaryRequiredSpec({ required: false }))) };
   };
   const required = await run('ApplicationRequired');
@@ -537,7 +545,7 @@ test('a reused table whose primary name column states no required level is left 
   for (const level of ['None', 'ApplicationRequired']) {
     const m = mockSdk({ new_ticket: true });
     m.sdk.createTable = async () => { throw new Error('the table is not created again'); };
-    m.provision.findColumns = async () => [{ logicalName: 'new_name', schemaName: 'new_name', displayName: 'Name', RequiredLevel: { Value: level } }];
+    m.provision.findColumns = async () => [{ logicalName: 'new_name', schemaName: 'new_name', RequiredLevel: { Value: level } }];
     const { events, warnings, error } = await buildPrimary(m, primaryRequiredSpec({}));
     assert.strictEqual(error, null);
     assert.ok(!m.calls.some((c) => c[0] === 'updateColumn'), `a name column that is ${level} is not rewritten`);
