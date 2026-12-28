@@ -4,6 +4,9 @@
 // derives, the binding is kept in the managed binding store, and a rerun from the same or a fresh workspace binds that row
 // instead of creating a second one. A spec without the field builds exactly as before.
 
+// The older model of the fake, in which a view or chart read back by id before its first publish answers its saved row (the service answers
+// 404): what these tests follow a create through rests on that read (helpers/fake-lifecycle-org.js, `neverPublishedReads`).
+process.env.FAKE_NEVER_PUBLISHED_READS = 'saved';
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
