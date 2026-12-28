@@ -782,7 +782,7 @@ async function createNewTable(sdk, createOpts, { warn, askedLength, claims } = {
 // reports; host/sdk-http-client.js has it - is raised before anything is sent, and is one). A status alone, an unavailable reader, or a missing sibling does not prove rollback. A
 // missing column in a read-back is not proof that its create did not run. So any other failure has each column read by its key, and only a
 // set found whole and as declared is adopted; anything else stops the build before any column is sent on its own (settleBatch). A change set
-// answered as committed is confirmed by the id each part of its answer states and by the table's columns, and stops the same way unless they agree (confirmCommitted).
+// answered as committed is confirmed by the table's columns, and stops the same way unless every one of them shows under the id its part states, if any (confirmCommitted).
 // The HTTP client sends this change set again only when the answer is a 429 (isColumnCreateBatch, host/sdk-http-client.js), its existing
 // throttle policy - on the schedule of any other throttled write, honouring `Retry-After`: the table
 // was created a moment ago, and its customization lock can still be held, which one column's own POST rides out the same way. It
