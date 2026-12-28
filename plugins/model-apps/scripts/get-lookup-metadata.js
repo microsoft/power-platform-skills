@@ -28,7 +28,7 @@
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
 const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedText } = require('./host/output-redaction.js');
 const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { readLookupMetadata } = lazyFunctions(() => require('../engine/read/lookup-metadata.js'));
 // The read is the engine operation table.lookupMetadata (engine/operations/table-lookup-metadata.js), over the plugin's reader bound
 // as its port on the engine's one pipeline. tableNames stays exported from here for the callers that require it by this path.
@@ -65,7 +65,7 @@ async function readLookups(env, { tables }, httpClient) {
 
 function usageError(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`\u2717 ${message}\n${USAGE}\n`);
+  process.stderr.write(`\u2717 ${composedText(message)}\n${USAGE}\n`);
   process.exit(1);
 }
 

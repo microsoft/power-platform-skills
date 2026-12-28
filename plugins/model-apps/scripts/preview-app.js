@@ -6,7 +6,7 @@
 //   node scripts/preview-app.js --spec @<app-folder>/app-spec.json
 const path = require('node:path');
 const { parseArgs, validateFlags, readJsonArg } = require('./host/dataverse-auth.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, redactShapes } = require('./host/output-redaction.js');
 // The preview is the engine's `spec.render` (view `app`); this script parses the command line and prints the text. That view draws
 // no sample row, so the spec is handed without them rather than copied for the engine unread (engine/support/spec-without-sample-rows.js).
 const { createNodeEngine, rethrowOrExitOnInvalidSpec } = require('./host/engine-node-core.js');
@@ -33,7 +33,7 @@ function main() {
     .run({ op: 'spec.render', input: { view: 'app', spec: withoutSampleRows(spec) } })
     .then((envelope) => {
       if (!envelope.ok) rethrowOrExitOnInvalidSpec(envelope);
-      process.stdout.write(envelope.result.text);
+      process.stdout.write(redactShapes(envelope.result.text)); // no program is started and no token obtained here, so no guard is on the stream
     });
 }
 

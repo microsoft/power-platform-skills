@@ -86,12 +86,15 @@ for (const plugin of ['model-apps', 'pcf']) {
 
 // A page's source as a maker writes it: code whose words are a credential's (`password =`, `Authorization`, `sig ==`), a sample JWT and connection string it really
 // holds, and markup with a signed URL.
+const NAMED = 'syntheticNamedValue0042';
 const PAGE_SOURCE = [
   'const password = getSetting();',
   "headers.Authorization = 'Bearer ' + token;",
   'if (sig == expected && password === confirm) ok();',
   `const sample = '${SHAPED_JWT}';`,
   `// Authorization: Bearer ${SHAPED_OPAQUE}`,
+  `// client_secret=${NAMED} password=${NAMED}`,
+  `const body = { client_secret: '${NAMED}' };`,
   `const cs = 'DefaultEndpointsProtocol=https;AccountName=contoso;AccountKey=${SHAPED_KEY};';`,
   '<a href="https://contoso.blob.core.windows.net/p/a.zip?sv=2024&sig=abc%2Bdef">download</a>',
   '',
@@ -224,6 +227,48 @@ test('lint JSON usage diagnostics preserve SharedKeyLite lookalikes and existing
 
 test('lint JSON usage diagnostics mask the full SharedKey value', () => {
   lintUsage(`(${STORAGE_HEADER})`, `(${MASKED_HEADER})`);
+});
+
+// ---- a name and its value in a sentence: a service's words and a maker's, wherever they are printed ----------------------------------------------------------------------
+
+test('REAL PROCESS: a credential named in a service\'s error or a description is masked in a result, in what is written to either stream as text and as bytes, and in the error that ends the process', () => {
+  const said = `AADSTS7000215: client_secret=${NAMED} is not valid`;
+  const masked = 'AADSTS7000215: client_secret=<token> is not valid';
+  const emitted = inChild(`require('./host/dataverse-auth.js').emitResult(false, ${JSON.stringify({ ok: false, error: said, apps: [{ name: 'contoso_app', description: said, access_token: 'a column' }] })});`);
+  assert.deepEqual(JSON.parse(emitted.stdout), { ok: false, error: masked, apps: [{ name: 'contoso_app', description: masked, access_token: 'a column' }] });
+  assert.equal(emitted.stderr, `${masked}\n`);
+  const streams = inChild(`
+    require('./host/output-redaction.js').noteToken(${JSON.stringify(OBTAINED)});
+    process.stdout.write(${JSON.stringify(JSON.stringify({ description: `"${said}"` }))});
+    process.stderr.write(Buffer.from(${JSON.stringify(`${said}\n`)}));
+    throw new Error(${JSON.stringify(said)});
+  `);
+  assert.deepEqual(JSON.parse(streams.stdout), { description: `"${masked}"` });
+  assert.ok(streams.stderr.startsWith(`${said.replace(NAMED, '*'.repeat(NAMED.length))}\nUncaught `) && streams.stderr.includes(`Error: ${masked}\n`), streams.stderr);
+  assert.equal(streams.stderr.includes(NAMED), false, streams.stderr);
+});
+
+test('the previews of a spec and a usage error, printed by a process that obtained no token, mask a credential a description or an argument holds; the spec file stays as it is', () => {
+  const dir = makeTempDir('shape-preview-');
+  const file = path.join(dir, 'app-spec.json');
+  const spec = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'evals', 'model-apps', 'app-builder', 'fixtures', '1-support-desk', 'app-spec.json'), 'utf8'));
+  const said = `Desk client_secret=${NAMED} end`;
+  spec.app.name = said;
+  spec.entities[0].columns[0].displayName = said;
+  fs.writeFileSync(file, JSON.stringify(spec));
+  const before = fs.readFileSync(file);
+  const run = (script, ...args) => spawnSync(process.execPath, [path.join(SCRIPTS, script), ...args], { cwd: dir, encoding: 'utf8', env: ENV });
+  for (const script of ['preview-app.js', 'preview-form.js']) {
+    const preview = run(script, '--spec', `@${file}`);
+    assert.equal(preview.status, 0, preview.stderr);
+    assert.ok(preview.stdout.includes('Desk client_secret=<token> end') && !preview.stdout.includes(NAMED), `${script}: ${preview.stdout.slice(0, 600)}`);
+  }
+  assert.deepEqual(fs.readFileSync(file), before);
+  for (const args of [['apps.js', 'list', 'x'], ['genpage.js', 'list', 'x'], ['genpage-shared-check.js'], ['list-tables.js'], ['list-command-states.js'], ['get-lookup-metadata.js'], ['connector.js'], ['solution-settings.js'], ['plan-app-promotion.js'], ['solutions.js'], ['data-fix.js']]) {
+    const usage = run(...args.filter((arg) => arg !== 'x'), `client_secret=${NAMED}`);
+    assert.equal(usage.status, 1, usage.stderr);
+    assert.ok(usage.stderr.includes("'client_secret=<token>'") && !usage.stderr.includes(NAMED), `${args[0]}: ${usage.stderr}`);
+  }
 });
 
 // ---- composed text: the streams, write by write ---------------------------------------------------------------------------------------------------------------------
@@ -410,7 +455,7 @@ function generatedObjects(count, seed) {
   const next = () => { state = (state * 1103515245 + 12345) % 2147483648; return state / 2147483648; };
   const pick = (list) => list[Math.floor(next() * list.length)];
   const PIECES = ['Password=', 'Password="', "Password='", 'Pwd={', ';Password=', 'Server=S;Password=', 'Server=S;Password="a;b""c";x=1', 'AccountKey=', 'AccountKey=c2VjcmV0a2V5MTIz',
-    'Bearer ', `Bearer ${SHAPED_OPAQUE}`, 'Authorization: Basic ', 'Authorization: Bearer abc123', 'sig=', '?sig=', '&sig=abc', 'access_token=a&b=c', '"', "'", ',', '{', '}', '[', ']', ';', ':',
+    'Bearer ', `Bearer ${SHAPED_OPAQUE}`, 'Authorization: Basic ', 'Authorization: Bearer abc123', 'sig=', '?sig=', '&sig=abc', 'access_token=a&b=c', 'client_secret=', 'client_secret: ', 'id_token="', 'refresh_token = abc1', "access_token='", 'password=abcd1234', '"', "'", ',', '{', '}', '[', ']', ';', ':',
     '\\', '\n', ' ', 'x', 'value', 'é', 'à', '\u00a0', 'eyJhbGciOiJub25lIn0.', SHAPED_JWT, '"access_token":"', '{"sig":"x"}', '\\"', '=', '\\n'];
   const KEYS = ['message', 'ok', 'note', 'data', 'rows', 'error', 'errors', 'warnings', 'detail', 'password', 'sig', 'access_token', 'Password', 'x"y', 'a,b', '{k}', 'Server=S;Password='];
   const text = () => Array.from({ length: 1 + Math.floor(next() * 5) }, () => pick(PIECES)).join('');

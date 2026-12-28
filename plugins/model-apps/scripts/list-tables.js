@@ -50,7 +50,7 @@
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
 const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedText } = require('./host/output-redaction.js');
 const { runReadOperation } = require('./host/read-operation.js');
 const { searchTerms, tableTerms, listTablesOf, TABLE_TYPES, TYPE_CHOICES } = require('../engine/read/table-list.js'); const { familiesOf } = require('../engine/support/sdk-families.js');
 
@@ -74,7 +74,7 @@ async function readTables(env, args = {}, httpClient) {
 
 function usageError(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`\u2717 ${message}\n${USAGE}\n`);
+  process.stderr.write(`\u2717 ${composedText(message)}\n${USAGE}\n`);
   process.exit(1);
 }
 

@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs, validateFlags } = require('./host/dataverse-auth.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedJson, composedText } = require('./host/output-redaction.js');
 const { loadMatrix } = require('./lib/pcf-matrix.js');
 const { parseManifest, lintManifest, diffManifests, findManifests } = require('./lib/pcf-manifest.js');
 const { booleanFlagError } = require('./lib/pcf-cli-flags.js');
@@ -90,7 +90,7 @@ function parseFile(file) {
 
 function usage(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`✗ ${message}\n${USAGE}\n`);
+  process.stderr.write(`✗ ${composedText(message)}\n${USAGE}\n`);
   process.exit(1);
 }
 
@@ -98,8 +98,9 @@ function emitJson(ok, payload) {
   // The findings of every manifest under a folder can be a long text, and the process exits right after printing them: blocking writes
   // put the whole text in the pipe first (on Linux and macOS a pipe's writes are queued, and process.exit does not wait for them — host/output-redaction.js).
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stdout.write(JSON.stringify(payload) + '\n');
-  if (!ok) process.stderr.write(`${payload.error || 'PCF manifest lint failed; see stdout JSON'}\n`);
+  // No program is started here and no token obtained, so no guard is on the streams: what a manifest or an error says is read as every result is.
+  process.stdout.write(composedJson(payload) + '\n');
+  if (!ok) process.stderr.write(`${composedText(payload.error || 'PCF manifest lint failed; see stdout JSON')}\n`);
   process.exit(ok ? 0 : 1);
 }
 
@@ -107,8 +108,8 @@ if (require.main === module) {
   main().catch((err) => {
     const payload = { ok: false, error: String(err && err.message ? err.message : err) };
     makeWritesBlocking(process.stdout, process.stderr);
-    process.stdout.write(`${JSON.stringify(payload)}\n`);
-    process.stderr.write(`${payload.error}\n`);
+    process.stdout.write(`${composedJson(payload)}\n`);
+    process.stderr.write(`${composedText(payload.error)}\n`);
     process.exit(1);
   });
 }

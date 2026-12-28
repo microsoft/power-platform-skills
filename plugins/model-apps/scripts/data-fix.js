@@ -16,7 +16,7 @@ const fs = require('node:fs');
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
 const { createAzHttpClient } = require('./host/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedText } = require('./host/output-redaction.js');
 const { findingOf } = require('../engine/support/readonly-operations.js');
 const runner = require('./host/data-fix-runner.js');
 // The engine's host is loaded when a verb runs, not for --help or a refused flag (the entry scripts' lazy-loading rule).
@@ -44,7 +44,7 @@ const VERBS = {
 
 function usageExit(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`${message ? `\u2717 ${message}\n` : ''}${USAGE}\n`);
+  process.stderr.write(`${message ? `\u2717 ${composedText(message)}\n` : ''}${USAGE}\n`);
   process.exit(1);
 }
 

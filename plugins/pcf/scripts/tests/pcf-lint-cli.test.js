@@ -38,6 +38,22 @@ test('lint-pcf rejects valued --strict before reading manifests', async () => {
   assert.equal(cli.stdoutText(), '');
 });
 
+test('lint-pcf masks a credential a manifest or a file name holds: it starts no program and obtains no token, so it reads what it prints itself', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcf-lint-named-'));
+  try {
+    const manifest = path.join(dir, 'ControlManifest.Input.xml');
+    fs.writeFileSync(manifest, fs.readFileSync(fixture, 'utf8').replace(/ of-type="[^"]*"/, ' of-type-group="client_secret=syntheticNamedValue0042"'));
+    for (const argv of [['--manifest', manifest], ['--manifest', path.join(dir, 'client_secret=syntheticNamedValue0042')]]) {
+      const cli = await run(argv);
+      assert.equal(cli.exitCode, 1);
+      assert.match(cli.stdoutText(), /client_secret=<token>/);
+      assert.equal(`${cli.stdoutText()}${cli.stderrText()}`.includes('syntheticNamedValue0042'), false, cli.stdoutText());
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
 test('lint-pcf fails with structured JSON when a project contains no manifests', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcf-lint-empty-project-'));
   try {

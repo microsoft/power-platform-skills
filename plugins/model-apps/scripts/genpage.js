@@ -152,7 +152,7 @@ const { makeGenpageSdk, dataSourcesOf, GUID_RE } = require('./host/genpage-sdk.j
 const { nodeTransport } = require('./host/node-transport.js');
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe, removeFileSafe, sameFile } = require('./host/safe-fs.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedText } = require('./host/output-redaction.js');
 const { withStandalonePagesLease } = require('./host/standalone-page-lease.js');
 const { openStandaloneAppWriteFence } = require('./host/managed-standalone-fence.js');
 const { prepareCompilerRefresh } = require('./host/compiler-refresh.js');
@@ -231,7 +231,7 @@ class UsageError extends Error {
 
 function exitWithUsage(message, verb) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`\u2717 ${message}\n${usageFor(verb)}\n`);
+  process.stderr.write(`\u2717 ${composedText(message)}\n${usageFor(verb)}\n`);
   process.exit(1);
 }
 

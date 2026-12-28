@@ -37,7 +37,7 @@ function internals(file) {
   const copy = new Module(file, null);
   copy.filename = file;
   copy.paths = Module._nodeModulePaths(path.dirname(file));
-  const names = ['FORMS', 'EXACT_WORDS', 'FOLDED_WORDS', 'CS_KEYS', 'CS_DISTINCT', 'FORM_KEYS'];
+  const names = ['FORMS', 'EXACT_WORDS', 'FOLDED_WORDS', 'CS_KEYS', 'CS_DISTINCT', 'FORM_KEYS', 'STANDALONE_NAMES'];
   copy._compile(`${fs.readFileSync(file, 'utf8')}\n;module.exports = { ${names.map((n) => `${n}: typeof ${n} === 'undefined' ? undefined : ${n}`).join(', ')} };`, file);
   return copy.exports;
 }
@@ -155,7 +155,7 @@ test('every rule of the data and stream forms needs one of the words mayHoldShap
   for (const form of ['data', 'stream']) {
     assert.doesNotMatch(INTERNALS.FORMS[form].flags, /[iu]/);
     const rules = alternatives(INTERNALS.FORMS[form].source);
-    assert.equal(rules.length, 8, `${form}: the eight rules`);
+    assert.equal(rules.length, 11, `${form}: the eleven rules`);
     for (const rule of rules) assert.ok(needs(rule, WORDS), `${form}: no word is needed by ${rule.slice(0, 160)}`);
   }
   // The deriver itself: an optional, narrowed or differently cased word is not needed; a word in a longer fixed run, or either side of a look, is.
@@ -180,6 +180,8 @@ function positives() {
   for (const key of words(INTERNALS.CS_KEYS)) for (const word of spell(key)) out.push(`Server=s;${word}=${SHAPED_KEY}`, `${word}=${SHAPED_KEY};Server=s`);
   for (const key of words(INTERNALS.CS_DISTINCT)) for (const word of spell(key)) out.push(`${word}=${SHAPED_KEY}`);
   for (const key of INTERNALS.FORM_KEYS.split('|')) out.push(`https://contoso.test/p?${key}=${OPAQUE}`, `#${key}=${OPAQUE}`, `a=1&${key}=${OPAQUE}`, `${key}=${OPAQUE}&next=1`);
+  for (const key of INTERNALS.STANDALONE_NAMES.split('|')) out.push(`sent ${key}=${OPAQUE}`, `sent ${key} : "${OPAQUE}"`);
+  out.push(`sent password=${OPAQUE}`, `sent sig=${STORAGE_SIGNATURE}`);
   out.push(`Server=s;Password="${SHAPED_KEY}";`, `Server=s;Pwd='${SHAPED_KEY}';`, `Server=s;ClientSecret={${SHAPED_KEY}};`);
   return out;
 }

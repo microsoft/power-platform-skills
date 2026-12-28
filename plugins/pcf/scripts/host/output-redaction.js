@@ -48,7 +48,7 @@
 //
 // A TOKEN KNOWN BY ITS SHAPE. A token this process never obtained - the one `pac` or the Azure CLI keeps, printed in a diagnostic the plugin passes on - cannot be searched
 // for, so what has a token's SHAPE is taken out too (engine/contract/token-shapes.js: a JWT, an Authorization header's credentials, a connection string's secret field,
-// a form's secret parameter - each read by its own grammar, never a bare `key = value`), and only from TEXT THE TOOL COMPOSES - never from a maker's artifact:
+// a form's secret parameter, an OAuth credential named in a sentence (`client_secret=abc123`) - each read by its own grammar), and only from TEXT THE TOOL COMPOSES - never from a maker's artifact:
 //   - (A) composed text: stdout and stderr, each write read on its own and passed on at once (guardShapes, below - on from before the first program the plugin starts,
 //     host/process-runner.js, and from the first token it notes; JSON stays the same JSON), a result `emitResult` prints (host/dataverse-auth.js composedJson: every string VALUE read before it is serialised; in the
 //     tool's own members and diagnostics a member NAMED as a credential masked whatever its value, in the DATA a caller asked for no name read: resultReplacer), the error that ends a process that noted a token, and the
