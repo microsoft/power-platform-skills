@@ -268,7 +268,7 @@ async function createApp(args, httpClient, seams = {}) {
   const engine = createNodeEngine({
     env: process.env,
     capabilities: ['environment'],
-    environment: appCreatePorts(httpClient, seams, { withThrowawaySdk, takePageBackend, nodeTransport, randomBytes, randomUUID, writeStderr: (text) => process.stderr.write(text) }),
+    environment: appCreatePorts(httpClient, seams, { withThrowawaySdk, takePageBackend, nodeTransport, randomBytes, randomUUID, writeStderr: (text) => process.stderr.write(text), createRecord: require.main === module && !httpClient && input.uniqueName === undefined ? (ports) => require('./host/app-create-record.js').recordedPorts(ports, input) : null }),
   });
   const answer = await engine.run({ op: 'app.create', input });
   if (answer.ok) return answer.result;
