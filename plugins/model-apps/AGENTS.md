@@ -642,16 +642,17 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   either written it again by id, or read its published copy back after the wait and found it holding the content the build would write** — a mismatch is written again by id first. The spec's resources and
   the icon are written again by id whatever was published (`writeOwnedWebResource`); the page manifest's published copy is read (its row must be the recorded id) and compared whole, and written again by id
   only where it differs — where it already holds the content it is kept and not published again (`persistPageManifest`).
-  **A generative page's publish keeps the ordinary 3/6/12 s waits, as in 2.27.0** (the halt `pages-publish-failed`, whatever the answer's code or `Retry-After`): its next run reads the page by id and
-  compares the source, name, data sources, model and bindings (`host/genpage-sdk.js`, `planEdits`), but not the compiled runtime the service publishes, so a longer wait would give an import more time to
-  replace a compiled row the next run would then publish unseen. Every other publish the lock refuses — a table's, a form's, a view's, a site map's, an app module's (the SDK's, or the plugin's own
-  `publishAppComponents`), the final `PublishAllXml` — keeps the ordinary waits too: its next run is not proven to write or read the target first, so a longer wait would only make a blind re-publish of it
-  likelier to land. A 500 or 503 with a lock code, a lock named only in words, a lock on another request and a service-protection 429 keep the ordinary schedule as well. The lock's wait before the next
-  run is about 30 s, 60 s and 90 s (plus jitter under a second), or the `Retry-After` when that is longer, and is spent from the run's throttle budget: a wait the budget has no room for is cut to what is left
-  (or the build stops with `throttle-budget-exhausted` when the service asked for more than is left). The number of runs does not change (the same `maxRetries`). The log names the refusal ("a publish was
-  refused because another customization is running"), and a build that stops on it says how many times the publish was refused and how long it waited, and to run the same command again once that
-  operation has finished. Pinned by `tests/web-resource-unconfirmed.test.js` (over the vendored SDK and the production HTTP client: a spec web resource and the page manifest) and, for the ordinary wait of
-  a page, `tests/lock-refused-page-publish-real-bundle.test.js` and `tests/build-model-app.test.js`.
+  **A publish of the build that the customization lock refuses is sent once and stops the build** — a generative page's, a table's, a form's, a view's, a site map's, an app module's (the SDK's, or the
+  plugin's own `publishAppComponents`): the HTTP client classes the answer once (`transport/governed-answer.js`: a 429 whose direct `code`, under `error` or `Error`, is one of `CUSTOMIZATION_LOCK_CODES`,
+  whatever its `Retry-After`), sends nothing more and waits for nothing, and the build stops with `publish-owed`, naming the lock and what the publish covered, with the advice `LOCK_ADVICE` (check
+  the saved changes once the other customization has ended, then publish them). A web resource's lock refusal above is the only one that waits for a next run. A generative page's other publish
+  failures keep the ordinary 3/6/12 s waits, as in 2.27.0 (the halt `pages-publish-failed`): its next run reads the page by id and compares the source, name, data sources, model and bindings
+  (`host/genpage-sdk.js`, `planEdits`), but not the compiled runtime the service publishes, so a longer wait would give an import more time to replace a compiled row the next run would then publish
+  unseen. The lock's wait before the next run of a web resource is about 30 s, 60 s and 90 s (plus jitter under a second), or the `Retry-After` when that is longer, and is spent from the run's throttle
+  budget: a wait the budget has no room for is cut to what is left (or the build stops with `throttle-budget-exhausted` when the service asked for more than is left). The number of runs does not
+  change (the same `maxRetries`). The log names the refusal ("a publish was refused because another customization is running"), and a build that stops on it says how many times the publish was
+  refused and how long it waited, and to run the same command again once that operation has finished. Pinned by `tests/web-resource-unconfirmed.test.js` (over the vendored SDK and the production HTTP
+  client: a spec web resource and the page manifest) and, for a page and the other publishes the lock refuses, `tests/lock-refused-page-publish-real-bundle.test.js` and `tests/publish-answer-shapes.test.js`.
   **All of the build's Dataverse access is via the SDK** (see "Dataverse Access From Scripts" for the
   sanctioned exceptions elsewhere), so metadata is persisted under
   `<app-folder>/.maker-workspace/` for reuse/edits. Environment variables and connection references are the

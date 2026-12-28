@@ -244,6 +244,8 @@ async function writeApp(sdk, args, plan, sitemapId) {
   // then on reads the platform back. `inSolution` is each component as its AddSolutionComponent lands - "pages" once every page has - so a failure
   // part-way says which of them is in the solution; `warnings` are the SDK's notes on the push.
   const made = { pushBegan: false, appId: undefined, inSolution: [], published: false, warnings: [] };
+  // The app's publish, sent as the session's governed publish (below): the session keeps by it what it knows of a failure (owedPublish).
+  let send;
   const allInSolution = () => ['app', 'sitemap', 'pages'].every((joined) => made.inSolution.includes(joined));
   // What the output says about the solution, on a success as on a failure. A system solution (Default, Active, Basic) holds every component already,
   // so nothing is added to it and `inSolution` stays empty; `systemSolution` says that is why, which an empty list alone reads as the app being left out.
@@ -289,8 +291,12 @@ async function writeApp(sdk, args, plan, sitemapId) {
 
     if (args.publish) {
       stage = 'publish';
-      // A failed publish is reported by value (`publish.kind: 'failed'`), not thrown.
-      const outcome = ((await sdk.publishArtifact('app', made.appId)) || {}).publish || {};
+      // A failed publish is reported by value (`publish.kind: 'failed'`), not thrown. It is sent as the session's governed publish
+      // (transport/sdk-session.js GOVERNED_PUBLISH, a registered symbol): an unsuccessful answer is read once, by transport/governed-answer.js,
+      // for whether it is sent again and for what owedPublish says. A session that has none (a host's) sends it as it always did.
+      const governed = sdk[Symbol.for('power-platform-skills.model-apps.governed-publish')];
+      send = () => sdk.publishArtifact('app', made.appId);
+      const outcome = ((await (typeof governed === 'function' ? governed(send) : send())) || {}).publish || {};
       if (outcome.kind !== 'submitted' && outcome.kind !== 'verified') {
         throw outcome.error || new Error(`the publish was not accepted (${outcome.kind || 'no answer'})`);
       }
@@ -316,8 +322,28 @@ async function writeApp(sdk, args, plan, sitemapId) {
   } catch (err) {
     // Before the push began - in the workspace, which only this run sees - nothing was written.
     if (!made.pushBegan) return failure(err, { written: false });
-    return failure(err, { ...(await readLeftovers(sdk, { uniqueName, sitemapId, appId: made.appId, stage })), ...solutionFacts(), ...warningFacts() });
+    const left = { ...(await readLeftovers(sdk, { uniqueName, sitemapId, appId: made.appId, stage })), ...solutionFacts(), ...warningFacts() };
+    const owed = stage === 'publish' ? owedPublish(err, send) : null;
+    return failure(err, owed ? { ...left, ...owed } : left);
   }
+}
+
+// The code and words of an app publish left OWED (writeApp), or null: one the SDK's connection error shows was sent to PublishXml (it
+// names the request's `url`) and whose answer leaves open whether it was applied - none, a cut one, a 5xx, the customization lock's 429
+// (transport/governed-answer.js leftOpen, as the build reads its own). It was not sent again, and a run again would send it again, so the create
+// says so rather than pass the SDK's code on; the app exists, so the create is not the way to publish it. A deadlock victim (SQL rolled it
+// back), an answered 4xx and a failure that shows no send keep the SDK's own code and words.
+function owedPublish(err, send) {
+  const { causeChain, isConnectionError } = require('../../transport/retry-policy.js');
+  const { leftOpen, lockHeld, LOCK_ADVICE } = require('../../transport/governed-answer.js');
+  const sent = causeChain(err).some((e) => e !== null && typeof e === 'object' && isConnectionError(e) && typeof e.url === 'string' && /\/PublishXml(?:[?#]|$)/.test(e.url));
+  if (!sent || !leftOpen(err, send)) return null;
+  const words = `the app's publish was sent and failed (${sdkWordsOf(err, 'app').replace(/[.\s]+$/, '')}), so it may still take effect; it was not sent again. The app is saved: `;
+  return {
+    code: 'publish-owed',
+    error: lockHeld(err) ? `${words}${LOCK_ADVICE} Running the create again would not publish this app.`
+      : `${words}check it once the cause is cleared, then publish it: running the create again would not publish this app.`,
+  };
 }
 
 /**

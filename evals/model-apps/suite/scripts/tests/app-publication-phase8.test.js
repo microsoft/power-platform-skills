@@ -4,7 +4,8 @@
 // port (engine/features/app/app-publication-policy.js), so it reports every app publish it makes to the port: an accepted answer is a
 // publish, a failed-by-value answer that may have reached the server and a throw un-prove an exact Main-form list, and
 // a WITHHELD / CONFLICT refusal (nothing was published) keeps the earlier proof. An exact list left unproven makes the
-// build incomplete: it stops after every phase ran, with the change saved.
+// build incomplete: it stops after every phase ran, with the change saved. A publish that may have reached the server is
+// never sent again: the build stops with it owed, and the port is told so.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -59,11 +60,11 @@ async function build(phase8) {
   // In this build the app step publishes the app with its own PublishXml, so the one publishArtifact('app') is the
   // publish phase's: publishTargets' app target, after the phase's table PublishXml.
   let appPublishes = 0;
-  fake.sdk.publishArtifact = async (kind, id) => {
-    if (kind !== 'app') return publishArtifact(kind, id);
+  fake.sdk.publishArtifact = async (kind, id, options, tap) => {
+    if (kind !== 'app') return publishArtifact(kind, id, options, tap);
     appPublishes += 1;
     ports.at(-1).recordExact(APP, provenPush, { name: 'Membership', mainFormsByTable: { contoso_item: [FORM_A] } });
-    return phase8(() => publishArtifact(kind, id), kind, id);
+    return phase8(() => publishArtifact(kind, id, options, tap), kind, id, tap);
   };
   let result;
   let error;
@@ -91,36 +92,48 @@ test('phase 8: an accepted app publish is reported to the port as published', as
   assert.deepEqual(port.unsettled(), []);
 });
 
-test('phase 8: an app publish failed by value after the server ran it un-proves the exact app, and the build ends incomplete', async () => {
-  const { port, reports, error } = await build(async (run, kind, id) => {
+test('phase 8: an app publish failed by value after the server ran it un-proves the exact app, and the build stops with it owed', async () => {
+  const { port, reports, error, appPublishes } = await build(async (run, kind, id) => {
     await run();
     return { type: kind, id, shipped: false, publish: { kind: 'failed', error: sdkError('CONNECTION_ERROR') } };
   });
+  assert.equal(appPublishes, 1, 'it is not sent again');
   assert.equal(reports.length, 1, JSON.stringify(reports));
-  assert.deepEqual(reports[0].noted, { accepted: false, code: 'CONNECTION_ERROR' });
+  assert.deepEqual(reports[0].noted, { accepted: false, code: 'publish-owed' });
   assert.equal(notExact(port).length, 1);
-  assert.match(notExact(port)[0].reason, /its publish failed \(CONNECTION_ERROR\) and may have reached the server/);
+  assert.match(notExact(port)[0].reason, /its publish was not answered \(publish-owed\)/);
   assert.ok(error, 'an unproven exact list is never a success');
   assert.equal(error.name, 'BuildHalt');
+  assert.equal(error.code, 'publish-owed');
+  assert.match(error.message, /publish of app Membership was sent and PublishXml got no usable answer \(CONNECTION_ERROR\)/);
   assert.equal(error.transient, false, 'a re-run of the same attempt cannot prove it: the build does not retry on its own');
-  assert.ok((error.incomplete || []).some((entry) => entry.code === 'APP_MAIN_FORMS_NOT_EXACT'), JSON.stringify(error.incomplete));
 });
 
-test('phase 8: an app publish that throws after the server ran it un-proves the exact app, and the throw still halts', async () => {
-  const { port, reports, error } = await build(async (run) => {
+test('phase 8: an app publish that throws after the server ran it un-proves the exact app, and the build stops with it owed', async () => {
+  const { port, reports, error, appPublishes } = await build(async (run) => {
     await run();
     throw sdkError('ECONNRESET');
   });
   assert.ok(error, 'the build still fails');
+  assert.equal(appPublishes, 1, 'it is not sent again');
+  assert.equal(error.code, 'publish-owed');
+  assert.match(error.message, /publish of app Membership was sent and PublishXml got no usable answer \(ECONNRESET\)/);
+  let root = error;
+  while (root.cause) root = root.cause;
+  assert.equal(root.code, 'ECONNRESET', 'the throw is kept as the cause');
   assert.equal(reports.length, 1, JSON.stringify(reports));
-  assert.equal(reports[0].outcome.error.code, 'ECONNRESET');
-  assert.deepEqual(reports[0].noted, { accepted: false, code: 'ECONNRESET' });
+  assert.equal(reports[0].outcome.error.code, 'publish-owed');
+  assert.deepEqual(reports[0].noted, { accepted: false, code: 'publish-owed' });
   assert.equal(notExact(port).length, 1);
 });
 
 for (const code of ['APP_MAIN_FORM_PUBLISH_WITHHELD', 'APP_MAIN_FORM_PUBLISH_CONFLICT']) {
   test(`phase 8: a ${code} refusal (nothing was published) keeps the earlier proof`, async () => {
-    const { port, reports, error } = await build(async (_run, kind, id) => ({ type: kind, id, shipped: false, publish: { kind: 'failed', error: sdkError(code) } }));
+    // The SDK refuses before any request is made, so the session reports that nothing was sent.
+    const { port, reports, error } = await build(async (_run, kind, id, tap) => {
+      if (tap) tap[Symbol.for('power-platform-skills.model-apps.write-recorder')](null);
+      return { type: kind, id, shipped: false, publish: { kind: 'failed', error: sdkError(code) } };
+    });
     assert.equal(error, undefined, error && error.stack);
     assert.equal(reports.length, 1, JSON.stringify(reports));
     assert.deepEqual(reports[0].noted, { accepted: false, code });
