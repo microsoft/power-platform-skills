@@ -40,6 +40,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 const { publishAtomic, renderTemplate } = require('./lib/render-template');
+const { nativeBuildStatus } = require('./lib/mobile-release');
 const { planRefreshScript, progressVersion, versionScript } = require('./lib/plan-refresh');
 const { APP_AREA, phoneShellCss, phoneShellMarkup } = require('./lib/phone-shell');
 
@@ -1011,8 +1012,11 @@ function writeEditProgress(projectRoot, options = {}) {
     : `<span class="pill pill-phase">${escapeHtml(displayPhase)}</span>`;
   const nonce = crypto.randomBytes(16).toString('base64');
   const phone = state && state.phone && typeof state.phone === 'object' ? state.phone : {};
+  const nativeBuild = status === 'done' ? nativeBuildStatus(projectRoot) : { kind: 'standard' };
+  const customClientRequired = nativeBuild.kind !== 'standard';
   const qrImage = status === 'done'
     && options.devicePreviewReady === true
+    && !customClientRequired
     && phone.stage === 'qr'
     && typeof phone.qrImage === 'string'
     && phone.qrImage.startsWith('data:image/png;base64,')
@@ -1072,17 +1076,28 @@ function writeEditProgress(projectRoot, options = {}) {
       + `<div class="device-orbit"><span></span><span></span>`
       + `<img src="${brandIconDataUri()}" alt="" /></div>`
       + `<div class="device-title">${status === 'failed' ? 'Edit stopped' : status === 'done'
-        ? 'Device preview unavailable' : deviceProgress.title}</div>`
+        ? customClientRequired
+          ? nativeBuild.kind === 'custom-invalid'
+            ? 'Custom native integration needs reconciliation'
+            : 'Custom development client required'
+          : 'Device preview unavailable'
+        : deviceProgress.title}</div>`
       + `<div class="device-copy">${status === 'failed'
         ? 'Resolve the failed step before testing this edit on a device.'
         : status === 'done'
-          ? 'Metro did not provide a QR code. Run the app preview to test this edit on a device.'
+          ? customClientRequired
+            ? escapeHtml(nativeBuild.warning) + (nativeBuild.kind === 'custom'
+              ? ' Build and install a development client containing the approved native integrations before testing.'
+              : '')
+            : 'Metro did not provide a QR code. Run the app preview to test this edit on a device.'
           : deviceProgress.copy}</div>`
         + `<div class="device-progress"><span style="width:${percent}%"></span></div></div>`;
   const deviceCaption = qrImage
     ? 'Edits hot-reload onto the device while Metro is running.'
     : status === 'done'
-      ? 'The edit is complete, but no active device preview was found.'
+      ? customClientRequired
+        ? 'No Power Apps Mobile Preview handoff is available for this app.'
+        : 'The edit is complete, but no active device preview was found.'
       : status === 'failed'
         ? 'No device preview was started.'
         : activeId === 'preview'
@@ -1713,6 +1728,15 @@ function brandIconDataUri() {
 }
 
 function save(projectRoot, state) {
+  // An edit can switch clients while the living plan still holds a previous Player session.
+  const phone = state.phone;
+  if ((phone?.stage === 'qr' || phone?.qrImage || phone?.qrUrl || phone?.qrHref)
+    && nativeBuildStatus(projectRoot).kind !== 'standard') {
+    delete phone.qrImage;
+    delete phone.qrUrl;
+    delete phone.qrHref;
+    if (phone.stage === 'qr') phone.stage = 'screens';
+  }
   fs.mkdirSync(docsDir(projectRoot), { recursive: true });
   writeJsonAtomic(statePath(projectRoot), state);
   return render(projectRoot, state);

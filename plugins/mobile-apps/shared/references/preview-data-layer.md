@@ -183,7 +183,13 @@ export function capturePhoto(): Promise<DeviceResult<CapturedPhoto>> {
 Preview implementations return a representative success, so the user can walk the whole flow in the browser: a placeholder image, a fixed coordinate, a sample barcode value.
 They never touch a device API.
 
-A capability that renders its own view (today only the barcode scanner, `src/native/barcodeScanner.tsx`) is a component, not a function.
+For an approved custom native view, the orchestrator adds a named export to
+`src/hooks/data/index.ts`, e.g. `export { MapView } from '@/native/vendor-map';`.
+Use the verified platform wrapper with a web fallback, never the raw SDK or
+a wildcard export. Screens import the component from `@/hooks/data`; imperative
+operations still use device actions.
+
+The built-in barcode scanner (`src/native/barcodeScanner.tsx`) is a component, not a function.
 In the preview the screen shows a clearly labelled placeholder with a **Use sample code** button that calls a `scanBarcode()` device action.
 At wiring time that one screen is rebuilt to embed the real `src/native/barcodeScanner.tsx` view; it is the only native import a screen may make, and `check-data-layer.js` allows exactly that module.
 

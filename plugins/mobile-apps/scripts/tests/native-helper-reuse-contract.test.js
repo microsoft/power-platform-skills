@@ -12,6 +12,43 @@ const read = (file) => normalize(fs.readFileSync(path.join(pluginRoot, file), 'u
 const referencePath = 'shared/references/native-artifact-compatibility.md';
 const reference = read(referencePath);
 const native = read('skills/add-native/SKILL.md');
+test('custom views reuse verified wrappers without exposing native methods to screens', () => {
+  const edit = read('skills/edit-app/SKILL.md');
+  assert.match(edit, /reuse them without `\/add-native` regeneration/);
+  assert.match(edit, /`\/add-native-library` in planning mode[\s\S]*Only the custom route[\s\S]*approved implementation child/);
+  assert.match(read('shared/references/preview-data-layer.md'), /named export[\s\S]*Screens import the component from `@\/hooks\/data`; imperative\s+operations still use device actions/);
+  assert.match(read('agents/screen-builder.md'), /named approved custom views from `@\/hooks\/data`/);
+});
+
+test('native library ownership is classified before custom consent and forwarded by edit-app', () => {
+  const library = read('skills/add-native-library/SKILL.md');
+  const preflight = section(library, '## 0. Classify before custom-build consent');
+  const classification = preflight.indexOf('apply the library classification');
+  assert.ok(classification >= 0 && classification < preflight.indexOf('show this warning'));
+  assert.match(preflight, /For non-custom results[\s\S]*without custom-build consent,\s+installation or a custom record, then stop this skill/);
+  const shared = section(read('shared/shared-instructions.md'), '## Custom native builds');
+  assert.match(shared, /installed Host\s+`compatibility\/current\.json`[\s\S]*`managedDependencies`[\s\S]*`managedDevDependencies`/);
+  assert.match(shared, /Do not maintain a skill-owned package allowlist/);
+  assert.match(shared, /inline wrapper route for capabilities not listed in its table/);
+  assert.match(shared, /Development dependencies are not evidence of runtime support/);
+  assert.match(shared, /Pure-JS libraries use the JS dependency plan/);
+  assert.match(native, /only additional native code\/configuration routes to `\/add-native-library`;\s+Host-managed runtime libraries continue below/);
+  const edit = read('skills/edit-app/SKILL.md');
+  assert.match(edit, /Follow its returned route:[\s\S]*`\/add-native` for shipped runtime\s+libraries, the JS plan for pure JS/);
+});
+
+test('Host adoption requires scoped reconciliation rather than silently clearing custom status', () => {
+  const shared = section(read('shared/shared-instructions.md'), '## Custom native builds');
+  assert.match(shared, /target Host starts managing a recorded\s+custom package/);
+  assert.match(shared, /Do not automatically\s+remove the record or custom setup/);
+  assert.match(shared, /remove only the\s+reconciled record entries/);
+  assert.match(shared, /Retain custom status for remaining additions/);
+  assert.match(shared, /package ownership alone does not verify the\s+actual Preview\/Wrap binary/);
+  const updates = read('skills/check-updates/SKILL.md');
+  assert.match(updates, /Compare recorded packages with the target Host's\s+`managedDependencies` and `managedDevDependencies`/);
+  assert.match(updates, /reconciliation path in the rehearsal[\s\S]*exact cleanup in application approval/);
+});
+
 const helpers = [
   {
     name: 'add-camera',

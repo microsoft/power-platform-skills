@@ -46,6 +46,9 @@ The bundled `template/` is retained for existing preparation/source tests. Runti
 
 Preparation preserves `app.json` compatibility metadata and customer extras byte-for-byte, together with scaffolded or customer-owned `AGENTS.md`, `CLAUDE.md`, and `.github/copilot-instructions.md`. Never synthesize runtime IDs from semver. Existing app instruction updates require a separately reviewed merge.
 
+Use `nativeBuildStatus` for [custom native builds](shared/shared-instructions.md#custom-native-builds).
+Only `standard` apps get a Power Apps Mobile Preview handoff.
+
 Only finalized published host/template packages authorize creation or native
 upgrades. The former diagnostic artifact mode is retired; do not substitute a
 local archive, a bundled template or a Git checkout for a missing publication.

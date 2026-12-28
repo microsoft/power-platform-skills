@@ -20,6 +20,10 @@ for Wrap base versions, runtime counters, or fingerprints. Deployment builds
 and uploads app artifacts; it does not select or certify a native Wrap base.
 Do not install or upgrade dependencies to make deployment proceed.
 
+For [custom native builds](../../shared/shared-instructions.md#custom-native-builds),
+warn before approval that tenant upload cannot deliver the added native code.
+Keep the normal upload checks but do not recommend Wrap or Preview afterward.
+
 ## Out of scope (deliberately)
 
 - `expo run:ios` / `expo run:android` — local native compile is the user's choice; run your platform-specific native command directly when ready.
