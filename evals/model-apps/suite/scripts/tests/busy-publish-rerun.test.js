@@ -182,6 +182,29 @@ test('a chart on a table nothing else publishes: refused by the lock, the same c
   assert.equal(firstWith(env, from, KINDS), -1);
 });
 
+test('a chart\'s description stays owed while no answer proves its table published: the next run publishes it', { timeout: 240000 }, async () => {
+  const state = { on: false };
+  const { createMakerSdk } = require('../../../../../plugins/model-apps/scripts/host/sdk-bundle.js');
+  const env = environment({ createMakerSdk: (options) => {
+    const sdk = createMakerSdk(options);
+    const real = sdk.publishArtifacts;
+    // The table's own answer says that no request was made for it, as the SDK answers what it has nothing to publish for.
+    sdk.publishArtifacts = async (...args) => (await real(...args)).map((r) => (state.on && r.type === 'chart' ? { ...r, shipped: false, publish: { kind: 'notApplicable' } } : r));
+    return sdk;
+  } });
+  assert.equal((await build(env, true)).ok, true);
+  assert.equal((await build(env, true, chartOnly())).ok, true);
+  state.on = true;
+  assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
+  state.on = false;
+  let from = env.arm();
+  assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
+  assert.notEqual(firstWith(env, from, KINDS), -1, 'it is still owed');
+  from = env.arm();
+  assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
+  assert.equal(firstWith(env, from, KINDS), -1, 'and no more once its publish was proved');
+});
+
 // ---- Another maker's unpublished work of the same name -----------------------------------------------------------------------------
 const bare = { ...SPEC, views: [], charts: [] };
 const post = async (env, set, body) => assert.ok((await env.org.request({ method: 'POST', url: `${env.org.origin}/api/data/v9.2/${set}`, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).statusCode < 300, set);
