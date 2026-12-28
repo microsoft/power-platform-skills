@@ -18,7 +18,7 @@ const assert = require('node:assert/strict');
 const { runSdkBuild, personaRoleSpecFor } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { validateAppSpec, BPF_ROLE_ACCESS } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 const { JOB_NAME } = require('../../../../../plugins/model-apps/engine/features/app/persona-restore.js');
-const { withRoles, CHILD_BU, ORG_OWNED, CALLER } = require('./helpers/role-wire.js');
+const { withRoles, CHILD_BU, ORG_OWNED, USER_OWNED, CALLER } = require('./helpers/role-wire.js');
 const OTHER = 'a0000000-0000-4000-8000-0000000000c2'; // an account other than the one that builds and downloads
 const { openManagedBindings, attemptProvenUnsent } = require('../../../../../plugins/model-apps/scripts/host/managed-bindings.js');
 const { createPublicationBarrier } = require('../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
@@ -808,6 +808,31 @@ test('the explicit managed download writes a persona a restored flow names from 
       assert.deepEqual(r.roles.heldOf(r.roleId), before, 'ReplacePrivilegesRole leaves the role as it was');
       await sdk.addEntityPrivilegesToRole(r.roleId, [{ entity: r.backing, access: BPF_ROLE_ACCESS, scope: 'organization' }]);
       assert.deepEqual(r.roles.heldOf(r.roleId), before);
+    }
+  });
+});
+
+// The platform keeps four privileges in every role at organization depth (engine/features/security/role-privileges.js SERVICE_ROLE_PRIVILEGES),
+// and tables do carry them, so they read like access someone gave. They are told by name and depth; anything else on those tables is the maker's.
+test('a persona is written without the privileges the platform keeps in every role, and with the maker\'s own access to the same tables', async () => {
+  await withBpf(true, async () => {
+    for (const [what, change, own] of [
+      ['the four alone', () => {}, []],
+      ['one of the four at another depth', (held, data) => held.set(data.read, 2), [{ entity: 'sharepointdata', access: ['read'], scope: 'businessUnit' }]],
+      ['another access at organization depth', (held, data) => held.set(data.append, 8), [{ entity: 'sharepointdata', access: ['append'], scope: 'organization' }]],
+    ]) {
+      const r = await rolesBuilt();
+      const data = r.roles.table('sharepointdata', { ...USER_OWNED, schemaName: 'SharePointData' });
+      const document = r.roles.table('sharepointdocument', { ...USER_OWNED, schemaName: 'SharePointDocument' });
+      for (const id of [data.create, data.read, data.write, document.read]) r.role.held.set(id, 8);
+      change(r.role.held, data);
+      const got = await download(r.wire, makeTempDir('declared-bpf-'), r.flags, { appId: APP_ID });
+      assert.equal(got.emitted[0].ok, true, what + JSON.stringify(got.emitted) + got.said);
+      assert.deepEqual(got.emitted[0].payload.managedBpfs, { restored: [GROUP], stale: [], personas: [{ name: 'Dispatcher', flows: [GROUP] }] }, what);
+      const { privileges } = got.written.personas[0].jobs[0];
+      assert.deepEqual(privileges.filter((p) => /^sharepoint/.test(p.entity)), own, what);
+      assert.deepEqual(privileges.filter((p) => !/^sharepoint/.test(p.entity)).map((p) => p.entity).sort(), [r.backing, 'new_ticket'].sort(), what);
+      assert.deepEqual(got.calls.filter((c) => /\/privileges\?/.test(c.path)), [], 'the tables\' own definitions name them');
     }
   });
 });
