@@ -56,7 +56,7 @@ const { checkedDisplay } = require('../../contract/command-state-contract.js');
 // The build's retry policy (see the header of retry-policy.js): every halt below says what a run again may do, decided where it is raised, and every failure this engine raises itself is made by
 // refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service) - never a bare `new Error`, whose message the build's retry would read.
 const { RETRY, retryPolicyFor, refusal, serviceFailure, serviceCodeOf } = require('../../transport/retry-policy.js');
-const { choiceId, sampleInsertStep, insertedIds, acknowledgedCreate, reuseSeededThisRun, isBulkInsertUrl } = require('../../transport/insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
+const { choiceId, idText, takeFound, sampleInsertStep, insertedIds, acknowledgedCreate, reuseSeededThisRun, isBulkInsertUrl } = require('../../transport/insert-outcome.js'); // a sample insert is sent again only on proof the first did not run
 // What the run's throttle budget says when it refuses a wait (the words of the build's own halt for it), for the step guard in makeRunner.
 const { waitDoesNotFit } = require('../../transport/throttle-budget.js');
 const { BuildHalt } = require('../../transport/halt.js');
@@ -970,7 +970,7 @@ async function readLagColumns(window) {
   let usable = true;
   for (const a of read.items) {
     const logical = a && typeof a.LogicalName === 'string' && a.LogicalName ? a.LogicalName.toLowerCase() : null;
-    const id = a && typeof a.MetadataId === 'string' && GUID_RE.test(a.MetadataId) ? a.MetadataId : null;
+    const id = a ? idText(a.MetadataId) : null;
     if (!logical) { usable = false; continue; }
     named.add(logical);
     if (!id || (ids.has(logical) && ids.get(logical).toLowerCase() !== id.toLowerCase())) { usable = false; unclear.add(logical); continue; }
@@ -1305,7 +1305,7 @@ async function findExistingColumns(provision, logical, warn, { stop = false, cla
 // stop is a refusal that holds for the rest of the invocation (lost-table-read-back.js settledStop): a run of the build again reads afresh.
 // Nothing was written, so it is not marked as a write.
 async function writerColumns(raw, logical, claims) {
-  const read = await readColumnInventory(raw, logical);
+  const read = await readColumnInventory(raw, logical, claims);
   if (read.rows) return read.rows;
   throw columnsStop(logical, read.why, claims, read.get, read.cause);
 }
@@ -1394,7 +1394,7 @@ async function relationshipExists(provision, entityLogical, schemaName, type, op
   if (probed.state === 'absent') return false;
   const declaredWithName = Object.assign({}, declared, { schemaName: declared.schemaName || schemaName });
   const verdict = compareRelationship(declaredWithName, probed.holder);
-  if (verdict.state === 'same') return true;
+  if (verdict.state === 'same') { if (opts.claims) takeFound(opts.claims, probed.holder.metadataId, `relationship:${schemaName}`); return true; }
   if (verdict.state === 'incomplete') return null;
   return { mismatch: true, holder: probed.holder };
 }
@@ -1677,7 +1677,7 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
       if (res && res.status >= 200 && res.status < 300 && res.body && res.body.LogicalName) {
         return {
           logicalName: String(res.body.LogicalName).toLowerCase(), entitySetName: res.body.EntitySetName,
-          ...(includeKeys && Array.isArray(res.body.Keys) ? { keys: res.body.Keys } : {}),
+          ...(includeKeys && Array.isArray(res.body.Keys) ? { keys: res.body.Keys } : {}), ...(res.body.MetadataId === undefined ? {} : { metadataId: res.body.MetadataId }),
         };
       }
       if (res && res.status === 404) return null;
@@ -2309,10 +2309,9 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     // probe may be resolved by the broad `findTables` read - safe for a plain-label entity, poisoning
     // for a localized one. See findExistingTable.
     const entityIsLocalized = entityHasLocalizedLabels(e);
-    const hits = await findExistingTable(provision, e.schemaName, {
+    const existingTable = await findExistingTable(provision, e.schemaName, {
       hasLocalizedLabels: entityIsLocalized, includeKeys: !!(e.alternateKeys && e.alternateKeys.length),
     });
-    const existingTable = hits;
     // Every buildable column: all scalar types + Customer (a Lookup comes from a relationship).
     const buildable = (e.columns || []).filter((c) => SDK_COLUMN_TYPE[c.type || 'Text'] || c.type === 'Customer');
     // The new table's ordinary columns are created together, in ONE change set right after the table, when the SDK has
@@ -2337,6 +2336,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     let foundAfterCreate = false;
     const askedLength = askedPrimaryNameLength(e);
     if (existingTable) {
+      takeFound(claims, existingTable.metadataId, `table:${logical}`);
       runner.skip('data-model', `table ${e.schemaName} (exists \u2014 reuse)`);
       reusedTables.add(logical);
       unprovenTables.add(logical);
@@ -2427,6 +2427,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           const found = lost ? await readBackLostTable(() => findExistingTable(provision, e.schemaName, { hasLocalizedLabels: true, attempts: 1 }), { sleep }) : await findExistingTable(provision, e.schemaName);
           if (!found && lost && typeof warn === 'function') warn(lostTableStopNote(e.schemaName));
           if (!found) throw lost ? markLostWriteStopped(err) : err;
+          takeFound(claims, found.metadataId, `table:${logical}`);
           result.entities[e.schemaName] = { logicalName: logical, entitySetName: found.entitySetName };
           foundAfterCreate = true;
           unprovenTables.add(logical);
@@ -2813,7 +2814,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     const lookupLabel = rel.type === 'OneToMany' ? lookupLabelFor(spec, rel) : null;
     const exists = await relationshipExists(provision, entityLogical, schema, rel.type, {
       hasLocalizedLabels: !!lookupLabel && localizedLabelLcids(lookupLabel.label).length > 0,
-      declared,
+      declared, claims,
     });
     if (exists === true) { runner.skip('data-model', `relationship ${schema} (exists)`); continue; }
     if (exists && exists.mismatch) {

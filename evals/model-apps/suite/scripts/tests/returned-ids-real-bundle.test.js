@@ -411,6 +411,8 @@ test('an id stays taken for the attempts of one run, and only for them', async (
     const first = await phase(env, modelSpec([RATING]));
     assert.equal(first.error, null, first.error && first.error.stack);
     env.on('POST', KINDS.column.is, async (req) => swapped(await env.org.request(req), env.org.metadata.tables.get(TICKET).Attributes.get('contoso_weight').MetadataId, KINDS.column.id(env)));
+    // What a run finds by its name it also knows by its id, when the read states it: here it does not.
+    listed(env, (rows) => rows.map(({ MetadataId: _, ...r }) => r));
     const next = await phase(env, modelSpec([RATING, other]), sameRun ? { createdTables: first.createdTables } : {});
     if (sameRun) assert.match(String(next.error && next.error.message), /it states the id of another thing this run made or found \(contoso_ticket\.contoso_rating\)/);
     else assert.equal(next.error, null, next.error && next.error.stack);
@@ -602,6 +604,101 @@ test('columns created together with no id in the answer are not used when the re
     const run = await phase(env, modelSpec(columns), { inlineColumns: true });
     assert.match(String(run.error && run.error.message), why, what);
     assert.equal(run.wire.filter((r) => r.method === 'POST' && (r.path === '/$batch' || KINDS.column.is(r.path))).length, 1, what);
+  }
+});
+
+// Every spelling of the address of one column, `EntityDefinitions(<table>)/Attributes(<column>)`: cast to its type, relative, encoded, with the key's name.
+const CASTED = '/Microsoft.Dynamics.CRM.IntegerAttributeMetadata';
+const API = `${ORIGIN}/api/data/v9.0`;
+const SPELLINGS = {
+  'cast to its type': (table, id) => `${API}/EntityDefinitions(${table})/Attributes(${id})${CASTED}`,
+  'cast before its key': (table, id) => `${API}/EntityDefinitions(LogicalName='${TICKET}')/Attributes${CASTED}(${id})`,
+  'relative to the service': (table, id) => `EntityDefinitions(${table})/Attributes(${id})`,
+  'relative, the column alone': (table, id) => `Attributes(${id})`,
+  'with the name of the key': (table, id) => `${API}/EntityDefinitions(MetadataId=${table})/Attributes(MetadataId=${id})${CASTED}`,
+  'percent-encoded': (table, id) => `${API}/EntityDefinitions%28LogicalName%3D%27${TICKET}%27%29/Attributes%28%7B${id}%7D%29`,
+  'in another case, with a slash at the end': (table, id) => `${API}/entitydefinitions(${table})/attributes(${id.toUpperCase()})/`,
+};
+test('a column\'s address names it in every spelling, in the parts of one request and on its own; one that names another thing stops the build', async () => {
+  const columns = ['contoso_size', 'contoso_weight'].map((schemaName) => ({ schemaName, displayName: schemaName, type: 'Integer' }));
+  const inBatch = async (spell) => {
+    const env = await modelEnv();
+    const at = () => env.org.metadata.tables.get(TICKET);
+    env.on('POST', (where) => where === '/$batch', async (req) => {
+      const res = await env.org.request(req);
+      const id = (name) => at().Attributes.get(name).MetadataId;
+      return { ...res, body: res.body.replace(/^(OData-EntityId|Location): (.*)\r?$/gim, (_, name, value) => `${name}: ${spell(at().MetadataId, value.includes(id('contoso_size')) ? id('contoso_size') : id('contoso_weight'), value.includes(id('contoso_size')) ? 'contoso_size' : 'contoso_weight')}`) };
+    });
+    return { run: await phase(env, modelSpec(columns), { inlineColumns: true }), ids: columns.map((c) => at().Attributes.get(c.schemaName).MetadataId) };
+  };
+  const byName = (name) => `${API}/EntityDefinitions(LogicalName='${TICKET}')/Attributes(LogicalName='${name}')`;
+  for (const [what, spell] of Object.entries({ ...SPELLINGS, 'by its name': (table, id, name) => byName(name) })) {
+    const { run, ids } = await inBatch(spell);
+    assert.equal(run.error, null, `together, ${what}: ${run.error && run.error.message}`);
+    assert.deepEqual(run.result.columns[TICKET].map((c) => c.metadataId), ids, what);
+  }
+  for (const [what, spell, why] of [
+    ['another column\'s name', () => byName('contoso_size'), /does not name column contoso_weight \(it states the name of another thing \(contoso_size\)\)/],
+    ['another id, cast', (table) => `${API}/EntityDefinitions(${table})/Attributes(${ID(9)})${CASTED}`, new RegExp(`the answer states id ${ID(9)} for column contoso_size`)],
+    ['the table alone', (table) => `${API}/EntityDefinitions(${table})`, /it states an id that is not one/],
+  ]) assert.match(String((await inBatch(spell)).run.error), why, what);
+
+  const sdkRefuses = [];
+  for (const [what, spell] of Object.entries(SPELLINGS)) {
+    const { env, run } = await answering(KINDS.column, (res, { own }) => header(res, spell(ID(5), own)));
+    // The SDK itself takes some spellings of a create's header for no proof of it, as before.
+    if (run.error) { sdkRefuses.push(what); assert.match(run.error.message, /was not proven/, what); continue; }
+    assert.equal(run.result.columns[TICKET][0].metadataId, KINDS.column.id(env), what);
+  }
+  assert.deepEqual(sdkRefuses, ['cast before its key', 'relative, the column alone']);
+  const both = await answering(KINDS.column, (res) => ({ ...res, headers: { ...res.headers, Location: byName('contoso_rating') } }));
+  assert.match(String(both.run.error), /was not proven/, 'the SDK refuses it, as before; the check here does not');
+  const other = await answering(KINDS.column, (res) => ({ ...res, headers: { ...res.headers, Location: byName('contoso_size') } }));
+  assertStopped(other.run, KINDS.column, 'another column\'s name', /it states the name of another thing \(contoso_size\)/);
+});
+
+test('a part of the answer whose body states an id that is no text stops the build; one whose body states none is named by the read', async () => {
+  const columns = ['contoso_size', 'contoso_weight'].map((schemaName) => ({ schemaName, displayName: schemaName, type: 'Integer' }));
+  for (const [body, why] of [[{ MetadataId: 42 }, /does not name column contoso_size \(it states an id that is not one\)/], [{ MetadataId: null }, /it states an id that is not one/], [{ LogicalName: 'contoso_size' }, null]]) {
+    const env = await modelEnv();
+    env.on('POST', (where) => where === '/$batch', async (req) => {
+      const res = await env.org.request(req);
+      return { ...res, body: res.body.replace(/HTTP\/1\.1 204 No Content[\s\S]*?(?=\r\n--changesetresponse)/, `HTTP/1.1 201 Created\r\nContent-Type: application/json; odata.metadata=minimal\r\nOData-Version: 4.0\r\n\r\n${JSON.stringify(body)}`) };
+    });
+    const run = await phase(env, modelSpec(columns), { inlineColumns: true });
+    if (why) assert.match(String(run.error), why); else assert.equal(run.error, null, run.error && run.error.message);
+  }
+});
+
+test('columns read after their one request with their ids in braces are the columns, as before', async () => {
+  const columns = ['contoso_size', 'contoso_weight'].map((schemaName) => ({ schemaName, displayName: schemaName, type: 'Integer' }));
+  const env = await modelEnv();
+  env.on('GET', (where) => /\/Attributes\?\$select=MetadataId,LogicalName$/.test(where), async (req) => { const res = await env.org.request(req); const body = JSON.parse(res.body); return { ...res, body: JSON.stringify({ ...body, value: body.value.map((r) => ({ ...r, MetadataId: `{${r.MetadataId}}` })) }) }; });
+  const run = await phase(env, modelSpec(columns), { inlineColumns: true });
+  assert.equal(run.error, null, run.error && run.error.message);
+  assert.deepEqual(run.result.columns[TICKET].map((c) => c.metadataId), columns.map((c) => env.org.metadata.tables.get(TICKET).Attributes.get(c.schemaName).MetadataId));
+});
+
+// An ordinary retry finds what the first attempt made by its name, and the same read states its id: no request is made for it.
+test('a later attempt of the run stops when a table, a column or a relationship it finds by name has another id than it was made with', async () => {
+  const spec = () => modelSpec([RATING], { relationships: [PARENTED] });
+  const reads = {
+    [`table ${TICKET}`]: [(where) => where.startsWith(`/EntityDefinitions(LogicalName='${TICKET}')?`), (body, id) => ({ ...body, MetadataId: id })],
+    [`column ${TICKET}.contoso_rating`]: [isColumnList, (body, id) => ({ ...body, value: body.value.map((r) => (r.LogicalName === 'contoso_rating' ? { ...r, MetadataId: id } : r)) })],
+    'relationship contoso_parent_ticket': [(where) => where.startsWith('/EntityDefinitions(LogicalName=\'contoso_parent\')/OneToManyRelationships?'), (body, id) => ({ ...body, value: body.value.map((r) => (r.SchemaName === 'contoso_parent_ticket' ? { ...r, MetadataId: id } : r)) })],
+  };
+  for (const [what, [matches, change]] of Object.entries(reads)) {
+    for (const [id, sameRun, stops] of [[ID(9), true, true], [NIL, true, true], [undefined, true, false], [null, false, false], [ID(9), false, false]]) {
+      const env = await modelEnv();
+      const first = await phase(env, spec());
+      assert.equal(first.error, null, first.error && first.error.stack);
+      env.on('GET', matches, async (req) => { const res = await env.org.request(req); return { ...res, body: JSON.stringify(change(JSON.parse(res.body), id)) }; });
+      const again = await phase(env, spec(), sameRun ? { createdTables: first.createdTables } : {});
+      if (!stops) { assert.equal(again.error, null, `${what} ${id}: ${again.error && again.error.message}`); continue; }
+      assert.match(String(again.error && again.error.message), new RegExp(`${what.replace(/\./g, '\\.')} was found by its name, and the id it reads back with \\(${id}\\) is not the one already found for it`), what);
+      assert.equal(runStopped(again.createdTables), true, what);
+      assert.deepEqual(again.wire.filter((r) => r.method !== 'GET').map((r) => r.path).filter((p) => p !== '/controlconfigurations'), [], `${what}: nothing is made`);
+    }
   }
 });
 
