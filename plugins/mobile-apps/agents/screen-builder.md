@@ -918,7 +918,7 @@ Follow these whenever the spec touches navigation, list rows, or modals. [`mobil
 
 33. **Quick actions on a row use `SwipeableRow`.** A swipe only reveals them and a tap runs one, so scrolling can never delete or approve anything. Put the same actions as buttons on the screen the row opens, for people who cannot swipe. Deleting still asks first.
 34. **Long-press is a shortcut, never the only way.** Use it for selecting several rows or a small menu, show the change of state at once, and keep a visible control that does the same.
-35. **Lists and forms put the keyboard away.** A list under a search field sets `keyboardDismissMode="on-drag"`; anything that scrolls around an input sets `keyboardShouldPersistTaps="handled"`, so the first tap works. The host already wraps the app in `GestureHandlerRootView`; never add another.
+35. **Lists and forms nail native keyboard & scroll ergonomics.** A list under a search field sets `keyboardDismissMode="on-drag"`; anything that scrolls around an input sets `keyboardShouldPersistTaps="handled"`, so the first tap works. On tab-root `FlatList`/`ScrollView` screens, call `useScrollToTop(scrollRef)` from `'expo-router'` so re-tapping the active tab scrolls to top. On form inputs, set semantic `inputMode` (`'decimal'`, `'numeric'`, `'email'`, `'tel'`), chain focus across single-line fields with `returnKeyType="next"` + `onSubmitEditing`, and attach `<KeyboardDoneBar nativeID="..." />` + `inputAccessoryViewID` from `@/components` to iOS numeric/decimal pads. The host already wraps the app in `GestureHandlerRootView`; never add another.
 
 ### Native polish rules (safe-area)
 
@@ -957,7 +957,9 @@ Follow these whenever the spec touches navigation, list rows, or modals. [`mobil
 41. **Connectivity UI follows the approved specification.** Apply
     [`shared/references/connectivity-intent-ownership.md`](../shared/references/connectivity-intent-ownership.md).
     Implement connectivity diagnostics or app-owned sync UI only when the
-    approved per-screen specification names that product feature.
+    approved per-screen specification names that product feature; when it does,
+    drive `<OfflineBanner>` from `useConnectivityStatus()` in `@/hooks` rather
+    than hardcoded booleans.
 
 42. **List motion is optional, not an entrance on every visit.** App motion policy and OS reduced motion take precedence. Use layout feedback for actual insert/remove changes only when allowed; skip entrance choreography on routine loads. For an approved rare stagger, use `index < 5 ? ... : undefined`, not a capped delay on every row. Follow [shared motion guidance](${PLUGIN_ROOT}/shared/references/mobile-gesture-recipes.md#rules).
 

@@ -21,7 +21,7 @@ return (
     screenOptions={{
       headerShown: false,
       tabBarActiveTintColor: theme.accentDeep,
-      tabBarInactiveTintColor: theme.text2,
+      tabBarInactiveTintColor: theme.text1,
       // A browser has no bottom inset, and react-native-web clips the label to a 10px line.
       tabBarStyle: {
         backgroundColor: theme.surface1,

@@ -31,6 +31,7 @@ const SHARED_FILES = [
   ['hooks/useCursorListData.ts', 'src/hooks/useCursorListData.ts'],
   ['hooks/useListData.ts', 'src/hooks/useListData.ts'],
   ['hooks/useSearchFilter.ts', 'src/hooks/useSearchFilter.ts'],
+  ['hooks/useConnectivityStatus.ts', 'src/hooks/useConnectivityStatus.ts'],
   ['utils/index.ts', 'src/utils/index.ts'],
   ['utils/formatters.ts', 'src/utils/formatters.ts'],
   ['utils/text.ts', 'src/utils/text.ts'],

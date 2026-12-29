@@ -103,6 +103,16 @@ import { Button, Text, YStack } from 'tamagui';
 - **Fixed-width icon-only Tamagui `<Button>` (`px={0}`):** Tamagui `<Button>` applies default horizontal padding
   (~18px per side), which leaves only ~8px inside a `width={44}`–`56` circular/square icon button and clips the
   icon on native iOS and Android. Always pass `px={0}` (or `circular`) on fixed-width icon-only `<Button>` controls.
+- **Native keyboard ergonomics & tab scroll-to-top:** On form `<Input>` fields, set semantic `inputMode`
+  (`'decimal'`, `'numeric'`, `'email'`, `'tel'`), `returnKeyType` (`'next'` chaining to the next field's ref via
+  `onSubmitEditing`, `'done'` on the final single-line field), and pair iOS numeric/decimal inputs with
+  `<KeyboardDoneBar nativeID="..." />` + `inputAccessoryViewID="..."` from `@/components` so users can dismiss the
+  iOS number pad cleanly. On tab-root `FlatList`/`ScrollView` screens, attach `useScrollToTop(ref)` from
+  `'expo-router'` so re-tapping the active tab smoothly scrolls back to top.
+- **Overlays & offline state:** `ToastBanner` floats in a Tamagui `Portal` above bottom chrome by default (zero
+  layout shift), `SelectSheet` automatically expands inline when nested inside a `BottomSheet` (avoiding frozen
+  nested iOS `<Modal>` stacks), and `useConnectivityStatus()` from `@/hooks` drives `OfflineBanner` from live
+  device reachability when a screen's spec includes offline UI.
 - Put `relative` on the parent of anything `absolute`. V3 leaves web views unpositioned, so without it
   the child is placed against the whole page and can swallow every tap.
 - Paint the safe area: `<SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: theme.surface0.val }}>`
