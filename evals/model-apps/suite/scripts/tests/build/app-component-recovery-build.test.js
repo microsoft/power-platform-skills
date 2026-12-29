@@ -287,7 +287,8 @@ for (const root of ['main', 'apply']) {
     await t.test(FRESH, () => {
       const runs = [...halts.map((h) => h.run), ...(refused ? [refused.run] : []), done];
       assert.equal(coldExit, 0, `${FRESH}: the cold build succeeds`);
-      assert.equal(new Set([process.pid, ...runs.map((r) => r.pid)]).size, runs.length + 1, `${FRESH}: every build ran in a process of its own`);
+      assert.ok(runs.every((r) => typeof r.invocation === 'symbol'), `${FRESH}: every build ran in a child process`);
+      assert.equal(new Set(runs.map((r) => r.invocation)).size, runs.length, `${FRESH}: every build launched its own child process`);
       assert.ok(runs.every((r) => r.processExit === 0), `${FRESH}: every build's process ended normally`);
       assert.equal(done.exit, 0, `${FRESH}: the build succeeds`);
       assert.equal(codeOf(done), undefined, `${FRESH}: the build fails on nothing`);
