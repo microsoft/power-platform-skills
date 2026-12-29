@@ -377,6 +377,7 @@ test('REAL PROCESS: a service that refuses every request in words that hold a cr
   ]) {
     const run = spawnSync(process.execPath, ['--require', path.join(__dirname, 'helpers', 'fake-refusal-preload.js'), path.join(SCRIPTS, args[0]), ...args.slice(1)], { cwd: dir, encoding: 'utf8', timeout: 120000, env: { ...ENV, FAKE_REFUSAL: REFUSAL, FAKE_REFUSAL_ROUTES: routes } });
     const printed = `${run.stdout}${run.stderr}`;
+    assert.notEqual(run.status, 97, `${args.slice(0, 2).join(' ')} started a real CLI (helpers/fake-refusal-preload.js): ${printed}`);
     assert.ok(printed.includes('client_secret=<token>'), `${args.slice(0, 2).join(' ')} prints the reason: ${printed.slice(0, 600)}`);
     assert.ok(!/hunter2|Sample9/.test(printed), `${args.slice(0, 2).join(' ')}: ${printed}`);
   }
