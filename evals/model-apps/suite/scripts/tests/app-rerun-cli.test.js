@@ -7,6 +7,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const H = require('./helpers/app-rerun-harness.js');
+const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+const { createLedger } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-create-ledger.js'));
+const { appDefinition, uniqueNameOf } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'app', 'app-create.js'));
 
 const PAGE_READ = '^/uxagentprojects/Microsoft\\.Dynamics\\.CRM\\.RetrieveUnpublishedMultiple\\(\\)';
 // The page read answered with `rows` as they are written, every time it is asked.
@@ -14,6 +17,51 @@ const pageRows = (rows) => ({ method: 'GET', path: PAGE_READ, answer: { status: 
 const row = (fields) => ({ uxagentprojectid: H.PAGE_A, name: 'Overview', componentstate: 0, ...fields });
 const oneApp = (state) => state.apps.filter((a) => a.name === H.NAME);
 const sitemapXml = (state) => String((state.sitemaps[0] || {}).sitemapxml || '');
+
+test('first app create refuses missing or malformed pin lists before recording or dispatching it', async () => {
+  const service = `${H.ENV}/api/data/v9.2`;
+  const input = { env: H.ENV, name: H.NAME, solution: 'ContosoCore', pageIds: [H.PAGE_A], publish: true };
+  const hex = 'a1b2c3d4';
+  const sitemapId = 'aaaaaaaa-0000-4000-8000-000000000012';
+  const uniqueName = uniqueNameOf(input.name, hex);
+  const def = appDefinition({ name: input.name, uniqueName, sitemapId, pages: [{ id: H.PAGE_A, title: 'Overview' }], viewIds: [] });
+  const body = { name: input.name, uniquename: uniqueName, appmoduleid: H.PAGE_B, clienttype: 4, formfactor: 1, navigationtype: 0, webresourceid: def.iconWebResourceId };
+  const reads = [
+    ['/solutions?$select=solutionid,uniquename', { value: [{ solutionid: 'aaaaaaaa-0000-4000-8000-000000000013', uniquename: input.solution, ismanaged: false }] }],
+    ["/EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode", { ObjectTypeCode: H.PAGE_TYPE }],
+    ['/uxagentprojects/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=uxagentprojectid,name,componentstate&', { value: [row({})] }],
+    ['/organizations?$select=languagecode&$top=1', { value: [{ languagecode: 1033 }] }],
+  ];
+  async function send(pins) {
+    const effects = [];
+    const ledger = createLedger({ input, origin: H.ENV, createJournal: async () => {
+      effects.push('record');
+      return { unrecorded: true };
+    } });
+    ledger.note('hex', hex);
+    ledger.note('newId', sitemapId);
+    ledger.note('pins', pins);
+    const port = ledger.wrap({
+      get: async (url) => ({ status: 200, body: new Map(reads).get(url.slice(service.length)) }),
+      post: async () => { effects.push('send'); return { status: 204 }; },
+    });
+    for (const [target] of reads) await port.get(service + target);
+    return { effects, post: () => port.post(service + '/appmodules', body) };
+  }
+  const valid = { warnings: [], viewIds: [], dataSources: [] };
+  for (const field of Object.keys(valid)) {
+    for (const value of [undefined, {}]) {
+      const pins = { ...valid, [field]: value };
+      if (value === undefined) delete pins[field];
+      const run = await send(pins);
+      await assert.rejects(run.post, /were not read as a list/, field);
+      assert.deepEqual(run.effects, [], field);
+    }
+  }
+  const empty = await send(valid);
+  assert.equal((await empty.post()).status, 204);
+  assert.deepEqual(empty.effects, ['record', 'send']);
+});
 
 /**
  * A first run that must refuse its page evidence before any write: no app POST, no write at all, and no record claimed. `code`: who refuses it -

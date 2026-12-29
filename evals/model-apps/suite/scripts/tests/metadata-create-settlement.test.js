@@ -3442,7 +3442,12 @@ const INVALID_OCTET = (res) => {
   return { ...res, body: Buffer.concat([Buffer.from(res.body.slice(0, at), 'utf8'), Buffer.from([0xff]), Buffer.from(res.body.slice(at), 'utf8')]) };
 };
 const COUNTED_FIRST = inFirstPart(`Content-Length: ${Buffer.byteLength(REFUSED_JSON)}`);
+const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
+const OUTER_BOM = (res) => ({ ...res, body: Buffer.concat([BOM, Buffer.from(res.body, 'utf8')]) });
+const SHORT_OUTER_BODY = (res) => ({ ...asBytes(res), headers: { ...res.headers, 'content-length': String(Buffer.byteLength(res.body) + 7), connection: 'close' } });
 const MALFORMED_BYTES = [
+  ['a UTF-8 BOM before the outer delimiter', OUTER_BOM],
+  ['an outer body shorter than its declared length', SHORT_OUTER_BODY],
   ['an octet that is not UTF-8 inside its first error message', INVALID_OCTET],
   ['an operation header whose name is no token', (res) => asBytes(inFirstPart('Bad@Name: 1')(res))],
   ['blank bytes past an operation\'s declared length', (res) => asBytes(folded(COUNTED_FIRST(res), REFUSED_JSON + '\r\n--', REFUSED_JSON + '\r\n\r\n\r\n--'))],
@@ -3478,6 +3483,7 @@ for (const [label, malformed] of MALFORMED_BYTES) {
   decision(`through the command line's own socket, an applied change set answered with ${label} is read by key and adopted, as an answer the grammar does not accept`, async () => {
     const oracle = await throughSocket(UNREADABLE_ORACLE(TWO_REFUSED()), { apply: true });
     const { env, run, emitted } = await throughSocket(malformed(TWO_REFUSED()), { apply: true });
+    if (malformed === OUTER_BOM) assert.ok(emitted.includes(Buffer.concat([BOM, Buffer.from('--batchresponse_m\r\n')])));
     if (malformed === INVALID_OCTET) {
       assert.ok(emitted.includes(Buffer.concat([Buffer.from('"Invalid '), FF, Buffer.from('argument."')])), 'the peer emitted the octet FF inside the first message');
       assert.ok(!emitted.includes(REPLACEMENT), 'and no replacement character');
@@ -3493,8 +3499,9 @@ for (const [label, malformed] of MALFORMED_BYTES) {
     assert.equal(shapeOf(run), shapeOf(oracle.run), `${label}: the oracle's requests`);
     assert.deepEqual([run.waits, okColumns(run)], [oracle.run.waits, okColumns(oracle.run)], `${label}: the oracle's waits and outcome`);
     const unread = malformed === INVALID_OCTET ? UNREAD_BYTES : UNREAD;
-    assert.deepEqual(run.warnings, oracle.run.warnings.map((w) => w.replace(UNREAD, unread)), `${label}: the oracle's warnings`);
-    assert.ok(run.warnings.length === 1 && READ_BACK.test(run.warnings[0]) && run.warnings[0].includes(unread) && !NOT_TOLD.test(run.warnings[0]), `${label}: ${run.warnings.join(' | ')}`);
+    if (malformed !== SHORT_OUTER_BODY) assert.deepEqual(run.warnings, oracle.run.warnings.map((w) => w.replace(UNREAD, unread)), `${label}: the oracle's warnings`);
+    const detail = malformed === SHORT_OUTER_BODY ? 'Response aborted before it completed' : unread;
+    assert.ok(run.warnings.length === 1 && READ_BACK.test(run.warnings[0]) && run.warnings[0].includes(detail) && !NOT_TOLD.test(run.warnings[0]), `${label}: ${run.warnings.join(' | ')}`);
   });
   decision(`through the command line's own socket, a change set not applied and answered with ${label} stops after its columns are read by key three times`, async () => {
     const oracle = await throughSocket(UNREADABLE_ORACLE(TWO_REFUSED()), { apply: false });
@@ -3509,7 +3516,8 @@ for (const [label, malformed] of MALFORMED_BYTES) {
     assert.deepEqual(run.waits, [1000, 1000], `${label}: the bounded read-back's waits`);
     assert.equal(reads(run, isColumnKeyRead(TABLE, 'contoso_title')).filter((r) => !r.path.includes('/Microsoft.')).length, 3, `${label}: three keyed rounds`);
     assert.equal(shapeOf(run), shapeOf(oracle.run), `${label}: the oracle's requests`);
-    assert.deepEqual(run.warnings, oracle.run.warnings, `${label}: the oracle's warnings`);
+    const warnings = malformed === SHORT_OUTER_BODY ? oracle.run.warnings.map((w) => w.replace('(HTTP 200)', '(no HTTP status)')) : oracle.run.warnings;
+    assert.deepEqual(run.warnings, warnings, `${label}: the oracle's warnings`);
   });
 }
 // The distinguishing controls, through the same socket: valid text, a token name and an exact length are no malformation. Each falls back one

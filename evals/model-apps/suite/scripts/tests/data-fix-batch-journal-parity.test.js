@@ -91,13 +91,13 @@ function reset(w) {
 }
 const editState = (w, change) => fs.writeFileSync(w.state, JSON.stringify(change(JSON.parse(fs.readFileSync(w.state, 'utf8')))));
 
-function run(plugin, w, script, args, { trace = false } = {}) {
+function run(plugin, w, script, args, { trace = false, timeout } = {}) {
   const env = { ...process.env, FAKE_DATA_FIX_ORG: w.state, FAKE_DATA_FIX_PLUGIN: plugin, FAKE_DATA_FIX_REQUESTS: w.requests, PARITY_CLOCK_AT: CLOCK, PARITY_APP: w.app, TMP: w.tmp, TEMP: w.tmp, TMPDIR: w.tmp };
   delete env.NODE_TEST_CONTEXT;
   delete env.NODE_OPTIONS;
   if (trace) env.PARITY_TRACE = w.trace;
   fs.rmSync(w.trace, { force: true });
-  const r = spawnSync(process.execPath, ['--require', PARITY_PRELOAD, '--require', ORG_PRELOAD, path.join(plugin, 'scripts', script), ...args], { env, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, ['--require', PARITY_PRELOAD, '--require', ORG_PRELOAD, path.join(plugin, 'scripts', script), ...args], { env, encoding: 'utf8', timeout });
   if (r.error || r.signal || (r.status !== 0 && r.status !== 1)) {
     throw new Error(`${script} ${args[0]} did not run to its end: status ${r.status}, signal ${r.signal}; stderr: ${String(r.stderr).slice(-1000)}`);
   }
@@ -105,6 +105,33 @@ function run(plugin, w, script, args, { trace = false } = {}) {
 }
 const fix = (plugin, w, verb, args = []) => run(plugin, w, 'data-fix.js', [verb, '--env', ORIGIN, '--app-dir', w.app, ...args]);
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+
+test('50,000-row apply at the default heap writes every approved row once, as in 2.30.0', { timeout: 420000 }, () => {
+  const count = 50000;
+  const baseline = extractTree('91e5124e714a784608f0589fa61571df224e3bcb');
+  const { createDataFixOrg } = require('./helpers/data-fix-org.js');
+  const seed = createDataFixOrg({ rows: count }).snapshot();
+  for (const [label, plugin] of [['2.30.0', baseline], ['candidate', CANDIDATE]]) {
+    const w = world();
+    reset(w);
+    fs.writeFileSync(w.state, JSON.stringify(seed));
+    const runFix = (verb, args) => run(plugin, w, 'data-fix.js', [verb, '--env', ORIGIN, '--app-dir', w.app, ...args], { timeout: 180000 });
+    const plan = runFix('plan', [...PLAN_ARGS.slice(0, -1), String(count)]);
+    assert.equal(plan.status, 0, `${label} plan: ${plan.stderr}`);
+    const { planId, planDigest } = JSON.parse(plan.stdout);
+    const apply = runFix('apply', ['--plan-id', planId, '--approve', planDigest, '--batch-size', '100']);
+    assert.equal(apply.status, 0, `${label} apply: ${apply.stderr}`);
+    const { operation } = JSON.parse(apply.stdout);
+    assert.equal(operation.status, 'repaired', label);
+    assert.equal(operation.rows, count, label);
+    const { tickets, version } = readJson(w.state);
+    assert.equal(tickets.length, count, label);
+    assert.ok(tickets.every(([, ticket]) => ticket.contoso_note === 'fixed'), label);
+    assert.equal(version - seed.version, count, `${label}: one write per row`);
+    const requests = fs.readFileSync(w.requests, 'utf8').split('\n');
+    assert.equal(requests.filter((line) => /^POST \/api\/data\/v9\.\d\/\$batch /.test(line)).length, count / 100, label);
+  }
+});
 const folderOf = (w) => path.join(w.app, '.data-fix', fs.readdirSync(path.join(w.app, '.data-fix')).find((n) => !n.startsWith('.')));
 
 // The case's folder as `<root>`, even if the build uses its real path rather than the spelling under TEMP or escapes it in JSON.
