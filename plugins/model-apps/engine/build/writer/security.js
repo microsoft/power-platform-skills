@@ -128,9 +128,10 @@ async function resolveRoleGrantTarget(provision, grant, buCache) {
   return { roleId: String(matches[0].roleid), name: matches[0].name || name, managed: matches[0].ismanaged === true };
 }
 
-// What the grants of a later attempt still hold to: the tables this invocation made, and the table each of its flows was read back with.
 // The ids of a table's sample rows this attempt made or found, `{ "contoso_Project": ["<guid>", ...] }` by the spec's schema name.
 const sampleIdsOf = (records, table) => Object.entries(records || {}).filter(([name]) => name.toLowerCase() === table).flatMap(([, ids]) => ids || []).filter((id) => typeof id === 'string').map((id) => id.toLowerCase());
+
+// What the grants of a later attempt still hold to: the tables this invocation made, and the table each of its flows was read back with.
 const ofInvocation = (createdTables) => {
   if (!(createdTables instanceof Set)) return {};
   const { createdTableIdentities, flowBackingTables } = require('../../features/tables/created-table-identities.js');
