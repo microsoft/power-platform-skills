@@ -16,6 +16,7 @@ const { spawnSync } = require('node:child_process');
 const { PLUGIN_ROOT, REPO_ROOT } = require('./helpers/plugin-root.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { SHAPED_JWT, SHAPED_OPAQUE, SHAPED_KEY, SHAPED_SECRETS, STORAGE_SIGNATURE } = require('./helpers/synthetic-token.js');
+const { measureMs, scalingTimes } = require('./helpers/scaling-times.js');
 const { namesCredential } = require('../../../../../plugins/model-apps/engine/contract/token-shapes.js');
 const redaction = require('../../../../../plugins/model-apps/scripts/host/output-redaction.js');
 
@@ -399,15 +400,10 @@ test('1 MB of near misses of a name and its value in a service\'s words is read 
   const slashes = Array.from({ length: 300 }, (_, i) => `client_secret=${'\\'.repeat(i + 1)}"a`).join('');
   for (const unit of ['client_secret=', 'client_secret: ', 'client_secret   ', 'client_secret="', 'client_secret="a client_secret=\'a ', 'client_secret=\\"a', '--client-secret ', 'client_secret=a,', ',', 'a.b/', 'client_secret=a1', 'client_secret=[', 'client_secret=<a', 'client_secret=a(b', '\x1b[31mclient_secret=', '\x1b[31m', '\\', '"', `client_secret=${'\\'.repeat(1023)}`, slashes]) {
     for (const head of ['', 'client_secret=', 'client_secret="']) {
-      const timed = (size) => { const text = head + unit.repeat(Math.ceil(size / unit.length)); const from = process.hrtime.bigint(); shapeSpans(text, 'words'); return Number(process.hrtime.bigint() - from) / 1e6; };
-      // The best of several readings: a stall of the machine only ever adds to one, and a reader that is quadratic (16 times the time for 4 times the text) is so in each. The larger text is read again
-      // only while it looks too slow.
-      const holds = (small, large) => large < 8000 && large / Math.max(small, 5) < 12;
-      timed(1 << 14);
-      const small = Math.min(...Array.from({ length: 5 }, () => timed(1 << 18)));
-      let large = timed(1 << 20);
-      for (let again = 0; again < 6 && !holds(small, large); again += 1) large = Math.min(large, timed(1 << 20));
-      assert.ok(holds(small, large), `${JSON.stringify([head, unit.slice(0, 40)])}: 256 KB took ${small.toFixed(0)} ms, 1 MB ${large.toFixed(0)} ms at best`);
+      const timed = (size) => { const text = head + unit.repeat(Math.ceil(size / unit.length)); return () => measureMs(() => shapeSpans(text, 'words')); };
+      timed(1 << 14)();
+      const { tSmall, tLarge, ratio } = scalingTimes(timed(1 << 18), timed(1 << 20), { maxRatio: 12, minSmall: 5, maxLarge: 8000 });
+      assert.ok(tLarge < 8000 && ratio < 12, `${JSON.stringify([head, unit.slice(0, 40)])}: 256 KB took ${tSmall.toFixed(0)} ms, 1 MB ${tLarge.toFixed(0)} ms`);
     }
   }
 });

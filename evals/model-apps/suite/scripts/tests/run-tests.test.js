@@ -12,7 +12,8 @@ const { shardOption, filesOfShard, partsOf, weightsOf, checkedRecord } = require
 const { DRIFT, recordDrift, readLog, serialize } = require('./helpers/test-durations-refresh.js');
 const { reportAzCalls, installAzGuard, withCmdInPathext, assertNoPathDelimiter, assertResolves, guardedEnv, shimFor, assertQuotable } = require('./helpers/az-guard.js');
 const { callSuiteRunner } = require('./helpers/nested-test-run.js');
-const { scalingTimes } = require('./helpers/scaling-times.js');
+const { performance } = require('node:perf_hooks');
+const { measureMs, scalingTimes } = require('./helpers/scaling-times.js');
 
 test('a scaling check repeats only a failing first pair and keeps both minima', () => {
   const sizes = [];
@@ -41,6 +42,29 @@ test('repeating a scaling check still rejects a quadratic scan', () => {
   const { ratio } = scalingTimes(() => comparisons(64), () => comparisons(256), { maxRatio: 12 });
   assert.ok(ratio > 15, `4x the input took ${ratio.toFixed(1)}x the work`);
   assert.throws(() => assert.ok(ratio < 12), { code: 'ERR_ASSERTION' });
+});
+
+test('a scaling check leaves out what a busy machine or garbage collection adds, on either side, and still rejects a quadratic reader on a busy one', (t) => {
+  // Each sample as [wall, CPU] in milliseconds, told by the two clocks measureMs reads.
+  let [wall, cpu] = [0, 0];
+  t.mock.method(performance, 'now', () => wall);
+  t.mock.method(process, 'cpuUsage', (from) => ({ user: (cpu * 1000) - (from ? from.user : 0), system: 0 }));
+  const sampled = (samples) => () => measureMs(() => { const [w, c] = samples.length > 1 ? samples.shift() : samples[0]; wall += w; cpu += c; });
+  const ratio = (small, large) => scalingTimes(sampled(small), sampled(large), { maxRatio: 12, minSmall: 5, maxLarge: 8000 }).ratio;
+  const linear = {
+    'the short sample fits a gap of the load, the long one never does (as in CI)': [[[700, 170], [166, 166]], [[2094, 664]]],
+    'both are slowed alike': [[[700, 166]], [[2700, 664]]],
+    'collector threads push the CPU time of the long one above its wall time': [[[166, 170]], [[664, 2200]]],
+  };
+  for (const [what, sides] of Object.entries(linear)) assert.ok(ratio(...sides) < 6, what);
+  const quadratic = {
+    'on an idle machine': [[[166, 166]], [[2656, 2656]]],
+    'the short sample is slowed more than the long one': [[[1000, 166]], [[7900, 2656]]],
+    'the first pair is slowed so that it would pass': [[[1000, 166], [166, 166]], [[2700, 2656]]],
+    'the first short sample also pays for its own first run': [[[230, 230], [166, 166]], [[2656, 2656]]],
+    'collector threads on the short one': [[[166, 500]], [[2656, 2656]]],
+  };
+  for (const [what, sides] of Object.entries(quadratic)) assert.ok(ratio(...sides) > 12, what);
 });
 
 // The suite runs below are nested test runs: each is called in a process of its own, under a time limit, ended with its whole process tree and started once

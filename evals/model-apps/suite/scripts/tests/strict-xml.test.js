@@ -3,6 +3,7 @@
 // strict-xml-oracle.test.js; what a page is deleted by is in sitemap-pages.test.js and teardown-navigation-proof-real-bundle.test.js.
 const test = require('node:test');
 const assert = require('node:assert');
+const { measureMs, scalingTimes } = require('./helpers/scaling-times.js');
 const { readXmlElements, XML_PREDEFINED, work } = require('../../../../../plugins/model-apps/engine/codec/strict-xml.js');
 
 const all = () => true;
@@ -13,23 +14,17 @@ const pathCharactersOf = (xml, wanted = all, options) => {
   return { r, built: work.pathCharacters - before };
 };
 // For the cost that only a clock can tell (a scan of the text): how the time of a read grows with the size of the document, in this process, between a document and one `factor`
-// times as large. Linear growth is `factor` times; the square is factor² times. The two sizes are read in turn, round after round, and the least time of each is kept: a busy machine
-// slows both alike while it is busy, and the least of several reads leaves out what it adds to one. The bound sits at three times linear, far from the square, so a loaded run
+// times as large. Linear growth is `factor` times; the square is factor² times. The two sizes are read in turn, round after round, and compared by what a busy machine does not
+// add to (helpers/scaling-times.js). The bound sits at three times linear, far from the square, so a loaded run
 // does not fail it and a quadratic reader cannot pass it. A small side shorter than a millisecond counts as one millisecond: timer noise is then not mistaken for growth.
 const FACTOR = 8;
 const assertLinearGrowth = (what, build, small, wanted = all, rounds = 25) => {
   const sizes = [small, small * FACTOR];
   const texts = sizes.map(build);
-  const best = [Infinity, Infinity];
   texts.forEach((xml) => readXmlElements(xml, wanted));
-  for (let round = 0; round < rounds; round += 1) {
-    texts.forEach((xml, i) => {
-      const started = process.hrtime.bigint();
-      readXmlElements(xml, wanted);
-      best[i] = Math.min(best[i], Number(process.hrtime.bigint() - started) / 1e6);
-    });
-  }
-  assert.ok(best[1] < Math.max(best[0], 1) * FACTOR * 3, `${what}: ${best[0].toFixed(1)} ms at ${sizes[0]}, ${best[1].toFixed(1)} ms at ${sizes[1]} — growing faster than linearly`);
+  const [one, large] = texts.map((xml) => () => measureMs(() => readXmlElements(xml, wanted)));
+  const { tSmall, tLarge, ratio } = scalingTimes(one, large, { maxRatio: FACTOR * 3, minSmall: 1, atLeast: rounds, pairs: rounds });
+  assert.ok(ratio < FACTOR * 3, `${what}: ${tSmall.toFixed(1)} ms at ${sizes[0]}, ${tLarge.toFixed(1)} ms at ${sizes[1]} — growing faster than linearly`);
 };
 const ok = (xml, wanted = all) => {
   const r = readXmlElements(xml, wanted);

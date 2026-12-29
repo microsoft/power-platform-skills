@@ -7,6 +7,7 @@
 // transpile and upload is asserted in genpage-dispatch-contract.test.js.
 
 const { PLUGIN_ROOT, REPO_ROOT } = require('./helpers/plugin-root.js');
+const { measureMs, scalingTimes } = require('./helpers/scaling-times.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -1707,15 +1708,10 @@ test('griffel-styles: the time grows with the page, not with its square', (t) =>
     const large = page(size * 8);
     griffelStyleProblems(large);
     // 8x the size is 8x the time when linear and about 64x when quadratic (a member access that re-reads the text before it did exactly that); the wide margin keeps
-    // the two apart on a busy host, and a pause on one run gets two more tries.
-    let ratio = Infinity;
-    let timings = '';
-    for (let attempt = 0; attempt < 3 && !(ratio < 25); attempt += 1) {
-      const [tSmall, tLarge] = [medianMs(() => griffelStyleProblems(small), 5), medianMs(() => griffelStyleProblems(large), 5)];
-      ratio = tLarge / Math.max(tSmall, 2);
-      timings = `${tSmall.toFixed(1)} -> ${tLarge.toFixed(1)} ms`;
-    }
-    assert.ok(ratio < 25, `${shape}: 8x the size took ${ratio.toFixed(1)}x the time (${timings})`);
+    // the two apart, and what a busy host adds is left out (helpers/scaling-times.js).
+    const [one, eight] = [small, large].map((text) => () => measureMs(() => griffelStyleProblems(text)));
+    const { tSmall, tLarge, ratio } = scalingTimes(one, eight, { maxRatio: 25, minSmall: 2, atLeast: 5, pairs: 15 });
+    assert.ok(ratio < 25, `${shape}: 8x the size took ${ratio.toFixed(1)}x the time (${tSmall.toFixed(1)} -> ${tLarge.toFixed(1)} ms)`);
   }
   assert.equal(griffelStyleProblems(SHAPES[0][2](2000)).calls, 1);
 });

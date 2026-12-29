@@ -571,9 +571,8 @@ test('1 MB of near misses of a name and its value, a password and a signature is
 
 test('the query of URLs is read in one pass: text dense with URLs and no query, or with quotes that open nothing, takes time that grows with its size', () => {
   const timed = (text) => {
-    const started = process.hrtime.bigint();
-    const out = rule.withoutQueryStrings(text);
-    const ms = Number(process.hrtime.bigint() - started) / 1e6;
+    let out;
+    const ms = measureMs(() => { out = rule.withoutQueryStrings(text); });
     if (!text.includes('?')) assert.equal(out, text);
     return ms;
   };
