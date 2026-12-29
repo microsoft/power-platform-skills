@@ -1766,7 +1766,7 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
 // it cannot replace the error that stopped the phase.
 // Every option the phase reads, here and in its steps (provisionDataModelSteps, lagContext, payOwedLengths, createWaitingKeys,
 // applyStatusReasons, drainLagStatuses): each is read once, then the steps share that copy (engine/support/options-once.js).
-const DATA_MODEL_OPTIONS = ['owedLengths', 'now', 'sleep', 'random', 'sdk', 'provision', 'runner', 'spec', 'apply', 'languageCode', 'warn', 'provisionedLanguages', 'preResolvedLanguageCode', 'reconcileLookupLabels', 'inlineColumns', 'dateBehaviorPreflight', 'authorizedDestructive', 'publicationBarrier', 'createdTables', 'localizedLabelsChecked', 'lengthReceipts', 'priorSchemaText'];
+const DATA_MODEL_OPTIONS = ['owedLengths', 'now', 'sleep', 'random', 'sdk', 'provision', 'runner', 'spec', 'apply', 'languageCode', 'warn', 'provisionedLanguages', 'preResolvedLanguageCode', 'reconcileLookupLabels', 'inlineColumns', 'dateBehaviorPreflight', 'authorizedDestructive', 'publicationBarrier', 'createdTables', 'localizedLabelsChecked', 'lengthReceipts', 'priorSchemaText', 'firstBuildTables'];
 const readLengthReceipts = (receipts, spec, owed, apply) => receipts && apply
   ? require('./primary-length-lag.js').readLengthReceipts(receipts, spec, owed) : new Map();
 async function provisionDataModel(options) {
@@ -2270,7 +2270,7 @@ async function settleOwedLengths(options) {
 // `owed` is the Map provisionDataModel keeps (see there): this attempt's tables whose length is to be set, and those an earlier attempt
 // left unset. `carriedIn` is the set of the second kind as the phase found them; `waitingKeys` collects the alternate keys that wait for
 // a length step, for createWaitingKeys to make once the steps have run.
-async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, languageCode, warn, provisionedLanguages, preResolvedLanguageCode, sleep, reconcileLookupLabels = false, inlineColumns = true, dateBehaviorPreflight = false, authorizedDestructive, publicationBarrier, createdTables, localizedLabelsChecked = false, priorSchemaText, lengthReceipts }, { owed, carriedIn, waitingKeys, waitingStatuses, lag, claims: held, persistedLengths }) {
+async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, languageCode, warn, provisionedLanguages, preResolvedLanguageCode, sleep, reconcileLookupLabels = false, inlineColumns = true, dateBehaviorPreflight = false, authorizedDestructive, publicationBarrier, createdTables, localizedLabelsChecked = false, priorSchemaText, lengthReceipts, firstBuildTables }, { owed, carriedIn, waitingKeys, waitingStatuses, lag, claims: held, persistedLengths }) {
   // `lookupLabels` records the label each spec lookup column carries once this phase is done
   // (`<referencing>|<lookup logical>` -> { label }), so a later phase that repairs something derived
   // from it - an existing form's cell label - repairs it to what the column now says.
@@ -2423,8 +2423,8 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           if (persistedLengths.has(logical)) { lengthReceipts.clear(logical, persistedLengths.get(logical)); persistedLengths.delete(logical); owed.delete(logical); carriedIn.delete(logical); }
           // Recorded the moment the create is acknowledged, before anything later in the phase can halt: the caller's set outlives this attempt, and a later attempt of the same build finds the table and reuses it.
           if (createdTables instanceof Set) { createdTables.add(logical); columnsMade(createdTables).add(`${logical}|${e.primaryAttribute.schemaName.toLowerCase()}`); }
-          // And its identity, kept only for a spec that grants (writer/grant-boundary.js, its one reader: only this invocation's acknowledged create of that same table exempts a grant on it from a key), so a build that grants nothing loads exactly the modules it did.
-          if (createdTables instanceof Set && t.metadataId && require('../../support/stages.js').declaresGrants(spec)) require('./created-table-identities.js').createdTableIdentities(createdTables).set(logical, String(t.metadataId).toLowerCase());
+          // And its identity, kept only for a spec that grants (writer/grant-boundary.js, its one reader: only this invocation's acknowledged create of that same table exempts a grant on it from a key), so a build that grants nothing loads exactly the modules it did. The workspace keeps it too (`firstBuildTables`), for the next invocation of the same first build (build/grant-first-build.js).
+          if (createdTables instanceof Set && t.metadataId && require('../../support/stages.js').declaresGrants(spec)) { require('./created-table-identities.js').createdTableIdentities(createdTables).set(logical, String(t.metadataId).toLowerCase()); if (firstBuildTables) firstBuildTables().note(logical, { id: t.metadataId, rows: t.entitySetName }); }
         } catch (err) {
           // An answer that names no usable id has stopped the run already (insert-outcome.js acknowledgedCreate), whatever its words, the table's name among them, say.
           if (ownSettled(err)) throw err;

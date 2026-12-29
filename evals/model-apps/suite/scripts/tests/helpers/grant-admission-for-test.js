@@ -47,7 +47,7 @@ const readOver = (client, origin) => async (apiPath, options) => {
  * Admit `spec`'s grants as the apply command does, when the apply would run its security phase. Answers the options the build is handed
  * (with the pair's handle and the environment it was admitted for) and the runner to hand them to, or the refusal the command line prints.
  * @param {object} spec the App Spec
- * @param {object} opts the build's options (`apply`, `phases`)
+ * @param {object} opts the build's options (`apply`, `phases`), and `firstBuild`, the workspace's record of its first build as the entry pair hands it
  * @param {{ get(url: string): Promise<{ status: number, body: any }> }} client the test's HTTP client over its fake org
  * @param {string} origin the fake org's origin
  * @param {string[]} [authorize] the `grant:role:…` keys the maker passed
@@ -64,10 +64,11 @@ async function admitForTest(spec, opts, client, origin, authorize = []) {
     approved: new Set(authorize),
     brand: {},
     environment: origin,
+    ...(opts.firstBuild ? { firstBuild: opts.firstBuild } : {}),
   });
   if (!answer || !answer.verdict) return { refusal: answer && answer.refusal };
   return {
-    opts: { ...opts, env: origin, ...(authorize.length ? { authorizedRoleGrants: new Set(authorize) } : {}), grantAdmission: answer.verdict },
+    opts: { ...opts, firstBuild: undefined, env: origin, ...(authorize.length ? { authorizedRoleGrants: new Set(authorize) } : {}), grantAdmission: answer.verdict },
     runBuild: replayBody([answer.verdict]),
   };
 }

@@ -29,7 +29,7 @@ test.before(async () => {
 
 const REFUSED = () => ({ statusCode: 400, headers: {}, body: JSON.stringify({ error: { code: '0x80040203', message: 'Invalid argument.' } }) });
 // What such a stop says last, of what the next run needs besides the same command. Off (not said): that run is refused, and nothing said it would be.
-const NEEDS_ACCESS = / If this build stopped before it gave the spec\u2019s roles their access, the next run also asks for approval of that access, and lists the --authorize keys\.$/;
+const NEEDS_ACCESS = / If this build stopped before it gave the spec\u2019s roles their access, the next run can ask for approval of that access, and then lists the --authorize keys\. It does not ask for a persona\u2019s access to a table this build made, unless somebody else has added rows to it since\.$/;
 // Advice that is not for a maker, or that finishing the app makes wrong. Off (the SDK's words passed on).
 const NOT_FOR_A_MAKER = /fetch the app|reconcile it|deleteRecord|maker portal|partial app/i;
 // Off (finishUnfinished answering null): each of these runs is refused, on every run.

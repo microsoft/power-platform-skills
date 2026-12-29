@@ -198,6 +198,61 @@ test('the stock command line\'s rebuild of a persona whose role lost its access,
   assert.deepEqual(grantsOf(seen).map((r) => r.line), ['POST /api/data/v9.0/roles(<id>)/Microsoft.Dynamics.CRM.ReplacePrivilegesRole']);
 });
 
+// The first build of a new app in more than one invocation: the data stage and then the full build, as the app-builder skill runs it
+// (skills/app-builder/SKILL.md, Phase 1.5), and the rerun of a first build that stopped before its roles. The tables are this workspace's own,
+// so nothing is asked; a table that anything says otherwise of is asked about as an existing one (engine/build/grant-first-build.js).
+const DATA_STAGE = { script: 'build-model-app.js', args: (run) => [...COMMANDS.cold.args(run), '--stage', 'data'] };
+const fullBuild = (setup, ...extra) => ({ ...COMMANDS.cold, name: 'full', setup, args: (run) => [...COMMANDS.cold.args(run), '--non-interactive', ...extra] });
+const PROOF = ['GET /api/data/v9.2/systemusers(<id>)/Microsoft.Dynamics.CRM.RetrieveUserSetOfPrivilegesByNames(PrivilegeNames=@names)?@names=%5B%22prvReadcontoso_project%22%5D',
+  'GET /api/data/v9.2/contoso_projects?$select=contoso_projectid%2C_createdby_value&$top=1'];
+const recordFolder = (run) => path.join(run, 'workspace', 'first-build-tables');
+const asks = (result, seen) => {
+  assert.equal(result.status, 1, result.stderr.slice(-2000));
+  assert.ok(`${result.stdout}\n${result.stderr}`.includes(`--authorize ${KEY}`), `${result.stdout}\n${result.stderr}`.slice(-2000));
+  assert.deepEqual(seen.filter((r) => r.method !== 'GET').map((r) => r.line), []);
+};
+
+test('the data stage and then the full build of a new app with a persona: nothing is asked, for two more reads', { timeout: 300000 }, async () => {
+  const { seen, observe } = recorder();
+  const result = await measure({ command: fullBuild(DATA_STAGE), input: 'persona', traceGc: false, observe, inspect: ({ run }) => fs.readdirSync(recordFolder(run)).map((f) => JSON.parse(fs.readFileSync(path.join(recordFolder(run), f), 'utf8'))) });
+  assert.equal(result.status, 0, result.stderr.slice(-2000));
+  assert.equal(grantsOf(seen).length, 1, 'the persona has its access');
+  assert.deepEqual(seen.map((r) => r.line).filter((line) => /systemusers|contoso_projects\?/.test(line)), PROOF);
+  assert.deepEqual(result.inspected.map((r) => [r.ended, r.tables]), [[true, {}]], 'the first build is over: the next change of access is asked about');
+});
+
+test('the same full build with its access approved beforehand proves nothing about the table, so it sends neither read', { timeout: 300000 }, async () => {
+  const { seen, observe } = recorder();
+  const result = await measure({ command: fullBuild(DATA_STAGE, '--authorize', KEY), input: 'persona', traceGc: false, observe });
+  assert.equal(result.status, 0, result.stderr.slice(-2000));
+  assert.deepEqual(seen.filter((r) => /systemusers|contoso_projects\?/.test(r.line)), []);
+});
+
+test('the rerun of a first build that stopped before its roles: nothing is asked, and the persona has its access', { timeout: 300000 }, async () => {
+  const { seen, observe } = recorder();
+  let stopped = false;
+  const answer = async (request) => {
+    if (stopped || request.method !== 'POST' || !/\/roles$/.test(request.url)) return undefined;
+    stopped = true;
+    return { statusCode: 403, headers: { 'content-type': 'application/json' }, body: { error: { code: '0x80040220', message: 'not now' } } };
+  };
+  const result = await measure({ command: fullBuild({ ...COMMANDS.cold, stops: true }, '--allow-destructive'), input: 'persona', traceGc: false, observe, answer });
+  assert.equal(stopped, true);
+  assert.equal(result.status, 0, result.stderr.slice(-2000));
+  assert.equal(grantsOf(seen).length, 1);
+});
+
+const ANOTHER = '22222222-0000-4000-8000-0000000000aa';
+for (const [what, prepare] of [
+  ['the data stage was run by 2.30.0, which kept no record of the table\'s id', async (run) => fs.rmSync(recordFolder(run), { recursive: true })],
+  ['somebody else has added a row to the table since', async (run, { org }) => { org.seedRow('contoso_projects', { contoso_name: 'Payroll', _createdby_value: ANOTHER }); }],
+]) {
+  test(`the full build after a data stage still asks when ${what}`, { timeout: 300000 }, async () => {
+    const { seen, observe } = recorder();
+    asks(await measure({ command: fullBuild(DATA_STAGE), input: 'persona', traceGc: false, observe, prepare }), seen);
+  });
+}
+
 // A token in the shape the Azure CLI answers (not a credential), issued on each fetch to another user of one tenant: the number of the fetch
 // is one character of the payload's base64url text, and so one letter of the user's id.
 const part = (text) => Buffer.from(text).toString('base64url');

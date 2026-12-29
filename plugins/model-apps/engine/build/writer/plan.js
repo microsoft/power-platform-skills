@@ -389,7 +389,7 @@ async function annotateLivePlan(plan, { spec, provision, warn, grants } = {}) {
     }
   }
   // The grant lines last (engine/build/grant-plan.js): `grants.items` hold their offline text until this relabels them.
-  if (grants && grants.items.length) await require('../grant-plan.js').labelGrantPlan(grants.items, spec, { provision, approved: grants.approved });
+  if (grants && grants.items.length) await require('../grant-plan.js').labelGrantPlan(grants.items, spec, { provision, approved: grants.approved, firstBuild: grants.firstBuild });
   return plan;
 }
 

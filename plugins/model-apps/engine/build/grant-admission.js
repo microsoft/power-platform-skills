@@ -15,10 +15,11 @@
 //   3. An admitted apply carries a frozen verdict this module minted (`isAdmitted` checks it by identity, never by shape), which the
 //      writer's backstops and the write boundary (engine/build/writer/grant-boundary.js) require.
 //
-// Ownership is strict and per invocation: a grant on a table needs no key only when the table is declared without `existing: true`
-// AND is confirmed absent now, so this invocation is the one that will create it (a conditional grant: the write boundary later
-// requires this invocation's own acknowledged create of that same table). A table created by an earlier run, a resumed run included,
-// is not this invocation's, and no workspace file says otherwise.
+// Ownership is strict: a grant on a table needs no key only when the table is declared without `existing: true` AND either
+//   - is confirmed absent now, so this invocation is the one that will create it (a conditional grant: the write boundary later
+//     requires this invocation's own acknowledged create of that same table); or
+//   - for a persona's grant, is still the table an earlier invocation of this same first build created, with nobody else's rows in it
+//     (grant-first-build.js, the whole rule). It is then sent as an approved grant is, checked against the table by its id.
 //
 // Access a role already holds is not new: a grant whose every privilege the live role holds at the same depth or deeper needs no key,
 // so an unchanged rebuild asks for none (grant-standing.js). The comparison is with the role this build resolved, by id, in its business
@@ -33,6 +34,8 @@ const { lazyFunctions } = require('../support/lazy-functions.js');
 const { readTablesFacts, readTablesAlone, makesTable, exposesNoPrivileges } = require('./grant-tables.js');
 // Which role each persona has, what each existing role holds now, and how each declared grant stands against it.
 const { APP_READ, query, rowsOf, readPersonaRoles, readSameNameRoles, personaRowsSay, businessUnitState, roleIdOfGrant, readRolePrivileges, grantStanding, grantsNothingNew } = require('./grant-standing.js');
+// Loaded only for a persona's grant on a table that is there and that its role does not hold.
+const { firstBuildTables } = lazyFunctions(() => require('./grant-first-build.js'));
 // This module resolves its map helpers lazily. A grant-free run sends no privilege-map request.
 const { privilegeMapReadNeeded, readPrivilegeMap, privilegeTablesOf } = lazyFunctions(() => require('./privilege-map.js'));
 // The code of a missing approval, or of a privilege that would reach a table no approval covers (the guards keep their own codes).
@@ -174,7 +177,7 @@ async function settleGrantDecision(spec, facts, ports, given) {
   const decided = decideGrantAdmission(spec, facts, given);
   // A shared definition can omit a malformed ID from an individual answer. Never waive an approval on that
   // evidence alone: verify the table and any shared persona match for every grant that relies on held access.
-  const held = decided.verdict?.grants.filter((g) => !decided.verdict.approved.has(g.key) && !decided.verdict.conditional.has(g.key)) || [];
+  const held = decided.verdict?.grants.filter((g) => ![decided.verdict.approved, decided.verdict.conditional, decided.verdict.firstBuild].some((keys) => keys.has(g.key))) || [];
   const alone = decided.refusal ? await readFactsAlone(facts, ports.read) : held.length ? await readFactsAlone(facts, ports.read, {
     tablesToCheck: new Set(held.map((g) => g.table)),
     rolesToCheck: new Set(held.filter((g) => g.source === 'persona').map((g) => lower(g.target.name))),
@@ -217,10 +220,10 @@ const buPhrase = (bu, root) => (bu === undefined || bu === root ? 'in the root b
  * duplicate guards, a privilege that would reach a table no approval covers, then every missing key at once.
  * @param {object} spec
  * @param {object} facts readGrantFacts' answer
- * @param {{ approved: Set<string>, brand: object }} given the exact keys the maker passed (`--authorize grant:...`, already checked
- *   against the spec), and the caller's brand for a refusal
+ * @param {{ approved: Set<string>, brand: object, made?: Map<string, string> }} given the exact keys the maker passed (`--authorize grant:...`,
+ *   already checked against the spec), the caller's brand for a refusal, and the tables of this app's first build by id (grant-first-build.js)
  */
-function decideGrantAdmission(spec, facts, { approved = new Set(), brand, environment } = {}) {
+function decideGrantAdmission(spec, facts, { approved = new Set(), brand, environment, made = new Map() } = {}) {
   const guard = (code, line) => ({ refusal: refusalOf(code, [GUARD_HEADLINE, line], brand) });
   const grants = declaredGrants(spec);
   // Roles: each roleGrants target exactly resolved; each persona's role new or reusable.
@@ -258,18 +261,22 @@ function decideGrantAdmission(spec, facts, { approved = new Set(), brand, enviro
     if ((fact.exposesNone || (fact.presence !== 'present' && links.has(table))) && grants.some((g) => g.table === table)) return guard(ROLE_GRANT_UNAUTHORIZED, `${exposesNoPrivileges(table)}.`);
   }
   // Each declared grant: exempt when its table is declared without `existing: true` AND confirmed absent now (conditional on this
-  // invocation's own create), or when the role already holds it (which the write boundary reads again); every other grant needs its key.
+  // invocation's own create), when the role already holds it (which the write boundary reads again), or when its table is still the one
+  // this app's first build made (`made`, by id, so facts read again after it was worked out must agree); every other grant needs its key.
   const { held } = grantStanding(spec, facts, grants);
   const conditional = new Set();
+  const firstBuild = new Set();
   const missing = [];
   const madeHere = makesTable(spec, facts);
   for (const g of grants) {
     if (madeHere(g.table)) { conditional.add(g.key); continue; }
-    if (!approved.has(g.key) && !held.has(g.key)) missing.push(g);
+    if (approved.has(g.key) || held.has(g.key)) continue;
+    if (g.source === 'persona' && made.has(g.table) && made.get(g.table) === facts.tables.get(g.table).metadataId) firstBuild.add(g.key);
+    else missing.push(g);
   }
   // Privilege scope, for every role whose tables are present: compile what the SDK would send (its supported-access, depth and
   // shared-privilege rules), then every privilege id the role does not already hold must reach only tables this role is granted, for
-  // that access at that depth or deeper, each of them approved, held, conditional or injected. A grant on a conditional table is checked
+  // that access at that depth or deeper, each of them approved, held, of the first build, conditional or injected. A grant on a conditional table is checked
   // at the write boundary, once the table exists.
   const roles = new Map();
   for (const g of grants) {
@@ -286,7 +293,7 @@ function decideGrantAdmission(spec, facts, { approved = new Set(), brand, enviro
   const scopeRefusals = [];
   for (const [k, role] of roles) {
     const target = role.source === 'persona' ? personaRole.get(k.slice(2)) : roleGrantTarget.get(role.index);
-    const scope = privilegeScopeProblem(role, facts, { approved, conditional, held, live: target && facts.rolePrivileges.get(target.roleId) });
+    const scope = privilegeScopeProblem(role, facts, { approved, conditional, held, firstBuild, live: target && facts.rolePrivileges.get(target.roleId) });
     if (scope) scopeRefusals.push(scope);
   }
   if (scopeRefusals.length) return { refusal: refusalOf(ROLE_GRANT_UNAUTHORIZED, [GUARD_HEADLINE, ...scopeRefusals], brand) };
@@ -315,6 +322,7 @@ function decideGrantAdmission(spec, facts, { approved = new Set(), brand, enviro
     caller: facts.caller,
     approved: readOnlySet(new Set(approved)),
     conditional: readOnlySet(new Set(conditional)),
+    firstBuild: readOnlySet(firstBuild),
     // What each write must be bound to: the admitted reusable persona role, or a creation (whose id only this invocation's own
     // acknowledged create can supply), and each roleGrants target's resolved id.
     personaRoles: readOnlyMap(new Map([...personaRole].map(([k, f]) => [k, Object.freeze({ kind: f.state, roleId: f.roleId, businessUnitId: f.businessUnitId })]))),
@@ -418,7 +426,7 @@ function describeRole(g, spec, facts, roleGrantTarget, personaRole) {
 }
 
 // The privilege-scope check of one role's grants on present tables (null when every compiled privilege stays inside what is covered).
-function privilegeScopeProblem(role, facts, { approved, conditional, held, live }) {
+function privilegeScopeProblem(role, facts, { approved, conditional, held, firstBuild, live }) {
   const requests = [];
   const covered = new Map(); // table -> Map(access -> deepest covered scope)
   const cover = (table, access, scope) => {
@@ -429,7 +437,7 @@ function privilegeScopeProblem(role, facts, { approved, conditional, held, live 
   for (const g of role.grants) {
     const fact = facts.tables.get(g.table);
     if (conditional.has(g.key) || !fact || fact.presence !== 'present') continue;
-    if (!approved.has(g.key) && !held.has(g.key)) continue; // a missing key is refused by the caller, with every other missing key
+    if (!approved.has(g.key) && !held.has(g.key) && !firstBuild.has(g.key)) continue; // a missing key is refused by the caller, with every other missing key
     for (const [access, scope] of g.accesses) { requests.push({ entity: g.table, access: [access], scope }); cover(g.table, access, scope); }
   }
   if (role.injected) {
@@ -501,13 +509,16 @@ function accessOfPrivilege(id, requests, privilegesOf) {
 
 /**
  * Admission, end to end: read the facts over the GET-only `read`, then decide. Never throws for a refusal; a read that throws is
- * answered as the refusal of an unknown fact (nothing was sent but reads, and nothing trusted was written).
+ * answered as the refusal of an unknown fact (nothing was sent but reads, and nothing trusted was written). `firstBuild` answers this
+ * workspace's record of the tables its first build of the app made (grant-first-build.js), where the caller has one.
  * @returns {Promise<{ verdict: object } | { refusal: object }>}
  */
-async function admitSecurity(spec, { read, callerId, approved, brand, environment }) {
+async function admitSecurity(spec, { read, callerId, approved, brand, environment, firstBuild }) {
   const ports = { read: (apiPath, options) => read(apiPath, options), callerId };
   try {
-    const { verdict, refusal } = await settleGrantDecision(spec, await readGrantFacts(spec, { ...ports, keyed: !!(approved && approved.size) }), ports, { approved, brand, environment });
+    const facts = await readGrantFacts(spec, { ...ports, keyed: !!(approved && approved.size) });
+    const made = firstBuild ? await firstBuildTables(spec, facts, { read: ports.read, approved, firstBuild }) : undefined;
+    const { verdict, refusal } = await settleGrantDecision(spec, facts, ports, { approved, brand, environment, made });
     return refusal ? { refusal } : { verdict };
   } catch (e) {
     return { refusal: refusalOf(ROLE_GRANT_UNAUTHORIZED, [GUARD_HEADLINE, `The roles and tables this build grants on could not be read: ${e && e.message ? e.message : e}`], brand) };

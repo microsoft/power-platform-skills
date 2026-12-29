@@ -104,6 +104,9 @@ const WRITER_PORTS = Object.freeze({
 const WRITER_OPTIONAL_PORTS = Object.freeze({
   utf8: Object.freeze(['decodeFatal']),
   primaryLengths: Object.freeze(['open']),
+  // open({ workspaceDir, environment, solution, app, create? }) -> { note(table, { id, rows }), end(), read() }, or undefined where the workspace
+  // keeps none and `create` is not set: the tables this app's first build made (scripts/host/first-build-tables.js). A host without it asks.
+  firstBuildTables: Object.freeze(['open']),
 });
 
 // One invocation's latches: the protected configuration hookup of each managed create gate, kept across whole-build retries, and the

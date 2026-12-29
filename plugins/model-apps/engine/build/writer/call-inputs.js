@@ -336,7 +336,7 @@ async function dryRun(spec, opts, { run, callInputs, plan }) {
   const canProbe = opts.livePlan !== false && provision && typeof familiesOf(provision).records.queryRecords === 'function';
   if (canProbe) {
     try {
-      await annotateLivePlan(plan, { spec, provision, warn: opts.warn, grants: { items: grantItems, approved: opts.authorizedRoleGrants } });
+      await annotateLivePlan(plan, { spec, provision, warn: opts.warn, grants: { items: grantItems, approved: opts.authorizedRoleGrants, firstBuild: grantItems.length ? require('../grant-first-build.js').firstBuildRecord(callInputs.ports, { spec, environment: opts.env, workspaceDir: opts.workspaceDir }) : undefined } });
     } catch (err) {
       // The plan itself is still worth printing; say the states are missing rather than implying
       // every item is a create.

@@ -389,7 +389,8 @@ async function measure({ command, input, budget = 'D', plugin = PLUGIN_DIR, root
         const setup = await spawnRun({ ...common, script: step.script, args: step.args(run, handed), budget: 'D', setup: true });
         setupPids.push(setup.pid);
         if (setup.outlived) throw new Error(`memory-budget: a process the set-up command started was still running ${OUTLIVED_MS / 1000} s after it exited`);
-        if (setup.status !== 0) throw new Error(`memory-budget: the set-up command failed (${setup.status}): ${setup.stderr.slice(-2000)}`);
+        // `stops`: a set-up that a case's `answer` stops part way, whose rerun is the measured run.
+        if (step.stops ? setup.status === 0 : setup.status !== 0) throw new Error(`memory-budget: the set-up command ${step.stops ? 'did not stop' : 'failed'} (${setup.status}): ${setup.stderr.slice(-2000)}`);
         handed = setup.stdout;
         printed.push(setup.stdout);
       }

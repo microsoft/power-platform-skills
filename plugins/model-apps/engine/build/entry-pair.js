@@ -139,7 +139,8 @@ const createInvocation = () => Object.freeze({ protectedHookups: new WeakMap(), 
 // of THAT invocation, the maker's approval keys and the environment the invocation writes to. Read once, here, as own data properties (a
 // getter could answer differently later, so it is refused unrun) and kept frozen in the pair: admission never takes a reader, a key or
 // an environment from the call that asks it, so a decision is always about the environment the invocation that opened the pair writes.
-const BINDING = Object.freeze(['environment', 'read', 'callerId', 'approved']);
+// `workspaceDir` names the folder whose record of this app's first build admission may read, through the writer's own port for it.
+const BINDING = Object.freeze(['environment', 'read', 'callerId', 'approved', 'workspaceDir']);
 function bindingOf(given) {
   if (given === undefined) return undefined;
   if (!isObject(given)) throw refused('what the pair admits over must be an object');
@@ -152,9 +153,10 @@ function bindingOf(given) {
   }
   if (typeof own.environment !== 'string' || !own.environment.trim()) throw refused('the pair\'s admission names no environment');
   if (typeof own.read !== 'function' || typeof own.callerId !== 'function') throw refused('the pair\'s admission has no reader or caller identity');
+  if (own.workspaceDir !== undefined && typeof own.workspaceDir !== 'string') throw refused('the pair\'s workspace folder is not a path');
   const keys = own.approved === undefined ? [] : own.approved instanceof Set || Array.isArray(own.approved) ? [...own.approved] : null;
   if (!keys || !keys.every((k) => typeof k === 'string')) throw refused('the pair\'s approval keys are not a list of keys');
-  return Object.freeze({ environment: own.environment, read: own.read, callerId: own.callerId, approved: Object.freeze(keys) });
+  return Object.freeze({ environment: own.environment, read: own.read, callerId: own.callerId, approved: Object.freeze(keys), workspaceDir: own.workspaceDir });
 }
 
 /**
@@ -224,8 +226,10 @@ function entriesOver(body, { portsOf, defaults, check: checkBuild } = {}, intern
     async function admit(spec, asked) {
       if (binding === undefined) throw refused('this pair was opened without what it admits over, so it admits nothing');
       const brand = isObject(asked) && owns(asked, 'brand') ? Object.getOwnPropertyDescriptor(asked, 'brand').value : undefined;
+      if (ports === undefined) ports = portsNow();
       const answer = await require('./grant-admission.js').admitSecurity(spec, {
         read: binding.read, callerId: binding.callerId, approved: new Set(binding.approved), brand, environment: binding.environment,
+        firstBuild: ports && require('./grant-first-build.js').firstBuildRecord(ports, { spec, environment: binding.environment, workspaceDir: binding.workspaceDir }),
       });
       if (!answer || !answer.verdict) return Object.freeze({ refusal: answer && answer.refusal });
       const handle = Object.freeze(Object.create(null));

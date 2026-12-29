@@ -14,6 +14,7 @@ const { settleHaltDebts } = require('./halt-debts.js');
 const { takePorts } = require('../../support/required-ports.js');
 const { columnsMade } = require('../../transport/write-outcome.js');
 const { securityPhase } = require('./security.js');
+const { appUniqueName } = require('../../contract/app-unique-name.js');
 // A session's own place for what a build does with a write of it that was refused (transport/sdk-session.js REFUSED_WRITES; registered, so nothing is loaded for it).
 const REFUSED_WRITES = Symbol.for('power-platform-skills.model-apps.refused-writes');
 const { sampleDataPhase } = require('./sample-data.js');
@@ -317,10 +318,15 @@ function aiFeaturesStep(callInputs, attemptState) {
   return undefined;
 }
 
-function securityStep(callInputs, attemptState) {
-  const { has } = callInputs;
-  if (has('security')) return securityPhase(callInputs, attemptState);
-  return undefined;
+// The app's roles have their access once this step ends, granted here or none declared, so a later grant is new access to an app that
+// exists: the workspace's account of its first build ends with it (build/grant-first-build.js). A step that stops leaves it open.
+async function securityStep(callInputs, attemptState) {
+  const { has, apply, ports, opts, spec } = callInputs;
+  if (!has('security')) return undefined;
+  const done = await securityPhase(callInputs, attemptState);
+  const record = apply && ports.firstBuildTables && ports.firstBuildTables.open({ workspaceDir: ports.leases.workspaceOf(opts), environment: opts.env, solution: spec.solution && spec.solution.uniqueName, app: appUniqueName(spec) });
+  if (record) record.end();
+  return done;
 }
 
 // 8. Publish, on the decision made before the first step (publishInPhase8), the one every deferred publish was owed to.

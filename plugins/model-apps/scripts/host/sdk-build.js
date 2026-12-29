@@ -213,6 +213,13 @@ function nodeWriterPorts() {
       }
       return require('./primary-length-receipts.js').openPrimaryLengthReceipts(opts);
     } }),
+    // Read or marked, as opposed to added to (`create`), only where the workspace has the folder: a build that finds none loads nothing for it.
+    firstBuildTables: Object.freeze({ open: (opts) => {
+      if (!opts.create) {
+        try { files.lstat(files.join(opts.workspaceDir, 'first-build-tables')); } catch (error) { if (error.code === 'ENOENT') return undefined; }
+      }
+      return require('./first-build-tables.js').openFirstBuildTables(opts);
+    } }),
     // readText is the Node files port's own (host/node/state-files.js: fs.readFileSync(file, 'utf8'), fs looked up when called).
     files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource, readText: files.readText }),
     diagnostics: Object.freeze({ line: reportToStderr }),
@@ -269,7 +276,7 @@ function nodeWriterPorts() {
 // pages phase checks each page as it reads it (engine/build/writer/pages-create.js streamedPageNeedingParser). createEngineEntry is the
 // ambient pair's, as it always was: it takes no argument and ignores any it is handed, so it opens an unbound pair, which admits no grant.
 // An apply opens its pair with the admission binding engine/build/apply-run.js builds for the invocation ({ environment, read, callerId,
-// approved }): the programmatic and native applies through openApplyEntry (the ambient pair), and main() of build-model-app.js, run as the
+// approved, workspaceDir }): the programmatic and native applies through openApplyEntry (the ambient pair), and main() of build-model-app.js, run as the
 // process's main module, through commandLineEngineEntry, with the token it minted. The token chooses how pages are checked and the binding
 // what the invocation may grant; neither stands for the other. The binding is forwarded as it came, once, and never read here: the pair
 // (engine/build/entry-pair.js) is its only judge. Handed anything but that token, commandLineEngineEntry answers the ambient pair's entry,

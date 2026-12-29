@@ -664,6 +664,7 @@ function createLifecycleOrg(options = {}) {
     const out = { ...extra };
     for (const name of listOf(query.$select)) {
       if (full[name] !== undefined && full[name] !== null) out[name] = full[name];
+      else if (name === '_createdby_value' && schema.nullable.has(name)) out[name] = IDS.user; // a row of a table a run created is the calling user's, unless it was seeded as somebody else's
       else if (schema.nullable.has(name)) out[name] = null;
       else throw new Unmodelled(`${schema.info.logical} ${full[schema.info.id]} holds no ${name}, which the platform always fills`);
     }
@@ -1157,6 +1158,7 @@ function createLifecycleOrg(options = {}) {
   // Actions and functions (unbound and bound). Each answers as the platform does; null when the path is not one.
   // An action or function takes the parameters in its body or its path, never a query option — but for the ones that read rows
   // (RetrieveUnpublished*: the options of a read) and RetrieveFilteredForms (its `@e`, `@t`, `@u` parameter aliases).
+  const callerPrivileges = new Map();
   const ACTIONS = /^\/(WhoAmI(?:\(\))?|RetrieveProvisionedLanguages(?:\(\))?|RetrieveAvailableLanguages(?:\(\))?|PublishXml|PublishAllXml|AddSolutionComponent|AddAppComponents|RemoveAppComponents|InsertStatusValue|InsertOptionValue|SaveSettingValue|RetrieveSetting\(.*\)|\$batch|[A-Za-z_]\w*\([^)]+\)\/Microsoft\.Dynamics\.CRM\.(AddPrivilegesRole|ReplacePrivilegesRole)|[A-Za-z_]\w*\/Microsoft\.Dynamics\.CRM\.CreateMultiple)$/;
   async function actions(method, p, query, body, headers, where) {
     if (ACTIONS.test(p)) noQuery(query, p);
@@ -1193,6 +1195,19 @@ function createLifecycleOrg(options = {}) {
       app.version = nextVersion();
       app.data.versionnumber = app.version;
       return noContent();
+    }
+    // The privileges a user holds through roles and teams, of the names asked for. The one user modelled is the maker (System Administrator:
+    // every privilege at Global depth), unless a test puts other entries for a name in `org.callerPrivileges`. Documented, not measured.
+    // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/retrieveusersetofprivilegesbynames
+    const userPrivileges = /^\/systemusers\(([^)]+)\)\/Microsoft\.Dynamics\.CRM\.RetrieveUserSetOfPrivilegesByNames\(PrivilegeNames=@names\)$/.exec(p);
+    if (method === 'GET' && userPrivileges) {
+      if (idOf(userPrivileges[1], p) !== IDS.user || Object.keys(query).join() !== '@names') throw new Unmodelled(`${where} is not modelled`);
+      const known = [...metadata.tables.values()].flatMap((t) => t.Privileges || []);
+      return json(200, { RolePrivileges: JSON.parse(query['@names']).flatMap((name) => {
+        const found = known.find((x) => x.Name === name);
+        if (!found) return [];
+        return (callerPrivileges.get(name) || [{ Depth: 'Global' }]).map((entry) => ({ PrivilegeId: found.PrivilegeId, BusinessUnitId: IDS.businessUnit, PrivilegeName: name, RecordFilterId: '00000000-0000-0000-0000-000000000000', RecordFilterUniqueName: '', ...entry }));
+      }) });
     }
     // A bound action on a role: AddPrivilegesRole / ReplacePrivilegesRole { Privileges: [{ PrivilegeId, Depth, BusinessUnitId }] }.
     // The intersect rows carry the depth as a mask (1 Basic, 2 Local, 4 Deep, 8 Global).
@@ -1808,6 +1823,7 @@ function createLifecycleOrg(options = {}) {
     find: (set, predicate) => [...rowsOf(set).values()].map((row) => row.data).filter(predicate),
     // What a test sets up that no lifecycle request makes (a column security profile, its permissions, a second user): a row put in
     // place as the platform holds it, and a component put in a solution, without a request — so neither is counted as a write.
+    callerPrivileges,
     seedRow: (set, data, { published = false } = {}) => clone(insertRow(set, data, { published }).data),
     seedComponent: (solutionName, component) => addComponentByName(solutionName, component),
     // The table the platform makes when it activates a business process flow (see `processFlowTables`), for a flow a test seeds as a row.

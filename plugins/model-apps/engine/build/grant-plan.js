@@ -48,16 +48,18 @@ function getOnly(provision) {
  * The grant lines of a live dry run, in place of `items`' offline labels (each `{ phase: 'security', label }`).
  * @param {Array<{ phase: string, label: string }>} items the plan's grant items, replaced in place
  * @param {object} spec
- * @param {{ provision: object, approved?: Set<string> }} ports
+ * @param {{ provision: object, approved?: Set<string>, firstBuild?: Function }} ports `firstBuild` as admission takes it (grant-first-build.js)
  */
-async function labelGrantPlan(items, spec, { provision, approved }) {
+async function labelGrantPlan(items, spec, { provision, approved, firstBuild }) {
   const read = getOnly(provision);
   const ports = {
     read,
     callerId: async () => { const who = await read('WhoAmI'); return who.status === 200 && who.data ? who.data.UserId : undefined; },
   };
   const given = { approved: approved instanceof Set ? approved : new Set() };
-  const { facts, ...decided } = await settleGrantDecision(spec, await readGrantFacts(spec, { ...ports, keyed: given.approved.size > 0 }), ports, given);
+  const seen = await readGrantFacts(spec, { ...ports, keyed: given.approved.size > 0 });
+  given.made = firstBuild ? await require('./grant-first-build.js').firstBuildTables(spec, seen, { read, approved: given.approved, firstBuild }) : new Map();
+  const { facts, ...decided } = await settleGrantDecision(spec, seen, ports, given);
   const refusals = decided.refusal && decided.refusal.lines[0] === GUARD_HEADLINE ? decided.refusal.lines.slice(1) : [];
   let labels;
   if (refusals.length) {
@@ -75,6 +77,7 @@ async function labelGrantPlan(items, spec, { provision, approved }) {
         return state === 'new' || state === 'reuse' ? state : undefined;
       },
       held: (g) => held.has(g.key),
+      firstBuild: (g) => g.source === 'persona' && given.made.has(g.table) && given.made.get(g.table) === (facts.tables.get(g.table) || {}).metadataId,
       roleGrant: (index) => {
         const f = facts.roleGrants.find((x) => x.index === index);
         return f && f.state === 'resolved' ? `existing role${f.managed ? ', managed' : ''}` : undefined;

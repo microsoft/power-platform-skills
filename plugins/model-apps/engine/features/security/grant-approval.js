@@ -189,7 +189,8 @@ const hasGrants = (spec) => !!spec && ((Array.isArray(spec.personas) && spec.per
 //
 // `live` (engine/build/grant-plan.js, a live dry run) labels a line only with a fact it read: `persona(p)` 'new', 'reuse',
 // 'unchanged' (its role holds exactly this set) or 'withFlow' (it does not, and a flow, whose table a plan does not read, may be why), `roleGrant(index)` the role's description, `table(name)` 'present' or 'absent', `held(g)`
-// true when the role holds all of that grant, which then needs no key and prints none. Offline, what a role holds is not known, so every
+// true when the role holds all of that grant, which then needs no key and prints none, as does one on a table this app's first build made
+// (`firstBuild(g)`). Offline, what a role holds is not known, so every
 // key is printed. A fact it did not read answers undefined: a persona or
 // role line keeps its offline text, and a table line needs its key, as the apply treats a table it could not read; so an unread fact
 // never reads as a confirmed one. No live answer adds a key: each line's key is the spec's.
@@ -218,7 +219,7 @@ function grantPlanLines(spec, live) {
 // The conditional sentence only for a table the spec declares as new and, on a live dry run, that a read confirmed absent.
 function grantPlanLine(g, declaredNew, live) {
   const absent = !live || live.table(g.table) === 'absent';
-  const approval = live && live.held(g) ? 'Already held: no approval needed.' : declaredNew.has(g.table) && absent
+  const approval = live && live.held(g) ? 'Already held: no approval needed.' : live && live.firstBuild && live.firstBuild(g) ? 'Table made by this app\'s first build: no approval needed.' : declaredNew.has(g.table) && absent
     ? `No approval if this build confirms it created the table; otherwise: --authorize ${g.key}`
     : `needs: --authorize ${g.key}`;
   const role = live && g.source === 'roleGrant' ? live.roleGrant(g.index) : undefined;

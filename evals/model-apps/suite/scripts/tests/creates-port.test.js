@@ -426,7 +426,8 @@ assert.deepEqual([...createsModulesIn('scripts/lib'), ...createsModulesIn('engin
 // The grant boundary adds grant-recreated.js, loaded only when the build checks role access.
 // Page recovery adds finishing-page.js, page-content-marks.js and the upload advice in page-upload-ways.js.
 // The new-metadata lag helper is reachable, but loads only after a matching refusal.
-const TODAYS_ROUTE = { modules: 799, sha256: '012d912202823358841a0e64f7860b0d4e5875ef717eea1e0647e9f4f56ed037' };
+// A first build in several runs adds grant-first-build.js and the workspace's record of its tables, first-build-tables.js, for a spec that grants.
+const TODAYS_ROUTE = { modules: 801, sha256: '21a83637664914e7f5b7bcdc6e0e98fc8eadc655e098b77ae976c1d7932e68e3' };
 
 test('today\'s route loads none of the stable-identity modules and still wires the plain pass-through', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');

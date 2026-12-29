@@ -15,7 +15,12 @@ const { directWriterRoute } = require('./helpers/direct-writer-route.js');
 const { roleAccess, privilegeIdOf } = require('./helpers/role-access.js');
 const { SERVICE_ROLE_PRIVILEGES } = require('./helpers/fake-lifecycle-org.js');
 const { untrackedGrants } = require('./helpers/tracked-grants.js');
+const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { nodeWriterPorts } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
+const { openJournal } = require('../../../../../plugins/model-apps/scripts/host/build-journal.js');
+const { firstBuildRecord } = require('../../../../../plugins/model-apps/engine/build/grant-first-build.js');
 const { grantPlanLines, linkTables } = require('../../../../../plugins/model-apps/engine/features/security/grant-approval.js');
+const { labelGrantPlan } = require('../../../../../plugins/model-apps/engine/build/grant-plan.js');
 
 const PM = '33333333-3333-3333-3333-333333333333';
 const table = (schemaName, displayName) => ({ schemaName, displayName, pluralName: `${displayName}s`, primaryAttribute: { schemaName: `${schemaName}name`, displayName: 'Name' } });
@@ -257,6 +262,111 @@ test('a table the spec declares as its own keeps its grant, though a relationshi
   const own = appSpec({ relationships: [{ type: 'ManyToMany', entity1: 'new_ticket', entity2: 'new_note', schemaName: 'new_x', intersectEntityName: 'new_ticket' }] });
   assert.deepEqual([...linkTables(own)], []);
   assert.match(grantPlanLines(own).join('\n'), /--authorize grant:role:dispatcher@root\/new_ticket\/read=user/);
+});
+
+// The data stage of a new app and then its full build, two invocations over one workspace: a persona's access to a table the first one made
+// needs no key (engine/build/grant-first-build.js) while everything shows that it is still that table, in that first build, with nothing in it
+// but what the build's own sample rows account for. grant-cli-handoff.test.js runs the same through the command line; here is each thing that,
+// alone, makes the full build ask as it asks about an existing table.
+const DATA = ['solution', 'data-model', 'sample-data'];
+const SAMPLES = { new_ticket: [{ new_ticketname: 'One' }, { new_ticketname: 'Two' }] };
+async function stagedBuild({ spec = appSpec({ sampleData: SAMPLES }) } = {}) {
+  const hooks = {};
+  const r = directWriterRoute({ transport: (request) => async (req) => (hooks.answer && await hooks.answer(req, request)) || request(req) });
+  seedPm(r.org);
+  const workspaceDir = makeTempDir('first-build-');
+  const run = async (what, options) => {
+    const { phases } = options;
+    const answer = await r.apply(what, { env: r.org.origin, workspaceDir, sampleData: true, firstBuild: firstBuildRecord(nodeWriterPorts(), { spec: what, environment: r.org.origin, workspaceDir }), ...quiet, ...options });
+    if (!answer.refusal) openJournal(workspaceDir, { apply: true, ...(phases === ALL ? {} : { phases }) }).close({ status: answer.result && answer.result.ok ? 'complete' : 'halt' });
+    return answer;
+  };
+  succeeded(await run(spec, { phases: DATA }));
+  const folder = path.join(workspaceDir, 'first-build-tables');
+  const file = path.join(folder, fs.readdirSync(folder).find((name) => name.endsWith('.json')));
+  const rewrite = (change) => fs.writeFileSync(file, JSON.stringify(change(JSON.parse(fs.readFileSync(file, 'utf8')))));
+  return { org: r.org, spec, hooks, workspaceDir, folder, file, rewrite, run, full: (what = spec, options = {}) => run(what, { phases: ALL, ...options }) };
+}
+const SOMEBODY = '22222222-0000-4000-8000-0000000000aa';
+const DISPATCHER_KEY = 'grant:role:dispatcher@root/new_ticket/read=user';
+const refusing = (re) => ({ hooks }) => { hooks.answer = async (req) => (req.method === 'GET' && re.test(decodeURIComponent(req.url)) ? { statusCode: 403, headers: {}, body: '{}' } : null); };
+const line = ({ workspaceDir }, text) => fs.appendFileSync(path.join(workspaceDir, 'build-log.jsonl'), `${text}\n`);
+
+test('the data stage and then the full build: the personas have their access and nothing is asked, with the sample rows of the first in the table', async () => {
+  const b = await stagedBuild();
+  assert.equal(b.org.rowsOf('new_tickets').size, 2);
+  line(b, JSON.stringify({ event: 'run-start', apply: true }));
+  line(b, JSON.stringify({ event: 'run-end', status: 'halt' })); // a full build that stopped does not end the first build
+  const items = [{ phase: 'security', label: '' }];
+  await labelGrantPlan(items, b.spec, { provision: { dataverse: { get: async (where) => { const res = await web(b.org, 'GET', String(where).replace(/^\//, '')); return { status: res.statusCode, body: JSON.parse(res.body) }; } } }, firstBuild: firstBuildRecord(nodeWriterPorts(), { spec: b.spec, environment: b.org.origin, workspaceDir: b.workspaceDir }) });
+  assert.equal(items.filter((i) => /Table made by this app's first build: no approval needed\.$/.test(i.label)).length, 4, items.map((i) => i.label).join('\n'));
+  succeeded(await b.full());
+  exact(b.org);
+});
+
+for (const [what, change] of [
+  ['the workspace has no record of the tables', ({ folder }) => fs.rmSync(folder, { recursive: true })],
+  ['the record is cut short', ({ file }) => fs.writeFileSync(file, fs.readFileSync(file, 'utf8').slice(0, -9))],
+  ['the record is of another environment', ({ rewrite }) => rewrite((d) => ({ ...d, environment: 'f'.repeat(64) }))],
+  ['the record does not name the table', ({ rewrite }) => rewrite((d) => ({ ...d, tables: { new_note: d.tables.new_note } }))],
+  ['the table was deleted and made again', ({ org }) => recreate(org, 'new_ticket')],
+  ['somebody else has a row in it', ({ org }) => { const [id] = org.rowsOf('new_tickets').keys(); org.rowsOf('new_tickets').get(id).data._createdby_value = SOMEBODY; }],
+  ['it holds more rows than the sample ones, all by this account', ({ org }) => { org.seedRow('new_tickets', { new_ticketname: 'Imported' }); }],
+  ['this account sees only its own rows in it', ({ org }) => { org.callerPrivileges.set('prvReadnew_ticket', [{ Depth: 'Basic' }]); }],
+  ['this account sees it through a record filter', ({ org }) => { org.callerPrivileges.set('prvReadnew_ticket', [{ Depth: 'Global', RecordFilterId: SOMEBODY }]); }],
+  ['what this account can see does not read', refusing(/RetrieveUserSetOfPrivilegesByNames/)],
+  ['its rows do not read', refusing(/\/new_tickets\?/)],
+  ['a build here has finished, by its baseline', ({ workspaceDir }) => fs.writeFileSync(path.join(workspaceDir, 'last-applied.json'), '{}')],
+  ['a build here has finished, by its log', (b) => { line(b, JSON.stringify({ event: 'run-start', apply: true })); line(b, JSON.stringify({ event: 'run-end', status: 'complete' })); }],
+  ['the build log does not read whole', (b) => line(b, '{"event":"run-')],
+  ['there is no build log', ({ workspaceDir }) => fs.rmSync(path.join(workspaceDir, 'build-log.jsonl'))],
+]) {
+  test(`the full build after a data stage asks for the key when ${what}`, async () => {
+    const b = await stagedBuild();
+    await change(b);
+    const run = await b.full();
+    assert.ok(run.refusal, said(run));
+    assert.match(run.refusal.message, new RegExp(`--authorize ${DISPATCHER_KEY}`));
+    assert.deepEqual(run.sent.filter((q) => q.method !== 'GET'), []);
+  });
+}
+
+test('the full build after a data stage asks for a role somebody else made, and for a table the spec now calls existing', async () => {
+  const b = await stagedBuild();
+  const existing = { ...b.spec, entities: [{ ...table('new_ticket', 'Ticket'), existing: true }, table('new_note', 'Note')] };
+  const asked = await b.full(existing);
+  assert.match(asked.refusal.message, new RegExp(`--authorize ${DISPATCHER_KEY}`));
+  assert.doesNotMatch(asked.refusal.message, /new_note\/read/, 'the other table is still its own');
+  const granted = await b.full({ ...b.spec, roleGrants: PM_GRANT.roleGrants });
+  assert.match(granted.refusal.message, new RegExp(`--authorize ${PM_KEY}`));
+  assert.doesNotMatch(granted.refusal.message, /--authorize grant:role:(dispatcher|planner)/);
+});
+
+test('a first-build table that shares its privilege with a table the persona is not given: refused before anything is sent, as with a key', async () => {
+  const b = await stagedBuild();
+  shareRead(b.org);
+  const run = await b.full({ ...b.spec, personas: [{ persona: 'Dispatcher', jobs: [{ name: 'Work', privileges: [{ entity: 'new_ticket', access: ['read'] }] }] }] });
+  assert.match(said(run), /Granting read on 'new_ticket' would also grant it on 'new_note'/);
+  assert.deepEqual(run.sent.filter((q) => q.method !== 'GET'), []);
+});
+
+test('once the roles have had their access, wider access asks, before the build has finished too', async () => {
+  const b = await stagedBuild();
+  succeeded(await b.run(b.spec, { phases: ALL }));
+  fs.writeFileSync(path.join(b.workspaceDir, 'build-log.jsonl'), ''); // as if that build had stopped after its roles
+  const wider = both('Dispatcher');
+  wider.jobs[0].privileges[0] = { entity: 'new_ticket', access: ['read', 'write'] };
+  const run = await b.full({ ...b.spec, personas: [wider, both('Planner')] });
+  assert.match(run.refusal.message, /--authorize grant:role:dispatcher@root\/new_ticket\/read=user,write=user/);
+});
+
+test('a table of the first build made again after the decision and before its role: the run stops as for any other, and the next one asks', async () => {
+  const b = await stagedBuild();
+  const isCreate = createOf('Dispatcher');
+  b.hooks.answer = async (req) => { if (isCreate(req)) { b.hooks.answer = null; await recreate(b.org, 'new_ticket'); } return null; };
+  stops(await b.full());
+  assert.deepEqual(onNewTable(b.org, 'Dispatcher'), [{}]);
+  assert.match((await b.full()).refusal.message, new RegExp(`--authorize ${DISPATCHER_KEY}`));
 });
 
 // Every place that adds privileges to a role hands the id of their table to the last read. helpers/direct-writer-route.js holds every run that

@@ -55,15 +55,16 @@ async function runApplyCommand(input, ports) {
   // read the writer before it evaluated its argument.
   const report = (line) => files.report(line);
   // The engine entry pair, made once for this invocation (engine/build/entry-pair.js): its sealer goes to the host, its runner stays here.
-  // It is opened with what its admission reads and decides over - THIS invocation's GET-only reader and caller, the maker's approval keys
-  // and the environment this apply writes to - and admits over nothing else (entry-pair.js createEngineEntry). The reader and caller are
-  // made below, before the admission is asked; they are called only from it.
+  // It is opened with what its admission reads and decides over - THIS invocation's GET-only reader and caller, the maker's approval keys,
+  // the environment this apply writes to and its workspace folder - and admits over nothing else (entry-pair.js createEngineEntry). The
+  // reader and caller are made below, before the admission is asked; they are called only from it.
   const engineEntry = environment.openEntry({
     environment: env,
     // The only caller-supplied extra header this reader forwards is `Consistency: Strong`, on the map request and a read of several tables' definitions.
     read: (apiPath, options) => { const headers = forwardedHeaders(apiPath, options); return dataverseRead(env, 'GET', apiPath, null, headers ? { extraHeaders: headers } : {}); },
     callerId: async () => { const who = await boot.bootstrap.whoAmI(); return who && who.data ? who.data.UserId : undefined; },
     approved: opts.authorizedRoleGrants || new Set(),
+    workspaceDir,
   });
   // The writer's ports and default makers this invocation will use, as far as the spec and the options show them now, checked before
   // the sign-in check, the first read or request, the journal or the snapshot's invalidation (engine/build/entry-pair.js check): a host

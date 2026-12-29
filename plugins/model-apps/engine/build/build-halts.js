@@ -183,7 +183,8 @@ function stoppedAfterEarlierAttempts(err, attempt, owedPublishes, owedLengths, w
 // A build that stops with its app made, or half made, says to run the same command again; this adds, in one text for every such stop, what that run does with the app and what it needs besides.
 // An app whose own first publish is not confirmed (`sent`): the next run finishes it unasked, live or not (features/app/unfinished-app.js), unless somebody changed it since. A publish
 // left owed after the app's create was confirmed (`live`): unattended, the next run is an overwrite, which the preflight refuses without --allow-destructive (apply-preflight.js).
-// A stop before the security phase also leaves the roles' access to be granted on tables the next run did not create, which needs approval by key (grant-admission.js, whose refusal lists them).
+// A stop before the security phase also leaves the roles' access to be granted on tables the next run did not create, which needs approval by key (grant-admission.js, whose refusal lists them)
+// but for a persona's access to a table this first build made (grant-first-build.js).
 // `lost`: the push of an app that has no answer (transport/push-result.js), which names no next step of its own; `locked`: that step is said already (sayRunAgainAfterLock).
 function nameWhatRerunNeeds(halted, createdTables, spec) {
   if (!halted) return;
@@ -213,7 +214,7 @@ function nameWhatRerunNeeds(halted, createdTables, spec) {
   } else if (halted.code === 'metadata-not-ready' && made === 'live') {
     halted.message += ' The app is already published. An unattended rerun updates an existing app and needs --allow-destructive; pass it only with the maker\u2019s approval.';
   } else if (!(halted.code === 'app-name-taken' || halted.code === 'metadata-not-ready' || (lost && made) || (made === 'sent' && halted.message.includes(RUN_AGAIN)))) return;
-  if ((made || halted.code === 'app-name-taken' || halted.code === 'metadata-not-ready') && ((spec.personas || []).length || (spec.roleGrants || []).length)) halted.message += ' If this build stopped before it gave the spec\u2019s roles their access, the next run also asks for approval of that access, and lists the --authorize keys.';
+  if ((made || halted.code === 'app-name-taken' || halted.code === 'metadata-not-ready') && ((spec.personas || []).length || (spec.roleGrants || []).length)) halted.message += ' If this build stopped before it gave the spec\u2019s roles their access, the next run can ask for approval of that access, and then lists the --authorize keys. It does not ask for a persona\u2019s access to a table this build made, unless somebody else has added rows to it since.';
 }
 
 // A failure is transient (safe to auto-retry, since the build is idempotent) when the SERVICE said so, by the

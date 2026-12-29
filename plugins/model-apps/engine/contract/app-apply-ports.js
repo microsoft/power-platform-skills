@@ -19,7 +19,7 @@
 //     protectedConfigurationFull() - the reason a changed-only apply with protected configuration is a full one;
 //   environment -
 //     openEntry(binding) - the engine entry pair of the run ({ seal, run, check, admit }), opened with what its grant admission reads and
-//       decides over ({ environment, read, callerId, approved }: engine/build/entry-pair.js createEngineEntry);
+//       decides over ({ environment, read, callerId, approved, workspaceDir }: engine/build/entry-pair.js createEngineEntry);
 //     transport(env) - the socket every request of the run goes out on;
 //     dataverseRequest(...) - the raw Dataverse request the bootstrap reads are made with;
 //     readProvisionedLanguages(env, read), readOrgLanguageCode(env, read, failed), preflightAuth(env, options),
