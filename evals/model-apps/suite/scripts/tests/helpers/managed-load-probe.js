@@ -3,7 +3,7 @@
 // (MANAGED_MODULES, the ten scripts/host/app-read-download.js loads only for --include-managed) do to a download, in a module cache
 // no other test has filled. Prints ONE JSON line on stdout and exits 0 whatever the download did.
 //
-//   node managed-load-probe.js <scenario> <outDir> <store> [--damage <file>]
+//   node managed-load-probe.js <scenario> <outDir> <store> [--damage <file>] [--stage-owner <pid>]
 //
 //   whoami   a managed download (main, --include-managed --managed-manifest <store>) over a transport that answers WhoAmI and
 //            404s the rest: { first, loadedAtFirst } - the first request's path and which of the ten were loaded when it was sent
@@ -14,6 +14,7 @@
 // --damage <file> makes every load of scripts/host/<file> (or scripts/<file>) throw, as a damaged installation would, before the
 // scenario loads anything of the plugin: what a scenario then reports is where that load failed, and what had happened before.
 const { PLUGIN_ROOT } = require('./plugin-root.js');
+const fs = require('node:fs');
 const Module = require('node:module');
 const path = require('node:path');
 
@@ -39,9 +40,37 @@ function damage(name) {
 
 const loadedNow = () => MANAGED_MODULES.filter((rel) => require.cache[pluginFile(rel)]);
 
+// Cleanup is intentionally silent. Observe the real owner check and deletion attempts so a retained stage says why.
+function observeStage(outDir, pid) {
+  const owner = require(pluginFile('scripts/host/process-owner.js'));
+  const { probeProcess } = owner;
+  const { rmSync } = fs;
+  const stage = path.join(fs.realpathSync(outDir), `.download-pages.${pid}.0a1b2c3d.tmp`);
+  const seen = { ranAs: process.pid, owner: 'not checked', removals: [] };
+  owner.probeProcess = (candidate) => {
+    const verdict = probeProcess(candidate);
+    if (candidate === pid) seen.owner = verdict;
+    return verdict;
+  };
+  fs.rmSync = (target, ...args) => {
+    if (target !== stage) return rmSync(target, ...args);
+    try {
+      const result = rmSync(target, ...args);
+      seen.removals.push('ok');
+      return result;
+    } catch (error) {
+      seen.removals.push(error.code || error.name);
+      throw error;
+    }
+  };
+  return seen;
+}
+
 async function main([scenario, outDir, store, ...rest]) {
   const at = rest.indexOf('--damage');
   if (at !== -1) damage(rest[at + 1]);
+  const ownerAt = rest.indexOf('--stage-owner');
+  const stage = ownerAt === -1 ? null : observeStage(outDir, Number(rest[ownerAt + 1]));
   const sent = [];
   let loadedAtFirst = null;
   const request = async (req) => {
@@ -79,6 +108,7 @@ async function main([scenario, outDir, store, ...rest]) {
     error = (e && e.message) || String(e);
   }
   const answer = scenario === 'whoami' ? { first: sent[0] || null, loadedAtFirst } : { error, requests: sent.length, emitted };
+  if (stage) answer.stage = stage;
   process.stdout.write(`${JSON.stringify(answer)}\n`);
 }
 

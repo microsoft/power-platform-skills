@@ -10,7 +10,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const { registerRecordsConformance } = require('../../engine/tests/port-conformance/records.js');
 const { lockNames } = require('../../../../../plugins/model-apps/engine/ports/records.js');
@@ -22,6 +21,7 @@ const { acquireLease, releaseLease, writeFileAtomic } = require('../../../../../
 const { withRecordLease } = require('../../../../../plugins/model-apps/scripts/host/record-lease.js');
 const { noteToken } = require('../../../../../plugins/model-apps/scripts/host/output-redaction.js');
 const { deletedWhileOpen, deletedNamesLinger } = require('./helpers/delete-pending.js');
+const { deadPid } = require('./helpers/kill-target-client.js');
 
 const BASE = fs.mkdtempSync(path.join(os.tmpdir(), 'node-records-'));
 test.after(() => { fs.rmSync(BASE, { recursive: true, force: true }); });
@@ -35,9 +35,6 @@ function cannot(t, reason) {
   t.skip(reason);
 }
 
-// A pid that was a process's and is no longer: a child that has exited (a later process may get it again — rare, and the case
-// that would then fail names it).
-const deadPid = () => spawnSync(process.execPath, ['-e', ''], { windowsHide: true }).pid;
 // Another machine's stamp, and its pid names no process here: a holder whose fate this machine cannot prove.
 const foreign = () => ownerStamp({ hostname: () => 'another-host', pid: deadPid() });
 

@@ -23,6 +23,8 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { runFolderRelative } = require('./helpers/run-folder.js');
 const { measure } = require('./helpers/memory-budget.js');
 const { MANAGED_MODULES } = require('./helpers/managed-load-probe.js');
+const { deadPid } = require('./helpers/kill-target-client.js');
+const { onceOwnerGone, reuseNote } = require('./helpers/pid-gone.js');
 
 const PLUGIN = path.resolve(PLUGIN_ROOT);
 const PROBE = path.join(__dirname, 'helpers', 'managed-load-probe.js');
@@ -39,9 +41,9 @@ const DAMAGED = 'managed-load-probe: declared-form-io.js is damaged';
 // Keeping the on-demand parser and request helper on the combined route brings this to 301.
 const PLAIN_DOWNLOAD_MODULES = 301;
 
-function probe(scenario, outDir, store, damage) {
+function probe(scenario, outDir, store, damage, stageOwner) {
   const { NODE_TEST_CONTEXT, ...env } = process.env;
-  const r = spawnSync(process.execPath, [PROBE, scenario, outDir, store, ...(damage ? ['--damage', damage] : [])], {
+  const r = spawnSync(process.execPath, [PROBE, scenario, outDir, store, ...(damage ? ['--damage', damage] : []), ...(stageOwner ? ['--stage-owner', String(stageOwner)] : [])], {
     encoding: 'utf8', timeout: 120000, env: { ...env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
   });
   assert.equal(r.status, 0, `${scenario}: the probe failed\n${r.stderr}`);
@@ -124,11 +126,11 @@ test('a damaged managed module fails a managed download ahead of a refused doubl
   assert.deepEqual(probe('prior', unreadable, store, 'declared-form-io.js'), { error: DAMAGED, requests: 0, emitted: [] }, 'the import error, not the earlier spec\'s refusal');
 });
 
-test('readForDownload called with managed options meets a damaged managed module before it cleans up a stale page stage, and sends nothing', () => {
+test('readForDownload called with managed options meets a damaged managed module before it cleans up a stale page stage, and sends nothing', async () => {
   const dir = makeTempDir('managed-on-demand-');
   const store = path.join(dir, 'bindings.json');
   // A stage a stopped download left (scripts/host/node/page-tree-swap.js removeStalePageStages): its owner gone, unchanged for two days.
-  const gone = spawnSync(process.execPath, ['-e', '']).pid;
+  const gone = deadPid();
   const staged = (out) => {
     fs.mkdirSync(out);
     const stage = path.join(out, `.download-pages.${gone}.0a1b2c3d.tmp`);
@@ -139,10 +141,13 @@ test('readForDownload called with managed options meets a damaged managed module
   };
   const intact = path.join(dir, 'intact');
   const intactStage = staged(intact);
-  probe('direct', intact, store);
-  assert.equal(fs.existsSync(intactStage), false, 'an intact run removes the stale stage');
+  const { stage, error } = await onceOwnerGone(gone, () => probe('direct', intact, store, undefined, gone));
+  assert.equal(fs.existsSync(intactStage), false, `an intact run removes the stale stage: owner ${stage.owner}; removal attempts ${stage.removals.join(', ') || 'none'}${reuseNote(gone, stage.ranAs)}${error ? `; download: ${error}` : ''}`);
+  assert.equal(stage.owner, 'gone', 'the intact run checked the owner before removing the stage');
   const damaged = path.join(dir, 'damaged');
   const damagedStage = staged(damaged);
-  assert.deepEqual(probe('direct', damaged, store, 'declared-form-io.js'), { error: DAMAGED, requests: 0, emitted: [] });
+  const { stage: damagedRun, ...outcome } = probe('direct', damaged, store, 'declared-form-io.js', gone);
+  assert.deepEqual(outcome, { error: DAMAGED, requests: 0, emitted: [] });
+  assert.deepEqual([damagedRun.owner, damagedRun.removals], ['not checked', []], 'the damaged import stops before cleanup');
   assert.equal(fs.existsSync(damagedStage), true, 'the stale stage is still there');
 });

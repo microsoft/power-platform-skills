@@ -12,9 +12,11 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawn, spawnSync } = require('node:child_process');
+const { spawn } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
+const { deadPid } = require('./helpers/kill-target-client.js');
+const { onceOwnerGone, untilPidGone, reuseNote } = require('./helpers/pid-gone.js');
 
 const STORE = path.join(PLUGIN_ROOT, 'scripts', 'host', 'apply-snapshot-store.js');
 const APP_LEASE = path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-operation-lease.js');
@@ -22,9 +24,6 @@ const OPERATIONS = path.join(PLUGIN_ROOT, 'scripts', 'host', 'node', 'ports', 'o
 const { acquireLease, releaseLease } = require(STORE);
 const { operationsPort } = require(OPERATIONS);
 const { ownerStamp, isOwnerStamp } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'process-owner.js'));
-
-let ended = null;
-const deadPid = () => (ended = ended || Number(spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' }).stdout));
 
 const FILE = 'data-fix.0123456789abcdef.lock';
 const LIVE = 4242;
@@ -327,8 +326,8 @@ for (const how of ['kill', 'memory']) {
     const dir = makeTempDir('lease-dead-claim-');
     const pid = await stoppedChild(dir, 'lease', how);
     assert.strictEqual(JSON.parse(text(dir, FILE)).pid, pid, 'fixture: the dead run\'s lock is there');
-    const lease = port().acquireLease(dir, { file: FILE });
-    assert.strictEqual(lease.ok, true, lease.reason);
+    const lease = await onceOwnerGone(pid, () => port().acquireLease(dir, { file: FILE }));
+    assert.strictEqual(lease.ok, true, `${lease.reason}${reuseNote(pid)}`);
     assert.strictEqual(lease.previous.pid, pid);
     port().releaseLease(lease);
     assert.deepStrictEqual(names(dir), []);
@@ -337,12 +336,13 @@ for (const how of ['kill', 'memory']) {
   test(`kill test: a data fix that ${ended} inside its take-over of a dead run's lock — its claim made, the lock not yet written — does not block the next one`, async () => {
     const dir = makeTempDir('lease-dead-claim-');
     const holder = await stoppedChild(dir, 'lease', 'kill');
-    const claimer = await stoppedChild(dir, 'takeover', how);
+    const claimer = await onceOwnerGone(holder, () => stoppedChild(dir, 'takeover', how));
     assert.deepStrictEqual(settled(dir), [FILE, `${FILE}.reclaim`], 'fixture: a dead holder\'s lock and the claim of a writer stopped in its take-over');
     assert.strictEqual(JSON.parse(text(dir, `${FILE}.reclaim`)).pid, claimer);
     assert.strictEqual(JSON.parse(text(dir, FILE)).pid, holder, 'fixture: the lock is still the dead holder\'s');
-    const lease = port().acquireLease(dir, { file: FILE });
-    assert.strictEqual(lease.ok, true, lease.reason);
+    await untilPidGone(holder);
+    const lease = await onceOwnerGone(claimer, () => port().acquireLease(dir, { file: FILE }));
+    assert.strictEqual(lease.ok, true, `${lease.reason}${reuseNote(holder)}${reuseNote(claimer)}`);
     assert.strictEqual(lease.previous.pid, holder);
     assert.deepStrictEqual(settled(dir), [FILE]);
     port().releaseLease(lease);
@@ -353,7 +353,9 @@ for (const how of ['kill', 'memory']) {
     const pid = await stoppedChild(dir, 'build', how);
     assert.strictEqual(names(dir).filter((name) => /^app-build\.[0-9a-f]{64}\.lock$/.test(name)).length, 1, 'fixture: the dead build\'s lock is there');
     const warnings = [];
-    const answer = await require(APP_LEASE).withAppBuildLease({ workspaceDir: dir, appUniqueName: 'contoso_app', warn: (message) => warnings.push(message) }, async () => 'built');
+    const answer = await onceOwnerGone(pid, () => require(APP_LEASE).withAppBuildLease({
+      workspaceDir: dir, appUniqueName: 'contoso_app', warn: (message) => warnings.push(message),
+    }, async () => 'built')).catch((error) => { throw new Error(`${error.message}${reuseNote(pid)}`, { cause: error }); });
     assert.strictEqual(answer, 'built');
     assert.strictEqual(warnings.length, 1);
     assert.match(warnings[0], new RegExp(`^released the build lock for 'contoso_app': the build that held it \\(pid ${pid} on `));
@@ -377,8 +379,8 @@ const READY_MS = 30000;
 test('kill test: of several data fixes that find a dead run\'s lock and the claim of a writer stopped in its take-over at the same moment, exactly one takes the lock', async () => {
   for (let round = 0; round < 3; round += 1) {
     const dir = makeTempDir('lease-dead-claim-');
-    await stoppedChild(dir, 'lease', 'kill');
-    await stoppedChild(dir, 'takeover', 'kill');
+    const holder = await stoppedChild(dir, 'lease', 'kill');
+    const claimer = await onceOwnerGone(holder, () => stoppedChild(dir, 'takeover', 'kill'));
     const racers = [];
     try {
       for (let i = 0; i < 6; i += 1) {
@@ -401,10 +403,13 @@ test('kill test: of several data fixes that find a dead run\'s lock and the clai
       }
       await Promise.all(racers.map((racer) => racer.line(1)));
       const answered = racers.map((racer) => racer.line(2));
-      for (const racer of racers) racer.child.stdin.write('go\n');
+      await untilPidGone(holder);
+      await onceOwnerGone(claimer, () => {
+        for (const racer of racers) racer.child.stdin.write('go\n');
+      });
       const answers = (await Promise.all(answered)).map((line) => JSON.parse(line));
       const winners = answers.filter((answer) => answer.ok);
-      assert.strictEqual(winners.length, 1, `round ${round}: ${JSON.stringify(answers.map((answer) => answer.ok || answer.reason))}`);
+      assert.strictEqual(winners.length, 1, `round ${round}: ${JSON.stringify(answers.map((answer) => answer.ok || answer.reason))}${reuseNote(holder)}${reuseNote(claimer)}`);
       assert.strictEqual(text(dir, FILE), winners[0].token, 'and the lock holds the winner\'s token');
       assert.deepStrictEqual(settled(dir), [FILE], 'no claim is left');
     } finally {
@@ -439,13 +444,14 @@ for (const [when, what] of [['right before the new token is renamed over the sta
   test(`kill test: a data fix killed in its take-over ${when} leaves a lock that names a process — never an empty one — and the next data fix takes it over at once`, async () => {
     const dir = makeTempDir('lease-dead-claim-');
     const holder = await stoppedChild(dir, 'lease', 'kill');
-    const claimer = await stoppedChild(dir, what, 'kill');
+    const claimer = await onceOwnerGone(holder, () => stoppedChild(dir, what, 'kill'));
     const held = JSON.parse(text(dir, FILE));
     assert.strictEqual(isOwnerStamp(held), true, 'the lock holds a whole owner record');
     assert.strictEqual(held.pid, what === 'takeover-before-rename' ? holder : claimer);
     assert.deepStrictEqual(settled(dir), [FILE, `${FILE}.reclaim`], 'fixture: the stopped writer\'s claim is still there');
-    const lease = port().acquireLease(dir, { file: FILE });
-    assert.strictEqual(lease.ok, true, lease.reason);
+    await untilPidGone(holder);
+    const lease = await onceOwnerGone(claimer, () => port().acquireLease(dir, { file: FILE }));
+    assert.strictEqual(lease.ok, true, `${lease.reason}${reuseNote(holder)}${reuseNote(claimer)}`);
     assert.deepStrictEqual(settled(dir), [FILE]);
     port().releaseLease(lease);
     assert.deepStrictEqual(names(dir), []);

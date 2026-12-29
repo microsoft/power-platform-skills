@@ -11,6 +11,7 @@ const {
 } = require('../../../../../plugins/model-apps/scripts/host/process-owner.js');
 const { processAlive: storesProcessAlive } = require('../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
 const { deadPid } = require('./helpers/kill-target-client.js');
+const { onceOwnerGone, reuseNote } = require('./helpers/pid-gone.js');
 const killsWith = (t, code) => t.mock.method(process, 'kill', () => { throw Object.assign(new Error(`kill ${code}`), { code }); });
 
 test('processAlive is the one check the snapshot lease has always used: a running process, one that belongs to another user, and nothing else', (t) => {
@@ -233,7 +234,8 @@ test('REAL PROCESSES: a process that runs is alive, and the same process after i
   assert.strictEqual(ownerState(stamp).state, 'alive');
   child.kill('SIGKILL');
   await exited;
-  assert.strictEqual(ownerState(stamp).state, 'gone', ownerState(stamp).reason);
+  const state = await onceOwnerGone(child.pid, () => ownerState(stamp));
+  assert.strictEqual(state.state, 'gone', `${state.reason}${reuseNote(child.pid)}`);
   // The record of this very process names it, as alive, wherever it is read.
   assert.strictEqual(ownerState(ownerStamp()).state, 'alive');
 });
