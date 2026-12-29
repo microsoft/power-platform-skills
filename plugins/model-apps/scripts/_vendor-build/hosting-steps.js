@@ -91,9 +91,9 @@ const INVENTORIES = Object.freeze({
       Object.freeze({ factory: 'designerUuidPlugin', module: './designer-uuid' }),
     ]),
   }),
-  // SDK commit 57be9b01b122c8ff301b4bfb2d0074eb36193e88: the same ordered steps.
+  // SDK commit bf4f298e4f75e6327b5f57efc2c3763e1f2ba295: the same ordered steps.
   'f42863b693c67036388a92364744349e13679ed13851842ec3f5e6c203d9e8b1': Object.freeze({
-    commit: '57be9b01b122c8ff301b4bfb2d0074eb36193e88',
+    commit: 'bf4f298e4f75e6327b5f57efc2c3763e1f2ba295',
     factories: Object.freeze([
       Object.freeze({ factory: 'hostedRedirectPlugin', module: './hosted-redirects' }),
       Object.freeze({ factory: 'unbundledSeamPlugin', module: './node-lib' }),
