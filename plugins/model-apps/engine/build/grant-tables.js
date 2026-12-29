@@ -4,15 +4,13 @@
 // privileges answered here. A read that several tables share only saves requests: a table of it counts when it is whole and consistent,
 // and a refusal that rests on one is decided again on the tables' own definitions (readTablesAlone). Anything else is read by name.
 const { query } = require('./grant-standing.js');
+const { exposesNoPrivileges } = require('../features/security/grant-approval.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
 const { readTableDefinitions, readTableDefinition, rowPrivileges } = lazyFunctions(() => require('./privilege-map.js')); // loaded only when a table is read
 
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const lower = (v) => String(v).trim().toLowerCase();
 
-// Said of a table whose whole definition lists no privilege, as the table of an N:N relationship does (live-verified: `"IsIntersect": true,
-// "Privileges": []`): the SDK's own words (getEntityPrivileges), since no approval and no further run makes access to it possible.
-const exposesNoPrivileges = (table) => `Entity '${table}' exposes no privileges (unknown or non-securable entity). No role can be given access to it, so take it out of the spec's grants`;
 const odataString = (v) => String(v).replace(/'/g, "''");
 // The SDK's scope -> CanBe* flag of a privilege.
 const CAN_BE = Object.freeze({ user: 'CanBeBasic', businessUnit: 'CanBeLocal', parentChild: 'CanBeDeep', organization: 'CanBeGlobal' });

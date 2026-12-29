@@ -105,6 +105,20 @@ function declaredGrants(spec) {
   return out;
 }
 
+// Said of a table whose whole definition lists no privilege, as the table of an N:N relationship does (live-verified: `"IsIntersect": true,
+// "Privileges": []`): the SDK's own words (getEntityPrivileges), since no approval and no further run makes access to it possible.
+const exposesNoPrivileges = (table) => `Entity '${table}' exposes no privileges (unknown or non-securable entity). No role can be given access to it, so take it out of the spec's grants`;
+
+// The tables that hold the links of the N:N relationships a spec declares, by logical name: `intersectEntityName`, else the name the
+// relationship is created under, which the SDK gives the table too. One the spec also declares among its tables is a table of its own.
+function linkTables(spec) {
+  const links = (Array.isArray(spec && spec.relationships) ? spec.relationships : []).filter((r) => r && r.type === 'ManyToMany');
+  if (!links.length) return new Set();
+  const { manyToManySchemaName } = require('../../contract/app-spec.js');
+  const own = new Set((Array.isArray(spec.entities) ? spec.entities : []).filter((e) => e && typeof e.schemaName === 'string').map((e) => fold(e.schemaName)));
+  return new Set(links.map((r) => fold(r.intersectEntityName || manyToManySchemaName(r, spec.solution && spec.solution.publisherPrefix))).filter((t) => !own.has(t)));
+}
+
 // Read one `grant:role:` token. Returns { selector, table, pair } for a token in canonical form, or { problem } - a token that
 // is malformed, not canonical (another order, case or encoding, a repeated access, a missing depth) is refused rather than
 // normalized, so the only token that can approve a grant is the one this module prints for it.
@@ -186,6 +200,8 @@ function grantPlanLines(spec, live) {
   const declaredNew = new Set((Array.isArray(spec && spec.entities) ? spec.entities : [])
     .filter((e) => e && typeof e.schemaName === 'string' && e.existing !== true).map((e) => fold(e.schemaName)));
   const grants = declaredGrants(spec);
+  const links = linkTables(spec);
+  const lineOf = (g) => (links.has(g.table) ? `${g.label}: ${describeAccesses(g)}. The apply refuses: ${exposesNoPrivileges(g.table)}.` : grantPlanLine(g, declaredNew, live));
   (Array.isArray(spec && spec.personas) ? spec.personas : []).forEach((p, i) => {
     if (!p || typeof p.persona !== 'string' || !p.persona.trim()) return;
     const n = ((p.assignTo && p.assignTo.teams) || []).length + ((p.assignTo && p.assignTo.users) || []).length;
@@ -194,9 +210,9 @@ function grantPlanLines(spec, live) {
     if (p.appAccess !== false) parts.push('appmodule \u2014 read at organization (added by the build)');
     const state = live ? live.persona(p) : undefined;
     lines.push(`Persona role '${p.persona.trim()}': ${PERSONA_LIVE[state] || PERSONA_OFFLINE}${parts.length ? ` Also: ${parts.join('; ')}.` : ''}`);
-    for (const g of grants.filter((x) => x.source === 'persona' && x.index === i)) lines.push(grantPlanLine(g, declaredNew, live));
+    for (const g of grants.filter((x) => x.source === 'persona' && x.index === i)) lines.push(lineOf(g));
   });
-  for (const g of grants.filter((x) => x.source === 'roleGrant')) lines.push(grantPlanLine(g, declaredNew, live));
+  for (const g of grants.filter((x) => x.source === 'roleGrant')) lines.push(lineOf(g));
   return lines;
 }
 // The conditional sentence only for a table the spec declares as new and, on a live dry run, that a read confirmed absent.
@@ -209,4 +225,4 @@ function grantPlanLine(g, declaredNew, live) {
   return `${g.label}${role ? ` (${role})` : ''}: ${describeAccesses(g)}. ${approval}`;
 }
 
-module.exports = { KEY_PREFIX, ACCESS_ORDER, SCOPE_ORDER, TABLE_RE, encodeSegment, roleSelector, serializeGrantKey, declaredGrants, parseGrantKey, checkGrantTokens, describeAccesses, hasGrants, grantPlanLines };
+module.exports = { exposesNoPrivileges, linkTables, KEY_PREFIX, ACCESS_ORDER, SCOPE_ORDER, TABLE_RE, encodeSegment, roleSelector, serializeGrantKey, declaredGrants, parseGrantKey, checkGrantTokens, describeAccesses, hasGrants, grantPlanLines };

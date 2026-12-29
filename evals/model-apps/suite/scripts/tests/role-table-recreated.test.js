@@ -15,6 +15,7 @@ const { directWriterRoute } = require('./helpers/direct-writer-route.js');
 const { roleAccess, privilegeIdOf } = require('./helpers/role-access.js');
 const { SERVICE_ROLE_PRIVILEGES } = require('./helpers/fake-lifecycle-org.js');
 const { untrackedGrants } = require('./helpers/tracked-grants.js');
+const { grantPlanLines, linkTables } = require('../../../../../plugins/model-apps/engine/features/security/grant-approval.js');
 
 const PM = '33333333-3333-3333-3333-333333333333';
 const table = (schemaName, displayName) => ({ schemaName, displayName, pluralName: `${displayName}s`, primaryAttribute: { schemaName: `${schemaName}name`, displayName: 'Name' } });
@@ -236,16 +237,27 @@ for (const [what, extra] of [['under its own name', { intersectEntityName: 'new_
         assert.deepEqual(run.sent.filter((q) => q.method !== 'GET').map((q) => `${q.method} ${q.path}`), []);
       }
     });
-    test(`access to the table of an N:N relationship this build makes, ${what}, for ${who}: the same run says that it cannot be given`, async () => {
+    test(`access to the table of an N:N relationship the spec declares and nothing has made yet, ${what}, for ${who}: refused from the spec, before anything is asked or written`, async () => {
       const r = await started(false);
-      const run = await r.apply(spec, { phases: ALL, authorize: [key], ...quiet });
-      assert.ok(r.org.metadata.tables.has(name), 'the relationship was made');
-      assert.match(said(run), words);
-      assert.doesNotMatch(said(run), /same command again|--authorize/i);
-      assert.deepEqual(privilegeWrites(run), []);
+      for (const authorize of [[], [key]]) {
+        const run = await r.apply(spec, { phases: ALL, authorize, ...quiet });
+        assert.ok(run.refusal, said(run));
+        assert.match(said(run), words);
+        assert.doesNotMatch(said(run), /same command again|--authorize/i);
+        assert.deepEqual(run.sent.filter((q) => q.method !== 'GET'), []);
+      }
+      const plan = grantPlanLines(spec).filter((l) => l.includes(name)).join('\n');
+      assert.match(plan, words);
+      assert.doesNotMatch(plan, /--authorize/, 'the offline plan offers no key for it either');
     });
   }
 }
+
+test('a table the spec declares as its own keeps its grant, though a relationship names it for its links', () => {
+  const own = appSpec({ relationships: [{ type: 'ManyToMany', entity1: 'new_ticket', entity2: 'new_note', schemaName: 'new_x', intersectEntityName: 'new_ticket' }] });
+  assert.deepEqual([...linkTables(own)], []);
+  assert.match(grantPlanLines(own).join('\n'), /--authorize grant:role:dispatcher@root\/new_ticket\/read=user/);
+});
 
 // Every place that adds privileges to a role hands the id of their table to the last read. helpers/direct-writer-route.js holds every run that
 // ends well to that (helpers/tracked-grants.js), in this file and in every other that uses it:

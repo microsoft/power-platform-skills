@@ -24,7 +24,7 @@
 // so an unchanged rebuild asks for none (grant-standing.js). The comparison is with the role this build resolved, by id, in its business
 // unit; a role whose privileges could not be read completely matches nothing, and its grants need their keys. The write boundary reads
 // the role again immediately before it sends, so a role changed since is not granted access on the strength of an old comparison.
-const { declaredGrants, ACCESS_ORDER, SCOPE_ORDER, describeAccesses } = require('../features/security/grant-approval.js');
+const { declaredGrants, linkTables, ACCESS_ORDER, SCOPE_ORDER, describeAccesses } = require('../features/security/grant-approval.js');
 const { bareGuid, compileRolePrivileges, privilegesBeyond, classifyPersonaRow } = require('../features/security/role-privileges.js');
 const { roleRefusalWords, NOT_REMADE } = require('../features/security/role-refusal-words.js');
 const { canonicalPersonaName, SDK_ROLE_MARKER } = require('../contract/app-spec.js');
@@ -250,9 +250,12 @@ function decideGrantAdmission(spec, facts, { approved = new Set(), brand, enviro
     if (claimed.has(f.roleId)) return guard('role-grant-duplicate-target', `roleGrant ${label} resolves to role ${f.roleId}, which roleGrant ${claimed.get(f.roleId)} already targets. Merge them into one entry.`);
     claimed.set(f.roleId, label);
   }
+  const links = linkTables(spec);
   for (const [table, fact] of facts.tables) {
     if (fact.presence === 'invalid') return guard(ROLE_GRANT_UNAUTHORIZED, `The table '${table}' read back as a different table or without its id, so no approval can be applied to it.`);
-    if (fact.exposesNone && grants.some((g) => g.table === table)) return guard(ROLE_GRANT_UNAUTHORIZED, `${exposesNoPrivileges(table)}.`);
+    // The table of an N:N relationship this spec declares is refused on the spec's word before the relationship is there to be read: a run
+    // that makes it first would write the whole app and only then find that no key helps.
+    if ((fact.exposesNone || (fact.presence !== 'present' && links.has(table))) && grants.some((g) => g.table === table)) return guard(ROLE_GRANT_UNAUTHORIZED, `${exposesNoPrivileges(table)}.`);
   }
   // Each declared grant: exempt when its table is declared without `existing: true` AND confirmed absent now (conditional on this
   // invocation's own create), or when the role already holds it (which the write boundary reads again); every other grant needs its key.
