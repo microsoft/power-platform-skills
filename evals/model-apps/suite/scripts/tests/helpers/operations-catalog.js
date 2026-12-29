@@ -305,7 +305,8 @@ function implementationLists(root, catalog, requiresOf) {
 }
 
 // The names a refusal may quote in a finding's path, by profile: for every operation the profile can call (registered, and not
-// policy only under it), its input's property names and the names its own admission quotes. Read off the loaded descriptors, so the
+// policy only under it), its input's property names - less, for the command line, those only a hosted engine takes (`hostedInputs`): there
+// such a name is any unknown one, and is not quoted - and the names its own admission quotes. Read off the loaded descriptors, so the
 // generated list cannot name what no descriptor declares; `--check` regenerates it, so a descriptor that gains an input name makes
 // the index stale. An operation file that exports no input (a planted one in the generator's own tests) contributes none.
 //   { local: ['acknowledgeQuarantined', …], hosting: […] }
@@ -315,7 +316,7 @@ function pathTokens(root = PLUGIN_ROOT, catalog = readCatalog(root)) {
     const names = new Set();
     for (const e of catalog.filter((c) => c.module && !(Array.isArray(c.policyOnly) && c.policyOnly.includes(profile)))) {
       const op = require(rel(root, 'operations', e.module)) || {};
-      for (const name of Object.keys((op.input && op.input.properties) || {})) names.add(name);
+      for (const name of Object.keys((op.input && op.input.properties) || {})) if (profile !== 'local' || !(op.hostedInputs || []).includes(name)) names.add(name);
       for (const name of op.admitTokens || []) names.add(name);
     }
     for (const name of names) if (!/^[\w.$-]+$/.test(name)) throw new Error(`engine/operations: an input name ${JSON.stringify(name)} cannot be written into the generated index`);

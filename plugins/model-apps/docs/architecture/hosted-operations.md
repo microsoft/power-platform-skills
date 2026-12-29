@@ -72,7 +72,7 @@ has one more field, `unsupported`: everything in the spec that a build would be 
 | `kind`, `id` | `feature` and the App Spec feature; `rule` and the rule (`enabledKinds` for a kind the server has not enabled); or `shape` and what is wrong with a part the rules cannot read |
 | `code`, `message` | the code and the words a build is refused with; the message says why |
 | `path`, `item` | where it is in the App Spec as it was given (`["dashboards", 0]`), and the name the spec gives it, when it has one |
-| `count` | how many places the item stands for: 1, unless more than 100 places have the same item, which is then given once, at their section |
+| `count` | how many places the item stands for: 1, unless more than 100 places in one section have the same item, which is then given once, at that section, with the options they share |
 | `options` | what the author can do, as `{ action, text }`: `remove`, `change` (another way this host builds) or `local` (build the app with the local skill) |
 
 - **It decides nothing of its own.** `engine/contract/unsupported-items.js` lists the refusals of `judgeSpec`
@@ -83,6 +83,9 @@ has one more field, `unsupported`: everything in the spec that a build would be 
   under `local`. A host that offers a plan or a build looks at `unsupported` as well.
 - **It takes nothing out of the spec**, and one entry can be listed more than once, for different reasons: a
   dashboard with `reconcile: "declared"` is both a dashboard and a managed one. Group by `path` to show them together.
+- **Each option holds.** Doing what a `remove` or a `change` says takes that refusal away and brings no other, and
+  `local` is left out where the command line would stop at the same part (two sample rows with one name, a sum in a
+  managed chart). The same test file carries out every option.
 - **Pass `enabledKinds`** to these operations as to a build, so that the list knows what this server enabled.
 - A spec whose form view cannot be drawn is still refused `SPEC_INVALID`, with no list; `spec.validate` gives both.
 
