@@ -270,7 +270,9 @@ test('a table the spec declares as its own keeps its grant, though a relationshi
 // alone, makes the full build ask as it asks about an existing table.
 const DATA = ['solution', 'data-model', 'sample-data'];
 const SAMPLES = { new_ticket: [{ new_ticketname: 'One' }, { new_ticketname: 'Two' }] };
-async function stagedBuild({ spec = appSpec({ sampleData: SAMPLES }), sampleData = true } = {}) {
+async function stagedBuild({ spec = appSpec({ sampleData: SAMPLES }), sampleData = true, config } = {}) {
+  // This user's account of first builds, outside the workspace (scripts/host/first-build-account.js), one of its own for each case.
+  process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = config || makeTempDir('account-');
   const hooks = {};
   const r = directWriterRoute({ transport: (request) => async (req) => (hooks.answer && await hooks.answer(req, request)) || request(req) });
   seedPm(r.org);
@@ -283,9 +285,12 @@ async function stagedBuild({ spec = appSpec({ sampleData: SAMPLES }), sampleData
   };
   succeeded(await run(spec, { phases: DATA, sampleData }));
   const folder = path.join(workspaceDir, 'first-build-tables');
-  const file = path.join(folder, fs.readdirSync(folder).find((name) => name.endsWith('.json')));
+  const file = fs.existsSync(folder) && path.join(folder, fs.readdirSync(folder).find((name) => name.endsWith('.json')));
+  const account = path.join(process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR, 'model-apps', 'first-build');
+  // Changes this user's own record of `table`.
+  const own = (table, change) => { for (const name of fs.readdirSync(account)) { const at = path.join(account, name); const d = JSON.parse(fs.readFileSync(at, 'utf8')); if (d.table === table) fs.writeFileSync(at, JSON.stringify(change(d))); } };
   const rewrite = (change) => fs.writeFileSync(file, JSON.stringify(change(JSON.parse(fs.readFileSync(file, 'utf8')))));
-  return { org: r.org, spec, hooks, workspaceDir, folder, file, rewrite, run, full: (what = spec, options = {}) => run(what, { phases: ALL, ...options }) };
+  return { org: r.org, spec, hooks, workspaceDir, folder, file, rewrite, account, own, run, full: (what = spec, options = {}) => run(what, { phases: ALL, ...options }) };
 }
 const SOMEBODY = '22222222-0000-4000-8000-0000000000aa';
 const aTicket = (org) => [...org.rowsOf('new_tickets').values()][0];
@@ -310,6 +315,10 @@ for (const [what, change] of [
   ['the record is cut short', ({ file }) => fs.writeFileSync(file, fs.readFileSync(file, 'utf8').slice(0, -9))],
   ['the record is of another environment', ({ rewrite }) => rewrite((d) => ({ ...d, environment: 'f'.repeat(64) }))],
   ['the record does not name the table', ({ rewrite }) => rewrite((d) => ({ ...d, tables: { new_note: d.tables.new_note } }))],
+  ['this user has no account of it, as with somebody else\'s workspace', () => { process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = makeTempDir('account-'); }],
+  ['this user\'s own account names another table id', ({ own }) => own('new_ticket', (d) => ({ ...d, id: SOMEBODY }))],
+  ['this user\'s own account does not read', ({ account }) => { for (const name of fs.readdirSync(account)) fs.writeFileSync(path.join(account, name), '{'); }],
+  ['the record is of another solution', ({ rewrite }) => rewrite((d) => ({ ...d, solution: SOMEBODY }))],
   ['the table was deleted and made again', ({ org }) => recreate(org, 'new_ticket')],
   ['somebody else has a row in it', ({ org }) => { const [id] = org.rowsOf('new_tickets').keys(); org.rowsOf('new_tickets').get(id).data._createdby_value = SOMEBODY; }],
   ['somebody else has changed one of its sample rows', ({ org }) => { Object.assign(aTicket(org).data, { new_ticketname: 'Actual order', _modifiedby_value: SOMEBODY, modifiedon: '2026-10-02T00:00:00Z' }); }],
@@ -400,6 +409,49 @@ test('the full build after a data stage asks for a role somebody else made, and 
   const granted = await b.full({ ...b.spec, roleGrants: PM_GRANT.roleGrants });
   assert.match(granted.refusal.message, new RegExp(`--authorize ${PM_KEY}`));
   assert.doesNotMatch(granted.refusal.message, /--authorize grant:role:(dispatcher|planner)/);
+});
+
+test('a workspace edited to name an existing table as its own: the full build asks', async () => {
+  const b = await stagedBuild({ sampleData: false });
+  await recreate(b.org, 'new_ticket'); // a table no build made, with somebody else's data soon or not yet
+  const { MetadataId } = b.org.metadata.tables.get('new_ticket');
+  b.rewrite((d) => ({ ...d, ended: false, tables: { ...d.tables, new_ticket: { id: String(MetadataId).toLowerCase(), rows: 'new_tickets' } } }));
+  fs.writeFileSync(path.join(b.workspaceDir, 'build-log.jsonl'), '');
+  assert.match((await b.full()).refusal.message, new RegExp(`--authorize ${DISPATCHER_KEY}`));
+});
+
+test('a first build that is over stays over when the workspace is put back as it was before', async () => {
+  for (const without of [false, true]) { // with the workspace's own record there when the build finishes, or away
+    const b = await stagedBuild();
+    const saved = makeTempDir('saved-');
+    fs.cpSync(b.workspaceDir, saved, { recursive: true });
+    if (without) fs.rmSync(b.folder, { recursive: true });
+    succeeded(await b.full(undefined, without ? { authorize: KEYS } : {}));
+    fs.rmSync(b.workspaceDir, { recursive: true });
+    fs.cpSync(saved, b.workspaceDir, { recursive: true });
+    const wider = both('Dispatcher');
+    wider.jobs[0].privileges[0] = { entity: 'new_ticket', access: ['read', 'write'] };
+    const run = await b.full({ ...b.spec, personas: [wider, both('Planner')] });
+    assert.match(String(run.refusal && run.refusal.message), /--authorize grant:role:dispatcher@root\/new_ticket\/read=user,write=user/);
+  }
+});
+
+test('the same app built anew after its solution was removed has a first build of its own', async () => {
+  const first = await stagedBuild();
+  succeeded(await first.full());
+  const config = process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR;
+  const again = await stagedBuild({ config });
+  assert.notEqual(first.org.find('solutions', (s) => s.uniquename === 'GA')[0].solutionid, again.org.find('solutions', (s) => s.uniquename === 'GA')[0].solutionid);
+  succeeded(await again.full());
+  exact(again.org);
+});
+
+test('a config folder that cannot be written: every build runs as it would, and the full one asks', async () => {
+  const blocked = path.join(makeTempDir('account-'), 'a-file');
+  fs.writeFileSync(blocked, '');
+  const b = await stagedBuild({ config: blocked });
+  assert.match((await b.full()).refusal.message, new RegExp(`--authorize ${DISPATCHER_KEY}`));
+  succeeded(await b.full(undefined, { authorize: KEYS }));
 });
 
 test('a first-build table that shares its privilege with a table the persona is not given: refused before anything is sent, as with a key', async () => {

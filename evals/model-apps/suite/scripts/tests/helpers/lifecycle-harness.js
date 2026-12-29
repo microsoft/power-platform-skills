@@ -11,6 +11,8 @@ const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scr
 const { createPublicationBarrier } = require('../../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
 const { createMakerSdk: createVendoredMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const { buildModelApp } = require('./build-host-for-test.js');
+// A build of a spec that grants keeps an account of its tables under the config folder (scripts/host/first-build-account.js): never the real home's.
+if (!process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR) require('./temp-dirs.js').ownConfigDir();
 const { admitForTest } = require('./grant-admission-for-test.js');
 const { verifySpec } = require('../../../../../../plugins/model-apps/scripts/host/verify-spec.js');
 const { readerFor } = require('../../../../../../plugins/model-apps/scripts/verify-model-app.js');

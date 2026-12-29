@@ -1618,16 +1618,16 @@ function operatorRemedy(err, lagRefusals) {
 
 
 // Discover-then-create the solution + publisher (idempotent). A solution found by its unique name is reported as a reuse, and nothing is written.
-async function provisionSolution({ sdk, provision, runner, solution }) {
+async function provisionSolution({ sdk, provision, runner, solution, identified = () => undefined }) {
   let found = false;
   await runner.run('solution', `solution ${solution.uniqueName}`, async () => {
     const existing = await familiesOf(provision).records.queryRecords('solution', { select: ['solutionid'], filter: `uniquename eq '${odataLit(solution.uniqueName)}'`, top: 1 });
-    if (existing && existing[0]) { found = true; return; }
+    if (existing && existing[0]) { found = true; identified(existing[0].solutionid); return; }
     let publisherId;
     const pubs = await familiesOf(provision).records.queryRecords('publisher', { select: ['publisherid'], filter: `customizationprefix eq '${odataLit(solution.publisherPrefix)}'`, top: 1 });
     if (pubs && pubs[0] && pubs[0].publisherid) publisherId = pubs[0].publisherid;
     else publisherId = (await provision.createPublisher({ uniqueName: `${solution.publisherPrefix}publisher`, friendlyName: `${solution.publisherPrefix} publisher`, prefix: solution.publisherPrefix })).id;
-    await provision.createSolution({ uniqueName: solution.uniqueName, friendlyName: solution.displayName || solution.uniqueName, publisherId, ...(solution.description ? { description: solution.description } : {}) });
+    const made = await provision.createSolution({ uniqueName: solution.uniqueName, friendlyName: solution.displayName || solution.uniqueName, publisherId, ...(solution.description ? { description: solution.description } : {}) }); identified(made && made.id);
   }, { recoverable: true, reusedIf: () => found });
 }
 

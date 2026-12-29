@@ -18,6 +18,8 @@ const { runSdkBuild } = require('../../../../../../plugins/model-apps/scripts/ho
 const { createLifecycleOrg } = require('./fake-lifecycle-org.js');
 const { admitForTest } = require('./grant-admission-for-test.js');
 const { makeTempDir } = require('./temp-dirs.js');
+// A build of a spec that grants keeps an account of its tables under the config folder (scripts/host/first-build-account.js): never the real home's.
+if (!process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR) require('./temp-dirs.js').ownConfigDir();
 const { untrackedGrants } = require('./tracked-grants.js');
 
 // A token long enough for the client's scrubber, never sent anywhere: the transport is the fake.

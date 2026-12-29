@@ -106,7 +106,8 @@ function solutionStep(callInputs, attemptState) {
   // reads any `*provision*.method(` receiver as one. The supplier is a bare function, so no receiver is lost.
   if (!has('solution')) return undefined;
   const { provisionSolution } = callInputs.defaults.provisioning;
-  return provisionSolution({ sdk, provision, runner, solution: sol });
+  // The id is for the account of the app's first build (state/first-build-tables.js).
+  return provisionSolution({ sdk, provision, runner, solution: sol, identified: (id) => { attemptState.solutionId = id; } });
 }
 
 // The solution's version (solution.version), set after the solution exists and only when it differs: an equal version is one read.

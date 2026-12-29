@@ -159,7 +159,7 @@ async function securityPhase(callInputs, attemptState) {
     const { apply, ports, opts } = callInputs;
     if (apply && ports?.firstBuildTables) {
       const { appUniqueName } = require('../../contract/app-unique-name.js');
-      const record = ports.firstBuildTables.open({ workspaceDir: ports.leases.workspaceOf(opts), environment: opts.env, solution: spec.solution && spec.solution.uniqueName, app: appUniqueName(spec) });
+      const record = ports.firstBuildTables.open({ workspaceDir: ports.leases.workspaceOf(opts), environment: opts.env, solution: spec.solution && spec.solution.uniqueName, app: appUniqueName(spec), solutionId: attemptState.solutionId, end: true });
       if (record) record.end();
     }
   } catch (err) {

@@ -15,6 +15,8 @@
 //     (engine/build/grant-admission.js): those GETs alone are answered (by `answer`, then the organisation) and kept in `admissionReads`.
 // What the command would make itself (its SDK, its HTTP client) stays the build-command harness's double, which notes or throws.
 const { PLUGIN_ROOT } = require('./plugin-root.js');
+// A build of a spec that grants keeps an account of its tables under the config folder (scripts/host/first-build-account.js): never the real home's.
+if (!process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR) require('./temp-dirs.js').ownConfigDir();
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert');

@@ -35,13 +35,12 @@
 //     system gives its id to no other file.
 // Records are never expired: a record is removed when its create is confirmed finished, or proved to have written nothing, and kept otherwise.
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { makePrivateFolder, lockDownFolder } = require('./private-folder.js');
 const { writeWhole } = require('./private-file-parts.js');
+const { configRoot: rootDir } = require('./config-root.js');
 
-const rootDir = () => process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR || path.join(os.homedir(), '.power-platform-skills');
 
 /** The path of the record of `kind` (today 'page-create') whose request is `identity` (plain JSON data, compared by its JSON text). */
 function recordPath(kind, identity) {
@@ -157,8 +156,11 @@ function privateFolder(dir, deps = {}) {
  */
 function openStore(file, deps = {}) {
   const made = privateFolder(path.dirname(file), deps);
-  if (made.unavailable) return made;
-  const { folder } = made;
+  return made.unavailable ? made : storeIn(made.folder, file);
+}
+
+/** The store of the record at `file` in `folder`, as privateFolder answered it: for several records in one folder, locked down once. */
+function storeIn(folder, file) {
   const target = path.join(folder.dir, path.basename(file));
   return {
     store: {
@@ -262,4 +264,4 @@ function checkBeforeClearing(file, known) {
   throw new TypeError(`checkBeforeClearing: known must be 'present' or 'unconfirmed', not ${String(known)}`);
 }
 
-module.exports = { recordPath, readRecord, recordsOf, privateFolder, openStore, createRecord, removeOwned, marksOf, notTheFile, checkBeforeClearing };
+module.exports = { recordPath, readRecord, recordsOf, privateFolder, openStore, storeIn, createRecord, removeOwned, marksOf, notTheFile, checkBeforeClearing };
