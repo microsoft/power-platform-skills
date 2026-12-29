@@ -70,6 +70,22 @@ for (const [what, stop, says] of [
   });
 }
 
+// A table made again during a first build that has published its app. The rerun its stop asks for stops twice more, once for each approval, so the
+// first stop names both. Off (only "run the same command again"): the maker learns of the second approval after giving the first.
+test('a table made again after the app was published: the stop names both approvals the rerun can need, and only as the maker\'s to give', async () => {
+  const w = world();
+  const idsRead = (r) => r.method === 'GET' && /^\/EntityDefinitions\?\$select=LogicalName,MetadataId(&|$)/.test(r.where);
+  const madeAgain = async () => { w.env.org.metadata.tables.get('contoso_task').MetadataId = 'abcdef00-0000-4000-8000-0000000000d1'; };
+  const { halt } = await w.run(undefined, { ...UNATTENDED, authorize: [], stop: { when: idsRead, first: madeAgain } });
+  const [[id, live]] = w.apps();
+  assert.equal(live, true);
+  assert.match(halt.message, /the table 'contoso_task' was deleted and made again while this build ran.*Run the same command again\./);
+  assert.match(halt.message, /That run can need two approvals from the maker: for access to a table that was made again, by the --authorize key it lists, and for updating the app, which is already published \(--allow-destructive, for a run without prompts\)\. Pass either only when the maker has approved it\.$/);
+  // As it says: with the key alone the rerun stops for the other one, and with both it finishes. (The roles kept what the shared fake rows hold.)
+  assert.match(refusedBy(await w.run(undefined, UNATTENDED)).message, /--allow-destructive/);
+  finished(await w.run(undefined, { ...UNATTENDED, allowDestructive: true }), w, id);
+});
+
 // The SDK either removes a new app whose publish failed, or keeps it where it cannot show that publish refused ({ saved: true, publish: { kind: 'unknown' } }).
 // Whichever it does: the build stops, says so with a code and one next step, sends that publish no more often than the client's own waits, and the same command
 // then finishes with one app - the kept one, never a second create of its name. Off (the kept app taken for a finished one): "taken by", on every run.

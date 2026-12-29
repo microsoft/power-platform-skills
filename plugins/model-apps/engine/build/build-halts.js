@@ -192,6 +192,12 @@ function nameWhatRerunNeeds(halted, createdTables, spec) {
   const { RUN_AGAIN, RUN_AGAIN_AFTER_LOCK } = require('../support/publication-withheld-text.js');
   const locked = halted.message.endsWith(RUN_AGAIN_AFTER_LOCK);
   const CHANGED = ' If somebody changed the app since, that run updates an app that exists: a run without prompts (--non-interactive) refuses that unless it is given --allow-destructive.';
+  if (made && (halted.withheld || []).some((record) => /was deleted/.test(record.reason))) {
+    // The roles' stop over a table made again (writer/grant-boundary.js, grant-recreated.js) says to run the command again, and that run can stop
+    // twice more, once for each approval. Both are named here, so the maker is asked once.
+    halted.message += ` That run can need two approvals from the maker: for access to a table that was made again, by the --authorize key it lists, and for updating the app, which ${made === 'live' ? 'is already published' : 'counts as one that exists if somebody changed it since'} (--allow-destructive, for a run without prompts). Pass either only when the maker has approved it.`;
+    return;
+  }
   if (halted.code === 'publish-owed' && made === 'sent') {
     halted.message += ` This build created the app, so the next run finishes it.${CHANGED}`;
   } else if (halted.code === 'publish-owed' && made) {
