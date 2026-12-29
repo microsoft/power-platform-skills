@@ -32,11 +32,14 @@ const SHARED_FILES = [
   ['hooks/useListData.ts', 'src/hooks/useListData.ts'],
   ['hooks/useSearchFilter.ts', 'src/hooks/useSearchFilter.ts'],
   ['hooks/useConnectivityStatus.ts', 'src/hooks/useConnectivityStatus.ts'],
+  ['hooks/useFormDraft.ts', 'src/hooks/useFormDraft.ts'],
+  ['hooks/useSelection.ts', 'src/hooks/useSelection.ts'],
   ['utils/index.ts', 'src/utils/index.ts'],
   ['utils/formatters.ts', 'src/utils/formatters.ts'],
   ['utils/text.ts', 'src/utils/text.ts'],
   ['utils/choices.ts', 'src/utils/choices.ts'],
   ['utils/dataverse.ts', 'src/utils/dataverse.ts'],
+  ['utils/deviceActions.ts', 'src/utils/deviceActions.ts'],
   ['tokens/index.ts', 'src/tokens/index.ts'],
 ];
 

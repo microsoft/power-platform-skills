@@ -113,6 +113,17 @@ import { Button, Text, YStack } from 'tamagui';
   layout shift), `SelectSheet` automatically expands inline when nested inside a `BottomSheet` (avoiding frozen
   nested iOS `<Modal>` stacks), and `useConnectivityStatus()` from `@/hooks` drives `OfflineBanner` from live
   device reachability when a screen's spec includes offline UI.
+- **Core native mobile patterns from `@/components`, `@/hooks`, and `@/utils`:**
+  - **Grouped lists & pagination:** use `SectionList` with `StickySectionHeader` for date/status buckets, and pass
+    `ListFooter` (`loading={loadingMore}`, `hasMore={hasNextPage}`, `error`, `onRetry`) to `ListFooterComponent` on
+    cursor-paginated lists.
+  - **Tap-to-act device links:** wire phone numbers, emails, addresses/coordinates, copyable IDs, and share actions
+    to `openPhone`, `openEmail`, `openMaps`, `copyToClipboard`, and `shareContent` from `@/utils` instead of dead text.
+  - **Photo zoom:** open tappable photos (`MediaCard` / `Image`) in `PhotoViewer` (pinch-to-zoom + swipe-to-dismiss).
+  - **Long / multi-step forms:** use `StepIndicator` for wizard progress and `useFormDraft(key)` from `@/hooks` to
+    autosave/restore drafts cleanly across interruptions.
+  - **Batch actions & Undo:** use `useSelection()` from `@/hooks` + `SelectionBar` from `@/components` for multi-select
+    queues, and pass `action={{ label: 'Undo', onPress }}` on `ToastBanner` after destructive quick actions.
 - Put `relative` on the parent of anything `absolute`. V3 leaves web views unpositioned, so without it
   the child is placed against the whole page and can swallow every tap.
 - Paint the safe area: `<SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: theme.surface0.val }}>`

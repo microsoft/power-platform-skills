@@ -158,6 +158,11 @@ test('shared v3 components keep AA contrast, 44pt touch targets, and aligned car
     'Stepper',
     'OfflineBanner',
     'TimelineItem',
+    'ListFooter',
+    'StickySectionHeader',
+    'PhotoViewer',
+    'StepIndicator',
+    'SelectionBar',
     'Sparkline',
     'BarStrip',
     'ProgressRing',
@@ -285,4 +290,43 @@ test('native mobile UX P0 fixes: pluralize English rules, Android shadows, tabBa
   assert.match(coreSrc, /cancelQueries\(/);
   assert.match(coreSrc, /getQueriesData\(/);
   assert.match(coreSrc, /setQueryData\(/);
+
+  // 7) Must-have native mobile UX primitives, hooks, and device action helpers are wired end-to-end.
+  const componentsSrc = read('shared/samples/v3/src/components/index.tsx');
+  const photoViewer = componentsSrc.slice(componentsSrc.indexOf('export function PhotoViewer'), componentsSrc.indexOf('// ─── StepIndicator'));
+  assert.match(photoViewer, /Gesture\.Pinch\(\)/);
+  assert.match(photoViewer, /Gesture\.Pan\(\)/);
+  assert.match(photoViewer, /numberOfTaps\(2\)/);
+  assert.match(photoViewer, /\.onFinalize\(/);
+  assert.match(photoViewer, /GestureHandlerRootView/);
+
+  const selectionBar = componentsSrc.slice(componentsSrc.indexOf('export function SelectionBar'), componentsSrc.indexOf('// ─── Data Visualization'));
+  assert.match(selectionBar, /<Portal zIndex=\{99000\}>/);
+  assert.match(selectionBar, /displayCountRef/);
+
+  const deviceActionsSrc = read('shared/samples/src/utils/deviceActions.ts');
+  for (const fn of ['openPhone', 'openEmail', 'openMaps', 'copyToClipboard', 'shareContent']) {
+    assert.match(deviceActionsSrc, new RegExp(`export async function ${fn}\\b`));
+  }
+  // RFC 6068: `@` must stay literal in mailto: URIs, never `%40`.
+  assert.match(deviceActionsSrc, /mailto:\$\{encodeURIComponent\(parts\[0\]\)\}@\$\{encodeURIComponent\(parts\[1\]\)\}/);
+  assert.match(read('shared/samples/src/utils/index.ts'), /deviceActions/);
+
+  const formDraftSrc = read('shared/samples/src/hooks/useFormDraft.ts');
+  assert.match(formDraftSrc, /@react-native-async-storage\/async-storage/);
+  assert.match(formDraftSrc, /pendingPayloadRef/);
+  assert.match(formDraftSrc, /clearDraft/);
+
+  const selectionSrc = read('shared/samples/src/hooks/useSelection.ts');
+  assert.match(selectionSrc, /export function useSelection\b/);
+  assert.match(selectionSrc, /selectAll/);
+
+  const hooksIndex = read('shared/samples/src/hooks/index.ts');
+  assert.match(hooksIndex, /useFormDraft/);
+  assert.match(hooksIndex, /useSelection/);
+
+  const prepareSrc = read('scripts/prepare-mobile-template.js');
+  assert.match(prepareSrc, /useFormDraft\.ts/);
+  assert.match(prepareSrc, /useSelection\.ts/);
+  assert.match(prepareSrc, /deviceActions\.ts/);
 });
