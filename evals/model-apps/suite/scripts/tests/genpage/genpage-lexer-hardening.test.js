@@ -417,7 +417,7 @@ function shallowPage(lines) {
     + '\nexport default function Page() { return <div className={`x ${v0}`}>{s0}</div>; }\n';
 }
 
-test('performance: many shallow templates stay linear', () => {
+test('performance: many shallow templates stay linear', async () => withLexerWork(async (count) => {
   const all = (code) => {
     blankNonCodePreservingTemplateExpressions(code);
     extractNavTargets(code);
@@ -425,11 +425,10 @@ test('performance: many shallow templates stay linear', () => {
   };
   const small = shallowPage(1000);
   const large = shallowPage(4000);
-  all(small); // warm up
-  const { tSmall, tLarge, ratio } = scalingTimes(() => measure(() => all(small)), () => measure(() => all(large)), { maxRatio: 9, minSmall: 1, maxLarge: 1500 });
-  assert.ok(tLarge < 1500, `${(large.length / 1024).toFixed(0)} KB of shallow templates took ${tLarge.toFixed(1)} ms`);
-  assert.ok(ratio < 9, `4x the source took ${ratio.toFixed(1)}x the time (${tSmall.toFixed(1)} -> ${tLarge.toFixed(1)} ms)`);
-});
+  const low = await count(() => all(small));
+  const high = await count(() => all(large));
+  assert.ok(high < 9 * low, `4x the source took ${(high / low).toFixed(1)}x the work (${low} -> ${high} block executions)`);
+}));
 
 // Page source is untrusted, so its nesting may not decide whether the lexer finishes: the lexer keeps
 // its frames on the heap, and a template nested 50,000 deep is read like any other.
