@@ -37,6 +37,42 @@ const COLOR_KEYS = [
 const MARKER = '// Written by apply-look.js';
 const HEX = /^#[0-9a-f]{6}$/i;
 
+// Curated host font presets published under `@microsoft/power-apps-native-host/fonts/<preset>`.
+// Only wired into `tamagui.config.ts` when the installed host actually ships that subpath, so
+// older host releases stay 100% compatible without broken imports.
+const VALID_FONT_PRESETS = new Set([
+  'default',
+  'editorial',
+  'luxury',
+  'friendly',
+  'geometric',
+  'expressive',
+  'industrial',
+  'data',
+]);
+
+const DIRECTION_FONT_PRESETS = {
+  saas: 'default',
+  product: 'geometric',
+  showcase: 'editorial',
+  playful: 'friendly',
+  'polished-inspection': 'industrial',
+  inspection: 'industrial',
+};
+
+function resolveHostFontPreset(root, requestedPreset) {
+  if (!requestedPreset || requestedPreset === 'default') return null;
+  const hostEntry = path.join(
+    root,
+    'node_modules',
+    '@microsoft',
+    'power-apps-native-host',
+    'fonts',
+    `${requestedPreset}.mjs`,
+  );
+  return fs.existsSync(hostEntry) ? requestedPreset : null;
+}
+
 const toLf = (text) => text.replace(/\r\n/g, '\n');
 
 // ─── Colour ──────────────────────────────────────────────────────────────────
@@ -281,7 +317,12 @@ function replaceable(file) {
 
 const REGION = /\/\/ CUSTOMIZATION START[^\n]*\n([\s\S]*?)\/\/ CUSTOMIZATION END/;
 
-const THEME_REGION = `import { tokens as brandTokens } from './brand/tokens';
+function buildThemeRegion(fontPreset) {
+  const fontImport = fontPreset
+    ? `import { fontPreset } from '@microsoft/power-apps-native-host/fonts/${fontPreset}';\n`
+    : '';
+  const fontProp = fontPreset ? '  fontPreset,\n' : '';
+  return `${fontImport}import { tokens as brandTokens } from './brand/tokens';
 import { darkTokens } from './brand/tokens.dark';
 
 export const appLightTheme = withPowerAppsSemanticAliases(
@@ -295,19 +336,36 @@ export const appDarkTheme = withPowerAppsSemanticAliases(
 );
 
 const customConfig = {
-  themes: {
+${fontProp}  themes: {
     ...defaultConfig.themes,
     light: appLightTheme,
     dark: appDarkTheme,
   },
 };
 `;
+}
 
-/** The app's theme config with both palettes wired in, or null when the app has its own. */
-function wireThemeConfig(source) {
+/** True when the customization region was written by `apply-look.js` (with or without a fontPreset). */
+function isManagedThemeRegion(region) {
+  if (!/from '\.\/brand\/tokens'/.test(region) || !/darkTokens\.color/.test(region) || !/export const appDarkTheme/.test(region)) {
+    return false;
+  }
+  const match = /from '@microsoft\/power-apps-native-host\/fonts\/([a-z-]+)'/.exec(region);
+  const existingPreset = match ? match[1] : null;
+  return region === buildThemeRegion(existingPreset);
+}
+
+/** The app's theme config with both palettes (and supported host font preset) wired in, or null when the app has its own. */
+function wireThemeConfig(source, fontPreset = null) {
   const region = REGION.exec(source)?.[1];
   if (region === undefined) return null;
-  if (/from '\.\/brand\/tokens'/.test(region) && /darkTokens\.color/.test(region) && /export const appDarkTheme/.test(region)) return source;
+  const nextRegion = buildThemeRegion(fontPreset);
+  if (isManagedThemeRegion(region)) {
+    return region === nextRegion ? source : source.replace(region, () => nextRegion);
+  }
+  if (/from '\.\/brand\/tokens'/.test(region) && /darkTokens\.color/.test(region) && /export const appDarkTheme/.test(region)) {
+    return source;
+  }
   if (region.replace(/^\s*\/\/.*$/gm, '').trim() !== 'const customConfig = {};') return null;
   const factory = "import { createPowerAppsTamaguiConfig } from '@microsoft/power-apps-native-host/config/tamaguiConfig';\n";
   if (!source.includes(factory)) return null;
@@ -319,7 +377,7 @@ import {
 } from '@microsoft/power-apps-native-host/config/tamaguiConfig';
 `)
     // A function, because `$` in a replacement string has its own meaning.
-    .replace(region, () => THEME_REGION);
+    .replace(region, () => nextRegion);
 }
 
 const HOST_NAMES = [
@@ -376,7 +434,7 @@ function planWithDirection(plan, direction, replace) {
 
 // ─── Command ─────────────────────────────────────────────────────────────────
 
-function applyLook({ workingDir, direction, primary, replace = false }) {
+function applyLook({ workingDir, direction, primary, fontPreset, replace = false }) {
   const root = path.resolve(workingDir);
   const files = {
     config: path.join(root, 'tamagui.config.ts'),
@@ -388,9 +446,15 @@ function applyLook({ workingDir, direction, primary, replace = false }) {
   const blocked = (...problems) => ({ status: 'blocked', direction, changedFiles: [], problems });
   if (primary && !direction) return blocked('--primary needs a --direction to put the colour on.');
   if (primary && !HEX.test(primary)) return blocked(`'${primary}' is not a colour. Use six hex digits, such as '#0F5132'.`);
+  if (fontPreset && !VALID_FONT_PRESETS.has(fontPreset)) {
+    return blocked(`'${fontPreset}' is not a supported font preset. Choose one of: ${[...VALID_FONT_PRESETS].join(', ')}.`);
+  }
   for (const file of [files.config, files.layout]) {
     if (!fs.existsSync(file)) return blocked(`${path.relative(root, file)} is missing, so this is not a prepared app.`);
   }
+
+  const desiredFontPreset = fontPreset || (direction ? DIRECTION_FONT_PRESETS[direction] || 'default' : null);
+  const appliedFontPreset = resolveHostFontPreset(root, desiredFontPreset);
 
   const writes = new Map();
   const adjusted = {};
@@ -418,7 +482,10 @@ function applyLook({ workingDir, direction, primary, replace = false }) {
   }
 
   const manual = [];
-  for (const [file, wire] of [[files.config, wireThemeConfig], [files.layout, wireRootLayout]]) {
+  for (const [file, wire] of [
+    [files.config, (source) => wireThemeConfig(source, appliedFontPreset)],
+    [files.layout, wireRootLayout],
+  ]) {
     const wired = wire(toLf(fs.readFileSync(file, 'utf8')));
     if (wired === null) manual.push(path.relative(root, file));
     else writes.set(file, wired);
@@ -441,12 +508,24 @@ function applyLook({ workingDir, direction, primary, replace = false }) {
     fs.writeFileSync(file, current?.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text);
     changedFiles.push(path.relative(root, file).split(path.sep).join('/'));
   }
-  return { status: 'ok', direction, changedFiles, ...(primary ? { adjusted } : {}), problems: [] };
+  return {
+    status: 'ok',
+    direction,
+    ...(appliedFontPreset ? { fontPreset: appliedFontPreset } : {}),
+    changedFiles,
+    ...(primary ? { adjusted } : {}),
+    problems: [],
+  };
 }
 
 function parseArgs(argv) {
   const options = {};
-  const values = { '--working-dir': 'workingDir', '--direction': 'direction', '--primary': 'primary' };
+  const values = {
+    '--working-dir': 'workingDir',
+    '--direction': 'direction',
+    '--primary': 'primary',
+    '--font-preset': 'fontPreset',
+  };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--replace') options.replace = true;
     else if (values[argv[i]] && argv[i + 1] !== undefined) options[values[argv[i]]] = argv[++i];

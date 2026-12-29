@@ -454,7 +454,7 @@ export function MediaCard({
             {eyebrow.toUpperCase()}
           </Text>
         )}
-        <Text fontSize="4" fontWeight="700" color="text0" text="left" numberOfLines={2}>
+        <Text fontFamily="heading" fontSize="4" fontWeight="700" color="text0" text="left" numberOfLines={2}>
           {title}
         </Text>
         {subtitle && (
@@ -532,7 +532,7 @@ export function Hero({
                 {eyebrow.toUpperCase()}
               </Text>
             )}
-            <Text fontSize="6" fontWeight="700" color={fg} text="left" numberOfLines={3}>
+            <Text fontFamily="heading" fontSize="6" fontWeight="700" color={fg} text="left" numberOfLines={3}>
               {title}
             </Text>
           </YStack>
@@ -597,7 +597,7 @@ export function SectionHeader({
 }) {
   return (
     <XStack items="center" justify="space-between" mb="2">
-      <Text fontSize="5" fontWeight="600" color="text0">{title}</Text>
+      <Text fontFamily="heading" fontSize="5" fontWeight="600" color="text0">{title}</Text>
       {action && (
         <Button size="sm" minH={44} px="2" variant="quiet" onPress={action.onPress}>
           <Text fontSize="3" fontWeight="600" color="accentDeep">{action.label}</Text>
@@ -869,7 +869,7 @@ export function ErrorState({
   return (
     <YStack flex={1} items="center" justify="center" p="6" gap="3">
       <Ionicons name="alert-circle" size={48} color={theme.statusOverdue.val} />
-      <Text fontSize="6" fontWeight="700" color="text0" text="center">{title}</Text>
+      <Text fontFamily="heading" fontSize="6" fontWeight="700" color="text0" text="center">{title}</Text>
       <Text color="text1" text="center">{message}</Text>
       <Button bg="accentBase" minH={44} px="5" rounded="10" transition="quicker" scale="press:0.97" onPress={onRetry}>
         <Button.Text color="accentOnAccent" fontWeight="600">Try again</Button.Text>
@@ -898,7 +898,7 @@ export function EmptyState({
   return (
     <YStack width="100%" items="center" justify="center" py="6" px="4" gap="3">
       <Ionicons name={icon} size={44} color={theme.text1.val} />
-      <Text fontSize="5" fontWeight="600" color="text0" text="center">{title}</Text>
+      <Text fontFamily="heading" fontSize="5" fontWeight="600" color="text0" text="center">{title}</Text>
       <Text color="text1" text="center" fontSize="4">{message}</Text>
       {actionLabel && onAction && (
         <Button bg="accentBase" minH={44} onPress={onAction}>
@@ -1094,7 +1094,7 @@ export function ScreenHeader({
           <XStack items="center" gap="2" flexWrap="wrap">
             {/* An explicit line height: a long title wraps beside the right action, and without one
                 the two lines overlap on web, where Tamagui keeps the default token's smaller height. */}
-            <Text fontSize={28} lineHeight="34px" fontWeight="700" letterSpacing={-0.6}>{title}</Text>
+            <Text fontFamily="heading" fontSize={28} lineHeight="34px" fontWeight="700" letterSpacing={-0.6}>{title}</Text>
             {status}
           </XStack>
           {subtitle && (
@@ -1158,6 +1158,7 @@ export function ModalHeader({
         </Button>
       )}
       <Text
+        fontFamily="heading"
         fontSize={isAndroid ? 19 : 17}
         lineHeight="24px"
         fontWeight="700"
@@ -1722,7 +1723,7 @@ export function BottomSheet({
       </YStack>
       <XStack px="4" py="2.5" items="center" justify="space-between" gap="3" borderBottomWidth={1} borderBottomColor="surface3">
         <YStack flex={1} gap="0.5" minW={0}>
-          <Text fontSize="5" lineHeight="22px" fontWeight="700" color="text0" numberOfLines={1}>
+          <Text fontFamily="heading" fontSize="5" lineHeight="22px" fontWeight="700" color="text0" numberOfLines={1}>
             {title}
           </Text>
           {subtitle && (

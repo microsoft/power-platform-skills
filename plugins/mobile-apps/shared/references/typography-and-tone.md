@@ -4,7 +4,38 @@
 
 ---
 
-## Font Pairing Catalog
+## Built-In Host Font Presets (Preferred — Zero Installs, Zero `_layout.tsx` Edits)
+
+When `@microsoft/power-apps-native-host` includes `./fonts/*` subpaths, import a single tree-shakeable SIL OFL preset in `tamagui.config.ts` and pass `fontPreset` to `createPowerAppsTamaguiConfig()`. `PowerAppsProvider` discovers and loads the preset's static `.ttf` weights automatically via `expo-font`, and Metro bundles only the chosen preset (~110–350 KB):
+
+| Subpath | Pairing | Best for |
+| --- | --- | --- |
+| `@microsoft/power-apps-native-host/fonts/default` | `Inter` (0 KB extra) | General business / enterprise SaaS |
+| `@microsoft/power-apps-native-host/fonts/editorial` | `Lora` headings + `Inter` body | Hospitality, dining, wellness, concierge, reading |
+| `@microsoft/power-apps-native-host/fonts/luxury` | `Playfair Display` headings + `Inter` body | Boutique retail, luxury booking, private clienteling |
+| `@microsoft/power-apps-native-host/fonts/friendly` | `Nunito` headings + `Inter` body | Healthcare, coaching, education, community |
+| `@microsoft/power-apps-native-host/fonts/geometric` | `DM Sans` headings & body | E-commerce, fintech, modern consumer apps |
+| `@microsoft/power-apps-native-host/fonts/expressive` | `Space Grotesk` headings + `JetBrains Mono` codes | Live events, sports, creative studios |
+| `@microsoft/power-apps-native-host/fonts/industrial` | `Inter` + `JetBrains Mono` codes | Field inspections, dispatch, warehouse, IoT |
+| `@microsoft/power-apps-native-host/fonts/data` | `IBM Plex Sans` + `IBM Plex Mono` | Clinical, aviation, finance ops, dense schedules |
+
+```ts
+// tamagui.config.ts (inside CUSTOMIZATION START..END)
+import { fontPreset } from '@microsoft/power-apps-native-host/fonts/editorial';
+
+const customConfig = {
+  fontPreset,
+  themes: { ...defaultConfig.themes, light: appLightTheme, dark: appDarkTheme },
+};
+```
+
+`apply-look.js` wires the matching host preset automatically (or accepts `--font-preset <id>`) whenever the installed host ships `./fonts/*`, and omits it cleanly on older hosts. Shared components in `@/components` (`ScreenHeader`, `Hero`, `SectionHeader`, `ModalHeader`, `BottomSheet`, `MediaCard`, `EmptyState`, `ErrorState`) already use `fontFamily="heading"`; use `className="font-heading"` for screen-specific display titles and `className="font-mono"` for operational codes, order numbers, bays, and IDs.
+
+For a custom corporate `.ttf` or another Google Font (`@expo-google-fonts/*`, pure JS + `.ttf`, zero native rebuild), build the Tamagui font with `createPowerAppsFont({ family, role, face })` from `@microsoft/power-apps-native-host/config/tamaguiConfig` and pass the static asset map to `<PowerAppsProvider fonts={...}>` (or follow the manual catalog below on older hosts).
+
+---
+
+## Font Pairing Catalog (Manual / Older Hosts)
 
 Choose based on `design-planning.md`. For static files, map every used numeric weight to its loaded alias through the installed Tamagui `face` contract; loading separate aliases does not connect them automatically. Preserve host-provided font mappings.
 

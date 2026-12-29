@@ -206,6 +206,7 @@ test('CLI rejects invalid arguments cleanly with exit code 1', (t) => {
     ['--working-dir', root, '--primary', '#0F5132'],
     ['--working-dir', root, '--direction', 'saas', '--primary', 'not-a-hex'],
     ['--working-dir', root, '--direction', 'does-not-exist'],
+    ['--working-dir', root, '--direction', 'saas', '--font-preset', 'not-a-preset'],
   ]) {
     const run = spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' });
     assert.equal(run.status, 1, args.join(' '));
@@ -213,4 +214,43 @@ test('CLI rejects invalid arguments cleanly with exit code 1', (t) => {
     assert.equal(payload.status, 'blocked');
     assert.ok(payload.problems.length > 0);
   }
+});
+
+test('wires host fontPreset when installed host ships ./fonts/* and omits it cleanly on older hosts', (t) => {
+  const root = makeApp(t);
+
+  // Older host (no fonts/ directory): showcase applies cleanly with no fontPreset import.
+  const withoutHostFonts = applyLook({ workingDir: root, direction: 'showcase' });
+  assert.equal(withoutHostFonts.status, 'ok');
+  assert.equal(withoutHostFonts.fontPreset, undefined);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8'), /\/fonts\//);
+
+  // Updated host with bundled subpath presets: showcase automatically wires `editorial`.
+  const hostFontsDir = path.join(root, 'node_modules', '@microsoft', 'power-apps-native-host', 'fonts');
+  fs.mkdirSync(hostFontsDir, { recursive: true });
+  for (const name of ['editorial', 'luxury', 'industrial', 'friendly']) {
+    fs.writeFileSync(path.join(hostFontsDir, `${name}.mjs`), 'export const fontPreset = {};\n');
+  }
+
+  const withEditorial = applyLook({ workingDir: root, direction: 'showcase' });
+  assert.equal(withEditorial.status, 'ok');
+  assert.equal(withEditorial.fontPreset, 'editorial');
+  const editorialCfg = fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8');
+  assert.match(editorialCfg, /import \{ fontPreset \} from '@microsoft\/power-apps-native-host\/fonts\/editorial';/);
+  assert.match(editorialCfg, /\bfontPreset,/);
+
+  // Explicit --font-preset override replaces the managed preset cleanly.
+  const withLuxury = applyLook({ workingDir: root, direction: 'showcase', fontPreset: 'luxury' });
+  assert.equal(withLuxury.status, 'ok');
+  assert.equal(withLuxury.fontPreset, 'luxury');
+  assert.match(
+    fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8'),
+    /from '@microsoft\/power-apps-native-host\/fonts\/luxury'/,
+  );
+
+  // Switching to default removes the fontPreset import cleanly.
+  const backToDefault = applyLook({ workingDir: root, direction: 'saas' });
+  assert.equal(backToDefault.status, 'ok');
+  assert.equal(backToDefault.fontPreset, undefined);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8'), /\/fonts\//);
 });
