@@ -17,7 +17,8 @@
 //   - `scripts/tests/*.test.js` globs outside the workflows;
 //   - the few places that list scripts/tests or build a test's path from its name (PATCHES): each must still be there, or the
 //     script stops and says which.
-// Left as they are: the append-only approved-change lists, and any fixture whose hash a test pins.
+// Left as they are: shipped plugin code (a comment there keeps the flat name it had, so a test move changes no product file),
+// the append-only approved-change lists, and any fixture whose hash a test pins.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -277,6 +278,8 @@ function rewritePaths(text, file, moved, pcfNames) {
 // The approved-change lists are append-only: CI refuses an entry of the base commit that was edited, so their entries keep
 // naming tests by the paths they had.
 const APPEND_ONLY = new Set(['approved-changes.json', 'raw-post-500-changes.json', 'cumulative-data-fix.json'].map((name) => `${TESTS}/fixtures/${name}`));
+// What a plugin ships and runs: its documents name tests and are rewritten, its code is not.
+const SHIPPED_CODE = /^plugins\/[^/]+\/(?!scripts\/tests\/)(?:engine|hooks|scripts)\/.*\.(?:js|cjs|mjs|json)$/;
 
 // What the sort does on the checkout at `repo`, and every reason it cannot: a tree that is not clean, a test git does not track,
 // one with no folder, a destination that is taken, a name two folders would share, a place to patch that is gone. `--check`
@@ -322,7 +325,7 @@ function planOf(repo) {
 
   const edited = new Map();
   for (const file of present) {
-    if (!SCOPE.some((folder) => file.startsWith(`${folder}/`)) || /\/(vendor|_vendor-build)\//.test(file) || APPEND_ONLY.has(file)) continue;
+    if (!SCOPE.some((folder) => file.startsWith(`${folder}/`)) || /\/(vendor|_vendor-build)\//.test(file) || APPEND_ONLY.has(file) || SHIPPED_CODE.test(file)) continue;
     const bytes = fs.readFileSync(path.join(repo, file));
     if (bytes.includes(0)) continue;
     const source = bytes.toString('utf8');

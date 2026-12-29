@@ -39,6 +39,15 @@ test('every collision and every file with no folder is named at once, an ignored
   assert.equal(git('status', '--porcelain'), '');
 });
 
+test('a document of a plugin that names a moved test is rewritten, its shipped code is not', () => {
+  const { repo, git, write } = checkout({ 'zz-one.test.js': stamped('build') });
+  write('plugins/model-apps/AGENTS.md', 'scripts/tests/zz-one.test.js\n');
+  write('plugins/model-apps/engine/a.js', '// scripts/tests/zz-one.test.js\n');
+  git('add', '-A');
+  git('commit', '-qm', 'plugin');
+  assert.deepEqual([...planOf(repo).edited.keys()], ['plugins/model-apps/AGENTS.md']);
+});
+
 test('a run that fails after its moves puts the tree back as it was', () => {
   // The checkout has no generators, which run after the moves.
   const { repo, git } = checkout({ 'zz-one.test.js': stamped('build') });
