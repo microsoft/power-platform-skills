@@ -1327,6 +1327,10 @@ Log the marker, the check result (`code`, `lines`, `deployedCopy`) and that `Cho
   under a turn means the placement is not finished: run the same command again with the same turn id. Never delete the marker
   or the turn record, or drop the turn id, to get past an error. A retry from another folder or machine is not supported.
 
+  Finish paused turns before switching plugin versions. If a turn is refused after switching (including after rolling back),
+  inspect the saved page and the app's navigation first. When the old outcome is known, make any remaining change as a new
+  approved edit with a new turn id. Do not resend the paused request under a different id.
+
   **Refused under an earlier page compiler.** Exit 1, `GENPAGE_TURN_STATE_INCOMPLETE`, and `error` starts with
   `the record of turn <turn-id> is not a complete turn record (it was bound when an earlier build of the SDK core compiled
   pages, and this build does not compile them the same way)` with returned turn ID matching submitted ID.

@@ -46,7 +46,7 @@ function normalizeTurnId(value) {
 }
 
 const argumentError = (message) => genpageError(`${message}. Nothing was changed.`, { code: 'GENPAGE_ARGUMENT_INVALID', outcome: 'nothing' });
-const incompleteError = (turnId, detail) => genpageError(`the record of turn ${turnId} is not a complete turn record (${detail}). ${MIGRATION_ADVICE}`, { code: 'GENPAGE_TURN_STATE_INCOMPLETE', outcome: 'nothing', turnId });
+const incompleteError = (turnId, detail, advice = MIGRATION_ADVICE) => genpageError(`the record of turn ${turnId} is not a complete turn record (${detail}). ${advice}`, { code: 'GENPAGE_TURN_STATE_INCOMPLETE', outcome: 'nothing', turnId });
 
 // A deep, frozen copy of a value JSON can carry EXACTLY. `JSON.stringify` drops or rewrites what it cannot say (an `undefined` member, a hole in an array, a function,
 // NaN, a getter's current value, a Map), so a hash of its text could name two different writes alike; each of those is refused instead. The copy - not the caller's

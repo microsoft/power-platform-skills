@@ -84,7 +84,7 @@ test('compiler identity: the library answers as it did before the split', () => 
 });
 
 test('compiler identity: a record bound under an earlier build of the SDK core is resumed under an equivalent alias, refused under any other, and not recognised otherwise', () => {
-  const { normalizeTurnRequest, MIGRATION_ADVICE } = require('../../../../../plugins/model-apps/scripts/host/page-turn-intent.js');
+  const { normalizeTurnRequest } = require('../../../../../plugins/model-apps/scripts/host/page-turn-intent.js');
   const H = (c) => c.repeat(64);
   const ts = { version: '5.8.3', minified: { sha256: H('b') } };
   const turnId = '6f1c2a4e-9b3d-47a1-b85c-0e2f7d914a63';
@@ -104,7 +104,7 @@ test('compiler identity: a record bound under an earlier build of the SDK core i
   assert.equal(refused.equivalent, false);
   assert.equal(refused.refusal.code, 'GENPAGE_TURN_STATE_INCOMPLETE');
   assert.equal(refused.refusal.turnId, turnId);
-  assert.ok(refused.refusal.message.endsWith(MIGRATION_ADVICE), refused.refusal.message);
+  assert.match(refused.refusal.message, /inspect the saved page and the app's navigation.*new approved edit with a new turn ID.*Do not resend the paused request/);
   assert.match(refused.refusal.message, /earlier build of the SDK core/);
   // Equivalent: the request as that build bound it, so the record (and the intent it gave) is the one the turn goes on under.
   const resumed = compiler.boundByPriorBuild(boundUnder('2'), request);

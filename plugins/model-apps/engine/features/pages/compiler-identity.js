@@ -152,6 +152,7 @@ function vendoredCompiler(ports) {
 const retiredCompilerRecord = (turnId) => incompleteRecord(turnId, 'it was bound when the retired v1 SDK compiled pages, and that compiler no longer compiles them');
 // The same for a turn paused under an earlier build of the SDK core whose page compile is NOT the present one's: resuming it would send what that turn did not
 // bind, and treating it as a new request could make an unfinished create's page a second time.
-const priorCompilerRecord = (turnId) => incompleteRecord(turnId, 'it was bound when an earlier build of the SDK core compiled pages, and this build does not compile them the same way');
+const priorCompilerRecord = (turnId) => incompleteRecord(turnId, 'it was bound when an earlier build of the SDK core compiled pages, and this build does not compile them the same way',
+  "Nothing was changed by this attempt. Keep the record and inspect the saved page and the app's navigation, including any unfinished create. Once you know what the paused turn changed, make a new approved edit with a new turn ID. Do not resend the paused request.");
 
 module.exports = { vendoredCompiler, retiredCompilerRecord, priorCompilerRecord };
