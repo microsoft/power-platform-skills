@@ -17,7 +17,8 @@ adopters emit `skill_started`; plugins may also emit allowlisted configuration,
 validation, and completion events. A detached dispatcher child resolves the
 destination iKey + collector URL (env override → plugin `resolver.js` → static
 key in `ikey.json`), then POSTs the event; the process that emitted it returns
-before the POST happens.
+before the POST happens. If the dispatcher cannot start or exits before reading
+the event, telemetry is dropped without interrupting the caller.
 
 ```
 hook (~5ms when disabled, ~3-5s otherwise — incl. when the user opted out)
