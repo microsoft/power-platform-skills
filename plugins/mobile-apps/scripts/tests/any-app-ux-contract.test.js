@@ -298,7 +298,8 @@ test('native mobile UX P0 fixes: pluralize English rules, Android shadows, tabBa
   assert.match(photoViewer, /Gesture\.Pan\(\)/);
   assert.match(photoViewer, /numberOfTaps\(2\)/);
   assert.match(photoViewer, /\.onFinalize\(/);
-  assert.match(photoViewer, /GestureHandlerRootView/);
+  assert.match(photoViewer, /<Portal open zIndex=\{100001\}>/);
+  assert.match(photoViewer, /hardwareBackPress/);
 
   const selectionBar = componentsSrc.slice(componentsSrc.indexOf('export function SelectionBar'), componentsSrc.indexOf('// ─── Data Visualization'));
   assert.match(selectionBar, /<Portal zIndex=\{99000\}>/);

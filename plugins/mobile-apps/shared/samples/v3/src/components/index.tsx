@@ -15,6 +15,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
+  BackHandler,
   InputAccessoryView,
   Keyboard,
   KeyboardAvoidingView,
@@ -2149,7 +2150,7 @@ export function ToastBanner({
   const style = TOAST_TONES[tone];
 
   const banner = (
-    <Animated.View style={animatedStyle}>
+    <Animated.View pointerEvents="auto" style={animatedStyle}>
       <XStack
         px="3.5"
         py="3"
@@ -2546,14 +2547,21 @@ export function PhotoViewer({
     savedPanY.value = 0;
     dismissY.value = 0;
     backdropOpacity.value = 1;
+    const backSub = Platform.OS === 'android'
+      ? BackHandler.addEventListener('hardwareBackPress', () => {
+          onClose();
+          return true;
+        })
+      : null;
     return () => {
+      backSub?.remove();
       cancelAnimation(scale);
       cancelAnimation(panX);
       cancelAnimation(panY);
       cancelAnimation(dismissY);
       cancelAnimation(backdropOpacity);
     };
-  }, [backdropOpacity, dismissY, isClosing, panX, panY, savedPanX, savedPanY, savedScale, scale, uri, visible]);
+  }, [backdropOpacity, dismissY, isClosing, onClose, panX, panY, savedPanX, savedPanY, savedScale, scale, uri, visible]);
 
   const pinchGesture = Gesture.Pinch()
     .enabled(Platform.OS !== 'web')
@@ -2712,10 +2720,15 @@ export function PhotoViewer({
     </YStack>
   );
 
+  // Render inside Tamagui Portal (not RN Modal) so PhotoViewer can safely open from inside a
+  // BottomSheet without stacking two iOS UIKit Modals and inherits the root font family on web.
+  // Pass `open` so @tamagui/portal enables pointer events on its fixed web overlay shell.
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      {Platform.OS === 'web' ? modalBody : <GestureHandlerRootView style={{ flex: 1 }}>{modalBody}</GestureHandlerRootView>}
-    </Modal>
+    <Portal open zIndex={100001}>
+      <YStack position="absolute" t={0} r={0} b={0} l={0} pointerEvents="auto">
+        {modalBody}
+      </YStack>
+    </Portal>
   );
 }
 
@@ -2888,7 +2901,7 @@ export function SelectionBar({
   if (!rendered) return null;
 
   const bar = (
-    <Animated.View style={animatedStyle}>
+    <Animated.View pointerEvents="auto" style={animatedStyle}>
       <XStack
         px="2.5"
         py="2"
