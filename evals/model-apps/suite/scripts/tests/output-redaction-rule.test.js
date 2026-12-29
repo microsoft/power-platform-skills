@@ -513,6 +513,32 @@ test('one table of values between quotes, as they are and at one and two levels 
   }
 });
 
+test('an angle-led password is masked whole without changing placeholders, markup or comparisons between strings', () => {
+  const nested = (text, depth) => {
+    let out = JSON.stringify({ msg: text });
+    for (let i = 1; i < depth; i += 1) out = JSON.stringify(out);
+    return out;
+  };
+  for (const value of ['<Secret123!', '<Secret123!>', '<your password>suffix', '!Secret123!x', ';Secret123!x', '=Secret123!x', '>Secret123!x', '?Secret123!x']) {
+    for (const [before, after] of [['Server=x;Password="', '";Encrypt=true'], ['Server=x;Password="', '"'], ['Password="', '";Server=y']]) {
+      const plain = `${before}${value}${after}`;
+      const expected = `${before}<token>${after}`;
+      for (const form of ['text', 'data', 'stream']) {
+        if (form !== 'stream') assert.equal(rule.redactShapes(plain, form), expected, `${form}: ${value}`);
+        for (const depth of [1, 2, 3]) assert.equal(rule.redactShapes(nested(plain, depth), form), nested(expected, depth), `${form} depth ${depth}: ${value}`);
+      }
+    }
+  }
+  for (const plain of [
+    'Server=x;Password="<your password>";Encrypt=true', 'Server=x;Password="<token>";Encrypt=true',
+    '<a title="a;Password="><b title=";next">', '"a;Password="<br/>";next"', '<p title="a;Password="></p><b title=";next">',
+    'if ("a;Password="<";b=1") ok()', 'if ("a;Password="<=limit && value<";b=1") ok()',
+  ]) for (const form of ['text', 'data', 'stream']) for (const depth of [1, 2, 3]) {
+    assert.equal(rule.redactShapes(nested(plain, depth), form), nested(plain, depth), `${form} depth ${depth}: ${plain}`);
+  }
+  assert.equal(rule.redactShapes('Server=x;Password="<your password>";Encrypt=true'), 'Server=x;Password="<your password>";Encrypt=true');
+});
+
 test('a text read twice is changed once, in every form: values inside values, unclosed quotes, a shape that another one completes', () => {
   const pieces = ['"Authorization":"Basic ', '\\"Authorization\\":\\"Basic abc1', ';Password=\\"', '\\\\\\"', '\\u0022', '\\"password\\":\\"', 'Pwd=', 'Pwd={', 'Password="', ";Password='", ';', '}', '"', "'", '\\"', '\\', '\n', ' ', ';S=1', 'AccountKey=aaaaaaaaaa', 'Bearer a1b2c3d4e5f6a7b8c9', 'Authorization: Basic abc', '?sig=', '&sig=ab', '&x=1', 'client_secret=', 'client_secret: "', '"access_token":"',
     'refresh_token=', '--clientSecret ', '=', '@', '://u:', 'http://user:pass@host/p', 'a', '<', '<token>', '{', 'eyJhbGciOiJub25lIn0.', SHAPED_JWT, OPAQUE, 'a'.repeat(1030), 'a b;'.repeat(300), 'x}'.repeat(520), 'b"'.repeat(520), ...Object.values(ISSUED)];
@@ -531,6 +557,7 @@ test('a text read twice is changed once, in every form: values inside values, un
 test('1 MB of near misses of a name and its value, a password and a signature is read in time that grows with the text', () => {
   const units = ['access_token=', 'access_token   =   ', 'client_secret=aB1x2y3', '--clientSecret ', 'password=abcdefgh ', 'Pwd=a ', 'Pwd={a ', ';Pwd={', ';Password={a ', 'AccountKey=abcdefgh( ', "Pwd='a Pwd=\"b ", '&sig=a ', '://a:', '://:', 'aB1', 'aaa8Q~', 'npm_', 'JQQJ9', 'ghs_1_eyJaaaaaaaa.a',
     '\\', '"', '\\"', '\\\\\\"', 'Authorization\\\\\\"', '\\"Authorization\\":\\"Basic a', ';Password=\\"a', ';Password=\\"a\\\\\\"', ';Password=\\"+a\\"\\"', ';Password=\\"+a;Pwd=', '\\"password\\":\\"a', '\\u0022password\\u0022:\\u0022a', ';Pwd={a\\\\', ";Pwd='a\\\"b", 'client_secret=\\\\"',
+    ';Password=\\"<', ';Password=\\"<your password>\\";x=1',
     `;Password=${'\\'.repeat(1023)}"a`, Array.from({ length: 200 }, (_, i) => `;Password=${'\\'.repeat(i + 1)}"a`).join('')];
   const of = (unit, size) => unit.repeat(Math.ceil(size / unit.length));
   for (const form of ['text', 'stream']) for (const unit of units) {

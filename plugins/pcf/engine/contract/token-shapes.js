@@ -37,8 +37,8 @@ const { urlWithoutQuery, withoutQueryStrings, requestErrorText } = require('../s
 //         https://x.blob.core.windows.net/p?sv=2024&sig=abc%2Bdef      -> https://x.blob.core.windows.net/p?sv=2024&sig=<token>
 //         grant_type=client_credentials&client_secret=abc&scope=x       -> grant_type=client_credentials&client_secret=<token>&scope=x
 //   - a JSON member that names a secret, by the same names: {"access_token": "abc"} -> {"access_token": "<token>"}
-// Only the value becomes TOKEN_MARKER: the scheme, the key, the quotes and the white space stay, so a reader still sees what stood there. A value that begins with `<`
-// (a marker, `<token>`, or a placeholder another scrubber put there) is not read, so a text read twice is changed once. A JWT, a Bearer and an Authorization value may
+// Only the value becomes TOKEN_MARKER: the scheme, the key, the quotes and the white space stay, so a reader still sees what stood there. Leave markers like `<token>`
+// and whole placeholders unchanged, but `<` alone does not identify a placeholder in a quoted connection string. A JWT, a Bearer and an Authorization value may
 // follow a JSON escape's letter (`\nBearer ...`, as a serialised diagnostic spells a line break) as well as a character that is not part of a token. Every pattern is
 // ASCII, so the offsets found in bytes read as latin1 are the offsets of those bytes. Nothing here crosses a line break.
 // COST: one pass of the regular expression engine. Each shape begins at a fixed word (`eyJ`, a scheme, a key), and every quantified run is bounded by characters
@@ -129,10 +129,14 @@ const escapedValue = (n, quotes, begins = '', signed = null) => {
 };
 // Between a string that ends after `Password=` and the next one stands code or JSON, which begins like a value too: `\"Server=x;Password=\" + pwd`, `\"Password=\",\"ok\":true`. A value that begins with a letter, a digit or one of
 // `_@#^*~-` is one. One that begins with any other sign is one (`!Secret123=`, `+Abc...+/==`) unless betweenStrings reads it as code.
-const ESCAPED_CS = (n, signed) => escapedValue(signed ? `${n}s` : n, String.raw`["']|u002[27]`, signed ? String.raw`(?![A-Za-z0-9_@#^*~\x80-\uffff\s<-])` : String.raw`(?=[A-Za-z0-9_@#^*~\x80-\uffff-])`, signed);
+const ESCAPED_CS = (n, signed) => escapedValue(signed ? `${n}s` : n, String.raw`["']|u002[27]`, signed ? String.raw`(?![A-Za-z0-9_@#^*~\x80-\uffff\s-])` : String.raw`(?=[A-Za-z0-9_@#^*~\x80-\uffff-])`, signed);
 const NAME = '[A-Za-z_][A-Za-z0-9_]*';
 // A placeholder, whole: `$pwd`, `${pwd}`, `%PWD%`, `!PWD!`, `:pwd`, `{0}`, `[pwd]`, `(pwd)`, `%s`. `$` and a name is a variable of a shell or of PHP, and nothing tells the password `$Secret123` from one.
 const PLACEHOLDER = new RegExp(String.raw`^(?:\$${NAME}(?:[.:]${NAME})*|\$[0-9]|:${NAME}|%${NAME}%|!${NAME}!|%[A-Za-z0-9]|\$?\{+[^{}"\\]*\}+|\[[^\]"\\]*\]|\$?\([^)"\\]*\)|%\([^)"\\]*\)[a-z])$`);
+// Angle brackets protect a whole placeholder or tag, not a prefix of the password. The one-character marker
+// is also used by shapeSpans when it fills a one-character span.
+const ANGLE_PLACEHOLDER = /^<(?:[A-Za-z0-9_.:-]+(?:[ \t]+[A-Za-z0-9_.:-]+)*>)?$/;
+const ANGLE_MARKUP = /^<(?:\/[A-Za-z][\w:.-]*[ \t]*>|[A-Za-z][\w:.-]*[ \t]*\/>|!--[^<>]*-->)$/;
 // What code or JSON puts after a string (no operator is `!` alone, `/` before a name, `$`, or a bracket that never closes), and what it puts before one.
 const AFTER_STRING = String.raw`(?:[+.,;:)\]}?&|<>=]|!=|\/[\/>*\s]|%[A-Za-z_([]|[!\/$%{[(]\s|\[[^\]]*\]|\([^)]*\)|\{[^}]*\})`;
 const BEGINS_AS_CODE = new RegExp(`^${AFTER_STRING}`);
@@ -147,7 +151,7 @@ const FIELD_ENDS = /[ \t]*(?:[;,.)\]}\\"'\s]|$)/y;
  */
 function betweenStrings(value, text, end) {
   FIELD_ENDS.lastIndex = end;
-  if (PLACEHOLDER.test(value) || !FIELD_ENDS.test(text)) return true;
+  if (!FIELD_ENDS.test(text) || PLACEHOLDER.test(value) || (value[0] === '<' && (ANGLE_PLACEHOLDER.test(value) || ANGLE_MARKUP.test(value)))) return true;
   if (OTHER_STRING.test(value)) return !keyShaped(value.slice(1, -1));
   if (!BEGINS_AS_CODE.test(value) || !(ENDS_AS_CODE.test(value) || (value[0] === '.' && value.endsWith('.')))) return false;
   return !keyShaped(value);
@@ -376,7 +380,10 @@ function grammarSpans(text, shapes) {
     if (name === undefined) continue;
     let [from, to] = groups[name];
     // What is no value may hold one: it is read on from its first character.
-    if ((name === 'asesc' || name === 'bsesc') && betweenStrings(text.slice(from, to), text, match.index + match[0].length)) {
+    const angle = text.charCodeAt(from) === 0x3c;
+    const signed = name === 'asesc' || name === 'bsesc';
+    const quotedConnection = signed || ['adq', 'asq', 'bdq', 'bsq'].includes(name);
+    if ((signed || (angle && quotedConnection)) && betweenStrings(text.slice(from, to), text, match.index + match[0].length)) {
       shapes.lastIndex = from;
       continue;
     }
@@ -384,7 +391,7 @@ function grammarSpans(text, shapes) {
     // unquoted connection-string value is the text's, not the value's.
     if (name === 'bearer') while (to > from && text.charCodeAt(to - 1) === 0x2e) to -= 1;
     if (['aun', 'bun', 'long'].includes(name)) while (to > from && isSpace(text.charCodeAt(to - 1))) to -= 1;
-    if (to > from && text.charCodeAt(from) !== 0x3c) spans.push([from, to]);
+    if (to > from && (!angle || quotedConnection)) spans.push([from, to]);
   }
   return spans;
 }
