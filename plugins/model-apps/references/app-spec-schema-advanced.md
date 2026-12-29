@@ -531,7 +531,8 @@ stripping the latter is exactly the outcome this surface exists to avoid. **Revo
 
 **New or wider access needs the maker's approval.** It changes who can reach a table's existing data, so an apply needs an
 `--authorize grant:role:…` key for each role and table, unless the role already holds that access at the same depth or deeper, or
-the table is one this spec declares (without `existing: true`) and the build confirms it created that table in the same run. What the
+the table is one this spec declares (without `existing: true`) and the build confirms it created that table in the same run. A table an
+earlier run made needs the key for a `roleGrants[]` role, in a new app's first build too: the role is somebody's already. What the
 role already holds is not sent again, and a deeper depth it has is kept. The plan and the refusal print each key exactly as it must be passed;
 for the example above:
 

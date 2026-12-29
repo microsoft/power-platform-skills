@@ -138,12 +138,16 @@ prod-ready** app; don't under-build (a bare table list) or over-build (surfaces 
   `minimumPluginVersion: "2.21.0"`.
 - **Security & access** — one **security role per persona**, sized from that persona's jobs-to-be-done
   (the entity access each job needs, unioned into the role), so the app **opens for non-admins**.
-  A grant that gives a role new or wider access to a table this build does not create in the same run (an existing table, or one an
-  earlier run created) needs the maker's approval: the plan and the refusal print one `--authorize grant:role:…` line per role and
-  table. Access the role already holds needs none, so an unchanged rebuild asks for nothing; a live plan marks it "Already held".
+  A grant that gives a role new or wider access to a table this build does not create in the same run needs the maker's approval: the
+  plan and the refusal print one `--authorize grant:role:…` line per role and table. Access the role already holds needs none, so an
+  unchanged rebuild asks for nothing; a live plan marks it "Already held". A new app's first build is one build however many runs it
+  takes: a persona's access to a table the data stage, or a run that stopped before the roles, made from the same workspace needs none
+  either, as long as the table is the same one and holds nothing but the build's own sample rows. A `roleGrants[]` role always needs it
+  there. The table of an N:N relationship can be granted to no role: take such a grant out of the spec.
   A role that was deleted or lost its access is asked for again. If a role that `roleGrants[]` names was deleted,
   no key helps: ask the maker to restore it or to name another role. When the refusal says access could not be checked, run the same
-  command again before asking for approval.
+  command again before asking for approval. When a stop names two approvals (the access and `--allow-destructive`), ask the maker about
+  both at once.
   Show the maker the role, business unit, table, accesses and depths, and pass a key exactly as printed only after the maker
   approves it. Never compose a key yourself; a changed grant needs its new key.
 - **Confidential columns** — `isSecured` + `fieldSecurityProfiles[]`. Reach for them when the design

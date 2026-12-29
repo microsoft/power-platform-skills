@@ -2414,7 +2414,17 @@ written and the flow is left out instead, with the reason (see the business proc
 the role does not already hold changes who can reach data that is already there. An apply therefore needs one approval per role and
 table, printed by the plan and by the refusal exactly as it must be passed. A grant on a table the build creates in the same run
 needs none. One on a table an earlier run created needs a key only when the role does not hold that access now: the spec asks for
-more, the role was deleted or lost the access, or the earlier run stopped before it granted it.
+more, or the role was deleted or lost the access.
+
+**A new app's first build can take several runs** (`--stage data` and then the full build, or a rerun of one that stopped before its
+roles), and a persona's access to the tables they made needs no key. That holds while all of this is true: the build runs from the
+same workspace, whose own record says it created the table in this environment (runs of 2.30.0 and earlier left no such record); the
+table still has the id it was created with; no build there has given the roles their access or finished; the table holds no more rows
+than the spec's sample rows, all created by the account that runs the build; and that account can read every row. The build reads the
+account's privileges once, and each such table's rows once, to tell. Otherwise it asks, as for any existing table.
+
+**The table of an N:N relationship** holds only its links and has no privileges, so no role can be given access to it. A grant that
+names one is refused before anything is written, also when the spec only declares the relationship.
 
 ```text
 --authorize grant:role:field%20technician@root/msdyn_workorder/read=businessUnit,write=businessUnit
