@@ -2163,21 +2163,21 @@ set a custom status with `statusReason`. All are topologically inserted and boun
 ```
 - **Give every row a key a re-run can find it by**, so a second `--sample-data` build reuses the rows
   instead of adding them again. A table's rows are keyed by a **single-column `alternateKeys[]` entry on a
-  Text column declared in the table's `columns[]`** (a key on a column the spec does not declare, such as
-  a stock table's `numberofemployees`, does not count: its type is not known) that every row fills with a
-  different value, or else by the **primary name**, filled on
-  every row with a different, non-blank text. Write the key column with its logical name in lower case
+  Text column declared in the table's `columns[]`** that every row fills with a
+  different value (the first such entry; for a key on a column the spec does not declare, such as
+  a stock table's `numberofemployees`, see below), or else by the **primary name**, filled on
+  every row with a different text that is not empty (white space alone counts as a text, and all such values as one). Write the key column with its logical name in lower case
   (`new_name`, not `New_Name`): the rows are read by that exact name. A key on a lookup, a number, a
   Choice, a date, a Boolean, money or multi-line text column does not count (the lookup cannot compare
   it), nor does a multi-column key; such a table is keyed by its primary name. Two values compare as
   Dataverse's default collation compares them — case, accents and trailing spaces do not count, so
   `"Café"`, `"cafe"` and `"cafe "` are one name. Two rows whose names are one are
   **refused** by `validateAppSpec` — the build and the plan stop before anything is written, naming the table,
-  both rows and what to change. `verify` only warns about these,
-  except that **the same value written exactly twice** in a key column — in any single-column alternate
-  key, or in the primary name when it is the key, a Choice label and its option value counting as one —
-  is an error there too, even when the table has no key at all, and is found before any pair that
-  differs only by case, so `"a"`, `"A"`, `"a"` fails on rows 0 and 2. An environment whose collation
+  both rows and what to change. **The same value written exactly twice** in a key column — in any single-column
+  alternate key, or in the primary name when it is the key, a Choice label and its option value counting as one —
+  is refused even when the table has no key at all, and is found before any pair that
+  differs only by case, so `"a"`, `"A"`, `"a"` fails on rows 0 and 2. `verify`, `preview` and the teardown add no
+  sample row, so they only warn about all of these, except an exact repeat that release 2.30.0 refused as well. An environment whose collation
   tells accents apart is still refused such a pair. On a re-run, a sample row is the existing row whose
   key is **exactly** its value; failing that, the one row whose key differs only by case, and failing
   that, the one row whose key is the same name under the fold above. When two different rows answer at
@@ -2185,6 +2185,16 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   anything for that table and names the rows it found, rather than guessing; rename one of them in the
   environment or the spec. Seeding reads those answers through the SDK's own view of its transport
   (`withTransport`); an SDK without one is refused before any sample row is looked up or written.
+- **A key on a column the spec does not declare**, that every row fills, is the rows' key when the column is a text one, ahead of the name: a row that a maker
+  renamed is then still that row, and what binds to it still finds it. Only the environment knows the type, so a run that adds sample data reads it, with one
+  request for each such table, also on an unchanged rebuild. Declare the column to save the request. If the type cannot be read, rows that would be found by
+  their names stop the run before it writes anything (`SAMPLE_DATA_STATE_UNREAD`); so do two values that are one in a text column (`SAMPLE_DATA_KEY_REPEATED`).
+- **Repeated or missing names beside a key that tells the rows apart** do not stop a build, when that key is on a column the spec does not
+  declare, or on one that is not text. Where such a key turns out to be no text key, the rows are treated as rows with
+  no key (next). The warning names the column. Declare it in the table's `columns[]`, with its type, or give every row its own name.
+- **Numbers and text in one key column** (`"A"` in one row, `7` in another) are a warning: the key's column is a text column, so a build writes
+  `7` as `"7"`, and finds the row by it. `7` and `"7"` are one key, and refused, also as one part of a key over several columns. A number in the name or in a
+  text column of any alternate key is always written as its text.
 - **Rows with no key** (a row with no name, and no alternate key every row fills) are a warning, never an error by
   themselves. A run that adds sample data (a build, or the page flow's table provisioning) adds them only where
   none can be there already: to a table that run creates, or one that a read of its rows, right before its own first row is added,

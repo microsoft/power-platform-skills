@@ -11,8 +11,8 @@ const { takePorts } = require('../../support/required-ports.js');
 const { ENTITIES_PROVISION_PORTS, ENTITIES_PROVISION_ROW_CHECK } = require('../../contract/entities-provision-ports.js');
 const { validateProvisionInput } = require('./provision-input.js');
 const { makeRunner, relationshipsInCreateOrder } = require('./entity-provision.js');
-const { unkeyedSampleTables } = require('../../support/lazy-functions.js').lazyFunctions(() => require('./unkeyed-sample-rows.js'));
-const { quickCreateEnabledFor, askedPrimaryNameLength, keyWaitsForNameLength } = require('../../contract/app-spec.js');
+const { sampleKeyTables, unkeyedSampleTables } = require('../../support/lazy-functions.js').lazyFunctions(() => require('./unkeyed-sample-rows.js'));
+const { quickCreateEnabledFor, askedPrimaryNameLength, keyWaitsForNameLength, sampleKeyNote } = require('../../contract/app-spec.js');
 
 // Count the total steps in the plan for makeRunner's [n/total] narration.
 function computeTotal(input, opts) {
@@ -98,10 +98,13 @@ function buildPlan(input, opts) {
   }
 
   if (opts.sampleData && input.sampleData) {
-    const unkeyed = new Set(unkeyedSampleTables(input).map((t) => t.table));
+    // A key on a column the document does not declare is said first: the run reads its type, and what it finds decides how the rows are found.
+    const tables = sampleKeyTables(input);
+    const unkeyed = new Set(unkeyedSampleTables(input, tables).map((t) => t.table));
+    const notes = new Map(tables.map((t) => [t.table, sampleKeyNote(t.e, t.records, input) || (unkeyed.has(t.table) ? ' (no key: added only while the table is empty)' : '')]));
     for (const [entityKey, records] of Object.entries(input.sampleData)) {
       if (Array.isArray(records) && records.length > 0) {
-        plan.push(`${records.length} record(s) -> ${entityKey}${unkeyed.has(entityKey) ? ' (no key: added only while the table is empty)' : ''}`);
+        plan.push(`${records.length} record(s) -> ${entityKey}${notes.get(entityKey) || ''}`);
       }
     }
   }
@@ -197,8 +200,8 @@ function assembleResult(spec, dataModel, sampleResult) {
   };
 }
 
-/** Whether a run of `document` adds sample rows without a key, which the environment's checkSampleRows decides on before the first write. */
-const checksSampleRows = (document, sampleData) => Boolean(sampleData && document.sampleData && unkeyedSampleTables(document).length);
+/** Whether a run of `document` adds sample rows without a key, or with one on an undeclared column, which the environment's checkSampleRows decides on before the first write. */
+const checksSampleRows = (document, sampleData) => Boolean(sampleData && document.sampleData && sampleKeyTables(document).some((t) => t.ask || (t.problem && t.problem.kind === 'unkeyed')));
 
 /**
  * The run over the operation's ports, each method read once here (takePorts).

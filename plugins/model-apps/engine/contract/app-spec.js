@@ -70,7 +70,7 @@ const { validateCommandStates } = require('./command-state-contract.js');
 const { validateDeclaredRule, ruleKey } = require('./rule-settlement.js');
 const { validateDeclaredBpf } = require('./bpf-settlement.js');
 const { validateFormPageEmbeds } = require('./form-page-embeds.js');
-const { sampleKeyIdentity, sampleRecordValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, sampleRowKeyRoute, sampleRowKeyFinding } = require('./sample-row-key.js');
+const { sampleKeyIdentity, sampleRecordValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, sampleRowKeyRoute, repeatsOlderKey, sampleRowKeyFinding, sentKeyValue, textKeyColumns, sampleKeyAsk } = require('./sample-row-key.js');
 const PRIVILEGE_SCOPES = new Set(['user', 'businessUnit', 'parentChild', 'organization']), GRANT_TABLE_RE = /^[a-z][a-z0-9_]*$/; // GRANT_TABLE_RE: a granted table's logical name, case-folded; its approval key (features/security/grant-approval.js) names it so, so it carries no key delimiter
 
 // The exact ownership marker the vendored SDK (cds-maker-sdk SecurityApi) stamps on the `description`
@@ -1870,11 +1870,25 @@ function sampleRowsResolved(entity, rows, spec) {
     try { return resolveSampleRecords(entity, [r], spec)[0]; } catch { return r; }
   });
 }
+// Resolved rows as the loader sends them: each value in a text column of the name or of a key as text (sentKeyValue, the rule the key check compares by).
+function sampleRowsAsSent(entity, resolved, spec) {
+  const columns = textKeyColumns(entity, sampleRowKeyFacts(entity, spec, []).columnKind);
+  return resolved.map((row) => columns.reduce((sent, c) => (sentKeyValue('text', sampleRecordValue(row, c)) === sampleRecordValue(row, c) ? sent : { ...sent, [c]: sentKeyValue('text', row[c]) }), row));
+}
 // sampleRowKey over the rows as the author wrote them: the entry point for every caller that holds authored rows (the gate below,
 // the provision-entities input check, the loader's check before any group is sent, data.plan, the request policy, the lint), so
 // they all decide on the same resolved values. The loader's chooseMatchOn holds resolved bodies and calls sampleRowKey with the authored rows.
 function sampleRowKeyResolved(entity, rows, spec) {
   return sampleRowKey(entity, sampleRowsResolved(entity, rows, spec), spec);
+}
+// What a plan's line says of a table's rows that an undeclared key column may be the key of (`ask`): the run reads its type first, and that decides
+// how they are found, or whether it goes on. '' for every other table.
+function sampleKeyNote(entity, rows, spec) {
+  const report = {};
+  const resolve = sampleRecordResolver(entity, spec, report);
+  const { column, ask } = sampleKeyAsk(entity, rows, sampleRowKeyFacts(entity, spec, []), report.identity ? (_, v) => v : (c, v) => resolve({ [c]: v })[c]);
+  if (!ask.length) return '';
+  return ` (found by ${ask.join(' or ')} if it is a text column, else ${column ? `by ${column}; the run reads its type first, and stops if it cannot` : 'added only while the table is empty'})`;
 }
 // The same on app.plan's stock plan copy (validateStockBuildCliPlanCopyInternal): one resolver per traversal, made at the first row it can be,
 // a row it would only copy kept as it is, and the repeat passes made by index (sample-row-key.js sampleRowKeyOfStockPlanCopyInternal).
@@ -2838,8 +2852,11 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
   const viewKeyFindings = profile === 'structural' || opts.viewKeys === 'warn' ? warnings : errors;
   // Where a sample-data key problem goes (sampleRowKey; the sampleData gate below; no key at all is always a warning), by the same arrangement: every profile that builds or plans a build keeps it an error, while a release before the
   // check accepted and built such a spec - so the structural profile and read-only verification (`sampleDataKeys: 'warn'`) take it as a
-  // warning in the same words. A repeated value in the chosen key is older than this and stays an error everywhere.
+  // warning in the same words. Those two refuse a repeated value only where 2.30.0 did (sample-row-key.js repeatsOlderKey): what it accepted may be deployed.
   const sampleDataKeyFindings = profile === 'structural' || opts.sampleDataKeys === 'warn' ? warnings : errors;
+  // Where a granted table that is no table logical name goes, by the same arrangement: a build refuses it, but 2.30.0 accepted it and stopped only at its security
+  // phase, after it had made the tables and the app - so the structural profile and read-only verification (`grantTables: 'warn'`) take it as a warning.
+  const grantTableFindings = profile === 'structural' || opts.grantTables === 'warn' ? warnings : errors;
   if (!VALIDATION_PROFILES.includes(profile)) {
     return { ok: false, errors: [`unknown validation profile '${profile}' (valid: ${VALIDATION_PROFILES.join(', ')})`], warnings };
   }
@@ -4426,7 +4443,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         // RESOLVED values, as buildSeedGroup resolves them first: a label, its other-language alias and the option integer ('Open', 'Ouvert',
         // 100000000) are ONE key (#586 item 2); a row resolved alone, or on the stock plan copy with one resolver per traversal. Not decided while
         // any row is not a record (refused above): its finding would only name a row the maker must rewrite anyway. Routed by sampleRowKeyRoute: a
-        // value repeated exactly in a single-column alternate key is an error in every profile; a whole key over several columns or on a lookup,
+        // value repeated exactly in a single-column key is an error where the spec is built, and elsewhere only where 2.30.0 refused it; a whole key over several columns or on a lookup,
         // repeated, is an error where the spec is built and nothing where it is only read. No key at all is a warning in
         // every profile: the build decides by the table's own rows (features/tables/unkeyed-sample-rows.js). The rest - a value equal to another only to the
         // collation, a key column of mixed types, another text key's value equal only to the collation - could be added again on every re-run; a
@@ -4434,7 +4451,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         const isRow = (r) => r && typeof r === 'object' && !Array.isArray(r);
         if (ent && v.every(isRow)) {
           const { problem } = (stockCopy ? sampleRowKeyResolvedOnce : sampleRowKeyResolved)(ent, v, spec);
-          const into = sampleRowKeyRoute(problem, errors, warnings, sampleDataKeyFindings); if (into) into.push(sampleRowKeyFinding(k, ent, problem, v));
+          const into = sampleRowKeyRoute(problem, errors, warnings, sampleDataKeyFindings, () => repeatsOlderKey(ent, sampleRowsResolved(ent, v, spec))); if (into) into.push(sampleRowKeyFinding(k, ent, problem, v));
         }
         const tokensOf = stockCopy ? choiceTokenChecker(spec, ent) : null;
         for (const rec of v) {
@@ -4668,7 +4685,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         for (const pr of privs) {
           if (!pr || typeof pr !== 'object' || Array.isArray(pr)) { errors.push(`${ctx}: each privilege must be an object`); continue; }
           rejectUnknown(pr, PRIVILEGE_KEYS, `${ctx}: privilege`);
-          if (!pr.entity || typeof pr.entity !== 'string') errors.push(`${ctx}: privilege.entity (a table logical name) is required`); else if (!GRANT_TABLE_RE.test(pr.entity.trim().toLowerCase())) errors.push(`${ctx}: privilege.entity '${pr.entity}' is not a table logical name (a letter, then letters, digits or underscores)`);
+          if (!pr.entity || typeof pr.entity !== 'string') errors.push(`${ctx}: privilege.entity (a table logical name) is required`); else if (!GRANT_TABLE_RE.test(pr.entity.trim().toLowerCase())) grantTableFindings.push(`${ctx}: privilege.entity '${pr.entity}' is not a table logical name (a letter, then letters, digits or underscores)`);
           if (!Array.isArray(pr.access) || !pr.access.length) {
             errors.push(`${ctx}: privilege on '${pr.entity || '?'}' needs a non-empty access[]`);
           } else {
@@ -4763,7 +4780,7 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
       if (k) validateLabel(k.displayName, `entity ${e.schemaName}: alternateKeys[${i}] displayName`, errors, { warnings, baseLanguageCode: spec.languageCode });
     });
   }
-  validateRoleGrants(spec, errors);
+  validateRoleGrants(spec, errors, grantTableFindings);
   return { ok: errors.length === 0, errors, warnings };
 }
 
@@ -4843,7 +4860,7 @@ function roleGrantIdentityErrors(g, label) {
   return errors;
 }
 
-function validateRoleGrants(spec, errors) {
+function validateRoleGrants(spec, errors, grantTableFindings) {
   const grants = spec && spec.roleGrants;
   if (grants === undefined) return;
   if (!Array.isArray(grants)) {
@@ -4921,7 +4938,7 @@ function validateRoleGrants(spec, errors) {
     for (const pr of g.privileges) {
       if (!pr || typeof pr !== 'object' || Array.isArray(pr)) { errors.push(`${label}: each privilege must be an object`); continue; }
       for (const k of Object.keys(pr)) if (k !== 'entity' && k !== 'access' && k !== 'scope') errors.push(`${label}: privilege unknown key '${k}' (allowed: entity, access, scope)`);
-      if (!pr.entity || typeof pr.entity !== 'string') errors.push(`${label}: privilege.entity (a table logical name) is required`); else if (!GRANT_TABLE_RE.test(pr.entity.trim().toLowerCase())) errors.push(`${label}: privilege.entity '${pr.entity}' is not a table logical name (a letter, then letters, digits or underscores)`);
+      if (!pr.entity || typeof pr.entity !== 'string') errors.push(`${label}: privilege.entity (a table logical name) is required`); else if (!GRANT_TABLE_RE.test(pr.entity.trim().toLowerCase())) grantTableFindings.push(`${label}: privilege.entity '${pr.entity}' is not a table logical name (a letter, then letters, digits or underscores)`);
       if (!Array.isArray(pr.access) || !pr.access.length) {
         errors.push(`${label}: privilege on '${pr.entity || '?'}' needs a non-empty access[]`);
       } else {
@@ -5046,6 +5063,8 @@ module.exports = {
   sampleRowKey,
   sampleRowsResolved,
   sampleRowKeyResolved,
+  sampleRowsAsSent,
+  sampleKeyNote,
   sampleRowKeyFinding,
   compareVersions,
   APP_MEMBERSHIP_MIN_VERSION,

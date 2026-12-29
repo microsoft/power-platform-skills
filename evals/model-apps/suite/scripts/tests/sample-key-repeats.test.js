@@ -10,7 +10,7 @@
 // status code and state the build gives that reason (`0` is a value, `1` and '1' are not the same, and neither are two texts that
 // differ only by case, accents or spaces) - and a lookup's parent is the one parent sample row the row's LAST bind through that lookup
 // selects (the writer sets the lookup once per bind, so the last one is what is sent), however the bind's match is written. A row that
-// leaves a key column empty (absent, null or blank) does not fill the key, and a row with a bind the writer would refuse (one that
+// leaves a key column empty (absent, null or '') does not fill the key, and a row with a bind the writer would refuse (one that
 // selects no parent, several, or none it can name) gives its lookups no parent here: those keep the findings they had.
 //
 // Read-only verification and the structural profile (teardown, preview) read such a spec as they did, and so does provision-entities
@@ -120,7 +120,7 @@ const REPEATED = [
 // Rows a key does not repeat in, as the build accepts and seeds them today: [what, the spec]. Each table's rows have unique names.
 const ACCEPTED = [
   ['one column of a two-column key differs', spec([{ contoso_name: 'T0', contoso_code: 'X', contoso_count: 1 }, { contoso_name: 'T1', contoso_code: 'X', contoso_count: 2 }], { keys: [CODE_COUNT] })],
-  ['a key column absent, null or blank in both rows', spec([
+  ['a key column absent, null or empty in both rows, or white space in one', spec([
     { contoso_name: 'T0', contoso_code: 'X' }, { contoso_name: 'T1', contoso_code: 'X' },
     { contoso_name: 'T2', contoso_code: 'X', contoso_note: null }, { contoso_name: 'T3', contoso_code: 'X', contoso_note: null },
     { contoso_name: 'T4', contoso_code: 'X', contoso_note: '' }, { contoso_name: 'T5', contoso_code: 'X', contoso_note: '  ' },

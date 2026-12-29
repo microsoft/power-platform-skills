@@ -24,6 +24,7 @@ const {
   isLocalizedLabelMap,
   localizedLabelLcids,
   sampleRowKey,
+  sampleRowsAsSent,
   sampleRowsResolved,
   sampleRowKeyFinding,
   lookupLabelFor,
@@ -83,7 +84,8 @@ const { lostUnknownWrite, markLostWriteStopped, ownSettled, runStopped, lookupsM
 const { readBackLostTable, lostTableStopNote, uncertainCreate, sendChangeSet, settledStop, invocationClaims, adoptInLag, adoptedTable, settleTable, settleColumn, settleRelationship, confirmCommitted, batchFailure, readColumnInventory, discoveryRows } = require('./lost-table-read-back.js'); const { diagnosticText } = require('../../contract/token-shapes.js');
 const { countingWrites, foldedKeyAnswers, keyFoldOf, sampleSeedingView } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
 const { lazyFunctions, lazyExport, PREPARE } = require('../../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
-const { unkeyedSampleTables, sampleRowsDecider, unkeyedRowsWarning, leftOutNote } = lazyFunctions(() => require('./unkeyed-sample-rows.js')); // which tables' rows without a key are added
+const { refusesSampleRows } = require('../../contract/sample-row-key.js');
+const { sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, sampleRowsDecider, unkeyedRowsWarning, leftOutNote } = lazyFunctions(() => require('./unkeyed-sample-rows.js')); // which tables' rows without a key are added
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
 // (requiredValueProblem, host/app-spec.js) - it refuses the rest instead of having them read as None here.
 const REQUIRED = (c) => (c.required === true ? 'ApplicationRequired' : c.required === 'recommended' ? 'Recommended' : 'None');
@@ -3185,7 +3187,7 @@ function matchesRecord(rec, match) {
 // finding quotes and whose binds name a lookup key's parent row. Every problem is worded as the gate words it (sampleRowKeyFinding).
 function chooseMatchOn(e, seedRecords, spec, authored) {
   const { column, problem } = sampleRowKey(e, seedRecords.map((r) => r.body), spec, authored);
-  if (problem && problem.kind !== 'unkeyed') {
+  if (refusesSampleRows(problem)) {
     // Named by the sampleData key as the author wrote it (sampleRecordsFor finds it case-insensitively), as the gate names it.
     const table = Object.keys((spec && spec.sampleData) || {}).find((k) => k.toLowerCase() === e.schemaName.toLowerCase()) || e.schemaName;
     throw refusal(sampleRowKeyFinding(table, e, problem, authored));
@@ -3266,7 +3268,9 @@ function buildSeedGroup({ spec, e, records, statusReasonValues }) {
   }
   // matchOn (opt-in) replaces the retired `primaryAttribute`; see chooseMatchOn for the key policy.
   const matchOn = chooseMatchOn(e, seedRecords, spec, records);
-  return { entityLogical: e.schemaName.toLowerCase(), ...(matchOn ? { matchOn } : {}), records: seedRecords };
+  // Sent as the key check above compared them: the name and the keys' text columns as text (sentKeyValue, contract/sample-row-key.js).
+  const sent = sampleRowsAsSent(e, seedRecords.map((r) => r.body), spec);
+  return { entityLogical: e.schemaName.toLowerCase(), ...(matchOn ? { matchOn } : {}), records: seedRecords.map((r, i) => ({ body: sent[i], binds: r.binds })) };
 }
 
 // Order one entity's sample rows into WAVES by their SELF-references. #544.
@@ -3341,21 +3345,24 @@ function sampleDataHalt(err) {
 async function provisionSampleData(options) {
   const args = options === null || options === undefined ? options : optionsOnce(options, ['sdk', 'provision', 'runner', 'spec', 'dataModel', 'seeded', 'writeStderr', 'unkeyed', 'createdTables', 'now', 'sleep', 'random']);
   requirePorts('provisionSampleData', args, { writeStderr: null });
-  const { sdk, provision, runner, spec, dataModel, seeded = null, writeStderr, unkeyed: prior = null, createdTables = null } = args;
+  const { sdk, provision, runner, spec: given, dataModel, seeded = null, writeStderr, unkeyed: prior = null, createdTables = null } = args;
   if (dataModel === null || dataModel === undefined) throw Object.assign(new TypeError('provisionSampleData: the caller must supply the dataModel provisionDataModel answered'), { code: 'INVALID_INPUT' });
   const result = { records: {} };
   const { entities, statusReasonValues } = dataModel;
 
-  // entity-set resolver: fresh tables cached above; existing ones via fetchEntityMetadata.
-  const entitySetFor = makeEntitySetResolver({ spec, entities, provision });
-
   const createdIds = {}; // logical -> ids (accumulator across entities for parent-bind resolution)
-  refuseUnmatchableSampleRows(spec);
+  refuseUnmatchableSampleRows(given);
   // The data model gives a table its MetadataId only from the acknowledged answer of its own create.
   const madeHere = (logical) => (createdTables instanceof Set && createdTables.has(logical))
     || Object.values(entities).some((t) => t && t.metadataId && t.logicalName === logical);
+  // The key may be on a column the spec does not declare: its real type says (unkeyed-sample-rows.js).
+  const tables = sampleKeyTables(given);
+  const keyTypes = tables.some((t) => t.ask) ? await sampleKeyTypes({ spec: given, provision, seeded, made: madeHere, known: prior && prior.keyTypes, tables }) : null;
+  const spec = keyTypes ? withSampleKeyTypes(given, keyTypes, { tables, stage: 'rows' }) : given;
+  // entity-set resolver: fresh tables cached above; existing ones via fetchEntityMetadata.
+  const entitySetFor = makeEntitySetResolver({ spec, entities, provision });
   // Each table is decided when its turn comes, right before its own insert.
-  const deciding = unkeyedSampleTables(spec).length ? sampleRowsDecider({ spec, provision, seeded, made: madeHere, prior }) : null;
+  const deciding = unkeyedSampleTables(spec, spec === given ? tables : undefined).length ? sampleRowsDecider({ spec, provision, seeded, made: madeHere, prior, keyTypes }) : null;
   // Each step seeds through ONE view of the SDK (sampleSeedingView, sample-key-answers.js), made before any step starts: it counts the
   // writes the step sends (one that sent none created nothing - the SDK returns a reused row's id as it returns a created one's), and
   // it reads the lookup, so each sample row is matched to the one row it is (foldedKeyAnswers). An SDK that cannot make it is refused
@@ -3369,7 +3376,7 @@ async function provisionSampleData(options) {
       if (!isBulkInsertUrl(at)) return undefined;
       bulkSends += 1;
       return ((to) => (res) => { to.ids = insertedIds(res); })(heard);
-    }, typeof args.sleep === 'function' ? (request, send) => send().then((answer) => (answer && answer.status === 400 && isBulkInsertUrl(request[0]) ? (late = late || require('./new-metadata-lag.js').rowsLater(args, { ...inserting, rules: LAG_RULES })).insert(answer, request, send) : answer)) : null);
+    }, typeof args.sleep === 'function' ? (request, send) => send().then((answer) => (answer && answer.status === 400 && isBulkInsertUrl(request[0]) ? (late = late || require('./new-metadata-lag.js').rowsLater({ ...args, spec }, { ...inserting, rules: LAG_RULES })).insert(answer, request, send) : answer)) : null);
     try { view = sampleSeedingView(sdk, (t) => foldedKeyAnswers(() => keyFold)(counted(t))); } catch (err) { throw sampleDataHalt(err); }
   }
   for (const e of topoOrderEntities(spec)) {

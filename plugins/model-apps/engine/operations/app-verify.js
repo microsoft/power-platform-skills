@@ -32,10 +32,11 @@ const { verifyDeployment } = lazyFunctions(() => require('../verify/verify-run.j
 // `declaredKeyCollisions`: two declared views (or two declared charts) on one table with one name. A build refuses them, because one
 // --authorize adopt:/overwrite: approval would name both, but verification takes no approval and only reads what was deployed.
 // `sampleDataKeys`: a table's sample rows with a key value the same as another's only to Dataverse's collation, or of another type. A build
-// refuses them, because it could take one row for another on a re-run, but an earlier release built them - and verification reads no sample rows at all. A repeated value
-// in the chosen key was refused before and stays an error.
+// refuses them, because it could take one row for another on a re-run, but an earlier release built them - and verification reads no sample rows at all. A value
+// repeated exactly is a warning too, unless 2.30.0 refused it (contract/sample-row-key.js repeatsOlderKey).
+// `grantTables`: a privilege on something that is no table logical name. 2.30.0 accepted it and stopped at its security phase, with the app made.
 const VERIFY_LENIENCY = Object.freeze({
-  profile: 'deploy', relationshipCollisions: 'warn', columnValues: 'warn', fieldOptionKeys: 'warn', primaryAttributeKeys: 'warn', viewKeys: 'warn', declaredKeyCollisions: 'warn', sampleDataKeys: 'warn',
+  profile: 'deploy', relationshipCollisions: 'warn', columnValues: 'warn', fieldOptionKeys: 'warn', primaryAttributeKeys: 'warn', viewKeys: 'warn', declaredKeyCollisions: 'warn', sampleDataKeys: 'warn', grantTables: 'warn',
 });
 
 module.exports = {

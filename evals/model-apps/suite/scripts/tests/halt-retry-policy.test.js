@@ -67,6 +67,8 @@ const POLICY = {
   // Sample rows with no key (engine/features/tables/unkeyed-sample-rows.js): their table could not be read, and rows that bind to rows left out.
   'SAMPLE_DATA_STATE_UNREAD': { kinds: ['by-failure'] },
   'SAMPLE_DATA_PARENT_NOT_ADDED': { kinds: ['never'] },
+  // Two sample rows whose key is one value in the text column a read has just shown it to be: a run again reads the same rows.
+  'SAMPLE_DATA_KEY_REPEATED': { kinds: ['never'], via: 'unkeyed-sample-rows.test.js' },
   // The table list the build falls back to, answered with a success that is no list of tables (engine/transport/collection-answers.js): a run again reads the same answer, and signing in
   // again is the maker's. Its message quotes the table's name in lower case, so it is held by a test of its own below rather than by a row of ROWS.
   'table-list-unreadable': { kinds: ['never'], via: 'unreadable-table-list-callers.test.js' },

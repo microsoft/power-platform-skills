@@ -33,7 +33,7 @@ const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, POLICY_ONLY_IN_PROFILE } = r
 // spec-features.js loads it.
 const { lazyFunctions } = require('../support/lazy-functions.js');
 const { sampleRowKeyResolved } = lazyFunctions(() => require('./app-spec.js'));
-const { sampleRecordValue } = require('./sample-row-key.js');
+const { sampleRecordValue, refusesSampleRows } = require('./sample-row-key.js');
 // The request operations the engine does NOT run: names the policy decides for a host's own writer, and that no host can call
 // through the engine. A call to one is refused OPERATION_NOT_CALLABLE (not UNKNOWN_OPERATION: the name is known, it is just not callable here),
 // describe() lists them apart (`policyOnly`), and every profile must say why each is not callable even where its cell is on
@@ -132,11 +132,11 @@ function seedQueryLength(column, values) {
 // cannot encode is reported where it is. The rows are resolved as the writer resolves them, so a Choice label and its option value
 // are one key here as well.
 function sampleKey(spec, entity, rows) {
-  const { column, problem } = sampleRowKeyResolved(entity, rows, spec);
-  if (!column) return { column: null, problem, at: null };
+  const { column, problem, ask = [] } = sampleRowKeyResolved(entity, rows, spec);
+  if (!column) return { column: null, problem, at: null, ask };
   const j = (Array.isArray(entity.alternateKeys) ? entity.alternateKeys : [])
     .findIndex((k) => isObject(k) && Array.isArray(k.columns) && k.columns.length === 1 && lower(k.columns[0]) === column);
-  return { column, problem, at: j === -1 ? ['primaryAttribute'] : ['alternateKeys', j] };
+  return { column, problem, ask, at: j === -1 ? ['primaryAttribute'] : ['alternateKeys', j] };
 }
 
 /**
@@ -300,7 +300,7 @@ function ruleRefusals(spec, rules, { enabledKinds }, used) {
       if (!e || rows.length === 0) return;
       const at = { section: 'sampleData', index };
       const key = sampleKey(spec, e, rows);
-      if (!key.column || key.problem) {
+      if (!key.column || refusesSampleRows(key.problem)) {
         if (on('sampleDataKeyed')) refuse('sampleDataKeyed', at);
         if (!key.column || on('sampleDataKeyed')) return;
       }
@@ -310,7 +310,8 @@ function ruleRefusals(spec, rules, { enabledKinds }, used) {
         refuse('sampleDataBounded', { ...at, rows: rows.length, maxRows: MAX_SAMPLE_ROWS_PER_TABLE });
         return;
       }
-      const length = seedQueryLength(key.column, rows.map((row) => sampleRecordValue(row, key.column)));
+      // The rows may be looked up by an undeclared key instead, once the run has read its type (`ask`): the longest lookup it can send is bounded.
+      const length = Math.max(...[key.column, ...key.ask].map((column) => seedQueryLength(column, rows.map((row) => sampleRecordValue(row, column)))));
       if (length > MAX_SEED_FILTER_LENGTH) {
         refuse('sampleDataBounded', { ...at, rows: rows.length, filterLength: length, maxRows: MAX_SAMPLE_ROWS_PER_TABLE });
       }

@@ -187,7 +187,7 @@ return Object.freeze({ appHasPageSubareas, appHasCrossPageNav, existingAppSitema
 // The ordered plan a dry run prints and an apply counts its steps against, over the App Spec rules it asks. `compileFormIntent` must already
 // be loaded when it is handed in: the catch around its call is for a form it rejects, and would hide a compiler that failed to load.
 function planForOver({
-  sampleRecordsFor, relationshipSchemaName, manyToManySchemaName, quickCreateEnabledFor, askedPrimaryNameLength, keyWaitsForNameLength, BPF_ROLE_ACCESS,
+  sampleRecordsFor, sampleKeyNote, relationshipSchemaName, manyToManySchemaName, quickCreateEnabledFor, askedPrimaryNameLength, keyWaitsForNameLength, BPF_ROLE_ACCESS,
   labelText, lookupLabelFor, lookupParentNeedsEnvironment, entityByLogical, isDeclaredFormOn, formOrderForms, isMainForm, ordersByHand, lookupsWithDefaultLabel,
   relationshipsInCreateOrder, compileFormIntent, hasFormPageEmbeds, selectSummaryTables, specOptsIntoAi, declaredTableFlags, configurationPlanItems,
   commandsByEntity, enrichesDefaultViews, appUniqueName, seededSecuredTables, appHasCrossPageNav,
@@ -295,7 +295,7 @@ function planFor(spec, opts) {
   }
   if (has('sample-data') && opts.sampleData) {
     if (!has('data-model') && seededSecuredTables(spec).size) items.push({ phase: 'sample-data', label: SEED_SECURITY_STEP });
-    for (const e of spec.entities) { const n = sampleRecordsFor(spec, e).length; if (n) items.push({ phase: 'sample-data', label: `${n} sample record(s) -> ${e.schemaName}` }); }
+    for (const e of spec.entities) { const rows = sampleRecordsFor(spec, e); if (rows.length) items.push({ phase: 'sample-data', label: `${rows.length} sample record(s) -> ${e.schemaName}${sampleKeyNote(e, rows, spec)}` }); }
   }
   if (has('web-resources')) for (const wr of spec.webResources || []) items.push({ phase: 'web-resources', label: `web resource ${wr.name} (${wr.type || 'js'})` });
   if (has('web-resources')) for (const e of spec.entities || []) if (e.icon || e.vectorIcon) items.push({ phase: 'web-resources', label: `table icon for ${e.schemaName.toLowerCase()}` });

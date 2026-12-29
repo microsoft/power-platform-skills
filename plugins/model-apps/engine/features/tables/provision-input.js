@@ -6,6 +6,7 @@
 // Entities carry FULL schema names (e.g. cr_candidate), not bare suffixes.
 
 const { TYPE_MAP, normalizeLanguageCode, validateLabel, validateChoiceOptionLabels, isLocalizedLabelMap, labelIsMissing, rejectLocalizedGlobalChoice, validateSampleDataRows, sampleRowKeyResolved, sampleRowKeyFinding, ENTITY_KEYS, ENTITY_KEY_HINTS, invalidLanguageCodeMessage, relationshipNameCollisions, relationshipCollisionMessage, primaryNameLengthProblem, autoNumberFormatProblem, requiredValueProblem, primaryAttributeKeyProblems } = require('../../contract/app-spec.js');
+const { refusesSampleRows } = require('../../contract/sample-row-key.js');
 const { validateSchemaFeatures } = require('./schema-feature-contract.js');
 
 // Validates provision-entities input. Returns { ok, errors }. `opts.sampleData`: the sample rows will be created (--sample-data), so
@@ -317,7 +318,7 @@ function validateProvisionInput(input, opts = {}) {
           const isRow = (r) => r && typeof r === 'object' && !Array.isArray(r);
           if (opts.sampleData === true && ent && typeof ent === 'object' && records.every(isRow)) {
             const { problem } = sampleRowKeyResolved(ent, records, input);
-            if (problem && problem.kind !== 'unkeyed') errors.push(sampleRowKeyFinding(entityKey, ent, problem, records));
+            if (refusesSampleRows(problem)) errors.push(sampleRowKeyFinding(entityKey, ent, problem, records));
           }
         }
       }

@@ -67,8 +67,8 @@ const sameText = (row, column, value, other, otherRow = 0) => `${AT(row)}: ${col
 const keySameText = (row, column, value, other, otherRow = 0) => `${AT(row)}: ${column} value ${value} and row ${otherRow}'s ${other} are one value to Dataverse (${FOLD}); `
   + `${column} is an alternate key, so Dataverse refuses the second row. Make the two values differ by more than case, accents or trailing spaces.`;
 const mixedTypes = (row, column, value, type, otherType, other) => `${AT(row)}: ${column} value ${value} is a ${type}, but row 0 gives a ${otherType} (${other}). `
-  + `A re-run finds sample rows by ${column}, and compares its values as text — give every row in ${column} a value of the same type.`;
-// An exact repeat in any key: always an error (never downgraded), naming both rows.
+  + `${column} is a text column, so a build writes each value as text, and finds the row by that text. Write every ${column} in quotes, so that the spec says what is stored.`;
+// An exact repeat in any key: always an error for a build, naming both rows.
 const DUP = "sampleData['contoso_ticket']: duplicate";
 const exactRepeat = {
   name: (value = 'A', rows = '0 and 1') => `${DUP} contoso_name value '${value}' in rows ${rows}. contoso_name, the primary name, is used as matchOn (no single-column text alternate key is `
@@ -79,24 +79,24 @@ const exactRepeat = {
     + `Make ${column} unique across the sample rows.`,
 };
 
-// [what, the spec, its one finding, whether the finding is an exact repeat (an error even where the others are warnings)]
+// [what, the spec, its one finding, whether 2.30.0 refused it too (an error even where the others are warnings)]
 const REFUSED = [
   ['rows with no key', spec([{ contoso_count: 1 }, { contoso_count: 2 }]), unkeyed(0)],
   ['an empty primary name', spec([{ contoso_name: 'A' }, { contoso_name: '' }]), unkeyed(1, { blank: true })],
-  ['a primary name of only spaces', spec([{ contoso_name: 'A' }, { contoso_name: '   ' }]), unkeyed(1, { blank: true })],
+  // White space alone is a value, and all of it is one: Dataverse stores '  ', and refuses ' ' as the same key (live-verified).
+  ['two names of only spaces', spec([{ contoso_name: '  ' }, { contoso_name: ' ' }]), sameText(1, 'contoso_name', "' '", "'  '")],
+  ['two key values of only spaces', spec([{ contoso_code: '  ' }, { contoso_code: ' ' }], key('contoso_code')), sameText(1, 'contoso_code', "' '", "'  '")],
   ['a repeated primary name', spec([{ contoso_name: 'A' }, { contoso_name: 'A' }]), exactRepeat.name(), true],
   ['primary names that differ only by case', spec([{ contoso_name: 'Printer' }, { contoso_name: 'printer' }]), sameText(1, 'contoso_name', "'printer'", "'Printer'")],
   ['primary names that differ only by a trailing space', spec([{ contoso_name: 'Printer' }, { contoso_name: 'Printer ' }]), sameText(1, 'contoso_name', "'Printer '", "'Printer'")],
   ['a repeated alternate-key value', spec([{ contoso_code: 'X' }, { contoso_code: 'X' }], key('contoso_code')), exactRepeat.code, true],
   ['alternate-key values that differ only by case', spec([{ contoso_code: 'X' }, { contoso_code: 'x' }], key('contoso_code')), sameText(1, 'contoso_code', "'x'", "'X'")],
   ['a repeated value in another alternate key', spec([{ contoso_name: 'A', contoso_code: 'X' }, { contoso_name: 'B', contoso_code: 'X' }, { contoso_name: 'C' }], key('contoso_code')),
-    exactRepeat.otherKey('contoso_code', "'X'", '0 and 1'), true],
+    exactRepeat.otherKey('contoso_code', "'X'", '0 and 1')],
   ['a multi-column alternate key as the only key', spec([{ contoso_code: 'A', contoso_count: 1 }, { contoso_code: 'B', contoso_count: 2 }],
     { alternateKeys: [{ schemaName: 'contoso_codecount', displayName: 'Code and count', columns: ['contoso_code', 'contoso_count'] }] }), unkeyed(0, { unusable: true })],
   ['a key column absent from one row', spec([{ contoso_code: 'A' }, { contoso_code: 'B' }, { contoso_count: 3 }], key('contoso_code')), unkeyed(2)],
   ['the number 1 and the text "1" in a key', spec([{ contoso_code: 1 }, { contoso_code: '1' }], key('contoso_code')), sameText(1, 'contoso_code', "'1'", '1')],
-  ['a number and a text in a key', spec([{ contoso_code: 1 }, { contoso_code: '2' }], key('contoso_code')), mixedTypes(1, 'contoso_code', "'2'", 'string', 'number', '1')],
-  ['a number and a text in the primary name', spec([{ contoso_name: 1 }, { contoso_name: '2' }]), mixedTypes(1, 'contoso_name', "'2'", 'string', 'number', '1')],
   ['an alternate key on a lookup column', spec([parent('C1'), parent('C2')], key('contoso_customerid')), unkeyed(0, { unusable: true })],
   // A whole-number key: the SDK's lookup quotes its value (`contoso_count eq '1'`), which Dataverse answers 400, so it is not a key.
   ['an alternate key on a whole-number column, and no names', spec([{ contoso_count: 1 }, { contoso_count: 2 }], key('contoso_count')), unkeyed(0, { unusable: true })],
@@ -116,14 +116,22 @@ const REPEATED = REFUSED.filter(([, , finding]) => !keyless(finding));
 const KEYLESS = REFUSED.filter(([, , finding]) => keyless(finding));
 
 // The command-line runs take a few seconds each, so they run one spec of each kind of refusal: an exact repeat, a repeat to
-// Dataverse's collation, a repeat in another key and mixed types. The decision under them is the one
+// Dataverse's collation and a repeat in another key. The decision under them is the one
 // function the cases above all go through.
-const ONE_OF_EACH = [3, 4, 8, 12].map((i) => REFUSED[i]);
+const ONE_OF_EACH = [4, 5, 9].map((i) => REFUSED[i]);
+
+// A key that holds a number in one row and a text in another is a key: the values are written, and looked up, as text. A warning says so.
+const MIXED = [
+  ['a number and a text in a key', spec([{ contoso_code: 1 }, { contoso_code: '2' }], key('contoso_code')), 'contoso_code', mixedTypes(1, 'contoso_code', "'2'", 'string', 'number', '1')],
+  ['a number and a text in the primary name', spec([{ contoso_name: 'A' }, { contoso_name: 7 }]), 'contoso_name', mixedTypes(1, 'contoso_name', '7', 'number', 'string', "'A'")],
+];
 
 // Specs whose every row has a key: [what, the spec, the column a re-run finds the ticket rows by].
 const ACCEPTED = [
   ['unique primary names', spec([{ contoso_name: 'A' }, { contoso_name: 'B' }]), 'contoso_name'],
   ['names that differ by a leading space', spec([{ contoso_name: 'Printer' }, { contoso_name: ' Printer' }]), 'contoso_name'],
+  ['a name of only spaces', spec([{ contoso_name: 'A' }, { contoso_name: '   ' }]), 'contoso_name'],
+  ['a key value of only spaces, ahead of the names', spec([{ contoso_name: 'n1', contoso_code: '  ' }, { contoso_name: 'n1', contoso_code: 'B' }], key('contoso_code')), 'contoso_code'],
   ['a unique alternate key with no names', spec([{ contoso_code: 'A' }, { contoso_code: 'B' }], key('contoso_code')), 'contoso_code'],
   ['names when the alternate key misses a row', spec([{ contoso_name: 'n1', contoso_code: 'A' }, { contoso_name: 'n2' }], key('contoso_code')), 'contoso_name'],
   ['names beside an alternate key on a lookup column', spec([{ contoso_name: 'n1', ...parent('C1') }, { contoso_name: 'n2', ...parent('C2') }], key('contoso_customerid')), 'contoso_name'],
@@ -134,6 +142,7 @@ const ACCEPTED = [
   ['a single row whose name ends in a space', spec([{ contoso_name: 'Alpha ' }]), 'contoso_name'],
   ['a single row whose name starts with a space', spec([{ contoso_name: ' Alpha' }]), 'contoso_name'],
   // Mixed types in an alternate key a re-run does not look rows up by: not a re-run problem.
+  ...MIXED,
   ['mixed types in another alternate key', spec([{ contoso_name: 'n1', contoso_code: 1 }, { contoso_name: 'n2', contoso_code: '2' }, { contoso_name: 'n3' }], key('contoso_code')), 'contoso_name'],
 ];
 
@@ -148,7 +157,7 @@ const writerFinding = (s) => {
 };
 
 test('validation refuses each ambiguous set of sample rows with one finding, and takes rows with no key as a warning, under every profile that builds', () => {
-  assert.equal(KEYLESS.length, 9);
+  assert.equal(KEYLESS.length, 8);
   for (const [what, s, finding] of REFUSED) {
     for (const profile of ['design', 'plan', 'deploy']) {
       const result = validateAppSpec(s, { profile });
@@ -166,7 +175,7 @@ test('the writer refuses the same rows in the same words, because it asks the sa
   }
 });
 
-test('read-only verification takes each new finding as a warning; an exact repeat of the key stays an error, and no other path downgrades it', () => {
+test('read-only verification takes each new finding as a warning; a repeat 2.30.0 refused stays an error, and no other path downgrades it', () => {
   for (const [what, s, finding, older] of REFUSED) {
     for (const options of [{ profile: 'deploy', sampleDataKeys: 'warn' }, { profile: 'structural' }]) {
       const result = validateAppSpec(s, options);
@@ -179,6 +188,23 @@ test('read-only verification takes each new finding as a warning; an exact repea
     }
   }
   assert.deepEqual(scriptsMatching(/sampleDataKeys\s*:\s*['"]warn['"]/), ['engine/operations/app-verify.js']);
+});
+
+test('a key that holds numbers and text is a warning under every profile, and the rows are written with the text they are found by', () => {
+  for (const [what, s, column, finding] of MIXED) {
+    for (const options of [{ profile: 'design' }, { profile: 'plan' }, { profile: 'deploy' }, { profile: 'structural' }, { profile: 'deploy', sampleDataKeys: 'warn' }]) {
+      const result = validateAppSpec(s, options);
+      assert.deepEqual([result.ok, result.errors, result.warnings], [true, [], [finding]], `${what} ${JSON.stringify(options)}`);
+    }
+    // An OData service refuses a JSON number for a text column, so the number is sent as its text; the spec's own rows are left as they are.
+    const authored = structuredClone(s.sampleData.contoso_ticket);
+    const group = buildSeedGroup({ spec: s, e: s.entities[1], records: s.sampleData.contoso_ticket, statusReasonValues: {} });
+    assert.deepEqual(group.records.map((r) => r.body[column]), authored.map((r) => String(r[column])), what);
+    assert.deepEqual(s.sampleData.contoso_ticket, authored, what);
+  }
+  // It is found last, so it hides nothing a build refuses: another key's pair that differs only by case is still the finding.
+  const both = spec([{ contoso_code: 1, contoso_name: 'a' }, { contoso_code: '2', contoso_name: 'A' }], { alternateKeys: [...key('contoso_code').alternateKeys, ...key('contoso_name').alternateKeys] });
+  assert.deepEqual(validateAppSpec(both, { profile: 'deploy' }).errors, [keySameText(1, 'contoso_name', "'A'", "'a'")]);
 });
 
 test('the dry run (the plan) refuses each kind before it reads a token or sends a request', () => {
@@ -376,7 +402,7 @@ test('the verify command accepts a spec with keyless rows and prints the finding
   assert.deepEqual(JSON.parse(r.stdout).warnings, [finding]);
   assert.ok(r.stderr.includes(`WARNING: ${finding}\n`), r.stderr);
   // An exact repeat was refused before this rule, by verification too, and still is.
-  const [, repeated, older] = REFUSED[3];
+  const [, repeated, older] = REFUSED.find(([what]) => what === 'a repeated primary name');
   const refused = run(repeated);
   assert.equal(refused.status, 1, `${refused.stdout}${refused.stderr}`);
   assert.deepEqual(JSON.parse(refused.stdout).errors, [older]);
@@ -463,6 +489,10 @@ test('the request policy bounds the lookup the rows are found by: the key the ru
   const rows = Array.from({ length: 120 }, (_, i) => ({ contoso_name: `${'x'.repeat(200)} ${i}`, contoso_count: i }));
   assert.deepEqual(policyCodes(bounded, spec(rows, key('contoso_count'))), ['HOSTED_SAMPLE_DATA_TOO_LARGE']);
   assert.deepEqual(policyCodes(bounded, spec(rows)), ['HOSTED_SAMPLE_DATA_TOO_LARGE']);
+  // An undeclared key may turn out to be the one the rows are looked up by, so its lookup is bounded as well as the names'.
+  const undeclared = rows.map((r, i) => ({ contoso_name: `n${i}`, contoso_ref: r.contoso_name }));
+  assert.deepEqual(policyCodes(bounded, spec(undeclared, key('contoso_ref'))), ['HOSTED_SAMPLE_DATA_TOO_LARGE']);
+  assert.deepEqual(policyCodes(bounded, spec(undeclared)), []);
 });
 
 test('the auto-number lint says a build adds rows with no key only to an empty table, and is silent when the rows have one', () => {
@@ -472,6 +502,8 @@ test('the auto-number lint says a build adds rows with no key only to an empty t
     + 'and no single-column text alternate key every row fills: a build adds them only while the table is empty, and leaves them out once it has rows. Declare a single-column alternate key on a text column '
     + '(a natural key) and give every row a unique value in it.']);
   assert.deepEqual(lintAppSpec(numbered([{ contoso_code: 'A' }, { contoso_code: 'B' }], key('contoso_code'))).warnings.filter((w) => /auto-numbered/.test(w)), []);
+  // A key the build may find the rows by, once it reads the undeclared column's type: validation says so, and the lint does not say otherwise.
+  assert.deepEqual(lintAppSpec(numbered([{ contoso_ref: 'A' }, { contoso_ref: 'B' }], key('contoso_ref'))).warnings.filter((w) => /auto-numbered/.test(w)), []);
   // A whole-number key is no key to the rule, so it is none to the lint either.
   assert.equal(lintAppSpec(numbered([{ contoso_count: 1 }, { contoso_count: 2 }], key('contoso_count'))).warnings.filter((w) => /auto-numbered/.test(w)).length, 1);
 });
@@ -688,16 +720,64 @@ test('an alternate key on a column the spec does not declare is no key: the rows
   assert.deepEqual(validateAppSpec(withNames, { profile: 'deploy' }).errors, []);
   assert.deepEqual(groupOf(withNames), { matchOn: 'name' });
   const nameless = accountSpec([{ numberofemployees: 3 }, { numberofemployees: 4 }]);
-  const finding = "sampleData['account'][0]: this row has no name value, and account has no single-column text alternate key that every row fills, so a later build "
-    + "cannot match this row: a build adds these rows only while the table is empty. The spec does not declare numberofemployees, so the type of its alternate key is not known and it cannot be used to find a "
-    + "sample row: declare numberofemployees among account's columns, with its type. Give every row a unique name, or declare a single-column alternate key on a text column "
-    + 'and give every row a unique value in it.';
+  const finding = "sampleData['account'][0]: this row has no name value, so a later build cannot find account's sample rows by name. Its alternate key on numberofemployees tells the rows apart, but the spec "
+    + 'does not declare numberofemployees, so its type is not known: a build reads the type, and finds the rows by numberofemployees if it is a text column. Otherwise a build adds these rows only while the '
+    + "table is empty. Declare numberofemployees among account's columns, with its type: a text column's key finds the rows. Or give every row a unique name.";
   assert.deepEqual(validateAppSpec(nameless, { profile: 'deploy' }).warnings, [finding]);
   assert.deepEqual(groupOf(nameless), { matchOn: undefined });
+  // Two of its values that are one to Dataverse are refused: were the column a text one, the second row would be, partway through the build.
+  assert.match(validateAppSpec(accountSpec([{ numberofemployees: 'a' }, { numberofemployees: 'A' }]), { profile: 'deploy' }).errors.join(), /^sampleData\['account'\]\[1\]: numberofemployees value 'A' and row 0's 'a' are one value to Dataverse/);
   // Declared as text, the same key is a key.
   const declared = accountSpec([{ numberofemployees: '3' }, { numberofemployees: '4' }]);
   declared.entities[0].columns = [{ schemaName: 'numberofemployees', displayName: 'Employees', type: 'Text', maxLength: 10 }];
   assert.deepEqual(groupOf(declared), { matchOn: 'numberofemployees' });
+});
+
+// ---- Names that repeat beside a key that tells the rows apart ----------------------------------------------------------------------
+// 2.30.0 found such rows by that key, whatever its type and declared or not. It cannot be the key here (its column is not text, or its type
+// is not known), but it says that the rows are different rows, so repeated names are no reason to stop: the rows are taken as rows without a
+// key, and the finding says which column to declare, or what else to do.
+test('names that repeat do not stop a build when a key on an undeclared column, or on one that is not text, tells the rows apart', () => {
+  const pair = "sampleData['account'][1]: name value 'Alpha' and row 0's 'Alpha' are the same, so a later build cannot find account's sample rows by name.";
+  const undeclared = `${pair} Its alternate key on numberofemployees tells the rows apart, but the spec does not declare numberofemployees, so its type is not known: a build reads the type, and finds `
+    + 'the rows by numberofemployees if it is a text column. Otherwise a build adds these rows only while the table is empty. Declare numberofemployees among account\'s columns, with its type: a text '
+    + "column's key finds the rows. Or give every row a unique name.";
+  const whole = `${pair} Its alternate key on numberofemployees tells the rows apart, but numberofemployees is not a text column (Integer), so no row can be found by it. A build adds these rows `
+    + 'only while the table is empty. Give every row a unique name, or declare a single-column alternate key on a text column and give every row a unique value in it.';
+  const rows = [{ name: 'Alpha', numberofemployees: 3 }, { name: 'Alpha', numberofemployees: 4 }];
+  const integer = accountSpec(rows);
+  integer.entities[0].columns = [{ schemaName: 'numberofemployees', displayName: 'Employees', type: 'Integer' }];
+  for (const [s, finding] of [[accountSpec(rows), undeclared], [integer, whole]]) {
+    for (const options of [{ profile: 'design' }, { profile: 'plan' }, { profile: 'deploy' }, { profile: 'structural' }, { profile: 'deploy', sampleDataKeys: 'warn' }]) {
+      const result = validateAppSpec(s, options);
+      assert.deepEqual([result.ok, result.errors, result.warnings], [true, [], [finding]], JSON.stringify(options));
+    }
+    assert.doesNotThrow(() => refuseUnmatchableSampleRows(s));
+  }
+  // Names that are one only to the collation are the same case.
+  assert.equal(validateAppSpec(accountSpec([rows[0], { ...rows[1], name: 'alpha ' }]), { profile: 'deploy' }).ok, true);
+});
+
+test('repeated names stay refused when no key tells the rows apart, and the finding names what stops the key', () => {
+  const one = (rows, columns = []) => {
+    const s = accountSpec(rows);
+    s.entities[0].columns = columns;
+    const { errors } = validateAppSpec(s, { profile: 'deploy' });
+    assert.equal(errors.length, 1);
+    return errors[0];
+  };
+  const name = "sampleData['account']: duplicate name value 'Alpha' in rows 0 and 1.";
+  assert.ok(one([{ name: 'Alpha' }, { name: 'Alpha' }]).startsWith(name), 'the key is in no row');
+  assert.ok(one([{ name: 'Alpha', numberofemployees: 3 }, { name: 'Alpha' }]).startsWith(name), 'the key misses a row');
+  // Two values that are one to the collation: a text column refuses the second row, and the spec does not say what the column is.
+  assert.match(one([{ name: 'Alpha', numberofemployees: 'a' }, { name: 'Alpha', numberofemployees: 'A' }]), /\[1\]: numberofemployees value 'A' and row 0's 'a' are one value to Dataverse .* numberofemployees is an alternate key, so Dataverse refuses the second row\./);
+  // The key's column written in another case is not read (and Dataverse knows no such column).
+  assert.match(one([{ name: 'Alpha', NumberOfEmployees: 3 }, { name: 'Alpha', NumberOfEmployees: 4 }]), /duplicate name value 'Alpha' in rows 0 and 1\..* because a row writes the column as 'NumberOfEmployees': .* so write it numberofemployees\.$/);
+  // Another declared key that repeats is refused whatever tells the rows apart: Dataverse refuses the second row partway.
+  const two = accountSpec([{ name: 'Alpha', numberofemployees: 3, contoso_code: 's' }, { name: 'Alpha', numberofemployees: 4, contoso_code: 's' }]);
+  two.entities[0].alternateKeys.push({ schemaName: 'contoso_codekey', displayName: 'Code', columns: ['contoso_code'] });
+  assert.deepEqual(validateAppSpec(two, { profile: 'deploy' }).errors, ["sampleData['account']: duplicate contoso_code value 's' in rows 0 and 1. contoso_code is an alternate key, so Dataverse refuses "
+    + 'a second row with the same value. Make contoso_code unique across the sample rows.']);
 });
 
 // ---- An exact repeat in a declared key is never downgraded -------------------------------------------------------------------------

@@ -17,7 +17,9 @@ const seededOf = (opts) => (opts.seededSamples instanceof Map ? { done: opts.see
 async function checkUnkeyedSampleRows({ spec, provision, sampleData, has, opts }) {
   if (!has('sample-data') || !sampleData) return null;
   const { createdTables } = opts;
-  return decideUnkeyedSampleRows({ spec, provision, seeded: seededOf(opts), made: (logical) => createdTables instanceof Set && createdTables.has(logical), stage: 'run' });
+  // The types read of undeclared key columns are kept for the invocation, as the rows it proved are: its retry of the whole build does not read them again.
+  const known = opts.sampleKeyTypes instanceof Map ? { types: opts.sampleKeyTypes } : null;
+  return decideUnkeyedSampleRows({ spec, provision, known, seeded: seededOf(opts), made: (logical) => createdTables instanceof Set && createdTables.has(logical), stage: 'run' });
 }
 
 // The sample-data phase.

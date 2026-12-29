@@ -19,11 +19,14 @@
 //   - a table whose rows could not be read for another reason, which a later run may not meet: adding the rows could add them a second time, and leaving them out could leave a new table empty;
 //   - rows to add that bind to a parent row that is left out: nothing says which of the rows there is that parent. A group whose every row
 //     is there already, found by its key, has no row to add, so it too is left as it is, with a warning (an unchanged rebuild's case).
+//
+// Rows with a key on a column the spec does not declare, that every row fills, are asked about first: that column's real type (sampleKeyTypes below). A text one
+// is their key, before the name and whether or not the names differ: found by it, as 2.30.0 found them, a renamed row is still the row.
 const { sampleRecordsFor, sampleRowKeyResolved, sampleRowsResolved } = require('../../contract/app-spec.js');
-const { sampleRowKeyAdvice } = require('../../contract/sample-row-key.js');
+const { sampleRowKeyAdvice, sampleRowKeyFinding, refusesSampleRows } = require('../../contract/sample-row-key.js');
 const { topoOrderEntities } = require('../../contract/_graph.js');
 const { odataLit } = require('../../contract/odata.js');
-const { requestClientOf } = require('../../transport/dataverse-requests.js');
+const { requestClientOf, failureChain } = require('../../transport/dataverse-requests.js');
 const { insertedThisRun } = require('../../transport/insert-outcome.js');
 const { BuildHalt } = require('../../transport/halt.js');
 const { RETRY, retryPolicyFor } = require('../../transport/retry-policy.js');
@@ -32,18 +35,94 @@ const { foldedKeyAnswers, keyFoldOf, SAMPLE_DATA_MATCH_AMBIGUOUS } = require('./
 const lower = (name) => String(name).toLowerCase();
 const keyOf = (spec, logical) => Object.keys(spec.sampleData).find((k) => lower(k) === logical); // the sampleData key as the author wrote it
 
-// The tables whose sample rows have no key, parents first: [{ e, table, logical, records }], `table` the sampleData key as written.
-function unkeyedSampleTables(spec) {
+// Each table's sample rows and how they are found, parents first: [{ e, table, logical, records, column, problem, ask }], `table` the sampleData key as written.
+function sampleKeyTables(spec) {
   const found = [];
   for (const e of topoOrderEntities(spec)) {
     const records = sampleRecordsFor(spec, e);
     if (!records.length) continue;
-    const { problem } = sampleRowKeyResolved(e, records, spec);
-    if (!problem || problem.kind !== 'unkeyed') continue;
+    const { column, problem, ask } = sampleRowKeyResolved(e, records, spec);
     const logical = lower(e.schemaName);
-    found.push({ e, logical, records, table: keyOf(spec, logical) || e.schemaName });
+    found.push({ e, logical, records, column, problem, ask, table: keyOf(spec, logical) || e.schemaName });
   }
   return found;
+}
+
+/** Those whose rows have no key (problem 'unkeyed'). */
+const unkeyedSampleTables = (spec, tables = sampleKeyTables(spec)) => tables.filter((t) => t.problem && t.problem.kind === 'unkeyed');
+
+// Whether what a read threw is this run's own end, on the own data of the failure and of those under it: Node's abort, a lease or task that was
+// cancelled, or the HTTP client's word for it (`... Request failed: The request was cancelled`). It is let through as it is: the run is over.
+const CANCEL_CODES = ['ABORT_ERR', 'CANCELLED', 'task-cancelled', 'lease-cancelled'];
+const runEnded = (thrown) => failureChain(thrown).some((l) => CANCEL_CODES.includes(l.code) || (typeof l.message === 'string' && /The request was cancel+ed$/.test(l.message)));
+
+// The real types of the undeclared key columns the rows' key turns on (`ask`, contract/sample-row-key.js): { types, unread }. `types` is a Map
+// from the table's logical name to { <column>: its AttributeType, null for a column that is not there }, and `unread` one to why its answer
+// could not be used. The build reads a table's columns by name and required level only, so this is a read of its own: one a table, and
+// none for a table this run made, or whose rows have no such key. `known`: what an earlier look answered. Its answers are kept for the invocation, which may run the whole
+// build again (sample-data.js, as the rows it proved it added); an answer that could not be used is not, but is not asked for twice in one attempt.
+//   GET /EntityDefinitions(LogicalName='contoso_order')/Attributes?$select=LogicalName,AttributeType&$filter=LogicalName eq 'contoso_code'
+//   -> { "value": [ { "LogicalName": "contoso_code", "AttributeType": "String" } ] }
+// See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/attributetypecode
+async function sampleKeyTypes({ spec, provision, seeded = null, made = () => false, known = null, stage = 'rows', tables = sampleKeyTables(spec) }) {
+  const { types, unread } = { types: (known && known.types) || new Map(), unread: new Map((known && known.unread) || []) };
+  for (const { e, logical, ask } of tables) {
+    if (!ask || types.has(logical) || unread.has(logical) || made(logical) || insertedThisRun(seeded, e.schemaName)) continue;
+    const answer = await keyTypesOf(provision && requestClientOf(provision), logical, ask, stage);
+    if (answer && answer.unread) unread.set(logical, answer.unread);
+    else if (answer) types.set(logical, answer);
+  }
+  return { types, unread };
+}
+// One table's answer: null when there is no such table, which only a run that has yet to write can meet - it is still to make the table, and the
+// table's own read has to say so too, since a 404 of this read alone says nothing of a table that is there. It is used only when it is whole and
+// says one thing: a 200 (a 206 is a part), no sign of another page, and at most one row, with a type, for each column asked for.
+async function keyTypesOf(client, logical, columns, stage) {
+  if (!client || typeof client.get !== 'function') return { unread: { why: 'this host cannot read it' } };
+  const filter = columns.map((c) => `LogicalName eq '${odataLit(c)}'`).join(' or ');
+  let res;
+  try {
+    res = await client.get(`/EntityDefinitions(LogicalName='${odataLit(logical)}')/Attributes?$select=LogicalName,AttributeType&$filter=${encodeURIComponent(filter)}`);
+    if (res && res.status === 404 && stage === 'run') {
+      const table = await tableOf(client, logical);
+      if (table === null) return null;
+      if (table.unread) return table; // the read that failed, with its own status: that is what decides whether the run may go again
+    }
+  } catch (thrown) {
+    if (runEnded(thrown)) throw thrown;
+    return { unread: { thrown } };
+  }
+  if (!ok(res) || res.status !== 200) return { unread: { status: res && res.status, why: `HTTP ${res && res.status}` } };
+  if (!Array.isArray(res.body.value)) return { unread: { why: 'the answer was not a list of its columns' } };
+  if (goesOn(res.body)) return { unread: { why: 'the answer was only part of the list' } };
+  const found = Object.fromEntries(columns.map((c) => [c, null]));
+  for (const row of res.body.value) {
+    const name = row && row.LogicalName;
+    if (!Object.hasOwn(found, name) || found[name] !== null || typeof row.AttributeType !== 'string' || !row.AttributeType) return { unread: { why: 'the answer does not say one type for each column' } };
+    found[name] = row.AttributeType;
+  }
+  return found;
+}
+// The spec the sample rows are added from: the same one, but each table declares those of its key columns that are text ones - the first finds the
+// rows, as in 2.30.0, and each is sent and compared as text - so that
+// every decision about its rows - the key, the lookup, what binds to them - is the one a spec that declares it gets. Two things stop the run:
+// a type that could not be read where the rows would be found by their names instead, since a renamed row would then be taken for another (rows
+// without a key are only added to an empty table, so they go on); and two values that are one in a text column, which refuses the second row.
+function withSampleKeyTypes(spec, { types, unread: missing }, { tables = sampleKeyTables(spec), stage = 'run' } = {}) {
+  let typed = spec;
+  for (const { e, logical, records, column, ask, table } of tables) {
+    if (!ask) continue;
+    if (missing.has(logical) && column) throw typeUnread(table, ask, column, missing.get(logical), stage);
+    const text = ask.filter((c) => (types.get(logical) || {})[c] === 'String');
+    if (!text.length) continue;
+    const declared = { ...e, columns: [...(e.columns || []), ...text.map((schemaName) => ({ schemaName, type: 'Text' }))] };
+    typed = { ...typed, entities: typed.entities.map((x) => (x === e ? declared : x)) };
+    const { problem } = sampleRowKeyResolved(declared, records, typed);
+    if (refusesSampleRows(problem)) {
+      throw new BuildHalt(`sample-data failed: ${sampleRowKeyFinding(table, declared, problem, records)} ${written(stage, table)}`, { phase: 'sample-data', code: 'SAMPLE_DATA_KEY_REPEATED', recoverable: false, retry: RETRY.NEVER });
+    }
+  }
+  return typed;
 }
 
 // How many rows a table has: null when there is no such table, else the count ("5000 or more" is `capped`). Two reads: the table's set and
@@ -56,6 +135,8 @@ function unkeyedSampleTables(spec) {
 // (entity-provision.js findExistingTable). { unread } is an answer that does not say; what a read throws is thrown.
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query/count-rows
 const COUNT_LIMIT = 5000;
+// Dataverse says that a page is not the last by its link, and in the FetchXML paging annotation, @Microsoft.Dynamics.CRM.morerecords.
+const goesOn = (body) => body['@odata.nextLink'] !== undefined || ['@Microsoft.Dynamics.CRM.morerecords', 'morerecords'].some((k) => body[k] !== undefined && body[k] !== false);
 const ok = (res) => res && res.status >= 200 && res.status < 300 && res.body && typeof res.body === 'object';
 // The table's set and id column: null when there is no such table, `{ unread }` for an answer that does not say.
 async function tableOf(client, logical) {
@@ -72,12 +153,11 @@ async function rowsOf(provision, logical) {
   const page = await client.get(`/${table.set}?$select=${table.id}&$count=true`, { headers: { Prefer: 'odata.maxpagesize=1' } });
   if (!ok(page) || !Array.isArray(page.body.value)) return { unread: { status: page && page.status } };
   const seen = page.body.value.length;
-  // Dataverse says that a page is not the last by its link, and in the FetchXML paging annotation, @Microsoft.Dynamics.CRM.morerecords.
-  const goesOn = page.body['@odata.nextLink'] !== undefined || ['@Microsoft.Dynamics.CRM.morerecords', 'morerecords'].some((k) => page.body[k] !== undefined && page.body[k] !== false);
+  const more = goesOn(page.body);
   const declared = page.body['@odata.count'];
   const count = Number.isSafeInteger(declared) && declared > seen ? declared : seen;
-  if (count === 0 && (goesOn || declared !== 0)) return { count, capped: false, unproven: true };
-  return { count, capped: (goesOn && count === seen) || count >= COUNT_LIMIT };
+  if (count === 0 && (more || declared !== 0)) return { count, capped: false, unproven: true };
+  return { count, capped: (more && count === seen) || count >= COUNT_LIMIT };
 }
 
 // The ids of a keyed group's rows, in their order, when every one is in its table already: null when one is not (or there is no table).
@@ -118,16 +198,26 @@ const written = (stage, table) => (stage === 'run' ? 'Nothing was written.' : `N
 // What a table left as it is holds, after its name: `already has 3 rows`.
 const holds = ({ count, capped, unproven, refused }) => (refused ? 'may already have rows (this account is not allowed to read it, HTTP 403)' : unproven ? 'may already have rows (its answer does not show that it is empty)' : `already has ${count}${capped ? ' or more' : ''} row${count === 1 && !capped ? '' : 's'}`);
 
-// `what` 'rows': a keyed group bound to rows left out, whose own rows could not be looked up.
-function unread(table, { thrown, status, why: said }, stage, what) {
-  const why = thrown ? (thrown && thrown.message) || String(thrown) : said || (status >= 200 && status < 300 ? 'the answer was not a list of its rows' : `HTTP ${status}`);
-  const read = what === 'rows' ? `the sample rows of ${table} are already there (${why}). They bind to rows without a key, so they can only be left as they are, and not added.`
-    : `${table} already has rows (${why}). Its sample rows have no key, so adding them could add them a second time.`;
-  return new BuildHalt(`could not read whether ${read} ${written(stage, table)} `
-    + 'Run the command again once the environment answers, or run it without --sample-data.', {
+// Why a read was no answer, in words, and the stop it is.
+const whyUnread = ({ thrown, status, why }, otherwise) => (thrown ? (thrown && thrown.message) || String(thrown) : why || (status >= 200 && status < 300 ? otherwise : `HTTP ${status}`));
+function unreadHalt(message, { thrown, status }, why) {
+  return new BuildHalt(message, {
     phase: 'sample-data', code: 'SAMPLE_DATA_STATE_UNREAD', recoverable: true,
     ...(thrown ? { cause: thrown, retry: retryPolicyFor(thrown) } : { retry: RETRY.SERVICE, retryText: why, ...(status ? { statusCode: status } : {}) }),
   });
+}
+function typeUnread(table, columns, name, failure, stage) {
+  const why = whyUnread(failure, 'the answer was not a list of its columns');
+  return unreadHalt(`could not read whether ${columns.join(' or ')} of ${table} is a text column (${why}). An alternate key is on it, so the sample rows are found by it if it is: found by their ${name} instead, a row that was renamed could be taken for another one. ${written(stage, table)} Run the command again once the environment answers, or declare ${columns.join(' and ')} among ${table}'s columns, with its type.`, failure, why);
+}
+
+// `what` 'rows': a keyed group bound to rows left out, whose own rows could not be looked up.
+function unread(table, failure, stage, what) {
+  const why = whyUnread(failure, 'the answer was not a list of its rows');
+  const read = what === 'rows' ? `the sample rows of ${table} are already there (${why}). They bind to rows without a key, so they can only be left as they are, and not added.`
+    : `${table} already has rows (${why}). Its sample rows have no key, so adding them could add them a second time.`;
+  return unreadHalt(`could not read whether ${read} ${written(stage, table)} `
+    + 'Run the command again once the environment answers, or run it without --sample-data.', failure, why);
 }
 
 /**
@@ -139,21 +229,32 @@ function unread(table, { thrown, status, why: said }, stage, what) {
  *   { state: 'left', count, capped }  - it has rows, so these are left out (`unproven`: its answer did not show that it is empty;
  *                                       `refused`: the account may not read it);
  *   { state: 'there', ids, column }   - a keyed group bound to rows left out, whose every row is there already: left as it is.
+ * `problem` on one of the first three is that of rows a key other than their names tells apart (contract/sample-row-key.js), for the warning.
  * @param {object} call - `spec`; `provision` the reads; `seeded` the keyless inserts an earlier attempt of this invocation proved (their
  *   rows are there and their ids known, so the table is not asked about); `made(logical)` whether this run made the table; `prior` the
  *   answer of the look before the first write, when there was one; `stage` 'run' before the run's first write, 'rows' before a table's rows
  */
 async function decideUnkeyedSampleRows(call) {
-  const { decided, decide } = sampleRowsDecider(call);
-  for (const e of topoOrderEntities(call.spec)) await decide(e);
+  const tables = sampleKeyTables(call.spec);
+  const keyTypes = await sampleKeyTypes({ ...call, tables });
+  const spec = withSampleKeyTypes(call.spec, keyTypes, { tables, stage: call.stage || 'rows' });
+  const { decided, decide } = sampleRowsDecider({ ...call, spec, keyTypes });
+  for (const e of topoOrderEntities(spec)) await decide(e);
+  // For the run's own sample-data step, which is handed this Map as `prior`: it does not read a type again.
+  if (keyTypes.types.size || keyTypes.unread.size) decided.keyTypes = keyTypes;
   return decided;
 }
 
 /** The same, one table at a time and parents first: `decide(e)` answers the table's entry, or undefined for one that has none, when its turn comes. */
-function sampleRowsDecider({ spec, provision, seeded = null, made = () => false, prior = null, stage = 'rows' }) {
+function sampleRowsDecider({ spec, provision, seeded = null, made = () => false, prior = null, stage = 'rows', keyTypes = null }) {
   const decided = new Map();
   const tables = unkeyedSampleTables(spec);
   const unkeyed = new Map(tables.map((t) => [t.logical, t.table]));
+  // Rows that a key other than their names tells apart carry their problem to the warning, with the type read of each undeclared key column that is no text one.
+  const named = new Map(tables.filter((t) => t.problem.apart).map((t) => [t.logical, { problem: { ...t.problem, apart: t.problem.apart.map((k) => {
+    const read = ((keyTypes && keyTypes.types.get(t.logical)) || {})[k.column];
+    return read && read !== 'String' ? { ...k, read } : k;
+  }) } }]));
   const bound = stage === 'run' ? bindingOf(spec, tables) : null;
   const decide = async (e) => {
     const logical = lower(e.schemaName);
@@ -164,14 +265,15 @@ function sampleRowsDecider({ spec, provision, seeded = null, made = () => false,
   };
   const decideKeyless = async (logical, table) => {
     const before = prior ? prior.get(logical) : undefined;
-    if (made(logical)) { decided.set(logical, { state: 'add' }); return; }
+    const why = named.get(logical);
+    if (made(logical)) { decided.set(logical, { state: 'add', ...why }); return; }
     if (before && before.state === 'left') { decided.set(logical, before); return; }
     let rows;
     try { rows = await rowsOf(provision, logical); } catch (thrown) { rows = { unread: { thrown, status: thrown && thrown.statusCode } }; }
-    if (rows && rows.unread && rows.unread.status === 403) { decided.set(logical, { state: 'left', count: 0, capped: false, refused: true }); return; }
+    if (rows && rows.unread && rows.unread.status === 403) { decided.set(logical, { state: 'left', count: 0, capped: false, refused: true, ...why }); return; }
     if (rows === null && stage === 'rows') throw unread(table, { status: 404 }, stage);
     if (rows && rows.unread) throw unread(table, rows.unread, stage);
-    decided.set(logical, rows === null ? { state: 'new' } : rows.count === 0 && !rows.unproven ? { state: 'add' } : { state: 'left', ...rows });
+    decided.set(logical, { ...(rows === null ? { state: 'new' } : rows.count === 0 && !rows.unproven ? { state: 'add' } : { state: 'left', ...rows }), ...why });
   };
   return { decided, decide };
 }
@@ -215,7 +317,7 @@ async function settleChildOfLeftRows({ e, spec, provision, decided, made, prior,
   const parent = spec.entities.find((p) => lower(p.schemaName) === lower(bind.entity));
   throw new BuildHalt(`sample rows of ${e.schemaName} have to be added, and they bind to sample rows of ${parent.schemaName} that are not added: ${parent.schemaName} `
     + `${holds(decided.get(lower(bind.entity)))} and its sample rows have no key, so nothing says which row is the parent. ${written(stage, e.schemaName)} For ${parent.schemaName}: `
-    + `${sampleRowKeyAdvice(parent)} Or run the command without --sample-data.`,
+    + `${sampleRowKeyAdvice(parent, decided.get(lower(bind.entity)).problem)} Or run the command without --sample-data.`,
   { phase: 'sample-data', code: 'SAMPLE_DATA_PARENT_NOT_ADDED', recoverable: false, retry: RETRY.NEVER });
 }
 
@@ -249,11 +351,11 @@ function unkeyedRowsWarning(e, rows, decision) {
     return `WARNING: the ${rows} sample row(s) for ${e.schemaName} are already there (found by ${decision.column}) and were left as they are: they bind to sample rows without a key, which this build cannot match.\n`;
   }
   if (decision.state === 'left') {
-    return `WARNING: the ${rows} sample row(s) for ${e.schemaName} were not added: the table ${holds(decision)}, and sample rows without a key cannot be matched to them. ${sampleRowKeyAdvice(e)}\n`;
+    return `WARNING: the ${rows} sample row(s) for ${e.schemaName} were not added: the table ${holds(decision)}, and sample rows without a key cannot be matched to them. ${sampleRowKeyAdvice(e, decision.problem)}\n`;
   }
-  return `WARNING: the ${rows} sample row(s) for ${e.schemaName} have no key, so a later build cannot match them. ${sampleRowKeyAdvice(e)}\n`;
+  return `WARNING: the ${rows} sample row(s) for ${e.schemaName} have no key, so a later build cannot match them. ${sampleRowKeyAdvice(e, decision.problem)}\n`;
 }
 /** What the step's line says after its name when the rows are left out. */
 const leftOutNote = (decision) => (decision.state === 'there' ? 'already there, left as they are' : `not added: the table ${holds(decision)} and these rows have no key`);
 
-module.exports = { unkeyedSampleTables, decideUnkeyedSampleRows, sampleRowsDecider, rowsToRemove, unkeyedRowsWarning, leftOutNote };
+module.exports = { sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, decideUnkeyedSampleRows, sampleRowsDecider, rowsToRemove, unkeyedRowsWarning, leftOutNote };

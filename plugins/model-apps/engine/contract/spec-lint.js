@@ -552,7 +552,7 @@ function lintAppSpec(spec) {
     // the words of the auto-number. Decided by the SAME sampleRowKey the gate and the loader call, so it cannot disagree with them.
     if (Array.isArray(recs) && recs.length && e.primaryAttribute && e.primaryAttribute.autoNumberFormat) {
       const { problem } = sampleRowKeyResolved(e, recs, spec);
-      if (problem && problem.kind === 'unkeyed') {
+      if (problem && problem.kind === 'unkeyed' && !problem.apart) {
         W(`sampleData['${ent}']: ${ent}'s primary column is auto-numbered, so its ${recs.length} sample row(s) carry no name a re-run could find them by, and no single-column text alternate key every row fills: a build adds them only while the table is empty, and leaves them out once it has rows. Declare a single-column alternate key on a text column (a natural key) and give every row a unique value in it.`);
       }
     }

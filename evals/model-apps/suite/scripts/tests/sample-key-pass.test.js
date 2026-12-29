@@ -302,7 +302,7 @@ const CHOICES = [
 ];
 // What a filled value is, and which two are the same exactly: [name, (log) => spec].
 const FILLED = [
-  ['blank, absent and nonfinite values fill no key', () => ticketSpec([{ contoso_name: 'A', contoso_code: '', contoso_count: NaN }, { contoso_name: 'B', contoso_code: '', contoso_count: NaN }, { contoso_name: 'C', contoso_code: '  ', contoso_count: Infinity }, { contoso_name: 'D', contoso_code: '  ', contoso_count: Infinity }, { contoso_name: 'E', contoso_code: null, contoso_count: null }, { contoso_name: 'F', contoso_code: null }], { keys: [['contoso_codekey', 'contoso_code'], ['contoso_countkey', 'contoso_count']] })],
+  ['empty, absent and nonfinite values fill no key', () => ticketSpec([{ contoso_name: 'A', contoso_code: '', contoso_count: NaN }, { contoso_name: 'B', contoso_code: '', contoso_count: NaN }, { contoso_name: 'C', contoso_code: '', contoso_count: Infinity }, { contoso_name: 'D', contoso_code: '', contoso_count: Infinity }, { contoso_name: 'E', contoso_code: null, contoso_count: null }, { contoso_name: 'F', contoso_code: null }], { keys: [['contoso_codekey', 'contoso_code'], ['contoso_countkey', 'contoso_count']] })],
   ['1 and \'1\' are not one value exactly', () => ticketSpec([{ contoso_name: 'A', contoso_count: 1 }, { contoso_name: 'B', contoso_count: '1' }], { keys: [['contoso_countkey', 'contoso_count']] })],
   ['0 and -0 are one value', () => ticketSpec(JSON.parse('[{"contoso_name":"A","contoso_count":0},{"contoso_name":"B","contoso_count":-0}]'), { keys: [['contoso_countkey', 'contoso_count']] })],
   ['false is a value', () => ticketSpec([{ contoso_name: 'A', contoso_count: false }, { contoso_name: 'B', contoso_count: false }], { keys: [['contoso_countkey', 'contoso_count']] })],
@@ -335,7 +335,7 @@ const PRIORITY = [
   ['no key the rows fill, and an exact repeat in a declared key', () => ticketSpec([{ contoso_count: 7 }, { contoso_count: 7 }], { keys: [['contoso_countkey', 'contoso_count']] })],
   ["an exact repeat in another key ahead of the chosen key's folded pair", () => ticketSpec([{ contoso_name: 'A', contoso_code: 'X', contoso_note: 'N' }, { contoso_name: 'B', contoso_code: 'x', contoso_note: 'M' }, { contoso_name: 'C', contoso_code: 'Z', contoso_note: 'N' }], { keys: CODE_NOTE })],
   ['the same text ahead of mixed types in the chosen key', () => ticketSpec([{ contoso_name: 'A', contoso_code: 'X' }, { contoso_name: 'B', contoso_code: 2 }, { contoso_name: 'C', contoso_code: 'x' }], { keys: [['contoso_codekey', 'contoso_code']] })],
-  ["mixed types in the chosen key ahead of another key's folded pair", () => ticketSpec([{ contoso_name: 'A', contoso_code: 'X', contoso_note: 'N' }, { contoso_name: 'B', contoso_code: 2, contoso_note: 'n' }], { keys: CODE_NOTE })],
+  ["another key's folded pair ahead of mixed types in the chosen key", () => ticketSpec([{ contoso_name: 'A', contoso_code: 'X', contoso_note: 'N' }, { contoso_name: 'B', contoso_code: 2, contoso_note: 'n' }], { keys: CODE_NOTE })],
   ["another key's folded pair ahead of a whole-key repeat", () => ticketSpec([{ contoso_name: 'A', contoso_code: 'X', contoso_note: 'N', contoso_count: 1 }, { contoso_name: 'A', contoso_code: 'Y', contoso_note: 'n', contoso_count: 1 }], { keys: [...CODE_NOTE, ['contoso_namecount', 'contoso_name', 'contoso_count']] })],
   ['a whole-key repeat over the name, no other key folded', () => ticketSpec([{ contoso_name: 'A', contoso_code: 'X', contoso_note: 'N', contoso_count: 1 }, { contoso_name: 'A', contoso_code: 'Y', contoso_note: 'M', contoso_count: 1 }], { keys: [...CODE_NOTE, ['contoso_namecount', 'contoso_name', 'contoso_count']] })],
   ['two rows each the parent of the other', () => ticketSpec([{ contoso_name: 'A', ...ticketParent('B') }, { contoso_name: 'B', ...ticketParent('A') }], { lookups: [['contoso_parentid', 'contoso_ticket']] })],
@@ -859,14 +859,14 @@ function defineTests() {
     "PRIORITY: no key the rows fill, and an exact repeat in a declared key": ["sampleData['contoso_ticket']: duplicate contoso_count value '7' in rows 0 and 1. contoso_count is an alternate key, so Dataverse refuses a second row with the same value. Make contoso_count unique across the sample rows."],
     "PRIORITY: an exact repeat in another key ahead of the chosen key's folded pair": ["sampleData['contoso_ticket']: duplicate contoso_note value 'N' in rows 0 and 2. contoso_note is an alternate key, so Dataverse refuses a second row with the same value. Make contoso_note unique across the sample rows."],
     "PRIORITY: the same text ahead of mixed types in the chosen key": ["sampleData['contoso_ticket'][2]: contoso_code value 'x' and row 0's 'X' are one value to Dataverse (Dataverse's default collation ignores case and accents, and trailing spaces); a re-run finds sample rows by contoso_code, so it would take one row for the other and add the second again. Make the two values differ by more than case, accents or trailing spaces."],
-    "PRIORITY: mixed types in the chosen key ahead of another key's folded pair": ["sampleData['contoso_ticket'][1]: contoso_code value 2 is a number, but row 0 gives a string ('X'). A re-run finds sample rows by contoso_code, and compares its values as text \u2014 give every row in contoso_code a value of the same type."],
+    "PRIORITY: another key's folded pair ahead of mixed types in the chosen key": ["sampleData['contoso_ticket'][1]: contoso_note value 'n' and row 0's 'N' are one value to Dataverse (Dataverse's default collation ignores case and accents, and trailing spaces); contoso_note is an alternate key, so Dataverse refuses the second row. Make the two values differ by more than case, accents or trailing spaces."],
     "PRIORITY: another key's folded pair ahead of a whole-key repeat": ["sampleData['contoso_ticket'][1]: contoso_note value 'n' and row 0's 'N' are one value to Dataverse (Dataverse's default collation ignores case and accents, and trailing spaces); contoso_note is an alternate key, so Dataverse refuses the second row. Make the two values differ by more than case, accents or trailing spaces."],
     "PRIORITY: a whole-key repeat over the name, no other key folded": ["sampleData['contoso_ticket']: rows 0 and 1 have the same value in every column of the alternate key contoso_namecount: contoso_name 'A', contoso_count 1. Dataverse refuses a second row with the same alternate key, so the build would stop partway through its sample data, after earlier rows were written. Change one of the two rows so that the key differs."],
     "PRIORITY: two rows each the parent of the other": ["sampleData['contoso_ticket']: $parent cycle among its own rows (record index 0, 1) \u2014 a row cannot be created before its parent. Break the cycle, or set the lookup after the build."],
   };
   // [the case, what it finds: its findings' first clauses or its throw], as the contract found them before the indexed pass.
   const SEEN = {
-    "FILLED: blank, absent and nonfinite values fill no key": [],
+    "FILLED: empty, absent and nonfinite values fill no key": [],
     "FILLED: 1 and '1' are not one value exactly": [],
     "FILLED: 0 and -0 are one value": ["sampleData['contoso_ticket']: duplicate contoso_count value '0' in rows 0 and 1. contoso_count is an alternate key, so Dataverse refuses a second row with the same value. Make contoso_count unique across the sample rows."],
     "FILLED: false is a value": ["sampleData['contoso_ticket']: duplicate contoso_count value 'false' in rows 0 and 1. contoso_count is an alternate key, so Dataverse refuses a second row with the same value. Make contoso_count unique across the sample rows."],
@@ -903,7 +903,7 @@ function defineTests() {
   const parentPart = (column, table, row) => [{ column, parent: { entity: table, table, row } }];
   const BY_NAME = by(NAME, 'primaryName');
   const DECIDED = {
-    "FILLED: blank, absent and nonfinite values fill no key": BY_NAME,
+    "FILLED: empty, absent and nonfinite values fill no key": BY_NAME,
     "FILLED: 1 and '1' are not one value exactly": BY_NAME,
     "FILLED: 0 and -0 are one value": by(NAME, 'primaryName', pair('duplicate', COUNT, 'otherKey', 1, 0, -0, 0)),
     "FILLED: false is a value": by(NAME, 'primaryName', pair('duplicate', COUNT, 'otherKey', 1, 0, false, false)),
@@ -930,7 +930,7 @@ function defineTests() {
     "PRIORITY: no key the rows fill, and an exact repeat in a declared key": by(null, null, pair('duplicate', COUNT, 'otherKey', 1, 0, 7, 7)),
     "PRIORITY: an exact repeat in another key ahead of the chosen key's folded pair": by(CODE, 'alternateKey', pair('duplicate', NOTE, 'otherKey', 2, 0, 'N', 'N')),
     "PRIORITY: the same text ahead of mixed types in the chosen key": by(CODE, 'alternateKey', pair('same-text', CODE, 'alternateKey', 2, 0, 'x', 'X')),
-    "PRIORITY: mixed types in the chosen key ahead of another key's folded pair": by(CODE, 'alternateKey', pair('mixed-types', CODE, 'alternateKey', 1, 0, 2, 'X')),
+    "PRIORITY: another key's folded pair ahead of mixed types in the chosen key": by(CODE, 'alternateKey', pair('key-duplicate', NOTE, undefined, 1, 0, 'n', 'N')),
     // The other key's folded pair names no source.
     "PRIORITY: another key's folded pair ahead of a whole-key repeat": by(CODE, 'alternateKey', pair('key-duplicate', NOTE, undefined, 1, 0, 'n', 'N')),
     "PRIORITY: a whole-key repeat over the name, no other key folded": by(CODE, 'alternateKey', repeat('contoso_namecount', NAME, 1, 0, [{ column: NAME, value: 'A' }, { column: COUNT, value: 1 }])),
@@ -987,7 +987,7 @@ function defineTests() {
     "CHOICES: a MultiChoice comma list, its last row not a label": [[], [2, 4, 5, 5, 0], 3],
     "CHOICES: columns that show a Choice column to the option index alone": [[], [2, 4, 6, 2, 0], 2],
     "CHOICES: a resolver that fails once, then is made": [[], [2, 2, 2, 2, 0], 2],
-    "FILLED: blank, absent and nonfinite values fill no key": [[0, 1, 2, 3, 4, 5], [8, 7, 8, 8, 0], 0],
+    "FILLED: empty, absent and nonfinite values fill no key": [[0, 1, 2, 3, 4, 5], [8, 7, 8, 8, 0], 0],
     "FILLED: 1 and '1' are not one value exactly": [[0, 1], [4, 5, 6, 4, 0], 0],
     "FILLED: 0 and -0 are one value": [[0, 1], [4, 4, 6, 2, 0], 0],
     "FILLED: false is a value": [[0, 1], [4, 4, 6, 2, 0], 0],
@@ -1014,7 +1014,7 @@ function defineTests() {
     "PRIORITY: no key the rows fill, and an exact repeat in a declared key": [[0, 1], [4, 3, 4, 2, 0], 0],
     "PRIORITY: an exact repeat in another key ahead of the chosen key's folded pair": [[0, 1, 2], [5, 4, 8, 2, 0], 0],
     "PRIORITY: the same text ahead of mixed types in the chosen key": [[0, 1, 2], [5, 4, 5, 4, 1], 0],
-    "PRIORITY: mixed types in the chosen key ahead of another key's folded pair": [[0, 1], [4, 5, 6, 3, 1], 0],
+    "PRIORITY: another key's folded pair ahead of mixed types in the chosen key": [[0, 1], [4, 6, 6, 5, 1], 0],
     "PRIORITY: another key's folded pair ahead of a whole-key repeat": [[0, 1], [4, 6, 6, 6, 0], 0],
     "PRIORITY: a whole-key repeat over the name, no other key folded": [[0, 1], [4, 6, 6, 6, 0], 0],
     "PRIORITY: two rows each the parent of the other": [[0, 1], [4, 4, 4, 4, 0], 0],

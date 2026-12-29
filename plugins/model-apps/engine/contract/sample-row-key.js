@@ -21,12 +21,47 @@ function sampleRecordValue(rec, col) {
   return Object.prototype.hasOwnProperty.call(rec, col) ? rec[col] : undefined;
 }
 
-// A key value the lookup can carry: a string with something besides whitespace in it (a blank name is no name to look up), a
+// A key value the lookup can carry: a string that is not empty (white space alone is a value: Dataverse stores it as it is, and takes '  ' and ' ' for one key), a
 // FINITE number (NaN and Infinity are not values a column holds), or a Boolean. Not undefined, null, or an object.
 function filledKeyValue(x) {
-  if (typeof x === 'string') return x.trim() !== '';
+  if (typeof x === 'string') return x !== '';
   if (typeof x === 'number') return Number.isFinite(x);
   return typeof x === 'boolean' || typeof x === 'bigint';
+}
+
+// The value a build sends for a column of the primary name or of an alternate key: a number or a Boolean as its text where the column is a text one,
+// since an OData service refuses a JSON number for Edm.String. The ONE rule for the rows the loader sends (app-spec.js sampleRowsAsSent) and for the check that
+// no two of them repeat a whole key, so a pair that is one only once it is sent cannot pass it. A single column needs none here: the fold compares text.
+// See https://docs.oasis-open.org/odata/odata-json-format/v4.01/odata-json-format-v4.01.html#sec_PrimitiveValue
+const sentKeyValue = (kind, value) => (kind === 'text' && typeof value !== 'string' && filledKeyValue(value) ? String(value) : value);
+// The text columns of a table's name and of its alternate keys, over however many columns each.
+function textKeyColumns(entity, columnKind) {
+  const columns = [entity && entity.primaryAttribute && entity.primaryAttribute.schemaName,
+    ...(entity && Array.isArray(entity.alternateKeys) ? entity.alternateKeys : []).flatMap((k) => (k && Array.isArray(k.columns) ? k.columns : []))];
+  return [...new Set(columns.filter((c) => typeof c === 'string' && c).map((c) => c.toLowerCase()))].filter((c) => columnKind(c) === 'text');
+}
+
+const primaryNameOf = (entity) => (entity && entity.primaryAttribute && typeof entity.primaryAttribute.schemaName === 'string' && entity.primaryAttribute.schemaName
+  ? entity.primaryAttribute.schemaName.toLowerCase() : null);
+// The column the rows are found by - the first single-column key on a declared text column that every row fills, else the name when every row does - and
+// `ask`: the undeclared key columns every row fills, and that come before it. Whether its values repeat is not asked here.
+function keyColumnOf({ singles, primary, columnKind }, everyRowFills) {
+  const key = singles.find((c) => columnKind(c) === 'text' && everyRowFills(c));
+  const ask = singles.filter((c) => columnKind(c) === 'unknown' && (!key || singles.indexOf(c) < singles.indexOf(key)) && everyRowFills(c));
+  if (key) return { column: key, source: 'alternateKey', ask };
+  return primary && everyRowFills(primary) ? { column: primary, source: 'primaryName', ask } : { column: null, source: null, ask };
+}
+// The same for a plan's line, of rows that validation has accepted: { ask, column }, `column` null where the names repeat, since the rows then have no key.
+// The rows are read in place and none is copied, so a spec of 220,000 rows plans in the memory its validation took: `resolved(column, value)` is one
+// value as the decision reads it (a Choice label its option's value). No `ask`: nothing more is read of them.
+function sampleKeyAsk(entity, rows, { columnKind, collationKey }, resolved) {
+  const primary = primaryNameOf(entity);
+  const singles = [...new Set((Array.isArray(entity.alternateKeys) ? entity.alternateKeys : []).map((k) => (k && Array.isArray(k.columns) ? k.columns : []))
+    .filter((c) => c.length === 1).map(([c]) => String(c).toLowerCase()))].filter((c) => columnKind(c) !== 'lookup');
+  if (!singles.some((c) => columnKind(c) === 'unknown')) return { ask: [], column: null };
+  const { column, source, ask } = keyColumnOf({ singles, primary, columnKind }, (c) => rows.every((r) => filledKeyValue(resolved(c, sampleRecordValue(r, c)))));
+  if (!ask.length || source !== 'primaryName') return { ask, column };
+  return { ask, column: indexedRepeat(rows, primary, (v) => indexedFoldKey(resolved(primary, v), collationKey)) ? null : column };
 }
 
 // The key a table's sample rows are found by on a re-run, and the first reason they cannot be. Callers use app-spec.js's
@@ -49,6 +84,9 @@ function filledKeyValue(x) {
 //     as a table without that key is;
 //   * a key on a column the spec does not declare (an existing table's column): its type is not known here, and it is not taken for
 //     text - a whole-number key was looked up as `numberofemployees eq '3'`. It is still enforced unique (checks 1 and 2 below).
+//     Where every row fills it, ahead of any key on a declared text column, the answer names it in `ask`: the build reads its type (sampleKeyTypes,
+//     features/tables/unkeyed-sample-rows.js), and a text one takes the place it always had, before the name. By the name alone a rebuild would take a row for
+//     another one: `(Original, c1)` for the stored `(Original, c2)`, when a maker renamed the row that holds c1.
 // "Filled" is filledKeyValue above.
 //
 // Two values are the SAME key when Dataverse would find one by the other. The SDK sends each as text (`String(v)`), the server
@@ -59,36 +97,42 @@ function filledKeyValue(x) {
 // accent-sensitive collation would tell 'Caf\u00e9' and 'Cafe' apart, and is still refused such a pair.
 //
 // The checks, in order, each answered by the first row that fails it:
-//   1. 'unkeyed'      - no key: no text single-column key every row fills, and no primary name every row fills. Such rows can still be
+//   1. 'unkeyed'      - no key: no text single-column key every row fills, and no primary name every row fills - or one whose values repeat
+//                       (exactly, or under the fold) while a key of another type, or on an undeclared column, tells every row
+//                       apart (`names` and `apart` say so): Dataverse holds such rows, and they repeat nothing. Such rows can still be
 //                       added (to an empty table: features/tables/unkeyed-sample-rows.js), so it is answered only when no declared key
-//                       holds one value in two rows, which Dataverse would refuse partway: those are checks 2, 5 and 6, found first;
+//                       holds one value in two rows, which Dataverse would refuse partway: those are checks 2, 4 and 5, found first;
 //   2. 'duplicate'    - the same value, exactly, in two rows: first in the chosen key, then in every other single-column alternate
 //                       key (Dataverse enforces each of them unique, so a second row would be refused mid-seed). Found before any
 //                       fold, so a pair that differs only by case cannot hide a later exact repeat;
 //   3. 'same-text'    - two values of the chosen key that are one key under the fold;
-//   4. 'mixed-types'  - the chosen key holds a number in one row and a string in another (they cannot both be right for one column,
-//                       and a re-run compares them as text);
-//   5. 'key-duplicate'- two values of another TEXT single-column alternate key that are one under the fold;
-//   6. 'key-repeat'   - two rows with the same value, exactly, in every column of a key over several columns or on a lookup
-//                       (wholeKeyRepeat below).
+//   4. 'key-duplicate'- two values of another TEXT single-column alternate key that are one under the fold - or, where the names do not find the
+//                       rows, of an undeclared one that every row fills;
+//   5. 'key-repeat'   - two rows with the same value, exactly, in every column of a key over several columns or on a lookup
+//                       (wholeKeyRepeat below);
+//   6. 'mixed-types'  - the chosen key holds a number in one row and a string in another. A warning: the loader writes the values as the text
+//                       a re-run compares them as (buildSeedGroup, entity-provision.js), so no row is lost, doubled or refused.
 // Mixed types in ANOTHER key are not a re-run problem: a re-run never looks rows up by it.
 //
 // `rows` are keyed by column as the SDK will read them (a Choice label already its option value: resolveSampleRecords).
 // `facts.columnKind(col)` names a lower-case column's kind: 'text', 'lookup', 'unknown' (the spec does not declare it), or its App
 // Spec type; `facts.written` what the loader writes for row i that the row does not show (sampleRowWrites). Answers
-// { column, source: 'alternateKey' | 'primaryName' | null, problem } where problem is null or { kind, column, row, otherRow, value,
+// { column, source: 'alternateKey' | 'primaryName' | null, problem, ask? } where problem is null or { kind, column, row, otherRow, value,
 // otherValue, ... }; `sampleRowKeyFinding` words it.
 function sampleRowKeyOf(entity, rows, facts) {
   return sampleRowKeyDecision(entity, rows, facts, false);
 }
-// The decision above. `indexed` (sampleRowKeyOfStockPlanCopyInternal's alone) makes its repeat passes by index (indexedRepeat below); the
-// checks, their order and their findings are the ones above in both.
 function sampleRowKeyDecision(entity, rows, facts, indexed) {
+  const { ask = [], ...decided } = sampleRowKeyChoice(entity, rows, facts, indexed);
+  return ask.length && !refusesSampleRows(decided.problem) ? { ...decided, ask } : decided;
+}
+// The decision above. `indexed` (sampleRowKeyOfStockPlanCopyInternal's alone) makes its repeat passes by index (indexedRepeat below); the
+// checks, their order and their findings are the ones above in both. `ask` is answered whatever the problem; the caller above keeps it where the rows are added.
+function sampleRowKeyChoice(entity, rows, facts, indexed) {
   const { columnKind, collationKey } = facts;
   const valueOf = sampleRecordValue;
   const list = Array.isArray(rows) ? rows : [];
-  const primary = entity && entity.primaryAttribute && typeof entity.primaryAttribute.schemaName === 'string' && entity.primaryAttribute.schemaName
-    ? entity.primaryAttribute.schemaName.toLowerCase() : null;
+  const primary = primaryNameOf(entity);
   // Every single-column alternate key that is not a lookup (each is enforced unique), and of those the text ones a re-run can look up by.
   // A key on a column whose type is not known ('unknown': the spec does not declare it) is enforced unique too, but is no candidate.
   const singles = [];
@@ -104,7 +148,10 @@ function sampleRowKeyDecision(entity, rows, facts, indexed) {
   }
   const textKeys = singles.filter((c) => columnKind(c) === 'text');
   if (!list.length) return { column: null, source: null, problem: null };
-  const everyRowFills = (col) => list.every((r) => filledKeyValue(valueOf(r, col)));
+  // White space fills the name, and a key on a text or an undeclared column. No column of another type takes it, so it fills no key there: Dataverse would
+  // refuse the row once the tables were written.
+  const takesSpace = (col) => col === primary || ['text', 'unknown'].includes(columnKind(col));
+  const everyRowFills = (col) => list.every((r) => { const v = valueOf(r, col); return filledKeyValue(v) && (typeof v !== 'string' || v.trim() !== '' || takesSpace(col)); });
   const filledRows = (col) => list.map((_, i) => i).filter((i) => filledKeyValue(valueOf(list[i], col)));
   const exactKey = indexed ? indexedExactKey : sampleKeyIdentity;
   const firstRepeat = (col, identity) => {
@@ -119,10 +166,24 @@ function sampleRowKeyDecision(entity, rows, facts, indexed) {
     return null;
   };
   const folded = indexed ? (v) => indexedFoldKey(v, collationKey) : (v) => collationKey(String(v));
-  let column = textKeys.find(everyRowFills) || null;
-  let source = column ? 'alternateKey' : null;
-  if (!column && primary && everyRowFills(primary)) { column = primary; source = 'primaryName'; }
-  if (!column) {
+  const { column, source, ask } = keyColumnOf({ singles, primary, columnKind }, everyRowFills);
+  const answer = (decided) => (ask.length ? { ...decided, ask } : decided);
+  // The rows have no key, once no declared key is found to repeat. `names`: the primary name's own problem, when every row fills it.
+  const noKey = (names, apart) => {
+    // A repeat in a declared key is found before the rows are called unkeyed, which is only a warning, so a table with no key cannot
+    // hide it: Dataverse refuses the second row whatever the rows are looked up by.
+    for (const col of singles) {
+      const exact = firstRepeat(col, exactKey);
+      if (exact) return { column: null, source: null, problem: { ...exact, kind: 'duplicate', column: col, source: 'otherKey' } };
+    }
+    // An undeclared key column that every row fills is the one the rows would be found by, and a text one refuses such a pair (`own` below says the same).
+    for (const col of [...textKeys, ...undeclaredKeys.filter(everyRowFills)]) {
+      const same = firstRepeat(col, folded);
+      if (same) return { column: null, source: null, problem: { ...same, kind: 'key-duplicate', column: col } };
+    }
+    const whole = wholeKeyRepeat(entity, list, facts);
+    if (whole) return { column: null, source: null, problem: whole };
+    if (names) return answer({ column: null, source: null, problem: { ...names, kind: 'unkeyed', column: primary, names: names.kind, apart } });
     // Name the row a maker most needs to fix: the first that fills no candidate key at all, else the first without a primary name.
     const candidates = primary ? [...textKeys, primary] : textKeys;
     let row = list.findIndex((r) => !candidates.some((c) => filledKeyValue(valueOf(r, c))));
@@ -134,38 +195,44 @@ function sampleRowKeyDecision(entity, rows, facts, indexed) {
       ? Object.keys(rec).find((k) => k !== k.toLowerCase() && candidates.includes(k.toLowerCase()) && filledKeyValue(rec[k]))
       : undefined;
     const miscased = written === undefined ? null : { written, column: written.toLowerCase() };
-    // A repeat in a declared key is found before the rows are called unkeyed, which is only a warning, so a table with no key cannot
-    // hide it: Dataverse refuses the second row whatever the rows are looked up by.
-    for (const col of singles) {
-      const exact = firstRepeat(col, exactKey);
-      if (exact) return { column: null, source: null, problem: { ...exact, kind: 'duplicate', column: col, source: 'otherKey' } };
-    }
-    for (const col of textKeys) {
-      const same = firstRepeat(col, folded);
-      if (same) return { column: null, source: null, problem: { ...same, kind: 'key-duplicate', column: col } };
-    }
-    const whole = wholeKeyRepeat(entity, list, facts);
-    if (whole) return { column: null, source: null, problem: whole };
-    return { column: null, source: null, problem: { kind: 'unkeyed', column: primary, row, value, unusableKey, undeclaredKeys, miscased } };
-  }
+    // An undeclared key that tells every row apart is said, as beside repeated names: its real type may make it the key.
+    const undeclared = ask.map((c) => ({ column: c, type: 'unknown' }));
+    return answer({ column: null, source: null, problem: { kind: 'unkeyed', column: primary, row, value, unusableKey, undeclaredKeys, miscased, ...(undeclared.length ? { apart: undeclared } : {}) } });
+  };
+  if (!column) return noKey(null);
+  // A problem of the chosen column's own values. Where that column is the primary name, and another single-column key - not text, or not
+  // declared, else it had been chosen - holds a different value in every row, the names are only no key: 2.30.0 found such rows by that
+  // key. Different as the fold compares, whatever the column's type turns out to be: an undeclared column may be a text one.
+  // Where such a key fails only because two of its values are one under the fold, or because a row writes its column in another case, that is
+  // what the maker has to change, so the finding says it.
+  const own = (problem) => {
+    if (source !== 'primaryName') return { column, source, problem };
+    const filled = singles.filter((c) => c !== column && everyRowFills(c) && !firstRepeat(c, exactKey)).map((c) => ({ column: c, type: columnKind(c), same: firstRepeat(c, folded) }));
+    const apart = filled.filter((k) => !k.same).map(({ column: c, type }) => ({ column: c, type }));
+    if (apart.length) return noKey(problem, apart);
+    if (filled.length) return { column, source, problem: { ...filled[0].same, kind: 'key-duplicate', column: filled[0].column } };
+    const written = list.flatMap((r) => (r && typeof r === 'object' ? Object.keys(r) : [])).find((k) => k !== k.toLowerCase() && singles.includes(k.toLowerCase()));
+    return { column, source, problem: written === undefined ? problem : { ...problem, miscased: { written, column: written.toLowerCase() } } };
+  };
   const others = singles.filter((c) => c !== column);
   for (const col of [column, ...others]) {
     const exact = firstRepeat(col, exactKey);
-    if (exact) return { column, source, problem: { ...exact, kind: 'duplicate', column: col, source: col === column ? source : 'otherKey' } };
+    if (exact && col === column) return own({ ...exact, kind: 'duplicate', column, source });
+    if (exact) return { column, source, problem: { ...exact, kind: 'duplicate', column: col, source: 'otherKey' } };
   }
   const same = firstRepeat(column, folded);
-  if (same) return { column, source, problem: { ...same, kind: 'same-text', column, source } };
-  const firstType = typeof valueOf(list[0], column);
-  const mixed = list.findIndex((r) => typeof valueOf(r, column) !== firstType);
-  if (mixed >= 0) {
-    return { column, source, problem: { kind: 'mixed-types', column, source, row: mixed, otherRow: 0, value: valueOf(list[mixed], column), otherValue: valueOf(list[0], column) } };
-  }
+  if (same) return own({ ...same, kind: 'same-text', column, source });
   for (const col of others) {
     if (columnKind(col) !== 'text') continue;
     const other = firstRepeat(col, folded);
     if (other) return { column, source, problem: { ...other, kind: 'key-duplicate', column: col } };
   }
-  return { column, source, problem: wholeKeyRepeat(entity, list, facts) };
+  const whole = wholeKeyRepeat(entity, list, facts);
+  if (whole) return { column, source, problem: whole };
+  // Last, since it stops nothing: it must not hide a check that does.
+  const firstType = typeof valueOf(list[0], column);
+  const mixed = list.findIndex((r) => typeof valueOf(r, column) !== firstType);
+  return answer({ column, source, problem: mixed < 0 ? null : { kind: 'mixed-types', column, source, row: mixed, otherRow: 0, value: valueOf(list[mixed], column), otherValue: valueOf(list[0], column) } });
 }
 
 // The same decision on app.plan's stock plan copy, and only there: its one caller is app-spec.js sampleRowKeyResolvedOnce, which the
@@ -218,7 +285,7 @@ function indexedRepeat(list, col, keyOf) {
   return null;
 }
 // A filled value's exact identity as a Map key: the value itself. A Map compares keys by SameValueZero, which on a filled value (a non-
-// blank string, a finite number, a Boolean) is sampleKeyIdentity's equality: 1 and '1' differ, 0 and -0 are one (JSON writes both as 0),
+// empty string, a finite number, a Boolean) is sampleKeyIdentity's equality: 1 and '1' differ, 0 and -0 are one (JSON writes both as 0),
 // and two strings differ unless they are the same (JSON.stringify escapes a lone surrogate). A BigInt is handed to sampleKeyIdentity,
 // which throws on it where the ordinary pass does.
 function indexedExactKey(v) {
@@ -233,26 +300,28 @@ function indexedFoldKey(v, collationKey) {
   return collationKey(String(v));
 }
 
-// 6. 'key-repeat' - two rows with the same value in EVERY column of a declared alternate key that checks 2 and 5 do not cover: a key
+// 5. 'key-repeat' - two rows with the same value in EVERY column of a declared alternate key that checks 2 and 4 do not cover: a key
 // over several columns, or a key on a lookup column. Dataverse enforces each alternate key unique, so the second row was refused by
 // the service partway through the sample data, after the tables and rows ahead of it were written. Asked last, so it never hides
 // or replaces a finding the checks above already make.
 //
 // The same means EXACTLY the same value the loader writes, nothing looser, because a looser rule would have to guess what the service
 // compares (`facts.written`, sampleRowWrites below, holds what the loader writes that the rows do not show):
-//   * a value column contributes its value as the SDK writes it (`rows` are resolved: a Choice label is its option value), by
-//     sampleKeyIdentity - `1` and '1' differ, and so do 'X', 'x', 'X ' and 'Caf\u00e9' / 'Cafe';
+//   * a value column contributes its value as the SDK writes it (`rows` are resolved: a Choice label is its option value; sentKeyValue: a number
+//     in a text column is its text), by sampleKeyIdentity - in a column of numbers `1` and '1' differ, and so do 'X', 'x', 'X ' and 'Caf\u00e9' / 'Cafe';
 //   * a lookup column contributes the ONE parent sample row the row's last bind through it selects - the parent table and that row's
 //     index, however the bind's match is written. Two parent rows are two records: a parent table with two rows of one key is refused
 //     by its own checks;
 //   * statuscode and statecode, in a row that declares a status reason, are the reason's: the loader writes them over the row's own.
 //     The state is the one the build gives the reason. The status code is the option the build inserts for the reason, compared by
 //     the reason (one reason is one option, and two are two); its value in the finding is the one the build asks for.
-// A row whose key is not complete is passed over: a value column it leaves empty (filledKeyValue: absent, null, blank), a lookup
+// A row whose key is not complete is passed over: a value column it leaves empty (filledKeyValue: absent, null, ''), a lookup
 // it binds no single parent through, or a status reason the table does not declare. Such a row keeps exactly the findings it had (a
 // bind that selects none, or several, is refused in its own words). The parts are joined as JSON, so a value that holds a separator
 // cannot join two others.
 function wholeKeyRepeat(entity, list, { columnKind, written = { parentOf: () => null, statusOf: () => undefined } }) {
+  // As it is sent. A column the spec does not declare is compared as text too: 7 and '7' are one value in a text one, and any other takes only one of them.
+  const asSent = (col, value) => sentKeyValue(columnKind(col) === 'unknown' && !STATUS_COLUMNS.includes(col) ? 'text' : columnKind(col), value);
   for (const k of (entity && Array.isArray(entity.alternateKeys) ? entity.alternateKeys : [])) {
     const cols = (k && Array.isArray(k.columns) ? k.columns : []).map((c) => String(c).toLowerCase());
     if (!cols.length || (cols.length === 1 && columnKind(cols[0]) !== 'lookup')) continue;
@@ -273,7 +342,7 @@ function wholeKeyRepeat(entity, list, { columnKind, written = { parentOf: () => 
       if (parts.length < cols.length) continue;
       const id = JSON.stringify(parts.map((p) => {
         if (p.parent) return ['parent', p.parent.entity, p.parent.row];
-        return p.statusReason !== undefined && p.column === 'statuscode' ? ['status reason', p.statusReason] : sampleKeyIdentity(p.value);
+        return p.statusReason !== undefined && p.column === 'statuscode' ? ['status reason', p.statusReason] : sampleKeyIdentity(p.statusReason === undefined ? asSent(p.column, p.value) : p.value);
       }));
       if (seen.has(id)) {
         const other = seen.get(id);
@@ -304,7 +373,7 @@ function statusReasonTargets(entity) {
 }
 
 // What the loader (entity-provision.js buildSeedGroup, and the SDK's seedRecordGraph) writes for each of a table's rows that `rows`
-// do not show, for check 6. `rows` are the rows as written, with their binds and status reasons. Worked out when first asked, once.
+// do not show, for check 5. `rows` are the rows as written, with their binds and status reasons. Worked out when first asked, once.
 //   parentOf(i, lookup) - { table, entity, row }: the parent sample row row i's lookup is bound to, else null;
 //   statusOf(i)         - undefined when the row declares no status reason, null when the table does not declare it (the loader
 //                         refuses such a row), else { label, statuscode, statecode } for the reason.
@@ -381,26 +450,50 @@ function rowParents(spec, entity, rec, relationshipOf) {
   }
 }
 
+// Whether a problem stops the rows from being added: every one but rows without a key, which the run decides on, and a key that holds numbers
+// and text, which is written and looked up as text.
+const refusesSampleRows = (problem) => Boolean(problem) && problem.kind !== 'unkeyed' && problem.kind !== 'mixed-types';
+
 // Where the gate puts a problem (app-spec.js validateAppSpec). Rows with no key are a warning in every profile: a build adds them where
 // that cannot add one twice, and leaves them out where it could (features/tables/unkeyed-sample-rows.js). `keyFindings` is the errors list for a build and the warnings list for
-// the structural profile and read-only verification. An exact repeat in a single-column key is an error everywhere, as it always was.
+// the structural profile and read-only verification. An exact repeat in a single-column key is an error for a build; those two, which write no
+// sample row, refuse only the repeats 2.30.0 did (`refusedBefore`, repeatsOlderKey below) - from any other spec an app may have been built.
 // A repeated whole key is a finding only where the spec is built: read-only verification and the structural profile (teardown,
 // preview) never write a sample row, and read such a spec as they did. Null: nothing to report.
-function sampleRowKeyRoute(problem, errors, warnings, keyFindings) {
+function sampleRowKeyRoute(problem, errors, warnings, keyFindings, refusedBefore) {
   if (!problem) return null;
-  if (problem.kind === 'unkeyed') return warnings;
-  if (problem.kind === 'duplicate') return errors;
+  if (!refusesSampleRows(problem)) return warnings;
+  if (problem.kind === 'duplicate') return keyFindings === errors || refusedBefore() ? errors : warnings;
   if (problem.kind === 'key-repeat') return keyFindings === errors ? errors : null;
   return keyFindings;
+}
+
+// Whether 2.30.0 refused these rows (resolved, each a record): its one sample-key rule, kept for the commands that read a spec whose app may be
+// deployed. It took the first single-column key every row fills, of any type and declared or not, else the primary name, and refused an
+// exact repeat in that column alone. A column was read in any case, and only null and '' left it empty; a table with no primary name was not asked.
+function repeatsOlderKey(entity, rows) {
+  const primary = entity.primaryAttribute && entity.primaryAttribute.schemaName;
+  if (!primary) return false;
+  const valueOf = (rec, col) => rec[Object.keys(rec).find((k) => k.toLowerCase() === col)];
+  const columns = [...(Array.isArray(entity.alternateKeys) ? entity.alternateKeys : []).map((k) => (k && Array.isArray(k.columns) ? k.columns : [])).filter((c) => c.length === 1).map(([c]) => c), primary].map((c) => String(c).toLowerCase());
+  const chosen = columns.find((col) => rows.every((r) => ![undefined, null, ''].includes(valueOf(r, col))));
+  return chosen !== undefined && new Set(rows.map((r) => sampleKeyIdentity(valueOf(r, chosen)))).size < rows.length;
 }
 
 // What the same-text findings say of the fold, in one place.
 const FOLD_WORDS = 'Dataverse\'s default collation ignores case and accents, and trailing spaces';
 
-// How to give a table's sample rows a key, one sentence: said wherever rows are found to have none.
-function sampleRowKeyAdvice(entity) {
+// How to give a table's sample rows a key: said wherever rows are found to have none. `problem`, when given, is the rows' own (sampleRowKeyOf):
+// a key on a column the spec does not declare that tells the rows apart needs only the declaration - unless its real type (`apart[].read`,
+// features/tables/unkeyed-sample-rows.js) says that would not make it a key.
+function sampleRowKeyAdvice(entity, problem) {
   const name = entity && entity.primaryAttribute && entity.primaryAttribute.schemaName;
-  return `${name ? `Give every row a unique ${String(name).toLowerCase()}, or declare` : 'Declare'} a single-column alternate key on a text column and give every row a unique value in it.`;
+  const apart = (problem && problem.apart) || [];
+  const orName = name ? ` Or give every row a unique ${String(name).toLowerCase()}.` : '';
+  const declare = apart.filter((k) => k.type === 'unknown' && !k.read).map((k) => k.column);
+  if (declare.length) return `Declare ${declare.join(' or ')} among ${entity.schemaName}'s columns, with its type: a text column's key finds the rows.${orName}`;
+  const read = apart.filter((k) => k.read).map((k) => `${k.column} tells the rows apart, but it is not a text column (${k.read}), so no row can be found by it. `).join('');
+  return `${read}${name ? `Give every row a unique ${String(name).toLowerCase()}, or declare` : 'Declare'} a single-column alternate key on a text column and give every row a unique value in it.`;
 }
 
 // The words for a sampleRowKeyOf problem, the same at the gate, the loader and the provision-entities input check, so a maker sees
@@ -439,16 +532,15 @@ function sampleRowKeyFinding(table, entity, problem, authored) {
     const why = problem.source === 'alternateKey'
       ? `${col} is the single-column alternate key used as matchOn`
       : `${col}, the primary name, is used as matchOn (no single-column text alternate key is filled in every row)`;
-    return `${head} ${why}, so Dataverse could resolve or deduplicate the wrong row. Make ${col} unique across the sample rows.`;
+    return `${head} ${why}, so Dataverse could resolve or deduplicate the wrong row. Make ${col} unique across the sample rows.${problem.miscased ? ` The alternate key on ${problem.miscased.column} is not used, because a row writes the column as '${problem.miscased.written}': ${caseWords(problem.miscased)}.` : ''}`;
   }
+  if (problem.kind === 'unkeyed' && problem.apart) return apartFinding(at, table, entity, problem, q);
   if (problem.kind === 'unkeyed') {
     const primary = problem.column;
     const missing = primary
       ? `this row has no ${primary} value${typeof problem.value === 'string' ? ' (it is blank)' : ''}`
       : `${table} declares no primary name column`;
-    const miscased = problem.miscased
-      ? ` It writes the column as '${problem.miscased.written}': a row's columns are read by their logical name, exactly, so write it ${problem.miscased.column}.`
-      : '';
+    const miscased = problem.miscased ? ` It writes the column as '${problem.miscased.written}': ${caseWords(problem.miscased)}.` : '';
     const unusable = problem.unusableKey ? ' A multi-column alternate key, or one on a lookup or non-text column, cannot be used to find a sample row.' : '';
     const undeclared = (problem.undeclaredKeys || []).map((col) => ` The spec does not declare ${col}, so the type of its alternate key is not known and it cannot be `
       + `used to find a sample row: declare ${col} among ${table}'s columns, with its type.`).join('');
@@ -456,7 +548,7 @@ function sampleRowKeyFinding(table, entity, problem, authored) {
   }
   if (problem.kind === 'mixed-types') {
     return `${at}: ${problem.column} value ${q(problem.value)} is a ${typeof problem.value}, but row ${problem.otherRow} gives a ${typeof problem.otherValue} (${q(problem.otherValue)}). `
-      + `A re-run finds sample rows by ${problem.column}, and compares its values as text \u2014 give every row in ${problem.column} a value of the same type.`;
+      + `${problem.column} is a text column, so a build writes each value as text, and finds the row by that text. Write every ${problem.column} in quotes, so that the spec says what is stored.`;
   }
   const pair = `${at}: ${problem.column} value ${q(problem.value)} and row ${problem.otherRow}'s ${q(problem.otherValue)} are one value to Dataverse (${FOLD_WORDS})`;
   const why = problem.kind === 'key-duplicate'
@@ -465,4 +557,20 @@ function sampleRowKeyFinding(table, entity, problem, authored) {
   return `${pair}; ${why}. Make the two values differ by more than case, accents or trailing spaces.`;
 }
 
-module.exports = { sampleKeyIdentity, sampleRecordValue, filledKeyValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, statusReasonTargets, sampleRowKeyRoute, sampleRowKeyAdvice, sampleRowKeyFinding, FOLD_WORDS };
+const caseWords = ({ column }) => `a row's columns are read by their logical name, exactly, so write it ${column}`;
+
+// Rows that their names cannot find, while a key that is not text, or that the spec does not declare, tells every row apart.
+function apartFinding(at, table, entity, problem, q) {
+  const name = problem.column;
+  const pair = !problem.names
+    ? `this row has no ${name || 'primary name'} value${typeof problem.value === 'string' ? ' (it is blank)' : ''}`
+    : `${name} value ${q(problem.value)} and row ${problem.otherRow}'s ${q(problem.otherValue)} are ${problem.names === 'duplicate' ? 'the same' : `one value to Dataverse (${FOLD_WORDS})`}`;
+  const wrote = problem.miscased ? ` It writes the column as '${problem.miscased.written}': ${caseWords(problem.miscased)}.` : '';
+  const keys = problem.apart.map((k) => (k.type === 'unknown'
+    ? ` Its alternate key on ${k.column} tells the rows apart, but the spec does not declare ${k.column}, so its type is not known: a build reads the type, and finds the rows by ${k.column} if it is a text column.`
+    : ` Its alternate key on ${k.column} tells the rows apart, but ${k.column} is not a text column (${k.type}), so no row can be found by it.`)).join('');
+  const added = problem.apart.some((k) => k.type === 'unknown') ? 'Otherwise a build adds these rows only while the table is empty.' : 'A build adds these rows only while the table is empty.';
+  return `${at}: ${pair}, so a later build cannot find ${table}'s sample rows by ${name || 'a name'}.${wrote}${keys} ${added} ${sampleRowKeyAdvice(entity, problem)}`;
+}
+
+module.exports = { sentKeyValue, textKeyColumns, sampleKeyIdentity, sampleRecordValue, filledKeyValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, statusReasonTargets, sampleRowKeyRoute, refusesSampleRows, sampleKeyAsk, repeatsOlderKey, sampleRowKeyAdvice, sampleRowKeyFinding, FOLD_WORDS };

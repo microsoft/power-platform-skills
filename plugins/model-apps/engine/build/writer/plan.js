@@ -9,6 +9,7 @@ const { describeRelationship, describeIncomplete, readExact, compareRelationship
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const {
   sampleRecordsFor,
+  sampleKeyNote,
   relationshipSchemaName,
   manyToManySchemaName,
   quickCreateEnabledFor,
@@ -67,7 +68,7 @@ const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's me
 
 // --- the ordered plan (dry-run + totals) -----------------------------------------------
 const planFor = planForOver({
-  sampleRecordsFor, relationshipSchemaName, manyToManySchemaName, quickCreateEnabledFor, askedPrimaryNameLength, keyWaitsForNameLength, BPF_ROLE_ACCESS,
+  sampleRecordsFor, sampleKeyNote, relationshipSchemaName, manyToManySchemaName, quickCreateEnabledFor, askedPrimaryNameLength, keyWaitsForNameLength, BPF_ROLE_ACCESS,
   labelText, lookupLabelFor, lookupParentNeedsEnvironment, entityByLogical, isDeclaredFormOn, formOrderForms, isMainForm, ordersByHand, lookupsWithDefaultLabel,
   relationshipsInCreateOrder, compileFormIntent, hasFormPageEmbeds, selectSummaryTables, specOptsIntoAi, declaredTableFlags, configurationPlanItems,
   commandsByEntity, enrichesDefaultViews, appUniqueName, seededSecuredTables, appHasCrossPageNav,
