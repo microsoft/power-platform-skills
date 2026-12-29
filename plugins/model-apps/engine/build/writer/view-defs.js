@@ -70,9 +70,8 @@ function viewReconcileEdits(current, def) {
   return edits;
 }
 
-// What the build does with the description of a form that already exists: { write: text }, { kept: why } (left as it is, and said), or {}.
-// A maker may have changed it in Power Apps since it was created, so three texts are compared, and the spec's is written only over the very text
-// this workspace last applied. Any other text is somebody's, a cleared one too; a stale record (a copied workspace) then matches nothing newer.
+// For a form description, write only over the last applied text; otherwise keep the maker's changes (a cleared description too).
+// A live match confirms the spec's text without a write, even if an earlier build stopped before recording it.
 //   live     what the fetched form holds: a string, none, or something else (a text per language, { "1033": "...", "1036": "..." }), which one
 //            string would replace;
 //   applied  the text last applied, none when that had none or nothing is recorded: the spec's then goes only to a form without a text.
@@ -82,7 +81,7 @@ function formDescriptionChange(def, live, applied) {
   const wanted = plainText(def.description);
   if (!wanted) return {};
   if (live !== undefined && live !== null && typeof live !== 'string') return { kept: 'is not one plain text (it holds several languages), and one text would replace them all' };
-  if (plainText(live) === wanted) return {};
+  if (plainText(live) === wanted) return { confirmed: def.description.trim() };
   if (plainText(live) === plainText(applied)) return { write: def.description.trim() };
   return { kept: 'is neither the spec\'s nor the one last built from this workspace' };
 }

@@ -255,6 +255,7 @@ function setupFormReconcile(run) {
     if (def.description) {
       const { description: live } = await familiesOf(provision).session.getArtifact('form', formId) || {};
       const change = formDescriptionChange(def, live, applied);
+      if (change.confirmed) applied = change.confirmed;
       descriptionToWrite = change.write;
       // Added to the form itself: the copy of a form without a description has no such member, and an update of one that is not there is refused.
       if (change.write) await provision.addElement('form', formId, '', { description: change.write });

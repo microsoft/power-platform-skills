@@ -358,14 +358,18 @@ function app() {
       const row = a.row(kind);
       return { row, id: row.data[KINDS[kind].id] };
     },
-    // Killed as it sends a form's new text, which the service never gets: the workspace copy has it, the row does not.
-    async killedAtText(spec) {
+    // Stop before the build can record the text, whether or not the service saved it.
+    async killedAtText(spec, { saved = false } = {}) {
       const text = spec.forms[0].description;
       await assert.rejects(inProcess({ kind: 'build', route: 'engine', spec, folder }, { orgOf, answer: async (req) => {
-        if (req.method === 'PATCH' && /\/systemforms\(/.test(req.url) && String(req.body).includes(text)) throw new Error('killed');
+        if (req.method === 'PATCH' && /\/systemforms\(/.test(req.url) && String(req.body).includes(text)) {
+          if (saved) await orgOf.request(req);
+          throw new Error('killed');
+        }
         return languages(req);
       } }), /killed/);
-      assert.notEqual(a.row('form').data.description, text);
+      if (saved) assert.equal(a.row('form').data.description, text);
+      else assert.notEqual(a.row('form').data.description, text);
     },
     remove: (kind, id) => orgOf.rowsOf(KINDS[kind].set).delete(id),
   };
@@ -411,8 +415,11 @@ test('build command: a form description is written only over the text this works
   }
   fs.writeFileSync(record, recordOfOne);
   await gives('One.', 'Typed by a maker.', 'Typed by a maker.', 1);
+  const applied = () => JSON.parse(fs.readFileSync(record, 'utf8')).__appliedFormDescriptions[row.data.formid];
+  assert.equal(applied(), 'One.', "a maker's text does not change the applied record");
   await gives('Four.', undefined, 'Typed by a maker.', 1);
   await gives('Four.', null, null, 1);
+  assert.equal(applied(), 'One.', 'clearing the text does not change the applied record');
   fs.rmSync(record);
   await gives('Five.', 'Typed by a maker.', 'Typed by a maker.', 1);
   fs.rmSync(record);
@@ -438,6 +445,39 @@ test('build command: a description a killed build wrote into its copy and never 
   await a.killedAtText(described('Three.'));
   a.change(row, { description: 'Typed by a maker.' });
   await gives(described('Three.'), 'Typed by a maker.', 0, 1);
+});
+
+test('build command: a rerun records a matching description saved by a stopped build, without sending it again', async () => {
+  const a = app();
+  ok(await a.build(described('Old.')));
+  const row = a.row('form');
+  const record = path.join(a.folder.workspaceDir, 'last-applied.json');
+  const before = fs.readFileSync(record);
+
+  await a.killedAtText(described('New.'), { saved: true });
+  assert.deepEqual(fs.readFileSync(record), before, 'the stopped build did not update its baseline');
+  const rerun = ok(await a.build(described('New.')));
+  assert.deepEqual([rerun.writes.filter((w) => w === 'PATCH form'), rerun.said(KEPT)], [[], 0]);
+
+  const next = ok(await a.build(described('Newer.')));
+  assert.deepEqual([row.data.description, next.writes.filter((w) => w === 'PATCH form'), next.said(KEPT)], ['Newer.', ['PATCH form'], 0]);
+  assert.equal(JSON.parse(fs.readFileSync(record, 'utf8')).__appliedFormDescriptions[row.data.formid], 'Newer.');
+});
+
+test('build command: a matching description with no baseline is recorded without rewriting it', async () => {
+  const a = app();
+  const source = 'First line.\nSecond line.';
+  ok(await a.build(described(source)));
+  const row = a.row('form');
+  const record = path.join(a.folder.workspaceDir, 'last-applied.json');
+  fs.rmSync(record);
+  a.change(row, { description: source.replace('\n', '\r\n') });
+
+  const matching = ok(await a.build(described(source)));
+  assert.deepEqual([matching.writes.filter((w) => w === 'PATCH form'), matching.said(KEPT)], [[], 0]);
+
+  const next = ok(await a.build(described('Newer.')));
+  assert.deepEqual([row.data.description, next.writes.filter((w) => w === 'PATCH form'), next.said(KEPT)], ['Newer.', ['PATCH form'], 0]);
 });
 
 // Off (the pin compared too): the record is not found, and the workspace's own text counts as a maker's.
