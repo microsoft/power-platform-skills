@@ -348,7 +348,7 @@ test('lint with an app folder and the document with an environment are refused u
   host.assertDone();
 });
 
-test('the profile decides before any hook is read; the warning listener is read once, after admission; an author never reads enabledKinds', async () => {
+test('the profile decides before any hook is read; the warning listener is read once, after admission; an author reads enabledKinds only where the profile refuses part of a spec', async () => {
   const services = { url: { parse: nodeUrlFacts }, facts: { pluginVersion: '2.25.0' } };
   const throwing = Object.defineProperties({}, {
     onWarning: { enumerable: true, get() { throw new Error('onWarning read'); } },
@@ -388,7 +388,9 @@ test('the profile decides before any hook is read; the warning listener is read 
       reads.length = 0;
       const envelope = await createEngine({}, { profile, diagnostics, services }).run({ op, input }, counting);
       assert.equal(envelope.ok, true, `${op} ${profile}/${diagnostics}: ${JSON.stringify(envelope.error)}`);
-      assert.deepEqual(reads, ['onWarning'], `${op} ${profile}/${diagnostics}`);
+      // Under hosting the kinds a server enabled are part of what the author is told a build would be refused for
+      // (engine/tests/unsupported-items.test.js); under local, which refuses nothing, they are never read.
+      assert.deepEqual(reads, profile === 'hosting' ? ['enabledKinds', 'onWarning'] : ['onWarning'], `${op} ${profile}/${diagnostics}`);
     }
   }
 });

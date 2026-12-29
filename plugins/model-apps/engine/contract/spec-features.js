@@ -68,11 +68,25 @@ const isDeclaredEntry = (entry) => isObject(entry) && entry.reconcile === 'decla
 // A facet is read only from a well-formed list: a malformed one is reported once, as its section.
 const someEntry = (key, test) => (spec) => Array.isArray(spec[key]) && spec[key].some((entry) => !!test(entry));
 
+// WHERE a use is, as App Spec paths, for the list an author is given of what a host cannot build (unsupported-items.js). A list's use
+// is each of its entries and sampleData's each table with rows; any other section is one place. A facet's use is each entry its own
+// test holds for, at the property that makes it one (`leaf`) when that property is the entry's own.
+const sectionPlaces = (spec, key) => {
+  const kind = SECTION_KINDS[key];
+  if (kind === 'list') return spec[key].map((_, index) => [key, index]);
+  if (kind === 'rows') return Object.keys(spec[key]).filter((table) => spec[key][table].length).map((table) => [key, table]);
+  return [[key]];
+};
+const entryPlaces = (key, test, leaf) => (spec) => spec[key]
+  .flatMap((entry, index) => (test(entry) ? [own(entry, leaf) ? [key, index, leaf] : [key, index]] : []));
+
 /**
  * @typedef {object} SpecFeature
  * @property {string} key
  * @property {string} summary
  * @property {(spec: unknown) => boolean} present whether a spec uses it (a malformed section is not a use)
+ * @property {(spec: object) => Array<Array<string|number>>} places where a spec that uses it does, as App Spec paths; asked only of
+ *   a spec it is present in
  * @property {string} [rollout] the rollout flag that must be on for the feature to be used
  */
 
@@ -122,7 +136,7 @@ const sectionState = (spec, key) => KIND_TESTS[SECTION_KINDS[key]](own(spec, key
 
 /** @type {readonly SpecFeature[]} */
 const TOP_LEVEL = Object.freeze(TOP_LEVEL_ROWS.map(([key, , summary]) => Object.freeze({
-  key, summary, present: (spec) => isObject(spec) && sectionState(spec, key) === USED,
+  key, summary, present: (spec) => isObject(spec) && sectionState(spec, key) === USED, places: (spec) => sectionPlaces(spec, key),
 })));
 
 /** @type {readonly SpecFeature[]} */
@@ -132,19 +146,20 @@ const MANAGED_FACETS = Object.freeze([
     ['dashboards', 'dashboards', 'managed dashboards (reconcile: declared)'],
     ['businessRules', 'rules', 'managed business rules (reconcile: declared)'],
     ['businessProcessFlows', 'bpf', 'managed business process flows (reconcile: declared)'],
-  ].map(([key, flag, summary]) => ({ key: `${key}.declared`, section: key, summary, test: someEntry(key, isDeclaredEntry), rollout: `declared:${flag}` })),
+  ].map(([key, flag, summary]) => ({ key: `${key}.declared`, section: key, summary, test: someEntry(key, isDeclaredEntry), places: entryPlaces(key, isDeclaredEntry, 'reconcile'), rollout: `declared:${flag}` })),
   ...[
     ['views', isDeclaredView, 'managed views (reconcile: declared)'],
     ['charts', isDeclaredChart, 'managed charts (reconcile: declared)'],
     ['webResources', isDeclaredWebResource, 'managed web resource content (reconcile: declared)'],
-  ].map(([key, isDeclared, summary]) => ({ key: `${key}.declared`, section: key, summary, test: someEntry(key, isDeclared) })),
+  ].map(([key, isDeclared, summary]) => ({ key: `${key}.declared`, section: key, summary, test: someEntry(key, isDeclared), places: entryPlaces(key, isDeclared, 'reconcile') })),
   // A command bar with a keyed command (commands[].key, or a key on a nested child) takes the managed path: the build asks
   // isManagedEntity of each table's commands (scripts/host/sdk-build.js, its commands phase) and plans the bar against the binding
   // store (engine/features/commands/reconcile.js), which refuses without one. A keyed command anywhere in the list makes its table's
   // group keyed, so asking the whole list is the build's question asked once. Unkeyed commands stay the plain `commands` feature.
-  { key: 'commands.managed', section: 'commands', summary: 'managed command bars (keyed commands)', test: (spec) => Array.isArray(spec.commands) && isManagedEntity(spec.commands) },
-].map(({ key, section, summary, test, rollout }) => Object.freeze({
-  key, summary, ...(rollout ? { rollout } : {}),
+  { key: 'commands.managed', section: 'commands', summary: 'managed command bars (keyed commands)', test: (spec) => Array.isArray(spec.commands) && isManagedEntity(spec.commands),
+    places: entryPlaces('commands', (command) => isManagedEntity([command]), 'key') },
+].map(({ key, section, summary, test, places, rollout }) => Object.freeze({
+  key, summary, places, ...(rollout ? { rollout } : {}),
   present: (spec) => isObject(spec) && sectionState(spec, section) === USED && test(spec),
 })));
 
@@ -166,10 +181,10 @@ const hasFormEvents = (form) => isObject(form) && (Array.isArray(form.events) ? 
 
 /** @type {readonly SpecFeature[]} */
 const SCRIPT_FACETS = Object.freeze([
-  ['webResources.script', 'webResources', 'web resources a browser can run as code (script, HTML, XSL, SVG, XML)', isScriptWebResource],
-  ['forms.events', 'forms', 'form event handlers', hasFormEvents],
-].map(([key, section, summary, test]) => Object.freeze({
-  key, summary,
+  ['webResources.script', 'webResources', 'web resources a browser can run as code (script, HTML, XSL, SVG, XML)', isScriptWebResource, 'type'],
+  ['forms.events', 'forms', 'form event handlers', hasFormEvents, 'events'],
+].map(([key, section, summary, test, leaf]) => Object.freeze({
+  key, summary, places: entryPlaces(section, test, leaf),
   present: (spec) => isObject(spec) && sectionState(spec, section) === USED && someEntry(section, test)(spec),
 })));
 

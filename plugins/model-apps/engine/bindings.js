@@ -9,10 +9,10 @@ const { declared: declaresServices } = require('./services.js');
 // The views an operation may declare in `uses`, beyond the input, `copy` and the declared ports, services and tokens.
 // (The check of a descriptor, operations/registry.js, holds `uses` to this list through its generated copy, operations/index.js
 // DECLARABLE, which the catalogue's --check keeps equal to it.)
-const USES = Object.freeze(['warn', 'failure', 'safe', 'wrote', 'hosted']);
+const USES = Object.freeze(['warn', 'failure', 'safe', 'wrote', 'hosted', 'unsupported']);
 // Every name operationContext can hand a run. The crossings ratchet (scripts/tests/helpers/architecture.js) accepts a run whose
 // parameter destructures these names only, so a renamed or invented view cannot hide a port behind another name.
-const CONTEXT_VIEWS = Object.freeze(['input', 'copy', 'ports', 'facts', 'tokens', 'warn', 'failure', 'CODES', 'safe', 'wrote', 'hosted', 'stockBuildCliPlan']);
+const CONTEXT_VIEWS = Object.freeze(['input', 'copy', 'ports', 'facts', 'tokens', 'warn', 'failure', 'CODES', 'safe', 'wrote', 'hosted', 'unsupported', 'stockBuildCliPlan']);
 
 // The legacy port as an operation sees it: the members it declares and nothing else, frozen. Each member is read where the
 // operation reaches it (`ports.legacy.<member>(...)`), as when the operation read the host's port itself, so a run that fails
@@ -148,7 +148,7 @@ const usesTokens = (op, input) => typeof op.tokens === 'string' && requiredCapab
  * view (the services' facts, the run's tokens, the warning sink) it did not say it needs, and the crossings ratchet sees each one.
  *   input, copy - always;  ports - when it declares a capability or legacy members;  facts - when it declares a service;
  *   tokens      - when this run does credential work (usesTokens) and the host gave a token source;
- *   warn, failure (with CODES), safe, wrote, hosted - when listed in `uses`.
+ *   warn, failure (with CODES), safe, wrote, hosted, unsupported - when listed in `uses`.
  */
 function operationContext(op, views) {
   const uses = op.uses || [];
@@ -168,6 +168,9 @@ function operationContext(op, views) {
   // Whether the run is hosted - decided from the profile when the engine was made, never by the caller - with the host's clock:
   // false on a local run. The general Web API answer (transport/web-api-request.js) reads it to decide what it answers.
   if (uses.includes('hosted')) context.hosted = views.hosted;
+  // The early check of an authoring operation: a function that answers what in the input's spec a build would be refused for
+  // (contract/unsupported-items.js), or null where the profile refuses no part of a spec - a local run's answer has no such list.
+  if (uses.includes('unsupported')) context.unsupported = views.unsupported;
   return Object.freeze(context);
 }
 
@@ -178,14 +181,20 @@ const resultSchema = (op, hosted) => (hosted && op.hostedResult !== undefined ? 
 // The `hosted` view: false on a local run, which so reads no clock for it; hosted, the host's clock as its token source keeps it,
 // read only when asked (`now`), and none when the run has no token source.
 const hostedView = (hosted, source) => (hosted ? Object.freeze({ now: source ? () => source.now() : null }) : false);
+// The input an engine takes: the operation's own, less what only a hosted engine takes (operations/registry.js hostedInputs) on the
+// command line - so what that one is described with, takes and refuses is what it was before there was such a property.
+function inputOf(op, hosted) {
+  if (hosted || op.hostedInputs === undefined) return op.input;
+  return { ...op.input, properties: Object.fromEntries(Object.entries(op.input.properties).filter(([name]) => !op.hostedInputs.includes(name))) };
+}
 // What describe() hands out of an operation's input: a JSON copy of it, as it always did. On a hosted engine a property the operation
 // describes in other words there (operations/registry.js hostedInputDescriptions, checked with the descriptor) takes those words, as
 // its answer takes the hosted result schema (resultSchema above); the command line's description is the one it always had.
 function describedInput(op, hosted) {
-  const input = JSON.parse(JSON.stringify(op.input));
+  const input = JSON.parse(JSON.stringify(inputOf(op, hosted)));
   if (!hosted || op.hostedInputDescriptions === undefined) return input;
   for (const name of Object.keys(op.hostedInputDescriptions)) input.properties[name].description = op.hostedInputDescriptions[name];
   return input;
 }
 
-module.exports = { USES, CONTEXT_VIEWS, pinLegacy, pinPorts, countedFacts, usesTokens, operationContext, resultSchema, hostedView, describedInput };
+module.exports = { USES, CONTEXT_VIEWS, pinLegacy, pinPorts, countedFacts, usesTokens, operationContext, resultSchema, hostedView, describedInput, inputOf };

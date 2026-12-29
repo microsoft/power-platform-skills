@@ -56,9 +56,38 @@ because who holds a role is the environment administrator's decision; `chartMeas
 chart whose `measure` is not a count (`HOSTED_CHART_MEASURE_UNSUPPORTED`), because a chart's series is its
 table's primary key. Rules are checked for every operation that carries an App Spec, apart from the three
 authoring ones (validate, lint, render); under `hosting` every such operation is `later` or `off`, so today
-neither of the two fires on any operation a hosted engine admits. A refusal names the App Spec section and
+neither of the two refuses any operation a hosted engine admits; the early check below lists what they would
+refuse. A refusal names the App Spec section and
 index it is about (`personas`, `fieldSecurityProfiles` or `charts`), and the safe projection a hosted caller
 receives keeps that section.
+
+## The early check: what this host cannot build, before there is a plan
+
+Under a profile that refuses part of an App Spec, the answer of `spec.validate`, `spec.lint` and `spec.render`
+has one more field, `unsupported`: everything in the spec that a build would be refused for, in one list. It is
+`[]` when a build would be refused for nothing, and absent under `local`, which refuses nothing. Each item is:
+
+| Field | What it is |
+|---|---|
+| `kind`, `id` | `feature` and the App Spec feature; `rule` and the rule (`enabledKinds` for a kind the server has not enabled); or `shape` and what is wrong with a part the rules cannot read |
+| `code`, `message` | the code and the words a build is refused with; the message says why |
+| `path`, `item` | where it is in the App Spec as it was given (`["dashboards", 0]`), and the name the spec gives it, when it has one |
+| `count` | how many places the item stands for: 1, unless more than 100 places have the same item, which is then given once, at their section |
+| `options` | what the author can do, as `{ action, text }`: `remove`, `change` (another way this host builds) or `local` (build the app with the local skill) |
+
+- **It decides nothing of its own.** `engine/contract/unsupported-items.js` lists the refusals of `judgeSpec`
+  (`engine/contract/request-policy.js`), the same judgement a plan or a build is refused by, so the two cannot
+  disagree, and a new feature or rule is listed as soon as a profile refuses it.
+  `engine/tests/unsupported-items.test.js` holds them together for every feature, rule and kind.
+- **It is not part of the verdict.** `ok`, `errors` and `warnings` say whether the spec is valid, as they do
+  under `local`. A host that offers a plan or a build looks at `unsupported` as well.
+- **It takes nothing out of the spec**, and one entry can be listed more than once, for different reasons: a
+  dashboard with `reconcile: "declared"` is both a dashboard and a managed one. Group by `path` to show them together.
+- **Pass `enabledKinds`** to these operations as to a build, so that the list knows what this server enabled.
+- A spec whose form view cannot be drawn is still refused `SPEC_INVALID`, with no list; `spec.validate` gives both.
+
+`spec.render` also takes `envLabel` on a hosted engine (doc view only, never beside `envUrl`): the environment
+to name in the design document, in the words `envUrl` gives it. It is text: no port, token or service is read for it.
 
 ## Ports are inert declarations
 

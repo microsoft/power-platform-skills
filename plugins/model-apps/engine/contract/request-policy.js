@@ -16,8 +16,9 @@
 //     `duplicateDetectionRules`, `fieldSecurityProfiles`, `pages`, `ai`, `environmentVariables`, `connectionReferences`, `customApis`, `design`,
 //     `configurationIdentity` and `createIdentity` - and is decided by its feature cell (and rules) alone; `solution`, `app` and
 //     `appShell` are always on, and `schemaVersion`, `minimumPluginVersion` and `languageCode` describe the spec itself.
-// Validating, linting and rendering a spec never refuse on features or rules: an author is told what a spec says before
-// being told where it may be built.
+// Validating, linting and rendering a spec never refuse on features or rules: an author is answered whatever the spec holds. Under a
+// profile that refuses part of an App Spec (`refusesPart`) that answer also lists everything a build would be refused for
+// (unsupported-items.js): the list is made from judgeSpec below, the very judgement decideRequest makes, so the two cannot disagree.
 
 const { SPEC_FEATURES, detectFeatures } = require('./spec-features.js');
 const { selectSummaryTables } = require('./ai-candidates.js');
@@ -34,6 +35,7 @@ const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, POLICY_ONLY_IN_PROFILE } = r
 const { lazyFunctions } = require('../support/lazy-functions.js');
 const { sampleRowKeyResolved } = lazyFunctions(() => require('./app-spec.js'));
 const { sampleRecordValue, refusesSampleRows } = require('./sample-row-key.js');
+const { R } = require('./result-schema.js');
 // The request operations the engine does NOT run: names the policy decides for a host's own writer, and that no host can call
 // through the engine. A call to one is refused OPERATION_NOT_CALLABLE (not UNKNOWN_OPERATION: the name is known, it is just not callable here),
 // describe() lists them apart (`policyOnly`), and every profile must say why each is not callable even where its cell is on
@@ -355,6 +357,26 @@ function requestNotices(spec) {
   return notices;
 }
 
+// One item of the list of what a host cannot build (unsupported-items.js unsupportedIn), as an authoring operation's answer declares it.
+// `code` is the code a build is refused with; `id` the feature, the rule or, for a part of the wrong shape, what is wrong with it;
+// `path` where it is in the App Spec as it was given, and `item` the name the spec gives that entry - both the caller's own words;
+// `message` and each option's `text` the engine's fixed ones. `count` is how many places the item stands for: 1, unless there are more
+// than MAX_PLACES of one kind, which one item then names together by their section, so the list is whole however large the spec is.
+const MAX_PLACES = 100;
+const UNSUPPORTED_KINDS = Object.freeze(['feature', 'rule', 'shape']);
+const UNSUPPORTED_ACTIONS = Object.freeze(['remove', 'change', 'local']);
+const SHAPE_CODES = Object.freeze(['not-an-object', 'section-malformed', 'entry-malformed', 'wrong-type', 'unencodable']);
+const UNSUPPORTED_RESULT = R.list(R.object({
+  code: R.engine(['NOT_ENABLED_IN_PROFILE', 'FEATURE_DISABLED', ...Object.values(RULE_CODES), KIND_CODE, 'SPEC_NOT_OBJECT', 'SPEC_MALFORMED']),
+  kind: R.engine(UNSUPPORTED_KINDS),
+  id: R.engine([...SPEC_FEATURES.map((f) => f.key), ...RULES, KINDS_RULE, ...SHAPE_CODES]),
+  path: R.list(R.scalar),
+  item: R.authored,
+  count: R.count,
+  message: R.authored,
+  options: R.list(R.object({ action: R.engine(UNSUPPORTED_ACTIONS), text: R.authored })),
+}));
+
 const summaryOf = (key) => {
   const feature = SPEC_FEATURES.find((f) => f.key === key);
   return feature ? feature.summary : undefined;
@@ -415,6 +437,43 @@ function decideVariants(profile, operation, variants) {
   return null;
 }
 
+/** Whether a profile refuses any part of an App Spec: a feature it does not have on, or a rule it does. `local` refuses none. */
+const refusesPart = (profile) => RULES.some((r) => profile.rules[r] === 'on') || Object.values(profile.features).some((cell) => cell !== 'on');
+
+const malformedCall = (operation, findings) => ({ code: 'REQUEST_MALFORMED', message: 'the facts supplied with this call are not of the shape they are read in', details: { operation, findings } });
+
+/**
+ * What the profile, the rollout flags and the server's enabled kinds say of a spec, whatever operation carries it: the one judgement
+ * behind a build's refusal (decideRequest) and an author's list (unsupported-items.js).
+ * @returns {{ malformed: object|null, refusals: object[], notices: object[] }} `malformed` is the refusal of a spec, or of the call's
+ *   facts, whose shape the rules cannot read; the rules are then not judged, and `refusals` holds the features' alone
+ */
+function judgeSpec(profile, request) {
+  const { operation, spec } = request;
+  const constrained = RULES.some((r) => profile.rules[r] === 'on') || request.enabledKinds !== undefined;
+  const detected = detectFeatures(spec);
+  const rollout = request.rollout || {};
+  const cells = [];
+  for (const feature of detected.used) {
+    const featureCell = profile.features[feature.key];
+    if (featureCell !== 'on') {
+      const details = { operation, feature: feature.key, profile: profile.name, cell: featureCell, reason: profile.reasons[feature.key] };
+      cells.push({ code: 'NOT_ENABLED_IN_PROFILE', message: notEnabledMessage(details, feature.summary), details });
+    } else if (feature.rollout && rollout[feature.rollout] !== true) {
+      const details = { operation, feature: feature.key, flag: feature.rollout };
+      cells.push({ code: 'FEATURE_DISABLED', message: featureDisabledMessage(details, feature.summary), details });
+    }
+  }
+  if (!constrained) return { malformed: null, refusals: cells, notices: [] };
+  const unread = (malformed) => ({ malformed, refusals: cells, notices: [] });
+  if (!isObject(spec)) return unread({ code: 'SPEC_NOT_OBJECT', message: 'the App Spec must be a JSON object', details: { operation } });
+  const callFindings = perCallFindings(request);
+  if (callFindings.length) return unread(malformedCall(operation, callFindings));
+  const findings = specFindings(spec, detected.malformed, profile.rules);
+  if (findings.length) return unread({ code: 'SPEC_MALFORMED', message: 'the App Spec has sections or entries that are not of the shape the build reads', details: { operation, findings } });
+  return { malformed: null, refusals: [...ruleRefusals(spec, profile.rules, request, new Set(detected.used.map((f) => f.key))), ...cells], notices: requestNotices(spec) };
+}
+
 /**
  * @param {object} profile a mode profile (engine/profiles/*.json), in the one schema engine/policy.js checks
  * @param {{operation: string, spec?: unknown, variants?: string[], rollout?: Record<string, boolean>, enabledKinds?: string[]}} request
@@ -430,40 +489,24 @@ function decideVariants(profile, operation, variants) {
  * and rollout flags alone, so the operation's own validation answers a malformed spec exactly as it does with no policy at all.
  */
 function decideRequest(profile, request) {
-  const { operation, spec } = request;
+  const { operation } = request;
   const cellRefusal = decideOperation(profile, operation) || decideVariants(profile, operation, request.variants || []);
   if (cellRefusal) return refused([cellRefusal]);
-  // An author is answered for any spec, even one that is not an object: the validator says what is wrong with it.
+  // An author is answered for any spec, even one that is not an object: the validator says what is wrong with it. The kinds a server
+  // enabled reach an author only for its list of what a build would be refused for, and are held to their shape there as a build's are.
+  if (AUTHORING_ONLY.includes(operation) && refusesPart(profile)) {
+    const callFindings = perCallFindings(request);
+    return callFindings.length ? refused([malformedCall(operation, callFindings)]) : allowed();
+  }
   if (NO_SPEC.includes(operation) || AUTHORING_ONLY.includes(operation)) return allowed();
 
-  const constrained = RULES.some((r) => profile.rules[r] === 'on') || request.enabledKinds !== undefined;
-  const detected = detectFeatures(spec);
-  if (constrained) {
-    if (!isObject(spec)) return refused([{ code: 'SPEC_NOT_OBJECT', message: 'the App Spec must be a JSON object', details: { operation } }]);
-    const callFindings = perCallFindings(request);
-    if (callFindings.length) return refused([{ code: 'REQUEST_MALFORMED', message: 'the facts supplied with this call are not of the shape they are read in', details: { operation, findings: callFindings } }]);
-    const findings = specFindings(spec, detected.malformed, profile.rules);
-    if (findings.length) return refused([{ code: 'SPEC_MALFORMED', message: 'the App Spec has sections or entries that are not of the shape the build reads', details: { operation, findings } }]);
-  }
-
-  const featuresUsed = detected.used;
-  const refusals = constrained ? ruleRefusals(spec, profile.rules, request, new Set(featuresUsed.map((f) => f.key))) : [];
-  const rollout = request.rollout || {};
-  for (const feature of featuresUsed) {
-    const featureCell = profile.features[feature.key];
-    if (featureCell !== 'on') {
-      const details = { operation, feature: feature.key, profile: profile.name, cell: featureCell, reason: profile.reasons[feature.key] };
-      refusals.push({ code: 'NOT_ENABLED_IN_PROFILE', message: notEnabledMessage(details, feature.summary), details });
-    } else if (feature.rollout && rollout[feature.rollout] !== true) {
-      const details = { operation, feature: feature.key, flag: feature.rollout };
-      refusals.push({ code: 'FEATURE_DISABLED', message: featureDisabledMessage(details, feature.summary), details });
-    }
-  }
-  const notices = constrained ? requestNotices(spec) : [];
+  const { malformed, refusals, notices } = judgeSpec(profile, request);
+  if (malformed) return refused([malformed]);
   return refusals.length ? refused(refusals, notices) : allowed(notices);
 }
 
 module.exports = {
   REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, POLICY_ONLY_IN_PROFILE, policyOnlyIn, notCallableMessage, OPERATION_VARIANTS, AUTHORING_ONLY, NO_SPEC, RULES, RULE_CODES, KIND_CODE, KINDS, REFUSAL_MESSAGES, NOTICE_MESSAGES,
   MAX_SAMPLE_ROWS_PER_TABLE, decideRequest, decideOperation, decideVariants, refusalMessage, notEnabledMessage, featureDisabledMessage,
+  judgeSpec, refusesPart, UNSUPPORTED_RESULT, UNSUPPORTED_KINDS, UNSUPPORTED_ACTIONS, MAX_PLACES, KINDS_RULE,
 };
