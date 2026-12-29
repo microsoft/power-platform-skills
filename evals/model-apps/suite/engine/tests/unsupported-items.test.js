@@ -11,8 +11,11 @@ const assert = require('node:assert/strict');
 const PROFILES = require('../../../../../plugins/model-apps/engine/profiles/index.js');
 const { createEngine, CAPABILITIES } = require('../../../../../plugins/model-apps/engine/index.js');
 const { decideRequest, RULES, KINDS, REFUSAL_MESSAGES, MAX_PLACES, UNSUPPORTED_RESULT, refusesPart } = require('../../../../../plugins/model-apps/engine/contract/request-policy.js');
-const { SPEC_FEATURES } = require('../../../../../plugins/model-apps/engine/contract/spec-features.js');
+const { SPEC_FEATURES, TOP_LEVEL_KEYS, SECTION_KINDS } = require('../../../../../plugins/model-apps/engine/contract/spec-features.js');
 const { unsupportedIn, FEATURE_OPTIONS, RULE_ITEMS } = require('../../../../../plugins/model-apps/engine/contract/unsupported-items.js');
+const { createSafeProjector } = require('../../../../../plugins/model-apps/engine/safe-envelope.js');
+const { SAFE } = require('../../../../../plugins/model-apps/engine/errors.js');
+const renderOperation = require('../../../../../plugins/model-apps/engine/operations/spec-render.js');
 const { undeclared, MAX_LIST } = require('../../../../../plugins/model-apps/engine/contract/result-schema.js');
 const { renderAppSpecDoc } = require('../../../../../plugins/model-apps/engine/features/app/spec-doc.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
@@ -21,6 +24,7 @@ const { hostingWith, DEPLOYMENT, deploymentEngine } = require('./helpers/registe
 const { committedSpecs, mutations } = require('../../scripts/tests/helpers/cli-characterization.js');
 const { readCorpus } = require('../../scripts/tests/helpers/app-spec-contract-corpus.js');
 const fs = require('node:fs');
+const { execFileSync } = require('node:child_process');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -69,7 +73,7 @@ const FEATURE_USES = {
     .map((key) => [`${key}.declared`, [entry(key, { reconcile: 'declared' }), [key, 0, 'reconcile']]])),
   'webResources.declared': [{ webResources: [{ name: 'contoso_/a.css', type: 'css', content: 'a{}', reconcile: 'declared' }] }, ['webResources', 0, 'reconcile']],
   'commands.managed': [entry('commands', { key: 'open' }), ['commands', 0, 'key']],
-  'webResources.script': [{ webResources: [{ name: 'contoso_/a.js', type: 'js', content: '1' }] }, ['webResources', 0, 'type']],
+  'webResources.script': [{ webResources: [{ name: 'contoso_/a.js', type: 'js', content: '1' }] }, ['webResources', 0]],
   'forms.events': [entry('forms', { events: [{ event: 'onload' }] }), ['forms', 0, 'events']],
 };
 
@@ -77,7 +81,8 @@ const FEATURE_USES = {
 const existing = (over) => ({ entities: [table({ schemaName: 'account', existing: true, ...over })] });
 const TABLE_USES = {
   'ai-summary': [{ ...existing({}), ai: { summaries: { tables: { account: { enabled: true } } } } }, ['entities', 0]],
-  icon: [existing({ vectorIcon: 'contoso_/a.svg' }), ['entities', 0, 'vectorIcon']],
+  icon: [existing({ icon: 'contoso_/a.svg' }), ['entities', 0, 'icon']],
+  'icon (vector)': [existing({ vectorIcon: 'contoso_/a.svg' }), ['entities', 0, 'vectorIcon']],
   'default-views': [existing({ enrichDefaultViews: true }), ['entities', 0, 'enrichDefaultViews']],
   'column-visualization': [existing({ columns: [{ schemaName: 'contoso_a' }, { schemaName: 'contoso_b', visualization: 'Rating' }] }), ['entities', 0, 'columns', 1, 'visualization']],
 };
@@ -115,7 +120,7 @@ const only = (section, id, cell) => {
 test('every feature, rule, existing-table aspect the policy has is used by a spec here, and each option row names one it has', () => {
   assert.deepEqual(Object.keys(FEATURE_USES).sort(), SPEC_FEATURES.map((f) => f.key).sort());
   assert.deepEqual(Object.keys(RULE_USES).sort(), [...RULES].sort());
-  assert.deepEqual(Object.keys(TABLE_USES).sort(), Object.keys(REFUSAL_MESSAGES.HOSTED_EXISTING_TABLE_MUTATION).sort());
+  assert.deepEqual([...new Set(Object.keys(TABLE_USES).map((aspect) => aspect.split(' ')[0]))].sort(), Object.keys(REFUSAL_MESSAGES.HOSTED_EXISTING_TABLE_MUTATION).sort());
   assert.deepEqual(Object.keys(RULE_ITEMS).sort(), [...RULES].sort(), 'every rule says where it is and what to do');
   for (const [key, { needs = [], change }] of Object.entries(FEATURE_OPTIONS)) {
     assert.ok(FEATURE_USES[key], `${key} is a feature`);
@@ -307,9 +312,6 @@ test('a spec of the wrong shape says so in the list, beside the features it can 
   const many = (n) => list(spec({ dashboards: Array.from({ length: n }, (_, i) => ({ name: `Dashboard ${i}` })) }));
   assert.equal(many(MAX_PLACES).length, MAX_PLACES);
   assert.deepEqual(many(MAX_PLACES + 1).map((u) => [u.id, u.path, u.count, u.item]), [['dashboards', ['dashboards'], MAX_PLACES + 1, undefined]]);
-  // Each feature, each rule in each of its wordings, each kind and each shape code, at the bound: under the most a safe answer lists.
-  const kinds = SPEC_FEATURES.length + RULES.length + Object.keys(TABLE_USES).length + KINDS.length + 5;
-  assert.ok(kinds * MAX_PLACES < MAX_LIST, 'a safe answer never cuts the list short');
 });
 
 test('the check needs nothing of Node: in a bare V8 context it answers the same', () => {
@@ -318,6 +320,365 @@ test('the check needs nothing of Node: in a bare V8 context it answers the same'
     const request = { operation: 'spec.validate', spec: s, enabledKinds: ['entities'] };
     assert.deepEqual(clone(exports.items.unsupportedIn(HOSTING, request)), clone(unsupportedIn(HOSTING, request)), name);
   }
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// What an author can do. Each option is held to what it says, over specs the command line builds whole.
+
+const wholeTable = (over = {}) => table({
+  pluralName: 'Tasks',
+  columns: [{ schemaName: 'contoso_code', displayName: 'Code', type: 'Text', maxLength: 50 }, { schemaName: 'contoso_state', displayName: 'State', type: 'Choice', options: ['Open', 'Closed'] }],
+  ...over,
+});
+const shell = (...subAreas) => ({ areas: [{ label: 'Work', groups: [{ label: 'Records', subAreas }] }] });
+const TASKS = { entity: 'contoso_task', title: 'Tasks' };
+const whole = (over = {}) => ({ schemaVersion: 2, ...spec({ entities: [wholeTable()], appShell: shell(TASKS), ...over }) });
+const VIEW = { entity: 'contoso_task', name: 'Open tasks', columns: ['contoso_name'] };
+const CHART = { entity: 'contoso_task', name: 'By state', chartType: 'Column', groupBy: 'contoso_state' };
+const FORM = { entity: 'contoso_task', name: 'Task form', fields: ['contoso_name'] };
+const RULE = {
+  entity: 'contoso_task', name: 'Lock',
+  conditions: [{ key: 'c', field: 'contoso_code', operator: 'Equals', value: 'x' }],
+  actions: [{ key: 'a', type: 'LockUnlock', field: 'contoso_name', lock: true }],
+};
+const FLOW = { entity: 'contoso_task', name: 'Handling', stages: [{ name: 'Start', steps: [{ name: 'Code', field: 'contoso_code' }] }] };
+const TILES = [{ key: 'a', type: 'chart', chart: 'By state', view: 'Open tasks' }];
+const SCRIPT = { name: 'contoso_/a.js', type: 'js', content: '1' };
+const STYLE = { name: 'contoso_/a.css', type: 'css', content: 'a{}' };
+const SVG = { name: 'contoso_/a.svg', type: 'svg', content: '<svg xmlns="http://www.w3.org/2000/svg"/>' };
+const PNG = { name: 'contoso_/a.png', type: 'png', contentBase64: 'iVBORw0KGgo=' };
+const COMMAND = { entity: 'contoso_task', label: 'Open', library: 'contoso_/a.js', function: 'open' };
+const EVENTS = [{ event: 'onload', library: 'contoso_/a.js', function: 'f' }];
+const NUMBER = { schemaName: 'contoso_number', displayName: 'Number', type: 'Integer' };
+const account = (over, rest = {}) => whole({
+  entities: [wholeTable({ schemaName: 'account', displayName: 'Account', existing: true, primaryAttribute: { schemaName: 'name', displayName: 'Name' }, ...over })],
+  appShell: shell({ entity: 'account', title: 'Accounts' }), ...rest,
+});
+const rowsOf = (rows, over = {}) => whole({ entities: [wholeTable(over)], sampleData: { contoso_task: rows } });
+const keyOn = (...columns) => ({ alternateKeys: [{ schemaName: 'contoso_key', displayName: 'Key', columns }] });
+const rowsOfNames = (n, name) => rowsOf(Array.from({ length: n }, (_, i) => ({ contoso_name: name(i) })));
+
+const OWN_NAME = 'Give every row its own primary name.';
+const NO_SHARED_KEY = 'Let no two rows have the same value in an alternate key.';
+const SAME = 'Values that differ only in letter case, accents or trailing spaces are the same to Dataverse.';
+const LOWER_NAME = 'Write the primary name column by its logical name, in lower case, in every row, and give every row its own value in it.';
+
+// Every feature and rule the hosting profile refuses, in specs the command line can build whole. `local: false` is a spec for which it is
+// not offered, and `says` the words of its `change`.
+const CASES = {
+  fieldSecurityProfiles: [{ spec: whole({
+    entities: [wholeTable({ columns: [{ schemaName: 'contoso_code', displayName: 'Code', type: 'Text', maxLength: 50, isSecured: true }] })],
+    fieldSecurityProfiles: [{ key: 'p', name: 'Readers', permissions: [{ table: 'contoso_task', column: 'contoso_code', read: true }] }],
+  }) }],
+  dashboards: [{ spec: whole({ views: [VIEW], charts: [CHART], dashboards: [{ name: 'Overview', tiles: TILES }] }) }],
+  businessRules: [{ spec: whole({ businessRules: [RULE] }) }],
+  businessProcessFlows: [{ spec: whole({ businessProcessFlows: [FLOW] }) }],
+  duplicateDetectionRules: [{ spec: whole({ duplicateDetectionRules: [{ key: 'd', name: 'Same code', entity: 'contoso_task', conditions: [{ key: 'c', column: 'contoso_code', match: 'exact' }] }] }) }],
+  commands: [{ spec: whole({ webResources: [SCRIPT], commands: [COMMAND] }) }],
+  commandStates: [{ spec: whole({ minimumPluginVersion: '2.24.0', app: { name: 'Task Tracker', uniqueName: 'contoso_tasks' }, commandStates: [{ entity: 'contoso_task', location: 'MainTab', scope: 'table', rowId: ID, hidden: true }] }) }],
+  pages: [{ spec: whole({ pages: [{ key: 'home', name: 'Home', codeFile: 'home.tsx' }], appShell: shell(TASKS, { page: 'home', title: 'Home' }) }) }],
+  environmentVariables: [{ spec: whole({ environmentVariables: [{ schemaName: 'contoso_Url', type: 'string' }] }) }],
+  connectionReferences: [{ spec: whole({ connectionReferences: [{ logicalName: 'contoso_ref', connectorId: '/providers/Microsoft.PowerApps/apis/shared_office365' }] }) }],
+  customApis: [{ spec: whole({ customApis: [{ uniqueName: 'contoso_Do', displayName: 'Do' }] }) }],
+  configurationIdentity: [{ spec: whole({ configurationIdentity: 'stable-v1' }) }],
+  createIdentity: [{ spec: whole({ createIdentity: 'stable-v1' }) }],
+  'forms.declared': [
+    { spec: whole({ forms: [{ ...FORM, reconcile: 'declared', fieldOptions: { contoso_name: { readOnly: false } } }] }) },
+    { name: 'with events', spec: whole({ webResources: [SCRIPT], forms: [{ ...FORM, reconcile: 'declared', events: EVENTS }] }) },
+  ],
+  'dashboards.declared': [{ spec: whole({ views: [VIEW], charts: [CHART], dashboards: [{ name: 'Overview', description: '', reconcile: 'declared', tiles: TILES }] }) }],
+  'businessRules.declared': [{ spec: whole({ businessRules: [{ ...RULE, reconcile: 'declared', conditionLogic: 'OR', scope: 'AllForms', actions: [...RULE.actions, { key: 'b', type: 'SetDefaultValue', field: 'contoso_code', value: 'y' }] }] }) }],
+  'businessProcessFlows.declared': [
+    { spec: whole({ businessProcessFlows: [{ ...FLOW, reconcile: 'declared', stages: [{ key: 's', name: 'Start', steps: [{ key: 't', name: 'Code', field: 'contoso_code' }] }] }] }) },
+    { name: 'with no stages', spec: whole({ businessProcessFlows: [{ entity: 'contoso_task', name: 'Handling', reconcile: 'declared' }] }) },
+  ],
+  'views.declared': [{ spec: whole({ views: [{ ...VIEW, reconcile: 'declared', viewId: ID, columns: [{ name: 'contoso_name', width: 200 }] }] }) }],
+  'charts.declared': [{ spec: whole({ charts: [{ ...CHART, reconcile: 'declared', title: 'States' }] }) }],
+  'webResources.declared': [{ spec: whole({ webResources: [{ ...STYLE, reconcile: 'declared' }] }) }, { name: 'a script', spec: whole({ webResources: [{ ...SCRIPT, reconcile: 'declared' }] }) }],
+  'commands.managed': [
+    { spec: whole({ webResources: [SCRIPT], commands: [{ ...COMMAND, key: 'open', rowId: ID }] }) },
+    { name: 'a menu', spec: whole({ webResources: [SCRIPT], commands: [{ entity: 'contoso_task', label: 'More', type: 'FlyoutAnchor', key: 'more', rowId: ID, children: [{ label: 'Open', library: 'contoso_/a.js', function: 'open', key: 'open' }] }] }) },
+  ],
+  'webResources.script': [{ spec: whole({ webResources: [SCRIPT] }) }, { name: 'with no type', spec: whole({ webResources: [{ name: 'contoso_/b.js', content: '1' }] }) }],
+  'forms.events': [{ spec: whole({ webResources: [SCRIPT], forms: [{ ...FORM, events: EVENTS }] }) }],
+  solutionRequired: [{ spec: { ...whole(), solution: { publisherPrefix: 'contoso' } }, local: false }],
+  existingTableUnchanged: [
+    { name: 'ai-summary', spec: account({}, { ai: { summaries: { tables: { account: { enabled: true } } } } }) },
+    { name: 'vectorIcon', spec: account({ vectorIcon: SVG.name }, { webResources: [SVG] }) },
+    { name: 'icon', spec: account({ icon: PNG.name }, { webResources: [PNG] }) },
+    { name: 'both icons', spec: account({ icon: PNG.name, vectorIcon: SVG.name }, { webResources: [SVG, PNG] }) },
+    { name: 'default-views', spec: account({ enrichDefaultViews: true }) },
+    { name: 'column-visualization', spec: account({ columns: [{ ...NUMBER, visualization: 'StarRating' }] }) },
+  ],
+  inlineContent: [{ spec: whole({ webResources: [{ name: 'contoso_/a.css', type: 'css', contentPath: 'a.css' }] }) }],
+  noAssignment: [{ spec: whole({ personas: [{ persona: 'Clerk', jobs: [{ name: 'Work', surfaces: ['Tasks'], privileges: [{ entity: 'contoso_task', access: ['read'], scope: 'user' }] }], assignTo: { teams: [ID] } }] }) }],
+  chartMeasurePrimaryCount: [
+    { name: 'countcolumn', spec: whole({ charts: [{ ...CHART, measure: 'countcolumn' }] }) },
+    { name: 'managed, CountColumn', spec: whole({ charts: [{ ...CHART, reconcile: 'declared', measure: 'CountColumn' }] }) },
+    { name: 'managed, sum', spec: whole({ charts: [{ ...CHART, reconcile: 'declared', measure: 'sum' }] }), local: false },
+    // The command line's own check takes this one and its build sends it as it is, but a sum of ids is no figure: not offered.
+    { name: 'sum', spec: whole({ charts: [{ ...CHART, measure: 'sum' }] }), local: false },
+  ],
+  sampleDataKeyed: [
+    { name: 'a name missing', spec: rowsOf([{ contoso_name: 'One' }, {}]), says: OWN_NAME },
+    { name: 'a name repeated', spec: rowsOf([{ contoso_name: 'One' }, { contoso_name: 'One' }]), local: false, says: OWN_NAME },
+    { name: 'names one under the fold', spec: rowsOf([{ contoso_name: 'One' }, { contoso_name: 'ONE' }]), local: false, says: `${OWN_NAME} ${SAME}` },
+    { name: 'names repeated beside a number key', spec: rowsOf([{ contoso_name: 'One', contoso_number: 1 }, { contoso_name: 'One', contoso_number: 2 }], { ...keyOn('contoso_number'), columns: [NUMBER] }), says: OWN_NAME },
+    { name: 'names repeated beside an undeclared key', spec: rowsOf([{ contoso_name: 'One', contoso_k: 'a' }, { contoso_name: 'One', contoso_k: 'b' }], keyOn('contoso_k')), says: OWN_NAME },
+    { name: 'a key repeated', spec: rowsOf([{ contoso_name: 'One', contoso_code: 'a' }, { contoso_name: 'Two', contoso_code: 'a' }], keyOn('contoso_code')), local: false, says: NO_SHARED_KEY },
+    { name: 'a key repeated under the fold', spec: rowsOf([{ contoso_name: 'One', contoso_code: 'a' }, { contoso_name: 'Two', contoso_code: 'A' }], keyOn('contoso_code')), local: false, says: `${NO_SHARED_KEY} ${SAME}` },
+    { name: 'a key and a name repeated', spec: rowsOf([{ contoso_name: 'One', contoso_code: 'a' }, { contoso_name: 'One', contoso_code: 'a' }], keyOn('contoso_code')), local: false, says: `${NO_SHARED_KEY} ${OWN_NAME}` },
+    { name: 'a key of two columns repeated', local: false, says: NO_SHARED_KEY, spec: rowsOf([{ contoso_name: 'One', contoso_code: 'a', contoso_number: 1 }, { contoso_name: 'Two', contoso_code: 'a', contoso_number: 1 }],
+      { ...keyOn('contoso_code', 'contoso_number'), columns: [...wholeTable().columns, NUMBER] }) },
+    { name: 'the name written in another case', spec: rowsOf([{ Contoso_Name: 'One' }, { Contoso_Name: 'Two' }]), says: LOWER_NAME },
+    { name: 'more rows than one call takes', spec: rowsOf(Array.from({ length: 201 }, () => ({ contoso_code: 'a' }))), says: `${OWN_NAME} Send at most 200 rows at a time.` },
+  ],
+  sampleDataBounded: [
+    { name: 'many rows', spec: rowsOfNames(201, (i) => `Task ${i}`) },
+    { name: 'a lookup too long', spec: rowsOfNames(120, (i) => `${i} ${'x'.repeat(240)}`), local: false },
+    { name: 'many rows and a lookup too long', spec: rowsOfNames(900, (i) => `Task number ${i}`), local: false },
+  ],
+};
+const allCases = () => Object.entries(CASES).flatMap(([id, cases]) => cases.map((c, i) => ({ id, label: `${id}, ${c.name || i}`, ...c })));
+
+// What each sentence of an option tells an author to do, done to a copy of the spec; `at` is the item's path. An option is read sentence by
+// sentence, so one with words that nothing here carries out fails.
+const drop = (o, ...keys) => keys.forEach((k) => { delete o[k]; });
+const entryOf = (s, at) => s[at[0]][at[1]];
+const add = (s, section, made) => { if (!(s[section] || []).some((x) => x.name === made.name)) s[section] = [...(s[section] || []), clone(made)]; };
+const takeOut = (s, [section, at]) => {
+  if (section === 'sampleData') drop(s.sampleData, at);
+  else if (at === undefined || !Array.isArray(s[section])) drop(s, section);
+  else {
+    const [gone] = s[section].splice(at, 1);
+    if (section === 'pages' && s.appShell) for (const area of s.appShell.areas) for (const group of area.groups) group.subAreas = group.subAreas.filter((sub) => sub.page !== gone.key);
+    if (!s[section].length) drop(s, section);
+  }
+};
+const instead = (...made) => (s, at) => { takeOut(s, at); for (const [section, entry] of made) add(s, section, entry); };
+const column = (s, made) => { s.entities[0].columns = [...s.entities[0].columns.filter((c) => c.schemaName !== made.schemaName), clone(made)]; };
+const tableOf = (s, at) => s.entities.find((e) => e.schemaName === at[1]);
+const eachRow = (s, at, change) => s.sampleData[at[1]].forEach(change);
+const nameRows = (s, at) => { const { schemaName } = tableOf(s, at).primaryAttribute; eachRow(s, at, (r, i) => { for (const k of Object.keys(r)) if (k.toLowerCase() === schemaName) delete r[k]; r[schemaName] = `Row ${i}`; }); };
+const firstRows = (n) => (s, at) => { s.sampleData[at[1]] = s.sampleData[at[1]].slice(0, n); };
+const undeclare = (more = () => {}) => (s, at) => { drop(entryOf(s, at), 'reconcile'); more(entryOf(s, at)); };
+// Whether anything else in the list is about the entry an item is about, or its whole section.
+const alsoRefused = ({ items, item }) => items.some((u) => u !== item && u.path[0] === item.path[0] && (u.path.length === 1 || u.path[1] === item.path[1]));
+const NEW_ACTIONS = ['SetDefaultValue', 'ShowErrorMessage', 'Recommendation'];
+const [CODE_COLUMN, STATE_COLUMN] = wholeTable().columns;
+const BY_ADMIN = (what) => `Take it out of the App Spec, and have an administrator of the environment set the ${what} up.`;
+const DO = new Map([
+  ...['Take it out of the App Spec.', 'Take the web resource out of the App Spec.', 'Take it out of the App Spec, and have a developer register the Custom API.',
+    ...['profile', 'rule', 'variable', 'connection reference'].map(BY_ADMIN), 'Leave this table\'s sample rows out.'].map((text) => [text, takeOut]),
+  ['Show the same figures with views and charts on the tables.', instead(['views', VIEW], ['charts', CHART])],
+  ['Use forms, views and charts for the same information.', instead(['forms', FORM], ['views', VIEW], ['charts', CHART])],
+  ['Track the stage in a Choice column, with views and charts over it.', (s, at) => { instead(['views', VIEW], ['charts', CHART])(s, at); column(s, STATE_COLUMN); }],
+  ['Where it is enough, mark the column required, or the form field read-only or hidden.', (s, at) => { instead(['forms', { ...FORM, fieldOptions: { contoso_name: { readOnly: true } } }])(s, at); column(s, { ...CODE_COLUMN, required: true }); }],
+  ['Take out "reconcile", and every field option that is set to false.', undeclare((f) => {
+    for (const [name, option] of Object.entries(f.fieldOptions || {})) {
+      for (const k of Object.keys(option)) if (option[k] === false) drop(option, k);
+      if (!Object.keys(option).length) drop(f.fieldOptions, name);
+    }
+  })],
+  ['Take out "reconcile", and "description" if it is empty.', undeclare((d) => { if (d.description === '') drop(d, 'description'); })],
+  ['Take out "reconcile", and what only a managed rule can have: "conditionLogic", the AllForms scope, and any SetDefaultValue, ShowErrorMessage or Recommendation action.', undeclare((r) => {
+    drop(r, 'conditionLogic');
+    if (r.scope === 'AllForms') drop(r, 'scope');
+    if (r.actions) r.actions = r.actions.filter((a) => !NEW_ACTIONS.includes(a.type));
+  })],
+  ['Take out "reconcile", and the "key" of every stage and step; give the flow its stages if it lists none.', undeclare((f) => {
+    if (!f.stages) f.stages = clone(FLOW.stages);
+    for (const stage of f.stages) { drop(stage, 'key'); for (const step of stage.steps) drop(step, 'key'); }
+  })],
+  ['Take out "reconcile", "viewId" and "linkEntities", and write each column as its name alone.', undeclare((v) => {
+    drop(v, 'viewId', 'linkEntities');
+    if (v.columns) v.columns = v.columns.map((c) => (typeof c === 'string' ? c : c.name));
+  })],
+  ['Take out "reconcile" and "title".', undeclare((c) => drop(c, 'title'))],
+  ['Take out "reconcile".', undeclare()],
+  ['Take out the "key" and the "rowId" of every command and menu button of the table.', (s, at) => {
+    const { entity } = entryOf(s, at);
+    const unkey = (c) => { drop(c, 'key', 'rowId'); (c.children || []).forEach(unkey); };
+    s.commands.filter((c) => c.entity === entity).forEach(unkey);
+  }],
+  ['What it describes is then built without managed reconciliation.', (s, at, asked) => assert.ok(!alsoRefused(asked), `${asked.item.id}: something else refuses it too`)],
+  ['What else this list says of it still applies.', (s, at, asked) => assert.ok(alsoRefused(asked), `${asked.item.id}: nothing else refuses it`)],
+  ['Take the event handlers out of the form.', (s, at) => drop(entryOf(s, at), 'events')],
+  ['Name the solution the app is built into (solution.uniqueName).', (s) => { s.solution = { ...s.solution, uniqueName: 'ContosoTasks' }; }],
+  ['Turn the table\'s summary off in the App Spec (ai.summaries).', (s, at) => { s.ai.summaries.tables[entryOf(s, at).schemaName].enabled = false; }],
+  ['Take "icon" and "vectorIcon" out of the table.', (s, at) => drop(entryOf(s, at), 'icon', 'vectorIcon')],
+  ['Take out "enrichDefaultViews".', (s, at) => drop(entryOf(s, at), 'enrichDefaultViews')],
+  ['Take the visualization out of the column.', (s, at) => drop(entryOf(s, at).columns[at[3]], 'visualization')],
+  ['Give the file\'s content in the App Spec: content (text) or contentBase64 (binary).', (s, at) => { drop(entryOf(s, at), 'contentPath'); entryOf(s, at).content = 'a{}'; }],
+  ['Take out "assignTo", and have an administrator of the environment assign it.', (s, at) => drop(entryOf(s, at), 'assignTo')],
+  ['Take out "measure", or set it to "count".', (s, at) => drop(entryOf(s, at), 'measure')],
+  ['Send fewer rows at a time.', firstRows(50)],
+  ['Send fewer rows at a time, or give them shorter key values.', firstRows(5)],
+  ['Send at most 200 rows at a time.', firstRows(200)],
+  [NO_SHARED_KEY, (s, at) => {
+    const { alternateKeys, columns } = tableOf(s, at);
+    for (const c of alternateKeys.flatMap((k) => k.columns)) eachRow(s, at, (r, i) => { r[c] = columns.some((x) => x.schemaName === c && x.type === 'Integer') ? i + 1 : `k${i}`; });
+  }],
+  [OWN_NAME, nameRows],
+  [LOWER_NAME, nameRows],
+  ['Name the table\'s primary name column (primaryAttribute), and give every row its own value in it.', (s, at) => { tableOf(s, at).primaryAttribute = { schemaName: 'contoso_name', displayName: 'Name' }; nameRows(s, at); }],
+  [SAME, () => {}],
+]);
+const done = new Set();
+function carryOut(option, s, asked, label) {
+  const after = clone(s);
+  let left = option.text;
+  while (left) {
+    const sentence = [...DO.keys()].find((text) => left === text || left.startsWith(`${text} `));
+    assert.ok(sentence, `${label}: nothing here carries out "${left}"`);
+    DO.get(sentence)(after, asked.item.path, asked);
+    done.add(sentence);
+    left = left.slice(sentence.length + 1);
+  }
+  return after;
+}
+const refusalOf = (u) => `${u.id}: ${u.message}`;
+// How many places each refusal has.
+const counted = (items) => items.reduce((m, u) => m.set(refusalOf(u), (m.get(refusalOf(u)) || 0) + u.count), new Map());
+const localVerdict = async (s) => {
+  const answer = await createEngine({}, { profile: 'local', diagnostics: 'full', services: SERVICES }).run({ op: 'spec.validate', input: { spec: s } });
+  return { errors: answer.ok ? answer.result.errors : [answer.error.message], allowed: decideRequest(PROFILES.local, { operation: 'app.build', spec: s, rollout: rolloutOn }).allowed };
+};
+
+test('doing what a remove or a change says takes that refusal away and brings no other, for every feature, rule and kind a hosted build refuses', async () => {
+  const refused = [...SPEC_FEATURES.map((f) => f.key).filter((key) => PROFILES.hosting.features[key] !== 'on'), ...RULES];
+  assert.deepEqual(Object.keys(CASES).sort(), refused.sort(), 'each has a spec here');
+  const nameless = rowsOf([{ contoso_code: 'a' }]);
+  drop(nameless.entities[0], 'primaryAttribute');
+  const without = (kind) => KINDS.filter((k) => k !== kind);
+  const uses = [
+    ...allCases().map((c) => ({ label: c.label, s: c.spec, whole: true })),
+    ...allUses().map(([label, s]) => ({ label, s })),
+    ...KINDS.map((kind) => ({ label: `kind ${kind}`, s: spec(FEATURE_USES[kind][0]), enabledKinds: without(kind) })),
+    ...allCases().filter((c) => /\.(declared|managed)$/.test(c.id)).map((c) => ({ label: `${c.label}, its section not enabled`, s: c.spec, enabledKinds: without(c.id.split('.')[0]) })),
+    { label: 'a table with no primary name', s: nameless },
+  ];
+  let options = 0;
+  for (const { label, s, enabledKinds, whole: isWhole } of uses) {
+    const items = list(s, { enabledKinds });
+    const before = counted(items);
+    for (const item of items) {
+      for (const option of item.options.filter((o) => o.action !== 'local')) {
+        const what = `${label}: ${option.action} for ${item.id} at ${JSON.stringify(item.path)}`;
+        const changed = carryOut(option, s, { items, item }, what);
+        const after = counted(list(changed, { enabledKinds }));
+        assert.ok((after.get(refusalOf(item)) || 0) < before.get(refusalOf(item)), `${what}: it is still refused`);
+        for (const [refusal, places] of after) assert.ok(places <= (before.get(refusal) || 0), `${what}: it brings ${refusal}`);
+        // What is left is a spec the command line's own check takes: no advice leaves half a declaration behind. (Taking a whole entry
+        // out can leave a reference to it elsewhere, which is not checked here.)
+        if (isWhole && (option.action === 'change' || /\.(declared|managed)$/.test(item.id))) assert.deepEqual((await localVerdict(changed)).errors, [], what);
+        options += 1;
+      }
+    }
+  }
+  assert.ok(options > 150, String(options));
+  assert.deepEqual([...DO.keys()].filter((text) => !done.has(text)), [], 'every sentence is one an option says');
+});
+
+test('the local skill is offered only for a spec its own check and its build decision take, and a change is worded for the case at hand', async () => {
+  let offered = 0;
+  for (const { id, label, spec: s, local = true, says } of allCases()) {
+    const items = list(s).filter((u) => u.id === id);
+    assert.ok(items.length > 0, label);
+    for (const item of items) {
+      const offers = item.options.some((o) => o.action === 'local');
+      assert.equal(offers, local, `${label}: ${JSON.stringify(item.options)}`);
+      if (says) assert.equal(item.options.find((o) => o.action === 'change').text, says, label);
+      if (!offers) continue;
+      offered += 1;
+      assert.deepEqual(await localVerdict(s), { errors: [], allowed: true }, label);
+    }
+  }
+  assert.ok(offered > 30, String(offered));
+});
+
+test('past the bound the one item offers only what can be done about every place it stands for', () => {
+  const charts = (measure) => Array.from({ length: MAX_PLACES + 1 }, (_, i) => ({ ...CHART, name: `Chart ${i}`, measure: measure(i) }));
+  const actions = (measure) => { const [item] = list(whole({ charts: charts(measure) })); assert.equal(item.count, MAX_PLACES + 1); return item.options.map((o) => o.action); };
+  assert.deepEqual(actions(() => 'countcolumn'), ['change', 'local']);
+  assert.deepEqual(actions((i) => (i === 7 ? 'sum' : 'countcolumn')), ['change']);
+  const forms = (events) => list(whole({ forms: Array.from({ length: MAX_PLACES + 1 }, (_, i) => ({ ...FORM, name: `Form ${i}`, reconcile: 'declared', ...(events(i) ? { events: EVENTS } : {}) })) })).find((u) => u.id === 'forms.declared');
+  assert.match(forms(() => false).options[0].text, /is then built without managed reconciliation\.$/);
+  assert.match(forms((i) => i === 7).options[0].text, /still applies\.$/);
+});
+
+test('each entry is named by what the spec calls it, and one with a blank name by none', () => {
+  const [reference] = list(spec({ connectionReferences: [{ logicalName: 'contoso_ref' }] }));
+  assert.equal(reference.item, 'contoso_ref');
+  const [grant] = list(spec({ roleGrants: [{ roleId: ID, privileges: [] }] }), { enabledKinds: KINDS.filter((k) => k !== 'roleGrants') });
+  assert.equal(grant.item, ID);
+  for (const name of ['', '  ']) {
+    const [row] = list(spec({ sampleData: { [name]: [null] } }));
+    assert.deepEqual([row.path, 'item' in row], [['sampleData', name, 0], false]);
+  }
+  for (const [key, [over]] of Object.entries(FEATURE_USES)) {
+    if (SECTION_KINDS[key.split('.')[0]] !== 'list') continue;
+    assert.ok(list(spec(over), { profile: only('features', key, 'later'), rollout: rolloutOn }).every((u) => u.item), key);
+  }
+});
+
+test('a list with a hole in it is listed like any other', () => {
+  const holed = (first) => Object.assign([first], { length: 3 });
+  for (const key of TOP_LEVEL_KEYS.filter((k) => SECTION_KINDS[k] === 'list')) {
+    const first = spec(FEATURE_USES[key][0])[key][0];
+    const items = list(spec({ [key]: holed(first) }), { profile: only('features', key, 'later'), rollout: rolloutOn });
+    assert.deepEqual(items.map((u) => u.path), [[key, 0], [key, 1], [key, 2]]);
+    assert.ok(Array.isArray(list(spec({ [key]: holed(first) }))), key);
+  }
+  for (const rows of [holed({ contoso_name: 'One' }), holed({}), Object.assign([], { length: 201 })]) assert.ok(Array.isArray(list(spec({ sampleData: { contoso_task: rows } }))));
+});
+
+test('past the bound one item stands for the places of one section, so every section is named, and the list stays under the most a safe answer lists', () => {
+  const times = (n, make) => Array.from({ length: n }, (_, i) => make(i));
+  const places = (s, id) => list(s).filter((u) => u.id === id).map((u) => [u.path, u.count]);
+  const MANY = MAX_PLACES + 1;
+  assert.deepEqual(places(spec({
+    personas: times(60, () => ({ persona: 'Clerk', jobs: [], assignTo: { teams: [ID] } })),
+    fieldSecurityProfiles: times(50, () => ({ name: 'Readers', assignTo: { users: [ID] } })),
+  }), 'noAssignment'), [...times(60, (i) => [['personas', i, 'assignTo'], 1]), ...times(50, (i) => [['fieldSecurityProfiles', i, 'assignTo'], 1])], 'neither section is past it');
+  assert.deepEqual(places(spec({
+    personas: times(MANY, () => ({ persona: 'Clerk', jobs: [], assignTo: { teams: [ID] } })),
+    fieldSecurityProfiles: times(MANY, () => ({ name: 'Readers', assignTo: { users: [ID] } })),
+  }), 'noAssignment'), [[['personas'], MANY], [['fieldSecurityProfiles'], MANY]]);
+  // Parts of the wrong shape, in every section that is read by entry.
+  const nulls = Object.fromEntries(TOP_LEVEL_KEYS.filter((key) => SECTION_KINDS[key] === 'list').map((key) => [key, times(MANY, () => null)]));
+  const READ = ['entities', 'webResources', 'personas', 'fieldSecurityProfiles', 'charts', 'sampleData'];
+  assert.deepEqual(places({ ...spec(), ...nulls, sampleData: { contoso_task: times(MANY, () => null) } }, 'entry-malformed'), READ.map((key) => [[key], MANY]));
+  assert.deepEqual(places(spec({ solution: { uniqueName: 7 }, entities: times(MANY, () => ({ schemaName: 'contoso_a', columns: 1 })) }), 'wrong-type'), [[['solution', 'uniqueName'], 1], [['entities'], MANY]]);
+  assert.deepEqual(places(spec({
+    entities: [table(), table({ schemaName: 'contoso_b', primaryAttribute: { schemaName: 'contoso_\ud800' } })],
+    sampleData: { contoso_task: times(MAX_PLACES, () => ({ contoso_name: '\ud800' })), contoso_b: [{ 'contoso_\ud800': 1 }] },
+  }), 'unencodable').slice(-2), [[['sampleData', 'contoso_task', MAX_PLACES - 1], 1], [['entities', 1, 'primaryAttribute'], 1]]);
+  // The most groups there can be, each at the bound. A feature is in one section. The rules (each in its wordings, one of them over two
+  // sections) and the kinds are judged only of a spec with no part of the wrong shape, and such parts are in the sections seen above and
+  // `solution`, in three ways; a section is itself of the wrong shape once.
+  const judged = RULES.length + Object.keys(TABLE_USES).length + 1 + KINDS.length;
+  const shapes = 3 * (READ.length + 1);
+  assert.ok((SPEC_FEATURES.length + Math.max(judged, shapes)) * MAX_PLACES + TOP_LEVEL_KEYS.length < MAX_LIST, 'a safe answer never cuts the list short');
+});
+
+test('a run under local never loads the check, whatever the spec holds; a hosted one does', () => {
+  const specs = [...allUses().map(([, s]) => s), ...allCases().map((c) => c.spec)];
+  const script = `
+    const { createEngine } = require(process.argv[1]);
+    const { SERVICES } = require(process.argv[2]);
+    const [specs, authors, profile] = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+    (async () => {
+      for (const diagnostics of profile === 'local' ? ['full', 'safe'] : ['safe']) {
+        const engine = createEngine({}, { profile, diagnostics, services: SERVICES });
+        for (const spec of specs) for (const [op, input] of authors) await engine.run({ op, input: { spec, ...input } });
+      }
+      process.stdout.write(String(Object.keys(require.cache).some((file) => file.endsWith('unsupported-items.js'))));
+    })();`;
+  const loads = (profile, some) => execFileSync(process.execPath, ['-e', script, require.resolve('../../../../../plugins/model-apps/engine/index.js'), require.resolve('./helpers/node-url-facts.js')],
+    { input: JSON.stringify([some, AUTHORS, profile]), encoding: 'utf8' });
+  assert.equal(loads('local', specs), 'false');
+  assert.equal(loads('hosting', specs.slice(0, 1)), 'true');
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -342,4 +703,19 @@ test('envLabel names the environment in a hosted document in the words envUrl ha
   const [unknown, other] = [await run({ envLabel: ENV }), await run({ other: ENV })];
   assert.equal(unknown.error.code, 'INVALID_INPUT');
   assert.equal(unknown.error.message, other.error.message.replaceAll('other', 'envLabel'), 'refused in the words of any property it does not know');
+});
+
+test('under local a safe answer quotes envLabel no more than any other name it does not know', async () => {
+  const run = async (profile, input) => (await createEngine({}, { profile, diagnostics: 'safe', services: SERVICES }).run({ op: 'spec.render', input: { spec: spec(), view: 'doc', ...input } })).error;
+  const label = await run('local', { envLabel: ENV });
+  assert.deepEqual(label, await run('local', { other: ENV }));
+  assert.deepEqual(label.details.findings, [{ code: 'unknown-property', path: ['*'] }]);
+  assert.deepEqual((await run('hosting', { view: 'app', envLabel: ENV })).details.findings, [{ code: 'not-applicable', path: ['envLabel'] }], 'a hosted one names its own input');
+  // The same where the names are read off the descriptors instead of the generated list: from a list of them, and from a lookup.
+  const raw = Object.defineProperty({ code: 'INVALID_INPUT', message: 'refused' }, SAFE, { value: { findings: ['envLabel', 'envUrl'].map((name) => ({ code: 'unknown-property', path: [name] })) } });
+  for (const operations of [[renderOperation], { ids: ['spec.render'], find: () => renderOperation }]) {
+    const quoted = (profile) => createSafeProjector({ profile, capabilities: [...CAPABILITIES], services: Object.keys(SERVICES), operations }).error(raw, 'spec.render').details.findings.map((f) => f.path[0]);
+    assert.deepEqual(quoted(PROFILES.local), ['*', 'envUrl']);
+    assert.deepEqual(quoted(PROFILES.hosting), ['envLabel', 'envUrl']);
+  }
 });

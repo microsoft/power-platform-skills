@@ -70,15 +70,15 @@ const someEntry = (key, test) => (spec) => Array.isArray(spec[key]) && spec[key]
 
 // WHERE a use is, as App Spec paths, for the list an author is given of what a host cannot build (unsupported-items.js). A list's use
 // is each of its entries and sampleData's each table with rows; any other section is one place. A facet's use is each entry its own
-// test holds for, at the property that makes it one (`leaf`) when that property is the entry's own.
+// test holds for, at the property that makes it one (`leaf`) when that property is the entry's own. A hole in a list is an entry.
 const sectionPlaces = (spec, key) => {
   const kind = SECTION_KINDS[key];
-  if (kind === 'list') return spec[key].map((_, index) => [key, index]);
+  if (kind === 'list') return Array.from(spec[key], (_, index) => [key, index]);
   if (kind === 'rows') return Object.keys(spec[key]).filter((table) => spec[key][table].length).map((table) => [key, table]);
   return [[key]];
 };
 const entryPlaces = (key, test, leaf) => (spec) => spec[key]
-  .flatMap((entry, index) => (test(entry) ? [own(entry, leaf) ? [key, index, leaf] : [key, index]] : []));
+  .flatMap((entry, index) => (test(entry) ? [leaf !== undefined && own(entry, leaf) ? [key, index, leaf] : [key, index]] : []));
 
 /**
  * @typedef {object} SpecFeature
@@ -181,7 +181,7 @@ const hasFormEvents = (form) => isObject(form) && (Array.isArray(form.events) ? 
 
 /** @type {readonly SpecFeature[]} */
 const SCRIPT_FACETS = Object.freeze([
-  ['webResources.script', 'webResources', 'web resources a browser can run as code (script, HTML, XSL, SVG, XML)', isScriptWebResource, 'type'],
+  ['webResources.script', 'webResources', 'web resources a browser can run as code (script, HTML, XSL, SVG, XML)', isScriptWebResource], // the whole entry: no value of `type` alone makes its content inert
   ['forms.events', 'forms', 'form event handlers', hasFormEvents, 'events'],
 ].map(([key, section, summary, test, leaf]) => Object.freeze({
   key, summary, places: entryPlaces(section, test, leaf),
