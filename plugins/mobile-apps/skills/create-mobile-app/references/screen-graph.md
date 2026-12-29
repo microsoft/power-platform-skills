@@ -80,7 +80,38 @@ quality or wiring passes without a newly approved edit.
 - `capabilities` names every `/add-native` capability behind the screen's device actions or native controls (any supported capability in [`skills/add-native/SKILL.md`](${PLUGIN_ROOT}/skills/add-native/SKILL.md), including `camera`, `image-picker`, `barcode-scanner`, `document-picker`, `pdf-viewer`, `pdf-report`, `pen-input`, `geolocation`, `location`, `secure-store`, `file-system`, `sharing`, `biometrics`, `clipboard`, `mail-composer`, `audio`, `video`, `sensors`, `screen-orientation`, `haptics`, `device-info`). For standard file/image form fields that will bind to Dataverse File/Image columns, plan host `<FilePicker>` / `<ImagePicker>` from `@microsoft/power-apps-native-host` rather than a custom picker wrapper.
 - `presentation` is `default`, `modal`, or `formSheet`.
 - Build the screens the brief asks for and no more: three to six is typical.
-  Hosting an action inline (attach a photo on the detail screen) beats a screen of its own.
+  Hosting an action inline (attach a photo on the detail screen) or inside a `BottomSheet` / `SelectSheet` beats adding a separate CRUD screen.
+
+### Mobile workflow patterns & shared `@/components` palette
+
+Match the app's primary workflow instead of defaulting to a plain `Home + List + Detail + Form` skeleton:
+
+| App workflow | Signature mobile composition (name these in `layout`) |
+|---|---|
+| Visual catalog, retail, or ordering | Featured `ScrollRow` (`MediaCard`) + `SegmentedControl` categories + inline `Stepper` quantities + `BottomSheet` cart/quick-add + `ToastBanner` confirmation |
+| Booking, room, or appointment scheduling | `SegmentedControl` (Today / Week / Availability) + time-ordered `TimelineItem` agenda + `AvatarGroup` attendees + `BottomSheet` quick-book confirmation |
+| Personal goals, wellness, learning, or finance | `ProgressRing` goal gauge + `Sparkline` 7-day trend or `BarStrip` breakdown + one-tap quick-log `BottomSheet` + activity `TimelineItem` |
+| Field operations, delivery, or maintenance | `MetricPill` filter strip + priority queue (`SwipeableRow` quick actions + `StatusPill`) + scan/photo-proof detail + `TimelineItem` history + `OfflineBanner` (when offline-capable) |
+| Approvals, requests, cases, or projects | `BarStrip` pipeline summary + `SegmentedControl` stage switch + `AvatarGroup` owners + `SelectSheet` pickers + `ToastBanner` status feedback |
+
+**Shared `@/components` primitives available to every v3 screen** (reference exact names in `layout` when they fit):
+- **Layout & chrome:** `ScreenHeader`, `SectionHeader`, `ScrollRow`, `Hero`, `BottomActionBar`, `FloatingActionButton`, `ModalHeader`, `LoadingState`, `ErrorState`, `EmptyState`, `OfflineBanner`, `ToastBanner`
+- **Data display & visuals:** `MediaCard`, `MetricPill`, `StatTile`, `StatusPill`, `ProgressBar`, `ProgressRing`, `Sparkline`, `BarStrip`, `TimelineItem`, `AvatarInitials`, `AvatarGroup`, `InfoRow`, `ActionRow`
+- **Controls & sheets:** `SearchField`, `FilterChipRow`, `SegmentedControl`, `BottomSheet`, `SelectSheet`, `RowPick`, `SwitchRow`, `Stepper`, `FormField`, `DateField`, `SwipeableRow`, `ConfirmDialog`
+
+Example of a non-inspection Home row (shows how `layout` specifies rich mobile composition without defaulting to a plain list):
+
+```json
+{
+  "name": "Spaces", "route": "/(app)/home", "file": "app/(app)/home.tsx",
+  "presentation": "default", "source": "replace template", "archetype": "Dashboard",
+  "purpose": "Book an available workspace right now and track today's reservations",
+  "layout": "ScreenHeader with date subtitle and quick-filter button opening a BottomSheet (floor/capacity SwitchRow & SelectSheet); SegmentedControl switching 'Available Now' and 'My Day'; horizontal ScrollRow of featured room MediaCards with capacity badges and one-tap 'Reserve' BottomSheet; below, today's agenda using TimelineItem rows with AvatarGroup attendees and ToastBanner booking feedback. Empty: 'All rooms are booked for this slot' with 'Next open time' action.",
+  "data": "useRoomList(), useBookingTodayAgenda(today), useBookingMutations().create",
+  "capabilities": [], "params": [],
+  "opens": [{ "to": "/(app)/rooms/[id]", "params": ["id"], "intent": "push", "from": "Room card" }]
+}
+```
 
 ### Routes and navigation
 

@@ -750,7 +750,7 @@ node -e "const fs=require('fs'),p='./app.json',j=JSON.parse(fs.readFileSync(p,'u
 
 **Telemetry checkpoint: `configure_native_capabilities`**
 
-Any native capability already generated in Phase A (Step 6.2) is reconciled against the approved Step 10 `## Native Capabilities` section (reusing verified wrappers, adding any newly approved capabilities, and removing any declined capability).
+Any native capability already generated in Phase A (Step 6.2) is reconciled against the approved Step 10 `## Native Capabilities` section (reusing verified wrappers and adding any newly approved capabilities; any declined Phase A wrapper is deleted together with its callers in Step 14.2 so Step 13.1's TypeScript check stays green).
 
 **Shared step:** read [`native-capabilities.md`](native-capabilities.md) and follow it in full.
 
@@ -824,8 +824,8 @@ Entity modules are independent files; write them as one batch.
 
 - **Dataverse and connector entities** get adapters over the generated services from 14.1.
 - **Device actions** call the `src/native/` wrappers Step 13 created. `useScheduledNotifications` re-exports the wrapper's hook and type instead, under the marker `native scheduled-notifications useScheduledNotifications`; its owner screens stay as they are.
-- **A device action whose capability was declined** at the architecture gate is removed together with its control: rebuild the affected screens with `screen-builder` (Step 9.3's prompt with `data_mode: wired` in place of `spec_source`, naming the declined action), then remove the action.
-- **An embedded native view** (the barcode scanner) replaces its preview placeholder: rebuild that screen with `screen-builder` and `data_mode: wired`.
+- **A device action whose capability was declined** at the architecture gate is removed together with its control and wrapper: rebuild the affected screens with `screen-builder` (Step 9.3's prompt with `data_mode: wired` in place of `spec_source`, naming the declined action), remove the device action from `src/hooks/data/device.ts`, and delete any orphaned Phase A `src/native/<wrapper>.ts(x)` file generated at Step 6.2 (leaving approved and pre-existing user files untouched).
+- **An embedded native view** (such as the barcode scanner or another approved embedded native view) replaces its preview placeholder: rebuild that screen with `screen-builder` and `data_mode: wired`.
 - **A field mapped to `Defer`** (for example one that needs an external projection) has no real value: make it optional in the domain type, rebuild each screen that shows it with `screen-builder` (`data_mode: wired`, naming the deferred field) so the screen stops depending on it, and record it in `memory-bank.md` `## Concerns`.
 - **An entity the user deferred** (a skipped connector or a deferred table) keeps its sample data, and its marker records the choice: `// DATA SOURCE START - preview deferred` (`// DEVICE ACTION START - preview deferred <action>` for a device action). Record it in `memory-bank.md` `## Concerns` as `<Entity> still serves sample data - <reason>`, and carry it to the summary.
 

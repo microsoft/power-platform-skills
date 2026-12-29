@@ -124,4 +124,58 @@ test('shared v3 components keep AA contrast, 44pt touch targets, and aligned car
 
   const chips = src.slice(src.indexOf('export function FilterChipRow'), src.indexOf('// ─── SearchField'));
   assert.match(chips, /minH=\{44\}/);
+
+  // LoadingState provides reduced-motion-aware animation plus all three variants including form.
+  const loading = src.slice(src.indexOf('function usePulseOpacity'), src.indexOf('// ─── ErrorState'));
+  assert.match(loading, /isReduceMotionEnabled/);
+  assert.match(loading, /variant === 'form'/);
+
+  // ErrorState retry uses the branded accent button rather than an unstyled default button.
+  const err = src.slice(src.indexOf('export function ErrorState'), src.indexOf('// ─── EmptyState'));
+  assert.match(err, /bg="accentBase"[\s\S]*?<Button\.Text color="accentOnAccent"/);
+
+  // Modern mobile primitives and pure-RN data-viz components are exported from the shared v3 kit.
+  for (const name of [
+    'AvatarGroup',
+    'BottomSheet',
+    'SelectSheet',
+    'SegmentedControl',
+    'SwitchRow',
+    'ToastBanner',
+    'Stepper',
+    'OfflineBanner',
+    'TimelineItem',
+    'Sparkline',
+    'BarStrip',
+    'ProgressRing',
+  ]) {
+    assert.match(src, new RegExp(`export function ${name}\\b`), `missing v3 component export: ${name}`);
+  }
+
+  // Review regression checks: BottomSheet avoids keyboard, SegmentedControl uses role="group",
+  // ToastBanner restarts timer on message changes, and Stepper normalizes fractional step precision.
+  const sheet = src.slice(src.indexOf('export function BottomSheet'), src.indexOf('// ─── SelectSheet'));
+  assert.match(sheet, /<KeyboardAvoidingView/);
+
+  const segmented = src.slice(src.indexOf('export function SegmentedControl'), src.indexOf('// ─── SwitchRow'));
+  assert.match(segmented, /role="group"/);
+  assert.doesNotMatch(segmented, /role="tablist"/);
+
+  const toast = src.slice(src.indexOf('export function ToastBanner'), src.indexOf('// ─── Stepper'));
+  assert.match(toast, /\[visible,\s*message,\s*tone,\s*onDismiss,\s*durationMs\]/);
+
+  const helperBlock = src.slice(src.indexOf('function decimalPlaces('), src.indexOf('export function Stepper('));
+  const normalizeStepValue = new Function(
+    'candidate', 'step', 'origin = 0',
+    `${helperBlock
+      .replace(/export function normalizeStepValue\([^)]*\): number \{/, 'function normalizeStepValue(candidate, step, origin = 0) {')
+      .replace(/function decimalPlaces\(num: number\): number \{/, 'function decimalPlaces(num) {')}
+     return normalizeStepValue(candidate, step, origin);`,
+  );
+  assert.equal(normalizeStepValue(0.2 + 0.1, 0.1, 0.2), 0.3, '0.2 + 0.1 must reach max=0.3 cleanly');
+  assert.equal(normalizeStepValue(normalizeStepValue(0.3 - 0.1, 0.1, 0.3) - 0.1, 0.1, 0.2), 0.1);
+  assert.equal(normalizeStepValue(0.1 - 0.1, 0.1, 0.1), 0);
+  assert.equal(normalizeStepValue(0.02 + 0.01, 1e-2, 0.02), 0.03);
+  assert.equal(normalizeStepValue(0.5 + 1, 1, 0.5), 1.5, 'fractional origin with integer step stays exact');
+  assert.equal(normalizeStepValue(0.05 + 0.1, 0.1, 0.05), 0.15, 'fractional origin finer than step stays exact');
 });

@@ -167,25 +167,29 @@ import * as ImagePicker from 'expo-image-picker';
 
 export type PhotoResult =
   | { ok: true; uri: string; width: number; height: number; mimeType?: string; fileSize?: number }
-  | { ok: false; reason: 'permission-denied' | 'cancelled' | 'unsupported' | 'error'; message?: string };
+  | { ok: false; reason: 'permission-denied' | 'cancelled' | 'unsupported' | 'error'; canAskAgain?: boolean; message?: string };
 
 // --- Permission ---
 
 type PermissionResult =
   | { ok: true }
-  | { ok: false; reason: 'permission-denied' | 'unsupported' | 'error'; message?: string };
+  | { ok: false; reason: 'permission-denied' | 'unsupported' | 'error'; canAskAgain?: boolean; message?: string };
 
 async function requestPermission(
-  request?: () => Promise<{ status: string }>,
+  request?: () => Promise<{ status: string; canAskAgain?: boolean }>,
 ): Promise<PermissionResult> {
   if (typeof request !== 'function') {
     return { ok: false, reason: 'unsupported', message: 'Permission API is unavailable.' };
   }
   try {
-    const { status } = await request();
-    return status === 'granted'
+    const response = await request();
+    return response.status === 'granted'
       ? { ok: true }
-      : { ok: false, reason: 'permission-denied' };
+      : {
+          ok: false,
+          reason: 'permission-denied',
+          ...(typeof response.canAskAgain === 'boolean' ? { canAskAgain: response.canAskAgain } : {}),
+        };
   } catch (error) {
     return {
       ok: false,
@@ -311,10 +315,22 @@ The scanner example uses [SDK 57's `useIsFocused` export](https://docs.expo.dev/
 ```tsx
 // src/native/barcodeScanner.tsx
 // Barcode / QR scanner control for Power Apps mobile apps.
-// Uses expo-camera CameraView. Never throws; permission state is rendered inline.
+// Uses expo-camera CameraView on iOS/Android with a non-crashing web preview fallback,
+// torch toggle, default scan reticle, optional manual-entry CTA, and optional scan feedback hook.
 
 import React from 'react';
-import { AppState, Button, Linking, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import {
+  AppState,
+  Linking,
+  Platform,
+  Pressable,
+  StyleProp,
+  StyleSheet,
+  Text,
+  View,
+  ViewStyle,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import type { BarcodeScanningResult, BarcodeType } from 'expo-camera';
@@ -332,6 +348,10 @@ export type BarcodeScannerViewProps = {
   paused?: boolean;
   resetKey?: unknown;
   barcodeTypes?: BarcodeType[];
+  showTorchToggle?: boolean;
+  onManualEntry?: () => void;
+  /** Optional feedback callback (e.g. verified `@/native/haptics` when haptics is also approved). */
+  onScanFeedback?: () => void;
   style?: StyleProp<ViewStyle>;
   overlay?: React.ReactNode;
   children?: React.ReactNode;
@@ -358,6 +378,9 @@ export function BarcodeScannerView({
   paused = false,
   resetKey,
   barcodeTypes = DEFAULT_BARCODE_TYPES,
+  showTorchToggle = true,
+  onManualEntry,
+  onScanFeedback,
   style,
   overlay,
   children,
@@ -366,6 +389,7 @@ export function BarcodeScannerView({
   const [permission, requestPermission, getPermission] = useCameraPermissions();
   const isFocused = useIsFocused();
   const [permissionError, setPermissionError] = React.useState<string | null>(null);
+  const [torchOn, setTorchOn] = React.useState(false);
   const scanLockedRef = React.useRef(false);
 
   async function requestScannerPermission() {
@@ -406,8 +430,36 @@ export function BarcodeScannerView({
   const handleBarcodeScanned = React.useCallback((event: BarcodeScanningResult) => {
     if (paused || scanLockedRef.current) return;
     scanLockedRef.current = true;
+    onScanFeedback?.();
     onScanned({ ok: true, data: event.data, type: event.type, raw: event });
-  }, [onScanned, paused]);
+  }, [onScanFeedback, onScanned, paused]);
+
+  // Web preview does not have a native CameraView; render a clean non-crashing fallback.
+  if (Platform.OS === 'web') {
+    return (
+      <View style={[styles.fallback, { backgroundColor: theme.surface1, borderColor: theme.surface3, borderWidth: 1, borderRadius: 14 }, style]}>
+        <Ionicons name="qr-code-outline" size={40} color={theme.accentDeep} />
+        <Text style={{ color: theme.text0, fontWeight: '600', textAlign: 'center' }}>
+          Live barcode scanning runs on iOS and Android devices
+        </Text>
+        <Text style={{ color: theme.text1, fontSize: 13, textAlign: 'center' }}>
+          Open this app in Power Apps Mobile Preview to scan codes with the camera.
+        </Text>
+        {onManualEntry ? (
+          <Pressable
+            onPress={onManualEntry}
+            accessibilityRole="button"
+            accessibilityLabel="Enter code manually"
+            style={[styles.primaryButton, { backgroundColor: theme.accentBase }]}
+          >
+            <Text style={{ color: theme.accentOnAccent, fontWeight: '600', fontSize: 14 }}>
+              Enter code manually
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  }
 
   if (!permission) {
     return (
@@ -422,34 +474,136 @@ export function BarcodeScannerView({
   if (!permission.granted) {
     return (
       <View style={[styles.fallback, { backgroundColor: theme.surface0 }, style]}>
-        <Text style={{ color: theme.text0 }}>Camera access is needed to scan codes.</Text>
+        <Ionicons name="camera-outline" size={36} color={theme.text1} />
+        <Text style={{ color: theme.text0, textAlign: 'center' }}>
+          Camera access is needed to scan barcodes and QR codes.
+        </Text>
         {permissionError ? <Text accessibilityRole="alert" style={{ color: theme.text0 }}>{permissionError}</Text> : null}
-        <Button
-          title={permission.canAskAgain ? 'Grant Camera Access' : 'Open Settings'}
+        <Pressable
           onPress={() => void requestScannerPermission()}
-        />
+          accessibilityRole="button"
+          accessibilityLabel={permission.canAskAgain ? 'Grant Camera Access' : 'Open Settings'}
+          style={[styles.primaryButton, { backgroundColor: theme.accentBase }]}
+        >
+          <Text style={{ color: theme.accentOnAccent, fontWeight: '600', fontSize: 14 }}>
+            {permission.canAskAgain ? 'Grant Camera Access' : 'Open Settings'}
+          </Text>
+        </Pressable>
+        {onManualEntry ? (
+          <Pressable
+            onPress={onManualEntry}
+            accessibilityRole="button"
+            accessibilityLabel="Enter code manually"
+            style={[styles.secondaryButton, { backgroundColor: theme.surface1, borderColor: theme.surface3 }]}
+          >
+            <Text style={{ color: theme.text0, fontWeight: '600', fontSize: 14 }}>
+              Enter code manually
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
     );
   }
+
+  const customOverlay = overlay ?? children;
 
   return (
     <View style={[styles.container, style]}>
       {isFocused ? <CameraView
         style={StyleSheet.absoluteFill}
         facing="back"
+        enableTorch={torchOn}
         active={!paused}
         barcodeScannerSettings={{ barcodeTypes }}
         onBarcodeScanned={paused ? undefined : handleBarcodeScanned}
       /> : null}
       {permissionError ? <Text accessibilityRole="alert" style={{ color: theme.text0 }}>{permissionError}</Text> : null}
-      {overlay || children ? <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>{overlay ?? children}</View> : null}
+      <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+        {customOverlay ?? (
+          <View pointerEvents="none" style={styles.reticleWrap}>
+            <View style={[styles.reticle, { borderColor: theme.accentBase }]} />
+            <Text style={styles.reticleHint}>Align barcode or QR code within the frame</Text>
+          </View>
+        )}
+        {(showTorchToggle || onManualEntry) ? (
+          <View style={styles.controlsBar}>
+            {showTorchToggle ? (
+              <Pressable
+                onPress={() => setTorchOn((v) => !v)}
+                accessibilityRole="button"
+                accessibilityLabel={torchOn ? 'Turn flashlight off' : 'Turn flashlight on'}
+                style={[styles.controlChip, { backgroundColor: theme.surface1 }]}
+              >
+                <Ionicons name={torchOn ? 'flash' : 'flash-outline'} size={18} color={theme.text0} />
+                <Text style={{ color: theme.text0, fontSize: 13, fontWeight: '600' }}>
+                  {torchOn ? 'Flash on' : 'Flash'}
+                </Text>
+              </Pressable>
+            ) : null}
+            {onManualEntry ? (
+              <Pressable
+                onPress={onManualEntry}
+                accessibilityRole="button"
+                accessibilityLabel="Enter code manually"
+                style={[styles.controlChip, { backgroundColor: theme.surface1 }]}
+              >
+                <Ionicons name="keypad-outline" size={18} color={theme.text0} />
+                <Text style={{ color: theme.text0, fontSize: 13, fontWeight: '600' }}>Manual</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, overflow: 'hidden', position: 'relative' },
-  fallback: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16, gap: 12 },
+  fallback: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, gap: 12 },
+  reticleWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 24 },
+  reticle: { width: 220, height: 220, borderRadius: 18, borderWidth: 2.5 },
+  reticleHint: {
+    color: 'white',
+    backgroundColor: 'rgba(0,0,0,0.62)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  controlsBar: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 16,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  controlChip: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  primaryButton: {
+    minHeight: 44,
+    paddingHorizontal: 18,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryButton: {
+    minHeight: 44,
+    paddingHorizontal: 18,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
 ```
 

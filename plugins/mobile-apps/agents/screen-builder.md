@@ -340,7 +340,8 @@ Your spec is the per-screen spec Step 9.0 wrote from that screen, plus the desig
 
 - Read `target_file` first. Its layout, data use, navigation, and copy are what the user approved: keep them.
 - Bring the file to every Hard Rule and every Quality checklist item below, and to the design fields (Steps 1a-1c), editing it in place.
-- Change what a rule requires (states, safe areas, accessibility, tokens, touch ownership, idempotency, the design's density and emphasis) and leave the rest as it is.
+- Preserving the approved layout does not mean freezing rough preview edges: actively elevate visual craft in place — apply the direction's surface elevation (`shadows.sm`/`md` when `brand/tokens.ts` specifies `surface.cardShadow !== 'none'`), radius, density, optical display tracking, `tabular-nums` on metrics, pressed states, and `## Negatives` — while keeping the approved section order, navigation, and domain copy.
+- Change what a rule or the design direction requires (states, safe areas, accessibility, tokens, touch ownership, idempotency, surface depth, spacing rhythm, and emphasis) and leave approved structure intact.
 - Run Step 4's validation, then return a status whose summary names what you changed.
 
 ## Workflow

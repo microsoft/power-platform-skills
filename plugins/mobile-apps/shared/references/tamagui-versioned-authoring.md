@@ -100,6 +100,9 @@ import { Button, Text, YStack } from 'tamagui';
   `StatusPill` on line 1, full-width details on line 2).
 - A stack or `View` with `onPress` needs `role="button"` **and** `tabIndex={0}`. Without `tabIndex`, VoiceOver
   reads it as plain text and a keyboard cannot reach it.
+- **Fixed-width icon-only Tamagui `<Button>` (`px={0}`):** Tamagui `<Button>` applies default horizontal padding
+  (~18px per side), which leaves only ~8px inside a `width={44}`–`56` circular/square icon button and clips the
+  icon on native iOS and Android. Always pass `px={0}` (or `circular`) on fixed-width icon-only `<Button>` controls.
 - Put `relative` on the parent of anything `absolute`. V3 leaves web views unpositioned, so without it
   the child is placed against the whole page and can swallow every tap.
 - Paint the safe area: `<SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: theme.surface0.val }}>`

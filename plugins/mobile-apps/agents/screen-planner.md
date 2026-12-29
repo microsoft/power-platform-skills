@@ -605,7 +605,7 @@ This is the target shape for every spec, shown in the data-layer form. ~120 word
 - **Route:** `/(app)/inspections/[id]/walkaround`
 - **File:** `app/(app)/inspections/[id]/walkaround.tsx`
 - **Presentation:** `default`
-- **Layout delta:** sticky `XStack` step header (Step N of 6 + dots) → photo-evidence section (3 capture tiles, "Required" pill if zone requires evidence) → inspector notes (`Textarea`, autosaves on blur) → defects card (FAB + count) → bottom `XStack` (← Previous · Save & Continue →).
+- **Layout delta:** sticky `flex-row` step header (Step N of 6 + dots) → photo-evidence section (3 capture tiles, "Required" pill if zone requires evidence) → inspector notes (`Textarea`, autosaves on blur) → defects card (FAB + count) → bottom `flex-row` action bar (← Previous · Save & Continue →).
 - **UX contract:** header title = current zone name; primary action = `Save & Continue` bottom CTA; disabled reason = "Capture required photo first" when evidence missing; FAB = `extended FAB` on defects, label "Add defect"; badge count = `defects.filter(d => d.zoneId === currentZone.id).length`.
 - **Data:** `useZoneProgressForInspection(id)`, `useDefectForInspection(id)`, `useZoneProgressMutations().update` on save, `capturePhoto()` for the capture tiles.
 - **Audit:** On zone Save: AuditEntry 'zoneStepCompleted'; fields: zoneIndex, zoneName, completedAt, evidenceCount, defectCount.

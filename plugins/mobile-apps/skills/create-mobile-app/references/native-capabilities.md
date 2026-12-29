@@ -42,6 +42,8 @@ Arguments:
 
 Run sequentially. Each writes a single file under `src/native/` and does not touch `package.json` or `app.config.js`, so they could in principle run in parallel — but sequential keeps the orchestration log readable. `push-notifications` also mounts its hook in `app/(app)/_layout.tsx` and asks for the app's Firebase client files; without them it still wires the app and reports push notifications as not configured. `scheduled-notifications` mounts its session hook there and returns each owner screen's call; in the data model first order the screen specs carry it to the screen builder. In the screens first order the owner screens already call the `useScheduledNotifications` device action, which the Rewire the data layer step connects to the wrapper.
 
+**Declined Phase A preview wrappers (screens-first only):** Do **not** delete declined Phase A `src/native/<wrapper>.ts(x)` files here, because Step 13.1 (`/add-connector`) runs `tsc --noEmit` while existing screens and `src/hooks/data/device.ts` still import them. Leave cleanup for Step 14.2 (`make-it-real.md`), which removes the wrapper together with its screen controls and device action in one pass.
+
 If the plan says "None — this app uses only standard React Native components and Power Platform connectors", skip only the native-capability invocation above and continue with the next step.
 In the data-model-first order that is Step 9a: do NOT skip Step 9a or Step 9b; an app can need a pure-JavaScript library without any native capability, and Tamagui aliases/brand tokens are always required.
 In the screens-first order it is Add connectors.

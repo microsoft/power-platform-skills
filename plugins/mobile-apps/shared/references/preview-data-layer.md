@@ -240,11 +240,17 @@ export { useScheduledNotifications, type ScheduledNotification } from '@/native/
 
 ## Sample data
 
-Fixtures read like the real app: domain-specific names, plausible values, and every status and edge the screens style (an overdue item, an empty optional field, a long title).
+Fixtures read like the real app: domain-specific names, plausible values, and every status and edge the screens style (an overdue item, an empty optional field, a long title — never generic `Item 1` placeholders).
 Use `daysFromToday(n)` from `core.ts` for dates, so "upcoming" and "overdue" stay true whenever the preview runs.
 It returns the device's local calendar date; for a time on that day, build a local date-time such as ``new Date(`${daysFromToday(0)}T08:00:00`)``, never a UTC one.
 
-**Photos.** Fill an `image` field with a picture the maker supplied in `assets/`, or with one you have looked at yourself:
+**Visual realism checklist:**
+- **Weighted status & value spread:** avoid flat uniform counts; mix active, upcoming, completed, and 1–2 urgent/overdue items with authentic domain names, SKUs, prices, or locations.
+- **Live today schedules:** for booking, agenda, delivery, or shift apps, cluster 4–6 records on `daysFromToday(0)` across realistic local clock hours (`08:30`, `10:15`, `13:00`, `15:30`, `17:00`) so Today views and `TimelineItem` agendas are populated on first open.
+- **Visualizers & trends:** whenever screens render `ProgressRing`, `ProgressBar`, `Sparkline`, or `BarStrip`, seed meaningful partial completion ratios (`0.55–0.85`) and 7-point fluctuating numeric arrays so charts show real movement rather than flat zeros or 100%.
+- **Populated featured details:** give the first 2–3 featured records rich related child items (3–4 timeline/activity events, 2–4 participants for `AvatarGroup`, or realistic line items) so tapping the top card opens a vivid detail screen.
+
+**Photos.** Fill an `image` field with a picture the maker supplied in `assets/`, or with one you have looked at yourself — prioritize fetching and verifying photos for the **4–6 first-viewport featured items first** so visual shelves and cards never collapse into empty icon boxes under time pressure:
 
 1. Download a photo whose licence allows free commercial use, about 640px wide, to `src/hooks/data/fixtures/photos/<item>.jpg`.
 2. Open the file. Keep it only when it clearly shows that item, with no recognisable person and no other company's name. Otherwise delete it and try once more.
@@ -308,7 +314,7 @@ const inspectionSource: InspectionSource = {
 Domain types, hook names, and hook return shapes stay exactly as they were; that is what keeps every screen compiling unchanged.
 When the real source genuinely needs a different shape, change the type and fix each failing screen, and record why in `memory-bank.md`.
 
-Device actions are wired the same way: the block calls the `src/native/` wrapper, maps its result to the action's `DeviceResult`, and the marker becomes `native <capability> <action name>`.
+Device actions are wired the same way: the block calls the `src/native/` wrapper, maps its result to the action's `DeviceResult` (preserving optional `canAskAgain` when adapting `permission-denied` → `reason: 'denied'` so screens can offer an `Open Settings` CTA), and the marker becomes `native <capability> <action name>`.
 The scheduled-notifications hook re-exports the wrapper's hook and type instead of mapping a result, as [Device actions](#device-actions) shows.
 A device action whose capability was declined at the architecture gate is removed together with the control that triggers it; that is a screen change, so it goes through `screen-builder`.
 

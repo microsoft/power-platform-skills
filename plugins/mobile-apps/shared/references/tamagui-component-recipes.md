@@ -9,7 +9,7 @@ examples and installed Tailwind frontend for v3 apps instead of copying
 by the app and are migrated through the reviewed upgrade workflow.
 
 > **Prefer `src/components/`, `src/hooks/`, `src/utils/`** — the scaffold creates:
-> - `src/components/index.tsx` — UI primitives: `StatusPill`, `StatTile`, `Hero`, `SectionHeader`, `AvatarInitials`, `InfoRow`, `ActionRow`, `Gradient`, `LoadingState`, `ErrorState`, `EmptyState`, `BottomActionBar`, `ScreenHeader`, `ModalHeader`, `FormField`, `RowPick`
+> - `src/components/index.tsx` — UI primitives: `StatusPill`, `StatTile`, `MetricPill`, `ScrollRow`, `ProgressBar`, `MediaCard`, `Hero`, `SectionHeader`, `AvatarInitials`, `AvatarGroup`, `InfoRow`, `ActionRow`, `Gradient`, `LoadingState` (animated pulse shimmer + `list`/`detail`/`form` variants), `ErrorState`, `EmptyState`, `BottomActionBar`, `FloatingActionButton`, `FilterChipRow`, `SearchField`, `ScreenHeader`, `ModalHeader`, `FormField` (with `required`/`error`/`helperText`), `RowPick`, `DateField`, `SwipeableRow`, `ConfirmDialog`, `BottomSheet`, `SelectSheet`, `SegmentedControl`, `SwitchRow`, `ToastBanner`, `Stepper`, `OfflineBanner`, `TimelineItem`, and pure-RN data-viz primitives `Sparkline`, `BarStrip`, and `ProgressRing` (Tamagui v3 scaffold)
 > - `src/hooks/` — `useListData`, `useSearchFilter`
 > - `src/utils/` — `formatDate`, `formatDateTime`, `formatRelative`, `truncate`, `pluralize`, `choiceLabel`, `STATUS_TONES`, `lookupName`, `formattedValue`, `newId`
 > - `src/tokens/` — `gradients`, `shadows`

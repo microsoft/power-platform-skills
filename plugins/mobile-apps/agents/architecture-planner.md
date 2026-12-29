@@ -200,9 +200,9 @@ separately approved release migration.
 | `native-pdf-viewer` | Resolved controls `/pdf` or matching legacy PDF leaf | `/add-native pdf-viewer` |
 | `pen-input` | Resolved controls `/pen` or matching legacy pen leaf | `/add-native pen-input` |
 | `geolocation` | Resolved controls `/geolocation` or matching background-location leaf | `/add-native geolocation` |
-| `secure-store` | `expo-secure-store` | — |
-| `file-system` | `expo-file-system` | — |
-| `sharing` | `expo-sharing` | — |
+| `secure-store` | `expo-secure-store` | `/add-native secure-store` |
+| `file-system` | `expo-file-system` | `/add-native file-system` |
+| `sharing` | `expo-sharing` | `/add-native sharing` |
 | `location` | Resolved controls `/geolocation` or matching leaf; independently verified `expo-location` | `/add-native location` (one-shot) |
 | `biometrics` / `local-authentication` | `expo-local-authentication` | `/add-native biometrics` |
 | `clipboard` | `expo-clipboard` | `/add-native clipboard` |

@@ -305,11 +305,36 @@ test('common retail, scheduling, and ops tabs receive domain-fitting Ionicons in
     },
   });
   const layout = read(root, 'app/(app)/_layout.tsx');
-  assert.match(layout, /name="menu"[\s\S]*?restaurant-outline/);
-  assert.match(layout, /name="orders"[\s\S]*?receipt-outline/);
-  assert.match(layout, /name="schedule"[\s\S]*?calendar-outline/);
+  assert.match(layout, /name="menu"[\s\S]*?focused \? "restaurant" : "restaurant-outline"/);
+  assert.match(layout, /name="orders"[\s\S]*?focused \? "receipt" : "receipt-outline"/);
+  assert.match(layout, /name="schedule"[\s\S]*?focused \? "calendar" : "calendar-outline"/);
   assert.doesNotMatch(layout, /apps-outline/);
   assert.match(layout, /tabBarStyle:\s*\{[\s\S]*?backgroundColor:\s*theme\.surface1[\s\S]*?borderTopColor:\s*theme\.surface3/);
+  assert.match(layout, /tabBarLabelStyle:\s*\{[\s\S]*?fontSize:\s*11[\s\S]*?fontWeight:\s*'600'/);
+});
+
+test('drawer navigation switches icons on focus and styles active items from theme tokens', (t) => {
+  const root = freshApp({
+    tamagui: '3.3.3',
+    '@tamagui/core': '3.3.3',
+    '@tamagui/tailwind': '3.3.3',
+    '@react-navigation/drawer': '7.0.0',
+  });
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  scaffoldPreviewScreens({
+    workingDir: root,
+    graph: {
+      navigation: 'Drawer',
+      list: [
+        { name: 'Home', file: 'app/(app)/home.tsx', icon: 'home-outline' },
+        { name: 'Orders', file: 'app/(app)/orders/index.tsx', icon: 'receipt-outline' },
+      ],
+    },
+  });
+  const layout = read(root, 'app/(app)/_layout.tsx');
+  assert.match(layout, /drawerActiveBackgroundColor:\s*theme\.accentSoft/);
+  assert.match(layout, /drawerInactiveTintColor:\s*theme\.text1/);
+  assert.match(layout, /drawerIcon:\s*\(\{\s*color,\s*focused\s*\}\)\s*=>\s*<Ionicons name=\{focused \? "home" : "home-outline"\}/);
 });
 
 test('a rerun refreshes its own files but never overwrites one that was edited', () => {

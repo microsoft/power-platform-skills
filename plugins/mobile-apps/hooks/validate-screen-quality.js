@@ -450,6 +450,22 @@ function findA11yControlProblems(content) {
         fix: 'Every icon-only Tamagui Button/Pressable needs `aria-label`; custom controls also need the appropriate `role` when the component does not provide one.',
       });
     }
+    // Tamagui `<Button>` applies default horizontal padding (~18px/side); on a fixed-width
+    // icon-only button (`width={44}`..`56`), that leaves ~8px and clips the icon on native iOS/Android.
+    if (iconOnly) {
+      const widthMatch = /\b(?:width|w)=\{\s*(\d+)\s*\}/.exec(tag);
+      const numericWidth = widthMatch ? Number(widthMatch[1]) : null;
+      const hasZeroHorizontalPadding =
+        /\b(?:px|paddingHorizontal|p)=\{\s*0\s*\}|\bcircular(?:\s*=\s*\{true\}|(?=[\s/>]))/.test(tag)
+        || /\b(?:px|paddingHorizontal|p)=\{[^}]*:\s*0\s*\}/.test(tag);
+      if (numericWidth !== null && numericWidth <= 56 && !hasZeroHorizontalPadding) {
+        violations.push({
+          rule: 'icon-button-missing-zero-px',
+          match: tag.slice(0, 180),
+          fix: 'Add `px={0}` to fixed-width icon-only Tamagui `<Button>` controls so default horizontal padding does not clip the icon on native iOS/Android.',
+        });
+      }
+    }
     if (/\bsize=["'](?:\$[12]|xs|sm)["']/.test(tag) && !/\bhitSlop=|\bminH=|\bheight=/.test(tag)) {
       violations.push({
         rule: 'small-touch-target-without-hitslop',
@@ -569,6 +585,7 @@ function buildBlockMessage(filePath, violations) {
     'error-branch-missing-safe-area': 'Error branch can bypass safe-area wrapper',
     'scanner-loader-outside-overlay': 'Scanner loader must be overlayed in camera preview',
     'icon-only-control-missing-label': 'Icon-only controls missing accessibility labels',
+    'icon-button-missing-zero-px': 'Fixed-width icon-only Button missing px={0} (clips icon on native iOS/Android)',
     'small-touch-target-without-hitslop': 'Small mobile touch targets without hitSlop',
     'custom-pressable-missing-role': 'Custom tappable stacks missing accessibility roles',
     'nested-touch-targets': 'Nested touch targets can intercept parent taps',
@@ -627,6 +644,7 @@ function isAutoFixable(violation) {
     'vague-token',
     'raw-hex',
     'icon-only-control-missing-label',
+    'icon-button-missing-zero-px',
     'small-touch-target-without-hitslop',
     'custom-pressable-missing-role',
     'nested-touch-targets',

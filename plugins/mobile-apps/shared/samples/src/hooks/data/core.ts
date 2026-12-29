@@ -60,7 +60,7 @@ export type EntitySource<
  */
 export type DeviceResult<T> =
   | { ok: true; value: T }
-  | { ok: false; reason: 'cancelled' | 'denied' | 'unavailable' | 'error'; message?: string };
+  | { ok: false; reason: 'cancelled' | 'denied' | 'unavailable' | 'error'; canAskAgain?: boolean; message?: string };
 
 /**
  * Result of a create, update, or remove. Screens branch on `ok` and show `message` inline instead

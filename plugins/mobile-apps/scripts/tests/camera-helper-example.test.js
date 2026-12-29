@@ -262,6 +262,56 @@ test('image bytes use the modern File API and propagate read errors', async () =
   await assert.rejects(read('file:///missing.jpg'), /Unreadable image/);
 });
 
+test('takePhoto propagates canAskAgain=false for permanent-denial Settings recovery', async () => {
+  const warnings = [];
+  const fns = cameraFunctions({
+    requestCameraPermissionsAsync: async () => ({ status: 'denied', canAskAgain: false }),
+    launchCameraAsync: async () => ({ canceled: true }),
+  }, warnings);
+  const result = await fns.takePhoto();
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'permission-denied');
+  assert.equal(result.canAskAgain, false);
+  assert.deepEqual(warnings, []);
+});
+
+test('scanner provides web fallback, torch toggle, reticle, manual entry, and optional feedback hook without requiring expo-haptics', () => {
+  const scanner = /```tsx\n(\/\/ src\/native\/barcodeScanner\.tsx[\s\S]*?)\n```/.exec(camera)?.[1];
+  assert.ok(scanner);
+  assert.match(scanner, /if \(Platform\.OS === 'web'\)/);
+  assert.match(scanner, /enableTorch=\{torchOn\}/);
+  assert.match(scanner, /onManualEntry\?:\s*\(\) => void/);
+  assert.match(scanner, /onScanFeedback\?:\s*\(\) => void/);
+  assert.doesNotMatch(scanner, /expo-haptics/, 'scanner-only apps may not have expo-haptics installed');
+  assert.match(scanner, /Align barcode or QR code within the frame/);
+});
+
+test('screens-first native discovery, architecture mapping, DeviceResult canAskAgain, and Step 14.2 wrapper cleanup stay wired', () => {
+  const read = (rel) => fs.readFileSync(path.resolve(__dirname, '../..', rel), 'utf8').replace(/\r\n?/g, '\n');
+  const discovery = read('skills/create-mobile-app/references/requirements-discovery.md');
+  assert.match(discovery, /barcode-scanner/);
+  assert.match(discovery, /expo-local-authentication/);
+  assert.match(discovery, /expo-haptics/);
+
+  const arch = read('agents/architecture-planner.md');
+  assert.match(arch, /\| `secure-store` \| `expo-secure-store` \| `\/add-native secure-store` \|/);
+  assert.match(arch, /\| `file-system` \| `expo-file-system` \| `\/add-native file-system` \|/);
+  assert.match(arch, /\| `sharing` \| `expo-sharing` \| `\/add-native sharing` \|/);
+
+  // Declined Phase A wrappers must be removed with their callers in Step 14.2, not Step 13 before /add-connector tsc.
+  const capStep = read('skills/create-mobile-app/references/native-capabilities.md');
+  assert.match(capStep, /Do \*\*not\*\* delete declined Phase A/);
+  const makeReal = read('skills/create-mobile-app/references/make-it-real.md');
+  assert.match(makeReal, /remove the device action from `src\/hooks\/data\/device\.ts`, and delete any orphaned Phase A `src\/native\/<wrapper>\.ts\(x\)`/);
+
+  const core = read('shared/samples/src/hooks/data/core.ts');
+  assert.match(core, /DeviceResult<T>[\s\S]*?canAskAgain\?:\s*boolean/);
+
+  const addNative = read('skills/add-native/SKILL.md');
+  assert.match(addNative, /## Permission & recovery UX/);
+  assert.match(addNative, /Linking\.openSettings\(\)/);
+});
+
 test('camera summary reports only fulfilled requested artifacts and conditional examples', () => {
   const summary = camera.slice(camera.indexOf('### Step 7 — Summary'), camera.indexOf('## Notes'));
   assert.match(summary, /<fulfilled requested capabilities only>/);

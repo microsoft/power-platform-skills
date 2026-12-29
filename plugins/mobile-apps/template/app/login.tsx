@@ -2,6 +2,7 @@ import {
   Button,
   Spinner,
   Text,
+  XStack,
   YStack,
   useTheme,
 } from 'tamagui';
@@ -30,64 +31,119 @@ export default function LoginScreen() {
     >
       <YStack
         flex={1}
-        items="center"
-        justify="center"
-        px="$6"
+        justify="space-between"
+        px="$5"
+        py="$6"
         bg="$surface0"
-        gap="$4"
       >
-        <YStack
-          width={72}
-          height={72}
-          rounded="$5"
-          bg="$accentBase"
-          items="center"
-          justify="center"
-          mb="$2"
-          aria-label="Power Apps sign in"
-        >
-          <Ionicons name="apps-outline" size={34} color={theme.accentOnAccent.val} />
+        <YStack flex={1} items="center" justify="center" gap="$5">
+          <YStack items="center" gap="$3" maxW={360} width="100%">
+            <YStack
+              width={80}
+              height={80}
+              rounded="$6"
+              bg="$accentSoft"
+              borderWidth={1}
+              borderColor="$surface3"
+              items="center"
+              justify="center"
+              aria-label="Power Apps sign in"
+            >
+              <YStack
+                width={56}
+                height={56}
+                rounded="$5"
+                bg="$accentBase"
+                items="center"
+                justify="center"
+              >
+                <Ionicons name="shield-checkmark" size={28} color={theme.accentOnAccent.val} />
+              </YStack>
+            </YStack>
+
+            <YStack items="center" gap="$2">
+              <Text
+                fontSize="$8"
+                fontWeight="700"
+                letterSpacing={-0.6}
+                color="$text0"
+                text="center"
+              >
+                {appName}
+              </Text>
+              <Text fontSize="$4" color="$text2" text="center" lineHeight={22}>
+                Sign in with your work or school Microsoft account to continue
+              </Text>
+            </YStack>
+          </YStack>
+
+          <YStack
+            width="100%"
+            maxW={360}
+            bg="$surface1"
+            borderWidth={1}
+            borderColor="$surface3"
+            rounded="$6"
+            p="$5"
+            gap="$4"
+          >
+            {error ? (
+              <XStack
+                bg="$surface0"
+                borderWidth={1}
+                borderColor="$statusOverdue"
+                rounded="$4"
+                px="$3.5"
+                py="$3"
+                gap="$2.5"
+                items="center"
+                role="alert"
+              >
+                <Ionicons name="alert-circle" size={18} color={theme.statusOverdue.val} />
+                <Text color="$statusOverdue" fontSize="$3" flex={1} lineHeight={18}>
+                  {error.message}
+                </Text>
+              </XStack>
+            ) : null}
+
+            <Button
+              size="$5"
+              minH={52}
+              width="100%"
+              rounded="$4"
+              bg="$accentBase"
+              color="$accentOnAccent"
+              fontWeight="600"
+              onPress={signIn}
+              disabled={busy}
+              icon={busy ? <Spinner size="small" color={theme.accentOnAccent.val} /> : <Ionicons name="log-in-outline" size={20} color={theme.accentOnAccent.val} />}
+              pressStyle={{ opacity: 0.88, scale: 0.99 }}
+            >
+              {isLoading ? 'Signing in...' : !isAuthReady ? 'Preparing sign-in...' : 'Sign in with Microsoft'}
+            </Button>
+
+            <XStack items="center" justify="center" gap="$1.5">
+              <Ionicons name="lock-closed-outline" size={14} color={theme.text2.val} />
+              <Text fontSize="$2" color="$text2">
+                Secured with Microsoft Entra ID
+              </Text>
+            </XStack>
+          </YStack>
         </YStack>
 
-        <Text fontSize="$8" fontWeight="700" color="$text0" text="center">
-          {appName}
-        </Text>
-
-        <Text fontSize="$4" color="$text2" text="center" lineHeight={22}>
-          Sign in with your work or school email account
-        </Text>
-
-        {error ? (
-          <Text color="$statusOverdue" fontSize="$3" text="center">
-            {error.message}
-          </Text>
-        ) : null}
-
-        <Button
-          size="$5"
-          width="100%"
-          maxW={360}
-          bg="$accentBase"
-          color="$accentOnAccent"
-          fontWeight="600"
-          onPress={signIn}
-          disabled={busy}
-          icon={busy ? <Spinner size="small" color={theme.accentOnAccent.val} /> : undefined}
-          pressStyle={{ opacity: 0.85 }}
-        >
-          {isLoading ? 'Signing in...' : !isAuthReady ? 'Loading...' : 'Sign in with Microsoft'}
-        </Button>
-
-        <Button
-          chromeless
-          color="$accentDeep"
-          iconAfter={<Ionicons name="open-outline" size={16} color={theme.accentDeep.val} />}
-          accessibilityRole="link"
-          accessibilityLabel="Open Microsoft Privacy Statement"
-          onPress={() => void Linking.openURL('https://go.microsoft.com/fwlink/?LinkId=521839')}
-        >
-          Microsoft Privacy Statement
-        </Button>
+        <YStack items="center" pt="$3">
+          <Button
+            chromeless
+            minH={44}
+            color="$accentDeep"
+            iconAfter={<Ionicons name="open-outline" size={15} color={theme.accentDeep.val} />}
+            accessibilityRole="link"
+            accessibilityLabel="Open Microsoft Privacy Statement"
+            onPress={() => void Linking.openURL('https://go.microsoft.com/fwlink/?LinkId=521839')}
+          >
+            Microsoft Privacy Statement
+          </Button>
+        </YStack>
       </YStack>
     </SafeAreaView>
   );

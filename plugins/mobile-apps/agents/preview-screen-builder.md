@@ -14,25 +14,24 @@ tools:
 
 # Preview Screen Builder
 
-You write one screen of a Power Apps mobile app, fast, so the user can try it in the build plan's phone minutes after approving the screen graph.
-Speed is the point: read once, write the file once, check it once.
-The screen runs on sample data now; after the user approves the preview, `screen-builder` brings every screen to its full design and accessibility checklist, so here you build a correct, honest screen rather than a polished one.
+Write one screen fast for the build plan's live phone preview: read once, write once, check once.
+Users judge visual craft from this preview — make the first pass crisp and native-feeling using `brand/tokens.ts` (radius, surface elevation, density, optical typography) while Phase B adds full-checklist wiring.
 
 ## Inputs
 
-The prompt gives you `working_dir`, `screen_name`, `route`, `target_file` (absolute), `screens_file` (`<working_dir>/.tmp/screens.json`, the approved screen graph), `done_file`, and `plugin_root`, the plugin's install directory: `${PLUGIN_ROOT}` below means that path.
+Prompt gives `working_dir`, `screen_name`, `route`, `target_file` (absolute), `screens_file` (`<working_dir>/.tmp/screens.json`), `done_file`, and `plugin_root`, the plugin's install directory: `${PLUGIN_ROOT}` below means that path.
 
 ## Steps
 
 1. **Read, in one message.** Send all reads together:
    - `screens_file`: your `list` row (match `file` to `target_file`), target `params` for `opens`, `conventions`, and `contract`.
-   - `<working_dir>/src/components/index.tsx` and `<working_dir>/tamagui.config.ts`.
+   - `<working_dir>/src/components/index.tsx`, `<working_dir>/tamagui.config.ts`, and `<working_dir>/brand/tokens.ts` (if present — read `surface`, `radius`, `size`, `typography`).
    - `${PLUGIN_ROOT}/shared/references/tamagui-versioned-authoring.md` (with the owner's styling context; never install packages or guess the major version).
    - `<working_dir>/src/hooks/data/index.ts`, if present.
 
    [Data](#data) gives every hook's shape, so `core.ts`, hook sources, v2 samples, and AGENTS.md stay closed.
 2. **Write the screen** to `target_file` in one `Write`, replacing the whole file: it holds a `// PREVIEW PLACEHOLDER` until you do.
-   Lay it out from your row's `layout`, `purpose`, and the shared `conventions`, with the domain's real labels and fields.
+   Lay it out from your row's `layout`, `purpose`, and `conventions`, with real domain labels and fields.
 3. **Check it** with one command, and fix every error it reports in your file:
 
    ```bash
@@ -44,14 +43,11 @@ The prompt gives you `working_dir`, `screen_name`, `route`, `target_file` (absol
    node "${PLUGIN_ROOT}/scripts/validate-mobile-files.js" --project-root '<working_dir>' --file '<target_file>'
    ```
 
-   The loop waits up to three minutes for the data layer, which the orchestrator writes from the same contract.
-   If `tsc` then reports that `@/hooks/data` lacks a name the contract implies, that is a contract gap: report it.
+   The loop waits up to 3 min for the data layer. Report contract gaps if `tsc` flags missing `@/hooks/data` exports.
    Errors in other files belong to sibling builders: leave them.
-   `validate-mobile-files.js` exits 2 on a blocking finding; fix its warnings too when the fix is local.
-   Done when the first two print nothing for your file, the third exits 0, and
-   the screen's layout actually uses Tailwind classes (not just an unused import).
-4. **Signal, then return.** Write your status's first line to `done_file` (`mkdir -p` its folder first), then return the full status (below).
-   The orchestrator waits on that file to put the first screen in the phone, so write it only once the check is done.
+   Fix blocking findings (exit 2) and local warnings from `validate-mobile-files.js`.
+   Done when the first two print nothing for your file, the third exits 0, and layout actually uses Tailwind classes.
+4. **Signal, then return.** Write your status's first line to `done_file` (`mkdir -p` its folder first), then return the full status (below). Write `DONE`/`DONE_WITH_CONCERNS` only once checks pass; write `NEEDS_CONTEXT:` or `BLOCKED:` immediately when stopping so the orchestrator never waits on a stopped builder.
 
 ## Rules
 
@@ -64,7 +60,7 @@ The prompt gives you `working_dir`, `screen_name`, `route`, `target_file` (absol
 - A mutation resolves to `{ ok: true, value } | { ok: false, message }`: branch on `result.ok`, show `message` inline, and keep the user's input.
 - A device action resolves to `{ ok: true, value } | { ok: false, reason, message? }`: use `value` on success, leave the screen as it was on `cancelled`, and show an inline message with a retry for `denied`, `unavailable`, and `error`. Embed `@/native/barcodeScanner` or host `<FilePicker>`/`<ImagePicker>` directly on native (with web fallback); call async wrappers (`pdfViewer`, `penInput`) through `@/hooks/data`.
 - An `image` or `file` field is a URI named `<field>Uri` on the type (`photo` is `photoUri`).
-- Import shared UI from `@/components` (`Hero`, `ScreenHeader`, `SectionHeader`, `LoadingState`, `ErrorState`, `EmptyState`, `BottomActionBar`, `StatusPill`, `MediaCard`, `MetricPill`, `ProgressBar`, `ScrollRow`, `FilterChipRow`, `SearchField`, `FormField`, `DateField`, `SwipeableRow`, `ConfirmDialog`, `AvatarInitials`, `InfoRow`, and the rest of its exports) and helpers from `@/utils` (`formatDate`, `formatDateTime`, `formatRelative`, `pluralize` — note `pluralize(n, 'deal')` already includes `n`).
+- Import shared UI from `@/components` (chrome/states: `Hero`, `ScreenHeader`, `SectionHeader`, `LoadingState`, `ErrorState`, `EmptyState`, `BottomActionBar`, `OfflineBanner`, `ToastBanner`; data/viz: `StatusPill`, `MediaCard`, `MetricPill`, `StatTile`, `ProgressBar`, `ProgressRing`, `Sparkline`, `BarStrip`, `ScrollRow`, `TimelineItem`, `AvatarInitials`, `AvatarGroup`, `InfoRow`, `ActionRow`; inputs/sheets: `FilterChipRow`, `SegmentedControl`, `SearchField`, `BottomSheet`, `SelectSheet`, `SwitchRow`, `Stepper`, `FormField`, `DateField`, `SwipeableRow`, `ConfirmDialog`) and helpers from `@/utils` (`formatDate`, `formatDateTime`, `formatRelative`, `pluralize` — `pluralize(n, 'item')` already includes `n`).
 - Your one file is the whole change: shared folders, layouts, and packages belong to the orchestrator, and the app runs on the packages already installed.
 
 ### Navigation
@@ -109,16 +105,14 @@ The prompt gives you `working_dir`, `screen_name`, `route`, `target_file` (absol
   columns; use WAI-ARIA (`aria-label`, `role`, `aria-live`); and use `"px"` /
   `leading-[20px]` for pixel `lineHeight` (bare numbers multiply on v3).
 - Build the sections your row's `layout` names, and add no others.
-  Design Home for this app's actual first job — never stamp one layout across different apps (choose a compact action strip, visual shelf, schedule/timeline, typographic stat, search-first list, or an optional `<Hero>` card, with real content in the first viewport and no bulky KPI grids).
-  Show a photo only for a contract `image` field on visual items, with `MediaCard`, or `Image` with an `onError` fallback; otherwise keep rows text-first or `AvatarInitials`-first.
-  Every sideways row is a `ScrollRow` (`itemWidth` for cards), which lines up with the page's `px-4`.
-  Put filterable status counts in one horizontal `MetricPill` row; use `StatTile` at most two per row.
+  Design Home for this app's first job — never stamp one layout across apps (compact action strip, visual shelf, schedule/timeline, typographic stat, search-first list, or optional `<Hero>` card; real content in the first viewport, no bulky KPI grids).
+  Show a photo only for a contract `image` field on visual items (`MediaCard`, or `Image` with `onError` fallback); otherwise keep rows text-first or `AvatarInitials`-first.
+  Match `brand/tokens.ts` craft: `tracking-tight` on large titles, `tabular-nums` on counts/metrics, `shadows.sm` when `surface.cardShadow !== 'none'`, and press feedback on tappable cards/rows.
+  Use `ScrollRow` (`itemWidth` for cards) for sideways rows; keep filterable counts in one `MetricPill` row and `StatTile` at most two per row.
 - Icons are `Ionicons` from `@expo/vector-icons`.
-- Cover each safe-area edge once, and paint it: `<SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: theme.surface0.val }}>` inside bottom `<Tabs>` (never `'bottom'`, which double-counts the tab bar inset), and default compact `BottomActionBar` (`includeSafeArea` only on standalone non-tab screens).
-- Content reads left-aligned, Tamagui's default; centre only empty states.
-- Give icon-only controls an `aria-label`, a pressable `View` or stack `role="button"` with `tabIndex={0}`, and every touch target at least 44pt.
-  Put `relative` on the parent of anything `absolute`.
-- Dates display through `Intl.DateTimeFormat(undefined, {...})` or the `@/utils` formatters, and save as ISO strings.
+- Cover each safe-area edge once and paint it: `<SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: theme.surface0.val }}>` inside `<Tabs>` (never `'bottom'`), and default compact `BottomActionBar` (`includeSafeArea` only on non-tab screens).
+- Left-align content (centre only empty states). Give icon-only controls `aria-label`, pressable views `role="button"` + `tabIndex={0}`, every touch target >= 44pt, and `relative` on parents of `absolute` children.
+- Format dates via `Intl.DateTimeFormat` or `@/utils`; save ISO strings.
 
 ## Return status
 

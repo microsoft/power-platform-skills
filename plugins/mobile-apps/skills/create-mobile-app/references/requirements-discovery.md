@@ -9,7 +9,12 @@ Scan the user's description for these signals, then offer the inferred items as 
 | Signal in description | Infer |
 |---|---|
 | "log", "record", "submit", "fill out" | Data entry / form screens |
+| "shop", "catalog", "store", "menu", "order", "cart" | Visual item shelf (`MediaCard`) + category switch + quantity stepper & quick-add cart sheet |
+| "book", "reserve", "room", "desk", "appointment", "slot", "schedule" | Interactive day timeline & availability view + quick-book confirmation sheet |
+| "track goal", "habit", "meal", "fitness", "wellness", "progress", "streak" | Daily goal rings & 7-day trend summary + one-tap quick-log sheet |
+| "deliver", "dispatch", "route", "work order", "maintenance", "ticket" | Priority queue with quick swipe actions + live status timeline + photo/signature proof |
 | "photo", "attach", "image", "camera" | Camera capability; storage target is resolved at the architecture gate |
+| "scan", "barcode", "QR", "QR code", "SKU scan", "asset tag" | Barcode / QR scanner capability (`barcode-scanner`) |
 | "pick file", "upload PDF", "import document", "attach file" | Document-picker capability; storage target is resolved at the architecture gate |
 | "generate PDF", "export report", "print report", "evidence packet", "certificate PDF" | PDF-report capability; retention target is resolved at the architecture gate |
 | "view PDF", "open PDF", "preview PDF" | Native PDF viewer capability for HTTPS URLs or local `file://` URIs with viewer 0.2.9+ |
@@ -18,8 +23,10 @@ Scan the user's description for these signals, then offer the inferred items as 
 | "current location", "where am I", "tag with coordinates", "one-shot location" | One-shot location via the verified controls or Expo location API; no tracking/data-source requirement |
 | "share", "send to", "export" | Sharing capability |
 | "secure", "credentials", "token", "PIN" | Secure-store capability |
+| "biometric", "Face ID", "Touch ID", "fingerprint", "lock app" | Biometrics capability (`expo-local-authentication`) |
+| "haptic", "tactile", "vibrate" | Haptics feedback capability (`expo-haptics`) |
 | "assign", "technician", "manager" | Multiple user types |
-| "notify", "email", "alert" | Office 365 connector |
+| "email", "send email", "notify by email", "email alert" | Office 365 connector |
 | "SharePoint", "list", "document" | SharePoint connector |
 | "Teams", "chat", "message" | Teams connector |
 | "report", "dashboard", "history", "view all" | Read/list screens |

@@ -266,18 +266,35 @@ function navigationIcons(root, navigation, screens) {
   return { entries, problems, warnings };
 }
 
-function outerLayout(base, navigation, entries) {
+/**
+ * Active tab / drawer items switch from `-outline` to their filled Ionicons glyph on focus,
+ * matching iOS HIG and Material 3 navigation chrome. Falls back to the outline name if the
+ * installed glyph map lacks a filled counterpart.
+ */
+function focusedIconName(icon, known) {
+  if (!icon.endsWith('-outline')) return icon;
+  const filled = icon.slice(0, -'-outline'.length);
+  return !known || known.has(filled) ? filled : icon;
+}
+
+function outerLayout(base, navigation, entries, known = null) {
   if (!TEMPLATE_RETURN.test(base)) return null;
   const isTabs = navigation === 'Tabs';
   const item = isTabs ? 'Tabs.Screen' : 'Drawer.Screen';
   const iconProp = isTabs ? 'tabBarIcon' : 'drawerIcon';
-  const screens = entries.map(({ entry, title, icon }) => `      <${item}
+  const screens = entries.map(({ entry, title, icon }) => {
+    const activeIcon = focusedIconName(icon, known);
+    const iconExpr = activeIcon !== icon
+      ? `({ color, focused }) => <Ionicons name={focused ? ${JSON.stringify(activeIcon)} : ${JSON.stringify(icon)}} size={22} color={color} />`
+      : `({ color }) => <Ionicons name=${JSON.stringify(icon)} size={22} color={color} />`;
+    return `      <${item}
         name=${JSON.stringify(entry)}
         options={{
           title: ${JSON.stringify(title)},
-          ${iconProp}: ({ color }) => <Ionicons name=${JSON.stringify(icon)} size={22} color={color} />,
+          ${iconProp}: ${iconExpr},
         }}
-      />`).join('\n');
+      />`;
+  }).join('\n');
   const options = isTabs
     ? `        headerShown: false,
         tabBarActiveTintColor: theme.accentDeep,
@@ -291,7 +308,11 @@ function outerLayout(base, navigation, entries) {
           borderTopColor: theme.surface3,
           ...(Platform.OS === 'web' ? { height: 56 } : null),
         },
-        ...(Platform.OS === 'web' ? { tabBarLabelStyle: { lineHeight: 13 } } : null),
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '600',
+          ...(Platform.OS === 'web' ? { lineHeight: 13 } : null),
+        },
         sceneStyle: { backgroundColor: theme.surface0 },`
     : `        // A drawer is reachable only from the header's menu button, so the header stays on.
         headerShown: true,
@@ -299,7 +320,9 @@ function outerLayout(base, navigation, entries) {
         headerTintColor: theme.text0,
         drawerType: 'front',
         drawerActiveTintColor: theme.accentDeep,
-        drawerInactiveTintColor: theme.text2,
+        drawerActiveBackgroundColor: theme.accentSoft,
+        drawerInactiveTintColor: theme.text1,
+        drawerItemStyle: { borderRadius: 10 },
         drawerStyle: { width: 280, backgroundColor: theme.surface1 },
         sceneStyle: { backgroundColor: theme.surface0 },`;
   const navigator = isTabs ? 'Tabs' : 'Drawer';
@@ -483,7 +506,7 @@ function scaffoldPreviewScreens({ workingDir, graph, replaceHomeIfSha256 }) {
     // A rerun starts again from the template, so a changed screen graph replaces the old tabs.
     const base = current && current.startsWith(LAYOUT_MARKER) ? readText(path.join(TEMPLATE_ROOT, OUTER_LAYOUT)) : current;
     const icons = navigationIcons(root, navigation, screens);
-    const generated = base ? outerLayout(base, navigation, icons.entries) : null;
+    const generated = base ? outerLayout(base, navigation, icons.entries, installedIcons(root)) : null;
     if (generated) {
       warnings.push(...icons.problems, ...icons.warnings);
       writeIfChanged(root, OUTER_LAYOUT, generated, written);

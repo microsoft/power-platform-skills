@@ -28,6 +28,21 @@ Take the first row that fits. The maker's answer to the look question settles a 
 
 `inspection` (slate and safety orange) is never a default. It is for full-shift outdoor work and is chosen with `--direction inspection`.
 
+## Domain brand accent (`--primary`)
+
+To keep apps in the same direction bucket from sharing an identical accent colour, pick a domain-fitting `primaryColor` hex and pass it to `apply-look.js --direction <name> --primary '<hex>'` (which auto-adjusts light/dark WCAG AA contrast and subtly tints canvas/border neutrals). Use the maker's explicit brand hex whenever they give one; otherwise choose from:
+
+| Domain mood | Suggested `primaryColor` |
+|---|---|
+| Food, dining, hospitality, culinary | `#C2410C` (terracotta) |
+| Health, wellness, care, sustainability | `#0F766E` (deep teal) |
+| Retail, luxury, travel storefront, lifestyle | `#6B21A8` (plum) or `#0F2A4A` (navy) |
+| Workspace, scheduling, finance, IT, enterprise | `#1D4ED8` (cobalt) or `#4338CA` (indigo) |
+| Field operations, logistics, fleet, maintenance | `#0F5132` (emerald) or `#B45309` (amber-ochre) |
+| Learning, events, creative, community | `#7E22CE` (violet) or `#BE185D` (berry) |
+
+Leave `primaryColor` empty only when the direction's own default primary already fits best.
+
 ## Three cards
 
 What the style picker shows. The recommended look comes first, then the two that differ from it most while still suiting the same people:
