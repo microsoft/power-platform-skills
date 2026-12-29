@@ -65,7 +65,9 @@ function replay(t, scenario) {
   const out = path.join(work, 'rows.jsonl');
   const preload = path.join(work, 'count.js');
   fs.writeFileSync(preload, preloadSource(out));
-  const { status, out: printed } = runner(['--check', '--operation', 'build', '--only', scenario, '--preload', preload], { work });
+  // These two full build replays have hit the recorder's 120 s cap under load.
+  // Leave the exact recording comparison on and bound just these cases separately.
+  const { status, out: printed } = runner(['--check', '--operation', 'build', '--only', scenario, '--preload', preload, '--timeout-ms', '300000'], { work });
   assert.equal(status, 0, printed);
   assert.match(printed, /route oracle check: 1 ok, 0 failed/, 'the replay is unchanged by the preload');
   return fs.readFileSync(out, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
