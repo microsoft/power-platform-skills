@@ -17,6 +17,7 @@ const { treeOf, traceSteps } = require('./helpers/records-trace.js');
 const patterns = require('./helpers/records-patterns.js');
 const { takeReasons, assertReasons } = require('./helpers/records-reasons.js');
 const { deadPid } = require('./helpers/kill-target-client.js');
+const { pinDeadLeases } = require('./helpers/pid-gone.js');
 const { createNodeRecords } = require('../../../../../plugins/model-apps/scripts/host/node/records.js');
 const { createNodeClock } = require('../../../../../plugins/model-apps/scripts/host/node/clock.js');
 const {
@@ -269,7 +270,7 @@ test('MIXED in-process: the snapshot lease of either refuses the other, and mark
 // what it wrote before it exited has been read) — none of those waits for `close`. Every child still running when a test ends is killed and
 // waited for (the afterEach below), whether the test passed or not.
 const LIVE = new Set();
-function child(args, { stopWhen, timeoutMs = 30000 } = {}) {
+function child(args, { stopWhen, timeoutMs = 30000, afterHeldMs } = {}) {
   const proc = spawn(process.execPath, [CHILD, ...args], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   const lines = [];
   const waiting = [];
@@ -285,13 +286,18 @@ function child(args, { stopWhen, timeoutMs = 30000 } = {}) {
     for (const w of waiting.splice(0)) w.reject(new Error(`records-child ${ended} before a line matching ${w.pattern}: ${said()}`));
   };
   let timedOut = false;
-  const timer = setTimeout(() => { timedOut = true; fail(`ran past ${timeoutMs} ms and was killed`); proc.kill('SIGKILL'); }, timeoutMs);
+  const deadline = (ms) => setTimeout(() => { timedOut = true; fail(`ran past ${ms} ms and was killed`); proc.kill('SIGKILL'); }, ms);
+  let timer = deadline(timeoutMs);
   proc.stdout.on('data', (chunk) => {
     buffered += chunk;
     for (let at = buffered.indexOf('\n'); at >= 0; at = buffered.indexOf('\n')) {
       const line = buffered.slice(0, at);
       buffered = buffered.slice(at + 1);
       lines.push(line);
+      if (afterHeldMs && line.startsWith('held ')) {
+        clearTimeout(timer);
+        timer = deadline(afterHeldMs);
+      }
       for (const w of waiting.splice(0)) { if (w.pattern.test(line)) w.resolve(line); else waiting.push(w); }
       if (!killed && stopWhen && stopWhen(line)) { killed = true; proc.kill('SIGKILL'); }
     }
@@ -347,7 +353,8 @@ test('PROCESS: a child that ends before it says what a test waits for fails that
   const out = await early.exited;
   assert.equal(out.status, 3, 'it ended on its own, with an error');
   await assert.rejects(early.line(/^released/), /ended/, 'a wait begun after the end fails too');
-  const stuck = child(['hold', 'adapter', 'record', folder('stuck'), RECORD, '-1'], { timeoutMs: 1500 });
+  // Time the blocked wait, not startup and lock acquisition on a busy runner.
+  const stuck = child(['hold', 'adapter', 'record', folder('stuck'), RECORD, '-1'], { afterHeldMs: 1500 });
   await stuck.line(/^held /);
   await assert.rejects(stuck.line(/^released/), /ran past 1500 ms and was killed/);
   await assert.rejects(stuck.exited, /ran past 1500 ms/, 'the end rejects once the killed child is gone');
@@ -526,6 +533,7 @@ for (const k of KILLED) {
     }
     for (let n = 1; n <= full.legacy.length; n += 1) {
       const roots = {};
+      const pids = {};
       for (const side of ['legacy', 'adapter']) {
         const root = folder(`killed-${side}`);
         SETUPS[k.setup](root);
@@ -534,6 +542,7 @@ for (const k of KILLED) {
         assert.ok(out.lines.includes(`stopped ${n}`), `${side} did not reach step ${n}: ${out.lines.join(' | ')} ${out.stderr}`);
         assertKilled(out);
         roots[side] = root;
+        pids[side] = run.proc.pid;
       }
       const at = `killed after step ${n} (${full.legacy[n - 1]})`;
       const expected = committedState(before, written.legacy, full.legacy.slice(0, n));
@@ -541,6 +550,7 @@ for (const k of KILLED) {
       assert.deepEqual(treeOf(roots.adapter), treeOf(roots.legacy), `the folder ${at}`);
       assert.deepEqual(await readBack('adapter', roots.adapter), await readBack('legacy', roots.legacy), `what reads back ${at}`);
       const nextPattern = k.nextPattern || k.pattern;
+      for (const side of ['legacy', 'adapter']) pinDeadLeases(roots[side], pids[side]);
       const legacyNext = patterns.legacy[nextPattern](roots.legacy, k.next(roots.legacy));
       const clock = createNodeClock();
       const adapterNext = await patterns.adapter[nextPattern]({ port: createNodeRecords({ root: roots.adapter, clock }).port, clock }, k.next(roots.adapter));

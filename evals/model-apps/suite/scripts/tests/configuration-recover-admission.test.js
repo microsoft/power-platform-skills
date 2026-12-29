@@ -24,6 +24,7 @@ const { createNodeUrl } = require('../../../../../plugins/model-apps/scripts/hos
 require('../../../../../plugins/model-apps/scripts/configuration-recovery.js');
 const { registeredRecoveryHost } = require('../../../../../plugins/model-apps/scripts/host/configuration-recovery-node.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { pinDeadLeases } = require('./helpers/pid-gone.js');
 const W = require('./helpers/configuration-foldb-vectors.js');
 
 const PLUGIN = path.resolve(PLUGIN_ROOT);
@@ -123,9 +124,10 @@ test('a warning hook that throws after a dead owner\'s lock was taken over answe
     holder.once('exit', (exit) => reject(new Error(`the lease holder exited ${exit}`)));
   });
   holder.removeAllListeners('exit');
-  const gone = new Promise((resolve) => holder.once('exit', resolve));
+  const gone = new Promise((resolve) => holder.once('exit', (code, signal) => resolve([code, signal])));
   holder.kill('SIGKILL');
-  await gone;
+  assert.deepEqual(await gone, [null, 'SIGKILL']);
+  assert.equal(pinDeadLeases(workspaceDir, holder.pid).files.length, 1, 'the killed holder owned the build lease');
   const told = [];
   const failure = (code, message, extra) => ({ failed: { code, message, ...extra } });
   const answer = await op.run({

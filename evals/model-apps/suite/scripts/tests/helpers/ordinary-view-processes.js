@@ -7,30 +7,14 @@ const path = require('node:path');
 const { fork } = require('node:child_process');
 const { childConfigDir } = require('./temp-dirs.js');
 const { track, waitForDetached } = require('./detached-children.js');
-const { onceOwnerGone, reuseNote } = require('./pid-gone.js');
+const { pinDeadLeases } = require('./pid-gone.js');
 
 const CHILD = path.join(__dirname, 'ordinary-view-process.js');
 // A body the organisation answers as bytes crosses the channel as base64.
 const sendable = (res) => (res && Buffer.isBuffer(res.body) ? { ...res, body: undefined, b64: res.body.toString('base64') } : res);
 let runs = 0;
-const killedOwners = new Map();
 
-async function inProcess(job, { orgOf, answer = null }) {
-  const workspace = job.folder.workspaceDir;
-  const killed = killedOwners.get(workspace);
-  if (!killed) return runChild(job, orgOf, answer);
-  // Keep the premise for the first reopen, without retrying or skipping a refused
-  // build. The child can itself get the dead owner's pid after this check.
-  return onceOwnerGone(killed, async () => {
-    const run = await runChild(job, orgOf, answer);
-    const blocked = ['build-locked', 'workspace-busy', 'pages-locked'].includes(run.failure?.code);
-    if (!blocked && killedOwners.get(workspace) === killed) killedOwners.delete(workspace);
-    const note = blocked && reuseNote(killed, run.pid);
-    return note ? { ...run, stderr: run.stderr + note + '\n' } : run;
-  });
-}
-
-function runChild(job, orgOf, answer) {
+function inProcess(job, { orgOf, answer = null }) {
   return new Promise((resolve, reject) => {
     const env = { ...process.env };
     // The child is a command, not a test file: node:test must not take over its output. Without the mark, a build reports its run, so
@@ -63,10 +47,14 @@ function runChild(job, orgOf, answer) {
         child.kill();
       }
     });
-    child.on('exit', async (code) => {
+    child.on('exit', async (code, signal) => {
       await waitForDetached(pids);
       if (stopped) {
-        killedOwners.set(job.folder.workspaceDir, child.pid);
+        try {
+          if (!signal || out) throw new Error('the recovery fixture did not kill its subprocess before it settled');
+          const { files } = pinDeadLeases(job.folder.workspaceDir, child.pid);
+          if (job.kind === 'build' && !files.includes(job.folder.lock)) throw new Error('the killed build did not leave its own build lease');
+        } catch (error) { return reject(error); }
         return reject(stopped.error);
       }
       if (!out) return reject(new Error(`the ${job.kind} process ended (${code}) without its result:\n${log.slice(-3000)}`));

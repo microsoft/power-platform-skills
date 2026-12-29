@@ -13,6 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { pinDeadLeases } = require('./helpers/pid-gone.js');
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { ORIGIN, SENTINEL, createDataFixOrg } = require('./helpers/data-fix-org.js');
 
@@ -68,79 +69,12 @@ function readSoleLease(appDir) {
   }
 }
 
-// The run after a kill, and its answer to judge. A run refused because the killed holder's lease is "held" is what these tests look for, so it is the
-// answer - except where the system, not the product, caused it: on Windows and macOS process-owner.js cannot tell a pid that was given out again from
-// the process that had it. That is allowed for once, and only when all of it is proved:
-//   - the holder had exited before the run started (`killed`: its own exit was seen, so a process with its pid now is another one);
-//   - at the run's own lease decision (leaseProbes), on that very lock, the probe the product made found the pid in use, and it judged the holder alive;
-//   - the refusal names that pid, nothing was sent, and the lock is byte for byte the one the kill left.
-// Then the lock is removed and the run made once more. Any other refusal is returned as it is, and fails the test.
-async function runAfterKill(cli, killed, verb, args, { platform = process.platform } = {}) {
-  const { pid, lease: left } = killed;
-  const first = await cli.run(verb, args, { probeLock: left?.file });
-  if (platform === 'linux' || first.sent.length !== 0 || first.out?.code !== 'DATA_FIX_BUSY') return first;
-  if (killed.status === null && killed.signal === null) return first;
-  // "Another data fix of contoso_ticket in this environment is running (lease held by pid 1234 (age 17ms))."
-  if (/\(lease held by pid (\d+) \(age -?\d+(?:\.\d+)?ms\)/.exec(first.out.error)?.[1] !== String(pid)) return first;
-  const decision = first.leaseProbes.at(-1);
-  if (!left || decision?.pid !== pid || decision.raw !== left.token.toString('utf8') || decision.state !== 'alive' || !['IN_USE', 'EPERM'].includes(decision.code)) return first;
-  const now = readSoleLease(cli.appDir);
-  if (!now || now.file !== left.file || !now.token.equals(left.token)) return first;
-  fs.unlinkSync(now.file);
-  return cli.run(verb, args);
+// Pin the lease in place, not the result: the first resume must take it over.
+function pinStoppedLease(cli, stopped) {
+  assert.equal(process.platform === 'win32' ? stopped.status : stopped.signal, process.platform === 'win32' ? 1 : 'SIGKILL');
+  assert.ok(stopped.lease, 'fixture: the stopped apply left its lease');
+  assert.deepEqual(pinDeadLeases(cli.appDir, stopped.pid).files, [stopped.lease.file]);
 }
-
-test('a lease refusal after a kill is replayed once, and only when the killed holder\'s pid is proved to have been another process\'s at the lease decision', async (t) => {
-  const pid = 4242;
-  const refusal = (error, sent = [], code = 'DATA_FIX_BUSY') => ({ status: 1, out: { code, error }, text: error, sent });
-  const busy = (named) => refusal(`Another data fix of contoso_ticket in this environment is running (lease held by pid ${named} (age 17ms)).`);
-  const success = { status: 0, out: { ok: true }, sent: ['row'], leaseProbes: [] };
-  const token = JSON.stringify({ pid });
-  const inUse = { raw: token, pid, code: 'IN_USE', state: 'alive' };
-  // [what, the options]; `replayed` cases answer the second run, every other one the first refusal.
-  const cases = [
-    ['the pid in use at the decision', { replayed: true }],
-    ['the pid another user\'s at the decision', { probes: [{ ...inUse, code: 'EPERM' }], replayed: true }],
-    ['refused again: once is all', { second: { ...busy(pid), leaseProbes: [inUse] }, replayed: true }],
-    ['the pid free at the decision: the product\'s fault', { probes: [{ ...inUse, code: 'ESRCH' }] }],
-    ['the holder judged gone, and the run refused all the same: the product\'s fault', { probes: [{ ...inUse, state: 'gone' }] }],
-    ['the pid in use at an earlier decision and free at the last', { probes: [inUse, { ...inUse, code: 'ESRCH' }] }],
-    ['a probe that says nothing', { probes: [{ ...inUse, code: 'EINVAL' }] }],
-    ['no probe seen', { probes: [] }],
-    ['a probe made on another lock', { probes: [{ ...inUse, raw: JSON.stringify({ pid }, null, 2) }] }],
-    ['a probe of another pid', { probes: [{ ...inUse, pid: 42420 }] }],
-    ['the holder not seen to exit', { killed: { status: null, signal: null } }],
-    ['Linux, which tells a reused pid by its start time', { platform: 'linux' }],
-    ['a refusal naming another pid', { first: busy(42420) }],
-    ['BUSY for another reason', { first: refusal('lease taken by another writer just now') }],
-    ['BUSY after sending a row', { first: refusal(busy(pid).out.error, ['row']) }],
-    ['another failure code', { first: refusal(busy(pid).out.error, [], 'DATA_FIX_OUTCOME_UNKNOWN') }],
-    ['the lock gone', { change: (lock) => fs.unlinkSync(lock) }],
-    ['a second lock', { change: (lock, other) => fs.copyFileSync(lock, other) }],
-    ['the lock replaced', { change: (lock) => fs.writeFileSync(lock, JSON.stringify({ pid }, null, 2)) }],
-    ['the lock moved', { change: (lock, other) => fs.renameSync(lock, other) }],
-  ];
-  for (const [name, { platform = 'win32', first = busy(pid), second = success, probes = [inUse], killed = { status: 1, signal: null }, change, replayed = false }] of cases) {
-    // eslint-disable-next-line no-await-in-loop
-    await t.test(name, async () => {
-      const appDir = makeTempDir('data-fix-kill-replay-');
-      const lock = path.join(appDir, '.data-fix', 'data-fix.0123456789abcdef.lock');
-      fs.mkdirSync(path.dirname(lock));
-      fs.writeFileSync(lock, token);
-      const lease = readSoleLease(appDir);
-      const refused = { ...first, leaseProbes: probes };
-      const calls = [];
-      const cli = { appDir, run: async (...call) => {
-        calls.push(call);
-        if (calls.length > 1) { assert.equal(fs.existsSync(lock), false, 'the dead holder\'s lock is out of the way'); return second; }
-        change?.(lock, path.join(path.dirname(lock), 'data-fix.fedcba9876543210.lock'));
-        return refused;
-      } };
-      assert.equal(await runAfterKill(cli, { pid, lease, ...killed }, 'resume', ['--x'], { platform }), replayed ? second : refused);
-      assert.deepEqual(calls, [['resume', ['--x'], { probeLock: lock }], ...(replayed ? [['resume', ['--x']]] : [])]);
-    });
-  }
-});
 
 test('the decision seen is the one the real command makes of the lock: it refuses a holder judged alive and takes over from one judged gone', async () => {
   const cli = dataFixCli(1);
@@ -231,7 +165,8 @@ describe('kill tests, the command line: an apply killed on either side of a batc
           assert.equal(atKill.get(id).contoso_note, written ? 'fixed' : `${SENTINEL}-${[...atKill.keys()].indexOf(id)}`, `row ${i} at the kill`);
         });
 
-        const resumed = await runAfterKill(cli, stopped, 'resume', [...plan.approve, '--batch-size', '1']);
+        pinStoppedLease(cli, stopped);
+        const resumed = await cli.run('resume', [...plan.approve, '--batch-size', '1']);
         const resend = plan.order.slice(expected.resent ? k : k + 1);
         assert.deepEqual(resumed.sent, resend, `the resume sends only the rows no batch was opened for: ${resumed.text.slice(-400)}`);
         assert.equal(resumed.out.operation.status, expected.status === 'unknown' ? 'unknown' : 'repaired', resumed.text);
@@ -259,12 +194,13 @@ describe('kill tests, the command line: an apply killed on either side of a batc
       const plan = await planned(cli);
       const stopped = await cli.run('apply', plan.approve, { stopAt, stopBatch: 0 });
       assert.ok(stopped.status !== 0 && stopped.out === null, `fixture: the apply was killed: ${stopped.status} ${stopped.text.slice(-400)}`);
+      pinStoppedLease(cli, stopped);
       const atKill = [...cli.rowsNow()];
       const words = 'The last run of this plan was stopped before the answer to its last request was recorded: 3 row(s) may or may not have been written, and none is left to send. '
         + 'Plan again \u2014 a fresh plan reads the rows as they are now \u2014 and do not resume this one.';
       for (const time of ['first', 'second']) {
         // eslint-disable-next-line no-await-in-loop
-        const resumed = await runAfterKill(cli, stopped, 'resume', plan.approve);
+        const resumed = await cli.run('resume', plan.approve);
         assert.deepEqual([resumed.status, resumed.out.ok, resumed.out.code, resumed.out.error, resumed.sent], [1, false, 'DATA_FIX_OUTCOME_UNKNOWN', words, []], `${time}: ${resumed.text}`);
         assert.deepEqual([resumed.out.operation.status, resumed.out.operation.counts.unknown], ['unknown', 3], time);
         assert.ok(resumed.text.endsWith(`${words}\n`), `${time}: the last line is the reason: ${resumed.text}`);
@@ -282,12 +218,13 @@ describe('kill tests, the command line: an apply killed on either side of a batc
     const stopped = await cli.run('apply', [...plan.approve, '--batch-size', '1'], { stopAt: 'batch-log' });
     assert.ok(stopped.status !== 0 && stopped.out === null, `fixture: the apply was killed: ${stopped.status} ${stopped.text.slice(-400)}`);
     assert.deepEqual(stopped.sent, []);
+    pinStoppedLease(cli, stopped);
     const folder = path.join(cli.appDir, '.data-fix', plan.planId);
     const left = fs.readdirSync(folder).sort();
     assert.deepEqual(left.filter((n) => /^(journal|batches)-/.test(n)), ['journal-001-apply-send.json']);
     for (const verb of ['resume', 'apply', 'revert']) {
       // eslint-disable-next-line no-await-in-loop
-      const next = await (verb === 'resume' ? runAfterKill(cli, stopped, verb, plan.approve) : cli.run(verb, plan.approve));
+      const next = await cli.run(verb, plan.approve);
       assert.equal(next.out.code, 'DATA_FIX_OUTCOME_UNKNOWN', `${verb}: ${next.text}`);
       assert.deepEqual(next.sent, []);
     }

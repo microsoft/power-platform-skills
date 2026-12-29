@@ -11,6 +11,7 @@ const { runSdkBuild, appUniqueName, acquireAppPagesLease } = require('../../../.
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 const { startTarget } = require('./helpers/kill-target-client.js');
+const { pinDeadLeases } = require('./helpers/pid-gone.js');
 
 // Real GUIDs for the three-authority sitemap mock. fetchSitemap(self) resolves via SELF_* to a
 // page-less EMPTY sitemap — these ordering/restart tests converge on EXISTENCE (env list), not membership.
@@ -189,15 +190,18 @@ test('CONCURRENCY: the lock a KILLED build left is released by the next build, w
     );
     assert.strictEqual(blocked.uploads().length, 0, 'nothing was written while the build that holds the lock is running');
 
-    await holder.kill();
+    assert.deepStrictEqual(await holder.kill({ waitForPid: false }), { code: null, signal: 'SIGKILL' });
     assert.ok(fs.existsSync(lockPath), 'the killed build\'s lock is still there');
+    const { gone, files } = pinDeadLeases(wsDir, holder.pid);
+    assert.equal(files.length, 2, 'the killed build owned both page locks');
+    assert.ok(files.includes(lockPath));
     const warnings = [];
     const h = harness();
     const result = await runSdkBuild(spec, { sdk: h.sdk, apply: true, env: 'https://x', appDir, genpage: h.genpage, phases: PHASES, warn: (m) => warnings.push(m) });
     assert.deepStrictEqual(Object.keys(result.created.pages).sort(), ['detail', 'overview'], 'the build went on and made both pages');
     const released = warnings.filter((w) => /released the pages lock/.test(w));
     assert.strictEqual(released.length, 1, `one warning that says so: ${JSON.stringify(warnings)}`);
-    assert.ok(released[0].includes(`pid ${holder.pid}`), released[0]);
+    assert.ok(released[0].includes(`pid ${gone}`), released[0]);
     assert.ok(!fs.existsSync(lockPath), 'and the build that took it over released it when it finished');
   } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
 });

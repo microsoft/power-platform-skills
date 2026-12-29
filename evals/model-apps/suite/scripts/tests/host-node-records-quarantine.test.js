@@ -21,6 +21,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { treeOf, normalContent } = require('./helpers/records-trace.js');
+const { pinDeadLeases } = require('./helpers/pid-gone.js');
 const harness = require('./helpers/records-harness.js');
 const { quarantineName, archiveName, markerText, STATE_FILE } = require('./helpers/records-quarantine-patterns.js');
 const { writeFileAtomic, readSnapshot } = require('../../../../../plugins/model-apps/scripts/host/apply-snapshot-store.js');
@@ -195,6 +196,7 @@ test('KILLED a quarantine after each step, by either side, then finished by eith
         if (finisher === 'adapter' && twinNamed(root)) twins += 1;
         const begun = fs.readdirSync(root).some((name) => name.includes(ID) && !name.endsWith('.tmp'));
         const pattern = begun ? 'quarantine-continue' : 'quarantine';
+        pinDeadLeases(root, c.proc.pid);
         assert.equal((await harness.runOne(finisher, root, pattern, { id: ID })).outcome, 'done', at);
         // A staged file never installed is left, as today's leaves it (best effort; host/configuration-create-state.js TEMP_RE).
         assert.deepEqual(treeOf(root).filter(([name]) => !name.endsWith('.<tmp>')), FINISHED, `${at}: the finished quarantine`);
@@ -255,6 +257,7 @@ test('MIXED today\'s quarantine and the adapter\'s exclude each other through th
     assert.equal((await harness.runOne(taker, root, 'quarantine', { id: ID })).outcome, 'busy', `${holder} holds, ${taker} takes`);
     assert.deepEqual(treeOf(root), before, 'nothing changed');
     await c.kill();
+    assert.equal(pinDeadLeases(root, c.proc.pid).files.length, 1, 'the killed holder owned the record lease');
     assert.equal((await harness.runOne(taker, root, 'quarantine', { id: ID })).outcome, 'done', 'once the holder is gone');
   }
 });

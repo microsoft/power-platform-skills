@@ -28,7 +28,7 @@ const { wireAnswer, writes, end } = require('./workflow-port-settle.js');
 const { sdkOver } = require('./managed-wire.js');
 const { D_KIT } = require('./gate-pairs-dispatch.js');
 const { makeTempDir } = require('./temp-dirs.js');
-const { untilPidGone } = require('./pid-gone.js');
+const { pinDeadLeases } = require('./pid-gone.js');
 const { configuration, leaseCreates } = require('./plain-configuration-lease.js');
 const { DECLARED_FEATURES } = require('../../../../../../plugins/model-apps/engine/contract/declared-features.js');
 const { createPublicationBarrier } = require('../../../../../../plugins/model-apps/scripts/host/publication-barrier.js');
@@ -227,40 +227,6 @@ function treeOf(dir) {
 const asOf = (kind) => ({ ...AS[kind], phases: [AS[kind].phase] });
 const counted = (lines) => ({ patches: lines.filter((l) => l.startsWith('PATCH ')).length, creates: lines.filter((l) => /^POST .*(CreateProcessWithWfomJson|\/workflows$)/.test(l)).length });
 
-// `spawnSync` has reaped the child. After we see its pid free, a later successful signal-zero probe
-// can only name another process. Watch the probe while the build checks the identical lock, not an
-// earlier probe or a later one that could miss a short-lived process.
-async function withReuseWitness(owner, file, run, { probe = process.kill, read = fs.readFileSync } = {}) {
-  if (!owner) return { result: await run(), reused: false };
-  const { pid, raw } = owner;
-  const kill = process.kill;
-  const readFile = fs.readFileSync;
-  let checkedLock = false;
-  let reused = false;
-  fs.readFileSync = function (target, ...args) {
-    const text = Reflect.apply(read, this, [target, ...args]);
-    if (target === file) checkedLock = text === raw;
-    return text;
-  };
-  process.kill = function (target, signal) {
-    const checking = checkedLock && target === pid && signal === 0;
-    if (checking) checkedLock = false;
-    try {
-      const result = Reflect.apply(probe, this, [target, signal]);
-      if (checking) reused = true;
-      return result;
-    } catch (e) {
-      if (checking && e.code === 'EPERM') reused = true;
-      throw e;
-    }
-  };
-  try { return { result: await run(), reused }; }
-  finally { process.kill = kill; fs.readFileSync = readFile; }
-}
-
-const blockedByReuse = (error, lines, reused, lock, raw) => reused && error?.code === 'build-locked' &&
-  lines.length === 0 && error.message.includes(lock) && fs.readFileSync(lock, 'utf8') === raw;
-
 // `edit(sdkDir)` changes the maker's copy before the rerun (an unsent edit of theirs).
 async function cutThenReopen(kind, cut, { edit = null } = {}) {
   if (!CUTS.includes(cut)) throw new Error(`no cut ${cut}`);
@@ -287,44 +253,31 @@ async function cutThenReopen(kind, cut, { edit = null } = {}) {
   const cutRun = { status: child.status, signal: child.signal, stderr: child.stderr, reached: read('cut.json'), outcome: read('outcome.json'), sent, ...counted(sent) };
   const store = dirs(root).dir;
   const lockName = fs.readdirSync(store).find((f) => /^app-build\.[0-9a-f]{64}\.lock$/.test(f));
-  let owner = null;
   if (cutRun.reached) {
     assert.equal(process.platform === 'win32' ? child.status : child.signal, process.platform === 'win32' ? 1 : 'SIGKILL', 'the child exited by the hard cut');
     assert.ok(lockName, 'the killed build left its build lock');
     const raw = fs.readFileSync(path.join(store, lockName), 'utf8');
     const held = JSON.parse(raw);
     assert.equal(held.pid, child.pid, 'the lock names the killed child');
-    if (process.platform === 'win32') {
-      await untilPidGone(held.pid);
-      owner = { pid: held.pid, raw };
-    }
   }
   let n = 0;
   // Each reopen runs over its own copy of the files and the environment the kill left; `between(row)` changes the row first, and
   // `again` answers the reopen's activation.
-  const reopenOnce = async (route, { between = null, again = null }) => {
+  const reopen = async (route, { between = null, again = null } = {}) => {
     const at = path.join(root, `reopen-${n += 1}`);
     for (const d of ['store', 'maker']) fs.cpSync(path.join(root, d), path.join(at, d), { recursive: true });
     fs.copyFileSync(path.join(root, ROWS), path.join(at, ROWS));
     const w = wireOver(at);
     if (between) between([...w.rows.values()][0]);
     if (again) w.script(isActivation, again);
-    const lock = lockName && path.join(dirs(at).dir, lockName);
-    const { result: r, reused } = await withReuseWitness(owner, lock, () => (
-      route === 'engine' ? engineBuild : todayBuild)(asOf(kind), { wire: w, ...dirs(at) }));
+    if (cutRun.reached) {
+      const { files } = pinDeadLeases(dirs(at).dir, child.pid);
+      assert.ok(files.includes(path.join(dirs(at).dir, lockName)), 'the copied build lock still names the killed child');
+    }
+    const r = await (route === 'engine' ? engineBuild : todayBuild)(asOf(kind), { wire: w, ...dirs(at) });
     const lines = w.log.map((e) => `${e.method} ${e.path}`);
     const error = r.err || (r.out && r.out.error);
-    return { result: { ...r, stop: chain(error), lines, ...counted(lines), tree: treeOf(dirs(at).sdkDir), row: [...w.rows.values()][0] },
-      obstructed: blockedByReuse(error, lines, reused, lock, owner?.raw) };
-  };
-  const reopen = async (route, opts = {}) => {
-    // Replay only a refused, unsent reopen with a proven foreign process at the killed owner's pid.
-    // Return every other refusal on the first attempt so a real regression still fails the test.
-    for (let attempt = 1; ; attempt += 1) {
-      const { result, obstructed } = await reopenOnce(route, opts);
-      if (!obstructed || attempt === 3) return result;
-      await untilPidGone(owner.pid);
-    }
+    return { ...r, stop: chain(error), lines, ...counted(lines), tree: treeOf(dirs(at).sdkDir), row: [...w.rows.values()][0] };
   };
   return { first, cut: cutRun, before, after: treeOf(dirs(root).sdkDir), reopen };
 }
@@ -373,7 +326,7 @@ async function cutChild(jobFile) {
   fs.writeFileSync(path.join(root, 'outcome.json'), JSON.stringify({ stop: chain(r.err || (r.out && r.out.error)), trace: r.trace }));
 }
 
-module.exports = { RULE, FLOW, AS, SPEC, declared, chain, engineBuild, todayBuild, CUTS, cutThenReopen, treeOf, REFUSED_412, isActivation, asOf, withReuseWitness, blockedByReuse };
+module.exports = { RULE, FLOW, AS, SPEC, declared, chain, engineBuild, todayBuild, CUTS, cutThenReopen, treeOf, REFUSED_412, isActivation, asOf };
 
 if (require.main === module) {
   cutChild(process.argv[2]).then(() => process.exit(0), (e) => { process.stderr.write(String(e && e.stack)); process.exit(1); });

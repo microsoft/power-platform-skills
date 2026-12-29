@@ -28,7 +28,7 @@ const { isTransientHalt } = require('../../../../../plugins/model-apps/scripts/b
 const rules = require('../../../../../plugins/model-apps/scripts/host/rule-settlement.js');
 const flows = require('../../../../../plugins/model-apps/scripts/host/bpf-settlement.js');
 // The two routes' builds of one declared rule or flow (`engineBuild`, `todayBuild`), shared with the hard-cut child.
-const { RULE, FLOW, AS, SPEC, declared, chain, engineBuild, todayBuild, CUTS, cutThenReopen, withReuseWitness, blockedByReuse } = require('./helpers/workflow-reclaim-cut.js');
+const { RULE, FLOW, AS, SPEC, declared, chain, engineBuild, todayBuild, CUTS, cutThenReopen } = require('./helpers/workflow-reclaim-cut.js');
 
 for (const kind of ['rule', 'bpf']) {
   const as = AS[kind];
@@ -1177,24 +1177,6 @@ for (const kind of ['rule', 'bpf']) {
 // create (once activated, it is proved with none); answered 412 it stops with that one activation; a row changed in between is not
 // activated; and a maker's unsent edit of the copy stops the reclaim before its extra fetch, kept byte for byte on every route.
 const BEFORE_CLAIM = ['fetch', 'staged', 'claim-before', 'claim-after'];
-test('a hard-cut reopen may be replayed only when the same lock names a reused pid and no request was sent', async () => {
-  const lock = require('node:path').join(makeTempDir('wf-reuse-'), 'build.lock');
-  const owner = { pid: 4172, raw: '{"pid":4172}' };
-  const refused = Object.assign(new Error(`build refused by ${lock}`), { code: 'build-locked' });
-  for (const [onDisk, live, lines, expected] of [
-    [owner.raw, true, [], true],
-    [owner.raw, false, [], false],
-    ['{"pid":4242}', true, [], false],
-    [owner.raw, true, ['PATCH workflows'], false],
-  ]) {
-    fs.writeFileSync(lock, onDisk);
-    const { reused } = await withReuseWitness(owner, lock, () => {
-      fs.readFileSync(lock, 'utf8');
-      try { process.kill(owner.pid, 0); } catch { /* the build would turn ESRCH into a gone verdict */ }
-    }, { probe: () => { if (!live) throw Object.assign(new Error('no such process'), { code: 'ESRCH' }); } });
-    assert.equal(blockedByReuse(refused, lines, reused, lock, owner.raw), expected);
-  }
-});
 const CHANGED_ROW = (kind) => [
   (row) => Object.assign(row, kind === 'rule' ? { description: 'Changed by a maker' } : { name: 'Ticket process (renamed elsewhere)' }, { version: row.version + 1 }),
   (row) => Object.assign(row, { version: row.version + 1 }),

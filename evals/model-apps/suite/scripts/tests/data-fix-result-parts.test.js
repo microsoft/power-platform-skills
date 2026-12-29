@@ -12,6 +12,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { pinDeadLeases } = require('./helpers/pid-gone.js');
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { ORIGIN, createDataFixOrg } = require('./helpers/data-fix-org.js');
 const { memoryPorts, standInSdk, APP, USER, ORG, PLAN } = require('../../engine/tests/helpers/data-fix-port-vectors.js');
@@ -249,7 +250,8 @@ function dataFixCli(rows) {
     const r = spawnSync(process.execPath, [...(stopHow === 'memory' ? ['--max-old-space-size=96'] : []), ...preloads, path.join(PLUGIN_ROOT, 'scripts', 'data-fix.js'), verb, '--env', ORIGIN, '--app-dir', appDir, ...args], { env, encoding: 'utf8', windowsHide: true });
     let out = null;
     try { out = JSON.parse(r.stdout); } catch { /* a stopped run prints nothing */ }
-    return { status: r.status, signal: r.signal, out, text: r.stdout + r.stderr };
+    assert.ifError(r.error);
+    return { status: r.status, signal: r.signal, pid: r.pid, out, text: r.stdout + r.stderr };
   };
   return { appDir, run };
 }
@@ -275,6 +277,7 @@ for (const [stopAt, where, named] of [['result-part', 'while its result is being
     if (named) assert.equal(JSON.parse(fs.readFileSync(path.join(folder, 'result-002-apply.json'), 'utf8')).outcomes.length, 3, 'and then it is the whole result');
     assert.deepEqual(left.filter((name) => name.startsWith('journal-')), ['journal-001-apply-send.json'], 'a send with no result');
     assert.equal(fs.readdirSync(path.join(cli.appDir, '.data-fix')).filter((name) => name.endsWith('.lock')).length, 1, 'fixture: the dead run\'s lease is still there');
+    assert.equal(pinDeadLeases(cli.appDir, stopped.pid).files.length, 1, 'the stopped apply owned its lease');
     const resumed = cli.run('resume', approve);
     assert.equal(resumed.status, 0, resumed.text);
     assert.equal(resumed.out.nothingRemaining, true, resumed.text);
@@ -300,6 +303,7 @@ for (const how of ['memory']) {
     const root = path.join(cli.appDir, '.data-fix');
     assert.equal(fs.readdirSync(root).filter((name) => /^data-fix\.[0-9a-f]{16}\.lock$/.test(name)).length, 1, 'fixture: the lease it held is still there');
     assert.deepEqual(fs.readdirSync(path.join(root, planned.out.planId)).filter((name) => name.startsWith('journal-')), [], 'nothing was sent');
+    assert.equal(pinDeadLeases(root, stopped.pid).files.length, 1, 'the stopped apply owned its lease');
     const next = cli.run('apply', approve);
     assert.equal(next.status, 0, next.text);
     assert.equal(next.out.operation.status, 'repaired');
