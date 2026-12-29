@@ -72,18 +72,28 @@ function run(m, route, argv, { killAfterWrite, loseAnswerAtWrite, sigintAtWrite,
   fs.writeFileSync(casefile, JSON.stringify({ route, argv, world: { pages: m.pages, app: true }, killAfterWrite, loseAnswerAtWrite, sigintAtWrite, refuseFirstBatch, readAs }));
   const tmp = path.join(m.dir, 'tmp');
   fs.mkdirSync(tmp, { recursive: true });
-  const env = { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', POWER_PLATFORM_SKILLS_CONFIG_DIR: m.config, TMP: tmp, TEMP: tmp, TMPDIR: tmp, ...extraEnv };
+  const env = { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', POWER_PLATFORM_SKILLS_CONFIG_DIR: m.config, TMP: tmp, TEMP: tmp, TMPDIR: tmp, ...extraEnv, PAGE_RERUN_JOIN_DISPATCHER: '1' };
   for (const key of Object.keys(env)) if (/^(GENPAGE_ENABLE_|FAKE_|NODE_OPTIONS$|NODE_TEST_CONTEXT$)/i.test(key)) delete env[key];
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [...execArgv, CHILD, casefile, log], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    const child = spawn(process.execPath, [...execArgv, CHILD, casefile, log], { cwd, env, stdio: ['ignore', 'pipe', 'pipe', 'pipe'], windowsHide: true });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (d) => { stdout += d; });
     child.stderr.on('data', (d) => { stderr += d; });
+    child.stdio[3].resume();
     const timer = setTimeout(() => child.kill(), 60000);
-    child.on('error', reject);
+    let joinTimer;
+    child.on('exit', () => {
+      clearTimeout(timer);
+      joinTimer = setTimeout(() => {
+        reject(new Error('the page CLI telemetry dispatcher did not exit within 20 s of the CLI'));
+        child.stdio[3].destroy();
+      }, 20000);
+    });
+    child.on('error', (error) => { clearTimeout(timer); reject(error); });
     child.on('close', (code, signal) => {
       clearTimeout(timer);
+      clearTimeout(joinTimer);
       const recorded = fs.existsSync(log) ? JSON.parse(fs.readFileSync(log, 'utf8')) : null;
       const attempts = fs.existsSync(`${log}.attempts`) ? fs.readFileSync(`${log}.attempts`, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)) : [];
       let parsed = null;
@@ -298,17 +308,8 @@ for (const route of ['script', 'dispatch']) {
       // What the run left anywhere else in its config folder (the telemetry mirror among it) never names the record or its folder.
       for (const file of fs.readdirSync(m.config, { recursive: true }).map((f) => path.join(m.config, f))) {
         if (inside(file)) continue;
-        let text;
-        try {
-          if (!fs.statSync(file).isFile()) continue;
-          text = fs.readFileSync(file, 'utf8');
-        } catch (error) {
-          // The detached telemetry process can retire its lock or rename an atomic prune write after we list it.
-          const sessions = path.join(m.config, 'telemetry', 'model-apps', 'sessions');
-          if (error.code === 'ENOENT' && path.dirname(file) === sessions
-            && /^(?:\.prune\.lock|(?:\.prune-state\.json|\.prune-queue|\.prune\.lock)\.[0-9a-f]{16}\.tmp)$/.test(path.basename(file))) continue;
-          throw error;
-        }
+        if (!fs.statSync(file).isFile()) continue;
+        const text = fs.readFileSync(file, 'utf8');
         assert.ok(!text.includes(name) && !/[\\/]page-create([\\/]|$)/m.test(text), `${file} names the record`);
       }
     } finally {
