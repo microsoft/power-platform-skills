@@ -142,7 +142,7 @@ prod-ready** app; don't under-build (a bare table list) or over-build (surfaces 
   plan and the refusal print one `--authorize grant:role:…` line per role and table. Access the role already holds needs none, so an
   unchanged rebuild asks for nothing; a live plan marks it "Already held". A new app's first build is one build however many runs it
   takes: a persona's access to a table the data stage, or a run that stopped before the roles, made from the same workspace needs none
-  either, as long as the table is the same one and holds nothing but the build's own sample rows. A `roleGrants[]` role always needs it
+  either, as long as the table is the same one and holds only unchanged rows of the maker's own account, no more than the sample rows. A `roleGrants[]` role always needs it
   there. The table of an N:N relationship can be granted to no role: take such a grant out of the spec.
   A role that was deleted or lost its access is asked for again. If a role that `roleGrants[]` names was deleted,
   no key helps: ask the maker to restore it or to name another role. When the refusal says access could not be checked, run the same

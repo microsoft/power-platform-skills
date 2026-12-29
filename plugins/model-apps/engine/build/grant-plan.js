@@ -77,7 +77,7 @@ async function labelGrantPlan(items, spec, { provision, approved, firstBuild }) 
         return state === 'new' || state === 'reuse' ? state : undefined;
       },
       held: (g) => held.has(g.key),
-      firstBuild: (g) => g.source === 'persona' && given.made.has(g.table) && given.made.get(g.table) === (facts.tables.get(g.table) || {}).metadataId,
+      firstBuild: (g) => g.source === 'persona' && given.made.has(g.table) && given.made.get(g.table).id === (facts.tables.get(g.table) || {}).metadataId,
       roleGrant: (index) => {
         const f = facts.roleGrants.find((x) => x.index === index);
         return f && f.state === 'resolved' ? `existing role${f.managed ? ', managed' : ''}` : undefined;

@@ -270,7 +270,7 @@ test('a table the spec declares as its own keeps its grant, though a relationshi
 // alone, makes the full build ask as it asks about an existing table.
 const DATA = ['solution', 'data-model', 'sample-data'];
 const SAMPLES = { new_ticket: [{ new_ticketname: 'One' }, { new_ticketname: 'Two' }] };
-async function stagedBuild({ spec = appSpec({ sampleData: SAMPLES }) } = {}) {
+async function stagedBuild({ spec = appSpec({ sampleData: SAMPLES }), sampleData = true } = {}) {
   const hooks = {};
   const r = directWriterRoute({ transport: (request) => async (req) => (hooks.answer && await hooks.answer(req, request)) || request(req) });
   seedPm(r.org);
@@ -281,13 +281,14 @@ async function stagedBuild({ spec = appSpec({ sampleData: SAMPLES }) } = {}) {
     if (!answer.refusal) openJournal(workspaceDir, { apply: true, ...(phases === ALL ? {} : { phases }) }).close({ status: answer.result && answer.result.ok ? 'complete' : 'halt' });
     return answer;
   };
-  succeeded(await run(spec, { phases: DATA }));
+  succeeded(await run(spec, { phases: DATA, sampleData }));
   const folder = path.join(workspaceDir, 'first-build-tables');
   const file = path.join(folder, fs.readdirSync(folder).find((name) => name.endsWith('.json')));
   const rewrite = (change) => fs.writeFileSync(file, JSON.stringify(change(JSON.parse(fs.readFileSync(file, 'utf8')))));
   return { org: r.org, spec, hooks, workspaceDir, folder, file, rewrite, run, full: (what = spec, options = {}) => run(what, { phases: ALL, ...options }) };
 }
 const SOMEBODY = '22222222-0000-4000-8000-0000000000aa';
+const aTicket = (org) => [...org.rowsOf('new_tickets').values()][0];
 const DISPATCHER_KEY = 'grant:role:dispatcher@root/new_ticket/read=user';
 const refusing = (re) => ({ hooks }) => { hooks.answer = async (req) => (req.method === 'GET' && re.test(decodeURIComponent(req.url)) ? { statusCode: 403, headers: {}, body: '{}' } : null); };
 const line = ({ workspaceDir }, text) => fs.appendFileSync(path.join(workspaceDir, 'build-log.jsonl'), `${text}\n`);
@@ -311,6 +312,8 @@ for (const [what, change] of [
   ['the record does not name the table', ({ rewrite }) => rewrite((d) => ({ ...d, tables: { new_note: d.tables.new_note } }))],
   ['the table was deleted and made again', ({ org }) => recreate(org, 'new_ticket')],
   ['somebody else has a row in it', ({ org }) => { const [id] = org.rowsOf('new_tickets').keys(); org.rowsOf('new_tickets').get(id).data._createdby_value = SOMEBODY; }],
+  ['somebody else has changed one of its sample rows', ({ org }) => { Object.assign(aTicket(org).data, { new_ticketname: 'Actual order', _modifiedby_value: SOMEBODY, modifiedon: '2026-10-02T00:00:00Z' }); }],
+  ['a sample row was changed since its create, by this account last', ({ org }) => { aTicket(org).data.modifiedon = '2026-10-02T00:00:00Z'; }],
   ['it holds more rows than the sample ones, all by this account', ({ org }) => { org.seedRow('new_tickets', { new_ticketname: 'Imported' }); }],
   ['this account sees only its own rows in it', ({ org }) => { org.callerPrivileges.set('prvReadnew_ticket', [{ Depth: 'Basic' }]); }],
   ['this account sees it through a record filter', ({ org }) => { org.callerPrivileges.set('prvReadnew_ticket', [{ Depth: 'Global', RecordFilterId: SOMEBODY }]); }],
@@ -330,6 +333,59 @@ for (const [what, change] of [
     assert.deepEqual(run.sent.filter((q) => q.method !== 'GET'), []);
   });
 }
+
+test('a sample row that brings its own create time is held to who changed it last, not to its times; one that brings a state is held to both', async () => {
+  for (const [extra, asks] of [[{ statecode: 0, statuscode: 1 }, true], [{ overriddencreatedon: '2020-01-01T00:00:00Z' }, false]]) {
+    const b = await stagedBuild();
+    const spec = { ...b.spec, sampleData: { new_ticket: [{ new_ticketname: 'One', ...extra }, { new_ticketname: 'Two' }] } };
+    aTicket(b.org).data.modifiedon = '2026-10-01T00:00:09Z';
+    const admitted = (what) => b.run(what, { phases: ALL, sampleData: false });
+    const run = await admitted(spec);
+    if (asks) assert.match(run.refusal.message, new RegExp(`--authorize ${DISPATCHER_KEY}`));
+    else { succeeded(run); exact(b.org); }
+    const c = await stagedBuild();
+    Object.assign(aTicket(c.org).data, { _modifiedby_value: SOMEBODY });
+    assert.match((await c.run(spec, { phases: ALL, sampleData: false })).refusal.message, new RegExp(`--authorize ${DISPATCHER_KEY}`));
+  }
+});
+
+// The rows are looked at again right before the privilege write, many steps after the decision.
+const atAppCreate = (b, then) => { b.hooks.answer = async (req) => { if (req.method === 'POST' && /\/appmodules(\?|$)/.test(req.url)) { b.hooks.answer = null; await then(); } return null; }; };
+for (const [what, change] of [
+  ['added a row to a first-build table', ({ org }) => org.seedRow('new_tickets', { new_ticketname: 'Payroll', _createdby_value: SOMEBODY, _modifiedby_value: SOMEBODY })],
+  ['changed one of its sample rows', ({ org }) => Object.assign(aTicket(org).data, { _modifiedby_value: SOMEBODY })],
+]) {
+  test(`somebody else ${what} while the build ran: no role gets access to it, the stop says why, and the next run lists the key`, async () => {
+    const b = await stagedBuild();
+    atAppCreate(b, () => change(b));
+    const run = await b.full();
+    incomplete(run, /Persona role 'Dispatcher': rows were added to 'new_ticket' or changed in it since this build checked it, so access to it needs the maker's approval\. The next run lists the key to approve\./);
+    assert.doesNotMatch(run.error.message, /--authorize/);
+    assert.deepEqual(privilegeWrites(run), []);
+    assert.deepEqual(onNewTable(b.org, 'Dispatcher', 'Planner'), [{}, {}]);
+    assert.match((await b.full()).refusal.message, new RegExp(`--authorize ${DISPATCHER_KEY}`));
+  });
+}
+
+test('the rows of a first-build table do not read right before the grant: it is withheld, and the same command finishes', async () => {
+  const b = await stagedBuild();
+  atAppCreate(b, () => refusing(/\/new_tickets\?/)(b));
+  const run = await b.full();
+  incomplete(run, /the rows of 'new_ticket' could not be read again right before its access was granted\. Run the same command again\./);
+  assert.deepEqual(privilegeWrites(run), []);
+  b.hooks.answer = null;
+  succeeded(await b.full());
+  exact(b.org);
+});
+
+test('the sample rows this run adds are expected beside the rows this account had there by hand', async () => {
+  const keyed = { ...table('new_ticket', 'Ticket'), alternateKeys: [{ schemaName: 'new_TicketKey', displayName: 'Ticket key', columns: ['new_ticketname'] }] };
+  const b = await stagedBuild({ spec: appSpec({ sampleData: SAMPLES, entities: [keyed, table('new_note', 'Note')] }), sampleData: false });
+  for (const name of ['Mine', 'Mine too']) b.org.seedRow('new_tickets', { new_ticketname: name });
+  succeeded(await b.run(b.spec, { phases: ['solution', 'data-model', 'sample-data', 'app-shell', 'security'] }));
+  assert.equal(b.org.rowsOf('new_tickets').size, 4);
+  exact(b.org);
+});
 
 test('the full build after a data stage asks for a role somebody else made, and for a table the spec now calls existing', async () => {
   const b = await stagedBuild();

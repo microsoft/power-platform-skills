@@ -220,7 +220,7 @@ const buPhrase = (bu, root) => (bu === undefined || bu === root ? 'in the root b
  * duplicate guards, a privilege that would reach a table no approval covers, then every missing key at once.
  * @param {object} spec
  * @param {object} facts readGrantFacts' answer
- * @param {{ approved: Set<string>, brand: object, made?: Map<string, string> }} given the exact keys the maker passed (`--authorize grant:...`,
+ * @param {{ approved: Set<string>, brand: object, made?: Map<string, object> }} given the exact keys the maker passed (`--authorize grant:...`,
  *   already checked against the spec), the caller's brand for a refusal, and the tables of this app's first build by id (grant-first-build.js)
  */
 function decideGrantAdmission(spec, facts, { approved = new Set(), brand, environment, made = new Map() } = {}) {
@@ -265,13 +265,13 @@ function decideGrantAdmission(spec, facts, { approved = new Set(), brand, enviro
   // this app's first build made (`made`, by id, so facts read again after it was worked out must agree); every other grant needs its key.
   const { held } = grantStanding(spec, facts, grants);
   const conditional = new Set();
-  const firstBuild = new Set();
+  const firstBuild = new Map(); // key -> what the exemption rests on, which the write boundary proves again
   const missing = [];
   const madeHere = makesTable(spec, facts);
   for (const g of grants) {
     if (madeHere(g.table)) { conditional.add(g.key); continue; }
     if (approved.has(g.key) || held.has(g.key)) continue;
-    if (g.source === 'persona' && made.has(g.table) && made.get(g.table) === facts.tables.get(g.table).metadataId) firstBuild.add(g.key);
+    if (g.source === 'persona' && made.has(g.table) && made.get(g.table).id === facts.tables.get(g.table).metadataId) firstBuild.set(g.key, deepFreeze({ ...made.get(g.table) }));
     else missing.push(g);
   }
   // Privilege scope, for every role whose tables are present: compile what the SDK would send (its supported-access, depth and
@@ -322,7 +322,7 @@ function decideGrantAdmission(spec, facts, { approved = new Set(), brand, enviro
     caller: facts.caller,
     approved: readOnlySet(new Set(approved)),
     conditional: readOnlySet(new Set(conditional)),
-    firstBuild: readOnlySet(firstBuild),
+    firstBuild: readOnlyMap(firstBuild),
     // What each write must be bound to: the admitted reusable persona role, or a creation (whose id only this invocation's own
     // acknowledged create can supply), and each roleGrants target's resolved id.
     personaRoles: readOnlyMap(new Map([...personaRole].map(([k, f]) => [k, Object.freeze({ kind: f.state, roleId: f.roleId, businessUnitId: f.businessUnitId })]))),

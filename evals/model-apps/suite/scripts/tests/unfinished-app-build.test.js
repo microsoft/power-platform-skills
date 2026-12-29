@@ -80,7 +80,7 @@ test('a table made again after the app was published: the stop names both approv
   const [[id, live]] = w.apps();
   assert.equal(live, true);
   assert.match(halt.message, /the table 'contoso_task' was deleted and made again while this build ran.*Run the same command again\./);
-  assert.match(halt.message, /That run can need two approvals from the maker: for access to a table that was made again, by the --authorize key it lists, and for updating the app, which is already published \(--allow-destructive, for a run without prompts\)\. Pass either only when the maker has approved it\.$/);
+  assert.match(halt.message, /That run can need two approvals from the maker: for access to a table that was made again or whose rows changed, by the --authorize key it lists, and for updating the app, which is already published \(--allow-destructive, for a run without prompts\)\. Pass either only when the maker has approved it\.$/);
   // As it says: with the key alone the rerun stops for the other one, and with both it finishes. (The roles kept what the shared fake rows hold.)
   assert.match(refusedBy(await w.run(undefined, UNATTENDED)).message, /--allow-destructive/);
   finished(await w.run(undefined, { ...UNATTENDED, allowDestructive: true }), w, id);

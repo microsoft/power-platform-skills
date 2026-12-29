@@ -664,7 +664,7 @@ function createLifecycleOrg(options = {}) {
     const out = { ...extra };
     for (const name of listOf(query.$select)) {
       if (full[name] !== undefined && full[name] !== null) out[name] = full[name];
-      else if (name === '_createdby_value' && schema.nullable.has(name)) out[name] = IDS.user; // a row of a table a run created is the calling user's, unless it was seeded as somebody else's
+      else if (['_createdby_value', '_modifiedby_value'].includes(name) && schema.nullable.has(name)) out[name] = IDS.user; // a row of a table a run created is the calling user's, unless a test made it somebody else's
       else if (schema.nullable.has(name)) out[name] = null;
       else throw new Unmodelled(`${schema.info.logical} ${full[schema.info.id]} holds no ${name}, which the platform always fills`);
     }
@@ -1197,7 +1197,7 @@ function createLifecycleOrg(options = {}) {
       return noContent();
     }
     // The privileges a user holds through roles and teams, of the names asked for. The one user modelled is the maker (System Administrator:
-    // every privilege at Global depth), unless a test puts other entries for a name in `org.callerPrivileges`. Documented, not measured.
+    // every privilege at Global depth), unless a test puts other entries for a name in `org.callerPrivileges`. The shape of an entry is live-verified.
     // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/retrieveusersetofprivilegesbynames
     const userPrivileges = /^\/systemusers\(([^)]+)\)\/Microsoft\.Dynamics\.CRM\.RetrieveUserSetOfPrivilegesByNames\(PrivilegeNames=@names\)$/.exec(p);
     if (method === 'GET' && userPrivileges) {

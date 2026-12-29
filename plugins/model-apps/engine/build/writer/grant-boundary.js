@@ -1,7 +1,7 @@
 'use strict';
 // The write boundary of the security phase's grants (engine/build/writer/security.js): the last check of every privilege action an
 // admitted apply sends. Admission (engine/build/grant-admission.js) decided, from reads alone, which grants may be sent and on which
-// role; this module makes each privilege request that actually leaves keep to that decision, because four things can change between
+// role; this module makes each privilege request that actually leaves keep to that decision, because five things can change between
 // the two:
 //   * a table the build was to create in this invocation may not have been confirmed as created (its create's answer was lost, or
 //     someone else made it meanwhile), and only this invocation's own acknowledged create of that same table (its MetadataId, kept in
@@ -11,6 +11,7 @@
 //     not sent (nothing is, when that is all the call would change), and one it no longer holds, or whose role cannot be read, is
 //     refused with its key unless that key was given. The write itself carries no condition (the service offers none), so access taken
 //     away after this last read can come back with a replacement that narrows something else;
+//   * a table of the app's first build can be given rows since: its grant goes on only while grant-first-build.js still proves it, read last;
 //   * a table can be replaced while a call runs (the SDK reads its privilege metadata, then sends), so each needed incarnation is read
 //     again immediately before the privilege request is let through. That is a check at the boundary, not an atomic server guarantee;
 //   * the vendored SDK's `createPersonaRole` can select a different role after a failed create and then replaces
@@ -49,7 +50,7 @@ class GrantBoundaryRefusal extends Error {
  * The boundary of one apply's security phase. `null` when there is nothing to guard (a dry run, or a spec with no persona or grant).
  * @param {{ spec: object, verdict: object, createdTableIds: Map<string,string>|undefined, provision: object }} input
  */
-function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowIdOf = () => undefined, flowTableOf = () => undefined, flowPhaseRan = true, frozenFlows }) {
+function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowIdOf = () => undefined, flowTableOf = () => undefined, flowPhaseRan = true, frozenFlows, sampleIdsOf = () => [] }) {
   if (!isAdmitted(verdict)) {
     throw new BuildHalt('the security phase was reached without an admitted verdict for its grants, so nothing was sent.', { phase: 'security', code: ROLE_GRANT_UNAUTHORIZED, recoverable: false, retry: RETRY.NEVER });
   }
@@ -393,6 +394,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
         if (state.replaced) refuse('a second privilege replacement');
         const res = await forward(state, transport, path, body, options, async (snap) => {
           const read = readOver(transport, apiRootOf(path));
+          const last = async (send) => { const why = await require('../grant-first-build.js').firstBuildProblem(members, verdict, read, sampleIdsOf); if (why) refuse(why); return send; };
           let flows;
           const missed = new Set();
           const holdsAll = async (exp) => {
@@ -405,7 +407,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
           state.settles = { read, ids: exp.ids };
           // The role holds exactly this set: replacing it would change nothing. Anything else, a removal or a narrower depth included, is
           // the whole replacement, as the SDK compiled it.
-          if (binding.kind !== 'reuse') return exp.body;
+          if (binding.kind !== 'reuse') return last(exp.body);
           let already = await holdsAll(exp);
           state.settles.ids = [...exp.ids, ...flows.ids]; // what the role holds or is sent of its flows' access is on their tables
           // What the role holds was not read for its own grants (all on tables this run makes), or that read got no answer. Its flows' access
@@ -421,7 +423,7 @@ function createGrantBoundary({ spec, verdict, createdTableIds, provision, flowId
           // at the depth the flow gives it: left to the flow's own step, that access would be gone until then, and for good if the run stopped.
           // What the role does not hold is not given here: that is the flow's step, with its own checks, which sends nothing when none is missing.
           const carried = new Map([...flows.added].filter(([id, depth]) => exp.live && exp.live.get(id) === depth && exp.vector.get(id) !== depth));
-          return exactPrivileges({ Privileges: [...exp.body.Privileges.filter((e) => !carried.has(privilegeIdOf(e))), ...[...carried].map(([PrivilegeId, Depth]) => ({ Depth, PrivilegeId }))] });
+          return last(exactPrivileges({ Privileges: [...exp.body.Privileges.filter((e) => !carried.has(privilegeIdOf(e))), ...[...carried].map(([PrivilegeId, Depth]) => ({ Depth, PrivilegeId }))] }));
         }, 'the privilege replacement did not complete');
         if (is2xx(res)) state.replaced = true;
         return res;

@@ -204,7 +204,7 @@ test('the stock command line\'s rebuild of a persona whose role lost its access,
 const DATA_STAGE = { script: 'build-model-app.js', args: (run) => [...COMMANDS.cold.args(run), '--stage', 'data'] };
 const fullBuild = (setup, ...extra) => ({ ...COMMANDS.cold, name: 'full', setup, args: (run) => [...COMMANDS.cold.args(run), '--non-interactive', ...extra] });
 const PROOF = ['GET /api/data/v9.2/systemusers(<id>)/Microsoft.Dynamics.CRM.RetrieveUserSetOfPrivilegesByNames(PrivilegeNames=@names)?@names=%5B%22prvReadcontoso_project%22%5D',
-  'GET /api/data/v9.2/contoso_projects?$select=contoso_projectid%2C_createdby_value&$top=1'];
+  ...['v9.2', 'v9.0'].map((version) => `GET /api/data/${version}/contoso_projects?$select=contoso_projectid%2C_createdby_value%2C_modifiedby_value%2Ccreatedon%2Cmodifiedon&$top=1`)]; // the rows at the decision, and again right before the grant
 const recordFolder = (run) => path.join(run, 'workspace', 'first-build-tables');
 const asks = (result, seen) => {
   assert.equal(result.status, 1, result.stderr.slice(-2000));
@@ -212,7 +212,7 @@ const asks = (result, seen) => {
   assert.deepEqual(seen.filter((r) => r.method !== 'GET').map((r) => r.line), []);
 };
 
-test('the data stage and then the full build of a new app with a persona: nothing is asked, for two more reads', { timeout: 300000 }, async () => {
+test('the data stage and then the full build of a new app with a persona: nothing is asked, for three more reads', { timeout: 300000 }, async () => {
   const { seen, observe } = recorder();
   const result = await measure({ command: fullBuild(DATA_STAGE), input: 'persona', traceGc: false, observe, inspect: ({ run }) => fs.readdirSync(recordFolder(run)).map((f) => JSON.parse(fs.readFileSync(path.join(recordFolder(run), f), 'utf8'))) });
   assert.equal(result.status, 0, result.stderr.slice(-2000));
@@ -243,6 +243,23 @@ test('the rerun of a first build that stopped before its roles: nothing is asked
 });
 
 const ANOTHER = '22222222-0000-4000-8000-0000000000aa';
+test('a row somebody else adds after the decision, as the app is made: the persona gets nothing', { timeout: 300000 }, async () => {
+  const { seen, observe } = recorder();
+  let added = false;
+  const answer = async (request, org) => {
+    if (added || request.method !== 'POST' || !/\/appmodules(\?|$)/.test(request.url)) return undefined;
+    added = true;
+    org.seedRow('contoso_projects', { contoso_name: 'Payroll', _createdby_value: ANOTHER, _modifiedby_value: ANOTHER });
+    return undefined;
+  };
+  const result = await measure({ command: fullBuild(DATA_STAGE), input: 'persona', traceGc: false, observe, answer });
+  assert.equal(added, true);
+  assert.equal(result.status, 1, result.stderr.slice(-2000));
+  assert.match(`${result.stdout}\n${result.stderr}`, /rows were added to 'contoso_project' or changed in it since this build checked it/);
+  assert.match(`${result.stdout}\n${result.stderr}`, /That run can need two approvals from the maker: .*whose rows changed, by the --authorize key it lists, and for updating the app, which is already published/);
+  assert.deepEqual(grantsOf(seen), []);
+});
+
 for (const [what, prepare] of [
   ['the data stage was run by 2.30.0, which kept no record of the table\'s id', async (run) => fs.rmSync(recordFolder(run), { recursive: true })],
   ['somebody else has added a row to the table since', async (run, { org }) => { org.seedRow('contoso_projects', { contoso_name: 'Payroll', _createdby_value: ANOTHER }); }],

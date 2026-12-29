@@ -7,14 +7,16 @@
 //   - this workspace's record names it, for this environment and app, and no build here has given the app's roles their access or finished
 //     (scripts/host/first-build-tables.js, which answers nothing for a record it cannot trust);
 //   - the table that is there now has the recorded id: one deleted and made again is another table;
-//   - it holds no rows but what the build's own sample rows can account for: no more of them than the spec declares, each created by this
-//     account. A table made yesterday can have been filled since, by people, or by an import or a flow that runs as the maker, and that is the
-//     case an approval is for;
+//   - it holds no rows but this account's own: no more of them than the spec's sample rows, each created and last changed by this account and
+//     not changed since its create (rowsOnlyOwn). A table made yesterday can have been filled since, or a sample row turned into a real one, and
+//     that is the case an approval is for. Rows the maker's account added by hand, within that number, are the maker's own and count as the
+//     samples do: the app's first build is not finished;
 //   - this account can see every row, without which "no other row" says nothing: its Read privilege on the table is at Global depth and
 //     has no record filter.
 // The last two are the only requests this makes, and only for a grant that would otherwise be asked about: one for the account's
 // privileges and one a table. Whatever does not answer plainly leaves the grant to be asked for. The write boundary treats such a grant as an
-// approved one: same table by id, same privileges, same reach, all read again right before the write.
+// approved one - same table by id, same privileges, same reach, all read again right before the write - and reads the table's rows again
+// there too, since the grant comes many steps after this: the rows seen here and those this run's sample-data step made or found are expected.
 const { declaredGrants } = require('../features/security/grant-approval.js');
 const { grantStanding, query } = require('./grant-standing.js');
 const { bareGuid } = require('../features/security/role-privileges.js');
@@ -27,12 +29,41 @@ const NO_ID = '00000000-0000-0000-0000-000000000000';
 // The most rows Dataverse answers in one page, so the most that can be shown to be all of them here.
 const PAGE = 5000;
 
+// The build sends each sample row whole, lookups and state in its create, and never writes it again (entity-provision.js provisionSampleData).
+// Live-verified: `createdon` and `modifiedon` of such rows are the same, with a lookup or an explicit state too; a rebuild leaves both and
+// `_modifiedby_value` as they are, and an edit moves `modifiedon`. The one thing a sample row can carry that parts them with nobody having
+// changed it is this column, whose time goes into `createdon`. Then only who changed the row last is compared.
+const TIMES_DIFFER = /^overriddencreatedon$/i;
+
 /**
- * The tables, by logical name with their id, on which this apply's persona grants need no key for the reason above.
+ * Whether a table holds only rows of this account's own, in one read of it, now: `{ ids }`, or `{ changed: true }` when a row says otherwise,
+ * or `{ unread: true }`. `known` are ids of rows that are expected beside the `samples` the spec declares.
+ * @param {Function} read a GET of a Web API path
+ * @param {{ table: string, rows: string, caller: string, samples: number, timed: boolean }} proof `timed`: a row's two times must be the same
+ */
+async function rowsOnlyOwn(read, { table, rows, caller, samples, timed }, known = new Set()) {
+  const most = Math.max(samples, known.size);
+  if (most >= PAGE) return { unread: true };
+  // One more than expected is asked for, so an answer that stays within that is the whole table:
+  //   GET contoso_projects?$select=contoso_projectid,_createdby_value,_modifiedby_value,createdon,modifiedon&$top=4
+  //   -> { "value": [ { "contoso_projectid": "<guid>", "_createdby_value": "<guid>", "_modifiedby_value": "<guid>", "createdon": "2026-10-01T00:00:00Z", "modifiedon": "2026-10-01T00:00:00Z" }, ... ] }
+  // The times are whole seconds, so a change by this same account within the second of the create does not show.
+  let answer;
+  try { answer = await read(`${rows}${query([['$select', `${table}id,_createdby_value,_modifiedby_value,createdon,modifiedon`], ['$top', String(most + 1)]])}`); } catch { return { unread: true }; }
+  const held = answer && answer.status === 200 && answer.data && Array.isArray(answer.data.value) && listIsWhole(answer.data, 'value', answer.data.value.length) ? answer.data.value : null;
+  if (!held) return { unread: true };
+  const ids = held.map((r) => bareGuid(r && r[`${table}id`]));
+  const own = held.every((r) => r && bareGuid(r._createdby_value) === caller && bareGuid(r._modifiedby_value) === caller && (!timed || (typeof r.createdon === 'string' && r.createdon === r.modifiedon)));
+  return own && (held.length <= samples || ids.every((id) => known.has(id))) ? { ids } : { changed: true };
+}
+
+/**
+ * The tables, by logical name with what their proof rests on (`id`, and what rowsOnlyOwn takes, with the `seen` row ids), on which this apply's
+ * persona grants need no key for the reason above.
  * @param {object} spec
  * @param {object} facts readGrantFacts' answer
  * @param {{ read: Function, approved?: Set<string>, firstBuild?: () => Map<string, { id: string, rows: string }> | null }} ports `firstBuild` answers the workspace's record
- * @returns {Promise<Map<string, string>>}
+ * @returns {Promise<Map<string, object>>}
  */
 async function firstBuildTables(spec, facts, { read, approved = new Set(), firstBuild }) {
   const none = new Map();
@@ -51,7 +82,8 @@ async function firstBuildTables(spec, facts, { read, approved = new Set(), first
     if ([...reads.values()].some((p) => !p)) return none;
     // GET systemusers(<id>)/Microsoft.Dynamics.CRM.RetrieveUserSetOfPrivilegesByNames(PrivilegeNames=@names)?@names=["prvReadcontoso_Project"]
     //   -> { "RolePrivileges": [ { "Depth": "Global", "PrivilegeId": "<guid>", "BusinessUnitId": "<guid>", "RecordFilterId": "<empty guid>", ... } ] }
-    // What the account holds through its roles and its teams' roles, one entry for each that gives the privilege.
+    // What the account holds through its roles and its teams' roles, one entry for each that gives the privilege (the answer's shape is
+    // live-verified for a new custom table: the depth by name, an empty GUID for no record filter).
     // https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrieveusersetofprivilegesbynames
     const names = encodeURIComponent(JSON.stringify([...reads.values()].map((p) => p.name)));
     const account = await read(`systemusers(${facts.caller})/Microsoft.Dynamics.CRM.RetrieveUserSetOfPrivilegesByNames(PrivilegeNames=@names)?@names=${names}`);
@@ -60,18 +92,35 @@ async function firstBuildTables(spec, facts, { read, approved = new Set(), first
     const out = new Map();
     for (const table of tables) {
       if (!seesAll.has(lower(reads.get(table).privilegeId))) continue;
-      const samples = sampleRecordsFor(spec, own.get(table)).length;
-      if (samples >= PAGE) continue;
-      // One more than the spec's sample rows is asked for, so an answer that stays within them is the whole table:
-      //   GET contoso_projects?$select=contoso_projectid,_createdby_value&$top=4   ->   { "value": [ { "contoso_projectid": "<guid>", "_createdby_value": "<guid>" }, ... ] }
-      const answer = await read(`${recorded.get(table).rows}${query([['$select', `${table}id,_createdby_value`], ['$top', String(samples + 1)]])}`);
-      const held = answer && answer.status === 200 && answer.data && Array.isArray(answer.data.value) && listIsWhole(answer.data, 'value', answer.data.value.length) ? answer.data.value : null;
-      if (held && held.length <= samples && held.every((r) => r && bareGuid(r._createdby_value) === facts.caller)) out.set(table, recorded.get(table).id);
+      const records = sampleRecordsFor(spec, own.get(table));
+      const { id, rows: set } = recorded.get(table);
+      const proof = { id, table, rows: set, caller: facts.caller, samples: records.length, timed: !records.some((r) => Object.keys(r || {}).some((key) => TIMES_DIFFER.test(key))) };
+      const { ids } = await rowsOnlyOwn(read, proof);
+      if (ids) out.set(table, { ...proof, seen: ids });
     }
     return out;
   } catch {
     return none;
   }
+}
+
+/**
+ * Why a grant admitted for the reason above is not let through now, or null: its table's rows, read again right before the privilege request,
+ * once for each such table of the call. That is a check, not a lock: the service takes no condition on the privilege write.
+ * @param {object[]} members the call's recorded grants
+ * @param {object} verdict admission's
+ * @param {Function} read a GET of a Web API path
+ * @param {(table: string) => string[]} sampleIdsOf the sample rows this run made or found
+ * @returns {Promise<string|null>}
+ */
+async function firstBuildProblem(members, verdict, read, sampleIdsOf) {
+  const proofs = new Map(members.filter((m) => m.key && verdict.firstBuild.has(m.key)).map((m) => [m.table, verdict.firstBuild.get(m.key)]));
+  for (const [table, proof] of proofs) {
+    const now = await rowsOnlyOwn(read, proof, new Set([...proof.seen, ...sampleIdsOf(table)]));
+    if (now.unread) return `the rows of '${table}' could not be read again right before its access was granted. Run the same command again`;
+    if (now.changed) return `rows were added to '${table}' or changed in it since this build checked it, so access to it needs the maker's approval. The next run lists the key to approve`;
+  }
+  return null;
 }
 
 /**
@@ -86,4 +135,4 @@ function firstBuildRecord(ports, { spec, environment, workspaceDir }) {
   };
 }
 
-module.exports = { firstBuildTables, firstBuildRecord };
+module.exports = { firstBuildTables, firstBuildRecord, firstBuildProblem };

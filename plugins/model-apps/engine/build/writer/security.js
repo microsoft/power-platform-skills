@@ -129,6 +129,8 @@ async function resolveRoleGrantTarget(provision, grant, buCache) {
 }
 
 // What the grants of a later attempt still hold to: the tables this invocation made, and the table each of its flows was read back with.
+// The ids of a table's sample rows this attempt made or found, `{ "contoso_Project": ["<guid>", ...] }` by the spec's schema name.
+const sampleIdsOf = (records, table) => Object.entries(records || {}).filter(([name]) => name.toLowerCase() === table).flatMap(([, ids]) => ids || []).filter((id) => typeof id === 'string').map((id) => id.toLowerCase());
 const ofInvocation = (createdTables) => {
   if (!(createdTables instanceof Set)) return {};
   const { createdTableIdentities, flowBackingTables } = require('../../features/tables/created-table-identities.js');
@@ -146,7 +148,7 @@ const ofInvocation = (createdTables) => {
 async function securityPhase(callInputs, attemptState) {
   const { spec, provision } = callInputs;
   const boundary = callInputs.apply && ((spec.personas || []).length || (spec.roleGrants || []).length)
-    ? require('./grant-boundary.js').createGrantBoundary({ spec, verdict: callInputs.opts.grantAdmission, ...ofInvocation(attemptState.createdTables), provision, flowIdOf: (f) => attemptState.result.created.businessProcessFlows[`${f.entity}|${f.name}`], flowTableOf: (f) => attemptState.result.created.bpfBackingTables[`${f.entity}|${f.name}`], flowPhaseRan: callInputs.has('business-process-flows') })
+    ? require('./grant-boundary.js').createGrantBoundary({ spec, verdict: callInputs.opts.grantAdmission, ...ofInvocation(attemptState.createdTables), provision, flowIdOf: (f) => attemptState.result.created.businessProcessFlows[`${f.entity}|${f.name}`], flowTableOf: (f) => attemptState.result.created.bpfBackingTables[`${f.entity}|${f.name}`], flowPhaseRan: callInputs.has('business-process-flows'), sampleIdsOf: (table) => sampleIdsOf(attemptState.result.created.records, table) })
     : null;
   try {
     if (boundary) await boundary.findUngrantable();
