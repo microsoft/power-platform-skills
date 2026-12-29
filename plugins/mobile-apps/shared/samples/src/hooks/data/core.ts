@@ -271,6 +271,10 @@ export interface RunMutationOptions {
  * cache updates with automatic rollback on failure. Adapters signal failure by throwing; this
  * turns that into a `MutationResult` the screen can render.
  */
+// Per-query-key monotonic epoch so an older failed optimistic mutation never overwrites
+// a newer mutation's snapshot or committed cache update.
+const optimisticKeyEpochs = new Map<string, number>();
+
 export function useSourceMutation(invalidateKey: readonly unknown[]) {
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
@@ -278,34 +282,47 @@ export function useSourceMutation(invalidateKey: readonly unknown[]) {
   // depending on it directly would hand screens a new `run` on every render.
   const keyRef = useRef(invalidateKey);
   keyRef.current = invalidateKey;
-  // Track concurrent optimistic runs so an older failure never overwrites a newer succeeded run.
-  const activeOptimisticRef = useRef(0);
 
   const run = useCallback(
     async <R>(action: () => Promise<R>, options?: RunMutationOptions): Promise<MutationResult<R>> => {
       setSaving(true);
       const hasOptimistic = Boolean(options?.optimisticUpdate);
+      const epochKey = JSON.stringify(keyRef.current);
+      let myEpoch = 0;
       let rollback: (() => void) | void = undefined;
       let snapshots: Array<[readonly unknown[], unknown]> | null = null;
-      let beforeKeyHashes: Set<string> | null = null;
-      if (hasOptimistic) activeOptimisticRef.current += 1;
+      let createdKeys: Array<readonly unknown[]> = [];
       try {
         if (options?.optimisticUpdate) {
           await queryClient.cancelQueries({ queryKey: keyRef.current });
+          myEpoch = (optimisticKeyEpochs.get(epochKey) ?? 0) + 1;
+          optimisticKeyEpochs.set(epochKey, myEpoch);
           snapshots = queryClient.getQueriesData({ queryKey: keyRef.current });
-          beforeKeyHashes = new Set(snapshots.map(([queryKey]) => JSON.stringify(queryKey)));
+          const beforeKeyHashes = new Set(snapshots.map(([queryKey]) => JSON.stringify(queryKey)));
           rollback = options.optimisticUpdate(queryClient);
+          // Capture ONLY entries created synchronously by `optimisticUpdate`, never unrelated
+          // queries fetched while `action()` is pending.
+          createdKeys = queryClient
+            .getQueriesData({ queryKey: keyRef.current })
+            .map(([queryKey]) => queryKey)
+            .filter((queryKey) => !beforeKeyHashes.has(JSON.stringify(queryKey)));
         }
         const value = await action();
+        if (hasOptimistic) {
+          // Advance the epoch on commit so any older still-in-flight optimistic run will not
+          // roll back over this committed write if that older run later fails.
+          optimisticKeyEpochs.set(epochKey, (optimisticKeyEpochs.get(epochKey) ?? 0) + 1);
+        }
         await queryClient.invalidateQueries({ queryKey: keyRef.current });
         return { ok: true, value };
       } catch (error) {
+        const isLatestRun = hasOptimistic && optimisticKeyEpochs.get(epochKey) === myEpoch;
         if (typeof rollback === 'function') {
           rollback();
-        } else if (snapshots && activeOptimisticRef.current <= 1) {
+        } else if (snapshots && isLatestRun) {
           // Restore previous entries (TanStack Query treats setQueryData(key, undefined) as a
-          // no-op, so remove entries that had no prior cached data) and drop any newly fabricated
-          // cache entries added during optimisticUpdate.
+          // no-op, so remove entries that had no prior cached data) and drop only entries
+          // fabricated synchronously by this run's `optimisticUpdate`.
           for (const [queryKey, previous] of snapshots) {
             if (previous === undefined) {
               queryClient.removeQueries({ queryKey, exact: true });
@@ -313,22 +330,17 @@ export function useSourceMutation(invalidateKey: readonly unknown[]) {
               queryClient.setQueryData(queryKey, previous);
             }
           }
-          if (beforeKeyHashes) {
-            for (const [queryKey] of queryClient.getQueriesData({ queryKey: keyRef.current })) {
-              if (!beforeKeyHashes.has(JSON.stringify(queryKey))) {
-                queryClient.removeQueries({ queryKey, exact: true });
-              }
-            }
+          for (const queryKey of createdKeys) {
+            queryClient.removeQueries({ queryKey, exact: true });
           }
         }
-        // Always reconcile affected queries with the source after an optimistic failure so an
-        // overlapping sibling mutation's committed changes are never lost behind a stale snapshot.
+        // Reconcile both active and inactive queries after an optimistic failure so stale
+        // snapshots never persist even when overlapping mutations ran.
         if (hasOptimistic) {
-          await queryClient.invalidateQueries({ queryKey: keyRef.current });
+          await queryClient.invalidateQueries({ queryKey: keyRef.current, refetchType: 'all' });
         }
         return { ok: false, message: errorMessage(error, 'Could not save your changes') };
       } finally {
-        if (hasOptimistic) activeOptimisticRef.current = Math.max(0, activeOptimisticRef.current - 1);
         setSaving(false);
       }
     },

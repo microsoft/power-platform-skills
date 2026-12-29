@@ -178,8 +178,9 @@ test('shared v3 components keep AA contrast, 44pt touch targets, and aligned car
   assert.match(sheet, /Gesture\.Pan\(\)/);
   assert.match(sheet, /GestureHandlerRootView/);
   assert.match(sheet, /Platform\.OS === 'web'/);
-  assert.match(sheet, /if \(finished\) runOnJS\(finishUserClose\)\(\)/);
-  assert.match(sheet, /if \(finished\) runOnJS\(finishControlledClose\)\(\)/);
+  assert.match(sheet, /if \(finished\) runOnJS\(finishClose\)\(\)/);
+  assert.match(sheet, /handleRequestClose/);
+  assert.match(sheet, /requestDragDismiss/);
   assert.match(sheet, /<Modal visible=\{mounted\}/);
   assert.match(sheet, /\.onFinalize\(/);
   assert.match(sheet, /useWindowDimensions\(\)/);
@@ -288,14 +289,15 @@ test('native mobile UX P0 fixes: pluralize English rules, Android shadows, tabBa
   assert.match(listDataSrc, /hasLoadedRef/);
   assert.match(listDataSrc, /if \(!isRefresh && !hasLoadedRef\.current\) setLoading\(true\)/);
 
-  // 6) useSourceMutation supports optional optimisticUpdate with overlap-safe rollback & reconciliation.
+  // 6) useSourceMutation supports optional optimisticUpdate with epoch-safe rollback & reconciliation.
   const coreSrc = read('shared/samples/src/hooks/data/core.ts');
   assert.match(coreSrc, /optimisticUpdate\?:/);
   assert.match(coreSrc, /cancelQueries\(/);
   assert.match(coreSrc, /getQueriesData\(/);
   assert.match(coreSrc, /setQueryData\(/);
   assert.match(coreSrc, /removeQueries\(/);
-  assert.match(coreSrc, /activeOptimisticRef/);
+  assert.match(coreSrc, /optimisticKeyEpochs/);
+  assert.match(coreSrc, /refetchType:\s*'all'/);
 
   // 7) Must-have native mobile UX primitives, hooks, and device action helpers are wired end-to-end.
   const componentsSrc = read('shared/samples/v3/src/components/index.tsx');
@@ -305,6 +307,8 @@ test('native mobile UX P0 fixes: pluralize English rules, Android shadows, tabBa
   assert.match(photoViewer, /\.maxPointers\(1\)/);
   assert.match(photoViewer, /isPinching/);
   assert.match(photoViewer, /onCloseRef/);
+  assert.match(photoViewer, /containedWidth/);
+  assert.match(photoViewer, /ownerToken/);
   assert.match(photoViewer, /numberOfTaps\(2\)/);
   assert.match(photoViewer, /\.onFinalize\(/);
   assert.match(photoViewer, /<Portal open zIndex=\{100001\}>/);
@@ -329,6 +333,7 @@ test('native mobile UX P0 fixes: pluralize English rules, Android shadows, tabBa
   const formDraftSrc = read('shared/samples/src/hooks/useFormDraft.ts');
   assert.match(formDraftSrc, /@react-native-async-storage\/async-storage/);
   assert.match(formDraftSrc, /pendingPayloadRef/);
+  assert.match(formDraftSrc, /AppState\.addEventListener/);
   assert.match(formDraftSrc, /clearDraft/);
   assert.match(formDraftSrc, /if \(active\) setLoading\(false\)/);
 

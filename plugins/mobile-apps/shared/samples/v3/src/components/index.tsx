@@ -61,15 +61,18 @@ const selectedState = (selected: boolean) =>
 const BottomSheetContext = createContext(false);
 
 type PhotoOverlayPayload = {
+  owner: symbol;
   uri: string;
   title?: string;
   caption?: string;
   onClose: () => void;
 };
 
+type SetPhotoOverlay = React.Dispatch<React.SetStateAction<PhotoOverlayPayload | null>>;
+
 // Allows a `PhotoViewer` nested inside a `BottomSheet` to mount directly inside that sheet's own
 // native `<Modal>` window & `GestureHandlerRootView` (above the sheet, never hidden behind it).
-const BottomSheetPhotoOverlayContext = createContext<((payload: PhotoOverlayPayload | null) => void) | null>(null);
+const BottomSheetPhotoOverlayContext = createContext<SetPhotoOverlay | null>(null);
 
 /** Subtle native tactile confirmation on iOS/Android; no-op on web or when hardware haptics are unavailable. */
 function triggerHaptic(kind: 'selection' | 'light' | 'success' = 'selection') {
@@ -1642,39 +1645,48 @@ export function BottomSheet({
   const hiddenOffset = Math.max(480, Math.round(windowHeight * 0.9));
   const reducedMotion = useReducedMotion();
   // Separate presentation state lets controlled `open={false}` transitions play their exit
-  // animation cleanly before hiding the native `<Modal>`.
+  // animation cleanly before hiding the native `<Modal>`, while never hiding the sheet if the
+  // parent keeps `open={true}` (for example while showing a dirty-form discard dialog).
   const [mounted, setMounted] = useState(open);
   const mountedRef = useRef(open);
   mountedRef.current = mounted;
+  const openRef = useRef(open);
+  openRef.current = open;
   const [photoOverlay, setPhotoOverlay] = useState<PhotoOverlayPayload | null>(null);
   const isClosing = useSharedValue(false);
   const translateY = useSharedValue(Platform.OS === 'web' || reducedMotion ? 0 : hiddenOffset);
   const backdropOpacity = useSharedValue(Platform.OS === 'web' || reducedMotion ? 1 : 0);
 
-  const finishUserClose = useCallback(() => {
-    setMounted(false);
-    setPhotoOverlay(null);
-    onOpenChange(false);
-  }, [onOpenChange]);
-
-  const finishControlledClose = useCallback(() => {
+  const finishClose = useCallback(() => {
     setMounted(false);
     setPhotoOverlay(null);
   }, []);
 
-  const close = useCallback(() => {
-    if (Platform.OS === 'web' || reducedMotion) {
-      finishUserClose();
+  const requestClose = useCallback(() => {
+    onOpenChange(false);
+  }, [onOpenChange]);
+
+  // Android Back while a Modal is open fires `Modal.onRequestClose` (not `BackHandler`), so
+  // route Back to any active nested `PhotoViewer` first before asking the sheet to close.
+  const handleRequestClose = useCallback(() => {
+    if (photoOverlay) {
+      photoOverlay.onClose();
       return;
     }
-    if (isClosing.value) return;
-    isClosing.value = true;
-    backdropOpacity.value = withTiming(0, { duration: 160 });
-    translateY.value = withTiming(hiddenOffset, { duration: 180, easing: Easing.in(Easing.cubic) }, (finished) => {
-      if (finished) runOnJS(finishUserClose)();
-      else isClosing.value = false;
+    requestClose();
+  }, [photoOverlay, requestClose]);
+
+  const requestDragDismiss = useCallback(() => {
+    onOpenChange(false);
+    // If the parent declines dismissal (keeps `open={true}`), snap the dragged sheet back smoothly.
+    requestAnimationFrame(() => {
+      if (openRef.current) {
+        isClosing.value = false;
+        backdropOpacity.value = withTiming(1, { duration: 160 });
+        translateY.value = withSpring(0, { damping: 24, stiffness: 300, mass: 0.9 });
+      }
     });
-  }, [backdropOpacity, finishUserClose, hiddenOffset, isClosing, reducedMotion, translateY]);
+  }, [backdropOpacity, isClosing, onOpenChange, translateY]);
 
   useEffect(() => {
     if (open) {
@@ -1695,26 +1707,26 @@ export function BottomSheet({
       };
     }
 
-    // Controlled dismissal (`open` changed from true -> false by parent): animate out before unmounting.
+    // Parent accepted dismissal (`open` is now false): animate smoothly out before hiding Modal.
     if (!mountedRef.current) {
       isClosing.value = false;
       return undefined;
     }
     if (Platform.OS === 'web' || reducedMotion) {
-      finishControlledClose();
+      finishClose();
       return undefined;
     }
     isClosing.value = true;
     backdropOpacity.value = withTiming(0, { duration: 160 });
     translateY.value = withTiming(hiddenOffset, { duration: 180, easing: Easing.in(Easing.cubic) }, (finished) => {
-      if (finished) runOnJS(finishControlledClose)();
+      if (finished) runOnJS(finishClose)();
       else isClosing.value = false;
     });
     return () => {
       cancelAnimation(translateY);
       cancelAnimation(backdropOpacity);
     };
-  }, [backdropOpacity, finishControlledClose, hiddenOffset, isClosing, open, reducedMotion, translateY]);
+  }, [backdropOpacity, finishClose, hiddenOffset, isClosing, open, reducedMotion, translateY]);
 
   const backdropStyle = useAnimatedStyle(() => ({
     opacity: backdropOpacity.value,
@@ -1736,15 +1748,7 @@ export function BottomSheet({
       if (isClosing.value) return;
       if (event.translationY > SHEET_DISMISS_DISTANCE || event.velocityY > SHEET_DISMISS_VELOCITY) {
         isClosing.value = true;
-        backdropOpacity.value = withTiming(0, { duration: 150 });
-        translateY.value = withTiming(
-          hiddenOffset,
-          { duration: 170, easing: Easing.in(Easing.cubic) },
-          (finished) => {
-            if (finished) runOnJS(finishUserClose)();
-            else isClosing.value = false;
-          },
-        );
+        runOnJS(requestDragDismiss)();
       } else {
         backdropOpacity.value = withTiming(1, { duration: 160 });
         translateY.value = withSpring(0, { damping: 24, stiffness: 300, mass: 0.9 });
@@ -1778,7 +1782,7 @@ export function BottomSheet({
           height={44}
           px={0}
           rounded={22}
-          onPress={close}
+          onPress={requestClose}
           aria-label={`Close ${title}`}
           icon={<Ionicons name="close" size={20} color={theme.text1.val} />}
         />
@@ -1806,7 +1810,7 @@ export function BottomSheet({
           />
           <Pressable
             style={{ flex: 1 }}
-            onPress={close}
+            onPress={requestClose}
             accessibilityRole="button"
             accessibilityLabel={`Dismiss ${title}`}
           />
@@ -1847,7 +1851,7 @@ export function BottomSheet({
   );
 
   return (
-    <Modal visible={mounted} transparent animationType="none" onRequestClose={close}>
+    <Modal visible={mounted} transparent animationType="none" onRequestClose={handleRequestClose}>
       {/* On Android/iOS, React Native Modal mounts a separate native window outside PowerAppsProvider's
           GestureHandlerRootView, so the pan-to-dismiss handle needs its own root inside the Modal. */}
       {Platform.OS === 'web' ? modalBody : <GestureHandlerRootView style={{ flex: 1 }}>{modalBody}</GestureHandlerRootView>}
@@ -2576,6 +2580,35 @@ function PhotoViewerContent({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
+  const defaultStageH = Math.max(240, windowHeight * 0.72);
+  const stageWidth = useSharedValue(windowWidth);
+  const stageHeight = useSharedValue(defaultStageH);
+  const containedWidth = useSharedValue(windowWidth);
+  const containedHeight = useSharedValue(defaultStageH);
+  const naturalSizeRef = useRef<{ width: number; height: number } | null>(null);
+
+  const updateContainedBounds = useCallback(
+    (sW: number, sH: number, nat: { width: number; height: number } | null) => {
+      stageWidth.value = sW;
+      stageHeight.value = sH;
+      if (!nat || nat.width <= 0 || nat.height <= 0) {
+        containedWidth.value = sW;
+        containedHeight.value = sH;
+        return;
+      }
+      const stageAspect = sW / Math.max(1, sH);
+      const imageAspect = nat.width / nat.height;
+      if (imageAspect > stageAspect) {
+        containedWidth.value = sW;
+        containedHeight.value = sW / imageAspect;
+      } else {
+        containedHeight.value = sH;
+        containedWidth.value = sH * imageAspect;
+      }
+    },
+    [containedHeight, containedWidth, stageHeight, stageWidth],
+  );
+
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
   const panX = useSharedValue(0);
@@ -2595,6 +2628,8 @@ function PhotoViewerContent({
   // passes a fresh inline `onClose` callback on unrelated re-renders.
   useEffect(() => {
     if (!visible) return undefined;
+    naturalSizeRef.current = null;
+    updateContainedBounds(windowWidth, defaultStageH, null);
     isClosing.value = false;
     isPinching.value = false;
     scale.value = 1;
@@ -2612,7 +2647,7 @@ function PhotoViewerContent({
       cancelAnimation(dismissY);
       cancelAnimation(backdropOpacity);
     };
-  }, [backdropOpacity, dismissY, isClosing, isPinching, panX, panY, savedPanX, savedPanY, savedScale, scale, uri, visible]);
+  }, [backdropOpacity, defaultStageH, dismissY, isClosing, isPinching, panX, panY, savedPanX, savedPanY, savedScale, scale, updateContainedBounds, uri, visible, windowWidth]);
 
   // Keep Android hardware back handling in its own effect using `onCloseRef` so parent re-renders
   // never tear down or reset active pinch/pan gestures.
@@ -2648,9 +2683,10 @@ function PhotoViewerContent({
         const clamped = Math.min(4, scale.value);
         savedScale.value = clamped;
         scale.value = clamped;
-        // Re-clamp pan offsets when pinching out so the photo stays flush with the viewport edges.
-        const maxX = ((clamped - 1) * windowWidth) / 2;
-        const maxY = ((clamped - 1) * windowHeight) / 2;
+        // Clamp pan offsets against the measured stage & contained image dimensions so zoomed
+        // landscape/portrait photos can never pan off-screen.
+        const maxX = Math.max(0, (clamped * containedWidth.value - stageWidth.value) / 2);
+        const maxY = Math.max(0, (clamped * containedHeight.value - stageHeight.value) / 2);
         const clampedX = Math.max(-maxX, Math.min(maxX, panX.value));
         const clampedY = Math.max(-maxY, Math.min(maxY, panY.value));
         savedPanX.value = clampedX;
@@ -2686,8 +2722,8 @@ function PhotoViewerContent({
     .onUpdate((event) => {
       if (isClosing.value || isPinching.value) return;
       if (savedScale.value > 1.05) {
-        const maxX = ((savedScale.value - 1) * windowWidth) / 2;
-        const maxY = ((savedScale.value - 1) * windowHeight) / 2;
+        const maxX = Math.max(0, (savedScale.value * containedWidth.value - stageWidth.value) / 2);
+        const maxY = Math.max(0, (savedScale.value * containedHeight.value - stageHeight.value) / 2);
         panX.value = Math.max(-maxX, Math.min(maxX, savedPanX.value + event.translationX));
         panY.value = Math.max(-maxY, Math.min(maxY, savedPanY.value + event.translationY));
       } else {
@@ -2737,12 +2773,27 @@ function PhotoViewerContent({
   }));
 
   const photoStage = (
-    <Animated.View style={[{ flex: 1, alignItems: 'center', justifyContent: 'center' }, imageStyle]}>
+    <Animated.View
+      style={[{ flex: 1, alignItems: 'center', justifyContent: 'center' }, imageStyle]}
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        if (width > 0 && height > 0) {
+          updateContainedBounds(width, height, naturalSizeRef.current);
+        }
+      }}
+    >
       <Image
         source={{ uri }}
         contentFit="contain"
         accessibilityLabel={title ?? caption ?? 'Photo preview'}
-        style={{ width: windowWidth, height: Math.max(240, windowHeight * 0.72) }}
+        style={{ width: '100%', height: '100%' }}
+        onLoad={(event) => {
+          const src = event.source;
+          if (src && src.width > 0 && src.height > 0) {
+            naturalSizeRef.current = { width: src.width, height: src.height };
+            updateContainedBounds(stageWidth.value, stageHeight.value, naturalSizeRef.current);
+          }
+        }}
       />
     </Animated.View>
   );
@@ -2813,6 +2864,7 @@ export function PhotoViewer({
   onClose: () => void;
 }) {
   const setSheetPhotoOverlay = useContext(BottomSheetPhotoOverlayContext);
+  const ownerToken = useRef(Symbol('PhotoViewer')).current;
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const stableOnClose = useCallback(() => {
@@ -2820,14 +2872,14 @@ export function PhotoViewer({
   }, []);
 
   useEffect(() => {
-    if (!setSheetPhotoOverlay) return undefined;
-    if (visible && uri) {
-      setSheetPhotoOverlay({ uri, title, caption, onClose: stableOnClose });
-    } else {
-      setSheetPhotoOverlay(null);
-    }
-    return () => setSheetPhotoOverlay(null);
-  }, [caption, setSheetPhotoOverlay, stableOnClose, title, uri, visible]);
+    if (!setSheetPhotoOverlay || !visible || !uri) return undefined;
+    setSheetPhotoOverlay({ owner: ownerToken, uri, title, caption, onClose: stableOnClose });
+    // Clear ONLY if this instance still owns the sheet's overlay slot so a hidden sibling
+    // PhotoViewer never erases another visible viewer.
+    return () => {
+      setSheetPhotoOverlay((prev) => (prev?.owner === ownerToken ? null : prev));
+    };
+  }, [caption, ownerToken, setSheetPhotoOverlay, stableOnClose, title, uri, visible]);
 
   if (setSheetPhotoOverlay) return null;
   if (!visible || !uri) return null;
