@@ -91,29 +91,8 @@ test('font loading failure settles the sample splash lifecycle', () => {
   }
 });
 
-test('base Tamagui config inherits the generated-screen semantic contract from the host', () => {
-  const config = read('template/tamagui.config.ts');
-  assert.match(config, /createPowerAppsTamaguiConfig/);
-  assert.match(config, /const customConfig = \{\}/);
-  assert.match(config, /declare module 'tamagui'/);
-  assert.doesNotMatch(config, /createTamagui|withSemanticAliases|parseColorChannels/);
-});
-
-test('shipped routes own safe-area edges and avoid forbidden icons and raw hex colors', () => {
-  for (const relativePath of [
-    'template/app/(app)/home.tsx',
-    'template/app/login.tsx',
-    'template/app/oauth-callback.tsx',
-  ]) {
-    const source = read(relativePath);
-    assert.match(source, /SafeAreaView/);
-    assert.match(source, /backgroundColor:\s*theme\.surface0\.val/);
-    assert.doesNotMatch(source, /MaterialCommunityIcons/);
-    assert.doesNotMatch(source, /#[0-9a-fA-F]{3,8}\b/);
-  }
-  const callback = read('template/app/oauth-callback.tsx');
-  assert.match(callback, /didNavigate\.current/);
-  assert.strictEqual(hasNavigationTapGuard(callback), true);
+test('no bundled template directory ships in the plugin (published npm template is the sole source)', () => {
+  assert.strictEqual(fs.existsSync(path.join(pluginRoot, 'template')), false);
 });
 
 test('navigation ref guards must reset unless the route performs a terminal replace', () => {
@@ -264,45 +243,6 @@ test('SDK 57 route recipes use supported option owners without claiming runtime 
   assert.doesNotMatch(builder, /undeclared params are silently dropped at runtime/);
 });
 
-test('root runtime owns context but not route content edges', () => {
-  const layout = read('template/app/_layout.tsx');
-  assert.match(layout, /<SafeAreaProvider>/);
-  assert.match(layout, /appConfig=\{appConfig\}/);
-  assert.match(layout, /offlineProfile=\{offlineProfile\}/);
-  assert.match(layout, /defaultTheme=/);
-  assert.doesNotMatch(layout, /theme=\{lightTheme\}/);
-  assert.doesNotMatch(layout, /darkTheme=\{darkTheme\}/);
-  assert.doesNotMatch(layout, /SafeAreaView/);
-});
-
-test('native configuration follows the system light or dark appearance', () => {
-  const config = read('template/app.config.js');
-  assert.match(config, /createPowerAppsExpoConfig/);
-  assert.doesNotMatch(config, /userInterfaceStyle:\s*'automatic'/);
-});
-
-test('Babel and Metro configuration are delegated to native-host factories', () => {
-  assert.match(read('template/babel.config.js'), /createPowerAppsBabelConfig/);
-  assert.match(read('template/metro.config.js'), /createPowerAppsMetroConfig/);
-  assert.doesNotMatch(read('template/metro.config.js'), /power-apps-native-host\/metro-logger/);
-});
-
-test('bundled dependencies match the current host-factory template boundary', () => {
-  const packageJson = JSON.parse(read('template/package.json'));
-  for (const scriptName of ['dev', 'predev']) {
-    assert.strictEqual(typeof packageJson.scripts?.[scriptName], 'string');
-    assert.ok(packageJson.scripts[scriptName].trim(), `scripts.${scriptName} must not be empty`);
-  }
-  assert.strictEqual(packageJson.dependencies['expo-media-library'], undefined);
-  assert.strictEqual(packageJson.dependencies['expo-modules-core'], undefined);
-  assert.strictEqual(packageJson.devDependencies['@microsoft/power-apps-cli'], '0.15.3');
-  // Step 12 runs `npx --no-install qrcode`, so the QR generator must come from this pin.
-  assert.strictEqual(packageJson.devDependencies.qrcode, '1.5.4');
-  assert.strictEqual(packageJson.overrides.metro, '0.83.8');
-  assert.strictEqual(packageJson.scripts['bundle:android'], 'build-codegen-package android');
-  assert.strictEqual(packageJson.scripts['bundle:ios'], 'build-codegen-package ios');
-});
-
 test('create flow keeps host theme foregrounds aligned with Tamagui brand accents', () => {
   const integration = read('skills/design-system/references/tamagui-integration.md');
   for (const skill of [createSkillWorkflow(), createSkillDataModelFirst()]) {
@@ -344,12 +284,6 @@ test('Tamagui text-control guidance uses the cross-platform string callback', ()
   assert.match(textControlGuidance, /onChangeText/);
   assert.doesNotMatch(textControlGuidance, /event\.target\?\.value/);
   assert.doesNotMatch(textControlGuidance, /event\.nativeEvent\?\.text/);
-});
-
-test('template path aliases are inherited from the host tsconfig', () => {
-  const tsconfig = JSON.parse(read('template/tsconfig.json'));
-  assert.strictEqual(tsconfig.extends, '@microsoft/power-apps-native-host/config/tsconfig');
-  assert.strictEqual(tsconfig.compilerOptions, undefined);
 });
 
 test('daysFromToday returns the local calendar date, not the UTC one', () => {

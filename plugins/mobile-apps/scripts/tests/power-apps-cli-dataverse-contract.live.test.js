@@ -11,9 +11,8 @@ const { verifyDataverseServices } = require('../verify-dataverse-services');
 
 const environmentId = process.env.POWER_APPS_LIVE_DATAVERSE_ENVIRONMENT_ID;
 const environmentUrl = process.env.POWER_APPS_LIVE_DATAVERSE_URL;
-const defaultCli = path.resolve(__dirname, '..', '..', 'template', 'node_modules', '.bin', 'power-apps');
-const cliBin = process.env.POWER_APPS_LIVE_CLI_BIN || defaultCli;
-const skipReason = environmentId && environmentUrl && fs.existsSync(cliBin)
+const cliBin = process.env.POWER_APPS_LIVE_CLI_BIN || '';
+const skipReason = environmentId && environmentUrl && cliBin && fs.existsSync(cliBin)
   ? false
   : 'set Dataverse environment variables and POWER_APPS_LIVE_CLI_BIN';
 

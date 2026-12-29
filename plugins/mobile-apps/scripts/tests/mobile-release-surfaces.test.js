@@ -104,20 +104,13 @@ test('screen planning follows the foreground npm scaffold owner instead of a ret
   assert.doesNotMatch(mode, /`npm install`/);
 });
 
-test('README keeps the bundled directory as a fixture rather than a new-app template source', () => {
-  const entry = read('README.md').split(/\r?\n/).find(line => line.startsWith('- [`plugins/mobile-apps/template`]'));
-  assert.ok(entry, 'Keep the fixture navigation link with its actual scope');
-  assert.match(entry, /legacy preparation\/test fixture/);
-  assert.match(entry, /missing-guidance defaults/);
-  assert.match(entry, /not an app-template acquisition source/);
-  assert.doesNotMatch(entry, /fresh-template working directory source/);
-
-  const fixtureReadme = read('template/README.md');
-  assert.match(fixtureReadme, /legacy preparation\/test fixture/);
-  assert.match(fixtureReadme, /\[one-command npm quickstart\]\(\.\.\/README\.md#setup\)/);
-  assert.match(fixtureReadme, /lock with `npm ci`/);
-  assert.match(fixtureReadme, /Run `\/check-updates` from the existing app/);
-  assert.doesNotMatch(fixtureReadme, /\bnpx degit\b|--from-version|host@latest|Each run upgrades one template version/);
+test('README points to the published npm template and no bundled template directory exists', () => {
+  assert.equal(fs.existsSync(path.join(pluginRoot, 'template')), false);
+  const entry = read('README.md').split(/\r?\n/).find(line => line.startsWith('- [`@microsoft/power-apps-native-template`]'));
+  assert.ok(entry, 'Keep the published npm template navigation link');
+  assert.match(entry, /published npm starter template/);
+  assert.match(entry, /\/check-updates/);
+  assert.doesNotMatch(read('README.md'), /plugins\/mobile-apps\/template/);
 });
 
 test('release links are valid local references from every owned surface', () => {

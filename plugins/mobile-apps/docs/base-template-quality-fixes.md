@@ -1,9 +1,10 @@
 # Mobile Base Template Quality Contracts
 
-New apps acquire the published npm template and its selected Host contract.
-The plugin's bundled `template/` is a legacy preparation/test fixture, not the
-current app source or evidence of production/native readiness. These quality
-contracts describe bounded preparation of an acquired app and its fixture tests.
+New apps acquire the published `@microsoft/power-apps-native-template` npm package
+and its selected Host contract; this plugin does not ship a bundled `template/`
+directory, and existing apps on older templates must upgrade via `/check-updates`.
+These quality contracts describe bounded preparation of an acquired app and its
+automated verification.
 
 ## Visual and Runtime Baseline
 
@@ -81,6 +82,6 @@ route folder named `app/generated/` remains in scope. Mobile CI covers:
 - shared component accessibility and contrast contracts;
 - pristine route safe-area and icon rules;
 - generated-directory ownership;
-- legacy fixture dependency installation, TypeScript compilation, and
-  all-source mobile validation. These checks do not certify every published
-  template or a matching device binary.
+- published `@microsoft/power-apps-native-template` acquisition, preparation,
+  TypeScript compilation, and all-source mobile validation. These checks do not
+  certify a matching physical device binary.

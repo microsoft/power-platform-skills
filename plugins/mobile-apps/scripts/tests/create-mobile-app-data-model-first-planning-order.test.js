@@ -41,9 +41,6 @@ const connectivityOwnership = fs.readFileSync(
   path.join(pluginRoot, 'shared', 'references', 'connectivity-intent-ownership.md'),
   'utf8',
 );
-const templatePackage = JSON.parse(
-  fs.readFileSync(path.join(pluginRoot, 'template', 'package.json'), 'utf8'),
-);
 
 function section(source, start, end) {
   const startIndex = source.indexOf(start);
@@ -79,10 +76,6 @@ test('connectivity wording is owned by the post-materialization offline flow', (
   assert.match(
     connectivityOwnership,
     /must not add offline-specific business tables[\s\S]*services[\s\S]*stores[\s\S]*routes[\s\S]*screens/i,
-  );
-  assert.equal(
-    typeof templatePackage.dependencies['@microsoft/power-apps-native-offline'],
-    'string',
   );
   assert.match(
     connectivityOwnership,

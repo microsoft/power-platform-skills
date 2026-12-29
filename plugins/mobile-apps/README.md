@@ -578,6 +578,6 @@ Control the per-user transmission preference with:
 
 ## See also
 
-- [`plugins/mobile-apps/template`](https://github.com/microsoft/power-platform-skills/tree/main/plugins/mobile-apps/template) — legacy preparation/test fixture and missing-guidance defaults; not an app-template acquisition source
+- [`@microsoft/power-apps-native-template`](https://www.npmjs.com/package/@microsoft/power-apps-native-template) — published npm starter template acquired by `/create-mobile-app` (upgrade older apps with `/check-updates`)
 - [Expo docs](https://docs.expo.dev/)
 - [Power Apps developer docs](https://learn.microsoft.com/en-us/power-apps/developer/)

@@ -307,31 +307,27 @@ function assertPreparationPath(projectRoot, relativePath) {
   }
 }
 
-function copyMissingGuidance(projectRoot, state) {
-  const copied = [];
+/**
+ * Verifies app-local guidance files (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`)
+ * shipped by the published `@microsoft/power-apps-native-template` npm package. Never writes or
+ * backfills from a bundled plugin template; older templates missing guidance must upgrade via
+ * `/check-updates`.
+ */
+function inspectGuidanceFiles(projectRoot, state) {
   const preserved = [];
-  const skipped = [];
+  const missing = [];
   for (const relativePath of GUIDANCE_FILES) {
     assertPreparationPath(projectRoot, relativePath);
     if (state.files.get(relativePath).exists) {
       preserved.push(relativePath);
-      continue;
+    } else {
+      missing.push(relativePath);
     }
-    if (relativePath.includes('/')) {
-      // Node exposes no cross-platform openat/no-follow copy primitive. Never write
-      // through a replaceable nested parent after a path-only validation.
-      skipped.push(relativePath);
-      continue;
-    }
-    // Exclusive creation preserves even a customer file appearing after preflight.
-    // Track successful copies, not planned targets, so rollback owns only our files.
-    const sourcePath = path.join(__dirname, '..', 'template', relativePath);
-    fs.copyFileSync(sourcePath, path.join(projectRoot, relativePath), fs.constants.COPYFILE_EXCL);
-    state.createdGuidanceFiles.add(relativePath);
-    state.createdGuidanceContents.set(relativePath, fs.readFileSync(sourcePath));
-    copied.push(relativePath);
   }
-  return { copied, preserved, skipped };
+  const warnings = missing.length > 0
+    ? [`App is missing published-template guidance (${missing.join(', ')}). Run /check-updates to upgrade older templates to a current published @microsoft/power-apps-native-template release.`]
+    : [];
+  return { copied: [], preserved, skipped: missing, missing, warnings };
 }
 
 function verifyHostTsconfig(projectRoot) {
@@ -782,13 +778,13 @@ function prepareMobileTemplate(options) {
       options.screensFirst ? [...SHARED_FILES, ...DATA_LAYER_FILES] : SHARED_FILES,
       styling.family,
     );
-    guidanceFiles = copyMissingGuidance(projectRoot, originalState);
+    guidanceFiles = inspectGuidanceFiles(projectRoot, originalState);
     prepareRootLayout(projectRoot);
     assertNoDanglingLegacyImports(projectRoot);
     writtenFiles = [...originalState.files]
       .filter(([relativePath, snapshot]) => {
         if (GUIDANCE_FILES.includes(relativePath)) {
-          return originalState.createdGuidanceFiles.has(relativePath);
+          return false;
         }
         const filePath = path.join(projectRoot, relativePath);
         if (!fs.existsSync(filePath)) return false;
@@ -816,6 +812,8 @@ function prepareMobileTemplate(options) {
     copiedGuidanceFiles: guidanceFiles.copied,
     preservedGuidanceFiles: guidanceFiles.preserved,
     skippedGuidanceFiles: guidanceFiles.skipped,
+    missingGuidanceFiles: guidanceFiles.missing,
+    warnings: guidanceFiles.warnings,
   };
 }
 

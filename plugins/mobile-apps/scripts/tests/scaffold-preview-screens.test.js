@@ -16,23 +16,17 @@ const {
   scaffoldPreviewScreens,
 } = require('../scaffold-preview-screens');
 const { renderScreenGraph } = require('../render-screen-graph');
+const { writePublishedTemplateFixture } = require('./helpers/published-template-fixture');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 const SCRIPT = path.join(PLUGIN_ROOT, 'scripts', 'scaffold-preview-screens.js');
-const TEMPLATE_APP = path.join(PLUGIN_ROOT, 'template', 'app');
 const starterHome = "import { Text } from '@tamagui/tailwind';\r\nexport default function Home() { return <Text className=\"text-text0\">Starter</Text>; }\r\n";
 const starterHomeSha256 = createHash('sha256').update(starterHome).digest('hex');
 
 function freshApp(dependencies = { tamagui: '3.3.3', '@tamagui/core': '3.3.3', '@tamagui/tailwind': '3.3.3' }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scaffold-preview-'));
-  fs.cpSync(TEMPLATE_APP, path.join(root, 'app'), { recursive: true });
+  writePublishedTemplateFixture(root, { dependencies });
   fs.writeFileSync(path.join(root, ENTRY_FILE), starterHome);
-  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies }));
-  for (const [name, version] of Object.entries(dependencies)) {
-    const directory = path.join(root, 'node_modules', name);
-    fs.mkdirSync(directory, { recursive: true });
-    fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ name, version }));
-  }
   return root;
 }
 

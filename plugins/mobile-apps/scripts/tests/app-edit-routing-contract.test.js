@@ -17,7 +17,6 @@ const shared = read('shared/shared-instructions.md');
 const routing = read('shared/references/app-edit-routing.md');
 const removal = read('shared/references/data-source-removal.md');
 const pluginGuidance = read('AGENTS.md');
-const templateGuidance = read('template/AGENTS.md');
 const edit = skill('edit-app');
 // SKILL.md owns routing for both build orders, and each flow file starts at its Step 1.
 const create = createSkillWorkflow();
@@ -154,31 +153,7 @@ test('direct requests preserve intent and do not infer implementation-only work'
   assert.match(routing, /UI integration was intentionally\nnot performed/);
 });
 
-test('app guidance selects any matching advertised skill without requiring slash commands', () => {
-  const guidance = section(
-    templateGuidance,
-    '## Route natural-language requests to available skills',
-    '## Identify the app state first',
-  );
-  assert.match(guidance, /do not need to type a slash command/);
-  assert.match(guidance, /folder alone does not start a workflow/);
-  assert.match(guidance, /app state against advertised skill descriptions/);
-  assert.match(guidance, /most specific matching workflow/);
-  assert.match(guidance, /exact advertised skill name and namespace/);
-  assert.match(guidance, /respect its invocation\s+restrictions/);
-  assert.match(guidance, /Hidden implementation helpers[\s\S]*do not invoke them directly/);
-  assert.match(guidance, /required entry consent is captured, invoke the matching\s+skill/);
-  assert.match(guidance, /Do not merely suggest its command/);
-  assert.match(guidance, /Forward the original request[\s\S]*`working_dir`/);
-  assert.match(guidance, /Do not restart routing once a matching skill is running/);
-  assert.match(guidance, /invocations and approved children; let that skill own its workflow/);
-  assert.match(guidance, /not an exhaustive list or closed allowlist/);
-  assert.match(guidance, /Future or custom skills advertised by the host can match without a table entry/);
-  assert.match(guidance, /multiple workflows fit but differ in scope, ask before choosing/);
-  assert.match(guidance, /If none matches, continue only authorized bounded work/);
-  assert.match(guidance, /never install or enable skills automatically/);
-  assert.match(guidance, /Do not add a separate approval prompt just to choose or load a matching skill/);
-  assert.match(guidance, /Keep the workflow's existing scope\/cost gates/);
+test('shared and plugin guidance select any matching advertised skill without requiring slash commands', () => {
   assert.match(shared, /host-advertised skill descriptions/);
   assert.match(shared, /Future or custom advertised workflows remain eligible/);
   assert.match(shared, /Invoke a matching skill\s+instead of merely recommending its command, after required entry consent/);
@@ -190,27 +165,6 @@ test('app guidance selects any matching advertised skill without requiring slash
 });
 
 test('automatic skill invocation is not Dataverse mutation or installation approval', () => {
-  const approvals = section(
-    templateGuidance,
-    '## Keep operation approvals separate from routing',
-    '## Identify the app state first',
-  );
-  assert.match(approvals, /every selected workflow, including future\/custom skills/);
-  assert.match(approvals, /Confirm the exact target and proposed scope before cloud\/data mutations/);
-  assert.match(approvals, /changed targets or expanded scope need renewed approval/);
-  assert.match(approvals, /Dataverse work must use a matching data-workflow skill/);
-  assert.match(approvals, /validate the selected environment and tenant/);
-  assert.match(approvals, /inventory for reuse before proposing changes/);
-  assert.match(approvals, /exact schema, record,\s+connection, or app-binding changes/);
-  assert.match(approvals, /mutation approval\s+before writing/);
-  assert.match(approvals, /target is missing or conflicting, stop and clarify/);
-  assert.match(approvals, /Honor `--plan-only`/);
-  assert.match(approvals, /Never fabricate `approved_scope`, approval\s+receipts, or caller context/);
-  assert.match(approvals, /Cancellation, dismissal, or unclear consent stops the pending operation/);
-  const unavailable = section(templateGuidance, '## If skills are unavailable', '## Respect code ownership');
-  assert.match(unavailable, /required data-workflow skill is unavailable or cannot load/);
-  assert.match(unavailable, /do not replace\s+it with a generic editor or ad-hoc CLI\/HTTP mutations/);
-  assert.match(unavailable, /blocked until the required workflow and prerequisites are available/);
   assert.match(shared, /Do not add a separate approval prompt just to select or load a matching skill/);
   assert.match(shared, /Automatic routing never creates `approved_scope`, approval\s+receipts, or caller context/);
   const dataScope = section(shared, '## Data-source invocation scope', '## Version Check');
@@ -222,48 +176,10 @@ test('automatic skill invocation is not Dataverse mutation or installation appro
 });
 
 test('fresh starters do not enter the existing-app edit workflow', () => {
-  const state = section(
-    templateGuidance,
-    '## Identify the app state first',
-    '## Trigger edit-app for existing-app feature work',
-  );
-  assert.match(state, /minimal local markers/);
-  assert.match(state, /Honor current approved create\/edit\s+caller context first/);
-  assert.match(state, /Confirmed fresh starter[\s\S]*do not invoke `edit-app`/);
-  assert.match(state, /native-control request uses the available `add-native`/);
-  assert.match(state, /standalone prerequisites and approval gates/);
-  assert.match(state, /Do not\s+silently widen it to full app creation/);
-  assert.match(state, /missing\s+plan does not make the app fresh/);
-  assert.match(state, /After full-integration consent, invoke\s+`edit-app`/);
-  assert.match(state, /read-only inspection infers the current-state baseline/);
-  assert.match(state, /impact and mutation approval gates/);
-  assert.match(state, /Unclear state or intent[\s\S]*ask before choosing/);
   const direct = section(routing, '## Direct requests', '## Orchestrated calls');
   assert.match(direct, /confirmed fresh starter stays with `\/add-native`/);
   assert.match(direct, /do not invoke `\/edit-app` or silently start full app creation/);
   assert.match(direct, /Current approved create\/edit children retain their owner/);
-});
-
-test('template guidance invokes edit-app after explicit existing-app integration consent', () => {
-  const editing = section(
-    templateGuidance,
-    '## Trigger edit-app for existing-app feature work',
-    '## Trigger debug-app for reported issues',
-  );
-  assert.match(editing, /use the advertised `edit-app` workflow/);
-  assert.match(editing, /do not force other intents or custom workflows\s+through `edit-app`/);
-  assert.match(editing, /Do not merely suggest that the user run it/);
-  assert.match(editing, /Native-control prompts[\s\S]*`add-native` entry point and its shared routing/);
-  assert.match(editing, /approved child context; it does not\s+restart the entry-choice gate/);
-  assert.match(editing, /before loading or invoking `edit-app`/);
-  assert.match(editing, /\*\*Full app integration\*\*[\s\S]*invoke the available `edit-app` skill/);
-  assert.match(editing, /original request[\s\S]*absolute app root as `working_dir`[\s\S]*`entry_choice: full-integration`/);
-  assert.match(editing, /\*\*Implementation only\*\*[\s\S]*do not invoke `edit-app`/);
-  assert.match(editing, /\*\*Cancel\*\*[\s\S]*stop without loading `edit-app` or changing files/);
-  assert.match(editing, /direct `edit-app` invocation needs no mode question/);
-  assert.match(editing, /reported runtime or build problems to `debug-app`/);
-  assert.match(editing, /dependency\/template\nupgrades to `check-updates`/);
-  assert.match(editing, /genuinely new apps to `create-mobile-app`/);
 });
 
 test('edit-app metadata recognizes natural existing-app requests', () => {

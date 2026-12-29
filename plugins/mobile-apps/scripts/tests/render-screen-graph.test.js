@@ -166,9 +166,10 @@ test('tab icons come from the plan and are checked before the maker approves it'
   tabs.list[2] = { ...tabs.list[2], name: 'Reports', route: '/(app)/reports', file: 'app/(app)/reports/index.tsx', icon: 'today-outline' };
   tabs.list[1].opens = [];
   const root = project(t, tabs);
+  const { OUTER_STACK_LAYOUT } = require('./helpers/published-template-fixture');
   const layout = path.join(root, 'app', '(app)', '_layout.tsx');
   fs.mkdirSync(path.dirname(layout), { recursive: true });
-  fs.copyFileSync(path.resolve(__dirname, '../../template/app/(app)/_layout.tsx'), layout);
+  fs.writeFileSync(layout, OUTER_STACK_LAYOUT);
   const names = path.join(root, 'node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps');
   fs.mkdirSync(names, { recursive: true });
   fs.writeFileSync(path.join(names, 'Ionicons.json'), JSON.stringify({ 'today-outline': 1, 'clipboard-outline': 2 }));

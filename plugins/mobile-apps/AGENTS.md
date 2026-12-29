@@ -2,7 +2,7 @@
 
 This file provides guidance to AI Agents when working with the **mobile-app** plugin.
 
-> **Status:** Preview. The bundled `template/` remains a legacy test fixture, not a release selector or an app-version-independent native allowlist. Read [README.md](./README.md) for the command list and release gate.
+> **Status:** Preview. Templates are acquired exclusively from the published `@microsoft/power-apps-native-template` npm package (no bundled `template/` directory ships in this plugin); older apps upgrade via `/check-updates`. Read [README.md](./README.md) for the command list and release gate.
 
 ## What This Plugin Is
 
@@ -32,7 +32,7 @@ hooks/                         ← Telemetry start hooks plus validators invoked
 
 ## Template source
 
-The bundled `template/` is retained for existing preparation/source tests. Runtime selection comes from the published host's compatibility profile and the matching immutable template metadata/lock, not a plugin-owned release array, bundled snapshot or independently chosen npm `latest` dependencies. `/check-updates` keeps npm outdated discovery and delegates migration writes to the published target host. `/create-mobile-app` never copies the bundled snapshot over a user's folder. After immutable acquisition and package validation, preparation applies these bounded edits:
+No bundled `template/` directory ships in this plugin. New apps acquire the published `@microsoft/power-apps-native-template` npm package and its matching Host compatibility profile — never a bundled snapshot or independently chosen npm `latest` dependencies. Existing apps on older template releases upgrade exclusively through `/check-updates` (which delegates migration writes to the published target host). After immutable acquisition and package validation, preparation applies these bounded edits:
 
 | Edit | Purpose |
 |---|---|

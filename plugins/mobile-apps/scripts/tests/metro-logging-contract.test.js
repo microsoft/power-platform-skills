@@ -42,32 +42,20 @@ function runMetroCollector(source, logPath, cursor, observationMs) {
   return JSON.parse(result.stdout);
 }
 
-test('template uses the host Metro factory that installs project-local logging', () => {
+test('workflow tests the published npm template rather than a bundled template directory', () => {
   const pluginRoot = path.resolve(__dirname, '..', '..');
   const workflow = fs.readFileSync(
     path.resolve(pluginRoot, '..', '..', '.github', 'workflows', 'mobile-apps-script-tests.yml'),
     'utf8',
   );
-  const metroConfig = fs.readFileSync(path.join(pluginRoot, 'template', 'metro.config.js'), 'utf8');
-  const gitignore = fs.readFileSync(path.join(pluginRoot, 'template', 'gitignore'), 'utf8');
-  const packageJson = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'template', 'package.json'), 'utf8'));
-
-  assert.match(
-    metroConfig,
-    /const \{ createPowerAppsMetroConfig \} = require\('@microsoft\/power-apps-native-host\/config\/metroConfig'\);/,
+  assert.equal(
+    fs.existsSync(path.join(pluginRoot, 'template')),
+    false,
+    'bundled template/ must stay deleted; apps come from @microsoft/power-apps-native-template',
   );
-  assert.doesNotMatch(
-    metroConfig,
-    /power-apps-native-host\/metro-logger|SENSITIVE_LINE_PATTERN|appendMetroLog|process\.stdout\.write/,
-  );
-  assert.ok(
-    caretVersionAtLeast(packageJson.dependencies['@microsoft/power-apps-native-host'], [0, 2, 26]),
-    'the host package must include the Metro logger introduced in 0.2.26',
-  );
-  assert.match(gitignore, /^\.powernative\//m);
-  const workflowCoversMobileApps = /plugins\/mobile-apps\/\*\*/.test(workflow);
-  assert.ok(workflowCoversMobileApps || /plugins\/mobile-apps\/template\/metro\.config\.js/.test(workflow));
-  assert.ok(workflowCoversMobileApps || /plugins\/mobile-apps\/template\/package\.json/.test(workflow));
+  assert.match(workflow, /plugins\/mobile-apps\/\*\*/);
+  assert.match(workflow, /@microsoft\/power-apps-native-template/);
+  assert.match(workflow, /mobile-template-lifecycle\.js acquire/);
   assert.match(workflow, /appDisplayName: 'Template Quality Probe'/);
   assert.match(workflow, /npm run predev/);
 });
