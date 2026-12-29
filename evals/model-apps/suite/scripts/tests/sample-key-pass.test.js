@@ -67,7 +67,8 @@ function installProbe() {
   // [what is counted, the exact text of its site, the site rewritten]. A site is found once or the record says why; a site missing
   // altogether is listed, so a contract without the indexed pass is measured, not refused.
   const SITES = new Map([
-    [at('engine/contract/app-spec.js'), [['shells', 'const out = {};', after('shells')], ['decision', DECISION_SITE, decisionSite]]],
+    [at('engine/contract/app-spec.js'), [['decision', DECISION_SITE, decisionSite]]],
+    [at('engine/contract/schema-feature-contract.js'), [['shells', 'const body = {};', after('shells')]]],
     [at('engine/contract/sample-row-key.js'), [
       ['filledLists', 'for (const i of filledRows(col)) {', () => `for (const i of (${hit('filledLists')}, filledRows(col))) {`],
       ['reuse', '? r : resolve(r);', () => "? (globalThis.__sampleKeyPass.hit('reuse', r), r) : resolve(r);"],

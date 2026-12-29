@@ -82,7 +82,7 @@ const { SDK_COLUMN_TYPE } = require('../../contract/column-types.js');
 const { requestClientOf, inspect, inventoryAnswer } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { lostUnknownWrite, markLostWriteStopped, ownSettled, runStopped, lookupsMade, columnsMade, waitsFor, notReadyOf, RUN_AGAIN } = require('../../transport/write-outcome.js');
 const { readBackLostTable, lostTableStopNote, uncertainCreate, sendChangeSet, settledStop, invocationClaims, adoptInLag, adoptedTable, settleTable, settleColumn, settleRelationship, confirmCommitted, batchFailure, readColumnInventory, discoveryRows } = require('./lost-table-read-back.js'); const { diagnosticText } = require('../../contract/token-shapes.js');
-const { countingWrites, foldedKeyAnswers, keyFoldOf, sampleSeedingView } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
+const { countingWrites, foldedKeyAnswers, keyFoldOf, sampleSeedingView, selfReferenceWaves } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
 const { lazyFunctions, lazyExport, PREPARE } = require('../../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
 const { refusesSampleRows } = require('../../contract/sample-row-key.js');
 const { sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, sampleRowsDecider, unkeyedRowsWarning, leftOutNote } = lazyFunctions(() => require('./unkeyed-sample-rows.js')); // which tables' rows without a key are added
@@ -3271,47 +3271,6 @@ function buildSeedGroup({ spec, e, records, statusReasonValues }) {
   // Sent as the key check above compared them: the name and the keys' text columns as text (sentKeyValue, contract/sample-row-key.js).
   const sent = sampleRowsAsSent(e, seedRecords.map((r) => r.body), spec);
   return { entityLogical: e.schemaName.toLowerCase(), ...(matchOn ? { matchOn } : {}), records: seedRecords.map((r, i) => ({ body: sent[i], binds: r.binds })) };
-}
-
-// Order one entity's sample rows into WAVES by their SELF-references. #544.
-//
-// `seedRecordGraph` resolves EVERY bind in a group before creating ANY of that group's rows, and
-// publishes the group's ids only once it completes. Topological ordering BETWEEN entities (which
-// provisionSampleData already does) therefore cannot help WITHIN one: a `$parent` pointing at the
-// row's own entity always resolves against an id that does not exist yet, and the whole sample-data
-// phase halts - several phases into a build that has already written data. The App Spec cannot work
-// around it either, because the plugin, not the author, decides the grouping.
-//
-// So the plugin splits the group: wave N holds the rows whose self-parents all landed in an earlier
-// wave. Returns an array of waves, each an array of ORIGINAL record indices - original, because a
-// bind's `parentIndex` is an index into the entity's full sample list and that is what the SDK looks
-// up as `createdIds[entity][parentIndex]`.
-//
-// Returns a single wave when nothing self-references, which is the overwhelmingly common case and
-// must stay byte-identical to the previous one-call-per-entity behaviour.
-function selfReferenceWaves(entityLogical, records, labelFor) {
-  const selfParents = records.map((r) =>
-    (r.binds || []).filter((b) => b.parentEntity === entityLogical).map((b) => b.parentIndex));
-  if (!selfParents.some((p) => p.length)) return [records.map((_, i) => i)];
-
-  const waveOf = new Array(records.length).fill(-1);
-  const waves = [];
-  let remaining = records.map((_, i) => i);
-  while (remaining.length) {
-    const ready = remaining.filter((i) => selfParents[i].every((p) => waveOf[p] >= 0));
-    if (!ready.length) {
-      // Every remaining row is waiting on another remaining row: a cycle (including a row that is
-      // its own parent). Name the rows - "a cycle exists" is not actionable, and the author needs
-      // to know WHICH records to break. Failing here also beats looping forever.
-      const involved = remaining.map((i) => labelFor(i)).join(', ');
-      throw refusal(`sample data for '${entityLogical}' has a $parent cycle among its own rows (${involved}) \u2014 a row cannot be created before its parent. Break the cycle, or set the lookup after the build.`);
-    }
-    const readySet = new Set(ready);
-    for (const i of ready) waveOf[i] = waves.length;
-    waves.push(ready);
-    remaining = remaining.filter((i) => !readySet.has(i));
-  }
-  return waves;
 }
 
 // Create sample rows topologically via the SDK's record-graph seeder. The plugin owns the App

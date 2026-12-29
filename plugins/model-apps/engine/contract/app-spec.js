@@ -55,7 +55,7 @@ const PAGE_MODEL_RE = /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,99}$/;
 // Keep these in lockstep with the SDK; vendor-sdk-smoke asserts the vendored bundle still exposes them.
 const ACCESS_LEVELS = new Set(['read', 'create', 'write', 'delete', 'append', 'appendTo', 'assign', 'share']);
 const { AI_FEATURE_KEYS, AI_FEATURE_MAX_VALUE, AI_SETTING_CODEC } = require('./ai-app-settings.js');
-const { normalizeChoiceOptions, isChoiceOptionObject, validateSchemaFeatures } = require('./schema-feature-contract.js');
+const { normalizeChoiceOptions, isChoiceOptionObject, validateSchemaFeatures, choiceRecordResolver } = require('./schema-feature-contract.js');
 const { isDeclaredView, compileViewIntent, BLANK_NAME_PATH: BLANK_VIEW_NAME_PATH } = require('./view-reconcile.js');
 const { isDeclaredChart, compileChartIntent } = require('./chart-reconcile.js');
 const { approvalKey } = require('./reconcile-common.js');
@@ -603,38 +603,8 @@ function relationshipCollisionMessage(relationships, collision) {
 // multi-select) are resolved to their option ints - for inline-option AND global-choice columns (pass `spec` so global choices resolve).
 // Everything else passes through unchanged (raw ints, strings, booleans, ISO dates, and unknown tokens all still work).
 function resolveSampleRecords(entity, records, spec) { const resolve = sampleRecordResolver(entity, spec); return (records || []).map(resolve); }
-// The resolution above as a function of one record, its index built when it is made and held by nothing but that function. `report.identity`
-// is set to whether it changes no value: no Choice or MultiChoice column (each column's type read once, as before) and no option index.
-function sampleRecordResolver(entity, spec, report = {}) {
-  const choices = choiceValueMap(entity, spec);
-  report.identity = Object.keys(choices).length === 0;
-  const multi = new Set((entity.columns || []).filter((c) => { const t = c && c.type; if (t === 'Choice' || t === 'MultiChoice') report.identity = false; return t === 'MultiChoice' && typeof c.schemaName === 'string'; }).map((c) => c.schemaName.toLowerCase()));
-  return (rec) => {
-    const out = {};
-    for (const [k, v] of Object.entries(rec)) {
-      const byLabel = choices[k.toLowerCase()];
-      out[k] = byLabel ? resolveChoiceValue(byLabel, v, multi.has(k.toLowerCase())) : v;
-    }
-    return out;
-  };
-}
-
-// Resolve one sample value against a column's { label -> int } map.
-//  - single-select Choice: a known label becomes its integer value (Edm.Int32);
-//  - MultiChoice (multi-select picklist): the Web API expects a COMMA-SEPARATED STRING of
-//    option ints *even for a single value* - so every token is resolved and re-joined as a
-//    string (a bare Int32 is rejected: "Cannot convert '100000002' (Int32) to Edm.String").
-// Unknown tokens and non-strings pass through unchanged (raw ints still work for single-select).
-function resolveChoiceValue(byLabel, v, isMulti) {
-  if (typeof v !== 'string') return v;
-  if (isMulti) {
-    return v.split(',').map((t) => {
-      const tok = t.trim();
-      return byLabel[tok] !== undefined ? String(byLabel[tok]) : tok;
-    }).join(',');
-  }
-  return byLabel[v] !== undefined ? byLabel[v] : v;
-}
+// The resolution above as a function of one record (schema-feature-contract.js choiceRecordResolver, which sets `report.identity`).
+function sampleRecordResolver(entity, spec, report = {}) { return choiceRecordResolver(entity, choiceValueMap(entity, spec), report); }
 
 // Valid validation profiles (app-spec-data.js): `deploy` (default) is the strictest; see docs/app-builder-design.md section 7.1.
 const { VALIDATION_PROFILES } = require('./app-spec-data.js');

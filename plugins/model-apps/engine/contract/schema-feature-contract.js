@@ -107,6 +107,39 @@ function choiceOptionErrors(options, where) {
   return errors;
 }
 
+// One sample record with its Choice values as the build writes them (app-spec.js sampleRecordResolver), as a function of the record: `choices` is its table's
+// option labels by column (choiceValueMap there), built when this is made and held by nothing but that function. `report.identity`
+// is set to whether it changes no value: no Choice or MultiChoice column (each column's type read once, as before) and no option index.
+function choiceRecordResolver(entity, choices, report) {
+  report.identity = Object.keys(choices).length === 0;
+  const multi = new Set((entity.columns || []).filter((c) => { const t = c && c.type; if (t === 'Choice' || t === 'MultiChoice') report.identity = false; return t === 'MultiChoice' && typeof c.schemaName === 'string'; }).map((c) => c.schemaName.toLowerCase()));
+  return (rec) => {
+    const body = {};
+    for (const [k, v] of Object.entries(rec)) {
+      const byLabel = choices[k.toLowerCase()];
+      body[k] = byLabel ? resolveChoiceValue(byLabel, v, multi.has(k.toLowerCase())) : v;
+    }
+    return body;
+  };
+}
+
+// Resolve one sample value against a column's { label -> int } map.
+//  - single-select Choice: a known label becomes its integer value (Edm.Int32);
+//  - MultiChoice (multi-select picklist): the Web API expects a COMMA-SEPARATED STRING of
+//    option ints *even for a single value* - so every token is resolved and re-joined as a
+//    string (a bare Int32 is rejected: "Cannot convert '100000002' (Int32) to Edm.String").
+// Unknown tokens and non-strings pass through unchanged (raw ints still work for single-select).
+function resolveChoiceValue(byLabel, v, isMulti) {
+  if (typeof v !== 'string') return v;
+  if (isMulti) {
+    return v.split(',').map((t) => {
+      const tok = t.trim();
+      return byLabel[tok] !== undefined ? String(byLabel[tok]) : tok;
+    }).join(',');
+  }
+  return byLabel[v] !== undefined ? byLabel[v] : v;
+}
+
 // ---------------------------------------------------------------------------------------------------------------- validation
 
 function usesSchemaFeatures(spec) {
@@ -290,6 +323,7 @@ module.exports = {
   normalizeChoiceOptions,
   hasExplicitChoiceValues,
   choiceOptionErrors,
+  choiceRecordResolver,
   usesSchemaFeatures,
   validateSchemaFeatures,
   declaredTableFlags,

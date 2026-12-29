@@ -3751,6 +3751,8 @@
     "sampleRowKey:function",
     "sampleRowsResolved:function",
     "sampleRowKeyResolved:function",
+    "sampleRowsAsSent:function",
+    "sampleKeyNote:function",
     "sampleRowKeyFinding:function",
     "compareVersions:function",
     "APP_MEMBERSHIP_MIN_VERSION:string",

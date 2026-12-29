@@ -106,8 +106,9 @@ module.exports = {
   "engine/features/tables/lookup-labels.js": { why: "The complete filter uses odataFilterLiteral for each requested column.", sites: [
     ["URL","","filter"],
   ] },
-  "engine/features/tables/unkeyed-sample-rows.js": { why: "The complete filter encodes each sample key term using odataLit.", sites: [
+  "engine/features/tables/unkeyed-sample-rows.js": { why: "Complete OR filters: the rows' own encodes each sample key term using odataLit; the key columns' uses odataFilterLiteral for each name.", sites: [
     ["URL","","filter"],
+    ["URL","","columns.map((c)=>LogicalName eq odataFilterLiteral(c,{preserveSpelling:true})).join( or )"],
   ] },
   "engine/gates/theme-read.js": { why: "Parsed filter metadata: this property does not construct a request.", sites: [
     ["SDK","filter:","filter||"],

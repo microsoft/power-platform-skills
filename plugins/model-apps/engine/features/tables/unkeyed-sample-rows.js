@@ -25,7 +25,7 @@
 const { sampleRecordsFor, sampleRowKeyResolved, sampleRowsResolved } = require('../../contract/app-spec.js');
 const { sampleRowKeyAdvice, sampleRowKeyFinding, refusesSampleRows } = require('../../contract/sample-row-key.js');
 const { topoOrderEntities } = require('../../contract/_graph.js');
-const { odataLit } = require('../../contract/odata.js');
+const { odataLit, odataFilterLiteral } = require('../../contract/odata.js');
 const { requestClientOf, failureChain } = require('../../transport/dataverse-requests.js');
 const { insertedThisRun } = require('../../transport/insert-outcome.js');
 const { BuildHalt } = require('../../transport/halt.js');
@@ -79,10 +79,10 @@ async function sampleKeyTypes({ spec, provision, seeded = null, made = () => fal
 // says one thing: a 200 (a 206 is a part), no sign of another page, and at most one row, with a type, for each column asked for.
 async function keyTypesOf(client, logical, columns, stage) {
   if (!client || typeof client.get !== 'function') return { unread: { why: 'this host cannot read it' } };
-  const filter = columns.map((c) => `LogicalName eq '${odataLit(c)}'`).join(' or ');
   let res;
   try {
-    res = await client.get(`/EntityDefinitions(LogicalName='${odataLit(logical)}')/Attributes?$select=LogicalName,AttributeType&$filter=${encodeURIComponent(filter)}`);
+    // Each name as the spec writes it: the spec gate lets one with a space around it through, and that is no column's name.
+    res = await client.get(`/EntityDefinitions(LogicalName='${odataLit(logical)}')/Attributes?$select=LogicalName,AttributeType&$filter=${columns.map((c) => `LogicalName eq ${odataFilterLiteral(c, { preserveSpelling: true })}`).join(' or ')}`);
     if (res && res.status === 404 && stage === 'run') {
       const table = await tableOf(client, logical);
       if (table === null) return null;
