@@ -53,8 +53,10 @@ function withoutCredentials(text, { form = 'named' } = {}) {
   return withoutShapes(guarded, form);
 }
 
-// The members of a result that say why something failed or was skipped.
-const SAID = new Set(['error', 'errors', 'warning', 'warnings', 'reason', 'detail']);
+// Where a result of the two commands holds a service's words: why it failed, and why the uses of a control could not be read. By PATH, because everything else in it is what Dataverse holds for a
+// maker, under names the maker chose: a parameter called `reason` or `detail` in a form's cell is the maker's text.
+//   { "ok": false, "error": "...", "controls": [{ "name": "...", "whereUsed": { "ok": false, "reason": "..." } }] }
+const SAID = new Set(['error', 'controls.whereUsed.reason']);
 
 /**
  * A result as pcf-inventory.js and verify-pcf.js print it: the JSON of a copy in which a member whose NAME is a credential's is
@@ -69,8 +71,8 @@ const SAID = new Set(['error', 'errors', 'warning', 'warnings', 'reason', 'detai
  * @returns {string}
  */
 function resultJson(payload) {
-  const copy = reportCopy(payload, (text, name) => {
-    const form = SAID.has(name) ? 'named' : 'data';
+  const copy = reportCopy(payload, (text, path) => {
+    const form = SAID.has(path) ? 'named' : 'data';
     // A string the grammar reads nothing in is passed on as the very string — a listing is thousands of names — and the guard
     // reads the serialised result below. One it does read is given to the guard first, on its own, and read again after it.
     if (shapeSpans(text, form).length === 0) return text;

@@ -296,6 +296,12 @@ test('a value assigned to an OAuth name in a service\'s words is taken out, what
     ['--client-secret abc123 given', `--client-secret ${ID} given`], ['AZURE_CLIENT_SECRET=ab;c1, retry', `AZURE_CLIENT_SECRET=${ID}, retry`], ['client_secret=abc,client_id=7; retry', `client_secret=${ID},client_id=7; retry`],
     ['//registry.test/:_authToken=abc1', `//registry.test/:_authToken=${ID}`], ['access_token="a\\"b1" x', `access_token="${ID}" x`], ["client_secret: 'abc12", `client_secret: '${ID}`], ['client_secret=$3cr3t!', `client_secret=${ID}`], ['x\\nclientSecret=abc1\\ny', `x\\nclientSecret=${ID}\\ny`],
     [JSON.stringify(JSON.stringify({ accessToken: 'abc 1'.replace(' ', '') })), JSON.stringify(JSON.stringify({ accessToken: ID }))], ['client_secret\u00a0=\u00a0Sample9', `client_secret\u00a0=\u00a0${ID}`],
+    // A name right after a terminal's colour or an escape in digits, and a colour of its own around the sign and the value: as they are, and serialised.
+    ...['\x1b[31mclient_secret=@\x1b[0m', '\x1b[1;31mclient_secret\x1b[0m=\x1b[33m@\x1b[0m rest', '\x1b[36mrefresh_token\x1b[0m: "@"'].flatMap((text) => [text, JSON.stringify({ error: text }), JSON.stringify(JSON.stringify({ error: text }))]).map((text) => [text.replace('@', 'hunter2'), text.replace('@', ID)]),
+    ['{"error":"\\u0022clientSecret\\u0022:\\u0022hunter2\\u0022"}', `{"error":"\\u0022clientSecret\\u0022:\\u0022${ID}\\u0022"}`],
+    // What only begins like a placeholder is a value.
+    ...['*MySecret99', '[MySecret99', '(MySecret99', '{MySecret99', '<MySecret99', '${MySecret99', '****Secret99', 'XKJHGQWERTYUIOPASDFGHJKL', 'ABCD-EFGH-IJKL', 'MySecret(99', 'your-secret99'].flatMap((value) => [[`client_secret=${value} was refused`, `client_secret=${ID} was refused`], [`"client_secret":"${value}"`, `"client_secret":"${ID}"`]]),
+    ['<p>client_secret=<b>hunter2</b></p>', `<p>client_secret=<b>${ID}</b></p>`],
   ];
   for (const [text, shown] of assigned) {
     for (const form of ['words', 'log']) {
@@ -309,6 +315,8 @@ test('a value assigned to an OAuth name in a service\'s words is taken out, what
   for (const text of [
     'client_secret=undefined', 'client_secret=null', 'client_secret="missing"', 'the client_secret: required', 'client_secret: must be set', 'access_token: OAuth2 bearer credential', 'client_secret: app-level secret', 'access_token: TwoOptions', 'client_secret=not-configured',
     'client_secret=getSecret()', 'client_secret=process.env.SECRET', 'const access_token = token;', '{ access_token: varToken }', "'client_secret='+value1+'&x'", 'client_secret == x1', 'client_secret=${SECRET}', 'client_secret=%PWD%', 'client_secret=<your secret1>', 'client_secret=YOUR_SECRET', 'client_secret=...',
+    'client_secret=CLIENT_SECRET', 'client_secret=YOURSECRET', 'client_secret=YOUR-SECRET', 'client_secret=<secret>', '"client_secret":"<secret1>"', 'client_secret=***', 'client_secret=********, x', 'client_secret=***REDACTED***', 'client_secret=[redacted1]', 'client_secret=(optional, string1)', 'client_secret={{secret1}}',
+    'client_secret=%(secret1)s', 'client_secret="${PREFIX1}x"', 'client_secret=your-secret-here', 'client_secret=getSecret(a, b1) x', 'client_secret=tokens1[0]', 'access_token = getToken1(\n', '{"access_token":{"a1":1},"id_token":[1,2]}', '\x1b[31mclient_secret=<token>\x1b[0m',
     'client_secret: https://learn.microsoft.com/entra/x1', 'access_token: 401 Unauthorized', 'client_secret: AADSTS7000215: Invalid client secret', 'id_token: RS256 is not supported', 'client_secret= was empty', 'client_secret_id=abc1', '{"message":"send client_secret=","next":"a1"}', '{"access_token":12345,"a":1}',
     'sig=approved1', 'sig == expected', 'password=hunter2', 'password: hunter2', 'password = getSetting()',
   ]) for (const form of ['words', 'log']) assert.equal(redactShapes(text, form), text, form);
@@ -323,6 +331,20 @@ test('a value assigned to an OAuth name in a service\'s words is taken out, what
     ...result, error: shown, errors: [{ message: shown, details: { clientSecret: '<token>', clientId: 'x' } }], plan: [{ label: said, stateWhy: shown, reason: shown }], unverified: [`form:x (${shown})`],
   });
   assert.equal(JSON.stringify([{ reason: said }], resultReplacer([])), JSON.stringify([{ reason: said }]), 'a result that is a list is data');
+});
+
+test('only a member the tool fills with a service\'s or another program\'s words is read as words: a maker\'s own text called `notes`, `detail` or `message` stays', () => {
+  const said = 'client_secret=demo123';
+  const shown = 'client_secret=<token>';
+  const makers = { notes: said, note: said, detail: said, message: said, messages: [{ sender: 'user', message: said }], prompt: said, agentMessage: said, userMessage: said, kept: said, blockers: [said] };
+  const result = (text) => ({
+    pages: [{ ...makers, reason: text }], notes: [said],
+    // Each as the command that fills it does: a check of a verify, what a teardown left, an unconfirmed write, a page whose publish failed, the answer of WhoAmI, what a program printed.
+    report: { checks: [{ kind: 'form', name: said, detail: text }], missing: [`verify-unrunnable:${text}`] }, skipped: [{ id: '1', reason: 'failed', detail: text }], unknown: [{ key: said, code: 'x', message: text }],
+    upload: { publish: { kind: 'failed', detail: text } }, whoAmI: { ok: false, status: 403, message: text }, gate: { summary: { stdout: text, stderr: text }, logTail: [text] },
+    failed: [{ page: { ...makers }, error: text }],
+  });
+  assert.deepEqual(JSON.parse(redaction.composedJson({ ok: false, message: said, detail: said, ...result(said) })), { ok: false, message: shown, detail: shown, ...result(shown) });
 });
 
 test('the journal and the status file of a build take out a value assigned to a credential\'s name in a step\'s error', () => {
@@ -374,7 +396,7 @@ test('REAL PROCESS: stdout keeps what a maker asked for - an answer of a request
 test('1 MB of near misses of a name and its value in a service\'s words is read in time that grows with the text', () => {
   const { shapeSpans } = require('../../../../../plugins/model-apps/engine/contract/token-shapes.js');
   const slashes = Array.from({ length: 300 }, (_, i) => `client_secret=${'\\'.repeat(i + 1)}"a`).join('');
-  for (const unit of ['client_secret=', 'client_secret: ', 'client_secret   ', 'client_secret="', 'client_secret="a client_secret=\'a ', 'client_secret=\\"a', '--client-secret ', 'client_secret=a,', ',', 'a.b/', 'client_secret=a1', '\\', '"', `client_secret=${'\\'.repeat(1023)}`, slashes]) {
+  for (const unit of ['client_secret=', 'client_secret: ', 'client_secret   ', 'client_secret="', 'client_secret="a client_secret=\'a ', 'client_secret=\\"a', '--client-secret ', 'client_secret=a,', ',', 'a.b/', 'client_secret=a1', 'client_secret=[', 'client_secret=<a', 'client_secret=a(b', '\x1b[31mclient_secret=', '\x1b[31m', '\\', '"', `client_secret=${'\\'.repeat(1023)}`, slashes]) {
     for (const head of ['', 'client_secret=', 'client_secret="']) {
       const timed = (size) => { const text = head + unit.repeat(Math.ceil(size / unit.length)); const from = process.hrtime.bigint(); shapeSpans(text, 'words'); return Number(process.hrtime.bigint() - from) / 1e6; };
       // The best of several readings: a stall of the machine only ever adds to one, and a reader that is quadratic (16 times the time for 4 times the text) is so in each. The larger text is read again

@@ -697,6 +697,17 @@ test('pcf-push.js, every place it reports words it did not write: with every tab
   }
 });
 
+test('pcf-push.js, every place it reports words it did not write: a value assigned to the name of an OAuth credential is withheld in the result, on stderr and in the receipt', () => {
+  for (const place of Object.keys(PLACES)) {
+    // A member of a structure is known by its name alone, and the prefix is part of a control's name, which is data.
+    if (place.includes('structure') || place.includes('the prefix')) continue;
+    const { now } = bothWays(place, 'the call with client_assertion=Planted7 set was refused');
+    const written = [now.stdout, now.stderr, ...Object.values(now.files)].join('\n');
+    assert.ok(!written.includes('Planted7'), `${place}: ${written}`);
+    assert.ok(written.includes('client_assertion=<token>'), `${place}: ${written}`);
+  }
+});
+
 test('pcf-push.js, every place it reports words it did not write: a value of rule B2 that a push\'s own reading left standing is withheld by the last step, and nothing else differs', () => {
   const sig = encodeURIComponent(planted('p1: planted, not a real sig', 32));
   // A signature whose name is in capitals, where a push applies none of its own patterns: the receipt that could not be written,

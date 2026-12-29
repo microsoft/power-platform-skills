@@ -5,7 +5,7 @@
 const { TOKEN_MARKER } = require('../support/token-scrub.js');
 const { MIN_TOKEN_LENGTH } = require('./token-spellings.js');
 // In support, the engine's leaf, so that engine/support/err-msg.js reads an error's text the same way without a require across one tier.
-const { OAUTH_NAMES, namedValueSpans, urlWithoutQuery, withoutQueryStrings, requestErrorText } = require('../support/url-query.js');
+const { OAUTH_NAMES, AFTER_ESCAPE, NAME_START, namedValueSpans, urlWithoutQuery, withoutQueryStrings, requestErrorText } = require('../support/url-query.js');
 
 // The output rule (output-redaction.js) finds a token this process OBTAINED, in every spelling. A program the plugin starts signs in on its own - pac keeps its
 // own token - and may print that token in a diagnostic the plugin passes on; it was never noted, so it can be known only by its SHAPE. A shape is read only where
@@ -47,10 +47,8 @@ const { OAUTH_NAMES, namedValueSpans, urlWithoutQuery, withoutQueryStrings, requ
 // A case-insensitive spelling of `word` without the `i` flag, which would also make `eyJ` match `eyj` (Node 20 has no inline `(?i:...)`).
 const ci = (word) => word.replace(/[A-Za-z]/g, (c) => `[${c.toUpperCase()}${c.toLowerCase()}]`);
 const B64U = '[A-Za-z0-9_-]';
-// Where a JWT, a scheme or the Authorization header may begin: not inside a word, right after a JSON escape's letter (`\n`, `\t`, ...), or right after a
-// terminal's escape sequence (`\x1b[1m`, its ESC as it is or serialised: `\u001b[1m`), whose final letter is not part of a word.
-const TERMINAL_CODE = String.raw`(?:\x1b|\\u001[bB]|\\x1[bB])\[[0-9;]{0,16}[A-Za-z]`;
-const START = String.raw`(?:(?<![A-Za-z0-9_-])|(?<=\\[nrtbf])|(?<=\\u00[0-9A-Fa-f]{2})|(?<=${TERMINAL_CODE}))`;
+// Where a JWT, a scheme or the Authorization header may begin: not inside a word, or right after an escape (AFTER_ESCAPE).
+const START = `(?:(?<![A-Za-z0-9_-])|${AFTER_ESCAPE})`;
 const SCHEMES = ['Bearer', 'Basic', 'Negotiate', 'NTLM', 'PoP', 'SharedAccessSignature', 'SharedKey'].map(ci).join('|');
 const CS_GENERIC_NAMES = ['Password', 'Pwd', 'ClientSecret'];
 const CS_DISTINCT_NAMES = ['AccountKey', 'SharedAccessKey', 'SharedAccessSignature'];
@@ -219,7 +217,7 @@ const AZURE = '[A-Za-z0-9]{52}JQQJ9[9DH][A-Za-z0-9][A-L][A-Za-z0-9]{16}[A-Za-z][
 const PREFIXED = String.raw`(?:npm_|ghp_|gho_|ghu_|ghs_|ghr_)[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{82,}|ghs_[0-9]{1,20}_eyJ${B64U}{8,}\.${B64U}{2,}\.${B64U}+`;
 const FORMATS = [ENTRA, AZURE, PREFIXED].join('|');
 const URL_PASSWORD = String.raw`:\/\/[^\s:@/?#"'<>\\\x00-\x1f]{0,255}:(?<url>(?!\$?\{|[0-9]{1,5}[,;)])[^\s@/?#"'<>\\\x00-\x1f]{1,255})@`;
-const OAUTH_VALUE = String.raw`(?:(?<![A-Za-z0-9])|(?<=\\[nrtbf])|(?<=\\u00[0-9A-Fa-f]{2})|(?<=${TERMINAL_CODE}))(?:${NAMED})(?:(?:${QUOTE})?[ \t]*(?::?=(?![=>])|:(?![:=]))[ \t]*|[ \t]+(?<=--[A-Za-z_-]{7,16}[ \t]+))(?:${QUOTE}(?!${FORMATS})(?<quoted>${OPAQUE})(?=${QUOTE}|$)|(?!${FORMATS}|${CHAIN})(?<opaque>${OPAQUE})(?![A-Za-z0-9+/_~=%($!@#^*-]|\.[A-Za-z0-9]))`;
+const OAUTH_VALUE = String.raw`${NAME_START}(?:${NAMED})(?:(?:${QUOTE})?[ \t]*(?::?=(?![=>])|:(?![:=]))[ \t]*|[ \t]+(?<=--[A-Za-z_-]{7,16}[ \t]+))(?:${QUOTE}(?!${FORMATS})(?<quoted>${OPAQUE})(?=${QUOTE}|$)|(?!${FORMATS}|${CHAIN})(?<opaque>${OPAQUE})(?![A-Za-z0-9+/_~=%($!@#^*-]|\.[A-Za-z0-9]))`;
 const OPAQUE_ONLY = new RegExp(`^(?:${OPAQUE})$`);
 
 // The FORMS of the grammar (shapeSpans):
@@ -493,7 +491,7 @@ function shapeReplacer(key, value) {
  *   data             everything else inside the result - the rows of a read, the answer of a request, a spec, a listing (a result that is itself an array is
  *                    all data): no member is read by its NAME alone (namesCredential) - a query may alias a column `sig`, and `columns: { password: {...} }` describes a column - and a
  *                    string value only by the grammar's `data` form (a JWT, a header, a connection string's secret field, a URL's `sig=`). A member that says what failed or was skipped
- *                    (saysWhy: `reason`, `unverified`, ...) quotes a service's words, and is read by the form `words` - but never inside the rows, the spec or the files asked for (ASKED).
+ *                    (formWithin: `reason`, `unverified`, ...) quotes a service's words, and is read by the form `words` - but never inside the rows, the spec or the files asked for (ASKED).
  *   { "ok": false, "access_token": 7, "error": { "message": "...", "password": 4242 }, "data": { "value": [{ "sig": "approved" }] } }
  *   -> { "ok": false, "access_token": "<token>", "error": { "message": "...", "password": "<token>" }, "data": { "value": [{ "sig": "approved" }] } }
  * @param {Iterable<string>} diagnostics
@@ -503,12 +501,33 @@ function resultReplacer(diagnostics) {
   return resultReading(diagnostics).replacer;
 }
 
-const SAID = new Set('error errors warning warnings reason reasons detail message messages why missing unverified unreadable unread failed failure failures problem problems refusal refused unconfirmed unresolved unsettled incomplete findings kept stop note notes blockers stderr'.split(' '));
-const SAID_ENDINGS = ['Error', 'Errors', 'Why', 'Reason', 'Reasons', 'Failure', 'Failures', 'Warning', 'Warnings', 'Message'];
+// The members of a result the TOOL fills with a service's or another program's words. A name a maker can give a text of their own (`notes`, `detail`, `message`, `prompt`: `pages: [{ notes }]`) is none of them.
+//   SAID     why something failed or was skipped, and what a program printed: every text in it;
+//   TOLD     a list or a record of what failed, is missing or was checked: a text right in it (`missing: ["verify-unrunnable: ..."]`), and the `message` and the `detail` of what it holds
+//            (`checks: [{ kind, name, detail }]`, `whoAmI: { status, message }`) - not its other members, which name what a maker made.
+const SAID = new Set('error errors warning warnings reason reasons why stdout stderr logTail'.split(' '));
+const SAID_ENDINGS = ['Error', 'Errors', 'Why', 'Reason', 'Reasons', 'Failure', 'Failures', 'Warning', 'Warnings'];
 const saysWhy = (key) => SAID.has(key) || SAID_ENDINGS.some((ending) => key.endsWith(ending));
+const TOLD = new Set('missing unverified unreadable unread failed failure failures problem problems refusal refusals refused unconfirmed unresolved unsettled incomplete findings checks skipped halts unknown publish whoAmI'.split(' '));
+const TELLS = new Set(['message', 'detail']);
 const ASKED = new Set('data value rows row records record spec draft appSpec definition definitions source content files manifest snapshot body'.split(' '));
-/** The form a member called `key` of data read by `form` is read by: `words` inside one that says why something failed or was skipped (saysWhy: `reason`, `unverified`, `stateWhy`), `asked` inside one of ASKED (read as `data`, with no SAID in it), and else that of its holder. */
-const formWithin = (form, key) => (form !== 'data' ? form : ASKED.has(key) ? 'asked' : saysWhy(key) ? 'words' : form);
+/**
+ * How a member called `key` is read inside a value read by `form`. Beside the forms of a text: `asked` (inside one of ASKED: data, whatever its members are called) and `told` (one of TOLD, or an element of one: a text
+ * is `words`). textForm says which form a text is read by.
+ * @param {string} form
+ * @param {string} key
+ * @returns {string}
+ */
+function formWithin(form, key) {
+  if (form !== 'data' && form !== 'told') return form;
+  if (ASKED.has(key)) return 'asked';
+  if (saysWhy(key)) return 'words';
+  if (TOLD.has(key)) return 'told';
+  // An element of a list is what the list is. (Not a regular expression: mayHoldShape.)
+  if (form === 'data' || (key[0] >= '0' && key[0] <= '9')) return form;
+  return TELLS.has(key) ? 'words' : 'data';
+}
+const textForm = (form) => (form === 'told' ? 'words' : form === 'asked' ? 'data' : form);
 
 /**
  * resultReplacer, and how it has read the result so far: `readsAsData(holder)` is whether a member of `holder` is read as DATA - by the grammar's `data` form -
@@ -538,7 +557,7 @@ function resultReading(diagnostics) {
     }
     if (this === envelope || own.has(this)) {
       // A string of the result's own that says nothing about a failure (a text the caller asked for) is read for shapes alone.
-      if (this === envelope && !named.has(key) && !saysWhy(key) && typeof value === 'string') return (SECRET_MEMBER.has(key) && value !== '') || namesCredential(key, value) ? TOKEN_MARKER : redactShapes(value);
+      if (this === envelope && !named.has(key) && typeof value === 'string' && textForm(formWithin('told', key)) !== 'words') return (SECRET_MEMBER.has(key) && value !== '') || namesCredential(key, value) ? TOKEN_MARKER : redactShapes(value);
       const read = shapeReplacer(key, value);
       if (read === value && isObject(value)) {
         if (this === envelope && !named.has(key)) data.set(value, formWithin('data', key));
@@ -549,7 +568,7 @@ function resultReading(diagnostics) {
     const form = formWithin(data.get(this) || 'data', key);
     if (namesCredential(key, value) || (form === 'words' && namedInWords(key, value))) return TOKEN_MARKER;
     if (isObject(value)) data.set(value, form);
-    return typeof value === 'string' ? redactShapes(value, form === 'words' ? form : 'data') : value;
+    return typeof value === 'string' ? redactShapes(value, textForm(form)) : value;
   };
   // Exactly the replacer's last branch: an object met both as the tool's own and as data (one object in two places) is read as its own where its holder is.
   return { replacer, readsAsData: (holder) => started && holder !== envelope && !own.has(holder) && data.has(holder) && data.get(holder) !== 'words' };
@@ -567,4 +586,4 @@ function diagnosticText(text) {
   return redactShapes(withoutQueryStrings(String(text)), 'words');
 }
 
-module.exports = { namesCredential, formWithin, shapeSpans, redactShapes, mayHoldShape, mayHoldInResult, shapeReplacer, resultReplacer, resultReading, diagnosticText, urlWithoutQuery, withoutQueryStrings, requestErrorText };
+module.exports = { namesCredential, formWithin, textForm, shapeSpans, redactShapes, mayHoldShape, mayHoldInResult, shapeReplacer, resultReplacer, resultReading, diagnosticText, urlWithoutQuery, withoutQueryStrings, requestErrorText };

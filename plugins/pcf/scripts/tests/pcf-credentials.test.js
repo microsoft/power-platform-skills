@@ -151,6 +151,13 @@ test('the value a text assigns to the name of an OAuth credential is withheld, w
   }
 });
 
+test('a maker\'s own text is printed as it stands, whatever the member that holds it is called: only the error and the reason a control\'s uses could not be read are a service\'s words', () => {
+  const line = 'client_secret=demo123';
+  const held = { notes: line, detail: line, reason: line, warnings: [line], error: line };
+  const payload = { ok: true, pages: [held], bindings: [{ message: line, draft: { cells: [{ attributes: held, parameters: held }], issues: [{ message: line }] } }], controls: [{ name: line, ...held }] };
+  assert.deepEqual(JSON.parse(resultJson(payload)), payload);
+});
+
 test('the grammar reads a text the output guard has already read: a token this process obtained is one `<token>`, whatever its end looks like', () => {
   // A token whose end has the shape of a JWT. Read by the grammar first, the end would be a marker and the beginning printed.
   const obtained = `PrefixDemo9/${['{"fixture":"a stand-in az token"}', 'ok', 'ok'].map((part) => Buffer.from(part).toString('base64url')).join('.')}`;

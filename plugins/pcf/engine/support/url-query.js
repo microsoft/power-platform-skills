@@ -279,12 +279,25 @@ function requestErrorText(error) {
 //   client_secret=hunter2    client_assertion: abc123    refresh_token = Sample9    {'client_secret':'abc123'}    \"accessToken\":\"abc123\"    --client-secret abc123
 // What stands after the name is left when it is no value (isNoValue): nothing was there, prose, code or a placeholder. After `=` with no space, and between quotes, a word is a
 // value too (`client_secret=hunter`); after `:`, a spaced `=` or a flag it is prose as often (`client_secret: malformed`, `access_token = userToken`), so there a value holds a digit or a sign.
-// COST: each name is found once, a value is read once, and what follows one of its signs for at most a name's length; a quoted one is looked for no further than QUOTED_REACH.
+// COST: each name is found once, a value is read once, and what follows one of its signs for at most a name's length; a quoted one is looked for no further than QUOTED_REACH, the end of a bracket no further than BRACKET_REACH.
 const OAUTH_NAMES = ['client secret', 'client assertion', 'access token', 'refresh token', 'id token'].flatMap((name) => ['_', '-', ''].map((joint) => name.replace(' ', joint))).concat('_authtoken');
 const anyCase = (word) => word.replace(/[a-z]/g, (c) => `[${c.toUpperCase()}${c}]`);
-const NAME = new RegExp(`(?:(?<![A-Za-z0-9])|(?<=\\\\[nrtbf]))(?:${OAUTH_NAMES.map(anyCase).join('|')})`, 'g');
+// A terminal's escape sequence (`\x1b[1m`), its ESC as it is or serialised. A name - or a token, token-shapes.js - may begin right after one, after a JSON escape's letter (`\n`) or after an escape in digits
+// (`\u0022`), though the last character of each is a letter or a digit.
+const TERMINAL_CODE = String.raw`(?:\x1b|\\u001[bB]|\\x1[bB])\[[0-9;]{0,16}[A-Za-z]`;
+const AFTER_ESCAPE = String.raw`(?<=\\[nrtbf])|(?<=\\u00[0-9A-Fa-f]{2})|(?<=${TERMINAL_CODE})`;
+const NAME_START = `(?:(?<![A-Za-z0-9])|${AFTER_ESCAPE})`;
+const NAME = new RegExp(`${NAME_START}(?:${OAUTH_NAMES.map(anyCase).join('|')})`, 'g');
+const CODES = new RegExp(String.raw`(?:\\{0,1023}${TERMINAL_CODE})+`, 'y');
 const QUOTED_REACH = 16384;
 const isBlank = (c) => c === ' ' || c === '\t' || c === '\u00a0';
+
+// Where the terminal's escape sequences that begin at `at` end: a name, its sign and its value can each have a colour of their own.
+function pastCodes(text, at) {
+  if (text[at] !== '\x1b' && text[at] !== '\\') return at;
+  CODES.lastIndex = at;
+  return CODES.test(text) ? CODES.lastIndex : at;
+}
 
 // The quote at `at` - `"`, `'` or a backtick, after any backslashes (`\"`: serialised text), or `\u0022` - as [where it ends, its backslashes, its character], or null.
 function quoteAt(text, at) {
@@ -321,7 +334,7 @@ function quotedEnd(text, [from, slashes, character]) {
   return -1;
 }
 
-const ENDS_VALUE = new Set([' ', '\t', '\n', '\r', '\v', '\f', '"', "'", '`', '<', '>', '\\', '\u00a0', '\u2026']);
+const ENDS_VALUE = new Set([' ', '\t', '\n', '\r', '\v', '\f', '"', "'", '`', '<', '>', '\\', '\x1b', '\u00a0', '\u2026']);
 const SEPARATES = new Set([',', ';', '&', ')', '}', ']', '|']);
 // Where an unquoted value that begins at `from` ends: at white space, a quote, an angle bracket or a backslash; or at a sign that separates (`,` `;` `&` `)`...) when what follows it ends
 // the value or is the next pair (`client_secret=abc,client_id=7; retry`) - `ab;c1` is one value. The punctuation of the sentence after it is not its own.
@@ -348,17 +361,56 @@ const SAYS_NOTHING = new Set(('undefined null none nil nan true false empty blan
   + 'forbidden omitted redacted masked hidden withheld removed provided supplied specified set valid expected malformed string str text object boolean number type value secret token password credential '
   + 'key parameter param field name is was are be been must should may can cannot could would has had have not no and or nor for the a an in on of to from with without at by as if when where that this it '
   + 'use using see failed error').split(' '));
-const PLACEHOLDER = /^(?:[^A-Za-z0-9]*|[xX]+|[<[({].*|\*.*|\$(?:[({].*|[A-Za-z_][\w:.]*)|%[A-Za-z_]\w*%|%[a-z]|![A-Za-z_]\w*!|:[A-Za-z_]\w*|[A-Z][A-Z_-]*|your[-_ ].*)$/s;
-const CODE = /^(?:[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*[([]|[A-Za-z_$][A-Za-z_$]*(?:\??\.[A-Za-z_$]+)+$)/;
+// A placeholder is one only WHOLE: signs alone (`***`), a variable, a name in capitals (`YOUR_SECRET`: words joined by `_`, or the words of one) - `XKJHGQWERTYUIOP` is a value - or what stands
+// between two brackets (pastBrackets): `<your secret1>` is one, `<MySecret99`, `*MySecret99` and `[MySecret99` are values.
+const PLACEHOLDER = /^(?:[^A-Za-z0-9]*|[xX]+|\$[A-Za-z_][\w:.]*|%[A-Za-z_]\w*%|%[a-z]|![A-Za-z_]\w*!|:[A-Za-z_]\w*|[A-Z]+(?:_+[A-Z]+)+|(?:(?:YOUR|MY|THE|APP|CLIENT|ACCESS|REFRESH|ID|SECRET|TOKEN|KEY|PASSWORD|VALUE|HERE|INSERT|ENTER|CHANGE|REPLACE|ME|WITH|EXAMPLE|SAMPLE|PLACEHOLDER)[_-]?)+|your(?:[-_ ][A-Za-z]+)+)$/;
+const CODE = /^[A-Za-z_$][A-Za-z_$]*(?:\??\.[A-Za-z_$]+)+$/;
+// A call or an index: code when its bracket is closed, or is the last sign of the line or of the text. `MySecret(99` is a value.
+const CALL = /^[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*[([]/;
+const CLOSES = { '<': '>', '[': ']', '(': ')', '{': '}' };
+const BRACKET_REACH = 512;
+
+// Where the bracket at `at` is closed again before `limit` and on its line, or -1.
+function bracketEnd(text, at, limit) {
+  const [open, close] = [text[at], CLOSES[text[at]]];
+  let depth = 0;
+  for (let i = at; i < limit && i < at + BRACKET_REACH; i += 1) {
+    const c = text[i];
+    if (c === '\n' || c === '\r' || (c === '<' && open === '<' && i > at)) return -1;
+    if (c === open) depth += 1;
+    else if (c === close) { depth -= 1; if (depth === 0) return i + 1; }
+  }
+  return -1;
+}
+
+// Where the value at `from` begins once a placeholder in brackets is left out, or -1 when that is all of it: `<secret>`, `[redacted]`, `${VAR}`, `%(name)s`. With no quotes a word right after one is
+// a value (`<b>hunter2</b>`); between quotes (`to` is where they end) the brackets are all that stands there, or part of the value.
+function pastBrackets(text, from, to) {
+  const lead = text[from] === '$' || text[from] === '%' || text[from] === '#' ? 1 : 0;
+  if (CLOSES[text[from + lead]] === undefined) return from;
+  const end = bracketEnd(text, from + lead, to < 0 ? text.length : to);
+  if (end < 0) return from;
+  if (to >= 0) return lead || end === to ? -1 : from;
+  return lead || !/\w/.test(text[end] || '') ? -1 : end;
+}
+
 const NOT_CONFIGURED = /^(?:not|no|non|un)[-_/][A-Za-z_-]+$/i;
 const LOCATION = /^(?:[A-Za-z][A-Za-z0-9+.-]*:\/\/|[A-Za-z]:\\|\.{1,2}\/|[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$|[A-Za-z_][\w-]*(?:[./][A-Za-z_][\w-]*)*\/[A-Za-z_][\w-]*(?:\.[\w-]+)*\.[A-Za-z]{2,5}$)/;
 // A count, a size, a date, a code or the name of a technique, in prose: `access_token: 401 Unauthorized`, `id_token: RS256 is not supported`, `client_secret: AADSTS7000215: ...`.
 const FACT = /^(?:[0-9]{1,4}|[0-9]+(?:st|nd|rd|th|ms|s|m|h|d|kb|mb|bytes?|characters?)|[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T.*)?|0x[0-9a-f]+|AADSTS[0-9]+|(?:oauth|openid|rs|hs|es|ps|sha|md|aes|utf|base|http|tls|v|jwt|jws)-?[0-9]+(?:\.[0-9]+)*)$/i;
 
 // (Nothing longer than 512 characters is a word, a name or a place.)
-function isNoValue(value, plainly) {
-  if (value.length > 512) return false;
-  if (value === '' || SAYS_NOTHING.has(value.toLowerCase()) || PLACEHOLDER.test(value) || NOT_CONFIGURED.test(value) || CODE.test(value) || LOCATION.test(value)) return true;
+function isNoValue(text, from, to, limit, plainly) {
+  if (to - from > 512) return false;
+  const value = text.slice(from, to).replace(/[!?]$/, '');
+  // (`***REDACTED***`, `(optional`)
+  const word = value.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '').toLowerCase();
+  if (SAYS_NOTHING.has(word) || PLACEHOLDER.test(value) || NOT_CONFIGURED.test(value) || CODE.test(value) || LOCATION.test(value)) return true;
+  const call = CALL.exec(value);
+  if (call !== null) {
+    const bracket = from + call[0].length - 1;
+    if (bracket + 1 >= limit || /\s/.test(text[bracket + 1]) || bracketEnd(text, bracket, limit) !== -1) return true;
+  }
   return !plainly && (FACT.test(value) || !/[0-9!#$%^*+=~|@]/.test(value));
 }
 
@@ -374,18 +426,22 @@ function namedValueSpans(text) {
     let at = NAME.lastIndex;
     const around = quoteAt(text, at);
     if (around !== null) at = around[0];
+    at = pastCodes(text, at);
     const named = at;
     while (isBlank(text[at])) at += 1;
     const spaced = at > named;
+    at = pastCodes(text, at);
     let plainly = false;
     if (text[at] === '=' || text[at] === ':') {
       const equals = text[at] === '=' || text[at + 1] === '=';
       at += text[at] === ':' && text[at + 1] === '=' ? 2 : 1;
       // `==`, `=>`, `::` and `:=>` compare, map and qualify.
       if (text[at] === '=' || text[at] === '>' || text[at] === ':') continue;
+      at = pastCodes(text, at);
       const value = at;
       while (isBlank(text[at])) at += 1;
       plainly = equals && !spaced && at === value;
+      at = pastCodes(text, at);
     } else if (!spaced || around !== null || !/--[A-Za-z_-]{0,40}$/.test(text.slice(Math.max(0, match.index - 42), match.index)) || text[at] === '-') continue;
     const quote = quoteAt(text, at);
     let from = at;
@@ -399,12 +455,16 @@ function namedValueSpans(text) {
       if (to < 0 && (/^[+,:;)}\]\s]/.test(text[from] || ' '))) continue;
       plainly = true;
     } else if (around !== null && /^-?[0-9.]+(?:[eE][+-]?[0-9]+)?(?=\s*[,}\]])/.test(text.slice(at, at + 40))) continue; // a number of JSON: a marker in its place would be none
-    if (to < 0) to = plainEnd(text, from);
-    if (to <= from || isNoValue(text.slice(from, to).replace(/[!?]$/, ''), plainly)) continue;
+    else if (around !== null && (text[at] === '{' || text[at] === '[')) continue; // nor would one in the place of an object or a list
+    const limit = to < 0 ? text.length : to;
+    from = pastBrackets(text, from, to);
+    if (from < 0) continue;
+    if (to < 0) to = plainEnd(text, text[from] === '<' ? from + 1 : from);
+    if (to <= from || isNoValue(text, from, to, limit, plainly)) continue;
     spans.push([from, to]);
     NAME.lastIndex = to;
   }
   return spans;
 }
 
-module.exports = { OAUTH_NAMES, namedValueSpans, urlWithoutQuery, withoutQueryStrings, requestErrorText };
+module.exports = { OAUTH_NAMES, AFTER_ESCAPE, NAME_START, namedValueSpans, urlWithoutQuery, withoutQueryStrings, requestErrorText };

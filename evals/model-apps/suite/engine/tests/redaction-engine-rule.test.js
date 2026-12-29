@@ -282,6 +282,14 @@ test('a diagnostic object is read as its text would be: a member named as a cred
   }
 });
 
+test('a value assigned to a credential\'s name is taken out of what the tool fills with a service\'s words, not of a maker\'s own text called `notes`, `detail` or `message`', async () => {
+  const said = 'client_secret=demo123';
+  const maker = { notes: said, detail: said, message: said, messages: [{ message: said }], prompt: said, agentMessage: said };
+  const result = (text) => ({ pages: [{ ...maker, reason: text }], report: { checks: [{ name: said, detail: text, parts: [{ message: said }] }], missing: [text] }, whoAmI: { ok: false, message: text }, spec: { reason: said }, failed: [{ page: maker, stderr: text }] });
+  const answered = await engineAnswering(() => ({ ...result(said), unread: [new Error(said)], cause: new Error(said) }), { token: false }).run();
+  assert.deepEqual(answered.result, { ...result('client_secret=<token>'), unread: [{ name: 'Error', message: 'client_secret=<token>' }], cause: { name: 'Error', message: 'client_secret=<token>' } });
+});
+
 test('a host\'s own redactor is asked for every run, after the engine has read the text as the run gave it and once for each text delivered; the rule then reads what it answered', async () => {
   // It is handed what the engine left, with the tokens the run obtained: never a text that still holds one.
   const calls = [];

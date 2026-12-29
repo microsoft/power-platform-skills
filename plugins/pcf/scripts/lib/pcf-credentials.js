@@ -307,29 +307,29 @@ function markReported(value) {
  * read as text by `text`. The original is not changed. With `names: false` no name is read: every string is read as text, and
  * nothing else is changed (a caller whose names were read already).
  * @param {unknown} value
- * @param {(text: string, name?: string) => string} text given each string, and the name of the member it is held under
+ * @param {(text: string, path?: string) => string} text given each string, and where it is held: the names of the members from the top, joined by `.` (a list adds none)
  * @param {{ names?: boolean }} [options]
  * @returns {unknown}
  */
 function reportCopy(value, text, { names = true } = {}) {
   const seen = new Set();
-  const copy = (node, byName, name) => {
-    if (typeof node === 'string') return text(node, name);
+  const copy = (node, byName, path) => {
+    if (typeof node === 'string') return text(node, path);
     if (node === null || typeof node !== 'object') return node;
     if (seen.has(node)) return REDACTED;
     seen.add(node);
     const named = byName && !reported.has(node);
     let out;
     if (Array.isArray(node)) {
-      out = node.map((item) => copy(item, named, name));
+      out = node.map((item) => copy(item, named, path));
     } else if (node instanceof Error) {
       out = text(node.message || String(node));
     } else if (typeof node.toJSON === 'function') {
-      out = copy(node.toJSON(), named);
+      out = copy(node.toJSON(), named, path);
     } else {
       out = {};
       for (const [key, member] of Object.entries(node)) {
-        const put = named && namesCredential(key) ? withheldValue(member) : copy(member, named, key);
+        const put = named && namesCredential(key) ? withheldValue(member) : copy(member, named, path === undefined ? key : `${path}.${key}`);
         // defineProperty: a member named `__proto__` is a member, not the copy's prototype.
         Object.defineProperty(out, key, { value: put, enumerable: true, writable: true, configurable: true });
       }

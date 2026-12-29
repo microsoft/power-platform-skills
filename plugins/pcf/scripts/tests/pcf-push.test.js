@@ -550,6 +550,31 @@ test('push failure scrubs build log tails before JSON output', async () => {
   assert.doesNotMatch(JSON.stringify(payload), /notasecret|eyJheader/);
 });
 
+// Names and spellings only the shared grammar reads (engine/contract/token-shapes.js, form `words`): [what pac, a build or the service printed, what is reported].
+const NAMED_LINES = [
+  ['MSBuild ran with client_assertion=abc123 set', 'MSBuild ran with client_assertion=<token> set'],
+  ['request body {"accessToken":"abc123","x":1}', 'request body {"accessToken":"<token>","x":1}'],
+  ['pac auth create --client-secret abc123 --tenant x', 'pac auth create --client-secret <token> --tenant x'],
+  ['\x1b[31mAZURE_CLIENT_SECRET=abc123\x1b[0m', '\x1b[31mAZURE_CLIENT_SECRET=<token>\x1b[0m'],
+  ['client_assertion=undefined was sent', 'client_assertion=undefined was sent'],
+];
+
+test('what pac and the build print is read for a value assigned to a credential\'s name wherever it is reported: the log tail, both streams, the error, the reason of a failed read-back and the receipt', async () => {
+  const [said, shown] = [0, 1].map((at) => NAMED_LINES.map((pair) => pair[at]));
+  const args = (projectDir) => ['--project', projectDir, '--env', 'https://contoso.crm.dynamics.com', '--publisher-prefix', 'abc'];
+  const failing = makeProject('push-named-values');
+  fs.mkdirSync(path.join(failing, 'obj'), { recursive: true });
+  fs.writeFileSync(path.join(failing, 'obj', 'pcf-push-build.log'), said.join('\n'), 'utf8');
+  const failed = await run(args(failing), { runPac: () => ({ status: 1, stdout: said.join('\n'), stderr: said.join('\n'), error: new Error(said[0]) }) });
+  const payload = JSON.parse(failed.stdoutText());
+  assert.deepEqual([payload.logTail, payload.stdout, payload.stderr, payload.error], [shown, shown, shown, shown[0]]);
+
+  const unread = makeProject('push-named-reason');
+  const done = await run(['--project', unread, '--env', 'https://contoso.crm.dynamics.com', '--solution', 'ContosoPcf'], { solutionPrefix: async () => { throw new Error(said[0]); } });
+  assert.equal(JSON.parse(done.stdoutText()).registered.reason, shown[0]);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(unread, 'pcf-receipt.json'), 'utf8')).registered.reason, shown[0]);
+});
+
 test('timeout reports best-effort state and log path without claiming the push was aborted', async () => {
   const projectDir = makeProject('timeout');
   const cli = await run([

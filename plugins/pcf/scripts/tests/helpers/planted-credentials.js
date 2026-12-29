@@ -224,6 +224,8 @@ const NAMED_VALUES = [
   ['refresh_token = Sample9', 'refresh_token = <redacted>'],
   ['client_secret\u00a0=\u00a0Sample9', 'client_secret\u00a0=\u00a0<redacted>'],
   ['client_secret=notasecret', 'client_secret=<redacted>'],
+  ['\x1b[31mclient_secret=hunter2\x1b[0m', '\x1b[31mclient_secret=<redacted>\x1b[0m'],
+  ['client_secret=[MySecret99 was refused', 'client_secret=<redacted> was refused'],
   ["{'client_secret':'abc123'}", "{'client_secret':'<redacted>'}"],
   ['{"clientSecret": "changeme"}', '{"clientSecret": "<redacted>"}'],
   ['{"clientSecret": "a\'planted8"}', '{"clientSecret": "<redacted>"}'],
