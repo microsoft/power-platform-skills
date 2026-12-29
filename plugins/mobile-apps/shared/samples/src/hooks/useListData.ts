@@ -55,6 +55,7 @@ export function useListData<T>(
   manualRef.current = opts?.manual;
   const requestId = useRef(0);
   const focused = useRef(true);
+  const hasLoadedRef = useRef(false);
 
   const load = useCallback(async (isRefresh = false) => {
     if (!focused.current) return;
@@ -64,7 +65,9 @@ export function useListData<T>(
       if (fallback) setItems(current => current.length > 0 ? current : fallback);
     };
     try {
-      if (!isRefresh) setLoading(true);
+      // Stale-while-revalidate: only show the full loading skeleton before the first load
+      // succeeds, so returning from a detail screen never flashes a blank skeleton over visible rows.
+      if (!isRefresh && !hasLoadedRef.current) setLoading(true);
       setError(null);
 
       const result = await fetchRef.current();
@@ -78,6 +81,7 @@ export function useListData<T>(
         useFallbackIfEmpty();
       } else {
         const data = result.data ?? [];
+        hasLoadedRef.current = true;
         setItems(data.length > 0 ? data : (mockDataRef.current ?? []));
       }
     } catch (e) {

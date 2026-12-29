@@ -257,10 +257,19 @@ export function useSourceQuery<T>(
   };
 }
 
+export interface RunMutationOptions {
+  /**
+   * Optional optimistic cache update executed before the network/storage write.
+   * Return an undo callback (or rely on automatic query snapshot rollback) if the write fails.
+   */
+  optimisticUpdate?: (client: ReturnType<typeof useQueryClient>) => (() => void) | void;
+}
+
 /**
  * Runs mutations for one entity and refreshes everything cached under its key afterwards, so a
- * list a user returns to already shows the record they just created. Adapters signal failure by
- * throwing; this turns that into a `MutationResult` the screen can render.
+ * list a user returns to already shows the record they just created. Supports optional optimistic
+ * cache updates with automatic rollback on failure. Adapters signal failure by throwing; this
+ * turns that into a `MutationResult` the screen can render.
  */
 export function useSourceMutation(invalidateKey: readonly unknown[]) {
   const queryClient = useQueryClient();
@@ -271,13 +280,27 @@ export function useSourceMutation(invalidateKey: readonly unknown[]) {
   keyRef.current = invalidateKey;
 
   const run = useCallback(
-    async <R>(action: () => Promise<R>): Promise<MutationResult<R>> => {
+    async <R>(action: () => Promise<R>, options?: RunMutationOptions): Promise<MutationResult<R>> => {
       setSaving(true);
+      let rollback: (() => void) | void = undefined;
+      let snapshots: Array<[readonly unknown[], unknown]> | null = null;
       try {
+        if (options?.optimisticUpdate) {
+          await queryClient.cancelQueries({ queryKey: keyRef.current });
+          snapshots = queryClient.getQueriesData({ queryKey: keyRef.current });
+          rollback = options.optimisticUpdate(queryClient);
+        }
         const value = await action();
         await queryClient.invalidateQueries({ queryKey: keyRef.current });
         return { ok: true, value };
       } catch (error) {
+        if (typeof rollback === 'function') {
+          rollback();
+        } else if (snapshots) {
+          for (const [queryKey, previous] of snapshots) {
+            queryClient.setQueryData(queryKey, previous);
+          }
+        }
         return { ok: false, message: errorMessage(error, 'Could not save your changes') };
       } finally {
         setSaving(false);

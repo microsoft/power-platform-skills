@@ -8,12 +8,15 @@
  *            StatusPill, StatTile, MetricPill, ScrollRow, ProgressBar, MediaCard, Hero,
  *            SectionHeader, AvatarInitials, AvatarGroup, InfoRow, ActionRow, SearchField, DateField,
  *            SwipeableRow, ConfirmDialog, BottomSheet, SelectSheet, SegmentedControl, SwitchRow,
- *            ToastBanner, Stepper, OfflineBanner, TimelineItem, Sparkline, BarStrip, ProgressRing,
- *            Gradient } from '@/components';
+ *            ToastBanner, KeyboardDoneBar, Stepper, OfflineBanner, TimelineItem,
+ *            ListFooter, StickySectionHeader, PhotoViewer, StepIndicator, SelectionBar,
+ *            Sparkline, BarStrip, ProgressRing, Gradient } from '@/components';
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
+  InputAccessoryView,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -24,6 +27,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Image } from 'expo-image';
+import * as Haptics from 'expo-haptics';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
@@ -39,7 +43,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { AlertDialog, YStack, XStack, ZStack, Text, Button, Input, Spinner, useTheme, useThemeName } from 'tamagui';
+import { AlertDialog, Portal, YStack, XStack, ZStack, Text, Button, Input, Spinner, useTheme, useThemeName } from 'tamagui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -50,6 +54,26 @@ type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 // React Native has no `aria-pressed`, and browsers reject `aria-selected` on a button.
 const selectedState = (selected: boolean) =>
   Platform.OS === 'web' ? { 'aria-pressed': selected } : { 'aria-selected': selected };
+
+// Tracks whether a child (such as `SelectSheet`) is already mounted inside a `BottomSheet` Modal,
+// preventing nested React Native `<Modal>` stacks that silently freeze on iOS UIKit.
+const BottomSheetContext = createContext(false);
+
+/** Subtle native tactile confirmation on iOS/Android; no-op on web or when hardware haptics are unavailable. */
+function triggerHaptic(kind: 'selection' | 'light' | 'success' = 'selection') {
+  if (Platform.OS === 'web') return;
+  try {
+    if (kind === 'selection') {
+      void Haptics.selectionAsync().catch(() => {});
+    } else if (kind === 'light') {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    } else {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    }
+  } catch {
+    // Never block interaction if the host simulator/device lacks a haptic engine.
+  }
+}
 
 // ─── Gradient ────────────────────────────────────────────────────────────────
 
@@ -214,7 +238,7 @@ export function MetricPill({
       borderColor={selected ? 'accentBase' : 'surface3'}
       transition={onPress ? 'quicker' : undefined}
       scale="press:0.97"
-      onPress={onPress}
+      onPress={onPress ? () => { triggerHaptic('selection'); onPress(); } : undefined}
       role={onPress ? 'button' : undefined}
       tabIndex={onPress ? 0 : undefined}
       {...(onPress ? selectedState(selected) : null)}
@@ -696,39 +720,40 @@ export function ActionRow({
   const theme = useTheme();
 
   return (
-    <XStack
-      items="center"
-      gap="3"
-      py="3"
-      px="4"
-      minH={48}
-      bg="surface1"
-      opacity="press:0.75"
+    <Pressable
       onPress={onPress}
-      role="button"
-      tabIndex={0}
-      aria-label={label}
+      android_ripple={{ color: theme.accentSoft.val }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => ({
+        backgroundColor: theme.surface1.val,
+        opacity: Platform.OS === 'android' ? 1 : pressed ? 0.72 : 1,
+      })}
     >
-      {iconName && (
-        <Ionicons
-          name={iconName}
-          size={18}
-          color={destructive ? theme.statusOverdue.val : theme.text1.val}
-        />
-      )}
-      <YStack flex={1} gap="0-5" minW={0}>
-        <Text fontSize="4" color={`${destructive ? "statusOverdue" : "text0"}`} numberOfLines={1}>{label}</Text>
-        {subtitle && <Text fontSize="2" color="text1" numberOfLines={2}>{subtitle}</Text>}
-      </YStack>
-      {badge !== undefined && (
-        <YStack px="2" py="0.5" rounded="10" bg="accentSoft">
-          <Text fontSize="1" fontWeight="600" color="text0" style={{ fontVariant: ['tabular-nums'] }}>
-            {String(badge)}
+      <XStack items="center" gap="3" py="3" px="4" minH={48}>
+        {iconName && (
+          <Ionicons
+            name={iconName}
+            size={18}
+            color={destructive ? theme.statusOverdue.val : theme.text1.val}
+          />
+        )}
+        <YStack flex={1} gap="0-5" minW={0}>
+          <Text fontSize="4" text="left" color={`${destructive ? "statusOverdue" : "text0"}`} numberOfLines={1}>
+            {label}
           </Text>
+          {subtitle && <Text fontSize="2" text="left" color="text1" numberOfLines={2}>{subtitle}</Text>}
         </YStack>
-      )}
-      {rightElement ?? <Ionicons name="chevron-forward" size={16} color={theme.text1.val} />}
-    </XStack>
+        {badge !== undefined && (
+          <YStack px="2" py="0.5" rounded="10" bg="accentSoft">
+            <Text fontSize="1" fontWeight="600" color="text0" style={{ fontVariant: ['tabular-nums'] }}>
+              {String(badge)}
+            </Text>
+          </YStack>
+        )}
+        {rightElement ?? <Ionicons name="chevron-forward" size={16} color={theme.text1.val} />}
+      </XStack>
+    </Pressable>
   );
 }
 
@@ -937,10 +962,10 @@ export function FloatingActionButton({
       px={extended ? '4' : 0}
       rounded="10"
       bg="accentBase"
-      boxShadow="0 4px 16px rgba(0, 0, 0, 0.12)"
+      {...shadows.lg}
       transition="quicker"
       scale="press:0.96"
-      onPress={onPress}
+      onPress={() => { triggerHaptic('light'); onPress(); }}
       role="button"
       aria-label={label}
       icon={<Ionicons name={iconName} size={22} color={theme.accentOnAccent.val} />}
@@ -985,7 +1010,7 @@ export function FilterChipRow({
             borderColor={selected ? 'accentBase' : 'surface3'}
             transition="quicker"
             scale="press:0.98"
-            onPress={() => onChange(option.key)}
+            onPress={() => { triggerHaptic('selection'); onChange(option.key); }}
             role="button"
             {...selectedState(selected)}
             aria-label={label}
@@ -1015,7 +1040,7 @@ export function SearchField({
       <Ionicons name="search-outline" size={18} color={theme.text1.val} />
       <Input
         flex={1}
-        height={44}
+        minH={44}
         px="2"
         bg="transparent"
         borderWidth={0}
@@ -1068,7 +1093,7 @@ export function ScreenHeader({
           <XStack items="center" gap="2" flexWrap="wrap">
             {/* An explicit line height: a long title wraps beside the right action, and without one
                 the two lines overlap on web, where Tamagui keeps the default token's smaller height. */}
-            <Text fontSize={28} lineHeight="34px" fontWeight="700" letterSpacing={0}>{title}</Text>
+            <Text fontSize={28} lineHeight="34px" fontWeight="700" letterSpacing={-0.6}>{title}</Text>
             {status}
           </XStack>
           {subtitle && (
@@ -1101,9 +1126,10 @@ export function ModalHeader({
   saving?: boolean;
 }) {
   const theme = useTheme();
+  const isAndroid = Platform.OS === 'android';
   return (
     <XStack
-      px="4"
+      px={isAndroid ? '3' : '4'}
       pt="4"
       pb="3"
       bg="surface1"
@@ -1111,11 +1137,34 @@ export function ModalHeader({
       borderBottomColor="surface3"
       items="center"
       justify="space-between"
+      gap="2"
     >
-      <Button variant="quiet" minH={44} onPress={onCancel} disabled={saving}>
-        <Button.Text color="text1">Cancel</Button.Text>
-      </Button>
-      <Text fontSize={17} lineHeight="22px" fontWeight="700" color="text0" numberOfLines={1} flex={1} text="center">
+      {isAndroid ? (
+        <Button
+          variant="quiet"
+          width={44}
+          height={44}
+          px={0}
+          rounded={22}
+          onPress={onCancel}
+          disabled={saving}
+          aria-label="Close"
+          icon={<Ionicons name="close" size={22} color={theme.text0.val} />}
+        />
+      ) : (
+        <Button variant="quiet" minH={44} onPress={onCancel} disabled={saving}>
+          <Button.Text color="text1">Cancel</Button.Text>
+        </Button>
+      )}
+      <Text
+        fontSize={isAndroid ? 19 : 17}
+        lineHeight="24px"
+        fontWeight="700"
+        color="text0"
+        numberOfLines={1}
+        flex={1}
+        text={isAndroid ? 'left' : 'center'}
+      >
         {title}
       </Text>
       {onSave ? (
@@ -1127,7 +1176,7 @@ export function ModalHeader({
             </Button.Text>
           </XStack>
         </Button>
-      ) : (
+      ) : isAndroid ? null : (
         <YStack width={56} />
       )}
     </XStack>
@@ -1180,35 +1229,45 @@ export function RowPick({
 }) {
   const theme = useTheme();
   return (
-    <XStack
-      px="3"
-      py="3"
-      minH={48}
-      items="center"
-      justify="space-between"
-      rounded="3"
-      borderWidth={1}
-      borderColor={`${selected ? "accentBase" : "surface3"}`}
-      bg={`${selected ? "accentBase" : "surface1"}`}
-      opacity="press:0.7"
-      onPress={onPress}
-      role="button"
-      tabIndex={0}
-      aria-label={subtitle ? `${label}, ${subtitle}` : label}
-      {...selectedState(selected)}
+    <Pressable
+      onPress={() => { triggerHaptic('selection'); onPress(); }}
+      android_ripple={{ color: selected ? 'rgba(255,255,255,0.2)' : theme.accentSoft.val }}
+      accessibilityRole="button"
+      accessibilityLabel={subtitle ? `${label}, ${subtitle}` : label}
+      accessibilityState={{ selected }}
+      style={({ pressed }) => ({
+        borderRadius: 10,
+        overflow: 'hidden',
+        opacity: Platform.OS === 'android' ? 1 : pressed ? 0.72 : 1,
+      })}
     >
-      <YStack flex={1}>
-        <Text fontSize={15} fontWeight="600" color={`${selected ? "accentOnAccent" : "text0"}`}>{label}</Text>
-        {subtitle ? (
-          <Text fontSize={12} color={`${selected ? "accentOnAccent" : "text1"}`} mt="1">
-            {subtitle}
+      <XStack
+        px="3"
+        py="3"
+        minH={48}
+        items="center"
+        justify="space-between"
+        rounded="3"
+        borderWidth={1}
+        borderColor={`${selected ? "accentBase" : "surface3"}`}
+        bg={`${selected ? "accentBase" : "surface1"}`}
+        {...selectedState(selected)}
+      >
+        <YStack flex={1} minW={0}>
+          <Text fontSize={15} fontWeight="600" text="left" color={`${selected ? "accentOnAccent" : "text0"}`}>
+            {label}
           </Text>
-        ) : null}
-      </YStack>
-      {selected && (
-        <Ionicons name="checkmark-circle" size={20} color={theme.accentOnAccent.val} />
-      )}
-    </XStack>
+          {subtitle ? (
+            <Text fontSize={12} text="left" color={`${selected ? "accentOnAccent" : "text1"}`} mt="1">
+              {subtitle}
+            </Text>
+          ) : null}
+        </YStack>
+        {selected && (
+          <Ionicons name="checkmark-circle" size={20} color={theme.accentOnAccent.val} />
+        )}
+      </XStack>
+    </Pressable>
   );
 }
 
@@ -1243,6 +1302,7 @@ export function DateField({
   mode = 'date',
   min,
   max,
+  clearable = false,
 }: {
   label: string;
   /** `yyyy-mm-dd` for a date, `HH:mm` for a time, or an empty string while nothing is chosen. */
@@ -1251,6 +1311,7 @@ export function DateField({
   mode?: DateFieldMode;
   min?: string;
   max?: string;
+  clearable?: boolean;
 }) {
   const theme = useTheme();
   const scheme = useThemeName().startsWith('dark') ? 'dark' : 'light';
@@ -1268,7 +1329,7 @@ export function DateField({
       style: {
         boxSizing: 'border-box',
         width: '100%',
-        height: 44,
+        minHeight: 44,
         padding: '0 13px',
         borderRadius: 9,
         border: `1px solid ${theme.surface3.val}`,
@@ -1286,7 +1347,11 @@ export function DateField({
     minimumDate: min ? toLocalDate(min, mode) : undefined,
     maximumDate: max ? toLocalDate(max, mode) : undefined,
   };
-  const choose = (date: Date) => onChange(fromLocalDate(date, mode));
+  const choose = (date?: Date) => {
+    if (!date) return;
+    triggerHaptic('selection');
+    onChange(fromLocalDate(date, mode));
+  };
   const shown = selected
     ? new Intl.DateTimeFormat(undefined, mode === 'date'
       ? { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }
@@ -1295,7 +1360,13 @@ export function DateField({
 
   const openPicker = () => {
     if (Platform.OS === 'android') {
-      DateTimePickerAndroid.open({ value: start, mode, ...limits, onValueChange: (_event, date) => choose(date) });
+      DateTimePickerAndroid.open({
+        value: start,
+        mode,
+        ...limits,
+        onValueChange: (_event, date) => choose(date),
+        onDismiss: () => {},
+      });
       return;
     }
     // The iPhone calendar reports only changes, so tapping the day it already shows would do nothing.
@@ -1305,25 +1376,45 @@ export function DateField({
 
   return (
     <YStack rounded="3" borderWidth={1} borderColor={open ? 'accentBase' : 'surface3'} bg="surface1" overflow="hidden">
-      <Pressable
-        onPress={openPicker}
-        accessibilityRole="button"
-        accessibilityLabel={`${label}, ${shown}`}
-        style={{ minHeight: 44, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', gap: 10 }}
-      >
-        <Ionicons name={mode === 'date' ? 'calendar-outline' : 'time-outline'} size={18} color={theme.text1.val} />
-        <Text fontSize="4" flex={1} color={selected ? 'text0' : 'text1'}>{shown}</Text>
-      </Pressable>
+      <XStack items="center">
+        <Pressable
+          onPress={openPicker}
+          android_ripple={{ color: theme.accentSoft.val }}
+          accessibilityRole="button"
+          accessibilityLabel={`${label}, ${shown}`}
+          style={{ flex: 1, minHeight: 44, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', gap: 10 }}
+        >
+          <Ionicons name={mode === 'date' ? 'calendar-outline' : 'time-outline'} size={18} color={theme.text1.val} />
+          <Text fontSize="4" text="left" flex={1} color={selected ? 'text0' : 'text1'}>{shown}</Text>
+        </Pressable>
+        {clearable && selected ? (
+          <Pressable
+            onPress={() => { triggerHaptic('selection'); onChange(''); setOpen(false); }}
+            accessibilityRole="button"
+            accessibilityLabel={`Clear ${label}`}
+            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Ionicons name="close-circle" size={18} color={theme.text1.val} />
+          </Pressable>
+        ) : null}
+      </XStack>
       {open && (
-        <DateTimePicker
-          value={start}
-          mode={mode}
-          display={mode === 'date' ? 'inline' : 'spinner'}
-          accentColor={theme.accentBase.val}
-          themeVariant={scheme}
-          {...limits}
-          onValueChange={(_event, date) => choose(date)}
-        />
+        <YStack borderTopWidth={1} borderTopColor="surface3">
+          <DateTimePicker
+            value={start}
+            mode={mode}
+            display={mode === 'date' ? 'inline' : 'spinner'}
+            accentColor={theme.accentBase.val}
+            themeVariant={scheme}
+            {...limits}
+            onValueChange={(_event, date) => choose(date)}
+          />
+          <XStack justify="flex-end" px="3" pb="2">
+            <Button variant="quiet" minH={44} px="3" onPress={() => setOpen(false)}>
+              <Button.Text fontWeight="600" color="accentDeep">Done</Button.Text>
+            </Button>
+          </XStack>
+        </YStack>
       )}
     </YStack>
   );
@@ -1363,6 +1454,7 @@ export function SwipeableRow({ actions, children }: { actions: RowAction[]; chil
       onSwipeableWillOpen={() => {
         if (openRow !== row.current) openRow?.close();
         openRow = row.current;
+        triggerHaptic('light');
       }}
       renderRightActions={() => (
         <XStack pl="2" gap="2">
@@ -1509,7 +1601,6 @@ export function AvatarGroup({
 
 // ─── BottomSheet ─────────────────────────────────────────────────────────────
 
-const SHEET_HIDDEN_OFFSET = 420;
 const SHEET_DISMISS_DISTANCE = 100;
 const SHEET_DISMISS_VELOCITY = 700;
 
@@ -1517,7 +1608,8 @@ const SHEET_DISMISS_VELOCITY = 700;
  * Interactive bottom sheet for filters, quick actions, and pickers. On iOS/Android uses
  * `react-native-reanimated` + `Gesture.Pan()` for UI-thread spring presentation, independent
  * backdrop dimming, and swipe-down-to-dismiss; on web uses a clean fade fallback with no pan
- * conflict against browser scroll.
+ * conflict against browser scroll. Provides `BottomSheetContext` so nested `SelectSheet` pickers
+ * render inline instead of stacking a second RN `<Modal>` (which freezes on iOS UIKit).
  */
 export function BottomSheet({
   open,
@@ -1534,9 +1626,11 @@ export function BottomSheet({
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const hiddenOffset = Math.max(480, Math.round(windowHeight * 0.9));
   const reducedMotion = useReducedMotion();
   const isClosing = useSharedValue(false);
-  const translateY = useSharedValue(Platform.OS === 'web' || reducedMotion ? 0 : SHEET_HIDDEN_OFFSET);
+  const translateY = useSharedValue(Platform.OS === 'web' || reducedMotion ? 0 : hiddenOffset);
   const backdropOpacity = useSharedValue(Platform.OS === 'web' || reducedMotion ? 1 : 0);
 
   const finishClose = useCallback(() => {
@@ -1551,11 +1645,11 @@ export function BottomSheet({
     if (isClosing.value) return;
     isClosing.value = true;
     backdropOpacity.value = withTiming(0, { duration: 160 });
-    translateY.value = withTiming(SHEET_HIDDEN_OFFSET, { duration: 180, easing: Easing.in(Easing.cubic) }, (finished) => {
+    translateY.value = withTiming(hiddenOffset, { duration: 180, easing: Easing.in(Easing.cubic) }, (finished) => {
       if (finished) runOnJS(finishClose)();
       else isClosing.value = false;
     });
-  }, [backdropOpacity, finishClose, isClosing, onOpenChange, reducedMotion, translateY]);
+  }, [backdropOpacity, finishClose, hiddenOffset, isClosing, onOpenChange, reducedMotion, translateY]);
 
   useEffect(() => {
     if (!open) {
@@ -1568,7 +1662,7 @@ export function BottomSheet({
       backdropOpacity.value = 1;
       return;
     }
-    translateY.value = SHEET_HIDDEN_OFFSET;
+    translateY.value = hiddenOffset;
     backdropOpacity.value = 0;
     backdropOpacity.value = withTiming(1, { duration: 200 });
     translateY.value = withSpring(0, { damping: 24, stiffness: 280, mass: 0.9 });
@@ -1576,7 +1670,7 @@ export function BottomSheet({
       cancelAnimation(translateY);
       cancelAnimation(backdropOpacity);
     };
-  }, [backdropOpacity, isClosing, open, reducedMotion, translateY]);
+  }, [backdropOpacity, hiddenOffset, isClosing, open, reducedMotion, translateY]);
 
   const backdropStyle = useAnimatedStyle(() => ({
     opacity: backdropOpacity.value,
@@ -1592,7 +1686,7 @@ export function BottomSheet({
       if (isClosing.value) return;
       const dragY = Math.max(0, event.translationY);
       translateY.value = dragY;
-      backdropOpacity.value = Math.max(0.15, 1 - dragY / SHEET_HIDDEN_OFFSET);
+      backdropOpacity.value = Math.max(0.15, 1 - dragY / hiddenOffset);
     })
     .onEnd((event) => {
       if (isClosing.value) return;
@@ -1600,7 +1694,7 @@ export function BottomSheet({
         isClosing.value = true;
         backdropOpacity.value = withTiming(0, { duration: 150 });
         translateY.value = withTiming(
-          SHEET_HIDDEN_OFFSET,
+          hiddenOffset,
           { duration: 170, easing: Easing.in(Easing.cubic) },
           (finished) => {
             if (finished) runOnJS(finishClose)();
@@ -1649,44 +1743,50 @@ export function BottomSheet({
   );
 
   const modalBody = (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'web' ? undefined : 'padding'}
-      style={[
-        { flex: 1, justifyContent: 'flex-end' },
-        // On web, RN Modal portals to document.body outside the root font wrapper.
-        Platform.OS === 'web' ? ({ fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif' } as object) : null,
-      ]}
-    >
-      <Animated.View
-        pointerEvents="none"
+    <BottomSheetContext.Provider value={true}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
         style={[
-          { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
-          backdropStyle,
+          { flex: 1, justifyContent: 'flex-end' },
+          // On web, RN Modal portals to document.body outside the root font wrapper.
+          Platform.OS === 'web' ? ({ fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif' } as object) : null,
         ]}
-      />
-      <Pressable
-        style={{ flex: 1 }}
-        onPress={close}
-        accessibilityRole="button"
-        accessibilityLabel={`Dismiss ${title}`}
-      />
-      <Animated.View style={[{ maxHeight: '85%' }, sheetStyle]}>
-        <YStack
-          bg="surface1"
-          borderTopWidth={1}
-          borderTopColor="surface3"
-          borderTopLeftRadius={20}
-          borderTopRightRadius={20}
-          maxH="100%"
-          pb={Math.max(insets.bottom, 16)}
-        >
-          {Platform.OS === 'web' ? handleHeader : <GestureDetector gesture={dragGesture}>{handleHeader}</GestureDetector>}
-          <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }} keyboardShouldPersistTaps="handled">
-            {children}
-          </ScrollView>
-        </YStack>
-      </Animated.View>
-    </KeyboardAvoidingView>
+      >
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
+            backdropStyle,
+          ]}
+        />
+        <Pressable
+          style={{ flex: 1 }}
+          onPress={close}
+          accessibilityRole="button"
+          accessibilityLabel={`Dismiss ${title}`}
+        />
+        <Animated.View style={[{ maxHeight: '85%' }, sheetStyle]}>
+          <YStack
+            bg="surface1"
+            borderTopWidth={1}
+            borderTopColor="surface3"
+            borderTopLeftRadius={20}
+            borderTopRightRadius={20}
+            maxH="100%"
+            pb={Math.max(insets.bottom, 16)}
+          >
+            {Platform.OS === 'web' ? handleHeader : <GestureDetector gesture={dragGesture}>{handleHeader}</GestureDetector>}
+            <ScrollView
+              contentContainerStyle={{ padding: 16, gap: 10 }}
+              keyboardDismissMode="on-drag"
+              keyboardShouldPersistTaps="handled"
+            >
+              {children}
+            </ScrollView>
+          </YStack>
+        </Animated.View>
+      </KeyboardAvoidingView>
+    </BottomSheetContext.Provider>
   );
 
   return (
@@ -1706,7 +1806,11 @@ export type SelectSheetOption = {
   subtitle?: string;
 };
 
-/** Trigger button + searchable BottomSheet picker for lookup, choice, or category fields. */
+/**
+ * Trigger button + searchable picker for lookup, choice, or category fields.
+ * Opens a `BottomSheet` on standalone screens, and automatically renders as an inline expandable
+ * picker when already inside a `BottomSheet` so iOS never stacks nested React Native `<Modal>`s.
+ */
 export function SelectSheet({
   label,
   value,
@@ -1723,6 +1827,7 @@ export function SelectSheet({
   onChange: (value: string) => void;
 }) {
   const theme = useTheme();
+  const insideBottomSheet = useContext(BottomSheetContext);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const current = options.find((opt) => opt.value === value);
@@ -1730,8 +1835,32 @@ export function SelectSheet({
     ? options.filter((opt) => `${opt.label} ${opt.subtitle ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()))
     : options;
 
+  const pickerBody = (
+    <YStack gap="2">
+      {searchable && (
+        <SearchField value={query} onChangeText={setQuery} placeholder={`Search ${label.toLowerCase()}…`} />
+      )}
+      {filtered.length === 0 ? (
+        <Text fontSize="3" color="text1" text="center" py="4">No matching options</Text>
+      ) : (
+        filtered.map((opt) => (
+          <RowPick
+            key={opt.value}
+            label={opt.label}
+            subtitle={opt.subtitle}
+            selected={opt.value === value}
+            onPress={() => {
+              onChange(opt.value);
+              setOpen(false);
+            }}
+          />
+        ))
+      )}
+    </YStack>
+  );
+
   return (
-    <>
+    <YStack gap="2">
       <XStack
         minH={44}
         px="3"
@@ -1747,37 +1876,30 @@ export function SelectSheet({
         tabIndex={0}
         aria-label={`${label}: ${current?.label ?? placeholder}`}
         onPress={() => {
+          triggerHaptic('selection');
           setQuery('');
-          setOpen(true);
+          setOpen((prev) => (insideBottomSheet ? !prev : true));
         }}
       >
         <Text fontSize="4" color={current ? 'text0' : 'text1'} flex={1} numberOfLines={1}>
           {current?.label ?? placeholder}
         </Text>
-        <Ionicons name="chevron-down" size={18} color={theme.text1.val} />
+        <Ionicons name={insideBottomSheet && open ? 'chevron-up' : 'chevron-down'} size={18} color={theme.text1.val} />
       </XStack>
-      <BottomSheet open={open} onOpenChange={setOpen} title={label}>
-        {searchable && (
-          <SearchField value={query} onChangeText={setQuery} placeholder={`Search ${label.toLowerCase()}…`} />
-        )}
-        {filtered.length === 0 ? (
-          <Text fontSize="3" color="text1" text="center" py="4">No matching options</Text>
-        ) : (
-          filtered.map((opt) => (
-            <RowPick
-              key={opt.value}
-              label={opt.label}
-              subtitle={opt.subtitle}
-              selected={opt.value === value}
-              onPress={() => {
-                onChange(opt.value);
-                setOpen(false);
-              }}
-            />
-          ))
-        )}
-      </BottomSheet>
-    </>
+      {insideBottomSheet ? (
+        open ? (
+          <YStack p="2.5" rounded="4" bg="surface0" borderWidth={1} borderColor="surface3" maxH={260}>
+            <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled">
+              {pickerBody}
+            </ScrollView>
+          </YStack>
+        ) : null
+      ) : (
+        <BottomSheet open={open} onOpenChange={setOpen} title={label}>
+          {pickerBody}
+        </BottomSheet>
+      )}
+    </YStack>
   );
 }
 
@@ -1879,7 +2001,7 @@ export function SegmentedControl({
             tabIndex={0}
             {...selectedState(selected)}
             aria-label={text}
-            onPress={() => onChange(opt.key)}
+            onPress={() => { triggerHaptic('selection'); onChange(opt.key); }}
           >
             <Text
               fontSize="3"
@@ -1932,11 +2054,12 @@ export function SwitchRow({
       </YStack>
       <Switch
         value={value}
-        onValueChange={onValueChange}
+        onValueChange={(next) => { triggerHaptic('selection'); onValueChange(next); }}
         disabled={disabled}
         accessibilityLabel={label}
         trackColor={{ false: theme.surface3.val, true: theme.accentBase.val }}
-        thumbColor={theme.surface1.val}
+        // On Android Material 3 dark mode, `surface1` blends into the track; use high-contrast thumb colors.
+        thumbColor={Platform.OS === 'android' ? (value ? theme.accentOnAccent.val : theme.text1.val) : undefined}
       />
     </XStack>
   );
@@ -1957,6 +2080,8 @@ export function ToastBanner({
   tone = 'success',
   action,
   durationMs = 3500,
+  floating = true,
+  bottomOffset = 72,
   onDismiss,
 }: {
   visible: boolean;
@@ -1964,24 +2089,45 @@ export function ToastBanner({
   tone?: keyof typeof TOAST_TONES;
   action?: { label: string; onPress: () => void };
   durationMs?: number;
+  /** When true (default), renders inside a floating Tamagui Portal above bottom chrome with zero layout shift. */
+  floating?: boolean;
+  /** Clearance above the bottom edge (defaults to 72pt + safe-area bottom to clear bottom tab bars). */
+  bottomOffset?: number;
   onDismiss?: () => void;
 }) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
-  const enterY = useSharedValue(reducedMotion ? 0 : 14);
+  const [rendered, setRendered] = useState(visible);
+  const wasVisibleRef = useRef(visible);
+  const enterY = useSharedValue(reducedMotion ? 0 : 18);
   const enterOpacity = useSharedValue(reducedMotion ? 1 : 0);
 
   useEffect(() => {
-    if (!visible) return;
-    if (reducedMotion) {
-      enterY.value = 0;
-      enterOpacity.value = 1;
-      return;
+    if (visible) {
+      wasVisibleRef.current = true;
+      setRendered(true);
+      if (tone === 'success') triggerHaptic('success');
+      if (reducedMotion) {
+        enterY.value = 0;
+        enterOpacity.value = 1;
+        return;
+      }
+      enterY.value = 18;
+      enterOpacity.value = 0;
+      enterOpacity.value = withTiming(1, { duration: 180 });
+      enterY.value = withSpring(0, { damping: 20, stiffness: 300, mass: 0.8 });
+    } else if (wasVisibleRef.current) {
+      wasVisibleRef.current = false;
+      if (Platform.OS === 'web' || reducedMotion) {
+        setRendered(false);
+        return;
+      }
+      enterOpacity.value = withTiming(0, { duration: 150 });
+      enterY.value = withTiming(14, { duration: 150 }, (finished) => {
+        if (finished) runOnJS(setRendered)(false);
+      });
     }
-    enterY.value = 14;
-    enterOpacity.value = 0;
-    enterOpacity.value = withTiming(1, { duration: 180 });
-    enterY.value = withSpring(0, { damping: 20, stiffness: 300, mass: 0.8 });
     return () => {
       cancelAnimation(enterY);
       cancelAnimation(enterOpacity);
@@ -1999,10 +2145,10 @@ export function ToastBanner({
     transform: [{ translateY: enterY.value }],
   }));
 
-  if (!visible) return null;
+  if (!rendered) return null;
   const style = TOAST_TONES[tone];
 
-  return (
+  const banner = (
     <Animated.View style={animatedStyle}>
       <XStack
         px="3.5"
@@ -2026,6 +2172,55 @@ export function ToastBanner({
         )}
       </XStack>
     </Animated.View>
+  );
+
+  if (!floating) return banner;
+
+  return (
+    <Portal zIndex={100000}>
+      <YStack
+        position="absolute"
+        l={16}
+        r={16}
+        b={Math.max(insets.bottom, 12) + bottomOffset}
+        pointerEvents="box-none"
+      >
+        {banner}
+      </YStack>
+    </Portal>
+  );
+}
+
+// ─── KeyboardDoneBar ─────────────────────────────────────────────────────────
+
+/**
+ * Native iOS keyboard accessory bar with a Done button for numeric/decimal pads (which have no
+ * Return key on iOS). Attach by passing the same `inputAccessoryViewID={nativeID}` to `<Input>`.
+ * Renders `null` on Android and web.
+ */
+export function KeyboardDoneBar({
+  nativeID,
+  label = 'Done',
+}: {
+  nativeID: string;
+  label?: string;
+}) {
+  if (Platform.OS !== 'ios') return null;
+  return (
+    <InputAccessoryView nativeID={nativeID}>
+      <XStack
+        bg="surface1"
+        borderTopWidth={1}
+        borderTopColor="surface3"
+        px="4"
+        py="1.5"
+        justify="flex-end"
+      >
+        <Button variant="quiet" minH={44} px="3" onPress={() => Keyboard.dismiss()}>
+          <Button.Text fontWeight="600" color="accentDeep">{label}</Button.Text>
+        </Button>
+      </XStack>
+    </InputAccessoryView>
   );
 }
 
@@ -2089,7 +2284,7 @@ export function Stepper({
           transition="quicker"
           scale="press:0.95"
           aria-label={`Decrease ${label ?? 'value'}`}
-          onPress={() => onChange(Math.max(min, nextDec))}
+          onPress={() => { triggerHaptic('selection'); onChange(Math.max(min, nextDec)); }}
           icon={<Ionicons name="remove" size={18} color={theme.text0.val} />}
         />
         <Text
@@ -2113,7 +2308,7 @@ export function Stepper({
           transition="quicker"
           scale="press:0.95"
           aria-label={`Increase ${label ?? 'value'}`}
-          onPress={() => onChange(Math.min(max, nextInc))}
+          onPress={() => { triggerHaptic('selection'); onChange(Math.min(max, nextInc)); }}
           icon={<Ionicons name="add" size={18} color={theme.accentOnAccent.val} />}
         />
       </XStack>
@@ -2201,6 +2396,574 @@ export function TimelineItem({
         {subtitle && <Text fontSize="2" color="text1" text="left">{subtitle}</Text>}
       </YStack>
     </XStack>
+  );
+}
+
+// ─── ListFooter ──────────────────────────────────────────────────────────────
+
+/**
+ * Standard pagination footer for `FlatList` / `SectionList` backed by `useCursorListData`:
+ * renders an inline loading spinner while fetching the next page, an inline retry row if
+ * a subsequent page fails, or a subtle end-of-list cap once all pages are loaded.
+ */
+export function ListFooter({
+  loading = false,
+  hasMore = false,
+  error,
+  itemCount = 0,
+  onRetry,
+  endLabel = 'All caught up',
+}: {
+  loading?: boolean;
+  hasMore?: boolean;
+  error?: string | null;
+  itemCount?: number;
+  onRetry?: () => void;
+  endLabel?: string;
+}) {
+  const theme = useTheme();
+  if (loading) {
+    return (
+      <XStack py="4" px="4" items="center" justify="center" gap="2" role="status" aria-live="polite">
+        <Spinner size="small" color={theme.accentDeep.val} />
+        <Text fontSize="2" color="text1">Loading more…</Text>
+      </XStack>
+    );
+  }
+  if (error) {
+    return (
+      <XStack py="3" px="4" items="center" justify="center" gap="2" role="alert">
+        <Ionicons name="alert-circle-outline" size={18} color={theme.statusOverdue.val} />
+        <Text fontSize="2" color="text1" flex={1} numberOfLines={2}>{error}</Text>
+        {onRetry && (
+          <Button variant="quiet" minH={44} px="3" onPress={onRetry}>
+            <Button.Text fontWeight="600" color="accentDeep">Retry</Button.Text>
+          </Button>
+        )}
+      </XStack>
+    );
+  }
+  if (!hasMore && itemCount > 0) {
+    return (
+      <YStack py="4" px="4" items="center">
+        <Text fontSize="2" color="text1" text="center">{endLabel}</Text>
+      </YStack>
+    );
+  }
+  return null;
+}
+
+// ─── StickySectionHeader ─────────────────────────────────────────────────────
+
+/** Opaque sticky group header for `SectionList` (date buckets, status queues, shift groups). */
+export function StickySectionHeader({
+  title,
+  count,
+  trailing,
+}: {
+  title: string;
+  count?: number;
+  trailing?: React.ReactNode;
+}) {
+  return (
+    <XStack
+      px="4"
+      py="2"
+      bg="surface0"
+      borderBottomWidth={1}
+      borderBottomColor="surface3"
+      items="center"
+      justify="space-between"
+      gap="2"
+      role="heading"
+    >
+      <XStack items="center" gap="2" flex={1} minW={0}>
+        <Text fontSize="2" fontWeight="700" color="text1" letterSpacing={0.4} numberOfLines={1}>
+          {title}
+        </Text>
+        {typeof count === 'number' && (
+          <YStack px="2" py="0.5" rounded="10" bg="accentSoft">
+            <Text fontSize="1" fontWeight="600" color="text0" style={{ fontVariant: ['tabular-nums'] }}>
+              {String(count)}
+            </Text>
+          </YStack>
+        )}
+      </XStack>
+      {trailing}
+    </XStack>
+  );
+}
+
+// ─── PhotoViewer ─────────────────────────────────────────────────────────────
+
+const PHOTO_DISMISS_DISTANCE = 110;
+const PHOTO_DISMISS_VELOCITY = 700;
+
+/**
+ * Full-screen photo lightbox for inspection photos, receipts, proof-of-delivery, and product imagery.
+ * On iOS/Android supports UI-thread pinch-to-zoom (1x–4x), double-tap zoom (1x ↔ 2.5x), pan while
+ * zoomed, and vertical swipe-down to dismiss; on web renders a clean modal lightbox without pan conflicts.
+ */
+export function PhotoViewer({
+  visible,
+  uri,
+  title,
+  caption,
+  onClose,
+}: {
+  visible: boolean;
+  uri: string | null | undefined;
+  title?: string;
+  caption?: string;
+  onClose: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const reducedMotion = useReducedMotion();
+
+  const scale = useSharedValue(1);
+  const savedScale = useSharedValue(1);
+  const panX = useSharedValue(0);
+  const savedPanX = useSharedValue(0);
+  const panY = useSharedValue(0);
+  const savedPanY = useSharedValue(0);
+  const dismissY = useSharedValue(0);
+  const backdropOpacity = useSharedValue(1);
+  const isClosing = useSharedValue(false);
+
+  const finishClose = useCallback(() => {
+    onClose();
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!visible) return;
+    isClosing.value = false;
+    scale.value = 1;
+    savedScale.value = 1;
+    panX.value = 0;
+    savedPanX.value = 0;
+    panY.value = 0;
+    savedPanY.value = 0;
+    dismissY.value = 0;
+    backdropOpacity.value = 1;
+    return () => {
+      cancelAnimation(scale);
+      cancelAnimation(panX);
+      cancelAnimation(panY);
+      cancelAnimation(dismissY);
+      cancelAnimation(backdropOpacity);
+    };
+  }, [backdropOpacity, dismissY, isClosing, panX, panY, savedPanX, savedPanY, savedScale, scale, uri, visible]);
+
+  const pinchGesture = Gesture.Pinch()
+    .enabled(Platform.OS !== 'web')
+    .onUpdate((event) => {
+      const next = Math.min(4, Math.max(0.85, savedScale.value * event.scale));
+      scale.value = next;
+    })
+    .onEnd(() => {
+      if (scale.value <= 1.02) {
+        savedScale.value = 1;
+        savedPanX.value = 0;
+        savedPanY.value = 0;
+        scale.value = reducedMotion ? 1 : withSpring(1, { damping: 22, stiffness: 280 });
+        panX.value = reducedMotion ? 0 : withSpring(0, { damping: 22, stiffness: 280 });
+        panY.value = reducedMotion ? 0 : withSpring(0, { damping: 22, stiffness: 280 });
+      } else {
+        const clamped = Math.min(4, scale.value);
+        savedScale.value = clamped;
+        scale.value = clamped;
+        // Re-clamp pan offsets when pinching out so the photo stays flush with the viewport edges.
+        const maxX = ((clamped - 1) * windowWidth) / 2;
+        const maxY = ((clamped - 1) * windowHeight) / 2;
+        const clampedX = Math.max(-maxX, Math.min(maxX, panX.value));
+        const clampedY = Math.max(-maxY, Math.min(maxY, panY.value));
+        savedPanX.value = clampedX;
+        savedPanY.value = clampedY;
+        panX.value = reducedMotion ? clampedX : withSpring(clampedX, { damping: 22, stiffness: 280 });
+        panY.value = reducedMotion ? clampedY : withSpring(clampedY, { damping: 22, stiffness: 280 });
+      }
+    });
+
+  const doubleTapGesture = Gesture.Tap()
+    .enabled(Platform.OS !== 'web')
+    .numberOfTaps(2)
+    .onEnd(() => {
+      const nextScale = savedScale.value > 1.2 ? 1 : 2.5;
+      savedScale.value = nextScale;
+      if (nextScale === 1) {
+        savedPanX.value = 0;
+        savedPanY.value = 0;
+        panX.value = reducedMotion ? 0 : withSpring(0, { damping: 22, stiffness: 280 });
+        panY.value = reducedMotion ? 0 : withSpring(0, { damping: 22, stiffness: 280 });
+      }
+      scale.value = reducedMotion ? nextScale : withSpring(nextScale, { damping: 22, stiffness: 280 });
+    });
+
+  const panGesture = Gesture.Pan()
+    .enabled(Platform.OS !== 'web')
+    .onUpdate((event) => {
+      if (isClosing.value) return;
+      if (savedScale.value > 1.05) {
+        const maxX = ((savedScale.value - 1) * windowWidth) / 2;
+        const maxY = ((savedScale.value - 1) * windowHeight) / 2;
+        panX.value = Math.max(-maxX, Math.min(maxX, savedPanX.value + event.translationX));
+        panY.value = Math.max(-maxY, Math.min(maxY, savedPanY.value + event.translationY));
+      } else {
+        dismissY.value = event.translationY;
+        backdropOpacity.value = Math.max(0.2, 1 - Math.abs(event.translationY) / Math.max(300, windowHeight * 0.5));
+      }
+    })
+    .onEnd((event) => {
+      if (isClosing.value) return;
+      if (savedScale.value > 1.05) {
+        savedPanX.value = panX.value;
+        savedPanY.value = panY.value;
+        return;
+      }
+      if (Math.abs(event.translationY) > PHOTO_DISMISS_DISTANCE || Math.abs(event.velocityY) > PHOTO_DISMISS_VELOCITY) {
+        isClosing.value = true;
+        const targetY = event.translationY >= 0 ? windowHeight : -windowHeight;
+        backdropOpacity.value = withTiming(0, { duration: 160 });
+        dismissY.value = withTiming(targetY, { duration: 180, easing: Easing.in(Easing.cubic) }, (finished) => {
+          if (finished) runOnJS(finishClose)();
+          else isClosing.value = false;
+        });
+      } else {
+        backdropOpacity.value = withTiming(1, { duration: 160 });
+        dismissY.value = withSpring(0, { damping: 24, stiffness: 300 });
+      }
+    })
+    .onFinalize((_event, success) => {
+      if (!success && !isClosing.value && savedScale.value <= 1.05) {
+        backdropOpacity.value = withTiming(1, { duration: 160 });
+        dismissY.value = withSpring(0, { damping: 24, stiffness: 300 });
+      }
+    });
+
+  const combinedGesture = Gesture.Simultaneous(pinchGesture, Gesture.Race(doubleTapGesture, panGesture));
+
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: backdropOpacity.value,
+  }));
+
+  const imageStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: panX.value },
+      { translateY: panY.value + dismissY.value },
+      { scale: scale.value },
+    ],
+  }));
+
+  if (!visible || !uri) return null;
+
+  const photoStage = (
+    <Animated.View style={[{ flex: 1, alignItems: 'center', justifyContent: 'center' }, imageStyle]}>
+      <Image
+        source={{ uri }}
+        contentFit="contain"
+        accessibilityLabel={title ?? caption ?? 'Photo preview'}
+        style={{ width: windowWidth, height: Math.max(240, windowHeight * 0.72) }}
+      />
+    </Animated.View>
+  );
+
+  const modalBody = (
+    <YStack flex={1} position="relative">
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.92)' },
+          backdropStyle,
+        ]}
+      />
+      <XStack
+        px="4"
+        pt={Math.max(insets.top, 12)}
+        pb="2"
+        items="center"
+        justify="space-between"
+        gap="3"
+        z={2}
+      >
+        <Text fontSize="4" fontWeight="600" color="white" flex={1} numberOfLines={1}>
+          {title ?? ''}
+        </Text>
+        <Button
+          variant="quiet"
+          width={44}
+          height={44}
+          px={0}
+          rounded={22}
+          bg="rgba(255,255,255,0.16)"
+          onPress={onClose}
+          aria-label="Close photo"
+          icon={<Ionicons name="close" size={22} color="white" />}
+        />
+      </XStack>
+      {Platform.OS === 'web' ? photoStage : <GestureDetector gesture={combinedGesture}>{photoStage}</GestureDetector>}
+      {caption ? (
+        <YStack px="4" pt="2" pb={Math.max(insets.bottom, 16)} z={2}>
+          <Text fontSize="3" color="white" text="center">{caption}</Text>
+        </YStack>
+      ) : (
+        <YStack height={Math.max(insets.bottom, 16)} />
+      )}
+    </YStack>
+  );
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      {Platform.OS === 'web' ? modalBody : <GestureHandlerRootView style={{ flex: 1 }}>{modalBody}</GestureHandlerRootView>}
+    </Modal>
+  );
+}
+
+// ─── StepIndicator ───────────────────────────────────────────────────────────
+
+/**
+ * Compact multi-step progress header for wizard forms (inspections, intake, claims, onboarding).
+ * Displays `Step X of N · <Label>`, a segmented accent progress track, and optional tappable
+ * 44pt pills to jump back to already-completed steps.
+ */
+export function StepIndicator({
+  steps,
+  currentStep,
+  onStepPress,
+}: {
+  steps: string[];
+  /** 0-based active step index. */
+  currentStep: number;
+  /** Optional handler allowing users to revisit already-completed steps. */
+  onStepPress?: (index: number) => void;
+}) {
+  const theme = useTheme();
+  if (steps.length === 0) return null;
+  const activeIndex = Math.min(Math.max(0, currentStep), steps.length - 1);
+  const activeTitle = steps[activeIndex] ?? '';
+  const percent = Math.round(((activeIndex + 1) / steps.length) * 100);
+
+  return (
+    <YStack
+      gap="2"
+      role="progressbar"
+      aria-label={`Step ${activeIndex + 1} of ${steps.length}: ${activeTitle}`}
+      aria-valuemin={1}
+      aria-valuemax={steps.length}
+      aria-valuenow={activeIndex + 1}
+    >
+      <XStack items="center" justify="space-between" gap="2">
+        <Text fontSize="2" fontWeight="600" color="text1" style={{ fontVariant: ['tabular-nums'] }}>
+          {`Step ${activeIndex + 1} of ${steps.length}`}
+        </Text>
+        <Text fontSize="3" fontWeight="700" color="text0" flex={1} text="right" numberOfLines={1}>
+          {activeTitle}
+        </Text>
+      </XStack>
+      <XStack gap="1.5" width="100%" aria-label={`${percent}% complete`}>
+        {steps.map((step, idx) => (
+          <YStack
+            key={`${step}-${idx}`}
+            flex={1}
+            height={4}
+            rounded={2}
+            bg={idx <= activeIndex ? 'accentBase' : 'surface3'}
+          />
+        ))}
+      </XStack>
+      {onStepPress && steps.length > 1 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {steps.map((step, idx) => {
+            const completed = idx < activeIndex;
+            const current = idx === activeIndex;
+            const canJump = completed;
+            return (
+              <Button
+                key={`${step}-${idx}`}
+                variant="quiet"
+                minH={44}
+                px="3"
+                rounded="10"
+                bg={current ? 'accentSoft' : 'surface1'}
+                borderWidth={1}
+                borderColor={current ? 'accentBase' : 'surface3'}
+                disabled={!canJump}
+                opacity={idx > activeIndex ? 0.5 : 1}
+                onPress={() => {
+                  if (!canJump) return;
+                  triggerHaptic('selection');
+                  onStepPress(idx);
+                }}
+              >
+                <XStack items="center" gap="1.5">
+                  {completed && <Ionicons name="checkmark-circle" size={15} color={theme.accentDeep.val} />}
+                  <Button.Text fontSize="2" fontWeight={current ? '700' : '500'} color={current ? 'accentDeep' : 'text1'}>
+                    {`${idx + 1}. ${step}`}
+                  </Button.Text>
+                </XStack>
+              </Button>
+            );
+          })}
+        </ScrollView>
+      )}
+    </YStack>
+  );
+}
+
+// ─── SelectionBar ────────────────────────────────────────────────────────────
+
+export type SelectionBarAction = {
+  label: string;
+  iconName?: IoniconName;
+  destructive?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+};
+
+/**
+ * Floating contextual batch-action toolbar for multi-select lists (pair with `useSelection()`).
+ * Renders inside a Tamagui Portal just below `ToastBanner` so Undo / confirmation toasts layer on top.
+ */
+export function SelectionBar({
+  count,
+  actions,
+  onClear,
+  floating = true,
+  bottomOffset = 72,
+}: {
+  count: number;
+  actions: SelectionBarAction[];
+  onClear: () => void;
+  floating?: boolean;
+  bottomOffset?: number;
+}) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
+  const visible = count > 0;
+  const [rendered, setRendered] = useState(visible);
+  const wasVisibleRef = useRef(visible);
+  const displayCountRef = useRef(count);
+  if (count > 0) displayCountRef.current = count;
+  const displayCount = count > 0 ? count : displayCountRef.current;
+  const visibleActions = actions.slice(0, 2);
+  const enterY = useSharedValue(reducedMotion ? 0 : 24);
+  const enterOpacity = useSharedValue(reducedMotion ? 1 : 0);
+
+  useEffect(() => {
+    if (visible) {
+      wasVisibleRef.current = true;
+      setRendered(true);
+      if (reducedMotion) {
+        enterY.value = 0;
+        enterOpacity.value = 1;
+        return;
+      }
+      enterY.value = 24;
+      enterOpacity.value = 0;
+      enterOpacity.value = withTiming(1, { duration: 180 });
+      enterY.value = withSpring(0, { damping: 22, stiffness: 300, mass: 0.85 });
+    } else if (wasVisibleRef.current) {
+      wasVisibleRef.current = false;
+      if (Platform.OS === 'web' || reducedMotion) {
+        setRendered(false);
+        return;
+      }
+      enterOpacity.value = withTiming(0, { duration: 140 });
+      enterY.value = withTiming(20, { duration: 140 }, (finished) => {
+        if (finished) runOnJS(setRendered)(false);
+      });
+    }
+    return () => {
+      cancelAnimation(enterY);
+      cancelAnimation(enterOpacity);
+    };
+  }, [enterOpacity, enterY, reducedMotion, visible]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: enterOpacity.value,
+    transform: [{ translateY: enterY.value }],
+  }));
+
+  if (!rendered) return null;
+
+  const bar = (
+    <Animated.View style={animatedStyle}>
+      <XStack
+        px="2.5"
+        py="2"
+        rounded="5"
+        bg="surface1"
+        borderWidth={1}
+        borderColor="surface3"
+        items="center"
+        gap="2"
+        role="toolbar"
+        aria-label={`${displayCount} selected`}
+        {...shadows.lg}
+      >
+        <Button
+          variant="quiet"
+          width={44}
+          height={44}
+          px={0}
+          rounded={22}
+          onPress={() => { triggerHaptic('selection'); onClear(); }}
+          aria-label="Clear selection"
+          icon={<Ionicons name="close" size={20} color={theme.text1.val} />}
+        />
+        <Text
+          fontSize="3"
+          fontWeight="700"
+          color="text0"
+          flex={1}
+          numberOfLines={1}
+          style={{ fontVariant: ['tabular-nums'] }}
+        >
+          {`${displayCount} selected`}
+        </Text>
+        {visibleActions.map((act, idx) => {
+          const isPrimary = !act.destructive && idx === visibleActions.length - 1;
+          const bg = act.destructive ? 'statusOverdueBg' : isPrimary ? 'accentBase' : 'accentSoft';
+          const fg = act.destructive ? 'statusOverdue' : isPrimary ? 'accentOnAccent' : 'text0';
+          return (
+            <Button
+              key={act.label}
+              minH={44}
+              px="3"
+              rounded="3"
+              bg={bg}
+              disabled={act.disabled}
+              opacity={act.disabled ? 0.5 : 1}
+              transition="quicker"
+              scale="press:0.97"
+              onPress={() => { triggerHaptic('light'); act.onPress(); }}
+            >
+              <XStack items="center" gap="1.5">
+                {act.iconName && <Ionicons name={act.iconName} size={16} color={theme[fg].val} />}
+                <Button.Text fontSize="3" fontWeight="600" color={fg}>{act.label}</Button.Text>
+              </XStack>
+            </Button>
+          );
+        })}
+      </XStack>
+    </Animated.View>
+  );
+
+  if (!floating) return bar;
+
+  return (
+    <Portal zIndex={99000}>
+      <YStack
+        position="absolute"
+        l={16}
+        r={16}
+        b={Math.max(insets.bottom, 12) + bottomOffset}
+        pointerEvents="box-none"
+      >
+        {bar}
+      </YStack>
+    </Portal>
   );
 }
 
