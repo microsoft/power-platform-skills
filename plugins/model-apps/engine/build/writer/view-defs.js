@@ -14,6 +14,9 @@ const { RETRY, isTransientStatus, refusal, withCause, unsentDefaultView } = requ
 const { BuildHalt } = require('./common.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
+const { ownValue } = require('../../support/own-keys.js');
+const { normalizeFormId } = require('../../features/forms/form-lookup.js');
+const { FORM_DESCRIPTIONS } = require('../../state/deployed-baseline.js');
 
 // --- phase builders (pure: spec -> SDK payloads) ---------------------------------------
 // Build a saved-query def. `v.filters[]` adds rich conditions ({ attr, op, value?/values? });
@@ -84,13 +87,19 @@ function formDescriptionChange(def, live, applied) {
   return { kept: 'is neither the spec\'s nor the one last built from this workspace' };
 }
 
-// The description of the form `def` in the spec last applied from this workspace (state/deployed-baseline.js), as `applied` above. The form is
-// known by its table, name and type; a formId only tells several such apart, since adding one to the spec or taking it out makes no other form.
-function appliedFormDescription(baseline, def) {
+// Prefer the recorded text for the resolved form. Legacy snapshots only knew the spec: match its table, name and type,
+// but do not borrow a different pin's description, even when the name is unique in that snapshot.
+function appliedFormDescription(baseline, def, formId = def.formId) {
+  const id = normalizeFormId(formId);
+  const descriptions = ownValue(baseline, FORM_DESCRIPTIONS);
+  if (descriptions) {
+    const text = ownValue(descriptions, id);
+    return typeof text === 'string' ? text : undefined;
+  }
   const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
   const named = ((baseline && Array.isArray(baseline.forms) && baseline.forms) || []).filter((f) => f && same(f.entity, def.entityLogicalName)
     && same(f.name || `${f.entity} form`, def.name) && same(f.formType || 'Main', def.formType || 'Main'));
-  const found = named.length > 1 ? named.filter((f) => same(f.formId, def.formId)) : named;
+  const found = named.length > 1 ? named.filter((f) => normalizeFormId(f.formId) === id) : named.filter((f) => !id || !f.formId || normalizeFormId(f.formId) === id);
   return found.length === 1 ? found[0].description : undefined;
 }
 

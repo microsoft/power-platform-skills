@@ -453,6 +453,46 @@ test('build command: a formId added to the spec, or taken out, does not lose the
   assert.deepEqual(['b', 'c'].map((formId) => appliedFormDescription(twins, { entityLogicalName: TABLE, name: 'Twin', formId })), ['B', undefined], 'it tells several of one name apart');
 });
 
+test('build command: a different pinned form does not inherit the description applied to its namesake', async () => {
+  const a = app();
+  ok(await a.build(described('One.')));
+  const original = a.row('form');
+  const pinned = (id, description) => appSpec({ form: { formId: id, description } });
+  ok(await a.build(pinned(original.data.formid, 'One.')));
+  const record = path.join(a.folder.workspaceDir, 'last-applied.json');
+  const { __appliedFormDescriptions: _evidence, ...legacy } = JSON.parse(fs.readFileSync(record, 'utf8'));
+  fs.writeFileSync(record, JSON.stringify(legacy)); // An older snapshot knew only the pinned spec.
+  const id = 'abcdef00-0000-4000-8000-000000000030';
+  const other = structuredClone(original);
+  other.id = other.data.formid = id;
+  if (other.published) other.published.formid = id;
+  a.orgOf.rowsOf('systemforms').set(id, other);
+
+  const run = ok(await a.build(pinned(id, 'Two.')));
+  assert.deepEqual([original.data.description, other.data.description, other.published?.description], ['One.', 'One.', 'One.']);
+  assert.deepEqual(run.writes.filter((write) => write === 'PATCH form'), []);
+  assert.equal(run.said(KEPT), 1);
+});
+
+test('build command: omitting a description keeps its applied text in the baseline without changing the recorded spec', async () => {
+  const a = app();
+  ok(await a.build(described('One.')));
+  const row = a.row('form');
+  const omitted = ok(await a.build(appSpec()));
+  assert.ok(!omitted.writes.includes('PATCH form'));
+  const baseline = JSON.parse(fs.readFileSync(path.join(a.folder.workspaceDir, 'last-applied.json'), 'utf8'));
+  assert.deepEqual(baseline.forms, appSpec().forms);
+  assert.equal(baseline.__appliedFormDescriptions[row.data.formid], 'One.');
+  a.change(row, { description: null });
+  const run = ok(await a.build(described('Two.')));
+  assert.deepEqual([row.data.description, row.published?.description, run.writes.filter((w) => w === 'PATCH form'), run.said(KEPT)], [null, null, [], 1]);
+
+  const blank = app();
+  ok(await blank.build(appSpec()));
+  const initial = ok(await blank.build(described('First text.')));
+  assert.deepEqual([blank.row('form').data.description, initial.writes.filter((w) => w === 'PATCH form'), initial.said(KEPT)], ['First text.', ['PATCH form'], 0]);
+});
+
 test('build command: a form taken after a kill keeps a description typed since, when its create sent none', async () => {
   const a = app();
   const { row, id } = await a.killed('form', appSpec());

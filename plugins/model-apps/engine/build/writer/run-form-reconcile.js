@@ -17,6 +17,7 @@ const { hasUnsyncedEdits, unconfirmedWork } = require('../../support/unsynced-ed
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { normalizeFormId } = require('../../features/forms/form-lookup.js');
 const { appliedFormDescription, formDescriptionChange, viewReconcileEdits } = require('./view-defs.js');
+const { noteFormDescription } = require('../../state/deployed-baseline.js');
 const { authorizedFormRemovalEntry } = require('./sitemap-fence.js');
 const { diagnosticText } = require('../../contract/token-shapes.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
@@ -249,9 +250,12 @@ function setupFormReconcile(run) {
     await repairTimelineHost(formId, def);
     // The description (view-defs.js formDescriptionChange has the rule), so that it rides the one push below. What a create just taken sent is
     // what was last applied to that form, whatever the last finished build recorded.
+    let applied = taken ? taken.description : appliedFormDescription(opts.baselineSpec, def, formId);
+    let descriptionToWrite;
     if (def.description) {
       const { description: live } = await familiesOf(provision).session.getArtifact('form', formId) || {};
-      const change = formDescriptionChange(def, live, taken ? taken.description : appliedFormDescription(opts.baselineSpec, def));
+      const change = formDescriptionChange(def, live, applied);
+      descriptionToWrite = change.write;
       // Added to the form itself: the copy of a form without a description has no such member, and an update of one that is not there is refused.
       if (change.write) await provision.addElement('form', formId, '', { description: change.write });
       if (change.kept && typeof opts.warn === 'function') {
@@ -262,8 +266,10 @@ function setupFormReconcile(run) {
     // as the document the server already holds (three version reads, a PATCH and a read-back). A copy an
     // earlier interrupted run left edited still differs from its snapshot, so it is pushed as before.
     if (await hasUnsyncedEdits(provision, 'form', formId)) {
-      await pushReconciled('form', formId, def, () => provision.pushArtifact('form', formId));
+      const pushed = await pushReconciled('form', formId, def, () => provision.pushArtifact('form', formId));
+      if (descriptionToWrite && pushed?.saved === true) applied = descriptionToWrite;
     }
+    if (def.description || applied) noteFormDescription(result.created, normalizeFormId(formId), applied);
     await publishReconciled('form', formId, def.entityLogicalName, `form ${def.name}`);
     await ensureInSolution(formId, COMPONENT_TYPE.form, def.entityLogicalName);
     return formId;

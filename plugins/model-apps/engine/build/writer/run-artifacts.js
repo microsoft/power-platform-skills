@@ -3,6 +3,7 @@
 // receive. Moved from runSdkBuildPhases unchanged; its closure variables are read from and put on `run`.
 
 const { createAttemptState } = require('../../state/attempt-state.js');
+const { noteFormDescription } = require('../../state/deployed-baseline.js');
 const { requireSuccessfulPush } = require('../../features/tables/entity-provision.js');
 const { resolveMainForms } = require('../../managed/app-components.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
@@ -223,6 +224,7 @@ function setupArtifacts(run) {
       await addSubgrids(id, def, null);
     } else id = (viewCreates.kept(def) || viewCreates.drafted(def, await provision.createArtifact(type, def))).id;
     let pushed; try { pushed = await viewCreates.push(def, () => provision.pushArtifact(type, id, type === 'view' ? { recoverLostView: 'adoptExact' } : undefined), { type, id, name: def.name }); } catch (error) { throw viewCreates.lost(def, error, { type, id, name: def.name }); } pushed = requireSuccessfulPush(pushed, `${type} ${def.name}`, opts.warn, { ownCreate: true }); // awaited here, unwrapped, so a healthy push costs no promise turn and the build's writes keep their recorded order; a view this run's SDK just drafted may be adopted by one read of its id when the create's answer was lost - never re-sent; a form is not (it stops with its id); an answer that says nothing of whether the create ran (502/503/504, a timeout) stops it too, never run again under a new id, and a stopped view's id is kept for the maker's rerun
+    if (type === 'form' && def.description && pushed.saved === true) noteFormDescription(result.created, normalizeFormId(pushed.id), def.description);
     noteSaved(def.entityLogicalName, `${type} ${def.name}`);
     await provision.addSolutionComponent({ componentId: pushed.id, componentType: COMPONENT_TYPE[type], solutionUniqueName: sol.uniqueName });
     return pushed.id;

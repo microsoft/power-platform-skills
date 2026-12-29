@@ -36,6 +36,13 @@ const FILE = 'last-applied.json';
 const ENVIRONMENT_KEY = '__environment';
 const APP_KEY = '__appUniqueName';
 const IDS_KEY = '__deployedIds';
+const FORM_DESCRIPTIONS = '__appliedFormDescriptions';
+
+// This evidence rides on the successful build result without becoming part of its JSON output.
+function noteFormDescription(created, id, text) {
+  if (!Object.hasOwn(created, FORM_DESCRIPTIONS)) Object.defineProperty(created, FORM_DESCRIPTIONS, { value: Object.create(null) });
+  created[FORM_DESCRIPTIONS][id] = typeof text === 'string' && text.trim() ? text : null;
+}
 
 function baselinePath(workspaceDir, { files }) {
   return files.join(workspaceDir, FILE);
@@ -122,11 +129,14 @@ function annotateForBaseline(v2, appDir, { created, previous } = {}, ports) {
  */
 function writeBaseline(workspaceDir, spec, { appDir, environment, appUniqueName, created, previous, fromSpec } = {}, ports) {
   const v2 = migrateAppSpec(spec);
+  // Keep the last text by resolved id, separately from the authored forms used by the phase diff.
+  const descriptions = { ...ownValue(previous, FORM_DESCRIPTIONS), ...ownValue(created, FORM_DESCRIPTIONS) };
   const snapshot = {
     ...annotateForBaseline(v2, appDir, { created, previous }, ports),
     [ENVIRONMENT_KEY]: environment || null,
     [APP_KEY]: appUniqueName || null,
     [IDS_KEY]: deployedIdsFor(v2, { created, previous, fromSpec }),
+    ...(Object.keys(descriptions).length ? { [FORM_DESCRIPTIONS]: descriptions } : {}),
   };
   ports.files.mkdirp(workspaceDir);
   // Atomically, like the apply snapshot: a crash or a full disk part-way through a plain write left a
@@ -169,7 +179,7 @@ function readBaseline(workspaceDir, { environment, appUniqueName }, ports) {
 // through content-hash.js recordedContentSha, for the pages phase and the baseline the apply writes) and the deployed ids
 // (`__deployedIds`, read by both), the authored schema text (for the table phase), and the identity and description of each form
 // (view-defs.js appliedFormDescription). Keep only those fields, not form layouts, sample rows or resource contents. A missing snapshot stays null.
-const BUILD_READS = Object.freeze(['appShell', 'pages', IDS_KEY]);
+const BUILD_READS = Object.freeze(['appShell', 'pages', IDS_KEY, FORM_DESCRIPTIONS]);
 function baselineForBuild(baseline) {
   if (!baseline) return baseline;
   const held = Object.fromEntries(BUILD_READS.filter((key) => Object.prototype.hasOwnProperty.call(baseline, key)).map((key) => [key, baseline[key]]));
@@ -187,4 +197,4 @@ function baselineForBuild(baseline) {
   return held;
 }
 
-module.exports = { baselinePath, confinedReader, deployedIdsFor, writeBaseline, readBaseline, baselineForBuild };
+module.exports = { baselinePath, confinedReader, deployedIdsFor, writeBaseline, readBaseline, baselineForBuild, FORM_DESCRIPTIONS, noteFormDescription };
