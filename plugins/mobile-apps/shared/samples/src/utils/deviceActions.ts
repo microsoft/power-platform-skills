@@ -57,10 +57,11 @@ export async function openEmail(
   const parts = trimmed.split('@');
   // Keep `@` literal per RFC 6068 (`mailto:user@example.com`); encoding `@` as `%40` breaks native mail clients.
   if (parts.length !== 2 || !parts[0] || !parts[1] || /\s/.test(trimmed)) return false;
-  const params = new URLSearchParams();
-  if (options?.subject) params.set('subject', options.subject);
-  if (options?.body) params.set('body', options.body);
-  const query = params.toString();
+  const queryParts: string[] = [];
+  // RFC 6068 uses percent-encoding (`%20`), not `application/x-www-form-urlencoded` `+` for spaces.
+  if (options?.subject) queryParts.push(`subject=${encodeURIComponent(options.subject)}`);
+  if (options?.body) queryParts.push(`body=${encodeURIComponent(options.body)}`);
+  const query = queryParts.join('&');
   selectionHaptic();
   return safeOpenUrl(`mailto:${encodeURIComponent(parts[0])}@${encodeURIComponent(parts[1])}${query ? `?${query}` : ''}`);
 }
@@ -108,7 +109,9 @@ export async function openMaps(target: MapTarget): Promise<boolean> {
 export async function copyToClipboard(text: string): Promise<boolean> {
   if (!text) return false;
   try {
-    await Clipboard.setStringAsync(text);
+    // expo-clipboard resolves to `false` on web when clipboard access fails rather than rejecting.
+    const copied = await Clipboard.setStringAsync(text);
+    if (!copied) return false;
     selectionHaptic();
     return true;
   } catch {
@@ -146,7 +149,11 @@ export async function shareContent({
   }
 
   try {
-    const result = await Share.share({ title, message, url });
+    // React Native's `ShareContent.url` is iOS-only; Android ignores `url`, so fold it into `message`.
+    const content = Platform.OS === 'android'
+      ? { title, message: payload }
+      : { title, message, url };
+    const result = await Share.share(content);
     return result.action !== Share.dismissedAction;
   } catch {
     return false;

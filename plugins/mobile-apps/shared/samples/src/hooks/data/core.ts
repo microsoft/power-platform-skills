@@ -278,16 +278,22 @@ export function useSourceMutation(invalidateKey: readonly unknown[]) {
   // depending on it directly would hand screens a new `run` on every render.
   const keyRef = useRef(invalidateKey);
   keyRef.current = invalidateKey;
+  // Track concurrent optimistic runs so an older failure never overwrites a newer succeeded run.
+  const activeOptimisticRef = useRef(0);
 
   const run = useCallback(
     async <R>(action: () => Promise<R>, options?: RunMutationOptions): Promise<MutationResult<R>> => {
       setSaving(true);
+      const hasOptimistic = Boolean(options?.optimisticUpdate);
       let rollback: (() => void) | void = undefined;
       let snapshots: Array<[readonly unknown[], unknown]> | null = null;
+      let beforeKeyHashes: Set<string> | null = null;
+      if (hasOptimistic) activeOptimisticRef.current += 1;
       try {
         if (options?.optimisticUpdate) {
           await queryClient.cancelQueries({ queryKey: keyRef.current });
           snapshots = queryClient.getQueriesData({ queryKey: keyRef.current });
+          beforeKeyHashes = new Set(snapshots.map(([queryKey]) => JSON.stringify(queryKey)));
           rollback = options.optimisticUpdate(queryClient);
         }
         const value = await action();
@@ -296,13 +302,33 @@ export function useSourceMutation(invalidateKey: readonly unknown[]) {
       } catch (error) {
         if (typeof rollback === 'function') {
           rollback();
-        } else if (snapshots) {
+        } else if (snapshots && activeOptimisticRef.current <= 1) {
+          // Restore previous entries (TanStack Query treats setQueryData(key, undefined) as a
+          // no-op, so remove entries that had no prior cached data) and drop any newly fabricated
+          // cache entries added during optimisticUpdate.
           for (const [queryKey, previous] of snapshots) {
-            queryClient.setQueryData(queryKey, previous);
+            if (previous === undefined) {
+              queryClient.removeQueries({ queryKey, exact: true });
+            } else {
+              queryClient.setQueryData(queryKey, previous);
+            }
           }
+          if (beforeKeyHashes) {
+            for (const [queryKey] of queryClient.getQueriesData({ queryKey: keyRef.current })) {
+              if (!beforeKeyHashes.has(JSON.stringify(queryKey))) {
+                queryClient.removeQueries({ queryKey, exact: true });
+              }
+            }
+          }
+        }
+        // Always reconcile affected queries with the source after an optimistic failure so an
+        // overlapping sibling mutation's committed changes are never lost behind a stale snapshot.
+        if (hasOptimistic) {
+          await queryClient.invalidateQueries({ queryKey: keyRef.current });
         }
         return { ok: false, message: errorMessage(error, 'Could not save your changes') };
       } finally {
+        if (hasOptimistic) activeOptimisticRef.current = Math.max(0, activeOptimisticRef.current - 1);
         setSaving(false);
       }
     },

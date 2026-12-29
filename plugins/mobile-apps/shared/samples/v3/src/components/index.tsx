@@ -60,6 +60,17 @@ const selectedState = (selected: boolean) =>
 // preventing nested React Native `<Modal>` stacks that silently freeze on iOS UIKit.
 const BottomSheetContext = createContext(false);
 
+type PhotoOverlayPayload = {
+  uri: string;
+  title?: string;
+  caption?: string;
+  onClose: () => void;
+};
+
+// Allows a `PhotoViewer` nested inside a `BottomSheet` to mount directly inside that sheet's own
+// native `<Modal>` window & `GestureHandlerRootView` (above the sheet, never hidden behind it).
+const BottomSheetPhotoOverlayContext = createContext<((payload: PhotoOverlayPayload | null) => void) | null>(null);
+
 /** Subtle native tactile confirmation on iOS/Android; no-op on web or when hardware haptics are unavailable. */
 function triggerHaptic(kind: 'selection' | 'light' | 'success' = 'selection') {
   if (Platform.OS === 'web') return;
@@ -1630,48 +1641,80 @@ export function BottomSheet({
   const { height: windowHeight } = useWindowDimensions();
   const hiddenOffset = Math.max(480, Math.round(windowHeight * 0.9));
   const reducedMotion = useReducedMotion();
+  // Separate presentation state lets controlled `open={false}` transitions play their exit
+  // animation cleanly before hiding the native `<Modal>`.
+  const [mounted, setMounted] = useState(open);
+  const mountedRef = useRef(open);
+  mountedRef.current = mounted;
+  const [photoOverlay, setPhotoOverlay] = useState<PhotoOverlayPayload | null>(null);
   const isClosing = useSharedValue(false);
   const translateY = useSharedValue(Platform.OS === 'web' || reducedMotion ? 0 : hiddenOffset);
   const backdropOpacity = useSharedValue(Platform.OS === 'web' || reducedMotion ? 1 : 0);
 
-  const finishClose = useCallback(() => {
+  const finishUserClose = useCallback(() => {
+    setMounted(false);
+    setPhotoOverlay(null);
     onOpenChange(false);
   }, [onOpenChange]);
 
+  const finishControlledClose = useCallback(() => {
+    setMounted(false);
+    setPhotoOverlay(null);
+  }, []);
+
   const close = useCallback(() => {
     if (Platform.OS === 'web' || reducedMotion) {
-      onOpenChange(false);
+      finishUserClose();
       return;
     }
     if (isClosing.value) return;
     isClosing.value = true;
     backdropOpacity.value = withTiming(0, { duration: 160 });
     translateY.value = withTiming(hiddenOffset, { duration: 180, easing: Easing.in(Easing.cubic) }, (finished) => {
-      if (finished) runOnJS(finishClose)();
+      if (finished) runOnJS(finishUserClose)();
       else isClosing.value = false;
     });
-  }, [backdropOpacity, finishClose, hiddenOffset, isClosing, onOpenChange, reducedMotion, translateY]);
+  }, [backdropOpacity, finishUserClose, hiddenOffset, isClosing, reducedMotion, translateY]);
 
   useEffect(() => {
-    if (!open) {
+    if (open) {
       isClosing.value = false;
-      return;
+      setMounted(true);
+      if (Platform.OS === 'web' || reducedMotion) {
+        translateY.value = 0;
+        backdropOpacity.value = 1;
+        return undefined;
+      }
+      translateY.value = hiddenOffset;
+      backdropOpacity.value = 0;
+      backdropOpacity.value = withTiming(1, { duration: 200 });
+      translateY.value = withSpring(0, { damping: 24, stiffness: 280, mass: 0.9 });
+      return () => {
+        cancelAnimation(translateY);
+        cancelAnimation(backdropOpacity);
+      };
     }
-    isClosing.value = false;
+
+    // Controlled dismissal (`open` changed from true -> false by parent): animate out before unmounting.
+    if (!mountedRef.current) {
+      isClosing.value = false;
+      return undefined;
+    }
     if (Platform.OS === 'web' || reducedMotion) {
-      translateY.value = 0;
-      backdropOpacity.value = 1;
-      return;
+      finishControlledClose();
+      return undefined;
     }
-    translateY.value = hiddenOffset;
-    backdropOpacity.value = 0;
-    backdropOpacity.value = withTiming(1, { duration: 200 });
-    translateY.value = withSpring(0, { damping: 24, stiffness: 280, mass: 0.9 });
+    isClosing.value = true;
+    backdropOpacity.value = withTiming(0, { duration: 160 });
+    translateY.value = withTiming(hiddenOffset, { duration: 180, easing: Easing.in(Easing.cubic) }, (finished) => {
+      if (finished) runOnJS(finishControlledClose)();
+      else isClosing.value = false;
+    });
     return () => {
       cancelAnimation(translateY);
       cancelAnimation(backdropOpacity);
     };
-  }, [backdropOpacity, hiddenOffset, isClosing, open, reducedMotion, translateY]);
+  }, [backdropOpacity, finishControlledClose, hiddenOffset, isClosing, open, reducedMotion, translateY]);
 
   const backdropStyle = useAnimatedStyle(() => ({
     opacity: backdropOpacity.value,
@@ -1698,7 +1741,7 @@ export function BottomSheet({
           hiddenOffset,
           { duration: 170, easing: Easing.in(Easing.cubic) },
           (finished) => {
-            if (finished) runOnJS(finishClose)();
+            if (finished) runOnJS(finishUserClose)();
             else isClosing.value = false;
           },
         );
@@ -1745,53 +1788,66 @@ export function BottomSheet({
 
   const modalBody = (
     <BottomSheetContext.Provider value={true}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'web' ? undefined : 'padding'}
-        style={[
-          { flex: 1, justifyContent: 'flex-end' },
-          // On web, RN Modal portals to document.body outside the root font wrapper.
-          Platform.OS === 'web' ? ({ fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif' } as object) : null,
-        ]}
-      >
-        <Animated.View
-          pointerEvents="none"
+      <BottomSheetPhotoOverlayContext.Provider value={setPhotoOverlay}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'web' ? undefined : 'padding'}
           style={[
-            { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
-            backdropStyle,
+            { flex: 1, justifyContent: 'flex-end', position: 'relative' },
+            // On web, RN Modal portals to document.body outside the root font wrapper.
+            Platform.OS === 'web' ? ({ fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif' } as object) : null,
           ]}
-        />
-        <Pressable
-          style={{ flex: 1 }}
-          onPress={close}
-          accessibilityRole="button"
-          accessibilityLabel={`Dismiss ${title}`}
-        />
-        <Animated.View style={[{ maxHeight: '85%' }, sheetStyle]}>
-          <YStack
-            bg="surface1"
-            borderTopWidth={1}
-            borderTopColor="surface3"
-            borderTopLeftRadius={20}
-            borderTopRightRadius={20}
-            maxH="100%"
-            pb={Math.max(insets.bottom, 16)}
-          >
-            {Platform.OS === 'web' ? handleHeader : <GestureDetector gesture={dragGesture}>{handleHeader}</GestureDetector>}
-            <ScrollView
-              contentContainerStyle={{ padding: 16, gap: 10 }}
-              keyboardDismissMode="on-drag"
-              keyboardShouldPersistTaps="handled"
+        >
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
+              backdropStyle,
+            ]}
+          />
+          <Pressable
+            style={{ flex: 1 }}
+            onPress={close}
+            accessibilityRole="button"
+            accessibilityLabel={`Dismiss ${title}`}
+          />
+          <Animated.View style={[{ maxHeight: '85%' }, sheetStyle]}>
+            <YStack
+              bg="surface1"
+              borderTopWidth={1}
+              borderTopColor="surface3"
+              borderTopLeftRadius={20}
+              borderTopRightRadius={20}
+              maxH="100%"
+              pb={Math.max(insets.bottom, 16)}
             >
-              {children}
-            </ScrollView>
-          </YStack>
-        </Animated.View>
-      </KeyboardAvoidingView>
+              {Platform.OS === 'web' ? handleHeader : <GestureDetector gesture={dragGesture}>{handleHeader}</GestureDetector>}
+              <ScrollView
+                contentContainerStyle={{ padding: 16, gap: 10 }}
+                keyboardDismissMode="on-drag"
+                keyboardShouldPersistTaps="handled"
+              >
+                {children}
+              </ScrollView>
+            </YStack>
+          </Animated.View>
+          {photoOverlay && (
+            <YStack position="absolute" t={0} r={0} b={0} l={0} z={100001} pointerEvents="auto">
+              <PhotoViewerContent
+                visible
+                uri={photoOverlay.uri}
+                title={photoOverlay.title}
+                caption={photoOverlay.caption}
+                onClose={photoOverlay.onClose}
+              />
+            </YStack>
+          )}
+        </KeyboardAvoidingView>
+      </BottomSheetPhotoOverlayContext.Provider>
     </BottomSheetContext.Provider>
   );
 
   return (
-    <Modal visible={open} transparent animationType="none" onRequestClose={close}>
+    <Modal visible={mounted} transparent animationType="none" onRequestClose={close}>
       {/* On Android/iOS, React Native Modal mounts a separate native window outside PowerAppsProvider's
           GestureHandlerRootView, so the pan-to-dismiss handle needs its own root inside the Modal. */}
       {Platform.OS === 'web' ? modalBody : <GestureHandlerRootView style={{ flex: 1 }}>{modalBody}</GestureHandlerRootView>}
@@ -2100,13 +2156,13 @@ export function ToastBanner({
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const [rendered, setRendered] = useState(visible);
-  const wasVisibleRef = useRef(visible);
+  const renderedRef = useRef(visible);
+  renderedRef.current = rendered;
   const enterY = useSharedValue(reducedMotion ? 0 : 18);
   const enterOpacity = useSharedValue(reducedMotion ? 1 : 0);
 
   useEffect(() => {
     if (visible) {
-      wasVisibleRef.current = true;
       setRendered(true);
       if (tone === 'success') triggerHaptic('success');
       if (reducedMotion) {
@@ -2118,8 +2174,9 @@ export function ToastBanner({
       enterOpacity.value = 0;
       enterOpacity.value = withTiming(1, { duration: 180 });
       enterY.value = withSpring(0, { damping: 20, stiffness: 300, mass: 0.8 });
-    } else if (wasVisibleRef.current) {
-      wasVisibleRef.current = false;
+    } else if (renderedRef.current) {
+      // Check live `renderedRef` so an interrupted exit (e.g. message/tone changing while
+      // `visible` is already false) still finishes unmounting the toast.
       if (Platform.OS === 'web' || reducedMotion) {
         setRendered(false);
         return;
@@ -2500,12 +2557,7 @@ export function StickySectionHeader({
 const PHOTO_DISMISS_DISTANCE = 110;
 const PHOTO_DISMISS_VELOCITY = 700;
 
-/**
- * Full-screen photo lightbox for inspection photos, receipts, proof-of-delivery, and product imagery.
- * On iOS/Android supports UI-thread pinch-to-zoom (1x–4x), double-tap zoom (1x ↔ 2.5x), pan while
- * zoomed, and vertical swipe-down to dismiss; on web renders a clean modal lightbox without pan conflicts.
- */
-export function PhotoViewer({
+function PhotoViewerContent({
   visible,
   uri,
   title,
@@ -2513,7 +2565,7 @@ export function PhotoViewer({
   onClose,
 }: {
   visible: boolean;
-  uri: string | null | undefined;
+  uri: string;
   title?: string;
   caption?: string;
   onClose: () => void;
@@ -2521,6 +2573,8 @@ export function PhotoViewer({
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -2531,14 +2585,18 @@ export function PhotoViewer({
   const dismissY = useSharedValue(0);
   const backdropOpacity = useSharedValue(1);
   const isClosing = useSharedValue(false);
+  const isPinching = useSharedValue(false);
 
   const finishClose = useCallback(() => {
-    onClose();
-  }, [onClose]);
+    onCloseRef.current();
+  }, []);
 
+  // Reset interaction state only when `visible` or `uri` changes — never when the parent
+  // passes a fresh inline `onClose` callback on unrelated re-renders.
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) return undefined;
     isClosing.value = false;
+    isPinching.value = false;
     scale.value = 1;
     savedScale.value = 1;
     panX.value = 0;
@@ -2547,24 +2605,33 @@ export function PhotoViewer({
     savedPanY.value = 0;
     dismissY.value = 0;
     backdropOpacity.value = 1;
-    const backSub = Platform.OS === 'android'
-      ? BackHandler.addEventListener('hardwareBackPress', () => {
-          onClose();
-          return true;
-        })
-      : null;
     return () => {
-      backSub?.remove();
       cancelAnimation(scale);
       cancelAnimation(panX);
       cancelAnimation(panY);
       cancelAnimation(dismissY);
       cancelAnimation(backdropOpacity);
     };
-  }, [backdropOpacity, dismissY, isClosing, onClose, panX, panY, savedPanX, savedPanY, savedScale, scale, uri, visible]);
+  }, [backdropOpacity, dismissY, isClosing, isPinching, panX, panY, savedPanX, savedPanY, savedScale, scale, uri, visible]);
+
+  // Keep Android hardware back handling in its own effect using `onCloseRef` so parent re-renders
+  // never tear down or reset active pinch/pan gestures.
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'android') return undefined;
+    const backSub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onCloseRef.current();
+      return true;
+    });
+    return () => backSub.remove();
+  }, [visible]);
 
   const pinchGesture = Gesture.Pinch()
     .enabled(Platform.OS !== 'web')
+    .onBegin(() => {
+      isPinching.value = true;
+      dismissY.value = 0;
+      backdropOpacity.value = 1;
+    })
     .onUpdate((event) => {
       const next = Math.min(4, Math.max(0.85, savedScale.value * event.scale));
       scale.value = next;
@@ -2591,6 +2658,9 @@ export function PhotoViewer({
         panX.value = reducedMotion ? clampedX : withSpring(clampedX, { damping: 22, stiffness: 280 });
         panY.value = reducedMotion ? clampedY : withSpring(clampedY, { damping: 22, stiffness: 280 });
       }
+    })
+    .onFinalize(() => {
+      isPinching.value = false;
     });
 
   const doubleTapGesture = Gesture.Tap()
@@ -2608,10 +2678,13 @@ export function PhotoViewer({
       scale.value = reducedMotion ? nextScale : withSpring(nextScale, { damping: 22, stiffness: 280 });
     });
 
+  // Restrict pan/dismiss to a single pointer and suppress while pinching so two-finger zoom
+  // never triggers vertical swipe-dismiss or dims the backdrop.
   const panGesture = Gesture.Pan()
     .enabled(Platform.OS !== 'web')
+    .maxPointers(1)
     .onUpdate((event) => {
-      if (isClosing.value) return;
+      if (isClosing.value || isPinching.value) return;
       if (savedScale.value > 1.05) {
         const maxX = ((savedScale.value - 1) * windowWidth) / 2;
         const maxY = ((savedScale.value - 1) * windowHeight) / 2;
@@ -2623,7 +2696,7 @@ export function PhotoViewer({
       }
     })
     .onEnd((event) => {
-      if (isClosing.value) return;
+      if (isClosing.value || isPinching.value) return;
       if (savedScale.value > 1.05) {
         savedPanX.value = panX.value;
         savedPanY.value = panY.value;
@@ -2663,8 +2736,6 @@ export function PhotoViewer({
     ],
   }));
 
-  if (!visible || !uri) return null;
-
   const photoStage = (
     <Animated.View style={[{ flex: 1, alignItems: 'center', justifyContent: 'center' }, imageStyle]}>
       <Image
@@ -2676,7 +2747,7 @@ export function PhotoViewer({
     </Animated.View>
   );
 
-  const modalBody = (
+  return (
     <YStack flex={1} position="relative">
       <Animated.View
         pointerEvents="none"
@@ -2704,7 +2775,7 @@ export function PhotoViewer({
           px={0}
           rounded={22}
           bg="rgba(255,255,255,0.16)"
-          onPress={onClose}
+          onPress={() => onCloseRef.current()}
           aria-label="Close photo"
           icon={<Ionicons name="close" size={22} color="white" />}
         />
@@ -2719,14 +2790,60 @@ export function PhotoViewer({
       )}
     </YStack>
   );
+}
 
-  // Render inside Tamagui Portal (not RN Modal) so PhotoViewer can safely open from inside a
-  // BottomSheet without stacking two iOS UIKit Modals and inherits the root font family on web.
-  // Pass `open` so @tamagui/portal enables pointer events on its fixed web overlay shell.
+/**
+ * Full-screen photo lightbox for inspection photos, receipts, proof-of-delivery, and product imagery.
+ * On iOS/Android supports UI-thread pinch-to-zoom (1x–4x), double-tap zoom (1x ↔ 2.5x), pan while
+ * zoomed, and vertical swipe-down to dismiss; on web renders a clean modal lightbox without pan conflicts.
+ * Automatically mounts inside a parent `BottomSheet`'s own native `<Modal>` window when nested there
+ * (so it renders above the sheet instead of behind it) and inside Tamagui `<Portal>` on standalone screens.
+ */
+export function PhotoViewer({
+  visible,
+  uri,
+  title,
+  caption,
+  onClose,
+}: {
+  visible: boolean;
+  uri: string | null | undefined;
+  title?: string;
+  caption?: string;
+  onClose: () => void;
+}) {
+  const setSheetPhotoOverlay = useContext(BottomSheetPhotoOverlayContext);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const stableOnClose = useCallback(() => {
+    onCloseRef.current();
+  }, []);
+
+  useEffect(() => {
+    if (!setSheetPhotoOverlay) return undefined;
+    if (visible && uri) {
+      setSheetPhotoOverlay({ uri, title, caption, onClose: stableOnClose });
+    } else {
+      setSheetPhotoOverlay(null);
+    }
+    return () => setSheetPhotoOverlay(null);
+  }, [caption, setSheetPhotoOverlay, stableOnClose, title, uri, visible]);
+
+  if (setSheetPhotoOverlay) return null;
+  if (!visible || !uri) return null;
+
+  // On standalone screens, render inside Tamagui Portal (pass `open` so @tamagui/portal enables
+  // pointer events on its fixed web overlay shell and inherits the root font family on web).
   return (
     <Portal open zIndex={100001}>
       <YStack position="absolute" t={0} r={0} b={0} l={0} pointerEvents="auto">
-        {modalBody}
+        <PhotoViewerContent
+          visible={visible}
+          uri={uri}
+          title={title}
+          caption={caption}
+          onClose={stableOnClose}
+        />
       </YStack>
     </Portal>
   );
@@ -2855,7 +2972,8 @@ export function SelectionBar({
   const reducedMotion = useReducedMotion();
   const visible = count > 0;
   const [rendered, setRendered] = useState(visible);
-  const wasVisibleRef = useRef(visible);
+  const renderedRef = useRef(visible);
+  renderedRef.current = rendered;
   const displayCountRef = useRef(count);
   if (count > 0) displayCountRef.current = count;
   const displayCount = count > 0 ? count : displayCountRef.current;
@@ -2865,7 +2983,6 @@ export function SelectionBar({
 
   useEffect(() => {
     if (visible) {
-      wasVisibleRef.current = true;
       setRendered(true);
       if (reducedMotion) {
         enterY.value = 0;
@@ -2876,8 +2993,7 @@ export function SelectionBar({
       enterOpacity.value = 0;
       enterOpacity.value = withTiming(1, { duration: 180 });
       enterY.value = withSpring(0, { damping: 22, stiffness: 300, mass: 0.85 });
-    } else if (wasVisibleRef.current) {
-      wasVisibleRef.current = false;
+    } else if (renderedRef.current) {
       if (Platform.OS === 'web' || reducedMotion) {
         setRendered(false);
         return;

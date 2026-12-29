@@ -178,11 +178,14 @@ test('shared v3 components keep AA contrast, 44pt touch targets, and aligned car
   assert.match(sheet, /Gesture\.Pan\(\)/);
   assert.match(sheet, /GestureHandlerRootView/);
   assert.match(sheet, /Platform\.OS === 'web'/);
-  assert.match(sheet, /if \(finished\) runOnJS\(finishClose\)\(\)/);
+  assert.match(sheet, /if \(finished\) runOnJS\(finishUserClose\)\(\)/);
+  assert.match(sheet, /if \(finished\) runOnJS\(finishControlledClose\)\(\)/);
+  assert.match(sheet, /<Modal visible=\{mounted\}/);
   assert.match(sheet, /\.onFinalize\(/);
   assert.match(sheet, /useWindowDimensions\(\)/);
   assert.match(sheet, /keyboardDismissMode="on-drag"/);
   assert.match(sheet, /BottomSheetContext\.Provider/);
+  assert.match(sheet, /BottomSheetPhotoOverlayContext\.Provider/);
 
   const selectSheet = src.slice(src.indexOf('export function SelectSheet'), src.indexOf('// ─── SegmentedControl'));
   assert.match(selectSheet, /useContext\(BottomSheetContext\)/);
@@ -194,6 +197,7 @@ test('shared v3 components keep AA contrast, 44pt touch targets, and aligned car
   assert.match(toast, /withSpring\(/);
   assert.match(toast, /<Portal\b/);
   assert.match(toast, /floating\s*=\s*true/);
+  assert.match(toast, /else if \(renderedRef\.current\)/);
 
   // 3) KeyboardDoneBar provides an iOS InputAccessoryView Done toolbar for numeric pads.
   const doneBar = src.slice(src.indexOf('export function KeyboardDoneBar'), src.indexOf('// ─── Stepper'));
@@ -284,21 +288,27 @@ test('native mobile UX P0 fixes: pluralize English rules, Android shadows, tabBa
   assert.match(listDataSrc, /hasLoadedRef/);
   assert.match(listDataSrc, /if \(!isRefresh && !hasLoadedRef\.current\) setLoading\(true\)/);
 
-  // 6) useSourceMutation supports optional optimisticUpdate with snapshot rollback on failure.
+  // 6) useSourceMutation supports optional optimisticUpdate with overlap-safe rollback & reconciliation.
   const coreSrc = read('shared/samples/src/hooks/data/core.ts');
   assert.match(coreSrc, /optimisticUpdate\?:/);
   assert.match(coreSrc, /cancelQueries\(/);
   assert.match(coreSrc, /getQueriesData\(/);
   assert.match(coreSrc, /setQueryData\(/);
+  assert.match(coreSrc, /removeQueries\(/);
+  assert.match(coreSrc, /activeOptimisticRef/);
 
   // 7) Must-have native mobile UX primitives, hooks, and device action helpers are wired end-to-end.
   const componentsSrc = read('shared/samples/v3/src/components/index.tsx');
-  const photoViewer = componentsSrc.slice(componentsSrc.indexOf('export function PhotoViewer'), componentsSrc.indexOf('// ─── StepIndicator'));
+  const photoViewer = componentsSrc.slice(componentsSrc.indexOf('// ─── PhotoViewer'), componentsSrc.indexOf('// ─── StepIndicator'));
   assert.match(photoViewer, /Gesture\.Pinch\(\)/);
   assert.match(photoViewer, /Gesture\.Pan\(\)/);
+  assert.match(photoViewer, /\.maxPointers\(1\)/);
+  assert.match(photoViewer, /isPinching/);
+  assert.match(photoViewer, /onCloseRef/);
   assert.match(photoViewer, /numberOfTaps\(2\)/);
   assert.match(photoViewer, /\.onFinalize\(/);
   assert.match(photoViewer, /<Portal open zIndex=\{100001\}>/);
+  assert.match(photoViewer, /BottomSheetPhotoOverlayContext/);
   assert.match(photoViewer, /hardwareBackPress/);
 
   const selectionBar = componentsSrc.slice(componentsSrc.indexOf('export function SelectionBar'), componentsSrc.indexOf('// ─── Data Visualization'));
@@ -309,14 +319,18 @@ test('native mobile UX P0 fixes: pluralize English rules, Android shadows, tabBa
   for (const fn of ['openPhone', 'openEmail', 'openMaps', 'copyToClipboard', 'shareContent']) {
     assert.match(deviceActionsSrc, new RegExp(`export async function ${fn}\\b`));
   }
-  // RFC 6068: `@` must stay literal in mailto: URIs, never `%40`.
+  // RFC 6068: `@` stays literal and query spaces use `%20` (not `URLSearchParams` `+`).
   assert.match(deviceActionsSrc, /mailto:\$\{encodeURIComponent\(parts\[0\]\)\}@\$\{encodeURIComponent\(parts\[1\]\)\}/);
+  assert.doesNotMatch(deviceActionsSrc, /new URLSearchParams\(/);
+  assert.match(deviceActionsSrc, /if \(!copied\) return false;/);
+  assert.match(deviceActionsSrc, /Platform\.OS === 'android'[\s\S]*?message: payload/);
   assert.match(read('shared/samples/src/utils/index.ts'), /deviceActions/);
 
   const formDraftSrc = read('shared/samples/src/hooks/useFormDraft.ts');
   assert.match(formDraftSrc, /@react-native-async-storage\/async-storage/);
   assert.match(formDraftSrc, /pendingPayloadRef/);
   assert.match(formDraftSrc, /clearDraft/);
+  assert.match(formDraftSrc, /if \(active\) setLoading\(false\)/);
 
   const selectionSrc = read('shared/samples/src/hooks/useSelection.ts');
   assert.match(selectionSrc, /export function useSelection\b/);

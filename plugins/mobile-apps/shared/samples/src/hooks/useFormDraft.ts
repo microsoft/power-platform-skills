@@ -91,7 +91,9 @@ export function useFormDraft<T extends Record<string, unknown>>(
         setSavedAt(null);
       })
       .finally(() => {
-        if (active && token === versionRef.current) setLoading(false);
+        // Always clear `loading` while mounted, even if saveDraft/clearDraft bumped `versionRef`
+        // while the initial read was in flight.
+        if (active) setLoading(false);
       });
 
     return () => {
@@ -118,6 +120,7 @@ export function useFormDraft<T extends Record<string, unknown>>(
       pendingPayloadRef.current = payload;
       setDraft(values);
       setSavedAt(now);
+      setLoading(false);
 
       const persist = () => {
         timerRef.current = null;
@@ -144,6 +147,7 @@ export function useFormDraft<T extends Record<string, unknown>>(
     versionRef.current += 1;
     setDraft(null);
     setSavedAt(null);
+    setLoading(false);
     try {
       await AsyncStorage.removeItem(storageKey);
     } catch {
