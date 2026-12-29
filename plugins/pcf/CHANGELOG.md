@@ -2,7 +2,7 @@
 
 All notable changes to the pcf plugin are documented here.
 
-## [Unreleased]
+## [1.2.0]
 
 ### Changed
 
