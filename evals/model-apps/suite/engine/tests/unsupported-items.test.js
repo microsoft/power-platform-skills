@@ -16,6 +16,7 @@ const { unsupportedIn, FEATURE_OPTIONS, RULE_ITEMS } = require('../../../../../p
 const { createSafeProjector } = require('../../../../../plugins/model-apps/engine/safe-envelope.js');
 const { SAFE } = require('../../../../../plugins/model-apps/engine/errors.js');
 const renderOperation = require('../../../../../plugins/model-apps/engine/operations/spec-render.js');
+const { compileViewIntent } = require('../../../../../plugins/model-apps/engine/contract/view-reconcile.js');
 const { undeclared, MAX_LIST } = require('../../../../../plugins/model-apps/engine/contract/result-schema.js');
 const { renderAppSpecDoc } = require('../../../../../plugins/model-apps/engine/features/app/spec-doc.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
@@ -341,6 +342,7 @@ const RULE = {
   conditions: [{ key: 'c', field: 'contoso_code', operator: 'Equals', value: 'x' }],
   actions: [{ key: 'a', type: 'LockUnlock', field: 'contoso_name', lock: true }],
 };
+const NEW_ACTION = { key: 'b', type: 'SetDefaultValue', field: 'contoso_code', value: 'y' };
 const FLOW = { entity: 'contoso_task', name: 'Handling', stages: [{ name: 'Start', steps: [{ name: 'Code', field: 'contoso_code' }] }] };
 const TILES = [{ key: 'a', type: 'chart', chart: 'By state', view: 'Open tasks' }];
 const SCRIPT = { name: 'contoso_/a.js', type: 'js', content: '1' };
@@ -356,15 +358,12 @@ const account = (over, rest = {}) => whole({
 });
 const rowsOf = (rows, over = {}) => whole({ entities: [wholeTable(over)], sampleData: { contoso_task: rows } });
 const keyOn = (...columns) => ({ alternateKeys: [{ schemaName: 'contoso_key', displayName: 'Key', columns }] });
+const NUMBER_KEY = { ...keyOn('contoso_number'), columns: [NUMBER] };
+const LONG = (i) => `${i} ${'x'.repeat(240)}`;
 const rowsOfNames = (n, name) => rowsOf(Array.from({ length: n }, (_, i) => ({ contoso_name: name(i) })));
 
-const OWN_NAME = 'Give every row its own primary name.';
-const NO_SHARED_KEY = 'Let no two rows have the same value in an alternate key.';
-const SAME = 'Values that differ only in letter case, accents or trailing spaces are the same to Dataverse.';
-const LOWER_NAME = 'Write the primary name column by its logical name, in lower case, in every row, and give every row its own value in it.';
-
 // Every feature and rule the hosting profile refuses, in specs the command line can build whole. `local: false` is a spec for which it is
-// not offered, and `says` the words of its `change`.
+// not offered.
 const CASES = {
   fieldSecurityProfiles: [{ spec: whole({
     entities: [wholeTable({ columns: [{ schemaName: 'contoso_code', displayName: 'Code', type: 'Text', maxLength: 50, isSecured: true }] })],
@@ -386,13 +385,22 @@ const CASES = {
     { spec: whole({ forms: [{ ...FORM, reconcile: 'declared', fieldOptions: { contoso_name: { readOnly: false } } }] }) },
     { name: 'with events', spec: whole({ webResources: [SCRIPT], forms: [{ ...FORM, reconcile: 'declared', events: EVENTS }] }) },
   ],
-  'dashboards.declared': [{ spec: whole({ views: [VIEW], charts: [CHART], dashboards: [{ name: 'Overview', description: '', reconcile: 'declared', tiles: TILES }] }) }],
-  'businessRules.declared': [{ spec: whole({ businessRules: [{ ...RULE, reconcile: 'declared', conditionLogic: 'OR', scope: 'AllForms', actions: [...RULE.actions, { key: 'b', type: 'SetDefaultValue', field: 'contoso_code', value: 'y' }] }] }) }],
+  'dashboards.declared': [{ spec: whole({ views: [VIEW], charts: [CHART], dashboards: [{ name: 'Overview', description: '', reconcile: 'declared', tiles: TILES }] }) },
+    { name: 'with a description of spaces', spec: whole({ views: [VIEW], charts: [CHART], dashboards: [{ name: 'Overview', description: '  ', reconcile: 'declared', tiles: TILES }] }) }],
+  'businessRules.declared': [
+    { spec: whole({ businessRules: [{ ...RULE, reconcile: 'declared', conditionLogic: 'OR', scope: 'AllForms', actions: [...RULE.actions, NEW_ACTION] }] }) },
+    { name: 'with no action of another kind', spec: whole({ businessRules: [{ ...RULE, reconcile: 'declared', actions: [NEW_ACTION] }] }) },
+  ],
   'businessProcessFlows.declared': [
     { spec: whole({ businessProcessFlows: [{ ...FLOW, reconcile: 'declared', stages: [{ key: 's', name: 'Start', steps: [{ key: 't', name: 'Code', field: 'contoso_code' }] }] }] }) },
     { name: 'with no stages', spec: whole({ businessProcessFlows: [{ entity: 'contoso_task', name: 'Handling', reconcile: 'declared' }] }) },
   ],
-  'views.declared': [{ spec: whole({ views: [{ ...VIEW, reconcile: 'declared', viewId: ID, columns: [{ name: 'contoso_name', width: 200 }] }] }) }],
+  'views.declared': [{ spec: whole({ views: [{ ...VIEW, reconcile: 'declared', viewId: ID, columns: [{ name: 'contoso_name', width: 200 }] }] }) },
+    { name: 'with a join', spec: whole({ views: [{
+      ...VIEW, reconcile: 'declared', linkEntities: [{ name: 'contact', from: 'contactid', to: 'contoso_contactid', alias: 'c' }],
+      columns: ['contoso_name', { name: 'c.fullname', relatedEntity: 'c' }], filters: [{ attr: 'contoso_code', value: 'x' }, { attr: 'fullname', value: 'y', relatedEntity: 'c' }],
+      sort: [{ attr: 'fullname', relatedEntity: 'c' }, { attr: 'contoso_name' }],
+    }] }) }],
   'charts.declared': [{ spec: whole({ charts: [{ ...CHART, reconcile: 'declared', title: 'States' }] }) }],
   'webResources.declared': [{ spec: whole({ webResources: [{ ...STYLE, reconcile: 'declared' }] }) }, { name: 'a script', spec: whole({ webResources: [{ ...SCRIPT, reconcile: 'declared' }] }) }],
   'commands.managed': [
@@ -420,122 +428,140 @@ const CASES = {
     { name: 'sum', spec: whole({ charts: [{ ...CHART, measure: 'sum' }] }), local: false },
   ],
   sampleDataKeyed: [
-    { name: 'a name missing', spec: rowsOf([{ contoso_name: 'One' }, {}]), says: OWN_NAME },
-    { name: 'a name repeated', spec: rowsOf([{ contoso_name: 'One' }, { contoso_name: 'One' }]), local: false, says: OWN_NAME },
-    { name: 'names one under the fold', spec: rowsOf([{ contoso_name: 'One' }, { contoso_name: 'ONE' }]), local: false, says: `${OWN_NAME} ${SAME}` },
-    { name: 'names repeated beside a number key', spec: rowsOf([{ contoso_name: 'One', contoso_number: 1 }, { contoso_name: 'One', contoso_number: 2 }], { ...keyOn('contoso_number'), columns: [NUMBER] }), says: OWN_NAME },
-    { name: 'names repeated beside an undeclared key', spec: rowsOf([{ contoso_name: 'One', contoso_k: 'a' }, { contoso_name: 'One', contoso_k: 'b' }], keyOn('contoso_k')), says: OWN_NAME },
-    { name: 'a key repeated', spec: rowsOf([{ contoso_name: 'One', contoso_code: 'a' }, { contoso_name: 'Two', contoso_code: 'a' }], keyOn('contoso_code')), local: false, says: NO_SHARED_KEY },
-    { name: 'a key repeated under the fold', spec: rowsOf([{ contoso_name: 'One', contoso_code: 'a' }, { contoso_name: 'Two', contoso_code: 'A' }], keyOn('contoso_code')), local: false, says: `${NO_SHARED_KEY} ${SAME}` },
-    { name: 'a key and a name repeated', spec: rowsOf([{ contoso_name: 'One', contoso_code: 'a' }, { contoso_name: 'One', contoso_code: 'a' }], keyOn('contoso_code')), local: false, says: `${NO_SHARED_KEY} ${OWN_NAME}` },
-    { name: 'a key of two columns repeated', local: false, says: NO_SHARED_KEY, spec: rowsOf([{ contoso_name: 'One', contoso_code: 'a', contoso_number: 1 }, { contoso_name: 'Two', contoso_code: 'a', contoso_number: 1 }],
+    { name: 'a name missing', spec: rowsOf([{ contoso_name: 'One' }, {}]) },
+    { name: 'a name repeated', spec: rowsOf([{ contoso_name: 'One' }, { contoso_name: 'One' }]), local: false },
+    { name: 'names one under the fold', spec: rowsOf([{ contoso_name: 'One' }, { contoso_name: 'ONE' }]), local: false },
+    { name: 'names repeated beside a number key', spec: rowsOf([{ contoso_name: 'One', contoso_number: 1 }, { contoso_name: 'One', contoso_number: 2 }], NUMBER_KEY) },
+    { name: 'names repeated beside an undeclared key', spec: rowsOf([{ contoso_name: 'One', contoso_k: 'a' }, { contoso_name: 'One', contoso_k: 'b' }], keyOn('contoso_k')) },
+    { name: 'a key repeated', spec: rowsOf([{ contoso_name: 'One', contoso_code: 'a' }, { contoso_name: 'Two', contoso_code: 'a' }], keyOn('contoso_code')), local: false },
+    { name: 'a key repeated under the fold', spec: rowsOf([{ contoso_name: 'One', contoso_code: 'a' }, { contoso_name: 'Two', contoso_code: 'A' }], keyOn('contoso_code')), local: false },
+    { name: 'a key and a name repeated', spec: rowsOf([{ contoso_name: 'One', contoso_code: 'a' }, { contoso_name: 'One', contoso_code: 'a' }], keyOn('contoso_code')), local: false },
+    { name: 'a key of two columns repeated', local: false, spec: rowsOf([{ contoso_name: 'One', contoso_code: 'a', contoso_number: 1 }, { contoso_name: 'Two', contoso_code: 'a', contoso_number: 1 }],
       { ...keyOn('contoso_code', 'contoso_number'), columns: [...wholeTable().columns, NUMBER] }) },
-    { name: 'the name written in another case', spec: rowsOf([{ Contoso_Name: 'One' }, { Contoso_Name: 'Two' }]), says: LOWER_NAME },
-    { name: 'more rows than one call takes', spec: rowsOf(Array.from({ length: 201 }, () => ({ contoso_code: 'a' }))), says: `${OWN_NAME} Send at most 200 rows at a time.` },
+    { name: 'the name written in another case', spec: rowsOf([{ Contoso_Name: 'One' }, { Contoso_Name: 'Two' }]) },
+    { name: 'more rows than one call takes', spec: rowsOf(Array.from({ length: 201 }, () => ({ contoso_code: 'a' }))) },
+    { name: 'long names and a number key repeated', spec: rowsOf(Array.from({ length: 120 }, (_, i) => ({ contoso_name: LONG(i), contoso_number: 1 })), NUMBER_KEY), local: false },
+    { name: 'more rows than one call takes, 200 of them with long names', spec: rowsOf(Array.from({ length: 201 }, (_, i) => (i < 200 ? { contoso_name: LONG(i) } : {}))) },
+    { name: 'no primary name column', spec: rowsOf([{ contoso_code: 'a' }, { contoso_code: 'b' }], { primaryAttribute: undefined }), local: false },
+    { name: 'no primary name column, and a key repeated', spec: rowsOf([{ contoso_code: 'a' }, { contoso_code: 'a' }], { ...keyOn('contoso_code'), primaryAttribute: undefined }), local: false },
   ],
   sampleDataBounded: [
-    { name: 'many rows', spec: rowsOfNames(201, (i) => `Task ${i}`) },
-    { name: 'a lookup too long', spec: rowsOfNames(120, (i) => `${i} ${'x'.repeat(240)}`), local: false },
-    { name: 'many rows and a lookup too long', spec: rowsOfNames(900, (i) => `Task number ${i}`), local: false },
+    { name: 'many rows', spec: rowsOfNames(201, (i) => `Task ${i}`), local: false },
+    { name: 'long names', spec: rowsOfNames(120, LONG), local: false },
+    { name: 'many rows, 200 of them with long names', spec: rowsOfNames(201, (i) => (i < 200 ? LONG(i) : 'Last')), local: false },
+    { name: 'one name too long for any lookup', spec: rowsOfNames(1, () => '\u754c'.repeat(3000)), local: false },
   ],
 };
 const allCases = () => Object.entries(CASES).flatMap(([id, cases]) => cases.map((c, i) => ({ id, label: `${id}, ${c.name || i}`, ...c })));
 
-// What each sentence of an option tells an author to do, done to a copy of the spec; `at` is the item's path. An option is read sentence by
-// sentence, so one with words that nothing here carries out fails.
+// What each sentence of an option tells an author to do, done to a copy of the spec; `at` is the item's path. A sentence that offers an
+// "or" has one entry for each way, and each is carried out. An option is read sentence by sentence, so one with words that nothing here
+// carries out fails. Nothing is done that the words do not say - but that taking an entry out takes what refers to it out as well.
 const drop = (o, ...keys) => keys.forEach((k) => { delete o[k]; });
 const entryOf = (s, at) => s[at[0]][at[1]];
 const add = (s, section, made) => { if (!(s[section] || []).some((x) => x.name === made.name)) s[section] = [...(s[section] || []), clone(made)]; };
 const takeOut = (s, [section, at]) => {
-  if (section === 'sampleData') drop(s.sampleData, at);
-  else if (at === undefined || !Array.isArray(s[section])) drop(s, section);
-  else {
-    const [gone] = s[section].splice(at, 1);
-    if (section === 'pages' && s.appShell) for (const area of s.appShell.areas) for (const group of area.groups) group.subAreas = group.subAreas.filter((sub) => sub.page !== gone.key);
-    if (!s[section].length) drop(s, section);
-  }
+  if (at === undefined) { drop(s, section); return; }
+  if (section === 'sampleData') { drop(s.sampleData, at); return; }
+  const [gone] = s[section].splice(at, 1);
+  if (section === 'pages' && s.appShell) for (const area of s.appShell.areas) for (const group of area.groups) group.subAreas = group.subAreas.filter((sub) => sub.page !== gone.key);
 };
 const instead = (...made) => (s, at) => { takeOut(s, at); for (const [section, entry] of made) add(s, section, entry); };
-const column = (s, made) => { s.entities[0].columns = [...s.entities[0].columns.filter((c) => c.schemaName !== made.schemaName), clone(made)]; };
 const tableOf = (s, at) => s.entities.find((e) => e.schemaName === at[1]);
-const eachRow = (s, at, change) => s.sampleData[at[1]].forEach(change);
-const nameRows = (s, at) => { const { schemaName } = tableOf(s, at).primaryAttribute; eachRow(s, at, (r, i) => { for (const k of Object.keys(r)) if (k.toLowerCase() === schemaName) delete r[k]; r[schemaName] = `Row ${i}`; }); };
-const firstRows = (n) => (s, at) => { s.sampleData[at[1]] = s.sampleData[at[1]].slice(0, n); };
+const rows = (change) => (s, at) => { s.sampleData[at[1]].forEach((row, i) => change(row, i, tableOf(s, at))); };
+const firstRows = (s, at, n) => { s.sampleData[at[1]] = s.sampleData[at[1]].slice(0, n); };
+const isLong = (v, limit) => typeof v === 'string' && v.length > limit;
 const undeclare = (more = () => {}) => (s, at) => { drop(entryOf(s, at), 'reconcile'); more(entryOf(s, at)); };
-// Whether anything else in the list is about the entry an item is about, or its whole section.
-const alsoRefused = ({ items, item }) => items.some((u) => u !== item && u.path[0] === item.path[0] && (u.path.length === 1 || u.path[1] === item.path[1]));
+const joined = (x) => typeof x === 'object' && x.relatedEntity !== undefined;
 const NEW_ACTIONS = ['SetDefaultValue', 'ShowErrorMessage', 'Recommendation'];
-const [CODE_COLUMN, STATE_COLUMN] = wholeTable().columns;
 const BY_ADMIN = (what) => `Take it out of the App Spec, and have an administrator of the environment set the ${what} up.`;
-const DO = new Map([
-  ...['Take it out of the App Spec.', 'Take the web resource out of the App Spec.', 'Take it out of the App Spec, and have a developer register the Custom API.',
-    ...['profile', 'rule', 'variable', 'connection reference'].map(BY_ADMIN), 'Leave this table\'s sample rows out.'].map((text) => [text, takeOut]),
-  ['Show the same figures with views and charts on the tables.', instead(['views', VIEW], ['charts', CHART])],
-  ['Use forms, views and charts for the same information.', instead(['forms', FORM], ['views', VIEW], ['charts', CHART])],
-  ['Track the stage in a Choice column, with views and charts over it.', (s, at) => { instead(['views', VIEW], ['charts', CHART])(s, at); column(s, STATE_COLUMN); }],
-  ['Where it is enough, mark the column required, or the form field read-only or hidden.', (s, at) => { instead(['forms', { ...FORM, fieldOptions: { contoso_name: { readOnly: true } } }])(s, at); column(s, { ...CODE_COLUMN, required: true }); }],
-  ['Take out "reconcile", and every field option that is set to false.', undeclare((f) => {
-    for (const [name, option] of Object.entries(f.fieldOptions || {})) {
-      for (const k of Object.keys(option)) if (option[k] === false) drop(option, k);
-      if (!Object.keys(option).length) drop(f.fieldOptions, name);
-    }
-  })],
-  ['Take out "reconcile", and "description" if it is empty.', undeclare((d) => { if (d.description === '') drop(d, 'description'); })],
-  ['Take out "reconcile", and what only a managed rule can have: "conditionLogic", the AllForms scope, and any SetDefaultValue, ShowErrorMessage or Recommendation action.', undeclare((r) => {
+const DO = new Map(Object.entries({
+  ...Object.fromEntries(['Take it out of the App Spec.', 'Take the web resource out of the App Spec.', 'Take it out of the App Spec, and have a developer register the Custom API.',
+    ...['profile', 'rule', 'variable', 'connection reference'].map(BY_ADMIN), 'Leave this table\'s sample rows out.'].map((text) => [text, takeOut])),
+  'In its place, show the same figures with views and charts on the tables.': instead(['views', VIEW], ['charts', CHART]),
+  'In its place, use forms, views and charts for the same information.': instead(['forms', FORM], ['views', VIEW], ['charts', CHART]),
+  'In its place, track the stage in a Choice column, with views and charts over it.': (s, at) => {
+    instead(['views', VIEW], ['charts', CHART])(s, at);
+    s.entities[0].columns.push({ schemaName: 'contoso_stage', displayName: 'Stage', type: 'Choice', options: ['Start', 'End'] });
+  },
+  'In its place, where that is enough, mark the column required, or the form field read-only or hidden.': [
+    (s, at) => { takeOut(s, at); for (const c of s.entities[0].columns) c.required = true; },
+    ...['readOnly', 'hidden'].map((flag) => instead(['forms', { ...FORM, fields: ['contoso_name', 'contoso_code'], fieldOptions: { contoso_code: { [flag]: true } } }])),
+  ],
+  'Take out "reconcile", and every field option that is set to false.': undeclare((f) => {
+    for (const option of Object.values(f.fieldOptions || {})) for (const k of Object.keys(option)) if (option[k] === false) drop(option, k);
+  }),
+  'Take out "reconcile", and a "description" that is blank.': undeclare((d) => { if (typeof d.description === 'string' && !d.description.trim()) drop(d, 'description'); }),
+  'Take out "reconcile", and what only a managed rule can have: "conditionLogic", the AllForms scope, and any SetDefaultValue, ShowErrorMessage or Recommendation action; give the rule another action if none is left.': undeclare((r) => {
     drop(r, 'conditionLogic');
     if (r.scope === 'AllForms') drop(r, 'scope');
-    if (r.actions) r.actions = r.actions.filter((a) => !NEW_ACTIONS.includes(a.type));
-  })],
-  ['Take out "reconcile", and the "key" of every stage and step; give the flow its stages if it lists none.', undeclare((f) => {
+    r.actions = (r.actions || []).filter((a) => !NEW_ACTIONS.includes(a.type));
+    if (!r.actions.length) r.actions.push(clone(RULE.actions[0]));
+  }),
+  'Take out "reconcile", and the "key" of every stage and step; give the flow its stages if it lists none.': undeclare((f) => {
     if (!f.stages) f.stages = clone(FLOW.stages);
     for (const stage of f.stages) { drop(stage, 'key'); for (const step of stage.steps) drop(step, 'key'); }
-  })],
-  ['Take out "reconcile", "viewId" and "linkEntities", and write each column as its name alone.', undeclare((v) => {
+  }),
+  'Take out "reconcile", "viewId", "linkEntities" and every column, filter and sort with a "relatedEntity"; write each other column as its name alone.': undeclare((v) => {
     drop(v, 'viewId', 'linkEntities');
+    for (const k of ['columns', 'filters', 'sort']) if (v[k]) v[k] = v[k].filter((x) => !joined(x));
     if (v.columns) v.columns = v.columns.map((c) => (typeof c === 'string' ? c : c.name));
-  })],
-  ['Take out "reconcile" and "title".', undeclare((c) => drop(c, 'title'))],
-  ['Take out "reconcile".', undeclare()],
-  ['Take out the "key" and the "rowId" of every command and menu button of the table.', (s, at) => {
+  }),
+  'Take out "reconcile" and "title".': undeclare((c) => drop(c, 'title')),
+  'Take out "reconcile".': undeclare(),
+  'Take out the "key" and the "rowId" of every command and menu button of the table.': (s, at) => {
     const { entity } = entryOf(s, at);
     const unkey = (c) => { drop(c, 'key', 'rowId'); (c.children || []).forEach(unkey); };
     s.commands.filter((c) => c.entity === entity).forEach(unkey);
-  }],
-  ['What it describes is then built without managed reconciliation.', (s, at, asked) => assert.ok(!alsoRefused(asked), `${asked.item.id}: something else refuses it too`)],
-  ['What else this list says of it still applies.', (s, at, asked) => assert.ok(alsoRefused(asked), `${asked.item.id}: nothing else refuses it`)],
-  ['Take the event handlers out of the form.', (s, at) => drop(entryOf(s, at), 'events')],
-  ['Name the solution the app is built into (solution.uniqueName).', (s) => { s.solution = { ...s.solution, uniqueName: 'ContosoTasks' }; }],
-  ['Turn the table\'s summary off in the App Spec (ai.summaries).', (s, at) => { s.ai.summaries.tables[entryOf(s, at).schemaName].enabled = false; }],
-  ['Take "icon" and "vectorIcon" out of the table.', (s, at) => drop(entryOf(s, at), 'icon', 'vectorIcon')],
-  ['Take out "enrichDefaultViews".', (s, at) => drop(entryOf(s, at), 'enrichDefaultViews')],
-  ['Take the visualization out of the column.', (s, at) => drop(entryOf(s, at).columns[at[3]], 'visualization')],
-  ['Give the file\'s content in the App Spec: content (text) or contentBase64 (binary).', (s, at) => { drop(entryOf(s, at), 'contentPath'); entryOf(s, at).content = 'a{}'; }],
-  ['Take out "assignTo", and have an administrator of the environment assign it.', (s, at) => drop(entryOf(s, at), 'assignTo')],
-  ['Take out "measure", or set it to "count".', (s, at) => drop(entryOf(s, at), 'measure')],
-  ['Send fewer rows at a time.', firstRows(50)],
-  ['Send fewer rows at a time, or give them shorter key values.', firstRows(5)],
-  ['Send at most 200 rows at a time.', firstRows(200)],
-  [NO_SHARED_KEY, (s, at) => {
-    const { alternateKeys, columns } = tableOf(s, at);
-    for (const c of alternateKeys.flatMap((k) => k.columns)) eachRow(s, at, (r, i) => { r[c] = columns.some((x) => x.schemaName === c && x.type === 'Integer') ? i + 1 : `k${i}`; });
-  }],
-  [OWN_NAME, nameRows],
-  [LOWER_NAME, nameRows],
-  ['Name the table\'s primary name column (primaryAttribute), and give every row its own value in it.', (s, at) => { tableOf(s, at).primaryAttribute = { schemaName: 'contoso_name', displayName: 'Name' }; nameRows(s, at); }],
-  [SAME, () => {}],
-]);
+  },
+  'Take the event handlers out of the form.': (s, at) => drop(entryOf(s, at), 'events'),
+  'Name the solution the app is built into (solution.uniqueName).': (s) => { s.solution = { ...s.solution, uniqueName: 'ContosoTasks' }; },
+  'Turn the table\'s summary off in the App Spec (ai.summaries).': (s, at) => { s.ai.summaries.tables[entryOf(s, at).schemaName].enabled = false; },
+  'Take "icon" and "vectorIcon" out of the table.': (s, at) => drop(entryOf(s, at), 'icon', 'vectorIcon'),
+  'Take out "enrichDefaultViews".': (s, at) => drop(entryOf(s, at), 'enrichDefaultViews'),
+  'Take the visualization out of the column.': (s, at) => drop(entryOf(s, at).columns[at[3]], 'visualization'),
+  'Give the file\'s content in the App Spec in place of "contentPath": as content (text) or contentBase64 (binary).': [['content', 'a{}'], ['contentBase64', 'YXt9']]
+    .map(([key, value]) => (s, at) => { drop(entryOf(s, at), 'contentPath'); entryOf(s, at)[key] = value; }),
+  'Take out "assignTo", and have an administrator of the environment assign it.': (s, at) => drop(entryOf(s, at), 'assignTo'),
+  'Take out "measure", or set it to "count".': [(s, at) => drop(entryOf(s, at), 'measure'), (s, at) => { entryOf(s, at).measure = 'count'; }],
+  'Give every row its own primary name, under the column the table\'s "primaryAttribute" names (add that if the table has none), with the column\'s name in lower case.': (s, at) => {
+    const t = tableOf(s, at);
+    if (!t.primaryAttribute) t.primaryAttribute = { schemaName: 'contoso_name', displayName: 'Name' };
+    const name = t.primaryAttribute.schemaName.toLowerCase();
+    // A name that is there stays, however long it is: only one that is missing, repeated or under the column in another case changes.
+    const taken = new Set();
+    rows((row, i) => {
+      const written = Object.keys(row).find((k) => k.toLowerCase() === name);
+      const value = written === undefined ? undefined : row[written];
+      if (written !== undefined) drop(row, written);
+      const own = value !== undefined && !taken.has(String(value).toLowerCase());
+      row[name] = own ? value : `Row ${i}`;
+      taken.add(String(row[name]).toLowerCase());
+    })(s, at);
+  },
+  'Let no two rows share an alternate key\'s value.': rows((row, i, { alternateKeys = [], columns }) => {
+    for (const c of alternateKeys.flatMap((k) => k.columns)) if (row[c] !== undefined) row[c] = columns.some((x) => x.schemaName === c && x.type === 'Integer') ? i + 1 : `k${i}`;
+  }),
+  'Values that differ only in letter case, accents or trailing spaces count as the same.': () => {},
+  'Send at most 200 rows at a time; if their names or key values are long, send fewer, and shorten a value that is too long by itself.': (s, at) => {
+    firstRows(s, at, 200);
+    if (s.sampleData[at[1]].some((row) => Object.values(row).some((v) => isLong(v, 100)))) firstRows(s, at, 20);
+    rows((row, i) => { for (const k of Object.keys(row)) if (isLong(row[k], 2000)) row[k] = `Short ${i}`; })(s, at);
+  },
+}));
 const done = new Set();
-function carryOut(option, s, asked, label) {
-  const after = clone(s);
+/** The specs an author who follows the option can end with: one for each way its words offer. */
+function carryOut(option, s, at, label) {
   let left = option.text;
+  let ends = [clone(s)];
   while (left) {
     const sentence = [...DO.keys()].find((text) => left === text || left.startsWith(`${text} `));
     assert.ok(sentence, `${label}: nothing here carries out "${left}"`);
-    DO.get(sentence)(after, asked.item.path, asked);
+    ends = ends.flatMap((end) => [DO.get(sentence)].flat().map((act) => { const next = clone(end); act(next, at); return next; }));
     done.add(sentence);
     left = left.slice(sentence.length + 1);
   }
-  return after;
+  return ends;
 }
 const refusalOf = (u) => `${u.id}: ${u.message}`;
 // How many places each refusal has.
@@ -548,30 +574,32 @@ const localVerdict = async (s) => {
 test('doing what a remove or a change says takes that refusal away and brings no other, for every feature, rule and kind a hosted build refuses', async () => {
   const refused = [...SPEC_FEATURES.map((f) => f.key).filter((key) => PROFILES.hosting.features[key] !== 'on'), ...RULES];
   assert.deepEqual(Object.keys(CASES).sort(), refused.sort(), 'each has a spec here');
-  const nameless = rowsOf([{ contoso_code: 'a' }]);
-  drop(nameless.entities[0], 'primaryAttribute');
   const without = (kind) => KINDS.filter((k) => k !== kind);
   const uses = [
     ...allCases().map((c) => ({ label: c.label, s: c.spec, whole: true })),
     ...allUses().map(([label, s]) => ({ label, s })),
     ...KINDS.map((kind) => ({ label: `kind ${kind}`, s: spec(FEATURE_USES[kind][0]), enabledKinds: without(kind) })),
     ...allCases().filter((c) => /\.(declared|managed)$/.test(c.id)).map((c) => ({ label: `${c.label}, its section not enabled`, s: c.spec, enabledKinds: without(c.id.split('.')[0]) })),
-    { label: 'a table with no primary name', s: nameless },
+    // A part of the wrong shape elsewhere leaves the rules unjudged, and what is said of a managed part as it was.
+    ...allCases().filter((c) => /\.(declared|managed)$/.test(c.id)).map((c) => ({ label: `${c.label}, beside a section of the wrong shape`, s: { ...c.spec, globalChoices: {} } })),
   ];
   let options = 0;
   for (const { label, s, enabledKinds, whole: isWhole } of uses) {
     const items = list(s, { enabledKinds });
     const before = counted(items);
     for (const item of items) {
-      for (const option of item.options.filter((o) => o.action !== 'local')) {
+      for (const option of item.options.filter((o) => o.action !== 'local' && item.kind !== 'shape')) {
         const what = `${label}: ${option.action} for ${item.id} at ${JSON.stringify(item.path)}`;
-        const changed = carryOut(option, s, { items, item }, what);
-        const after = counted(list(changed, { enabledKinds }));
-        assert.ok((after.get(refusalOf(item)) || 0) < before.get(refusalOf(item)), `${what}: it is still refused`);
-        for (const [refusal, places] of after) assert.ok(places <= (before.get(refusal) || 0), `${what}: it brings ${refusal}`);
-        // What is left is a spec the command line's own check takes: no advice leaves half a declaration behind. (Taking a whole entry
-        // out can leave a reference to it elsewhere, which is not checked here.)
-        if (isWhole && (option.action === 'change' || /\.(declared|managed)$/.test(item.id))) assert.deepEqual((await localVerdict(changed)).errors, [], what);
+        for (const [way, changed] of carryOut(option, s, item.path, what).entries()) {
+          const after = counted(list(changed, { enabledKinds }));
+          assert.ok((after.get(refusalOf(item)) || 0) < before.get(refusalOf(item)), `${what}, way ${way}: it is still refused`);
+          for (const [refusal, places] of after) assert.ok(places <= (before.get(refusal) || 0), `${what}, way ${way}: it brings ${refusal}`);
+          // What is left is a spec the command line's own check takes: no advice leaves half a declaration behind. (Taking a whole entry
+          // out can leave a reference to it elsewhere, which is not checked here.)
+          if (isWhole && (option.action === 'change' || /\.(declared|managed)$/.test(item.id))) assert.deepEqual((await localVerdict(changed)).errors, [], `${what}, way ${way}`);
+          // That check reads no join of a view that is not managed, so what is left is compiled too: nothing in it names a join that is gone.
+          if (isWhole && item.id === 'views.declared') assert.deepEqual(changed.views.flatMap((v) => compileViewIntent(v).errors), [], what);
+        }
         options += 1;
       }
     }
@@ -580,21 +608,24 @@ test('doing what a remove or a change says takes that refusal away and brings no
   assert.deepEqual([...DO.keys()].filter((text) => !done.has(text)), [], 'every sentence is one an option says');
 });
 
-test('the local skill is offered only for a spec its own check and its build decision take, and a change is worded for the case at hand', async () => {
+test('the local skill is offered only for a spec its own check and its build decision take, and the advice for sample rows is one for every case', async () => {
   let offered = 0;
-  for (const { id, label, spec: s, local = true, says } of allCases()) {
+  const said = new Map();
+  for (const { id, label, spec: s, local = true } of allCases()) {
     const items = list(s).filter((u) => u.id === id);
     assert.ok(items.length > 0, label);
     for (const item of items) {
       const offers = item.options.some((o) => o.action === 'local');
       assert.equal(offers, local, `${label}: ${JSON.stringify(item.options)}`);
-      if (says) assert.equal(item.options.find((o) => o.action === 'change').text, says, label);
+      const change = item.options.find((o) => o.action === 'change');
+      if (id.startsWith('sampleData')) said.set(id, new Set([...(said.get(id) || []), change.text]));
       if (!offers) continue;
       offered += 1;
       assert.deepEqual(await localVerdict(s), { errors: [], allowed: true }, label);
     }
   }
   assert.ok(offered > 30, String(offered));
+  assert.deepEqual([...said].map(([id, texts]) => [id, texts.size]), [['sampleDataKeyed', 1], ['sampleDataBounded', 1]]);
 });
 
 test('past the bound the one item offers only what can be done about every place it stands for', () => {
@@ -602,9 +633,6 @@ test('past the bound the one item offers only what can be done about every place
   const actions = (measure) => { const [item] = list(whole({ charts: charts(measure) })); assert.equal(item.count, MAX_PLACES + 1); return item.options.map((o) => o.action); };
   assert.deepEqual(actions(() => 'countcolumn'), ['change', 'local']);
   assert.deepEqual(actions((i) => (i === 7 ? 'sum' : 'countcolumn')), ['change']);
-  const forms = (events) => list(whole({ forms: Array.from({ length: MAX_PLACES + 1 }, (_, i) => ({ ...FORM, name: `Form ${i}`, reconcile: 'declared', ...(events(i) ? { events: EVENTS } : {}) })) })).find((u) => u.id === 'forms.declared');
-  assert.match(forms(() => false).options[0].text, /is then built without managed reconciliation\.$/);
-  assert.match(forms((i) => i === 7).options[0].text, /still applies\.$/);
 });
 
 test('each entry is named by what the spec calls it, and one with a blank name by none', () => {

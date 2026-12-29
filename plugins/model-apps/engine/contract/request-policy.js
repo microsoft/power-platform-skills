@@ -239,7 +239,7 @@ const REFUSAL_MESSAGES = Object.freeze({
     'column-visualization': 'a column of an existing table cannot get a visualization.',
   }),
   HOSTED_INLINE_CONTENT_REQUIRED: 'a web resource\'s contentPath cannot be read here: inline the file as content (text) or contentBase64 (binary).',
-  HOSTED_SAMPLE_DATA_UNKEYED: 'a rebuild, or the engine\'s retry of an insert, would add these sample rows again, because not every row has a primary name value and the table has no single-column alternate key to match them on: give every row a unique primary name, or leave this table\'s sample rows out.',
+  HOSTED_SAMPLE_DATA_UNKEYED: 'a rebuild, or the engine\'s retry of an insert, could not find each of these sample rows again: not every row has a primary name of its own, or two rows share an alternate key\'s value. Give every row a unique primary name and let no two rows share an alternate key\'s value, or leave this table\'s sample rows out.',
   HOSTED_SAMPLE_DATA_TOO_LARGE: `these sample rows are more than one call can match against the table (at most ${MAX_SAMPLE_ROWS_PER_TABLE} rows, in a query Dataverse accepts): send fewer rows per call; rows already added are matched and skipped, so the rest can follow in later calls.`,
   HOSTED_ASSIGNMENT_UNSUPPORTED: 'this host does not assign security roles or field security profiles to users or teams: remove assignTo, and have an administrator of the environment assign them.',
   HOSTED_CHART_MEASURE_UNSUPPORTED: 'a chart\'s series is its table\'s primary key, and this host builds only a count of it: remove the chart\'s measure, or set it to "count".',
@@ -357,29 +357,11 @@ function requestNotices(spec) {
   return notices;
 }
 
-/**
- * What the two sample-data rules read of the table at `index` of sampleData, for what its author can do about a refusal (unsupported-items.js):
- * the table's entity and rows, `refusedKey(rows, entity)` - whether the keyed rule refuses these rows (by default the spec's own) - with the
- * problem it found, and `longLookup()`, whether the one query that finds the rows is longer than Dataverse is sure to accept.
- */
-function sampleTableAt(spec, index) {
+/** Whether the rows of the table at `index` of sampleData, refused by the keyed rule, stop the command line too. Rows with no key do not, but a table with no primary name does. */
+function sampleRowsStop(spec, index) {
   const [table, rows] = Object.entries(spec.sampleData)[index];
   const entity = entityByLogical(spec, table);
-  const refusedKey = (asked = rows, of = entity) => {
-    const { column, problem } = sampleKey(spec, of, asked);
-    return { refused: !column || refusesSampleRows(problem), stops: refusesSampleRows(problem), problem };
-  };
-  const longLookup = () => {
-    const { column, ask } = sampleKey(spec, entity, rows);
-    // Each clause takes more than ten characters, so the first rows decide it; a value that cannot be encoded cannot be looked up either.
-    const first = rows.slice(0, MAX_SEED_FILTER_LENGTH / 10);
-    try {
-      return [column, ...ask].some((c) => seedQueryLength(c, first.map((row) => sampleRecordValue(row, c))) > MAX_SEED_FILTER_LENGTH);
-    } catch {
-      return true;
-    }
-  };
-  return { entity, rows, refusedKey, longLookup };
+  return !(entity.primaryAttribute && entity.primaryAttribute.schemaName) || refusesSampleRows(sampleKey(spec, entity, rows).problem);
 }
 
 // One item of the list of what a host cannot build (unsupported-items.js unsupportedIn), as an authoring operation's answer declares it.
@@ -533,5 +515,5 @@ function decideRequest(profile, request) {
 module.exports = {
   REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, POLICY_ONLY_IN_PROFILE, policyOnlyIn, notCallableMessage, OPERATION_VARIANTS, AUTHORING_ONLY, NO_SPEC, RULES, RULE_CODES, KIND_CODE, KINDS, REFUSAL_MESSAGES, NOTICE_MESSAGES,
   MAX_SAMPLE_ROWS_PER_TABLE, decideRequest, decideOperation, decideVariants, refusalMessage, notEnabledMessage, featureDisabledMessage,
-  judgeSpec, refusesPart, sampleTableAt, UNSUPPORTED_RESULT, UNSUPPORTED_KINDS, UNSUPPORTED_ACTIONS, MAX_PLACES, KINDS_RULE,
+  judgeSpec, refusesPart, sampleRowsStop, UNSUPPORTED_RESULT, UNSUPPORTED_KINDS, UNSUPPORTED_ACTIONS, MAX_PLACES, KINDS_RULE,
 };
