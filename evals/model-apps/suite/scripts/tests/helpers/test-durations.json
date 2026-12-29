@@ -473,7 +473,7 @@
     "scripts/tests/data-fix-batch-journal-deferred.test.js": 58.4,
     "scripts/tests/data-fix-batch-journal-memory.test.js": 354.5,
     "scripts/tests/data-fix-batch-journal-outcomes.test.js": 50.8,
-    "scripts/tests/data-fix-batch-journal-parity.test.js": 4.9,
+    "scripts/tests/data-fix-batch-journal-parity.test.js": 28.9,
     "scripts/tests/data-fix-batch-journal-port.test.js": 5.8,
     "scripts/tests/data-fix-batch-journal-settle.test.js": 133.5,
     "scripts/tests/data-fix-batch-journal-strict.test.js": 9.7,
