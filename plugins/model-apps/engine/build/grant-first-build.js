@@ -32,16 +32,18 @@ const PAGE = 5000;
 // The build sends each sample row whole, lookups and state in its create, and never writes it again (entity-provision.js provisionSampleData).
 // Live-verified: `createdon` and `modifiedon` of such rows are the same, with a lookup or an explicit state too; a rebuild leaves both and
 // `_modifiedby_value` as they are, and an edit moves `modifiedon`. The one thing a sample row can carry that parts them with nobody having
-// changed it is this column, whose time goes into `createdon`. Then only who changed the row last is compared.
-const TIMES_DIFFER = /^overriddencreatedon$/i;
+// changed it is this column, whose time goes into `createdon`. It is read only for a table whose
+// samples set it, and only a row with a value in it is held to who changed it last alone.
+const BACKDATED = /^overriddencreatedon$/i;
 
 /**
  * Whether a table holds only rows of this account's own, in one read of it, now: `{ ids }`, or `{ changed: true }` when a row says otherwise,
  * or `{ unread: true }`. `known` are ids of rows that are expected beside the `samples` the spec declares.
  * @param {Function} read a GET of a Web API path
- * @param {{ table: string, rows: string, caller: string, samples: number, timed: boolean }} proof `timed`: a row's two times must be the same
+ * @param {{ table: string, rows: string, caller: string, samples: number, backdated: boolean }} proof `backdated`: a sample row of the spec
+ *   sets its own create time
  */
-async function rowsOnlyOwn(read, { table, rows, caller, samples, timed }, known = new Set()) {
+async function rowsOnlyOwn(read, { table, rows, caller, samples, backdated }, known = new Set()) {
   const most = Math.max(samples, known.size);
   if (most >= PAGE) return { unread: true };
   // One more than expected is asked for, so an answer that stays within that is the whole table:
@@ -49,11 +51,11 @@ async function rowsOnlyOwn(read, { table, rows, caller, samples, timed }, known 
   //   -> { "value": [ { "contoso_projectid": "<guid>", "_createdby_value": "<guid>", "_modifiedby_value": "<guid>", "createdon": "2026-10-01T00:00:00Z", "modifiedon": "2026-10-01T00:00:00Z" }, ... ] }
   // The times are whole seconds, so a change by this same account within the second of the create does not show.
   let answer;
-  try { answer = await read(`${rows}${query([['$select', `${table}id,_createdby_value,_modifiedby_value,createdon,modifiedon`], ['$top', String(most + 1)]])}`); } catch { return { unread: true }; }
+  try { answer = await read(`${rows}${query([['$select', `${table}id,_createdby_value,_modifiedby_value,createdon,modifiedon${backdated ? ',overriddencreatedon' : ''}`], ['$top', String(most + 1)]])}`); } catch { return { unread: true }; }
   const held = answer && answer.status === 200 && answer.data && Array.isArray(answer.data.value) && listIsWhole(answer.data, 'value', answer.data.value.length) ? answer.data.value : null;
   if (!held) return { unread: true };
   const ids = held.map((r) => bareGuid(r && r[`${table}id`]));
-  const own = held.every((r) => r && bareGuid(r._createdby_value) === caller && bareGuid(r._modifiedby_value) === caller && (!timed || (typeof r.createdon === 'string' && r.createdon === r.modifiedon)));
+  const own = held.every((r) => r && bareGuid(r._createdby_value) === caller && bareGuid(r._modifiedby_value) === caller && ((backdated && r.overriddencreatedon) || (typeof r.createdon === 'string' && r.createdon === r.modifiedon)));
   return own && (held.length <= samples || ids.every((id) => known.has(id))) ? { ids } : { changed: true };
 }
 
@@ -94,7 +96,7 @@ async function firstBuildTables(spec, facts, { read, approved = new Set(), first
       if (!seesAll.has(lower(reads.get(table).privilegeId))) continue;
       const records = sampleRecordsFor(spec, own.get(table));
       const { id, rows: set } = recorded.get(table);
-      const proof = { id, table, rows: set, caller: facts.caller, samples: records.length, timed: !records.some((r) => Object.keys(r || {}).some((key) => TIMES_DIFFER.test(key))) };
+      const proof = { id, table, rows: set, caller: facts.caller, samples: records.length, backdated: records.some((r) => Object.keys(r || {}).some((key) => BACKDATED.test(key))) };
       const { ids } = await rowsOnlyOwn(read, proof);
       if (ids) out.set(table, { ...proof, seen: ids });
     }

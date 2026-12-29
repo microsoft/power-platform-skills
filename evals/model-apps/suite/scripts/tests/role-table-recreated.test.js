@@ -334,20 +334,24 @@ for (const [what, change] of [
   });
 }
 
-test('a sample row that brings its own create time is held to who changed it last, not to its times; one that brings a state is held to both', async () => {
-  for (const [extra, asks] of [[{ statecode: 0, statuscode: 1 }, true], [{ overriddencreatedon: '2020-01-01T00:00:00Z' }, false]]) {
-    const b = await stagedBuild();
-    const spec = { ...b.spec, sampleData: { new_ticket: [{ new_ticketname: 'One', ...extra }, { new_ticketname: 'Two' }] } };
-    aTicket(b.org).data.modifiedon = '2026-10-01T00:00:09Z';
-    const admitted = (what) => b.run(what, { phases: ALL, sampleData: false });
-    const run = await admitted(spec);
+// A backdated sample row differs in its two times with nobody having changed it. Off (the times left out for its whole table): the edit of the
+// ordinary row beside it is not seen.
+for (const [what, extra, change, asks] of [
+  ['both unchanged', {}, () => {}, false],
+  ['the ordinary one changed since', {}, (backdated, ordinary) => { ordinary.modifiedon = '2026-10-02T00:00:00Z'; }, true],
+  ['the ordinary one, which came with a state, changed since', { statecode: 0, statuscode: 1 }, (backdated, ordinary) => { ordinary.modifiedon = '2026-10-02T00:00:00Z'; }, true],
+  ['the backdated one last changed by somebody else', {}, (backdated) => { backdated._modifiedby_value = SOMEBODY; }, true],
+]) {
+  test(`a backdated sample row beside an ordinary one, ${what}: the full build ${asks ? 'asks' : 'does not ask'}`, async () => {
+    const b = await stagedBuild({ spec: appSpec({ sampleData: { new_ticket: [{ new_ticketname: 'One', overriddencreatedon: '2020-01-01T00:00:00Z' }, { new_ticketname: 'Two', ...extra }] } }) });
+    const [backdated, ordinary] = ['One', 'Two'].map((name) => [...b.org.rowsOf('new_tickets').values()].find((row) => row.data.new_ticketname === name).data);
+    backdated.createdon = '2020-01-01T00:00:00Z'; // as the platform stores it
+    change(backdated, ordinary);
+    const run = await b.full();
     if (asks) assert.match(run.refusal.message, new RegExp(`--authorize ${DISPATCHER_KEY}`));
     else { succeeded(run); exact(b.org); }
-    const c = await stagedBuild();
-    Object.assign(aTicket(c.org).data, { _modifiedby_value: SOMEBODY });
-    assert.match((await c.run(spec, { phases: ALL, sampleData: false })).refusal.message, new RegExp(`--authorize ${DISPATCHER_KEY}`));
-  }
-});
+  });
+}
 
 // The rows are looked at again right before the privilege write, many steps after the decision.
 const atAppCreate = (b, then) => { b.hooks.answer = async (req) => { if (req.method === 'POST' && /\/appmodules(\?|$)/.test(req.url)) { b.hooks.answer = null; await then(); } return null; }; };
