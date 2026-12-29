@@ -1025,7 +1025,6 @@
     "scripts/tests/support/run-tests.test.js": "repo",
     "scripts/tests/support/schedule-replay.test.js": "",
     "scripts/tests/support/skill-completed.test.js": "",
-    "scripts/tests/support/sort-tests.test.js": "",
     "scripts/tests/support/telemetry-hook-pretool.test.js": "engine scripts",
     "scripts/tests/support/telemetry-hook-userprompt.test.js": "scripts",
     "scripts/tests/support/telemetry-native-exec.test.js": "",
