@@ -268,7 +268,7 @@ async function todayRun(spec, { folder, orgOf, answer, argv = RESUME_ARGV, t, re
     requires: { ...(t ? todayInventory(t, orgOf, send) : {}), ...requires },
     request: async (req) => { sent.push({ method: req.method, url: req.url, body: req.body }); return answer ? answer({ ...req, headers: req.headers || {} }, req.body, 'today') : null; } });
   const out = await entry.run();
-  return { exit: out.exit, stderr: out.stderr, wire: sent, payload: out.payload };
+  return { exit: out.exit, stderr: out.stderr, wire: sent, payload: out.payload, ...(out.thrown ? { failure: { code: out.thrown.code, message: out.thrown.message || String(out.thrown) } } : {}) };
 }
 
 module.exports = {

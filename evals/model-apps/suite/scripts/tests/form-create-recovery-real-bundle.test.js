@@ -32,6 +32,7 @@ const { appFolder } = require('./helpers/build-command-harness.js');
 const { PROJECT } = require('./helpers/engine-entry-route.js');
 const routeOrg = require('./helpers/route-oracle-org.js');
 const { inProcess } = require('./helpers/ordinary-view-processes.js');
+const { ownerStamp } = require('../../../../../plugins/model-apps/scripts/host/process-owner.js');
 const { appliedFormDescription } = require('../../../../../plugins/model-apps/engine/build/writer/view-defs.js');
 
 const scriptsDir = path.join(PLUGIN_ROOT, 'scripts');
@@ -541,6 +542,23 @@ test('build command: a form taken after a kill keeps a description typed since, 
   assert.equal(a.row('form').data.formid, id);
   assert.equal(row.data.description, 'Typed by a maker.');
   assert.equal(next.said(KEPT), 1);
+});
+
+test('build command: a still-live owner of the killed build\'s lease is reported before the unreadable form is reached', async () => {
+  const a = app();
+  const { id, row } = await a.killed('form', appSpec());
+  const file = a.file('form', id);
+  fs.mkdirSync(path.join(a.folder.workspaceDir, '.metadata', 'forms', `${id}.baseline.json`), { recursive: true });
+  const lock = JSON.stringify({ ...ownerStamp(), rnd: 'live-owner' });
+  fs.writeFileSync(a.folder.lock, lock);
+  const before = [JSON.stringify(row.data), fs.readFileSync(file, 'utf8')];
+
+  const run = await a.build(described('Later.'));
+  assert.deepStrictEqual([run.exit, run.wire, run.roots], [1, [], 0], run.stderr);
+  assert.match(run.stderr, /another build may be applying.*refusing a second concurrent apply/);
+  assert.equal(run.failure.code, 'build-locked');
+  assert.deepStrictEqual([JSON.stringify(row.data), fs.readFileSync(file, 'utf8')], before);
+  assert.equal(fs.readFileSync(a.folder.lock, 'utf8'), lock);
 });
 
 for (const kind of ['form', 'view']) {
