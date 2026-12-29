@@ -6,6 +6,8 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const v8 = require('node:v8');
 const path = require('node:path');
+const { Session } = require('node:inspector');
+const { pathToFileURL } = require('node:url');
 const { measureMs: measure, scalingTimes } = require('../helpers/scaling-times.js');
 const { blankNonCodePreservingTemplateExpressions, hasDefaultExport } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'pages', 'source-literals.js'));
 const { pageStructureProblems } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'page-structure.js'));
@@ -361,14 +363,49 @@ function nestedFamily(kind, depth) {
   throw new Error(kind);
 }
 
-test('performance: nested template families scale through the general scanner', () => {
-  for (const kind of ['digit', 'ident', 'text', 'call', 'jsx', 'arrow-object', 'object-braces']) {
-    const code = nestedFamily(kind, 1000);
-    assert.ok(measure(() => blankNonCodePreservingTemplateExpressions(code)) < 250, `${kind}: template-preserving mask`);
-    assert.ok(measure(() => extractNavTargets(code)) < 250, `${kind}: nav extraction`);
-    assert.ok(measure(() => pageStructureProblems(code)) < 250, `${kind}: structure gate`);
+// Precise block coverage counts loop bodies as well as calls, so a re-scan in
+// the same function is still work. Restrict the count to the lexer and its two
+// consumers; the test runner and any scheduler pauses are not part of it.
+async function withLexerWork(run) {
+  const urls = new Set(['engine/features/pages/source-literals.js', 'scripts/host/page-structure.js', 'scripts/host/pageref-resolver.js']
+    .map((file) => pathToFileURL(path.join(PLUGIN_ROOT, file)).href));
+  const session = new Session();
+  session.connect();
+  const post = (method, params = {}) => new Promise((resolve, reject) => session.post(method, params, (err, value) => err ? reject(err) : resolve(value)));
+  try {
+    await post('Profiler.enable');
+    await post('Profiler.startPreciseCoverage', { callCount: true, detailed: true });
+    await run(async (scan) => {
+      await post('Profiler.takePreciseCoverage'); // reset counters before each sample
+      scan();
+      const { result } = await post('Profiler.takePreciseCoverage');
+      const work = result.filter(({ url }) => urls.has(url)).flatMap(({ functions }) => functions)
+        .reduce((sum, { ranges }) => sum + ranges.reduce((n, range) => n + range.count, 0), 0);
+      assert.ok(work > 0, 'lexer work is visible to precise coverage');
+      return work;
+    });
+  } finally {
+    session.disconnect();
   }
-});
+}
+
+test('performance: nested template families scale through the general scanner', async () => withLexerWork(async (count) => {
+  for (const kind of ['digit', 'ident', 'text', 'call', 'jsx', 'arrow-object', 'object-braces']) {
+    const small = nestedFamily(kind, 250);
+    const large = nestedFamily(kind, 1000);
+    for (const [name, scan, expected] of [
+      ['template-preserving mask', (code) => blankNonCodePreservingTemplateExpressions(code).length, large.length],
+      ['nav extraction', extractNavTargets, []],
+      ['structure gate', pageStructureProblems, []],
+    ]) {
+      const low = await count(() => scan(small));
+      let result;
+      const high = await count(() => { result = scan(large); });
+      assert.deepStrictEqual(result, expected, `${kind}: ${name}`);
+      assert.ok(high < 9 * low, `${kind}: ${name}, 4x nesting took ${low} -> ${high} block executions`);
+    }
+  }
+}));
 
 // Ordinary pages hold MANY shallow templates rather than one deep one, and a fix for depth must not tax
 // them: an earlier attempt re-walked every template seen so far for each `${…}` body, and a 154 KB page
