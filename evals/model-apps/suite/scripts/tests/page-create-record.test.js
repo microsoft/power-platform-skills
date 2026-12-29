@@ -138,6 +138,7 @@ test('the record is retired when the page is placed, or saved in the navigation 
   };
   assert.equal(await run(null), 0, 'placed');
   assert.equal(await run(Object.assign(new Error('publish failed'), { saved: true })), 0, 'saved, not published');
+  assert.equal(await run(Object.assign(new Error('publish failed'), { saved: false, placed: true })), 0, 'in the navigation already, and nothing new saved');
   assert.equal(await run(new Error('socket hang up')), 1, 'not known to be placed');
   assert.equal(await run(null, [{ pageId: MINTED[2] }]), 1, 'another page placed');
 });

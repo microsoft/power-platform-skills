@@ -509,7 +509,7 @@ async function deploy(context) {
           // unfinished placement from a finished one without reading the words. Without a turn the answer is as it was.
           const coded = turnContext && e && typeof e.code === 'string' ? { code: e.code } : {};
           // A placement the backend SAVED and could not publish, or whose publish it could not see in what runs (`saved: true`), did not fail: the app's publish is what is left.
-          return done(false, { ...failed(ways[e && e.saved === true ? 'placementSaved' : 'notPlaced']((e && e.message) || e)), ...coded });
+          return done(false, { ...failed(ways[e && (e.saved === true || e.placed === true) ? 'placementSaved' : 'notPlaced']((e && e.message) || e)), ...coded });
         }
         warnings.push(`the page was written, but its tables' default views could not be added to app ${flags['app-id']}'s components, so the maker's "/" picker may not list them (${(e && e.message) || e})`);
       }

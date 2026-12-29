@@ -403,6 +403,48 @@ const viewRecords = ({ held = [], views = { account: V_ACCOUNT, contact: V_CONTA
   },
 });
 
+// Off (the views asked for taken as saved): a run that saved no view says that it did, and that they wait for the publish.
+test('placeInApp: a publish that fails names only what was seen saved — none of the views, some of them, or none that could be looked for', async () => {
+  const placed = appArtifact();
+  placed.siteMap.areas[0].groups[0].subAreas.push({ id: 'sub_p', type: 'GenPage', genPageId: P1, title: 'Overview' });
+  const refused = publishRefused();
+  const lost = new Error('socket hang up');
+  const only = (id) => { // a push that leaves the other view out
+    const records = viewRecords();
+    return { ...records, appmodulecomponent: (o, sdk) => records.appmodulecomponent(o, sdk).filter((row) => row.objectid.includes(id)) };
+  };
+  const failing = async (app, records, error, more = {}) => {
+    const sdk = placing(app, records).script('publish', { publish: { kind: 'failed', error } });
+    let thrown;
+    await assert.rejects(backend(sdk).placeInApp(APP, { pages: [{ pageId: P1, title: 'Overview' }], dataSources: ['account', 'contact'], ...more }), (e) => { thrown = e; return true; });
+    return thrown;
+  };
+  const both = `the default views ${V_ACCOUNT}, ${V_CONTACT} of the tables the pages read were not added`;
+
+  const none = await failing(placed, viewRecords({ lands: false }), refused);
+  assert.strictEqual(none.message, `${both} to app ${APP}, and publishing the app failed (PublishXml refused) — they still have to be added, and the app published`);
+  assert.deepStrictEqual([none.code, none.saved, none.placed], ['GENPAGE_APP_PUBLISH_FAILED', false, true]);
+  const owed = await failing(placed, viewRecords({ lands: false }), lost);
+  assert.ok(owed.message.startsWith(`${both} to app ${APP}, and publishing the app failed (socket hang up), and that publish may still take effect.`), owed.message);
+  assert.deepStrictEqual([owed.code, owed.saved, owed.savedViewsOnly], ['publish-owed', false, true]);
+
+  const some = await failing(placed, only(V_ACCOUNT), refused);
+  assert.ok(some.message.startsWith(`the default view ${V_ACCOUNT} of the tables the pages read was saved in app ${APP} (the default view ${V_CONTACT} of the tables the pages read was not added), but publishing`), some.message);
+  assert.strictEqual(some.saved, true);
+
+  const navigation = await failing(appArtifact(), viewRecords({ lands: false }), refused);
+  assert.ok(navigation.message.startsWith(`the navigation of app ${APP} was saved (${both}), but publishing the app failed`), navigation.message);
+  assert.deepStrictEqual([navigation.saved, navigation.savedViewsOnly], [true, undefined]);
+
+  // The publish was to finish a placement an earlier run saved, so that placement is what is saved and not live.
+  const finishing = await failing(placed, viewRecords({ lands: false }), lost, { finishIfUnpublished: true });
+  assert.ok(finishing.message.startsWith(`the navigation of app ${APP} was saved (${both}), but`), finishing.message);
+
+  const unread = new FakeSdk({ records: viewRecords(), onGet: async () => ({ status: 500, body: null }) }).seedApp(placed).script('publish', { publish: { kind: 'failed', error: refused } });
+  await assert.rejects(backend(unread).placeInApp(APP, { pages: [{ pageId: P1 }], dataSources: ['account'] }), (e) => e.saved === undefined
+    && e.message.startsWith(`it could not be confirmed that the default view ${V_ACCOUNT} of the tables the pages read was added to app ${APP}, and publishing the app failed`));
+});
+
 test('pinning: the default public view of each data source joins the app\'s components, and the app is pushed and published', async () => {
   const sdk = placing(appArtifact(), viewRecords());
   const out = await backend(sdk).placeInApp(APP, { pages: [], dataSources: ['account', 'Contact', 'ACCOUNT'] });

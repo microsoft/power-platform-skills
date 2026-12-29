@@ -56,20 +56,33 @@ const mayHaveApplied = (published) => Boolean(published.code) || require('../../
 /**
  * The error of a placement whose app publish failed: what it saved, and whether the publish may have taken effect all the same.
  * @param {{ kind: 'failed', detail: string, code?: string, cause?: unknown }} published the backend's account of the publish
- * @param {{ appId: string, navigation: boolean, views: boolean, who: object }} saved whether the navigation, and whether views, were saved
+ * @param {{ appId: string, navigation: boolean, views: string[], absent: string[], unconfirmed: boolean, placed: boolean, who: object }} saved
+ *   whether the navigation was saved; the `views` seen saved, and those asked for that were not (`absent`) - or, `unconfirmed`, that could
+ *   not be looked for; `placed`: the saved navigation names the pages asked for
+ * The error's `saved` is true only for something seen saved; `placed` tells the caller of a run that saved nothing that its page is in the
+ * navigation all the same. `savedViewsOnly` says that what is left concerns the views alone, saved or not.
  */
-function placementPublishFailure(published, { appId, navigation, views, who }) {
-  const saved = navigation && views ? `the navigation of app ${appId} and the default views of the tables the pages read were saved`
-    : navigation ? `the navigation of app ${appId} was saved`
-      : `the default views of the tables the pages read were saved in app ${appId}`;
-  const props = { saved: true, ...(navigation ? {} : { savedViewsOnly: true }), ...who };
+function placementPublishFailure(published, { appId, navigation, views, absent, unconfirmed, placed, who }) {
+  const nothing = !navigation && !views.length;
+  const named = (ids) => `the default view${ids.length === 1 ? '' : 's'} ${ids.join(', ')} of the tables the pages read`;
+  const were = (ids) => (ids.length === 1 ? 'was' : 'were');
+  const missed = !absent.length ? '' : unconfirmed ? `it could not be confirmed that ${named(absent)} ${were(absent)} added` : `${named(absent)} ${were(absent)} not added`;
+  const kept = absent.length ? named(views) : 'the default views of the tables the pages read';
+  const saved = nothing ? `${missed} to app ${appId}, and`
+    : `${navigation && views.length ? `the navigation of app ${appId} and ${kept} were saved`
+      : navigation ? `the navigation of app ${appId} was saved`
+        : `${kept} ${absent.length ? were(views) : 'were'} saved in app ${appId}`}${missed ? ` (${missed})` : ''}, but`;
+  const props = { ...(nothing ? { ...(unconfirmed ? {} : { saved: false }), ...(placed ? { placed: true } : {}) } : { saved: true }), ...(navigation ? {} : { savedViewsOnly: true }), ...who };
   // Owed: an answer that contradicts itself, and one that proves nothing (a lost or cut one, a gateway's, the customization lock's). It is not said to have
   // failed, and nothing sends it again unseen: another publish would put live whatever the app has saved by then.
   if (mayHaveApplied(published)) {
-    return genpageError(`${saved}, but ${published.code ? 'the publish' : `publishing the app failed (${published.detail}), and that publish`} may still take effect. It was not sent again; check the published app before publishing it again.`,
+    return genpageError(`${saved} ${published.code ? 'the publish' : `publishing the app failed (${published.detail}), and that publish`} may still take effect. It was not sent again; check the published app before publishing it again.`,
       { code: 'publish-owed', cause: published.cause, ...props });
   }
-  return genpageError(`${saved}, but publishing the app failed (${published.detail}) \u2014 ${navigation ? "the pages are in the app's saved navigation and show once it is published" : 'they take effect once the app is published'}`,
+  const left = navigation ? "the pages are in the app's saved navigation and show once it is published"
+    : !nothing ? 'they take effect once the app is published'
+      : unconfirmed ? 'look for them in the app before publishing it again' : 'they still have to be added, and the app published';
+  return genpageError(`${saved} publishing the app failed (${published.detail}) \u2014 ${left}`,
     { code: 'GENPAGE_APP_PUBLISH_FAILED', ...props });
 }
 

@@ -239,7 +239,7 @@ function watchedBackend(genpage, finishing) {
         try {
           placed = await placeInApp.call(genpage, appId, options);
         } catch (e) {
-          if (e && e.saved === true) tell(pending, settle());
+          if (e && (e.saved === true || e.placed === true)) tell(pending, settle());
           throw e;
         }
         const guidance = settle();

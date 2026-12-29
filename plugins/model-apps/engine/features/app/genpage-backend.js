@@ -1341,7 +1341,7 @@ function createGenpageBackend(host) {
       // Place pages into an app that exists, as the app designer does: each page becomes a sub-area of the app's navigation (the shape
       // genPageSubArea gives it), and the default public view of every table in `dataSources` joins the app's components so the
       // maker's "/" picker lists the table - pac's upload pinned those views, and the SDK's page write does not.
-      //   options: { pages: [{ pageId, title }], dataSources: [table...], languageCode, finish, finishIfUnpublished, beforeAppWrite }
+      //   options: { pages: [{ pageId, title }], dataSources: [table...], languageCode, finish, finishIfUnpublished, beforeAppWrite, viewsOnly }
       // One app edit at most: the app is read, the navigation and the components are edited, then it is pushed and published. A page the
       // navigation already names, and a view the app already holds, are left alone; when nothing is missing nothing is written.
       // The push changes the sitemap and adds the views pinned here - NOTHING else of the app's components. The SDK's own push would also add every
@@ -1360,6 +1360,9 @@ function createGenpageBackend(host) {
       // `finishIfUnpublished` is the same completion for a caller that has no record of an earlier run to say one is owed - `add-to-app` - and asks the APP: a page this call adds is
       // published and proven, as with `finish`; for pages the saved navigation already names, the published navigation is read once, and the app is published, and proven, only when
       // it does not show every page asked for (an app that was never published shows none; one whose published navigation cannot be read stops the call, nothing changed). Pages both layers name are left exactly as they are. With no page to place it does the same for the views: when the saved layer holds them all, the published one is read, and the app is published when it lacks one (`viewsPublished: true`).
+      // `viewsOnly`, for a call with no page to place (`add-to-app --views-only`), writes the app's components and never its navigation: the views are added by a request of their own
+      // instead of the SDK's push, whose first write is the sitemap. The app is published only when one of them is seen in it, or an earlier saved one is not live; otherwise the call
+      // fails with nothing published (unpublished-views.js addViewsAlone). An app whose saved views cannot be read stops it before the write.
       // `beforeAppWrite` is an async function the caller wants run, and awaited, once, right before this call first writes the app - its push, or its publish when there is nothing to push - and not at all
       // for a placement that writes and publishes nothing. The build uses it to publish the tables whose forms the app's publish would otherwise leave their saved labels out of (host/sdk-build.js
       // publishTablesBeforeApp): this call pushes and publishes the app by itself, so only it knows when that is about to happen, and what it is about to send. The edits are by then made in this
@@ -1419,8 +1422,10 @@ function createGenpageBackend(host) {
           edited = true;
         }
 
-        const { pin, held: heldViews } = await viewsToPin(sdk, appId, options.dataSources, warnings);
-        if (pin.length) {
+        const { pin, held: heldViews, unread: viewsUnread } = await viewsToPin(sdk, appId, options.dataSources, warnings);
+        const viewsOnly = options.viewsOnly === true && !wantedPages.length;
+        if (viewsOnly && viewsUnread) throw genpageError(`the views app ${appId} has saved could not be read, so it is not known which it lacks. Nothing was changed. Run the same command again.`, { code: 'GENPAGE_APP_UNREADABLE', outcome: 'nothing', appId });
+        if (pin.length && !viewsOnly) {
           const components = app.components;
           if (components === undefined) await sdk.addElement('app', appId, '', { components: { views: pin } });
           else if (components.views === undefined) await sdk.addElement('app', appId, '/components', { views: pin });
@@ -1449,7 +1454,7 @@ function createGenpageBackend(host) {
         }
         // `pendingPublish` is true for what a draft saved, otherwise unknown: it might have been saved by an earlier run.
         const draftState = (saved) => (draft ? { published: !draft, pendingPublish: saved ? true : null, placementState: saved ? 'saved' : 'unchanged' } : {});
-        if (!edited && !finishing && !finishingViews) return { added: [], alreadyPlaced, pinnedViews: [], warnings, appEdited: false, ...draftState(false) };
+        if (!edited && !finishing && !finishingViews && !(viewsOnly && pin.length)) return { added: [], alreadyPlaced, pinnedViews: [], warnings, appEdited: false, ...draftState(false) };
 
         if (typeof options.beforeAppWrite === 'function') {
           const limited = madeHere.has(sdk);
@@ -1459,13 +1464,21 @@ function createGenpageBackend(host) {
         // `pinnedViews` is what the app's current layer holds after the push, read back - not what was asked: the SDK reports a pin it could not make (a refusal, an answer it could not read) as a warning of the
         // push and saves the navigation all the same, so a view asked for is not a view added. One that is not there, or not seen to be, is said in a warning of its own.
         let pinnedViews = pin;
-        if (edited && pin.length) {
+        let unconfirmed = false; // the push pinned views, and the app could not be read back
+        if (viewsOnly && pin.length) {
+          const { addViewsAlone } = require('./unpublished-views.js');
+          const adding = await appScope.limit(appId, { views: pin }, () => addViewsAlone(requestClientOf(sdk), appId, pin, { heldNow: () => viewsHeldBy(sdk, appId, { strict: true }), othersWait: finishingViews }));
+          pinnedViews = adding.added;
+          warnings.push(...adding.warnings);
+          edited = pinnedViews.length > 0;
+        } else if (edited && pin.length) {
           let held = null;
           try {
             held = await viewsHeldBy(sdk, appId);
           } catch {
             // Unread: nothing is confirmed, and the warning below says so.
           }
+          unconfirmed = !held;
           pinnedViews = held ? pin.filter((id) => held.has(id)) : [];
           const absent = pin.filter((id) => !pinnedViews.includes(id));
           if (absent.length) {
@@ -1488,8 +1501,10 @@ function createGenpageBackend(host) {
         const who = { appId, ...(asked.length === 1 ? { pageId: asked[0] } : asked.length > 1 ? { pageIds: asked } : {}) };
         if (published.kind === 'failed') {
           // What the failed publish left saved is what THIS call saved: the navigation when it added a page - or when it completes a placement an earlier run saved, which leaves nothing to edit - and the default views
-          // of the tables when it pinned any. A call that only pinned views, for a page the navigation already names, has not touched the navigation.
-          throw carry(finishingPage().placementPublishFailure(published, { appId, navigation: added.length > 0 || (pin.length === 0 && !finishingViews), views: pin.length > 0, who }));
+          // of the tables when it pinned any and they were seen in the app. A call that only pinned views, for a page the navigation already names, has not touched the navigation.
+          const saved = [...(finishingViews ? heldViews : []), ...pinnedViews];
+          const navigation = added.length > 0 || (saved.length === 0 && (pin.length === 0 || finishing));
+          throw carry(finishingPage().placementPublishFailure(published, { appId, navigation, views: saved, absent: pin.filter((id) => !pinnedViews.includes(id)), unconfirmed, placed: asked.length > 0, who }));
         }
         const result = { added: added.map((p) => String(p.pageId)), alreadyPlaced, pinnedViews, warnings, appEdited: edited, ...(finishingViews ? { viewsPublished: true } : {}) };
         if (!finishing) return carry(result);
@@ -2042,16 +2057,17 @@ function createGenpageBackend(host) {
     const ids = (await defaultViewsOf(sdk, tables, warnings)).map((view) => view.viewId);
     if (!ids.length) return { pin: [], held: [] };
     const held = await viewsHeldBy(sdk, appId);
-    return held ? { pin: ids.filter((id) => !held.has(id)), held: ids.filter((id) => held.has(id)) } : { pin: ids, held: [] };
+    return held ? { pin: ids.filter((id) => !held.has(id)), held: ids.filter((id) => held.has(id)) } : { pin: ids, held: [], unread: true };
   }
 
   // The ids of the views the app's CURRENT layer holds, or null when that layer cannot be read. The layer is the one an edit now would change, and the one an edit just made wrote.
   //   appmodulecomponent rows of type 26 (savedquery): [{ objectid: '<view id>', componenttype: 26 }]
-  async function viewsHeldBy(sdk, appId) {
+  // `strict` refuses a list with a row it cannot place, for a caller that says a view is not there.
+  async function viewsHeldBy(sdk, appId, { strict = false } = {}) {
     const { currentAppLayer, appComponentRows } = modules.appComponents();
     const layer = requestClientOf(sdk) ? await currentAppLayer(requestClientOf(sdk), appId) : { ok: false };
     if (!layer.ok) return null;
-    return new Set((await appComponentRows(sdk, layer.appModuleIdUnique, 26)).map((row) => String(row.objectid).replace(/[{}]/g, '').toLowerCase()));
+    return new Set((await appComponentRows(sdk, layer.appModuleIdUnique, 26, { strict })).map((row) => String(row.objectid).replace(/[{}]/g, '').toLowerCase()));
   }
 
   // The apps whose navigation names a page, in either layer: [{ uniqueName, savedOnly, appId?, name? }]. It is the scan the build makes for a page shared across apps (sitemap-pages.js `fetchAppsForPages`: every app's

@@ -1088,6 +1088,14 @@ test('a run given a solution that stops before the solution step says the page i
   }
 });
 
+// The page was in the navigation before this run, and none of its views got in. Off (`placed` left out): the maker is told that the page is not in the navigation.
+test('an upload whose app publish failed with nothing new saved says that the page is in the navigation', async () => {
+  const error = Object.assign(new Error('the default view was not added, and publishing the app failed'), { code: 'GENPAGE_APP_PUBLISH_FAILED', saved: false, placed: true });
+  const { payload } = await run(createArgs(codeFile(), [...NAMED, '--add-to-sitemap']), environment({ placement: () => { throw error; } }));
+  assert.match(payload.error, /it is placed in app \S+ saved navigation, but the app's publish is not finished: the default view was not added/);
+  assert.doesNotMatch(payload.error, /NOT added to/);
+});
+
 // What a page published in Maker still lacks in its app. Off (`inApp`, and `views` of changedPageWays): the maker who follows the message ends with a live page that no app shows,
 // or whose tables the maker's "/" picker does not list.
 test('publish it in Maker is never the last step for a page that still has to be placed, or whose tables\u2019 views are left', async () => {

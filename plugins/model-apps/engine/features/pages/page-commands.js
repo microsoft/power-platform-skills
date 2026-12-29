@@ -123,7 +123,8 @@ const owedAgain = (views) => (views ? 'Then run it again with --views-only added
   : 'Then run the same command again: it reads what the published app holds first, and publishes the app only when something is missing.');
 
 // `viewsOnly` (--views-only) pins the default views of the page's tables and leaves the navigation as it is, as an upload that names an app and asks for no
-// placement does: no page is placed, so no title and no language is needed. A pin an earlier run saved and did not publish is published.
+// placement does: no page is placed, so no title and no language is needed. A pin an earlier run saved and did not publish is published. When no view gets
+// into the app and none is waiting to be published, the command fails and publishes nothing.
 async function addToApp({ appId, pageId, title, publish, viewsOnly }, ports) {
   const { environment: genpage } = takePorts('add-to-app', ports, PAGE_COMMAND_PORTS['add-to-app']);
   const draft = publish === false;
@@ -137,7 +138,7 @@ async function addToApp({ appId, pageId, title, publish, viewsOnly }, ports) {
     placed = await genpage.placeInApp(appId, {
       pages: viewsOnly ? [] : [{ pageId, title: entryTitle }],
       dataSources: page.dataSources || [],
-      ...(viewsOnly ? {} : { languageCode }),
+      ...(viewsOnly ? { viewsOnly: true } : { languageCode }),
       // A draft saves and publishes nothing, so it cannot finish a placement an earlier run saved and never published (that IS a publish): the backend
       // refuses the two together, and a draft asks only for the save.
       ...(draft ? { publish: false } : { finishIfUnpublished: true }),
