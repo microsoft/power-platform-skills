@@ -219,6 +219,7 @@
       "engine/contract/token-shapes.js": 0,
       "engine/contract/token-spellings.js": 0,
       "engine/contract/typed-outcomes.js": 0,
+      "engine/contract/unsupported-items.js": 0,
       "engine/contract/utf8-stream.js": 0,
       "engine/contract/view-filter-labels.js": 0,
       "engine/contract/view-reconcile.js": 0,

@@ -47,6 +47,7 @@ Not offered under this profile: `spec.render.envUrl`, when view is doc and envUr
 | `view` | `app` \| `form` \| `doc` | yes | app (whole-app preview), form (form wireframes) or doc (design document) |
 | `entity` | string | no | form view only: the table whose forms to draw (default: every form) |
 | `envUrl` | string | no | doc view only: the environment whose app roles to read and label the document with |
+| `envLabel` | string | no | doc view only: the environment to label the document with, as text; nothing is read from it |
 
 ## App Spec features allowed
 

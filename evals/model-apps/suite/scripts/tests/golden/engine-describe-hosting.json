@@ -133,6 +133,10 @@
           "envUrl": {
             "type": "string",
             "description": "doc view only: the environment whose app roles to read and label the document with"
+          },
+          "envLabel": {
+            "type": "string",
+            "description": "doc view only: the environment to label the document with, as text; nothing is read from it"
           }
         }
       }

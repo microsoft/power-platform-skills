@@ -38,8 +38,8 @@
 //   4. the profile's operation cell, then the cells of the variants this input takes - before any hook is read or the spec looked at;
 //   5. the capabilities and engine services the input needs (CAPABILITY_UNAVAILABLE, SERVICE_UNAVAILABLE), before anything the host
 //      handed with the run is read - an option getter is host code. A profile refusal the snapshot alone decides still wins, as before;
-//   6. the per-call `enabledKinds` hook, read once and snapshotted - not for an author (AUTHORING_ONLY), which no kind constrains;
-//      then the policy (policy.js gate()): the rules, each used feature's cell and rollout flag;
+//   6. the per-call `enabledKinds` hook, read once and snapshotted - for an author (AUTHORING_ONLY), which no kind constrains, only
+//      where the profile refuses part of a spec, for its early check; then the policy (policy.js gate()): rules, feature cells, flags;
 //   7. the bindings the operation needs, each read once and checked (CAPABILITY_UNAVAILABLE; a read that throws is the operation's
 //      own failure); then, the request admitted in full, the `onWarning` hook, read once; the run's redaction scope and, for a run that does credential work, its tokens; for a native operation, the views over the host's
 //      invocation ports it was admitted on (native-views.js), its tokens among them; then the operation, handed a
@@ -61,13 +61,14 @@ const { inputIssues } = require('./input-shape.js');
 const { assertProfileComplete, gate, capabilityRefusal, capabilityUnavailable, LEGACY, BY_PRESENCE, alwaysNeeded, declare, policyOnlyListing, notCallable } = require('./policy.js');
 const { OPERATION_IDS, findChecked, loadImplementation, pathTokensOf } = require('./operations/registry.js');
 const { SPEC_FEATURES } = require('./contract/spec-features.js');
-const { REQUEST_OPERATIONS, policyOnlyIn, OPERATION_VARIANTS, AUTHORING_ONLY, NO_SPEC, RULES, decideOperation, decideVariants } = require('./contract/request-policy.js');
+const { REQUEST_OPERATIONS, policyOnlyIn, OPERATION_VARIANTS, AUTHORING_ONLY, NO_SPEC, RULES, decideOperation, decideVariants, refusesPart } = require('./contract/request-policy.js');
 const { createTokenCache, tokensForCall, IDENTITY_CHANGED_MESSAGE } = require('./tokens.js');
 const { snapshot, copyWithoutSnapshot, readOwnedInputs, takeOwned, runFacts, handOver, requestShell } = require('./snapshot.js');
 const { createSafeProjector, fallbackWithPublication, ownData, DROPPED_WARNINGS, WITHHELD_WARNINGS } = require('./safe-envelope.js');
 const { SERVICES, readServices, serviceRefusal, describeServices } = require('./services.js');
-const { pinPorts, countedFacts, usesTokens, operationContext, resultSchema, hostedView, describedInput } = require('./bindings.js');
+const { pinPorts, countedFacts, usesTokens, operationContext, resultSchema, hostedView, describedInput, inputOf } = require('./bindings.js');
 const { lazyFunctions, PREPARE } = require('./support/lazy-functions.js');
+const { unsupportedIn } = lazyFunctions(() => require('./contract/unsupported-items.js')); // loaded at the first early check, so never by an engine under `local`
 const { admitNative, openNative, withPublication, ownedSuccess, faultFailure, [PREPARE]: prepareNativeRuns } = lazyFunctions(() => require('./native-views.js')); // prepared ahead of a run by scripts/host/engine-node-core.js prepareNodeRun
 // Loaded at the first run of an engine that reads with it: a host that hands its own reading (below) loads none of it.
 const { openReading, finish, createRedactionScope } = lazyFunctions(() => require('./redaction.js'));
@@ -202,7 +203,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
   // What this profile can call: the registry less its policy-only names (request-policy.js policyOnlyIn), each as if never registered: not
   // described, refused as not callable, not a known name. Ids alone: the registry loads and checks a descriptor on the first run, description
   // or answer that asks for it, so construction, refusing an unknown name or running one operation loads no other operation's file.
-  const policyOnly = policyOnlyIn(profile.name);
+  const policyOnly = policyOnlyIn(profile.name); const checks = refusesPart(profile); // checks: an author is told what a build would be refused for; never under `local`, which refuses nothing
   const callable = Object.freeze(OPERATION_IDS.filter((id) => !policyOnly.includes(id)));
   const projector = createSafeProjector({
     profile, capabilities: [...new Set([...CAPABILITIES, LEGACY, ...NATIVE_CAPABILITY_NAMES])], services: SERVICES,
@@ -309,7 +310,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
     const asked = stockBuildCliPlan && opId === 'app.plan' ? Reflect.apply(planGrant, undefined, [offered]) : null; const grant = asked === 'owned' || asked === 'stock' ? asked : null; /* the host's plan grant, asked once: exactly 'stock' (stock validation) or 'owned' (that, and the adopted spec handed on as it is, snapshot.js); anything else is no grant */ const snap = offered === undefined ? { value: undefined, copy: copyWithoutSnapshot } : snapshot(offered, profile.limits, takeOwned(ownedInputs, offered), grant === 'owned');
     if (snap.refusal) return notPlain(snap.refusal.code, ['input', ...snap.refusal.path]);
     const input = snap.value;
-    const issues = inputIssues(op.input, input);
+    const issues = inputIssues(inputOf(op, profile.name !== 'local'), input);
     if (issues.length) {
       const problems = issues.map((i) => i.problem);
       return { refusal: refuse(opId, invalid(op, `invalid input for '${op.id}': ${problems.join('; ')}`, problems, issues.map((i) => i.finding))) };
@@ -340,11 +341,10 @@ function createEngineWithProfile(ports, profile, options, internal) {
     // the policy is decided first without the hooks (an absent `enabledKinds` constrains nothing), so its own refusal still wins.
     const lacking = capabilityRefusal(op, input, declared) || serviceRefusal(op, input, services.available);
     if (lacking) return { refusal: refuse(opId, gate({ op, input, profile, rollout, capabilities: declared, variants }).error || lacking) };
-    // The hooks are the host's, each read once. `enabledKinds` constrains what a build may create, so neither an author (which
-    // builds nothing) nor a NO_SPEC request (whose policy reads no spec) reads it; it is snapshotted like the input, so the policy reads what was admitted.
+    // The hooks are the host's, each read once. `enabledKinds` constrains what a build may create: an author reads it only for the early check, a NO_SPEC request never; it is snapshotted like the input.
     const given = hooks !== null && typeof hooks === 'object' ? hooks : {};
     const perCall = {};
-    for (const name of AUTHORING_ONLY.includes(op.id) || NO_SPEC.includes(op.id) ? [] : ['enabledKinds']) {
+    for (const name of (AUTHORING_ONLY.includes(op.id) && !checks) || NO_SPEC.includes(op.id) ? [] : ['enabledKinds']) {
       const value = given[name];
       if (value === undefined) continue;
       const held = snapshot(value, profile.limits);
@@ -370,13 +370,13 @@ function createEngineWithProfile(ports, profile, options, internal) {
     // The listener is not read here: the ports' method shapes are still to be checked (dispatch), and a hook that throws must not answer for a request admission refuses. What settles
     // the run is read now, once, never from the descriptor again (a pending run does not own it): `id`, the lookup key (findChecked verified the descriptor declares it); the refusal hook, under safe diagnostics only, read once BEFORE `mutates` (so a hook whose read turns `mutates` true is seen); `mutates`; `schema`, the record's.
     const refusal = full ? undefined : found.op.refusal;
-    return { op, id: opId, mutates: found.op.mutates === true, refusalHook: typeof refusal === 'function' ? refusal : null, schema: resultSchema(op, profile.name !== 'local'), input, copy: snap.copy, hooks: given, notices: decision.notices, native, grant };
+    return { op, id: opId, mutates: found.op.mutates === true, refusalHook: typeof refusal === 'function' ? refusal : null, schema: resultSchema(op, profile.name !== 'local'), input, copy: snap.copy, hooks: given, notices: decision.notices, native, grant, unsupported: checks && (op.uses || []).includes('unsupported') ? () => unsupportedIn(profile, { operation: opId, spec: input.spec, rollout, enabledKinds: perCall.enabledKinds }) : null };
   }
 
   // Step 7 and the settlement. `evidence.published()` is what the run's staging publication is known to have done (native-views.js),
   // null until a native run opened one and while nothing was published; dispatch points it at the run's views once they are open.
   async function dispatch(admitted, evidence, touch) {
-    const { op, id, mutates, refusalHook, schema, copy, hooks, notices, native, grant } = admitted; // id, mutates and the hook settle the run (admit)
+    const { op, id, mutates, refusalHook, schema, copy, hooks, notices, native, grant, unsupported } = admitted; // id, mutates and the hook settle the run (admit)
     loadImplementation(op); // first, before any host port is read: a load failure throws as it did at creation (registry.js), outside the operation
     const bindings = pinPorts(ports, op, admitted.input, profile.name !== 'local', touch);
     if (bindings.refusal) return refuse(id, bindings.refusal);
@@ -505,7 +505,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
       }
     }
     try {
-      answer = await op.run(operationContext(op, { input: handOver(admitted), copy, ports: nativePorts || reading.ports(bindings.ports), facts: countedFacts(runFacts(ownedInputs, services.facts), touch), tokens: native ? null : tokens, warn, failure, CODES, safe: !full, wrote: () => { wrote = true; }, hosted: hostedView(profile.name !== 'local', tokenSource && tokenSource.source), stockBuildCliPlan: grant !== null && id === 'app.plan' }));
+      answer = await op.run(operationContext(op, { input: handOver(admitted), copy, ports: nativePorts || reading.ports(bindings.ports), facts: countedFacts(runFacts(ownedInputs, services.facts), touch), tokens: native ? null : tokens, warn, failure, CODES, safe: !full, wrote: () => { wrote = true; }, hosted: hostedView(profile.name !== 'local', tokenSource && tokenSource.source), unsupported, stockBuildCliPlan: grant !== null && id === 'app.plan' }));
     } catch (cause) {
       const changed = identityChanged() || faulted();
       if (changed) return changed;
