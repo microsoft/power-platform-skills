@@ -20,7 +20,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { main, parseCommand } = require('../../../../../plugins/model-apps/scripts/genpage.js');
 const { priorCompilerRecord, retiredCompilerRecord } = require('../../../../../plugins/model-apps/engine/features/pages/compiler-identity.js');
-const { validateTurnRecord, TURN_RECORD_FORMAT, TURN_INTENT_DOMAIN, MIGRATION_ADVICE } = require('../../../../../plugins/model-apps/engine/features/pages/page-turn-intent.js');
+const { validateTurnRecord, TURN_RECORD_FORMAT, TURN_INTENT_DOMAIN } = require('../../../../../plugins/model-apps/engine/features/pages/page-turn-intent.js');
 const { appTurnsDir } = require('../../../../../plugins/model-apps/engine/features/pages/page-turn-store.js');
 const { markerPath } = require('../../../../../plugins/model-apps/engine/state/genpage-base.js');
 const { PAGE_COMMAND_PORTS } = require('../../../../../plugins/model-apps/engine/contract/page-command-ports.js');
@@ -123,8 +123,9 @@ test('it is recognised by the whole prior-compiler reason at the start of the de
   const refusal = priorCompilerRecord(TURN);
   assert.strictEqual(refusal.code, 'GENPAGE_TURN_STATE_INCOMPLETE');
   assert.ok(refusal.message.startsWith(startOf(TURN)), `the product's refusal starts with the quoted text:\n${refusal.message}`);
-  // The quote is the whole detail: what follows it is the tool's own advice, unchanged.
-  assert.strictEqual(refusal.message, `${startOf(TURN)}. ${MIGRATION_ADVICE}`, 'the quote ends where the detail ends');
+  // The quote ends where the detail ends; the next sentence is the tool's advice, not part of the trigger.
+  assert.ok(refusal.message.startsWith(`${startOf(TURN)}. Nothing was changed by this attempt.`), 'the quote ends where the detail ends');
+  assert.match(refusal.message, /Keep the record and inspect the saved page and the app's navigation.*Once you know what the paused turn changed, make a new approved edit with a new turn ID\. Do not resend the paused request\.$/);
 
   assert.ok(!retiredCompilerRecord(TURN).message.startsWith(startOf(TURN)), 'the retired-compiler refusal keeps its own handling');
   assert.ok(!priorCompilerRecord(OTHER_TURN).message.startsWith(startOf(TURN)), 'a refusal of another turn is not this one');
