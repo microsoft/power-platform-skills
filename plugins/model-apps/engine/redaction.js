@@ -165,16 +165,16 @@ function createRedactionScope(redact) {
   const note = (secret) => { if (typeof secret === 'string' && secret.length >= MIN_SECRET_LENGTH && !secrets.includes(secret)) secrets.push(secret); };
 
   // The rule, for one reading of a value: `pass(form)(value, where)` answers the copy, with the tokens the run knows when it is made.
-  // `form` is how texts are read for shapes (token-shapes.js): 'data' - what a caller asked for - or 'text', the tool's own words.
+  // `form` is how texts are read (token-shapes.js): 'data' - what a caller asked for, but for a member that says what failed (formWithin) - or 'text', the tool's own words: `words`.
   function pass(form) {
-    const { prepare, redactWith, redactShapes, shapeReplacer, namesCredential } = rule();
+    const { prepare, redactWith, redactShapes, shapeReplacer, namesCredential, formWithin } = rule();
     if (preparedFor !== secrets.length) {
       prepared = prepare([...secrets]);
       preparedFor = secrets.length;
     }
     const tokens = secrets.length > 0 ? prepared : null;
-    const text = (given) => {
-      if (tokens === null || given === '') return redactShapes(given, form);
+    const text = (given, as) => {
+      if (tokens === null || given === '') return redactShapes(given, as);
       let out;
       try {
         out = redactWith(tokens, given);
@@ -183,11 +183,11 @@ function createRedactionScope(redact) {
         if (thrown instanceof RangeError) throw fail();
         throw thrown;
       }
-      return redactShapes(out, form);
+      return redactShapes(out, as);
     };
     // A member named as a credential: in the tool's own words its value is one whatever it looks like, in what a caller asked for only an opaque run.
     const named = (key, item) => namesCredential(key, item) || form === 'text' && look(() => carries(item)) && (shapeReplacer(key, 1) !== 1 || NAMED.has(key.toLowerCase()));
-    return (value, where) => walk(value, where, text, named);
+    return (value, where) => walk(value, where, text, named, form === 'text' ? 'words' : form, formWithin);
   }
 
   // `value` copied, each text and member name through `text`:
@@ -197,11 +197,11 @@ function createRedactionScope(redact) {
   //   - anything else - a Map, a Set, a typed array, a Date, a class instance, a function, a symbol, a bigint, a cycle - is
   //     refused, saying where the value sat (`where` names the root), never what it held.
   // Each observation of the value is one `look`; the refusal, the texts and the walk into a member are outside it.
-  function walk(value, where, text, named) {
+  function walk(value, where, text, named, form = undefined, within = () => undefined) {
     const refuse = (at, kind) => { throw fixed('NOT_PLAIN_DATA', `${at} is ${kind}, not plain data: an operation answers JSON-serializable data only, so it is not handed back`); };
     // `ancestors` is the path from the root: a value met again on it is a cycle. The same object twice side by side is not one.
-    const visit = (v, at, ancestors) => {
-      if (typeof v === 'string') return text(v);
+    const visit = (v, at, ancestors, as) => {
+      if (typeof v === 'string') return text(v, as === 'asked' ? 'data' : as);
       if (v === null || v === undefined || typeof v === 'number' || typeof v === 'boolean') return v;
       if (typeof v !== 'object') return refuse(at, kindOf(v));
       if (ancestors.includes(v)) return refuse(at, 'a cycle');
@@ -210,15 +210,15 @@ function createRedactionScope(redact) {
         const copy = [];
         // Its length is looked at once: a second look could answer otherwise, or run code outside the look.
         const length = look(() => Number(v.length));
-        for (let i = 0; i < length; i += 1) copy.push(visit(look(() => v[i]), `${at}[${i}]`, inner));
+        for (let i = 0; i < length; i += 1) copy.push(visit(look(() => v[i]), `${at}[${i}]`, inner, as));
         return copy;
       }
       const fields = (entries) => {
         const copy = {};
         for (const [k, item] of entries) {
-          const key = text(k);
+          const key = text(k, form);
           // Defined, not assigned: an own '__proto__' key assigned would set the copy's prototype instead.
-          Object.defineProperty(copy, key, { value: named(key, item) ? STAND_IN : visit(item, `${at}.${key}`, inner), enumerable: true, writable: true, configurable: true });
+          Object.defineProperty(copy, key, { value: named(key, item) ? STAND_IN : visit(item, `${at}.${key}`, inner, within(as, key)), enumerable: true, writable: true, configurable: true });
         }
         return copy;
       };
@@ -233,7 +233,7 @@ function createRedactionScope(redact) {
         ...(own('errors') ? [['errors', v.errors]] : []),
       ]));
     };
-    return visit(value, where, []);
+    return visit(value, where, [], form);
   }
 
   // The host's redactor, for one text, handed a list of its own each time (what it does to that list changes nothing the engine

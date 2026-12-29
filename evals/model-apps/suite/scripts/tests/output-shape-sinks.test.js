@@ -283,6 +283,108 @@ test('the previews of a spec and a usage error, printed by a process that obtain
   }
 });
 
+// ---- a value ASSIGNED to a credential's name in a service's words, whatever it looks like ---------------------------------------------------------------------------------------
+
+const REFUSAL = 'The service refused client_secret=hunter2 for this app, refresh_token = Sample9';
+const REFUSAL_SHOWN = 'The service refused client_secret=<token> for this app, refresh_token = <token>';
+
+test('a value assigned to an OAuth name in a service\'s words is taken out, whatever it looks like, and what is no value, a maker\'s data and other names stay', () => {
+  const { redactShapes, diagnosticText, resultReplacer } = require('../../../../../plugins/model-apps/engine/contract/token-shapes.js');
+  const ID = '<token>';
+  const assigned = [
+    [REFUSAL, REFUSAL_SHOWN], ['client_assertion: abc123', `client_assertion: ${ID}`], ["{'client_secret':'abc123'}", `{'client_secret':'${ID}'}`], ['client_secret=hunter.', `client_secret=${ID}.`], ['(id_token=p@ss1)', `(id_token=${ID})`],
+    ['--client-secret abc123 given', `--client-secret ${ID} given`], ['AZURE_CLIENT_SECRET=ab;c1, retry', `AZURE_CLIENT_SECRET=${ID}, retry`], ['client_secret=abc,client_id=7; retry', `client_secret=${ID},client_id=7; retry`],
+    ['//registry.test/:_authToken=abc1', `//registry.test/:_authToken=${ID}`], ['access_token="a\\"b1" x', `access_token="${ID}" x`], ["client_secret: 'abc12", `client_secret: '${ID}`], ['client_secret=$3cr3t!', `client_secret=${ID}`], ['x\\nclientSecret=abc1\\ny', `x\\nclientSecret=${ID}\\ny`],
+    [JSON.stringify(JSON.stringify({ accessToken: 'abc 1'.replace(' ', '') })), JSON.stringify(JSON.stringify({ accessToken: ID }))], ['client_secret\u00a0=\u00a0Sample9', `client_secret\u00a0=\u00a0${ID}`],
+  ];
+  for (const [text, shown] of assigned) {
+    for (const form of ['words', 'log']) {
+      assert.equal(redactShapes(text, form), shown, form);
+      assert.equal(redactShapes(shown, form), shown, 'a second reading changes nothing');
+    }
+    assert.equal(diagnosticText(text), shown);
+    // The same text in what a maker asked for, and in a write to stdout.
+    for (const form of ['data', 'stream']) assert.equal(redactShapes(text, form), text, form);
+  }
+  for (const text of [
+    'client_secret=undefined', 'client_secret=null', 'client_secret="missing"', 'the client_secret: required', 'client_secret: must be set', 'access_token: OAuth2 bearer credential', 'client_secret: app-level secret', 'access_token: TwoOptions', 'client_secret=not-configured',
+    'client_secret=getSecret()', 'client_secret=process.env.SECRET', 'const access_token = token;', '{ access_token: varToken }', "'client_secret='+value1+'&x'", 'client_secret == x1', 'client_secret=${SECRET}', 'client_secret=%PWD%', 'client_secret=<your secret1>', 'client_secret=YOUR_SECRET', 'client_secret=...',
+    'client_secret: https://learn.microsoft.com/entra/x1', 'access_token: 401 Unauthorized', 'client_secret: AADSTS7000215: Invalid client secret', 'id_token: RS256 is not supported', 'client_secret= was empty', 'client_secret_id=abc1', '{"message":"send client_secret=","next":"a1"}', '{"access_token":12345,"a":1}',
+    'sig=approved1', 'sig == expected', 'password=hunter2', 'password: hunter2', 'password = getSetting()',
+  ]) for (const form of ['words', 'log']) assert.equal(redactShapes(text, form), text, form);
+  // A result: what says why something failed is read as words, at any depth; the rows, the spec and the texts a caller asked for are not, whatever a column is called.
+  const said = 'client_secret=hunter2';
+  const result = {
+    ok: false, error: said, errors: [{ message: said, details: { clientSecret: 'hunter2', clientId: 'x' } }], text: said, plan: [{ label: said, stateWhy: said, reason: said }], unverified: [`form:x (${said})`],
+    data: { value: [{ reason: said, error: said, message: said }] }, spec: { rules: [{ message: said }] }, rows: [{ warning: said }], pages: [{ source: said, name: said }],
+  };
+  const shown = 'client_secret=<token>';
+  assert.deepEqual(JSON.parse(redaction.composedJson(result)), {
+    ...result, error: shown, errors: [{ message: shown, details: { clientSecret: '<token>', clientId: 'x' } }], plan: [{ label: said, stateWhy: shown, reason: shown }], unverified: [`form:x (${shown})`],
+  });
+  assert.equal(JSON.stringify([{ reason: said }], resultReplacer([])), JSON.stringify([{ reason: said }]), 'a result that is a list is data');
+});
+
+test('the journal and the status file of a build take out a value assigned to a credential\'s name in a step\'s error', () => {
+  const dir = makeTempDir('named-journal-');
+  const { openJournal } = require('../../../../../plugins/model-apps/scripts/host/build-journal.js');
+  const journal = openJournal(dir, { app: 'contoso_app' });
+  journal.record({ phase: 'solution', label: 'import', status: 'failed', error: REFUSAL, source: 'const access_token = token;' });
+  journal.close({ status: 'halt', error: REFUSAL });
+  for (const name of ['build-log.jsonl', 'build-status.json']) {
+    const text = fs.readFileSync(path.join(dir, name), 'utf8');
+    assert.ok(text.includes(REFUSAL_SHOWN) && !/hunter2|Sample9/.test(text), `${name}: ${text}`);
+  }
+  assert.ok(fs.readFileSync(path.join(dir, 'build-log.jsonl'), 'utf8').includes('const access_token = token;'));
+});
+
+test('REAL PROCESS: a service that refuses every request in words that hold a credential - build, verify, download, page upload and the rest - and nothing printed or written holds it', () => {
+  const dir = makeTempDir('named-refusal-');
+  fs.copyFileSync(path.join(REPO_ROOT, 'evals', 'model-apps', 'app-builder', 'fixtures', '1-support-desk', 'app-spec.json'), path.join(dir, 'app-spec.json'));
+  for (const name of ['page.tsx', 'prompt.txt', 'message.txt']) fs.writeFileSync(path.join(dir, name), 'export default function Page() { return null; }\n');
+  const env = 'https://contoso.crm.dynamics.com';
+  const [app, page] = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
+  const spec = ['--env', env, '--spec', '@app-spec.json'];
+  // The one read a download needs before it reads the app.
+  const routes = JSON.stringify([{ match: '^GET .*/organizations', body: { value: [{ languagecode: 1033, organizationid: app }] } }]);
+  const upload = ['--code-file', 'page.tsx', '--prompt-file', 'prompt.txt', '--agent-message-file', 'message.txt'];
+  for (const args of [
+    ['build-model-app.js', ...spec, '--language-code', '1033'], ['verify-model-app.js', ...spec], ['download-model-app.js', '--env', env, '--app', 'contoso_app', '--out', 'out'], ['teardown-model-app.js', ...spec, '--apply', '--allow-destructive'],
+    ['genpage-upload.js', '--env', env, '--name', 'Page', ...upload], ['genpage-upload.js', '--env', env, '--app-id', app, '--page-id', page, ...upload], ['genpage.js', 'download', '--env', env, '--page-id', page, '--output-directory', 'pages'], ['genpage.js', 'list', '--env', env],
+    ['apps.js', 'list', '--env', env], ['list-tables.js', '--env', env], ['ai-preflight.js', '--env', env], ['add-page-to-solution.js', env, app, page], ['dataverse-request.js', env, 'GET', 'accounts'],
+  ]) {
+    const run = spawnSync(process.execPath, ['--require', path.join(__dirname, 'helpers', 'fake-refusal-preload.js'), path.join(SCRIPTS, args[0]), ...args.slice(1)], { cwd: dir, encoding: 'utf8', timeout: 120000, env: { ...ENV, FAKE_REFUSAL: REFUSAL, FAKE_REFUSAL_ROUTES: routes } });
+    const printed = `${run.stdout}${run.stderr}`;
+    assert.ok(printed.includes('client_secret=<token>'), `${args.slice(0, 2).join(' ')} prints the reason: ${printed.slice(0, 600)}`);
+    assert.ok(!/hunter2|Sample9/.test(printed), `${args.slice(0, 2).join(' ')}: ${printed}`);
+  }
+  for (const entry of fs.readdirSync(dir, { recursive: true, withFileTypes: true })) if (entry.isFile()) assert.ok(!/hunter2|Sample9/.test(fs.readFileSync(path.join(entry.parentPath || entry.path, entry.name), 'utf8')), entry.name);
+});
+
+test('REAL PROCESS: stdout keeps what a maker asked for - an answer of a request, byte for byte - and stderr takes out what an error it prints itself assigns to a credential\'s name', () => {
+  const answered = { value: [{ name: REFUSAL, reason: REFUSAL, error: 'client_secret=hunter2' }] };
+  const ran = (source) => spawnSync(process.execPath, ['--require', path.join(__dirname, 'helpers', 'fake-refusal-preload.js'), path.join(SCRIPTS, 'dataverse-request.js'), 'https://contoso.crm.dynamics.com', 'GET', source], { encoding: 'utf8', env: { ...ENV, FAKE_REFUSAL: REFUSAL, FAKE_REFUSAL_ROUTES: JSON.stringify([{ match: 'accounts', body: answered }]) } });
+  assert.deepEqual(JSON.parse(ran('accounts').stdout), { status: 200, data: answered });
+  assert.deepEqual(JSON.parse(ran('contacts').stdout), { status: 403, data: { error: { code: '0x80040220', message: REFUSAL_SHOWN } } });
+  const streams = inChild(`require('./host/output-redaction.js').installStreamGuard(); for (const stream of [process.stdout, process.stderr]) { stream.write(${JSON.stringify(REFUSAL)}); stream.write(Buffer.from(${JSON.stringify(REFUSAL)})); }`);
+  assert.equal(streams.stdout, REFUSAL + REFUSAL);
+  assert.equal(streams.stderr, REFUSAL_SHOWN + REFUSAL.replace('hunter2', '*******').replace('Sample9', '*******'));
+});
+
+test('1 MB of near misses of a name and its value in a service\'s words is read in time that grows with the text', () => {
+  const { shapeSpans } = require('../../../../../plugins/model-apps/engine/contract/token-shapes.js');
+  const slashes = Array.from({ length: 300 }, (_, i) => `client_secret=${'\\'.repeat(i + 1)}"a`).join('');
+  for (const unit of ['client_secret=', 'client_secret: ', 'client_secret   ', 'client_secret="', 'client_secret="a client_secret=\'a ', 'client_secret=\\"a', '--client-secret ', 'client_secret=a,', ',', 'a.b/', 'client_secret=a1', '\\', '"', `client_secret=${'\\'.repeat(1023)}`, slashes]) {
+    for (const head of ['', 'client_secret=', 'client_secret="']) {
+      const timed = (size) => { const text = head + unit.repeat(Math.ceil(size / unit.length)); const from = process.hrtime.bigint(); shapeSpans(text, 'words'); return Number(process.hrtime.bigint() - from) / 1e6; };
+      timed(1 << 14);
+      const small = Math.max(timed(1 << 18), 5);
+      const large = timed(1 << 20);
+      assert.ok(large < 8000 && large / small < 12, `${JSON.stringify([head, unit.slice(0, 40)])}: 256 KB took ${small.toFixed(0)} ms, 1 MB ${large.toFixed(0)} ms`);
+    }
+  }
+});
+
 // ---- composed text: the streams, write by write ---------------------------------------------------------------------------------------------------------------------
 
 // A process that has started a program: a recorder is put on each stream's own `write` BEFORE the guards, so it sees what the guards pass on, and when.

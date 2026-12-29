@@ -1,7 +1,7 @@
 'use strict';
 // The query string of a URL in the text of a diagnostic: taken out of a URL the tool holds before it quotes it (urlWithoutQuery, requestErrorText), and - a
 // backstop - out of a text the tool did not compose (withoutQueryStrings). Pure: no Node built-in. engine/contract/token-shapes.js re-exports it for the output
-// rule and its sinks; engine/support/err-msg.js reads an error's text through it.
+// rule and its sinks; engine/support/err-msg.js reads an error's text through it. And the value of a credential NAMED in such a text (namedValueSpans), which that rule reads.
 
 /**
  * `url` without its query string - from `?` up to a fragment, which stays when it names a place (`#permissions`) and goes when it carries parameters (`#access_token=...`). For a URL the tool HOLDS and
@@ -273,4 +273,138 @@ function requestErrorText(error) {
   return withoutQueryStrings(message);
 }
 
-module.exports = { urlWithoutQuery, withoutQueryStrings, requestErrorText };
+// ---- A value assigned to a credential's name in a service's words --------------------------------------------------------------------------------------------
+// An error of a service, of pac or of a proxy can repeat what it was sent: `The service refused client_secret=hunter2 for this app`. There the NAME says that the value is a
+// credential, whatever it looks like. Only for text that quotes another program (token-shapes.js, the forms `words` and `log`), never for the data a maker asked for.
+//   client_secret=hunter2    client_assertion: abc123    refresh_token = Sample9    {'client_secret':'abc123'}    \"accessToken\":\"abc123\"    --client-secret abc123
+// What stands after the name is left when it is no value (isNoValue): nothing was there, prose, code or a placeholder. After `=` with no space, and between quotes, a word is a
+// value too (`client_secret=hunter`); after `:`, a spaced `=` or a flag it is prose as often (`client_secret: malformed`, `access_token = userToken`), so there a value holds a digit or a sign.
+// COST: each name is found once, a value is read once, and what follows one of its signs for at most a name's length; a quoted one is looked for no further than QUOTED_REACH.
+const OAUTH_NAMES = ['client secret', 'client assertion', 'access token', 'refresh token', 'id token'].flatMap((name) => ['_', '-', ''].map((joint) => name.replace(' ', joint))).concat('_authtoken');
+const anyCase = (word) => word.replace(/[a-z]/g, (c) => `[${c.toUpperCase()}${c}]`);
+const NAME = new RegExp(`(?:(?<![A-Za-z0-9])|(?<=\\\\[nrtbf]))(?:${OAUTH_NAMES.map(anyCase).join('|')})`, 'g');
+const QUOTED_REACH = 16384;
+const isBlank = (c) => c === ' ' || c === '\t' || c === '\u00a0';
+
+// The quote at `at` - `"`, `'` or a backtick, after any backslashes (`\"`: serialised text), or `\u0022` - as [where it ends, its backslashes, its character], or null.
+function quoteAt(text, at) {
+  let i = at;
+  while (text[i] === '\\') i += 1;
+  if (text[i] === '"' || text[i] === "'" || text[i] === '`') return [i + 1, i - at, text[i]];
+  const spelled = i > at ? text.slice(i, i + 5).toLowerCase() : '';
+  return spelled === 'u0022' || spelled === 'u0027' ? [i + 5, i - at, spelled] : null;
+}
+
+// Whether what stands at `at`, after a `"`, is what JSON puts after the end of a string: a value between single quotes never reaches across one (`{"a":"'id_token':'","b":"it's"}`).
+function endsString(text, at) {
+  while (isBlank(text[at])) at += 1;
+  return at >= text.length || ',:}]\n\r'.includes(text[at]);
+}
+
+// Where the value between `quote` (quoteAt) and the next quote of the same spelling ends, or -1. One with fewer backslashes ends the string around it; an even number of escapes
+// before one of the same spelling is backslashes of the value (`\\"` between plain quotes), an odd number makes it the value's own (`\"`).
+function quotedEnd(text, [from, slashes, character]) {
+  const limit = Math.min(text.length, from + QUOTED_REACH);
+  for (let i = from; i < limit;) {
+    const c = text[i];
+    if (c === '\n' || c === '\r') return -1;
+    if (c !== '\\' && c !== '"' && c !== "'" && c !== '`') { i += 1; continue; }
+    const found = quoteAt(text, i);
+    if (found === null) { while (text[i] === '\\') i += 1; continue; }
+    const [end, run, other] = found;
+    if (other === character) {
+      if (run < slashes) return -1;
+      if ((run - slashes) % (2 * (slashes + 1)) === 0) return end - character.length - slashes;
+    } else if (other === '"' && (run < slashes || endsString(text, end))) return -1;
+    i = end;
+  }
+  return -1;
+}
+
+const ENDS_VALUE = new Set([' ', '\t', '\n', '\r', '\v', '\f', '"', "'", '`', '<', '>', '\\', '\u00a0', '\u2026']);
+const SEPARATES = new Set([',', ';', '&', ')', '}', ']', '|']);
+// Where an unquoted value that begins at `from` ends: at white space, a quote, an angle bracket or a backslash; or at a sign that separates (`,` `;` `&` `)`...) when what follows it ends
+// the value or is the next pair (`client_secret=abc,client_id=7; retry`) - `ab;c1` is one value. The punctuation of the sentence after it is not its own.
+function plainEnd(text, from) {
+  let end = from;
+  while (end < text.length && !ENDS_VALUE.has(text[end])) {
+    if (SEPARATES.has(text[end])) {
+      let i = end + 1;
+      while (i < text.length && SEPARATES.has(text[i])) i += 1;
+      const word = i;
+      while (i < word + 64 && /[\w.$-]/.test(text[i] || '')) i += 1;
+      if (word >= text.length || ENDS_VALUE.has(text[word]) || (i > word && /[=:]/.test(text[i] || ''))) break;
+      end = word;
+      continue;
+    }
+    end += 1;
+  }
+  while (end > from && '.,;:)]}'.includes(text[end - 1])) end -= 1;
+  return end;
+}
+
+// Words that say what is wrong with a credential, or what it is, and are none.
+const SAYS_NOTHING = new Set(('undefined null none nil nan true false empty blank missing required optional unset absent present invalid expired revoked rejected denied unknown unavailable unauthorized '
+  + 'forbidden omitted redacted masked hidden withheld removed provided supplied specified set valid expected malformed string str text object boolean number type value secret token password credential '
+  + 'key parameter param field name is was are be been must should may can cannot could would has had have not no and or nor for the a an in on of to from with without at by as if when where that this it '
+  + 'use using see failed error').split(' '));
+const PLACEHOLDER = /^(?:[^A-Za-z0-9]*|[xX]+|[<[({].*|\*.*|\$(?:[({].*|[A-Za-z_][\w:.]*)|%[A-Za-z_]\w*%|%[a-z]|![A-Za-z_]\w*!|:[A-Za-z_]\w*|[A-Z][A-Z_-]*|your[-_ ].*)$/s;
+const CODE = /^(?:[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*[([]|[A-Za-z_$][A-Za-z_$]*(?:\??\.[A-Za-z_$]+)+$)/;
+const NOT_CONFIGURED = /^(?:not|no|non|un)[-_/][A-Za-z_-]+$/i;
+const LOCATION = /^(?:[A-Za-z][A-Za-z0-9+.-]*:\/\/|[A-Za-z]:\\|\.{1,2}\/|[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$|[A-Za-z_][\w-]*(?:[./][A-Za-z_][\w-]*)*\/[A-Za-z_][\w-]*(?:\.[\w-]+)*\.[A-Za-z]{2,5}$)/;
+// A count, a size, a date, a code or the name of a technique, in prose: `access_token: 401 Unauthorized`, `id_token: RS256 is not supported`, `client_secret: AADSTS7000215: ...`.
+const FACT = /^(?:[0-9]{1,4}|[0-9]+(?:st|nd|rd|th|ms|s|m|h|d|kb|mb|bytes?|characters?)|[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T.*)?|0x[0-9a-f]+|AADSTS[0-9]+|(?:oauth|openid|rs|hs|es|ps|sha|md|aes|utf|base|http|tls|v|jwt|jws)-?[0-9]+(?:\.[0-9]+)*)$/i;
+
+// (Nothing longer than 512 characters is a word, a name or a place.)
+function isNoValue(value, plainly) {
+  if (value.length > 512) return false;
+  if (value === '' || SAYS_NOTHING.has(value.toLowerCase()) || PLACEHOLDER.test(value) || NOT_CONFIGURED.test(value) || CODE.test(value) || LOCATION.test(value)) return true;
+  return !plainly && (FACT.test(value) || !/[0-9!#$%^*+=~|@]/.test(value));
+}
+
+/**
+ * Where `text`, a service's words, holds the value of a credential named in it: the span of each value, `[from, to)`, in order.
+ * @param {string} text
+ * @returns {Array<[number, number]>}
+ */
+function namedValueSpans(text) {
+  const spans = [];
+  NAME.lastIndex = 0;
+  for (let match = NAME.exec(text); match !== null; match = NAME.exec(text)) {
+    let at = NAME.lastIndex;
+    const around = quoteAt(text, at);
+    if (around !== null) at = around[0];
+    const named = at;
+    while (isBlank(text[at])) at += 1;
+    const spaced = at > named;
+    let plainly = false;
+    if (text[at] === '=' || text[at] === ':') {
+      const equals = text[at] === '=' || text[at + 1] === '=';
+      at += text[at] === ':' && text[at + 1] === '=' ? 2 : 1;
+      // `==`, `=>`, `::` and `:=>` compare, map and qualify.
+      if (text[at] === '=' || text[at] === '>' || text[at] === ':') continue;
+      const value = at;
+      while (isBlank(text[at])) at += 1;
+      plainly = equals && !spaced && at === value;
+    } else if (!spaced || around !== null || !/--[A-Za-z_-]{0,40}$/.test(text.slice(Math.max(0, match.index - 42), match.index)) || text[at] === '-') continue;
+    const quote = quoteAt(text, at);
+    let from = at;
+    let to = -1;
+    if (quote !== null) {
+      from = quote[0];
+      to = quotedEnd(text, quote);
+      const inside = to < 0 ? '' : text.slice(from, to);
+      // White space makes it a sentence (`"client_secret": "The secret has expired"`); a sign at both ends, what stands between two strings of code or JSON (`"client_secret=","ok"`, `'client_secret='+value+'&x'`).
+      if (/\s/.test(inside) || /^[+,:;)}\]](?:.*[+,:(=[{&])?$/s.test(inside)) continue;
+      if (to < 0 && (/^[+,:;)}\]\s]/.test(text[from] || ' '))) continue;
+      plainly = true;
+    } else if (around !== null && /^-?[0-9.]+(?:[eE][+-]?[0-9]+)?(?=\s*[,}\]])/.test(text.slice(at, at + 40))) continue; // a number of JSON: a marker in its place would be none
+    if (to < 0) to = plainEnd(text, from);
+    if (to <= from || isNoValue(text.slice(from, to).replace(/[!?]$/, ''), plainly)) continue;
+    spans.push([from, to]);
+    NAME.lastIndex = to;
+  }
+  return spans;
+}
+
+module.exports = { OAUTH_NAMES, namedValueSpans, urlWithoutQuery, withoutQueryStrings, requestErrorText };

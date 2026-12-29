@@ -307,21 +307,21 @@ function markReported(value) {
  * read as text by `text`. The original is not changed. With `names: false` no name is read: every string is read as text, and
  * nothing else is changed (a caller whose names were read already).
  * @param {unknown} value
- * @param {(text: string) => string} text
+ * @param {(text: string, name?: string) => string} text given each string, and the name of the member it is held under
  * @param {{ names?: boolean }} [options]
  * @returns {unknown}
  */
 function reportCopy(value, text, { names = true } = {}) {
   const seen = new Set();
-  const copy = (node, byName) => {
-    if (typeof node === 'string') return text(node);
+  const copy = (node, byName, name) => {
+    if (typeof node === 'string') return text(node, name);
     if (node === null || typeof node !== 'object') return node;
     if (seen.has(node)) return REDACTED;
     seen.add(node);
     const named = byName && !reported.has(node);
     let out;
     if (Array.isArray(node)) {
-      out = node.map((item) => copy(item, named));
+      out = node.map((item) => copy(item, named, name));
     } else if (node instanceof Error) {
       out = text(node.message || String(node));
     } else if (typeof node.toJSON === 'function') {
@@ -329,7 +329,7 @@ function reportCopy(value, text, { names = true } = {}) {
     } else {
       out = {};
       for (const [key, member] of Object.entries(node)) {
-        const put = named && namesCredential(key) ? withheldValue(member) : copy(member, named);
+        const put = named && namesCredential(key) ? withheldValue(member) : copy(member, named, key);
         // defineProperty: a member named `__proto__` is a member, not the copy's prototype.
         Object.defineProperty(out, key, { value: put, enumerable: true, writable: true, configurable: true });
       }
@@ -355,7 +355,7 @@ const JWT_ALONE = /^eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*\.[A-Za-z0-9_.-]+$/;
  * The caller gives it a text that has ALREADY been read for the tokens this process obtained (host/output-redaction.js redactOutput):
  * a token that is spelled `PrefixDemo9/eyJ….….…` is one token to that reading, and only its end to the grammar.
  * @param {string} text
- * @param {'data' | 'text'} [form]
+ * @param {'data' | 'text' | 'named'} [form]
  * @returns {string}
  */
 function withoutShapes(text, form = 'data') {

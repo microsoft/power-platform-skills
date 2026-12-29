@@ -32,17 +32,18 @@ const UNCHECKED = '[output withheld: it could not be checked for an access token
 
 /**
  * `text` as pcf-inventory.js and verify-pcf.js print a service's, a proxy's or a caller's words: the tokens this process obtained
- * taken out by the output guard, then the shapes of the shared grammar (lib/pcf-credentials.js withoutShapes).
+ * taken out by the output guard, then the shapes of the shared grammar (lib/pcf-credentials.js withoutShapes) and the value the text
+ * assigns to the name of an OAuth credential (`client_secret=hunter2`), whatever it looks like: the grammar's form `named`.
  *
  * A text the guard REFUSES — one it cannot check for a token — is not read further and not returned: the guard's own notice is,
  * the fixed sentence the process's streams write in place of such a text (every caller writes what is returned here to stderr,
  * where the text itself used to be handed to that guard). The grammar is never given a text that was not checked first: what
  * it would leave of it is printed as checked text.
  * @param {unknown} text
- * @param {{ form?: 'data' | 'text' }} [options]
+ * @param {{ form?: 'named' | 'data' | 'text' }} [options]
  * @returns {string}
  */
-function withoutCredentials(text, { form } = {}) {
+function withoutCredentials(text, { form = 'named' } = {}) {
   let guarded;
   try {
     guarded = redactOutput(String(text));
@@ -52,12 +53,15 @@ function withoutCredentials(text, { form } = {}) {
   return withoutShapes(guarded, form);
 }
 
+// The members of a result that say why something failed or was skipped.
+const SAID = new Set(['error', 'errors', 'warning', 'warnings', 'reason', 'detail']);
+
 /**
  * A result as pcf-inventory.js and verify-pcf.js print it: the JSON of a copy in which a member whose NAME is a credential's is
  * replaced whole and every other string is read as text (reportCopy) — made BEFORE the result is serialised, since in serialised
  * text a quote inside a value is `\"` and a line break `\n`, which no reading of text expects — and then read once by the output
  * guard, so that the text holds no token this process obtained whoever prints it. A result that holds no credential is the JSON it
- * always was.
+ * always was. What says why something failed (SAID) is a service's words, and is read as withoutCredentials reads them.
  *
  * Throws, as the guard does, for a text it cannot check: what is returned here is printed, so it is the checked text or nothing —
  * never the serialisation as it was. The command then ends with the guard's own fixed sentence, as it does for any other failure.
@@ -65,11 +69,12 @@ function withoutCredentials(text, { form } = {}) {
  * @returns {string}
  */
 function resultJson(payload) {
-  const copy = reportCopy(payload, (text) => {
+  const copy = reportCopy(payload, (text, name) => {
+    const form = SAID.has(name) ? 'named' : 'data';
     // A string the grammar reads nothing in is passed on as the very string — a listing is thousands of names — and the guard
     // reads the serialised result below. One it does read is given to the guard first, on its own, and read again after it.
-    if (shapeSpans(text, 'data').length === 0) return text;
-    return withoutShapes(redactOutput(text));
+    if (shapeSpans(text, form).length === 0) return text;
+    return withoutShapes(redactOutput(text), form);
   });
   return redactOutput(JSON.stringify(copy));
 }

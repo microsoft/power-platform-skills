@@ -28,7 +28,7 @@
 //       or a 5xx other than a proved deadlock's 500 (resent while attempts remain): not resent; stderr says "POST outcome unknown" + a read that settles it, or that no single read can
 
 const { dataverseRequest, socketForBody, parseArgs, validateFlags, readJsonArg } = require('./host/dataverse-auth');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedValue } = require('./host/output-redaction.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
 const { createNodeEnvironment } = require('./host/node/environment.js');
@@ -86,7 +86,7 @@ async function main() {
     // An answer can be megabytes, and the process exits right after printing it: blocking writes put the whole text in the pipe
     // first (on Linux and macOS a pipe's writes are queued, and process.exit does not wait for them - host/output-redaction.js).
     makeWritesBlocking(process.stdout, process.stderr);
-    process.stdout.write(JSON.stringify(res) + '\n');
+    process.stdout.write(JSON.stringify(res, res.status >= 400 ? composedValue : undefined) + '\n'); // an answer is the caller's, byte for byte; a refusal is the service's words, which can quote what it was sent
     process.exit(0);
   } catch (e) {
     makeWritesBlocking(process.stdout, process.stderr);

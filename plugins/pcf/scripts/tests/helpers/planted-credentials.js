@@ -217,6 +217,17 @@ const FORMS = [
 // ---- ORDINARY: texts that hold no credential ---------------------------------------------------------------------------------------------
 //
 // Each is printed character for character by pcf-inventory.js and verify-pcf.js, and by pcf-push.js exactly as it always printed it.
+// B1 in what says why something failed (`named`): the value a text assigns to the name of an OAuth credential, whatever it looks like. In a row of data each is printed as it stands.
+const NAMED_VALUES = [
+  ['The service refused client_secret=hunter2 for this app', 'The service refused client_secret=<redacted> for this app'],
+  ['client_assertion: abc123', 'client_assertion: <redacted>'],
+  ['refresh_token = Sample9', 'refresh_token = <redacted>'],
+  ['client_secret\u00a0=\u00a0Sample9', 'client_secret\u00a0=\u00a0<redacted>'],
+  ['client_secret=notasecret', 'client_secret=<redacted>'],
+  ["{'client_secret':'abc123'}", "{'client_secret':'<redacted>'}"],
+  ['{"clientSecret": "changeme"}', '{"clientSecret": "<redacted>"}'],
+  ['{"clientSecret": "a\'planted8"}', '{"clientSecret": "<redacted>"}'],
+].map(([line, shown]) => ({ line, shown }));
 const ORDINARY = [
   'password: must be provided',
   'password: required',
@@ -327,8 +338,6 @@ const LIMITS_AND_SHARED_KEY = [
   { line: '(password: hunter2)', needs: NEEDS.label },
   { line: 'pwd=Xy_9', needs: NEEDS.name },
   { line: 'pwd=X1; next', needs: NEEDS.name },
-  { line: 'client_secret\u00a0=\u00a0Sample9', needs: NEEDS.name },
-  { line: 'client_secret=notasecret', needs: NEEDS.word },
   { line: 'storage_account_key = c2VjcmV0a2V5', needs: NEEDS.label },
   limit(30, (s) => `Storage Account Key: ${s}`, NEEDS.label),
   limit(31, (s) => `The Shared Access Key = ${s}`, NEEDS.label),
@@ -340,12 +349,10 @@ const LIMITS_AND_SHARED_KEY = [
   limit(7, (s) => `api_key: ${s.slice(0, 20)}-${s.slice(20, 40)}_x`, NEEDS.label),
   // A quoted member inside a text.
   { line: '{"password": "letmein"}', needs: NEEDS.member },
-  { line: '{"clientSecret": "changeme"}', needs: NEEDS.member },
   { line: '"passphrase": "correct"', needs: NEEDS.member },
   form('a refresh token as a quoted member inside a text', 59, 'B1', (s) => `"refreshtoken": "${s}"`, '"refreshtoken": "<redacted>"'),
   limit(37, (s) => `{"apiKey":"${s} is an example, not a credential"}`, NEEDS.member),
   limit(28, (s) => `{\\"accountKey\\":\\"${s}\\"}`, NEEDS.member),
-  limit(8, (s) => `{"clientSecret": "a'${s}"}`, NEEDS.member),
   limit(9, (s) => `{"accountKey": "a\\"${s}"}`, NEEDS.member),
   limit(3, (s) => `AccountKey: "part one ${s}"`, NEEDS.member),
   limit(10, (s) => `{\\"accountKey\\":\\"before\\\\\\"${s}\\"}`, NEEDS.member),
@@ -502,6 +509,6 @@ function plantedKindsIn(text, rows = [...WITHHELD_KINDS, ...PARAMETERS, ...FORMS
 }
 
 module.exports = {
-  KINDS, WITHHELD_KINDS, PRINTED_KINDS, PUSH_WITHHELD_KINDS, PARAMETERS, FORMS, ORDINARY, LIMITS_AND_SHARED_KEY, COLLISIONS, WITHHELD_WHOLE, GUARD_LOADED_BEFORE_ENTRY, STREAM_STEP_EDGE, MEMBERS, MEMBERS_REPORTED, MEMBER_ROW, CREDENTIAL_NAMES, ORDINARY_NAMES,
+  KINDS, WITHHELD_KINDS, PRINTED_KINDS, PUSH_WITHHELD_KINDS, PARAMETERS, FORMS, NAMED_VALUES, ORDINARY, LIMITS_AND_SHARED_KEY, COLLISIONS, WITHHELD_WHOLE, GUARD_LOADED_BEFORE_ENTRY, STREAM_STEP_EDGE, MEMBERS, MEMBERS_REPORTED, MEMBER_ROW, CREDENTIAL_NAMES, ORDINARY_NAMES,
   ALL_LINES, ALL_SHOWN, planted, plantedKindsIn, shownOf, lines, shown,
 };

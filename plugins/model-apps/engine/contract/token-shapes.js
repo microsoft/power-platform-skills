@@ -5,7 +5,7 @@
 const { TOKEN_MARKER } = require('../support/token-scrub.js');
 const { MIN_TOKEN_LENGTH } = require('./token-spellings.js');
 // In support, the engine's leaf, so that engine/support/err-msg.js reads an error's text the same way without a require across one tier.
-const { urlWithoutQuery, withoutQueryStrings, requestErrorText } = require('../support/url-query.js');
+const { OAUTH_NAMES, namedValueSpans, urlWithoutQuery, withoutQueryStrings, requestErrorText } = require('../support/url-query.js');
 
 // The output rule (output-redaction.js) finds a token this process OBTAINED, in every spelling. A program the plugin starts signs in on its own - pac keeps its
 // own token - and may print that token in a diagnostic the plugin passes on; it was never noted, so it can be known only by its SHAPE. A shape is read only where
@@ -209,7 +209,6 @@ const escapedRules = (stream, member) => {
 // quotes it is all that stands between them. With no quotes, a run with a `.` or a `/` whose every part begins with a letter or `_` is code or a path, and stays
 // (`accessToken: currentUser.v1Token2Step3`, `access_token: WebResources/new_v1/Icon2_32x32.png`).
 //   {"accessToken": "<run>"}   --clientSecret <run>   CLIENT_SECRET=<run>   //registry.npmjs.org/:_authToken=<run>
-const OAUTH_NAMES = ['client secret', 'client assertion', 'access token', 'refresh token', 'id token'].flatMap((name) => ['_', '-', ''].map((joint) => name.replace(' ', joint))).concat('_authtoken');
 const NAMED = OAUTH_NAMES.map(ci).join('|');
 const QUOTE = String.raw`(?:\\{0,1023}["'\x60]|\\{1,1023}u002[27])`;
 const OPAQUE = String.raw`(?:(?=[a-z0-9+/_~.-]*[A-Z])(?=[A-Z0-9+/_~.-]*[a-z])(?=[A-Za-z+/_~.-]*[0-9]+[A-Za-z+/_~.-]+[0-9]+[A-Za-z+/_~.-]+[0-9])[A-Za-z0-9+/_~.-]{24,}|[0-9A-Fa-f]{32,})={0,2}`;
@@ -223,7 +222,7 @@ const URL_PASSWORD = String.raw`:\/\/[^\s:@/?#"'<>\\\x00-\x1f]{0,255}:(?<url>(?!
 const OAUTH_VALUE = String.raw`(?:(?<![A-Za-z0-9])|(?<=\\[nrtbf])|(?<=\\u00[0-9A-Fa-f]{2})|(?<=${TERMINAL_CODE}))(?:${NAMED})(?:(?:${QUOTE})?[ \t]*(?::?=(?![=>])|:(?![:=]))[ \t]*|[ \t]+(?<=--[A-Za-z_-]{7,16}[ \t]+))(?:${QUOTE}(?!${FORMATS})(?<quoted>${OPAQUE})(?=${QUOTE}|$)|(?!${FORMATS}|${CHAIN})(?<opaque>${OPAQUE})(?![A-Za-z0-9+/_~=%($!@#^*-]|\.[A-Za-z0-9]))`;
 const OPAQUE_ONLY = new RegExp(`^(?:${OPAQUE})$`);
 
-// The three FORMS of the grammar (shapeSpans):
+// The FORMS of the grammar (shapeSpans):
 //   text    a text the tool composes, read whole: every rule above;
 //   data    a string VALUE in the data a caller asked for (a row, a record, a download's listing): every rule but the JSON member that NAMES a secret - a column a
 //           query aliased `sig` is the caller's (`{"sig":"approved"}` inside a value is data too), and a name is read only in the tool's own structures (shapeReplacer);
@@ -231,6 +230,9 @@ const OPAQUE_ONLY = new RegExp(`^(?:${OPAQUE})$`);
 //           (CS_STREAM_VALUE). Every value the remaining rules mask is a run of characters with no `"`, no `\` and no control character, which begins after a
 //           character the rule names (`=`, a space, a scheme, a quote, an escape's letter) - so in JSON it lies inside ONE string and never splits an escape, and
 //           `<token>` (or as many `*`) in its place leaves the JSON valid, with the same members (tests/output-shape-sinks.test.js generates the objects).
+//   words   another program's or a service's words, as a diagnostic, a log line or the journal quotes them: `text`, and the value of a credential NAMED in them, whatever it looks like
+//           (support/url-query.js namedValueSpans: `client_secret=hunter2`);
+//   log     a write to stderr, where nothing is printed but such words and the tool's own: `stream`, and the same named values (one ends at a quote or a backslash, so JSON stays JSON).
 const FORMS = {
   text: [rules(CS_VALUE, true), ...longValues(BRACED)],
   data: [rules(CS_VALUE, false), ...longValues(BRACED)],
@@ -238,6 +240,8 @@ const FORMS = {
 };
 const ESCAPED = { text: escapedRules(false, true), data: escapedRules(false, false), stream: escapedRules(true, false) };
 for (const form of Object.keys(FORMS)) FORMS[form] = FORMS[form].map((source) => new RegExp(source, 'gd'));
+// The form each of these reads first, before the names: what that one masks stays as it always was. `named` is pcf's (lib/pcf-report.js), whose own rule says which other members it reads.
+const NAMED_FORMS = { words: 'text', named: 'data', log: 'stream' };
 
 // The words a `data` or `stream` rule cannot match without, one per rule, spelled from the same lists and in the same case as the rules above (no `i` flag:
 // `eyj`, `SIG=` and `bEaReR` match no rule, so they are no word here either): a JWT's `eyJ`; the header's name, in any ASCII case; `Bearer` in prose, in its three
@@ -312,9 +316,9 @@ const isSpace = (unit) => unit === 0x20 || unit === 0x09;
 /**
  * Where `text` holds a token shape: for each, the span of its VALUE, `[from, to)` - the scheme, key or quotes around a value are not in it - in the order they
  * occur, none overlapping. An empty array for a text that holds none, and for anything that is not a text. `form` is the grammar's form (FORMS): `text`, `data`
- * or `stream`. `from`: where an escape the last write ended inside is finished (readOver): what follows is read as a text of its own too (`\` and `nBearer ...`).
+ * `stream`, `words` or `log`. `from`: where an escape the last write ended inside is finished (readOver): what follows is read as a text of its own too (`\` and `nBearer ...`).
  * @param {string} text
- * @param {'text' | 'data' | 'stream'} [form]
+ * @param {'text' | 'data' | 'stream' | 'words' | 'log'} [form]
  * @param {number} [from]
  * @returns {Array<[number, number]>}
  */
@@ -324,7 +328,8 @@ function shapeSpans(text, form = 'text', from = 0) {
   if (from > 0) return merged([...shapeSpans(text, form), ...shapeSpans(text.slice(from), form).map(([begin, end]) => [begin + from, end + from])]);
   // A value taken out can complete a shape around it (`Pwd={x Password="a}";S=1};T=2`), so the text is read again with `<...>` of the same length where each value stood,
   // until nothing more is found: a text read twice is changed once. (A text made to need more than MOST_READINGS is left as it then is.)
-  const read = Object.hasOwn(FORMS, form) ? form : 'text';
+  const byName = Object.hasOwn(NAMED_FORMS, form);
+  const read = byName ? NAMED_FORMS[form] : Object.hasOwn(FORMS, form) ? form : 'text';
   const shapesOf = FORMS[read];
   let left = text;
   for (let i = 0; i < MOST_READINGS; i += 1) {
@@ -334,6 +339,7 @@ function shapeSpans(text, form = 'text', from = 0) {
     if (left.length > 1024 && holdsConnectionKey(lower)) found = found.concat(...shapesOf.slice(1).map((shapes) => grammarSpans(left, shapes)));
     if (escapes) for (const shapes of escapedIn(left, lower, ESCAPED[read])) found = found.concat(grammarSpans(left, shapes));
     for (const shapes of issuedIn(left, lower)) found = found.concat(issuedSpans(left, shapes));
+    if (found.length === 0 && byName && holdsOauthName(left.toLowerCase())) found = namedValueSpans(left);
     if (found.length === 0) break;
     spans = merged([...spans, ...found]);
     let kept = 0;
@@ -401,7 +407,7 @@ function grammarSpans(text, shapes) {
  * when it holds none, and anything that is not a text as it is.
  * @template T
  * @param {T} text
- * @param {'text' | 'data' | 'stream'} [form]
+ * @param {'text' | 'data' | 'stream' | 'words' | 'log'} [form]
  * @param {number} [from]
  * @returns {T}
  */
@@ -455,6 +461,9 @@ const OAUTH_MEMBER = new Set(OAUTH_NAMES);
 // Whether a member of the data a caller asked for holds a credential: an OAuth name, in any spelling, and an opaque run as in a text ({"accessToken": "<run>"}).
 const namesCredential = (key, value) => typeof value === 'string' && value.length >= 24 && OAUTH_MEMBER.has(key.toLowerCase()) && OPAQUE_ONLY.test(value);
 
+// The same in the tool's own words, in any spelling and whatever the value looks like, less what is no value (`clientSecret: "missing"`): read as the text it would be.
+const namedInWords = (key, value) => typeof value === 'string' && OAUTH_MEMBER.has(key.toLowerCase()) && namedValueSpans(`${key}="${value}"`).length > 0;
+
 // A value a credential-named member can carry a credential in: a non-empty string, a number, an object or array with something in it. `null`, a boolean, `''`,
 // `[]` and `{}` carry nothing (and say that nothing was there); a function, `undefined` and a symbol are left out by JSON, and a BigInt makes it throw, as before.
 const carries = (value) => (typeof value === 'string' && value !== '') || typeof value === 'number'
@@ -464,7 +473,7 @@ const carries = (value) => (typeof value === 'string' && value !== '') || typeof
  * A JSON.stringify replacer for a structure the TOOL composes about its own work, all of it (a journal line, a receipt, a diagnostic): a member whose NAME is a
  * credential's (SECRET_MEMBER: `access_token`, `password`, ... exactly) becomes TOKEN_MARKER, whole, whatever its value is and looks like - a number, an object, an
  * array as much as a string (carries) - an opaque value has no shape to be known by, but its name says what it is. A member that only DESCRIBES one
- * (`format: "password"`) is not named as one. Every other string value is serialised with its token shapes taken out (redactShapes): scrubbed value by value
+ * (`format: "password"`) is not named as one. Every other string value is serialised with its token shapes, and a value a text assigns to a credential's name, taken out (redactShapes, `words`): scrubbed value by value
  * BEFORE it is serialised, never as the serialised text - there a line break before `Bearer` is the two characters `\n`, and a quote inside a value is `\"`.
  * Never for the data a caller asked for: resultReplacer.
  * @param {string} key
@@ -472,8 +481,8 @@ const carries = (value) => (typeof value === 'string' && value !== '') || typeof
  * @returns {unknown}
  */
 function shapeReplacer(key, value) {
-  if ((SECRET_MEMBER.has(key) && carries(value)) || namesCredential(key, value)) return TOKEN_MARKER;
-  return typeof value === 'string' ? redactShapes(value) : value;
+  if ((SECRET_MEMBER.has(key) && carries(value)) || namesCredential(key, value) || namedInWords(key, value)) return TOKEN_MARKER;
+  return typeof value === 'string' ? redactShapes(value, 'words') : value;
 }
 
 /**
@@ -483,7 +492,8 @@ function shapeReplacer(key, value) {
  *                    read as shapeReplacer reads them - a credential-named member masked whatever its value;
  *   data             everything else inside the result - the rows of a read, the answer of a request, a spec, a listing (a result that is itself an array is
  *                    all data): no member is read by its NAME alone (namesCredential) - a query may alias a column `sig`, and `columns: { password: {...} }` describes a column - and a
- *                    string value only by the grammar's `data` form (a JWT, a header, a connection string's secret field, a URL's `sig=`).
+ *                    string value only by the grammar's `data` form (a JWT, a header, a connection string's secret field, a URL's `sig=`). A member that says what failed or was skipped
+ *                    (saysWhy: `reason`, `unverified`, ...) quotes a service's words, and is read by the form `words` - but never inside the rows, the spec or the files asked for (ASKED).
  *   { "ok": false, "access_token": 7, "error": { "message": "...", "password": 4242 }, "data": { "value": [{ "sig": "approved" }] } }
  *   -> { "ok": false, "access_token": "<token>", "error": { "message": "...", "password": "<token>" }, "data": { "value": [{ "sig": "approved" }] } }
  * @param {Iterable<string>} diagnostics
@@ -492,6 +502,13 @@ function shapeReplacer(key, value) {
 function resultReplacer(diagnostics) {
   return resultReading(diagnostics).replacer;
 }
+
+const SAID = new Set('error errors warning warnings reason reasons detail message messages why missing unverified unreadable unread failed failure failures problem problems refusal refused unconfirmed unresolved unsettled incomplete findings kept stop note notes blockers stderr'.split(' '));
+const SAID_ENDINGS = ['Error', 'Errors', 'Why', 'Reason', 'Reasons', 'Failure', 'Failures', 'Warning', 'Warnings', 'Message'];
+const saysWhy = (key) => SAID.has(key) || SAID_ENDINGS.some((ending) => key.endsWith(ending));
+const ASKED = new Set('data value rows row records record spec draft appSpec definition definitions source content files manifest snapshot body'.split(' '));
+/** The form a member called `key` of data read by `form` is read by: `words` inside one that says why something failed or was skipped (saysWhy: `reason`, `unverified`, `stateWhy`), `asked` inside one of ASKED (read as `data`, with no SAID in it), and else that of its holder. */
+const formWithin = (form, key) => (form !== 'data' ? form : ASKED.has(key) ? 'asked' : saysWhy(key) ? 'words' : form);
 
 /**
  * resultReplacer, and how it has read the result so far: `readsAsData(holder)` is whether a member of `holder` is read as DATA - by the grammar's `data` form -
@@ -506,41 +523,48 @@ function resultReading(diagnostics) {
   let envelope = null;
   let started = false;
   const own = new WeakSet();
-  const data = new WeakSet();
+  // How each object met as data is read (formWithin).
+  const data = new WeakMap();
   const isObject = (value) => value !== null && typeof value === 'object';
   const replacer = function readMember(key, value) {
     if (!started) {
       // The first call is the result itself, in a holder of its own (`{ "": result }`).
       started = true;
       if (isObject(value)) {
-        if (Array.isArray(value)) data.add(value);
+        if (Array.isArray(value)) data.set(value, 'asked');
         else envelope = value;
       }
       return typeof value === 'string' ? redactShapes(value) : value;
     }
     if (this === envelope || own.has(this)) {
+      // A string of the result's own that says nothing about a failure (a text the caller asked for) is read for shapes alone.
+      if (this === envelope && !named.has(key) && !saysWhy(key) && typeof value === 'string') return (SECRET_MEMBER.has(key) && value !== '') || namesCredential(key, value) ? TOKEN_MARKER : redactShapes(value);
       const read = shapeReplacer(key, value);
-      if (read === value && isObject(value)) (this === envelope && !named.has(key) ? data : own).add(value);
+      if (read === value && isObject(value)) {
+        if (this === envelope && !named.has(key)) data.set(value, formWithin('data', key));
+        else own.add(value);
+      }
       return read;
     }
-    if (namesCredential(key, value)) return TOKEN_MARKER;
-    if (isObject(value)) data.add(value);
-    return typeof value === 'string' ? redactShapes(value, 'data') : value;
+    const form = formWithin(data.get(this) || 'data', key);
+    if (namesCredential(key, value) || (form === 'words' && namedInWords(key, value))) return TOKEN_MARKER;
+    if (isObject(value)) data.set(value, form);
+    return typeof value === 'string' ? redactShapes(value, form === 'words' ? form : 'data') : value;
   };
   // Exactly the replacer's last branch: an object met both as the tool's own and as data (one object in two places) is read as its own where its holder is.
-  return { replacer, readsAsData: (holder) => started && holder !== envelope && !own.has(holder) && data.has(holder) };
+  return { replacer, readsAsData: (holder) => started && holder !== envelope && !own.has(holder) && data.has(holder) && data.get(holder) !== 'words' };
 }
 
 /**
  * Another program's or a service's words (an error's message) as a diagnostic of the tool quotes them: no query on a URL in it (withoutQueryStrings), then no
- * token shape (redactShapes). For the WHOLE text, BEFORE it is cut to a length or squashed onto one line: a JWT cut before its second dot, or a Bearer value
+ * token shape and no value assigned to a credential's name (redactShapes, `words`). For the WHOLE text, BEFORE it is cut to a length or squashed onto one line: a JWT cut before its second dot, or a Bearer value
  * cut below MIN_TOKEN_LENGTH characters, is no longer a shape, and a query cut inside a quoted filter is no longer a query the backstop can find the end of.
  * Pure, for the engine; a host also takes out the tokens this process obtained (host/output-redaction.js composedText). Anything is read as its text.
  * @param {unknown} text
  * @returns {string}
  */
 function diagnosticText(text) {
-  return redactShapes(withoutQueryStrings(String(text)));
+  return redactShapes(withoutQueryStrings(String(text)), 'words');
 }
 
-module.exports = { namesCredential, shapeSpans, redactShapes, mayHoldShape, mayHoldInResult, shapeReplacer, resultReplacer, resultReading, diagnosticText, urlWithoutQuery, withoutQueryStrings, requestErrorText };
+module.exports = { namesCredential, formWithin, shapeSpans, redactShapes, mayHoldShape, mayHoldInResult, shapeReplacer, resultReplacer, resultReading, diagnosticText, urlWithoutQuery, withoutQueryStrings, requestErrorText };

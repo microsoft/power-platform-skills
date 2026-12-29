@@ -34,7 +34,7 @@ const { fakeCliEnv, resolveOnPath, spawnFakeCli, writeFakeNetRoutes } = require(
 const { composedJson } = require('../host/output-redaction.js');
 const { scrubSecrets } = require('../lib/pcf-error-text.js');
 const {
-  KINDS, PRINTED_KINDS, PUSH_WITHHELD_KINDS, PARAMETERS, FORMS, ORDINARY, LIMITS_AND_SHARED_KEY, COLLISIONS, WITHHELD_WHOLE, GUARD_LOADED_BEFORE_ENTRY, STREAM_STEP_EDGE, MEMBERS, MEMBERS_REPORTED, MEMBER_ROW, ALL_LINES, ALL_SHOWN, planted, plantedKindsIn, shownOf, lines, shown,
+  KINDS, PRINTED_KINDS, PUSH_WITHHELD_KINDS, PARAMETERS, FORMS, NAMED_VALUES, ORDINARY, LIMITS_AND_SHARED_KEY, COLLISIONS, WITHHELD_WHOLE, GUARD_LOADED_BEFORE_ENTRY, STREAM_STEP_EDGE, MEMBERS, MEMBERS_REPORTED, MEMBER_ROW, ALL_LINES, ALL_SHOWN, planted, plantedKindsIn, shownOf, lines, shown,
 } = require('./helpers/planted-credentials.js');
 
 const SCRIPTS = path.join(__dirname, '..');
@@ -200,10 +200,10 @@ test('pcf-inventory.js, a refusal that holds every table: a spelling the rules r
   assert.equal(ran.status, 1);
   assert.equal(afterLead(result.error), `${shown(FORMS)}\n${lines(ORDINARY)}`);
   assert.equal(ran.stderr, `${result.error}\n`);
-  const kept = `${lines(LIMITS_AND_SHARED_KEY)}\n${lines(COLLISIONS)}`;
+  const kept = `${lines(LIMITS_AND_SHARED_KEY)}\n${lines(COLLISIONS)}\n${lines(NAMED_VALUES)}`;
   const plain = run('pcf-inventory.js', () => ['--env', ORG], { routes: [...META, { match: '/customcontrols\\?', ...refused(kept) }] });
   const plainResult = resultOf(plain);
-  assert.equal(afterLead(plainResult.error), `${shown(LIMITS_AND_SHARED_KEY)}\n${shown(COLLISIONS)}`);
+  assert.equal(afterLead(plainResult.error), `${shown(LIMITS_AND_SHARED_KEY)}\n${shown(COLLISIONS)}\n${shown(NAMED_VALUES)}`);
   assertNothingPlanted(plain, 'SharedKey headers');
   assert.equal(plain.stderr, `${plainResult.error}\n`);
 });

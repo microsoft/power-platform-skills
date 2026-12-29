@@ -48,7 +48,7 @@
 //
 // A TOKEN KNOWN BY ITS SHAPE. A token this process never obtained - the one `pac` or the Azure CLI keeps, printed in a diagnostic the plugin passes on - cannot be searched
 // for, so what has a token's SHAPE is taken out too (engine/contract/token-shapes.js: a JWT, an Authorization header's credentials, a connection string's secret field,
-// a form's secret parameter, a credential in its issuer's own format, a long opaque run after an OAuth name - each read by its own grammar), and only from TEXT THE TOOL COMPOSES - never from a maker's artifact:
+// a form's secret parameter, a credential in its issuer's own format, a long opaque run after an OAuth name, and in a service's words any value assigned to one - each read by its own grammar), and only from TEXT THE TOOL COMPOSES - never from a maker's artifact:
 //   - (A) composed text: stdout and stderr, each write read on its own and passed on at once (guardShapes, below - on from before the first program the plugin starts,
 //     host/process-runner.js, and from the first token it notes; JSON stays the same JSON), a result `emitResult` prints (host/dataverse-auth.js composedJson: every string VALUE read before it is serialised; in the
 //     tool's own members and diagnostics a member NAMED as a credential masked whatever its value, in the DATA a caller asked for no name read: resultReplacer), the error that ends a process that noted a token, and the
@@ -314,8 +314,8 @@ function chunkBytes(chunk, encoding) {
 // Where a shape is in BYTES: in the UTF-8 text they spell, read as that text is (a no-break space ends a value in both). Bytes that are not whole UTF-8 (a write
 // that ends inside a character) are read as latin1 (every shape is ASCII), and a value that ends inside a character takes the rest of it (`\u00e0` is 0xC3 0xA0; 0xA0 is a
 // no-break space to latin1), so the masked bytes stay UTF-8. `whole` false (shapeLayer) skips a text that holds no word a `stream` rule needs (mayHoldShape).
-function byteSpans(given, whole, from) {
-  const spansOf = (text) => (whole || mayHoldShape(text, 'stream') ? shapeSpans(text, 'stream', from) : []);
+function byteSpans(given, whole, from, form) {
+  const spansOf = (text) => (whole || mayHoldShape(text, 'stream') ? shapeSpans(text, form, from) : []);
   const bytes = Buffer.from(given.buffer, given.byteOffset, given.byteLength);
   const text = bytes.toString('utf8');
   if (Buffer.from(text).equals(bytes)) return spansOf(text).map((span) => span.map((at) => Buffer.byteLength(text.slice(0, at))));
@@ -340,13 +340,14 @@ function byteSpans(given, whole, from) {
  * @returns {boolean}
  */
 function guardShapes(stream) { return shapeLayer(stream, false); }
-function shapeLayer(stream, own) {
+// `form`: `log` for stderr, where every write is a diagnostic - the tool's, a service's or a child's words - so a value one assigns to a credential's name goes too, also where a script prints an error's message itself.
+function shapeLayer(stream, own, form = 'stream') {
   if (!stream || typeof stream.write !== 'function' || stream.write[SHAPED]) return false;
   const guarded = writeReading(stream.write, 'writeWithoutShapes', function withoutShapes(chunk, encoding, over) {
     const whole = !own || this !== stream;
     const bytes = chunkBytes(chunk, encoding);
     if (bytes !== null) {
-      const spans = byteSpans(bytes, whole, over((i) => bytes[i], bytes.length).from);
+      const spans = byteSpans(bytes, whole, over((i) => bytes[i], bytes.length).from, form);
       if (spans.length === 0) return chunk;
       const masked = Buffer.from(bytes);
       for (const [from, to] of spans) masked.fill(0x2a, from, to);
@@ -354,7 +355,7 @@ function shapeLayer(stream, own) {
     }
     if (typeof chunk !== 'string') return chunk;
     const { from } = over((i) => chunk.charCodeAt(i), chunk.length);
-    return !whole && !mayHoldShape(chunk, 'stream') ? chunk : redactShapes(chunk, 'stream', from);
+    return !whole && !mayHoldShape(chunk, 'stream') ? chunk : redactShapes(chunk, form, from);
   });
   guarded[SHAPED] = true;
   stream.write = guarded;
@@ -459,7 +460,7 @@ let streamsGuarded = false;
 function installStreamGuard() {
   if (streamsGuarded) return;
   streamsGuarded = true;
-  for (const attempt of [() => shapeLayer(process.stdout, OWN_BUILD), () => shapeLayer(process.stderr, OWN_BUILD), () => guardStream(process.stdout), () => guardStream(process.stderr)]) {
+  for (const attempt of [() => shapeLayer(process.stdout, OWN_BUILD), () => shapeLayer(process.stderr, OWN_BUILD, 'log'), () => guardStream(process.stdout), () => guardStream(process.stderr)]) {
     try {
       attempt();
     } catch {
@@ -549,13 +550,13 @@ function composedJson(payload, serialise = JSON.stringify) {
 
 /**
  * A diagnostic the tool composes from another program's or a service's words (pac's, az's, an error's message), cleaned in this order: the tokens this process obtained, read in the ORIGINAL text (a known value is found
- * only where it is whole - taking a URL's query out first would leave a token that was in it as a piece the search no longer sees); then the query of every URL it quotes; then every token shape. Applied to the WHOLE
+ * only where it is whole - taking a URL's query out first would leave a token that was in it as a piece the search no longer sees); then the query of every URL it quotes; then every token shape, and a value it assigns to a credential's name (`client_secret=hunter2`: the form `words`). Applied to the WHOLE
  * text, before it is split into lines or cut: a shape cut in half is no longer a shape. A caller that knows secret values of its own (a redaction it was given) applies it before this.
  * @param {*} text
  * @returns {string}
  */
 function composedText(text) {
-  return redactShapes(withoutQueryStrings(redactOutput(String(text))));
+  return redactShapes(withoutQueryStrings(redactOutput(String(text))), 'words');
 }
 
 /**

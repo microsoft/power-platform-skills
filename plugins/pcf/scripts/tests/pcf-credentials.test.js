@@ -15,7 +15,7 @@ const { withoutCredentials, resultJson, finishedOutput, finishedRecord, installL
 const { guardLoadedBeforeEntry } = require('../lib/pcf-entry.js');
 const { noteToken, composedJson, composedText, guardShapes, guardStream } = require('../host/output-redaction.js');
 const {
-  KINDS, FORMS, ORDINARY, LIMITS_AND_SHARED_KEY, COLLISIONS, WITHHELD_WHOLE, MEMBERS, MEMBERS_REPORTED, CREDENTIAL_NAMES, ORDINARY_NAMES, planted, plantedKindsIn, shownOf,
+  KINDS, FORMS, NAMED_VALUES, ORDINARY, LIMITS_AND_SHARED_KEY, COLLISIONS, WITHHELD_WHOLE, MEMBERS, MEMBERS_REPORTED, CREDENTIAL_NAMES, ORDINARY_NAMES, planted, plantedKindsIn, shownOf,
 } = require('./helpers/planted-credentials.js');
 
 // What pcf-inventory.js and verify-pcf.js print of a text: read when the result is composed (the guard, then B1), then by the last
@@ -141,6 +141,14 @@ test('each ordinary text is printed byte for byte, each stated limit and each st
   for (const row of LIMITS) assert.ok(typeof row.needs === 'string' && row.needs !== '', row.line.slice(0, 60));
   for (const row of COLLISIONS) assert.ok(row.shown !== row.line && typeof row.why === 'string' && row.why !== '', row.line.slice(0, 60));
   for (const row of [...ROWS.map((item) => item.line), ...ORDINARY]) assert.equal(printed(printed(row)), printed(row), `read twice: ${row.slice(0, 80)}`);
+});
+
+test('the value a text assigns to the name of an OAuth credential is withheld, whatever it looks like, in what says why something failed; in a row it is printed as it stands', () => {
+  for (const { line, shown } of NAMED_VALUES) {
+    assert.equal(printed(line), shown);
+    assert.equal(printed(shown), shown, 'read twice');
+    assert.deepEqual(JSON.parse(resultJson({ ok: false, error: line, controls: [{ version: line, whereUsed: { ok: false, reason: line } }] })), { ok: false, error: shown, controls: [{ version: line, whereUsed: { ok: false, reason: shown } }] });
+  }
 });
 
 test('the grammar reads a text the output guard has already read: a token this process obtained is one `<token>`, whatever its end looks like', () => {
