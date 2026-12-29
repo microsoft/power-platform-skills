@@ -497,22 +497,40 @@ test('the encoding share: every text encodes to the bytes Node writes for it, an
   }
 });
 
-// The timing pin. What it protects: the port stays Node's native digest. The routing tests say WHERE a digest is made (genpage-sdk.test.js
-// records the messages node:crypto is handed); this says the port is still the fast one — a port that hashed in JavaScript, or encoded
-// text twice, would pass every equality above. On bytes the port reads about 0.07 of the portable time, on text about 0.5 (the engine's
-// own UTF-8 encode, which both sides run, is most of it); a port that fell back to the JavaScript digest reads about 1 on both.
-// Both sides are warmed first (the first calls compile them). If the first pair misses the bound, measure both sides again to
-// distinguish a pause from a slower digest. The bounds (0.5 on bytes, 0.85 on text) sit below the 1 a regression reads.
-test('timing: the platform port hashes in well under the portable digest\'s time, on text and on bytes', () => {
-  const { measureMs, scalingTimes } = require('../helpers/scaling-times.js');
-  const ratioOf = (port, portable, maxRatio) => {
-    for (let i = 0; i < 2; i += 1) { port(); portable(); }
-    return scalingTimes(() => measureMs(portable), () => measureMs(port), { maxRatio, minSmall: 0.001 }).ratio;
-  };
-  const text = 'export const line = "Wörk 😀";\n'.repeat(4 * 1024 * 1024 / 32);
-  const bytes = Buffer.from(text, 'utf8');
-  const onBytes = ratioOf(() => platform(bytes), () => sha256Hex(bytes), 0.5);
-  assert.ok(onBytes < 0.5, `on ${bytes.length} bytes the port took ${onBytes.toFixed(3)} of the portable time (bound 0.5)`);
-  const onText = ratioOf(() => platform(text), () => sha256Hex(text), 0.85);
-  assert.ok(onText < 0.85, `on ${text.length} characters the port took ${onText.toFixed(3)} of the portable time (bound 0.85)`);
+// Pin what makes the port fast: one native digest, no encoding of a byte view,
+// and no second UTF-8 conversion. Timing the shared encoder as part of both
+// sides makes their ratio depend on GC and what else is running on the machine.
+test('the platform port hashes bytes and text once with native crypto, without redundant encoding', () => {
+  const { encodeUtf8 } = require('../../../../../../plugins/model-apps/engine/support/utf8.js');
+  const crypto = require('node:crypto');
+  const createHash = crypto.createHash;
+  const charCodeAt = String.prototype.charCodeAt;
+  const ascii = 'export const line = "Work";\n'.repeat(1024);
+  const mixed = 'é' + 'export const line = "Wörk 😀";\n'.repeat(1024);
+  for (const input of [Buffer.from(mixed), ascii, mixed]) {
+    const expected = sha256Hex(input);
+    let reads = 0;
+    const hashes = [];
+    crypto.createHash = (...args) => { hashes.push(args[0]); return createHash(...args); };
+    String.prototype.charCodeAt = function (index) {
+      if (this === input) reads += 1;
+      return charCodeAt.call(this, index);
+    };
+    let actual;
+    let maxReads = input === ascii ? ascii.length : 0;
+    try {
+      if (input === mixed) {
+        encodeUtf8(mixed);
+        maxReads = reads + 1; // one failed ASCII probe, then one portable conversion
+        reads = 0;
+      }
+      actual = platform(input);
+    } finally {
+      String.prototype.charCodeAt = charCodeAt;
+      crypto.createHash = createHash;
+    }
+    assert.strictEqual(actual, expected);
+    assert.deepStrictEqual(hashes, ['sha256']);
+    assert.ok(reads <= maxReads, `UTF-8 conversion read ${reads} code units (bound ${maxReads})`);
+  }
 });
