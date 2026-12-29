@@ -83,6 +83,21 @@ test('draft visibility: plain collection reads find a new type-0 dashboard and a
   assert.deepEqual((await read('/systemforms' + query(0))).value.map((row) => [row.formid, row.name]), [[dashboardId, name]]);
 });
 
+test('form reads distinguish Main and Quick Create and return the saved presentation', async () => {
+  const org = await empty();
+  const ids = ['33333333-0000-4000-8000-000000000008', '33333333-0000-4000-8000-000000000009'];
+  for (const [index, type, presentation] of [[0, 2, 0], [1, 7, 1]]) {
+    const formid = ids[index];
+    const created = await send(org, 'POST', '/systemforms', { formid, name: `Form ${type}`, type, objecttypecode: 'account', formxml: '<form/>',
+      ...(type === 7 ? { formpresentation: presentation } : {}) });
+    assert.equal(created.status, 204, JSON.stringify(created.body));
+    for (const suffix of ['', '/Microsoft.Dynamics.CRM.RetrieveUnpublished()']) {
+      const row = answered(await send(org, 'GET', `/systemforms(${formid})${suffix}?$select=type,formpresentation`));
+      assert.deepEqual([row.type, row.formpresentation], [type, presentation]);
+    }
+  }
+});
+
 // The four live-verified rules of a type-0 dashboard's two layers (see the header of helpers/fake-lifecycle-org.js), each beside a Main
 // form that the same requests reach and that keeps the rules of a form of a table (pinned on their own below). A carries no caption
 // text, so the create publishes it whole on both service versions measured; B's saved edit renames the tab and adds a caption.

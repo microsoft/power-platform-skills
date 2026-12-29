@@ -333,8 +333,6 @@ function app() {
   const orgOf = routeOrg.makeOrg();
   const folder = appFolder(appSpec());
   const rowsOf = (kind) => [...orgOf.rowsOf(KINDS[kind].set).values()].filter((r) => r.data[kind === 'form' ? 'objecttypecode' : 'returnedtypecode'] === TABLE && (kind === 'form' ? r.data.name !== 'Information' : /^(Open|Renamed|Elsewhere)/.test(r.data.name)));
-  // The service answers `formpresentation` 0 on a form made through the Web API (measured); the shared fake leaves the column out.
-  const settle = () => { for (const r of rowsOf('form')) if (r.data.formpresentation === undefined) r.data.formpresentation = 0; };
   const languages = (req) => (req.method === 'GET' && /\/RetrieveProvisionedLanguages$/.test(req.url) ? { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ RetrieveProvisionedLanguages: [1033] }) } : null);
   const a = {
     orgOf, folder, rowsOf,
@@ -343,9 +341,7 @@ function app() {
     // A maker's save in Power Apps: the row changes and moves on; published too, so that every layer answers it.
     change(row, columns) { Object.assign(row.data, columns); row.version += 1; if (row.published) { Object.assign(row.published, columns); } },
     async build(spec) {
-      settle();
       const run = await inProcess({ kind: 'build', route: 'engine', spec, folder }, { orgOf, answer: async (req) => languages(req) });
-      settle();
       const writes = run.wire.filter((w) => w.method !== 'GET' && /\/(systemforms|savedqueries)\b/.test(w.url)).map((w) => `${w.method} ${/systemforms/.test(w.url) ? 'form' : 'view'}${/formxml|layoutxml/.test(w.body || '') ? '' : ' flag'}`);
       return { ...run, writes, said: (re) => run.stderr.split('\n').filter((line) => re.test(line)).length };
     },
@@ -355,7 +351,6 @@ function app() {
         await orgOf.request(req);
         throw new Error('killed');
       } }), /killed/);
-      settle();
       const row = a.row(kind);
       return { row, id: row.data[KINDS[kind].id] };
     },
