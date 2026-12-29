@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
+const { ackEnv, removeAfterDispatchers, waitForDispatchers } = require("./power-pages-telemetry-dispatchers");
 
 const PLUGIN_ROOT = path.resolve(__dirname, "../..");
 const HOOK = path.join(PLUGIN_ROOT, "hooks", "run-skill-pretool-telemetry.js");
@@ -15,7 +16,8 @@ function mkConfigDir() {
 }
 
 function runHook({ input, configDir, ikeyPath, fakeProbe, extraEnv = {} }) {
-  return spawnSync(process.execPath, [HOOK], {
+  const acks = fakeProbe && fs.mkdtempSync(path.join(configDir, "dispatcher-"));
+  const result = spawnSync(process.execPath, [HOOK], {
     input,
     encoding: "utf8",
     env: {
@@ -30,12 +32,21 @@ function runHook({ input, configDir, ikeyPath, fakeProbe, extraEnv = {} }) {
       // a real key) would POST a fake event to prod telemetry on every CI run.
       POWER_PLATFORM_SKILLS_FAKE_HTTPS: fakeProbe || "",
       ...extraEnv,
+      ...(acks ? ackEnv(acks, { ...process.env, ...extraEnv }) : {}),
     },
     // The provisioned path shells out to `pac auth who` + `pac --version`, each
     // capped at 8s (see lib/pac-auth.js). Match the hook's ~30s budget so the
     // integration path doesn't flake on pac cold-start when pac is installed.
     timeout: 30_000,
   });
+  if (acks) {
+    // The probe becomes visible when opened, not when the detached writer has
+    // closed it. Join that writer before any assertion reads its JSON.
+    assert.equal(waitForDispatchers(acks, { timeoutMs: DISPATCH_WAIT_MS }), 1,
+      result.error || result.stderr || "the hook should start one dispatcher");
+    removeAfterDispatchers(acks, [acks]);
+  }
+  return result;
 }
 
 function writeDetectorFailurePreload(configDir) {
@@ -56,24 +67,10 @@ Module._load = function(request, parent, isMain) {
   return preload;
 }
 
-// Synchronous sleep that parks the thread instead of busy-spinning the CPU.
-function sleep(ms) {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-}
-
 // The detached dispatcher is a separate Node process. A full `node --test` run spawns
 // many processes in parallel, and under that load its cold start has taken > 5 s, so
-// give it generous headroom. Every caller waits for the probe to APPEAR, so the longer
-// deadline only costs time when the test is already failing.
+// give it generous headroom to finish the probe and acknowledge exit.
 const DISPATCH_WAIT_MS = 20_000;
-
-function waitForFile(filePath, timeoutMs) {
-  const deadline = Date.now() + timeoutMs;
-  while (!fs.existsSync(filePath) && Date.now() < deadline) {
-    sleep(25);
-  }
-  return fs.existsSync(filePath);
-}
 
 // Writes an isolated, provisioned telemetry config into configDir (temp
 // ikey.json + a resolver.js sibling — the dispatcher discovers region routing
@@ -139,7 +136,7 @@ test("exits 0 and emits skill_started to probe when skill is tracked (provisione
     fakeProbe: probePath,
   });
   assert.equal(status, 0);
-  assert.ok(waitForFile(probePath, DISPATCH_WAIT_MS), "dispatcher should have written probe");
+  assert.ok(fs.existsSync(probePath), "dispatcher should have written probe");
   const probe = JSON.parse(fs.readFileSync(probePath, "utf8"));
   const body = JSON.parse(probe.body);
   assert.equal(body.name, "PagesAIPluginEvent");
@@ -180,7 +177,7 @@ test("pretool hook reports the site framework in eventInfo from the payload cwd"
     fakeProbe: probePath,
   });
   assert.equal(status, 0);
-  assert.ok(waitForFile(probePath, DISPATCH_WAIT_MS), "dispatcher should have written probe");
+  assert.ok(fs.existsSync(probePath), "dispatcher should have written probe");
   const body = JSON.parse(JSON.parse(fs.readFileSync(probePath, "utf8")).body);
   // eventInfo is JSON-stringified for the wire (the tenant-side field mapping
   // flattens data.<key> and doesn't recurse) — see emit-dispatcher buildEnvelope.
@@ -221,7 +218,7 @@ test("pretool hook finds a site in a CHILD of cwd (recommended create-site layou
     fakeProbe: probePath,
   });
   assert.equal(status, 0);
-  assert.ok(waitForFile(probePath, DISPATCH_WAIT_MS), "dispatcher should have written probe");
+  assert.ok(fs.existsSync(probePath), "dispatcher should have written probe");
   const body = JSON.parse(JSON.parse(fs.readFileSync(probePath, "utf8")).body);
   assert.equal(JSON.parse(body.data.eventInfo).framework, "react");
 });
@@ -249,7 +246,7 @@ test("pretool hook emits without framework when cwd has multiple child sites", (
     fakeProbe: probePath,
   });
   assert.equal(status, 0);
-  assert.ok(waitForFile(probePath, DISPATCH_WAIT_MS), "dispatcher should still emit the event");
+  assert.ok(fs.existsSync(probePath), "dispatcher should still emit the event");
   const body = JSON.parse(JSON.parse(fs.readFileSync(probePath, "utf8")).body);
   const eventInfo =
     typeof body.data.eventInfo === "string" ? JSON.parse(body.data.eventInfo) : {};
@@ -276,7 +273,7 @@ test("pretool hook emits and exits 0 when optional detector fails to load", () =
   assert.equal(status, 0);
   assert.equal(stdout, "");
   assert.equal(stderr, "");
-  assert.ok(waitForFile(probePath, DISPATCH_WAIT_MS), "dispatcher should still emit the event");
+  assert.ok(fs.existsSync(probePath), "dispatcher should still emit the event");
   const body = JSON.parse(JSON.parse(fs.readFileSync(probePath, "utf8")).body);
   assert.equal(body.data.eventName, "skill_started");
   const eventInfo =
@@ -299,7 +296,7 @@ test("pretool hook omits framework when cwd is not a Power Pages SPA site", () =
     fakeProbe: probePath,
   });
   assert.equal(status, 0);
-  assert.ok(waitForFile(probePath, DISPATCH_WAIT_MS), "dispatcher should have written probe");
+  assert.ok(fs.existsSync(probePath), "dispatcher should have written probe");
   const body = JSON.parse(JSON.parse(fs.readFileSync(probePath, "utf8")).body);
   const eventInfo =
     typeof body.data.eventInfo === "string" ? JSON.parse(body.data.eventInfo) : {};
