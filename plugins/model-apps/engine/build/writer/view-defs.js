@@ -16,7 +16,6 @@ const { requestClientOf } = require('../../transport/dataverse-requests.js'); //
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
 const { ownValue } = require('../../support/own-keys.js');
 const { normalizeFormId } = require('../../features/forms/form-lookup.js');
-const { FORM_DESCRIPTIONS } = require('../../state/deployed-baseline.js');
 
 // --- phase builders (pure: spec -> SDK payloads) ---------------------------------------
 // Build a saved-query def. `v.filters[]` adds rich conditions ({ attr, op, value?/values? });
@@ -90,6 +89,7 @@ function formDescriptionChange(def, live, applied) {
 // but do not borrow a different pin's description, even when the name is unique in that snapshot.
 function appliedFormDescription(baseline, def, formId = def.formId) {
   const id = normalizeFormId(formId);
+  const { FORM_DESCRIPTIONS } = require('../../state/deployed-baseline.js');
   const descriptions = ownValue(baseline, FORM_DESCRIPTIONS);
   if (descriptions) {
     const text = ownValue(descriptions, id);

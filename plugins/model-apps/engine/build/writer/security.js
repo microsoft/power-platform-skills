@@ -154,6 +154,14 @@ async function securityPhase(callInputs, attemptState) {
   try {
     if (boundary) await boundary.findUngrantable();
     await securitySteps(callInputs, attemptState, boundary);
+    // Once security finishes (even with no grants declared), a later grant is new access to an existing app.
+    // End any first-build record without adding a promise turn. A withheld grant leaves the record open.
+    const { apply, ports, opts } = callInputs;
+    if (apply && ports?.firstBuildTables) {
+      const { appUniqueName } = require('../../contract/app-unique-name.js');
+      const record = ports.firstBuildTables.open({ workspaceDir: ports.leases.workspaceOf(opts), environment: opts.env, solution: spec.solution && spec.solution.uniqueName, app: appUniqueName(spec) });
+      if (record) record.end();
+    }
   } catch (err) {
     if (boundary) boundary.haltIfWithheld(err);
     throw err;

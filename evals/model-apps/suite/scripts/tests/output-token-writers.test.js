@@ -68,7 +68,7 @@ test('host/apply-snapshot-store.js writes the snapshot, the baseline and the rec
   // the store's records through the same writer the store module did before its rules moved into the engine. The record families
   // whose rules moved into engine/state write through that file port, so they are not writers of their own.
   const writers = scriptsMatching(/\bwriteFileAtomic\s*\(/);
-  const WRITERS = ['host/apply-snapshot-store.js', 'host/dashboard-create-journal.js', 'host/first-build-tables.js', 'host/node/managed-bindings-store.js', 'host/node/records-install.js', 'host/node/records-unguarded.js', 'host/node/records.js', 'host/node/state-files.js', 'host/ordinary-view-continuation.js', 'host/primary-length-receipts.js', 'host/stable-view-refusal.js'];
+  const WRITERS = ['host/apply-snapshot-store.js', 'host/dashboard-create-journal.js', 'host/node/managed-bindings-store.js', 'host/node/records-install.js', 'host/node/records-unguarded.js', 'host/node/records.js', 'host/node/state-files.js', 'host/ordinary-view-continuation.js', 'host/primary-length-receipts.js', 'host/stable-view-refusal.js'];
   assert.deepStrictEqual(writers, WRITERS, 'the baseline and the records are written by it, and by nothing else');
   const { openUnconfirmedWebResources, unconfirmedRecordPath } = require('../../../../../plugins/model-apps/scripts/host/web-resource-records.js');
   const environment = 'https://contoso.crm.dynamics.com';

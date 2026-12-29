@@ -17,7 +17,6 @@ const { hasUnsyncedEdits, unconfirmedWork } = require('../../support/unsynced-ed
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { normalizeFormId } = require('../../features/forms/form-lookup.js');
 const { appliedFormDescription, formDescriptionChange, viewReconcileEdits } = require('./view-defs.js');
-const { noteFormDescription } = require('../../state/deployed-baseline.js');
 const { authorizedFormRemovalEntry } = require('./sitemap-fence.js');
 const { diagnosticText } = require('../../contract/token-shapes.js');
 const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
@@ -270,7 +269,7 @@ function setupFormReconcile(run) {
       const pushed = await pushReconciled('form', formId, def, () => provision.pushArtifact('form', formId));
       if (descriptionToWrite && pushed?.saved === true) applied = descriptionToWrite;
     }
-    if (def.description || applied) noteFormDescription(result.created, normalizeFormId(formId), applied);
+    if (def.description || applied) require('../../state/deployed-baseline.js').noteFormDescription(result.created, normalizeFormId(formId), applied);
     await publishReconciled('form', formId, def.entityLogicalName, `form ${def.name}`);
     await ensureInSolution(formId, COMPONENT_TYPE.form, def.entityLogicalName);
     return formId;

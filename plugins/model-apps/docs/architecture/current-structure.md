@@ -11,8 +11,8 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 48 | ~8,000 |
 | Library (telemetry and the paths kept for released commands) | `scripts/lib/**` | 23 | ~3,000 |
-| Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 251 | ~26,900 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 752 | ~191,000 |
+| Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 250 | ~26,800 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 753 | ~191,000 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 3 | n/a |
 
@@ -23,7 +23,7 @@ orchestration still lives in entry scripts rather than in the engine.
 
 | Folder | Modules | Lines |
 |---|---:|---:|
-| `scripts/host/` | 201 | ~21,000 |
+| `scripts/host/` | 200 | ~20,900 |
 | `scripts/host/build-writer/` | 3 | ~50 |
 | `scripts/host/node/` | 32 | ~5,400 |
 | `scripts/host/node/ports/` | 15 | ~350 |
@@ -125,7 +125,7 @@ else, tracked or new, whatever this doc says.
 | `engine/features/web-resources/` | 5 | 2 | ~620 |
 | `engine/managed/` | 4 | 54 | ~16,600 |
 | `engine/gates/` | 3 | 41 | ~9,800 |
-| `engine/state/` | 3 | 15 | ~2,600 |
+| `engine/state/` | 3 | 16 | ~2,700 |
 | `engine/transport/` | 2 | 45 | ~12,000 |
 | `engine/context/` | 1 | 9 | ~1,600 |
 | `engine/codec/` | 0 | 5 | ~1,500 |
@@ -155,7 +155,7 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 ## Coupling at a glance
 
 - Require cycles: 4 strongly connected group(s), 17 modules, 22 requires inside them.
-- Modules whose require closure reaches no hard I/O built-in: 843 of 1074.
+- Modules whose require closure reaches no hard I/O built-in: 844 of 1074.
 
 [guardrails.md](guardrails.md) explains how these numbers are measured and kept from growing.
 

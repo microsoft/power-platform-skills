@@ -224,7 +224,7 @@ for (const [label, fault, published, owed] of [
 // The run after the one that made the app finds it there, and one without prompts refuses to update an existing app: a stop that says to run again names what
 // that takes. One text, whichever publish is owed; not when the app was there before, nor when none was made yet.
 test('build: a stop on an owed publish after this run created the app names what the next run without prompts needs, and that run then finishes', async () => {
-  const NEEDS = /This build created the app, so the next run updates an app that exists: a run without prompts \(--non-interactive\) refuses that unless it is given --allow-destructive\..* the next run also asks for approval of that access, and lists the --authorize keys\.$/;
+  const NEEDS = /This build created the app, so the next run updates an app that exists: a run without prompts \(--non-interactive\) refuses that unless it is given --allow-destructive\..* the next run can ask for approval of that access, and then lists the --authorize keys\. It does not ask for a persona.s access to a table this build made, unless somebody else has added rows to it since\.$/;
   const stopAt = async (env, which) => { env.arm({ at: which, answer: async () => UNAVAILABLE() }); const { halt } = await build(env); assert.equal(halt && halt.code, 'publish-owed', halt && halt.message); return halt.message; };
   assert.doesNotMatch(await stopAt(environment(), ORDER.plainTables), NEEDS, 'before the app was made');
   const env = environment();

@@ -1,4 +1,4 @@
-# build: 407 sends, 407 releases, 206 record operations
+# build: 407 sends, 407 releases, 218 record operations
 s1 GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 #-
   <- s1 200 #20574a442957
 s2 GET /WhoAmI #-
@@ -57,6 +57,9 @@ s23 POST /EntityDefinitions #4f827c458e87 solution=ContosoKitchen
   <- s23 204 #ad0d200245bc
 s24 GET /EntityDefinitions(<new10>)?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute #-
   <- s24 200 #cf7f1b86ce39
+file create app/.maker-workspace/first-build-tables/<hash2>.json.lock #b1ff591bdad2
+file write app/.maker-workspace/first-build-tables/<hash2>.json #328501a871a3
+file remove app/.maker-workspace/first-build-tables/<hash2>.json.lock
 log   [3/58] ✓ table contoso_project
 s25 POST /$batch #16cbce0f96e7 content-type=multipart/mixed;boundary=batch_<new101>
   <- s25 200 #60ed55b62c5e
@@ -95,6 +98,9 @@ s33 POST /EntityDefinitions #629031069b81 solution=ContosoKitchen
   <- s33 204 #133cab57727b
 s34 GET /EntityDefinitions(<new175>)?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute #-
   <- s34 200 #cd20bd3451ee
+file create app/.maker-workspace/first-build-tables/<hash2>.json.lock #89d2b45c2f17
+file replace app/.maker-workspace/first-build-tables/<hash2>.json #e955e8dda23b
+file remove app/.maker-workspace/first-build-tables/<hash2>.json.lock
 log   [21/58] ✓ table contoso_task
 s35 GET /EntityDefinitions(LogicalName='contoso_task') #-
   <- s35 200 #99734e40659c
@@ -116,6 +122,9 @@ s41 POST /EntityDefinitions #14fe9709cb1f solution=ContosoKitchen
   <- s41 204 #8030d5c9d610
 s42 GET /EntityDefinitions(<new295>)?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute #-
   <- s42 200 #586055968c29
+file create app/.maker-workspace/first-build-tables/<hash2>.json.lock #bfae769816f7
+file replace app/.maker-workspace/first-build-tables/<hash2>.json #89b49a90682b
+file remove app/.maker-workspace/first-build-tables/<hash2>.json.lock
 log   [26/58] ✓ table contoso_tag
 s43 GET /EntityDefinitions(LogicalName='contoso_project')/OneToManyRelationships?$select=SchemaName,ReferencingEntity,ReferencingAttribute #-
   <- s43 200 #c8b78defcc1b
@@ -315,34 +324,34 @@ s104 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' an
   <- s102 200 #c8b78defcc1b
   <- s103 200 #c8b78defcc1b
   <- s104 200 #c8b78defcc1b
-file write app/.maker-workspace/forms/<new494>.json #f8e0f81fb7d5
-file write app/.maker-workspace/forms/<new496>.json #86087b0d0d66
-file write app/.maker-workspace/forms/<new498>.json #5e35be581e2c
-file write app/.maker-workspace/forms/<new500>.json #6366d3759cc7
+file write app/.maker-workspace/forms/<new494>.json #8b9b2515582a
+file write app/.maker-workspace/forms/<new496>.json #0c78d27d0cd4
+file write app/.maker-workspace/forms/<new498>.json #cb5b431ee8bb
+file write app/.maker-workspace/forms/<new500>.json #43a8c7bc3bd0
 file replace app/.maker-workspace/manifest.json #6723dc6b0702
 file replace app/.maker-workspace/manifest.json #2ff0e68018fc
 file replace app/.maker-workspace/manifest.json #4d9e7e898ab6
 file replace app/.maker-workspace/manifest.json #c16a5032b2f5
-file replace app/.maker-workspace/forms/<new494>.json #d3b538ed4700
+file replace app/.maker-workspace/forms/<new494>.json #e49e8fbbe66e
 file replace app/.maker-workspace/manifest.json #c16a5032b2f5
-file replace app/.maker-workspace/forms/<new496>.json #3410a5edb56c
+file replace app/.maker-workspace/forms/<new496>.json #9a60a45519cf
 file replace app/.maker-workspace/manifest.json #c16a5032b2f5
-file replace app/.maker-workspace/forms/<new498>.json #0c0a81638260
+file replace app/.maker-workspace/forms/<new498>.json #e6229384da91
 file replace app/.maker-workspace/manifest.json #c16a5032b2f5
-file replace app/.maker-workspace/forms/<new500>.json #b5b52da9f439
+file replace app/.maker-workspace/forms/<new500>.json #f8628a05b395
 file replace app/.maker-workspace/manifest.json #c16a5032b2f5
-file replace app/.maker-workspace/forms/<new494>.json #060eaf9d1824
+file replace app/.maker-workspace/forms/<new494>.json #d5d063d8326e
 file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 file replace app/.maker-workspace/forms/<new496>.json #5a3832f4c9d6
 file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 file replace app/.maker-workspace/forms/<new498>.json #4704958afec3
 file replace app/.maker-workspace/manifest.json #c16a5032b2f5
-file replace app/.maker-workspace/forms/<new500>.json #bc18efc9a2a9
+file replace app/.maker-workspace/forms/<new500>.json #415a2717fe2c
 file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 file remove app/.maker-workspace/.metadata/entities/
 s105 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,AttributeType,DisplayName&$filter=LogicalName eq 'contoso_title' or LogicalName eq 'contoso_hours' or LogicalName eq 'contoso_done' or LogicalName eq 'contoso_projectid' #-
   <- s105 200 #967858d04a1c
-file replace app/.maker-workspace/forms/<new494>.json #b7edbc984632
+file replace app/.maker-workspace/forms/<new494>.json #f58d5156aee0
 s106 POST /systemforms?$select=formid #9ab1502065d9 prefer=return=representation
 s107 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,AttributeType,DisplayName&$filter=LogicalName eq 'contoso_name' or LogicalName eq 'contoso_email' or LogicalName eq 'contoso_notes' or LogicalName eq 'contoso_priority' or LogicalName eq 'contoso_stage' or LogicalName eq 'contoso_labels' or LogicalName eq 'contoso_billable' or LogicalName eq 'contoso_budget' or LogicalName eq 'contoso_due' or LogicalName eq 'contoso_headcount' or LogicalName eq 'contoso_rate' or LogicalName eq 'contoso_score' or LogicalName eq 'contoso_ref' or LogicalName eq 'contoso_contract' or LogicalName eq 'contoso_logo' or LogicalName eq 'contoso_parentprojectid' #-
   <- s107 200 #5ebda02be44f
@@ -354,11 +363,11 @@ file replace app/.maker-workspace/forms/<new496>.json #5a3832f4c9d6
 s109 GET /EntityDefinitions(LogicalName='contoso_task')/Attributes?$select=LogicalName,AttributeType,DisplayName&$filter=LogicalName eq 'contoso_title' or LogicalName eq 'contoso_hours' or LogicalName eq 'contoso_done' or LogicalName eq 'contoso_projectid' #-
   <- s109 200 #967858d04a1c
 file replace app/.maker-workspace/forms/<new498>.json #4704958afec3
-s110 POST /systemforms?$select=formid #4676e9c8fab0 prefer=return=representation
+s110 POST /systemforms?$select=formid #21bd946e5cbf prefer=return=representation
 file replace app/.maker-workspace/manifest.json #c16a5032b2f5
   <- s110 201 #d490e0495b08
 file write app/.maker-workspace/.metadata/forms/<new496>.baseline.json #5a3832f4c9d6
-file replace app/.maker-workspace/forms/<new500>.json #bc18efc9a2a9
+file replace app/.maker-workspace/forms/<new500>.json #415a2717fe2c
 file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 file write app/.maker-workspace/.metadata/forms/<new496>.meta.json #822019cef18d
 file write app/.maker-workspace/.metadata/forms/<new498>.baseline.json #4704958afec3
@@ -367,69 +376,69 @@ s111 POST /AddSolutionComponent #cf18bedfd74d
 file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 file write app/.maker-workspace/.metadata/forms/<new498>.meta.json #fd1af0db5c04
 log   [42/58] ✓ form "Task Quick Create"
-file write app/.maker-workspace/.metadata/forms/<new500>.baseline.json #bc18efc9a2a9
+file write app/.maker-workspace/.metadata/forms/<new500>.baseline.json #415a2717fe2c
 s112 POST /AddSolutionComponent #c3953e9ea4ed
   <- s112 200 #2eb15dfe5b59
-file write app/.maker-workspace/.metadata/forms/<new500>.meta.json #c56cbd9f85f0
+file write app/.maker-workspace/.metadata/forms/<new500>.meta.json #1142b6424eaf
 log   [43/58] ✓ form "Project Card"
 s113 POST /AddSolutionComponent #772a44e3a910
   <- s113 200 #699d7303bae1
 log   [44/58] ✓ form "Task"
 s114 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,AttributeType,DisplayName&$filter=LogicalName eq 'contoso_name' or LogicalName eq 'contoso_email' or LogicalName eq 'contoso_notes' or LogicalName eq 'contoso_priority' or LogicalName eq 'contoso_stage' or LogicalName eq 'contoso_labels' or LogicalName eq 'contoso_billable' or LogicalName eq 'contoso_budget' or LogicalName eq 'contoso_due' or LogicalName eq 'contoso_headcount' or LogicalName eq 'contoso_rate' or LogicalName eq 'contoso_score' or LogicalName eq 'contoso_ref' or LogicalName eq 'contoso_contract' or LogicalName eq 'contoso_logo' or LogicalName eq 'contoso_parentprojectid' #-
   <- s114 200 #5ebda02be44f
-s115 POST /systemforms?$select=formid #a084ae62bca4 prefer=return=representation
+s115 POST /systemforms?$select=formid #11da1e9ce101 prefer=return=representation
   <- s115 201 #a5628fe51d0b
-file replace app/.maker-workspace/forms/<new494>.json #b7edbc984632
+file replace app/.maker-workspace/forms/<new494>.json #f58d5156aee0
 file replace app/.maker-workspace/manifest.json #c16a5032b2f5
-file write app/.maker-workspace/.metadata/forms/<new494>.baseline.json #b7edbc984632
-file write app/.maker-workspace/.metadata/forms/<new494>.meta.json #b27b007c54c3
+file write app/.maker-workspace/.metadata/forms/<new494>.baseline.json #f58d5156aee0
+file write app/.maker-workspace/.metadata/forms/<new494>.meta.json #175378274751
 s116 POST /AddSolutionComponent #1c6c8e67ff7c
   <- s116 200 #ece0fd44ff52
 log   [41/58] ✓ form "Project"
 s117 GET /systemforms(<new494>)?$select=formid #-
   <- s117 200 #556b10156483
 s118 GET /systemforms(<new494>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s118 200 #666948fb1832
+  <- s118 200 #0bb871b27e66
 s119 GET /systemforms(<new494>)?$select=formid #-
   <- s119 200 #556b10156483
-file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #800a01e092bb
-file replace app/.maker-workspace/forms/<new494>.json #77d127523c16
+file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #e11541bb2758
+file replace app/.maker-workspace/forms/<new494>.json #41bacd769f54
 file replace app/.maker-workspace/manifest.json #c16a5032b2f5
-file replace app/.maker-workspace/.metadata/forms/<new494>.baseline.json #77d127523c16
-file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #898bb0ab4b8d
-file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #0437689551fc
-file replace app/.maker-workspace/forms/<new494>.json #9b2c2dbed303
+file replace app/.maker-workspace/.metadata/forms/<new494>.baseline.json #41bacd769f54
+file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #aafbcea4ee83
+file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #a763ea10eb24
+file replace app/.maker-workspace/forms/<new494>.json #0028e890dcd1
 file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 s120 GET /systemforms(<new494>)?$select=formid #-
   <- s120 200 #556b10156483
 s121 GET /systemforms(<new494>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,type #-
   <- s121 200 #b9fc533bebd4
-s122 PATCH /systemforms(<new494>)?$select=formid #5d56c32bb75b if-match=W/"5336" prefer=return=representation
+s122 PATCH /systemforms(<new494>)?$select=formid #3f5bbbdd9352 if-match=W/"5336" prefer=return=representation
   <- s122 200 #556b10156483
 s123 GET /systemforms(<new494>)?$select=formid #-
   <- s123 200 #556b10156483
 s124 GET /systemforms(<new494>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s124 200 #b5ef56f72783
+  <- s124 200 #a6116583f8f1
 s125 GET /systemforms(<new494>)?$select=formid #-
   <- s125 200 #556b10156483
-file replace app/.maker-workspace/forms/<new494>.json #9887e7943254
+file replace app/.maker-workspace/forms/<new494>.json #48223d819bda
 file replace app/.maker-workspace/manifest.json #c16a5032b2f5
-file replace app/.maker-workspace/.metadata/forms/<new494>.baseline.json #9887e7943254
-file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #2a833f6102d8
+file replace app/.maker-workspace/.metadata/forms/<new494>.baseline.json #48223d819bda
+file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #cddefcb83110
 log   [45/58] ✓ wire 1 event handler(s) on contoso_project
 s126 PATCH /systemforms(<new494>) #976cc15936c2
   <- s126 204 #f5356439d6af
 s127 PATCH /systemforms(<new500>) #976cc15936c2
   <- s127 204 #db06cdb57224
 s128 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
-  <- s128 200 #240db3862291
+  <- s128 200 #5a2c1fb3df0a
 s129 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
-  <- s129 200 #240db3862291
+  <- s129 200 #5a2c1fb3df0a
 s130 GET /systemforms(<new500>)?$select=formid #-
   <- s130 200 #877c49afddcb
 s131 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
-  <- s131 200 #240db3862291
-s132 PATCH /systemforms(<new500>) #ac43a12e2863 if-match=W/"5335"
+  <- s131 200 #5a2c1fb3df0a
+s132 PATCH /systemforms(<new500>) #2d7b2c3e9ab1 if-match=W/"5335"
   <- s132 204 #0347916f3980
 s133 GET /systemforms?$select=formid,name&$filter=objecttypecode eq 'contoso_task' and type eq 2 and formactivationstate eq 1&$top=250 #-
   <- s133 200 #b50bcc98a4d5
@@ -439,33 +448,33 @@ log   [46/58] ✓ form order for contoso_task: 'Task'
 s135 GET /systemforms(<new500>)?$select=formid #-
   <- s135 200 #877c49afddcb
 s136 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s136 200 #c27b573ca57d
+  <- s136 200 #1cd95923bd97
 s137 GET /systemforms(<new500>)?$select=formid #-
   <- s137 200 #877c49afddcb
-file replace app/.maker-workspace/.metadata/forms/<new500>.meta.json #8dc99d1bd03c
-file replace app/.maker-workspace/forms/<new500>.json #327b4ce4eea0
+file replace app/.maker-workspace/.metadata/forms/<new500>.meta.json #f70149a4a309
+file replace app/.maker-workspace/forms/<new500>.json #bddd400a9dd6
 file replace app/.maker-workspace/manifest.json #c16a5032b2f5
-file replace app/.maker-workspace/.metadata/forms/<new500>.baseline.json #327b4ce4eea0
-file replace app/.maker-workspace/.metadata/forms/<new500>.meta.json #a3095c5c15f4
-file replace app/.maker-workspace/.metadata/forms/<new500>.meta.json #946585844fcf
-file replace app/.maker-workspace/forms/<new500>.json #1f6b632aca83
+file replace app/.maker-workspace/.metadata/forms/<new500>.baseline.json #bddd400a9dd6
+file replace app/.maker-workspace/.metadata/forms/<new500>.meta.json #ae69fc918719
+file replace app/.maker-workspace/.metadata/forms/<new500>.meta.json #899bb75fe109
+file replace app/.maker-workspace/forms/<new500>.json #44dace0ee394
 file replace app/.maker-workspace/manifest.json #c16a5032b2f5
 s138 GET /systemforms(<new500>)?$select=formid #-
   <- s138 200 #877c49afddcb
 s139 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,type #-
   <- s139 200 #73cdf0bcc517
-s140 PATCH /systemforms(<new500>)?$select=formid #70078c3c2b82 if-match=W/"5335" prefer=return=representation
+s140 PATCH /systemforms(<new500>)?$select=formid #3fefbe4b4c5b if-match=W/"5335" prefer=return=representation
   <- s140 200 #877c49afddcb
 s141 GET /systemforms(<new500>)?$select=formid #-
   <- s141 200 #877c49afddcb
 s142 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s142 200 #65261383199b
+  <- s142 200 #cd59a60b61f9
 s143 GET /systemforms(<new500>)?$select=formid #-
   <- s143 200 #877c49afddcb
-file replace app/.maker-workspace/forms/<new500>.json #0001f36e3176
+file replace app/.maker-workspace/forms/<new500>.json #7f584e2c2995
 file replace app/.maker-workspace/manifest.json #c16a5032b2f5
-file replace app/.maker-workspace/.metadata/forms/<new500>.baseline.json #0001f36e3176
-file replace app/.maker-workspace/.metadata/forms/<new500>.meta.json #7a2b6a0330eb
+file replace app/.maker-workspace/.metadata/forms/<new500>.baseline.json #7f584e2c2995
+file replace app/.maker-workspace/.metadata/forms/<new500>.meta.json #5eab7d094c91
 log   [47/58] ✓ place 1 quick-view(s) on contoso_task
 s144 GET /appactions?$select=appactionid,buttonlabeltext&$filter=contextvalue eq 'contoso_project'&$top=1 #-
   <- s144 200 #c8b78defcc1b
@@ -500,45 +509,45 @@ file replace app/.maker-workspace/dashboards/<new676>.json #de5530c02af1
 file replace app/.maker-workspace/manifest.json #24c2ca84a776
 file replace app/.maker-workspace/dashboards/<new676>.json #b18feb419569
 file replace app/.maker-workspace/manifest.json #24c2ca84a776
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #97a3796f23c9
-file write app/.maker-workspace/dashboard-publication.<hash2>.json #316771557b6c
-file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
+file create app/.maker-workspace/dashboard-publication.<hash3>.json.lock #dfb0236a7c44
+file write app/.maker-workspace/dashboard-publication.<hash3>.json #316771557b6c
+file remove app/.maker-workspace/dashboard-publication.<hash3>.json.lock
 s151 POST /systemforms?$select=formid #1cc3bbb2e1ac prefer=return=representation
   <- s151 201 #a7c86033282e
 file replace app/.maker-workspace/dashboards/<new676>.json #b18feb419569
 file replace app/.maker-workspace/manifest.json #24c2ca84a776
 file write app/.maker-workspace/.metadata/dashboards/<new676>.baseline.json #b18feb419569
 file write app/.maker-workspace/.metadata/dashboards/<new676>.meta.json #c0f9171d0af8
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #47dbb01ae532
-file replace app/.maker-workspace/dashboard-publication.<hash2>.json #38bc7a905dab
-file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
+file create app/.maker-workspace/dashboard-publication.<hash3>.json.lock #99f10610da8c
+file replace app/.maker-workspace/dashboard-publication.<hash3>.json #38bc7a905dab
+file remove app/.maker-workspace/dashboard-publication.<hash3>.json.lock
 s152 GET /systemforms(<new676>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled #-
   <- s152 200 #865b69915224
 s153 GET /systemforms(<new676>)?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled #-
   <- s153 200 #acec437df44e
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #c163baab719f
-file replace app/.maker-workspace/dashboard-publication.<hash2>.json #75aa7d4b7a08
-file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
+file create app/.maker-workspace/dashboard-publication.<hash3>.json.lock #3431b3e9a22c
+file replace app/.maker-workspace/dashboard-publication.<hash3>.json #75aa7d4b7a08
+file remove app/.maker-workspace/dashboard-publication.<hash3>.json.lock
 s154 POST /PublishXml #09fc524b30d4 publish=importexportxml(dashboards(dashboard=#id))
   <- s154 204 #01ba4719c80b
 s155 GET /systemforms(<new676>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled #-
   <- s155 200 #6a721e100e2f
 s156 GET /systemforms(<new676>)?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled #-
   <- s156 200 #6a721e100e2f
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #fa63febc9edf
-file replace app/.maker-workspace/dashboard-publication.<hash2>.json #1127fb3cec42
-file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #de50793cc1db
-file replace app/.maker-workspace/dashboard-publication.<hash2>.json #e04acd99b2fd
-file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
+file create app/.maker-workspace/dashboard-publication.<hash3>.json.lock #3be27acd2fc1
+file replace app/.maker-workspace/dashboard-publication.<hash3>.json #1127fb3cec42
+file remove app/.maker-workspace/dashboard-publication.<hash3>.json.lock
+file create app/.maker-workspace/dashboard-publication.<hash3>.json.lock #6f4b14654969
+file replace app/.maker-workspace/dashboard-publication.<hash3>.json #e04acd99b2fd
+file remove app/.maker-workspace/dashboard-publication.<hash3>.json.lock
 s157 POST /AddSolutionComponent #765f2d75011a
   <- s157 200 #c920d118faf7
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #3f0d83aa7bc1
-file replace app/.maker-workspace/dashboard-publication.<hash2>.json #526179c6f3dd
-file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
-file create app/.maker-workspace/dashboard-publication.<hash2>.json.lock #3b4be37f3edd
-file remove app/.maker-workspace/dashboard-publication.<hash2>.json
-file remove app/.maker-workspace/dashboard-publication.<hash2>.json.lock
+file create app/.maker-workspace/dashboard-publication.<hash3>.json.lock #fa1b42cfaf37
+file replace app/.maker-workspace/dashboard-publication.<hash3>.json #526179c6f3dd
+file remove app/.maker-workspace/dashboard-publication.<hash3>.json.lock
+file create app/.maker-workspace/dashboard-publication.<hash3>.json.lock #00364c5fbc5f
+file remove app/.maker-workspace/dashboard-publication.<hash3>.json
+file remove app/.maker-workspace/dashboard-publication.<hash3>.json.lock
 log   [49/58] ✓ dashboard "Kitchen Overview" (3 tile(s))
 s158 GET /EntityDefinitions(LogicalName='contact')?$select=MetadataId,EntitySetName #-
   <- s158 200 #d799a22f53ef
@@ -634,8 +643,8 @@ s197 GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmodulei
 s198 POST /PublishXml #b09b53e0f580 publish=importexportxml(appmodules(appmodule=#id))
   <- s198 204 #01ba4719c80b
 log   [51/58] ✓ app "Kitchen Sink"
-file create app/.maker-workspace/app-pages.<hash1>.lock #e1dd1d3a3c18
-file create app/.maker-workspace/pages-contoso_kitchensink.lock #78b6103322e2
+file create app/.maker-workspace/app-pages.<hash1>.lock #c2ef927d4ba1
+file create app/.maker-workspace/pages-contoso_kitchensink.lock #f7c3b3e16ad1
 s199 GET /uxagentprojects?$select=uxagentprojectid,name #-
   <- s199 200 #be8ce1618849
 s200 GET /appmodules?$select=appmoduleid,appmoduleidunique&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
@@ -650,7 +659,7 @@ s204 GET /EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode
   <- s204 200 #883254296e9d
 log
 log+ ▶ pages
-file write app/.maker-workspace/page-ownership.pending.<hash3>.json #d3281c5d7f34
+file write app/.maker-workspace/page-ownership.pending.<hash4>.json #d3281c5d7f34
 s205 GET /EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,SchemaName,DisplayName,Description,EntitySetName,IsCustomEntity,PrimaryNameAttribute,PrimaryIdAttribute,PrimaryImageAttribute&$expand=Attributes($select=LogicalName,DisplayName,Description,AttributeType,AttributeTypeName,IsCustomAttribute,IsValidForUpdate,IsValidForRead,AttributeOf,IsSecured) #-
   <- s205 200 #83014875ec5f
 s206 GET /EntityDefinitions(LogicalName='contoso_project')/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options) #-
@@ -725,8 +734,8 @@ s240 GET /uxagentprojects(<new716>)?$select=uxagentprojectid,name #-
   <- s240 200 #e377ddd325eb
 s241 GET /uxagentprojectfiles?$select=uxagentprojectfileid,filename,filetype&$filter=_uxagentprojectid_value eq <new716> #-
   <- s241 200 #d343e9c152e1
-file write app/.maker-workspace/page-ownership.created.<hash4>.json #e324307a4960
-file remove app/.maker-workspace/page-ownership.pending.<hash3>.json
+file write app/.maker-workspace/page-ownership.created.<hash5>.json #e324307a4960
+file remove app/.maker-workspace/page-ownership.pending.<hash4>.json
 s242 POST /webresourceset #ef5c9512f0fc
   <- s242 204 #10204c95cb5d
 s243 POST /PublishXml #0a84ca31ae76 publish=importexportxml(webresources(webresource=#id))
@@ -761,7 +770,7 @@ s257 GET /uxagentprojectfiles?$select=uxagentprojectfileid,versionnumber,_uxagen
   <- s257 200 #27fdf990bd93
 s258 GET /uxagentprojects?$select=uxagentprojectid,versionnumber&$filter=uxagentprojectid eq <new716> #-
   <- s258 200 #1ff9b189b5b1
-file write app/.maker-workspace/page-published.<hash5>.json #0d78e5d0dc34
+file write app/.maker-workspace/page-published.<hash6>.json #0d78e5d0dc34
 s259 POST /AddSolutionComponent #bcb66277b34a
   <- s259 200 #09830e05054e
 log   [52/58] ✓ page "Kitchen Page"
@@ -904,35 +913,38 @@ log   [56/58] ✓ grant privileges to existing role "Basic User"
 s319 GET /EntityDefinitions?$select=LogicalName,MetadataId&$filter=LogicalName eq 'contoso_project' or LogicalName eq 'contoso_task' or LogicalName eq 'contoso_tag' #-
   <- s319 200 #d33b9c792bd5
 s320 GET /systemforms(<new494>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
-  <- s320 200 #456f8c232384
+  <- s320 200 #0bfa2924a418
 s321 GET /systemforms(<new494>)?$select=formid #-
   <- s321 200 #bc340c847e38
 s322 GET /systemforms(<new494>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,type #-
-  <- s322 200 #456f8c232384
-s323 PATCH /systemforms(<new494>) #4e0e2008916a if-match=W/"5380"
+  <- s322 200 #0bfa2924a418
+s323 PATCH /systemforms(<new494>) #5ac12ce2f75b if-match=W/"5380"
   <- s323 204 #1737397354c1
 log   [57/58] ✓ form roles for Project on contoso_project
+file create app/.maker-workspace/first-build-tables/<hash2>.json.lock #f5627635abc4
+file replace app/.maker-workspace/first-build-tables/<hash2>.json #f193fe715d37
+file remove app/.maker-workspace/first-build-tables/<hash2>.json.lock
 log
 log+ ▶ publish
 s324 GET /systemforms(<new494>)?$select=formid #-
   <- s324 200 #bc340c847e38
 s325 GET /systemforms(<new494>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s325 200 #5ffba710dd86
+  <- s325 200 #00a0880510aa
 s326 GET /systemforms(<new494>)?$select=formid #-
   <- s326 200 #bc340c847e38
-file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #ec4d991d5593
-file replace app/.maker-workspace/forms/<new494>.json #f1ecd9c13fcc
-file replace app/.maker-workspace/.metadata/forms/<new494>.baseline.json #f1ecd9c13fcc
-file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #21139a65f483
+file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #af53232232b6
+file replace app/.maker-workspace/forms/<new494>.json #c41ff66b012e
+file replace app/.maker-workspace/.metadata/forms/<new494>.baseline.json #c41ff66b012e
+file replace app/.maker-workspace/.metadata/forms/<new494>.meta.json #5b2d2f7ee8ce
 s327 GET /systemforms(<new500>)?$select=formid #-
   <- s327 200 #3e7419115f6f
 s328 GET /systemforms(<new500>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,formxml,name,type,objecttypecode,formpresentation,formactivationstate,uniquename,description,versionnumber #-
-  <- s328 200 #826be37dde4c
+  <- s328 200 #b683bb28dcaf
 s329 GET /systemforms(<new500>)?$select=formid #-
   <- s329 200 #3e7419115f6f
-file replace app/.maker-workspace/forms/<new500>.json #0001f36e3176
-file replace app/.maker-workspace/.metadata/forms/<new500>.baseline.json #0001f36e3176
-file replace app/.maker-workspace/.metadata/forms/<new500>.meta.json #965711756605
+file replace app/.maker-workspace/forms/<new500>.json #7f584e2c2995
+file replace app/.maker-workspace/.metadata/forms/<new500>.baseline.json #7f584e2c2995
+file replace app/.maker-workspace/.metadata/forms/<new500>.meta.json #6673dc019271
 s330 GET /appmodules(<new686>)?$select=appmoduleid #-
   <- s330 200 #d6a37a80b5c5
 s331 GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,aiappdescription&$filter=appmoduleid eq <new686>&$top=1 #-
@@ -1010,12 +1022,12 @@ s363 GET /systemforms(<new676>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$se
 s364 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq <new494>&$top=1 #-
 s365 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task' and type eq 2&$top=2 #-
   <- s363 200 #92f191d7da9b
-  <- s364 200 #be8d5d350022
+  <- s364 200 #0b3a294296ca
   <- s365 200 #8492e1f867d1
 s366 GET /systemforms(<new676>)?$select=formid #-
   <- s366 200 #a17676143436
 s367 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq <new500>&$top=1 #-
-  <- s367 200 #3774a3704f9d
+  <- s367 200 #3c508f5233f8
 s368 GET /systemforms(<new676>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled,iscustomizable,componentstate,versionnumber #-
   <- s368 200 #0ebe9ff1c4e4
 s369 GET /systemforms(<new676>)?$select=formid #-
@@ -1104,8 +1116,8 @@ s407 GET /savedqueries?$select=returnedtypecode&$filter=savedqueryid eq <new486>
   <- s407 200 #8c718ab59db2
 log
 log+ ✓ verify PASS (73/73 present)
-file create app/.maker-workspace/apply-snapshot.lock #27aa199646de
+file create app/.maker-workspace/apply-snapshot.lock #95ce5c9c2042
 file remove app/.maker-workspace/apply-snapshot.lock
 file remove app/.maker-workspace/app-build.<hash1>.lock
 settled: returned
-end value ok=true #9b262e1d93c3
+end value ok=true #78725350aaad

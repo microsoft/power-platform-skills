@@ -8,13 +8,10 @@
 //     "tables": { "contoso_project": { "id": "<MetadataId>", "rows": "contoso_projects" } } }
 // It can only spare a question, so everything here fails towards asking: a record that is missing, does not read back whole, was made for
 // another environment or app, or stands beside any sign of a finished build answers nothing, and a change that cannot be made is not made.
-const fs = require('node:fs');
-const path = require('node:path');
-const { createHash } = require('node:crypto');
-const { environmentFingerprint, workspaceRoot } = require('./page-ownership-records.js');
-const { writeFileAtomic } = require('./apply-snapshot-store.js');
-const { withRecordLease } = require('./record-lease.js');
-const { STAGES } = require('../../engine/support/stages.js');
+const { sha256Of } = require('./hashing.js');
+const { createPageOwnershipRecords } = require('./page-ownership-records.js');
+const { createRecordLease } = require('./record-lease.js');
+const { STAGES } = require('../support/stages.js');
 
 const DIRECTORY = 'first-build-tables';
 const GUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
@@ -29,10 +26,10 @@ const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 //   A build whose verify found something missing is complete there and leaves no last-applied.json, so both are asked. The log names the
 //   app by its display name, which can change, so a finished build of any app in this workspace counts. A line that does not parse, or no
 //   log at all beside a record, says that this account is not whole.
-function mayHaveFinished(root) {
-  try { fs.lstatSync(path.join(root, 'last-applied.json')); return true; } catch (error) { if (error.code !== 'ENOENT') return true; }
+function mayHaveFinished(files, root) {
+  try { files.lstat(files.join(root, 'last-applied.json')); return true; } catch (error) { if (error.code !== 'ENOENT') return true; }
   let phases;
-  for (const line of fs.readFileSync(path.join(root, 'build-log.jsonl'), 'utf8').split('\n')) {
+  for (const line of files.readText(files.join(root, 'build-log.jsonl')).split('\n')) {
     if (!line.trim()) continue;
     const entry = JSON.parse(line);
     if (entry.event === 'run-start') phases = entry.phases;
@@ -41,21 +38,25 @@ function mayHaveFinished(root) {
   return false;
 }
 
-function openFirstBuildTables({ workspaceDir, environment, solution, app }) {
+function openFirstBuildTables(ports, { workspaceDir, environment, solution, app }) {
+  const { files } = ports;
+  const { environmentFingerprint, workspaceRoot } = createPageOwnershipRecords(ports);
+  const { withRecordLease } = createRecordLease(ports);
+  const sha256 = sha256Of(ports);
   const quietly = (fn) => { try { return fn(); } catch { return null; } };
   const place = (create) => {
     const root = workspaceRoot(workspaceDir, create);
-    const dir = root && workspaceRoot(path.join(root, DIRECTORY), create);
+    const dir = root && workspaceRoot(files.join(root, DIRECTORY), create);
     const fingerprint = environmentFingerprint(environment);
-    const name = `${createHash('sha256').update(JSON.stringify([fingerprint, String(solution).toLowerCase(), String(app).toLowerCase()])).digest('hex')}.json`;
-    return dir ? { root, dir, name, file: path.join(dir, name), fingerprint } : null;
+    const name = `${sha256(JSON.stringify([fingerprint, String(solution).toLowerCase(), String(app).toLowerCase()]))}.json`;
+    return dir ? { root, dir, name, file: files.join(dir, name), fingerprint } : null;
   };
   // The record at `at`: undefined when there is none; one that is not whole throws, and is never replaced or added to.
   const recordAt = (at) => {
     let stat;
-    try { stat = fs.lstatSync(at.file); } catch (error) { if (error.code === 'ENOENT') return undefined; throw error; }
+    try { stat = files.lstat(at.file); } catch (error) { if (error.code === 'ENOENT') return undefined; throw error; }
     if (!stat.isFile() || stat.nlink !== 1) throw new Error('not a plain file');
-    const d = JSON.parse(fs.readFileSync(at.file, 'utf8'));
+    const d = JSON.parse(files.readText(at.file));
     if (!isRecord(d) || d.version !== 1 || d.environment !== at.fingerprint || typeof d.ended !== 'boolean' || !isRecord(d.tables)
       || !Object.entries(d.tables).every(([table, t]) => NAME.test(table) && isRecord(t) && GUID.test(t.id) && NAME.test(t.rows))) throw new Error('not a whole record');
     return d;
@@ -64,7 +65,7 @@ function openFirstBuildTables({ workspaceDir, environment, solution, app }) {
     const at = place(create);
     return at && withRecordLease(at.dir, at.name, () => {
       const record = next(recordAt(at), at);
-      if (record) writeFileAtomic(at.file, `${JSON.stringify(record)}\n`);
+      if (record) files.writeAtomic(at.file, `${JSON.stringify(record)}\n`);
     });
   });
   return {
@@ -81,7 +82,7 @@ function openFirstBuildTables({ workspaceDir, environment, solution, app }) {
     read: () => quietly(() => {
       const at = place(false);
       const record = at && recordAt(at);
-      return record && !record.ended && !mayHaveFinished(at.root) ? new Map(Object.entries(record.tables)) : null;
+      return record && !record.ended && !mayHaveFinished(files, at.root) ? new Map(Object.entries(record.tables)) : null;
     }),
   };
 }

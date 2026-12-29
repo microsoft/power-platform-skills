@@ -44,6 +44,25 @@ const NAVIGATION = fakeWorld({ app: true }).app.state.xml;
 // The writes a run ATTEMPTED, as the child recorded them before each was answered (helpers/page-upload-rerun-child.js), by `METHOD /route`.
 const writesOf = (r) => r.attempts.filter((a) => a.method !== 'GET').map((a) => `${a.method} ${new URL(a.url).pathname.replace(/^\/api\/data\/v[0-9.]+/, '')}`);
 
+test('the path probe records both paths of a move, but not its files’ contents or descriptor buffers', () => {
+  const cwd = makeTempDir('page-path-probe-');
+  const log = path.join(cwd, 'paths.jsonl');
+  const preload = path.join(__dirname, 'helpers', 'path-access-preload.js');
+  const child = spawnSync(process.execPath, ['--require', preload, '-e', `
+    const fs = require('node:fs');
+    const data = Buffer.from('page-create/is-not-a-path');
+    fs.writeFileSync(Buffer.from('source'), data);
+    fs.renameSync(Buffer.from('source'), 'target');
+    const fd = fs.openSync('target', 'r');
+    try { fs.readSync(fd, data); } finally { fs.closeSync(fd); }
+  `], { cwd, env: { ...process.env, PATH_ACCESS_LOG: log }, encoding: 'utf8' });
+  assert.equal(child.status, 0, child.stderr);
+  const paths = fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  assert.ok(paths.some(([call, p]) => call === 'writeFileSync' && p === 'source'));
+  assert.deepEqual(paths.filter(([call]) => call === 'renameSync'), [['renameSync', 'source'], ['renameSync', 'target']]);
+  assert.deepEqual(paths.filter(([, p]) => p === 'page-create/is-not-a-path'), []);
+});
+
 // One run of the command line by `route`, over a world that holds `m.pages` (the seeded pages and what earlier runs committed).
 function run(m, route, argv, { killAfterWrite, loseAnswerAtWrite, sigintAtWrite, refuseFirstBatch, readAs, cwd = m.work, execArgv = [], extraEnv = {} } = {}) {
   m.runs += 1;

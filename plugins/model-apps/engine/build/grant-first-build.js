@@ -5,7 +5,7 @@
 //   - the App Spec declares it without `existing: true`, and the grant is a persona's. A `roleGrants` role is somebody's own, with members
 //     of its own, and still needs its key; a persona's role that another account made is refused before this is asked;
 //   - this workspace's record names it, for this environment and app, and no build here has given the app's roles their access or finished
-//     (scripts/host/first-build-tables.js, which answers nothing for a record it cannot trust);
+//     (engine/state/first-build-tables.js, which answers nothing for a record it cannot trust);
 //   - the table that is there now has the recorded id: one deleted and made again is another table;
 //   - it holds no rows but this account's own: no more of them than the spec's sample rows, each created and last changed by this account and
 //     not changed since its create (rowsOnlyOwn). A table made yesterday can have been filled since, or a sample row turned into a real one, and

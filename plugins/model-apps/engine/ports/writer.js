@@ -105,7 +105,7 @@ const WRITER_OPTIONAL_PORTS = Object.freeze({
   utf8: Object.freeze(['decodeFatal']),
   primaryLengths: Object.freeze(['open']),
   // open({ workspaceDir, environment, solution, app, create? }) -> { note(table, { id, rows }), end(), read() }, or undefined where the workspace
-  // keeps none and `create` is not set: the tables this app's first build made (scripts/host/first-build-tables.js). A host without it asks.
+  // keeps none and `create` is not set: the tables this app's first build made (engine/state/first-build-tables.js). A host without it asks.
   firstBuildTables: Object.freeze(['open']),
 });
 
