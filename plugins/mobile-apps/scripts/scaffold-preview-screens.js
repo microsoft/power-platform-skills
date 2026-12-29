@@ -431,10 +431,80 @@ function restoreStarterOuterLayout(generated) {
   return TEMPLATE_RETURN.test(restored) ? restored : null;
 }
 
+const NOFOLLOW_FLAG = typeof fs.constants.O_NOFOLLOW === 'number' ? fs.constants.O_NOFOLLOW : 0;
+
+/**
+ * Rejects symlinked `.tmp` or `.tmp/starter-outer-layout.tsx` paths so snapshot reads and writes
+ * can never escape the app root or overwrite a customer file outside it.
+ */
+function assertSafeSnapshotPath(root) {
+  const tmpDir = path.join(root, '.tmp');
+  const snapshotPath = path.join(root, STARTER_OUTER_LAYOUT);
+  try {
+    const dirStat = fs.lstatSync(tmpDir);
+    if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
+      throw new Blocked(`${path.posix.dirname(STARTER_OUTER_LAYOUT)} must be a regular directory inside the app root.`);
+    }
+  } catch (error) {
+    if (error instanceof Blocked) throw error;
+    if (error?.code !== 'ENOENT') throw error;
+  }
+  try {
+    const fileStat = fs.lstatSync(snapshotPath);
+    if (fileStat.isSymbolicLink() || !fileStat.isFile()) {
+      throw new Blocked(`${STARTER_OUTER_LAYOUT} must be a regular file inside the app root.`);
+    }
+  } catch (error) {
+    if (error instanceof Blocked) throw error;
+    if (error?.code !== 'ENOENT') throw error;
+  }
+  return snapshotPath;
+}
+
 function readStarterOuterLayout(root, currentGenerated) {
-  const saved = readText(path.join(root, STARTER_OUTER_LAYOUT));
+  const snapshotPath = assertSafeSnapshotPath(root);
+  let saved = null;
+  try {
+    const fd = fs.openSync(snapshotPath, fs.constants.O_RDONLY | NOFOLLOW_FLAG);
+    try {
+      const stat = fs.fstatSync(fd);
+      if (stat.isFile()) {
+        saved = fs.readFileSync(fd, 'utf8').replace(/\r\n/g, '\n');
+      }
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch (error) {
+    if (error?.code === 'ELOOP') {
+      throw new Blocked(`${STARTER_OUTER_LAYOUT} must not be a symbolic link.`);
+    }
+    if (error?.code !== 'ENOENT') throw error;
+  }
   if (saved && TEMPLATE_RETURN.test(saved)) return saved;
   return currentGenerated ? restoreStarterOuterLayout(currentGenerated) : null;
+}
+
+function writeStarterOuterLayoutSnapshot(root, content) {
+  const snapshotPath = assertSafeSnapshotPath(root);
+  const tmpDir = path.dirname(snapshotPath);
+  fs.mkdirSync(tmpDir, { recursive: true });
+  // Re-verify after mkdir in case `.tmp` was replaced concurrently, then write via an exclusive
+  // temp sibling and atomic rename so an existing file is replaced cleanly without following symlinks.
+  assertSafeSnapshotPath(root);
+  const stagePath = path.join(tmpDir, `.starter-outer-layout.${process.pid}.${Date.now()}.tmp`);
+  const fd = fs.openSync(stagePath, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | NOFOLLOW_FLAG, 0o600);
+  try {
+    fs.writeFileSync(fd, content, 'utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
+  try {
+    assertSafeSnapshotPath(root);
+    fs.renameSync(stagePath, snapshotPath);
+  } catch (error) {
+    fs.rmSync(stagePath, { force: true });
+    throw error;
+  }
 }
 
 function writeIfChanged(root, relative, content, written) {
@@ -484,7 +554,9 @@ function scaffoldPreviewScreens({ workingDir, graph, replaceHomeIfSha256 }) {
   if (unbuildable) throw new Blocked(unbuildable);
   const stylingProblem = newAppTailwindProblem(inspectTamaguiSupport(root));
   if (stylingProblem) throw new Blocked(stylingProblem);
-  // Preflight Home replacement before writing layouts so a deleted/changed approved Home blocks cleanly with zero partial writes.
+  // Preflight Home replacement and snapshot path safety before writing layouts so an invalid or
+  // symlinked path blocks cleanly with zero partial writes.
+  assertSafeSnapshotPath(root);
   if (!entryScreen.kept) {
     canReplaceHome(root, replaceHomeIfSha256, placeholder(entryScreen, navigation));
   }
@@ -532,9 +604,7 @@ function scaffoldPreviewScreens({ workingDir, graph, replaceHomeIfSha256 }) {
     // Snapshot the acquired template's untouched outer layout before our first rewrite so later
     // reruns start from this app's own published template, never a bundled plugin copy.
     if (current && !current.startsWith(LAYOUT_MARKER) && TEMPLATE_RETURN.test(current)) {
-      const snapshotPath = path.join(root, STARTER_OUTER_LAYOUT);
-      fs.mkdirSync(path.dirname(snapshotPath), { recursive: true });
-      fs.writeFileSync(snapshotPath, current, 'utf8');
+      writeStarterOuterLayoutSnapshot(root, current);
     }
     const base = current && current.startsWith(LAYOUT_MARKER)
       ? readStarterOuterLayout(root, current)

@@ -222,6 +222,8 @@ The mobile-app plugin is stored in `plugins/mobile-apps` in the `power-platform-
 
 ## Updating an existing app
 
+> **Upgrading from an older template (`mobile-app` `0.x`):** Starting in `1.0.0`, this plugin no longer bundles a local `template/` folder — new apps always come from `@microsoft/power-apps-native-template` on npm. If you already have an app created from an older template release, open that app folder in Copilot Chat and run **`/check-updates`** to migrate safely to the latest published template and host without re-scaffolding or losing your screens.
+
 `/check-updates` **offers to update** a verified native release as a unit:
 template migrations, host, Expo/React Native, native inventory, and matching
 bases/players. It checks for stale templates even when the host was already

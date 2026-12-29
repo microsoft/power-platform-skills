@@ -355,3 +355,35 @@ test('a rerun refreshes its own files but never overwrites one that was edited',
   assert.ok(rerun.warnings.some((w) => w.startsWith('app/(app)/_layout.tsx was edited')), rerun.warnings.join('\n'));
   assert.match(read(root, 'app/(app)/profile.tsx'), /"Account"/, 'an untouched placeholder is still refreshed');
 });
+
+test('rejects symlinked .tmp directory or snapshot file before writing any scaffold changes', {
+  skip: process.platform === 'win32' ? 'POSIX symlinks without elevated privileges' : false,
+}, (t) => {
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'scaffold-symlink-target-'));
+  t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
+  const victim = path.join(outside, 'victim.tsx');
+  fs.writeFileSync(victim, 'DO NOT OVERWRITE\n', 'utf8');
+
+  // Case 1: symlinked .tmp/starter-outer-layout.tsx file
+  const root1 = freshApp();
+  t.after(() => fs.rmSync(root1, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root1, '.tmp'), { recursive: true });
+  fs.symlinkSync(victim, path.join(root1, '.tmp', 'starter-outer-layout.tsx'));
+  assert.throws(
+    () => scaffoldPreviewScreens({ workingDir: root1, graph: INSPECTIONS, replaceHomeIfSha256: starterHomeSha256 }),
+    /regular file inside the app root/,
+  );
+  assert.equal(fs.readFileSync(victim, 'utf8'), 'DO NOT OVERWRITE\n');
+  assert.ok(!fs.existsSync(path.join(root1, 'app/(app)/inspections')), 'blocked preflight must leave app/ untouched');
+
+  // Case 2: symlinked .tmp directory
+  const root2 = freshApp();
+  t.after(() => fs.rmSync(root2, { recursive: true, force: true }));
+  fs.symlinkSync(outside, path.join(root2, '.tmp'));
+  assert.throws(
+    () => scaffoldPreviewScreens({ workingDir: root2, graph: INSPECTIONS, replaceHomeIfSha256: starterHomeSha256 }),
+    /regular directory inside the app root/,
+  );
+  assert.ok(!fs.existsSync(path.join(outside, 'starter-outer-layout.tsx')));
+  assert.ok(!fs.existsSync(path.join(root2, 'app/(app)/inspections')));
+});
