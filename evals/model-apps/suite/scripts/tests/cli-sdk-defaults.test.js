@@ -123,9 +123,10 @@ test('the command line\'s solution.settings hands the SDK no host functions and 
 
 test('the command line\'s download and teardown plan hand the SDK no host functions and load neither the adapter nor the URL parser', () => {
   const dir = makeTempDir('cli-sdk-defaults-');
-  const run = spawnSync(process.execPath, [path.join(__dirname, 'helpers', 'cli-sdk-host-probe.js'), dir], { encoding: 'utf8', timeout: 60000 });
-  assert.equal(run.status, 0, run.stderr);
-  const seen = JSON.parse(run.stdout.trim().split('\n').pop());
+  const report = path.join(dir, 'sdk-host-probe.json');
+  const run = spawnSync(process.execPath, [path.join(__dirname, 'helpers', 'cli-sdk-host-probe.js'), dir, report], { encoding: 'utf8', timeout: 60000 });
+  assert.equal(run.status, 0, run.error?.message || run.stderr);
+  const seen = JSON.parse(fs.readFileSync(report, 'utf8'));
   assert.equal(seen.downloaded, true, 'the download answers');
   assert.equal(seen.planned, true, 'the teardown plan answers');
   for (const route of ['download', 'plan']) {

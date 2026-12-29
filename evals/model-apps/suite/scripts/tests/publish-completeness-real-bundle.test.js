@@ -32,7 +32,7 @@ function checkBuild(world, run, components) {
   for (const p of run.publishes) if (components && p.scopes.some((s) => s.startsWith('app:'))) assert.deepEqual(components.filter((c) => !p.componentsBefore.includes(c)), [], 'the app is published with a component missing');
 }
 function checkHealthy(world, run, components, label) {
-  assert.equal(run.exit, 0, `${label}: ${run.thrown && run.thrown.message}`);
+  assert.equal(run.exit, 0, `${label}: ${run.thrown?.message || run.payload?.error || run.stderr}`);
   assert.deepEqual(run.pending, [], `${label}: everything saved is published`);
   if (components) assert.deepEqual(world.components().filter((c) => /^(26|59|60):[^-]+$/.test(c)), components, `${label}: the app holds what it held`);
 }

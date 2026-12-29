@@ -94,7 +94,7 @@ function engineEntryOver(t, { org = makeOrg(), answer = null } = {}) {
   };
   const authModule = {
     ...realAuth,
-    dataverseRequest: async (env, method, apiPath, body, options) => { if (method === 'GET' && isAdmissionRead(apiPath)) return admissionRead(env, apiPath, options); if (apiPath !== 'WhoAmI' || !ROUTES.admits(apiPath)) throw new Error(`${method} ${apiPath} is not the command's to send on the engine route`); signIn.push('WhoAmI'); return whoAmI(env); },
+    dataverseRequest: async (env, method, apiPath, body, options) => { if (method === 'GET' && isAdmissionRead(apiPath, org)) return admissionRead(env, apiPath, options); if (apiPath !== 'WhoAmI' || !ROUTES.admits(apiPath)) throw new Error(`${method} ${apiPath} is not the command's to send on the engine route`); signIn.push('WhoAmI'); return whoAmI(env); },
     preflightAuth: async (env, deps) => { signIn.push('auth'); await deps.request(env, 'GET', 'WhoAmI', null, { includeHeaders: true, ...(deps.transport || {}) }); return { ok: true }; },
     readProvisionedLanguages: async () => { languageReads.push('provisioned'); return [1033]; },
   };
@@ -158,11 +158,18 @@ const ruleSpec = () => orgSpec({ minimumPluginVersion: '2.21.0', entities: [RULE
 // with its privileges (by name, or several in one filtered read), and every table's privileges (which tables each privilege applies to), sent with the headers the admission asks
 // for. Nothing else is the command's to send on the engine route.
 // The first resource is checked first (ROUTES, below): the pattern then holds the rest of the path, never the name.
-const ADMISSION_READ = /^(?:businessunits\?|roles[?(]|roleprivilegescollection\?|EntityDefinitions\?\$select=LogicalName%2CPrivileges$|EntityDefinitions\?\$select=LogicalName%2CMetadataId%2CPrivileges&\$filter=LogicalName%20eq%20|EntityDefinitions\(LogicalName='[^']+'\)\?\$select=LogicalName%2CMetadataId%2CPrivileges$)/;
+const ADMISSION_READ = /^(?:businessunits\?|roles[?(]|roleprivilegescollection\?|EntityDefinitions\?\$select=LogicalName%2CPrivileges$|EntityDefinitions\?\$select=LogicalName%2CMetadataId%2CPrivileges(?:%2CEntitySetName%2COwnershipType)?&\$filter=LogicalName%20eq%20|EntityDefinitions\(LogicalName='[^']+'\)\?\$select=LogicalName%2CMetadataId%2CPrivileges(?:%2CEntitySetName%2COwnershipType)?$|systemusers\([0-9a-f-]{36}\)\/Microsoft\.Dynamics\.CRM\.RetrieveUserSetOfPrivilegesByNames\(PrivilegeNames=@names\)\?@names=)/;
 // The first resources this route sends on (helpers/fake-routes.js): the grant admission's reads, the sign-in, and the workflow table's.
 // Each forwarding below checks it before its pattern, so no pattern can choose or widen a first name.
-const ROUTES = declareRoutes({ served: ['businessunits', 'roles', 'roleprivilegescollection', 'EntityDefinitions', 'WhoAmI', 'workflows'] });
-const isAdmissionRead = (apiPath) => ROUTES.admits(apiPath) && ADMISSION_READ.test(apiPath);
+const ROUTES = declareRoutes({ served: ['businessunits', 'roles', 'roleprivilegescollection', 'EntityDefinitions', 'WhoAmI', 'workflows', 'systemusers'] });
+const FIRST_BUILD_ROWS = /^\?\$select=([a-z][a-z0-9_]*id)%2C_createdby_value%2C_modifiedby_value(?:%2C_ownerid_value)?%2Ccreatedon%2Cmodifiedon(?:%2Coverriddencreatedon)?&\$top=[1-9][0-9]*$/;
+function isAdmissionRead(apiPath, org) {
+  if (ROUTES.admits(apiPath) && ADMISSION_READ.test(apiPath)) return true;
+  // A first-build row proof is sent only to a real table of this fake, with that table's id in its exact projection.
+  const set = firstResource(apiPath);
+  const row = FIRST_BUILD_ROWS.exec(apiPath.slice(set.length));
+  return !!(row && org && [...org.metadata.tables.values()].some((table) => table.EntitySetName === set && table.PrimaryIdAttribute === row[1]));
+}
 // The lifecycle organisation does not model `workflows`; the in-memory workflow table of the declared-rule tests does
 // (helpers/workflow-wire.js: rules created Draft, If-Match enforced), so the entry's socket hands it those requests.
 function workflowsOn(wf) {

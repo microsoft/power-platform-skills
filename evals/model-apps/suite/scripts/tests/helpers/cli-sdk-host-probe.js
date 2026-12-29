@@ -1,6 +1,6 @@
 'use strict';
 // A process of its own that runs the command line's routes into the engine — a build, then a download (app.read) and a teardown plan
-// (app.teardown.plan) — over the fake environment, and prints, as one line of JSON, what each SDK connection the SDK core was asked
+// (app.teardown.plan) — over the fake environment, and records as JSON what each SDK connection the SDK core was asked
 // to make was handed, and which of the engine's hosted-only modules the process loaded. cli-sdk-defaults.test.js reads it.
 //
 // It runs in a process of its own because "loaded" is the module cache of the whole process: a test process that has loaded the
@@ -53,12 +53,13 @@ async function main() {
     const socket = { http: requestHttp(transport), reading: requestReading(transport, { answerLimits: LOCAL_ANSWER_LIMITS }) };
     const [planOk] = await planForTeardown({ env: org.origin, spec, workspaceDir: harness.workspaceDir, log: () => {}, cliEmit: () => () => {}, socket });
     window = null;
-    process.stdout.write(`${JSON.stringify({
+    // Keep the measurement separate from any output by the command or its native helpers.
+    fs.writeFileSync(process.argv[3], `${JSON.stringify({
       downloaded: Boolean(done.emitted && done.emitted.ok),
       planned: planOk,
       connections: recorded,
       loaded: loaded(),
-    })}\n`);
+    })}\n`, { flag: 'wx' });
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
