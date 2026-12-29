@@ -204,7 +204,7 @@ test('the stock command line\'s rebuild of a persona whose role lost its access,
 const DATA_STAGE = { script: 'build-model-app.js', args: (run) => [...COMMANDS.cold.args(run), '--stage', 'data'] };
 const fullBuild = (setup, ...extra) => ({ ...COMMANDS.cold, name: 'full', setup, args: (run) => [...COMMANDS.cold.args(run), '--non-interactive', ...extra] });
 const PROOF = ['GET /api/data/v9.2/systemusers(<id>)/Microsoft.Dynamics.CRM.RetrieveUserSetOfPrivilegesByNames(PrivilegeNames=@names)?@names=%5B%22prvReadcontoso_project%22%5D',
-  ...['v9.2', 'v9.0'].map((version) => `GET /api/data/${version}/contoso_projects?$select=contoso_projectid%2C_createdby_value%2C_modifiedby_value%2Ccreatedon%2Cmodifiedon&$top=1`)]; // the rows at the decision, and again right before the grant
+  ...['v9.2', 'v9.0'].map((version) => `GET /api/data/${version}/contoso_projects?$select=contoso_projectid%2C_createdby_value%2C_modifiedby_value%2C_ownerid_value%2Ccreatedon%2Cmodifiedon&$top=1`)]; // the rows at the decision, and again right before the grant
 const recordFolder = (run) => path.join(run, 'workspace', 'first-build-tables');
 const asks = (result, seen) => {
   assert.equal(result.status, 1, result.stderr.slice(-2000));

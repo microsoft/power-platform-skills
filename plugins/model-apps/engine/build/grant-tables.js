@@ -27,10 +27,11 @@ const entityPrivilegesOf = (privileges) => privileges.map((p) => ({ name: p.Name
  * privileges applies to is read separately (privilege-map.js). Admission makes one combined map read if it has privilege IDs to
  * check. The boundary reads the map afresh for each nonempty privilege action; an empty action makes no map read.
  * `{ bpf: true }` also reads `IsBPFEntity` in the same answer (`bpfEntity`), so a flow's backing table is identified as a
- * process-flow table by the same definition from which its privileges are compiled.
+ * process-flow table by the same definition from which its privileges are compiled. `{ rows: true }` also reads there which entity set holds
+ * the table's rows and what can own them (`entitySet`, `ownership`), for grant-first-build.js.
  */
-async function readTableFacts(read, table, { bpf = false } = {}) {
-  return tableFactsOf(await readTableDefinition(read, `EntityDefinitions(LogicalName='${odataString(table)}')${query([['$select', `LogicalName,MetadataId,Privileges${bpf ? ',IsBPFEntity' : ''}`]])}`), table, bpf);
+async function readTableFacts(read, table, { bpf = false, rows = false } = {}) {
+  return tableFactsOf(await readTableDefinition(read, `EntityDefinitions(LogicalName='${odataString(table)}')${query([['$select', `LogicalName,MetadataId,Privileges${bpf ? ',IsBPFEntity' : ''}${rows ? ',EntitySetName,OwnershipType' : ''}`]])}`), table, { bpf, rows });
 }
 
 // Whether a row of the shared read shows one table's privileges beyond doubt: each depth flag a boolean (entityPrivilegesOf reads only
@@ -54,18 +55,18 @@ function clashes(table, facts) {
  * with another, is read by name, so what is wrong with it is said as it always was, and a table counts as absent only on its own 404: a
  * list that left out a table that is there would drop its approved grant. `{ each: true }` asks for no shared read.
  */
-async function readTablesFacts(read, tables, { each = false } = {}) {
+async function readTablesFacts(read, tables, { each = false, rows: withRows = false } = {}) {
   const facts = new Map();
   facts.shared = new Set();
-  const rows = each ? new Map() : await readTableDefinitions(read, tables);
+  const rows = each ? new Map() : await readTableDefinitions(read, tables, withRows);
   for (const table of tables) {
     const row = rows.get(lower(table));
-    const fact = row && isOwnRow(row, table) ? tableFactsOf({ status: 200, data: row }, table) : null;
+    const fact = row && isOwnRow(row, table) ? tableFactsOf({ status: 200, data: row }, table, { rows: withRows }) : null;
     if (fact && fact.presence === 'present') facts.shared.add(table);
-    facts.set(table, facts.shared.has(table) ? fact : await readTableFacts(read, table));
+    facts.set(table, facts.shared.has(table) ? fact : await readTableFacts(read, table, { rows: withRows }));
   }
   for (let clash; (clash = [...facts.shared].filter((t) => clashes(t, facts))).length;) {
-    for (const table of clash) { facts.shared.delete(table); facts.set(table, await readTableFacts(read, table)); }
+    for (const table of clash) { facts.shared.delete(table); facts.set(table, await readTableFacts(read, table, { rows: withRows })); }
   }
   return facts;
 }
@@ -92,7 +93,7 @@ async function readTablesAlone(read, facts, required) {
   return differs ? alone : null;
 }
 
-function tableFactsOf(answer, table, bpf = false) {
+function tableFactsOf(answer, table, { bpf = false, rows = false } = {}) {
   if (answer && answer.status === 404) return { presence: 'absent' };
   const body = answer && answer.status === 200 ? answer.data : null;
   // A definition that answers for another table, or without its id, does not show what this table is: 'invalid', refused whatever keys
@@ -104,7 +105,7 @@ function tableFactsOf(answer, table, bpf = false) {
   if (!body || !Array.isArray(body.Privileges) || !body.Privileges.length) return { presence: 'unknown', ...(body && rowPrivileges(body) ? { exposesNone: true } : {}) };
   const metadataId = lower(body.MetadataId);
   const privileges = entityPrivilegesOf(body.Privileges);
-  return { presence: 'present', metadataId, privileges, ...(bpf ? { bpfEntity: body.IsBPFEntity === true } : {}) };
+  return { presence: 'present', metadataId, privileges, ...(bpf ? { bpfEntity: body.IsBPFEntity === true } : {}), ...(rows ? { entitySet: body.EntitySetName, ownership: body.OwnershipType } : {}) };
 }
 
 // Whether this run is the one that makes a table: declared without `existing: true`, and confirmed absent now.

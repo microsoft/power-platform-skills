@@ -2418,10 +2418,11 @@ more, or the role was deleted or lost the access.
 
 **A new app's first build can take several runs** (`--stage data` and then the full build, or a rerun of one that stopped before its
 roles), and a persona's access to the tables they made needs no key. That holds while all of this is true: the build runs from the
-same workspace, whose own record says it created the table in this environment (runs of 2.30.0 and earlier left no such record); the
+same workspace, whose own record says it created the table in this environment (runs of 2.30.0 and earlier left no such record), and so
+does the record the plugin keeps for you on this machine, in your user profile, so a workspace from another person or machine asks; the
 table still has the id it was created with; no build there has given the roles their access or finished; the table holds no more rows
-than the spec's sample rows, each created and last changed by the account that runs the build, and not changed since; and that account
-can read every row. Rows that account added by hand count as sample rows do, within that number: they are the maker's own, in an app
+than the spec's sample rows, each created, last changed and owned by the account that runs the build (or owned by whom the sample row's `ownerid@odata.bind` names by
+id), and not changed since; and that account can read every row. Rows that account added by hand count as sample rows do, within that number: they are the maker's own, in an app
 whose first build is not finished. To tell, the build reads the account's privileges once and each such table's rows once, and the rows
 again right before it gives each role its access. If somebody added or changed rows in between, that access is withheld and the next run
 lists the key. Otherwise it asks before anything is written, as for any existing table.

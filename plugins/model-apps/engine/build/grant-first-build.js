@@ -4,10 +4,12 @@
 // (grant-admission.js). An approval protects data that is already there, so a table counts only when ALL of this holds:
 //   - the App Spec declares it without `existing: true`, and the grant is a persona's. A `roleGrants` role is somebody's own, with members
 //     of its own, and still needs its key; a persona's role that another account made is refused before this is asked;
-//   - this workspace's record names it, for this environment and app, and no build here has given the app's roles their access or finished
-//     (engine/state/first-build-tables.js, which answers nothing for a record it cannot trust);
-//   - the table that is there now has the recorded id: one deleted and made again is another table;
-//   - it holds no rows but this account's own: no more of them than the spec's sample rows, each created and last changed by this account and
+//   - this workspace's record names it, for this environment and app, this user's own account on this machine says the same, and no build has
+//     given the app's roles their access or finished (engine/state/first-build-tables.js, which answers nothing it cannot trust);
+//   - the table that is there now has the recorded id: one deleted and made again is another table. Its rows are read where its own definition
+//     says they are, and a record that says another place is not of it;
+//   - it holds no rows but this account's own: no more of them than the spec's sample rows, each created, last changed and owned by this account (or
+//     owned by whom the spec's sample row names) and
 //     not changed since its create (rowsOnlyOwn). A table made yesterday can have been filled since, or a sample row turned into a real one, and
 //     that is the case an approval is for. Rows the maker's account added by hand, within that number, are the maker's own and count as the
 //     samples do: the app's first build is not finished;
@@ -35,28 +37,44 @@ const PAGE = 5000;
 // changed it is this column, whose time goes into `createdon`. It is read only for a table whose
 // samples set it, and only a row with a value in it is held to who changed it last alone.
 const BACKDATED = /^overriddencreatedon$/i;
+// Who a sample row says owns it, e.g. { "ownerid@odata.bind": "/systemusers(00000000-0000-0000-0000-000000000000)" }, or "/teams(<id>)". One named
+// by another key (`/systemusers(domainname='...')`) is not read, so a row it owns is taken for somebody else's.
+const OWNER = /(?:^|\/)(?:systemusers|teams)\(\{?([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\}?\)$/i;
+const ownersNamed = (records) => records.flatMap((r) => Object.entries(r || {}).filter(([key]) => /^ownerid@odata\.bind$/i.test(key)).map(([, value]) => (OWNER.exec(String(value).trim()) || [])[1])).filter(Boolean).map(lower);
+// Which rows have an owner of their own. A table the organization owns has no such column, and asking for it would fail the read.
+// https://learn.microsoft.com/power-apps/developer/data-platform/entity-metadata#table-ownership
+const HAS_OWNER = Object.freeze({ UserOwned: true, TeamOwned: true, OrganizationOwned: false });
 
 /**
  * Whether a table holds only rows of this account's own, in one read of it, now: `{ ids }`, or `{ changed: true }` when a row says otherwise,
  * or `{ unread: true }`. `known` are ids of rows that are expected beside the `samples` the spec declares.
  * @param {Function} read a GET of a Web API path
- * @param {{ table: string, rows: string, caller: string, samples: number, backdated: boolean }} proof `backdated`: a sample row of the spec
- *   sets its own create time
+ * @param {{ table: string, rows: string, caller: string, samples: number, backdated: boolean, owned: boolean, owners: string[] }} proof
+ *   `backdated`: a sample row of the spec sets its own create time; `owned`: a row has an owner; `owners`: those the spec's sample rows name, once a row
  */
-async function rowsOnlyOwn(read, { table, rows, caller, samples, backdated }, known = new Set()) {
+async function rowsOnlyOwn(read, { table, rows, caller, samples, backdated, owned, owners }, known = new Set()) {
   const most = Math.max(samples, known.size);
   if (most >= PAGE) return { unread: true };
   // One more than expected is asked for, so an answer that stays within that is the whole table:
-  //   GET contoso_projects?$select=contoso_projectid,_createdby_value,_modifiedby_value,createdon,modifiedon&$top=4
-  //   -> { "value": [ { "contoso_projectid": "<guid>", "_createdby_value": "<guid>", "_modifiedby_value": "<guid>", "createdon": "2026-10-01T00:00:00Z", "modifiedon": "2026-10-01T00:00:00Z" }, ... ] }
+  //   GET contoso_projects?$select=contoso_projectid,_createdby_value,_modifiedby_value,_ownerid_value,createdon,modifiedon&$top=4
+  //   -> { "value": [ { "contoso_projectid": "<guid>", "_createdby_value": "<guid>", "_modifiedby_value": "<guid>", "_ownerid_value": "<guid>", "createdon": "2026-10-01T00:00:00Z", "modifiedon": "2026-10-01T00:00:00Z" }, ... ] }
   // The times are whole seconds, so a change by this same account within the second of the create does not show.
   let answer;
-  try { answer = await read(`${rows}${query([['$select', `${table}id,_createdby_value,_modifiedby_value,createdon,modifiedon${backdated ? ',overriddencreatedon' : ''}`], ['$top', String(most + 1)]])}`); } catch { return { unread: true }; }
+  try { answer = await read(`${rows}${query([['$select', `${table}id,_createdby_value,_modifiedby_value${owned ? ',_ownerid_value' : ''},createdon,modifiedon${backdated ? ',overriddencreatedon' : ''}`], ['$top', String(most + 1)]])}`); } catch { return { unread: true }; }
   const held = answer && answer.status === 200 && answer.data && Array.isArray(answer.data.value) && listIsWhole(answer.data, 'value', answer.data.value.length) ? answer.data.value : null;
   if (!held) return { unread: true };
   const ids = held.map((r) => bareGuid(r && r[`${table}id`]));
   const own = held.every((r) => r && bareGuid(r._createdby_value) === caller && bareGuid(r._modifiedby_value) === caller && ((backdated && r.overriddencreatedon) || (typeof r.createdon === 'string' && r.createdon === r.modifiedon)));
-  return own && (held.length <= samples || ids.every((id) => known.has(id))) ? { ids } : { changed: true };
+  const named = [...owners]; // each stands for one row
+  const ownedByOther = owned && held.some((r) => {
+    const owner = bareGuid(r && r._ownerid_value);
+    if (owner === caller) return false;
+    const at = named.indexOf(owner);
+    if (at < 0) return true;
+    named.splice(at, 1);
+    return false;
+  });
+  return own && !ownedByOther && (held.length <= samples || ids.every((id) => known.has(id))) ? { ids } : { changed: true };
 }
 
 /**
@@ -64,20 +82,24 @@ async function rowsOnlyOwn(read, { table, rows, caller, samples, backdated }, kn
  * persona grants need no key for the reason above.
  * @param {object} spec
  * @param {object} facts readGrantFacts' answer
- * @param {{ read: Function, approved?: Set<string>, firstBuild?: () => Map<string, { id: string, rows: string }> | null }} ports `firstBuild` answers the workspace's record
+ * @param {{ read: Function, approved?: Set<string>, recorded: Map<string, { id: string, rows: string }> }} ports `recorded` is firstBuildRecord's answer, and
+ *   `facts` were read with `rows` (grant-tables.js)
  * @returns {Promise<Map<string, object>>}
  */
-async function firstBuildTables(spec, facts, { read, approved = new Set(), firstBuild }) {
+async function firstBuildTables(spec, facts, { read, approved = new Set(), recorded }) {
   const none = new Map();
-  if (typeof firstBuild !== 'function' || !facts.caller) return none;
+  if (!recorded || !recorded.size || !facts.caller) return none;
   const own = new Map((spec.entities || []).filter((e) => e && typeof e.schemaName === 'string' && e.existing !== true).map((e) => [lower(e.schemaName), e]));
   const grants = declaredGrants(spec);
   const present = (table) => (facts.tables.get(table) || {}).presence === 'present';
   const open = grants.filter((g) => g.source === 'persona' && own.has(g.table) && present(g.table) && !approved.has(g.key));
   if (!open.length) return none;
   const { held } = grantStanding(spec, facts, grants);
-  const recorded = firstBuild();
-  const tables = !recorded ? [] : [...new Set(open.filter((g) => !held.has(g.key)).map((g) => g.table))].filter((t) => recorded.has(t) && recorded.get(t).id === facts.tables.get(t).metadataId);
+  const isRecorded = (t) => {
+    const { metadataId, entitySet, ownership } = facts.tables.get(t);
+    return recorded.has(t) && recorded.get(t).id === metadataId && recorded.get(t).rows === String(entitySet).toLowerCase() && Object.prototype.hasOwnProperty.call(HAS_OWNER, ownership);
+  };
+  const tables = [...new Set(open.filter((g) => !held.has(g.key)).map((g) => g.table))].filter(isRecorded);
   if (!tables.length) return none;
   try {
     const reads = new Map(tables.map((t) => [t, facts.tables.get(t).privileges.find((p) => p.privilegeType === 'Read')]));
@@ -95,8 +117,8 @@ async function firstBuildTables(spec, facts, { read, approved = new Set(), first
     for (const table of tables) {
       if (!seesAll.has(lower(reads.get(table).privilegeId))) continue;
       const records = sampleRecordsFor(spec, own.get(table));
-      const { id, rows: set } = recorded.get(table);
-      const proof = { id, table, rows: set, caller: facts.caller, samples: records.length, backdated: records.some((r) => Object.keys(r || {}).some((key) => BACKDATED.test(key))) };
+      const { metadataId: id, entitySet, ownership } = facts.tables.get(table);
+      const proof = { id, table, rows: entitySet, owned: HAS_OWNER[ownership], owners: ownersNamed(records), caller: facts.caller, samples: records.length, backdated: records.some((r) => Object.keys(r || {}).some((key) => BACKDATED.test(key))) };
       const { ids } = await rowsOnlyOwn(read, proof);
       if (ids) out.set(table, { ...proof, seen: ids });
     }

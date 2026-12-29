@@ -101,6 +101,8 @@ const readPrivilegeMap = (read) => read(PRIVILEGE_MAP_PATH, { headers: { Consist
 // `Consistency: Strong`, so a table made moments ago in this run is in the answer.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query-metadata-web-api
 const DEFINITIONS_PATH = `EntityDefinitions?$select=${encodeURIComponent('LogicalName,MetadataId,Privileges')}&$filter=`;
+// The same with where a table's rows are and who can own them, for tables an earlier run of a first build may have made (grant-first-build.js).
+const DEFINITIONS_WITH_ROWS_PATH = DEFINITIONS_PATH.replace('&$filter=', `${encodeURIComponent(',EntitySetName,OwnershipType')}&$filter=`);
 // The SDK puts the same number of names in one metadata filter, which keeps the URL far under the service's limit.
 const TABLES_PER_READ = 40;
 
@@ -111,14 +113,14 @@ const TABLES_PER_READ = 40;
  * that names a table nobody asked for or one table twice. A table that would be asked for alone is not asked for here (one request either way).
  * @returns {Promise<Map<string, object>>}
  */
-async function readTableDefinitions(read, tables) {
+async function readTableDefinitions(read, tables, withRows = false) {
   const rows = new Map();
   for (let at = 0; at < tables.length; at += TABLES_PER_READ) {
     const group = tables.slice(at, at + TABLES_PER_READ);
     if (group.length < 2 || !group.every((t) => LOGICAL_NAME_RE.test(t))) continue;
     let answer;
     const { odataLit } = require('../contract/odata.js');
-    try { answer = await read(`${DEFINITIONS_PATH}${encodeURIComponent(group.map((t) => `LogicalName eq '${odataLit(t)}'`).join(' or '))}`, { headers: { Consistency: 'Strong' } }); } catch { continue; } // no answer settles nothing either
+    try { answer = await read(`${withRows ? DEFINITIONS_WITH_ROWS_PATH : DEFINITIONS_PATH}${encodeURIComponent(group.map((t) => `LogicalName eq '${odataLit(t)}'`).join(' or '))}`, { headers: { Consistency: 'Strong' } }); } catch { continue; } // no answer settles nothing either
     const data = answer && answer.status === 200 ? answer.data : null;
     if (!isObject(data) || !own(data, 'value') || !Array.isArray(data.value) || !data.value.length || !listIsWhole(data, 'value', data.value.length)) continue;
     const wanted = new Set(group.map(lower));
@@ -163,7 +165,7 @@ async function readTableIds(read, tables) {
  * One table's own definition, read by its name (grant-tables.js readTableFacts), as the service has it now: a cached one can still be the
  * definition of a table deleted since.
  */
-const NAMED_PATH = /^EntityDefinitions\(LogicalName='[^']+'\)\?\$select=LogicalName%2CMetadataId%2CPrivileges(?:%2CIsBPFEntity)?$/;
+const NAMED_PATH = /^EntityDefinitions\(LogicalName='[^']+'\)\?\$select=LogicalName%2CMetadataId%2CPrivileges(?:%2CIsBPFEntity)?(?:%2CEntitySetName%2COwnershipType)?$/;
 const readTableDefinition = (read, path) => read(path, { headers: { Consistency: 'Strong' } });
 
 /**
@@ -175,7 +177,7 @@ const readTableDefinition = (read, path) => read(path, { headers: { Consistency:
  */
 function forwardedHeaders(apiPath, options) {
   const asked = options !== null && typeof options === 'object' && options.headers !== null && typeof options.headers === 'object' ? options.headers : undefined;
-  const metadata = apiPath === PRIVILEGE_MAP_PATH || (typeof apiPath === 'string' && (apiPath.startsWith(DEFINITIONS_PATH) || apiPath === IDS_PATH || apiPath.startsWith(`${IDS_PATH}&`) || NAMED_PATH.test(apiPath)));
+  const metadata = apiPath === PRIVILEGE_MAP_PATH || (typeof apiPath === 'string' && (apiPath.startsWith(DEFINITIONS_PATH) || apiPath.startsWith(DEFINITIONS_WITH_ROWS_PATH) || apiPath === IDS_PATH || apiPath.startsWith(`${IDS_PATH}&`) || NAMED_PATH.test(apiPath)));
   return metadata && asked && asked.Consistency === 'Strong' ? { Consistency: 'Strong' } : undefined;
 }
 

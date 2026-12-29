@@ -319,6 +319,8 @@ for (const [what, change] of [
   ['this user\'s own account names another table id', ({ own }) => own('new_ticket', (d) => ({ ...d, id: SOMEBODY }))],
   ['this user\'s own account does not read', ({ account }) => { for (const name of fs.readdirSync(account)) fs.writeFileSync(path.join(account, name), '{'); }],
   ['the record is of another solution', ({ rewrite }) => rewrite((d) => ({ ...d, solution: SOMEBODY }))],
+  ['the records name another entity set than the table has, one with no row in it', (b) => { b.rewrite((d) => ({ ...d, tables: { ...d.tables, new_ticket: { ...d.tables.new_ticket, rows: 'new_notes' } } })); b.own('new_ticket', (d) => ({ ...d, rows: 'new_notes' })); }],
+  ['somebody else owns one of its rows', ({ org }) => { aTicket(org).data._ownerid_value = SOMEBODY; }],
   ['the table was deleted and made again', ({ org }) => recreate(org, 'new_ticket')],
   ['somebody else has a row in it', ({ org }) => { const [id] = org.rowsOf('new_tickets').keys(); org.rowsOf('new_tickets').get(id).data._createdby_value = SOMEBODY; }],
   ['somebody else has changed one of its sample rows', ({ org }) => { Object.assign(aTicket(org).data, { new_ticketname: 'Actual order', _modifiedby_value: SOMEBODY, modifiedon: '2026-10-02T00:00:00Z' }); }],
@@ -452,6 +454,29 @@ test('a config folder that cannot be written: every build runs as it would, and 
   const b = await stagedBuild({ config: blocked });
   assert.match((await b.full()).refusal.message, new RegExp(`--authorize ${DISPATCHER_KEY}`));
   succeeded(await b.full(undefined, { authorize: KEYS }));
+});
+
+test('a table the organization owns has no owner to read: its rows are judged without one, and nothing is asked', async () => {
+  const b = await stagedBuild();
+  const ticket = b.org.metadata.tables.get('new_ticket');
+  ticket.OwnershipType = 'OrganizationOwned';
+  for (const name of ['ownerid', 'owninguser', 'owningteam', 'owningbusinessunit']) ticket.Attributes.delete(name);
+  const run = await b.full();
+  succeeded(run);
+  assert.ok(run.sent.filter((q) => /^\/new_tickets\?/.test(q.path)).every((q) => !/_ownerid_value/.test(q.path)));
+  exact(b.org);
+});
+
+test('a sample row whose spec names its owner is that owner\'s without a question, once', async () => {
+  const spec = appSpec({ sampleData: { new_ticket: [{ new_ticketname: 'One', 'ownerid@odata.bind': `/systemusers(${SOMEBODY})` }, { new_ticketname: 'Two' }] } });
+  const owned = (b, name) => { [...b.org.rowsOf('new_tickets').values()].find((row) => row.data.new_ticketname === name).data._ownerid_value = SOMEBODY; };
+  const b = await stagedBuild({ spec, sampleData: false });
+  for (const name of ['One', 'Two']) b.org.seedRow('new_tickets', { new_ticketname: name });
+  owned(b, 'One');
+  succeeded(await b.full(undefined, { sampleData: false }));
+  const c = await stagedBuild({ spec, sampleData: false });
+  for (const name of ['One', 'Two']) { c.org.seedRow('new_tickets', { new_ticketname: name }); owned(c, name); }
+  assert.match((await c.full(undefined, { sampleData: false })).refusal.message, new RegExp(`--authorize ${DISPATCHER_KEY}`));
 });
 
 test('a first-build table that shares its privilege with a table the persona is not given: refused before anything is sent, as with a key', async () => {

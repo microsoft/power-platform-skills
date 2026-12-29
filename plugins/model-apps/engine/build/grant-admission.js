@@ -63,9 +63,9 @@ const PERSONA_REFUSAL = Object.freeze({
  * The facts the decision reads over `read` (a GET of a Web API path, answering `{ status, data }`). The privilege-map request and a
  * read of several tables' definitions supply an optional extra header. The returned object holds the facts for this decision.
  * `sharedRoles` holds, by persona, the rows that rest on the one read of all the personas' roles. `alone` is readFactsAlone's answer.
- * `keyed: false`, no approval key given: where a role is there already, each table is then asked for by name, as held access needs anyway.
+ * `keyed: false`, no approval key given: where a role is there already, each table is then asked for by name, as held access needs anyway. `rows`: grant-tables.js.
  * @param {{ read: (apiPath: string, options?: { headers: object }) => Promise<{ status: number, data: any }>, callerId: () => Promise<string|undefined>, alone?: object, keyed?: boolean }} ports */
-async function readGrantFacts(spec, { read, callerId, alone, keyed = true }) {
+async function readGrantFacts(spec, { read, callerId, alone, keyed = true, rows = false }) {
   const facts = { sharedRoles: new Map(), caller: undefined, rootBu: undefined, roleGrants: [], personas: [], tables: new Map(), rolePrivileges: new Map(), privilegeTables: new Map(), disagreeing: new Set() };
   const grants = declaredGrants(spec);
   const personas = (spec.personas || []).filter((p) => p && typeof p.persona === 'string' && p.persona.trim());
@@ -129,7 +129,7 @@ async function readGrantFacts(spec, { read, callerId, alone, keyed = true }) {
   // metadata and the tables each of its privileges applies to), absent (a 404), or unknown (any other answer).
   const tables = new Set(grants.map((g) => g.table));
   if (personas.some((p) => p.appAccess !== false)) tables.add(APP_READ.entity);
-  facts.tables = alone ? alone.tables : await readTablesFacts(read, [...tables], { each: !keyed && [...facts.personas, ...facts.roleGrants].some((f) => f.roleId) });
+  facts.tables = alone ? alone.tables : await readTablesFacts(read, [...tables], { each: !keyed && [...facts.personas, ...facts.roleGrants].some((f) => f.roleId), rows });
   // The shared read that shows no role of a persona's name may have left it out. That matters for access to a table that is there: a role
   // that holds it needs no key. So such a persona is asked for alone. One given only tables this run makes is not: nothing holds those yet.
   const madeHere = makesTable(spec, facts);
@@ -516,9 +516,9 @@ function accessOfPrivilege(id, requests, privilegesOf) {
 async function admitSecurity(spec, { read, callerId, approved, brand, environment, firstBuild }) {
   const ports = { read: (apiPath, options) => read(apiPath, options), callerId };
   try {
-    const facts = await readGrantFacts(spec, { ...ports, keyed: !!(approved && approved.size) });
-    const made = firstBuild ? await firstBuildTables(spec, facts, { read: ports.read, approved, firstBuild }) : undefined;
-    const { verdict, refusal } = await settleGrantDecision(spec, facts, ports, { approved, brand, environment, made });
+    const recorded = firstBuild ? firstBuild() : null; // read first: the facts then hold where these tables' rows are
+    const facts = await readGrantFacts(spec, { ...ports, keyed: !!(approved && approved.size), rows: !!recorded });
+    const { verdict, refusal } = await settleGrantDecision(spec, facts, ports, { approved, brand, environment, made: recorded ? await firstBuildTables(spec, facts, { read: ports.read, approved, recorded }) : undefined });
     return refusal ? { refusal } : { verdict };
   } catch (e) {
     return { refusal: refusalOf(ROLE_GRANT_UNAUTHORIZED, [GUARD_HEADLINE, `The roles and tables this build grants on could not be read: ${e && e.message ? e.message : e}`], brand) };

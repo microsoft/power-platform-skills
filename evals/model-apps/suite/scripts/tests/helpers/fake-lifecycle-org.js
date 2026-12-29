@@ -664,7 +664,7 @@ function createLifecycleOrg(options = {}) {
     const out = { ...extra };
     for (const name of listOf(query.$select)) {
       if (full[name] !== undefined && full[name] !== null) out[name] = full[name];
-      else if (['_createdby_value', '_modifiedby_value'].includes(name) && schema.nullable.has(name)) out[name] = IDS.user; // a row of a table a run created is the calling user's, unless a test made it somebody else's
+      else if (['_createdby_value', '_modifiedby_value', '_ownerid_value'].includes(name) && schema.nullable.has(name)) out[name] = IDS.user; // a row of a table a run created is the calling user's, unless a test made it somebody else's
       else if (schema.nullable.has(name)) out[name] = null;
       else throw new Unmodelled(`${schema.info.logical} ${full[schema.info.id]} holds no ${name}, which the platform always fills`);
     }

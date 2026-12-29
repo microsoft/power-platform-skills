@@ -57,8 +57,9 @@ async function labelGrantPlan(items, spec, { provision, approved, firstBuild }) 
     callerId: async () => { const who = await read('WhoAmI'); return who.status === 200 && who.data ? who.data.UserId : undefined; },
   };
   const given = { approved: approved instanceof Set ? approved : new Set() };
-  const seen = await readGrantFacts(spec, { ...ports, keyed: given.approved.size > 0 });
-  given.made = firstBuild ? await require('./grant-first-build.js').firstBuildTables(spec, seen, { read, approved: given.approved, firstBuild }) : new Map();
+  const recorded = firstBuild ? firstBuild() : null;
+  const seen = await readGrantFacts(spec, { ...ports, keyed: given.approved.size > 0, rows: !!recorded });
+  given.made = recorded ? await require('./grant-first-build.js').firstBuildTables(spec, seen, { read, approved: given.approved, recorded }) : new Map();
   const { facts, ...decided } = await settleGrantDecision(spec, seen, ports, given);
   const refusals = decided.refusal && decided.refusal.lines[0] === GUARD_HEADLINE ? decided.refusal.lines.slice(1) : [];
   let labels;
