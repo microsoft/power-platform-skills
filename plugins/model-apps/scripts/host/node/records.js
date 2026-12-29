@@ -191,7 +191,8 @@ function createNodeRecords(options) {
       }
       try {
         const before = fs.fstatSync(fd, { bigint: true });
-        if (before.dev !== seen.st.dev || before.ino !== seen.st.ino) { if (attempt < 3) continue; return { unreadable: 'unsafe' }; }
+        // ino only: on Windows lstat can report dev 0 while fstat reports the volume serial, and both name one entry of this folder.
+        if (before.ino !== seen.st.ino) { if (attempt < 3) continue; return { unreadable: 'unsafe' }; }
         // The lstat above judged the NAME; a second name, an unlink or growth can land between it and the open, so the descriptor is
         // judged before a byte is allocated: exactly one link (none: deleted, not what the name holds now; two: a second name), at most
         // `maxRecordBytes`, never read past it, and its link judged again after. A link refusal (`links`) is terminal for a listing.
