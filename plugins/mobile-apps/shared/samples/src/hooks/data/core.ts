@@ -291,6 +291,12 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 /** True when two TanStack Query key segments could match a common cached query key. */
 function queryKeysCanOverlap(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
+  // Non-plain objects (e.g. distinct Date instances) can hash identically or
+  // overlap under partial-key filtering; do not assume they are disjoint.
+  if (
+    (a !== null && typeof a === 'object' && !Array.isArray(a) && !isPlainObject(a)) ||
+    (b !== null && typeof b === 'object' && !Array.isArray(b) && !isPlainObject(b))
+  ) return true;
   if (Array.isArray(a) && Array.isArray(b)) {
     const shared = Math.min(a.length, b.length);
     for (let i = 0; i < shared; i += 1) {
