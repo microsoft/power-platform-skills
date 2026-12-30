@@ -5,6 +5,18 @@ All notable changes to the **model-apps** plugin.
 Entries are deliberately short: what changed and why it matters to you. The reasoning,
 evidence and trade-offs behind a change live in its PR, in `docs/`, or in the linked issue.
 
+## [2.32.0]
+
+- **Sample rows without a key are added once,** even when two makers build at the same time or an answer is lost: just run the same command again. If other rows are already there, yours are left out with a warning.
+- **Child sample rows are added** below parent rows that an earlier, interrupted build of the same App Spec left, when the child table is a standard one. The build used to stop there until you deleted the parents.
+- **Sample values Dataverse would refuse stop the build first,** before anything is written: text in most number columns, or a value written straight into a lookup or customer column. The message names the table, row and column, and what to write instead.
+- **Plans show the same sample-row problems as builds,** and a build reports them before it asks you to approve role access.
+- **Uploading a page again after a failed publish** stops with nothing written when the page no longer matches what your uploads sent, and says how to keep or replace the change. A change saved while the upload is writing can still be missed.
+- **Alternate keys that failed:** `verify` now fails when Dataverse could not finish an alternate key, because repeated values are then not refused. A build with `--verify` only warns. Both say when a key is still being prepared.
+- **A refused build keeps your last build's record,** so the next `--changed-only` run no longer builds everything.
+- **App Spec without `app` or `solution`:** a plan, build or configuration recovery says what is missing instead of stopping with an internal error.
+- **`add-page-to-solution.js`** lists what it already added when it stops part way. Fix the cause and run the same command again.
+
 ## [2.31.1]
 
 - **Rebuild without loading sample rows:** Lint, spec validation, and plans or builds that skip sample data now warn about newer sample-row findings instead of stopping.
