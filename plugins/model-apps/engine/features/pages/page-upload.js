@@ -192,7 +192,8 @@ async function deploy(context) {
   // cannot say the page table's component type, refuses the upload with nothing made. A system solution is not read (the backend answers it from its name).
   let solutionTarget = null;
   // The run that finishes a page an earlier upload created is made over what that upload sent, and nothing else (features/app/finishing-page.js), unless --overwrite-deployed says otherwise.
-  // So is the run that publishes an update again whose publish failed or may have been applied (the marker's `publishOwed`), while it has nothing new to write.
+  // So is the run that publishes an update again whose publish failed or may have been applied (the marker's `publishOwed`): over every field while it has nothing new to write,
+  // and over the fields it writes when it has.
   let finishingWrite = {};
   if (typeof flags.solution === 'string' && flags.solution.trim()) {
     try {
@@ -341,7 +342,7 @@ async function deploy(context) {
   if (completing || owedMarker) {
     // A marker an earlier release wrote holds no marks: nothing but the code file may have changed in the command since, so its page is held to what this command sends and to the source just compared.
     const own = () => ({ ...contentMarks(createdFieldsOf({ source: checkedText, name: pageName.value, dataSources: clearDataSources ? [] : flags['data-sources'], model: flags.model, ...bindings })), source: contentMarks({ source: probedText === null ? checkedText : probedText }).source });
-    finishingWrite = { finishing: { sent: (completing || owedMarker).sent || own(), ...(completing ? {} : { owed: true }), ...(overwriteDeployed ? { replace: true } : {}) } };
+    finishingWrite = { finishing: { sent: (completing || owedMarker).sent || own(), ...(completing ? {} : { owed: true, sourceSha256: owedMarker.deployedSha256 }), ...(overwriteDeployed ? { replace: true } : {}) } };
   }
   // A create that places its page stops on a title the app's navigation already has (engine/features/pages/page-name-taken.js): run a second time without --page-id, it made a second page and a second entry under that title. It reads the titles in the environment's base language, and the placement below titles its entry in that same answer (`named.languageCode`) instead of asking again.
   // checkPageName checks the backend and the store it is handed have their members (requirePorts), so it is handed those two themselves.
@@ -417,6 +418,9 @@ async function deploy(context) {
         // A create resumed under its turn names the page its record holds; the library reads it before anything is sent.
         ...turnArgs,
         ...(turnId && flags['page-id'] ? { pageId: flags['page-id'] } : {}),
+        // What the unfinished marker of that page says was compiled and sent, which the turn's record does not. The marker reads the same whether the page's publish or only
+        // its placement is left, so the page is held to it in both.
+        ...(completing && completing.sent && completing.sent.runtime ? { compiledSent: completing.sent.runtime } : {}),
       });
     const pageId = (written && (written.pageId || written.id)) || null;
     knownPageId = pageId || knownPageId;

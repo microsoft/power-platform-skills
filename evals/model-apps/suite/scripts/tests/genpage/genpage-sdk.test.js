@@ -205,6 +205,18 @@ test('create: an answer that is LOST is settled by READING the minted id — the
   assert.match(out.warnings.join('\n'), /answer to creating page "P" was lost.*showed that it had been written/s);
 });
 
+// Off (the recorded hash compared with a page this call made): what was just compiled, by another compiler or over other columns, is taken for someone's change.
+test('create: the recorded hash of an earlier compiled output holds a page found before the send, not one this call made', async () => {
+  const turnBindings = { get: async () => null, bind: async (id, record) => record };
+  const create = (sdk) => backend(sdk, { turnBindings, turnCompilerIdentity: 'test compiler' }).create({ name: 'P', source: 'src', prompt: 'p', pageId: ID, turnId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301', compiledSent: 'a'.repeat(64) });
+  const lost = new FakeSdk().script('push', { lose: reset() });
+  assert.strictEqual((await create(lost)).pageId, ID);
+  assert.strictEqual(lost.count('publishArtifact'), 1);
+  const found = seeded({ name: 'P', source: 'src' });
+  await assert.rejects(create(found), (e) => e.code === 'deployed-changed' && e.differing.join() === 'compiled output');
+  assert.deepStrictEqual([found.count('pushArtifact'), found.count('publishArtifact')], [0, 0]);
+});
+
 test('create: a send that NEVER ARRIVED leaves no page, so it is sent ONCE more — under the SAME id, from the same working copy', async () => {
   const sdk = new FakeSdk().script('push', { drop: reset() }, 'commit');
   const out = await backend(sdk).create({ name: 'P', source: 'src' });

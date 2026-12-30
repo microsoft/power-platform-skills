@@ -103,12 +103,18 @@ function uploadWays({ flags, pageId, solution, draft, creating, finishing, recor
 
 // The page this run was to finish, or to publish again, is no longer what the run that wrote it sent (features/app/finishing-page.js changedSinceSent; `error`): nothing
 // was written. The maker decides whose version stays; each way finishes the page. `replaceable`: a base marker says that the page is this upload's to finish, which
-// is what lets a run that names it write over it.
+// is what lets a run that names it write over it. `error.leaveOut`: the changed fields this command could leave out and still have an edit to write (changedForUpdate).
+// A way that changes the command is never one of the same turn: a turn id names one request.
+const GIVEN_BY = { name: ['name', 'name-file'], dataSources: ['data-sources', 'clear-data-sources'], model: ['model'], connectorBindings: ['connectors'], actionBindings: ['actions'] };
 function changedPageWays(error, { flags, pageId, solution, placing, replaceable }) {
   const views = flags['app-id'] && error.readsTables ? `, then run ${placePage(flags, pageId, ' --views-only')} for the default views of the tables it reads` : '';
   const added = [flags['page-id'] ? '' : `--page-id ${pageId}`, '--overwrite-deployed'].filter(Boolean).join(' and ');
-  return `${error.message} To keep that change, publish page ${pageId} in Maker${placing ? `, then run ${placePage(flags, pageId)}` : views}${solution ? `, and then ${joinSolution(flags, pageId, solution)}` : ''}.`
-    + (replaceable ? ` To replace it with what this command gives, run this same command again with ${added} added${flags['turn-id'] ? ' and --turn-id left out' : ''} (what the command leaves out stays as the page has it).` : '');
+  const newTurn = flags['turn-id'] ? ' and --turn-id left out' : '';
+  const leaveOut = (error.leaveOut || []).flatMap((key) => GIVEN_BY[key]).filter((flag) => flags[flag] !== undefined);
+  const without = [...leaveOut, ...(flags['turn-id'] ? ['turn-id'] : [])].map((flag) => `--${flag}`).join(' and ');
+  return `${error.message} To keep that change, review it and publish page ${pageId} in Maker${placing ? `, then run ${placePage(flags, pageId)}` : views}${solution ? `, and then ${joinSolution(flags, pageId, solution)}` : ''}.`
+    + (replaceable ? ` To replace it with what this command gives, run this same command again with ${added} added${newTurn} (what the command leaves out stays as the page has it).` : '')
+    + (leaveOut.length ? ` To keep it and still save the rest of this command's edit, review it and run this same command again without ${without}: the page is then published with the ${error.differing.join(', ')} it has now.` : '');
 }
 
 // The page's published copy could not be read (cannotTell): the message says to run the same command again, which also joins the page to its solution.
