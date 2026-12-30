@@ -36,15 +36,39 @@ const numberProblem = (what) => (value) => {
   return { said: `is ${what}, and ${value.trim() ? `'${value}' is not a number` : 'its value here is only spaces'}`, advice: 'Write a number without quotes, or leave the column out of the row.' };
 };
 
-// The columns of a table whose values are looked at, by logical name, each with its check. The primary name column is text whatever a
-// columns[] entry of its name says.
+// A plain value in a lookup column. The Web API has no property of a lookup's own name that takes one: a lookup is set through its navigation
+// property (`<lookup>@odata.bind`), so a create with `"contoso_projectid": "Apollo"` is refused with 400 0x80048d19 (live). null and an
+// object are let through: null may be read as no parent, and an object as a row created with this one.
+// See https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/create-entity-web-api#associate-table-rows-on-create
+const lookupProblem = (advice) => (value) => (['string', 'number', 'boolean', 'bigint'].includes(typeof value)
+  ? { said: `is a lookup column, and a plain value (${typeof value === 'string' ? `'${value}'` : value}) does not set one`, advice: advice() } : null);
+// How to set the lookup `rel` declares. `$parent` selects a sample row of a table that entities[] declares; `lookup` names the relationship
+// where the two tables have several (app-spec.js resolveParentRelationship).
+function bindAdvice(spec, rel) {
+  const same = (a, b) => lower(a) === lower(b);
+  const parent = listOf(spec.entities).find((e) => isRecord(e) && same(e.schemaName, rel.referenced));
+  const bind = `"${rel.lookup.schemaName}@odata.bind": "/<entity set name>(<row id>)"`;
+  if (!parent) return `Set it with ${bind}, or declare ${rel.referenced} in entities[], with sample rows of its own, and use "$parent".`;
+  const several = listOf(spec.relationships).filter((r) => isRecord(r) && r.type === 'OneToMany' && same(r.referenced, rel.referenced) && same(r.referencing, rel.referencing)).length > 1;
+  const name = lower(parent.primaryAttribute && parent.primaryAttribute.schemaName) || '<column>';
+  return `Use "$parent" to bind a sample row of ${parent.schemaName}: "$parent": { "entity": "${parent.schemaName}", ${several ? `"lookup": "${rel.lookup.schemaName}", ` : ''}"match": { "${name}": "..." } }. For a row that is already there: ${bind}.`;
+}
+
+// The columns of a table whose values are looked at, by logical name, each with its check: the lookups relationships[] places on it, then its
+// declared columns. The primary name column is text whatever a columns[] entry of its name says. A Customer column is not looked at: `$parent`
+// cannot set one, and what the service answers to a plain value in it is not known.
 function checksOf(spec, entity) {
   const checks = new Map();
+  for (const r of listOf(spec.relationships)) {
+    const name = isRecord(r) && r.type === 'OneToMany' && lower(r.referencing) === lower(entity.schemaName) ? lower(r.lookup && r.lookup.schemaName) : '';
+    if (name && !checks.has(name)) checks.set(name, lookupProblem(() => bindAdvice(spec, r)));
+  }
   const primary = lower(entity.primaryAttribute && entity.primaryAttribute.schemaName);
   for (const c of listOf(entity.columns)) {
     const name = isRecord(c) ? lower(c.schemaName) : '';
-    if (!name || name === primary || checks.has(name) || !Object.hasOwn(NUMBER_COLUMNS, String(c.type))) continue;
-    checks.set(name, numberProblem(`${NUMBER_COLUMNS[c.type]} (${c.type})`));
+    if (!name || name === primary || checks.has(name)) continue;
+    if (c.type === 'Lookup') checks.set(name, lookupProblem(() => `Use "$parent", over a OneToMany relationship that declares this lookup, to bind a sample row, or "<navigation property>@odata.bind" for a row that is already there.`));
+    else if (Object.hasOwn(NUMBER_COLUMNS, String(c.type))) checks.set(name, numberProblem(`${NUMBER_COLUMNS[c.type]} (${c.type})`));
   }
   return checks;
 }

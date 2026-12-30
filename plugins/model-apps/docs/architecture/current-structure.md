@@ -129,7 +129,7 @@ else, tracked or new, whatever this doc says.
 | `engine/transport/` | 2 | 46 | ~12,200 |
 | `engine/context/` | 1 | 9 | ~1,600 |
 | `engine/codec/` | 0 | 5 | ~1,500 |
-| `engine/contract/` | 0 | 100 | ~18,800 |
+| `engine/contract/` | 0 | 100 | ~18,900 |
 | `engine/ports/` | 0 | 30 | ~5,400 |
 | `engine/support/` | 0 | 48 | ~5,900 |
 | `engine/pages/` | side | 2 | ~70 |
