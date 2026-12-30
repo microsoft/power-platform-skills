@@ -11,14 +11,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('../helpers/temp-dirs.js');
-const { BASE_COMMIT, loadBaseCompat } = require('../helpers/ungated-sdk-trace.js');
+const { BASE } = require('../helpers/ungated-sdk-trace.js');
+const { skipWithoutRelease } = require('../helpers/downgrade-release.js');
 
 const SCRIPT = path.join(SORTED_TESTS_DIR, 'record-ungated-sdk-trace.js');
 const FIXTURE = path.join(SORTED_TESTS_DIR, 'fixtures', 'ungated-sdk-trace.json');
 const PLUGIN = path.join(PLUGIN_ROOT);
 
-// The recorder reads the old module from git; a shallow clone cannot show that commit, and the recorder then refuses to run.
-const skip = loadBaseCompat(makeTempDir('ungated-trace-probe-')) ? false : `git cannot show ${BASE_COMMIT} in this clone`;
+// The recorder runs the released module; where that release is not available it refuses to run (in CI it must be there).
+const skip = skipWithoutRelease(BASE);
 
 const record = (...args) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd: PLUGIN, encoding: 'utf8', timeout: 120000 });
 const stamp = (file) => ({ bytes: fs.readFileSync(file), mtimeMs: fs.statSync(file).mtimeMs });
@@ -27,7 +28,7 @@ const stamp = (file) => ({ bytes: fs.readFileSync(file), mtimeMs: fs.statSync(fi
 function alteredCopy() {
   const file = path.join(makeTempDir('ungated-trace-'), 'trace.json');
   const text = fs.readFileSync(FIXTURE, 'utf8');
-  const altered = text.replace(`"source": "${BASE_COMMIT}"`, '"source": "0000000"');
+  const altered = text.replace(`"source": "model-apps ${BASE.version}"`, '"source": "0000000"');
   assert.notEqual(altered, text);
   fs.writeFileSync(file, altered);
   return file;

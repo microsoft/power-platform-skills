@@ -14,7 +14,7 @@
 //   - the engine's stored-identity key list and the suite's one name for that key, once each;
 //   - the build's refusal of its retired switch;
 //   - the suite's negative assertions that the build refuses the switch, with the exact refusal it prints;
-//   - historical inputs: the retired paths the recorded module history, the recorded workspace's provenance, the ungated trace and
+//   - historical inputs: the retired paths the recorded module history, the recorded workspace's provenance and
 //     the recorded route trail name, each on its recorded line;
 //   - the binding store's audit-list key of another version, which is not an SDK name;
 //   - the label key inside an identity that turns stored under a shipped build: in each vendored provenance, only inside an alias
@@ -53,7 +53,6 @@ const MOVES = [
   [`scripts/tests/sdk-${v(1)}-over-${v(2)}-slice.test.js`, 'scripts/tests/sdk-facade-slice.test.js', 428, ','],
   [`scripts/tests/vendor-sdk-${v(2)}-split.test.js`, 'scripts/tests/architecture/vendor-sdk-split.test.js', 429, ''],
 ];
-const BASE = `sdk-${v(1)}-over-${v(2)}.js`;
 
 const FIXED = [
   { file: 'plugins/model-apps/engine/features/pages/compiler-identity.js', rule: 'label', line: 15, count: 1,
@@ -73,10 +72,6 @@ const FIXED = [
     textSha256: '1a1c9f6b30abc9688085ad1d2d898ca1c4db7a432b759d75702b832c4ac485b1' },
   { file: T('fixtures/sdk-route-trail.recorded.json'), rule: 'name', line: 2, count: 1, why: 'the test that made the recording',
     textSha256: '2994723aa4bb6353e0de0f05c809cab0fe97a37827adef5b5d9cb5df3cc484ac' },
-  { file: T('helpers/ungated-sdk-trace.js'), rule: 'name', line: 24, text: `const BASE_FILES = ['${BASE}', 'push-result.js', 'push-result-reading.js'];`,
-    count: 1, why: 'the file name of a module the trace rebuilds from history' },
-  { file: T('helpers/ungated-sdk-trace.js'), rule: 'name', line: 130, text: `  return require(path.join(out, '${BASE}'));`,
-    count: 1, why: 'the file name of a module the trace rebuilds from history' },
   { file: T('build/managed-bindings.test.js'), rule: 'name', line: 2004, count: 1, why: 'the binding store\'s audit-list key of another version, not an SDK name',
     text: `  writeRaw(bs, (d) => { d.retiredGroups = [old(0)]; d.retiredGroups${v(2).toUpperCase()} = []; });` },
 ];

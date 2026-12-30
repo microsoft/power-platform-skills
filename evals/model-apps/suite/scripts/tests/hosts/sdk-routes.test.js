@@ -496,9 +496,8 @@ eachHome('the dataverse client reads an ungated client in the order it always di
 // Old versus new, on an UNGATED transport: what the module touches while the SDK is made, while each of the eight `dataverse`
 // members sends, and while a view is made with `withTransport` and sends — every lookup and call a logging Proxy sees, in order —
 // and whether a Proxy that serves only the seven verbs (throwing on any other lookup) can be used at all. The old module is the
-// one before a gate run's call entry existed (helpers/ungated-sdk-trace.js BASE_COMMIT): compared live when git can show it here
-// (written into this test's own temporary folder and loaded from there), and through fixtures/ungated-sdk-trace.json — recorded
-// from that same old module by record-ungated-sdk-trace.js, which reads it from git — on every run, a shallow clone's included.
+// release's this one replaces (helpers/ungated-sdk-trace.js): compared live where that release is available, CI included, and through
+// fixtures/ungated-sdk-trace.json, recorded from that release by record-ungated-sdk-trace.js, on every run.
 // The helper drives the retired call shape's factory (`(core, deps) => (options) => sdk`), so the session is handed to it as one.
 const UNGATED_FACTORIES = {
   session: (core, deps) => (options) => openSdkSession(core, deps, options),
@@ -506,13 +505,13 @@ const UNGATED_FACTORIES = {
 };
 for (const [home, factory] of Object.entries(UNGATED_FACTORIES)) {
   test(`an ungated transport is touched exactly as before the gate entry existed: construction, the eight members and a view (old module vs new; fixture recorded from the old module) (${home})`, { skip }, async () => {
-    const { ungatedTraces, loadBaseCompat } = require('../helpers/ungated-sdk-trace.js');
+    const { ungatedTraces, baseFactory } = require('../helpers/ungated-sdk-trace.js');
     const dir = makeTempDir('sdk-routes-ungated-');
     const now = await ungatedTraces(factory, { SDK_CORE, SDK_NODE, dir: path.join(dir, 'now') });
     const recorded = JSON.parse(fs.readFileSync(path.join(SORTED_TESTS_DIR, 'fixtures', 'ungated-sdk-trace.json'), 'utf8'));
     assert.deepEqual(now, recorded.traces);
-    const base = loadBaseCompat(dir);
-    if (base) assert.deepEqual(now, await ungatedTraces(base.createCompatMakerSdkFactory, { SDK_CORE, SDK_NODE, dir: path.join(dir, 'base') }));
+    const base = baseFactory();
+    if (base) assert.deepEqual(now, await ungatedTraces(base, { SDK_CORE, SDK_NODE, dir: path.join(dir, 'base') }));
     // Not vacuous: the named-only transport is made and used by every step.
     assert.deepEqual(Object.values(now.namedOnly).map((s) => s.out), Array(11).fill('ok'));
   });
