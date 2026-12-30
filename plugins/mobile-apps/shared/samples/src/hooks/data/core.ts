@@ -271,78 +271,30 @@ export interface RunMutationOptions {
  * cache updates with automatic rollback on failure. Adapters signal failure by throwing; this
  * turns that into a `MutationResult` the screen can render.
  */
-// Per-QueryClient FIFO queue for optimistic mutations that serializes any overlapping
-// TanStack Query key scopes (e.g. `['items']` and `['items', 'item', '1']`) while allowing
-// disjoint keys to run concurrently. Guarantees a failed overlapping mutation never snapshots
-// or restores another pending mutation's uncommitted optimistic state.
-interface PendingOptimisticEntry {
-  key: readonly unknown[];
-  done: Promise<void>;
-}
+// Per-QueryClient FIFO queue for `useSourceMutation`.
+// Serializing mutations per QueryClient instead of guessing whether two query keys overlap
+// eliminates every TanStack Query key-equivalence edge case: prefix scopes (`['items']` vs
+// `['items', '1']`), hash-equivalent keys (`['items', null]` vs `['items', undefined]`),
+// custom `queryKeyHashFn` collisions, cross-key `optimisticUpdate` writes, and non-optimistic
+// invalidations racing an in-flight optimistic rollback.
+const mutationQueues = new WeakMap<QueryClient, Promise<void>>();
 
-const optimisticQueues = new WeakMap<QueryClient, PendingOptimisticEntry[]>();
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const proto = Object.getPrototypeOf(value);
-  return proto === Object.prototype || proto === null;
-}
-
-/** True when two TanStack Query key segments could match a common cached query key. */
-function queryKeysCanOverlap(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  // Non-plain objects (e.g. distinct Date instances) can hash identically or
-  // overlap under partial-key filtering; do not assume they are disjoint.
-  if (
-    (a !== null && typeof a === 'object' && !Array.isArray(a) && !isPlainObject(a)) ||
-    (b !== null && typeof b === 'object' && !Array.isArray(b) && !isPlainObject(b))
-  ) return true;
-  if (Array.isArray(a) && Array.isArray(b)) {
-    const shared = Math.min(a.length, b.length);
-    for (let i = 0; i < shared; i += 1) {
-      if (!queryKeysCanOverlap(a[i], b[i])) return false;
-    }
-    return true;
-  }
-  if (isPlainObject(a) && isPlainObject(b)) {
-    for (const key of Object.keys(a)) {
-      if (Object.prototype.hasOwnProperty.call(b, key) && !queryKeysCanOverlap(a[key], b[key])) {
-        return false;
-      }
-    }
-    return true;
-  }
-  return false;
-}
-
-function enqueueOptimistic<T>(
-  queryClient: QueryClient,
-  queryKey: readonly unknown[],
-  task: () => Promise<T>,
-): Promise<T> {
-  let entries = optimisticQueues.get(queryClient);
-  if (!entries) {
-    entries = [];
-    optimisticQueues.set(queryClient, entries);
-  }
-  const blockers = entries
-    .filter((existing) => queryKeysCanOverlap(existing.key, queryKey))
-    .map((existing) => existing.done);
-
+function enqueueMutation<T>(queryClient: QueryClient, task: () => Promise<T>): Promise<T> {
+  const previous = mutationQueues.get(queryClient) ?? Promise.resolve();
   let release!: () => void;
-  const done = new Promise<void>((resolve) => {
+  const current = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const entry: PendingOptimisticEntry = { key: queryKey, done };
-  entries.push(entry);
+  const tail = previous.then(() => current);
+  mutationQueues.set(queryClient, tail);
 
-  return Promise.all(blockers).then(async () => {
+  return previous.then(async () => {
     try {
       return await task();
     } finally {
-      const idx = entries.indexOf(entry);
-      if (idx >= 0) entries.splice(idx, 1);
-      if (entries.length === 0) optimisticQueues.delete(queryClient);
+      if (mutationQueues.get(queryClient) === tail) {
+        mutationQueues.delete(queryClient);
+      }
       release();
     }
   });
@@ -371,15 +323,21 @@ export function useSourceMutation(invalidateKey: readonly unknown[]) {
         try {
           if (optimisticUpdate) {
             await queryClient.cancelQueries({ queryKey: targetKey });
-            snapshots = queryClient.getQueriesData({ queryKey: targetKey });
-            const beforeKeyHashes = new Set(snapshots.map(([queryKey]) => JSON.stringify(queryKey)));
-            rollback = optimisticUpdate(queryClient);
-            // Capture ONLY entries created synchronously by `optimisticUpdate`, never unrelated
-            // queries fetched while `action()` is pending.
-            createdKeys = queryClient
-              .getQueriesData({ queryKey: targetKey })
-              .map(([queryKey]) => queryKey)
-              .filter((queryKey) => !beforeKeyHashes.has(JSON.stringify(queryKey)));
+            const beforeQueries = queryClient.getQueryCache().findAll({ queryKey: targetKey });
+            const beforeHashes = new Set(beforeQueries.map((query) => query.queryHash));
+            snapshots = beforeQueries.map((query) => [query.queryKey, query.state.data]);
+            try {
+              rollback = optimisticUpdate(queryClient);
+            } finally {
+              // Capture ONLY entries created synchronously by `optimisticUpdate` (even if it threw
+              // partway through), using TanStack's own `queryHash` so custom `queryKeyHashFn` and
+              // key-order / null-undefined equivalence are respected without `JSON.stringify`.
+              createdKeys = queryClient
+                .getQueryCache()
+                .findAll({ queryKey: targetKey })
+                .filter((query) => !beforeHashes.has(query.queryHash))
+                .map((query) => query.queryKey);
+            }
           }
           const value = await action();
           await queryClient.invalidateQueries({ queryKey: targetKey });
@@ -388,11 +346,13 @@ export function useSourceMutation(invalidateKey: readonly unknown[]) {
           if (typeof rollback === 'function') {
             rollback();
           } else if (snapshots) {
-            // Because overlapping optimistic writes for the same key are serialized via
-            // `enqueueOptimistic`, `snapshots` always captures a committed baseline — never
-            // another pending or failed optimistic write.
+            // Because all `useSourceMutation` runs on this QueryClient are FIFO-serialized via
+            // `enqueueMutation`, `snapshots` always captures a committed baseline — never another
+            // pending or failed optimistic write.
             for (const [queryKey, previous] of snapshots) {
               if (previous === undefined) {
+                // `setQueryData(key, undefined)` is a no-op in TanStack Query, so remove entries
+                // that had no committed data before the optimistic write.
                 queryClient.removeQueries({ queryKey, exact: true });
               } else {
                 queryClient.setQueryData(queryKey, previous);
@@ -410,10 +370,7 @@ export function useSourceMutation(invalidateKey: readonly unknown[]) {
       };
 
       try {
-        if (optimisticUpdate) {
-          return await enqueueOptimistic(queryClient, targetKey, execute);
-        }
-        return await execute();
+        return await enqueueMutation(queryClient, execute);
       } finally {
         pendingRef.current = Math.max(0, pendingRef.current - 1);
         if (pendingRef.current === 0) setSaving(false);

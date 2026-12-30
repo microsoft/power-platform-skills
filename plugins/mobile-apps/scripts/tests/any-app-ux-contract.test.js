@@ -289,16 +289,19 @@ test('native mobile UX P0 fixes: pluralize English rules, Android shadows, tabBa
   assert.match(listDataSrc, /hasLoadedRef/);
   assert.match(listDataSrc, /if \(!isRefresh && !hasLoadedRef\.current\) setLoading\(true\)/);
 
-  // 6) useSourceMutation serializes overlapping optimistic mutations per (QueryClient, queryKey)
-  //    so two overlapping failures restore the original committed baseline (0 -> 1 fail, 0 -> 2 fail -> 0).
+  // 6) useSourceMutation FIFO-serializes mutations per QueryClient and tracks created entries
+  //    via TanStack's native `queryHash` (respecting custom `queryKeyHashFn` and JSON hash
+  //    equivalence such as `['items', null]` vs `['items', undefined]`).
   const coreSrc = read('shared/samples/src/hooks/data/core.ts');
   assert.match(coreSrc, /optimisticUpdate\?:/);
   assert.match(coreSrc, /cancelQueries\(/);
-  assert.match(coreSrc, /getQueriesData\(/);
+  assert.match(coreSrc, /getQueryCache\(\)\.findAll\(/);
+  assert.match(coreSrc, /query\.queryHash/);
+  assert.doesNotMatch(coreSrc, /JSON\.stringify\(queryKey\)/);
   assert.match(coreSrc, /setQueryData\(/);
   assert.match(coreSrc, /removeQueries\(/);
-  assert.match(coreSrc, /optimisticQueues = new WeakMap/);
-  assert.match(coreSrc, /function enqueueOptimistic\b/);
+  assert.match(coreSrc, /mutationQueues = new WeakMap/);
+  assert.match(coreSrc, /function enqueueMutation\b/);
   assert.match(coreSrc, /refetchType:\s*'all'/);
 
   // 7) Must-have native mobile UX primitives, hooks, and device action helpers are wired end-to-end.
@@ -358,71 +361,148 @@ test('native mobile UX P0 fixes: pluralize English rules, Android shadows, tabBa
   assert.match(prepareSrc, /deviceActions\.ts/);
 });
 
-test('enqueueOptimistic serializes overlapping identical and prefix-matched scopes so cache always restores the committed baseline', async () => {
+test('enqueueMutation strictly serializes per QueryClient so hash-equivalent, prefix, and custom-hashed keys never overwrite committed updates', async () => {
   const coreSrc = read('shared/samples/src/hooks/data/core.ts');
   const queueBlock = coreSrc.slice(
-    coreSrc.indexOf('interface PendingOptimisticEntry'),
+    coreSrc.indexOf('const mutationQueues = new WeakMap'),
     coreSrc.indexOf('export function useSourceMutation('),
   );
   // Strip TypeScript annotations to execute the exact queue implementation in plain Node.
   const jsSource = queueBlock
-    .replace(/interface PendingOptimisticEntry \{[\s\S]*?\}\n+/, '')
     .replace(/new WeakMap<[^\n]*>\(\)/, 'new WeakMap()')
-    .replace(/function isPlainObject\(value: unknown\): value is Record<string, unknown> \{/, 'function isPlainObject(value) {')
-    .replace(/function queryKeysCanOverlap\(a: unknown, b: unknown\): boolean \{/, 'function queryKeysCanOverlap(a, b) {')
-    .replace(/function enqueueOptimistic<T>\([\s\S]*?\): Promise<T> \{/, 'function enqueueOptimistic(queryClient, queryKey, task) {')
+    .replace(/function enqueueMutation<T>\([\s\S]*?\): Promise<T> \{/, 'function enqueueMutation(queryClient, task) {')
     .replace(/let release!: \(\) => void;/, 'let release;')
-    .replace(/new Promise<[^\n]*>\(/, 'new Promise(')
-    .replace(/const entry: PendingOptimisticEntry =/, 'const entry =');
-  const { enqueueOptimistic, queryKeysCanOverlap } = new Function(
-    `${jsSource}\nreturn { enqueueOptimistic, queryKeysCanOverlap };`,
+    .replace(/new Promise<[^\n]*>\(/, 'new Promise(');
+  const { enqueueMutation, mutationQueues } = new Function(
+    `${jsSource}\nreturn { enqueueMutation, mutationQueues };`,
   )();
 
-  assert.equal(queryKeysCanOverlap(['items'], ['items', 'item', '1']), true);
-  assert.equal(queryKeysCanOverlap(['items', 'item', '1'], ['items']), true);
-  assert.equal(queryKeysCanOverlap(['items', 'item', '1'], ['items', 'item', '2']), false);
-  assert.equal(queryKeysCanOverlap(['items', { status: 'open' }], ['items', { page: 1 }]), true);
-  assert.equal(queryKeysCanOverlap(['items', { status: 'open' }], ['items', { status: 'closed' }]), false);
+  // Shared mock QueryClient cache supporting both TanStack's JSON default hash
+  // (where ['items', null] and ['items', undefined] map to the same entry) and custom hash fns.
+  const defer = () => {
+    let resolve;
+    const promise = new Promise((r) => {
+      resolve = r;
+    });
+    return { promise, resolve };
+  };
 
-  const client = {};
-  let cache = 0;
-  const runOptimistic = (key, nextValue, shouldSucceed) =>
-    enqueueOptimistic(client, key, async () => {
-      const snapshot = cache;
-      cache = nextValue;
-      await new Promise((resolve) => setTimeout(resolve, 10));
+  const createHashCache = (hashFn = (k) => JSON.stringify(k)) => {
+    const store = new Map();
+    const client = {};
+    return {
+      client,
+      get: (key) => store.get(hashFn(key)),
+      set: (key, value) => store.set(hashFn(key), value),
+      runOptimistic: (key, nextValue, gate, shouldSucceed, onStart) =>
+        enqueueMutation(client, async () => {
+          onStart?.();
+          const h = hashFn(key);
+          const snapshot = store.get(h);
+          store.set(h, nextValue);
+          await gate;
+          if (!shouldSucceed) {
+            store.set(h, snapshot);
+            return { ok: false };
+          }
+          return { ok: true };
+        }),
+    };
+  };
+
+  // Scenario 1: hash-equivalent keys ['items', null] (first, fails) and ['items', undefined]
+  // (second, succeeds) share one JSON-hashed cache entry. Even when the second mutation is
+  // ready to commit immediately while the first is still pending, serialization forces the first
+  // to fail and roll back BEFORE the second starts — so the first can never overwrite 2 with 0.
+  const defaultCache = createHashCache();
+  defaultCache.set(['items', null], 0);
+  const firstGate = defer();
+  const firstStarted = defer();
+  let secondStarted = false;
+  const pNull = defaultCache.runOptimistic(['items', null], 1, firstGate.promise, false, firstStarted.resolve);
+  const pUndef = defaultCache.runOptimistic(['items', undefined], 2, Promise.resolve(), true, () => {
+    secondStarted = true;
+  });
+  await firstStarted.promise;
+  await Promise.resolve();
+  assert.equal(secondStarted, false, 'second mutation must wait for first mutation to settle');
+  firstGate.resolve();
+  const [resNull, resUndef] = await Promise.all([pNull, pUndef]);
+  assert.deepEqual(resNull, { ok: false });
+  assert.deepEqual(resUndef, { ok: true });
+  assert.equal(
+    defaultCache.get(['items', null]),
+    2,
+    'failed rollback on hash-equivalent key must never overwrite a succeeding mutation',
+  );
+
+  // Scenario 2: custom queryKeyHashFn colliding ['items', 'A'] (first, fails) and
+  // ['items', 'a'] (second, succeeds) preserves committed value 2.
+  const customCache = createHashCache((k) => JSON.stringify(k).toLowerCase());
+  customCache.set(['items', 'A'], 0);
+  const customGate = defer();
+  const customStarted = defer();
+  const pUpper = customCache.runOptimistic(['items', 'A'], 1, customGate.promise, false, customStarted.resolve);
+  const pLower = customCache.runOptimistic(['items', 'a'], 2, Promise.resolve(), true);
+  await customStarted.promise;
+  customGate.resolve();
+  const [resUpper, resLower] = await Promise.all([pUpper, pLower]);
+  assert.deepEqual(resUpper, { ok: false });
+  assert.deepEqual(resLower, { ok: true });
+  assert.equal(
+    customCache.get(['items', 'a']),
+    2,
+    'custom queryKeyHashFn collision must serialize and preserve committed value 2',
+  );
+
+  // Scenario 3: overlapping identical/prefix failures offline restore original baseline 0.
+  let shared = 0;
+  const runShared = (nextValue, gate, shouldSucceed) =>
+    enqueueMutation(defaultCache.client, async () => {
+      const snapshot = shared;
+      shared = nextValue;
+      await gate;
       if (!shouldSucceed) {
-        cache = snapshot;
+        shared = snapshot;
         return { ok: false };
       }
       return { ok: true };
     });
+  const sharedGate = defer();
+  const pShared1 = runShared(1, sharedGate.promise, false);
+  const pShared2 = runShared(2, Promise.resolve(), false);
+  sharedGate.resolve();
+  await Promise.all([pShared1, pShared2]);
+  assert.equal(shared, 0, 'overlapping failures must restore original baseline 0');
 
-  // Scenario 1: overlapping identical keys A (0 -> 1, fail) and B (0 -> 2, fail) restore 0.
-  const [resA, resB] = await Promise.all([
-    runOptimistic(['items'], 1, false),
-    runOptimistic(['items'], 2, false),
-  ]);
-  assert.deepEqual(resA, { ok: false });
-  assert.deepEqual(resB, { ok: false });
-  assert.equal(cache, 0, 'overlapping optimistic failures must restore original baseline 0');
+  // Scenario 4: a throwing task never poisons subsequent mutations, and queue cleans up on drain.
+  await assert.rejects(
+    () =>
+      enqueueMutation(defaultCache.client, async () => {
+        throw new Error('boom');
+      }),
+    /boom/,
+  );
+  const afterError = await enqueueMutation(defaultCache.client, async () => 'recovered');
+  assert.equal(afterError, 'recovered');
+  assert.equal(mutationQueues.has(defaultCache.client), false, 'drained queue must clean up WeakMap entry');
 
-  // Scenario 2: overlapping broad key ['items'] and nested item key ['items', 'item', '1'] both fail
-  // offline (no refetch) — nested rollback must restore original 0, never the broad run's failed 1.
-  const [resBroad, resItem] = await Promise.all([
-    runOptimistic(['items'], 1, false),
-    runOptimistic(['items', 'item', '1'], 2, false),
-  ]);
-  assert.deepEqual(resBroad, { ok: false });
-  assert.deepEqual(resItem, { ok: false });
-  assert.equal(cache, 0, 'broad-key + item-key overlapping failures must restore original baseline 0');
-
-  // Scenario 3: A (0 -> 1, succeed) followed by nested B (1 -> 2, fail) must restore A's committed 1.
-  const [resC, resD] = await Promise.all([
-    runOptimistic(['items'], 1, true),
-    runOptimistic(['items', 'item', '1'], 2, false),
-  ]);
-  assert.deepEqual(resC, { ok: true });
-  assert.deepEqual(resD, { ok: false });
-  assert.equal(cache, 1, 'failure after a committed broad-key write must restore committed value 1');
+  // Scenario 5: distinct QueryClient instances run concurrently without blocking each other.
+  const clientA = {};
+  const clientB = {};
+  const gateA = defer();
+  const startedA = defer();
+  const order = [];
+  const pA = enqueueMutation(clientA, async () => {
+    startedA.resolve();
+    await gateA.promise;
+    order.push('A');
+  });
+  await startedA.promise;
+  await enqueueMutation(clientB, async () => {
+    order.push('B');
+  });
+  gateA.resolve();
+  await pA;
+  assert.deepEqual(order, ['B', 'A'], 'separate QueryClient instances must not block each other');
 });
