@@ -492,8 +492,8 @@ function hostSupportsDeclarativeLook(root) {
 }
 
 /**
- * Parses `direction` / `primary` from an existing script-managed `brand/look.ts` so preset-only
- * switches (`--font-preset luxury` or `--font-preset default` without `--direction`) keep them.
+ * Parses `direction`, `primary`, `customPalettes`, and the active `fontPreset` from an existing
+ * script-managed `brand/look.ts` so preset-only switches and edited-palette rewires preserve them.
  */
 function readManagedLookOptions(file) {
   if (!fs.existsSync(file)) return null;
@@ -501,7 +501,20 @@ function readManagedLookOptions(file) {
   const direction = /^\s*direction:\s*'([a-z-]+)'/m.exec(text)?.[1];
   const primary = /^\s*primary:\s*'(#[0-9A-F]{6})'/im.exec(text)?.[1];
   const customPalettes = /^\s*light:\s*brandTokens\.color,/m.test(text);
-  return { direction, primary, customPalettes };
+  const fontImportCount = (text.match(/^import\s+\{[^}]+\}\s+from\s+'@expo-google-fonts\/[^']+';$/gm) || []).length;
+  // Sort longest-import recipes first and require exact count so `expressive` (2 packages) is
+  // never misclassified as `industrial` (which shares `@expo-google-fonts/jetbrains-mono`).
+  const recipesBySize = Object.entries(FONT_PRESET_RECIPES)
+    .filter(([, recipe]) => Boolean(recipe))
+    .sort(([, a], [, b]) => b.imports.length - a.imports.length);
+  let fontPreset = null;
+  for (const [id, recipe] of recipesBySize) {
+    if (recipe.imports.length === fontImportCount && recipe.imports.every((imp) => text.includes(imp))) {
+      fontPreset = id;
+      break;
+    }
+  }
+  return { direction, primary, customPalettes, fontPreset };
 }
 
 /**
@@ -669,31 +682,71 @@ function applyLook({ workingDir, direction, primary, fontPreset, replace = false
     // `app/_layout.tsx` and `brand/fonts.ts` are never created or modified.
     const hasExistingLook = fs.existsSync(files.look);
     const lookReplaceable = replaceable(files.look);
-    const wantsLookWrite = Boolean(direction || fontPreset || !hasExistingLook);
+    const existingLookText = hasExistingLook ? toLf(fs.readFileSync(files.look, 'utf8')) : '';
+    const palettesExist = fs.existsSync(files.light) && fs.existsSync(files.dark);
+    const missingPalettes = [files.light, files.dark].filter((file) => !fs.existsSync(file));
+    const palettesCustomized = !direction && palettesExist && (!replaceable(files.light) || !replaceable(files.dark));
+    const prev = hasExistingLook && lookReplaceable ? readManagedLookOptions(files.look) : null;
+    // Rewrite a managed direction look whenever the maker edited brand/tokens*.ts so edited
+    // palettes actually reach runtime instead of being silently ignored by `direction: '...'`.
+    const switchManagedToEditedPalettes = Boolean(palettesCustomized && prev && !prev.customPalettes);
+    const wantsLookWrite = Boolean(
+      direction || fontPreset || !hasExistingLook || replace || switchManagedToEditedPalettes,
+    );
+
     if (wantsLookWrite) {
       if (hasExistingLook && !replace && !lookReplaceable) {
         return blocked('brand/look.ts holds look code this script did not write. Show the maker the new look, then pass --replace once they approve it.');
       }
       if (direction) {
         writes.set(files.look, stamped(brandLookFile({ direction, primary, fontPreset: appliedFontPreset })));
-      } else if (hasExistingLook && lookReplaceable && fontPreset) {
-        const prev = readManagedLookOptions(files.look) || {};
+      } else if (prev && prev.direction && !prev.customPalettes && !palettesCustomized) {
+        // Preset-only switch on a script-managed direction look preserves direction + primary.
         writes.set(
           files.look,
           stamped(
             brandLookFile({
               direction: prev.direction,
               primary: prev.primary,
-              customPalettes: prev.customPalettes || !prev.direction,
-              fontPreset: appliedFontPreset,
+              fontPreset: fontPreset
+                ? appliedFontPreset
+                : resolveInstalledFontPreset(root, prev.fontPreset).applied,
             }),
           ),
         );
       } else {
-        writes.set(files.look, stamped(brandLookFile({ customPalettes: true, fontPreset: appliedFontPreset })));
+        // Never emit imports to nonexistent `./tokens` or `./tokens.dark` when replacing a
+        // handwritten `brand/look.ts` without token files on disk.
+        if (!palettesExist) {
+          return blocked(`${missingPalettes.map((file) => relPosix(root, file)).join(' and ')} is missing. Pass --direction <name> --replace, or write both palettes first.`);
+        }
+        const preservedFontPreset = fontPreset
+          ? appliedFontPreset
+          : resolveInstalledFontPreset(root, prev?.fontPreset || null).applied;
+        writes.set(
+          files.look,
+          stamped(brandLookFile({ customPalettes: true, fontPreset: preservedFontPreset })),
+        );
       }
-    } else if (!lookReplaceable && !hasNamedExport(toLf(fs.readFileSync(files.look, 'utf8')), 'look')) {
-      return blocked('brand/look.ts does not export `look`. Export `look: PowerAppsLook`, or pass --replace to regenerate it.');
+    } else {
+      if (!lookReplaceable && !hasNamedExport(existingLookText, 'look')) {
+        const hint = palettesExist
+          ? 'Export `look: PowerAppsLook`, or pass --replace to regenerate it from brand/tokens*.ts.'
+          : 'Export `look: PowerAppsLook`, or pass --direction <name> --replace to regenerate it.';
+        return blocked(`brand/look.ts does not export \`look\`. ${hint}`);
+      }
+      if (
+        palettesCustomized
+        && !lookReplaceable
+        && !(/from\s+['"]\.\/tokens['"]/.test(existingLookText) && /from\s+['"]\.\/tokens\.dark['"]/.test(existingLookText))
+      ) {
+        return {
+          status: 'manual',
+          direction,
+          changedFiles: [],
+          problems: ['brand/look.ts is hand-edited and does not import ./tokens and ./tokens.dark. Update brand/look.ts by hand, or pass --replace to regenerate it from your palettes.'],
+        };
+      }
     }
 
     const wiredConfig = wireDeclarativeThemeConfig(toLf(fs.readFileSync(files.config, 'utf8')));

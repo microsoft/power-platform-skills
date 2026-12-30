@@ -19,9 +19,12 @@ silently replace them with Config v6.
 - Keep `$surface0`-`$surface3`, `$mediaSurface`, `$accent*`, `$text*`, status
   foreground/background pairs, and `fonts.mono` available in every app.
 - Use `createPowerAppsTamaguiConfig` as the only Tamagui config factory.
-- Use `withPowerAppsSemanticAliases` when applying `brand/tokens.ts`.
-- Export the resolved light and dark app themes so `PowerAppsProvider` and
-  Tamagui consume the same semantic values.
+- On supporting hosts, prefer declarative `{ look }` (`brand/look.ts`) so
+  `PowerAppsProvider` derives Host `ThemeTokens` and loads `look.fonts`
+  automatically without touching `app/_layout.tsx`.
+- On legacy hosts without `PowerAppsLook`, use `withPowerAppsSemanticAliases`
+  when applying `brand/tokens.ts` and export the resolved light and dark app
+  themes so `PowerAppsProvider` and Tamagui consume the same semantic values.
 - Do not add an outer `TamaguiProvider`, `PortalProvider`, app-owned `Toaster`,
   `GestureHandlerRootView`, or `QueryClientProvider`.
 
@@ -29,9 +32,10 @@ silently replace them with Config v6.
 
 | Condition | Action |
 |---|---|
-| Approved design includes a custom dark palette | Apply brand-import mode plus the conditional dark-palette branch below; require its approved artifact and export shape. |
-| `brand/tokens.ts` exists | Apply the brand-import implementation below. |
-| `## Design` requires custom tokens but `brand/tokens.ts` is missing | Materialize the approved tokens first, then use brand-import mode. |
+| `brand/look.ts` exists (or installed host supports `PowerAppsLook`) | **Highest priority (preferred).** Use [Declarative Look](#declarative-look-brandlookts--preferred-on-supporting-hosts): preserve `const customConfig = { look }` in `tamagui.config.ts`, leave `app/_layout.tsx` untouched, and do **not** overwrite `{ look }` with legacy `appLightTheme`/`appDarkTheme` exports. When approved custom light/dark palettes exist (`brand/tokens.ts` / `brand/tokens.dark.ts`), wire them via `light: brandTokens.color` / `dark: darkTokens.color` in `brand/look.ts` (or re-run `apply-look.js`). |
+| Legacy host (no `brand/look.ts`) and approved design includes a custom dark palette | Apply brand-import mode plus the conditional dark-palette branch below; require its approved artifact and export shape. |
+| Legacy host (no `brand/look.ts`) and `brand/tokens.ts` exists | Apply the brand-import implementation below. |
+| `## Design` requires custom tokens but `brand/tokens.ts` is missing | Materialize the approved tokens first, then apply Declarative Look (supporting hosts) or brand-import mode (legacy hosts). |
 | No custom design tokens exist | Verify the template calls `createPowerAppsTamaguiConfig({})`; make no config edit. |
 
 The alias-only path is now a verification step. The host factory already
@@ -240,10 +244,14 @@ mere presence of `brand/tokens.dark.ts` or the abandoned newer plan.
   Use the unchanged Brand Import default dark declaration, retaining Config v5
   dark surfaces/text and approved light-brand accents/statuses. Do not import or
   create an absent dark file, and do not delete unrelated theme customizations.
-- **Both branches:** rebuild `brandedDarkTheme` from the same resolved
+- **Both branches (legacy hosts):** rebuild `brandedDarkTheme` from the same resolved
   `appDarkTheme` using Root Provider Wiring below, preserving unrelated provider
-  props, and perform the validation below. Artifact-only callers must return
-  this runtime dependency to their owner, not claim the app already uses it.
+  props, and perform the validation below. On **declarative hosts (`brand/look.ts`)**,
+  keep `const customConfig = { look }` in `tamagui.config.ts`, update `brand/look.ts`
+  (`dark: darkTokens.color` when custom dark is approved; omit `dark` and remove any
+  stale `./tokens.dark` import when default dark is restored), and leave `app/_layout.tsx`
+  untouched. Artifact-only callers must return this runtime dependency to their owner,
+  not claim the app already uses it.
 
 ## Root Provider Wiring
 
@@ -325,13 +333,23 @@ npx --no-install tsc --noEmit
 ```
 
 Also verify that `tamagui.config.ts` contains no local color parser or semantic
-alias implementation and that both provider themes map every
-surface/text/accent value from `appLightTheme` / `appDarkTheme`.
-For the custom-dark branch, also verify the `darkTokens` import, that
-`appDarkTheme` consumes `darkTokens.color`, and that the resolved dark
-surface/text values reflect the approved palette rather than the light/default
-palette. A generated dark file alone does not satisfy this integration check.
-After restoring default dark, verify there is no stale `tokens.dark` import or
-custom-dark override and the provider reflects the base dark branch. Runtime
-verification belongs to the owning create/edit flow; instruction-contract tests
-alone are not native rendering evidence.
+alias implementation:
+
+- **Declarative Look (`brand/look.ts`):** verify `tamagui.config.ts` keeps
+  `const customConfig = { look }` (not overwritten by legacy `appLightTheme` /
+  `appDarkTheme` wiring), `app/_layout.tsx` remains untouched (no redundant
+  legacy `brandedLightTheme`/`brandedDarkTheme` or `useAppFonts` hook), and any
+  approved custom dark palette is wired into `brand/look.ts` (via `direction` or
+  `dark: darkTokens.color`). After restoring default dark, verify `brand/look.ts`
+  has no stale `./tokens.dark` import or custom `dark` override.
+- **Legacy Brand Import (no `brand/look.ts`):** verify that both provider themes
+  map every surface/text/accent value from `appLightTheme` / `appDarkTheme`.
+  For the custom-dark branch, also verify the `darkTokens` import, that
+  `appDarkTheme` consumes `darkTokens.color`, and that the resolved dark
+  surface/text values reflect the approved palette rather than the light/default
+  palette. A generated dark file alone does not satisfy this integration check.
+  After restoring default dark, verify there is no stale `tokens.dark` import or
+  custom-dark override and the provider reflects the base dark branch.
+
+Runtime verification belongs to the owning create/edit flow; instruction-contract
+tests alone are not native rendering evidence.

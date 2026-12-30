@@ -264,17 +264,20 @@ Read the `## Design` section from `native-app-plan.md` and follow the execution 
 
 | Condition | Action |
 |---|---|
-| `brand/tokens.ts` exists | **Highest priority.** Apply [`../design-system/references/tamagui-integration.md`](../../design-system/references/tamagui-integration.md) in brand-import mode, export the resolved app light/dark themes, then wire matching `ThemeTokens` into `app/_layout.tsx`. |
-| `## Design` says `required` | Apply the same reference using the approved `## Design` section. Builds custom token system + aliases. |
+| `brand/look.ts` exists (declarative Host) | **Highest priority.** Follow the **Declarative Look** branch of [`../design-system/references/tamagui-integration.md`](../../design-system/references/tamagui-integration.md): keep `const customConfig = { look }` in `tamagui.config.ts` and leave `app/_layout.tsx` untouched (`PowerAppsProvider` derives Host `ThemeTokens` and loads `look.fonts` automatically). Do **not** overwrite `{ look }` with legacy `appLightTheme`/`appDarkTheme` exports. If `brand/tokens*.ts` were customized, re-run `apply-look.js` (or set `light: brandTokens.color` / `dark: darkTokens.color` in `brand/look.ts`). |
+| `brand/tokens.ts` exists (legacy Host, no `brand/look.ts`) | Apply [`../design-system/references/tamagui-integration.md`](../../design-system/references/tamagui-integration.md) in brand-import mode, export the resolved app light/dark themes, then wire matching `ThemeTokens` into `app/_layout.tsx`. |
+| `## Design` says `required` | Apply the same reference using the approved `## Design` section. Builds custom token system + aliases (prefer declarative `brand/look.ts` on supporting hosts). |
 | `## Design` says `add-aliases` | Verify `tamagui.config.ts` uses `createPowerAppsTamaguiConfig`; the host already provides the semantic aliases. |
-| Custom font only | `npx --no-install expo install expo-font` + `useFonts()` in `_layout.tsx`; preserve the host config factory. |
+| Custom font only | Prefer `look.fonts` in `brand/look.ts` on supporting hosts; on legacy hosts, `npx --no-install expo install expo-font` + `useFonts()` in `_layout.tsx` while preserving the host config factory. |
 
 **No unchecked path.** Screen-builders require `$surface0`–`$surface3` and
 `$accent*` aliases. On the default path, verify the host factory rather than
 rewriting the config. Pass the complete `## Design` section verbatim — not a
 summary. Re-run `npx --no-install tsc --noEmit` after Tamagui config changes.
 
-**Brand-token wiring** — when `brand/tokens.ts` exists, the Tamagui integration
+**Legacy brand-token wiring** — skip this block when `brand/look.ts` and
+`const customConfig = { look }` are active on a supporting Host. On legacy hosts
+(when `brand/look.ts` is absent and `brand/tokens.ts` exists), the Tamagui integration
 exports `appLightTheme` and `appDarkTheme`. Map those resolved semantic values
 into the host themes so `useTheme()` and `useThemeTokens()` cannot drift:
 
