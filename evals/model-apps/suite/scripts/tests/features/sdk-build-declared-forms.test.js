@@ -6,8 +6,8 @@
 // with the CLI's transport shape (helpers/gated-fake-client.js: the publication barrier with the send observer inside it).
 // The build path is behind engine/contract/declared-features.js; each test that needs it switches it on and back.
 
-// First, before a module can take the real timers: the back-offs before a failed read is sent again are skipped, not waited out (helpers/virtual-clock.js).
-require('../helpers/virtual-clock.js').installVirtualClock();
+// First, before a module can take the real timers: the waits between two reads of a missing form are skipped, not waited out (helpers/virtual-clock.js).
+require('../helpers/virtual-clock.js').installVirtualClock({ maxSkippedMs: 70000 }); // the file waits 45 s in all
 const test = require('node:test');
 // First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).
 const { managedDownload } = require('../helpers/managed-download.js');

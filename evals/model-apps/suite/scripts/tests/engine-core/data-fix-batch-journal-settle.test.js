@@ -14,7 +14,7 @@
 //   the inverse    a revert after a settled stop writes what the uninterrupted SDK's revert writes: the same columns and token;
 //   the source     a later result left without its entry does not change which earlier result a send names as its plan's source.
 // First, before a module can take the real timers: the throttle waits a data fix takes are skipped, not waited out (helpers/virtual-clock.js).
-require('../helpers/virtual-clock.js').installVirtualClock();
+require('../helpers/virtual-clock.js').installVirtualClock({ maxSkippedMs: 110000 }); // the file waits 71 s in all
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');

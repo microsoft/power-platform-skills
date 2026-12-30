@@ -19,7 +19,7 @@ const SORTED_TESTS_DIR = require('node:path').resolve(__dirname, '..'); // scrip
 // nothing else is pending, so the same requests are sent in the same order, and every test's waits are asserted after it
 // (WAITS, below): the tests a wait is not listed for take none of 500 ms or more.
 const { PLUGIN_ROOT } = require('../helpers/plugin-root.js');
-const clock = require('../helpers/virtual-clock.js').installVirtualClock();
+const clock = require('../helpers/virtual-clock.js').installVirtualClock({ maxSkippedMs: 180000 }); // the file waits 118 s in all
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');

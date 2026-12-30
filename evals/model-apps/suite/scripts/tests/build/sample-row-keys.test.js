@@ -12,7 +12,7 @@ const SORTED_TESTS_DIR = require('node:path').resolve(__dirname, '..'); // scrip
 //
 // Read-only verification takes what was not an error before this rule as a warning, so an app built from such a spec can still be verified.
 // First, before a module can take the real timers: the back-offs before a failed read is sent again are skipped, not waited out (helpers/virtual-clock.js).
-require('../helpers/virtual-clock.js').installVirtualClock();
+require('../helpers/virtual-clock.js').installVirtualClock({ maxSkippedMs: 45000 }); // the file waits 27 s in all
 const { PLUGIN_ROOT } = require('../helpers/plugin-root.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
