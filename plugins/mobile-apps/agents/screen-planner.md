@@ -320,6 +320,16 @@ Write a **Shared Conventions** subsection into `_screens_section.md` (immediatel
 - Per-entity overrides (only if justified):
   - `<Entity>` → `<hero-type>` (reason: …)
 
+**Cross-screen consistency lock (7 rules — obeyed by every screen spec)**
+- Date/time formatter: `@/utils` (`Today` / `2 days overdue` within 7 days, then `29 Jun`, times `15:52`; show priority order instead of invented clock times when unscheduled)
+- Red semantics: `statusOverdue` strictly for overdue, fail, critical, or destructive actions — never current step, selection, or neutral metadata
+- Radii: Capsule (`full`) controls/pills, `12` photos/thumbnails, `16` cards, `24` sheets/modals
+- Navigation: 4–5 destination tabs (`home.tsx` always registered in Tabs so Expo Router never emits a missing `home` tab warning); action triggers like Scan live as header/floating/hero actions, never as a tab destination
+- Icon map (one Ionicons glyph per concept across all screens): `<concept>: <icon-name>` (e.g. `scan: qr-code-outline`, `directions: navigate-outline`, `start: play-outline`)
+- Filter discipline: one filter control per list (embed counts inside `SegmentedControl`; never stack `MetricPill` counts above a `SegmentedControl`)
+- Safe task exits & completion: bottom primary CTA on pushed screens, consistent `Save & exit` draft save on editable tasks, explicit irreversible warning under final submits, and a Completion confirmation state with `Start next` on multi-item workflows
+  - `<Entity>` → `<hero-type>` (reason: …)
+
 **Field order (Detail + Form, per entity)**
 - `<Entity>`: `[fieldA, fieldB, fieldC, …]` — same order in Detail display and Form inputs
 

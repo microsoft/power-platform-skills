@@ -9,21 +9,32 @@ Colour and size names here are the app's own theme names. Write them bare in a v
 
 Every screen should feel like a top iOS App Store (Apple HIG) and Android Google Play (Material 3) app — generous whitespace, clean alignment, borderless native headers, and clear hierarchy. These defaults apply to every generated app unless the user explicitly asks for a different layout or style. Screenshot your screen next to a flagship native app — if it looks busier, boxed-in, or more cramped, fix it.
 
+### Seven Cross-Screen Consistency Rules
+
+Every generated screen in an app must obey these seven system-level rules so no two screens contradict each other:
+
+1. **One shared date & time formatter:** Use one formatting helper (`@/utils` `formatDate` / `formatRelative` / `formatDateTime`) across all screens — relative within a week (`Today`, `Tomorrow`, `2 days overdue`), concise day-month beyond that (`29 Jun`), and consistent short times (`15:52`). Never mix `6d`, `6 d`, `4 days open`, and `29 June 2026` in the same app. Only show clock times when records carry real scheduled times; otherwise show priority order.
+2. **Red has one meaning only:** Reserve `statusOverdue` / red strictly for **overdue, failed, critical, or destructive** states. Never use red for the current step, active selection, neutral metadata (such as "Unassigned"), or decorative markers — active selection always uses the brand accent.
+3. **One brand accent across light & dark:** Dark mode uses a lighter/richer tint of the same brand hue (`accentBase` / `accentDeep`), never an unrelated accent colour that makes dark mode feel like a different app.
+4. **Four radius tokens only:** Capsule (`rounded="full"`) for buttons and pills, `12` (`rounded="3"`) for photos/thumbnails, `16` (`rounded="4"`) for cards, and `24` (`rounded="6"`) for bottom sheets and modal dialogs. Avoid mixing arbitrary radii (`9`, `10`, `14`, `18`, `20`, `22`, `26`).
+5. **One native navigation model:** Keep 4–5 destination tabs, keep action triggers (such as Scan or Quick Add) as quick actions (header / floating action / primary CTA) rather than pretending they are tab destinations, never use a hamburger menu on iOS, and hide the tab bar on pushed detail/task screens.
+6. **One icon per concept:** Use the exact same Ionicons glyph everywhere a concept appears (Directions, Start, Scan, Jobs/Tasks, Alerts).
+7. **Primary CTA in the bottom thumb zone + safe exits:** Keep primary actions in the bottom `BottomActionBar` on pushed detail, task, and sign-off screens; use a consistent labelled `Save & exit` (which saves a draft, never an unlabelled `X` that silently discards work) on editable task screens; place a clear warning under irreversible submits (`"You can't edit after completing"`); and keep rating/choice buttons neutral until tapped (never pre-select an answer).
+
 ---
 
 ## 1. Visual Hierarchy
 
-Every screen has **at most one solid primary CTA (`accentBase`)** and one primary piece of information. Per-row actions and secondary controls use `variant="outlined"`, `variant="quiet"`, or tonal `accentSoft` pills so primary actions never compete with each other on the same viewport; gated actions stay visually disabled until prerequisites are met.
+Every screen has **at most one solid primary CTA (`accentBase`)** and one primary piece of information. Per-row actions and secondary controls use `variant="outlined"`, `variant="quiet"`, or tonal `accentSoft` pills so primary actions never compete with each other on the same viewport; gated actions stay clearly disabled (`bg="surface2"` + `color="text2"`, never translucent `opacity` over a bright fill) until prerequisites are met.
 
 | Role | Tamagui | Size |
 |---|---|---|
-| Screen title (`large`) | `ScreenHeader` (`variant="large"`) | 32px iOS / 28px Android |
-| Pushed detail / sub-screen bar | `ScreenHeader` (`variant="compact"`, `onBack`) | 17px iOS (centered) / 20px Android (left) |
+| Screen title (`large`) | `ScreenHeader` (`variant="large"`) | 34px iOS / 28px Android, weight `700` |
+| Pushed detail / sub-screen bar | `ScreenHeader` (`variant="compact"`, `onBack`) | 17px iOS (centered) / 20px Android (left), weight `600–700` |
 | Context switcher / search top bar | `ScreenHeader` (`variant="context"` or `"search"`) | Single compact row (`44–48pt`) |
-| Hero value or title | `Hero` | 18px and up, bold |
-| Section header | `SectionHeader`, size 5, weight 600 | 16px |
-| Row title and body | size 4 or 5, `text0` | 15–16px |
-| Secondary | size 3, `text1` | 14px |
+| Section header | `SectionHeader`, weight `700` | 22px (clearly distinct from 17px list titles) |
+| Row title and primary body | size 5 (`17px` bold/semibold for titles, `15–16px` regular for body), `text0` | 15–17px |
+| Secondary | size 3, `text1` | 14–15px |
 | Caption / meta | size 2, `text1` | 13px |
 
 ### Native App Headers (App Store & Play Store Defaults)
@@ -92,7 +103,10 @@ Use the theme's spacing steps, whose real sizes are in [tamagui-versioned-author
 Design Home for **this app's actual first job** — never stamp `[Title + Subtitle + MetricPill Strip + 1-Col Card Stack]` across different apps. User-requested layouts always take precedence; otherwise default to the native mobile opening that fits the prompt's primary verb:
 
 - **Browse / search visual items:** `ScreenHeader variant="search"` (with optional inline scan/filter `searchTrailingAction`) + compact category chips + **2-column visual `MediaCard` grid** (`FlatList numColumns={2}`, `columnWrapperStyle={{ gap: 12 }}`, `imageHeight={120}`) or horizontal `ScrollRow` visual shelf. Skip status-count `MetricPill` rows on browse/catalog screens.
-- **Triage / act on a live queue or active site/workspace:** `ScreenHeader variant="context"` (or `"large"`) + compact status filters only when records carry filterable statuses + scannable priority rows or a focused next-up card.
+- **Triage / act on a live queue or active site/workspace:** `ScreenHeader variant="context"` (quiet context + sync pill such as `Region · Synced 15:50`) + concise working progress summary (`1 of 7 done · 6 left`) + **one `Up next` spotlight hero card** (thumbnail photo, distance/urgency, primary CTA + optional secondary action) + **compact 2-line rows** with 44pt photo thumbnails (or stop numbers) and trailing `›` chevrons so 6–9 items fit scannably instead of 4 bulky identical cards.
+- **One filter control per list:** Embed counts directly inside `SegmentedControl` (e.g. `Critical (3) | All open (8) | Closed`) instead of stacking a `MetricPill` count row, a `SegmentedControl`, and a redundant section count heading above the same list.
+- **Media-first Detail screens:** When an entity has a photo or map coordinates, lead Detail with a full-bleed photo hero (with a strong gradient scrim under overlaid translucent `<` Back / action controls so text and icons stay readable in direct sunlight) followed by a compact **2×2 quick-facts grid**. Never render a giant empty grey box with a tiny line icon as a detail hero.
+- **Progressive disclosure & completion moments:** On multi-step checklists, collapse completed items to 1-line check rows and expand required sub-forms (such as defect photo + severity + note on `Fail`) **inline** instead of forcing modal ping-pong. After an irreversible task submit/sign-off, show a focused **Completion confirmation** state confirming what was saved, the upload status (`Report saved · uploads when online`), a `Share` action when applicable, an `Up next` preview, and **`Start next`** as the default primary CTA.
 - **Schedule / editorial / personal hub / general workspace:** Scrolling `ScreenHeader variant="large"` (optional `eyebrow` above title) + day-strip/timeline, typographic summary, or an optional inset `<Hero>` when it genuinely earns its height.
 - **Show real content in the first viewport.** Never bury Home behind welcome filler, boilerplate status boxes, pinned multi-layer header chrome, or tall 2×2 / 3-column KPI number grids that push actual items below the fold.
 - **Keep chrome quiet and honest.** Show the primary action once (never repeated in the header, banner, and every row), use the app's own domain words, keep a single `px-4` (18px) left gutter (`ScrollRow` for horizontal rows), and give every section its own next-step empty state.
@@ -156,7 +170,7 @@ Design Home for **this app's actual first job** — never stamp `[Title + Subtit
 
 **Error:** Inline, not modal: `ErrorState`, or `statusOverdue` text beside a field, with a named retry. Auth errors → redirect to login.
 
-**Offline/interruption:** Global connectivity banner for no connection. Form submit failures keep the user's input in place and offer retry. Long-running workflows should be resumable after app backgrounding or navigation away.
+**Offline/interruption:** Mount the connectivity / sync status banner (`OfflineBanner`) once in the shared signed-in shell (`app/(app)/_layout.tsx`) so **every** screen — including task checklists and sign-off sheets, not only Home — shows live offline and queued-upload state. Form submit failures keep the user's input in place and offer retry. Long-running workflows should be resumable after app backgrounding or navigation away.
 
 ---
 
