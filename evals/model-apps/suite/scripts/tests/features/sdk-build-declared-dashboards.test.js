@@ -485,6 +485,22 @@ test('verify holds a bound declared dashboard to its declaration and last proof 
   });
 });
 
+test('verify names a managed tile that is on the dashboard twice', async () => {
+  await withDashboards(true, async () => {
+    const wire = createManagedWire();
+    const dir = makeTempDir('declared-dash-');
+    assert.equal((await build(wire, dir, makeSpec())).err, undefined);
+    const { read } = await verifyReader(wire);
+    // The same control placed again: the row that holds it, repeated in both layers.
+    for (const layer of [wire.saved, wire.published]) {
+      for (const r of layer.values()) r.formxml = r.formxml.replace(/<row>(?:(?!<\/row>)[^])*contoso\.example\/map[^]*?<\/row>/, (row) => row + row);
+    }
+    const [check] = managedChecks(await verifySpec(makeSpec(), read, { managedManifest: manifestOf(dir) }));
+    assert.equal(check.present, false);
+    assert.match(check.detail, /dashboard-tile-duplicated: the managed tile \S*map is on the dashboard more than once/);
+  });
+});
+
 test('verify lists a bound dashboard whose publication is not confirmed as unverified, and a reader that cannot read by id never passes it', async () => {
   await withDashboards(true, async () => {
     const wire = createManagedWire();
