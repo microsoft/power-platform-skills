@@ -502,13 +502,15 @@ function unkeyedRowsWarning(e, rows, decision) {
   }
   if (decision.saw) return `WARNING: the ${rows} sample row(s) for ${e.schemaName} were not added: ${cameFirst(e)}. ${decision.saw} The table was left as it is. ${toHaveAll(e.schemaName)}\n`;
   if (decision.state === 'left') {
-    return `WARNING: the ${rows} sample row(s) for ${e.schemaName} were not added: the table ${holds(decision)}, and ${decision.ownIds ? STATED_IDS : 'sample rows without a key cannot be matched to them'}. ${sampleRowKeyAdvice(e, decision.problem)}\n`;
+    // The table was only counted, so these rows may be the ones there: a build whose insert's answer was lost added them, say. Fewer rows than these prove nothing either, since the account may not see every row.
+    return `WARNING: the ${rows} sample row(s) for ${e.schemaName} were left out: the table ${holds(decision)}. This build cannot tell whether they are there already: `
+      + `${decision.ownIds ? STATED_IDS : 'sample rows without a key cannot be matched to rows that are there'}. ${sampleRowKeyAdvice(e, decision.problem)}\n`;
   }
   return `WARNING: the ${rows} sample row(s) for ${e.schemaName} ${decision.ownIds ? 'are added under the ids the spec states. A later build does not look for sample rows by such ids, and adds these only while the table is empty' : 'have no key, so a later build cannot match them'}. ${sampleRowKeyAdvice(e, decision.problem)}\n`;
 }
 /** The second one, for a table that reads as empty to an account that does not read every row of it (`inPart`): its rows are added all the same. */
 const readInPartWarning = (e) => `WARNING: ${e.schemaName} reads as empty, but this account may not read every row of it, so its sample rows may already be there and be added a second time. Check the table with an account that reads every row.\n`;
 /** What the step's line says after its name when the rows are left out. */
-const leftOutNote = (decision) => (decision.state === 'there' ? (decision.anchored ? 'already there: another build added them' : decision.known ? 'already there: a build of this spec added them' : 'already there, left as they are') : decision.saw ? `not added: ${cameFirst(decision.of)}, and these are not known to be all there` : `not added: the table ${holds(decision)} and ${decision.ownIds ? STATED_IDS : 'these rows have no key'}`);
+const leftOutNote = (decision) => (decision.state === 'there' ? (decision.anchored ? 'already there: another build added them' : decision.known ? 'already there: a build of this spec added them' : 'already there, left as they are') : decision.saw ? `not added: ${cameFirst(decision.of)}, and these are not known to be all there` : `left out: the table ${holds(decision)}, and this build cannot tell whether these rows are there`);
 
 module.exports = { runEnded, goesOn, tableOf, lookUpRows, sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, decideUnkeyedSampleRows, sampleRowsDecider, anchorIdOf, rowIdOf, sampleGroupDigests, sampleRowIds, anchorRefusal, rowsThere, decideRefused, identityReader, proofOf, rowsToRemove, unkeyedRowsWarning, readInPartWarning, leftOutNote, keylessRerun, madeTableFacts };

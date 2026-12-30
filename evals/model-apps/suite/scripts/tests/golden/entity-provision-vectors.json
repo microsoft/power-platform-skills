@@ -1797,7 +1797,7 @@
   "keylessLeftOut": {
    "events": [
     {
-     "label": "2 record(s) -> contoso_customer (not added: the table already has 3 rows and these rows have no key)",
+     "label": "2 record(s) -> contoso_customer (left out: the table already has 3 rows, and this build cannot tell whether these rows are there)",
      "n": 1,
      "phase": "sample-data",
      "status": "skip",
@@ -1807,7 +1807,7 @@
    "warnings": [],
    "waits": [],
    "stderr": [
-    "WARNING: the 2 sample row(s) for contoso_customer were not added: the table already has 3 rows, and sample rows without a key cannot be matched to them. Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n"
+    "WARNING: the 2 sample row(s) for contoso_customer were left out: the table already has 3 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n"
    ],
    "answer": {
     "entitySetFor": "<function>",
@@ -1827,7 +1827,7 @@
   "keylessParentLeftOut": {
    "events": [
     {
-     "label": "2 record(s) -> contoso_customer (not added: the table already has 3 rows and these rows have no key)",
+     "label": "2 record(s) -> contoso_customer (left out: the table already has 3 rows, and this build cannot tell whether these rows are there)",
      "n": 1,
      "phase": "sample-data",
      "status": "skip",
@@ -1837,7 +1837,7 @@
    "warnings": [],
    "waits": [],
    "stderr": [
-    "WARNING: the 2 sample row(s) for contoso_customer were not added: the table already has 3 rows, and sample rows without a key cannot be matched to them. Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n"
+    "WARNING: the 2 sample row(s) for contoso_customer were left out: the table already has 3 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n"
    ],
    "answer": {
     "threw": {
@@ -1874,7 +1874,7 @@
   "keylessParentLeftOutChildrenThere": {
    "events": [
     {
-     "label": "2 record(s) -> contoso_customer (not added: the table already has 3 rows and these rows have no key)",
+     "label": "2 record(s) -> contoso_customer (left out: the table already has 3 rows, and this build cannot tell whether these rows are there)",
      "n": 1,
      "phase": "sample-data",
      "status": "skip",
@@ -1891,7 +1891,7 @@
    "warnings": [],
    "waits": [],
    "stderr": [
-    "WARNING: the 2 sample row(s) for contoso_customer were not added: the table already has 3 rows, and sample rows without a key cannot be matched to them. Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n",
+    "WARNING: the 2 sample row(s) for contoso_customer were left out: the table already has 3 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.\n",
     "WARNING: the 1 sample row(s) for contoso_ticket are already there (found by contoso_name) and were left as they are: they bind to sample rows without a key, which this build cannot match.\n"
    ],
    "answer": {

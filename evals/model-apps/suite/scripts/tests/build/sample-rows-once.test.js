@@ -83,8 +83,8 @@ const NO_KEY_SAID = (n, name = 'contoso_log') => `WARNING: the ${n} sample row(s
 // Rows that all state their own ids: they have ids, but no build looks for them by those.
 const OWN_IDS_SAID = (n) => `WARNING: the ${n} sample row(s) for contoso_log are added under the ids the spec states`;
 const UNSURE = 'may already have rows (Dataverse refused these as duplicates, and this account cannot read the table\'s rows to confirm it)';
-const UNSURE_SAID = (n) => `WARNING: the ${n} sample row(s) for contoso_log were not added: the table ${UNSURE}, and sample rows without a key cannot be matched to them`;
-const LEFT_SAID = (n) => `WARNING: the ${n} sample row(s) for contoso_log were not added: the table already has sample rows another build added, and sample rows without a key cannot be matched to them`;
+const UNSURE_SAID = (n) => `WARNING: the ${n} sample row(s) for contoso_log were left out: the table ${UNSURE}`;
+const LEFT_SAID = (n) => `WARNING: the ${n} sample row(s) for contoso_log were left out: the table already has sample rows another build added`;
 const STATED_SAID = (n) => `WARNING: the ${n} sample row(s) for contoso_log were found by the ids the spec states: rows under them were added just before this build got to them, so they count as added and this build added none`;
 const STATED_SAW = 'contoso_log has a row under each id the spec states for its sample rows, and such ids do not show whose rows they are.';
 const THERE_SAID = (n, name = 'contoso_log') => `WARNING: another build added the ${n} sample row(s) for ${name} just before this one`;
@@ -117,7 +117,7 @@ function assertStops(r, of, saw) {
   assert.equal(r.message.replace(/^sample-data failed: /, ''), `sample rows of ${of} have to be added, and they bind to sample rows of contoso_log that this build did not add: another build added sample rows to contoso_log first. ${saw} `
     + `A build binds rows only to sample rows it knows to be this spec's and all there, so no sample row of ${of} was added. Another build may still be adding them: let it finish, then run the same command again. If that stops here too: ${TO_HAVE_ALL} Or run it without --sample-data to leave the tables as they are.`);
 }
-const LEFT_STEP = (n) => `${n} record(s) -> contoso_log (not added: the table already has sample rows another build added and these rows have no key)`;
+const LEFT_STEP = (n) => `${n} record(s) -> contoso_log (left out: the table already has sample rows another build added, and this build cannot tell whether these rows are there)`;
 // A build that found the table filled by another insert: healthy, told, with no row and no id of its own, after the one insert the service refused.
 function assertLeftOut(r, n) {
   assert.equal(r.ok, true, `${r.code}: ${r.message}`);
@@ -249,7 +249,7 @@ test('the build that loses the race counts the other\'s rows as added, binds its
     assert.equal(mine.ok, true, `${mine.code}: ${mine.message}`);
     assert.deepEqual([mine.inserts.length, notes(org), childrenOf(org)], [1, ['first', 'second'], BOUND]);
     assert.deepEqual(mine.said.slice(0, 2), [NO_KEY_SAID(2), THERE_SAID(2)]);
-    assert.ok(mine.log.some((l) => (whole ? /3 record\(s\) -> contoso_entry \(not added: the table already has 3 rows/ : /\u2713 3 record\(s\) -> contoso_entry/).test(l)), mine.log.join('\n'));
+    assert.ok(mine.log.some((l) => (whole ? /3 record\(s\) -> contoso_entry \(left out: the table already has 3 rows/ : /\u2713 3 record\(s\) -> contoso_entry/).test(l)), mine.log.join('\n'));
     assert.equal(org.find('appmodules', () => true).length, 1);
   }
 });
@@ -408,8 +408,8 @@ test('rows that all state their own ids are sent as they are, and a build that l
   assertGoesOn(some.r, some.org, 2, FOUND(1, 2, [1]));
   // A later build, with nothing bound to them, then with a child row whose own rows are there, and with one still to be added.
   const later = await maker(org)(spec(rows));
-  assert.deepEqual([later.ok, later.said[0]], [true, `WARNING: the 2 sample row(s) for contoso_log were not added: the table already has 2 rows, and ${STATED_IDS}`]);
-  assert.ok(later.log.some((l) => l.includes(`2 record(s) -> contoso_log (not added: the table already has 2 rows and ${STATED_IDS})`)), later.log.join('\n'));
+  assert.deepEqual([later.ok, later.said[0]], [true, `WARNING: the 2 sample row(s) for contoso_log were left out: the table already has 2 rows`]);
+  assert.ok(later.log.some((l) => l.includes(`2 record(s) -> contoso_log (left out: the table already has 2 rows, and this build cannot tell whether these rows are there)`)), later.log.join('\n'));
   // A part after the first that is refused: the earlier part's row is there, and no build looks for it by its id.
   let waves = 0;
   const cut = await maker(createLifecycleOrg())(spec([rows[0], { ...rows[1], ...below('first') }]), (req) => (isInsert(req) && (waves += 1) === 2 ? refusal(400, '0x80044331') : null));
@@ -495,7 +495,7 @@ test('parents whose insert ran although its answer was lost are known by their i
     assert.deepEqual(r.records.contoso_log.map((id) => rowsOf(org).find((row) => row.contoso_logid === id).contoso_note), ['first', 'second']);
     // Nothing is missing now: no id is read, and the table is left as any that has rows.
     const again = await build(s);
-    assert.deepEqual([again.ok, again.inserts.length, again.gets.filter(isIdRead).length, again.said[0].includes('were not added: the table already has 3 rows')], [true, 0, 0, true], `${what}: ${again.message}`);
+    assert.deepEqual([again.ok, again.inserts.length, again.gets.filter(isIdRead).length, again.said[0].includes('were left out: the table already has 3 rows')], [true, 0, 0, true], `${what}: ${again.message}`);
   }
 });
 
@@ -704,6 +704,17 @@ test('child rows of a table whose kind cannot be read are not sent without their
   assert.deepEqual([r.code, org.find('contoso_entrys', () => true).length], ['SAMPLE_DATA_STATE_UNREAD', 0], r.message);
   const after = await build(s);
   assert.deepEqual([after.ok, after.gets.filter((g) => isKind({ method: 'GET', url: `/v9.2${g}` })).length, childrenOf(org)], [true, 1, BOUND], after.message);
+});
+
+test('after a lost insert of child rows the next build leaves them out and says that it cannot tell whether they are there, with no request more', LIMIT, async () => {
+  const org = createLifecycleOrg(), build = maker(org), s = spec(NO_KEY, { entries: CHILDREN });
+  const lost = await build(s, async (req) => { if (!isEntryInsert(req)) return null; await org.request(req); return RESET; });
+  assert.equal(lost.code, 'SAMPLE_DATA_OUTCOME_UNKNOWN', lost.message);
+  const WARNED = 'WARNING: the 3 sample row(s) for contoso_entry were left out: the table already has';
+  const reads = (r) => r.gets.filter((g) => g.startsWith('/contoso_entrys')).length;
+  const all = await build(s);
+  assert.deepEqual([all.ok, reads(all), all.told.startsWith(`${WARNED} 3 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. `)], [true, 1, true], all.told);
+  assert.ok(all.log.some((l) => l.includes('3 record(s) -> contoso_entry (left out: the table already has 3 rows, and this build cannot tell whether these rows are there)')), all.log.join('\n'));
 });
 
 test('parents that are not all this spec\'s by their ids are left as before, and stop the build at the child rows before it writes', LIMIT, async () => {
@@ -1114,7 +1125,7 @@ test('a duplicate\'s refusal whose row this account may not read proves no row: 
   await build(spec(null));
   const r = await build(spec(NO_KEY), (req) => (isInsert(req) ? refusal(412, '0x80040237') : isAnchorRead(req) ? refusal(403, '0x80040220') : null));
   assert.deepEqual([r.ok, r.inserts.length, r.said, rowsOf(org)], [true, 1, [NO_KEY_SAID(2), UNSURE_SAID(2)], []], r.message);
-  assert.ok(r.log.some((l) => l.includes(`2 record(s) -> contoso_log (not added: the table ${UNSURE} and these rows have no key)`)), r.log.join('\n'));
+  assert.ok(r.log.some((l) => l.includes(`2 record(s) -> contoso_log (left out: the table ${UNSURE}, and this build cannot tell whether these rows are there)`)), r.log.join('\n'));
   // Beside any other code a 403 says nothing at all, and the refusal ends the build as it did.
   const other = await build(spec(NO_KEY), (req) => (isInsert(req) ? refusal(400, '0x80044331') : isAnchorRead(req) ? refusal(403, '0x80040220') : null));
   assert.deepEqual([other.ok, other.inserts.length, other.said], [false, 1, [NO_KEY_SAID(2)]]);

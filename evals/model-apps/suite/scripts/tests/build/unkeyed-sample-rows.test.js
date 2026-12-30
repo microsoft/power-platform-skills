@@ -36,7 +36,7 @@ const NO_KEY = [{ contoso_note: 'first' }, { contoso_note: 'second' }];
 const ofLog = (note) => ({ $parent: { entity: 'contoso_log', match: { contoso_note: note } } });
 const ADVICE = 'Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.';
 const added = (name, rows) => `WARNING: the ${rows} sample row(s) for ${name} have no key, so a later build cannot match them. ${ADVICE}\n`;
-const left = (name, rows, held) => `WARNING: the ${rows} sample row(s) for ${name} were not added: the table already has ${held}, and sample rows without a key cannot be matched to them. ${ADVICE}\n`;
+const left = (name, rows, held) => `WARNING: the ${rows} sample row(s) for ${name} were left out: the table already has ${held}. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. ${ADVICE}\n`;
 
 // One environment over a run of builds: what each printed, and what it sent. `intercept(req)` may answer a request instead of the environment.
 function environment(options = {}) {
@@ -79,7 +79,7 @@ test('a build adds rows with no key to the table it makes, and a later build lea
   assert.equal(second.result && second.result.ok, true, JSON.stringify(second.thrown || second.result).slice(0, 800));
   assert.deepEqual([inserts(second.sent), second.said, env.rows('contoso_logs').length], [[], [left('contoso_log', 2, '2 rows')], 2]);
   assert.deepEqual(looks(second.sent), [LOOK_AT('contoso_log'), COUNT_OF('contoso_log')]);
-  assert.ok(second.log.some((l) => l.includes('2 record(s) -> contoso_log (not added: the table already has 2 rows and these rows have no key)')), second.log.join('\n'));
+  assert.ok(second.log.some((l) => l.includes('2 record(s) -> contoso_log (left out: the table already has 2 rows, and this build cannot tell whether these rows are there)')), second.log.join('\n'));
 });
 
 test('a table that is there and empty takes the rows, after one read of its rows', { timeout: 240000 }, async () => {
@@ -259,7 +259,7 @@ test('a table that cannot be read stops the build before a row is added, whether
 });
 
 const forbidden = { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'Principal user is missing prvReadcontoso_log privilege' } }) };
-const unseen = (name, rows) => `WARNING: the ${rows} sample row(s) for ${name} were not added: the table may already have rows (this account is not allowed to read it, HTTP 403), and sample rows without a key cannot be matched to them. ${ADVICE}\n`;
+const unseen = (name, rows) => `WARNING: the ${rows} sample row(s) for ${name} were left out: the table may already have rows (this account is not allowed to read it, HTTP 403). This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. ${ADVICE}\n`;
 test('a table the account may not read gets no row: the build says so in a warning and finishes', { timeout: 240000 }, async () => {
   const env = environment();
   await env.build(spec({ contoso_log: NO_KEY }), { sampleData: false });
@@ -322,7 +322,7 @@ test('rows whose names repeat and whose key is a whole number go only to an empt
     const second = await env.build(coded({ type: 'Integer' }, declared, numbered));
     succeeded(second);
     assert.deepEqual([inserts(second.sent), env.rows('contoso_logs').length, second.said],
-      [[], 2, [`WARNING: the 2 sample row(s) for contoso_log were not added: the table already has 2 rows, and sample rows without a key cannot be matched to them. ${why}\n`]]);
+      [[], 2, [`WARNING: the 2 sample row(s) for contoso_log were left out: the table already has 2 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. ${why}\n`]]);
   }
 });
 
@@ -380,7 +380,7 @@ test('a type that cannot be read leaves the rows without a key, and the warning 
     const r = await env.build(coded(TEXT_CODE, false, { contoso_log: SAME_NAMES }), {}, (req) => (decodeURIComponent(req.url).includes('LogicalName,AttributeType&') ? answer : null));
     succeeded(r);
     assert.deepEqual([typeRead(r.sent), inserts(r.sent), r.said],
-      [[TYPE_OF], [], [`WARNING: the 2 sample row(s) for contoso_log were not added: the table already has 2 rows, and sample rows without a key cannot be matched to them. ${DECLARE}\n`]], what);
+      [[TYPE_OF], [], [`WARNING: the 2 sample row(s) for contoso_log were left out: the table already has 2 rows. This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. ${DECLARE}\n`]], what);
   }
 });
 
@@ -701,7 +701,7 @@ test('an answer that does not show the table is empty adds no row: the build say
   const noCount = { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value: [] }) };
   const r = await env.build(spec({ contoso_log: NO_KEY }), {}, (req) => (decodeURIComponent(req.url).includes('$count=true') ? noCount : null));
   assert.equal(r.result && r.result.ok, true, JSON.stringify(r.thrown || r.result).slice(0, 800));
-  assert.deepEqual([inserts(r.sent), r.said], [[], [`WARNING: the 2 sample row(s) for contoso_log were not added: the table may already have rows (its answer does not show that it is empty), and sample rows without a key cannot be matched to them. ${ADVICE}\n`]]);
+  assert.deepEqual([inserts(r.sent), r.said], [[], [`WARNING: the 2 sample row(s) for contoso_log were left out: the table may already have rows (its answer does not show that it is empty). This build cannot tell whether they are there already: sample rows without a key cannot be matched to rows that are there. ${ADVICE}\n`]]);
 });
 
 test('a table is asked right before its insert: not when this run made it, inserted its rows already, or read rows in it before its first write', async () => {
