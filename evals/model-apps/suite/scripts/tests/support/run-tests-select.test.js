@@ -14,7 +14,7 @@ const { makeTempDir } = require('../helpers/temp-dirs.js');
 const { withTempDir, summarize, pluginTestFiles } = require('../../run-tests.js');
 const { shardOption } = require('../helpers/test-shard.js');
 const { selectedRun } = require('../helpers/test-select.js');
-const { pickByChange, changesSince, folderOf } = require('../helpers/test-changed.js');
+const { pickByChange, changesSince, folderOf, IN_REACH, PCF_OWN } = require('../helpers/test-changed.js');
 const { foldersRead } = require('../../record-tree-readers.js');
 const { LABELS, readStamp } = require('../helpers/test-stamp.js');
 const stamps = require('../helpers/test-stamps.js');
@@ -368,6 +368,44 @@ test('--changed names a changed file no test reaches, and still follows a remove
   const gone = `${PLUG}/scripts/gone.js`;
   const found = pick([gone], { [inTests('direct.test.js')]: `${stamp('build', 'unit', 'behaviour')}${REQUIRE('scripts/gone.js')};\n` });
   assert.ok(names(found).includes('direct.test.js'), 'a require of a removed module still names it');
+});
+
+// The workflow runs on a path because some test compares or reads what is there. A path the selector left out was neither picked nor said:
+// a change of the region router, which telemetry-lib-copy.test.js compares, picked every guard but that one. Each path of the filter is
+// read from the workflow, and a change there must pick the test it is in the filter for.
+test('a change on every path the workflow runs on picks the test that path is there for', () => {
+  const repo = path.resolve(TESTS_ROOT, '..', '..', '..');
+  const workflow = fs.readFileSync(path.join(repo, '.github', 'workflows', 'model-apps-script-tests.yml'), 'utf8');
+  const block = /^ {8}paths:\r?\n((?: {12}.*\r?\n)+)/m.exec(workflow)[1];
+  const paths = [...block.matchAll(/^ {12}- "([^"]+)"\r?$/gm)].map((m) => m[1]);
+  assert.ok(paths.length > 50, `the filter is read: ${paths.length}`);
+  const COPIES = inTests('architecture/pcf-copies.test.js');
+  const TELEMETRY = inTests('architecture/telemetry-lib-copy.test.js');
+  const RUNNER = inTests('support/run-tests.test.js');
+  // A folder of the filter: a file in it its test names or compares, and that test. A single file is a copy pcf shares, but for the last two.
+  const FOLDERS = {
+    'plugins/model-apps/**': [`${PLUG}/scripts/lib/telemetry/lib/events.js`, TELEMETRY],
+    'evals/model-apps/**': [`${SUITE_DIR}/scripts/run-tests.js`, RUNNER],
+    'shared/telemetry/**': ['shared/telemetry/lib/events.js', TELEMETRY],
+    'shared/skills/**': ['shared/skills/telemetry/telemetry-workflow.md', TELEMETRY],
+    'plugins/power-pages/scripts/lib/telemetry/region/**': ['plugins/power-pages/scripts/lib/telemetry/region/region-resolver.js', TELEMETRY],
+  };
+  const guardOf = (name) => FOLDERS[name] || [name, name === '.github/workflows/model-apps-script-tests.yml' ? RUNNER : COPIES];
+  assert.deepEqual(paths.filter((name) => name.includes('*') && !FOLDERS[name]), [], 'each folder of the filter has its test named here');
+  const rows = paths.map((name) => [name, ...guardOf(name)]);
+  const missing = rows.filter(([, file]) => !fs.existsSync(path.join(repo, file)) || !IN_REACH.test(file)).map(([name]) => name);
+  assert.deepEqual(missing, [], 'each path is there, and within what the selector reads');
+  const tests = [COPIES, TELEMETRY, RUNNER];
+  const text = new Map();
+  const read = (file) => { if (!text.has(file)) text.set(file, fs.readFileSync(path.join(repo, file), 'utf8')); return text.get(file); };
+  const files = [...new Set([...tests, ...rows.map(([, file]) => file)])];
+  const { readers, byHand } = require('../helpers/tree-readers.json');
+  const known = Object.fromEntries([...Object.entries(readers), ...Object.entries(byHand)].map(([file]) => [file, `${readers[file] || ''} ${byHand[file] || ''}`.trim()]));
+  const unpicked = rows.filter(([, file, guard]) => !pickByChange({ files, changed: [file], tests, read, readers: known }).picked.some((one) => one.file === guard)).map(([name]) => name);
+  assert.deepEqual(unpicked, []);
+  // pcf's runner: a change of its evals that no test of its suite reads has no test there, and is said to.
+  const own = pickByChange({ files: ['evals/pcf/evals.json'], changed: ['evals/pcf/evals.json'], tests: [], read: () => '', readers: {}, own: PCF_OWN, plugin: 'plugins/pcf', root: 'plugins/pcf' });
+  assert.deepEqual([own.unreached, own.outside], [['evals/pcf/evals.json'], []]);
 });
 
 test('a file more than the broad share of the tests reach is said to reach nearly every test, and every test that reaches it is picked', () => {
