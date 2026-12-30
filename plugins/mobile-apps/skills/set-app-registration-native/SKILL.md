@@ -146,6 +146,7 @@ Enter a registration number, or type next, previous, or paste:
 
 Trim free-form answers and match commands case-insensitively:
 - A displayed global registration number selects that registration.
+- A pasted valid client ID GUID (directly in the free-form reply) is verified and wired immediately via the pasted-ID path below, without asking again.
 - `next` and `previous` move one page without rerunning discovery.
 - `paste` asks for a client ID and follows the pasted-ID path below.
 - The `Create a new registration in Power Apps Wrap` choice opens the Wrap

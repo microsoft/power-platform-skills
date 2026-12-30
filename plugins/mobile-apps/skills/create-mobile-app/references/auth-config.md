@@ -140,6 +140,7 @@ Enter a registration number, or type next, previous, or paste:
 
 Trim free-form answers and match commands case-insensitively:
 - A displayed global registration number selects that registration.
+- A pasted valid client ID GUID (directly in the free-form reply) is verified and wired immediately via the pasted-ID path below, without asking again.
 - `next` and `previous` move one page without rerunning discovery.
 - `paste` asks for a client ID and follows the pasted-ID path below.
 - The `Create a new registration in Power Apps Wrap` choice runs "Create a new app registration in Power Apps Wrap".
@@ -196,18 +197,26 @@ Continue with the next step.
 
 #### Create a new app registration in Power Apps Wrap
 
-Resolve the selected Power Platform environment ID from `$ACTIVE_ENV_ID`, then `power.config.json`. Print the public Power Apps Wrap URL:
+Resolve the selected Power Platform environment ID from `$ACTIVE_ENV_ID`, then `power.config.json`. Keep creation to **one guided step**:
 
-> "Open the Power Apps Wrap app-registration page for the selected environment:
-> `https://make.powerapps.com/environments/<environment-id>/wraps#create-app-registration`
->
-> Create the app registration on that page. The Wrap experience configures the native registration and checks required permissions.
-> Use its one-click repair when the page flags missing permissions; some repairs require an Azure tenant admin.
-> If you cannot create it now, type `skip` and run `/set-app-registration-native` later."
+1. Immediately open the environment-specific Wrap creation page in the user's default browser using the bundled helper (falling back cleanly if opening fails):
+
+   ```bash
+   node "${PLUGIN_ROOT}/scripts/open-wrap-url.js" --env-id "<environment-id>" --create-registration
+   ```
+
+   Always also print the URL verbatim so the user can copy it if needed:
+
+   > "Open the Power Apps Wrap app-registration page for the selected environment:
+   > `https://make.powerapps.com/environments/<environment-id>/wraps#create-app-registration`
+   >
+   > Create the app registration on that page. The Wrap experience configures the native registration and checks required permissions.
+   > Use its one-click repair when the page flags missing permissions; some repairs require an Azure tenant admin.
+   > If you cannot create it now, type `skip` and run `/set-app-registration-native` later."
 
 Tell the user the registration must be created/configured from the Power Apps Wrap page for the selected environment. Do not direct them to the Entra admin center for manual redirect URI or delegated-permission setup.
 
-After the user creates the registration, rerun "Discover and choose an app registration" so it can be selected and checked before writing the client ID.
+2. In **one** follow-up `AskUserQuestion`, let the user either **paste the new client ID GUID directly** (verify it immediately via the pasted-ID path without another question), choose `Rediscover registrations` (rerun "Discover and choose an app registration" so it can be selected and checked before writing the client ID), or choose `Skip for now`.
 
 #### Skip auth for later
 

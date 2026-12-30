@@ -102,8 +102,8 @@ Prompt gives `working_dir`, `screen_name`, `route`, `target_file` (absolute), `s
   pair `truncate` + `numberOfLines={1}`; `justify-between` on `ScrollRow` cards;
   2–3 columns max; WAI-ARIA (`aria-label`, `role`, `aria-live`); never fixed-px
   `lineHeight` (`leading-[20px]`) — omit or use unitless (`lineHeight="1.35"`) for Dynamic Type.
-- Build only `layout` sections. Match Home via `ScreenHeader` (`large`/`context`/`search`; single-row `compact` + `onBack` on details).
-  Obey the 7 rules: `@/utils` dates, red = overdue/fail/destructive only, 4 radii (`full`/`12`/`16`/`24`), 1 icon/concept, Scan as action (not tab), 1 filter/list (counts inside `SegmentedControl`), neutral disabled buttons (`surface2`/`text2`), row chevrons, photo scrims, bottom CTAs + `Save & exit`.
+- Build only `layout` sections. Match Home to its app type via `ScreenHeader` (`large`/`context`/`search`; single-row `compact` + `onBack` on details).
+  Obey universal UX rules: shared `@/utils` dates, red = error/overdue/destructive only, 4 radii (`full`/`12`/`16`/`24`), 1 icon/concept, action triggers (Scan/Add) off tabs, 1 filter/list (counts inside `SegmentedControl`), neutral disabled buttons (`surface2`/`text2`), row chevrons, photo scrims, bottom CTAs + safe exits on editable flows.
   Photo catalogs default to 2-col `MediaCard` grid (`numColumns={2}`, `imageHeight={120}`) → `BottomSheet`; non-photo rows stay text/avatar-first.
   Max 1 solid `accentBase` CTA/screen; max 1–2 pills/card, no nested cards, 1-line Settings rows, `brand/tokens.ts` (`tracking-tight`, `tabular-nums`, `shadows.sm`), max 2 `StatTile`/row.
 - Icons are `Ionicons` from `@expo/vector-icons`.
