@@ -199,6 +199,33 @@ test('the writer\'s backstop takes only a decision its own invocation admitted, 
   assert.throws(() => requireAdmission(spec(), applyOpts(undefined, unplaced.verdict), 'runSdkBuild', holding(unplaced.verdict)), refused);
 });
 
+// The security phase's own last check (engine/build/writer/grant-boundary.js), after the writer's entry let the apply in: a spec that
+// changed while the build ran must not send a grant nobody approved.
+const { createGrantBoundary } = require('../../../../../../plugins/model-apps/engine/build/writer/grant-boundary.js');
+const boundaryOver = (s, verdict) => createGrantBoundary({ spec: s, verdict, createdTableIds: new Map(), provision: {} });
+
+test('the security phase sends only grants the decision admitted: one added or widened after the writer let the apply in is refused by name', async () => {
+  const { deps } = admissionReads();
+  const { verdict } = await admitSecurity(spec(), deps);
+  assert.doesNotThrow(() => boundaryOver(spec(), verdict), 'control: the admitted spec opens the phase');
+  const added = [
+    [CHANGED[0], 'grant:role:basic%20user@root/new_site/read=user'],
+    [CHANGED[1], 'grant:role:dispatcher@root/new_ticket/read=user,write=user,delete=user'],
+    [CHANGED[2], 'grant:role:dispatcher@root/new_ticket/read=organization,write=organization'],
+  ];
+  for (const [[what, change], key] of added) {
+    assert.throws(() => boundaryOver(spec(change), verdict), (err) => refused(err) && err.message.includes(`were not admitted (${key})`), what);
+  }
+});
+
+test('the security phase opens only on a decision the product minted: none, or a copy of one, is refused', async () => {
+  const { deps } = admissionReads();
+  const { verdict } = await admitSecurity(spec(), deps);
+  for (const given of [undefined, null, {}, { ...verdict }, Object.freeze(Object.assign(Object.create(null), verdict))]) {
+    assert.throws(() => boundaryOver(spec(), given), (err) => refused(err) && /without an admitted verdict/.test(err.message));
+  }
+});
+
 test('the decision is immutable all the way down', async () => {
   const { deps } = admissionReads();
   const { verdict } = await admitSecurity(spec(), deps);
