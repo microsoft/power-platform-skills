@@ -2619,15 +2619,23 @@ function PhotoViewerContent({
       containedWidth.value = cW;
       containedHeight.value = cH;
       // Re-clamp active pan offsets when the stage resizes (e.g. device rotation while zoomed).
+      // Adjust `savedPanX/Y` only by the clamp delta so an active pan gesture's start baseline is
+      // never overwritten (preventing double-counted translation if onLayout/onLoad fires mid-pan).
       if (savedScale.value > 1.05) {
         const maxX = Math.max(0, (savedScale.value * cW - sW) / 2);
         const maxY = Math.max(0, (savedScale.value * cH - sH) / 2);
         const clampedX = Math.max(-maxX, Math.min(maxX, panX.value));
         const clampedY = Math.max(-maxY, Math.min(maxY, panY.value));
-        savedPanX.value = clampedX;
-        savedPanY.value = clampedY;
-        panX.value = clampedX;
-        panY.value = clampedY;
+        const deltaX = clampedX - panX.value;
+        const deltaY = clampedY - panY.value;
+        if (deltaX !== 0) {
+          panX.value = clampedX;
+          savedPanX.value += deltaX;
+        }
+        if (deltaY !== 0) {
+          panY.value = clampedY;
+          savedPanY.value += deltaY;
+        }
       }
     },
     [containedHeight, containedWidth, panX, panY, savedPanX, savedPanY, savedScale, stageHeight, stageWidth],
