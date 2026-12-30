@@ -100,8 +100,8 @@ Prompt gives `working_dir`, `screen_name`, `route`, `target_file` (absolute), `s
 - Prevent v3/Tailwind regressions: `text-left` on `<Text>` inside `<Pressable>`;
   `flex-1 min-w-0` only on `flex-row` children (`w-full` inside column `<Pressable>`);
   pair `truncate` + `numberOfLines={1}`; `justify-between` on `ScrollRow` cards;
-  2–3 columns max; WAI-ARIA (`aria-label`, `role`, `aria-live`); never fixed-px
-  `lineHeight` (`leading-[20px]`) — omit or use unitless (`lineHeight="1.35"`) for Dynamic Type.
+  2–3 columns max; WAI-ARIA (`aria-label`, `role`, `aria-live`); `"px"` /
+  `leading-[20px]` for pixel `lineHeight` (bare numbers multiply on v3).
 - Build only `layout` sections. Match Home to its app type via `ScreenHeader` (`large`/`context`/`search`; single-row `compact` + `onBack` on details).
   Obey universal UX rules: shared `@/utils` dates, red = error/overdue/destructive only, 4 radii (`full`/`12`/`16`/`24`), 1 icon/concept, action triggers (Scan/Add) off tabs, 1 filter/list (counts inside `SegmentedControl`), neutral disabled buttons (`surface2`/`text2`), row chevrons, photo scrims, bottom CTAs + safe exits on editable flows.
   Photo catalogs default to 2-col `MediaCard` grid (`numColumns={2}`, `imageHeight={120}`) → `BottomSheet`; non-photo rows stay text/avatar-first.

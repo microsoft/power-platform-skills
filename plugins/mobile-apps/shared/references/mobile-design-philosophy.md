@@ -29,12 +29,13 @@ Every screen has **at most one solid primary CTA (`accentBase`)** and one primar
 
 | Role | Tamagui | Size |
 |---|---|---|
-| Screen title (`large`) | `ScreenHeader` (`variant="large"`) | 34px iOS / 28px Android, weight `700` |
-| Pushed detail / sub-screen bar | `ScreenHeader` (`variant="compact"`, `onBack`) | 17px iOS (centered) / 20px Android (left), weight `600–700` |
+| Screen title (`large`) | `ScreenHeader` (`variant="large"`) | 32px iOS / 28px Android |
+| Pushed detail / sub-screen bar | `ScreenHeader` (`variant="compact"`, `onBack`) | 17px iOS (centered) / 20px Android (left) |
 | Context switcher / search top bar | `ScreenHeader` (`variant="context"` or `"search"`) | Single compact row (`44–48pt`) |
-| Section header | `SectionHeader`, weight `700` | 22px (clearly distinct from 17px list titles) |
-| Row title and primary body | size 5 (`17px` bold/semibold for titles, `15–16px` regular for body), `text0` | 15–17px |
-| Secondary | size 3, `text1` | 14–15px |
+| Hero value or title | `Hero` | 18px and up, bold |
+| Section header | `SectionHeader`, size 5, weight 600 | 16px |
+| Row title and body | size 4 or 5, `text0` | 15–16px |
+| Secondary | size 3, `text1` | 14px |
 | Caption / meta | size 2, `text1` | 13px |
 
 ### Native App Headers (App Store & Play Store Defaults)
