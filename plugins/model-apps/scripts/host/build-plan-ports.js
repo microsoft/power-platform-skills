@@ -334,7 +334,6 @@ function offlinePlan() {
   const { isDeclaredForm, formLayoutKey } = require('../../engine/contract/form-layout-reconcile.js');
   const { isDeclaredDashboard, dashboardKey, dashboardDecisionOf } = require('../../engine/contract/dashboard-reconcile.js');
   const { commandStateAuthorizationKeys } = require('../../engine/contract/command-state-approvals.js');
-  const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
   const { envTruthy } = require('../../engine/contract/interaction-mode.js');
   const passthrough = require('../../engine/managed/creates-passthrough.js');
   const { entropy } = require('./node/ports.js').nodePorts();
@@ -346,7 +345,7 @@ function offlinePlan() {
   const entries = once(offlineEntries);
   const host = once(offlinePlanHost);
   return Object.freeze({
-    envTruthy, appUniqueName, assertConfigurationCreatesClear, acknowledgeQuarantines,
+    envTruthy, assertConfigurationCreatesClear, acknowledgeQuarantines,
     createPassthroughCreates: () => passthrough.createPassthroughCreates({ newId: entropy.uuid }),
     outcomeRules: outcomeWords,
     createApplyRules: (rulesHost) => ({ parseLanguageCode: languageReaderOver(portsOnUse('createApplyRules', rulesHost, { normalizeLanguageCode: null })) }),

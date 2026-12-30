@@ -16,4 +16,11 @@ function appUniqueName(spec) {
   return `${sol.publisherPrefix}_${spec.app.name}`.replace(/[^a-z0-9_]/gi, '').toLowerCase();
 }
 
-module.exports = { appUniqueName };
+// The parts of an App Spec its app is built from that this one does not have, by name: 'solution', 'app', or both. A spec without one is refused
+// by the spec validation, always; this is asked where the app has to be named BEFORE that validation runs (its lease, its records), so that such
+// a spec gets the validation's refusal and not a TypeError from the rule above. Absent and null are the same; a spec that is no object has neither.
+function missingAppParts(spec) {
+  return ['solution', 'app'].filter((part) => !spec || spec[part] === undefined || spec[part] === null);
+}
+
+module.exports = { appUniqueName, missingAppParts };

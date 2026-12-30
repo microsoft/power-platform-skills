@@ -15,6 +15,7 @@ const { leftOnDiskWarning } = require('../support/left-on-disk.js');
 const { engineInput, engineBootstrap, settleNet } = require('./host-select.js');
 const { ENGINE_MADE } = require('./apply-deps.js');
 const { forwardedHeaders } = require('./privilege-map.js');
+const { missingAppParts } = require('../contract/app-unique-name.js');
 
 // The answer of a refused grant admission: the command line prints `payload` and exits 1, as it does an identity refusal. `admission`
 // carries the refusal itself (with the brand its caller minted), never printed, so the native operation can tell this refusal (which
@@ -51,6 +52,9 @@ async function runApplyCommand(input, ports) {
   const signing = tokens ? Object.freeze({ tokens }) : undefined;
   const { buildModelApp, discoverOpDiffState } = environment;
   const { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts, stepTally } = input;
+  // An app without its solution or its name cannot be named, and everything below is kept under its name: refused first, in the validation's
+  // words, before the sign-in or any record. (The command line refuses it before its lease; this is for every other caller.)
+  if (missingAppParts(spec).length) return { ok: false, payload: { ok: false, errors: environment.validateForBuild(spec, opts).errors } };
   // `files.report` takes a line producer: the host chooses its writer first and makes the line after, as `process.stderr.write(...)`
   // read the writer before it evaluated its argument.
   const report = (line) => files.report(line);

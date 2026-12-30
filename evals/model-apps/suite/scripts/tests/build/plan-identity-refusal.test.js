@@ -1,11 +1,11 @@
 'use strict'; // @test area=build layer=entry kind=pin
 const SORTED_TESTS_DIR = require('node:path').resolve(__dirname, '..'); // scripts/tests, where this file's relative paths start
 // A spec the plan cannot name an app for (no `app`, or no `solution` beside an app without a uniqueName) is refused by the dispatcher's
-// app.plan as it was before the dry run became the engine's: the app's name is worked out before the plan host is made, its failure
-// is the operation's top-level failure (exit 1, OPERATION_FAILED, the same message), and no host, workspace or request is made for it.
+// app.plan as every other invalid spec is: the plan's own answer (exit 1) with the validation's errors, which name each missing part, and
+// no host, workspace or request is made for it. (It used to be a failed operation with the text of a TypeError.)
 // The corpus (helpers/app-spec-contract-corpus.js) holds 157 such specs; every one is planned in one --batch, and one of each shape
-// alone, byte for byte. fixtures/plan-identity-refusal.json is the answer of the code before that change, recorded by
-// `node scripts/tests/build/plan-identity-refusal.test.js --record <that checkout's plugins/model-apps>`.
+// alone, byte for byte. fixtures/plan-identity-refusal.json is that answer, recorded by
+// `node scripts/tests/build/plan-identity-refusal.test.js --record <a checkout's plugins/model-apps>`.
 
 const { PLUGIN_ROOT } = require('../helpers/plugin-root.js');
 const test = require('node:test');
@@ -91,10 +91,11 @@ async function answersOf(root) {
 if (require.main === module && process.argv[2] === '--record') {
   answersOf(path.resolve(process.argv[3])).then((answers) => fs.writeFileSync(FIXTURE, `${JSON.stringify(answers, null, 1)}\n`));
 } else {
-  test('every spec the plan cannot name an app for fails as before: the same exit, envelope and bytes, and no workspace made', async () => {
+  test('every spec the plan cannot name an app for is refused with what it lacks: the recorded exit, envelope and bytes, and no workspace made', async () => {
     const reference = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
     assert.equal(reference.count, 157, 'the corpus still holds the 157 specs the reference was recorded over');
     assert.ok(reference.alone.length >= 2, 'one of each shape alone');
+    assert.ok(reference.batch.envelopes.every(({ envelope: e }) => e.ok && e.result.payload.errors.some((error) => /^(app|solution)\.\w+ is required$/.test(error))), 'each answer names a missing part');
     assert.deepEqual(await answersOf(ROOT), reference);
   });
 }
