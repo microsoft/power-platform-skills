@@ -21,6 +21,7 @@ const { odataGuid } = require('../contract/odata-guid.js');
 const { MAX_SAMPLE_ROWS_PER_TABLE } = require('../contract/request-policy.js');
 const { mapLimit } = require('../support/map-limit.js');
 const { nextPageOf, rowsAt } = require('../transport/data-plan-reads.js');
+const { idText } = require('../transport/insert-outcome.js');
 const { buildSeedGroup } = require('../features/tables/entity-provision.js');
 const { keyFoldOf, selfReferenceWaves, SAMPLE_DATA_MATCH_AMBIGUOUS } = require('../features/tables/sample-key-answers.js');
 const { goesOn, lookUpRows, runEnded, sampleKeyTables, sampleKeyTypes, tableOf, withSampleKeyTypes } = require('../features/tables/unkeyed-sample-rows.js');
@@ -46,8 +47,12 @@ const MAX_READS = Object.freeze({ table: 20, plan: 1000 });
 const TABLES_AT_ONCE = 4;
 
 const lower = (name) => String(name).toLowerCase();
-const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const isGuid = (value) => typeof value === 'string' && GUID.test(value);
+// The step's own check of an id (insert-outcome.js), which stops at the empty GUID, all zeros: it names no row. Here the id has no braces either, as an approval holds it.
+const isGuid = (value) => typeof value === 'string' && idText(value) === value;
+// How many rows an answer says its whole list has, or -1 when it does not say:
+//   { "@odata.count": 1, "@Microsoft.Dynamics.CRM.totalrecordcount": 1, "value": [] }        Dataverse writes -1 for a count it did not take
+// See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query/count-rows
+const rowsSaid = (body) => Math.max(-1, ...['@odata.count', '@Microsoft.Dynamics.CRM.totalrecordcount'].map((name) => Number(body[name])).filter((n) => n > -1));
 
 /**
  * One table's reads over the session's Dataverse client: `get`, each answer whole or no answer; `pages(fits)`, the client a paged
@@ -85,15 +90,17 @@ function readerOf(dataverse, budget) {
     return answer;
   }
   return {
-    get: (url, options) => asked(() => dataverse.get(url, options), (body) => !goesOn(body)),
+    get: (url, options) => asked(() => dataverse.get(url, options), (body) => !goesOn(body) && !(Array.isArray(body.value) && rowsSaid(body) > body.value.length)),
     pages(fits) {
       const chain = dataverse.chain();
       let first;
       let followed;
+      let read; // of the lookup, all its pages: how many rows were answered, and how many a page said there are
       const whole = (body) => {
         const link = body['@odata.nextLink'];
         if (!Array.isArray(body.value) || !body.value.every(fits)) return false;
-        if (link === undefined) return !goesOn(body);
+        read = { rows: read.rows + body.value.length, said: Math.max(read.said, rowsSaid(body)) };
+        if (link === undefined) return !goesOn(body) && read.said <= read.rows;
         // A link that does not go on with this lookup, goes round, or is one the session would refuse (read-policy.js linkRefusal) ends the
         // lookup here: followed, it would end the run.
         const page = nextPageOf(first, link);
@@ -101,7 +108,7 @@ function readerOf(dataverse, budget) {
         followed.add(page);
         return true;
       };
-      const start = (url) => { first = chain.apiUrl(url); followed = new Set(); return asked(() => chain.get(url), whole); };
+      const start = (url) => { first = chain.apiUrl(url); followed = new Set(); read = { rows: 0, said: -1 }; return asked(() => chain.get(url), whole); };
       return { get: start, getAbsolute: (url) => asked(() => chain.getAbsolute(url), whole), release: () => chain.release() };
     },
     why() {

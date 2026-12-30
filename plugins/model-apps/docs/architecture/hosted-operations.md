@@ -146,7 +146,7 @@ What is not decided is in its `undecided`, as `{ what, why }`:
 | `why` | |
 |---|---|
 | `forbidden`, `failed` | the read was answered 401 or 403; or failed in another way |
-| `partial` | the answer was not the whole one, or not one the step could match. A next-page link that is not the same lookup, or was followed before, is one: it is not followed |
+| `partial` | the answer was not the whole one, or not one the step could match. A next-page link that is not the same lookup, or was followed before, is one: it is not followed. So is a list with fewer rows than it says there are, and a row whose id is all zeros, at which the step would stop |
 | `limit` | it would take more reads than a plan makes |
 | `ambiguous` | two rows there could be the one sample row: the step stops at it too |
 | `value` | an option value the live table does not have, or has under another option's label, or that is not of the live column's kind (one number for a choice, a list for a multi-select) |

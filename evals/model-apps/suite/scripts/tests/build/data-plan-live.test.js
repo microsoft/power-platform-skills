@@ -335,6 +335,8 @@ const FAULTS = {
   forbidden: () => json(403, { error: { code: '0x80040220', message: 'SECRET-TEXT of the service' } }),
   failed: () => json(400, { error: { code: '0x80040216', message: 'SECRET-TEXT of the service' } }),
   partial: (real) => json(200, { ...real, '@Microsoft.Dynamics.CRM.morerecords': true }),
+  // A list that says it has more rows than it holds. One that is no list has no such count.
+  'partial, by its count': (real) => (Array.isArray(real.value) ? json(200, { ...real, '@odata.count': real.value.length + 1 }) : null),
 };
 test('a read that is refused, fails or answers a part leaves its rows undecided, never missing or present, and nothing to approve', { timeout: 240000 }, async () => {
   const env = await world({ built: specOf({ contoso_project: [{ contoso_name: 'Alpha', contoso_code: 'c1' }] }, coded(true)) });
@@ -345,10 +347,12 @@ test('a read that is refused, fails or answers a part leaves its rows undecided,
     const asked = (await env.plan(spec)).sent.map((line) => line.slice(4)).find(c.of);
     assert.ok(asked, `${read}: the read is made`);
     const real = JSON.parse((await env.org.request({ method: 'GET', url: `${ORIGIN}/api/data/v9.2${asked}`, headers: {} })).body);
-    for (const [why, fault] of Object.entries(FAULTS)) {
+    for (const [name, fault] of Object.entries(FAULTS)) {
+      if (!fault(real)) continue;
+      const why = name.split(',')[0];
       const answer = await env.plan(spec, { answer: (p) => (c.of(p) ? fault(real) : null) });
       const result = planned(answer);
-      const label = `${read}, ${why}`;
+      const label = `${read}, ${name}`;
       assert.equal(result.status, 'undecided', label);
       assert.equal(Object.hasOwn(result, 'approval'), false, label);
       assert.deepEqual(result.tables[0].undecided, [{ what: c.what, why }], label);
@@ -383,6 +387,12 @@ test('a later page of the rows: read when it comes, not decided when it fails, l
     { value: [{ contoso_projectid: id, contoso_name: 'Neither of them' }] },
     { value: [{ contoso_projectid: null, contoso_name: 'Alpha' }] },
     { value: [{ contoso_projectid: id }] },
+    // An id the step takes for none (insert-outcome.js): it would stop at it, after a person had approved the plan.
+    { value: [{ contoso_projectid: '00000000-0000-0000-0000-000000000000', contoso_name: 'Alpha' }] },
+    { value: [], '@odata.count': 1 },
+    { value: [], '@odata.count': '1' },
+    { value: [], '@Microsoft.Dynamics.CRM.totalrecordcount': 1 },
+    { value: [{ contoso_projectid: id, contoso_name: 'Alpha' }], '@odata.count': 2 },
     { rows: [] },
   ]) {
     const run = await env.plan(specOf(ROWS()), { answer: (p) => (ofRows(p) ? json(200, body) : null) });
@@ -390,10 +400,12 @@ test('a later page of the rows: read when it comes, not decided when it fails, l
     assert.deepEqual([answer.undecided, answer.rows.map((r) => r.state)], [[{ what: 'rows', why: 'partial' }], UNDECIDED], JSON.stringify(body));
     assert.ok(!run.sent.some((l) => /contoso_secret|'Other'|accounts/.test(l)) && run.sent.filter((l) => l.includes('/contoso_projects?')).length <= 2, run.sent.join('\n'));
   }
+  // A count that says nothing, or what the list holds, is no part of one.
+  for (const body of [{ value: [], '@odata.count': 0 }, { value: [], '@odata.count': -1, '@Microsoft.Dynamics.CRM.totalrecordcount': -1 }]) assert.deepEqual(states(planned(await env.plan(specOf(ROWS()), { answer: (p) => (ofRows(p) ? json(200, body) : null) }))).contoso_project, ['missing', 'missing']);
   // The same lookup, its set in another case and its text encoded another way, is followed.
   const pages = [[{ contoso_projectid: id, contoso_name: 'Alpha' }], [{ contoso_projectid: id.replace('aa', 'bb'), contoso_name: 'Beta' }]];
   const recased = await env.plan(specOf(ROWS()), { answer: (p) => (!/^\/contoso_projects\?/i.test(p) ? null : p.includes('$skiptoken') ? json(200, { value: pages[1] })
-    : json(200, { value: pages[0], '@odata.nextLink': lookup('Contoso_Projects', 'contoso_projectid%2Ccontoso_name', both.replaceAll('%20', '+')) })) });
+    : json(200, { value: pages[0], '@odata.count': 2, '@odata.nextLink': lookup('Contoso_Projects', 'contoso_projectid%2Ccontoso_name', both.replaceAll('%20', '+')) })) });
   assert.deepEqual(states(planned(recased)).contoso_project, ['present', 'present']);
   assert.ok(recased.sent.some((l) => l.startsWith('GET /Contoso_Projects?')));
 });
