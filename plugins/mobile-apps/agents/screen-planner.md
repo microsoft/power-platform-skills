@@ -321,7 +321,7 @@ Write a **Shared Conventions** subsection into `_screens_section.md` (immediatel
   - `<Entity>` → `<hero-type>` (reason: …)
 
 **Cross-screen consistency lock (universal UX rules — obeyed by every screen spec)**
-- Date/time formatter (when the app shows dates/times): `@/utils` (`Today` / `2 days overdue` within 7 days, then `29 Jun`, times `15:52`; never invent clock times for unscheduled records)
+- Date/time formatter (when the app shows dates/times): use `@/utils` helpers actually exported by `src/utils/index.ts` (`formatDueDate` / `formatShortTime` when exported on new apps, or the existing `@/utils` `formatDate` / `formatRelative` helpers on older apps edited via `/edit-app`; never invent clock times for unscheduled records)
 - Red semantics: `statusOverdue` strictly for error, overdue, failed, critical, or destructive actions — never current step, selection, or neutral metadata
 - Radii: Capsule (`full`) controls/pills, `12` photos/thumbnails, `16` cards, `24` sheets/modals
 - Navigation: 4–5 destination tabs (`home.tsx` always registered in Tabs when present so Expo Router never emits a missing `home` tab warning); action triggers (such as Scan, Add, or New) live as header/floating/hero actions, never as a tab destination
