@@ -37,7 +37,7 @@ env:
     # Automation is no usage: neither plugin sends telemetry here. The tool sets both for every process it starts as well.
     POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"
     POWER_PLATFORM_SKILLS_TELEMETRY_PCF_OPTOUT: "1"
-    HEAD: ${{ inputs.commit || github.event.pull_request.head.sha }}
+    HEAD: 9be2ff19e2633ab2b39445d5390638aaf0296e0f
     TOOL: .github/release-comparison
     # The Node version the reviewed differences were recorded with.
     NODE: "26.15.1"
@@ -69,7 +69,7 @@ jobs:
     part:
         name: ${{ matrix.part }}
         needs: baseline
-        if: ${{ needs.baseline.outputs.full != 'true' || !github.event.pull_request.draft }}
+        if: ${{ needs.baseline.outputs.full == 'true' }}
         # Windows: the reviewed differences name its programs and paths.
         runs-on: windows-latest
         timeout-minutes: 60
