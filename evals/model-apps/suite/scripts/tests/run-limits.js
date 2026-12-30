@@ -4,7 +4,7 @@
 // cell and judged against limits set on one system. CI runs them once (.github/workflows/model-apps-script-tests.yml
 // test-model-apps-limits), on Windows and Node 26, where the limits were set.
 //
-//   node scripts/tests/run-limits.js      # from evals/model-apps/suite; needs the 2.30.0 release (helpers/downgrade-release.js)
+//   node scripts/tests/run-limits.js      # from evals/model-apps/suite; needs the 2.31.1 release (helpers/downgrade-release.js)
 //
 // It judges what does not depend on how fast or how busy the machine is (LIMITS_ON_HOSTED_RUNNER=1): that each command completes under its
 // heap limit with the output and requests it has without one, and holds no more than the release and a written margin.

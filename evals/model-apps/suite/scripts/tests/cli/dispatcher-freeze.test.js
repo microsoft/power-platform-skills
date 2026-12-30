@@ -138,7 +138,7 @@ function defineTests() {
   const ENV_URL = 'https://contoso.crm.dynamics.com';
   const QUIET = process.env.DISPATCHER_FREEZE_QUIET === '1';
   const PARENT = process.env.DISPATCHER_FREEZE_PARENT ? path.resolve(process.env.DISPATCHER_FREEZE_PARENT) : null;
-  const { RELEASES, releaseRoot } = require('../helpers/downgrade-release.js');
+  const { RELEASES, releaseRoot, placedLikeRelease } = require('../helpers/downgrade-release.js');
   const RELEASE = process.env.DISPATCHER_FREEZE_RELEASE ? path.resolve(process.env.DISPATCHER_FREEZE_RELEASE) : QUIET ? releaseRoot(RELEASES[0]) : null;
   const OPT_OUTS = { POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', POWER_PLATFORM_SKILLS_TELEMETRY_PCF_OPTOUT: '1' };
   // The seconds, and the sampled peak against a fixed ceiling a few percent above it, are judged on a developer's quiet machine alone:
@@ -342,8 +342,9 @@ function defineTests() {
       let line = lines[i];
       if (line === '' || isTrace(line)) continue;
       const at = line.indexOf('{');
-      if (at > 0 && isTrace(line.slice(0, at))) line = line.slice(at);
-      else if (at > 0 && isTrace(line.slice(0, at) + (lines[i + 1] || ''))) { line = line.slice(at); i += 1; }
+      // The rest of a cut line is looked for first: V8 can be cut just before its closing `; `, and what comes before that reads as a whole line too.
+      if (at > 0 && lines[i + 1] && isTrace(line.slice(0, at) + lines[i + 1])) { line = line.slice(at); i += 1; }
+      else if (at > 0 && isTrace(line.slice(0, at))) line = line.slice(at);
       try { values.push(JSON.parse(line)); } catch { values.push({ unparsed: line }); }
     }
     return values;
@@ -380,7 +381,7 @@ function defineTests() {
     const of = (...lines) => printed({ run: 'C:\\run-1', stdoutBytes: Buffer.from(`${lines.join('\n')}\n`) });
     const alone = of(json);
     assert.deepEqual(alone, [JSON.parse(json)]);
-    for (const [what, lines] of [['a trace line before and after', [scavenge, json, head + tail]], ['the older form', [older, json, older.replace('0.52', '0.61')]], ['one cut around the program\u2019s line', [head + json, tail]], ['one with no line end of its own', [scavenge + json]]]) assert.deepEqual(of(...lines), alone, what);
+    for (const [what, lines] of [['a trace line before and after', [scavenge, json, head + tail]], ['the older form', [older, json, older.replace('0.52', '0.61')]], ['one cut around the program\u2019s line', [head + json, tail]], ['one cut before its closing words', [scavenge.slice(0, -2) + json, scavenge.slice(-2)]], ['one cut before its last space', [scavenge.slice(0, -1) + json, scavenge.slice(-1)]], ['one with no line end of its own', [scavenge + json]]]) assert.deepEqual(of(...lines), alone, what);
     for (const [what, lines] of [
       ['text before the JSON', [`debug: ${json}`]], ['a line before it', ['debug', json]], ['a line after it', [json, 'debug']], ['text in a cut trace line', [`${head}debug: ${json}`, tail]],
       ['text after a trace line', [`${scavenge}debug`, json]], ['the second half of a trace line alone', [json, tail]],
@@ -424,7 +425,7 @@ function defineTests() {
   // `marginMiB`: how far above the release's median peak this checkout's may be. A peak is sampled between collections, so one build's own
   // runs differ: over 30 runs of one tree on Node 26, r220 by 3.3 MiB, wide by 13.3, small by 0.1. Without a
   // margin the comparison fails by chance as soon as the release is as light as this checkout; each margin is above that spread and below
-  // what a release has moved an input by (from 2.30.0 to this one: 28, 16 to 23 and 14 MiB).
+  // what a release has moved an input by (from 2.30.0 to 2.31.0: 28, 16 to 23 and 14 MiB).
   const PLAN_GATE = [
     { input: 'r220', seconds: 1.3, peakMiB: 115, limitMiB: 80, marginMiB: 8 },
     { input: 'wide', seconds: 1.0, peakMiB: 65, limitMiB: 48, marginMiB: 15 },
@@ -442,13 +443,15 @@ function defineTests() {
         const result = await measure({ command: 'dry', input: gate.input, observe: (seen) => asked.push(`${seen.method} https://${seen.host}${seen.url} ${seen.body}`), ...options });
         return { ...result, did: doneBy(result, asked) };
       };
+      // Both trees from the same kind of place, which a sampled peak depends on.
+      const plugin = placedLikeRelease(PLUGIN_ROOT);
       // Alternated with the release: release first on even samples, after on odd ones, so a drift of the machine falls on both trees
       // alike.
       const samples = [];
       const release = [];
       for (let i = 0; i < SAMPLES_PER_INPUT; i += 1) {
         if (i % 2 === 0) release.push(await dry({ plugin: RELEASE }));
-        samples.push(await dry({}));
+        samples.push(await dry({ plugin }));
         if (i % 2 === 1) release.push(await dry({ plugin: RELEASE }));
       }
       const limited = await dry({ budget: String(gate.limitMiB) });

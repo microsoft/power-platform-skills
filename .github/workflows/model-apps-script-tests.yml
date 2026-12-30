@@ -158,7 +158,7 @@ jobs:
               shell: bash
               run: git fetch --no-tags --depth=1 origin 91e5124e714a784608f0589fa61571df224e3bcb 5b6866cfe02c716f729728becc76f312d1204527
 
-            # The code of earlier releases (model-apps 2.30.0 and 2.27.0), for the downgrade tests: a binding store this release writes
+            # The code of earlier releases (model-apps 2.31.1, 2.30.0 and 2.27.0), for the downgrade tests: a binding store this release writes
             # must be read safely by them, run unchanged, and a record they wrote by this release (scripts/tests/helpers/downgrade-release.js,
             # which checks each version). The checkout is shallow, so the release commits are fetched by their hashes and only the folders
             # the tests load are extracted (tar runs in the folder: GNU tar reads the drive of a Windows path as a remote host).
@@ -166,7 +166,7 @@ jobs:
             - name: fetch-downgrade-releases
               shell: bash
               run: |
-                  git fetch --no-tags --depth=1 origin 91e5124e714a784608f0589fa61571df224e3bcb cb07d811d384ebec4ef29be589539c08f2db7833
+                  git fetch --no-tags --depth=1 origin 50849340dded6a3f9d448bd96f615af2ed7942ad 91e5124e714a784608f0589fa61571df224e3bcb cb07d811d384ebec4ef29be589539c08f2db7833
                   extract() {
                       local into="$RUNNER_TEMP/model-apps-releases/$1" commit="$2"
                       shift 2
@@ -174,6 +174,7 @@ jobs:
                       git archive -o "$into/release.tar" "$commit" "$@"
                       (cd "$into" && tar -xf release.tar)
                   }
+                  extract 2.31.1 50849340dded6a3f9d448bd96f615af2ed7942ad plugins/model-apps/.plugin/plugin.json plugins/model-apps/feature-flags.json plugins/model-apps/engine plugins/model-apps/scripts
                   extract 2.30.0 91e5124e714a784608f0589fa61571df224e3bcb plugins/model-apps/.plugin/plugin.json plugins/model-apps/feature-flags.json plugins/model-apps/engine plugins/model-apps/scripts
                   extract 2.27.0 cb07d811d384ebec4ef29be589539c08f2db7833 plugins/model-apps/.plugin/plugin.json plugins/model-apps/scripts/lib plugins/model-apps/scripts/vendor
                   echo "MODEL_APPS_RELEASES=$RUNNER_TEMP/model-apps-releases" >> "$GITHUB_ENV"
@@ -370,7 +371,7 @@ jobs:
               run: node scripts/run-tests.js --oracles
 
     # The memory limits the suite skips (scripts/tests/run-limits.js says which and why once): how much heap a dry plan, a download, a
-    # verify and a teardown preview need at full size, against a fixed heap limit and the 2.30.0 release, whose code is
+    # verify and a teardown preview need at full size, against a fixed heap limit and the 2.31.1 release, whose code is
     # read from its commit. Windows and Node 26 are where the limits were set. About three minutes.
     test-model-apps-limits:
         name: test-model-apps-limits
@@ -389,7 +390,7 @@ jobs:
 
             - name: fetch-release
               shell: bash
-              run: git fetch --no-tags --depth=1 origin 91e5124e714a784608f0589fa61571df224e3bcb
+              run: git fetch --no-tags --depth=1 origin 50849340dded6a3f9d448bd96f615af2ed7942ad
 
             - name: run-limits
               shell: bash

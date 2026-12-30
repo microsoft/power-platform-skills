@@ -170,7 +170,9 @@ test('the released version is named in one place', () => {
   const files = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(path.join(dir, e.name)) : [path.join(dir, e.name)]));
   const workflows = ['model-apps-script-tests.yml', 'model-apps-release-comparison.yml'].map((name) => path.join(REPO_ROOT, '.github', 'workflows', name));
   // A reviewed list says which release it is from, and is refused when that is not the one of released.json.
-  const naming = [...files(TOOL).filter((file) => path.basename(path.dirname(file)) !== 'reviewed'), ...workflows].filter((file) => fs.readFileSync(file, 'utf8').includes(lists.released.commit.slice(0, 9)));
+  // The suite's own fetches of that release, for the downgrade tests and the memory limits, are held to its list of releases (run-tests.test.js).
+  const said = (file) => fs.readFileSync(file, 'utf8').split('\n').filter((line) => !/^\s+(?:run: )?git fetch --no-tags |^\s+extract \d/.test(line)).join('\n');
+  const naming = [...files(TOOL).filter((file) => path.basename(path.dirname(file)) !== 'reviewed'), ...workflows].filter((file) => said(file).includes(lists.released.commit.slice(0, 9)));
   assert.deepEqual(naming.map((file) => path.basename(file)), ['released.json']);
 });
 
