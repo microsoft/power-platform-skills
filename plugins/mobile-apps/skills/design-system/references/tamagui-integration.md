@@ -74,7 +74,31 @@ const customConfig = { look };
 // CUSTOMIZATION END - DO NOT REMOVE OR RENAME THE COMMENT
 ```
 
-In declarative mode, `PowerAppsProvider` automatically derives Host light/dark `ThemeTokens` from `tamaguiConfig` and loads `look.fonts` (native `expo-font` + web `@font-face` with a 1500ms fallback), so `app/_layout.tsx` stays untouched and no `brand/fonts.ts` helper is generated. Older host releases automatically use the legacy Brand Import / Root Provider Wiring path below.
+In declarative mode, `PowerAppsProvider` automatically derives Host light/dark `ThemeTokens` from `tamaguiConfig` and loads `look.fonts` (native `expo-font` + web `@font-face` with a 1500ms fallback), so `app/_layout.tsx` stays untouched and no `brand/fonts.ts` helper is generated.
+
+`PowerAppsLook` is composable — makers or `/design-system` (for example importing a Figma design system or W3C Design Tokens export) can edit `brand/look.ts` directly without touching `tamagui.config.ts` or `app/_layout.tsx`:
+
+```ts
+import type { PowerAppsLook } from '@microsoft/power-apps-native-host/config/tamaguiConfig';
+
+export const look = {
+  direction: 'product', // optional baseline when overriding only specific tokens
+  primary: '#FC8019', // optional: host derives AA accentDeep + vibrant accentBase + auto ink
+  light: { bg: '#FAFBFC', border: '#DFE1E6' }, // optional exact Figma light palette
+  dark: { bg: '#0F1117', border: '#2F3541' }, // optional exact Figma dark palette
+  fonts: {
+    // any @expo-google-fonts/* export or local corporate .ttf via require('../assets/fonts/...')
+  },
+  tokens: {
+    // optional Figma spacing, radius, size, zIndex, or color tokens (merged over v5 + v6 defaults;
+    // `as const satisfies PowerAppsLook` preserves literal Tamagui token autocomplete like `$card`)
+    radius: { sm: 6, card: 20 },
+    space: { cardGap: 14 },
+  },
+} as const satisfies PowerAppsLook;
+```
+
+Older host releases automatically fall back to the legacy Brand Import / Root Provider Wiring path below (`scripts/lib/apply-look-legacy.js`).
 
 ## Brand Import
 

@@ -567,6 +567,8 @@ test('uses declarative brand/look.ts on hosts supporting PowerAppsLook without t
 
   const lookTs = fs.readFileSync(path.join(root, 'brand', 'look.ts'), 'utf8');
   assert.match(lookTs, /import \{ DMSans_400Regular, DMSans_500Medium, DMSans_700Bold \} from '@expo-google-fonts\/dm-sans';/);
+  assert.match(lookTs, /export const look = \{/);
+  assert.match(lookTs, /\} as const satisfies PowerAppsLook;/);
   assert.match(lookTs, /direction: 'product',/);
   assert.match(lookTs, /primary: '#FC8019',/);
   assert.match(lookTs, /heading: \{ family: 'DMSans'/);
