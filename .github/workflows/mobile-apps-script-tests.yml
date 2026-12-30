@@ -53,7 +53,7 @@ jobs:
               run: node --test scripts/tests/*.test.js
 
     test-mobile-apps-published-template:
-        name: test-mobile-apps-published-template (ubuntu, node 22)
+        name: test-mobile-apps-published-template (ubuntu, node 24)
         runs-on: ubuntu-latest
         env:
             POWER_PLATFORM_SKILLS_TELEMETRY_MOBILE_APP_OPTOUT: "1"
@@ -64,7 +64,8 @@ jobs:
             - name: setup-node
               uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
-                  node-version: 22
+                  # Matches the published template's Node 24 LTS / npm 11 lockfile requirement.
+                  node-version: 24
 
             - name: acquire-and-install-published-template
               shell: bash
