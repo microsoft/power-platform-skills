@@ -76,7 +76,7 @@ const HEADER = (what) => [
 // 'off' ones included.
 //
 // The three authoring operations are on: they are pure, so a hosted call sends nothing. The sample-data plan is on: its hosted form
-// (operations/data-plan-live.js) runs natively, reads only, and is proved in a bare runtime (scripts/tests/data-plan-live.test.js).
+// (operations/data-plan-live.js) runs natively, reads only, and is proved in a bare runtime (scripts/tests/build/data-plan-live.test.js).
 // Every write a hosted engine could reach (solution.provision, solution.addPage, the general Web API request, the policy-only build)
 // is closed, and the app's plan, verify and the other reads are 'later' until each runs natively in a bare runtime with its own proof;
 // engine/tests/hosted-scope.test.js pins one row per hosting cell, and engine/tests/hosted-boundary.test.js proves that nothing

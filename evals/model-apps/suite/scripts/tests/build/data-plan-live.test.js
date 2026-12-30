@@ -15,27 +15,27 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { spawnSync } = require('node:child_process');
-const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
-const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
-const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
-const { addSampleDataOnEngine } = require('../../../../../plugins/model-apps/scripts/host/sample-data-run.js');
-const { createAzHttpClient } = require('../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
-const nodeEngine = require('../../../../../plugins/model-apps/engine/index.js');
-const { decideRequest } = require('../../../../../plugins/model-apps/engine/contract/request-policy.js');
-const { planSampleData, MAX_READS } = require('../../../../../plugins/model-apps/engine/build/live-data-plan.js');
-const { createReadPolicy } = require('../../../../../plugins/model-apps/engine/transport/read-policy.js');
-const { createDataPlanReads } = require('../../../../../plugins/model-apps/engine/transport/data-plan-reads.js');
-const { SERVICES } = require('../../engine/tests/helpers/node-url-facts.js');
-const { hostingWith } = require('../../engine/tests/helpers/registered-engine.js');
-const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');
-const { admitNative, openNative } = require('../../../../../plugins/model-apps/engine/native-views.js');
-const { takeUrl, contractParse } = require('../../../../../plugins/model-apps/engine/ports/url.js');
+const { PLUGIN_ROOT } = require('../helpers/plugin-root.js');
+const { makeTempDir } = require('../helpers/temp-dirs.js');
+const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
+const { createLifecycleHarness } = require('../helpers/lifecycle-harness.js');
+const { addSampleDataOnEngine } = require('../../../../../../plugins/model-apps/scripts/host/sample-data-run.js');
+const { createAzHttpClient } = require('../../../../../../plugins/model-apps/scripts/host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+const nodeEngine = require('../../../../../../plugins/model-apps/engine/index.js');
+const { decideRequest } = require('../../../../../../plugins/model-apps/engine/contract/request-policy.js');
+const { planSampleData, MAX_READS } = require('../../../../../../plugins/model-apps/engine/build/live-data-plan.js');
+const { createReadPolicy } = require('../../../../../../plugins/model-apps/engine/transport/read-policy.js');
+const { createDataPlanReads } = require('../../../../../../plugins/model-apps/engine/transport/data-plan-reads.js');
+const { SERVICES } = require('../../../engine/tests/helpers/node-url-facts.js');
+const { hostingWith } = require('../../../engine/tests/helpers/registered-engine.js');
+const { createMemoryHost } = require('../../../engine/tests/helpers/memory-host.js');
+const { admitNative, openNative } = require('../../../../../../plugins/model-apps/engine/native-views.js');
+const { takeUrl, contractParse } = require('../../../../../../plugins/model-apps/engine/ports/url.js');
 
 const CORE = path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.core.cjs');
-require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
-const core = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
+require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
+const core = require('../../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const GUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -533,7 +533,7 @@ test('the read policy of the plan admits its own reads and no other: rows only o
 
 test('a session of the plan may read the tables the spec has rows for, and none whose list of rows is empty', async () => {
   const input = { spec: specOf({ contoso_project: [], contoso_task: [{ contoso_name: 'T1' }] }) };
-  const op = require('../../../../../plugins/model-apps/engine/operations/data-plan-live.js');
+  const op = require('../../../../../../plugins/model-apps/engine/operations/data-plan-live.js');
   const host = createMemoryHost({ credentials: 'engine' });
   const invocation = { ports: { ...host.ports, sdk: { core, attestation: { sha256: '0'.repeat(64), byteLength: 1 } } }, target: ORIGIN, deadlineMs: host.time.now() + 600000, maxResponseBytes: 4000000, app: { uniqueName: 'contoso_tasks' } };
   const { native } = admitNative(op, invocation, 'hosting', input);
@@ -564,8 +564,8 @@ test('the preflight of an operation a hosted engine runs from its own file check
 });
 
 test('in a realm with no host global the hosted single script answers the same plan, with the SDK beside it', { timeout: 240000 }, async () => {
-  const { bundleEngine } = require('../../../../../plugins/model-apps/scripts/host/bundle-engine.js');
-  const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
+  const { bundleEngine } = require('../../../../../../plugins/model-apps/scripts/host/bundle-engine.js');
+  const { createRealmCopy } = require('../../../engine/tests/helpers/realm-copy.js');
   // An empty V8 context: the language and nothing else, so what the engine or the SDK reached for beyond its ports would not be there.
   const context = vm.createContext({});
   const evaluate = (code, { filename }) => vm.runInContext(code, context, { filename });

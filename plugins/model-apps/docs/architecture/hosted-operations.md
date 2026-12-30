@@ -111,7 +111,7 @@ of a spec, asks the environment nothing, and is unchanged.
   looked up by the key. The last is admitted only for an entity set and id column that this session was told by a definition read of
   one of those tables. A table takes about a dozen GETs. A plan makes at most 1000, and at most 20 for one table.
 - **It agrees with the step.** The key, the rows as they are sent, their parents and the lookup of the rows there are the sample-data step's own
-  functions (`engine/build/live-data-plan.js` says which). `scripts/tests/data-plan-live.test.js` plans, runs `data.add` on the
+  functions (`engine/build/live-data-plan.js` says which). `scripts/tests/build/data-plan-live.test.js` plans, runs `data.add` on the
   same environment, and holds what it did to the plan: the same inserts, none, or a stop.
 
 | `status` | What it means | `approval` |

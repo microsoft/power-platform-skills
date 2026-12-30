@@ -9,7 +9,7 @@
 //               whole family (generative pages, the data commands, teardown) waits on one piece of hosted state.
 //
 // A hosted Dataverse write is not offered at all: every write cell is off or later, and read, plan and verify stay later until their
-// hosted path is proved in a bare runtime. The one read on is data.plan, whose hosted form is (scripts/tests/data-plan-live.test.js). The table below is the review surface for any change to that: opening a cell changes its
+// hosted path is proved in a bare runtime. The one read on is data.plan, whose hosted form is (scripts/tests/build/data-plan-live.test.js). The table below is the review surface for any change to that: opening a cell changes its
 // row here, in the same change, on purpose. engine/tests/hosted-boundary.test.js proves the same boundary against the sends.
 //
 // The command line runs the `local` profile only, and its catalogue (`modelapps.js --describe`) prints nothing of hosting: the last

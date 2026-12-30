@@ -351,6 +351,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build/configuration-create-guard.test.js`
     - `scripts/tests/build/configuration-protected.test.js`
     - `scripts/tests/build/configuration-recovery-cli.test.js`
+    - `scripts/tests/build/data-plan-live.test.js`
     - `scripts/tests/build/data-stage-root.test.js`
     - `scripts/tests/build/default-view-copy-real-bundle.test.js`
     - `scripts/tests/build/default-view-createdon.test.js`
