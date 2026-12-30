@@ -439,6 +439,11 @@ test('tasks are walked step by step in a real browser: a working task completes,
   const staffMap = await crawlSite({ openPage: () => ctx.newPage(), baseUrl: 'https://eval.invalid', setup });
   assert.ok(staffMap.pages['/queue'], 'the staff crawl finds staff-only pages');
   assert.equal(staffMap.pages['/cases'].redirectedTo, undefined, 'after the switch jumps home, the crawl returns to the page');
+  const badSetup = parseSteps([{ select: 'Preview user', value: 'Nobody' }], 'Nobody').steps;
+  const badMap = await crawlSite({ openPage: () => ctx.newPage(), baseUrl: 'https://eval.invalid', setup: badSetup });
+  assert.deepEqual(Object.keys(badMap.pages), ['/'], 'nothing is crawled as a user the site never switched to');
+  assert.match(badMap.pages['/'].error, /^user setup failed/);
+  assert.deepEqual([badMap.pages['/'].links, badMap.pages['/'].nav], [[], []], "the default user's links are not recorded");
   const { runSetup } = require('../../../plugins/power-pages/scripts/lib/design-grade/flows.js');
   const back = await ctx.newPage();
   await back.goto('https://eval.invalid/cases');

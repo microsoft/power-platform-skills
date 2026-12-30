@@ -61,7 +61,9 @@ async function crawlSite({ openPage, baseUrl, setup = [], start = '/', max = MAX
       try {
         await page.goto(`${baseUrl}${path}`, { waitUntil: 'load', timeout: 15000 });
         await settle(page, 300);
-        await runSetup(page, setup, { baseUrl, ms: 200, returnTo: path });
+        // A failed user switch leaves the default user's page; its links must not be recorded as this user's.
+        const switched = await runSetup(page, setup, { baseUrl, ms: 200, returnTo: path });
+        if (!switched.ok) throw new Error(`user setup failed: ${switched.error}`);
         const landed = pathOf(page.url());
         if (landed && !samePath(landed, path)) record.redirectedTo = landed;
         const links = await stableLinks(page);
