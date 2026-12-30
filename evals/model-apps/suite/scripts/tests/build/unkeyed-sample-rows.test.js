@@ -180,6 +180,10 @@ test('an unchanged rebuild leaves keyed rows bound to rows without a key as they
 test('a row that has to be added and binds to a row left out stops the build before any write, naming both tables; rows left out themselves do not', { timeout: 240000 }, async () => {
   const env = environment();
   await env.build(child(BOUND));
+  // The parents as an earlier version left them: with ids the service made, which say nothing of the spec.
+  for (const set of ['contoso_entry', 'contoso_log']) for (const row of env.rows(`${set}s`)) await send(env, 'DELETE', `${set}s(${row[`${set}id`]})`);
+  for (const row of NO_KEY) await send(env, 'POST', 'contoso_logs', row);
+  for (const { $parent: _parent, ...row } of BOUND) await send(env, 'POST', 'contoso_entrys', row);
   const grown = await env.build(child([...BOUND, { contoso_name: 'E3', ...ofLog('first') }]));
   assert.deepEqual([grown.thrown && grown.thrown.code, grown.writes], ['SAMPLE_DATA_PARENT_NOT_ADDED', []], JSON.stringify(grown.result));
   assert.equal(grown.thrown.message, 'sample rows of contoso_entry have to be added, and they bind to sample rows of contoso_log that are not added: contoso_log already has 2 rows and its sample rows have no key, '
@@ -188,6 +192,16 @@ test('a row that has to be added and binds to a row left out stops the build bef
   const twoKeyless = await env.build(child([{ contoso_note: 'e', ...ofLog('first') }]));
   assert.equal(twoKeyless.result && twoKeyless.result.ok, true, JSON.stringify(twoKeyless.thrown || twoKeyless.result).slice(0, 800));
   assert.deepEqual([inserts(twoKeyless.sent), twoKeyless.said], [[], [left('contoso_log', 2, '2 rows'), left('contoso_entry', 1, '2 rows')]]);
+});
+
+test('a row added to the spec later, below rows without a key that a build of it added, is added to the row it names', { timeout: 240000 }, async () => {
+  const env = environment();
+  await env.build(child(BOUND));
+  const before = env.rows('contoso_entrys').map((row) => JSON.stringify(row));
+  const grown = await env.build(child([...BOUND, { contoso_name: 'E3', ...ofLog('second') }]));
+  assert.equal(grown.result && grown.result.ok, true, JSON.stringify(grown.thrown || grown.result).slice(0, 800));
+  const added = env.rows('contoso_entrys').filter((row) => !before.includes(JSON.stringify(row)));
+  assert.deepEqual([env.rows('contoso_logs').length, inserts(grown.sent).length, added.map((row) => [row.contoso_name, env.rows('contoso_logs').find((log) => log.contoso_logid === row._contoso_logid1_value).contoso_note])], [2, 1, [['E3', 'second']]]);
 });
 
 test('keyed rows bound to rows left out whose own table cannot be read, or holds two rows for one key, stop the build before any write', { timeout: 240000 }, async () => {

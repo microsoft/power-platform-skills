@@ -1,0 +1,83 @@
+'use strict';
+// The primary ids the rows of a keyless group are sent with (unkeyed-sample-rows.js, THE ROWS' IDS, says what they are for): how each is made, and what finding some of them says of the
+// group. Nothing here reads or sends anything but the organization's id, by the reader it is handed.
+const { sampleRecordsFor, sampleRowKeyResolved, sampleRowsResolved } = require('../../contract/app-spec.js');
+const { sampleRowWrites } = require('../../contract/sample-row-key.js');
+const { idText } = require('../../transport/insert-outcome.js');
+
+const lower = (name) => String(name).toLowerCase();
+// The texts the ids are the hashes of: a line that names the kind of id, then the organization's id, the table's MetadataId and its logical name, each on a line of its own, ids bare, all in
+// lower case; for a row but the first, the group's digest and the row's place follow. Two versions of the plugin exclude each other only while both write the anchor alike, so it never changes
+// (sample-rows-once.test.js holds the values). A change to the other makes a group of the version before not certain, never added twice.
+const ANCHOR = 'model-apps/sample-rows/anchor/v1';
+const ROW = 'model-apps/sample-rows/row/v1';
+const sha256 = (text) => require('../../support/sha256.js').sha256Hex(text);
+/** A version 8 UUID, the hash's first 16 bytes but for the version and variant bits, or null when a fact is no id. */
+function hashedId(line, { organizationId, metadataId, table }, ...more) {
+  const facts = [idText(organizationId), idText(metadataId)];
+  if (facts.includes(null)) return null;
+  const hex = sha256([line, ...facts, table, ...more].join('\n').toLowerCase());
+  // See https://www.rfc-editor.org/rfc/rfc9562#name-uuid-version-8
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${((parseInt(hex[16], 16) & 3) | 8).toString(16)}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+/** The primary id of the first keyless sample row of a table, the same for every spec. */
+const anchorIdOf = (facts) => hashedId(ANCHOR, facts);
+/** That of the row at `index` of the group whose digest is `group`. */
+const rowIdOf = (facts, group, index) => hashedId(ROW, facts, group, index);
+/**
+ * A reader of the digest of a table's sample rows as the spec says them, by logical name: every row in order, its values with choices as the numbers they are sent as, its status reason with the state
+ * and the value the spec declares for the label (sampleRowWrites), and each lookup by its name, the parent's table and place, and the digest of the parent's own group. The place alone would not say WHICH
+ * parent: two specs with other parents and the same rows below them would give those rows one id, and each would take the other's for its own. For the same reason a group's digest holds the columns its
+ * rows are found by: equal rows found by another column can be other rows of the table, once one was renamed. Nothing the service answered is in it, so every run of a spec makes the same one.
+ * `bindsOf(e)` answers each row's binds (entity-provision.js parentBinds). Null for a group that cannot be read so: its own step says why.
+ */
+function sampleGroupDigests(spec, bindsOf) {
+  const { stableStringify } = require('../../contract/phase-diff.js');
+  const done = new Map();
+  const digestOf = (logical) => {
+    if (done.has(logical)) return done.get(logical);
+    done.set(logical, 'own'); // what a row that binds to its own table finds here
+    const e = spec.entities.find((x) => lower(x.schemaName) === logical);
+    const records = sampleRecordsFor(spec, e);
+    const binds = bindsOf(e);
+    const { statusOf } = sampleRowWrites(spec, e, records);
+    const rows = sampleRowsResolved(e, records, spec).map(({ $parent, $parents, ...values }, i) => ({ values, status: statusOf(i), binds: binds[i].map((b) => [b.navProperty, b.parentEntity, b.parentIndex, digestOf(b.parentEntity)]) }));
+    const { column, ask = [] } = sampleRowKeyResolved(e, records, spec);
+    done.set(logical, sha256(stableStringify({ foundBy: [column, ask], rows })));
+    return done.get(logical);
+  };
+  // Nothing is kept of a failure: a table left at 'own' would no longer say which parent the next group's rows bind to.
+  return (logical) => { try { return digestOf(logical); } catch { done.clear(); return null; } };
+}
+/**
+ * The ids a table's keyless rows are sent with, put on the rows that state none (`records`, the group's): `{ column, ids, anchor, ofGroup }`, the ids in the rows' order and in lower case (null for one a row
+ * states that is no id), the place of the one with the anchor, if any, and those of the rows with an id of this group alone; or null when the rows are sent as they are. `first` is the place of the first row sent, `table` what is known of the
+ * table (`{ id, metadataId, tableType }`), `who` a reader of WhoAmI's answer (identityReader), asked last, and `digestOf` one of sampleGroupDigests.
+ */
+async function sampleRowIds({ logical, records, first, table, who, digestOf }) {
+  const own = records.map(({ body }) => Object.keys(body).find((column) => lower(column) === lower(table.id)));
+  const stated = own.every((column) => column !== undefined); // each is the row it says, and nothing else has to be known
+  if (table.tableType !== 'Standard' || (!stated && !idText(table.metadataId))) return null;
+  const facts = stated ? null : { organizationId: (await who()).OrganizationId, metadataId: table.metadataId, table: logical };
+  if (!stated && anchorIdOf(facts) === null) return null;
+  const group = !stated && records.length > 1 ? digestOf(logical) : null;
+  const ofGroup = [];
+  const ids = records.map(({ body }, i) => {
+    if (own[i] !== undefined) return idText(body[own[i]]) && lower(idText(body[own[i]]));
+    if (i !== first && group === null) return null;
+    if (i !== first) ofGroup.push(i);
+    return (body[table.id] = i === first ? anchorIdOf(facts) : rowIdOf(facts, group, i));
+  });
+  return { column: table.id, ids, anchor: own[first] === undefined ? first : null, ofGroup };
+}
+/** What reading them back (`{ there }`, one Boolean a row; none when it could not be told) says of the group (`rowIds`, sampleRowIds): the places `missing`; `shared`, that the only row known is the one whose id every spec's first row has; and `all`, that every one is there and they are this group's. */
+function groupThere({ there = null }, { ids, anchor, ofGroup }) {
+  if (!there) return { missing: [], shared: false, all: false };
+  // One row is there under one id, so of two rows that state the same one the second is not.
+  const seen = new Set();
+  const missing = there.flatMap((is, i) => (is && !seen.has(ids[i]) && seen.add(ids[i]) ? [] : [i]));
+  const shared = there[anchor] === true && !ofGroup.some((i) => there[i]);
+  return { missing, shared, all: !missing.length && !shared };
+}
+
+module.exports = { anchorIdOf, rowIdOf, sampleGroupDigests, sampleRowIds, groupThere };

@@ -2203,7 +2203,7 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   shows is empty. It says that later builds
   cannot match them. These rows get ids that every run of the spec works out alike, the first one's the same for every spec, so when two runs add rows to one table at once, or an
   insert that looked lost arrives late, Dataverse takes one run's rows and refuses the other's. That run then reads the ids in the table: when
-  every one of its rows is there, they count as added, whatever was edited in them since, child rows bind to them and the run goes on; when
+  every one of its rows is there, they count as added, whatever was edited in them since (when the spec states all of their ids itself they count too, but no row still to be added is bound to them, since such ids do not show whose rows they are: the run stops, and running it again after the other one is right), child rows bind to them and the run goes on; when
   not (another spec's rows, some since deleted, a table with a single sample row, whose id does not say which spec it is from, or the table could not be read again),
   it leaves its rows out with a warning that says what it found and goes on. It stops only when sample rows it still has to add bind to those rows (`SAMPLE_DATA_ROWS_NOT_THERE`).
   This needs both runs to use this version or a later one, and a standard table (not an activity, elastic or virtual one) whose first row does not state an id of its own;
@@ -2211,12 +2211,14 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   the rows may be there already. If you delete all of these rows and build again, they are added again under the same ids, and a deleted row
   [cannot be restored](https://learn.microsoft.com/power-apps/developer/data-platform/restore-deleted-records#dont-specify-primary-key-values-when-creating-records) while the new one is there. A table that **already has rows**, whose answer does not show that it is empty, or that
   the signed-in account may not read, is left as it is: its keyless rows are not added, a warning
-  names the table, how many rows it has and how to add a key, and the run goes on and exits as a healthy one. Two
-  things stop the run: a table whose rows cannot be read for another reason (`SAMPLE_DATA_STATE_UNREAD`, before any sample row of that table is added), and rows
-  to add that bind through `$parent` to a row that is left out (`SAMPLE_DATA_PARENT_NOT_ADDED`, naming both tables, before
+  names the table, how many rows it has and how to add a key, and the run goes on and exits as a healthy one. When rows of another table are still to be added
+  below them, the run first reads whether they are this spec's own by the ids it gave them - an earlier run's whose answer was lost, for one - and, when all are, adds the rows below them.
+  An id that the spec states itself does not show that, so a table whose rows all state their own id, or all but the first, is not looked at so, nor is one with a single row or one that is not standard. Two
+  things stop the run: a table whose rows, or whether they are this spec's, cannot be read for another reason (`SAMPLE_DATA_STATE_UNREAD`, before any sample row of that table is added; run it again), and rows
+  to add that bind through `$parent` to a row that is left out and not known by its id (`SAMPLE_DATA_PARENT_NOT_ADDED`, naming both tables, before
   anything is written).
   A child table whose rows have a key and are all there already is left as it is, with a warning, so an unchanged
-  rebuild finishes; give a **parent** table's rows a key to add more child rows later.
+  rebuild finishes; give a **parent** table's rows a key to add more child rows later, unless this version or a later one added them, and at least one row but the first does not state its own id.
 - **`$parents`** is the array form of `$parent` — each entry binds one lookup, so a junction/intersect
   row links to every parent it points at (the engine sets each `<lookup>@odata.bind`).
 - **Self-referencing parents work.** A row may point at another row of the **same** entity — an org

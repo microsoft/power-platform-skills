@@ -85,7 +85,7 @@ const { readBackLostTable, lostTableStopNote, uncertainCreate, sendChangeSet, se
 const { countingWrites, foldedKeyAnswers, keyFoldOf, sampleSeedingView, selfReferenceWaves } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
 const { lazyFunctions, lazyExport, PREPARE } = require('../../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
 const { refusesSampleRows } = require('../../contract/sample-row-key.js');
-const { sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, sampleRowsDecider, sampleGroupDigests, sampleRowIds, decideRefused, identityReader, unkeyedRowsWarning, readInPartWarning, leftOutNote } = lazyFunctions(() => require('./unkeyed-sample-rows.js')); // which tables' rows without a key are added
+const { sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, sampleRowsDecider, sampleRowIds, decideRefused, identityReader, proofOf, unkeyedRowsWarning, readInPartWarning, leftOutNote } = lazyFunctions(() => require('./unkeyed-sample-rows.js')); // which tables' rows without a key are added
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
 // (requiredValueProblem, host/app-spec.js) - it refuses the rest instead of having them read as None here.
 const REQUIRED = (c) => (c.required === true ? 'ApplicationRequired' : c.required === 'recommended' ? 'Recommended' : 'None');
@@ -3238,6 +3238,9 @@ function parentBinds(spec, e, raw) {
   return binds;
 }
 
+// The binds of each row of a table's sample rows, as a function of the table (unkeyed-sample-rows.js proofOf).
+const sampleBinds = (spec) => (e) => sampleRecordsFor(spec, e).map((raw) => parentBinds(spec, e, raw));
+
 // Translate an entity's author-friendly sample records into a seedRecordGraph group: resolve
 // choice labels to option ints (resolveSampleRecords), strip the $parent/$parents/statusReason
 // sentinels from the body, translate each $parent/$parents.match into a parentIndex bind on the
@@ -3328,8 +3331,10 @@ async function provisionSampleData(options) {
   // Each table is decided when its turn comes, right before its own insert.
   const keylessThere = unkeyedSampleTables(spec, spec === given ? tables : undefined).length > 0;
   const who = keylessThere ? identityReader(provision, args.whoAmI) : null;
-  const deciding = keylessThere ? sampleRowsDecider({ spec, provision, seeded, made: madeHere, prior, keyTypes, who }) : null;
-  const digestOf = keylessThere ? sampleGroupDigests(given, (e) => sampleRecordsFor(given, e).map((raw) => parentBinds(given, e, raw))) : null;
+  const proof = keylessThere ? proofOf(given, sampleBinds(given), who) : null;
+  // `found`: rows left out when their own turn came, and known by their ids now that rows below them are to be added.
+  const found = (logical, { ids }) => { const e = entityByLogical(spec, logical); createdIds[logical] = result.records[e.schemaName] = ids; writeStderr(unkeyedRowsWarning(e, ids.length, { known: true })); };
+  const deciding = keylessThere ? sampleRowsDecider({ spec, provision, seeded, made: madeHere, prior, keyTypes, who, proof, found }) : null;
   // What the rows' ids take of a table this run made, of which nothing was read: the id its create was answered with (the invocation keeps it when an earlier attempt made the table), and what every table a build makes is.
   const madeTable = (logical) => {
     const own = Object.values(entities).find((t) => t && t.metadataId && t.logicalName === logical);
@@ -3378,7 +3383,7 @@ async function provisionSampleData(options) {
       // One bulk insert of the rows at `indexes` (their primary names are the maker's words should its answer be lost); the view's count of inserts says whether a failure came after one left.
       // A lookup the view refused (two rows a sample row could be) fails the SDK's call: the step stops on the view's own refusal.
       inserting = { table: e.schemaName, decided: deciding && deciding.decided }; late = null; const { insert } = sampleInsertStep(seeder, { late: (error, written) => late && late.stop(error, written), table: e.schemaName, matchOn: group.matchOn, rowNames: records.map((r) => r && r[e.primaryAttribute.schemaName]), bulkSends: () => (live ? bulkSends : null), heard: () => (live ? heard : null), keyOf: (i) => keyFold.keys[i], seeded, ids: () => createdIds[e.schemaName.toLowerCase()] });
-      rowIds = keyless && live ? await sampleRowIds({ logical, records: group.records, first: waves[0][0], table: keyless.table || madeTable(logical), who, digestOf }) : null;
+      rowIds = keyless && live ? await sampleRowIds({ logical, records: group.records, first: waves[0][0], table: keyless.table || madeTable(logical), who, digestOf: proof.digestOf }) : null;
       const seed = async (...args) => {
         heard = { ids: null, found: new Map() }; if (keyFold) keyFold.found = heard.found;
         const made = await insert(...args).catch(async (err) => {
@@ -3427,6 +3432,6 @@ async function provisionSampleData(options) {
   return { records: result.records, entitySetFor };
 }
 
-module.exports = { LAG_RULES, makeRunner, entityHasLocalizedLabels, mapLimit, runBestEffort, requireSuccessfulPush, pushFailed, reportPartialPush, errorCodeChain, RESET_WORKSPACE, makeEntitySetResolver, resolveLanguageCode, resolveAuthoringLanguage, provisionSolution, provisionDataModel, settleOwedLengths, provisionSampleData, refuseUnmatchableSampleRows, buildSeedGroup, BuildHalt, SDK_COLUMN_TYPE, isVisualizationUnsupported, ALREADY_EXISTS_CODES, localizedLabelLcidsInSpec, checkLocalizedLabelLanguages, findExistingTable, findExistingColumns: undefined, relationshipExists, lookupsWithDefaultLabel, relationshipsInCreateOrder, statusReasonTargets };
+module.exports = { LAG_RULES, makeRunner, entityHasLocalizedLabels, mapLimit, runBestEffort, requireSuccessfulPush, pushFailed, reportPartialPush, errorCodeChain, RESET_WORKSPACE, makeEntitySetResolver, resolveLanguageCode, resolveAuthoringLanguage, provisionSolution, provisionDataModel, settleOwedLengths, provisionSampleData, refuseUnmatchableSampleRows, sampleBinds, buildSeedGroup, BuildHalt, SDK_COLUMN_TYPE, isVisualizationUnsupported, ALREADY_EXISTS_CODES, localizedLabelLcidsInSpec, checkLocalizedLabelLanguages, findExistingTable, findExistingColumns: undefined, relationshipExists, lookupsWithDefaultLabel, relationshipsInCreateOrder, statusReasonTargets };
 // The column lookup loads the selector it takes lazily when a caller takes it, so its first call loads nothing (engine/support/lazy-functions.js PREPARE).
 lazyExport(module.exports, 'findExistingColumns', () => { loadFamilies(); return findExistingColumns; });
