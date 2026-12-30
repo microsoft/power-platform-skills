@@ -8,6 +8,8 @@ const SORTED_TESTS_DIR = require('node:path').resolve(__dirname, '..'); // scrip
 //   - the commands that only read the folder leave it byte for byte as it was: a dry run and --preview-push (the plan host),
 //     verify-model-app.js, a teardown preview and a download into the app folder;
 //   - a build with --apply (the engine host, host/build-root-bases.js) upgrades it once, says so once, and is otherwise the build it was;
+//   - with the environment answering, that build and the one after it update the app in place and create nothing;
+//   - the baseline 2.30.0 wrote still keeps a maker's designer change to the navigation;
 //   - an upgrade stopped part way is finished by the next build, which says nothing more;
 //   - the build refuses to upgrade a folder that holds anything it cannot show to be this app's, and changes nothing;
 //   - a record the SDK will not upgrade, and a folder in a newer format, are halts that say so and change nothing;
@@ -29,6 +31,7 @@ const { storedName, copyFixture } = require('../helpers/digest-fixture-names.js'
 const { pastTransientRefusal } = require('../helpers/transient-fs.js');
 const { kitchenSinkSpec, KITCHEN_SINK_GRANT_KEYS, createLifecycleHarness, seedForeignWork, appUniqueName } = require('../helpers/lifecycle-harness.js');
 const { setRoleAccess } = require('../helpers/role-access.js');
+const { RELEASES, requireRelease, skipWithoutRelease } = require('../helpers/downgrade-release.js');
 const loadedSdk = require('../../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
 const { buildLockName } = require('../../../../../../plugins/model-apps/scripts/host/app-operation-lease.js');
 const { pluginVersion } = require('../../../../../../plugins/model-apps/scripts/host/app-spec.js');
@@ -130,14 +133,15 @@ async function hearing(fn) {
 // the read-only grant admission's reads, which an apply whose spec grants makes before it opens the workspace
 // (engine/build/grant-admission.js): the organisation the folder describes answers those, and the kitchen-sink spec's approval keys are
 // passed, so the admission lets the build through to the folder as the earlier release's build was let through.
-// `keys: false` passes none, as a maker who has not approved the grants yet runs it.
+// `keys: false` passes none, as a maker who has not approved the grants yet runs it. With `answers: true` the organisation answers
+// everything, so the build runs to its end.
 // Resolves with what the run ended with (`error`: the halt it threw, or { exitCode }), every line it wrote to stderr, and every request
 // the root's socket was handed (`wire`).
 const REFUSED = Object.freeze({ statusCode: 503, headers: {}, body: 'the environment does not answer in this test' });
 const ADMISSION_READ = /\/api\/data\/v[\d.]+\/(?:WhoAmI$|businessunits\?|roles[?(]|roleprivilegescollection\?|EntityDefinitions\?(?:%24|\$)select=LogicalName%2CPrivileges$|EntityDefinitions\?\$select=LogicalName%2CMetadataId%2CPrivileges&\$filter=LogicalName%20eq%20|EntityDefinitions\(LogicalName='[^']+'\)\?(?:%24|\$)select=LogicalName%2CMetadataId%2CPrivileges$|EntityDefinitions\(LogicalName='[^']+'\)\?\$select=LogicalName,MetadataId,Privileges$)/;
-async function runBuild(t, app, argv, { keys = true } = {}) {
+async function runBuild(t, app, argv, { keys = true, answers = false } = {}) {
   const apply = argv.includes('--apply');
-  const route = engineEntryOver(t, { org: app.org, answer: async (req) => (req.method === 'GET' && ADMISSION_READ.test(req.url) ? null : REFUSED) });
+  const route = engineEntryOver(t, { org: app.org, answer: async (req) => (answers || (req.method === 'GET' && ADMISSION_READ.test(req.url)) ? null : REFUSED) });
   if (apply && keys) argv = [...argv, ...KITCHEN_SINK_GRANT_KEYS.flatMap((key) => ['--authorize', key])];
   const folder = { appDir: app.dir, specPath: app.spec, workspaceDir: app.workspace, lock: path.join(app.workspace, buildLockName(OWN)) };
   const heard = await hearing(async () => {
@@ -248,6 +252,53 @@ test('a build with --apply upgrades a format-1 folder once and says so once', as
   openedTheFolder(again);
   assert.doesNotMatch(again.output, NOTICE, 'an upgraded folder is not announced again');
 });
+
+// --- a rebuild that runs to its end ------------------------------------------------------------------------
+// Before the tests that take a role's access away: the environment is as the older release left it.
+
+const REBUILD = ['--apply', '--allow-destructive', '--publish', '--sample-data', '--verify'];
+const writesOf = (run) => run.wire.filter((r) => r.method !== 'GET').map((r) => `${r.method} ${r.url.replace(/^.*\/v[\d.]+/, '')}`);
+// What the kitchen sink's artifacts are rows of, and each set's id column.
+const ARTIFACT_IDS = { appmodules: 'appmoduleid', appactions: 'appactionid', roles: 'roleid', savedqueries: 'savedqueryid', savedqueryvisualizations: 'savedqueryvisualizationid', sitemaps: 'sitemapid', systemforms: 'formid', webresourceset: 'webresourceid' };
+const ARTIFACT_SETS = Object.keys(ARTIFACT_IDS);
+const idsOf = (org) => Object.fromEntries(ARTIFACT_SETS.map((set) => [set, org.find(set, () => true).map((r) => r[ARTIFACT_IDS[set]]).sort()]));
+
+test('a rebuild of the app folder an older release left finishes: it updates that app in place and creates nothing, and the rebuild after it sends the same', async (t) => {
+  const app = await formatOneFolder();
+  const before = idsOf(app.org);
+  assert.ok(ARTIFACT_SETS.every((set) => before[set].length && before[set].every(Boolean)), 'the organisation holds the app the older release built');
+  const first = await runBuild(t, app, REBUILD, { answers: true });
+  assert.strictEqual(first.error && first.error.exitCode, 0, first.output);
+  assert.match(first.output, NOTICE);
+  assert.deepStrictEqual(idsOf(app.org), before, 'the same artifacts, none added and none lost');
+  const sent = writesOf(first);
+  for (const set of ['savedqueries', 'systemforms', 'sitemaps']) assert.ok(sent.some((w) => w.startsWith(`PATCH /${set}(`)), `${set} are updated:\n${sent.join('\n')}`);
+  assert.deepStrictEqual(sent.filter((w) => new RegExp(`^POST /(?:${ARTIFACT_SETS.join('|')})(?:$|\\?)`).test(w)), [], 'no artifact is created');
+  // The folder is now one this release wrote, so the second rebuild is the control: an artifact the first took for new, or for
+  // changed, only because an older release had written its copy shows as a difference between the two.
+  const second = await runBuild(t, app, REBUILD, { answers: true });
+  assert.strictEqual(second.error && second.error.exitCode, 0, second.output);
+  assert.deepStrictEqual(writesOf(second), sent);
+});
+
+// last-applied.json is what tells a designer's change from the spec's own: a title that differs from the environment's while the
+// baseline equals the spec is the maker's. One an older release wrote lacks the keys added since, and must still be read.
+test('a rebuild over the baseline 2.30.0 wrote keeps the navigation title a maker changed in the designer', { skip: skipWithoutRelease(RELEASES[0]) }, async (t) => {
+  const app = await formatOneFolder();
+  assert.strictEqual(RELEASES[0].version, '2.30.0');
+  requireRelease(RELEASES[0], 'deployed-baseline.js').writeBaseline(app.workspace, JSON.parse(fs.readFileSync(app.spec, 'utf8')), { appDir: app.dir, environment: app.origin, appUniqueName: OWN });
+  const navigation = () => app.org.find('sitemaps', (r) => r.sitemapnameunique === OWN)[0];
+  const { sitemapid, sitemapxml } = navigation();
+  const edited = sitemapxml.replace('Title="Tasks"', 'Title="My to-dos"');
+  assert.notStrictEqual(edited, sitemapxml);
+  const saved = await app.org.request({ method: 'PATCH', url: `${app.origin}/api/data/v9.2/sitemaps(${sitemapid})`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sitemapxml: edited }) });
+  assert.strictEqual(saved.statusCode, 204, saved.body);
+  const run = await runBuild(t, app, REBUILD, { answers: true });
+  assert.strictEqual(run.error && run.error.exitCode, 0, run.output);
+  assert.match(navigation().sitemapxml, /Entity="contoso_task"[^>]*><Titles><Title LCID="1033" Title="My to-dos" \/>/);
+});
+
+// --- a build that is refused, or stopped part way ---------------------------------------------------------
 
 // A grant on a table this run did not create needs its approval key, and the apply that lacks one is refused before it opens the folder
 // (engine/build/apply-run.js): a format-1 folder holding an apply snapshot and this app's own page create still to settle is left byte for
