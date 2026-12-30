@@ -83,7 +83,7 @@ async function runHistory(h) {
     assert.deepEqual(rerun.writes, [...Array(f.system ? 0 : 2 + f.pages).fill('POST /AddSolutionComponent'), ...(f.publish ? ['POST /PublishXml'] : [])],
       `${h.id}: the rerun adds the members and publishes, once each, and writes nothing else`);
   }
-  // A finished create stays finished: the same command again is a NEW create (the record is gone), never a repair of the old app.
+  if (!CREATED_AGAIN.has(h.id)) return;
   const again = await H.run(m, args);
   assert.equal(again.code, 0, `${h.id}: a later create runs as a new create: ${again.stdout}`);
   assert.notEqual(again.result.appId.toLowerCase(), rerun.result.appId.toLowerCase(), `${h.id}: a later create is a new app`);
@@ -92,6 +92,13 @@ async function runHistory(h) {
 const singles = M.singleHistories([...M.FIXTURES, ...M.SYSTEM_FIXTURES]);
 const exceptional = M.exceptionalHistories();
 const executed = [];
+// A finished create stays finished: the same command again is a NEW create, never a repair of the old app. What that run reads of the
+// earlier ones is their record, and `finishes` holds that it is gone after every history. So the third run is made once per create shape
+// (its first history that finishes) and after every exceptional history and the control, not after each single interruption.
+const CREATED_AGAIN = new Set([
+  ...[...M.FIXTURES, ...M.SYSTEM_FIXTURES].map((f) => singles.find((h) => h.fixture.id === f.id && h.expect === 'finished').id),
+  ...exceptional.map((h) => h.id), M.CONTROL.id,
+]);
 
 test('the model holds the floor of 144 single interruptions over the eight custom-solution shapes, and claims only legal cells', () => {
   assert.deepEqual(M.FIXTURES.map((f) => M.operationsOf(f).length), [8, 9, 8, 9, 9, 10, 9, 10]);
