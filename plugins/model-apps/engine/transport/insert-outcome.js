@@ -198,6 +198,13 @@ function keepRefusedInsert(seeded, table, decision) {
   seeded.done[REFUSED].set(seededKey(seeded, table), decision);
 }
 const refusedThisRun = (seeded, table) => (seeded && Object.hasOwn(seeded.done, REFUSED) ? seeded.done[REFUSED].get(seededKey(seeded, table)) : undefined);
+/** The tables whose rows of an earlier or another build this invocation found and went on below (keyed-sample-rows.js keepOnce), by logical name: a set of the invocation's own, on the same Map. */
+const FOUND = Symbol('foundSampleTables');
+function foundTables(seeded) {
+  if (!seeded) return new Set();
+  if (!Object.hasOwn(seeded.done, FOUND)) Object.defineProperty(seeded.done, FOUND, { value: new Set() });
+  return seeded.done[FOUND];
+}
 /** Whether an earlier attempt of this invocation proved it inserted `table`'s keyless rows. */
 const insertedThisRun = (seeded, table) => Boolean(seeded) && seeded.done.has(seededKey(seeded, table));
 function reuseSeededThisRun(seeded, { table, label, runner, createdIds, records }) {
@@ -423,4 +430,4 @@ function choiceId(sdk, name, id, claims) {
     + 'Check the choice in Maker, then run the build again: it looks for it by name before it creates anything'), {}, claims);
 }
 
-module.exports = { choiceId, sampleInsertStep, insertedIds, insertAnswer, insertedThisRun, keepRefusedInsert, refusedThisRun, acknowledgedCreate, createdIdentity, partIdentity, idText, takeRead, takeFound, reuseSeededThisRun, bulkInsertOutcomeUnknown, isBulkInsertUrl, SAMPLE_DATA_OUTCOME_UNKNOWN };
+module.exports = { choiceId, sampleInsertStep, insertedIds, insertAnswer, insertedThisRun, keepRefusedInsert, refusedThisRun, foundTables, acknowledgedCreate, createdIdentity, partIdentity, idText, takeRead, takeFound, reuseSeededThisRun, bulkInsertOutcomeUnknown, isBulkInsertUrl, SAMPLE_DATA_OUTCOME_UNKNOWN };

@@ -1,0 +1,106 @@
+'use strict';
+// What the two parts of the sample rows without a key, and below them, share (unkeyed-sample-rows.js, keyed-sample-rows.js): the reads of a table and of its rows by their key, what an answer that
+// does not say is, in words, and which refusal of an insert is a duplicate's. It decides nothing of what is added.
+const { sampleRowsResolved } = require('../../contract/app-spec.js');
+const { odataLit } = require('../../contract/odata.js');
+const { requestClientOf, failureChain } = require('../../transport/dataverse-requests.js');
+const { BuildHalt } = require('../../transport/halt.js');
+const { RETRY, retryPolicyFor } = require('../../transport/retry-policy.js');
+const { foldedKeyAnswers, keyFoldOf } = require('./sample-key-answers.js');
+
+const lower = (name) => String(name).toLowerCase();
+const keyOf = (spec, logical) => Object.keys(spec.sampleData).find((k) => lower(k) === logical); // the sampleData key as the author wrote it
+
+// Whether what a read threw is this run's own end, on the own data of the failure and of those under it: Node's abort, a lease or task that was
+// cancelled, or the HTTP client's word for it (`... Request failed: The request was cancelled`). It is let through as it is: the run is over.
+const CANCEL_CODES = ['ABORT_ERR', 'CANCELLED', 'task-cancelled', 'lease-cancelled'];
+const runEnded = (thrown) => failureChain(thrown).some((l) => CANCEL_CODES.includes(l.code) || (typeof l.message === 'string' && /The request was cancel+ed$/.test(l.message)));
+
+// Dataverse says that a page is not the last by its link, and in the FetchXML paging annotation, @Microsoft.Dynamics.CRM.morerecords.
+const goesOn = (body) => body['@odata.nextLink'] !== undefined || ['@Microsoft.Dynamics.CRM.morerecords', 'morerecords'].some((k) => body[k] !== undefined && body[k] !== false);
+const ok = (res) => res && res.status >= 200 && res.status < 300 && res.body && typeof res.body === 'object';
+// The table's set and id column: null when there is no such table, `{ unread }` for an answer that does not say.
+// `also`: the other columns of its definition a caller wants, answered with it as `definition`.
+async function tableOf(client, logical, also = null) {
+  if (!client || typeof client.get !== 'function') return { unread: { why: 'this host cannot read it' } };
+  const table = await client.get(`/EntityDefinitions(LogicalName='${odataLit(logical)}')?$select=LogicalName,EntitySetName,PrimaryIdAttribute${also === null ? '' : `,${also}`}`);
+  if (table && table.status === 404) return null;
+  if (!ok(table) || !table.body.EntitySetName || !table.body.PrimaryIdAttribute) return { unread: { status: table && table.status } };
+  // Its MetadataId comes back whatever is asked for: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/query-metadata-web-api#query-the-entitymetadata-entity-type
+  return { set: table.body.EntitySetName, id: table.body.PrimaryIdAttribute, metadataId: table.body.MetadataId, ...(also === null ? {} : { definition: table.body }) };
+}
+
+const ownFacts = (table) => ({ set: table.set, id: table.id, metadataId: table.metadataId, tableType: table.definition.TableType });
+
+// The ids of a keyed group's rows, in their order, when every one is in its table already: `{ ids, own }`, `ids` null when one is not and `own` what was read of the table (ownFacts); null when there is no table.
+// The lookup is the seeding step's own - `<key> eq '<value>' or ...`, read under the key's fold, one row to a sample row and two that could
+// be it refused (sample-key-answers.js) - so what is called there here is what that step would have found. Asked a part at a time, since
+// Dataverse takes a request line of 32 KB at most:
+//   GET /contoso_entries?$select=contoso_entryid,contoso_name&$filter=contoso_name eq 'E1' or contoso_name eq 'E2'
+const FILTER_LIMIT = 8000;
+async function presentIds(provision, { e, logical, table: name }, records, spec, column) {
+  const client = provision && requestClientOf(provision);
+  const table = await tableOf(client, logical, 'TableType');
+  if (table === null || table.unread) return table;
+  const own = ownFacts(table);
+  const read = await lookUpRows(client, table, keyFoldOf({ matchOn: column, records: sampleRowsResolved(e, records, spec).map((body) => ({ body })) }, name));
+  if (read.unread) return read;
+  return read.ids.every((id) => typeof id === 'string' && id) ? { ...read, own } : { ids: null, own };
+}
+
+// Each row's id by that lookup, in their order: undefined for one that is not there. The hosted plan of the sample rows
+// (build/live-data-plan.js) asks it of every keyed group, through a client that throws for a page it cannot call whole.
+async function lookUpRows(client, table, keyFold) {
+  const { column } = keyFold;
+  const view = foldedKeyAnswers(() => keyFold)(client);
+  const values = [...keyFold.byValue.keys()];
+  const ids = new Map();
+  for (let from = 0; from < values.length;) {
+    let filter = '';
+    for (; from < values.length; from += 1) {
+      const term = encodeURIComponent(`${filter ? ' or ' : ''}${column} eq '${odataLit(values[from])}'`);
+      if (filter && filter.length + term.length > FILTER_LIMIT) break;
+      filter += term;
+    }
+    let page = await view.get(`/${table.set}?$select=${table.id},${column}&$filter=${filter}`);
+    for (;;) {
+      if (!ok(page) || !Array.isArray(page.body.value)) return { unread: { status: page && page.status } };
+      for (const row of page.body.value) ids.set(String(row[column]), row[table.id]);
+      const next = page.body['@odata.nextLink'];
+      if (!next) break;
+      page = await view.getAbsolute(next);
+    }
+  }
+  return { ids: keyFold.valueOfRow.map((value) => ids.get(value)) };
+}
+
+const written = (stage, table) => (stage === 'run' ? 'Nothing was written.' : `No sample row of ${table} was written.`);
+
+// Why a read was no answer, in words, and the stop it is.
+const whyUnread = ({ thrown, status, why }, otherwise) => (thrown ? (thrown && thrown.message) || String(thrown) : why || (status >= 200 && status < 300 ? otherwise : `HTTP ${status}`));
+function unreadHalt(message, { thrown, status }, why) {
+  return new BuildHalt(message, {
+    phase: 'sample-data', code: 'SAMPLE_DATA_STATE_UNREAD', recoverable: true,
+    ...(thrown ? { cause: thrown, retry: retryPolicyFor(thrown) } : { retry: RETRY.SERVICE, retryText: why, ...(status ? { statusCode: status } : {}) }),
+  });
+}
+
+// `what` 'rows': a keyed group bound to rows left out, whose own rows could not be looked up; 'parents': rows that `below`'s, still to be added, bind to.
+function unread(table, failure, stage, what, below = table, ownIds = false) {
+  const why = whyUnread(failure, 'the answer was not a list of its rows');
+  const read = what === 'rows' ? `the sample rows of ${table} are already there (${why}). They bind to ${ownIds ? 'rows known only by the ids they state' : 'rows without a key'}, so they can only be left as they are, and not added.`
+    : what === 'parents' ? `the sample rows of ${table} are the ones this spec's other rows bind to (${why}).`
+    : `${table} already has rows (${why}). ${ownIds ? 'Its sample rows are added only while it is empty.' : 'Its sample rows have no key, so adding them could add them a second time.'}`;
+  return unreadHalt(`could not read whether ${read} ${written(stage, below)} `
+    + 'Run the command again once the environment answers, or run it without --sample-data.', failure, why);
+}
+
+/** Whether an insert's refusal is the one of a row that is there already under the id it was sent with. */
+const refusedAsDuplicate = ({ status, code }) => status === 412 && lower(code) === '0x80040237';
+
+/** Whether an insert was answered with a refusal: not one after which it may have run (408, 425, a 5xx, or an earlier send that was not answered), nor the service's limits (429). */
+const answeredRefusal = (refused) => Boolean(refused) && refused.earlierAmbiguous === false && refused.status >= 400 && refused.status < 500 && ![408, 425, 429].includes(refused.status);
+
+const parentsOf = (records) => records.flatMap((row) => [].concat((row && row.$parent) || [], (row && row.$parents) || [])).filter((b) => b && b.entity);
+
+module.exports = { keyOf, runEnded, goesOn, ok, tableOf, ownFacts, presentIds, lookUpRows, written, whyUnread, unreadHalt, unread, refusedAsDuplicate, answeredRefusal, parentsOf };

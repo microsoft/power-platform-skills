@@ -3365,7 +3365,7 @@ async function provisionSampleData(options) {
     if (keyless && (keyless.state === 'left' || keyless.state === 'there')) { runner.skip('sample-data', `${records.length} record(s) -> ${e.schemaName} (${leftOutNote(keyless)})`); continue; }
     writes = 0; bulkSends = 0; keyFold = null;
     const { seeder, live } = view;
-    const keyed = deciding && live && deciding.keyedBelow(e) ? await require('./keyed-sample-rows.js').keyedRows(provision, { e, facts: deciding.facts, made: madeHere(e.schemaName.toLowerCase()) ? madeTable(e.schemaName.toLowerCase()) : null, who, entitySetFor, writeStderr }) : null;
+    const keyed = deciding && live && deciding.keyedBelow(e) ? await require('./keyed-sample-rows.js').keyedRows(provision, { e, facts: deciding.facts, made: madeHere(e.schemaName.toLowerCase()) ? madeTable(e.schemaName.toLowerCase()) : null, who, entitySetFor, sayThere: (count) => writeStderr(unkeyedRowsWarning(e, count, { state: 'there', anchored: true })) }) : null;
     let rowIds = null, sentIds = null, left = null; // the rows' own ids, until the first insert is answered; and what becomes of the table when a row with one of them was there already
     await runner.run('sample-data', `${records.length} record(s) -> ${e.schemaName}`, async () => {
       const group = buildSeedGroup({ spec, e, records, statusReasonValues }); if (keyed) keyed.giveIds(group);
@@ -3387,7 +3387,7 @@ async function provisionSampleData(options) {
         heard = { ids: null, found: new Map() }; if (keyFold) keyFold.found = heard.found;
         const made = await insert(...args).catch(async (err) => {
           const there = keyed && !keyFold.refused && await keyed.thereAfter(heard.answer, args[2]);
-          if (there) { writes -= 1; return { createdIds: { [logical]: there } }; } // the refused insert wrote nothing
+          if (there) { writes -= 1; deciding.again.add(logical); return { createdIds: { [logical]: there } }; } // the refused insert wrote nothing
           left = rowIds && await decideRefused(provision, { e, spec, keyless, rowIds, refused: heard.answer, setOf: () => entitySetFor(logical), waves });
           if (left) {
             if (left.ids) createdIds[logical] = result.records[e.schemaName] = left.ids; // what binds to these rows finds them

@@ -589,6 +589,68 @@ test('rows with a key further below keyless ones, and a later part of rows that 
   }
 });
 
+// Tables below the keyless parents in a tree of their own: [name, table it is below, its rows, not Standard].
+const tree = (...tables) => ({
+  ...spec(NO_KEY), entities: [table('contoso_log', 'Log'), ...tables.map(([name]) => table(name, name.slice(8)))],
+  relationships: tables.map(([name, above]) => lookup(above, name, `contoso_${above.slice(8)}ref`)), sampleData: { contoso_log: NO_KEY, ...Object.fromEntries(tables.map(([name, , rows]) => [name, rows])) },
+});
+const under = (above, rows) => rows.map((row) => ({ ...row, $parent: { entity: above, match: above === 'contoso_log' ? { contoso_note: 'first' } : { contoso_name: 'S0' } } }));
+const TWO = [{ contoso_name: 'S0', contoso_note: 's0' }, { contoso_name: 'S1', contoso_note: 's1' }];
+const insertInto = (set) => (req) => req.method === 'POST' && pathOf(req) === `/${set}/Microsoft.Dynamics.CRM.CreateMultiple`;
+const noName = (rows) => rows.map(({ contoso_name: _name, ...row }) => row);
+test('rows of a table that is not Standard are never sent a second time below parents known by any other way: a table beside it, one between, a refused insert, an earlier attempt', LIMIT, async () => {
+  const inFree = insertInto('contoso_frees'), free = (org) => org.find('contoso_frees', () => true).length;
+  const world = async (s) => {
+    const org = createLifecycleOrg(), attempts = [], build = maker(org, { attempt: (ms) => attempts.push(ms) });
+    await build({ ...s, sampleData: undefined });
+    org.metadata.tables.get('contoso_free').TableType = 'Elastic';
+    return { org, build, attempts };
+  };
+  const stopped = (r, org, what) => {
+    assert.deepEqual([r.ok, r.code, free(org)], [false, 'SAMPLE_DATA_PARENT_NOT_ADDED', 0], `${what}: ${r.message}`);
+    assert.match(r.message, /sample rows of contoso_free have to be added, below sample rows of contoso_\w+ that an earlier or another build added/, what);
+  };
+  for (const [what, rows] of [['found by name', TWO], ['without a key', noName(TWO)]]) {
+    for (const [where, s, less = 'contoso_side'] of [['beside', tree(['contoso_side', 'contoso_log', under('contoso_log', TWO)], ['contoso_free', 'contoso_log', under('contoso_log', rows)])],
+      ['between', tree(['contoso_side', 'contoso_log', under('contoso_log', TWO)], ['contoso_free', 'contoso_side', under('contoso_side', rows)])],
+      ['beside, after it', tree(['contoso_side', 'contoso_log', under('contoso_log', TWO)], ['contoso_free', 'contoso_side', under('contoso_side', rows)], ['contoso_more', 'contoso_log', under('contoso_log', TWO)]), 'contoso_more']]) {
+      const label = `${what}, ${where}`;
+      const { org, build } = await world(s);
+      let held = null;
+      const lost = await build(s, (req) => { if (!inFree(req)) return null; held = req; return RESET; });
+      assert.equal(lost.code, 'SAMPLE_DATA_OUTCOME_UNKNOWN', lost.message);
+      if (less === 'contoso_more') await build({ ...s, sampleData: { contoso_log: NO_KEY, contoso_more: s.sampleData.contoso_more } }); // the held build stopped ahead of it
+      const gone = org.find(`${less}s`, (d) => d.contoso_name === 'S1')[0];
+      if (gone) await org.request({ method: 'DELETE', url: `${org.origin}/api/data/v9.2/${less}s(${gone[`${less}id`]})`, headers: {} });
+      let sent = 0;
+      const r = await build(s, async (req) => { if (inFree(req)) { sent += 1; await org.request(held); } return null; });
+      assert.equal(sent, 0, `${label}: ${r.message}`);
+      stopped(r, org, label);
+      // It has landed: every row is there, so nothing of the table is to be added and the build goes through.
+      await org.request(held);
+      const again = await build(s);
+      assert.deepEqual([again.ok, free(org), org.find('contoso_sides', () => true).length], [true, 2, 2], `${label}: ${again.message}`);
+    }
+  }
+  // The parents' own insert was refused as another build's, or that of the table between was.
+  for (const [what, first] of [['the parents', isInsert], ['the table between', insertInto('contoso_sides')]]) {
+    const s = tree(['contoso_side', 'contoso_log', under('contoso_log', TWO)], ['contoso_free', 'contoso_side', under('contoso_side', TWO)]);
+    const { org, build } = await world(s);
+    let raced = false;
+    stopped(await build(s, async (req) => { if (first(req) && !raced) { raced = true; await org.request(req); } return null; }), org, `${what} refused`);
+  }
+  // An attempt of this command that knew the parents and added the row between, and then stopped on a read its own retry gets over.
+  const s = tree(['contoso_side', 'contoso_log', under('contoso_log', TWO)], ['contoso_free', 'contoso_side', under('contoso_side', noName(TWO))]);
+  const { org, build, attempts } = await world(s);
+  await build(s, (req) => (inFree(req) ? RESET : null));
+  await org.request({ method: 'DELETE', url: `${org.origin}/api/data/v9.2/contoso_sides(${org.find('contoso_sides', (d) => d.contoso_name === 'S1')[0].contoso_sideid})`, headers: {} });
+  const sides = insertInto('contoso_sides');
+  let between = false;
+  const r = await build(s, (req) => { if (sides(req)) between = true; return between && !attempts.length && req.method === 'GET' && /contoso_free/.test(pathOf(req)) ? refusal(503, '0x80044151') : null; });
+  assert.ok(attempts.length >= 1 && between, 'the command ran every phase again');
+  stopped(r, org, 'an earlier attempt');
+});
+
 test('child rows of a table whose kind cannot be read are not sent without their ids', LIMIT, async () => {
   const org = createLifecycleOrg();
   const build = maker(org);
