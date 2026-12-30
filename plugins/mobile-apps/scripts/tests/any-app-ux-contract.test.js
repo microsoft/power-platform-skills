@@ -289,14 +289,16 @@ test('native mobile UX P0 fixes: pluralize English rules, Android shadows, tabBa
   assert.match(listDataSrc, /hasLoadedRef/);
   assert.match(listDataSrc, /if \(!isRefresh && !hasLoadedRef\.current\) setLoading\(true\)/);
 
-  // 6) useSourceMutation supports optional optimisticUpdate with epoch-safe rollback & reconciliation.
+  // 6) useSourceMutation serializes overlapping optimistic mutations per (QueryClient, queryKey)
+  //    so two overlapping failures restore the original committed baseline (0 -> 1 fail, 0 -> 2 fail -> 0).
   const coreSrc = read('shared/samples/src/hooks/data/core.ts');
   assert.match(coreSrc, /optimisticUpdate\?:/);
   assert.match(coreSrc, /cancelQueries\(/);
   assert.match(coreSrc, /getQueriesData\(/);
   assert.match(coreSrc, /setQueryData\(/);
   assert.match(coreSrc, /removeQueries\(/);
-  assert.match(coreSrc, /optimisticKeyEpochs/);
+  assert.match(coreSrc, /optimisticQueues = new WeakMap/);
+  assert.match(coreSrc, /function enqueueOptimistic\b/);
   assert.match(coreSrc, /refetchType:\s*'all'/);
 
   // 7) Must-have native mobile UX primitives, hooks, and device action helpers are wired end-to-end.
@@ -308,6 +310,11 @@ test('native mobile UX P0 fixes: pluralize English rules, Android shadows, tabBa
   assert.match(photoViewer, /isPinching/);
   assert.match(photoViewer, /onCloseRef/);
   assert.match(photoViewer, /containedWidth/);
+  assert.match(photoViewer, /loadedUriRef/);
+  // Interaction reset effect must not depend on windowWidth/defaultStageH (rotation must preserve naturalSizeRef).
+  const photoResetEffect = photoViewer.slice(photoViewer.indexOf('// Reset interaction state only when'), photoViewer.indexOf('// Keep Android hardware back handling'));
+  assert.doesNotMatch(photoResetEffect, /naturalSizeRef\.current\s*=\s*null/);
+  assert.doesNotMatch(photoResetEffect, /\bwindowWidth\b|\bdefaultStageH\b/);
   assert.match(photoViewer, /ownerToken/);
   assert.match(photoViewer, /numberOfTaps\(2\)/);
   assert.match(photoViewer, /\.onFinalize\(/);
@@ -349,4 +356,46 @@ test('native mobile UX P0 fixes: pluralize English rules, Android shadows, tabBa
   assert.match(prepareSrc, /useFormDraft\.ts/);
   assert.match(prepareSrc, /useSelection\.ts/);
   assert.match(prepareSrc, /deviceActions\.ts/);
+});
+
+test('enqueueOptimistic serializes overlapping failures so cache always restores the committed baseline', async () => {
+  const coreSrc = read('shared/samples/src/hooks/data/core.ts');
+  const queueBlock = coreSrc.slice(
+    coreSrc.indexOf('const optimisticQueues = new WeakMap'),
+    coreSrc.indexOf('export function useSourceMutation('),
+  );
+  // Strip TypeScript annotations to execute the exact queue implementation in plain Node.
+  const jsSource = queueBlock
+    .replace(/new WeakMap<[^\n]*>\(\)/, 'new WeakMap()')
+    .replace(/new Map<[^\n]*>\(\)/, 'new Map()')
+    .replace(/new Promise<[^\n]*>\(/, 'new Promise(')
+    .replace(/let release!: \(\) => void;/, 'let release;')
+    .replace(/function enqueueOptimistic<T>\([\s\S]*?\): Promise<T> \{/, 'function enqueueOptimistic(queryClient, queueKey, task) {');
+  const enqueueOptimistic = new Function(`${jsSource}\nreturn enqueueOptimistic;`)();
+
+  const client = {};
+  let cache = 0;
+  const runOptimistic = (nextValue, shouldSucceed) =>
+    enqueueOptimistic(client, '["items"]', async () => {
+      const snapshot = cache;
+      cache = nextValue;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      if (!shouldSucceed) {
+        cache = snapshot;
+        return { ok: false };
+      }
+      return { ok: true };
+    });
+
+  // Scenario 1: overlapping A (0 -> 1, fail) and B (0 -> 2, fail) must restore 0, never A's failed 1.
+  const [resA, resB] = await Promise.all([runOptimistic(1, false), runOptimistic(2, false)]);
+  assert.deepEqual(resA, { ok: false });
+  assert.deepEqual(resB, { ok: false });
+  assert.equal(cache, 0, 'overlapping optimistic failures must restore original baseline 0');
+
+  // Scenario 2: A (0 -> 1, succeed) followed by B (1 -> 2, fail) must restore A's committed 1.
+  const [resC, resD] = await Promise.all([runOptimistic(1, true), runOptimistic(2, false)]);
+  assert.deepEqual(resC, { ok: true });
+  assert.deepEqual(resD, { ok: false });
+  assert.equal(cache, 1, 'failure after a committed optimistic write must restore committed value 1');
 });

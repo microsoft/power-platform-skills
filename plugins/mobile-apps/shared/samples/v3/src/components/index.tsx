@@ -2586,28 +2586,7 @@ function PhotoViewerContent({
   const containedWidth = useSharedValue(windowWidth);
   const containedHeight = useSharedValue(defaultStageH);
   const naturalSizeRef = useRef<{ width: number; height: number } | null>(null);
-
-  const updateContainedBounds = useCallback(
-    (sW: number, sH: number, nat: { width: number; height: number } | null) => {
-      stageWidth.value = sW;
-      stageHeight.value = sH;
-      if (!nat || nat.width <= 0 || nat.height <= 0) {
-        containedWidth.value = sW;
-        containedHeight.value = sH;
-        return;
-      }
-      const stageAspect = sW / Math.max(1, sH);
-      const imageAspect = nat.width / nat.height;
-      if (imageAspect > stageAspect) {
-        containedWidth.value = sW;
-        containedHeight.value = sW / imageAspect;
-      } else {
-        containedHeight.value = sH;
-        containedWidth.value = sH * imageAspect;
-      }
-    },
-    [containedHeight, containedWidth, stageHeight, stageWidth],
-  );
+  const loadedUriRef = useRef<string | null>(null);
 
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -2620,16 +2599,58 @@ function PhotoViewerContent({
   const isClosing = useSharedValue(false);
   const isPinching = useSharedValue(false);
 
+  const updateContainedBounds = useCallback(
+    (sW: number, sH: number, nat: { width: number; height: number } | null) => {
+      stageWidth.value = sW;
+      stageHeight.value = sH;
+      let cW = sW;
+      let cH = sH;
+      if (nat && nat.width > 0 && nat.height > 0) {
+        const stageAspect = sW / Math.max(1, sH);
+        const imageAspect = nat.width / nat.height;
+        if (imageAspect > stageAspect) {
+          cW = sW;
+          cH = sW / imageAspect;
+        } else {
+          cH = sH;
+          cW = sH * imageAspect;
+        }
+      }
+      containedWidth.value = cW;
+      containedHeight.value = cH;
+      // Re-clamp active pan offsets when the stage resizes (e.g. device rotation while zoomed).
+      if (savedScale.value > 1.05) {
+        const maxX = Math.max(0, (savedScale.value * cW - sW) / 2);
+        const maxY = Math.max(0, (savedScale.value * cH - sH) / 2);
+        const clampedX = Math.max(-maxX, Math.min(maxX, panX.value));
+        const clampedY = Math.max(-maxY, Math.min(maxY, panY.value));
+        savedPanX.value = clampedX;
+        savedPanY.value = clampedY;
+        panX.value = clampedX;
+        panY.value = clampedY;
+      }
+    },
+    [containedHeight, containedWidth, panX, panY, savedPanX, savedPanY, savedScale, stageHeight, stageWidth],
+  );
+
   const finishClose = useCallback(() => {
     onCloseRef.current();
   }, []);
 
-  // Reset interaction state only when `visible` or `uri` changes — never when the parent
-  // passes a fresh inline `onClose` callback on unrelated re-renders.
+  // Clear natural image dimensions ONLY when `uri` actually changes — never on rotation
+  // (`onLayout` recomputes contained bounds from the preserved `naturalSizeRef.current`),
+  // and never after `onLoad` already recorded dimensions for the current `uri`.
+  useEffect(() => {
+    if (loadedUriRef.current === uri) return;
+    naturalSizeRef.current = null;
+    loadedUriRef.current = null;
+    updateContainedBounds(stageWidth.value, stageHeight.value, null);
+  }, [stageHeight, stageWidth, updateContainedBounds, uri]);
+
+  // Reset interaction state only when `visible` or `uri` changes — never on device rotation or
+  // when the parent passes a fresh inline `onClose` callback on unrelated re-renders.
   useEffect(() => {
     if (!visible) return undefined;
-    naturalSizeRef.current = null;
-    updateContainedBounds(windowWidth, defaultStageH, null);
     isClosing.value = false;
     isPinching.value = false;
     scale.value = 1;
@@ -2647,7 +2668,7 @@ function PhotoViewerContent({
       cancelAnimation(dismissY);
       cancelAnimation(backdropOpacity);
     };
-  }, [backdropOpacity, defaultStageH, dismissY, isClosing, isPinching, panX, panY, savedPanX, savedPanY, savedScale, scale, updateContainedBounds, uri, visible, windowWidth]);
+  }, [backdropOpacity, dismissY, isClosing, isPinching, panX, panY, savedPanX, savedPanY, savedScale, scale, uri, visible]);
 
   // Keep Android hardware back handling in its own effect using `onCloseRef` so parent re-renders
   // never tear down or reset active pinch/pan gestures.
@@ -2790,6 +2811,7 @@ function PhotoViewerContent({
         onLoad={(event) => {
           const src = event.source;
           if (src && src.width > 0 && src.height > 0) {
+            loadedUriRef.current = uri;
             naturalSizeRef.current = { width: src.width, height: src.height };
             updateContainedBounds(stageWidth.value, stageHeight.value, naturalSizeRef.current);
           }
