@@ -500,7 +500,7 @@ function syncRootLayoutFonts(source, withAppFonts, removingAppFonts) {
   if (withAppFonts) {
     if (hasManagedImport) return source;
     // Leave customer-owned font loaders untouched instead of layering a second loader on top.
-    if (/\b(?:useFonts|useAppFonts)\s*\(/.test(source)) return null;
+    if (/\b(?:useFonts|useAppFonts)\s*\(|\bfontsReady\b/.test(source)) return null;
     const tamaguiImport = /^import tamaguiConfig[^\n]*from '\.\.\/tamagui\.config';\n/m;
     const hookAnchor = /^([ \t]*)const colorScheme = useColorScheme\(\);\n/m;
     const slotLine = /^([ \t]*)<Slot \/>\n/m;
