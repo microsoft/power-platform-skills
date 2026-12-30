@@ -9,7 +9,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { execFileSync, spawnSync } = require('node:child_process');
+const { spawnSync } = require('node:child_process');
+const { committedModelPages } = require('../helpers/committed-model-pages.js');
 const { blankLiterals, ofTakesOperand, blankNonCodePreservingTemplateExpressions, commentRanges, endsMidStatement, findElisionMarker, hasDefaultExport, hasUnbalancedBrackets, scanTemplateExpressionEnd, expressionPosition, opensTypeParameters, elementFailsAt, elementChildren, isTrivia, isSingleLineTrivia, trimTrivia, TRIVIA_CLASS, WS, AMBIGUITY_KINDS, ANGLE_AFTER, ANGLE_AFTER_LINE_BREAK, NO_MEMBER_BEFORE, RESERVED_WORDS, TYPE_PARAMETER_MODIFIERS, MEMBER_NAME_OPERATORS } = require('../../../../../../plugins/model-apps/engine/features/pages/source-literals.js');
 const { navReferencedKeys, strayPageRefs, resolvePageRefs } = require('../../../../../../plugins/model-apps/scripts/host/pageref-resolver.js');
 const { pageStructureProblems } = require('../../../../../../plugins/model-apps/scripts/host/page-structure.js');
@@ -1719,18 +1720,8 @@ test('endsMidStatement accepts self-closing JSX EOF tags using recorded tag clos
 test('every committed .tsx the repo ships is accepted (false-positive corpus)', () => {
   // A false positive here would block a real user mid-build, so this is the load-bearing test:
   // the samples the worker is told to copy, and every eval fixture artifact.
-  //
-  // Enumerate through `git ls-files` rather than walking the directory: capture-fixture.test.js
-  // creates and deletes transient `capture-cli-test-<timestamp>` fixture directories while this
-  // suite runs, and a plain walk races with it (EBUSY on Windows). Only committed files are the
-  // contract anyway.
-  const listed = execFileSync('git', ['ls-files', '-z', '*.tsx'], {
-    cwd: path.resolve(REPO_ROOT),
-    encoding: 'utf8',
-  }).split('\0').filter(Boolean);
-
   const repoRoot = path.resolve(REPO_ROOT);
-  const files = listed
+  const files = committedModelPages()
     .filter((p) => p.startsWith('plugins/model-apps/samples/') || p.startsWith('evals/model-apps/genpage/fixtures/'))
     .map((p) => path.join(repoRoot, p));
   assert.ok(files.length >= 20, `expected a real corpus, found ${files.length}`);
@@ -3212,7 +3203,7 @@ test('AMBIGUITY_KINDS names every kind the lexer reports, each with an example t
 // token after it. A hit would be a false reject of a page a real user was told to write.
 test('no committed page hits an ambiguity: the realistic corpus is read with certainty', () => {
   const root = path.resolve(REPO_ROOT);
-  const files = execFileSync('git', ['ls-files', '-z', '*.tsx'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
+  const files = committedModelPages();
   assert.ok(files.length >= 60, `expected a real corpus, found ${files.length}`);
   const hits = [];
   for (const file of files) {

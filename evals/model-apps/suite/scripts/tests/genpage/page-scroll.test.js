@@ -15,7 +15,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { execFileSync, spawnSync } = require('node:child_process');
+const { spawnSync } = require('node:child_process');
+const { committedModelPages } = require('../helpers/committed-model-pages.js');
 
 const { analyzePageScroll, pageScrollProblems, REMEDY_KEYS } = require('../../../../../../plugins/model-apps/scripts/host/page-scroll.js');
 const { loadVendoredTypeScript } = require('../../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
@@ -486,8 +487,7 @@ test('page-scroll: the class is the fix only when the slot provably wins — ano
 
 function committedPages(t) {
   try {
-    // Through `git ls-files`, not a directory walk: capture-fixture.test.js creates and deletes transient fixture folders while the suite runs.
-    return execFileSync('git', ['ls-files', '-z', '*.tsx'], { cwd: REPO, encoding: 'utf8' }).split('\0').filter(Boolean);
+    return committedModelPages();
   } catch {
     t.skip('not a git checkout');
     return null;

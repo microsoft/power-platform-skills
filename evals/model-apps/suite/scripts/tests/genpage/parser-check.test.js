@@ -15,7 +15,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { committedModelPages } = require('../helpers/committed-model-pages.js');
 const { blankLiterals, blankNonCodePreservingTemplateExpressions, commentRanges, endsMidStatement, findElisionMarker, hasDefaultExport, hasUnbalancedBrackets } = require('../../../../../../plugins/model-apps/engine/features/pages/source-literals.js');
 const { typescriptViews, guessedPageViews, setParserCheck } = require('../../../../../../plugins/model-apps/scripts/host/typescript-views.js');
 const { loadVendoredTypeScript } = require('../../../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
@@ -53,7 +53,7 @@ const DECOY_REGEX = `  const decoyRegex = /${NAVIGATION_CALL.replace(/;$/, '')}/
 const DECOY_STRING = `  const decoyString = '</T></U></b></A></B></W></Cmp>;${NAVIGATION_CALL}//';`;
 const withDecoys = (code) => code.replace(`  ${NAVIGATION_CALL}`, `${DECOY_REGEX}\n${DECOY_STRING}\n  ${NAVIGATION_CALL}`);
 const decoysIntact = (deployed) => deployed.includes(DECOY_REGEX) && deployed.includes(DECOY_STRING);
-const committedPages = () => execFileSync('git', ['-C', REPO, 'ls-files', '*.tsx'], { encoding: 'utf8' }).split('\n').filter(Boolean)
+const committedPages = () => committedModelPages()
   .map((file) => [file, fs.readFileSync(path.join(REPO, file), 'utf8')]);
 
 test('parser check: the views built from TypeScript\'s parse are the lexer\'s own on every page the lexer reads with no guess, and the structure checks agree on them', () => {

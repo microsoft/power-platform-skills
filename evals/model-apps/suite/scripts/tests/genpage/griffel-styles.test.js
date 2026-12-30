@@ -13,7 +13,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { execFileSync, spawnSync } = require('node:child_process');
+const { spawnSync } = require('node:child_process');
+const { committedModelPages } = require('../helpers/committed-model-pages.js');
 
 const { griffelStyleProblems, griffelProblemsNotIn, describeGriffelRefusal, describeGriffelWarning, SHORTHAND_REMEDIES, UNSUPPORTED_GRIFFEL_SHORTHANDS, STYLE_FUNCTIONS } = require('../../../../../../plugins/model-apps/engine/features/pages/griffel-styles.js');
 const { checkGriffelStyles } = require('../../../../../../plugins/model-apps/scripts/check-griffel-styles.js');
@@ -1614,15 +1615,18 @@ test('griffel-styles: no code sample in the plugin\'s own instructions teaches a
   assert.ok(styled > 0, 'the plugin has makeStyles samples to check');
 });
 
-test('griffel-styles: the committed pages — every sample the builder copies passes the gate, and the fixtures hold the keys the old `borderWidth` grep missed', (t) => {
-  // Through `git ls-files`, not a directory walk: capture-fixture.test.js creates and deletes transient fixture folders while the suite runs (as source-literals.test.js notes).
-  let pages;
+function committedPages(t) {
   try {
-    pages = execFileSync('git', ['ls-files', '-z', '*.tsx'], { cwd: REPO, encoding: 'utf8' }).split('\0').filter(Boolean);
+    return committedModelPages();
   } catch {
     t.skip('not a git checkout');
-    return;
+    return null;
   }
+}
+
+test('griffel-styles: the committed pages — every sample the builder copies passes the gate, and the fixtures hold the keys the old `borderWidth` grep missed', (t) => {
+  const pages = committedPages(t);
+  if (!pages) return;
   assert.ok(pages.length >= 60, `expected a real corpus, found ${pages.length}`);
   const oldGrep = /['"]?borderWidth['"]?\s*:/g;
   const tenNames = new Set(TEN.map(([property]) => property));
@@ -1655,13 +1659,8 @@ test('griffel-styles: the committed pages — every sample the builder copies pa
 // What genpage-upload.js does with a real page: it compares the file with the version that is deployed. A page is never new against itself, however many keys it has and wherever they
 // are, and a key added to it is the one thing that is — checked on the committed pages that hold keys, which are as the model wrote them.
 test('griffel-styles: griffelProblemsNotIn on the committed pages that hold keys — a page is never new against itself, and a key added to it is the only new one', (t) => {
-  let pages;
-  try {
-    pages = execFileSync('git', ['ls-files', '-z', '*.tsx'], { cwd: REPO, encoding: 'utf8' }).split('\0').filter(Boolean);
-  } catch {
-    t.skip('not a git checkout');
-    return;
-  }
+  const pages = committedPages(t);
+  if (!pages) return;
   let held = 0;
   for (const page of pages) {
     const source = fs.readFileSync(path.join(REPO, page), 'utf8');
