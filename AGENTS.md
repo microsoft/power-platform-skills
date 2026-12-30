@@ -110,7 +110,7 @@ and runner live in `evals/model-apps/suite/` (run `node scripts/run-tests.js` fr
 relative paths (`require('../../../../../plugins/model-apps/engine/index.js')` from `scripts/tests/`). There is no `package.json`
 at the repository root: one there would make the whole checkout a package for npm and Node, which changes behaviour for every
 other plugin. The plugin itself must never require anything under `evals/` (an installed plugin has no such folder), which
-`evals/model-apps/suite/scripts/tests/no-tests-in-plugin.test.js` enforces along with no root `package.json` and no test
+`evals/model-apps/suite/scripts/tests/architecture/no-tests-in-plugin.test.js` enforces along with no root `package.json` and no test
 file, fixture or runner reappearing under `plugins/model-apps`.
 
 ## CI
@@ -211,7 +211,7 @@ jobs:
 
 This opt-out suppresses **transmission only** (the local diagnostic mirror is still written), so it is safe and has no effect on what the job actually tests. Tests that need to assert that emission *happens* clear the var in their own spawned-process env and route the event to a local `POWER_PLATFORM_SKILLS_FAKE_HTTPS` probe instead of the real collector — so the job-level opt-out never breaks them. Existing reference: `.github/workflows/power-pages-script-tests.yml`. When you add a new such workflow (or a new emitting step to an existing one), add this env var in the same change; treat a CI job that runs the tests without it as a production-telemetry leak.
 
-Current adopters: `power-pages`, `mobile-apps`, `model-apps`, `pcf`, `power-automate`, and `power-apps-mobile-extension` (all transmitting; `pcf` shares model-apps' tenant). Others adopt on demand. The library's own tests (`shared/telemetry/tests`) run in `.github/workflows/shared-telemetry-tests.yml` on a change to the source or to any bundled copy, and its `bundled-copies.test.js` fails when any adopter's `plugins/<plugin>/scripts/lib/telemetry/lib` differs from `shared/telemetry/lib`. The workflow sets every adopter's opt-out — add a new adopter's variable there too. power-pages and model-apps also keep a `scripts/tests/telemetry-lib-copy.test.js` that runs the same comparison in their own suites (model-apps also checks its shared skill copies, and lists `shared/telemetry/**` in its workflow's path filter so a source edit runs it too).
+Current adopters: `power-pages`, `mobile-apps`, `model-apps`, `pcf`, `power-automate`, and `power-apps-mobile-extension` (all transmitting; `pcf` shares model-apps' tenant). Others adopt on demand. The library's own tests (`shared/telemetry/tests`) run in `.github/workflows/shared-telemetry-tests.yml` on a change to the source or to any bundled copy, and its `bundled-copies.test.js` fails when any adopter's `plugins/<plugin>/scripts/lib/telemetry/lib` differs from `shared/telemetry/lib`. The workflow sets every adopter's opt-out — add a new adopter's variable there too. Power Pages (`plugins/power-pages/scripts/tests/telemetry-lib-copy.test.js`) and Model Apps (`evals/model-apps/suite/scripts/tests/architecture/telemetry-lib-copy.test.js`) run the same comparison in their own suites. Model Apps also checks its shared skill copies and lists `shared/telemetry/**` in its workflow's path filter so a source edit runs its suite too.
 
 ## Legacy Marketplace Compatibility
 
