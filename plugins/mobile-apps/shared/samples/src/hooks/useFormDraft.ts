@@ -10,6 +10,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const STORAGE_PREFIX = 'powerapps:draft:';
@@ -91,21 +92,35 @@ export function useFormDraft<T extends Record<string, unknown>>(
         setSavedAt(null);
       })
       .finally(() => {
-        if (active && token === versionRef.current) setLoading(false);
+        // Always clear `loading` while mounted, even if saveDraft/clearDraft bumped `versionRef`
+        // while the initial read was in flight.
+        if (active) setLoading(false);
       });
 
-    return () => {
-      active = false;
+    const flushPending = () => {
       if (timerRef.current) {
         clearTimeout(timerRef.current);
         timerRef.current = null;
       }
-      // Flush any unflushed debounced edit on unmount so quick back-navigation never loses keystrokes.
       if (pendingPayloadRef.current) {
         const pending = pendingPayloadRef.current;
         pendingPayloadRef.current = null;
         void AsyncStorage.setItem(storageKey, JSON.stringify(pending)).catch(() => {});
       }
+    };
+
+    // Backgrounding a native app does not unmount React trees; flush pending debounced edits
+    // immediately on inactive/background transitions so OS eviction never loses keystrokes.
+    const appStateSub = AppState.addEventListener('change', (nextState: AppStateStatus) => {
+      if (nextState === 'inactive' || nextState === 'background') {
+        flushPending();
+      }
+    });
+
+    return () => {
+      active = false;
+      appStateSub.remove();
+      flushPending();
     };
   }, [maxAgeMs, storageKey]);
 
@@ -118,6 +133,7 @@ export function useFormDraft<T extends Record<string, unknown>>(
       pendingPayloadRef.current = payload;
       setDraft(values);
       setSavedAt(now);
+      setLoading(false);
 
       const persist = () => {
         timerRef.current = null;
@@ -144,6 +160,7 @@ export function useFormDraft<T extends Record<string, unknown>>(
     versionRef.current += 1;
     setDraft(null);
     setSavedAt(null);
+    setLoading(false);
     try {
       await AsyncStorage.removeItem(storageKey);
     } catch {
