@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-1347 stamped files.
+1348 stamped files.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -22,7 +22,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | engine-core | 120 | 11 | 8 | 5 | 0 | 144 |
 | features | 120 | 5 | 2 | 10 | 0 | 137 |
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
-| genpage | 99 | 3 | 0 | 10 | 0 | 112 |
+| genpage | 100 | 3 | 0 | 10 | 0 | 113 |
 | hosts | 135 | 4 | 16 | 8 | 0 | 163 |
 | support | 51 | 4 | 8 | 1 | 0 | 64 |
 | teardown | 34 | 7 | 5 | 2 | 0 | 48 |
@@ -1166,6 +1166,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - behaviour
     - `scripts/tests/genpage/command-state-run-refusals.test.js`
     - `scripts/tests/genpage/dataverse-operations-real-bundle.test.js`
+    - `scripts/tests/genpage/finishing-page-states.test.js`
     - `scripts/tests/genpage/genpage-compiler-refresh-upload.test.js`
     - `scripts/tests/genpage/genpage-draft-lease-real-bundle.test.js`
     - `scripts/tests/genpage/genpage-edit-contract.test.js`

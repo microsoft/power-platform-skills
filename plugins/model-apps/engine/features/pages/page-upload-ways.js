@@ -113,7 +113,7 @@ function changedPageWays(error, { flags, pageId, solution, placing, replaceable 
   const newTurn = flags['turn-id'] ? ' and --turn-id left out' : '';
   const leaveOut = (error.leaveOut || []).flatMap((key) => GIVEN_BY[key]).filter((flag) => flags[flag] !== undefined);
   const without = [...leaveOut, ...(flags['turn-id'] ? ['turn-id'] : [])].map((flag) => `--${flag}`).join(' and ');
-  const settable = error.differing.every((name) => ['name', 'model', 'data sources'].includes(name));
+  const settable = error.putBack === true && error.differing.every((name) => ['name', 'model', 'data sources'].includes(name));
   const settle = ` An earlier run under this turn id may have sent this edit, and it can still arrive, so do not send it another way yet: finish the turn first. ${settable
     ? `In Maker, put the ${error.differing.join(', ')} back to what this command gives, save the page, and run` : 'Run'} this same command again, unchanged: ${settable ? 'it finishes the turn, or, once' : 'once'} the page's history holds the edit, says how to go on. Make any other change after that, as an edit of its own.`;
   return `${error.message} To keep that change, review it and publish page ${pageId} in Maker${placing ? `, then run ${placePage(flags, pageId)}` : views}${solution ? `, and then ${joinSolution(flags, pageId, solution)}` : ''}.${flags['turn-id'] ? ' That finishes the page, not the turn: this command, run again under its turn id, still stops here.' : ''}`

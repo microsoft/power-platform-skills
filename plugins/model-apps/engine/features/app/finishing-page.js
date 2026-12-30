@@ -13,26 +13,41 @@ const { normalizePageText } = require('../../state/genpage-base.js');
 const { decodeBase64 } = require('../../support/base64.js');
 const { genpageError } = require('../pages/content.js');
 
+// The mark of a field that held someone else's value when a write left it alone: no SHA-256 is it, so no page is ever taken to hold it.
+const SOMEONE_ELSES = '0'.repeat(64);
+
 // What a run that finishes an earlier one holds the page to: `finishing` as the upload gives it - `sent`, the marks of every field that run sent (state/page-content-marks.js);
-// `later`, those of writes sent after it whose outcome nobody learned; `sourceSha256`, the base marker's hash of the source - and `given`, the marks of what this command gives.
-// `turnOpen`: it repeats a turn the page's history does not hold, so an earlier send of the turn may still arrive; what it gives was then sent, or may have been.
+// `later`, for each write sent after it whose outcome nobody learned, the marks of the whole page that write leaves; `sourceSha256`, the base marker's hash of the source -
+// and `given`, the marks of what this command gives. `turnOpen`: it repeats a turn the page's history does not hold, so an earlier send of the turn may still arrive.
 function heldBy(finishing, fields, turnOpen, hash) {
   const marks = { ...contentMarks(fields, hash), source: hash(normalizePageText(fields.source)) };
-  const given = Object.fromEntries(Object.entries(marks).filter(([key]) => fields[key] !== undefined));
-  return { ...finishing, given, turnOpen, later: [...(finishing.later || []), ...(turnOpen ? [given] : [])] };
+  return { ...finishing, turnOpen, given: Object.fromEntries(Object.entries(marks).filter(([key]) => fields[key] !== undefined)) };
 }
 
-// The fields, of `among`, in which `page` (as this run has just read it) holds neither what was sent nor what was sent later. Line endings and a byte order mark are no change:
-// the source of `later` is hashed as the base marker's is.
-function keysChanged({ sent, later = [], sourceSha256 }, page, hash, among) {
-  const now = contentMarks(page, hash);
-  const [source, own] = [hash(normalizePageText(page.source)), [{ source: sourceSha256 }, ...later]];
-  return keysDiffering(sent, now, among).filter((key) => !own.some((marks) => marks[key] === (key === 'source' ? source : now[key])));
+// The states our own sends can have left the page in, each WHOLE. An upload writes the page's name, files and turn as one change set or is refused (it records two messages, which
+// the SDK sends no other way), so a send leaves the page as it was or as it made it, and nothing in between. Values of two sends side by side are therefore someone else's work.
+// An entry of `later` that names only what its write changed (an earlier build wrote those) says nothing of the page under it: it counts only where every state before it agrees on that.
+// `now`: the page's marks, the source hashed as the base marker's is, so line endings and a byte order mark are no change.
+function ownStates({ sent, later = [], sourceSha256 }, page, hash) {
+  const raw = contentMarks(page, hash);
+  const now = { ...raw, source: hash(normalizePageText(page.source)) };
+  const first = { ...sent, source: raw.source === sent.source ? now.source : sourceSha256 || sent.source };
+  const states = later.reduce((known, marks) => (known.every((state) => Object.keys(sent).every((key) => key in marks || state[key] === first[key])) ? [...known, { ...first, ...marks }] : known), [first]);
+  return { states, now };
+}
+
+// The state the page is in, or nearest to (the newest of those equally near), and the fields that say it is not that one. `writes`: a run that writes only these leaves the others
+// alone, and one that holds a value none of our sends made keeps it, as in any update; one that holds another state's value says that the page is a mix of two.
+function nearestState({ states, now }, writes) {
+  const ours = (key) => states.some((state) => state[key] === now[key]);
+  return states.map((state) => ({ state, conflicts: keysDiffering(state, now).filter((key) => !writes || writes.includes(key) || ours(key)) }))
+    .reduce((best, next) => (next.conflicts.length <= best.conflicts.length ? next : best));
 }
 
 function changedSinceSent(held, page, pageId, hash) {
-  const conflicts = keysChanged(held, page, hash);
-  if (conflicts.length) throw changed(held, page, pageId, conflicts);
+  const known = ownStates(held, page, hash);
+  const { conflicts } = nearestState(known);
+  if (conflicts.length) throw changed(held, page, pageId, conflicts, known);
 }
 
 // Whether a run told to replace what the page holds has its compiled output made again: 'missing', or 'changed' - the SDK would keep that one, so it is taken out of the copy first.
@@ -50,31 +65,38 @@ async function outputToSend(sdk, pageId, hash, refused) {
   return content.status === 'retain' ? { kept: true } : { runtime: hash(decodeBase64(content.data)) };
 }
 
-// Right before such a run sends its staged edits: an update whose publish is owed is held to what it writes, and `onSend` is told the marks of what goes out:
-// the fields this write changes, not every field the command names, since one the page held already may be someone else's.
+// Right before such a run sends its staged edits: an update whose publish is owed is held to what it writes, and `onSend` is told the marks of the page as this write leaves it:
+// what it changes over the state it found, and a field that was someone else's as theirs - also one the command names and the page held already.
 async function beforeSend(sdk, held, page, pageId, hash, edits, refused) {
   const { kept, runtime } = await outputToSend(sdk, pageId, hash, refused);
-  if (held.owed && !held.replace) changedUnderEdits(held, page, pageId, hash, edits, kept);
-  if (held.onSend) held.onSend({ ...Object.fromEntries(edits.map(({ key }) => [key, held.given[key]])), ...(runtime ? { runtime } : {}) });
+  const writes = [...edits.map(({ key }) => key), ...(kept ? [] : ['runtime'])]; // `kept`: the SDK keeps the page's compiled output
+  const known = ownStates(held, page, hash);
+  if (held.owed && !held.replace) changedUnderEdits(held, page, pageId, known, writes);
+  const { state } = nearestState(known, writes);
+  const theirs = keysDiffering(state, known.now).filter((key) => !writes.includes(key));
+  if (held.onSend) held.onSend(Object.fromEntries(Object.keys(state).map((key) => [key, theirs.includes(key) ? SOMEONE_ELSES : !writes.includes(key) ? state[key] : key === 'runtime' ? runtime : held.given[key]])));
 }
 
-// The same for an update that has something to write (`edits`, [{ key, value }]: genpage-backend.js planEdits), over what it writes: a field it leaves alone keeps the change
-// someone made to it, as in any update. The copy compared is the very one it writes from; the upload compared an earlier read. `kept`: its compiled output stays.
-function changedUnderEdits(held, page, pageId, hash, edits, kept) {
-  const writes = edits.map((edit) => edit.key);
-  const conflicts = keysChanged(held, page, hash, kept ? writes : [...writes, 'runtime']);
+// The same for an update that has something to write, over what it writes. The copy compared is the very one it writes from; the upload compared an earlier read.
+function changedUnderEdits(held, page, pageId, known, writes) {
+  const { conflicts } = nearestState(known, writes);
   if (!conflicts.length) return;
-  // Leaving the conflicting fields out of the command is a way on only when each is one a command can leave out, and something is left to write: with nothing left, the
-  // next run is held to every field (changedSinceSent) and stops again.
-  const leaveOut = !conflicts.includes('source') && !conflicts.includes('runtime') && writes.some((key) => !conflicts.includes(key)) ? conflicts : [];
-  throw changed(held, page, pageId, conflicts, { leaveOut });
+  // Leaving the conflicting fields out of the command is a way on only when each is one it writes and can leave out, something else is left to write - with nothing left, the
+  // next run is held to every field and stops again - and that run would go on.
+  const left = writes.filter((key) => !conflicts.includes(key));
+  const leaves = conflicts.every((key) => writes.includes(key) && key !== 'source' && key !== 'runtime') && left.some((key) => key !== 'runtime');
+  throw changed(held, page, pageId, conflicts, known, { leaveOut: leaves && !nearestState(known, left).conflicts.length ? conflicts : [] });
 }
 
 // The upload words the way on from what the error carries (features/pages/page-upload-ways.js changedPageWays).
-function changed({ sent, turnOpen }, page, pageId, conflicts, more) {
+// `putBack`: with these fields put back to what this command gives, the same command goes on.
+function changed({ sent, given = {}, turnOpen }, page, pageId, conflicts, { states, now }, more) {
   const differing = namesOf(conflicts);
+  const then = { ...now, ...Object.fromEntries(conflicts.map((key) => [key, given[key]])) };
+  const writes = Object.keys(given).filter((key) => given[key] !== then[key]);
+  const putBack = conflicts.every((key) => key in given) && !nearestState({ states, now: then }, writes.length ? [...writes, 'runtime'] : undefined).conflicts.length;
   return genpageError(`page ${pageId} was changed since the run that wrote it: it does not hold the ${differing.join(', ')} that run sent. Nothing was changed.`,
-    { code: 'deployed-changed', outcome: 'nothing', pageId, sent, differing, readsTables: Array.isArray(page.dataSources) && page.dataSources.length > 0, turnOpen: turnOpen === true, ...more });
+    { code: 'deployed-changed', outcome: 'nothing', pageId, sent, differing, readsTables: Array.isArray(page.dataSources) && page.dataSources.length > 0, turnOpen: turnOpen === true, putBack, ...more });
 }
 
 // The stop of a run that cannot tell what is published. `what` could not be read, and `why`; `code`: publish-owed for a run that finishes an earlier one's publish.

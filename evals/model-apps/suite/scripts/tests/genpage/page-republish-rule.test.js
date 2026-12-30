@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { PLUGIN_ROOT } = require('../helpers/plugin-root.js');
 const { makeTempDir, ownConfigDir } = require('../helpers/temp-dirs.js');
+const { RELEASES, requireRelease, skipWithoutRelease } = require('../helpers/downgrade-release.js');
 const { contentMarks } = require('../../../../../../plugins/model-apps/engine/state/page-content-marks.js');
 const { makeGenpageSdk } = require('../../../../../../plugins/model-apps/scripts/host/genpage-sdk.js');
 const { readMarker, writeMarker } = require('../../../../../../plugins/model-apps/scripts/host/genpage-base.js');
@@ -91,6 +92,7 @@ function world() {
   const file = path.join(makeTempDir('republish-'), 'page.tsx');
   fs.writeFileSync(file, SOURCE);
   env.file = file;
+  env.http = http;
   env.deps = deps;
   env.upload = (...extra) => uploadMain(['--env', INSTANCE, '--app-id', APP_ID, '--app-dir', env.dir, '--code-file', file, '--name', 'Overview', '--prompt', env.prompt, '--agent-message', 'm', ...extra], deps);
   env.command = (verb, page, ...extra) => commandMain([verb, '--env', INSTANCE, '--app-id', APP_ID, '--app-dir', env.dir, '--page-id', page, ...extra], deps);
@@ -666,7 +668,9 @@ test('a write whose answer was lost vouches for the fields it changed, not for o
   env.edit('Stock, edited again');
   env.fault = LOST;
   assert.strictEqual(failed(await env.again('--data-sources', 'account', '--model', 'their-model')).outcome, 'unknown');
-  assert.deepStrictEqual(readMarker(env.file).later.map((marks) => Object.keys(marks)), [['source', 'runtime']]);
+  const { sent, later: [record] } = readMarker(env.file);
+  assert.deepStrictEqual(Object.keys(record).filter((key) => record[key] !== sent[key]), ['source', 'model', 'runtime']);
+  assert.match(record.model, /^0{64}$/, 'theirs, which no page is taken to hold for us'); // off: the hash of their model
   env.sent = [];
   stopsOver(env, await env.again('--data-sources', 'account', '--model', 'model-c'), 'model');
   assert.strictEqual(configOf(env, env.page()).model, 'their-model');
@@ -714,4 +718,149 @@ test('a lost write the marker could not record says so, and what to look at befo
   const out = failed(await env.again(...TABLE));
   assert.strictEqual(out.outcome, 'unknown');
   assert.match(out.error, new RegExp(`could not record this write either \\(.+\\), .*Before you run it again, open page ${env.page()} in Maker and look at its code and its settings`));
+});
+
+// Off (each field held to any of our sends by itself): the source of the lost send and the model of the one before it pass together, and the model they set is written over.
+test('a page that holds the source of a lost send and the model of the send before it was changed by someone else: the same command again stops', async () => {
+  const B = ['--data-sources', 'account', '--model', 'model-b'];
+  const env = await owedUpdate();
+  env.edit('Stock, sent and lost');
+  env.fault = LOST;
+  assert.strictEqual(failed(await env.again(...B)).outcome, 'unknown');
+  setConfig(env, env.page(), { model: 'our-model' });
+  env.sent = [];
+  const layers = layersOf(env, env.page());
+  assert.doesNotMatch(stopsOver(env, await env.again(...B), 'model'), /again without/);
+  // Another edit beside it changes nothing: left out, the model is still not the one that source was sent with, so leaving it out is not offered.
+  env.edit('Stock, once more');
+  assert.doesNotMatch(stopsOver(env, await env.again(...B), 'model'), /again without/);
+  stopsOver(env, await env.again('--data-sources', 'account'), 'model');
+  assert.deepStrictEqual(layersOf(env, env.page()), layers);
+  ok(await env.again(...B, '--overwrite-deployed'));
+  assert.strictEqual(liveConfig(env).model, 'model-b');
+});
+
+// The same table as finishing-page-states.test.js, one field at a time, through the upload, the SDK and the page tables: two sends that change every field the marker holds.
+test('two sends in a row, for each field and whatever came of the second: a page with that field of the other send stops, and each state a send left goes on', async () => {
+  const dir = makeTempDir('republish-bindings-');
+  const bindings = (n) => ['connectors', 'actions'].flatMap((kind) => { const file = path.join(dir, `${kind}-${n}.json`); fs.writeFileSync(file, JSON.stringify([{ name: `${kind}_${n}` }])); return [`--${kind}`, file]; });
+  const command = (n) => ['--name', `Overview ${n}`, '--model', `model-${n}`, ...(n === 2 ? ['--clear-data-sources'] : ['--data-sources', 'account']), ...bindings(n)];
+  const files = { source: 'src/pages/page.tsx', runtime: 'src/pages/page.compiled' };
+  const settings = ['dataSources', 'model', 'connectorBindings', 'actionBindings'];
+  const stateOf = (env) => ({ name: env.server.state.projects.get(env.page()).name, ...Object.fromEntries(Object.entries(files).map(([key, row]) => [key, env.server.rowText(env.page(), row)])), ...Object.fromEntries(settings.map((key) => [key, configOf(env, env.page())[key]])) });
+  const put = (env, state) => {
+    Object.assign(env.server.state.projects.get(env.page()), { name: state.name, etag: env.server.nextEtag(), version: env.server.nextVersion(), draft: true });
+    for (const [key, row] of Object.entries(files)) env.server.otherWorkspaceDraft(env.page(), row, state[key]);
+    setConfig(env, env.page(), Object.fromEntries(settings.map((key) => [key, state[key]])));
+  };
+  const text = (n) => SOURCE.replace('Stock', `Stock, the ${n === 2 ? 'second' : 'third'}`);
+  const given = (n) => ({ source: text(n), name: `Overview ${n}`, dataSources: n === 2 ? [] : ['account'], model: `model-${n}`, connectorBindings: [{ name: `connectors_${n}` }], actionBindings: [{ name: `actions_${n}` }] });
+  // Whether `command` has something to write to `page`, and writes over nothing that is not of `state` - the compiled output included, when it compiles the page again. The source is
+  // held to the marker whatever the command gives.
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const agrees = (page, state, command) => {
+    const writes = Object.keys(command).filter((key) => !same(page[key], command[key]));
+    return writes.length > 0 && ['source', ...writes, ...(writes.some((key) => ['source', 'dataSources'].includes(key)) ? ['runtime'] : [])].every((key) => same(page[key], state[key]));
+  };
+  let two;
+  for (const [outcome, fault, own] of [
+    ['its answer was lost, committed', LOST, ['one', 'two']],
+    ['its answer was lost, not committed', { ...LOST, applied: false }, ['one', 'two']],
+    ['it was committed, and its publish failed', { at: 'page', applied: false }, ['two']],
+    ['it was refused', { at: '/$batch', refused: true }, ['one']],
+  ]) {
+    const env = await owedUpdate({ args: command(1) });
+    const states = { one: stateOf(env) };
+    env.edit('Stock, the second');
+    env.fault = fault;
+    env.sent = [];
+    failed(await env.again(...command(2)));
+    // One change set holds all of it, so a send leaves nothing in between.
+    assert.deepStrictEqual(env.sent.filter((what) => what !== 'publish page'), ['postRaw /$batch'], outcome);
+    states.two = two = two || stateOf(env);
+    const marker = readMarker(env.file);
+    for (const [base, other] of [['one', 'two'], ['two', 'one']]) {
+      for (const field of ['source', 'name', ...settings, 'runtime']) {
+        for (const n of [2, 3]) {
+          const page = { ...states[base], [field]: states[other][field] };
+          writeMarker(env.file, marker);
+          put(env, page);
+          env.edit(`Stock, the ${n === 2 ? 'second' : 'third'}`);
+          env.sent = [];
+          const out = await env.again(...command(n));
+          const what = `${outcome}: ${base} with the ${field} of ${other}, command ${n}: ${JSON.stringify(out)}`;
+          // With one state of ours, a value that is not of it is someone else's whichever send gave it too. One this command gives as well is not written over, so an update
+          // that writes something else goes on beside it, as always. What must not be lost is still there.
+          if (own.length === 1 && agrees(page, states[own[0]], given(n))) {
+            ok(out);
+            assert.deepStrictEqual({ ...stateOf(env), runtime: null }, { ...page, ...given(n), runtime: null }, what);
+            continue;
+          }
+          assert.deepStrictEqual([out.ok, out.code, env.sent], [false, 'deployed-changed', []], what);
+        }
+      }
+    }
+    for (const state of own) {
+      for (const n of [2, 3]) {
+        writeMarker(env.file, marker);
+        put(env, states[state]);
+        env.edit(`Stock, the ${n === 2 ? 'second' : 'third'}`);
+        ok(await env.again(...command(n)));
+        assert.strictEqual(liveConfig(env).model, `model-${n}`, `${outcome}: from state ${state}`);
+      }
+    }
+  }
+});
+
+test('a page write that cannot go as one change set is refused, so no upload leaves part of one', async () => {
+  const env = await owedUpdate();
+  delete env.http.postRaw;
+  const out = failed(await env.edit('Again').again(...TABLE));
+  assert.deepStrictEqual([out.code, out.outcome, env.sent], ['GENPAGE_TURN_NOT_ATOMIC', 'nothing', []], JSON.stringify(out));
+});
+
+const RELEASED = RELEASES[0];
+test(`markers across versions: what ${RELEASED.version} and an earlier build of this release wrote is read here, and ${RELEASED.version} reads this one's as one with no lost send`, { skip: skipWithoutRelease(RELEASED) }, async () => {
+  const released = requireRelease(RELEASED, 'genpage-base.js');
+  const B = ['--data-sources', 'account', '--model', 'model-b'];
+  const lost = async () => { const env = await owedUpdate(); env.edit('Stock, sent and lost'); env.fault = LOST; failed(await env.again(...B)); env.sent = []; return env; };
+
+  // Written there, read here: held to what was sent, as before.
+  for (const changed of [false, true]) {
+    const env = await owedUpdate();
+    const marker = readMarker(env.file);
+    released.writeMarker(env.file, marker);
+    assert.deepStrictEqual(readMarker(env.file), { ...marker, recordedAt: readMarker(env.file).recordedAt });
+    if (changed) THEIR_MODEL.make(env, env.page());
+    const out = await env.again(...TABLE);
+    if (changed) stopsOver(env, out, 'model'); else ok(out);
+  }
+
+  // An earlier build of this release named only what the lost write changed.
+  for (const changed of [false, true]) {
+    const env = await lost();
+    const marker = readMarker(env.file);
+    const { source, model, runtime } = marker.later[0];
+    writeMarker(env.file, { ...marker, later: [{ source, model, runtime }] });
+    assert.deepStrictEqual(readMarker(env.file).later, [{ source, model, runtime }]);
+    if (changed) setConfig(env, env.page(), { model: 'our-model' });
+    const out = await env.again(...B);
+    if (changed) stopsOver(env, out, 'model'); else ok(out);
+  }
+
+  // Written here, read there: the same reading with whole entries, with the earlier ones and with none, and it stops over the page as it does without them.
+  const env = await lost();
+  const marker = readMarker(env.file);
+  const { later, ...none } = marker;
+  const { source, model, runtime } = later[0];
+  const readings = [marker, { ...marker, later: [{ source, model, runtime }] }, none].map((one) => { writeMarker(env.file, one); return released.readMarker(env.file); });
+  assert.deepStrictEqual(readings[0], readings[2]);
+  assert.deepStrictEqual(readings[1], readings[2]);
+  assert.ok(readings[0].publishOwed && readings[0].sent);
+  writeMarker(env.file, marker);
+  setConfig(env, env.page(), { model: 'our-model' });
+  const there = requireRelease(RELEASED, 'genpage-sdk.js').makeGenpageSdk;
+  const out = await requireRelease(RELEASED, 'scripts/genpage-upload.js').main(['--env', INSTANCE, '--app-id', APP_ID, '--app-dir', env.dir, '--code-file', env.file, '--name', 'Overview', '--prompt', 'p', '--agent-message', 'm', '--page-id', env.page(), ...B],
+    { emit: (o, p) => ({ ok: o, ...p }), reportCompletion: async () => {}, stderr: () => {}, makeGenpageSdk: (e, d) => there(INSTANCE, { ...d, httpClient: env.http, sleep: async () => {}, random: () => 0 }) });
+  assert.deepStrictEqual([out.ok, out.code, env.sent], [false, 'deployed-changed', []], JSON.stringify(out));
 });
