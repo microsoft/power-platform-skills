@@ -553,6 +553,10 @@ test('mobile Dynamic Type components omit single-line lineHeight, apply dynamicT
   const fab = src.slice(src.indexOf('export function FloatingActionButton'), src.indexOf('// ─── FilterChipRow'));
   assert.match(fab, /height=\{extended \? undefined : 56\}[\s\S]*minH=\{56\}/);
 
+  // AvatarInitials caps initials inside its fixed circular frame so AX5 never slices "RK".
+  const avatar = src.slice(src.indexOf('export function AvatarInitials'), src.indexOf('// ─── Badge'));
+  assert.match(avatar, /maxFontSizeMultiplier=\{1\.15\}/);
+
   // Scaffolded bottom tab bar caps label scaling at 1.35x while preserving tabBarLabelStyle.
   const scaffold = read('scripts/scaffold-preview-screens.js');
   assert.match(scaffold, /tabBarLabel:[\s\S]*maxFontSizeMultiplier=\{1\.35\}/);
@@ -577,6 +581,8 @@ export default function Bad() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.surface0.val }}>
       <Button height={40}>Submit</Button>
+      <Button height={40} minH={40}>Still clipped</Button>
+      <Button height={40} px={0}>Also clipped</Button>
       <Input h={44} placeholder="Search" />
       <Text fontSize={32} lineHeight="34px">Tight</Text>
       <Text fontSize={16} lineHeight={24}>Explodes</Text>
@@ -586,12 +592,17 @@ export default function Bad() {
 `);
     const badReport = spawnSync(process.execPath, [validator, '--report', badFile], { encoding: 'utf8' });
     assert.equal(badReport.status, 0);
-    const badRules = new Set(JSON.parse(badReport.stdout).issues.map((i) => i.rule));
-    assert.ok(badRules.has('fixed-height-text-control'), 'must catch Button/Input with fixed height without minH');
+    const badIssues = JSON.parse(badReport.stdout).issues;
+    const badRules = new Set(badIssues.map((i) => i.rule));
+    assert.equal(
+      badIssues.filter((i) => i.rule === 'fixed-height-text-control').length,
+      4,
+      'must catch plain height, height+minH, height+px={0} text Buttons, and fixed-h Input',
+    );
     assert.ok(badRules.has('tight-pixel-line-height'), 'must catch explicit pixel lineHeight < 1.2x fontSize');
-    assert.ok(badRules.has('bare-numeric-line-height'), 'must catch bare numeric lineHeight >= 4 on Tamagui text');
+    assert.ok(badRules.has('bare-numeric-line-height'), 'must catch bare numeric lineHeight >= 4 on Tamagui v3 text');
 
-    // Valid patterns: icon-only square Button, minH controls, paired >= 1.25x pixel lineHeight, and raw RN Text numeric lineHeight.
+    // Valid patterns: icon-only Buttons (both `icon=` prop and `<Ionicons />` child), minH controls, paired >= 1.25x pixel lineHeight.
     const okFile = path.join(appDir, 'ok.tsx');
     fs.writeFileSync(okFile, `
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -601,6 +612,7 @@ export default function Ok() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.surface0.val }}>
       <Button width={44} height={44} px={0} aria-label="Close" icon={<Icon />} />
+      <Button width={44} height={44} px={0} rounded={22} aria-label="Dismiss"><Ionicons name="close" size={20} /></Button>
       <Button minH={44} py="2.5">Submit</Button>
       <Input minH={44} placeholder="Search" />
       <Text fontSize={32} lineHeight="40px">Paired</Text>
@@ -611,9 +623,41 @@ export default function Ok() {
     const okReport = spawnSync(process.execPath, [validator, '--report', okFile], { encoding: 'utf8' });
     assert.equal(okReport.status, 0);
     const okRules = new Set(JSON.parse(okReport.stdout).issues.map((i) => i.rule));
-    assert.equal(okRules.has('fixed-height-text-control'), false, 'icon-only Button and minH controls must not be flagged');
+    assert.equal(okRules.has('fixed-height-text-control'), false, 'icon-only Buttons (prop or Ionicons child) and minH controls must not be flagged');
     assert.equal(okRules.has('tight-pixel-line-height'), false, 'paired >= 1.25x pixel lineHeight must not be flagged');
     assert.equal(okRules.has('bare-numeric-line-height'), false);
+
+    // Tamagui v2 app legitimately uses numeric pixel lineHeight (e.g. `fontSize={28} lineHeight={34}`) in both report and write modes.
+    const v2Root = path.join(tmp, 'v2-app');
+    const v2AppDir = path.join(v2Root, 'app', '(app)');
+    const v2TamaguiDir = path.join(v2Root, 'node_modules', 'tamagui');
+    fs.mkdirSync(v2AppDir, { recursive: true });
+    fs.mkdirSync(v2TamaguiDir, { recursive: true });
+    fs.writeFileSync(path.join(v2Root, 'package.json'), JSON.stringify({ name: 'v2-app', dependencies: { tamagui: '2.0.0' } }));
+    fs.writeFileSync(path.join(v2TamaguiDir, 'package.json'), JSON.stringify({ name: 'tamagui', version: '2.0.0' }));
+    const v2Screen = path.join(v2AppDir, 'legacy.tsx');
+    const v2Content = `
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text } from 'tamagui';
+export default function LegacyV2() {
+  return (
+    <SafeAreaView style={{ flex: 1 }}>
+      <Text fontSize={28} lineHeight={34}>Legacy v2 heading</Text>
+    </SafeAreaView>
+  );
+}
+`;
+    fs.writeFileSync(v2Screen, v2Content);
+    const v2Report = spawnSync(process.execPath, [validator, '--report', v2Screen], { encoding: 'utf8' });
+    assert.equal(v2Report.status, 0);
+    const v2Rules = new Set(JSON.parse(v2Report.stdout).issues.map((i) => i.rule));
+    assert.equal(v2Rules.has('bare-numeric-line-height'), false, 'Tamagui v2 app must allow numeric pixel lineHeight in --report mode');
+
+    const v2Hook = spawnSync(process.execPath, [validator], {
+      input: JSON.stringify({ tool_name: 'Write', tool_input: { file_path: v2Screen, content: v2Content } }),
+      encoding: 'utf8',
+    });
+    assert.equal(v2Hook.status, 0, 'Tamagui v2 app must allow numeric pixel lineHeight in write-validation mode');
 
     // Raw react-native Text without Tamagui imports allows numeric pixel lineHeight.
     const rawRnFile = path.join(appDir, 'raw-rn.tsx');

@@ -678,7 +678,10 @@ export function AvatarInitials({
             onError={() => setFailedUri(imageUri)}
           />
         ) : (
-          <Text fontSize={fontSize} fontWeight="600" color="text0">{initials}</Text>
+          // Cap initials inside the fixed circular avatar so AX5 never slices "RK" against overflow="hidden".
+          <Text fontSize={fontSize} fontWeight="600" color="text0" maxFontSizeMultiplier={1.15}>
+            {initials}
+          </Text>
         )}
       </YStack>
       {statusDot && (

@@ -29,6 +29,37 @@
 
 const fs = require('fs');
 const path = require('path');
+const { inspectTamaguiSupport } = require('../scripts/inspect-tamagui-support');
+
+/** Walks up from `filePath` to find the owning app's `package.json` and detects Tamagui major family ('v2' | 'v3' | null). */
+function detectTamaguiFamily(filePath) {
+  if (typeof filePath !== 'string' || !filePath) return null;
+  let dir = path.dirname(path.resolve(filePath));
+  for (let depth = 0; depth < 10; depth += 1) {
+    const pkgPath = path.join(dir, 'package.json');
+    if (fs.existsSync(pkgPath)) {
+      try {
+        const result = inspectTamaguiSupport(dir);
+        if (result && (result.family === 'v2' || result.family === 'v3')) {
+          return result.family;
+        }
+        // Fallback when package.json declares tamagui without node_modules installed (e.g. unit fixtures).
+        const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+        const decl = { ...pkg.dependencies, ...pkg.devDependencies };
+        const ver = String(decl.tamagui || decl['@tamagui/core'] || '');
+        if (/(?:^|[^\d])2\./.test(ver)) return 'v2';
+        if (/(?:^|[^\d])3\./.test(ver)) return 'v3';
+      } catch {
+        return null;
+      }
+      return null;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return null;
+}
 
 // ─── File-scope filtering ────────────────────────────────────────────────────
 
@@ -424,6 +455,15 @@ function findScannerOverlayProblems(content) {
 
 // ─── Rule 6: Icon-only controls need labels + roles ─────────────────────────
 
+function isIconOnlyButton(content, button) {
+  const { tag } = button;
+  if (/^<Button\./.test(tag)) return false;
+  const body = isSelfClosing(tag) ? '' : jsxBody(content, button);
+  return body !== null && (body.trim() === ''
+    ? /\bicon=/.test(tag)
+    : /^\s*<Ionicons\b[^<]*\/>\s*$/.test(body));
+}
+
 function findA11yControlProblems(content) {
   const violations = [];
 
@@ -439,10 +479,7 @@ function findA11yControlProblems(content) {
   for (const button of findJsxOpeningTags(content, new Set(['Button']))) {
     const { tag } = button;
     if (/^<Button\./.test(tag)) continue;
-    const body = isSelfClosing(tag) ? '' : jsxBody(content, button);
-    const iconOnly = body !== null && (body.trim() === ''
-      ? /\bicon=/.test(tag)
-      : /^\s*<Ionicons\b[^<]*\/>\s*$/.test(body));
+    const iconOnly = isIconOnlyButton(content, button);
     if (iconOnly && !/\b(?:aria-label|accessibilityLabel)=/.test(tag)) {
       violations.push({
         rule: 'icon-only-control-missing-label',
@@ -536,29 +573,32 @@ function findStatusVisualProblems(content) {
 
 // ─── Rule 8: Mobile Dynamic Type & text-scaling guards ───────────────────────
 
-function findDynamicTypeProblems(content) {
+function findDynamicTypeProblems(content, { tamaguiFamily = null } = {}) {
   const violations = [];
 
-  // 8a. Fixed numeric `height={N}` / `h={N}` without `minH`/`minHeight` on text-bearing controls
-  // slices glyphs vertically when iOS Dynamic Type (AX1-AX5) or Android 200% font scale expands text.
-  // Icon-only square buttons (`px={0}` or self-closing with `icon=` and no children) are exempt.
-  for (const { name, tag } of findJsxOpeningTags(content, ['Button', 'Input', 'MetricPill', 'SegmentedControl', 'FilterChipRow'])) {
-    const hasFixedHeight = /\b(?:height|h)=\{\s*\d+(?:\.\d+)?\s*\}/.test(tag);
-    if (!hasFixedHeight) continue;
-    if (/\b(?:minH|minHeight)=/.test(tag)) continue;
-    const isIconOnlyButton = name === 'Button' && (/\bpx=\{\s*0\s*\}/.test(tag) || (/\bicon=/.test(tag) && /\/>\s*$/.test(tag)));
-    if (isIconOnlyButton) continue;
+  // 8a. Fixed numeric `height={N}` / `h={N}` on text-bearing controls pins the vertical box
+  // (even when paired with `minH` or `px={0}`) and clips enlarged Dynamic Type / Android font text.
+  // Share the body-aware `isIconOnlyButton` classifier so icon-only buttons (both `icon={...}`
+  // self-closing and `<Button ...><Ionicons ... /></Button>`) stay exempt while text buttons never escape.
+  for (const el of findJsxOpeningTags(content, ['Button', 'Input', 'MetricPill', 'SegmentedControl', 'FilterChipRow'])) {
+    const { name, tag } = el;
+    if (!/\b(?:height|h)=\{\s*\d+(?:\.\d+)?\s*\}/.test(tag)) continue;
+    if (name === 'Button' && isIconOnlyButton(content, el)) continue;
     violations.push({
       rule: 'fixed-height-text-control',
       match: tag.slice(0, 180),
-      fix: 'Replace fixed `height={...}` / `h={...}` with `minH={...}` plus vertical padding (`py`) so the control grows vertically under iOS Dynamic Type and Android font scaling without clipping text.',
+      fix: 'Remove fixed `height={...}` / `h={...}` and use `minH={...}` plus vertical padding (`py`) so the control grows vertically under iOS Dynamic Type and Android font scaling without clipping text.',
     });
   }
 
   // 8b. Tight explicit pixel lineHeight (`lineHeight / fontSize < 1.2`) clips ascenders, descenders,
   // Android `includeFontPadding`, custom serif fonts, and non-Latin fallback glyphs.
   const textTags = ['Text', 'Paragraph', 'Heading', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'];
-  const importsTamaguiText = /from\s+['"](?:tamagui|@tamagui\/tailwind)['"]/.test(content);
+  // Only enforce the v3 bare-numeric lineHeight multiplier rule on Tamagui v3 apps (never on
+  // Tamagui v2 apps, which legitimately pass numeric pixel lineHeight such as `lineHeight={34}`).
+  const importsTamaguiTailwind = /from\s+['"]@tamagui\/tailwind['"]/.test(content);
+  const importsTamagui = /from\s+['"]tamagui['"]/.test(content);
+  const isTamaguiV3Text = importsTamaguiTailwind || (importsTamagui && tamaguiFamily !== 'v2');
   for (const { tag } of findJsxOpeningTags(content, textTags)) {
     const fsMatch = tag.match(/\bfontSize=\{\s*(\d+(?:\.\d+)?)\s*\}/);
     const lhPxMatch = tag.match(/\blineHeight=(?:"(\d+(?:\.\d+)?)px"|'(\d+(?:\.\d+)?)px'|\{\s*['"](\d+(?:\.\d+)?)px['"]\s*\})/);
@@ -575,8 +615,7 @@ function findDynamicTypeProblems(content) {
     }
 
     // 8c. Bare numeric lineHeight >= 4 on Tamagui v3 text multiplies fontSize (e.g. 20 * 14 = 280px).
-    // Gate on Tamagui imports so raw `react-native` Text (which expects numeric pixel lineHeight) is unaffected.
-    if (importsTamaguiText) {
+    if (isTamaguiV3Text) {
       const bareLhMatch = tag.match(/\blineHeight=\{\s*(\d+(?:\.\d+)?)\s*\}/);
       if (bareLhMatch && Number(bareLhMatch[1]) >= 4) {
         violations.push({
@@ -597,7 +636,7 @@ function findDynamicTypeProblems(content) {
 
 // ─── Aggregate ───────────────────────────────────────────────────────────────
 
-function findAllViolations(content) {
+function findAllViolations(content, options = {}) {
   return [
     ...findVagueTokens(content),
     ...findUnsupportedButtonThemes(content),
@@ -608,7 +647,7 @@ function findAllViolations(content) {
     ...findScannerOverlayProblems(content),
     ...findA11yControlProblems(content),
     ...findStatusVisualProblems(content),
-    ...findDynamicTypeProblems(content),
+    ...findDynamicTypeProblems(content, options),
   ];
 }
 
@@ -723,7 +762,7 @@ function runReportMode() {
     } catch {
       continue;
     }
-    for (const violation of findAllViolations(content)) {
+    for (const violation of findAllViolations(content, { tamaguiFamily: detectTamaguiFamily(filePath) })) {
       issues.push({
         validator: 'validate-screen-quality',
         file: path.relative(process.cwd(), filePath) || filePath,
@@ -769,7 +808,7 @@ process.stdin.on('end', () => {
   const content = extractContent(toolName, toolInput);
   if (!content) process.exit(0);
 
-  const violations = findAllViolations(content);
+  const violations = findAllViolations(content, { tamaguiFamily: detectTamaguiFamily(filePath) });
   if (violations.length === 0) process.exit(0);
 
   process.stderr.write(buildBlockMessage(filePath, violations) + '\n');
