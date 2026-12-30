@@ -455,6 +455,46 @@ test('today a halt reported from a pending write halts the journal, keeps approv
   assert.equal(next.exit, 0, next.stderr);
 });
 
+// A key whose index failed long ago, and an edit that has nothing to do with it: the build neither caused the failure nor repairs it.
+test('a key whose index has failed is a warning of the build, which keeps its exit and its record, and a failure of the verify command', async (t) => {
+  let failed = false;
+  const app = pageSpec();
+  const project = app.entities[0];
+  project.columns = [...(project.columns || []), { schemaName: 'contoso_Code', displayName: 'Code', type: 'Text' }];
+  project.alternateKeys = [{ schemaName: 'contoso_CodeKey', displayName: 'Code Key', columns: ['contoso_Code'] }];
+  const reply = async (req, endpoint) => {
+    if (!failed || req.method !== 'GET' || !/\/Keys$/.test(endpoint) || !endpoint.includes(`'${project.schemaName.toLowerCase()}'`)) return undefined;
+    const answer = await f.org.request(req);
+    const body = JSON.parse(answer.body);
+    return json({ ...body, value: body.value.map((key) => ({ ...key, EntityKeyIndexStatus: 'Failed' })) });
+  };
+  const f = fixture(t, { app, reply });
+  assert.equal((await f.run(['--changed-only', '--verify'])).exit, 0);
+  assert.equal(f.snapshot().eligible, true);
+  const told = new RegExp(`alternate-key: ${project.schemaName}\\.${project.alternateKeys[0].schemaName} \u2014 the key is there, but its index could not be built \\(Failed\\).*change or remove the repeated rows`);
+
+  failed = true;
+  f.writePage('Edited');
+  const edited = await f.run(['--changed-only', '--verify']);
+  assert.equal(edited.exit, 0, edited.stderr);
+  assert.equal(edited.payload.changedOnly.decision, 'fast', 'the page alone is built');
+  assert.equal(edited.payload.verify.ok, true);
+  assert.equal(edited.payload.verify.present, edited.payload.verify.total);
+  assert.equal(edited.payload.verify.warnings.length, 1);
+  assert.match(edited.stderr, told);
+  assert.equal(f.snapshot().eligible, true, 'the record stays');
+  const again = await f.run(['--changed-only', '--verify']);
+  assert.deepEqual([again.exit, again.payload.changedOnly.decision], [0, 'noop'], 'nothing left to build');
+  // A full build ends the same way.
+  const full = await f.run(['--verify']);
+  assert.deepEqual([full.exit, full.payload.verify.ok, full.payload.verify.warnings.length], [0, true, 1], full.stderr);
+
+  const verified = await command('verify-model-app.js', { org: f.org, trace: [], argv: ['--env', f.org.origin, '--spec', `@${f.specPath}`], request: (req, endpoint) => reply(req, endpoint) }).run();
+  assert.equal(verified.exit, 1, verified.stderr);
+  assert.equal(verified.payload.missing.length, 1);
+  assert.match(verified.payload.missing[0], /its index could not be built \(Failed\)/);
+});
+
 test('today an early auth refusal opens no gates, SDK or journal and the next invocation in that workspace can build', async (t) => {
   let calls = 0;
   const f = fixture(t, { authVerdict: () => ++calls === 1 ? { ok: false, error: 'sign in first' } : { ok: true } });

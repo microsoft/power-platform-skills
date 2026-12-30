@@ -935,7 +935,7 @@ s348 GET /systemforms?$select=formid,name&$filter=type eq 0 and name eq 'Kitchen
 s349 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_project' and name eq 'Project' and type eq 2&$top=2 #-
 s350 GET /systemforms?$select=formid,formxml&$filter=formid eq f66cab58-b9f8-44a5-8d96-043d2288e912&$top=1 #-
   <- s338 200 #de0dc71fe2b0
-s351 GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes #-
+s351 GET /EntityDefinitions(LogicalName='contoso_project')/Keys?$select=LogicalName,SchemaName,KeyAttributes,EntityKeyIndexStatus #-
   <- s345 200 #1b53608a5183
 s352 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' and name eq 'Task Quick Create' and type eq 7&$top=2 #-
   <- s352 200 #5a00fab95b86
@@ -951,7 +951,7 @@ s356 GET /systemforms?$select=formid&$filter=objecttypecode eq 'contoso_task' an
 s357 GET /systemforms?$select=formid,isdefault,formxml&$filter=formid eq c6b5bf30-7dc5-485b-ba66-47e71928b795&$top=1 #-
   <- s354 200 #3103a952dcfe
 s358 GET /systemforms(f66cab58-b9f8-44a5-8d96-043d2288e912)?$select=formid #-
-  <- s351 200 #13d40a4abe70
+  <- s351 200 #e14b01e4964c
   <- s358 200 #eaede3bd6a7c
 s359 GET /systemforms(f66cab58-b9f8-44a5-8d96-043d2288e912)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml,type,objecttypecode,istabletenabled,iscustomizable,componentstate,versionnumber #-
   <- s359 200 #40fb39ac9b02
