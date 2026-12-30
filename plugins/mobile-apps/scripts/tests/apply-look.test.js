@@ -379,3 +379,16 @@ test('leaves unrelated fontsReady variables alone when no managed font file exis
   assert.equal(applyLook({ workingDir: root, direction: 'saas' }).status, 'ok');
   assert.match(fs.readFileSync(path.join(root, 'app', '_layout.tsx'), 'utf8'), /const fontsReady = true;/);
 });
+
+test('does not wire appFonts/useAppFonts for a customer-owned brand/fonts.ts lacking those exports', (t) => {
+  const root = makeApp(t);
+  fs.mkdirSync(path.join(root, 'brand'), { recursive: true });
+  const customFonts = 'export const headingFont = { family: "Custom" };\n';
+  fs.writeFileSync(path.join(root, 'brand', 'fonts.ts'), customFonts);
+
+  const result = applyLook({ workingDir: root, direction: 'saas' });
+  assert.equal(result.status, 'ok');
+  assert.equal(fs.readFileSync(path.join(root, 'brand', 'fonts.ts'), 'utf8'), customFonts);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8'), /brand\/fonts|appFonts/);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'app', '_layout.tsx'), 'utf8'), /brand\/fonts|useAppFonts/);
+});
