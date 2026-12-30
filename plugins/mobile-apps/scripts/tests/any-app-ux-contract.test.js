@@ -535,3 +535,55 @@ test('enqueueMutation strictly serializes per QueryClient so hash-equivalent, pr
   await pA;
   assert.deepEqual(order, ['B', 'A'], 'separate QueryClient instances must not block each other');
 });
+
+test('validate-screen-quality catches fixed-pixel lineHeight, competing filters, and translucent disabled primary CTAs', () => {
+  const { spawnSync } = require('node:child_process');
+  const os = require('node:os');
+  const validator = path.join(pluginRoot, 'hooks', 'validate-screen-quality.js');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'screen-quality-'));
+  try {
+    const appDir = path.join(tmp, 'app', '(app)');
+    fs.mkdirSync(appDir, { recursive: true });
+    const badFile = path.join(appDir, 'bad.tsx');
+    fs.writeFileSync(badFile, `
+import { SafeAreaView } from 'react-native-safe-area-context';
+export default function Bad() {
+  const disabled = true;
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.surface0.val }}>
+      <Text lineHeight="22px" className="leading-[20px]">Clipped</Text>
+      <MetricPill count={3} label="Open" />
+      <SegmentedControl options={[]} selectedKey="a" onChange={() => {}} />
+      <Button bg="accentBase" opacity={disabled ? 0.5 : 1} disabled={disabled}>Save</Button>
+    </SafeAreaView>
+  );
+}
+`);
+    const report = spawnSync(process.execPath, [validator, '--report', badFile], { encoding: 'utf8' });
+    assert.equal(report.status, 0);
+    const rules = new Set(JSON.parse(report.stdout).issues.map((i) => i.rule));
+    assert.ok(rules.has('fixed-pixel-line-height'), 'must catch fixed-pixel lineHeight & leading-[...px]');
+    assert.ok(rules.has('competing-list-filters'), 'must catch MetricPill + SegmentedControl on the same screen');
+    assert.ok(rules.has('translucent-disabled-primary-cta'), 'must catch translucent opacity on disabled accentBase Button');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('formatDueDate formats relative dates within 7 days and concise day-month beyond', () => {
+  const src = read('shared/samples/src/utils/formatters.ts');
+  const dueBlock = src.slice(src.indexOf('export function formatDueDate('), src.indexOf('export function formatRelative('));
+  const formatDueDate = new Function(
+    'iso', 'referenceDate',
+    `${dueBlock.replace(/export function formatDueDate\([\s\S]*?\): string \{/, 'function formatDueDate(iso, referenceDate = new Date()) {').replace(/const startOfDay = \(d: Date\) =>/, 'const startOfDay = (d) =>')}
+     return formatDueDate(iso, referenceDate);`,
+  );
+  const ref = new Date('2026-12-30T12:00:00');
+  assert.equal(formatDueDate('2026-12-30', ref), 'Today');
+  assert.equal(formatDueDate('2026-12-31', ref), 'Tomorrow');
+  assert.equal(formatDueDate('2026-12-29', ref), 'Yesterday');
+  assert.equal(formatDueDate('2026-12-28', ref), '2 days overdue');
+  assert.equal(formatDueDate('2027-01-02', ref), 'In 3 days');
+  assert.equal(formatDueDate(null, ref), '—');
+  assert.match(formatDueDate('2026-06-29', ref), /29|Jun/);
+});

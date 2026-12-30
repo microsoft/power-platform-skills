@@ -9,7 +9,7 @@
  *             escapeODataString, containsFilter, normalizeDataverseGuid, newId } from '@/utils';
  */
 
-export { formatDate, formatDateTime, formatRelative } from './formatters';
+export { formatDate, formatDateTime, formatDueDate, formatRelative, formatShortTime } from './formatters';
 export { truncate, pluralize } from './text';
 export { choiceLabel, STATUS_TONES } from './choices';
 export type { ChoiceMap, StatusTone } from './choices';

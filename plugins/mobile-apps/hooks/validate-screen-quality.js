@@ -534,6 +534,50 @@ function findStatusVisualProblems(content) {
   return violations;
 }
 
+// ─── Rule 8: Dynamic Type, single-filter & dark-mode disabled button guards ──
+
+function findCraftConsistencyProblems(content) {
+  const violations = [];
+
+  // 8a. Fixed-pixel lineHeight (`lineHeight="22px"`, `lineHeight={'24px'}`, `leading-[20px]`)
+  // clips glyphs at largest iOS Dynamic Type sizes. Use unitless relative ratios or omit.
+  const fixedLhRe = /\blineHeight\s*=\s*(?:"\d+(?:\.\d+)?px"|'\d+(?:\.\d+)?px'|\{\s*['"]\d+(?:\.\d+)?px['"]\s*\})|\bleading-\[\d+(?:\.\d+)?px\]/g;
+  let m;
+  while ((m = fixedLhRe.exec(content)) !== null) {
+    violations.push({
+      rule: 'fixed-pixel-line-height',
+      match: m[0],
+      fix: 'Remove fixed-pixel lineHeight (use a unitless relative ratio such as lineHeight="1.35" or omit lineHeight) so text scales cleanly under iOS Dynamic Type without clipping.',
+    });
+  }
+
+  // 8b. Competing list filters: rendering both MetricPill and SegmentedControl on the same screen
+  // stacks redundant filter/count chrome above the list. Embed counts inside SegmentedControl.
+  if (/<MetricPill\b/.test(content) && /<SegmentedControl\b/.test(content)) {
+    violations.push({
+      rule: 'competing-list-filters',
+      match: '<MetricPill ... /> alongside <SegmentedControl ... />',
+      fix: 'Use one filter control per list: embed counts inside SegmentedControl options (`count`) instead of stacking a MetricPill row above a SegmentedControl.',
+    });
+  }
+
+  // 8c. Translucent opacity on a disabled primary accentBase Button still looks active in dark mode.
+  for (const { tag } of findJsxOpeningTags(content, ['Button'])) {
+    if (
+      /\bbg=["']\$?accentBase["']/.test(tag)
+      && /\bopacity=\{\s*[^}]*disabled[^}]*\}/i.test(tag)
+    ) {
+      violations.push({
+        rule: 'translucent-disabled-primary-cta',
+        match: tag.slice(0, 180),
+        fix: 'Use neutral disabled tokens (`bg={disabled ? "surface2" : "accentBase"}` and `color={disabled ? "text2" : "accentOnAccent"}`) instead of translucent opacity over accentBase so disabled CTAs look clearly inactive in dark mode.',
+      });
+    }
+  }
+
+  return violations;
+}
+
 // ─── Rule 5: No raw grays — soft warning, fold into raw-hex catch ────────────
 // Already handled by findRawHex (any #color is caught). Specific gray warning
 // would just duplicate. Skip as a separate rule.
@@ -551,6 +595,7 @@ function findAllViolations(content) {
     ...findScannerOverlayProblems(content),
     ...findA11yControlProblems(content),
     ...findStatusVisualProblems(content),
+    ...findCraftConsistencyProblems(content),
   ];
 }
 
@@ -591,6 +636,9 @@ function buildBlockMessage(filePath, violations) {
     'nested-touch-targets': 'Nested touch targets can intercept parent taps',
     'dynamic-type-disabled': 'Dynamic type disabled on readable text',
     'dominant-red-detail-header': 'Over-dominant failure/error header treatment',
+    'fixed-pixel-line-height': 'Fixed-pixel lineHeight clips glyphs under Dynamic Type',
+    'competing-list-filters': 'Stacked MetricPill + SegmentedControl creates competing list filters',
+    'translucent-disabled-primary-cta': 'Translucent opacity on disabled accentBase CTA looks enabled in dark mode',
   };
 
   for (const ruleName of Object.keys(byRule)) {

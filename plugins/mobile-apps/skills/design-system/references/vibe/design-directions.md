@@ -43,9 +43,19 @@ To keep apps in the same direction bucket from sharing an identical accent colou
 
 Leave `primaryColor` empty only when the direction's own default primary already fits best.
 
+## Three Composable Layout Modes (All on One Design System)
+
+Every direction above shares one consistent design system (the **7 Cross-Screen Consistency Rules** in `mobile-design-philosophy.md`: one `@/utils` date formatter, red strictly for overdue/fail/destructive, one brand accent light+dark, 4 radius tokens `full`/`12`/`16`/`24`, native 4–5 tab navigation with Scan as a quick action, one icon per concept, bottom primary CTAs with `Save & exit`). Within that single system, choose (or compare at the style picker) one of three ergonomic layout modes to match how people actually work:
+
+| Mode | Best for | Layout signature |
+|---|---|---|
+| **`day-plan`** *(default)* | Everyday triage, scheduled work, field & operations queues | Quiet context + sync pill, working progress summary (`N of M done`), one `Up next` spotlight hero card (photo thumbnail, urgency, primary CTA), compact 2-line thumbnail rows with chevrons, full-bleed photo detail hero + 2×2 quick facts, inline failure sub-forms, and a Completion confirmation screen with `Start next`. |
+| **`focus-field`** *(Glove / Harsh-Field mode)* | Gloves, bright sunlight, one-handed or low-signal outdoor work | Same brand accent in light and dark, **64pt+ minimum touch targets**, large neutral rating tiles in the thumb zone (none pre-selected), one primary decision per screen. Can also be offered as a switchable **Field mode** toggle inside `day-plan`. |
+| **`dense-timeline`** *(Pro List / Chronological)* | Supervisors, power users, high-volume triage & history review | Dense inset grouped 2-line rows (~8–9 items/screen with 44pt photo thumbnails), embedded-count `SegmentedControl` (one filter control per list), swipe actions with visible button equivalents, matching timeline history, and Completion confirmation screen. |
+
 ## Three cards
 
-What the style picker shows. The recommended look comes first, then the two that differ from it most while still suiting the same people:
+What the style picker shows. The recommended look comes first, then the two that differ from it most while still suiting the same people — pair them with the three composable layout modes above (`day-plan`, `focus-field`, `dense-timeline`) when comparing options on real sample data:
 
 | Recommended | Beside it |
 |---|---|

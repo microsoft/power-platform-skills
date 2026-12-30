@@ -219,11 +219,26 @@ function readMarkers(root, file) {
       } else {
         sources.push(entry);
       }
+      open.binding = binding;
     } else if (end) {
       if (!open || open.kind !== end[1]) {
         violations.push({ file: toPosix(file), line: index + 1, rule: 'unmatched-marker', detail: `${end[1]} END without a matching START` });
       }
       open = null;
+    } else if (
+      open?.kind === 'DATA SOURCE'
+      && open.binding === 'dataverse'
+      && !/^\s*(\/\/|\*|\/\*)/.test(line)
+      && (/\bcount\s*:\s*true\b/.test(line) || /@odata\.count\b/.test(line))
+    ) {
+      // Generated Dataverse services and the native offline SQLite runtime do not reliably
+      // populate `@odata.count`, which leaves visible count badges stuck at 0.
+      violations.push({
+        file: toPosix(file),
+        line: index + 1,
+        rule: 'odata-count-unreliable',
+        detail: 'avoid `count: true` / `@odata.count` in Dataverse data sources (returns empty/0 in native runtime); fetch minimal selected columns and count returned rows instead',
+      });
     }
   });
   if (open) {

@@ -232,3 +232,34 @@ test('--require-wired accepts sample data the user deferred, and only that', () 
   const misplaced = checkDataLayer(root, { requireWired: true });
   assert.ok(misplaced.violations.some((v) => v.rule === 'misplaced-deferred'));
 });
+
+test('flags unreliable count: true and @odata.count inside Dataverse data-source blocks', () => {
+  const broken = `${WIRED_ENTITY.replace(
+    'export function useInspectionList()',
+    'const stats = async () => Cr_inspectionsService.getAll({ count: true });\nexport function useInspectionList()',
+  )}`;
+  const root = project({
+    ...BASE,
+    'src/hooks/data/inspections.ts': broken,
+  });
+  // `count: true` outside the DATA SOURCE block is ignored; inside a dataverse DATA SOURCE block it is flagged.
+  const outside = checkDataLayer(root, { requireWired: true });
+  assert.equal(outside.violations.some((v) => v.rule === 'odata-count-unreliable'), false);
+
+  const inside = WIRED_ENTITY.replace(
+    '// DATA SOURCE END',
+    '  async stats() { return Cr_inspectionsService.getAll({ count: true }); }\n// DATA SOURCE END',
+  );
+  fs.writeFileSync(path.join(root, 'src/hooks/data/inspections.ts'), inside);
+  const flagged = checkDataLayer(root, { requireWired: true });
+  assert.ok(flagged.violations.some((v) => v.rule === 'odata-count-unreliable'));
+
+  // Commented-out mentions of @odata.count do not trigger false positives.
+  const commented = WIRED_ENTITY.replace(
+    '// DATA SOURCE END',
+    '  // Avoid @odata.count; count returned rows instead.\n// DATA SOURCE END',
+  );
+  fs.writeFileSync(path.join(root, 'src/hooks/data/inspections.ts'), commented);
+  const clean = checkDataLayer(root, { requireWired: true });
+  assert.equal(clean.violations.some((v) => v.rule === 'odata-count-unreliable'), false);
+});
