@@ -28,6 +28,7 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { createFakeDataverse } = require('./fake-dataverse.js');
+const { declareRoutes } = require('./fake-routes.js');
 const { appSitemapLinkRows } = require('./app-sitemap-link-rows.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
@@ -35,6 +36,9 @@ const LAYER_ID = '11111111-0000-4000-8000-000000000002';
 const ICON_ID = '11111111-0000-4000-8000-000000000003';
 const ROLE_ID = '11111111-0000-4000-8000-000000000004';
 const GUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
+// The first resources this fake answers itself (helpers/fake-routes.js). Any other goes, untouched by the patterns below, to the
+// fake Dataverse under it, which gates on its own declaration and throws on a name it does not declare.
+const ROUTES = declareRoutes({ served: ['PublishXml', 'appmodulecomponents', 'appmodules', 'sitemaps', 'webresourceset', 'uxagentprojects', 'roles', 'EntityDefinitions', 'savedqueries', 'systemforms', 'savedqueryvisualizations', 'AddAppComponents'] });
 const COMPONENT_TYPE = { savedqueries: 26, savedqueryvisualizations: 59, systemforms: 60 };
 const ID_FIELD = { savedqueries: 'savedqueryid', savedqueryvisualizations: 'savedqueryvisualizationid', systemforms: 'formid' };
 
@@ -71,6 +75,7 @@ function createFakeBuildOrg({ entities, solution = { uniqueName: 'ContosoReview'
     calls.push(recorded);
     const overridden = overrides.find((o) => o.match(recorded));
     if (overridden) return overridden.answer(recorded);
+    if (!ROUTES.admits(p)) return fake.httpClient[method.toLowerCase()](url, ...(method === 'GET' ? [options] : [body, options]));
     if (method === 'GET') {
       const linked = appSitemapLinkRows(url, {
         apps: app ? [{ ...app, appmoduleidunique: LAYER_ID }] : [],
@@ -175,7 +180,7 @@ function createFakeBuildOrg({ entities, solution = { uniqueName: 'ContosoReview'
       for (const c of columns) if (c in layer) out[c] = c === 'content' ? nullable(layer.content) : layer[c];
       return { status: 200, headers: { etag: token }, body: out };
     }
-    if (method === 'GET' && /^\/webresources(et)?\?/.test(p)) {
+    if (method === 'GET' && /^\/webresourceset\?/.test(p)) {
       // Each row carries only the columns `$select` names, plus its id and `@odata.etag` as the service answers them (a metadata
       // lookup by name has no `content`); a read with no `$select` carries the whole published row.
       const named = /name eq '([^']+)'/.exec(p);
@@ -270,4 +275,4 @@ function createFakeBuildOrg({ entities, solution = { uniqueName: 'ContosoReview'
   };
 }
 
-module.exports = { createFakeBuildOrg };
+module.exports = { createFakeBuildOrg, ROUTES };

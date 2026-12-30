@@ -1,6 +1,6 @@
 'use strict';
 // The admission of engine/gates/session-root.js, apart: the error codes of the root, and the judgement of a declaration against the
-// admission table, the host's profile and offers, and the storage port's purposes — pure, no I/O, every value read once. What the
+// admission table, the host's profile and offers, and the storage port's purposes - pure, no I/O, every value read once. What the
 // root cannot hand is refused BY NAME before anything opens (see the head of session-root.js for the list).
 
 const { takeStorageRequest } = require('../ports/storage.js');

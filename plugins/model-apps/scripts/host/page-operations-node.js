@@ -1,8 +1,8 @@
 'use strict';
 // The Node ports of `page.upload` and `page.command` (engine/operations/page-upload.js, page-command.js) for the one-process dispatcher
-// (scripts/modelapps.js): what the two page command lines do around their rules — the page backend made over this machine's `az`
-// transport, the app's managed write fence and its pages lease, the backend's removal — handed to the engine as port members, so
-// `node scripts/modelapps.js page.upload …` and `… page.command <verb> …` run here. The command lines themselves (scripts/genpage-upload.js,
+// (scripts/modelapps.js): what the two page command lines do around their rules - the page backend made over this machine's `az`
+// transport, the app's managed write fence and its pages lease, the backend's removal - handed to the engine as port members, so
+// `node scripts/modelapps.js page.upload ...` and `... page.command <verb> ...` run here. The command lines themselves (scripts/genpage-upload.js,
 // scripts/genpage.js) keep calling the rules directly and are not routed through this file: their start-up stays free of the engine.
 //
 // Nothing here decides anything about a page. The members are the ones those scripts hand their rules (host/page-upload-node.js,
@@ -11,8 +11,8 @@
 //                 fence (an app named), makes the backend (the fence's barrier gating its transport), takes the app's build and pages
 //                 leases, re-reads the fence under them, and runs the deploy; the leases are let go however that ends.
 //   page.command  add-to-app / remove-from-app the same, through `underLease`; every other verb makes the backend at its first call.
-// `settle()` removes the backend's workspace once the engine has answered — after the leases are let go, before anything is printed, as
-// the scripts dispose before they print — and answers the warnings the scripts would have put beside their result (the lease's, and the
+// `settle()` removes the backend's workspace once the engine has answered - after the leases are let go, before anything is printed, as
+// the scripts dispose before they print - and answers the warnings the scripts would have put beside their result (the lease's, and the
 // folder a removal left behind), which the dispatcher prints and adds to the envelope's warnings.
 //
 // An interrupt (SIGINT) is the lease's own business, exactly as on the command lines: the same lease module is taken the same way.
@@ -20,7 +20,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { takePorts } = require('../../engine/support/required-ports.js');
-const { backendPort: uploadBackendPort, filesPort: uploadFilesPort } = require('./page-upload-node.js');
+const { backendPort: uploadBackendPort, filesPort: uploadFilesPort, recordArgs } = require('./page-upload-node.js');
 const { pageCommandPorts } = require('./page-command-node.js');
 
 // The time genpage.js gives the backend's removal (its DISPOSE_WAIT_MS): a scanner's handle on the workspace is waited out that long.
@@ -33,7 +33,7 @@ const HANDS = Object.freeze({
   'page.command': Object.freeze({ ...COMMON_HANDS, assertSafeOutputDir: null, assertPlainFileTarget: null, removeFileSafe: null, sameFile: null, prepareCompilerRefresh: null }),
 });
 
-// This machine's: the libraries the two scripts take them from, each function called bare, as the scripts call them — taken from its
+// This machine's: the libraries the two scripts take them from, each function called bare, as the scripts call them - taken from its
 // module at its first use, so a page line loads only what its operation reaches.
 // Each module is named by a literal path, so the require graph can follow it.
 const bare = (load, name) => (...args) => {
@@ -100,11 +100,14 @@ function pageOperationPorts(op, { env, input, onWarning }, hands = nodeHands()) 
   };
   const backend = () => genpage || make(null);
   const captured = { fs, path, ...h };
-  const commandPorts = () => stock || (stock = pageCommandPorts(backend(), captured));
+  const records = () => require('./page-create-record.js');
+  const commandPorts = () => stock || (stock = pageCommandPorts(backend(), captured, env, records));
   const members = upload ? Object.keys(uploadBackendPort({})) : Object.keys(pageCommandPorts({}, captured).environment);
+  // The upload's own flags, as the backend port reads them (host/page-upload-node.js recordArgs: a create that places its page is handed its record and `warn`).
+  const flags = upload ? { env, 'app-id': input.appId, 'add-to-sitemap': input.addToSitemap, 'page-id': input.pageId, 'turn-id': input.turnId, 'code-file': input.codeFile, 'app-dir': input.appDir, solution: input.solution } : null;
   const environment = {};
   for (const member of members) {
-    environment[member] = upload ? (...args) => uploadBackendPort(backend())[member](...args) : (...args) => commandPorts().environment[member](...args);
+    environment[member] = upload ? (...args) => uploadBackendPort(backend(), ...recordArgs(flags, records, warn))[member](...args) : (...args) => commandPorts().environment[member](...args);
   }
   environment.underLease = async (appId, run) => {
     let fence = null;
@@ -140,11 +143,11 @@ function pageOperationPorts(op, { env, input, onWarning }, hands = nodeHands()) 
 const camel = (flag) => flag.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 
 /**
- * One dispatcher line of a page operation → its request, read as the page script reads its command line. Throws `usage(message)` for a
+ * One dispatcher line of a page operation -> its request, read as the page script reads its command line. Throws `usage(message)` for a
  * line the script would refuse as a usage error.
- *   page.upload  [genpage-upload.js flags]  →  { op, input: the flags in camelCase, each as parsed (a switch `true`, or the text after
- *                                               its `=`), env } — a word that is not a flag is passed over, as the script passes it over
- *   page.command <verb> [genpage.js flags]  →  { op, input: { verb, args }, env }
+ *   page.upload  [genpage-upload.js flags]  ->  { op, input: the flags in camelCase, each as parsed (a switch `true`, or the text after
+ *                                               its `=`), env } - a word that is not a flag is passed over, as the script passes it over
+ *   page.command <verb> [genpage.js flags]  ->  { op, input: { verb, args }, env }
  */
 function pageRequest(op, argv, usage) {
   if (op === 'page.upload') {
@@ -183,10 +186,10 @@ function carried(envelope, early, late) {
 
 /**
  * Run one page line (a request from `pageRequest`) on an engine of its own: the dispatcher's engine holds its ports for every line, and
- * these are one run's — the backend, made over the line's environment, is removed once the run has answered. The engine is made without
+ * these are one run's - the backend, made over the line's environment, is removed once the run has answered. The engine is made without
  * the dispatcher's defaults, so a page line loads none of the build's ports. The throttle and lease warnings, and the folder the removal
  * left, are told to `onWarning` (the upload's first ones as they happen, as genpage-upload.js prints them) and carried in the answer:
- * its warnings, and its result's — or its refusal's — in the order the scripts put them in theirs.
+ * its warnings, and its result's - or its refusal's - in the order the scripts put them in theirs.
  */
 async function runPageLine({ op, input, env }, { onWarning }, hands = undefined) {
   const { createNodeEngine } = require('./engine-node-core.js');

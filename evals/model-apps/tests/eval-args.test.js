@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // Unit tests for the SHARED eval arg parser. The runner-level tests in
 // app-builder/tests/run-app-builder.test.js spawn a process and assert exit codes; these drive the
 // function directly through its `fail` seam so every rejection path can be asserted cheaply and

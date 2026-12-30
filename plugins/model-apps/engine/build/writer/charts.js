@@ -11,6 +11,39 @@ const { isDeclaredChart, declaredChartKey, planChartReconcile, applyChartReconci
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { chartDef } = require('./view-defs.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { familiesOf } = require('../../support/sdk-families.js'); // the SDK's members where the SDK places them
+const { causeChain } = require('../../transport/write-outcome.js');
+
+// A chart by its name, as the SDK's `findArtifact` finds it, and its PUBLISHED description from the same request: a plain filtered list answers
+// the published row (measured live, see the read of the saved one below), so the one column asked for besides the id is the text the
+// app's users are served.
+//   GET /savedqueryvisualizations?$select=savedqueryvisualizationid,description&$filter=primaryentitytypecode eq '<table>' and name eq '<name>'&$top=2
+//   { "value": [ { "savedqueryvisualizationid": "<guid>", "description": "Cases by status." } ] }      no description: null
+// `published` is undefined when the answer did not pass through here (an SDK that cannot make such a view), or its row holds neither a text
+// nor null there: it says nothing then, and nothing is published on the strength of it.
+const LOOKUP = /(\/savedqueryvisualizations\?\$select=savedqueryvisualizationid)(?=&)/;
+async function findDescribedChart(provision, by) {
+  if (typeof provision.withTransport !== 'function') return { id: await familiesOf(provision).discovery.findArtifact('chart', by) };
+  let rows = [];
+  const maker = provision.withTransport((transport) => Object.create(transport, {
+    get: { enumerable: true, configurable: true, value: async (url, ...rest) => {
+      const res = await transport.get(String(url).replace(LOOKUP, '$1,description'), ...rest);
+      if (LOOKUP.test(String(url)) && res && res.body && Array.isArray(res.body.value)) rows = res.body.value;
+      return res;
+    } },
+  }));
+  const id = await familiesOf(maker).discovery.findArtifact('chart', by);
+  const row = id && rows.find((r) => r && String(r.savedqueryvisualizationid).toLowerCase() === String(id).toLowerCase());
+  const said = row ? row.description : undefined;
+  return { id, published: said === null ? '' : typeof said === 'string' ? said : undefined };
+}
+
+// Whether the service answered that it did not take a write: a 4xx, but for the three that can follow an earlier send of it (408, 425, 429). The
+// SDK reports a 412 by its code alone.
+const refusedWrite = (err) => {
+  const status = require('../../transport/governed-answer.js').answeredStatusOf(err); // of an answer, not of an error that ended the request
+  return causeChain(err).some((e) => e.code === 'VERSION_CONFLICT') || (status >= 400 && status < 500 && ![408, 425, 429].includes(status));
+};
 
 // The charts phase.
 async function chartsPhase(callInputs, attemptState) {
@@ -66,9 +99,12 @@ async function chartsPhase(callInputs, attemptState) {
         });
       }
       // Read through readFresh: this lookup runs outside runner.run, so its failure reaches the build's retry check as it is.
-      const existingId = await readFresh(def.entityLogicalName, () => provision.findArtifact('chart', { name: def.name, entity: def.entityLogicalName }));
+      // A spec that describes the chart also asks what is published of that, in the same request.
+      const by = { name: def.name, entity: def.entityLogicalName };
+      const { id: existingId, published } = await readFresh(def.entityLogicalName, async () => (def.description ? findDescribedChart(provision, by)
+        : { id: await familiesOf(provision).discovery.findArtifact('chart', by) }));
       if (existingId) {
-        // The chart DEFINITION is still not reconciled — but its description is (#496), because a
+        // The chart DEFINITION is still not reconciled - but its description is (#496), because a
         // description is the one thing an AI agent inspecting this app later reads, and it reached
         // Dataverse only on create.
         //
@@ -77,18 +113,19 @@ async function chartsPhase(callInputs, attemptState) {
         // existing view (for columns), so that round trip is proven in production, whereas the chart
         // phase has NEVER pushed an existing chart. A push regenerates `datadescription` and
         // `presentationdescription` from the deserialized model, so it would newly expose every
-        // maker-customized chart to a serialize round trip — the same class of risk as #478. A
+        // maker-customized chart to a serialize round trip - the same class of risk as #478. A
         // single-column PATCH cannot disturb the chart definition at all.
         //
         // Same two guards as views: only when the spec EXPLICITLY sets a description (chartDef emits
         // `|| ''`, and writing that would blank a maker's text), and only when it DIFFERS.
         const wantDescription = typeof def.description === 'string' ? def.description.trim() : '';
         let reconciled = false;
+        let sent = false;
         if (wantDescription && typeof provision.updateRecord === 'function') {
           try {
             // Read through the SDK's artifact surface, NOT `queryRecords`. Measured live: a chart
             // description PATCH lands on the UNPUBLISHED layer, while a plain/filtered GET returns
-            // the PUBLISHED row. Reading the published value would compare across layers — the guard
+            // the PUBLISHED row. Reading the published value would compare across layers - the guard
             // would see a difference on every rebuild and re-issue the identical PATCH forever, which
             // is non-convergence, not a blank. `chartApi.get` uses
             // `Microsoft.Dynamics.CRM.RetrieveUnpublished()`, which is exactly the layer the PATCH
@@ -96,9 +133,10 @@ async function chartsPhase(callInputs, attemptState) {
             //   PATCH description -> plain GET: old value | RetrieveUnpublished(): new value
             // fetchArtifact only READS (it populates the local workspace); the chart is still never
             // pushed, so its definition is not exposed to a serialize round trip.
-            await provision.fetchArtifact('chart', existingId);
-            const current = await provision.getArtifact('chart', existingId) || {};
+            await familiesOf(provision).session.fetchArtifact('chart', existingId);
+            const current = await familiesOf(provision).session.getArtifact('chart', existingId) || {};
             if (String(current.description || '') !== wantDescription) {
+              sent = true;
               await provision.updateRecord('savedqueryvisualization', existingId, { description: wantDescription });
               reconciled = true;
               // The PATCH writes the UNPUBLISHED layer, so the entity must be published for the new
@@ -107,28 +145,34 @@ async function chartsPhase(callInputs, attemptState) {
               chartsToPublish.set(String(def.entityLogicalName || '').toLowerCase(), existingId);
               noteSaved(def.entityLogicalName, `chart ${def.name}`);
               noteDescribed(def.entityLogicalName, def.name);
+            } else if (published !== undefined && published !== wantDescription) {
+              // Saved as the spec has it, and published as something else: an earlier run wrote it and its table's publish never came (the
+              // customization lock refused it, or the answer to the write was lost), so this run publishes it.
+              chartsToPublish.set(String(def.entityLogicalName || '').toLowerCase(), existingId);
+              noteSaved(def.entityLogicalName, `chart ${def.name}`);
+              noteDescribed(def.entityLogicalName, def.name);
             }
           } catch (err) {
-            // Best-effort — a description is an inspection aid and must not fail a build. But it must
+            // Best-effort - a description is an inspection aid and must not fail a build. But it must
             // not be SILENT either: the skip line below says "chart edits aren't applied on rebuild",
             // so an operator whose write was rejected would read that as expected and never look.
             // Silence here would recreate the exact non-convergence #496 exists to remove, one layer
-            // down.
+            // down. It says nothing of what the app's users see: the table may be published for something else of it in this same run.
             if (typeof opts.warn === 'function') {
-              opts.warn(`chart "${def.name}": could not reconcile its description (${(err && err.message) || err}); the deployed chart keeps its previous description.`);
+              opts.warn(`chart "${def.name}": could not reconcile its description (${(err && err.message) || err}); ${sent && !refusedWrite(err) ? 'whether it was written is not known' : 'it was not written'}, and the next build tries again.`);
             }
           }
         }
         // The label reports what actually happened, so "description written" and "nothing to do" are
         // not the same line.
-        runner.skip('charts', `chart "${def.name}" (exists — ${reconciled ? 'description reconciled; other ' : ''}chart edits aren't applied on rebuild; recreate to change)`);
-        // An existing chart the spec claims is still a component of this solution — otherwise it is
+        runner.skip('charts', `chart "${def.name}" (exists \u2014 ${reconciled ? 'description reconciled; other ' : ''}chart edits aren't applied on rebuild; recreate to change)`);
+        // An existing chart the spec claims is still a component of this solution - otherwise it is
         // absent from the exported solution. (It was always visible to TEARDOWN, which resolves
         // charts by name from `spec.charts` rather than by solution membership.) Previously this
         // branch returned without adding it; the create path below and reconcileView both add theirs.
         try {
           await ensureInSolution(existingId, COMPONENT_TYPE.chart, def.entityLogicalName);
-        } catch { /* already a component, or not ours to add — never fail a build over it */ }
+        } catch { /* already a component, or not ours to add - never fail a build over it */ }
         return existingId;
       }
       return runner.run('charts', `chart "${def.name}"`, async () => {

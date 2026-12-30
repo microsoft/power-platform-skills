@@ -65,7 +65,7 @@ const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const unitIds = (u) => ({ unitId: u.unitId, rootId: u.root.id, rootKind: u.root.kind });
 
-// ── Recovery over the host's ports ─────────────────────────────────────────────────────────────────────────────────────────────────────
+// -- Recovery over the host's ports -----------------------------------------------------------------------------------------------------
 // The brands (the read-only contexts, the acknowledgments) are per factory, so a context or an acknowledgment one host minted is not
 // one to another. Every port and every method it uses is read once, here, and checked; the factory keeps only what was read then.
 function createConfigurationCreateRecovery(givenPorts) {
@@ -78,7 +78,7 @@ function createConfigurationCreateRecovery(givenPorts) {
   const { files, receipts, state } = ports;
   const { copyPublicProjection, validateKindTable } = state;
 
-  // ── The read-only context ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // -- The read-only context -------------------------------------------------------------------------------------------------------------
   const contexts = new WeakSet();
 
   function createReadOnlyRecoveryContext(ports) {
@@ -285,7 +285,7 @@ function createConfigurationCreateRecovery(givenPorts) {
     });
   }
 
-  // ── Declarations and deferral ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // -- Declarations and deferral ---------------------------------------------------------------------------------------------------------
   // A declaration names one configuration root the current build would touch: { kind, key?, id?, names?: [string], dependsOn?: [ref] }
   // where a ref is { kind, key?, id?, name? }. A deferred unit's root may not come back by its stable key, its recorded id (root or row),
   // or a name that matches its key or its root's logical identity (case-insensitive, as Dataverse compares names), and nothing may depend
@@ -339,7 +339,7 @@ function createConfigurationCreateRecovery(givenPorts) {
     assertUnitsExcluded(savedState.units.filter((u) => u.state === 'deferred'), declarations);
   }
 
-  // ── Quarantine acknowledgment ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // -- Quarantine acknowledgment ---------------------------------------------------------------------------------------------------------
   const acknowledgments = new WeakSet();
 
   /**
@@ -367,7 +367,7 @@ function createConfigurationCreateRecovery(givenPorts) {
   }
   const isQuarantineAcknowledgment = (v) => !!v && typeof v === 'object' && acknowledgments.has(v);
 
-  // ── The build guard ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // -- The build guard -------------------------------------------------------------------------------------------------------------------
   /**
    * The local guard a build runs before it interprets or writes any configuration (no service call). Throws:
    *   state-invalid       for any blocking evidence (an invalid receipt or marker, an archiving quarantine, an orphan archive, an unknown entry)
@@ -415,7 +415,7 @@ function createConfigurationCreateRecovery(givenPorts) {
     return Object.freeze({ quarantineIds: Object.freeze(quarantineIds), acknowledged, deferredUnits: units.filter((u) => u.state === 'deferred').length });
   }
 
-  // ── Prepare and resolve ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // -- Prepare and resolve ---------------------------------------------------------------------------------------------------------------
   // The saved unit and the revision, with the context checked BEFORE anything is read from a service (a receipt of another environment
   // must never send reads to the environment named now).
   function loadUnit(workspaceDir, { kindTable, context, unitId }) {

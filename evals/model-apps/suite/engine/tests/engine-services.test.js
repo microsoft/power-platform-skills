@@ -13,7 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEngine, CAPABILITIES, CODES } = require('../../../../../plugins/model-apps/engine/index.js');
 const { memoryVerifyEnvironment } = require('./helpers/verify-environment.js');
-const { OPERATIONS } = require('../../../../../plugins/model-apps/engine/operations/registry.js');
+const OPERATIONS = require('../../../../../plugins/model-apps/engine/operations/registry.js').allOperations();
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 const { planFiles } = require('./helpers/plan-files.js');
 
@@ -63,7 +63,8 @@ test('the refusal comes after the profile and before dispatch: a refused variant
   assert.equal(hosted.error.code, CODES.NOT_ENABLED_IN_PROFILE, 'the profile decides first');
   const local = await createEngine(ports, { profile: 'local', capabilities: ['files'] }).run({ op: 'spec.lint', input: { spec: spec(), appDir: 'app' } });
   assert.equal(local.error.code, CODES.SERVICE_UNAVAILABLE);
-  assert.deepEqual(reads, [], 'refused before any port (the files binding) is read');
+  // Each engine took the host's redactor as it was made; neither refusal read a port.
+  assert.deepEqual(reads, ['redact', 'redact'], 'refused before any port (the files binding) is read');
 });
 
 test('a view that needs no service runs without any: the app preview and the design document', async () => {
@@ -162,7 +163,9 @@ test('an operation is handed a frozen context that holds only what its descripto
     assert.deepEqual(keys('spec.render'), ['CODES', 'copy', 'facts', 'failure', 'input', 'ports', 'safe', 'tokens'], 'the doc view that reads an environment');
     assert.deepEqual(keys('spec.validate'), ['copy', 'facts', 'input']);
     assert.deepEqual(keys('spec.lint'), ['copy', 'facts', 'input', 'ports']);
-    assert.deepEqual(keys('app.plan'), ['copy', 'facts', 'input', 'ports'], 'the plan validates the spec in the engine, so it is handed the facts');
+    assert.deepEqual(keys('app.plan'), ['copy', 'facts', 'input', 'ports', 'stockBuildCliPlan'], 'the plan validates the spec in the engine, so it is handed the facts');
+    // The plan's own statement that its copy is the stock command line's: false on any public engine, and its own, never inherited.
+    assert.equal(Object.getOwnPropertyDescriptor(seen['app.plan'], 'stockBuildCliPlan').value, false);
     assert.deepEqual(keys('app.verify'), ['CODES', 'copy', 'facts', 'failure', 'input', 'ports', 'tokens', 'warn'], 'verification judges the spec itself, so it is handed the facts');
     for (const id of Object.keys(seen)) assert.ok(Object.isFrozen(seen[id]), `${id}: the context is frozen`);
   } finally {

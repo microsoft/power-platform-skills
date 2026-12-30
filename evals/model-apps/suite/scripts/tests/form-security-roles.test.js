@@ -24,9 +24,7 @@ const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { runSdkBuild: runSdkBuildInPlace } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
-
-const ROLE_DISPATCHER = 'dddddddd-dddd-dddd-dddd-dddddddddddd';
-const ROLE_TECH = 'tttttttt-tttt-tttt-tttt-tttttttttttt';
+const { directWriterRoute } = require('./helpers/direct-writer-route.js');
 
 function specWithFormRoles(securityRoles, extra = {}) {
   return {
@@ -47,12 +45,9 @@ function specWithFormRoles(securityRoles, extra = {}) {
   };
 }
 
-// The provisioning client the security phase talks to. It must be a FULL mock SDK, because the same
-// client drives the forms phase in these tests; layering only the two calls under test on top keeps
-// the recorder honest without stubbing away the machinery that produces the form id.
-//
-// `setFormSecurityRoles` is RECORDED rather than stubbed away, because "was it called, with what,
-// and after which role existed" is the entire contract.
+// The forms phase alone, for the tests of what it does with a spec that offers no form to a role: a FULL mock SDK, its
+// `setFormSecurityRoles` RECORDED rather than stubbed away. Such a spec declares no persona (`personas` is dropped), so the build
+// grants nothing and needs no admission.
 function provisionForRoles({ failSet } = {}) {
   const calls = [];
   const { sdk } = makeSimpleMockSdk();
@@ -66,12 +61,6 @@ function provisionForRoles({ failSet } = {}) {
     if (entity === 'systemform') return [];
     return [{ publisherid: 'pub-1' }];
   };
-  provision.createPersonaRole = async (roleSpec) => {
-    const name = roleSpec && (roleSpec.name || roleSpec.persona || roleSpec.displayName);
-    calls.push(['createPersonaRole', name]);
-    const id = /Dispatcher/i.test(JSON.stringify(roleSpec)) ? ROLE_DISPATCHER : ROLE_TECH;
-    return { roleId: id, reused: false, appliedPrivileges: [], assignedTeams: [], assignedUsers: [] };
-  };
   provision.addSolutionComponent = async () => undefined;
   provision.setFormSecurityRoles = async (formId, opts) => {
     calls.push(['setFormSecurityRoles', formId, opts]);
@@ -80,22 +69,47 @@ function provisionForRoles({ failSet } = {}) {
   return { calls, provision };
 }
 
-// Drive forms THEN security so the form id exists, exactly as a real build does.
-async function build(spec, { failSet, warn } = {}) {
+const withoutPersonas = (spec) => { const { personas, ...rest } = spec; return rest; };
+async function buildForms(spec, { warn } = {}) {
   const { sdk } = makeSimpleMockSdk();
-  const { provision, calls } = provisionForRoles({ failSet });
-  const events = [];
-  const res = await runSdkBuild(spec, {
-    sdk, provisionSdk: provision, apply: true,
-    phases: ['forms', 'security'], emit: (e) => events.push(e), warn: warn || (() => {}),
-  });
-  return { res, calls, events };
+  const { provision, calls } = provisionForRoles();
+  const res = await runSdkBuild(withoutPersonas(spec), { sdk, provisionSdk: provision, apply: true, phases: ['forms', 'security'], emit: () => {}, warn: warn || (() => {}) });
+  return { res, calls };
 }
 
-// The forms phase also gives a new table's first Main form its place, `{ order: 0 }` — a form the SDK creates has no Order — through
-// the same call. These tests are about the roles the security phase writes, which are the writes that carry `roleIds` or `everyone`.
-const isRolesWrite = (call) => call[0] === 'setFormSecurityRoles' && (call[2].roleIds !== undefined || call[2].everyone === true);
-const rolesWrites = (calls) => calls.filter(isRolesWrite);
+// A spec that offers a form to its personas runs over the route a maker's apply takes (helpers/direct-writer-route.js): the real SDK
+// over the fake environment, admitted first. Its table is made in the same run, so its persona grants need no key. The roles live in
+// the form's formxml, as a <DisplayConditions> child of <form>, which the security phase writes with a PATCH of the form once the
+// roles exist — so a test reads that PATCH among what was sent, and the form as the environment holds it afterwards.
+// `failSet`: the environment refuses that PATCH.
+async function build(spec, { failSet, warn, phases = ['solution', 'data-model', 'forms', 'security'] } = {}) {
+  const refuseRoles = (request) => async (req) => (req.method === 'PATCH' && /\/systemforms\(/.test(req.url) && /<Role |<Everyone/.test(String(req.body || ''))
+    && sentRoles ? { statusCode: 400, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040203', message: 'the form could not be saved' } }) } : request(req));
+  let sentRoles = false;
+  const route = directWriterRoute(failSet ? { transport: (request) => { const refuse = refuseRoles(request); return async (req) => { if (req.method === 'POST' && /\/roles$/.test(new URL(req.url).pathname)) sentRoles = true; return refuse(req); }; } } : {});
+  const run = await route.apply(spec, { phases, publish: phases.includes('publish'), emit: () => {}, warn: warn || (() => {}) });
+  if (run.refusal) throw Object.assign(new Error(run.refusal.message), { code: run.refusal.code });
+  if (run.error) throw run.error;
+  return { res: run.result, sent: run.sent, org: route.org };
+}
+const roleIdOf = (org, name) => org.find('roles', (r) => r.name === name)[0].roleid;
+// The <DisplayConditions> of a form's saved formxml, e.g.
+//   <DisplayConditions Order="0" FallbackForm="true"><Role Id="{04ea9bd2-…}" /><Role Id="{a0bb202d-…}" /></DisplayConditions>
+// or, offered to every role, <DisplayConditions FallbackForm="true"><Everyone /></DisplayConditions>.
+function displayConditions(formxml) {
+  const node = /<DisplayConditions([^>]*)>([\s\S]*?)<\/DisplayConditions>/.exec(String(formxml || ''));
+  if (!node) return undefined;
+  const attribute = (name) => { const m = new RegExp(`\\b${name}="([^"]*)"`).exec(node[1]); return m ? m[1] : undefined; };
+  const roleIds = [...node[2].matchAll(/<Role Id="\{?([^}"]+)\}?"/g)].map((m) => m[1].toLowerCase());
+  return { ...(/<Everyone/.test(node[2]) ? { everyone: true } : {}), ...(roleIds.length ? { roleIds } : {}), fallbackForm: attribute('FallbackForm'), order: attribute('Order') };
+}
+const formOf = (org, id) => org.find('systemforms', (x) => x.formid === id)[0];
+// The forms phase also gives a new table's first Main form its place (Order="0") through a PATCH of the same form. The writes this
+// file is about are the security phase's: the form PATCHes sent once the first role was.
+const rolesWrites = (sent) => {
+  const firstRole = sent.findIndex((r) => r.method === 'POST' && r.path === '/roles');
+  return firstRole < 0 ? [] : sent.slice(firstRole).filter((r) => r.method === 'PATCH' && /^\/systemforms\(/.test(r.path));
+};
 
 // --- the multi-Main-form warning ------------------------------------------------------------------
 //
@@ -110,7 +124,7 @@ test('two DISTINCTLY NAMED Main forms are warned about, and pointed at created.f
     { entity: 'new_ticket', name: 'Expanded', formType: 'Main' },
   ];
   const warnings = [];
-  const { res } = await build(spec, { warn: (m) => warnings.push(String(m)) });
+  const { res } = await buildForms(spec, { warn: (m) => warnings.push(String(m)) });
   const w = warnings.find((m) => /more than one Main form/.test(m));
   assert.ok(w, JSON.stringify(warnings));
   assert.match(w, /The other ids are in created\.formIds/);
@@ -132,7 +146,7 @@ test('two UNNAMED Main forms are told the truth: formIds cannot separate them ei
     { entity: 'new_ticket', formType: 'Main' },
   ];
   const warnings = [];
-  const { res } = await build(spec, { warn: (m) => warnings.push(String(m)) });
+  const { res } = await buildForms(spec, { warn: (m) => warnings.push(String(m)) });
   const w = warnings.find((m) => /more than one Main form/.test(m));
   assert.ok(w, JSON.stringify(warnings));
   assert.match(w, /created\.formIds cannot separate them either/);
@@ -143,52 +157,72 @@ test('two UNNAMED Main forms are told the truth: formIds cannot separate them ei
 });
 
 test('a form offered to two personas resolves them to the roles this build created', async () => {
-  const { res, calls } = await build(specWithFormRoles({ personas: ['Dispatcher', 'Technician'] }));
+  const { res, sent, org } = await build(specWithFormRoles({ personas: ['Dispatcher', 'Technician'] }));
   assert.strictEqual(res.ok, true);
 
-  const set = rolesWrites(calls)[0];
-  assert.ok(set, `setFormSecurityRoles must be called with the roles; calls: ${JSON.stringify(calls.map((c) => c[0]))}`);
-  assert.deepStrictEqual(set[2], { roleIds: [ROLE_DISPATCHER, ROLE_TECH] });
+  const set = rolesWrites(sent)[0];
+  assert.ok(set, `the form must be written with the roles; sent: ${JSON.stringify(sent.map((r) => `${r.method} ${r.path}`))}`);
+  assert.deepStrictEqual(displayConditions(set.body.formxml).roleIds, [roleIdOf(org, 'Dispatcher'), roleIdOf(org, 'Technician')]);
 
   // The id must be the FORM's, not the entity's or the app's.
-  assert.strictEqual(set[1], res.created.forms['new_ticket']);
+  assert.strictEqual(set.path, `/systemforms(${res.created.forms['new_ticket']})`);
 });
 
 test('role assignment runs AFTER the roles are created, never before', async () => {
   // The ordering bug this surface invites: applied in the forms phase, every persona resolves to
   // nothing and the form is offered to no one. Assert on call ORDER, which is the only thing that
   // distinguishes the correct implementation from the broken one.
-  const { calls } = await build(specWithFormRoles({ personas: ['Dispatcher'] }));
-  const firstRole = calls.findIndex((c) => c[0] === 'createPersonaRole');
-  const set = calls.findIndex(isRolesWrite);
-  assert.ok(firstRole > -1 && set > -1, JSON.stringify(calls.map((c) => c[0])));
+  const { sent, org } = await build(specWithFormRoles({ personas: ['Dispatcher'] }));
+  const role = roleIdOf(org, 'Dispatcher');
+  const firstRole = sent.findIndex((r) => r.method === 'POST' && r.path === '/roles');
+  const set = sent.findIndex((r) => r.method === 'PATCH' && /^\/systemforms\(/.test(r.path) && ((displayConditions(r.body && r.body.formxml) || {}).roleIds || []).includes(role));
+  assert.ok(firstRole > -1 && set > -1, JSON.stringify(sent.map((r) => `${r.method} ${r.path}`)));
   assert.ok(set > firstRole, 'the form may only be assigned once the role it names exists');
 });
 
 test('everyone: true emits the Everyone shape and no role list', async () => {
-  const { calls } = await build(specWithFormRoles({ everyone: true }));
-  const set = rolesWrites(calls)[0];
-  assert.deepStrictEqual(set[2], { everyone: true });
-  assert.strictEqual('roleIds' in set[2], false,
+  const { sent } = await build(specWithFormRoles({ everyone: true }));
+  const set = rolesWrites(sent)[0];
+  assert.ok(set, 'the security phase writes the form');
+  const written = displayConditions(set.body.formxml);
+  assert.strictEqual(written.everyone, true);
+  assert.strictEqual('roleIds' in written, false,
     'the platform models <Everyone /> as a REPLACEMENT for the role list, and the SDK rejects both together');
 });
 
 test('fallbackForm and order are sent only when the author set them', async () => {
   // The SDK PRESERVES both when omitted. Sending `undefined` would be indistinguishable from
   // "reset it" if that ever changes, so omission must stay omission.
+  // Through the real SDK an omitted value is the one the form already held: the forms phase gave it Order="0", and the form was
+  // created a fallback (FallbackForm="true").
   const bare = await build(specWithFormRoles({ personas: ['Dispatcher'] }));
-  const bareOpts = rolesWrites(bare.calls)[0][2];
-  assert.deepStrictEqual(Object.keys(bareOpts).sort(), ['roleIds']);
+  const bareOpts = displayConditions(rolesWrites(bare.sent)[0].body.formxml);
+  assert.deepStrictEqual(bareOpts, { roleIds: [roleIdOf(bare.org, 'Dispatcher')], fallbackForm: 'true', order: '0' });
 
   const full = await build(specWithFormRoles({ personas: ['Dispatcher'], fallbackForm: true, order: 3 }));
-  const fullOpts = rolesWrites(full.calls)[0][2];
-  assert.deepStrictEqual(fullOpts, { roleIds: [ROLE_DISPATCHER], fallbackForm: true, order: 3 });
+  const fullOpts = displayConditions(rolesWrites(full.sent)[0].body.formxml);
+  assert.deepStrictEqual(fullOpts, { roleIds: [roleIdOf(full.org, 'Dispatcher')], fallbackForm: 'true', order: '3' });
 
   // `false` and `0` must SURVIVE — they are meaningful values, not absence.
   const falsy = await build(specWithFormRoles({ personas: ['Dispatcher'], fallbackForm: false, order: 0 }));
-  const falsyOpts = rolesWrites(falsy.calls)[0][2];
-  assert.strictEqual(falsyOpts.fallbackForm, false);
-  assert.strictEqual(falsyOpts.order, 0);
+  const falsyOpts = displayConditions(rolesWrites(falsy.sent)[0].body.formxml);
+  assert.strictEqual(falsyOpts.fallbackForm, 'false');
+  assert.strictEqual(falsyOpts.order, '0');
+});
+
+test('a persona-restricted form that is not its table\'s first Main form keeps the non-zero place the forms phase gave it', async () => {
+  // The security phase's role write omits `order` when the author set none, so the form keeps the Order the forms phase wrote (1, the
+  // second Main form of its table), not a reset to 0 that would make it the form the table opens with.
+  const spec = specWithFormRoles(null);
+  spec.forms = [
+    { entity: 'new_ticket', name: 'Standard', formType: 'Main' },
+    { entity: 'new_ticket', name: 'Dispatch', formType: 'Main', securityRoles: { personas: ['Dispatcher'] } },
+  ];
+  const { res, org } = await build(spec);
+  assert.strictEqual(res.ok, true, JSON.stringify(res.errors || res).slice(0, 400));
+  const held = displayConditions(formOf(org, res.created.formIds['new_ticket|Main|Dispatch']).formxml);
+  assert.deepStrictEqual(held, { roleIds: [roleIdOf(org, 'Dispatcher')], fallbackForm: 'true', order: '1' });
+  assert.strictEqual(displayConditions(formOf(org, res.created.formIds['new_ticket|Main|Standard']).formxml).order, '0');
 });
 
 test('a persona the build did not create HALTS — it must never silently hide the form', async () => {
@@ -202,8 +236,8 @@ test('a persona the build did not create HALTS — it must never silently hide t
 });
 
 test('a form without securityRoles gets no role write — the only write is its place in the form order', async () => {
-  const { calls } = await build(specWithFormRoles(null));
-  assert.strictEqual(calls.some(isRolesWrite), false,
+  const { calls } = await buildForms(specWithFormRoles(null));
+  assert.strictEqual(calls.some((call) => call[0] === 'setFormSecurityRoles' && (call[2].roleIds !== undefined || call[2].everyone === true)), false,
     'omitting securityRoles must not touch the form — every role can see it, which is the default');
   assert.deepStrictEqual(calls.filter((c) => c[0] === 'setFormSecurityRoles').map((c) => c[2]), [{ order: 0 }],
     'a form the SDK creates has no order, so the forms phase writes the first form of its table');
@@ -212,7 +246,7 @@ test('a form without securityRoles gets no role write — the only write is its 
 test('a failure to assign roles HALTS the build', async () => {
   // Not a warning: the author asked for a restriction, and reporting success while the form stays
   // universally visible is a security-relevant lie.
-  await assert.rejects(() => build(specWithFormRoles({ personas: ['Dispatcher'] }), { failSet: true }));
+  await assert.rejects(() => build(specWithFormRoles({ personas: ['Dispatcher'] }), { failSet: true }), /the form could not be saved/);
 });
 
 test('the dry-run plan lists form role assignment under security, not forms', async () => {
@@ -237,12 +271,12 @@ test('a non-Main form is addressed by its own identity, not the entity default',
     { entity: 'new_ticket', name: 'Main', formType: 'Main' },
     { entity: 'new_ticket', name: 'Quick', formType: 'QuickCreate', securityRoles: { personas: ['Dispatcher'] } },
   ];
-  const { res, calls } = await build(spec);
-  const set = rolesWrites(calls)[0];
+  const { res, sent } = await build(spec);
+  const set = rolesWrites(sent).find((r) => (displayConditions(r.body.formxml) || {}).roleIds);
   assert.ok(set, 'the QuickCreate form must still be assignable');
-  assert.notStrictEqual(set[1], res.created.forms['new_ticket'],
+  assert.notStrictEqual(set.path, `/systemforms(${res.created.forms['new_ticket']})`,
     'it must NOT resolve to the entity Main form');
-  assert.strictEqual(set[1], res.created.formIds['new_ticket|QuickCreate|Quick']);
+  assert.strictEqual(set.path, `/systemforms(${res.created.formIds['new_ticket|QuickCreate|Quick']})`);
 });
 
 // --- spec-gate validation -----------------------------------------------------------------------
@@ -350,19 +384,19 @@ test('a persona named in a DIFFERENT CASE resolves — the gate and the build mu
   assert.deepStrictEqual(validateAppSpec(spec, { profile: 'plan' }).errors || [], [],
     'the gate accepts it case-insensitively');
 
-  const { res, calls } = await build(spec);
+  const { res, sent, org } = await build(spec);
   assert.strictEqual(res.ok, true, 'so the build must too, rather than halting at the last phase');
-  const set = rolesWrites(calls)[0];
-  assert.deepStrictEqual(set[2], { roleIds: [ROLE_DISPATCHER] });
+  const set = rolesWrites(sent)[0];
+  assert.deepStrictEqual(displayConditions(set.body.formxml).roleIds, [roleIdOf(org, 'Dispatcher')]);
 });
 
 test('surrounding whitespace in a persona name also resolves', async () => {
   // canonicalPersonaName trims, and the roles map is keyed by the trimmed name — so the lookup has
   // to trim too or this is the same bug wearing a different hat.
   const spec = specWithFormRoles({ personas: ['  Dispatcher  '] });
-  const { res, calls } = await build(spec);
+  const { res, sent, org } = await build(spec);
   assert.strictEqual(res.ok, true);
-  assert.deepStrictEqual(rolesWrites(calls)[0][2], { roleIds: [ROLE_DISPATCHER] });
+  assert.deepStrictEqual(displayConditions(rolesWrites(sent)[0].body.formxml).roleIds, [roleIdOf(org, 'Dispatcher')]);
 });
 
 test('the case-insensitive persona lookup DEPENDS on personas[] being unique case-insensitively', () => {
@@ -394,24 +428,18 @@ test('an entity whose ONLY form is a QuickCreate is still PUBLISHED, or the rest
   // published row still read `<Everyone />` until PublishXml ran. So without the fallback,
   // `--apply --publish` reports success, the security phase reports "1 role(s)", and the form stays
   // visible to every role. A silent widening of access behind a green build.
-  const { sdk } = makeSimpleMockSdk();
-  const { provision, calls } = provisionForRoles();
-  const published = [];
-  provision.publishArtifact = async (type, id) => { published.push([type, id]); return { shipped: true }; };
-
   const spec = specWithFormRoles(null);
   spec.forms = [{ entity: 'new_ticket', name: 'Quick', formType: 'QuickCreate', securityRoles: { personas: ['Dispatcher'] } }];
 
-  const res = await runSdkBuild(spec, {
-    sdk, provisionSdk: provision, apply: true, publish: true,
-    phases: ['forms', 'security', 'publish'], emit: () => {}, warn: () => {},
-  });
+  const { res, org } = await build(spec, { phases: ['solution', 'data-model', 'forms', 'security', 'publish'] });
   assert.strictEqual(res.ok, true);
 
   const qcId = res.created.formIds['new_ticket|QuickCreate|Quick'];
   assert.ok(qcId, 'the QuickCreate form must have been built');
   assert.strictEqual(res.created.forms['new_ticket'], undefined,
     'and created.forms must NOT hold it — that is the whole point of this test');
-  assert.ok(published.some(([t, id]) => t === 'form' && id === qcId),
-    `the entity must be published via its QuickCreate form; published: ${JSON.stringify(published)}`);
+  // What the environment SHOWS is the published layer: the restriction is there only if the form was published after the roles landed.
+  const published = org.rowsOf('systemforms').get(qcId).published;
+  assert.deepStrictEqual((displayConditions(published && published.formxml) || {}).roleIds, [roleIdOf(org, 'Dispatcher')],
+    `the entity must be published via its QuickCreate form; published: ${JSON.stringify(org.publishes)}`);
 });

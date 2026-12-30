@@ -99,9 +99,9 @@
     },
     "Tooling & internals": {
       "status": "✅ verified live",
-      "servedBy": ["op:spec.render", "script:preview-form.js", "script:preview-app.js", "script:write-app-spec-doc.js"],
-      "profile": ["operations.spec.render"],
-      "tests": ["scripts/tests/preview-form.test.js", "scripts/tests/preview-app.test.js"]
+      "servedBy": ["op:spec.render", "script:preview-form.js", "script:preview-app.js", "script:write-app-spec-doc.js", "op:dataverse.read"],
+      "profile": ["operations.spec.render", "operations.dataverse.read"],
+      "tests": ["scripts/tests/preview-form.test.js", "scripts/tests/preview-app.test.js", "engine/tests/hosted-boundary.test.js"]
     },
     "Configuration creates and recovery": {
       "status": "🧪 tested",
@@ -243,6 +243,11 @@
       "profile": ["features.forms.declared", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/sdk-build-declared-forms.test.js", "scripts/tests/app-main-forms.test.js"]
     },
+    "forms.events": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.forms.events", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/engine-profiles.test.js", "engine/tests/hosted-scope.test.js"]
+    },
     "globalChoices": {
       "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
       "profile": ["features.globalChoices", "operations.app.plan", "operations.app.build", "operations.app.verify"],
@@ -312,6 +317,11 @@
       "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
       "profile": ["features.webResources.declared", "operations.app.plan", "operations.app.build", "operations.app.verify"],
       "tests": ["scripts/tests/web-resource-declared.test.js", "scripts/tests/sdk-teardown.test.js"]
+    },
+    "webResources.script": {
+      "servedBy": ["op:app.plan", "op:app.build", "op:app.verify", "script:build-model-app.js"],
+      "profile": ["features.webResources.script", "operations.app.plan", "operations.app.build", "operations.app.verify"],
+      "tests": ["scripts/tests/engine-profiles.test.js", "scripts/tests/writer-web-resources-bare-v8.test.js"]
     }
   },
   "featureFlags": {
@@ -414,15 +424,17 @@
         "--only": "scripts/tests/golden/cli-build-model-app.json",
         "--skip": "scripts/tests/golden/cli-build-model-app.json",
         "--from": "scripts/tests/configuration-build-real-bundle.test.js",
+        "--to": "scripts/tests/offline-plan-composition.test.js",
         "--language-code": "scripts/tests/build-model-app.test.js",
         "--languageCode": "scripts/tests/form-label-language-real-bundle.test.js",
         "--non-interactive": "scripts/tests/unattended-skill-contract.test.js",
         "--allow-destructive": "scripts/tests/build-model-app.test.js",
         "--authorize": "scripts/tests/build-model-app.test.js",
         "--deployment-settings": "scripts/tests/build-model-app.test.js",
-        "--workspace": "scripts/tests/output-write-hardening.test.js"
+        "--workspace": "scripts/tests/output-write-hardening.test.js",
+        "--acknowledge-quarantined-configuration": "scripts/tests/offline-plan-composition.test.js"
       },
-      "untestedFlags": ["--acknowledge-quarantined-configuration", "--to"]
+      "untestedFlags": []
     },
     "capture-fixture.js": {
       "servedBy": ["script:capture-fixture.js"],
@@ -780,7 +792,7 @@
       "servedBy": ["script:genpage.js"],
       "profile": [],
       "commands": {
-        "add-to-app": ["env", "app-id", "page-id", "title", "draft", "app-dir"],
+        "add-to-app": ["env", "app-id", "page-id", "title", "views-only", "draft", "app-dir"],
         "delete": ["env", "page-id", "allow-destructive"],
         "download": ["env", "page-id", "output-directory", "app-id"],
         "list": ["env", "app-id", "include-unpublished"],
@@ -795,6 +807,7 @@
         "add-to-app --app-id": "scripts/tests/genpage.test.js",
         "add-to-app --page-id": "scripts/tests/genpage.test.js",
         "add-to-app --title": "scripts/tests/genpage.test.js",
+        "add-to-app --views-only": "scripts/tests/genpage.test.js",
         "add-to-app --draft": "scripts/tests/golden/cli-genpage.json",
         "add-to-app --app-dir": "scripts/tests/genpage-draft-lease-real-bundle.test.js",
         "delete": "scripts/tests/genpage.test.js",
@@ -821,13 +834,14 @@
         "remove-from-app --page-id": "scripts/tests/genpage.test.js",
         "remove-from-app --allow-empty-navigation": "scripts/tests/genpage.test.js",
         "remove-from-app --draft": "scripts/tests/genpage-draft-lease-real-bundle.test.js",
+        "remove-from-app --app-dir": "scripts/tests/page-republish-rule.test.js",
         "types": "scripts/tests/genpage.test.js",
         "types --env": "scripts/tests/genpage.test.js",
         "types --data-sources": "scripts/tests/genpage.test.js",
         "types --output-file": "scripts/tests/genpage.test.js",
         "types --detail": "scripts/tests/genpage.test.js"
       },
-      "untestedFlags": ["prepare-compiler-refresh --expected-base-sha256", "remove-from-app --app-dir"]
+      "untestedFlags": ["prepare-compiler-refresh --expected-base-sha256"]
     },
     "get-lookup-metadata.js": {
       "servedBy": ["op:table.lookupMetadata", "script:get-lookup-metadata.js"],

@@ -2,8 +2,7 @@
   "description": "The folder plan plan-drift starts in, from its route-oracle recording; helpers/old-workspaces.js.",
   "source": {
     "recording": "evals/model-apps/engine/recordings/route-oracle/plan/plan-drift.jsonl",
-    "sha": "a0e20087dd908f181d5ca1a4296217b5ff39be83",
-    "takenAt": "a0e20087dd908f181d5ca1a4296217b5ff39be83"
+    "workspaceSha256": "dfc73c7ce8cf6e8391bcddf25e01cb6129f9fc0f92b2bbdd4eaea334fe9d873a"
   },
   "cwd": "<run>/app",
   "files": [

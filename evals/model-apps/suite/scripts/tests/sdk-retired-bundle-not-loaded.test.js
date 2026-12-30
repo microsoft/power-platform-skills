@@ -1,5 +1,5 @@
 'use strict'; // @test area=hosts layer=unit kind=guard
-// The plugins run on the SDK (vendor/cds-maker-sdk.v2.core.cjs; model-apps also its Node adapters, cds-maker-sdk.node.cjs): model-apps through the compatibility entry
+// The plugins run on the SDK (vendor/cds-maker-sdk.core.cjs; model-apps also its Node adapters, cds-maker-sdk.node.cjs): model-apps through the compatibility entry
 // (host/sdk-bundle.js → engine/transport/sdk-facade.js), pcf on the bundle's native families (pcf lib/pcf-dataverse.js).
 // The retired bundle is no longer vendored (its trail and the workspace it left are recorded as test fixtures), and nothing that ships
 // may name it — a copy put back beside the SDK's files would load: two bundles in one process have two sets of error classes, so an
@@ -36,19 +36,19 @@ function shippedModules() {
   return out;
 }
 
-// Comments may still cite the v1 bundle as where a behaviour was measured; only code that names it can load it.
+// Comments may still cite the retired single-file SDK bundle as where a behaviour was measured; only code that names it can load it.
 function withoutComments(text) {
   return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
 }
 
-test('no shipped module of model-apps or pcf names the v1 SDK bundle in code', () => {
+test('no shipped module of model-apps or pcf names the retired single-file SDK bundle in code', () => {
   const files = shippedModules();
   assert.ok(files.length > 100, `the walk found the shipped modules (${files.length})`);
-  // A string naming the v1 file, or the extension-less vendor path a require would resolve to it:
+  // A string naming the retired file, or the extension-less vendor path a require would resolve to it:
   //   require('../vendor/cds-maker-sdk.cjs')   path.join(VENDOR, 'cds-maker-sdk.cjs')   require('../vendor/cds-maker-sdk')
   // (The SDK's source package directory, `packages/cds-maker-sdk`, is not a bundle: run-tests.js runs its tests from it.)
-  const V1 = /['"`](?:[^'"`\n]*[/\\])?cds-maker-sdk\.cjs['"`]|['"`][^'"`\n]*vendor[/\\]cds-maker-sdk['"`]/;
-  const naming = files.filter((file) => V1.test(withoutComments(fs.readFileSync(file, 'utf8'))))
+  const RETIRED_BUNDLE_PATH = /['"`](?:[^'"`\n]*[/\\])?cds-maker-sdk\.cjs['"`]|['"`][^'"`\n]*vendor[/\\]cds-maker-sdk['"`]/;
+  const naming = files.filter((file) => RETIRED_BUNDLE_PATH.test(withoutComments(fs.readFileSync(file, 'utf8'))))
     .map((file) => path.relative(PLUGINS, file).split(path.sep).join('/'));
   assert.deepEqual(naming, []);
 });
@@ -97,7 +97,7 @@ test('loading every shipped library module and making each plugin\'s SDK loads t
     assert.deepEqual(seen.failed, [], 'every library module loads on its own');
     assert.ok(seen.loaded > 300, `the walk loaded the library modules (${seen.loaded})`);
     assert.deepEqual(seen.made, ['function', 'function'], 'both plugins made their SDK');
-    assert.deepEqual(seen.bundles, ['model-apps/scripts/vendor/cds-maker-sdk.node.cjs', 'model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs', 'pcf/scripts/vendor/cds-maker-sdk.v2.core.cjs']);
+    assert.deepEqual(seen.bundles, ['model-apps/scripts/vendor/cds-maker-sdk.core.cjs', 'model-apps/scripts/vendor/cds-maker-sdk.node.cjs', 'pcf/scripts/vendor/cds-maker-sdk.core.cjs']);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }

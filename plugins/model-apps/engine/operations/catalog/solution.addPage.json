@@ -8,10 +8,12 @@
     "solution.addPage": "on"
   },
   "hosting": {
-    "solution.addPage": "on"
+    "solution.addPage": "off"
   },
   "reasons": {
     "local": {},
-    "hosting": {}
+    "hosting": {
+      "solution.addPage": "[later] it adds a generative page to a solution, a write; generative pages need the page backend on host ports and a pinned page compiler, which the service does not have yet"
+    }
   }
 }

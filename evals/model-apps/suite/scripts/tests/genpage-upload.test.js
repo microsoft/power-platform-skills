@@ -39,6 +39,9 @@ function tmp() {
 
 // The folder whose .maker-workspace holds the pages lease an upload with --app-id takes: one of this file's own, never the folder the tests run in.
 const LEASE_DIR = tmp();
+// A create placed in an app keeps a record on this machine until the page is placed (host/page-create-record.js): each test keeps its own,
+// in a folder of this file's, so no test runs as the rerun of another's create, and none writes under the real home.
+test.beforeEach(() => { process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = tmp(); });
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const PAGE = '9f1b2c3d-4e5f-4a6b-8c9d-0e1f2a3b4c5d'; // the page the environment already holds, placed in APP
@@ -613,8 +616,9 @@ test('main forwards every option to the backend, by value: the checked bytes, th
   assert.strictEqual(r.ok, true, `expected success, got ${JSON.stringify(r.payload)}`);
   assert.strictEqual(envSeen, ENV, 'the backend is made for the environment that was named');
 
-  // EXACT values, distinct enough that a dropped option or a swap cannot pass.
-  const [args] = only(genpage, 'create');
+  // EXACT values, distinct enough that a dropped option or a swap cannot pass - and the create's record kept before it sends (beforeSend).
+  const [{ beforeSend, ...args }] = only(genpage, 'create');
+  assert.strictEqual(typeof beforeSend, 'function', 'a create placed in the app keeps its record before anything is sent');
   assert.deepStrictEqual(args, {
     source: TEXT, name: 'NamedPage', prompt: 'the approved prompt', agentMessage: 'msg', dataSources: 'account,contact', model: 'MODEL-9',
     connectorBindings: connectors, actionBindings: actions,
@@ -764,8 +768,35 @@ test('what the backend says about a placement is passed on: the report says the 
 
 // ── What is reported ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('a page whose publish failed is written and recorded, and reported as a failure that carries its id and the way on', async () => {
-  const failed = { publish: { kind: 'failed', detail: 'the publish timed out' } };
+// A publish the service refused (HTTP 403): it changed nothing, so what runs is known.
+const REFUSED_PUBLISH = () => ({ publish: Object.defineProperty({ kind: 'failed', detail: 'the publish was refused' }, 'cause', { value: Object.assign(new Error('the publish was refused'), { name: 'ConnectionError', statusCode: 403, url: 'https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml' }) }) });
+
+// One whose answer was lost may have been applied: a second publish would put live whatever the draft holds by then, so the report says neither that the page is live nor that it is not, and sends the caller to look first.
+test('a page whose publish may have been applied is not said to be live or not: the published page is checked before anything is published again', async () => {
+  const lost = { publish: { kind: 'failed', detail: 'the publish timed out' } };
+  const file = codeFile();
+  seedBase(file);
+  const upd = await run(updateArgs(file), environment({ onUpdate: () => lost }));
+  const created = await run(createArgs(codeFile(), NAMED), environment({ onCreate: () => lost }));
+  const placing = await run(createArgs(codeFile(), [...NAMED, '--add-to-sitemap']), environment({ onCreate: () => lost }));
+  for (const r of [upd, created, placing]) {
+    assert.strictEqual(r.ok, false);
+    assert.match(r.payload.error, /its publish was sent and failed \(the publish timed out\), so it may have taken effect: whether the page is live is not known\. Check the published page first\. If it does not show this content: /);
+    assert.doesNotMatch(r.payload.error, /it is not live yet|still serves the previously published copy/);
+  }
+  assert.match(upd.payload.error, new RegExp(`If it does not show this content: run the upload again as an update \\(--page-id ${PAGE}\\)`));
+  assert.match(placing.payload.error, new RegExp(`If it does, only its placement is left: node scripts/genpage\\.js add-to-app --env \\S+ --app-id \\S+ --page-id ${NEW_ID}\\.$`));
+  assert.doesNotMatch(created.payload.error, /only its placement is left/);
+  // The upload also adds the default view of each table the page reads to the app, after the publish: a lost one leaves that undone, and publishing again is not the way to it.
+  const none = codeFile();
+  seedBase(none);
+  const unbound = await run([...updateArgs(none), '--clear-data-sources'], environment({ onUpdate: () => lost }));
+  assert.doesNotMatch(unbound.payload.error, /default views/, 'a page that reads no table');
+  assert.match(upd.payload.error, new RegExp(`If it does, what is left is to add the default views of the tables it reads to the app: node scripts/genpage\\.js add-to-app --env \\S+ --app-id \\S+ --page-id ${PAGE} --views-only, which leaves the app's navigation as it is \\(publishing the app for the views\\) and does not publish the page again\\.$`));
+});
+
+test('a page whose publish was refused is written and recorded, and reported as a failure that carries its id and the way on', async () => {
+  const failed = REFUSED_PUBLISH();
   // An UPDATE: the way on is the update again — the page is in the app, so every guard an update makes can be made.
   const file = codeFile();
   seedBase(file);
@@ -773,7 +804,7 @@ test('a page whose publish failed is written and recorded, and reported as a fai
   const upd = await run(updateArgs(file), updating);
   assert.strictEqual(upd.ok, false);
   assert.strictEqual(upd.payload.pageId, PAGE);
-  assert.match(upd.payload.error, new RegExp(`page ${PAGE} was updated and saved, but publishing it failed \\(the publish timed out\\) — the runtime still serves the previously published copy`));
+  assert.match(upd.payload.error, new RegExp(`page ${PAGE} was updated and saved, but publishing it failed \\(the publish was refused\\) — the runtime still serves the previously published copy`));
   assert.match(upd.payload.error, new RegExp(`Run the upload again as an update \\(--page-id ${PAGE}\\) to publish it`));
   assert.strictEqual(updating.of('placeInApp').length, 0, 'a page that is not published is not placed, and its tables are not pinned');
   assert.strictEqual(readMarker(file).source, 'upload', 'its base is recorded');
@@ -785,7 +816,7 @@ test('a page whose publish failed is written and recorded, and reported as a fai
   const r = await run(createArgs(created, [...NAMED, '--add-to-sitemap']), creating);
   assert.strictEqual(r.ok, false);
   assert.strictEqual(r.payload.pageId, NEW_ID);
-  assert.match(r.payload.error, new RegExp(`page ${NEW_ID} was created, but publishing it failed \\(the publish timed out\\) — it is not live yet`));
+  assert.match(r.payload.error, new RegExp(`page ${NEW_ID} was created, but publishing it failed \\(the publish was refused\\) — it is not live yet`));
   assert.match(r.payload.error, new RegExp(`run the same command again with --page-id ${NEW_ID} added and nothing else changed`));
   assert.doesNotMatch(r.payload.error, /Run the upload again as an update/, 'an update is the advice that cannot be followed');
   assert.strictEqual(creating.of('placeInApp').length, 0, 'a page that is not published is not placed');
@@ -1026,6 +1057,63 @@ test('a create that did not finish has not joined the solution yet — the same 
   assert.strictEqual(second.ok, true, JSON.stringify(second.payload));
   assert.deepStrictEqual(genpage.inSolution, [{ pageId: NEW_ID, solution: 'ContosoCore', componentType: 10372 }]);
   assert.strictEqual(genpage.of('create').length, 1);
+});
+
+// Every stop after the page is written and before the solution step. Off (`notJoined` left out of one): the page followed there never joins the solution.
+test('a run given a solution that stops before the solution step says the page is not in it, and what adds it', async () => {
+  const lost = { publish: { kind: 'failed', detail: 'the publish timed out' } };
+  const noPlacement = (error) => () => { throw error; };
+  const owed = Object.assign(new Error('the views were saved, but the publish may still take effect.'), { code: 'publish-owed', saved: true, savedViewsOnly: true });
+  const named = (name) => NAMED.map((arg, i) => (NAMED[i - 1] === '--name' ? name : arg)); // a title of its own: each run leaves a record under it
+  const join = (solution) => new RegExp(` The page is not in solution ${solution} yet: .*run node scripts/add-page-to-solution\\.js \\S+ ${solution} --page-ids ${NEW_ID}\\.$`);
+  for (const [what, options, extra] of [
+    ['placement', { placement: noPlacement(new Error('the app could not be saved')) }, ['--add-to-sitemap']],
+    ['draft placement', { placement: noPlacement(new Error('the app could not be saved')) }, ['--add-to-sitemap', '--draft']],
+    ['placement saved', { placement: noPlacement(Object.assign(new Error('refused'), { code: 'GENPAGE_APP_PUBLISH_FAILED', saved: true })) }, ['--add-to-sitemap']],
+    ['app publish owed', { placement: noPlacement(owed) }, ['--add-to-sitemap']],
+    ['app publish owed for views alone', { placement: noPlacement(owed) }, ['--data-sources', 'account']],
+    ['publish in doubt', { onCreate: () => lost }, ['--add-to-sitemap']],
+    ['publish in doubt, views left', { onCreate: () => lost }, ['--data-sources', 'account']],
+    ['publish refused', { onCreate: REFUSED_PUBLISH }, ['--add-to-sitemap']],
+  ]) {
+    const report = async (...solution) => (await run(createArgs(codeFile(), [...named(`Join ${what} ${solution}`), ...extra, ...solution]), environment(options))).payload.error;
+    assert.match(await report('--solution', 'ContosoCore'), join('ContosoCore'), what);
+    for (const none of [await report(), await report('--solution', 'Default')]) assert.doesNotMatch(none, /add-page-to-solution/, `${what}: no solution to join`);
+  }
+  for (const [what, onUpdate] of [['in doubt', () => lost], ['refused', REFUSED_PUBLISH]]) {
+    const file = codeFile();
+    seedBase(file);
+    const { error } = (await run([...updateArgs(file), '--solution', 'ContosoCore'], environment({ onUpdate }))).payload;
+    assert.match(error, new RegExp(` The page is not in solution ContosoCore yet: .*run node scripts/add-page-to-solution\\.js \\S+ ContosoCore --page-ids ${PAGE}\\.$`), `an update's publish ${what}`);
+  }
+});
+
+// The page was in the navigation before this run, and none of its views got in. Off (`placed` left out): the maker is told that the page is not in the navigation.
+test('an upload whose app publish failed with nothing new saved says that the page is in the navigation', async () => {
+  const error = Object.assign(new Error('the default view was not added, and publishing the app failed'), { code: 'GENPAGE_APP_PUBLISH_FAILED', saved: false, placed: true });
+  const { payload } = await run(createArgs(codeFile(), [...NAMED, '--add-to-sitemap']), environment({ placement: () => { throw error; } }));
+  assert.match(payload.error, /it is placed in app \S+ saved navigation, but the app's publish is not finished: the default view was not added/);
+  assert.doesNotMatch(payload.error, /NOT added to/);
+});
+
+// What a page published in Maker still lacks in its app. Off (`inApp`, and `views` of changedPageWays): the maker who follows the message ends with a live page that no app shows,
+// or whose tables the maker's "/" picker does not list.
+test('publish it in Maker is never the last step for a page that still has to be placed, or whose tables\u2019 views are left', async () => {
+  const placeIt = `then run node scripts/genpage\\.js add-to-app --env \\S+ --app-id ${APP} --page-id (?:${NEW_ID}|${PAGE})`;
+  const noMarker = (file) => fs.mkdirSync(path.join(path.dirname(file), `.${path.basename(file)}.genpage-base.json`)); // a folder at the marker's name: it cannot be written
+  for (const [extra, said] of [[['--add-to-sitemap'], `${placeIt}, or delete it`], [['--data-sources', 'account'], `${placeIt} --views-only for the default views of the tables it reads, or delete it`], [[], 'Maker, or delete it']]) {
+    const file = codeFile();
+    noMarker(file);
+    const { error } = (await run(createArgs(file, [...NAMED.map((arg) => (arg === 'N' ? `Unmarked ${extra}` : arg)), ...extra]), environment({ onCreate: REFUSED_PUBLISH }))).payload;
+    assert.match(error, new RegExp(`publish page ${NEW_ID} in .*${said}`), String(extra));
+  }
+  const changed = (readsTables) => Object.assign(new Error('changed.'), { code: 'deployed-changed', outcome: 'nothing', differing: ['model'], readsTables });
+  for (const [readsTables, said] of [[true, `${placeIt} --views-only for the default views of the tables it reads\\. To replace`], [false, 'in Maker\\. To replace']]) {
+    const file = codeFile();
+    seedBase(file);
+    const { error } = (await run(updateArgs(file), environment({ onUpdate: () => { throw changed(readsTables); } }))).payload;
+    assert.match(error, new RegExp(`To keep that change, publish page ${PAGE} ${readsTables ? 'in Maker, ' : ''}${said}`));
+  }
 });
 
 test('an upload with no --solution asks nothing of any solution, as before', async () => {

@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
 // Configuration and the managed manifest groups (declared forms, dashboards, rules and process flows).
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
@@ -18,7 +19,7 @@ const { resolveSubgridView } = require('./subgrid-checks.js');
 const { declaredDashboardsByKey } = require('./dashboard-checks.js');
 
 // The declared forms (forms[].reconcile "declared") the spec holds while the declared form build is on (engine/contract/declared-features.js),
-// by layout key (`<table>/<form type>/<name>`, lower case: formLayoutKey) — the key a committed form group is stored under.
+// by layout key (`<table>/<form type>/<name>`, lower case: formLayoutKey) - the key a committed form group is stored under.
 function declaredFormsByKey(spec) {
   const out = new Map();
   if (!declaredFeatureOn('forms')) return out;
@@ -72,7 +73,7 @@ async function verifyManagedForm(spec, f, g, read, { add, unverified, formIdenti
     if (!qv || !qv.lookup || !qv.targetEntity || !qv.form) continue;
     const target = String(qv.targetEntity).toLowerCase();
     // The QuickView the spec declares for this lookup, as validation picks it (app-spec.js: its name on the target table, of type
-    // QuickView — a same-named Main form is not it). Its binding decides which row it is; with none, the name query below stands.
+    // QuickView - a same-named Main form is not it). Its binding decides which row it is; with none, the name query below stands.
     const declaredTarget = (spec.forms || []).find((x) => x && x.name === qv.form && String(x.entity).toLowerCase() === target && (x.formType || 'Main') === 'QuickView');
     const who = declaredTarget && typeof formIdentity === 'function' ? formIdentity(declaredTarget) : null;
     if (who) {
@@ -163,7 +164,7 @@ function registerManaged(ctx) {
 
   // The configuration kinds: one check per declared item and aspect (definition, binding, value, implementation, publication, version),
   // in declaration order. A Custom API whose implementation is not proven (no plug-in type: a scaffold) is reported as unverified, not as
-  // missing — the API is deployed; whether it runs is not something a read can prove. A reader without the getter says so. Under
+  // missing - the API is deployed; whether it runs is not something a read can prove. A reader without the getter says so. Under
   // `configurationIdentity: "stable-v1"` the getter reads each item at the id the workspace's binding store holds (`opts.managedManifest`),
   // and an item whose attempt is still pending (managed-settlement-pending) proves nothing yet: it is unverified, never a pass.
   if (require('../contract/configuration-artifacts.js').usesConfiguration(spec)) {
@@ -182,7 +183,7 @@ function registerManaged(ctx) {
   }
 
   // The managed bindings of this workspace (`opts.managedManifest`: managed-bindings.js managedManifestView, read-only). A committed view or
-  // chart group is held to the row it is bound to, by a fresh read of the service by that id — the name checks above cannot tell a namesake
+  // chart group is held to the row it is bound to, by a fresh read of the service by that id - the name checks above cannot tell a namesake
   // from the bound row. A group with an attempt still pending, or one whose stored record is not usable, proves nothing yet: it is listed as
   // unverified, never as a pass or a failure. Verify only reads: nothing here writes, binds, clears a debt or publishes.
   //
@@ -242,7 +243,7 @@ function registerManaged(ctx) {
         let rows = [];
         let readError = null;
         try {
-          rows = await read.queryRecords(t[0], { select: [t[1]], filter: `${t[1]} eq ${g.root.id}`, top: 1 });
+          rows = await read.queryRecords(t[0], { select: [t[1]], filter: `${t[1]} eq ${odataGuid(g.root.id)}`, top: 1 });
         } catch (error) {
           readError = error;
         }

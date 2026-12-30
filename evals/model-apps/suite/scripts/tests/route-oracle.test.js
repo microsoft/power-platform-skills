@@ -180,7 +180,7 @@ const FAULTS = {
   // Two sends trade places: the two relationship deletes go out in the other order.
   'reordered-sends': {
     code: kit.swapProductUrls('/RelationshipDefinitions(0a7c1e00-0000-4000-8000-000000000031)', '/RelationshipDefinitions(0a7c1e00-0000-4000-8000-000000000032)'),
-    diff: /^\s*\+ +\d+ .*"op":"DELETE [^"]*\/RelationshipDefinitions\(0a7c1e00-0000-4000-8000-000000000032\)","call":1,"attempt":1,"offer":34,/m,
+    diff: /^\s*\+ +\d+ .*"op":"DELETE [^"]*\/RelationshipDefinitions\(0a7c1e00-0000-4000-8000-000000000032\)","call":1,"attempt":1,"offer":33,/m,
   },
   // A transport policy input changes: the time a write may wait.
   'changed-timeout': {
@@ -327,7 +327,7 @@ function recordThenCheck(t, name, scenario, recordCode, checks) {
   const work = tempDir(t, name);
   const preload = (label, code) => { const p = path.join(work, `${label}.js`); fs.writeFileSync(p, code); return p; };
   const recorded = path.join(work, 'recorded');
-  const rec = runner(['--only', scenario, '--source-sha', '0'.repeat(40), '--out-dir', recorded, '--preload', preload('record', recordCode)], { work });
+  const rec = runner(['--only', scenario, '--out-dir', recorded, '--preload', preload('record', recordCode)], { work });
   assert.equal(rec.status, 0, rec.out);
   return Object.fromEntries(Object.entries(checks).map(([label, code]) => [label, runner(['--check', '--only', scenario, '--fixtures-dir', recorded, '--preload', preload(label, code)], { work })]));
 }
@@ -464,10 +464,9 @@ test('removing the gate from the entry\'s source fails the recording that probes
 });
 test('recording twice gives the same bytes', { skip }, (t) => {
   const work = tempDir(t, 'record');
-  const sha = '0'.repeat(40);
-  const first = runner(['--operation', 'teardown', '--source-sha', sha, '--out-dir', path.join(work, 'first')], { work });
+  const first = runner(['--operation', 'teardown', '--out-dir', path.join(work, 'first')], { work });
   assert.equal(first.status, 0, first.out);
-  const second = runner(['--operation', 'teardown', '--source-sha', sha, '--out-dir', path.join(work, 'second')], { work });
+  const second = runner(['--operation', 'teardown', '--out-dir', path.join(work, 'second')], { work });
   assert.equal(second.status, 0, second.out);
   const names = fs.readdirSync(path.join(work, 'first', 'teardown')).sort();
   assert.deepEqual(names, fixtureNames().map((n) => `${n}.jsonl`));

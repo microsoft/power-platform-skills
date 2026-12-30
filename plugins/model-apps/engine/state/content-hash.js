@@ -4,20 +4,20 @@
 // The pages and web-resources phase slices in phase-diff.js only see the SPEC. A page carries its
 // `source.codeFile` PATH but not the file BYTES; a web resource may carry a `contentPath` instead of
 // inline `content`/`contentBase64`. So editing the .tsx (or the referenced web-resource file) while
-// leaving the spec JSON identical was INVISIBLE to diffPhases — a real content change reported as "no
+// leaving the spec JSON identical was INVISIBLE to diffPhases - a real content change reported as "no
 // change since last apply". That false negative is exactly what makes a naive partial apply unsafe, so
 // the changed-only design (docs/app-builder-design.md) fixes it by hashing the on-disk content and
 // folding the hash into the diffed slice.
 //
 // annotateContentHashes returns a SHALLOW-CLONED spec (the pages/webResources arrays are re-mapped;
-// nothing is mutated in place — the real spec object is still handed to the build engine untouched)
+// nothing is mutated in place - the real spec object is still handed to the build engine untouched)
 // whose implemented pages and contentPath web resources each carry a stable `__contentSha`. Because the
 // phase-diff pages/web-resources slices serialize the whole page/web-resource object, that field flows
 // into the diff automatically; no change to phase-diff.js's pure slice logic is needed.
 //
 // I/O is INJECTED via `readFile(relPath) -> string|Buffer|null` so this module stays pure and unit
 // testable. A null/undefined return or a throw (missing, unreadable, or permission-denied file) yields
-// `__contentSha: null`, which still DIFFERS from any real hex hash — so a vanished or unreadable source
+// `__contentSha: null`, which still DIFFERS from any real hex hash - so a vanished or unreadable source
 // reads as CHANGED (fail-closed), never as a silent no-op that could bless an un-deployed edit.
 //
 // The two things this module cannot do in a realm with no Node are taken by createContentHash:
@@ -36,7 +36,7 @@ const { requirePorts } = require('../support/required-ports.js');
 // Resolve the on-disk source path a page's content lives at, or null for an intent (design-only) page
 // that has nothing on disk to hash. Delegates to the canonical page-source normalizer so the legacy
 // top-level `codeFile`, the `source:{kind:'tsx',codeFile}` shape, and whitespace-trimming rules are
-// resolved identically to the build engine (app-spec.js normalizePageSource) — a second copy of that
+// resolved identically to the build engine (app-spec.js normalizePageSource) - a second copy of that
 // logic here could drift and hash the wrong path.
 function pageContentPath(page) {
   const src = normalizePageSource(page);
@@ -76,7 +76,7 @@ function createContentHash(ports) {
 
   // Return a shallow clone of `spec` with `__contentSha` folded into every implemented page and every
   // contentPath web resource. `readFile` performs the actual I/O (see module header). Inline-content web
-  // resources (content / contentBase64) are left untouched — their bytes already live in the spec, so the
+  // resources (content / contentBase64) are left untouched - their bytes already live in the spec, so the
   // spec diff catches those edits without a hash.
   function annotateContentHashes(spec, readFile) {
     if (!spec || typeof spec !== 'object' || typeof readFile !== 'function') return spec;
@@ -95,7 +95,7 @@ function createContentHash(ports) {
     if (Array.isArray(spec.pages)) {
       clone.pages = spec.pages.map((p) => {
         const rel = p && typeof p === 'object' ? pageContentPath(p) : null;
-        if (!rel) return p; // intent page (no tsx) — nothing on disk to hash
+        if (!rel) return p; // intent page (no tsx) - nothing on disk to hash
         return { ...p, __contentSha: safeHash(rel) };
       });
     }
@@ -110,8 +110,8 @@ function createContentHash(ports) {
     return clone;
   }
 
-  // The hash annotateContentHashes recorded for the page `key` in `spec` — the annotated spec an earlier apply (or a download) wrote to last-applied.json, read back by
-  // deployed-baseline.js readBaseline, which returns it only for the app and environment being built — or null when there is none to compare with: no baseline, no page of that key,
+  // The hash annotateContentHashes recorded for the page `key` in `spec` - the annotated spec an earlier apply (or a download) wrote to last-applied.json, read back by
+  // deployed-baseline.js readBaseline, which returns it only for the app and environment being built - or null when there is none to compare with: no baseline, no page of that key,
   // an intent page (nothing on disk to hash), or a source that could not be read then (recorded as null, which no hash equals). A page is "the one that was last sent" when its
   // bytes hash to this (sha256 of the raw file, as annotateContentHashes hashes them), and nothing else about the page decides it.
   function recordedContentSha(spec, key) {
@@ -143,7 +143,7 @@ function createContentHash(ports) {
   // The same on-disk check for a web resource read from `contentPath`. Schema validation proves only
   // that the path TEXT stays in the app folder; the filesystem decides whether it names a regular file
   // that does not leave the folder through a link or junction. Without this, the build found out in its
-  // web-resources phase — after the solution and tables were already written — and halted half-built.
+  // web-resources phase - after the solution and tables were already written - and halted half-built.
   function webResourceSourceFileErrors(spec, appDir, deps = {}) {
     if (!spec || !Array.isArray(spec.webResources) || !appDir) return [];
     const sourceDeps = typeof deps === 'function' ? { isFile: deps, realpath: (p) => p } : deps;

@@ -448,9 +448,13 @@ function runCase(def, runDir, configDir, limits = {}) {
   const base = { ...process.env };
   for (const key of Object.keys(base)) if (HOST_VARIABLES.test(key)) delete base[key];
   const caseEnv = typeof def.env === 'function' ? def.env(ctx) : (def.env || {});
+  // Each case its own config folder inside the recording's: a placed page create keeps a record there of a
+  // create that did not finish, which the next run of the same command reads. Shared, one case's record would steer another case's run.
+  const caseConfigDir = path.join(configDir, `case-${path.basename(runDir)}`);
+  fs.mkdirSync(caseConfigDir, { recursive: true });
   const childEnv = envWithOnlyOnPath(base, toolDir, {
     POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1',
-    POWER_PLATFORM_SKILLS_CONFIG_DIR: configDir,
+    POWER_PLATFORM_SKILLS_CONFIG_DIR: caseConfigDir,
     TMP: ctx.tmp, TEMP: ctx.tmp, TMPDIR: ctx.tmp,
     ...toolEnv,
     ...caseEnv,
@@ -540,7 +544,7 @@ function refuseSystemEnded(script, file, records) {
  */
 function assertCliGoldens(script, records, options = {}) {
   const { assertGolden, GOLDEN_DIR, UPDATE } = require('./golden.js');
-  const { update = UPDATE, write = assertGolden } = options;
+  const { update = UPDATE, write = assertGolden, platform = process.platform } = options;
   const text = JSON.stringify(records, null, 2) + '\n';
   const name = goldenName(script);
   if (update) {
@@ -556,8 +560,13 @@ function assertCliGoldens(script, records, options = {}) {
     if (!(id in records)) { problems.push(`${script} run "${id}": recorded in ${name} but no longer run`); continue; }
     if (!(id in expected)) { problems.push(`${script} run "${id}": new, not in ${name}`); continue; }
     for (const field of ['argv', 'exit', 'stdout', 'stderr', 'files']) {
-      if (JSON.stringify(expected[id][field]) !== JSON.stringify(records[id][field])) {
-        problems.push(`${script} run "${id}": ${field} differs\n    expected ${show(expected[id][field])}\n    actual   ${show(records[id][field])}`);
+      let actual = records[id][field];
+      // A Windows helper may take five seconds on a busy runner; it prints this exact notice once, without changing the command's answer.
+      if (field === 'stderr' && platform === 'win32' && typeof actual === 'string') {
+        actual = actual.replace(/(^|\n)Still working: waiting for Windows PowerShell to check that a private folder is yours alone\. This can take a minute or two on a new or busy machine\.\n/, '$1');
+      }
+      if (JSON.stringify(expected[id][field]) !== JSON.stringify(actual)) {
+        problems.push(`${script} run "${id}": ${field} differs\n    expected ${show(expected[id][field])}\n    actual   ${show(actual)}`);
       }
     }
   }

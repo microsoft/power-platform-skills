@@ -1,5 +1,5 @@
 'use strict';
-// SDK first, pac as the fallback — the rule list-connections.js, connector.js and solution-settings.js share. The rule is
+// SDK first, pac as the fallback - the rule list-connections.js, connector.js and solution-settings.js share. The rule is
 // engine/transport/sdk-first.js, whose header says which refusals send a read to pac and why; this
 // is its Node host module, and every function it exports is the one that module's createSdkFirst returns over these ports:
 //   url                 host/contract-host.js parseUrlFacts, Node's WHATWG URL parser (the same parse as the shared factory's `url`,

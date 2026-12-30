@@ -1,6 +1,6 @@
 'use strict';
 // The `clock` port for a Node host (engine/ports/clock.js defines it): now() is Date.now, and sleep(ms, { cancel }) is a Node
-// timer that a cancellation clears — the wait itself ends, not only the promise that awaits it.
+// timer that a cancellation clears - the wait itself ends, not only the promise that awaits it.
 
 // Node fires a timer longer than 2^31 - 1 ms at once (with a TimeoutOverflowWarning), so a long sleep is a chain of shorter
 // ones, each re-checking the time left. The value is the engine's (engine/ports/cancel.js), shared with host/node/http.js; it is

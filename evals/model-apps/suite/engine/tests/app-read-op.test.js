@@ -16,9 +16,9 @@ const { capturePriorSpec } = require('../../../../../plugins/model-apps/engine/r
 const { takeUrl, contractParse } = require('../../../../../plugins/model-apps/engine/ports/url.js');
 const { pagesApp } = require('../../scripts/tests/helpers/pages-app.js');
 
-// The Node adapters first: they install the headless `window` the core needs when it loads.
+// The Node adapters first, in the order host/sdk-bundle.js loads them.
 require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
-const core = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+const core = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
 
 const SDK_PORT = Object.freeze({ core, attestation: Object.freeze({ sha256: '0'.repeat(64), byteLength: 1 }) });
 const TARGET = 'https://contoso.crm.dynamics.com';
@@ -110,9 +110,8 @@ test('the managed views are offered only to a local run that asks for the restor
 test('an app that is not there is a failure that changed nothing: the session closes, nothing is staged or published', async () => {
   const host = hostFor();
   const api = host.http;
-  api.expect({ method: 'GET', path: "/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName", reply: { status: 200, body: { EntitySetName: 'appmodules' } } });
   api.expect({ method: 'GET', path: "/api/data/v9.0/appmodules?$select=appmoduleid&$filter=uniquename%20eq%20'contoso_app'&$top=1", reply: { status: 200, body: { value: [] } } });
-  // The second query is sent to the set name the first one asked for: the run asks each table's set name once.
+  // Neither query asks for the set name first: a platform table's is known (engine/transport/dataverse-shim.js KNOWN_SET_NAMES).
   api.expect({ method: 'GET', path: "/api/data/v9.0/appmodules?$select=appmoduleid%2Cuniquename%2Cname&$filter=name%20eq%20'contoso_app'&$top=50", reply: { status: 200, body: { value: [] } } });
   const answer = await engineOver(host).run({ op: 'app.read', input: { app: 'contoso_app', languageCode: 1033 } }, { invocation: invocationOf(host) });
   assert.equal(answer.ok, false, JSON.stringify(answer));
@@ -141,7 +140,6 @@ test('a core that hands the engine a live graph of another realm is refused at t
     return Object.create(api, { queryRecords: { value: async (...args) => parseThere(JSON.stringify(await api.queryRecords(...args))) } });
   };
   const host = hostFor();
-  host.http.expect({ method: 'GET', path: "/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName", reply: { status: 200, body: { EntitySetName: 'appmodules' } } });
   host.http.expect({ method: 'GET', path: "/api/data/v9.0/appmodules?$select=appmoduleid&$filter=uniquename%20eq%20'contoso_app'&$top=1", reply: { status: 200, body: { value: [] } } });
   const sdk = { core: unmarshalled, attestation: SDK_PORT.attestation };
   const engine = createEngine({}, { profile: 'local', diagnostics: 'full', services: { url: host.ports.url, facts: { pluginVersion: '0.0.0-test' } } });
@@ -168,7 +166,6 @@ test('an answer holding a null-prototype dictionary of another realm is refused 
     return Object.create(api, { queryRecords: { value: async (...args) => (await api.queryRecords(...args)).map((row) => Object.assign(bareThere(), row)) } });
   };
   const host = hostFor();
-  host.http.expect({ method: 'GET', path: "/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName", reply: { status: 200, body: { EntitySetName: 'appmodules' } } });
   host.http.expect({ method: 'GET', path: "/api/data/v9.0/appmodules?$select=appmoduleid&$filter=uniquename%20eq%20'contoso_app'&$top=1", reply: { status: 200, body: { value: [{ appmoduleid: APP_ID }] } } });
   const sdk = { core: unmarshalled, attestation: SDK_PORT.attestation };
   const engine = createEngine({}, { profile: 'local', diagnostics: 'full', services: { url: host.ports.url, facts: { pluginVersion: '0.0.0-test' } } });
@@ -237,7 +234,6 @@ test('a read is refused unless the host names the app it opened the read for, an
 });
 
 test('the app a request resolves to is bound to the host\'s selection as each part is known: another app is refused, nothing staged', async () => {
-  const entitySet = { method: 'GET', path: "/api/data/v9.0/EntityDefinitions(LogicalName='appmodule')?$select=EntitySetName", reply: { status: 200, body: { EntitySetName: 'appmodules' } } };
   const refusedOnce = async (host, input, selection) => {
     // Full diagnostics, so the case sees which refusal it was (the safe answer says only that nothing changed).
     const engine = createEngine({}, { profile: 'local', diagnostics: 'full', services: { url: host.ports.url, facts: { pluginVersion: '0.0.0-test' } } });
@@ -253,12 +249,10 @@ test('the app a request resolves to is bound to the host\'s selection as each pa
   await refusedOnce(hostFor(), { app: OTHER_ID }, { uniqueName: 'contoso_app', appId: APP_ID });
   // The unique name, as the lookup by unique name finds it: refused right after that lookup.
   const byName = hostFor();
-  byName.http.expect(entitySet);
   byName.http.expect({ method: 'GET', path: "/api/data/v9.0/appmodules?$select=appmoduleid&$filter=uniquename%20eq%20'contoso_app'&$top=1", reply: { status: 200, body: { value: [{ appmoduleid: APP_ID }] } } });
   await refusedOnce(byName, { app: 'contoso_app' }, { uniqueName: 'other_app' });
   // An id whose unique name the host did not name: refused after the unique-name read, before anything of the app is read.
   const byId = hostFor();
-  byId.http.expect(entitySet);
   byId.http.expect({ method: 'GET', path: `/api/data/v9.0/appmodules?$select=uniquename&$filter=appmoduleid%20eq%20${APP_ID}&$top=1`, reply: { status: 200, body: { value: [{ uniquename: 'contoso_app' }] } } });
   await refusedOnce(byId, { app: APP_ID }, { uniqueName: 'other_app' });
 });
@@ -356,6 +350,47 @@ test('a faulted read session is never published: a call after close, swallowed, 
   assert.throws(() => staging.publish(), { code: 'SESSION_CLOSED' });
   await staging.abort();
   assert.deepEqual(host.stagingState(), { fragments: null, tree: {}, spec: null, baseline: null, unpublished: 0 });
+});
+
+// A failure's body a token was sent for is copied with the token taken out before the SDK sees it (transport/http-client.js
+// `deliver`). A hosted session's copy keeps each key the body has as its own: a `__proto__` key stays a key and sets no
+// prototype, so the answer is plain data the read-only session hands out. A local session's copy is made as it always was.
+test('a hosted read session keeps a failure body\'s own __proto__ key as data; a local one answers as before', async () => {
+  const { admitNative, openNative } = require('../../../../../plugins/model-apps/engine/native-views.js');
+  const BODY = '{"error":{"code":"0x80040217","message":"Does not exist","__proto__":{"nested":1}},"__proto__":{"polluted":1}}';
+  const readOnce = async (profile) => {
+    const host = hostFor();
+    host.http.expect({ method: 'GET', path: '/api/data/v9.2/appmodules', reply: { status: 404, body: BODY } });
+    const admitted = admitNative(appRead, invocationOf(host), profile);
+    assert.ok(admitted.native, JSON.stringify(admitted));
+    const { ports } = openNative({
+      op: appRead, native: admitted.native, input: { app: 'contoso_app' }, scope: { note() {} },
+      parseUrl: contractParse(takeUrl(host.ports.url).port), warn: () => {},
+    });
+    let answer;
+    const outcome = await ports.session.read(async (sessions) => { answer = await sessions.app.dataverse.getAbsolute(`${TARGET}/api/data/v9.2/appmodules`); return 'read'; });
+    host.assertDone();
+    return { outcome, answer };
+  };
+  const hosted = await readOnce('hosting');
+  assert.equal(hosted.outcome.status, 'ok', hosted.outcome.error && hosted.outcome.error.message);
+  const { body } = hosted.answer;
+  assert.equal(hosted.answer.status, 404);
+  for (const [value, own] of [[body, { polluted: 1 }], [body.error, { nested: 1 }]]) {
+    assert.equal(Object.getPrototypeOf(value), Object.prototype);
+    assert.ok(Object.hasOwn(value, '__proto__'));
+    assert.deepEqual(Object.getOwnPropertyDescriptor(value, '__proto__'), { value: own, enumerable: true, writable: true, configurable: true });
+    assert.equal(value.polluted, undefined);
+    assert.equal(value.nested, undefined);
+  }
+  assert.deepEqual(Object.keys(body), ['error', '__proto__']);
+  assert.deepEqual(Object.keys(body.error), ['code', 'message', '__proto__']);
+  assert.equal(JSON.stringify(body), BODY);
+  // Today's local copy assigns each key, so its `__proto__` sets the copy's prototype, which no read-only session hands out.
+  const local = await readOnce('local');
+  assert.equal(local.outcome.status, 'failed');
+  assert.equal(local.outcome.error.code, 'SESSION_RESULT_UNAPPROVED');
+  assert.equal(local.answer, undefined);
 });
 
 test('the registry refuses a native descriptor that does not declare its views, or names a view the engine does not have', () => {

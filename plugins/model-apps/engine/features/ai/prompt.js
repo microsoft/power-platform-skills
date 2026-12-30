@@ -1,6 +1,6 @@
 'use strict';
 // Pure helper: build a PromptSpec for a single entity's AI summary.
-// No Dataverse / network access — operates entirely on the spec entity object.
+// No Dataverse / network access - operates entirely on the spec entity object.
 const { labelText } = require('../../contract/app-spec.js');
 
 // Column types preferred over Memo for summary columns.
@@ -25,7 +25,7 @@ function buildPromptSpec(entity, opts) {
   const lang = opts && opts.spec && opts.spec.languageCode;
 
   const entityLogicalName = entity.schemaName.toLowerCase();
-  // The record's primary KEY attribute (its id) — e.g. new_ohproject -> new_ohprojectid. The
+  // The record's primary KEY attribute (its id) - e.g. new_ohproject -> new_ohprojectid. The
   // GptDynamicPrompt data filter matches this against the RecordId input (`<primaryKey> eq RecordId`).
   // It is the entity id, NOT `primaryAttribute` (which is the primary NAME column such as new_name):
   // filtering the name column by a record GUID matches no rows and the summary card errors.

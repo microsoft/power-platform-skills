@@ -9,7 +9,9 @@ function fakeTransport(scripted) {
   const request = async (opts) => {
     calls.push(opts);
     const r = typeof scripted === 'function' ? scripted(opts, calls.length) : scripted;
-    return r;
+    // A service declares the boundary of a multipart answer; an answer scripted with no Content-Type of its own gets the one its body opens with.
+    const opens = /\/\$batch$/.test(opts.url) && r && r.headers && typeof r.body === 'string' ? /^--(\S+)\r?\n/.exec(r.body) : null;
+    return opens && !Object.keys(r.headers).some((h) => h.toLowerCase() === 'content-type') ? { ...r, headers: { ...r.headers, 'content-type': `multipart/mixed; boundary=${opens[1]}` } } : r;
   };
   return { request, calls };
 }
@@ -23,6 +25,18 @@ test('shapes a GET with bearer token + OData headers and parses JSON body', asyn
   assert.strictEqual(calls[0].headers['OData-Version'], '4.0');
   assert.strictEqual(calls[0].body, null); // no body on GET
   assert.deepStrictEqual(res, { status: 200, headers: { etag: 'W/"1"' }, body: { value: [1, 2] } });
+});
+
+test('only a caller that passes beginSignIn has its sign-in begun when the client is made: once, and nothing is read of a token getter that has a `begin` of its own', async () => {
+  const { request } = fakeTransport({ statusCode: 200, headers: {}, body: '{}' });
+  const begun = [];
+  const getToken = Object.assign(() => 'TOK', { begin: () => { begun.push('getter'); } });
+  createAzHttpClient('https://org.crm.dynamics.com', { getToken, request });
+  assert.deepStrictEqual(begun, []);
+  const http = createAzHttpClient('https://org.crm.dynamics.com', { getToken, request }, { beginSignIn: () => { begun.push('option'); } });
+  assert.deepStrictEqual(begun, ['option']);
+  await http.get('https://org.crm.dynamics.com/api/data/v9.2/accounts');
+  assert.deepStrictEqual(begun, ['option']);
 });
 
 test('POST stringifies the body and sets Content-Type', async () => {
@@ -1101,6 +1115,37 @@ test('retryAfterMs: the cap is a default a caller may lift — both forms, whole
 // An operation refused inside a batch is answered with its own headers, so its Retry-After can sit in the
 // part rather than on the outer response. Ignoring it spent the six attempts in ~23 s while the server had
 // asked for 30.
+// A grouped answer is acted on only when it is the answer to THIS request: under the boundary it declares, naming operations that were sent.
+test('postRaw does NOT re-send a $batch for a 429 or a deadlock said in an answer that is not the answer to it — another boundary declared, none declared, or an operation that was not sent', async () => {
+  const mixed = (boundary) => ({ 'content-type': `multipart/mixed; boundary=${boundary}` });
+  const throttledPart = ['HTTP/1.1 429 Too Many Requests', UNINSTALL_429.body];
+  const foreign = (answer) => answer.replace('Content-ID: 1', 'Content-ID: 7');
+  for (const [what, body, requests] of [['a 429', batchAnswer(throttledPart), [APP_DELETE, COLUMNS]], ['a deadlock', batchAnswer(DEADLOCK_PART), [APP_DELETE]]]) {
+    for (const status of [200, what === 'a 429' ? 429 : 500]) {
+      for (const [why, headers, text, sends, outer = status] of [
+        ['its own boundary, its own operation', mixed('batchresponse_b1'), body, 2],
+        ['another boundary', mixed('batchresponse_b2'), body, 1],
+        ['a JSON type', { 'content-type': 'application/json' }, body, 1],
+        ['an operation that was not sent', mixed('batchresponse_b1'), foreign(body), 1],
+        ['an operation with no id', mixed('batchresponse_b1'), body.replace('Content-ID: 1\r\n', ''), 1],
+        ['another outer status', mixed('batchresponse_b1'), body, 1, 503],
+        ['its delimiters padded with a space and a tab, as RFC 2046 lets a sender', mixed('batchresponse_b1'), body.replace(/^--(?:batch|changeset)response_[bc]1(?:--)?(?=\r\n)/gm, '$& \t'), 2],
+        ['a multipart declaration over a body cut to its first dash', mixed('batchresponse_b1'), '-', 1],
+        ['a multipart declaration over no body', mixed('batchresponse_b1'), '', 1],
+      ]) {
+        for (const request of requests) {
+          const answer = { statusCode: outer, headers, body: text };
+          const t = fakeTransport(() => (t.calls.length <= 1 ? answer : { statusCode: 200, headers: {}, body: BATCH_RESPONSE }));
+          const http = createAzHttpClient('https://org.crm.dynamics.com', { getToken: () => 'TOK', request: t.request, sleep: async () => {} });
+          const res = await postBatch(http, request);
+          assert.strictEqual(t.calls.length, sends, `${what} under HTTP ${outer}, ${why}`);
+          if (sends === 1) assert.deepStrictEqual([res.status, res.body], [outer, text], `${what} under HTTP ${outer}, ${why}: handed on as it came`);
+        }
+      }
+    }
+  }
+});
+
 test('a batch refused operation by operation waits for the Retry-After in the refused operation\u2019s own headers', async () => {
   const NOW = Date.parse('2026-09-30T10:00:00Z');
   const part = (retryAfter) => ['HTTP/1.1 429 Too Many Requests' + (retryAfter ? `\r\nRetry-After: ${retryAfter}` : ''), '{}'];
@@ -1855,6 +1900,90 @@ test('a PublishXml that lost a SQL deadlock is re-sent by this client — the on
     assert.deepStrictEqual(slept, waits, what);
     assert.strictEqual(res.status, status, what);
   }
+});
+
+// A GOVERNED publish - one the session marks (send-hooks.js GOVERNED_ANSWER, the classifier of transport/governed-answer.js) - is sent
+// again only for an answer that proves it did not run AND only while no earlier send to the same request was left in doubt: once one
+// was, a service protection refusal with a positive delay, a deadlock victim and a 401 each prove nothing of that earlier send, and are
+// sent once, with no wait. The same answers to a fresh client are each sent again, as controls.
+// Required when the case runs, so the rest of this file does not depend on them.
+const governedOptions = () => ({
+  [require('../../../../../plugins/model-apps/engine/transport/send-hooks.js').GOVERNED_ANSWER]: require('../../../../../plugins/model-apps/engine/transport/governed-answer.js').rule,
+});
+const GOVERNED_AFTER_DOUBT = [
+  ['a service protection refusal with a positive delay', () => ({ statusCode: 429, headers: { 'retry-after': '5' }, body: '{"error":{"code":"0x80072326","message":"Number of concurrent requests exceeded the limit of 100."}}' }), 2, [5000]],
+  ['a deadlock victim', () => ({ statusCode: 500, headers: {}, body: JSON.stringify({ Error: { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' } }) }), 2, [1000]],
+  ['a 401', () => ({ statusCode: 401, headers: {}, body: '' }), 2, []],
+];
+test('a governed publish after an earlier send to it was left in doubt is sent once, whatever its answer proves; with no such send it is sent again', async () => {
+  for (const [what, refusal, freshSends, freshWaits] of GOVERNED_AFTER_DOUBT) {
+    for (const doubted of [true, false]) {
+      const slept = [];
+      let step = 0;
+      const { request, calls } = fakeTransport(() => {
+        step += 1;
+        if (doubted && step === 1) return { statusCode: 503, headers: {}, body: 'Service Unavailable' };
+        return (doubted ? step === 2 : step === 1) ? refusal() : { statusCode: 204, headers: {}, body: '' };
+      });
+      const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, sleep: async (ms) => { slept.push(ms); } });
+      if (doubted) {
+        const first = await http.post(PUBLISH, PUBLISH_BODY, governedOptions()).catch((e) => e);
+        assert.strictEqual(first.status, 503, `${what}: the earlier publish left in doubt`);
+        assert.strictEqual(calls.length, 1, `${what}: the publish left in doubt is sent once`);
+      }
+      const before = calls.length;
+      await http.post(PUBLISH, PUBLISH_BODY, governedOptions()).catch((e) => e);
+      // The wire first: how many sends this publish made, and what was waited for.
+      assert.strictEqual(calls.length - before, doubted ? 1 : freshSends, `${what}${doubted ? ' after a send in doubt' : ''}: sends`);
+      assert.deepStrictEqual(slept, doubted ? [] : freshWaits, `${what}${doubted ? ' after a send in doubt' : ''}: waits`);
+    }
+  }
+});
+
+// A governed publish's service protection refusal, answered by a request function that is not one of the two Node sockets (a hosting
+// host's, this double): nothing stamped the reply's own Retry-After lines, so its header view is read - the name in one spelling, one value
+// or a list of exactly one, valid. When a socket DID stamp them (answer-evidence.js stampRetryAfter), the stamp alone decides: exactly one
+// valid line, and an empty stamp is no delay - the view is never read instead (the two sockets: dataverse-request-post-once.test.js).
+test('a governed publish answered by a request double is sent again for one valid Retry-After in its headers; a stamp of the reply\u2019s lines, when there is one, decides alone', async () => {
+  const { stampRetryAfter } = require('../../../../../plugins/model-apps/engine/transport/answer-evidence.js');
+  const body = '{"error":{"code":"0x80072326","message":"Number of concurrent requests exceeded the limit of 100."}}';
+  const outcomes = {};
+  for (const [what, headers, stamped] of [
+    ['retry-after: 5', { 'retry-after': '5' }],
+    ['Retry-After: 5', { 'Retry-After': '5' }],
+    ['a list of one, 5', { 'retry-after': ['5'] }],
+    ['a list of two equal values', { 'retry-after': ['5', '5'] }],
+    ['a list of two conflicting values', { 'retry-after': ['5', '7'] }],
+    ['two spellings', { 'retry-after': '5', 'Retry-After': '7' }],
+    ['a view of 5, stamped 5 and 7', { 'retry-after': '5' }, ['5', '7']],
+    ['a view of 5, stamped with no line', { 'retry-after': '5' }, []],
+    ['a view of 5, stamped with an invalid line', { 'retry-after': '5' }, ['Fri, 30 Feb 2035 15:00:00 GMT']],
+    ['no view, stamped 5', {}, ['5']],
+  ]) {
+    const slept = [];
+    const { request, calls } = fakeTransport(() => {
+      if (calls.length > 1) return { statusCode: 204, headers: {}, body: '' };
+      const refused = { statusCode: 429, headers, body };
+      return stamped ? stampRetryAfter(refused, stamped) : refused;
+    });
+    const http = createAzHttpClient(ORG, { getToken: () => 'TOK', request, random: () => 0, sleep: async (ms) => { slept.push(ms); } });
+    const res = await http.post(PUBLISH, PUBLISH_BODY, governedOptions());
+    outcomes[what] = { sends: calls.length, waits: slept, status: res.status };
+  }
+  const again = { sends: 2, waits: [5000], status: 204 };
+  const once = { sends: 1, waits: [], status: 429 };
+  assert.deepStrictEqual(outcomes, {
+    'retry-after: 5': again,
+    'Retry-After: 5': again,
+    'a list of one, 5': again,
+    'a list of two equal values': once,
+    'a list of two conflicting values': once,
+    'two spellings': once,
+    'a view of 5, stamped 5 and 7': once,
+    'a view of 5, stamped with no line': once,
+    'a view of 5, stamped with an invalid line': once,
+    'no view, stamped 5': again,
+  });
 });
 
 test('publish once: a PublishXml that got no answer — a reset, a timeout, an answer cut off — is not sent again', async () => {

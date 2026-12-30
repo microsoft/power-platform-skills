@@ -1,5 +1,5 @@
 'use strict';
-// plan-app-promotion.js's flags as the promotion.plan operation's input, and the input's files read ahead of the throwaway folders —
+// plan-app-promotion.js's flags as the promotion.plan operation's input, and the input's files read ahead of the throwaway folders -
 // the script's own mapping and order, kept out of the entry script so it stays flags in, one call, the answer out.
 
 // The flags as the operation's input, read as before: settings and requirements count when truthy, a switch only when `true`. A value
@@ -28,7 +28,7 @@ function inputOf(flags) {
 
 // The input's files, read once and in the operation's order (package, settings, requirements) BEFORE the throwaway folders exist: the
 // script always read them first, so a missing or malformed file is refused with no folder made. The operation then reads them through
-// a port that replays these reads — the same bytes, or the same error — so its refusals are its own. `refusesEarly` says the operation
+// a port that replays these reads - the same bytes, or the same error - so its refusals are its own. `refusesEarly` says the operation
 // will refuse its input on a file before it reaches either environment.
 function preReadFiles(files, input) {
   const reads = new Map();

@@ -370,7 +370,7 @@
     ],
     "exit": 1,
     "stdout": "",
-    "stderr": "Create connection reference contoso_weather failed: the outcome is unknown (CONFIGURATION_READBACK_UNKNOWN). The write may have been saved as connectionreferences(<new id>). Check the environment for connection reference contoso_weather before running this again.\n",
+    "stderr": "Create connection reference contoso_weather failed: the outcome is unknown (create-outcome-unknown, PUSH_OUTCOME_UNKNOWN). The write may have been saved as connectionreferences(<new id>). Check the environment for connection reference contoso_weather before running this again.\n",
     "files": {},
     "requests": [
       {
@@ -398,18 +398,6 @@
           "prefer": "return=representation"
         },
         "body": "{\"connectionreferencelogicalname\":\"contoso_weather\",\"connectionreferencedisplayname\":\"contoso_weather\",\"connectorid\":\"/providers/Microsoft.PowerApps/apis/shared_msnweather\",\"connectionreferenceid\":\"<guid-1>\"}"
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/connectionreferences(<guid-1>)?$select=connectionreferenceid%2Cconnectionreferencelogicalname%2Cconnectionreferencedisplayname%2Cdescription%2Cconnectorid%2Cconnectionid%2C_customconnectorid_value%2Cconnectionparametersconfig%2Cconnectionparametersetconfig%2Cpromptingbehavior",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
       }
     ]
   },
@@ -524,36 +512,10 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSol'&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token-0123456789abcdef",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },
@@ -1041,36 +1003,10 @@
       {
         "via": "client",
         "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "consistency": "Strong",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
         "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename%20eq%20'ContosoSol'&$top=1",
         "headers": {
           "accept": "application/json",
           "authorization": "Bearer test-token-0123456789abcdef",
-          "odata-maxversion": "4.0",
-          "odata-version": "4.0"
-        },
-        "body": null
-      },
-      {
-        "via": "client",
-        "method": "GET",
-        "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solutioncomponent')?$select=EntitySetName",
-        "headers": {
-          "accept": "application/json",
-          "authorization": "Bearer test-token-0123456789abcdef",
-          "consistency": "Strong",
           "odata-maxversion": "4.0",
           "odata-version": "4.0"
         },

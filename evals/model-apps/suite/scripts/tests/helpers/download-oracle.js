@@ -33,6 +33,7 @@
 // answers every request at once. What still varies from run to run is predeclared here, and only that, in NORMALIZE: the work folder's
 // path, the loopback port, and the Node version in a user agent. Nothing else is masked: a GUID the environment or the build makes comes
 // from a seeded stream (below), and one that still varies is a bug.
+// (Two ids are exchanged: exchangeDrawn.)
 //
 // The goldens are written by record-download-oracle.js only (evals/model-apps/engine/recordings/download-oracle/<case>.json) and are IMMUTABLE: the recorder writes a
 // missing one and refuses to change one that exists. They were recorded from the command line's own download before its switch to the
@@ -56,6 +57,19 @@ crypto.webcrypto.randomUUID = seededUUID;
 // a position `guidPosition()` answered (a plan replayed over one build per process takes up the stream where that build left it).
 function restartGuids(at = 0) { minted = at; }
 function guidPosition() { return minted; }
+// The build draws its app's navigation id before it sends the app, so one draw before the environment draws the app's layer id (`appmoduleidunique`);
+// the build the goldens were recorded over drew it one draw after. Those two ids, and no others, are exchanged in a record, each everywhere it
+// stands: an id the command moves, drops or invents is still a difference.
+let exchanged = null;
+function exchangeDrawn(org, uniqueName) {
+  const [app] = [...org.rowsOf('appmodules').values()].filter((row) => row.data.uniquename === uniqueName);
+  const [map] = [...org.rowsOf('sitemaps').values()].filter((row) => row.data.sitemapnameunique === uniqueName);
+  exchanged = null;
+  if (!app || !map) return;
+  const [layer, navigation] = [app.data.appmoduleidunique, map.id];
+  // Only over the seeded stream, where the two are drawn one after the other.
+  if (parseInt(layer.slice(-12), 16) - parseInt(navigation.slice(-12), 16) === 1) exchanged = { [layer]: navigation, [navigation]: layer };
+}
 const fs = require('node:fs');
 const https = require('node:https');
 const path = require('node:path');
@@ -98,8 +112,10 @@ function bytesRecord(bytes, normalize) {
 function normalizer({ work, port }) {
   const names = new Set([work, fs.realpathSync(work), fs.realpathSync.native(work)]);
   const forms = [...names].flatMap((name) => [name, name.replace(/\\/g, '/'), name.replace(/\\/g, '\\\\')]).sort((a, b) => b.length - a.length);
+  const ids = exchanged;
   return (text) => {
     let out = String(text);
+    if (ids) out = out.replace(new RegExp(Object.keys(ids).join('|'), 'g'), (id) => ids[id]);
     for (const form of forms) out = out.split(form).join('<work>');
     // `<work>\out\app-spec.json` in a message, `<work>\\out\\app-spec.json` in JSON: each separator after <work>, up to the end of
     // the path (a space, a quote, a comma, a colon, a closing bracket or the end of the line).
@@ -248,6 +264,7 @@ async function builtEnvironment(root, app) {
   const spec = app.spec ? app.spec() : kitchenSinkSpec();
   const built = await withSeededRandom(app.seededRandom, () => harness.build(spec, app.buildOptions ? app.buildOptions(spec) : {}));
   assert.ok(built.result && built.result.ok, `the app is built: ${JSON.stringify(built.result && (built.result.steps || built.result))}`);
+  exchangeDrawn(org, appUniqueName(spec));
   const appRow = [...org.rowsOf('appmodules').values()].find((row) => row.data.uniquename === appUniqueName(spec));
   const stores = fs.readdirSync(harness.workspaceDir).filter((name) => name.startsWith(STORE_PREFIX));
   const store = stores.length === 1 ? path.join(harness.workspaceDir, stores[0]) : null;
@@ -280,6 +297,8 @@ function withBackingTables(org, wire, request) {
       const name = String(row.uniquename || '').toLowerCase();
       if (row.kind !== 'bpf' || Number(row.statecode) !== 1 || !name || org.metadata.tables.has(name)) continue;
       const table = org.metadata.makeTable({ SchemaName: name, OwnershipType: 'OrganizationOwned', DisplayName: row.name, DisplayCollectionName: row.name, Attributes: [] });
+      // The platform marks a flow's backing table as one (IsBPFEntity), which is what tells it from an ordinary table of that name.
+      table.IsBPFEntity = true;
       org.metadata.tables.set(name, table);
       for (const p of table.Privileges) {
         org.seedRow('privileges', { privilegeid: p.PrivilegeId, name: p.Name, accessright: p.PrivilegeType, canbebasic: p.CanBeBasic, canbelocal: p.CanBeLocal, canbedeep: p.CanBeDeep, canbeglobal: p.CanBeGlobal });
@@ -722,5 +741,5 @@ function matchesApproved(record, approved) {
 module.exports = {
   CASES, APPROVED, runCase, approvedRecord, approvedPin, matchesApproved, goldenFile, approvedFile, recordText,
   GOLDEN_DIR, ORG, TOKEN, EARLIER_SPEC, PAGE_KEYS_WARNING, NOT_PRESERVED_LINE, requestRecord, bytesRecord, filesOf, expandedRequests, assertConsistent,
-  restartGuids, guidPosition, serve, normalizer, socketRecord,
+  restartGuids, guidPosition, exchangeDrawn, serve, normalizer, socketRecord,
 };

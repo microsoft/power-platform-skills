@@ -14,8 +14,8 @@ const { fakeGenpage } = require('./helpers/fake-genpage.js');
 test('resolveAppId returns a guid as-is, else resolves by uniquename', async () => {
   const guid = '11111111-2222-3333-4444-555555555555';
   assert.deepStrictEqual(await resolveAppId({}, guid), { appId: guid });
-  const sdk = { queryRecords: async (l, o) => { assert.match(o.filter, /uniquename eq 'new_app'/); return [{ appmoduleid: 'app-1' }]; } };
-  assert.deepStrictEqual(await resolveAppId(sdk, 'new_app'), { appId: 'app-1', matchedBy: 'uniqueName' });
+  const sdk = { queryRecords: async (l, o) => { assert.match(o.filter, /uniquename eq 'new_app'/); return [{ appmoduleid: '00000000-0000-4000-8000-000000000012' }]; } };
+  assert.deepStrictEqual(await resolveAppId(sdk, 'new_app'), { appId: '00000000-0000-4000-8000-000000000012', matchedBy: 'uniqueName' });
 });
 
 test('resolveAppId escapes apostrophes and reports an actionable error for a missing app', async () => {
@@ -46,7 +46,7 @@ test('resolveAppId falls back to an unambiguous display name and reports the uni
 test('resolveAppId fails closed when a display name matches more than one app', async () => {
   const sdk = {
     queryRecords: async (_l, o) => (/uniquename eq/.test(o.filter) ? [] : [
-      { appmoduleid: 'app-1', uniquename: 'new_sales', name: 'Sales' },
+      { appmoduleid: '00000000-0000-4000-8000-000000000012', uniquename: 'new_sales', name: 'Sales' },
       { appmoduleid: 'app-2', uniquename: 'contoso_sales', name: 'Sales' },
     ]),
   };
@@ -728,7 +728,7 @@ test('readDashboards omits a chart tile with no VisualizationId (and says so) ra
     queryRecords: async () => [{ name: 'Operations', description: null }],
   };
   const dashboards = await readDashboards(sdk, {
-    siteMap: { areas: [{ groups: [{ subAreas: [{ type: 'DashBoard', dashboardId: 'dash-1', title: 'Operations' }] }] }] },
+    siteMap: { areas: [{ groups: [{ subAreas: [{ type: 'DashBoard', dashboardId: '00000000-0000-4000-8000-000000000021', title: 'Operations' }] }] }] },
   }, (m) => warnings.push(m));
 
   assert.deepStrictEqual(dashboards[0].tiles, [
@@ -751,7 +751,7 @@ test('readDashboards omits an id-passthrough tile with no TargetEntityType (and 
     queryRecords: async () => [{ name: 'Operations', description: null }],
   };
   const dashboards = await readDashboards(sdk, {
-    siteMap: { areas: [{ groups: [{ subAreas: [{ type: 'DashBoard', dashboardId: 'dash-1', title: 'Operations' }] }] }] },
+    siteMap: { areas: [{ groups: [{ subAreas: [{ type: 'DashBoard', dashboardId: '00000000-0000-4000-8000-000000000021', title: 'Operations' }] }] }] },
   }, (m) => warnings.push(m));
 
   assert.deepStrictEqual(dashboards[0].tiles, [
@@ -776,7 +776,7 @@ test('readDashboards reports a supported tile dropped for a missing ViewId inste
     queryRecords: async () => [{ name: 'Operations', description: null }],
   };
   const dashboards = await readDashboards(sdk, {
-    siteMap: { areas: [{ groups: [{ subAreas: [{ type: 'DashBoard', dashboardId: 'dash-1', title: 'Operations' }] }] }] },
+    siteMap: { areas: [{ groups: [{ subAreas: [{ type: 'DashBoard', dashboardId: '00000000-0000-4000-8000-000000000021', title: 'Operations' }] }] }] },
   }, (m) => warnings.push(m));
 
   assert.deepStrictEqual(dashboards[0].tiles, [
@@ -796,7 +796,7 @@ test('readDashboards names every missing parameter on one tile in a single warni
     queryRecords: async () => [{ name: 'Operations', description: null }],
   };
   await readDashboards(sdk, {
-    siteMap: { areas: [{ groups: [{ subAreas: [{ type: 'DashBoard', dashboardId: 'dash-1', title: 'Operations' }] }] }] },
+    siteMap: { areas: [{ groups: [{ subAreas: [{ type: 'DashBoard', dashboardId: '00000000-0000-4000-8000-000000000021', title: 'Operations' }] }] }] },
   }, (m) => warnings.push(m));
 
   const tileWarning = warnings.find((w) => /Empty/.test(w));
@@ -819,7 +819,7 @@ test('readDashboards reports a tile type the App Spec cannot express', async () 
     queryRecords: async () => [{ name: 'Operations', description: null }],
   };
   const dashboards = await readDashboards(sdk, {
-    siteMap: { areas: [{ groups: [{ subAreas: [{ type: 'DashBoard', dashboardId: 'dash-1', title: 'Operations' }] }] }] },
+    siteMap: { areas: [{ groups: [{ subAreas: [{ type: 'DashBoard', dashboardId: '00000000-0000-4000-8000-000000000021', title: 'Operations' }] }] }] },
   }, (m) => warnings.push(m));
 
   assert.strictEqual(dashboards[0].tiles.length, 1, 'only the rebuildable tile may be emitted');
@@ -837,7 +837,7 @@ test('readDashboards omits a null dashboard description instead of emitting a bl
     },
   };
   const dashboards = await readDashboards(sdk, {
-    siteMap: { areas: [{ groups: [{ subAreas: [{ type: 'DashBoard', dashboardId: 'dash-1', title: 'Operations' }] }] }] },
+    siteMap: { areas: [{ groups: [{ subAreas: [{ type: 'DashBoard', dashboardId: '00000000-0000-4000-8000-000000000021', title: 'Operations' }] }] }] },
   });
   assert.strictEqual('description' in dashboards[0], false, 'null descriptions are absent, not empty strings');
 });
@@ -990,7 +990,7 @@ test('the global-choice inventory excludes MANAGED option sets but keeps an unkn
     },
   };
 
-  const inv = await readDescriptionInventory(sdk, 'app-1', 'ContosoSolution');
+  const inv = await readDescriptionInventory(sdk, '00000000-0000-4000-8000-000000000012', 'ContosoSolution');
   const names = (inv.globalChoices || []).map((c) => c.name);
   assert.ok(names.includes('new_priority'), 'an unmanaged choice is genuinely not round-tripped');
   assert.ok(!names.includes('msdyn_solutionhealthruleseverity'), 'a managed choice must not be reported');
@@ -1028,29 +1028,29 @@ test('the global-choice inventory is scoped to the app: its solution\'s sets and
   const names = (inv) => (inv.globalChoices || []).map((g) => g.name).sort();
   const unknown = (inv) => (inv.incomplete || []).filter((i) => i.kind === 'globalChoices');
 
-  assert.deepStrictEqual(names(await readDescriptionInventory(sdkFor(), 'app-1', 'ContosoSolution', new Set(['Contoso_Bound']))),
+  assert.deepStrictEqual(names(await readDescriptionInventory(sdkFor(), '00000000-0000-4000-8000-000000000012', 'ContosoSolution', new Set(['Contoso_Bound']))),
     ['contoso_bound', 'contoso_owned'], 'owned by the solution, or bound by an emitted column — never the unrelated one');
 
   // Nothing in scope — no solution that could own a set, and nothing bound — is nothing of THIS app's
   // to find: not an unknown, and not worth an org-wide read.
   for (const [what, sln] of [['no solution', null], ['a built-in container', 'Default']]) {
     const gets = [];
-    const inv = await readDescriptionInventory(sdkFor({ gets }), 'app-1', sln, new Set());
+    const inv = await readDescriptionInventory(sdkFor({ gets }), '00000000-0000-4000-8000-000000000012', sln, new Set());
     assert.deepStrictEqual(names(inv), [], what);
     assert.deepStrictEqual(unknown(inv), [], what);
     assert.deepStrictEqual(gets.filter((u) => /GlobalOptionSetDefinitions/.test(u)), [], `${what}: the org-wide read is skipped`);
   }
-  const ownsNone = await readDescriptionInventory(sdkFor({ owned: [] }), 'app-1', 'ContosoSolution', new Set());
+  const ownsNone = await readDescriptionInventory(sdkFor({ owned: [] }), '00000000-0000-4000-8000-000000000012', 'ContosoSolution', new Set());
   assert.deepStrictEqual([names(ownsNone), unknown(ownsNone)], [[], []], 'a solution that owns no set is a real "none"');
 
   // A FAILED solution lookup is an unknown for every class it scopes — never an empty one.
-  const failed = await readDescriptionInventory(sdkFor({ throwOnSolution: true }), 'app-1', 'ContosoSolution', new Set(['contoso_bound']));
+  const failed = await readDescriptionInventory(sdkFor({ throwOnSolution: true }), '00000000-0000-4000-8000-000000000012', 'ContosoSolution', new Set(['contoso_bound']));
   assert.deepStrictEqual((failed.incomplete || []).filter((i) => /403/.test(i.reason)).map((i) => i.kind).sort(), ['businessRules', 'globalChoices']);
 
   // The solution-component read is paginated, not capped, so a large solution-owned option-set
   // list is read completely instead of being reported as an unknowable full page.
   const seen = [];
-  const paged = await readDescriptionInventory(sdkFor({ gets: seen }), 'app-1', 'ContosoSolution', new Set());
+  const paged = await readDescriptionInventory(sdkFor({ gets: seen }), '00000000-0000-4000-8000-000000000012', 'ContosoSolution', new Set());
   assert.deepStrictEqual(unknown(paged), [], 'a paginated read should not report a truncation warning');
 });
 
@@ -1066,10 +1066,10 @@ test('the global-choice inventory unions the owned sets of every candidate solut
       if (set === 'solution') {
         const m = filter.match(/uniquename eq '([^']+)'/);
         looked.push(m && m[1]);
-        return m && OWN[m[1]] ? [{ solutionid: `sol-${m[1]}` }] : [];
+        return m && OWN[m[1]] ? [{ solutionid: OWN[m[1]] }] : [];
       }
-      const own = filter.match(/_solutionid_value eq sol-(\w+) and componenttype eq 9/);
-      if (set === 'solutioncomponent' && own) return [{ objectid: OWN[own[1]] }];
+      const own = filter.match(/_solutionid_value eq ([a-f0-9-]+) and componenttype eq 9/);
+      if (set === 'solutioncomponent' && own) return [{ objectid: own[1] }];
       return [];
     },
     dataverse: { get: async () => ({ status: 200, headers: {}, body: { value: [
@@ -1078,10 +1078,10 @@ test('the global-choice inventory unions the owned sets of every candidate solut
       { Name: 'set_elsewhere', MetadataId: 'f6f6f6f6-0000-4000-8000-00000000000c', IsManaged: false },
     ] } }) },
   };
-  const inv = await readDescriptionInventory(sdk, 'app-1', ['SolA', 'Default', 'SolB'], new Set());
+  const inv = await readDescriptionInventory(sdk, '00000000-0000-4000-8000-000000000012', ['SolA', 'Default', 'SolB'], new Set());
   assert.deepStrictEqual((inv.globalChoices || []).map((g) => g.name).sort(), ['set_a', 'set_b']);
   assert.deepStrictEqual(looked, ['SolA', 'SolB'], 'the built-in Default container is never looked up');
-  const unread = await readDescriptionInventory(sdk, 'app-1', new Error('membership unreadable'), new Set(['set_a']));
+  const unread = await readDescriptionInventory(sdk, '00000000-0000-4000-8000-000000000012', new Error('membership unreadable'), new Set(['set_a']));
   assert.deepStrictEqual((unread.incomplete || []).map((i) => i.kind).filter((k) => k !== 'views' && k !== 'charts' && k !== 'forms').sort(), ['businessRules', 'fieldSecurityProfiles', 'globalChoices'],
     'every class scoped by the solution is unknown, field security profiles included');
   assert.strictEqual(unread.globalChoices, undefined, 'nothing is claimed about a scope that could not be read');
@@ -1091,7 +1091,7 @@ test('the global-choice inventory unions the owned sets of every candidate solut
 // could not be read, it made a rebuild create or bind to another dashboard, and hid a real name clash. Such a
 // dashboard is withheld, and said to be — its subarea dropped, which the lossy-download gate reports.
 test('readDashboards withholds a dashboard whose name cannot be read, instead of naming it after the sitemap title', async () => {
-  const app = { siteMap: { areas: [{ groups: [{ subAreas: [{ type: 'DashBoard', dashboardId: 'dash-1', title: 'Operations' }] }] }] } };
+  const app = { siteMap: { areas: [{ groups: [{ subAreas: [{ type: 'DashBoard', dashboardId: '00000000-0000-4000-8000-000000000021', title: 'Operations' }] }] }] } };
   const fetchArtifact = async () => ({ components: [{ type: 'iframe', name: 'Portal', parameters: { Url: 'https://contoso.example' } }] });
   for (const [what, queryRecords, why] of [
     ['a failed read', async () => { throw new Error('systemform read throttled'); }, /systemform read throttled/],
@@ -1100,7 +1100,7 @@ test('readDashboards withholds a dashboard whose name cannot be read, instead of
     const warnings = [];
     const dashboards = await readDashboards({ fetchArtifact, queryRecords }, app, (m) => warnings.push(m));
     assert.deepStrictEqual(dashboards, [], what);
-    assert.ok(warnings.some((w) => /dashboard 'Operations' \(dash-1\): its name could not be read/.test(w) && why.test(w) && /subarea will be dropped/.test(w)), `${what}: ${JSON.stringify(warnings)}`);
+    assert.ok(warnings.some((w) => /dashboard 'Operations' \(00000000-0000-4000-8000-000000000021\): its name could not be read/.test(w) && why.test(w) && /subarea will be dropped/.test(w)), `${what}: ${JSON.stringify(warnings)}`);
   }
   // CONTROL: a name that reads is the one emitted, whatever the title says.
   const named = await readDashboards({ fetchArtifact, queryRecords: async () => [{ name: 'Ops Board' }] }, app);
@@ -1132,9 +1132,9 @@ test('runDownload translates a fail-closed app read into a graceful error, not a
     err.code = code;
     const sdk = { fetchArtifact: async () => { throw err; } };
     const genpage = fakeGenpage();
-    const res = await runDownload({ sdk, genpage, outDir: __dirname, appId: 'app-1', appUnique: 'new_app' });
+    const res = await runDownload({ sdk, genpage, outDir: __dirname, appId: '00000000-0000-4000-8000-000000000012', appUnique: 'new_app' });
     assert.strictEqual(res.ok, false, `${code} must return ok:false`);
-    assert.match(res.error, /cannot read app app-1/, `${code} error names the app`);
+    assert.match(res.error, /cannot read app 00000000-0000-4000-8000-000000000012/, `${code} error names the app`);
     assert.match(res.error, /sitemap could not be resolved/, `${code} keeps the underlying reason`);
   }
 });
@@ -1147,7 +1147,7 @@ test('runDownload still propagates a genuinely unexpected error (no blanket swal
   const sdk = { fetchArtifact: async () => { throw err; } };
   const genpage = fakeGenpage();
   await assert.rejects(
-    runDownload({ sdk, genpage, outDir: __dirname, appId: 'app-1', appUnique: 'new_app' }),
+    runDownload({ sdk, genpage, outDir: __dirname, appId: '00000000-0000-4000-8000-000000000012', appUnique: 'new_app' }),
     (caught) => caught && caught.code === 'EACCES'
   );
 });
@@ -2995,8 +2995,8 @@ test('full round-trip via runDownload → hydrateSpec → validateAppSpec ok, pa
         if (logical === 'webresource') return []; // no manifest → fresh keys
         // The app belongs to a real unmanaged solution — recoverAppSolution returns its uniquename, but the
         // publisher PREFIX must still come from the app uniquename ('test'), NOT this solution.
-        if (logical === 'solutioncomponent') return [{ _solutionid_value: 'sol-x' }];
-        if (logical === 'solution') return [{ solutionid: 'sol-x', uniquename: 'ContosoSln', ismanaged: false, description: 'The Contoso field-operations solution.' }];
+        if (logical === 'solutioncomponent') return [{ _solutionid_value: '00000000-0000-4000-8000-000000000001' }];
+        if (logical === 'solution') return [{ solutionid: '00000000-0000-4000-8000-000000000001', uniquename: 'ContosoSln', ismanaged: false, description: 'The Contoso field-operations solution.' }];
         return [];
       },
       fetchEntityMetadata: async (logical) => ({
@@ -3146,16 +3146,16 @@ test('recoverAppSolution enumerates ALL memberships and returns the real unmanag
         assert.match(opts.filter, new RegExp(`objectid eq ${APP}`), 'filters components by the app id');
         assert.notStrictEqual(opts.top, 1, 'must NOT cap at top:1 — an app belongs to multiple solutions');
         return [
-          { _solutionid_value: 'sol-default' },
-          { _solutionid_value: 'sol-active' },
-          { _solutionid_value: 'sol-real' },
+          { _solutionid_value: '00000000-0000-4000-8000-000000000002' },
+          { _solutionid_value: '00000000-0000-4000-8000-000000000003' },
+          { _solutionid_value: '00000000-0000-4000-8000-000000000004' },
         ];
       }
       if (logical === 'solution') {
         return [
-          { solutionid: 'sol-default', uniquename: 'Default', ismanaged: false },
-          { solutionid: 'sol-active', uniquename: 'Active', ismanaged: false },
-          { solutionid: 'sol-real', uniquename: 'NucleoLive2', ismanaged: false },
+          { solutionid: '00000000-0000-4000-8000-000000000002', uniquename: 'Default', ismanaged: false },
+          { solutionid: '00000000-0000-4000-8000-000000000003', uniquename: 'Active', ismanaged: false },
+          { solutionid: '00000000-0000-4000-8000-000000000004', uniquename: 'NucleoLive2', ismanaged: false },
         ];
       }
       if (logical === 'publisher') { publisherQueried = true; return [{ customizationprefix: 'crba3' }]; }
@@ -3170,41 +3170,42 @@ test('recoverAppSolution enumerates ALL memberships and returns the real unmanag
 test('recoverAppSolution ignores managed solutions and returns null when only system/managed remain', async () => {
   const sdk = {
     queryRecords: async (logical) => {
-      if (logical === 'solutioncomponent') return [{ _solutionid_value: 'sol-default' }, { _solutionid_value: 'sol-mgd' }];
+      if (logical === 'solutioncomponent') return [{ _solutionid_value: '00000000-0000-4000-8000-000000000002' }, { _solutionid_value: '00000000-0000-4000-8000-000000000005' }];
       if (logical === 'solution') {
         return [
-          { solutionid: 'sol-default', uniquename: 'Default', ismanaged: false },
-          { solutionid: 'sol-mgd', uniquename: 'SomeManagedPack', ismanaged: true },
+          { solutionid: '00000000-0000-4000-8000-000000000002', uniquename: 'Default', ismanaged: false },
+          { solutionid: '00000000-0000-4000-8000-000000000005', uniquename: 'SomeManagedPack', ismanaged: true },
         ];
       }
       return [];
     },
   };
-  assert.strictEqual(await recoverAppSolution(sdk, 'app'), null);
+  assert.strictEqual(await recoverAppSolution(sdk, '00000000-0000-4000-8000-000000000012'), null);
 });
 
 test('recoverAppSolution returns null when the app has no solution components (caller keeps its default)', async () => {
   const sdk = { queryRecords: async () => [] };
-  assert.strictEqual(await recoverAppSolution(sdk, 'app'), null);
+  assert.strictEqual(await recoverAppSolution(sdk, '00000000-0000-4000-8000-000000000012'), null);
 });
 
 // A read failure is not "no solution": the caller has to be able to say it could not look.
 test('recoverAppSolution never throws — a failed membership read is reported as unreadable, not as "no solution"', async () => {
   const sdk = { queryRecords: async () => { throw new Error('HTTP 403 on solutioncomponent'); } };
-  assert.deepStrictEqual(await recoverAppSolution(sdk, 'app'), { unreadable: 'HTTP 403 on solutioncomponent' });
+  assert.deepStrictEqual(await recoverAppSolution(sdk, '00000000-0000-4000-8000-000000000012'), { unreadable: 'HTTP 403 on solutioncomponent' });
 });
 
 // #587 item 9: an app in several unmanaged solutions used to resolve to whichever row the server returned
 // first, from a capped first page — so two downloads of one app could name different solutions. That is
 // not cosmetic: a rebuild adds to the spec's solution and teardown deletes it.
+const solutionIdOf = (id) => `00000000-0000-4000-8000-0000000000${id}0`;
 const twoSolutionSdk = (order, prefixOf) => ({
   queryRecords: async (set, opts) => {
     if (set === 'solutioncomponent') {
       assert.strictEqual(opts.paginate, true, 'every membership page must be read');
       assert.strictEqual(opts.top, undefined, 'a $top is a hard cap with no nextLink, so it cannot be combined with paging');
-      return order.map((id) => ({ _solutionid_value: id }));
+      return order.map((id) => ({ _solutionid_value: solutionIdOf(id) }));
     }
-    if (set === 'solution') return order.map((id) => ({ solutionid: id, uniquename: { a: 'ContosoRelease', b: 'ContosoApp' }[id], ismanaged: false }));
+    if (set === 'solution') return order.map((id) => ({ solutionid: solutionIdOf(id), uniquename: { a: 'ContosoRelease', b: 'ContosoApp' }[id], ismanaged: false }));
     return [];
   },
   getSolution: async (uniqueName) => {
@@ -3218,11 +3219,11 @@ test('recoverAppSolution never picks between several unmanaged solutions, whatev
   for (const order of [['a', 'b'], ['b', 'a']]) {
     // Not even the one whose publisher matches the app name's prefix: that is the unreliable app-name
     // guess, and teardown deletes whatever solution the spec names.
-    assert.deepStrictEqual(await recoverAppSolution(twoSolutionSdk(order, (u) => (u === 'ContosoApp' ? 'contoso' : 'fabrikam')), 'app-1'),
+    assert.deepStrictEqual(await recoverAppSolution(twoSolutionSdk(order, (u) => (u === 'ContosoApp' ? 'contoso' : 'fabrikam')), '00000000-0000-4000-8000-000000000012'),
       { ambiguous: ['ContosoApp', 'ContosoRelease'] }, `row order ${order.join(',')}: the publishers disagree, so no prefix either`);
-    assert.deepStrictEqual(await recoverAppSolution(twoSolutionSdk(order, () => 'contoso'), 'app-1'),
+    assert.deepStrictEqual(await recoverAppSolution(twoSolutionSdk(order, () => 'contoso'), '00000000-0000-4000-8000-000000000012'),
       { ambiguous: ['ContosoApp', 'ContosoRelease'], publisherPrefix: 'contoso' }, 'every candidate agrees on its publisher, so that prefix is still authoritative');
-    assert.deepStrictEqual(await recoverAppSolution(twoSolutionSdk(order, (u) => (u === 'ContosoApp' ? new Error('boom') : 'contoso')), 'app-1'),
+    assert.deepStrictEqual(await recoverAppSolution(twoSolutionSdk(order, (u) => (u === 'ContosoApp' ? new Error('boom') : 'contoso')), '00000000-0000-4000-8000-000000000012'),
       { ambiguous: ['ContosoApp', 'ContosoRelease'], publisherUnreadable: 'boom' }, 'a failed read never counts as agreement, and is named');
   }
 });
@@ -3248,9 +3249,10 @@ function ambiguousAppSdk(APP_ID, APP_UNIQUE, { members, prefixOf = () => 'contos
       if (logical === 'solution' && /solutionid eq/.test(filter)) return base.queryRecords(logical, opts);
       if (logical === 'solution') {
         const m = filter.match(/uniquename eq '([^']+)'/);
-        return m ? [{ solutionid: { ContosoRelease: 'a', ContosoApp: 'b' }[m[1]] }].filter((r) => r.solutionid) : [];
+        const id = m && { ContosoRelease: 'a', ContosoApp: 'b' }[m[1]];
+        return id ? [{ solutionid: solutionIdOf(id) }] : [];
       }
-      if (logical === 'solutioncomponent' && filter === '_solutionid_value eq a and componenttype eq 29') return [{ objectid: RULE, componenttype: 29 }];
+      if (logical === 'solutioncomponent' && filter === `_solutionid_value eq ${solutionIdOf('a')} and componenttype eq 29`) return [{ objectid: RULE, componenttype: 29 }];
       if (logical === 'workflow') return [{ workflowid: RULE, name: 'Lock Closed', primaryentity: 'contoso_item', category: 2, type: 1 }];
       return [];
     },
@@ -3417,29 +3419,29 @@ test('a downloaded entity WITH real metadata validates as an App Spec entity', (
 test('recoverAppSolution recovers the publisher prefix from the SOLUTION, not the app name', async () => {
   const sdk = {
     queryRecords: async (set) => {
-      if (set === 'solutioncomponent') return [{ _solutionid_value: 'sol-1' }];
-      if (set === 'solution') return [{ solutionid: 'sol-1', uniquename: 'ContosoCustomerManagement', ismanaged: false, description: 'Customer management assets.' }];
+      if (set === 'solutioncomponent') return [{ _solutionid_value: '00000000-0000-4000-8000-000000000006' }];
+      if (set === 'solution') return [{ solutionid: '00000000-0000-4000-8000-000000000006', uniquename: 'ContosoCustomerManagement', ismanaged: false, description: 'Customer management assets.' }];
       return [];
     },
     getSolution: async (uniqueName) => ({ uniqueName, publisherPrefix: 'contoso' }),
   };
-  assert.deepStrictEqual(await recoverAppSolution(sdk, 'app-1'), { uniqueName: 'ContosoCustomerManagement', description: 'Customer management assets.', publisherPrefix: 'contoso' });
+  assert.deepStrictEqual(await recoverAppSolution(sdk, '00000000-0000-4000-8000-000000000012'), { uniqueName: 'ContosoCustomerManagement', description: 'Customer management assets.', publisherPrefix: 'contoso' });
 });
 
 test('recoverAppSolution reports no prefix when none can be used, and names a publisher read that failed', async () => {
   const base = {
     queryRecords: async (set) => {
-      if (set === 'solutioncomponent') return [{ _solutionid_value: 'sol-1' }];
-      if (set === 'solution') return [{ solutionid: 'sol-1', uniquename: 'ContosoCustomerManagement', ismanaged: false }];
+      if (set === 'solutioncomponent') return [{ _solutionid_value: '00000000-0000-4000-8000-000000000006' }];
+      if (set === 'solution') return [{ solutionid: '00000000-0000-4000-8000-000000000006', uniquename: 'ContosoCustomerManagement', ismanaged: false }];
       return [];
     },
   };
   // (a) an older vendored bundle with no getSolution at all
-  assert.deepStrictEqual(await recoverAppSolution(base, 'app-1'), { uniqueName: 'ContosoCustomerManagement' });
+  assert.deepStrictEqual(await recoverAppSolution(base, '00000000-0000-4000-8000-000000000012'), { uniqueName: 'ContosoCustomerManagement' });
   // (b) getSolution throws: that is no answer about the publisher, so it is named — the caller must not guess
-  assert.deepStrictEqual(await recoverAppSolution({ ...base, getSolution: async () => { throw new Error('boom'); } }, 'app-1'), { uniqueName: 'ContosoCustomerManagement', publisherUnreadable: 'boom' });
+  assert.deepStrictEqual(await recoverAppSolution({ ...base, getSolution: async () => { throw new Error('boom'); } }, '00000000-0000-4000-8000-000000000012'), { uniqueName: 'ContosoCustomerManagement', publisherUnreadable: 'boom' });
   // (c) a first-party publisher with no customization prefix -> not usable, so not reported
-  assert.deepStrictEqual(await recoverAppSolution({ ...base, getSolution: async () => ({ publisherPrefix: '' }) }, 'app-1'), { uniqueName: 'ContosoCustomerManagement' });
+  assert.deepStrictEqual(await recoverAppSolution({ ...base, getSolution: async () => ({ publisherPrefix: '' }) }, '00000000-0000-4000-8000-000000000012'), { uniqueName: 'ContosoCustomerManagement' });
 });
 
 // The nine entities from the filed repro: an app on account/contact also carries activity, user and
@@ -3979,21 +3981,21 @@ test('#514: readAppShellSettings decodes the header tri-state, where 1 means DIS
     queryRecords: async (entity) => {
       if (entity === 'settingdefinition') {
         return [
-          { settingdefinitionid: 'd1', uniquename: 'NewLookAlwaysOn' },
-          { settingdefinitionid: 'd2', uniquename: 'HeaderAndNavigationRefresh' },
+          { settingdefinitionid: '00000000-0000-4000-8000-0000000000d1', uniquename: 'NewLookAlwaysOn' },
+          { settingdefinitionid: '00000000-0000-4000-8000-0000000000d2', uniquename: 'HeaderAndNavigationRefresh' },
         ];
       }
       return [
-        { _settingdefinitionid_value: 'd1', value: newLookValue },
-        { _settingdefinitionid_value: 'd2', value: headerValue },
+        { _settingdefinitionid_value: '00000000-0000-4000-8000-0000000000d1', value: newLookValue },
+        { _settingdefinitionid_value: '00000000-0000-4000-8000-0000000000d2', value: headerValue },
       ];
     },
   });
 
-  assert.deepStrictEqual(await readAppShellSettings(sdk('2', 'true'), 'app-1'), { newLook: true, headerNavigationRefresh: true }, '2 = on');
-  assert.deepStrictEqual(await readAppShellSettings(sdk('1', 'false'), 'app-1'), { newLook: false, headerNavigationRefresh: false }, '1 = DISABLED, not enabled');
+  assert.deepStrictEqual(await readAppShellSettings(sdk('2', 'true'), '00000000-0000-4000-8000-000000000012'), { newLook: true, headerNavigationRefresh: true }, '2 = on');
+  assert.deepStrictEqual(await readAppShellSettings(sdk('1', 'false'), '00000000-0000-4000-8000-000000000012'), { newLook: false, headerNavigationRefresh: false }, '1 = DISABLED, not enabled');
   // 0 is "platform default", which is not an override at all — it must not be emitted either way.
-  assert.deepStrictEqual(await readAppShellSettings(sdk('0', 'false'), 'app-1'), { newLook: false }, '0 = platform default, so no header key');
+  assert.deepStrictEqual(await readAppShellSettings(sdk('0', 'false'), '00000000-0000-4000-8000-000000000012'), { newLook: false }, '0 = platform default, so no header key');
 });
 
 test('#514: the appsetting read is bound by setting DEFINITION, so $top cannot decide the answer', async () => {
@@ -4008,18 +4010,18 @@ test('#514: the appsetting read is bound by setting DEFINITION, so $top cannot d
     queryRecords: async (entity, opts) => {
       if (entity === 'settingdefinition') {
         return [
-          { settingdefinitionid: 'D1', uniquename: 'NewLookAlwaysOn' },
-          { settingdefinitionid: 'D2', uniquename: 'HeaderAndNavigationRefresh' },
+          { settingdefinitionid: '00000000-0000-4000-8000-0000000000D1', uniquename: 'NewLookAlwaysOn' },
+          { settingdefinitionid: '00000000-0000-4000-8000-0000000000D2', uniquename: 'HeaderAndNavigationRefresh' },
         ];
       }
       appsettingOpts = opts;
-      return [{ _settingdefinitionid_value: 'd1', value: 'true' }];
+      return [{ _settingdefinitionid_value: '00000000-0000-4000-8000-0000000000d1', value: 'true' }];
     },
   };
-  assert.deepStrictEqual(await readAppShellSettings(sdk, 'app-1'), { newLook: true });
-  assert.match(appsettingOpts.filter, /_parentappmoduleid_value eq app-1/);
-  assert.match(appsettingOpts.filter, /_settingdefinitionid_value eq d1/, 'the read must name the NewLookAlwaysOn definition');
-  assert.match(appsettingOpts.filter, /_settingdefinitionid_value eq d2/, 'and the HeaderAndNavigationRefresh one');
+  assert.deepStrictEqual(await readAppShellSettings(sdk, '00000000-0000-4000-8000-000000000012'), { newLook: true });
+  assert.match(appsettingOpts.filter, /_parentappmoduleid_value eq 00000000-0000-4000-8000-000000000012/);
+  assert.match(appsettingOpts.filter, /_settingdefinitionid_value eq 00000000-0000-4000-8000-0000000000d1/, 'the read must name the NewLookAlwaysOn definition');
+  assert.match(appsettingOpts.filter, /_settingdefinitionid_value eq 00000000-0000-4000-8000-0000000000d2/, 'and the HeaderAndNavigationRefresh one');
 });
 
 test('#514: a brace-wrapped id on either side of the join still resolves the setting', async () => {
@@ -4031,12 +4033,12 @@ test('#514: a brace-wrapped id on either side of the join still resolves the set
   let appsettingOpts = null;
   const sdk = {
     queryRecords: async (entity, opts) => {
-      if (entity === 'settingdefinition') return [{ settingdefinitionid: '{D1}', uniquename: 'NewLookAlwaysOn' }];
+      if (entity === 'settingdefinition') return [{ settingdefinitionid: '{00000000-0000-4000-8000-0000000000D1}', uniquename: 'NewLookAlwaysOn' }];
       appsettingOpts = opts;
-      return [{ _settingdefinitionid_value: '{d1}', value: 'true' }];
+      return [{ _settingdefinitionid_value: '{00000000-0000-4000-8000-0000000000d1}', value: 'true' }];
     },
   };
-  assert.deepStrictEqual(await readAppShellSettings(sdk, '{app-1}'), { newLook: true });
+  assert.deepStrictEqual(await readAppShellSettings(sdk, '{00000000-0000-4000-8000-000000000012}'), { newLook: true });
   assert.ok(!/[{}]/.test(appsettingOpts.filter), `no braces reach the OData filter: ${appsettingOpts.filter}`);
 });
 
@@ -4044,9 +4046,9 @@ test('#514: a tenant without the setting definitions still downloads cleanly', a
   // Best-effort: losing an optional shell setting must never fail a download.
   const { readAppShellSettings } = require('../../../../../plugins/model-apps/scripts/download-model-app.js');
   const noDefs = { queryRecords: async () => [] };
-  assert.deepStrictEqual(await readAppShellSettings(noDefs, 'app-1'), {});
+  assert.deepStrictEqual(await readAppShellSettings(noDefs, '00000000-0000-4000-8000-000000000012'), {});
   const throws = { queryRecords: async () => { throw new Error('no access to appsettings'); } };
-  assert.deepStrictEqual(await readAppShellSettings(throws, 'app-1'), {});
+  assert.deepStrictEqual(await readAppShellSettings(throws, '00000000-0000-4000-8000-000000000012'), {});
 });
 
 // ---------------------------------------------------------------------------
@@ -5054,7 +5056,7 @@ test('complete reads use SDK pagination where truncation would change download d
       calls.push({ set, opts });
       if (set === 'appmodule') return [{ appmoduleidunique: COMPONENT_LAYER_ID }];
       if (set === 'appmodulecomponent') return [];
-      if (set === 'solution') return [{ solutionid: 'sol-1' }];
+      if (set === 'solution') return [{ solutionid: '00000000-0000-4000-8000-000000000006' }];
       if (set === 'solutioncomponent') return [];
       return [];
     },

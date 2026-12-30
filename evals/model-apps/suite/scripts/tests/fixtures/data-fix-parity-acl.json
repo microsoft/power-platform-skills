@@ -1,0 +1,64 @@
+[
+  {
+    "name": "a legacy folder: a completed apply, its revert reviewed",
+    "start": 269,
+    "beforeCount": 9,
+    "probes": [
+      ["statSync", "<system-root>/System32/whoami.exe"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["statSync", "<system-root>/System32/cacls.exe"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["statSync", "<system-root>/System32/cacls.exe"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["statSync", "<system-root>/System32/cacls.exe"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["openSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003/revert-review-5c23215433d1.txt"]
+    ]
+  },
+  {
+    "name": "no batch journal: a plan",
+    "start": 273,
+    "beforeCount": 10,
+    "probes": [
+      ["statSync", "<system-root>/System32/icacls.exe"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["statSync", "<system-root>/System32/cacls.exe"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["statSync", "<system-root>/System32/cacls.exe"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["statSync", "<system-root>/System32/cacls.exe"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["statSync", "<system-root>/System32/whoami.exe"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["statSync", "<system-root>/System32/cacls.exe"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["openSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003/plan.json"]
+    ]
+  },
+  {
+    "name": "no batch journal: an approved plan applied with a batch size the SDK refuses",
+    "start": 245,
+    "beforeCount": 9,
+    "probes": [
+      ["statSync", "<system-root>/System32/whoami.exe"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["statSync", "<system-root>/System32/cacls.exe"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["statSync", "<system-root>/System32/cacls.exe"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["statSync", "<system-root>/System32/cacls.exe"],
+      ["lstatSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003"],
+      ["openSync", "<app>/.data-fix/00000000-0000-4000-8000-000000000003/approval.json"]
+    ]
+  }
+]

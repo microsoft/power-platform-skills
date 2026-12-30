@@ -13,6 +13,7 @@
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api
 const { randomUUID } = require('node:crypto');
 const { compileFilter, describeFilter, evaluateFilter } = require('./odata-filter.js');
+const { declareRoutes } = require('./fake-routes.js');
 
 const API_ROOT = /^\/api\/data\/v9\.\d/;
 const lc = (s) => String(s).toLowerCase();
@@ -145,7 +146,7 @@ function createConfigOrg(options = {}) {
   }]));
   // The system tables whose rows are solution components identified by the table's ObjectTypeCode (which differs per org, so a
   // caller reads it from metadata rather than hard-coding it).
-  // `solution` and `solutioncomponent` are here for their EntitySetName, which the SDK's queryRecords reads first.
+  // `solution` and `solutioncomponent` are here for a caller with no session of the engine's, which reads their EntitySetName first.
   for (const [logicalName, objectTypeCode, entitySetName] of [['connectionreference', 10132, 'connectionreferences'], ['customapi', 10133, 'customapis'],
     ['customapirequestparameter', 10134, 'customapirequestparameters'], ['customapiresponseproperty', 10135, 'customapiresponseproperties'],
     ['duplicaterule', 4414, 'duplicaterules'], ['duplicaterulecondition', 4416, 'duplicateruleconditions'],
@@ -486,7 +487,8 @@ function createConfigOrg(options = {}) {
     const table = tables.get(lc(logical));
     if (!table) return failure(404, '0x80060888', `Could not find an entity with name ${logical}`);
     const select = (query.$select || '').split(',').filter(Boolean);
-    const out = { MetadataId: randomUUID(), LogicalName: table.logicalName };
+    table.metadataId = table.metadataId || randomUUID(); // one id for a table, whoever reads it
+    const out = { MetadataId: table.metadataId, LogicalName: table.logicalName };
     for (const col of select) {
       if (col === 'IsDuplicateDetectionEnabled') out.IsDuplicateDetectionEnabled = { Value: table.duplicateDetectionEnabled, CanBeChanged: true, ManagedPropertyLogicalName: 'canmodifyduplicatedetectionsettings' };
       else if (col === 'LogicalName' || col === 'MetadataId') continue;
@@ -522,6 +524,7 @@ function createConfigOrg(options = {}) {
       const answer = await options.intercept({ method, path: where, body, headers });
       if (answer) return answer.raw ? answer.raw : json(answer.statusCode, answer.body);
     }
+    if (!ROUTES.admits(pathPart)) throw new Unmodelled('the path');
     if (method === 'POST' && pathPart === '/$batch') return batch(body, apiBase);
     let m = /^\/EntityDefinitions\(LogicalName='([^']+)'\)$/.exec(pathPart);
     if (m && method === 'GET') return entityDefinition(m[1], query);
@@ -545,6 +548,9 @@ function createConfigOrg(options = {}) {
     if (pathPart === '/SetLocLabels' && method === 'POST') return setLocLabels(body);
     // The organization's base language, which a build resolves before it writes any label (it refuses when none is reported).
     if (pathPart === '/organizations' && method === 'GET') return json(200, { value: [{ languagecode: (options.languages || [1033])[0] }] });
+    // This org has no app and no web resource table (their definitions answer 404 too), so the build's look for its own app by unique
+    // name, and for an icon by name, is refused.
+    if (/^\/(appmodules|webresourceset)$/.test(pathPart) && method === 'GET') return failure(404, '0x80060888', `Resource not found for the segment '${pathPart.slice(1)}'.`);
     if (/^\/WhoAmI(\(\))?$/.test(pathPart) && method === 'GET') return json(200, { UserId: '00000000-0000-0000-0000-0000000000aa', BusinessUnitId: randomUUID(), OrganizationId: randomUUID() });
     m = /^\/([a-z]+)(?:\(([^)]+)\))?$/.exec(pathPart);
     if (!m || !SETS[m[1]]) throw new Unmodelled('the path');
@@ -714,4 +720,9 @@ function createConfigOrg(options = {}) {
   return { origin, request, requests, unexpected, writes, rows, table, sets, solutionId, publisherId };
 }
 
-module.exports = { createConfigOrg, CONFIG_SETS: SETS };
+// The first resources this org answers (helpers/fake-routes.js), checked after a test's `intercept` and before any route pattern:
+// its actions and functions, `$batch`, table definitions, the app and web resource rows (refused with a 404), and the entity set of every table it models (SETS). Any other is refused
+// as unmodelled (501), whatever a pattern would match.
+const ROUTES = declareRoutes({ served: ['$batch', 'EntityDefinitions', 'CompoundUpdateDuplicateDetectionRule', 'AddSolutionComponent', 'RetrieveProvisionedLanguages', 'RetrieveLocLabels', 'SetLocLabels', 'organizations', 'appmodules', 'webresourceset', 'WhoAmI', ...Object.keys(SETS)] });
+
+module.exports = { createConfigOrg, CONFIG_SETS: SETS, ROUTES };

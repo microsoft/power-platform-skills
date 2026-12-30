@@ -1,10 +1,11 @@
 'use strict';
 
 const { mapLimit } = require('../../support/map-limit.js');
-const { odataLit } = require('../../contract/odata.js');
+const { odataLit, odataFilterLiteral } = require('../../contract/odata.js');
 const { INTEGER_FORMATS } = require('../../contract/app-spec.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
-const { laterPages, pagedReader } = require('../../managed/later-pages.js');
+const { foldPages, foldPage, deferredFold, pagedReader } = require('../../managed/later-pages.js');
+const { diagnosticText } = require('../../contract/token-shapes.js');
 
 // These are the vendored SDK's create defaults, not Maker's defaults. A download leaves them
 // implicit so an ordinary column does not acquire options its author never needed to write.
@@ -48,6 +49,64 @@ function logicalName(attribute) {
   return String((attribute && (attribute.logicalName || attribute.LogicalName)) || '').toLowerCase();
 }
 
+// How many columns one request asks for by name. The vendored SDK asks for this many of a table's columns in one $filter of the same
+// collection, so it is a length the service is known to answer; 40 names of 128 characters are about 6 KB of URL, far under the
+// service's 32 KB. A table with more authored columns of one type is read page by page.
+const NAMED_COLUMNS_MAX = 40;
+// A logical name as the service makes one: lower case, digits and underscores. A name of any other shape is not sent in a filter.
+const PLAIN_LOGICAL_NAME = /^[a-z0-9_]{1,128}$/;
+
+// The $filter that names exactly the columns of `wanted`, or null when they are not asked for by name: the names could not be read
+// (null), one is not plain, or there are too many for one request.
+//   Set { 'contoso_code', 'contoso_name' } -> LogicalName%20eq%20'contoso_code'%20or%20LogicalName%20eq%20'contoso_name'
+function namedColumns(wanted) {
+  if (!wanted || wanted.size === 0 || wanted.size > NAMED_COLUMNS_MAX) return null;
+  const names = [...wanted];
+  if (!names.every((name) => PLAIN_LOGICAL_NAME.test(name))) return null;
+  return names.map((name) => `LogicalName%20eq%20${odataFilterLiteral(name)}`).join('%20or%20');
+}
+
+// Asks for the columns of `wanted` by name and folds their rows. True only when the answer is whole: one row for each name, no other row,
+// no further page, no property nobody asked for, and every option this type's row carries readable (columnOptionFields leaves none out). False for anything else - a
+// refusal, a cut connection, a body that is no list, a name missing or answered twice, a row with an option missing - with nothing folded,
+// so the caller reads the list page by page and reports what THAT does not have. It is an OPTIONAL read
+// (transport/read-only-session.js `chain`), on a chain of its own: the page the caller's chain was given stays that chain's to follow, each
+// request is sent once, and nothing it is answered - a refused token, a body that is no data - ends the session or signs the run in anew.
+// A session that has ended refuses the caller's next read as it refused this one.
+async function foldNamedColumns(requests, path, select, wanted, type, fold) {
+  let rows;
+  let client;
+  try {
+    client = requests.chain({ optional: true });
+    if (client === null) return false;
+    if (typeof client.refusalOf === 'function' && client.refusalOf(client.apiUrl(path))) return false;
+    const res = await client.get(path);
+    if (!res || res.status < 200 || res.status >= 300 || res.body['@odata.nextLink'] !== undefined) return false;
+    rows = res.body.value;
+    if (!Array.isArray(rows) || rows.length !== wanted.size) return false;
+    const names = new Set();
+    const asked = new Set([...select.split(','), 'MetadataId']);
+    for (const row of rows) {
+      // Only what was asked for: the caller lays each row over its column, so another property (an `isCustomAttribute`) would change the
+      // column itself. A definition's MetadataId and the protocol's `@odata.` annotations come with every answer.
+      if (!Reflect.ownKeys(row).every((key) => typeof key === 'string' && (asked.has(key) || key.startsWith('@odata.')))) return false;
+      const omitted = [];
+      columnOptionFields(row, type, omitted);
+      // By `LogicalName`, the one key a row is kept by (`fold`), as the text it is: any other spelling of the key names no column there.
+      const name = typeof row.LogicalName === 'string' ? row.LogicalName.toLowerCase() : null;
+      if (omitted.length || !wanted.has(name) || logicalName(row) !== name) return false;
+      names.add(name);
+    }
+    if (names.size !== wanted.size) return false;
+  } catch {
+    return false;
+  } finally {
+    if (client && typeof client.release === 'function') client.release();
+  }
+  for (const row of rows) fold(row);
+  return true;
+}
+
 // A heterogeneous Attributes collection cannot select MaxLength, FormatName, MinValue, etc.:
 //   .../Attributes/Microsoft.Dynamics.CRM.IntegerAttributeMetadata?$select=LogicalName,MinValue,MaxValue,Format
 //   -> { "value": [{ "LogicalName": "contoso_minutes", "MinValue": 0, "MaxValue": 60, "Format": "Duration" }] }
@@ -63,18 +122,40 @@ async function readColumnOptions(sdk, logical, attributes, concurrency) {
     try {
       // The service pages a projection like any collection: a table with many columns of one type gets some of their rows on a later
       // page behind @odata.nextLink. Reading the first page alone dropped those columns' options with "its row was missing". The first
-      // page is read and judged as before; laterPages reads the rest (inside the Web API root). A later page it cannot read keeps every
-      // row already read — each column found keeps its options — and the type is reported as read short, as a failed type is (a
+      // page is read and judged as before; foldPages reads the rest (inside the Web API root). A later page it cannot read keeps every
+      // row already read - each column found keeps its options - and the type is reported as read short, as a failed type is (a
       // WARNING). One reader for every page: a read-only session's chain makes them one logical call.
-      const client = pagedReader(requestClientOf(sdk));
+      const requests = requestClientOf(sdk);
+      const client = pagedReader(requests);
       const path = `/EntityDefinitions(LogicalName='${odataLit(logical)}')/Attributes/Microsoft.Dynamics.CRM.${cast}AttributeMetadata?$select=${select}`;
-      const res = await client.get(path);
+      // Only the rows of this type's authored columns are kept, each the LAST row of its name the service answered (a later page's
+      // duplicate replaces an earlier one, as the whole list keyed by name did). Every page is read: a column whose row is not found
+      // is reported missing, which only the end of the list can say. An authored column whose name cannot be read leaves `wanted`
+      // unknown, and then every named row is kept, as the whole list was: that column fails the download below, where it always did.
+      let wanted = null;
+      try { wanted = new Set(authored.filter((a) => columnType(a) === type).map(logicalName)); } catch { wanted = null; }
+      const byName = new Map();
+      // Every named row's name is read, kept or not, so a row whose name cannot be read fails the download as it did when every row
+      // was keyed by name (deferredFold keeps that error until the last page is read).
+      const folder = deferredFold((a) => {
+        if (!a || !a.LogicalName) return;
+        const name = logicalName(a);
+        if (!wanted || wanted.has(name)) byName.set(name, a);
+      });
+      let res = await client.get(path);
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
       if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
-      const later = await laterPages(client, path, res.body, 'the column rows');
-      return { type, rows: res.body.value.concat(later.rows), ...(later.incomplete ? { incomplete: later.incomplete } : {}) };
+      const link = foldPage(res.body, folder.fold);
+      res = undefined; // the first page is let go before the next one is asked for
+      // A list that goes on past its first page is mostly columns this read lets go (the platform's own are listed too), so the rest of
+      // it is asked for by name: every authored column's row in one answer, those the first page had included, so the last row of a
+      // name is still the one kept. An answer that is refused or not whole is dropped, and the pages are read as ever.
+      const named = namedColumns(wanted);
+      const incomplete = await foldPages(client, path, link, 'the column rows', folder.fold,
+        named && typeof requests.chain === 'function' ? () => foldNamedColumns(requests, `${path}&$filter=${named}`, select, wanted, type, folder.fold) : null);
+      return { type, byName, deferred: folder.failed, error: folder.error, ...(incomplete ? { incomplete } : {}) };
     } catch (err) {
-      return { type, failed: (err && err.message) ? String(err.message).slice(0, 200) : 'read failed' };
+      return { type, failed: (err && err.message) ? diagnosticText(err.message).slice(0, 200) : 'read failed' };
     }
   }, { firstInOrder: true });
   const rows = new Map();
@@ -82,7 +163,8 @@ async function readColumnOptions(sdk, logical, attributes, concurrency) {
   for (const r of results) {
     if (r.failed) { failures.push(`${r.type}: ${r.failed}`); continue; }
     if (r.incomplete) failures.push(`${r.type}: ${r.incomplete}`);
-    const byName = new Map(r.rows.filter((a) => a && a.LogicalName).map((a) => [logicalName(a), a]));
+    if (r.deferred) throw r.error;
+    const { byName } = r;
     for (const attribute of authored.filter((a) => columnType(a) === r.type)) {
       const name = logicalName(attribute);
       const row = byName.get(name);

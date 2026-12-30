@@ -16,7 +16,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
-const SDK_CORE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+const SDK_CORE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
 const { WorkspaceManifestNotRecordedError: _typedOnly, ...LEGACY } = SDK_CORE;
 const { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES } = require('../../../../../plugins/model-apps/engine/transport/push-result.js');
 const { retryPolicyFor, RETRY } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
@@ -251,6 +251,40 @@ for (const [name, shape] of MALFORMED) {
     assert.equal(row.pushFacts.result, shape, 'the result as the SDK gave it is kept beside the row');
   });
 }
+
+// A publish the SDK cannot show refused. Which ones that is differs between SDKs; what the publisher may do next is decided by the transport's own evidence, on
+// the SDK's error. Off (every unknown marked owed): a throttled publish is never sent again, and the lock's advice is lost. Off (none marked): a success
+// over an error is open only for want of any other evidence, and an answer with no error at all has nothing to be read by.
+test('an unknown publish is a failed one with the SDK\u2019s own error, so a refusal the transport proved stays one; only a success over an error, or no error at all, is owed', () => {
+  const { leftOpen, lockHeld, provedUnapplied, rule } = require('../../../../../plugins/model-apps/engine/transport/governed-answer.js');
+  const sent = (status, code, history) => Object.assign(serviceError(status), { url: 'https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml', cause: Object.defineProperty({ error: { code, message: 'x' } }, Symbol.for('power-platform-skills.http-send-history'), { value: history }) });
+  const handed = (error) => A.publication({ type: 'app', id: ID, shipped: false, publish: { kind: 'unknown', error } }).publish;
+  const first = () => ({ sends: 6, earlierAmbiguous: false });
+  const throttled = first();
+  assert.equal(rule({ statusCode: 429, headers: { 'retry-after': '7' }, body: JSON.stringify({ error: { code: '0x80072322', message: 'x' } }) }, throttled, () => 0), 'protection');
+  for (const [what, error, open, locked, unapplied] of [
+    ['the customization lock', sent(429, '0x80071151', first()), true, true, false],
+    ['a throttle the client waited out', sent(429, '0x80072322', throttled), false, false, true],
+    ['a 429 that proves nothing', sent(429, '0x80040216', first()), true, false, false],
+    ['a plain 500', sent(500, '0x80040216', first()), true, false, false],
+    ['a gateway', sent(503, '0x80040216', first()), true, false, false],
+    ['no answer', Object.assign(serviceError(0), { cause: timedOut() }), true, false, false],
+  ]) {
+    const publish = handed(error);
+    assert.deepEqual([publish.kind, publish.error === error], ['failed', true], what);
+    assert.deepEqual([leftOpen(publish.error), lockHeld(publish.error), provedUnapplied(publish.error)], [open, locked, unapplied], what);
+  }
+  const refusedBefore = first();
+  assert.equal(rule({ statusCode: 401, headers: {}, body: '' }, refusedBefore, () => 0), 'definitive');
+  for (const [what, error] of [['a success over an error, after a refused send', Object.assign(sent(0, '0x80040216', refusedBefore), { statusCode: 0 })], ['no error', undefined]]) {
+    const publish = handed(error);
+    assert.deepEqual([publish.kind, publish.error.code, publish.error.cause === error, leftOpen(publish.error), provedUnapplied(publish.error)], ['failed', 'publish-owed', true, true, false], what);
+  }
+  for (const kind of ['submitted', 'verified', 'unverifiable', 'failed', 'notApplicable']) {
+    const answer = { type: 'app', id: ID, publish: { kind } };
+    assert.equal(A.publication(answer), answer, kind);
+  }
+});
 
 test('a batch with one malformed item keeps every other item\u2019s receipt, the saves included', () => {
   const save = { ...base, outcome: 'saved', local: RECORDED, followUp: COMPLETE, publish: NOT_REQUESTED };

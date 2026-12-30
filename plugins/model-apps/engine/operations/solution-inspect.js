@@ -1,12 +1,12 @@
 'use strict';
-// solution.inspect — a solution's unique name, display name, version, managed state and publisher, and with `includeArtifacts` the
+// solution.inspect - a solution's unique name, display name, version, managed state and publisher, and with `includeArtifacts` the
 // artifacts the SDK can read of it, by kind, and what it could not read (engine/read/solution-inventory.js says what the inventory
 // leaves out, and why the answer can be `ok: false` while the operation succeeds: a read that failed is reported in the answer as its
 // code, HTTP status and fixed words, never the service's text). Read-only, and held to it: every request goes through
 // readOnlyHttpClient, which counts the GETs and refuses a write before it is sent.
-// Its port is the environment's two methods: `sdkHttpClient()`, the SDK HttpClient (get/post/patch/delete…) of the environment, and
+// Its port is the environment's two methods: `sdkHttpClient()`, the SDK HttpClient (get/post/patch/delete...) of the environment, and
 // `makeSdk(client)`, a Maker SDK over the client handed to it (the read-only wrapper) and a throwaway workspace the host removes when
-// the run ends — the SDK's fetchSolution copies every artifact it reads into one. The command line (scripts/solutions.js) binds its
+// the run ends - the SDK's fetchSolution copies every artifact it reads into one. The command line (scripts/solutions.js) binds its
 // az-token client and throwaway SDK; a hosted host binds its own. A host that binds no environment port, or one without these methods,
 // is refused CAPABILITY_UNAVAILABLE naming the port before any read.
 const { R } = require('../contract/result-schema.js');

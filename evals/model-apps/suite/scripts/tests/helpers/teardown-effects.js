@@ -17,7 +17,8 @@
 //     (a greatest fixpoint — a helper only a handler or another contained helper calls is contained too). A function declared directly
 //     in the factory's body counts as top-level, and the names the factory returns as exported; the factory itself is never contained.
 // Effectful sites — each must stand in a guarded region:
-//   - a member call on the SDK: `sdk.x(…)`, `sdk.dataverse.x(…)`;
+//   - a member call on the SDK: `sdk.x(...)`, `sdk.dataverse.x(...)`, or one where the SDK places the member, `familiesOf(sdk).records.x(...)`
+//     (engine/support/sdk-families.js; `familiesOf(sdk)` alone reads the families and calls nothing, as `sdk.x` alone does);
 //   - a handler's own call: `.resolve(…)`, `.del(…)`, `.confirmAbsent(…)` (not `Promise.resolve`);
 //   - a call of an effectful port the run's factory takes (PORT_SITES): `fence.open(…)`, `views.stopHeld(…)`;
 //   - any mention — a call, or the function passed on as a value — of a name imported from an EFFECT module (one that reads or
@@ -210,6 +211,12 @@ function unguardedEffects(src, file) {
     if (t.type !== 'name') continue;
     const member = punct(tokens[k - 1], '.') || punct(tokens[k - 1], '?.');
     if (PORT_SITES.has(t.value) && !member && punct(tokens[k + 1], '.') && name(tokens[k + 2]) && punct(tokens[k + 3], '(')) { report(k, `${t.value}.${tokens[k + 2].value}(…)`); continue; }
+    if (t.value === 'familiesOf' && !member && punct(tokens[k + 1], '(') && name(tokens[k + 2], 'sdk') && punct(tokens[k + 3], ')')) {
+      let j = k + 4;
+      while (punct(tokens[j], '.') && name(tokens[j + 1])) j += 2;
+      if (punct(tokens[j], '(')) report(k, `familiesOf(sdk).${tokens.slice(k + 5, j).filter((x) => x.type === 'name').map((x) => x.value).join('.')}(\u2026)`);
+      continue;
+    }
     if (t.value === 'sdk' && !member && punct(tokens[k + 1], '.')) {
       let j = k + 1;
       while (punct(tokens[j], '.') && name(tokens[j + 1])) j += 2;

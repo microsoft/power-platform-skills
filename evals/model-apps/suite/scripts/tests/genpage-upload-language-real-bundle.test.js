@@ -4,6 +4,8 @@
 // `genpage-upload.js --add-to-sitemap` is the other way a page enters an app, and it must do the same: the SDK titles an entry in its own default, 1033, when it is told
 // nothing, and the upload reported success for an entry the environment's users saw with no title.
 const { test } = require('node:test');
+// A page create placed in an app keeps its record on this machine, under the config folder: this file's own, never the real home's.
+require('./helpers/temp-dirs.js').ownConfigDir();
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -83,7 +85,7 @@ test('REAL BUNDLE: a create the upload could not place because the environment\'
   const first = await upload(uploadArgs(file), { makeGenpageSdk: makeBackend, emit });
   assert.strictEqual(first.ok, false, JSON.stringify(first));
   assert.strictEqual(first.code, 'page-names-unreadable');
-  assert.match(first.error, /^nothing was written: the environment's base language, which the titles of the pages in app .*'s navigation are read in to check the new page's name against them, could not be read \(HTTP 503 from .*languagecode.*\)\. Run the same command again once it can be read\.$/);
+  assert.match(first.error, /^nothing was written: the environment's base language, which the titles of the pages in app .*'s navigation are read in to check the new page's name against them, could not be read \(HTTP 503 from .*\/organizations: injected\)\. Run the same command again once it can be read\.$/);
   assert.ok(!('pageId' in first), 'no page was made, so none is named');
   assert.strictEqual(server.state.projects.size, pagesBefore, 'no page');
   assert.deepStrictEqual(server.published, [], 'nothing published');
@@ -110,7 +112,7 @@ for (const publishedBeforeRetry of [false, true]) {
     // The first run writes the page and saves the navigation, and the app's publish fails: the page is in the saved navigation, and the report says so.
     const first = await upload(uploadArgs(file), { makeGenpageSdk: makeBackend, emit });
     assert.strictEqual(first.ok, false, JSON.stringify(first));
-    assert.match(first.error, /it is placed in app .*'s saved navigation, but the app's publish is not finished/);
+    assert.match(first.error, /it is placed in app .*'s saved navigation, but the app's publish is owed: /);
     assert.ok(app.state.xml.toLowerCase().includes(first.pageId), 'the page is in the saved navigation');
     assert.ok(!app.state.publishedXml.toLowerCase().includes(first.pageId), 'and not in the published one');
     assert.strictEqual(readMarker(file).unfinished, 'place');
@@ -126,7 +128,7 @@ for (const publishedBeforeRetry of [false, true]) {
     assert.strictEqual(second.ok, false, JSON.stringify(second));
     assert.doesNotMatch(second.error, /NOT added|Add the page to the app navigation in Maker/, 'the page is in the saved navigation: it is not "not added"');
     assert.ok(!('saved' in second), 'nothing is claimed about the saved navigation either: this run did not look at it');
-    assert.match(second.error, /was saved and published, but its placement in app .*'s navigation is unfinished: the environment's base language, which the entry's title is written in, could not be read \(HTTP 503 from .*languagecode.*\); no other language is assumed in its place\. This run changed nothing in the app's navigation, and did not look at what an earlier run saved or published there, so the page may already be in it\. /);
+    assert.match(second.error, /was saved and published, but its placement in app .*'s navigation is unfinished: the environment's base language, which the entry's title is written in, could not be read \(HTTP 503 from .*\/organizations: injected\); no other language is assumed in its place\. This run changed nothing in the app's navigation, and did not look at what an earlier run saved or published there, so the page may already be in it\. /);
     assert.match(second.error, new RegExp(`To finish it, run the same command again with --page-id ${first.pageId} added and nothing else changed.*node scripts/genpage\\.js add-to-app --env \\S+ --app-id ${APP_ID} --page-id ${first.pageId}`));
     assert.strictEqual(second.pageId, first.pageId);
     assert.deepStrictEqual({ xml: app.state.xml, publishedXml: app.state.publishedXml, writes: app.state.writes.length, publishes: app.state.publishAttempts, pages: server.state.projects.size }, before, 'the run that could not read the language changed nothing: no write, no publish, no second page');

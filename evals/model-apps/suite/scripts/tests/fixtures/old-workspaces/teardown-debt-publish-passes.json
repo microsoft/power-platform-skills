@@ -2,8 +2,7 @@
   "description": "The folder teardown debt-publish-passes starts in, from its route-oracle recording; helpers/old-workspaces.js.",
   "source": {
     "recording": "evals/model-apps/engine/recordings/route-oracle/teardown/debt-publish-passes.jsonl",
-    "sha": "a73ed287dc592de94481d792b6f67c9f0f4bea22",
-    "takenAt": "a0e20087dd908f181d5ca1a4296217b5ff39be83"
+    "workspaceSha256": "030119349f050da1136983b693b0d24560cde620f851377df4e1a8f24da8c7f0"
   },
   "cwd": "<run>/app",
   "files": [

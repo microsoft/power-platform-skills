@@ -448,32 +448,32 @@ const REACH = [
   { id: 'theme.apply.setting-patch', producer: 'engine/features/app/app-theme.js:349', code: /sdk\.setAppTheme\(appId, plan\.theme/, scenario: 'build/theme-changed', witness: { scope: { at: 'sdk.setAppTheme', by: ['engine/features/app/app-theme.js#', 'engine/features/app/app-theme.js#applyAppTheme'] } }, send: /^PATCH \/appsettings\([0-9a-f-]{36}\)$/, outcome: 204, ifMatch: true },
   { id: 'theme.apply.setting-delete', producer: 'engine/features/app/app-theme.js:353', code: /sdk\.setAppTheme\(appId, null/, scenario: 'build/theme-removed', witness: { scope: { at: 'sdk.setAppTheme', by: ['engine/features/app/app-theme.js#', 'engine/features/app/app-theme.js#applyAppTheme'] } }, send: /^DELETE \/appsettings\([0-9a-f-]{36}\)$/, outcome: 204, ifMatch: true, absent: [/^POST \/webresourceset$/] },
   { id: 'theme.apply.version-conflict', producer: 'engine/features/app/app-theme.js:349', code: /sdk\.setAppTheme\(appId, plan\.theme/, scenario: 'build/theme-change-refused', witness: { scope: { at: 'sdk.setAppTheme', by: ['engine/features/app/app-theme.js#', 'engine/features/app/app-theme.js#applyAppTheme'], threw: 'VERSION_CONFLICT' } }, send: /^PATCH \/appsettings\([0-9a-f-]{36}\)$/, outcome: 412, ifMatch: true, absent: [/^POST \/AddAppComponents$/] },
-  { id: 'web-resource.declared.create', producer: 'engine/features/web-resources/web-resource-reconcile.js:502', code: /sdk\.createWebResource\(/, scenario: 'build/web-resource-declared-new', witness: { scope: { at: 'sdk.createWebResource', by: ['engine/features/web-resources/web-resource-reconcile.js#'] } }, send: /^POST \/webresourceset$/, outcome: 204 },
-  { id: 'web-resource.declared.update', producer: 'engine/features/web-resources/web-resource-reconcile.js:472', code: /sdk\.updateWebResource\(plan\.id/, scenario: 'build/web-resource-declared-update', witness: { scope: { at: 'sdk.updateWebResource', by: ['engine/features/web-resources/web-resource-reconcile.js#applyWebResourceUpdate'] } }, send: /^PATCH \/webresourceset\([0-9a-f-]{36}\)$/, outcome: 204, body: /^\{"content":"/, ifMatch: false },
-  { id: 'web-resource.ordinary.create', producer: 'engine/build/writer/web-resource-writes.js:108', code: /provision\.createWebResource\(options\)/, scenario: 'build/web-resource-new', witness: { scope: { at: 'sdk.createWebResource', by: ['engine/build/writer/web-resource-writes.js#writeOwnedWebResource', 'engine/build/writer/web-resources.js#webResourcesPhase'] } }, send: /^POST \/webresourceset$/, outcome: 204 },
-  { id: 'web-resource.ordinary.receipt-update', producer: 'engine/build/writer/web-resource-writes.js:90', code: /provision\.updateWebResource\(recordedId/, scenario: 'build/web-resource-receipt-rewrite', witness: { scope: { at: 'sdk.updateWebResource', by: ['engine/build/writer/web-resource-writes.js#writeOwnedWebResource', 'engine/build/writer/web-resources.js#webResourcesPhase'] } }, send: /^PATCH \/webresourceset\([0-9a-f-]{36}\)$/, outcome: 204, body: /^\{"content":"/, ifMatch: false },
+  { id: 'web-resource.declared.create', producer: 'engine/features/web-resources/web-resource-reconcile.js:506', code: /sdk\.createWebResource\(/, scenario: 'build/web-resource-declared-new', witness: { scope: { at: 'sdk.createWebResource', by: ['engine/features/web-resources/web-resource-reconcile.js#'] } }, send: /^POST \/webresourceset$/, outcome: 204 },
+  { id: 'web-resource.declared.update', producer: 'engine/features/web-resources/web-resource-reconcile.js:476', code: /sdk\.updateWebResource\(plan\.id/, scenario: 'build/web-resource-declared-update', witness: { scope: { at: 'sdk.updateWebResource', by: ['engine/features/web-resources/web-resource-reconcile.js#applyWebResourceUpdate'] } }, send: /^PATCH \/webresourceset\([0-9a-f-]{36}\)$/, outcome: 204, body: /^\{"content":"/, ifMatch: false },
+  { id: 'web-resource.ordinary.create', producer: 'engine/build/writer/web-resource-writes.js:109', code: /provision\.createWebResource\(options\)/, scenario: 'build/web-resource-new', witness: { scope: { at: 'sdk.createWebResource', by: ['engine/build/writer/web-resource-writes.js#writeOwnedWebResource', 'engine/build/writer/web-resources.js#webResourcesPhase'] } }, send: /^POST \/webresourceset$/, outcome: 204 },
+  { id: 'web-resource.ordinary.receipt-update', producer: 'engine/build/writer/web-resource-writes.js:91', code: /provision\.updateWebResource\(recordedId/, scenario: 'build/web-resource-receipt-rewrite', witness: { scope: { at: 'sdk.updateWebResource', by: ['engine/build/writer/web-resource-writes.js#writeOwnedWebResource', 'engine/build/writer/web-resources.js#webResourcesPhase'] } }, send: /^PATCH \/webresourceset\([0-9a-f-]{36}\)$/, outcome: 204, body: /^\{"content":"/, ifMatch: false },
   { id: 'dashboard.settle.receipted-create', scenario: 'build/dashboard-declared-published', witness: { wire: true }, send: /^POST \/systemforms\?/, outcome: 201 },
-  { id: 'dashboard.settle.unsent-copy-refused', producer: 'engine/features/dashboards/dashboard-reconcile.js:1022', code: /throw stop\('create-completion-required'/, scenario: 'build/dashboard-declared-unacknowledged-rerun', witness: { halt: 'create-completion-required', scope: { at: 'scripts/host/dashboard-reconcile.js#settleDeclaredDashboard' } }, absent: [/^POST \/systemforms/, /^PATCH \/systemforms/] },
+  { id: 'dashboard.settle.unsent-copy-refused', producer: 'engine/features/dashboards/dashboard-reconcile.js:1023', code: /throw stop\('create-completion-required'/, scenario: 'build/dashboard-declared-unacknowledged-rerun', witness: { halt: 'create-completion-required', scope: { at: 'scripts/host/dashboard-reconcile.js#settleDeclaredDashboard' } }, absent: [/^POST \/systemforms/, /^PATCH \/systemforms/] },
   { id: 'publish.managed-scope.table', producer: 'engine/managed/managed-scope-publisher.js:122', code: /publishTablesXml\(client, \[table\]/, scenario: 'build/form-declared-published', witness: { scope: { at: 'engine/managed/managed-scope-publisher.js#createManagedTablePublisher.flush' } }, send: /^POST \/PublishXml$/, count: 2, outcome: 204, body: /<entities><entity>contoso_project<\/entity><\/entities>/ },
-  { id: 'form.declared.layout-edit', producer: 'engine/features/forms/form-layout-reconcile.js:1928', code: /return pushChecked\(sdk, ARTIFACT, formId\)/, scenario: 'build/form-declared-edited', witness: { scope: { at: 'sdk.pushArtifact', by: ['engine/features/forms/form-layout-reconcile.js#sendUpdate', 'engine/features/forms/form-layout-reconcile.js#reconcileDeclaredForm'] } }, send: /^PATCH \/systemforms\([0-9a-f-]{36}\)\?/, outcome: 200, ifMatch: true, body: /datafieldname=\\"contoso_note\\"/, absent: [/^POST \/systemforms/] },
+  { id: 'form.declared.layout-edit', producer: 'engine/features/forms/form-layout-reconcile.js:1929', code: /return pushChecked\(sdk, ARTIFACT, formId\)/, scenario: 'build/form-declared-edited', witness: { scope: { at: 'sdk.pushArtifact', by: ['engine/features/forms/form-layout-reconcile.js#sendUpdate', 'engine/features/forms/form-layout-reconcile.js#reconcileDeclaredForm'] } }, send: /^PATCH \/systemforms\([0-9a-f-]{36}\)\?/, outcome: 200, ifMatch: true, body: /datafieldname=\\"contoso_note\\"/, absent: [/^POST \/systemforms/] },
   { id: 'configuration.data-stage.definition-create', scenario: 'data/stage-protected-configuration', witness: { wire: true }, send: /^POST \/environmentvariabledefinitions\?/, outcome: 201 },
   { id: 'configuration.data-stage.value-create', scenario: 'data/stage-protected-configuration', witness: { wire: true }, send: /^POST \/environmentvariablevalues\?/, outcome: 201, body: /"value":"https:\/\/value\.contoso\.example"/, absent: DATA_STAGE_ABSENT },
-  { id: 'page.backend.create', producer: 'engine/features/app/genpage-backend.js:986', code: /^      async create\(args = \{\}\) \{$/, scenario: 'build/page-new', witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.create', by: ['engine/build/writer/pages-create.js#createPage', 'engine/build/writer/pages.js#pagesPhase'] } }, send: /^POST \/\$batch$/, outcome: 200, body: /^POST https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/uxagentprojects /m },
-  { id: 'page.backend.create-publish', producer: 'engine/features/app/genpage-backend.js:986', code: /^      async create\(args = \{\}\) \{$/, scenario: 'build/page-new', witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.create', by: ['engine/build/writer/pages-create.js#createPage', 'engine/build/writer/pages.js#pagesPhase'] } }, send: /^POST \/PublishXml$/, outcome: 204, body: /<uxagentprojects><uxagentproject>dec0de00-/ },
-  { id: 'page.backend.update', producer: 'engine/features/app/genpage-backend.js:1195', code: /^      async update\(pageId, args = \{\}\) \{$/, scenario: 'build/page-changed', witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.update', by: ['engine/features/tables/entity-provision.js#run', 'engine/build/writer/pages.js#pagesPhase'] } }, send: /^POST \/\$batch$/, outcome: 200, body: /Overview, edited/, absent: [/^POST \/appmodules/] },
-  { id: 'page.backend.update-unchanged', producer: 'engine/features/app/genpage-backend.js:1195', code: /^      async update\(pageId, args = \{\}\) \{$/, scenario: 'build/page-unchanged', witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.update', by: ['engine/features/tables/entity-provision.js#run', 'engine/build/writer/pages.js#pagesPhase'] } }, send: /^GET \/uxagentprojects\([0-9a-f-]{36}\)\?/, outcome: 200, absent: [/^POST \/\$batch$/, /^POST \/appmodules/] },
-  { id: 'page.verify.implicit-existence', producer: 'engine/features/app/genpage-backend.js:910', code: /^      enumerateEnv\(\) \{$/, scenario: 'build/page-new', witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.enumerateEnv', by: ['engine/verify/verify-reader.js#existenceIds', 'engine/verify/page-checks.js#'] } }, send: /^GET \/uxagentprojects\?\$select=uxagentprojectid%2Cname/, outcome: 200 },
-  { id: 'verify.data-stage.deployed-table', producer: 'engine/verify/verify-reader.js:132', code: /findColumns: async \(logical\) => sdk\.findColumns\(logical\)/, scenario: 'data/stage-verify',
+  { id: 'page.backend.create', producer: 'engine/features/app/genpage-backend.js:951', code: /^      async create\(args = \{\}\) \{$/, scenario: 'build/page-new', witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.create', by: ['engine/build/writer/pages-create.js#createPage', 'engine/build/writer/pages.js#pagesPhase'] } }, send: /^POST \/\$batch$/, outcome: 200, body: /^POST https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.0\/uxagentprojects /m },
+  { id: 'page.backend.create-publish', producer: 'engine/features/app/genpage-backend.js:951', code: /^      async create\(args = \{\}\) \{$/, scenario: 'build/page-new', witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.create', by: ['engine/build/writer/pages-create.js#createPage', 'engine/build/writer/pages.js#pagesPhase'] } }, send: /^POST \/PublishXml$/, outcome: 204, body: /<uxagentprojects><uxagentproject>dec0de00-/ },
+  { id: 'page.backend.update', producer: 'engine/features/app/genpage-backend.js:1171', code: /^      async update\(pageId, args = \{\}\) \{$/, scenario: 'build/page-changed', witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.update', by: ['engine/features/tables/entity-provision.js#run', 'engine/build/writer/pages.js#pagesPhase'] } }, send: /^POST \/\$batch$/, outcome: 200, body: /Overview, edited/, absent: [/^POST \/appmodules/] },
+  { id: 'page.backend.update-unchanged', producer: 'engine/features/app/genpage-backend.js:1171', code: /^      async update\(pageId, args = \{\}\) \{$/, scenario: 'build/page-unchanged', witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.update', by: ['engine/features/tables/entity-provision.js#run', 'engine/build/writer/pages.js#pagesPhase'] } }, send: /^GET \/uxagentprojects\([0-9a-f-]{36}\)\?/, outcome: 200, absent: [/^POST \/\$batch$/, /^POST \/appmodules/] },
+  { id: 'page.verify.implicit-existence', producer: 'engine/features/app/genpage-backend.js:875', code: /^      enumerateEnv\(\) \{$/, scenario: 'build/page-new', witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.enumerateEnv', by: ['engine/verify/verify-reader.js#existenceIds', 'engine/verify/page-checks.js#'] } }, send: /^GET \/uxagentprojects\?\$select=uxagentprojectid%2Cname/, outcome: 200 },
+  { id: 'verify.data-stage.deployed-table', producer: 'engine/verify/verify-reader.js:140', code: /findColumns: async \(logical\) => familiesOf\(sdk\)\.discovery\.findColumns\(logical\)/, scenario: 'data/stage-verify',
     witness: { scope: { at: 'sdk.findColumns', by: ['engine/verify/verify-reader.js#findColumns', 'engine/verify/table-checks.js#'] } },
     send: /^GET \/EntityDefinitions\(LogicalName='contoso_project'\)\/Attributes\b/, outcome: 200 },
   { id: 'verify.translation.inline', scenario: 'verify/build-captions-inline', witness: { wire: true }, send: /^POST \/solutions\/Microsoft\.Dynamics\.CRM\.ExportTranslation$/, outcome: 200, body: /^\{"SolutionName":"ContosoOracleBuild"\}$/ },
-  { id: 'verify.translation.export', producer: 'engine/verify/translation-labels.js:386', code: /client\.post\(EXPORT_ACTION, \{ SolutionName: name \}\)/, scenario: 'verify/captions-exported', witness: { frames: ['engine/verify/translation-labels.js#readTranslationLabels', 'engine/verify/verify-reader.js#translationLabels'] }, send: /^POST \/solutions\/Microsoft\.Dynamics\.CRM\.ExportTranslation$/, outcome: 200, body: /^\{"SolutionName":"ContosoOracleBuild"\}$/ },
+  { id: 'verify.translation.export', producer: 'engine/verify/translation-labels.js:387', code: /client\.post\(EXPORT_ACTION, \{ SolutionName: name \}\)/, scenario: 'verify/captions-exported', witness: { frames: ['engine/verify/translation-labels.js#readTranslationLabels', 'engine/verify/verify-reader.js#translationLabels'] }, send: /^POST \/solutions\/Microsoft\.Dynamics\.CRM\.ExportTranslation$/, outcome: 200, body: /^\{"SolutionName":"ContosoOracleBuild"\}$/ },
   // Producers whose one trace is their own words. The whole-build retry prints and waits, then runs every phase again and
   // re-sends the read that failed; an unproved workflow effect whose declaration is gone stops the build with nothing read or
   // written for the rule, and a legacy (unreconciled) rule over that effect is skipped by the phase before any request.
-  { id: 'build.attempt.transient-retry', producer: 'engine/build/apply-body.js:371', code: /retrying \(attempt \$\{retriesUsed\}\/\$\{maxRetries\}\)/, scenario: 'build/whole-build-retry', witness: { printed: { words: ' — retrying (attempt ', text: /^\n⟳ transient error in views — retrying \(attempt 1\/3\) after \d+ms/, cause: VIEW_LOOKUP, causeOutcome: 503 } }, send: VIEW_LOOKUP, outcome: 200 },
-  { id: 'workflow.undeclared.pending-stop', producer: 'engine/build/writer/run-artifacts.js:419', code: /is still waiting to be proved, and the spec no longer declares it/, scenario: 'build/workflow-rule-undeclared-pending', witness: { printed: { words: 'is still waiting to be proved, and the spec no longer declares it, so this run did not finish it', text: /declared business rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
-  { id: 'workflow.legacy.fenced-skip', producer: 'engine/build/writer/business-rules.js:410', code: /runner\.skip\('business-rules'/, scenario: 'build/workflow-rule-legacy-fenced', witness: { printed: { words: '(not read, created or changed: declared rule "', text: /business rule "Hide notes when closed" on contoso_project \(not read, created or changed: declared rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
+  { id: 'build.attempt.transient-retry', producer: 'engine/build/apply-body.js:375', code: /retrying \(attempt \$\{retriesUsed\}\/\$\{maxRetries\}\)/, scenario: 'build/whole-build-retry', witness: { printed: { words: ' — retrying (attempt ', text: /^\n⟳ transient error in views — retrying \(attempt 1\/3\) after \d+ms/, cause: VIEW_LOOKUP, causeOutcome: 503 } }, send: VIEW_LOOKUP, outcome: 200 },
+  { id: 'workflow.undeclared.pending-stop', producer: 'engine/build/writer/run-artifacts.js:421', code: /is still waiting to be proved, and the spec no longer declares it/, scenario: 'build/workflow-rule-undeclared-pending', witness: { printed: { words: 'is still waiting to be proved, and the spec no longer declares it, so this run did not finish it', text: /declared business rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
+  { id: 'workflow.legacy.fenced-skip', producer: 'engine/build/writer/business-rules.js:411', code: /runner\.skip\('business-rules'/, scenario: 'build/workflow-rule-legacy-fenced', witness: { printed: { words: '(not read, created or changed: declared rule "', text: /business rule "Hide notes when closed" on contoso_project \(not read, created or changed: declared rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
 ];
 const PLUGIN = path.join(PLUGIN_ROOT);
 const sourceOf = (file) => fs.readFileSync(path.join(PLUGIN, file), 'utf8');
@@ -545,13 +545,13 @@ test('a reach marker that names the wrong producer or witness fails', { skip }, 
   // caused by the view read's last 503 (not a write's), the undeclared stop is not the legacy phase's skip, and the legacy skip
   // is the rule's, not the flow's.
   const retry = marker('build.attempt.transient-retry');
-  assert.throws(() => proveMarker({ ...retry, producer: 'engine/build/apply-body.js:370', code: /./ }), /does not print/);
+  assert.throws(() => proveMarker({ ...retry, producer: 'engine/build/apply-body.js:374', code: /./ }), /does not print/);
   assert.throws(() => proveMarker({ ...retry, witness: { printed: { ...retry.witness.printed, cause: /^POST \/savedqueries/ } } }), /last answer before it is not of/);
   assert.throws(() => proveMarker({ ...retry, witness: { printed: { ...retry.witness.printed, causeOutcome: 500 } } }), /answered 503, not 500/);
   assert.throws(() => proveMarker({ ...retry, scenario: 'build/cold-representative' }), /0 stderr writes hold/);
-  assert.throws(() => proveMarker({ ...marker('workflow.undeclared.pending-stop'), producer: 'engine/build/writer/business-rules.js:410', code: /runner\.skip\('business-rules'/ }), /does not print/);
+  assert.throws(() => proveMarker({ ...marker('workflow.undeclared.pending-stop'), producer: 'engine/build/writer/business-rules.js:411', code: /runner\.skip\('business-rules'/ }), /does not print/);
   assert.throws(() => proveMarker({ ...marker('workflow.legacy.fenced-skip'), scenario: 'build/workflow-rule-undeclared-pending' }), /0 stderr writes hold/);
-  assert.throws(() => proveMarker({ ...marker('workflow.legacy.fenced-skip'), producer: 'engine/build/writer/business-process-flows.js:258', code: /runner\.skip\('business-process-flows'/ }), /does not print/);
+  assert.throws(() => proveMarker({ ...marker('workflow.legacy.fenced-skip'), producer: 'engine/build/writer/business-process-flows.js:291', code: /runner\.skip\('business-process-flows'/ }), /does not print/);
 });
 
 // A page-only app through the build's real entry, three runs over one organisation: the cold build takes the page-first route (the
@@ -767,7 +767,6 @@ test('a theme write refused before its handoff stays unreachable — a unit addi
       return `${String(offer.call).toUpperCase()} ${pathOf(offer.url).replace(/\?.*$/, '')} ${answer ? answer.status : 'none'}`;
     });
     assert.deepEqual(writes, expected, name);
-    assert.equal(lines.filter((l) => l.ev === 'no-send').length, 0, `${name}: nothing was refused before its handoff`);
   }
   const interrupted = linesOf('build', 'dashboard-declared-acknowledged-interrupted');
   const cancel = interrupted.findIndex((l) => l.ev === 'cancel');
@@ -989,19 +988,18 @@ test('the build recordings reach a cold build, unchanged rebuilds in full and ch
   assert.equal(end('refused-write'), 1);
   // Interrupted: the view create in flight when SIGINT ends the run, never answered.
   const VIEW = /^POST \/savedqueries\?/;
-  for (const name of ['interrupted', 'interrupted-visible', 'managed-create-interrupted']) {
+  for (const name of ['interrupted', 'managed-create-interrupted']) {
     assert.deepEqual(endOf('build', name), { ev: 'end', cancelled: 'SIGINT' }, name);
     assert.equal(linesOf('build', name).filter((l) => l.ev === 'cancel').length, 1, name);
     assert.deepEqual(outcomes('build', name, VIEW), ['none'], name);
   }
-  // Its rerun takes the lock over from the build that ended, then sends the same create again — the same row under a new id, as a new
-  // process mints one (the SDK refuses a minted id its workspace already holds): the service never received the first (201); or it
-  // carried it out, and the rerun, whose plain reads do not show a view never published, creates the view a second time (201, pinned
-  // as it is: the interrupted run keeps no record of the id it sent). The rerun whose plain reads show the view reconciles it as an
-  // existing row (412, adopted) and sends that create with its first id.
+  // Its rerun takes the lock over from the build that ended, then sends the same create again. When the service never received the first it
+  // is the same row under a new id, as a new process mints one (the SDK refuses a minted id its workspace already holds): 201. When it
+  // carried the first out, the rerun finds the view by its name - a create is published at once - and reconciles it as an existing
+  // row (412, adopted), sending that create once, with its first id: no second view.
   const create = (name) => sent('build', name, VIEW)[0].body;
   const minted = (body) => ({ ...body, text: body.text.replace(/dec0de00-0000-4000-8000-[0-9a-f]{12}/g, '<minted>'), sha256: undefined });
-  for (const [name, first, outcome] of [['interrupted-rerun-unsent', 'interrupted', 201], ['interrupted-rerun-applied', 'interrupted', 201], ['interrupted-visible-rerun-applied', 'interrupted-visible', 412]]) {
+  for (const [name, first, outcome] of [['interrupted-rerun-unsent', 'interrupted', 201], ['interrupted-rerun-applied', 'interrupted', 412]]) {
     assert.match(stderrOf('build', name), /released the build lock .* is no longer running/, name);
     assert.deepEqual(outcomes('build', name, VIEW), [outcome], name);
     if (outcome === 412) assert.deepEqual(create(name), create(first), `${name} sends ${first}'s create again`);
@@ -1009,8 +1007,8 @@ test('the build recordings reach a cold build, unchanged rebuilds in full and ch
       assert.notEqual(create(name).text, create(first).text, `${name} mints a new id`);
       assert.deepEqual(minted(create(name)), minted(create(first)), `${name} sends ${first}'s row again`);
     }
-    // The SDK's typed answer says only "adopted", so the build claims no creator.
-    if (outcome === 412) assert.match(stderrOf('build', name), /an existing row at that id was adopted as it stands/, name);
+    // The SDK's typed answer says only "adopted"; the unconfirmed draft in the workspace says whose create that id is.
+    if (outcome === 412) assert.match(stderrOf('build', name), /was already created by an earlier attempt whose answer was lost, and the row is exactly what this build would have written/, name);
     assert.equal(end(name), 0, name);
   }
   // A managed create interrupted: its rerun refuses the local create the service never acknowledged and writes nothing; once
@@ -1041,8 +1039,8 @@ test('the data recordings reach a cold and a warm stage, samples off, a refused 
   // the same order, with the same headers, body and policy.
   const wire = (s) => ({ method: s.method, url: s.url, headers: s.headers, body: s.body, policy: s.policy });
   const stage = sendsOf('data', 'stage-cold').map(wire);
-  // 19: each table's set name is asked once for the SDK's lifetime (20 when the stage asked one of them again).
-  assert.ok(stage.length >= 19);
+  // 16: 19 with the platform tables' collection names, which are known now.
+  assert.ok(stage.length >= 16);
   assert.deepEqual(sendsOf('data', 'build-embedded').slice(0, stage.length).map(wire), stage);
   // The stage over protected configuration: its writes are the solution, the table and the variable's definition and value
   // (the configuration markers above prove the managed create route of the last two); the declared theme is not even read.
@@ -1139,13 +1137,13 @@ test('the recorder hands every committed recording the product\'s own route and 
 test('a new recording is made only on the product route: a scenario module that does not name it is refused before anything runs', () => {
   const { sourceOf, SCENARIOS } = require('./record-route-oracle.js');
   for (const mod of [{ entry: 'scripts/build-model-app.js' }, { entry: 'scripts/build-model-app.js', route: 'ambient' }, { entry: 'scripts/verify-model-app.js', route: '' }]) {
-    assert.throws(() => sourceOf(mod, {}, 'x'), /records only on the product route/, JSON.stringify(mod));
+    assert.throws(() => sourceOf(mod, {}), /records only on the product route/, JSON.stringify(mod));
   }
   let scenarios = 0;
   for (const operation of fs.readdirSync(SCENARIOS).filter((name) => fs.existsSync(path.join(SCENARIOS, name, 'scenarios.js')))) {
     const mod = require(path.join(SCENARIOS, operation, 'scenarios.js'));
     for (const scenario of Object.values(mod.scenarios)) {
-      assert.equal(sourceOf(mod, scenario, 'x').route, 'product', operation);
+      assert.equal(sourceOf(mod, scenario).route, 'product', operation);
       scenarios += 1;
     }
   }

@@ -248,6 +248,51 @@ test('a failed replace removes the temp file and leaves the existing target', ()
   assert.deepStrictEqual(fs.readdirSync(d).filter((n) => n.endsWith('.tmp')), []);
 });
 
+// A caller that reads a throw as "nothing was written" (the engine's spec.writeDoc answers one so) relies on this: the rename that gives the
+// finished file its name is the last step, so no step can fail once the file is there. Every step is made to fail in turn, over a file and
+// over a free name; a write that succeeds shows what the steps are, and that none follows the rename. (The exclusive form is not this test's: it
+// tells its caller's `onWarning` of a sibling it could not remove once the file is there.)
+test('a writeFileSafe that may replace never writes the file and then throws: a step that fails leaves the target as it was, and the rename is the last step', () => {
+  const failed = (what) => Object.assign(new Error(`${what} failed`), { code: 'EIO' });
+  // Each step does what a real failure of it can leave behind: a write that stored half, a close that did release the descriptor.
+  const failures = {
+    openSync: () => { throw failed('open'); },
+    writeFileSync: (fd) => { fs.writeFileSync(fd, 'ha'); throw failed('write'); },
+    closeSync: (fd) => { fs.closeSync(fd); throw failed('close'); },
+    chmodSync: () => { throw failed('chmod'); },
+    renameSync: () => { throw failed('rename'); },
+  };
+  // The real file system with each call recorded, `realpathSync.native` too, and one step replaced.
+  const watched = (calls, replaced = {}) => new Proxy(fs, { get(target, name) {
+    const real = Object.hasOwn(replaced, name) ? replaced[name] : target[name];
+    if (typeof real !== 'function') return real;
+    const recorded = (as, call) => (...args) => { calls.push(as); return call(...args); };
+    return Object.assign(recorded(name, real), real.native ? { native: recorded(`${name}.native`, real.native) } : {});
+  } });
+  for (const [before, steps] of [
+    ['keep', ['openSync', 'writeFileSync', 'closeSync', 'chmodSync', 'renameSync']],
+    [null, ['openSync', 'writeFileSync', 'closeSync', 'renameSync']], // a new file has no mode to carry over
+  ]) {
+    const d = tmp('out');
+    fs.mkdirSync(d);
+    const file = path.join(d, 'page.tsx');
+    if (before !== null) fs.writeFileSync(file, before);
+    for (const step of steps) {
+      const calls = [];
+      assert.throws(() => writeFileSafe(file, 'new', { fs: watched(calls, { [step]: failures[step] }) }), (e) => e.code === 'IO_ERROR' && /failed to write/.test(e.message), step);
+      assert.ok(calls.includes(step), `${step} was reached`);
+      assert.deepStrictEqual(fs.readdirSync(d), before === null ? [] : ['page.tsx'], `${step}: no temporary file is left`);
+      if (before !== null) assert.strictEqual(fs.readFileSync(file, 'utf8'), before, `${step}: the target keeps its bytes`);
+    }
+    const calls = [];
+    writeFileSafe(file, 'new', { fs: watched(calls) });
+    // A rename Windows refuses for a moment (a scanner holds the file) is asked again: the same step, once in the list.
+    const from = calls.slice(calls.indexOf('openSync'));
+    assert.deepStrictEqual(from.filter((name, i) => name !== from[i - 1]), steps, 'nothing runs after the rename');
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), 'new');
+  }
+});
+
 // `exclusive` is the no-clobber form: the caller promised "never over a file that is there", possibly minutes before it writes.
 test('writeFileSafe with exclusive creates a file that is not there, and reports anything that is — a file, a read-only file, a directory — as taken, leaving it as it was', () => {
   const d = tmp('out');

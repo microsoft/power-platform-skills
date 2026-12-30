@@ -21,7 +21,7 @@ test('the read scripts\' exports answer what they answered before the move', asy
     fs.writeFileSync(GOLDEN, JSON.stringify(answers, null, 2) + '\n');
     return;
   }
-  const pinned = JSON.parse(fs.readFileSync(GOLDEN, 'utf8'));
+  const pinned = require('./helpers/lead-query.js').withoutLeadQuery(JSON.parse(fs.readFileSync(GOLDEN, 'utf8')));
   assert.deepEqual(Object.keys(answers), Object.keys(pinned));
   for (const name of Object.keys(pinned)) assert.deepEqual(answers[name], pinned[name], name);
 });

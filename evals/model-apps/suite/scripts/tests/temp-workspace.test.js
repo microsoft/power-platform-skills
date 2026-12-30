@@ -558,7 +558,7 @@ test('a workspace whose record changes between the judgement and the removal —
   assert.ok(fs.existsSync(path.join(dir, 'apps', 'page.json')), 'the workspace is whole');
 });
 
-test('no script of the plugin makes a workspace folder by hand: every one goes through makeTempWorkspace — but the three developer tools', () => {
+test('only the workspace maker, developer tools and the private account probe use the temp root', () => {
   const { SCRIPTS_DIR, productionScripts, withoutComments } = require('./helpers/production-scripts.js');
   // The scripts' code, comments left out, read once: each of the two scans below is over all of it.
   const code = productionScripts().map((file) => ({ name: path.relative(SCRIPTS_DIR, file).split(path.sep).join('/'), text: withoutComments(fs.readFileSync(file, 'utf8')) }));
@@ -566,7 +566,8 @@ test('no script of the plugin makes a workspace folder by hand: every one goes t
   // smoke-eval.js builds a whole app folder (its spec and its own `.maker-workspace`) for a live smoke run against a scratch environment, and
   // regenerate-verified-icons.js runs `npm install` in a scratch folder: a maintainer runs each by hand, and neither is a step of a skill.
   // The write-safety hook reads the temp folder's path to judge where a write goes; it makes no folder.
-  assert.deepStrictEqual(scriptsMatching(/\btmpdir\s*\(/), ['../hooks/validate-write-safety.js', 'host/temp-workspace.js', 'regenerate-verified-icons.js', 'smoke-eval.js']);
+  // The account probe and the read of an access list without PowerShell use separately named disposable folders, without any workspace data.
+  assert.deepStrictEqual(scriptsMatching(/\btmpdir\s*\(/), ['../hooks/validate-write-safety.js', 'host/temp-workspace.js', 'host/windows-without-helper.js', 'regenerate-verified-icons.js', 'smoke-eval.js']);
   // The test runner, once one of these scripts, is the suite's now (evals/model-apps/suite/scripts/run-tests.js) and is pinned here
   // still: it makes the folder the test suite runs in (its TEMP) under os.tmpdir(), which is not a workspace — a sweep a test makes
   // must not take it for one — and it makes no workspace with the maker.
@@ -1629,6 +1630,28 @@ test('(Windows) an access list that cannot be set for a moment — icacls cannot
   assert.ok(!fs.existsSync(workspaceParent({ ...b.deps, uid: null })), 'and nothing is left of the folder');
   assert.strictEqual(path.dirname(makeTempWorkspace('genpage-', stuck)), b.root);
   assert.strictEqual(triesB, 6, 'not asked again by this process');
+});
+
+test('REAL ICACLS (Windows): a link put in the place of the plugin\'s folder just before its list is set, or before it is even looked at, changes nothing in the folder it leads to, and no workspace is made there', { skip: process.platform !== 'win32' }, (t) => {
+  const { makeWindowsFolderPrivate } = require('../../../../../plugins/model-apps/scripts/host/windows-folder-acl.js');
+  const listOf = (at) => { const saved = path.join(os.tmpdir(), `list-${process.pid}-${Math.random().toString(36).slice(2)}`); try { spawnSync(systemTool('icacls'), [at, '/save', saved], { windowsHide: true }); return fs.readFileSync(saved, 'utf16le'); } finally { fs.rmSync(saved, { force: true }); } };
+  for (const kind of ['junction', 'dir']) for (const when of ['before the list is set', 'before the first look']) {
+    const { root, deps } = tempRoot(t);
+    const elsewhere = fs.mkdtempSync(path.join(root, 'elsewhere-'));
+    fs.writeFileSync(path.join(elsewhere, 'kept.txt'), 'x');
+    const before = [elsewhere, path.join(elsewhere, 'kept.txt')].map(listOf);
+    let refused = false;
+    const swap = (parent) => { fs.rmdirSync(parent); try { fs.symlinkSync(elsewhere, parent, kind); } catch (e) { if (e.code !== 'EPERM') throw e; refused = true; fs.mkdirSync(parent); } };
+    const asked = [];
+    const swapping = { ...deps, uid: null, pause: () => {}, folderProtect: (parent) => { asked.push(parent); if (when === 'before the list is set' && asked.length === 1) swap(parent); return makeWindowsFolderPrivate(parent); } };
+    if (when === 'before the first look') swapping.fs = Object.assign(Object.create(fs), { mkdirSync: (at, ...more) => { fs.mkdirSync(at, ...more); if (at === workspaceParent(deps)) swap(at); } });
+    const dir = makeTempWorkspace('genpage-', swapping);
+    if (refused) continue; // this account may not make a symbolic link
+    assert.deepStrictEqual([elsewhere, path.join(elsewhere, 'kept.txt')].map(listOf), before, `${kind}, ${when}: the lists of the folder it leads to`);
+    assert.deepStrictEqual(fs.readdirSync(elsewhere), ['kept.txt'], 'nothing was made there');
+    assert.strictEqual(path.dirname(dir), root, 'the workspace is in the plain temp folder');
+    if (when === 'before the first look') assert.deepStrictEqual(asked, [], 'icacls is not started for a link');
+  }
 });
 
 test('(Windows) a folder that is replaced between its making and the setting of its list is not the folder that was made: what was said about it counts for nothing, and the folder that is there now is judged like any that was already there', (t) => {

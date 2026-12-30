@@ -1,13 +1,13 @@
 'use strict';
 // The `storage` port: the SDK's own workspace (the WorkspaceStorage contract in scripts/vendor/cds-maker-sdk.d.ts).
 //
-// open({ role, purpose }) → { storage: WorkspaceStorage, release() }
+// open({ role, purpose }) -> { storage: WorkspaceStorage, release() }
 //   role     STORAGE_ROLES, as today: 'provision', or 'scratch' (a solution-tagged session);
 //   purpose  STORAGE_PURPOSES: 'apply' opens the PERSISTENT provision workspace and is the only purpose that does (and only under
 //            the local profile); 'preview' (a dry run), 'isolated-read' (verify opens several readers) and 'scratch' each open a
 //            fresh, temporary, bounded workspace that never writes the persistent one.
-// An open that rejects cleans up its own partial allocation. Once it resolved, the caller awaits `release()` on every exit —
-// failure, cancellation and success — after the session that owns the storage is drained; a child view never releases shared
+// An open that rejects cleans up its own partial allocation. Once it resolved, the caller awaits `release()` on every exit -
+// failure, cancellation and success - after the session that owns the storage is drained; a child view never releases shared
 // storage. The port declares the purposes it can serve in `purposes`, so an operation that needs one it cannot is refused at
 // admission rather than on first use. A temporary purpose opens under either role (verify's isolated readers in a scratch
 // session; a dry run's provision preview under the provision role). The storage an open handed out refuses every call once it

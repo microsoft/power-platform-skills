@@ -1,0 +1,254 @@
+'use strict'; // @test area=build layer=root kind=behaviour
+// A publish the customization lock refused (a solution import or another publish was running: HTTP 429, code 0x80071151) stops the build. The
+// same command run again once the lock is gone publishes what is owed - also a chart's description on a table nothing else publishes, which the lookup of the chart by its name shows (engine/build/writer/charts.js) - and finishes the app, and
+// creates nothing a second time: a view's and a chart's create is published at once, so the lookup by name finds what the stopped run made.
+// Over the REAL vendored SDK, the plugin's HTTP client and the stateful fake environment.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { environment, publishesSince, LOCKED, scopes } = require('./helpers/publish-once-env.js');
+
+const SPEC = {
+  schemaVersion: 2,
+  solution: { uniqueName: 'contoso', displayName: 'Contoso', publisherPrefix: 'contoso' },
+  app: { name: 'Logs' },
+  entities: [{
+    schemaName: 'contoso_log', displayName: 'Log', pluralName: 'Logs', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' },
+    columns: [{ schemaName: 'contoso_note', displayName: 'Note', type: 'Text', maxLength: 50 }, { schemaName: 'contoso_kind', displayName: 'Kind', type: 'Choice', options: ['A', 'B'] }],
+  }],
+  relationships: [],
+  views: [{ entity: 'contoso_log', name: 'All Logs', columns: ['contoso_name', 'contoso_note'] }],
+  charts: [{ entity: 'contoso_log', name: 'Logs by Kind', chartType: 'Pie', groupBy: 'contoso_kind', measure: 'count' }],
+  forms: [{ entity: 'contoso_log', name: 'Log', layout: 'auto' }],
+  sampleData: { contoso_log: [{ contoso_name: 'First' }, { contoso_name: 'Second' }] },
+  appShell: { areas: [{ label: 'Work', groups: [{ label: 'Records', subAreas: [{ entity: 'contoso_log', title: 'Logs' }] }] }] },
+};
+const MADE = ['publishers', 'solutions', 'savedqueries', 'savedqueryvisualizations', 'systemforms', 'webresourceset', 'contoso_logs', 'appmodules', 'sitemaps'];
+const RUN_AGAIN = 'When the other customization has finished, run the same command again: it publishes that and goes on with the rest of the build.';
+// What that command needs besides, after a stop that left an app this run made: the next run finds it there (build-halts.js nameWhatRerunNeeds).
+const APP_IS_THERE = ' This build created the app, so the next run updates an app that exists: a run without prompts (--non-interactive) refuses that unless it is given --allow-destructive. Pass that flag only when the maker has approved updating this app, or run the build interactively.';
+// What it says of an app whose own first publish the lock answered: it can have gone live all the same.
+const APP_MAY_BE_LIVE = ' If somebody changed the app since, that run updates an app that exists: a run without prompts (--non-interactive) refuses that unless it is given --allow-destructive.';
+// The other instructions a stop on a publish may give, none of which holds for one the lock refused.
+const OTHER_ADVICE = /repair and rerun|fetch the app|reconcile it before/i;
+const TABLE = '<entities><entity>contoso_log</entity></entities>';
+const APP = '<appmodules><appmodule>G</appmodule></appmodules>';
+
+async function build(env, publish, spec = SPEC) {
+  try { return (await env.harness.build(spec, { publish, verify: false, sleep: async () => {} })).result; } catch (halt) { return { halt }; }
+}
+const idsIn = (env) => Object.fromEntries(MADE.map((set) => [set, env.org.find(set, () => true).map((row) => JSON.stringify([row.name || row.uniquename || row.contoso_name || row.sitemapname, row.querytype, row.type])).sort()]));
+// The creates sent, by collection: the service may answer a repeated one as if nothing happened, so they are counted where they are sent.
+const creates = (env, from, to) => env.wire.slice(from, to).filter((r) => r.method === 'POST').map((r) => /^\/(\w+)(\/Microsoft\.Dynamics\.CRM\.CreateMultiple)?(\?|$)/.exec(r.where)).filter((m) => m && MADE.includes(m[1])).map((m) => m[1]).sort();
+const keys = (env) => MADE.flatMap((set) => env.org.find(set, () => true).map((row) => row[Object.keys(row).find((k) => /^(publisherid|solutionid|savedqueryid|savedqueryvisualizationid|formid|webresourceid|contoso_logid|appmoduleid|sitemapid)$/.test(k))])).filter(Boolean).sort();
+
+// [what is refused, --publish, its place among the publishes of a first build, its scopes, whether the app is there when the build stops]
+const CASES = [
+  ['the publish of the table\'s views, in a build without --publish', false, 0, TABLE, false],
+  ['the publish of the table before the app', true, 1, TABLE, false],
+  ['the app\'s first publish', true, 2, APP, false],
+  ['the closing publish of the table and the app', true, 3, `${TABLE}${APP}`, true],
+];
+
+for (const [what, publish, at, refused, appThere] of CASES) {
+  test(`${what} refused by the lock: the same command run again publishes it, makes the app and creates nothing twice`, { timeout: 240000 }, async () => {
+    // What a build that met no lock leaves.
+    const healthy = environment();
+    const fromHealthy = healthy.arm();
+    assert.equal((await build(healthy, publish)).ok, true);
+
+    const env = environment();
+    let from = env.arm({ at, answer: async () => LOCKED() });
+    const { halt } = await build(env, publish);
+    const sent = publishesSince(env, from).map((r) => scopes(r.xml));
+    assert.equal(sent[at], refused, sent.join(' | '));
+    assert.ok(halt, 'the build stops');
+    assert.equal(halt.retry, 'never', 'and is not run again by itself');
+    assert.ok(halt.message.endsWith(refused === APP
+      ? `app-shell failed: the publish of the app was refused by the customization lock (HTTP 429) and was not sent again, and the build stopped. Everything saved before it stays saved; whether the app was published is not confirmed. Look in Power Apps whether the app is published. ${RUN_AGAIN}${APP_MAY_BE_LIVE}`
+      : `Everything saved before that publish stays saved; whether it took effect is not confirmed. ${RUN_AGAIN}${appThere ? APP_IS_THERE : ''}`), halt.message);
+    assert.doesNotMatch(halt.message, OTHER_ADVICE);
+    // An app whose own first publish was refused is removed again by an SDK that takes it for failed, and kept by one that does not.
+    const left = env.org.find('appmodules', () => true).length;
+    if (refused !== APP) assert.equal(left, appThere ? 1 : 0);
+
+    const [first, before] = [creates(env, from), keys(env)];
+    from = env.arm();
+    const again = await build(env, publish);
+    assert.equal(again.ok, true, again.halt && again.halt.message);
+    const published = publishesSince(env, from).map((r) => scopes(r.xml));
+    for (const scope of [TABLE, APP]) if (refused.includes(scope)) assert.ok(published.some((xml) => xml.includes(scope)), `${scope} is published: ${published.join(' | ')}`);
+    assert.deepEqual(env.org.unpublished().filter((row) => /^savedqueries /.test(row)), healthy.org.unpublished().filter((row) => /^savedqueries /.test(row)));
+    if (publish) assert.deepEqual(env.org.unpublished(), [], 'nothing is left unpublished');
+    assert.deepEqual(idsIn(env), idsIn(healthy), 'one of everything, as a build that met no lock leaves');
+    // Where the SDK took back the app whose first publish failed, only that app and its site map are made again; one it kept is finished.
+    const undone = refused === APP && left === 0 ? ['appmodules', 'sitemaps'] : [];
+    assert.deepEqual([...first, ...creates(env, from)].sort(), [...creates(healthy, fromHealthy), ...undone].sort(), 'and no other create is sent a second time');
+    assert.deepEqual(before.filter((id) => !keys(env).includes(id)), [], 'what the stopped run made is what the app has');
+  });
+}
+
+test('the publish of an app that is there already refused by the lock: one instruction, and the same command run again publishes it', { timeout: 240000 }, async () => {
+  const env = environment();
+  assert.equal((await build(env, false)).ok, true);
+  const grown = { ...SPEC, appShell: { areas: [{ label: 'Work', groups: [{ label: 'Records', subAreas: [{ entity: 'contoso_log', title: 'All the logs' }] }] }] } };
+  let from = env.arm();
+  assert.equal((await build(env, false, grown)).ok, true);
+  const at = publishesSince(env, from).map((r) => scopes(r.xml)).indexOf(APP);
+  const again = { ...SPEC, appShell: { areas: [{ label: 'Work', groups: [{ label: 'Records', subAreas: [{ entity: 'contoso_log', title: 'Every log' }] }] }] } };
+  from = env.arm({ at, answer: async () => LOCKED() });
+  const { halt } = await build(env, false, again);
+  assert.equal(scopes(publishesSince(env, from).find((r) => r.faulted).xml), APP);
+  assert.ok(halt && halt.message.endsWith(RUN_AGAIN), halt && halt.message);
+  assert.doesNotMatch(halt.message, OTHER_ADVICE);
+  from = env.arm();
+  const done = await build(env, false, again);
+  assert.equal(done.ok, true, done.halt && done.halt.message);
+  assert.ok(publishesSince(env, from).some((r) => scopes(r.xml) === APP));
+  assert.equal(env.org.find('appmodules', () => true).length, 1);
+});
+
+test('a dashboard\'s publish refused by the lock: the stop names the dashboard and the app and gives the one instruction, and the same command run again publishes both', { timeout: 240000 }, async () => {
+  const spec = { ...SPEC, dashboards: [{ name: 'Overview', tiles: [{ type: 'list', view: 'All Logs', name: 'Logs' }] }] };
+  const DASHBOARD = '<dashboards><dashboard>G</dashboard></dashboards>';
+  const healthy = environment();
+  const start = healthy.arm();
+  assert.equal((await build(healthy, true, spec)).ok, true);
+  const at = publishesSince(healthy, start).map((r) => scopes(r.xml)).indexOf(DASHBOARD);
+
+  const env = environment();
+  let from = env.arm({ at, answer: async () => LOCKED() });
+  const { halt } = await build(env, true, spec);
+  assert.equal(scopes(publishesSince(env, from).find((r) => r.faulted).xml), DASHBOARD);
+  assert.ok(halt, 'the build stops');
+  assert.match(halt.message, /^app-shell failed: the app was not written or published: it goes live only after dashboard "Overview" \(its publish was refused by the customization lock, HTTP 429, and was not sent again\)\. Everything saved stays saved\. The app is not published, and whether that dashboard was published is not confirmed\. /);
+  assert.ok(halt.message.endsWith(RUN_AGAIN), halt.message);
+  assert.doesNotMatch(halt.message, OTHER_ADVICE);
+  from = env.arm();
+  const done = await build(env, true, spec);
+  assert.equal(done.ok, true, done.halt && done.halt.message);
+  const published = publishesSince(env, from).map((r) => scopes(r.xml));
+  assert.ok(published.includes(DASHBOARD) && published.some((xml) => xml.includes(APP)), published.join(' | '));
+  assert.deepEqual([env.org.find('systemforms', (row) => row.name === 'Overview').length, env.org.find('appmodules', () => true).length], [1, 1]);
+});
+
+// ---- A chart whose table only its own publish makes live ---------------------------------------------------------------------------
+// The kinds table has a chart, and no view, form or place in the navigation, and joins a spec whose app is there, which so holds nothing of
+// it: nothing but the chart asks for its publish.
+const chartOnly = (description) => ({
+  ...SPEC,
+  entities: [...SPEC.entities, { schemaName: 'contoso_kind1', displayName: 'Kind', pluralName: 'Kinds', enrichDefaultViews: false, primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [{ schemaName: 'contoso_state', displayName: 'State', type: 'Choice', options: ['A', 'B'] }] }],
+  charts: [...SPEC.charts, { entity: 'contoso_kind1', name: 'Kinds by State', chartType: 'Pie', groupBy: 'contoso_state', measure: 'count', ...(description ? { description } : {}) }],
+});
+const KINDS = '<entity>contoso_kind1</entity>';
+const chartOf = (env) => env.org.find('savedqueryvisualizations', (row) => row.name === 'Kinds by State');
+const firstWith = (env, from, scope) => publishesSince(env, from).findIndex((r) => r.xml.includes(scope));
+
+const LOOKUPS = /^\/savedqueryvisualizations\?.*name eq 'Kinds by State'/;
+test('a chart the stopped run made is there and published, so the run again asks for no publish of its table', { timeout: 240000 }, async () => {
+  const env = environment();
+  assert.equal((await build(env, true)).ok, true);
+  env.arm({ at: 0, answer: async () => LOCKED() });
+  assert.ok((await build(env, true, chartOnly())).halt);
+  const [made] = chartOf(env);
+  const from = env.arm();
+  assert.equal((await build(env, true, chartOnly())).ok, true);
+  assert.deepEqual([firstWith(env, from, KINDS), env.org.unpublished(), chartOf(env).map((row) => row.savedqueryvisualizationid)], [-1, [], [made.savedqueryvisualizationid]]);
+});
+
+test('a description written on a chart of a table nothing else publishes: refused by the lock, twice, the same command run again publishes it, and the next one does not', { timeout: 240000 }, async () => {
+  const env = environment();
+  assert.equal((await build(env, true)).ok, true);
+  assert.equal((await build(env, true, chartOnly())).ok, true);
+  let from;
+  for (const run of ['the run that writes it', 'the run again']) {
+    from = env.arm({ at: 0, answer: async () => LOCKED() });
+    assert.ok((await build(env, true, chartOnly('Kinds, by state.'))).halt, run);
+    assert.ok(publishesSince(env, from)[0].xml.includes(KINDS), run);
+  }
+  from = env.arm();
+  assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
+  assert.notEqual(firstWith(env, from, KINDS), -1, 'the description is published');
+  assert.deepEqual(env.org.unpublished(), []);
+  // An unchanged rebuild publishes it no more, and asks for what is published in the one lookup by name it always made.
+  from = env.arm();
+  assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
+  assert.equal(firstWith(env, from, KINDS), -1);
+  const lookups = env.wire.slice(from).filter((r) => LOOKUPS.test(r.where)).map((r) => r.where.replace(/&.*/, ''));
+  assert.deepEqual(lookups, ['/savedqueryvisualizations?$select=savedqueryvisualizationid,description']);
+  from = env.arm();
+  assert.equal((await build(env, true, chartOnly())).ok, true);
+  assert.deepEqual(env.wire.slice(from).filter((r) => LOOKUPS.test(r.where)).map((r) => r.where.replace(/&.*/, '')), ['/savedqueryvisualizations?$select=savedqueryvisualizationid'], 'a chart the spec does not describe is looked up as before');
+});
+
+// The lookup's answer says what is published only by a text or by null: a row that leaves the column out, or answers something else, says nothing.
+for (const [what, change] of [['leaves the description out', ({ description, ...row }) => row], ['answers the description as no text', (row) => ({ ...row, description: 7 })]]) {
+  test(`a chart whose lookup ${what} is not taken as one with nothing published: an unchanged rebuild publishes nothing for it`, { timeout: 240000 }, async () => {
+    const env = environment();
+    assert.equal((await build(env, true)).ok, true);
+    assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
+    let changed = 0;
+    const from = env.arm(null, null, { shape: (where, res) => {
+      if (!LOOKUPS.test(where)) return res;
+      const body = JSON.parse(res.body);
+      changed += body.value.length;
+      return { ...res, body: JSON.stringify({ ...body, value: body.value.map(change) }) };
+    } });
+    assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
+    assert.equal(changed, 1, 'the lookup was answered so');
+    assert.equal(firstWith(env, from, KINDS), -1);
+  });
+}
+
+test('a description change whose answer is lost is warned about and publishes nothing, so another maker\'s saved work on the table stays private; the next run publishes the change', { timeout: 240000 }, async () => {
+  const env = environment();
+  assert.equal((await build(env, true)).ok, true);
+  assert.equal((await build(env, true, chartOnly())).ok, true);
+  const [theirs] = env.org.find('savedqueries', (row) => row.returnedtypecode === 'contoso_kind1');
+  const edited = await env.org.request({ method: 'PATCH', url: `${env.org.origin}/api/data/v9.2/savedqueries(${theirs.savedqueryid})`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ description: 'Not ready to be seen' }) });
+  assert.ok(edited.statusCode < 300, String(edited.statusCode));
+  const before = env.org.unpublished();
+  assert.equal(before.length, 1);
+  let from = env.arm(null, null, { write: async (where, req, forward) => {
+    if (!/^\/savedqueryvisualizations\(/.test(where)) return null;
+    await forward(req);
+    return { statusCode: 503, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040216', message: 'An unexpected error occurred.' } }) };
+  } });
+  const r = await build(env, true, chartOnly('Kinds, by state.'));
+  assert.equal(r.ok, true, r.halt && r.halt.message);
+  assert.equal(firstWith(env, from, KINDS), -1, 'its table is not published');
+  assert.deepEqual(env.org.unpublished().sort(), [...before, 'savedqueryvisualizations Kinds by State'].sort());
+  from = env.arm();
+  assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
+  assert.notEqual(firstWith(env, from, KINDS), -1);
+});
+
+for (const [what, statusCode, code] of [['refuses', 403, '0x80040220'], ['refuses as another version (412)', 412, '0x80060882']]) test(`a description change the service ${what} is warned about and publishes nothing; the next run writes it`, { timeout: 240000 }, async () => {
+  const env = environment();
+  assert.equal((await build(env, true)).ok, true);
+  assert.equal((await build(env, true, chartOnly())).ok, true);
+  const refuse = async (where) => (/^\/savedqueryvisualizations\(/.test(where) ? { statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code, message: 'refused' } }) } : null);
+  let from = env.arm(null, null, { write: refuse });
+  const r = await build(env, true, chartOnly('Kinds, by state.'));
+  assert.equal(r.ok, true, r.halt && r.halt.message);
+  assert.ok(env.wire.slice(from).some((w) => w.method === 'PATCH' && /^\/savedqueryvisualizations\(/.test(w.where)), 'the change was sent');
+  assert.equal(firstWith(env, from, KINDS), -1, 'nothing was saved, so its table is not published');
+  from = env.arm();
+  assert.equal((await build(env, true, chartOnly('Kinds, by state.'))).ok, true);
+  assert.notEqual(firstWith(env, from, KINDS), -1);
+  assert.equal(chartOf(env)[0].description, 'Kinds, by state.');
+});
+
+test('a view and a chart a stopped run made take a change of the spec when the build is run again', { timeout: 240000 }, async () => {
+  const env = environment();
+  env.arm({ at: 1, answer: async () => LOCKED() });
+  assert.ok((await build(env, true)).halt);
+  const [before] = env.org.find('savedqueries', (row) => row.name === 'All Logs');
+  const from = env.arm();
+  const grown = { ...SPEC, views: [{ ...SPEC.views[0], description: 'Every log.', columns: ['contoso_name', 'contoso_note', 'contoso_kind'] }], charts: [{ ...SPEC.charts[0], description: 'Logs, by kind.' }] };
+  const again = await build(env, true, grown);
+  assert.equal(again.ok, true, again.halt && again.halt.message);
+  const views = env.org.find('savedqueries', (row) => row.name === 'All Logs');
+  assert.deepEqual([views.map((row) => [row.savedqueryid, row.description]), env.org.find('savedqueryvisualizations', () => true).map((row) => row.description), env.org.unpublished()], [[[before.savedqueryid, 'Every log.']], ['Logs, by kind.'], []]);
+  assert.match(views[0].layoutxml, /contoso_kind/);
+  assert.ok(!creates(env, from).some((set) => /^savedquer/.test(set)));
+});

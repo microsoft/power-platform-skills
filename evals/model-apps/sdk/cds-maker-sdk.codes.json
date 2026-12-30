@@ -1,5 +1,5 @@
 {
-  "sdkCommit": "4e3a1001250e121cacee3325c9691cbe65245804",
+  "sdkCommit": "bf4f298e4f75e6327b5f57efc2c3763e1f2ba295",
   "codes": {
     "AMBIGUOUS_ARTIFACT": {
       "message": "More than one row matches the name; resolve the artifact by id or alternate key.",
@@ -132,7 +132,7 @@
       "status": "refusal"
     },
     "APP_THEME_PUBLISH_FAILED": {
-      "message": "The theme was saved, but the app publication failed.",
+      "message": "The theme was saved, but the app publication failed or could not be confirmed.",
       "thrown": true,
       "status": "partial"
     },
@@ -477,6 +477,11 @@
       "thrown": true,
       "status": "unsupported"
     },
+    "DATA_FIX_HOST_CALLBACK_FAILED": {
+      "message": "The apply issued no further write requests.",
+      "thrown": true,
+      "status": "refusal"
+    },
     "DATA_FIX_PLAN_INVALID": {
       "message": "The data fix plan is not valid.",
       "thrown": true,
@@ -512,6 +517,11 @@
       "message": "Service protection kept refusing the requests beyond the throttle budget.",
       "thrown": false,
       "status": "transport"
+    },
+    "DATA_FIX_THROTTLE_WAIT_FAILED": {
+      "message": "The wait before retrying the throttled rows failed.",
+      "thrown": false,
+      "status": "refusal"
     },
     "DATA_FIX_TOO_MANY_ROWS": {
       "message": "The filter selects more rows than the limit allows.",
@@ -1160,7 +1170,7 @@
       "status": "refusal"
     },
     "PUSH_PREPARATION_STALE": {
-      "message": "The local artifact or its version changed after the push was prepared; prepare it again.",
+      "message": "The local artifact or its version changed while the push was being prepared or after it was prepared; prepare it again.",
       "thrown": true,
       "status": "refusal"
     },

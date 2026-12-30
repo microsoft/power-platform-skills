@@ -47,10 +47,22 @@ async function build(job, orgOf, t) {
   fs.writeFileSync(job.folder.specPath, JSON.stringify(job.spec));
   if (job.route === 'engine') {
     const r = await entry.mainRun(t, job.spec, { folder: job.folder, orgOf, argv: job.argv || entry.RESUME_ARGV, answer: answer('engine') });
-    return { exit: r.settled.exitCode === undefined ? 1 : r.settled.exitCode, stderr: r.run.cli.stderrText(), wire: r.route.wire.map((w) => plain(w, w.body)), roots: r.fixture.log.roots.length };
+    let exit = r.settled.exitCode;
+    let failure;
+    if (Object.hasOwn(r.settled, 'thrown')) {
+      const error = r.settled.thrown;
+      failure = { code: error?.code, message: error?.message || String(error) };
+      // mainRun captures main() without its require.main guard. Run that guard's
+      // reporter so a rejected lease or I/O failure has the real CLI diagnostic.
+      const emit = r.run.authCli.exports.emitResult;
+      try { await r.run.cli.exports.reportMainFailure(error, { emit }); }
+      catch (ended) { if (ended?.exitCode === undefined) throw ended; exit = ended.exitCode; }
+    }
+    const stderr = r.run.cli.stderrText() + r.run.authCli.stderrText();
+    return { exit: exit ?? (r.settled.returned ? 0 : 1), stderr, ...(failure ? { failure } : {}), wire: r.route.wire.map((w) => plain(w, w.body)), roots: r.fixture.log.roots.length };
   }
   const r = await entry.todayRun(job.spec, { t, folder: job.folder, orgOf, argv: job.argv || entry.RESUME_ARGV, answer: answer('today') });
-  return { exit: r.exit, stderr: r.stderr, wire: r.wire.map((w) => plain(w, w.body)) };
+  return { exit: r.exit, stderr: r.stderr, ...(r.failure ? { failure: r.failure } : {}), wire: r.wire.map((w) => plain(w, w.body)) };
 }
 
 // The teardown command line on its engine route (main()), over the organisation: it deletes what the app's solution holds.

@@ -7,6 +7,8 @@
 // an update, or the completion of a create that did not finish) asks exactly what it asked before.
 const { PLUGIN_ROOT } = require('./helpers/plugin-root.js');
 const { test } = require('node:test');
+// A page create placed in an app keeps its record on this machine, under the config folder: this file's own, never the real home's.
+require('./helpers/temp-dirs.js').ownConfigDir();
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -214,7 +216,7 @@ test('REAL BUNDLE: the run that completes a create (--page-id added) is not stop
   const file = codeFile();
   const first = await upload(createArgs(file, 'Stock'), { makeGenpageSdk: env.makeBackend });
   assert.strictEqual(first.ok, false, JSON.stringify(first));
-  assert.match(first.error, /it is placed in app .*'s saved navigation, but the app's publish is not finished/);
+  assert.match(first.error, /it is placed in app .*'s saved navigation, but the app's publish is owed: /);
   assert.ok(env.app.state.xml.includes('Title="Stock"'), 'the saved navigation holds the title now');
   const second = await upload(createArgs(file, 'Stock', ['--page-id', first.pageId]), { makeGenpageSdk: env.makeBackend });
   assert.strictEqual(second.ok, true, JSON.stringify(second));

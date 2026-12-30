@@ -125,6 +125,8 @@ test('parseCommand throws a UsageError that names the command, and returns the c
   });
   assert.strictEqual(parseCommand(['types', '--env', ENV, '--data-sources', 'account', '--output-file', 'T.ts', '--detail', 'Descriptions']).args.detail, 'descriptions');
   assert.deepStrictEqual(parseCommand(['add-to-app', '--env', ENV, '--app-id', APP, '--page-id', P1, '--title', 'My page']).args, { appId: APP, pageId: P1, title: 'My page' });
+  assert.deepStrictEqual(parseCommand(['add-to-app', '--env', ENV, '--app-id', APP, '--page-id', P1, '--views-only']).args, { appId: APP, pageId: P1, viewsOnly: true });
+  assert.throws(() => parseCommand(['add-to-app', '--env', ENV, '--app-id', APP, '--page-id', P1, '--views-only', '--title', 'Home']), /--title names a navigation entry, and --views-only writes none/);
   assert.deepStrictEqual(parseCommand(['remove-from-app', '--env', ENV, '--app-id', APP, '--page-id', P1]).args, { appId: APP, pageId: P1, allowEmpty: false });
   assert.strictEqual(parseCommand(['remove-from-app', '--env', ENV, '--app-id', APP, '--page-id', P1, '--allow-empty-navigation']).args.allowEmpty, true);
   assert.deepStrictEqual(parseCommand(['delete', `--env=${ENV}`, `--page-id=${P1}`]).args, { pageId: P1, allowDestructive: false });
@@ -591,6 +593,19 @@ test('add-to-app: a placement the backend refuses or could not finish is the fai
   const unfinished = Object.assign(new Error('the navigation was saved, but publishing the app failed'), { code: 'GENPAGE_APP_PUBLISH_FAILED', saved: true });
   const payload = failed(await run(addArgs(), fakeGenpage({ pages: [pageOf(P1)], placement: () => { throw unfinished; } })));
   assert.deepStrictEqual(payload, { ok: false, error: 'the navigation was saved, but publishing the app failed', code: 'GENPAGE_APP_PUBLISH_FAILED', saved: true });
+});
+
+// Off (owedAgain): the message says to check the app, and names nothing that checks it.
+test('add-to-app: an app publish that may have taken effect says to run the command again, which looks first — with --views-only when views alone were saved', async () => {
+  for (const [flags, savedViewsOnly, said] of [
+    [[], undefined, /owed\. Then run the same command again: it reads what the published app holds first, /],
+    [[], true, /owed\. Then run it again with --views-only added \(and no --title\): it reads which views the published app holds first, /],
+    [['--views-only'], true, /owed\. Then run the same command again: /],
+  ]) {
+    const owed = Object.assign(new Error('the publish is owed.'), { code: 'publish-owed', saved: true, ...(savedViewsOnly ? { savedViewsOnly } : {}) });
+    const payload = failed(await run([...addArgs(), ...flags], fakeGenpage({ pages: [pageOf(P1)], placement: () => { throw owed; } })));
+    assert.deepStrictEqual([payload.code, payload.saved, said.test(payload.error)], ['publish-owed', true, true], payload.error);
+  }
 });
 
 // ── remove-from-app ──────────────────────────────────────────────────────────────────────────────────────────────

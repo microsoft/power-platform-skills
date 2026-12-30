@@ -19,7 +19,7 @@ function said(error) {
 }
 
 // Why the end of the run was not clean: its failure first, then every other step of the end that failed (a cut send and a signal
-// that could not be left, say), each distinct failure said once — none is dropped because another came first.
+// that could not be left, say), each distinct failure said once - none is dropped because another came first.
 function endReasons(outcome) {
   const errors = outcome.error !== null && outcome.error !== undefined ? [outcome.error] : [];
   for (const c of Array.isArray(outcome.cleanup) ? outcome.cleanup : []) if (!errors.includes(c.error)) errors.push(c.error);
@@ -41,11 +41,11 @@ function nextAfter(r, outcome) {
 
 // A result the end of the run did not leave clean: failed, with the end's reasons added to its errors. One already failed (a
 // refusal under the lease, a failed step) keeps its own errors first, so the reason a maker reads first is still its own; both
-// are kept. `tombstoned`: this run wrote the changed-only tombstone, which an unclean end keeps — said only when it did.
+// are kept. `tombstoned`: this run wrote the changed-only tombstone, which an unclean end keeps - said only when it did.
 function unsettledResult(r, outcome, log, tombstoned) {
   const tail = [tombstoned ? 'the changed-only snapshot stays tombstoned' : null, nextAfter(r, outcome)].filter((t) => t !== null);
-  const msg = `the teardown's requests did not all end cleanly (${endReasons(outcome)})${tail.length ? ` — ${tail.join('; ')}` : ''}`;
-  log(`\n✗ ${msg}`);
+  const msg = `the teardown's requests did not all end cleanly (${endReasons(outcome)})${tail.length ? ` \u2014 ${tail.join('; ')}` : ''}`;
+  log(`\n\u2717 ${msg}`);
   try {
     const base = r !== null && typeof r === 'object' ? r : {};
     return { ...base, ok: false, errors: [...(Array.isArray(base.errors) ? base.errors : []), msg] };
@@ -57,15 +57,15 @@ function unsettledResult(r, outcome, log, tombstoned) {
 // The engine route's end under the build lease (teardownModelApp's `ending`). The run is ended (`settle`: revoke, close, drain
 // every send in flight, read the failure the run kept) BEFORE anything reads whether it was clean and before the lease is let go:
 //   fenced(ran, tombstoned)  a run that reached its deletes, ended before its tombstone is released: an unclean end keeps it;
-//   leased(work)             every other exit under the lease — a configuration refusal, a tombstone that could not be written, a
-//                            throw before the deletes started, the clear — ended there too, inside the lease;
+//   leased(work)             every other exit under the lease - a configuration refusal, a tombstone that could not be written, a
+//                            throw before the deletes started, the clear - ended there too, inside the lease;
 //   told()                   whether the end's outcome was already put on the result, so the owner does not tell it twice;
 //   warned(warn)             the lease's own warning (host/app-operation-lease.js: a lock whose owner is gone, taken over) as the
 //                            lease is handed it. The lease says it once the lock is ours but BEFORE the work, and lets the lock go
-//                            if it throws — before the run could be ended. So until the work starts it is held, and said as the
+//                            if it throws - before the run could be ended. So until the work starts it is held, and said as the
 //                            work's first step, where a throw ends the run inside the lease like any other; nothing is said
 //                            between the two, so it is said where it always was. Once the work has started it is said at once.
-// A run that threw keeps its own error: the end is told of it (`{ thrown }`, whatever was thrown — a failure is told by its
+// A run that threw keeps its own error: the end is told of it (`{ thrown }`, whatever was thrown - a failure is told by its
 // presence) and never replaces it; the end is claimed once (teardown-root.js `settle`), so a second ask answers the first end.
 function leaseSettlement(settle, log) {
   let told = false;
@@ -109,7 +109,7 @@ function leaseSettlement(settle, log) {
 // modules, or loads the entry with a process of its own, has this step use it too. The flag is read from the entry's parsed
 // `flags` only here, under the lease, at the points and as often as the entry always read it.
 function workspaceClear({ apply, flags, workspaceDir }, { snapStore, assertTeardownClear, checkWorkspaceClearable, checkPageOwnershipClearable, assertDashboardRecordsClear, assertOrdinaryViewsClear, makeWritesBlocking, proc }) {
-  // Clear the local workspace only after a clean apply — stale metadata there would make a subsequent rebuild skip tables that no longer exist.
+  // Clear the local workspace only after a clean apply - stale metadata there would make a subsequent rebuild skip tables that no longer exist.
   // Filesystem-local, opt-in. A run that kept rows it owns as protected or unresolved (result.survivors) keeps the workspace a re-run needs to find them, and says so.
   //
   // #807: the clear runs while the teardown still holds the app's build lease (teardownModelApp `deps.underLease`), so no build of the
@@ -123,20 +123,20 @@ function workspaceClear({ apply, flags, workspaceDir }, { snapStore, assertTeard
     // lock is let go, as it always did, and the clear then finds nothing to clear (said below).
     if (workspaceCreated) { clearOutcome = { deferred: true }; return; }
     // VALIDATE BEFORE DELETING. `--workspace` is caller-supplied and this runs immediately
-    // after a SUCCESSFUL teardown — the moment an operator is least expecting data loss — so an
+    // after a SUCCESSFUL teardown - the moment an operator is least expecting data loss - so an
     // unguarded `rmSync(dir, { recursive: true, force: true })` on a mistyped path, or on a
     // shell variable that expanded to a repo root, destroyed real work. Refusal is a WARNING,
     // not a failure: the teardown itself already succeeded, and the cost of refusing is only a
     // stale cache directory the operator can remove by hand.
     //
-    // A workspace whose changed-only snapshot is still tombstoned — another teardown of it is running,
-    // or the release failed — is left whole: deleting it deletes the fence that teardown depends on.
+    // A workspace whose changed-only snapshot is still tombstoned - another teardown of it is running,
+    // or the release failed - is left whole: deleting it deletes the fence that teardown depends on.
     const clearable = result.snapshotKept
       ? { ok: false, reason: `the workspace still holds the changed-only fence (${result.snapshotKept}); clear it once that is done` }
       : checkWorkspaceClearable(workspaceDir);
     //
     // The clear itself runs under the workspace's lease, and only while no snapshot has appeared since this
-    // teardown's release — another teardown's tombstone, say, which removing the folder in place after the
+    // teardown's release - another teardown's tombstone, say, which removing the folder in place after the
     // release deleted (apply-snapshot-store.js clearWorkspace).
     // The path guard proves this is a cache directory; it cannot decide whether its ownership
     // records are disposable. Retain all unconsumed records, including foreign scopes.
@@ -160,13 +160,13 @@ function workspaceClear({ apply, flags, workspaceDir }, { snapStore, assertTeard
   const report = () => {
     if (!clearOutcome) return;
     // The folder the teardown made is removed by now, so this reports what it reported before: nothing to clear. One still there was
-    // written into after the lease was let go — a build that started in it — and is that build's to keep.
+    // written into after the lease was let go - a build that started in it - and is that build's to keep.
     let { clearable, cleared } = clearOutcome;
     if (clearOutcome.deferred) {
       clearable = checkWorkspaceClearable(workspaceDir);
       cleared = clearable.ok ? { ok: false, reason: 'a build of the app started in the workspace after this teardown made it; it is that build\'s to keep' } : clearable;
     }
-    // The run's last writes: these lines, then the result and the exit, with no turn of the event loop between them — made blocking (host/output-redaction.js).
+    // The run's last writes: these lines, then the result and the exit, with no turn of the event loop between them - made blocking (host/output-redaction.js).
     makeWritesBlocking(proc.stdout, proc.stderr);
     if (cleared.ok) {
       proc.stderr.write(`\ncleared workspace ${clearable.target}${cleared.leftover ? ` (${cleared.reason})` : ''}\n`);

@@ -602,7 +602,7 @@
       "call scripts/lib/declared-form-io.js#readVerifyManifest bare 1",
       "read scripts/lib/verify-spec.js#verifySpec call",
       "call scripts/lib/verify-spec.js#verifySpec bare 3",
-      "call scripts/lib/translation-labels.js#isTranslationExport bare 3 ×8",
+      "call scripts/lib/translation-labels.js#isTranslationExport bare 3 ×6",
       "call scripts/lib/temp-workspace.js#makeTempWorkspace bare 1",
       "call scripts/lib/temp-workspace.js#sdkWorkspace bare 1",
       "call scripts/lib/safe-fs.js#assertSafeOutputDir bare 2",
@@ -612,7 +612,7 @@
       "call scripts/lib/maker-sdk.js#createMakerSdk bare 1",
       "read scripts/lib/app-theme-reads.js#ambientThemeRunFor call",
       "call scripts/lib/app-theme-reads.js#ambientThemeRunFor module 1",
-      "call scripts/lib/translation-labels.js#isTranslationExport bare 3 ×20"
+      "call scripts/lib/translation-labels.js#isTranslationExport bare 3 ×19"
     ],
     "inspect-components": [
       "read scripts/lib/dataverse-auth.js#parseArgs load",
@@ -1167,7 +1167,7 @@
       "call scripts/lib/declared-form-io.js#readVerifyManifest bare 1",
       "read scripts/lib/verify-spec.js#verifySpec call",
       "call scripts/lib/verify-spec.js#verifySpec bare 3",
-      "call scripts/lib/translation-labels.js#isTranslationExport bare 3 ×8",
+      "call scripts/lib/translation-labels.js#isTranslationExport bare 3 ×6",
       "call scripts/lib/temp-workspace.js#makeTempWorkspace bare 1",
       "call scripts/lib/temp-workspace.js#sdkWorkspace bare 1",
       "call scripts/lib/safe-fs.js#assertSafeOutputDir bare 2",
@@ -1177,7 +1177,7 @@
       "call scripts/lib/maker-sdk.js#createMakerSdk bare 1",
       "read scripts/lib/app-theme-reads.js#ambientThemeRunFor call",
       "call scripts/lib/app-theme-reads.js#ambientThemeRunFor module 1",
-      "call scripts/lib/translation-labels.js#isTranslationExport bare 3 ×20",
+      "call scripts/lib/translation-labels.js#isTranslationExport bare 3 ×19",
       "call scripts/lib/output-redaction.js#makeWritesBlocking bare 2",
       "call scripts/lib/dataverse-auth.js#emitResult bare 3"
     ],
@@ -2099,7 +2099,7 @@
       "call scripts/lib/declared-form-io.js#readVerifyManifest bare 1",
       "command read scripts/lib/verify-spec.js#verifySpec call",
       "call scripts/lib/verify-spec.js#verifySpec bare 3",
-      "call scripts/lib/translation-labels.js#isTranslationExport bare 3 ×8",
+      "call scripts/lib/translation-labels.js#isTranslationExport bare 3 ×6",
       "call scripts/lib/temp-workspace.js#makeTempWorkspace bare 1",
       "call scripts/lib/temp-workspace.js#sdkWorkspace bare 1",
       "call scripts/lib/safe-fs.js#assertSafeOutputDir bare 2",
@@ -2109,7 +2109,7 @@
       "call scripts/lib/maker-sdk.js#createMakerSdk bare 1",
       "command read scripts/lib/app-theme-reads.js#ambientThemeRunFor call",
       "call scripts/lib/app-theme-reads.js#ambientThemeRunFor module 1",
-      "call scripts/lib/translation-labels.js#isTranslationExport bare 3 ×20"
+      "call scripts/lib/translation-labels.js#isTranslationExport bare 3 ×19"
     ],
     "inspect-components": [
       "command read scripts/lib/dataverse-auth.js#parseArgs load",
@@ -2734,7 +2734,7 @@
       "call scripts/lib/declared-form-io.js#readVerifyManifest bare 1",
       "command read scripts/lib/verify-spec.js#verifySpec call",
       "call scripts/lib/verify-spec.js#verifySpec bare 3",
-      "call scripts/lib/translation-labels.js#isTranslationExport bare 3 ×8",
+      "call scripts/lib/translation-labels.js#isTranslationExport bare 3 ×6",
       "call scripts/lib/temp-workspace.js#makeTempWorkspace bare 1",
       "call scripts/lib/temp-workspace.js#sdkWorkspace bare 1",
       "call scripts/lib/safe-fs.js#assertSafeOutputDir bare 2",
@@ -2744,7 +2744,7 @@
       "call scripts/lib/maker-sdk.js#createMakerSdk bare 1",
       "command read scripts/lib/app-theme-reads.js#ambientThemeRunFor call",
       "call scripts/lib/app-theme-reads.js#ambientThemeRunFor module 1",
-      "call scripts/lib/translation-labels.js#isTranslationExport bare 3 ×20",
+      "call scripts/lib/translation-labels.js#isTranslationExport bare 3 ×19",
       "call scripts/lib/output-redaction.js#makeWritesBlocking bare 2",
       "command look stderr.write",
       "call stderr.write stream 1",

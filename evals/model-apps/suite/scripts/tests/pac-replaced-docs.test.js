@@ -459,7 +459,7 @@ const CONTRACT = {
       list: ['env', 'app-id', 'include-unpublished'],
       download: ['env', 'page-id', 'output-directory', 'app-id'],
       types: ['env', 'data-sources', 'output-file', 'detail'],
-      'add-to-app': ['env', 'app-id', 'page-id', 'title', 'draft', 'app-dir'],
+      'add-to-app': ['env', 'app-id', 'page-id', 'title', 'draft', 'app-dir', 'views-only'],
       'remove-from-app': ['env', 'app-id', 'page-id', 'allow-empty-navigation', 'draft', 'app-dir'],
       delete: ['env', 'page-id', 'allow-destructive'],
       'prepare-compiler-refresh': ['env', 'page-id', 'file', 'expected-base-sha256', 'output-file'],
@@ -648,7 +648,10 @@ test('the genpage skill creates a new app from its first page: no app in Phase 3
   // What a failed create left: `written` says, and each answer has its own next step.
   assert.match(newApp, /`"written": false` means nothing was made: fix what the message names and run it again\./);
   assert.match(newApp, /`"written": true` means the app or its sitemap exists/);
-  assert.match(newApp, /run it again with `--unique-name '<name>'`/);
+  // The advice to take another name is for a create that was given one: a create without --unique-name, run again unchanged, finishes its own app.
+  assert.match(newApp, /When the create was given `--unique-name`, that name is now taken, so run it again with `--unique-name '<name>'`/);
+  assert.match(newApp, /\*\*A create without `--unique-name` run again\*\* .*finishes the app that run made .*run the same command again rather than adding `--unique-name`\./);
+  for (const code of ['APP_CREATE_REFUSED', 'APP_CREATE_UNRESOLVED']) assert.ok(newApp.includes(`"code": "${code}"`), `what ${code} means, and what to do`);
   assert.match(newApp, /`"written": null` means the platform could not be read back, so the outcome is unknown: look in the environment for what `lookFor` names/);
   // The create of the first page says what an app-less create is, and the logged command for it has neither flag.
   assert.match(deploy, /\*\*A new app\*\* \(the plan says `create new`\): there is no app to name yet\. Create the app's \*\*first page with no `--app-id` and no `--add-to-sitemap`\*\*/);

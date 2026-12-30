@@ -2,6 +2,21 @@
 // The words a build prints for what the publication barrier (publication-barrier.js) withheld. Pure: each takes the plain
 // entry or verdict the barrier answers and returns text; nothing here decides what is withheld.
 
+// What the maker does after a publish the customization lock refused (another customization - a solution import or another publish - was
+// running): the one instruction every stop on such a publish ends with, proved by busy-publish-rerun.test.js.
+// The same instruction for a stop another cause made, once it is gone; what the run does then follows it.
+const RUN_AGAIN = 'Once the cause is cleared, run the same command again';
+const RUN_AGAIN_AFTER_LOCK = 'When the other customization has finished, run the same command again: it publishes that and goes on with the rest of the build.';
+// What is said of the published copy when the answer to a publish is no proof that nothing of it was applied - the customization lock's 429 included, which
+// can come after the publish ran (transport/governed-answer.js, the rule) - and what the maker looks at.
+const notConfirmed = (what) => `whether ${what} was published is not confirmed`;
+const NOT_CONFIRMED = notConfirmed('it');
+const lookAt = (what) => `Look in Power Apps whether ${what} is published.`;
+// How the label of a scope blocked by such a refusal ends (dashboard-plain-publication.js), so that the lines below say that instruction and
+// not that something is to be repaired. It chooses words only: what is withheld was decided when the scope was blocked.
+const LOCK_REFUSED = '(its publish was refused by the customization lock, HTTP 429, and was not sent again)';
+const lockOnly = (labels) => Array.isArray(labels) && labels.length > 0 && labels.every((label) => String(label).endsWith(LOCK_REFUSED));
+
 /**
  * The line a build reports for one withheld table or dashboard (an entry of `withheld()`). A change the store keeps pending (a table's
  * `pending`) is unfinished, not ended after saving, so it is said as the app's halt says it (describePendingApp) and never among the
@@ -15,9 +30,10 @@ function describeWithheld(entry) {
   if (p && !labels.length) return `table ${entry.table} was not published because ${p.owners} still ${p.has}; keep your saved work, finish or recover ${p.that} and run the build again`;
   const by = labels.join('; ') || 'a declared artifact';
   if (entry.dashboard) {
-    return `dashboard ${entry.dashboard} was not published: ${by} did not settle after saving, and a publish of the dashboard would put that saved state live — its saved changes stay saved and unpublished; repair and rerun`;
+    if (!p && lockOnly(labels)) return `dashboard ${entry.dashboard}: ${by}, so ${NOT_CONFIRMED}. Its saved changes stay saved. ${RUN_AGAIN_AFTER_LOCK}`;
+    return `dashboard ${entry.dashboard} was not published: ${by} did not settle after saving, and a publish of the dashboard would put that saved state live \u2014 its saved changes stay saved and unpublished; repair and rerun`;
   }
-  const line = `table ${entry.table} was not published: ${by} ended refused or unknown after saving, and a publish of the table would put that saved state live — its saved changes stay saved and unpublished; repair and rerun`;
+  const line = `table ${entry.table} was not published: ${by} ended refused or unknown after saving, and a publish of the table would put that saved state live \u2014 its saved changes stay saved and unpublished; repair and rerun`;
   return p ? `${line}; ${p.owners} also still ${p.has}, so finish or recover ${p.that} too` : line;
 }
 
@@ -30,7 +46,10 @@ function describeWithheldApp(verdict) {
   const why = verdict.unknownHoldings
     ? `the forms the app holds could not be read, so it may hold a form of ${tables}`
     : `the app holds, or this write of it adds, a form of ${tables}`;
-  return `the app was not written or published: ${why}, whose publish is withheld because ${by} ended refused or unknown after saving. An app publish puts the saved changes of the forms it holds live ahead of their table's publish, which would leave them unpublished for good. Everything saved stays saved and unpublished; repair and rerun`;
+  if (lockOnly(verdict.blockedBy)) {
+    return `the app was not written or published: it goes live only after ${by}. Everything saved stays saved. The app is not published, and ${notConfirmed('that dashboard')}. ${RUN_AGAIN_AFTER_LOCK}`;
+  }
+  return `the app was not written or published: ${why}, whose publish is withheld because ${by} ended refused or unknown after saving. An app publish puts the saved changes of the forms it holds live ahead of their table's publish, which would leave them unpublished for good. Everything saved stays saved${/may have been applied/.test(by) ? '' : ' and unpublished'}; repair and rerun`;
 }
 
 // Which pending store attempt a barrier hold stands for: the coverage protocol (managed-feature-contract.js publishManagedScope) puts
@@ -61,4 +80,4 @@ function unfinished(pending) {
   return { owners: pending.map((o) => `managed ${o.family} '${o.key}'`).join(', '), has: single ? 'has an unfinished change' : 'have unfinished changes', that: single ? 'that change' : 'those changes' };
 }
 
-module.exports = { describeWithheld, describeWithheldApp, withPendingOwner };
+module.exports = { RUN_AGAIN, RUN_AGAIN_AFTER_LOCK, NOT_CONFIRMED, notConfirmed, lookAt, LOCK_REFUSED, describeWithheld, describeWithheldApp, withPendingOwner };

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=recorded kind=behaviour
 
 // The type generator, the page listing and the page download are the plugin's `scripts/genpage.js types | list | download`. A capture made before that script records the pac verbs it
 // replaced (`pac model genpage generate-types | list | download`) and is still graded, so the graders read both forms. These tests hold them to reading the two the same way:

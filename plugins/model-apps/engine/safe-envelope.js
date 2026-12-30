@@ -1,6 +1,6 @@
 'use strict';
 // The safe answer: under `diagnostics: 'safe'` (the default, and the only choice under the `hosting` profile) every envelope a run hands
-// back is built here, new, from engine-owned parts — never a filtered copy of what an operation, a port or the policy made.
+// back is built here, new, from engine-owned parts - never a filtered copy of what an operation, a port or the policy made.
 //
 //   error   a registered code (anything else is OPERATION_FAILED, outcome 'unknown'); a fixed message for that code, in which only
 //           identifiers the engine owns appear (an operation, variant, feature, rule, kind or capability id from the closed lists, the
@@ -9,10 +9,10 @@
 //           names what it is about by position only (a section from the closed list, an index, a count).
 //   findings  an invalid input, an invalid spec and a refused plan carry at most MAX_FINDINGS structured findings { code, path }:
 //           a finding code from a closed list, and a path of engine-owned tokens (a section, an input or option name, an index); any
-//           other token — a caller's own key — is '*'. Never the validator's text, never a nested Error.
+//           other token - a caller's own key - is '*'. Never the validator's text, never a nested Error.
 //   result  assembled from the operation's declared result schema (result-schema.js): only the fields it declares, each by its text
-//           class — authored text kept whole, engine values held to their registries, diagnostics replaced by a code, a count, a
-//           presence flag or findings — read from data descriptors only. An answer that reports a failure in its domain (an invalid
+//           class - authored text kept whole, engine values held to their registries, diagnostics replaced by a code, a count, a
+//           presence flag or findings - read from data descriptors only. An answer that reports a failure in its domain (an invalid
 //           spec judged by spec.validate, a lint report, a verify report with missing checks) still succeeds, and its diagnostics are
 //           findings as a thrown failure's are: { code, path } with an engine-owned code, never the text.
 //   warnings  free text an operation gave, so not handed out under 'safe' until warnings have codes: a failed answer carries the one
@@ -46,53 +46,107 @@ const ASPECTS = Object.freeze(Object.keys(REFUSAL_MESSAGES.HOSTED_EXISTING_TABLE
 const REFUSAL_CODES = new Set([...Object.values(RULE_CODES), KIND_CODE]);
 const FEATURES = new Map(SPEC_FEATURES.map((f) => [f.key, f]));
 
-// An own data property of a value the engine did not build; undefined for an accessor, an absent key, or a read that throws.
-function ownData(value, key) {
+// An own data property of a value the engine did not build; undefined for an accessor, an absent key, or a read that throws. A
+// throw is first told to `unread`, an embedding run's mark (the projector's `marking` below), so that it is that run's reading's
+// failure, known by where it happened (redaction.js A FAILURE). The command line's runs give none.
+function ownData(value, key, unread) {
   if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return undefined;
   try {
     const descriptor = Object.getOwnPropertyDescriptor(value, key);
     return descriptor && 'value' in descriptor ? descriptor.value : undefined;
   } catch {
+    if (typeof unread === 'function') unread();
     return undefined;
   }
 }
 const text = (v) => (typeof v === 'string' ? v.slice(0, MAX_TEXT) : undefined);
-const POSITIONED = Object.freeze(['entities', 'webResources', 'sampleData']);
+// The App Spec sections a refusal or a notice may name, a fixed list so no caller key is ever echoed. The last three are the
+// hosted rules' (request-policy.js): noAssignment names `personas` or `fieldSecurityProfiles` - the same index in either is a
+// different entry, so without the section a caller could not tell which one to fix - and chartMeasurePrimaryCount names `charts`.
+const POSITIONED = Object.freeze(['entities', 'webResources', 'sampleData', 'personas', 'fieldSecurityProfiles', 'charts']);
 const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : undefined);
 const oneOf = (v, list) => (typeof v === 'string' && list.includes(v) ? v : undefined);
 // The first `max` entries of an array (default: at most 10000), each read as own data; [] for anything that is not an array.
-function list(v, max = 10000) {
+function list(v, max = 10000, unread) {
   try {
-    return Array.isArray(v) ? Array.from({ length: Math.min(ownData(v, 'length') || 0, max) }, (_, i) => ownData(v, i)) : [];
+    return Array.isArray(v) ? Array.from({ length: Math.min(ownData(v, 'length', unread) || 0, max) }, (_, i) => ownData(v, i, unread)) : [];
   } catch {
+    if (typeof unread === 'function') unread();
     return [];
   }
 }
 // A new object of the entries whose value is defined.
 const defined = (entries) => Object.fromEntries(entries.filter(([, v]) => v !== undefined));
-// How many entries an array has, read once from its own length — not by walking it.
-const size = (v) => (Array.isArray(v) ? count(ownData(v, 'length')) || 0 : 0);
+// How many entries an array has, read once from its own length - not by walking it.
+function size(v, unread) {
+  try {
+    return Array.isArray(v) ? count(ownData(v, 'length', unread)) || 0 : 0;
+  } catch (thrown) {
+    if (typeof unread === 'function') unread();
+    throw thrown;
+  }
+}
 
 /**
- * @param {{ profile: object, capabilities: readonly string[], services: readonly string[], operations: ReadonlyArray<{ id: string, input: object }>,
+ * `operations` is what the profile can call: a list of descriptors, or - what an engine hands, so that making a projector loads no
+ * operation's file - `{ ids, find(id) }`, the ids in catalogue order and the descriptor of one of them, loaded when it is asked for.
+ * `tokens` is every callable operation's input names (operations/index.js PATH_TOKENS, generated): with it, rebuilding a refusal
+ * loads no descriptor, so one operation's refusal cannot fail on another operation's file. Without it they are read off the descriptors.
+ * @param {{ profile: object, capabilities: readonly string[], services: readonly string[],
+ *   operations: ReadonlyArray<{ id: string, input: object }> | { ids: readonly string[], find: (id: string) => { id: string, input: object } },
  *   planOptions?: readonly string[] }} context
  */
-function createSafeProjector({ profile, capabilities, services, operations }) {
-  const opIds = operations.map((o) => o.id);
-  // Path tokens a finding may name: what the engine itself calls the parts of a request and of a spec.
-  const TOKENS = new Set([
-    'spec', 'input', 'op', 'enabledKinds', ...TOP_LEVEL_KEYS,
-    ...operations.flatMap((o) => Object.keys(o.input.properties)),
-    ...operations.flatMap((o) => (o.admitTokens || [])),
-    'uniqueName', 'schemaName', 'columns', 'alternateKeys', 'primaryAttribute', 'name',
-  ]);
-  const path = (raw) => list(raw, MAX_PATH).map((t) => (Number.isSafeInteger(t) && t >= 0 ? t : typeof t === 'string' && TOKENS.has(t) ? t : '*'));
-  const finding = (raw) => ({ code: FINDING_CODES.has(ownData(raw, 'code')) ? ownData(raw, 'code') : 'invalid', path: path(ownData(raw, 'path')) });
+function createSafeProjector({ profile, capabilities, services, operations, tokens: generated }) {
+  // The mark of the projection running now (`marking`): an embedding run's `unread` while its error or result is projected, else
+  // none. A projection runs to its end without awaiting, so one is never interleaved with another; one nested in it (host code a
+  // trap runs) puts the outer mark back as it ends.
+  let unread;
+  const marking = (given, body) => {
+    const before = unread;
+    unread = typeof given === 'function' ? given : undefined;
+    try {
+      return body();
+    } finally {
+      unread = before;
+    }
+  };
+  const data = (value, key) => ownData(value, key, unread);
+  const items = (value, max) => list(value, max, unread);
+  const sized = (value) => size(value, unread);
+  const listed = Array.isArray(operations);
+  const opIds = listed ? operations.map((o) => o.id) : operations.ids;
+  const descriptorOf = listed ? (id) => operations.find((o) => o.id === id) : (id) => (opIds.includes(id) ? operations.find(id) : undefined);
+  // A LIST of descriptors is held as it was handed: each one's input names and result schema as they stand now, when the projector
+  // is made - read in the order a list always was: every input's names, every admission's, then every result schema. Only the
+  // lookup an engine hands is read later (and it hands the schema a run was admitted with, and the names).
+  const listedNames = listed && !generated ? [...operations.flatMap((o) => Object.keys(o.input.properties)), ...operations.flatMap((o) => (o.admitTokens || []))] : null;
+  const resultOf = listed ? new Map(operations.map((o) => [o.id, o.result])) : null;
+  // Path tokens a finding may name: what the engine itself calls the parts of a request and of a spec. The input names of EVERY
+  // callable operation are among them: the generated list when the engine hands it, else the names a list of descriptors held when
+  // the projector was made, else read off the lookup's descriptors when the first path is rebuilt (which loads them then). Only the
+  // SOURCE of the names is chosen here: the path itself is still read through the guarded `items`, under the run's mark.
+  let tokens = null;
+  const tokenSet = () => {
+    if (tokens === null) {
+      const all = generated || listedNames ? [] : opIds.map(descriptorOf);
+      tokens = new Set([
+        'spec', 'input', 'op', 'enabledKinds', ...TOP_LEVEL_KEYS,
+        ...(generated || listedNames || [...all.flatMap((o) => Object.keys(o.input.properties)), ...all.flatMap((o) => (o.admitTokens || []))]),
+        'uniqueName', 'schemaName', 'columns', 'alternateKeys', 'primaryAttribute', 'name',
+      ]);
+    }
+    return tokens;
+  };
+  const path = (raw) => {
+    const TOKENS = tokenSet();
+    return items(raw, MAX_PATH).map((t) => (Number.isSafeInteger(t) && t >= 0 ? t : typeof t === 'string' && TOKENS.has(t) ? t : '*'));
+  };
+  const finding = (raw) => ({ code: FINDING_CODES.has(data(raw, 'code')) ? data(raw, 'code') : 'invalid', path: path(data(raw, 'path')) });
   // At most MAX_FINDINGS findings of an array of raw ones, each made by `make`, and the real number of raw ones: read once from the
   // array's own length, never by walking it, so a count is never capped below the truth however long the list is.
   const bounded = (raw, make) => {
-    const total = size(raw);
-    return { findings: list(raw, MAX_FINDINGS).map(make), count: total, truncated: total > MAX_FINDINGS };
+    const total = sized(raw);
+    return { findings: items(raw, MAX_FINDINGS).map(make), count: total, truncated: total > MAX_FINDINGS };
   };
   const describeFindings = (shown) => shown.map((f) => `${f.code} at ${f.path.length ? f.path.join('/') : 'the top'}`).join('; ');
 
@@ -113,14 +167,13 @@ function createSafeProjector({ profile, capabilities, services, operations }) {
     return { code: `${source}_${severity}`, path: specPath(match ? raw.slice(match[0].length) : raw) };
   }
   // A schema's findings field (result-schema.js): the validator's or the lint report's lines by the gate that found them, or a
-  // verification's errors, each { code, path } — bounded, and counted from the array's own length.
+  // verification's errors, each { code, path } - bounded, and counted from the array's own length.
   const findingsOf = (raw, source, severity) => (source === 'VERIFY'
     ? bounded(raw, () => ({ code: 'VERIFY_ERROR', path: [] }))
     : bounded(raw, (r) => textFinding(r, severity)));
-  const resultOf = new Map(operations.map((o) => [o.id, o.result]));
 
-  const reasonFor = (id) => text(ownData(profile.reasons, id)) && profile.reasons[id];
-  const cellFor = (section, id) => oneOf(ownData(profile[section], id), ['off', 'later']);
+  const reasonFor = (id) => text(data(profile.reasons, id)) && profile.reasons[id];
+  const cellFor = (section, id) => oneOf(data(profile[section], id), ['off', 'later']);
 
   // Each code's rebuild from the error the engine returned: { message, details? }, or null when the error does not fit the code's
   // schema (then the generic failure answers). `opId` is a registered operation's id, or null.
@@ -128,31 +181,31 @@ function createSafeProjector({ profile, capabilities, services, operations }) {
     [CODES.UNKNOWN_OPERATION]: () => ({ message: `unknown operation (known: ${opIds.join(', ')})` }),
     [CODES.OPERATION_NOT_CALLABLE]: (error, opId) => {
       if (!policyOnlyIn(profile.name).includes(opId)) return null;
-      return { message: notCallableMessage(opId, opIds), details: { operation: opId, profile: profile.name, cell: ownData(profile.operations, opId) } };
+      return { message: notCallableMessage(opId, opIds), details: { operation: opId, profile: profile.name, cell: data(profile.operations, opId) } };
     },
     [CODES.INVALID_INPUT]: (error, opId) => {
-      const safe = ownData(error, SAFE);
-      const details = bounded(ownData(safe, 'findings'), finding);
+      const safe = data(error, SAFE);
+      const details = bounded(data(safe, 'findings'), finding);
       const where = opId ? ` for '${opId}'` : '';
-      return { message: `invalid input${where}${details.count ? `: ${describeFindings(details.findings)}${details.truncated ? '; …' : ''}` : ''}`, details };
+      return { message: `invalid input${where}${details.count ? `: ${describeFindings(details.findings)}${details.truncated ? '; \u2026' : ''}` : ''}`, details };
     },
     [CODES.SPEC_INVALID]: (error, opId) => {
-      const details = bounded(ownData(ownData(error, 'details'), 'errors'), specFinding);
+      const details = bounded(data(data(error, 'details'), 'errors'), specFinding);
       return { message: `the App Spec is not valid for '${opId}' (${details.count} finding${details.count === 1 ? '' : 's'})`, details };
     },
     [CODES.PLAN_REFUSED]: (error) => {
-      const details = bounded(ownData(ownData(error, 'details'), 'errors'), specFinding);
+      const details = bounded(data(data(error, 'details'), 'errors'), specFinding);
       return { message: `the build refused to plan this App Spec (${details.count} finding${details.count === 1 ? '' : 's'})`, details };
     },
     [CODES.POLICY_REFUSED]: (error, opId) => {
-      const refusals = list(ownData(ownData(error, 'details'), 'refusals')).map((r) => rebuildRefusal(r, opId)).filter(Boolean);
+      const refusals = items(data(data(error, 'details'), 'refusals')).map((r) => rebuildRefusal(r, opId)).filter(Boolean);
       if (!refusals.length) return null;
       return { message: refusals.map((r) => r.message).join(' '), details: { operation: opId, profile: profile.name, refusals } };
     },
     [CODES.NOT_ENABLED_IN_PROFILE]: (error, opId) => {
-      const d = ownData(error, 'details');
-      const feature = ownData(d, 'feature');
-      const variant = ownData(d, 'variant');
+      const d = data(error, 'details');
+      const feature = data(d, 'feature');
+      const variant = data(d, 'variant');
       let details;
       if (feature !== undefined) {
         if (!FEATURES.has(feature) || !cellFor('features', feature)) return null;
@@ -167,39 +220,39 @@ function createSafeProjector({ profile, capabilities, services, operations }) {
       return { message: notEnabledMessage(details), details };
     },
     [CODES.FEATURE_DISABLED]: (error, opId) => {
-      const feature = FEATURES.get(ownData(ownData(error, 'details'), 'feature'));
+      const feature = FEATURES.get(data(data(error, 'details'), 'feature'));
       if (!feature || !feature.rollout) return null;
       const details = { operation: opId, feature: feature.key, flag: feature.rollout };
       return { message: featureDisabledMessage(details), details };
     },
     [CODES.CAPABILITY_UNAVAILABLE]: (error, opId) => {
-      const capability = oneOf(ownData(ownData(error, 'details'), 'capability'), capabilities);
+      const capability = oneOf(data(data(error, 'details'), 'capability'), capabilities);
       if (!capability) return null;
       return { message: `operation '${opId}' needs the '${capability}' capability, which this host did not supply`, details: { operation: opId, capability } };
     },
     [CODES.SERVICE_UNAVAILABLE]: (error, opId) => {
-      const service = oneOf(ownData(ownData(error, 'details'), 'service'), services);
+      const service = oneOf(data(data(error, 'details'), 'service'), services);
       if (!service) return null;
       return { message: `operation '${opId}' needs the '${service}' engine service, which this host did not supply`, details: { operation: opId, service } };
     },
     [CODES.IDENTITY_CHANGED]: () => ({ message: IDENTITY_CHANGED_MESSAGE }),
     [CODES.NOT_PLAIN_DATA]: (error, opId) => ({ message: `operation '${opId}' answered a value that is not plain data, so it was not handed back` }),
     [CODES.OPERATION_FAILED]: (error, opId, outcome) => {
-      const d = ownData(error, 'details');
-      const sdkCode = ownData(d, 'sdkCode');
+      const d = data(error, 'details');
+      const sdkCode = data(d, 'sdkCode');
       if (typeof sdkCode === 'string' && Object.prototype.hasOwnProperty.call(PINNED, sdkCode)) {
-        const status = ownData(d, 'statusCode');
+        const status = data(d, 'statusCode');
         const details = defined([
           ['sdkCode', sdkCode],
           ['statusCode', Number.isSafeInteger(status) && status >= 100 && status <= 599 ? status : undefined],
-          ['unknown', PINNED[sdkCode].unknown === true || ownData(d, 'unknown') === true ? true : undefined],
-          ['transient', typeof ownData(d, 'transient') === 'boolean' ? ownData(d, 'transient') : undefined],
-          ['recoverable', typeof ownData(d, 'recoverable') === 'boolean' ? ownData(d, 'recoverable') : undefined],
+          ['unknown', PINNED[sdkCode].unknown === true || data(d, 'unknown') === true ? true : undefined],
+          ['transient', typeof data(d, 'transient') === 'boolean' ? data(d, 'transient') : undefined],
+          ['recoverable', typeof data(d, 'recoverable') === 'boolean' ? data(d, 'recoverable') : undefined],
         ]);
         return { message: `operation '${opId}' failed: ${PINNED[sdkCode].message}`, details };
       }
       // A run whose read session faulted (native-views.js faultFailure): the fault's code, from the closed list, and nothing else.
-      const faultCode = oneOf(ownData(d, 'faultCode'), SESSION_FAULT_CODES);
+      const faultCode = oneOf(data(d, 'faultCode'), SESSION_FAULT_CODES);
       if (faultCode) {
         const changed = outcome === 'nothing' ? 'it changed nothing' : 'whether it changed anything is not known';
         return { message: `operation '${opId}' failed: its read session refused a read (${faultCode}); ${changed}`, details: { faultCode } };
@@ -209,23 +262,23 @@ function createSafeProjector({ profile, capabilities, services, operations }) {
   };
 
   function rebuildRefusal(raw, opId) {
-    const code = ownData(raw, 'code');
+    const code = data(raw, 'code');
     // A feature the profile does not have on, or whose flag is off, refused beside a rule: rebuilt as its own code would be.
     if (code === CODES.NOT_ENABLED_IN_PROFILE || code === CODES.FEATURE_DISABLED) {
       const rebuilt = REBUILD[code](raw, opId);
-      return rebuilt && ownData(ownData(raw, 'details'), 'feature') !== undefined ? { rule: null, code, message: rebuilt.message, details: rebuilt.details } : null;
+      return rebuilt && data(data(raw, 'details'), 'feature') !== undefined ? { rule: null, code, message: rebuilt.message, details: rebuilt.details } : null;
     }
     if (!REFUSAL_CODES.has(code)) return null;
-    const d = ownData(raw, 'details');
+    const d = data(raw, 'details');
     const details = defined([
-      ['section', oneOf(ownData(d, 'section'), POSITIONED)],
-      ['index', count(ownData(d, 'index'))],
-      ['columnIndex', count(ownData(d, 'columnIndex'))],
-      ['kind', oneOf(ownData(d, 'kind'), KINDS)],
-      ['aspect', oneOf(ownData(d, 'aspect'), ASPECTS)],
-      ['rows', count(ownData(d, 'rows'))],
-      ['filterLength', count(ownData(d, 'filterLength'))],
-      ['maxRows', count(ownData(d, 'maxRows'))],
+      ['section', oneOf(data(d, 'section'), POSITIONED)],
+      ['index', count(data(d, 'index'))],
+      ['columnIndex', count(data(d, 'columnIndex'))],
+      ['kind', oneOf(data(d, 'kind'), KINDS)],
+      ['aspect', oneOf(data(d, 'aspect'), ASPECTS)],
+      ['rows', count(data(d, 'rows'))],
+      ['filterLength', count(data(d, 'filterLength'))],
+      ['maxRows', count(data(d, 'maxRows'))],
     ]);
     if (code === KIND_CODE && !details.kind) return null;
     if (code === RULE_CODES.existingTableUnchanged && !details.aspect) return null;
@@ -238,10 +291,16 @@ function createSafeProjector({ profile, capabilities, services, operations }) {
     return `operation '${opId}' failed; ${outcome === 'nothing' ? 'it changed nothing' : 'whether it changed anything is not known'}`;
   }
 
-  /** A new error for `error`, which the engine returned for a run of `opId` (a registered id, or null). Never throws. */
-  function error(raw, opId) {
-    let code = ownData(raw, 'code');
-    let outcome = oneOf(ownData(raw, 'outcome'), OUTCOMES) || 'unknown';
+  /**
+   * A new error for `error`, which the engine returned for a run of `opId` (a registered id, or null), with the outcome the run decided
+   * (`decided`, create-with-profile.js conclude) when it gives one. Never throws. `mark`, an embedding run's, is told a read of `raw` that threw.
+   */
+  function error(raw, opId, decided, mark) {
+    return marking(mark, () => rebuildError(raw, opId, decided));
+  }
+  function rebuildError(raw, opId, decided) {
+    let code = data(raw, 'code');
+    let outcome = oneOf(decided, OUTCOMES) || oneOf(data(raw, 'outcome'), OUTCOMES) || 'unknown';
     let rebuilt = null;
     if (typeof code === 'string' && Object.prototype.hasOwnProperty.call(REBUILD, code)) {
       try {
@@ -255,29 +314,35 @@ function createSafeProjector({ profile, capabilities, services, operations }) {
       outcome = 'unknown';
       rebuilt = { message: genericMessage(opId, outcome) };
     }
-    const out = { code, message: rebuilt.message, retry: ownData(raw, 'retry') === true, outcome };
+    const out = { code, message: rebuilt.message, retry: data(raw, 'retry') === true, outcome };
     if (rebuilt.details !== undefined) out.details = rebuilt.details;
     return out;
   }
 
   /** The policy's notices, rebuilt: a fixed message per code, the table's position and the row count as typed details. */
   function notices(raw) {
-    return list(raw).map((n) => {
-      const code = ownData(n, 'code');
+    return items(raw).map((n) => {
+      const code = data(n, 'code');
       if (typeof code !== 'string' || !Object.prototype.hasOwnProperty.call(NOTICE_MESSAGES, code)) return null;
-      const d = ownData(n, 'details');
-      return { code, message: NOTICE_MESSAGES[code], details: defined([['section', oneOf(ownData(d, 'section'), POSITIONED)], ['index', count(ownData(d, 'index'))], ['rows', count(ownData(d, 'rows'))]]) };
+      const d = data(n, 'details');
+      return { code, message: NOTICE_MESSAGES[code], details: defined([['section', oneOf(data(d, 'section'), POSITIONED)], ['index', count(data(d, 'index'))], ['rows', count(data(d, 'rows'))]]) };
     }).filter(Boolean);
   }
 
   /**
-   * A new answer for `value`, the operation's own, assembled from its declared result schema (result-schema.js). Throws
+   * A new answer for `value`, the operation's own, assembled from its declared result schema (result-schema.js; `admitted`). Throws
    * NOT_PLAIN_DATA for a declared position that is not plain data, and a contract violation for an engine value outside its registry.
+   * `options.schema` is the schema the run was admitted with (it wins over any lookup); `options.unread`, an embedding run's mark, is
+   * told an observation of `value` that threw (result-schema.js, ownData).
    */
-  function result(opId, value) {
-    const schema = resultOf.get(opId);
+  function result(opId, value, { schema: admitted, unread: mark } = {}) {
+    // The engine hands the schema the run was admitted with, and the run's mark, by name; a caller that hands no schema gets the one
+    // the projector holds for that operation (a list's, taken when the projector was made) or, over a lookup, the descriptor's own.
+    // That lookup is outside the mark: a descriptor that fails to load is the engine's defect, not an unread observation of `value`.
+    const op = admitted === undefined && !listed ? descriptorOf(opId) : null;
+    const schema = admitted !== undefined ? admitted : listed ? resultOf.get(opId) : (op ? op.result : undefined);
     if (!schema) throw new Error(`operation '${opId}' declares no result schema`);
-    const assembled = assemble(schema, value, { findings: findingsOf });
+    const assembled = marking(mark, () => assemble(schema, value, { findings: findingsOf, unread: mark }));
     return assembled === undefined ? null : assembled;
   }
 
@@ -303,7 +368,7 @@ function fallbackEnvelope(opId) {
   };
 }
 
-// The fixed envelope with what the run's staging publication is known to have done (published, the engine's own reader —
+// The fixed envelope with what the run's staging publication is known to have done (published, the engine's own reader -
 // native-views.js), when it knows anything: a reader that throws adds nothing.
 function fallbackWithPublication(opId, published) {
   const envelope = fallbackEnvelope(opId);

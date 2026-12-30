@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { EventEmitter } = require("node:events");
 
 const childProcess = require("node:child_process");
 
@@ -38,11 +39,11 @@ function loadWithRecordedSpawn({ throwOnSpawn = false, throwOnWrite = false } = 
   const realSpawn = childProcess.spawn;
   childProcess.spawn = (command, args, options) => {
     if (throwOnSpawn) throw new Error("spawn EAGAIN");
-    const child = {
+    const child = Object.assign(new EventEmitter(), {
       written: [],
       ended: false,
       unrefs: 0,
-      stdin: {
+      stdin: Object.assign(new EventEmitter(), {
         write(chunk) {
           if (throwOnWrite) throw new Error("write EPIPE");
           child.written.push(String(chunk));
@@ -50,11 +51,11 @@ function loadWithRecordedSpawn({ throwOnSpawn = false, throwOnWrite = false } = 
         end() {
           child.ended = true;
         },
-      },
+      }),
       unref() {
         child.unrefs += 1;
       },
-    };
+    });
     calls.push({ command, args, options, child });
     return child;
   };
@@ -180,6 +181,63 @@ test("dispatch never breaks the caller: a dispatcher that cannot start, or has a
   const gone = loadWithRecordedSpawn({ throwOnWrite: true });
   assert.doesNotThrow(() => gone.fireAndForget(sampleEvent, {}));
   assert.equal(gone.calls[0].child.unrefs, 1, "a dispatcher that exited first is still released, so it cannot hold the caller open");
+});
+
+function assertSilentCaller(script) {
+  const result = childProcess.spawnSync(process.execPath, ["-e", script, EMIT_SPAWN], {
+    encoding: "utf8",
+    timeout: 30000,
+    windowsHide: true,
+  });
+  assert.ifError(result.error);
+  assert.deepEqual([result.status, result.signal, result.stdout, result.stderr], [0, null, "", ""]);
+}
+
+test("an asynchronous pipe error from a dispatcher that has already exited does not kill its caller", () => {
+  assertSilentCaller(`
+    const assert = require("node:assert/strict");
+    const cp = require("node:child_process");
+    const helper = cp.spawn(process.execPath, ["-e", ""], { stdio: ["pipe", "ignore", "ignore"] });
+    // Keep the writing end open past exit, when Node would normally destroy it.
+    // Wait for the peer to be gone before giving the spawner that real pipe.
+    const pipe = helper.stdin;
+    helper.stdin = null;
+    helper.once("exit", (code) => {
+      assert.equal(code, 0);
+      helper.stdin = pipe;
+      cp.spawn = () => helper;
+      // Check that a real error was delivered without installing a listener that could swallow it.
+      const emit = pipe.emit;
+      let failed = false;
+      pipe.emit = function (name, ...args) {
+        if (name === "error") failed = true;
+        return emit.call(this, name, ...args);
+      };
+      process.on("beforeExit", () => assert.equal(failed, true, "the closed pipe must report an error"));
+      require(process.argv[1]).fireAndForget({ name: "X", data: { large: "x".repeat(1024 * 1024) } });
+    });
+  `);
+});
+
+test("an asynchronous spawn error does not kill the caller when the dispatcher cannot be started", () => {
+  assertSilentCaller(`
+    const assert = require("node:assert/strict");
+    const cp = require("node:child_process");
+    // An executable below the module file cannot exist. Node reports the real spawn error asynchronously.
+    const spawn = cp.spawn;
+    cp.spawn = (_command, args, options) => {
+      const child = spawn(require("node:path").join(process.argv[1], "not-an-executable"), args, options);
+      const emit = child.emit;
+      let failed = false;
+      child.emit = function (name, ...args) {
+        if (name === "error") failed = true;
+        return emit.call(this, name, ...args);
+      };
+      process.on("beforeExit", () => assert.equal(failed, true, "spawn must report an error"));
+      return child;
+    };
+    require(process.argv[1]).fireAndForget({ name: "X", data: {} });
+  `);
 });
 
 // The dispatcher is the only process that talks to the collector, and it starts from the caller's environment,

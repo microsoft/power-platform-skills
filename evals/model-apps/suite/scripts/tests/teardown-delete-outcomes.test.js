@@ -17,6 +17,7 @@ const path = require('node:path');
 const { planTeardown, runTeardown, deleteStep, KIND_HANDLERS, teardownHandlers } = require('../../../../../plugins/model-apps/scripts/host/sdk-teardown.js');
 const { answersTypedOutcomes, guardedDeletesOf, markGuardedDeletes } = require('../../../../../plugins/model-apps/engine/transport/push-result.js');
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
+const { familiesWith, ownFamilies, FAMILIES } = require('./helpers/sdk-views.js');
 const {
   classifyRefusedDelete, guardedDeleteStep, guardedListing, roleDeleteVerdict, guardedRoleListing, refusalParts, keptRowsError,
   resolveUnprovenError, stoppedLabel, survivorClearRefusal, CAUSES,
@@ -437,14 +438,17 @@ async function realRoleRun(t, { second, page2, roleAnswer } = {}, guarded = fals
     // The bundle's remote deletes are guarded (engine/transport/push-result.js guardedDeletesOf), so the SDK it makes carries the mark
     // already. Today's route — the kinds' own handlers, which an SDK without guarded deletes is torn down by — is reached by hiding it.
     const route = (key) => guarded || typeof key !== 'symbol' || key.description !== 'compat guarded deletes';
-    const recording = new Proxy(sdk, { get(target, key) {
+    const recording = new Proxy(sdk, ownFamilies({ get(target, key) {
       if (!route(key)) return undefined;
       if (key === 'deleteSecurityRole') return async (id) => { deletes.push(id); };
       // An answer the SDK itself gives for A's inventory (a cut-short list, a non-list), in place of what the pages say.
-      if (key === 'queryRecords' && roleAnswer) return async (entity, o) => (entity === 'role' && /'A'/.test(o.filter) ? roleAnswer : target.queryRecords(entity, o));
+      const answered = async (entity, o) => (entity === 'role' && /'A'/.test(o.filter) ? roleAnswer : target.queryRecords(entity, o));
+      if (key === 'queryRecords' && roleAnswer) return answered;
+      // A reader reaching the member where the SDK places it (engine/support/sdk-families.js) gets the same answer.
+      if (key === FAMILIES && roleAnswer) return familiesWith(target, { queryRecords: answered });
       const v = Reflect.get(target, key);
       return typeof v === 'function' ? v.bind(target) : v;
-    } });
+    } }));
     return runTeardown(spec, { apply: true, workspaceDir: workspace(t), env: ORIGIN }, { sdk: recording, emit: (e) => events.push(e) });
   });
   return { result: answer, deletes, line: (re) => events.filter((e) => e.status !== 'start' && re.test(e.label)).pop() };
@@ -894,8 +898,8 @@ test('the dry run says what today\'s apply deletes for a command bar — the onl
 const VENDOR = path.join(PLUGIN_ROOT, 'scripts', 'vendor');
 test('the vendored SDK\'s error classes and refusal words are classed as the stand-ins above', async () => {
   require(path.join(VENDOR, 'cds-maker-sdk.node.cjs'));
-  const sdk = require(path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs'));
-  const source = fs.readFileSync(path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs'), 'utf8');
+  const sdk = require(path.join(VENDOR, 'cds-maker-sdk.core.cjs'));
+  const source = fs.readFileSync(path.join(VENDOR, 'cds-maker-sdk.core.cjs'), 'utf8');
   const version = new sdk.VersionConflictError('securityRole', 'r-1', 'W/"7"', null, 'The role changed after its ownership was read; nothing was deleted.');
   assert.deepStrictEqual(await classifyRefusedDelete(version, { status: 0 }), { outcome: 'protected', cause: 'changed-since-read' });
   for (const [code, cause] of [['ARTIFACT_DELETE_NO_ETAG', 'version-unknown'], ['ARTIFACT_DELETE_UNVERIFIABLE', 'unverifiable'], ['COMMAND_TABLE_MISMATCH', 'table-mismatch'], ['COMMAND_ROW_NOT_IN_BAR', 'membership-changed']]) {
@@ -1161,6 +1165,7 @@ test('REAL BUNDLE: a dashboard another app still uses is kept — its in-use ref
       delete: async (url, options) => {
         if (!url.includes(DASH)) return fake.httpClient.delete(url, options);
         sent.push(['DELETE', url.replace(/^.*\/api\/data\/v[\d.]+/, '')]);
+        if (refusal instanceof Error) throw refusal;
         return refusal;
       },
     };
@@ -1199,6 +1204,16 @@ test('REAL BUNDLE: a dashboard another app still uses is kept — its in-use ref
   // Another code on the same status, and this code on another kind: today's answer, and no dependency read is sent.
   const other = await run({ refusal: inUse('0x80040237') });
   assert.deepStrictEqual([other.out.skipped.map((s) => [s.reason, s.cause]), other.stopped, other.sent], [[['unresolved', 'ambiguous']], true, [DELETE('systemforms')]]);
+  // The code in an answer that is no refusal - a gateway's, or a success that holds an error, a 400 written inside it included - says nothing of the dashboard.
+  for (const [status, extra] of [[504, {}], [200, {}], [200, { status: 400, statusCode: 400 }]]) {
+    const { body } = inUse('0x8004f01f');
+    const unclear = await run({ refusal: { status, headers: {}, body: { ...body, ...extra } } });
+    assert.deepStrictEqual([unclear.out.skipped.map((s) => [s.reason, s.cause]), unclear.stopped], [[['unresolved', 'ambiguous']], true], `HTTP ${status} ${JSON.stringify(extra)}`);
+    assert.deepStrictEqual(unclear.sent, [DELETE('systemforms')]);
+  }
+  // Nor is a delete that ended without an answer a row that is gone, whatever number its error carries.
+  const ended = await run({ kind: 'view', refusal: Object.assign(new Error('socket hang up'), { code: 'ECONNRESET', statusCode: 404 }) });
+  assert.deepStrictEqual([ended.out.skipped.map((s) => [s.reason, s.cause]), ended.out.deletedIds, ended.stopped, ended.sent], [[['unresolved', 'ambiguous']], [], true, [DELETE('savedqueries')]]);
   const view = await run({ kind: 'view' });
   assert.deepStrictEqual([view.out.skipped.map((s) => [s.reason, s.cause]), view.stopped, view.sent], [[['unresolved', 'ambiguous']], true, [DELETE('savedqueries')]]);
 });

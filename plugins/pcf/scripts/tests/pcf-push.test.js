@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -416,6 +416,20 @@ test('a re-sent publish answered with another error is not sent again', async ()
   assert.match(payload.publishRetryError, /^HTTP 500: .*Sql Number: 2627$/);
 });
 
+test('a re-sent publish answered with an error under a success status is not taken for a publish, and is not sent again', async () => {
+  for (const body of [{ error: { code: '0x80040216', message: 'An unexpected error occurred.' } }, { Error: { code: '0x80044150', message: 'Sql error: Generic SQL error. Sql Number: 1205' } }]) {
+    const answer = { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
+    const { cli, posts } = await runPublishRetry(`publish-retry-both-${Object.keys(body)[0]}`, [answer, publishedAnswer()]);
+
+    assert.equal(cli.exitCode, 1);
+    assert.equal(posts.length, 1);
+    const payload = JSON.parse(cli.stdoutText());
+    assert.equal(payload.ok, false);
+    assert.equal(payload.stage, 'push');
+    assert.equal(payload.publishRetryError, `HTTP 200: ${(body.error || body.Error).message}`);
+  }
+});
+
 test('a re-sent publish whose answer was lost is not sent again', async () => {
   const lost = { error: 'socket hang up', code: 'ECONNRESET' };
   const { cli, posts } = await runPublishRetry('publish-retry-lost', [lost, publishedAnswer()]);
@@ -534,6 +548,31 @@ test('push failure scrubs build log tails before JSON output', async () => {
   const payload = JSON.parse(cli.stdoutText());
   assert.deepEqual(payload.logTail, ['ordinary line', 'client_secret=<redacted>', 'token <redacted-jwt>']);
   assert.doesNotMatch(JSON.stringify(payload), /notasecret|eyJheader/);
+});
+
+// Names and spellings only the shared grammar reads (engine/contract/token-shapes.js, form `words`): [what pac, a build or the service printed, what is reported].
+const NAMED_LINES = [
+  ['MSBuild ran with client_assertion=abc123 set', 'MSBuild ran with client_assertion=<token> set'],
+  ['request body {"accessToken":"abc123","x":1}', 'request body {"accessToken":"<token>","x":1}'],
+  ['pac auth create --client-secret abc123 --tenant x', 'pac auth create --client-secret <token> --tenant x'],
+  ['\x1b[31mAZURE_CLIENT_SECRET=abc123\x1b[0m', '\x1b[31mAZURE_CLIENT_SECRET=<token>\x1b[0m'],
+  ['client_assertion=undefined was sent', 'client_assertion=undefined was sent'],
+];
+
+test('what pac and the build print is read for a value assigned to a credential\'s name wherever it is reported: the log tail, both streams, the error, the reason of a failed read-back and the receipt', async () => {
+  const [said, shown] = [0, 1].map((at) => NAMED_LINES.map((pair) => pair[at]));
+  const args = (projectDir) => ['--project', projectDir, '--env', 'https://contoso.crm.dynamics.com', '--publisher-prefix', 'abc'];
+  const failing = makeProject('push-named-values');
+  fs.mkdirSync(path.join(failing, 'obj'), { recursive: true });
+  fs.writeFileSync(path.join(failing, 'obj', 'pcf-push-build.log'), said.join('\n'), 'utf8');
+  const failed = await run(args(failing), { runPac: () => ({ status: 1, stdout: said.join('\n'), stderr: said.join('\n'), error: new Error(said[0]) }) });
+  const payload = JSON.parse(failed.stdoutText());
+  assert.deepEqual([payload.logTail, payload.stdout, payload.stderr, payload.error], [shown, shown, shown, shown[0]]);
+
+  const unread = makeProject('push-named-reason');
+  const done = await run(['--project', unread, '--env', 'https://contoso.crm.dynamics.com', '--solution', 'ContosoPcf'], { solutionPrefix: async () => { throw new Error(said[0]); } });
+  assert.equal(JSON.parse(done.stdoutText()).registered.reason, shown[0]);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(unread, 'pcf-receipt.json'), 'utf8')).registered.reason, shown[0]);
 });
 
 test('timeout reports best-effort state and log path without claiming the push was aborted', async () => {
@@ -784,4 +823,14 @@ test('pushCompletion maps each push result to its outcome, error class and regis
     { outcome: 'failure', errorClass: 'timeout', eventInfo: info({ registration: 'not-verified', steps: { push: { error: 1 } }, haltPhase: 'push' }) });
   assert.deepEqual(pushCompletion({ stage: 'push' }),
     { outcome: 'failure', errorClass: 'deploy-failed', eventInfo: info({ registration: 'not-verified', steps: { push: { error: 1 } }, haltPhase: 'push' }) });
+});
+test('a publish that fails is reported with the error and the platform message read for shapes whole, before the cut to 300 characters', async () => {
+  const { retryPublishAll } = require('../lib/pcf-publish-retry.js');
+  // Each cut falls eight characters into the JWT's second part: what is left of it is no shape.
+  const jwt = 'eyJhbGciOiJub25lIn0.c2Vjb25kUGFydFNlY3JldA.c2lnbmF0dXJl';
+  const options = { sleep: async () => {}, delays: [0] };
+  const thrown = await retryPublishAll({ post: async () => { throw new Error(`${'x'.repeat(271)} ${jwt}`); } }, options);
+  const answered = await retryPublishAll({ post: async () => ({ status: 400, body: { error: { message: `${'x'.repeat(271)} ${jwt}` } } }) }, options);
+  assert.deepEqual([thrown.outcome, answered.outcome], ['indeterminate', 'error']);
+  assert.deepEqual([thrown.reason.includes('c2Vjb25k'), answered.reason.includes('c2Vjb25k')], [false, false], `${thrown.reason}\n${answered.reason}`);
 });

@@ -1,11 +1,11 @@
 'use strict';
-// The built-in Dataverse operations a generative page may bind — exactly WhoAmI and RetrieveVersion — as the engine's
+// The built-in Dataverse operations a generative page may bind - exactly WhoAmI and RetrieveVersion - as the engine's
 // `dataverseOperation.list` offers them (engine/operations/dataverse-operation-list.js), checked against the reviewed catalogue in
 // engine/contract/dataverse-operations.js. Pure: no port, no request and no Node built-in; the catalogue is the engine's own module.
 // Moved here unchanged from scripts/list-dataverse-operations.js, which prints what this answers.
 
-// The pair this listing may offer, held here as well as in the catalogue: a catalogue that answers anything else — a third operation, another
-// order or spelling, a weakened contract — is a failure of the producer, and the listing offers NOTHING rather than a partial or widened list.
+// The pair this listing may offer, held here as well as in the catalogue: a catalogue that answers anything else - a third operation, another
+// order or spelling, a weakened contract - is a failure of the producer, and the listing offers NOTHING rather than a partial or widened list.
 const REVIEWED_PAIR = ['WhoAmI', 'RetrieveVersion'];
 const DESCRIPTOR_KEYS = ['name', 'displayName', 'isFunction', 'bindingType', 'parameters', 'parameterKinds', 'response', 'outputPrivacy', 'invocation', 'requiresExplicitSelection'];
 const VERIFICATION_KEYS = ['mode', 'environment', 'runtime', 'privileges'];
@@ -13,7 +13,7 @@ const VERIFICATION_KEYS = ['mode', 'environment', 'runtime', 'privileges'];
 const isEntry = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const sameKeys = (value, keys) => isEntry(value) && Object.keys(value).length === keys.length && keys.every((key) => Object.prototype.hasOwnProperty.call(value, key));
 
-// The operation as the listing offers it — its own copy, members in the documented order — or null when it is not a reviewed, unbound,
+// The operation as the listing offers it - its own copy, members in the documented order - or null when it is not a reviewed, unbound,
 // zero-input Function offered for a user-triggered call that the maker must select.
 function offered(operation, name) {
   if (!sameKeys(operation, DESCRIPTOR_KEYS) || operation.name !== name) return null;

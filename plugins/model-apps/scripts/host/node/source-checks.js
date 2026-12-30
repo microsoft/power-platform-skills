@@ -31,7 +31,7 @@ function probeDescriptors(real, anchor) {
   }
 }
 
-// Why a path is a problem, for this host's own diagnostics — never in the port's answer, which carries the kind alone: 'link',
+// Why a path is a problem, for this host's own diagnostics - never in the port's answer, which carries the kind alone: 'link',
 // 'hard-link', 'changed', 'name' (a spelling the capture cannot hold to one entry), 'not-a-file', 'too-large', 'no-identity',
 // 'missing', or a failed call's errno code (`EACCES`). Closed and short, so it can be printed without echoing anything read.
 const causeOf = (error) => {
@@ -43,7 +43,7 @@ const causeOf = (error) => {
   return typeof code === 'string' && /^E[A-Z0-9]{1,15}$/.test(code) ? code : 'unknown';
 };
 
-// What a capture met at one path: { kind: 'file' | a problem kind, cause?, identity?, unlisted? } — `unlisted` when the folder holding
+// What a capture met at one path: { kind: 'file' | a problem kind, cause?, identity?, unlisted? } - `unlisted` when the folder holding
 // the name could not be listed, so the name was never looked at. The identity is of the entry itself (a
 // link's own, never its target's), so that a later look can tell whether the name still holds the entry the capture met.
 function observation(entry) {

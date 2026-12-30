@@ -1,7 +1,7 @@
 'use strict';
 // The `compiler` port: the page compiler (the SDK's compilation loads a pinned TypeScript 5.8.x script), loaded lazily.
 //
-// `identity` is available WITHOUT evaluating anything: { name, version, sha256 } — the host hashed the exact locked bytes before
+// `identity` is available WITHOUT evaluating anything: { name, version, sha256 } - the host hashed the exact locked bytes before
 // it would evaluate them, and that hash enters an approval for work that compiles. `load()` resolves the compiler, evaluating those
 // same bytes; it is called only for an actual consumer (compiling a page, or parsing an ambiguous page navigation while reading an
 // app), never to plan an operation that needs neither.

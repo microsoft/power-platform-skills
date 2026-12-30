@@ -12,7 +12,7 @@ const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require
 const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
 const { createAzHttpClient } = require('./host/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedText } = require('./host/output-redaction.js');
 const { findingOf } = require('../engine/support/readonly-operations.js');
 const { INVENTORY_READ_CONCURRENCY } = require('../engine/read/solution-inventory.js');
 const { runReadOperation } = require('./host/read-operation.js');
@@ -23,7 +23,7 @@ const SWITCHES = ['include-artifacts'];
 
 function usageExit(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`${message ? `✗ ${message}\n` : ''}${USAGE}\n`);
+  process.stderr.write(`${message ? `\u2717 ${composedText(message)}\n` : ''}${USAGE}\n`);
   process.exit(1);
 }
 

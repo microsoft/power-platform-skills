@@ -6,6 +6,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const { loadCli } = require('./helpers/cli-harness.js');
+const { SHAPED_JWT, SHAPED_OPAQUE, SHAPED_SECRETS } = require('./helpers/synthetic-token.js');
 
 const scriptPath = path.join(PLUGIN_ROOT, 'scripts', 'list-connections.js');
 const scriptSrc = fs.readFileSync(scriptPath, 'utf8');
@@ -99,6 +100,19 @@ test('pacFailureMessage shows what pac said about the failure, not its header â€
   ].join('\r\n');
   const message = pacFailureMessage({ status: 1, stderr, stdout: '' });
   assert.strictEqual(message, 'pac connection list failed (exit 1): Error: The environment was not found.');
+});
+
+test('what pac connection list said is quoted with no token shape and no query on a URL â€” in a failure, in a launch error, and in a line it could not read, cut at 200 after the shapes are gone', () => {
+  const { parsePacConnectionList: parse } = require(scriptPath);
+  const [header, payload] = SHAPED_JWT.split('.');
+  const failed = pacFailureMessage({ status: 1, stdout: '', stderr: `Error: https://contoso.crm.dynamics.com/api/data/v9.2/connections?$filter=x refused Bearer ${SHAPED_OPAQUE}` });
+  assert.equal(failed, 'pac connection list failed (exit 1): Error: https://contoso.crm.dynamics.com/api/data/v9.2/connections refused Bearer <token>');
+  const launch = pacFailureMessage({ status: null, error: new Error(`spawn pac EACCES ${SHAPED_JWT}`) });
+  assert.match(launch, /could not run: spawn pac EACCES <token>\. Ensure/);
+  let unread;
+  try { parse(`Warning: ${'x'.repeat(150)} ${SHAPED_JWT} done`); } catch (error) { unread = error.message; }
+  assert.ok(unread && unread.includes(' <token> '), unread);
+  for (const text of [failed, launch, unread]) for (const secret of [...SHAPED_SECRETS, header, payload]) assert.ok(!text.includes(secret), text);
 });
 
 // --- `pac connection list` output parsing -----------------------------------

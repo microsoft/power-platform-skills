@@ -125,7 +125,6 @@ test('a new declared flow is created Draft with every reserved id, proved by a r
   assert.equal(out.result.id, rootId);
   // The complete request list, reads included.
   assert.deepEqual(wire.lines(out.from), [
-    'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows?$select',
     // The backing-table probe: no other flow holds new_<name>.
@@ -168,7 +167,6 @@ test('a new declared flow is created Draft with every reserved id, proved by a r
   assert.equal(next.result.noop, true);
   // The complete request list, reads included.
   assert.deepEqual(wire.lines(next.from), [
-    'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
     'GET EntityDefinitions(LogicalName=\'new_ticketflow\')?$select',
@@ -307,7 +305,6 @@ test('with the switch on, an additive edit of an Active flow goes Draft, writes 
   const writes = writesSince(wire, out.from);
   // The complete request list, reads included.
   assert.deepEqual(wire.lines(out.from), [
-    'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
     // Each fetch of the flow by the newer SDK also reads its backing table's privileges (the roles granted it).
@@ -556,6 +553,21 @@ test('an edit stopped between its body and its own activation: only a conditiona
   assert.ok(idsOf(committedOf(again.p))['stage:resolve']);
 });
 
+test('recovery describes an answered 412 on a flow edit as not applied, even if the maker later sets the same state', async () => {
+  const { wire, dir, id } = await created();
+  const draft = { ...FLOW, status: 'Draft' };
+  wire.script((e) => e.method === 'PATCH' && e.body && e.body.statecode === 0,
+    { statusCode: 412, unapplied: true, body: { error: { code: '0x80060882', message: 'precondition failed' } } });
+  const out = await settle(wire, dir, draft, { opts: SWITCH });
+  assert.equal(out.error && out.error.code, 'bpf-drift');
+  assert.deepEqual(writeLines(wire, out.from), ['PATCH workflows(<id>)']);
+  Object.assign(wire.row(id), { statecode: 0, statuscode: 1, version: wire.row(id).version + 1 });
+  const again = await settle(wire, dir, draft, { opts: SWITCH });
+  assert.equal(again.error && again.error.code, CODES.pending);
+  assert.match(again.error.cause.message, /a write from an earlier edit of this flow was not applied/);
+  assert.deepEqual(writesSince(wire, again.from), []);
+});
+
 test('an answered refusal or a lost answer to an activation is not proof that it never started: it is never sent again', async () => {
   const answers = [
     ['generic-400', { statusCode: 400, body: { error: { code: '0x80040203', message: 'busy' } }, unapplied: true }, 'workflow-state-path-unavailable'],
@@ -708,7 +720,6 @@ test('a state-only change is one conditional state write with no body, and is re
   assert.ifError(out.error);
   // The complete request list, reads included.
   assert.deepEqual(wire.lines(out.from), [
-    'GET EntityDefinitions(LogicalName=\'workflow\')?$select',
     'GET workflows?$select',
     'GET workflows(<id>)?$select',
     // Each fetch of the flow by the newer SDK also reads its backing table's privileges (the roles granted it).

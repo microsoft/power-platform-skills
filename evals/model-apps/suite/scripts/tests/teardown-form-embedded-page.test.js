@@ -55,7 +55,7 @@ function environment() {
   const manifest = Buffer.from(JSON.stringify({ schemaVersion: 1, pages: [{ key: 'overview', name: 'Overview', pageId: PAGE }] }), 'utf8').toString('base64');
   const sdk = {
     resolveArtifact: async (kind, identity) => {
-      if (kind === 'app') return state.app ? [{ id: 'app-1', name: 'Pages App', appModuleIdUnique: 'app-u-1' }] : [];
+      if (kind === 'app') return state.app ? [{ id: '00000000-0000-4000-8000-000000000001', name: 'Pages App', appModuleIdUnique: '00000000-0000-4000-8000-000000000011' }] : [];
       if (kind === 'webResource') {
         const id = state.resources.get(String(identity.name).toLowerCase());
         return id ? [{ id, name: identity.name }] : [];
@@ -66,8 +66,8 @@ function environment() {
     deleteAppCascade: async () => { state.deletes.push('app'); state.app = false; return { success: true, deleted: [], failures: [] }; },
     queryRecords: async (entity) => {
       if (entity === 'webresource') return state.resources.has(manifestName.toLowerCase()) ? [{ content: manifest }] : [];
-      if (entity === 'appmodule') return state.app ? [{ appmoduleid: 'app-1', appmoduleidunique: 'app-u-1' }] : [];
-      if (entity === 'appmodulecomponent') return [{ objectid: 'sitemap-1', componenttype: 62 }];
+      if (entity === 'appmodule') return state.app ? [{ appmoduleid: '00000000-0000-4000-8000-000000000001', appmoduleidunique: '00000000-0000-4000-8000-000000000011' }] : [];
+      if (entity === 'appmodulecomponent') return [{ objectid: '00000000-0000-4000-8000-000000000022', componenttype: 62 }];
       if (entity === 'sitemap') return state.app ? [{ sitemapxml: `<SiteMap><Area><Group><SubArea GenPageId="${PAGE}" /></Group></Area></SiteMap>` }] : [];
       if (entity === 'systemform') {
         state.formReads.push('systemform');

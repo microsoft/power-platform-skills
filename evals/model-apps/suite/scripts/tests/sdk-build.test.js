@@ -8,6 +8,7 @@ const path = require('node:path');
 const { commandDef, chartDef, runSdkBuild: runSdkBuildWithRealWaits, planFor, resolvePhases, compileFormIntent, formFieldLogicals, viewDef, appDef, defaultViewColumns, enrichesDefaultViews, artifactIdentityQuery, resolveExistingFormId, FORM_TYPE_CODE, dashboardTileOpts, PHASES, appUniqueName, personaRoleSpecFor } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
 const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/host/app-spec.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { sampleRowId } = require('./helpers/sample-row-id.js');
 const { createGatedDashboards } = require('./helpers/gated-dashboards.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 const { RETRY } = require('../../../../../plugins/model-apps/scripts/host/retry-policy.js');
@@ -40,6 +41,8 @@ const runSdkBuild = (spec, opts = {}) => runSdkBuildWithRealWaits(spec, { proofD
 // through the GenPageId/GUID extractors in a test MUST be real 36-char GUIDs.
 const APP_ID = 'a1b2c3d4-0000-4000-8000-000000000001';
 const SELF_UNIQUE_VALUE = 'c0ffee00-0000-4000-8000-00000000dddd';
+const otherLayerId = (i) => `00000000-0000-4000-8000-${String(i + 200).padStart(12, '0')}`;
+const otherSitemapId = (i) => `00000000-0000-4000-8000-${String(i + 100).padStart(12, '0')}`;
 const SELF_SITEMAP_ID = '5111e0f2-0000-4000-8000-0000000000aa';
 // A never-published app (mockSdk opts.draftApps) has a layer key and a sitemap id of its own, both real GUIDs: the layer key goes into a Dataverse filter, so the scan refuses one that is not.
 const draftLayerKey = (j) => `c0ffee00-0000-4000-8000-0000000000d${j}`;
@@ -139,7 +142,7 @@ function mockSdk(opts = {}) {
       const filter = (o && o.filter) || '';
       // The organization's base language: the build resolves it before any label is written and refuses when none is reported.
       if (e === 'organization') return [{ languagecode: 1033 }];
-      if (e === 'solution') return opts.solutionMembers ? [{ solutionid: MEMBER_SOLUTION_ID }] : opts.solutionExists ? [{ solutionid: 's' }] : [];
+      if (e === 'solution') return opts.solutionMembers ? [{ solutionid: MEMBER_SOLUTION_ID }] : opts.solutionExists ? [{ solutionid: MEMBER_SOLUTION_ID }] : [];
       // The components the solution is proven to hold, `[componenttype, objectid]` pairs — the one
       // read the build makes (solution-membership.js) before it re-adds anything it reuses.
       // A row may carry a third element, the table's `rootcomponentbehavior` (0 Include Subcomponents).
@@ -169,12 +172,12 @@ function mockSdk(opts = {}) {
         const m = filter.match(/uniquename eq '([^']+)'/);
         if (m) {
           const oi = (opts.otherApps || []).findIndex((a) => a.uniquename === m[1]);
-          if (oi >= 0) return [{ appmoduleid: opts.otherApps[oi].appmoduleid || `app-${oi + 2}`, appmoduleidunique: `uv-${oi + 2}`, uniquename: m[1] }];
+          if (oi >= 0) return [{ appmoduleid: opts.otherApps[oi].appmoduleid || `app-${oi + 2}`, appmoduleidunique: otherLayerId(oi), uniquename: m[1] }];
           return [{ appmoduleid: APP_ID, appmoduleidunique: SELF_UNIQUE_VALUE, uniquename: m[1], ...(opts.existingAppIconId ? { webresourceid: opts.existingAppIconId } : {}) }];
         }
         if (opts.failAppList) throw new Error('appmodule list failed'); // shared-check fail-closed
         const rows = [{ appmoduleid: APP_ID, appmoduleidunique: SELF_UNIQUE_VALUE, uniquename: opts.selfAppUnique }];
-        (opts.otherApps || []).forEach((a, i) => rows.push({ appmoduleid: a.appmoduleid || `app-${i + 2}`, appmoduleidunique: `uv-${i + 2}`, uniquename: a.uniquename }));
+        (opts.otherApps || []).forEach((a, i) => rows.push({ appmoduleid: a.appmoduleid || `app-${i + 2}`, appmoduleidunique: otherLayerId(i), uniquename: a.uniquename }));
         return rows;
       }
       if (e === 'appmodulecomponent') {
@@ -188,15 +191,15 @@ function mockSdk(opts = {}) {
           if (opts.draftApps[dj].componentReadFails) throw new Error('component read failed');
           return opts.draftApps[dj].noSitemapComponent ? [] : [{ objectid: draftSitemapId(dj), componenttype: 62 }];
         }
-        const idx = (opts.otherApps || []).findIndex((_, i) => `uv-${i + 2}` === uv);
-        return [{ objectid: `sm-${idx + 2}`, componenttype: 62 }];
+        const idx = (opts.otherApps || []).findIndex((_, i) => otherLayerId(i) === uv);
+        return [{ objectid: otherSitemapId(idx), componenttype: 62 }];
       }
       if (e === 'sitemap') {
         // ensureSitemapInSolution queries by sitemapnameunique → sitemapid; fetchSitemap queries by sitemapid → sitemapxml.
         if (/sitemapnameunique eq/.test(filter)) return [{ sitemapid: 'sm-1' }];
         const smId = (filter.match(/sitemapid eq (\S+)/) || [])[1];
         if (smId === SELF_SITEMAP_ID) return [{ sitemapxml: opts.liveSitemapXml || EMPTY_SITEMAP_XML }];
-        const idx = Number(String(smId).replace('sm-', '')) - 2;
+        const idx = (opts.otherApps || []).findIndex((_, i) => otherSitemapId(i) === smId);
         // `readPlan`: what each of the app's published sitemap reads does, in order — 'ok' answers, 'fail' throws (a 5xx while another build changes the app), and a
         // function is called with the app (to change what it holds from then on) and throws. Reads past the plan answer.
         const planned = opts.otherApps && opts.otherApps[idx] && opts.otherApps[idx].readPlan;
@@ -322,10 +325,11 @@ function mockSdk(opts = {}) {
       return { logicalName: o.schemaName.toLowerCase() };
     },
     createRecordsBulk: async (e, rows) => { calls.push({ name: 'createRecordsBulk', args: [e, rows] }); return rows.map((_, i) => `${e}-${i}`); },
+    withTransport() { return this; }, // no transport to read: the sample-data phase seeds through it as it is
     seedRecordGraph: async (groups, opts) => {
       calls.push({ name: 'seedRecordGraph', args: [groups, opts] });
       const createdIds = {};
-      for (const g of groups) createdIds[g.entityLogical] = g.records.map((_, i) => `${g.entityLogical}-${i}`);
+      for (const g of groups) createdIds[g.entityLogical] = g.records.map((_, i) => sampleRowId(g.entityLogical, i));
       return { createdIds };
     },
     enrichDefaultViews: async (logical, cols, o2) => { calls.push({ name: 'enrichDefaultViews', args: [logical, cols, o2] }); return { updated: [`defview-${logical}`] }; },
@@ -500,7 +504,7 @@ function mockSdk(opts = {}) {
       if (/^\/appmodules\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublishedMultiple\(\)/.test(url)) {
         if (opts.draftAppsError) return { status: 503, body: null };
         const value = [{ appmoduleid: APP_ID, appmoduleidunique: SELF_UNIQUE_VALUE, uniquename: opts.selfAppUnique, componentstate: 0 }];
-        (opts.otherApps || []).forEach((a, i) => value.push({ appmoduleid: a.appmoduleid || `app-${i + 2}`, appmoduleidunique: `uv-${i + 2}`, uniquename: a.uniquename, componentstate: 0 }));
+        (opts.otherApps || []).forEach((a, i) => value.push({ appmoduleid: a.appmoduleid || `app-${i + 2}`, appmoduleidunique: otherLayerId(i), uniquename: a.uniquename, componentstate: 0 }));
         (opts.draftApps || []).forEach((d, j) => value.push({ appmoduleid: d.appmoduleid || `draft-${j}`, appmoduleidunique: draftLayerKey(j), uniquename: d.uniquename, componentstate: 1 }));
         return { status: 200, body: { value } };
       }
@@ -508,7 +512,7 @@ function mockSdk(opts = {}) {
       if (opts.savedNavigationError) return { status: 503, body: null };
       const value = [];
       (opts.otherApps || []).forEach((a, i) => {
-        const sitemapid = `sm-${i + 2}`;
+        const sitemapid = otherSitemapId(i);
         const sitemapnameunique = a.uniquename;
         if (a.savedRows) value.push(...a.savedRows.map((r) => ({ sitemapid, sitemapnameunique, ...r })));
         else if (a.savedSitemapXml !== undefined) value.push({ sitemapid, sitemapnameunique, sitemapxml: a.sitemapxml, componentstate: 0 }, { sitemapid, sitemapnameunique, sitemapxml: a.savedSitemapXml, componentstate: 1 });
@@ -1544,7 +1548,7 @@ test('#583 the deferred routing-description push refuses a copy holding an earli
   noRouting.appShell.areas[0].groups[0].subAreas.push({ page: 'Overview', title: 'Overview' });
   const quiet = mockSdk({ artifactsExist: true, dirtyApp: true });
   await runSdkBuild(noRouting, { sdk: quiet.sdk, apply: true, phases: appShellPhases });
-  assert.strictEqual(find(quiet.calls, 'listArtifacts').length, 0, 'without a routing description there is nothing to push');
+  assert.strictEqual(appCalls(quiet.calls, 'pushArtifact').length, 0, 'without a routing description there is nothing to push, so such a copy stops nothing');
 });
 
 // #583: a 412 on the app push is a concurrent edit wherever it lands. With cds-maker-sdk 8930278f the header
@@ -2089,7 +2093,8 @@ function publishingSdk({ envelope = false, outcome, appId } = {}) {
   if (envelope) sdk.publishArtifacts = async (targets) => { calls.push({ name: 'publishArtifacts', args: [targets] }); return targets.map(({ type, id }) => answer(type, id)); };
   return mock;
 }
-const refusedPublish = (type, id) => ({ type, id, shipped: false, publish: { kind: 'failed', error: new Error('PublishXml refused (test)') } });
+// Refused by a 400: an answer that proves nothing was applied, so the build may publish the target again on its own.
+const refusedPublish = (type, id) => ({ type, id, shipped: false, publish: { kind: 'failed', error: require('./helpers/refused-publish.js').answeredPublish('PublishXml refused (test)') } });
 
 for (const envelope of [false, true]) {
   const how = envelope ? 'in one envelope' : 'one table at a time';
@@ -2126,7 +2131,7 @@ test('with --publish, a reconciled table whose early publish is refused stops th
   assert.ok(halt, 'the build halts');
   assert.equal(halt.code, 'reconciled-publish-failed', halt.message);
   assert.equal(halt.phase, 'app-shell');
-  assert.match(halt.message, /publish form Customer FAILED before the app was written: PublishXml refused \(test\)/);
+  assert.match(halt.message, /publish form Customer FAILED before the app was written: HTTP 400 from https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.2\/PublishXml: PublishXml refused \(test\)/);
   assert.equal(firstAppWrite(calls), -1, 'the app is neither created, pushed nor published');
   assert.ok(warnings.some((w) => /publish form Customer FAILED/.test(w)), warnings.join(' | '));
   assert.ok(Array.isArray(halt.owedPublishes) && halt.owedPublishes.some(([type, id]) => type === 'form' && id === 'form-existing'),
@@ -2157,21 +2162,35 @@ test('with --publish, a reconciled table the envelope refuses but its own publis
 });
 
 // The runner wraps the halt once more, and the CLI's retry check reads a status only on the halt it is given and on that
-// halt's cause: the refusal's status must reach it, or a throttled publish is never re-run.
-test('with --publish, an early publish refused with a 429 or a 503 halts as transient; a 400, or a refusal marked never-retry, does not', async () => {
+// halt's cause: the refusal's status must reach it, or a publish rolled back as a deadlock victim is never re-run. A publish answered
+// 503, or a 429 with no proof that nothing was sent before it, may have run: the build stops with it owed and is never run again,
+// since a run again would send it a second time.
+test('with --publish, an early publish a deadlock rolled back halts as transient; a 503 or a 429 stops owed; a 400, or a refusal marked never-retry, is final', async () => {
   const { isTransientHalt } = require(path.join(PLUGIN_ROOT, 'scripts', 'build-model-app.js'));
-  const haltFor = async (statusCode, extra = {}) => {
-    const error = Object.assign(new Error(`HTTP ${statusCode} from PublishXml (test)`), { statusCode }, extra);
-    const { sdk } = publishingSdk({ outcome: (type, id) => (type === 'form' ? { type, id, shipped: false, publish: { kind: 'failed', error } } : null) });
-    return runSdkBuild(makeSpec(), { sdk, apply: true, publish: true, phases: RECONCILE_PHASES, genpageCli: noPages, warn: () => {} }).then(() => null, (e) => e);
+  const { ConnectionError } = require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js');
+  const haltFor = async (statusCode, extra = {}, made) => {
+    const error = made || Object.assign(require('./helpers/refused-publish.js').answeredPublish('PublishXml (test)', { statusCode }), extra);
+    const { sdk, calls } = publishingSdk({ outcome: (type, id) => (type === 'form' ? { type, id, shipped: false, publish: { kind: 'failed', error } } : null) });
+    const halt = await runSdkBuild(makeSpec(), { sdk, apply: true, publish: true, phases: RECONCILE_PHASES, genpageCli: noPages, warn: () => {} }).then(() => null, (e) => e);
+    return Object.assign(halt, { formPublishes: publishesIn(calls).filter((p) => p === 'form form-existing').length });
   };
+  const words = ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205';
+  // The victim as the engine's client hands it on, with its account of the sends; the same answer with no account (a client that is not the
+  // engine's, so none can show that no earlier send is in doubt) proves nothing and is owed.
+  const { asTheEngineClientAnswers } = require('./helpers/observed-publish-answers.js');
+  const victim = await haltFor(500, {}, new ConnectionError('https://x/api/data/v9.2/PublishXml', 500, words, asTheEngineClientAnswers(500, { error: { code: '0x80044150', message: words } })));
+  assert.equal(victim.code, 'reconciled-publish-failed');
+  assert.equal(isTransientHalt(victim), true, 'a deadlock victim: the build is run again at once');
+  const unaccounted = await haltFor(500, {}, new ConnectionError('https://x/api/data/v9.2/PublishXml', 500, words, { error: { code: '0x80044150', message: words } }));
+  assert.deepEqual([unaccounted.code, isTransientHalt(unaccounted), unaccounted.formPublishes], ['publish-owed', false, 1], unaccounted.message);
   for (const status of [429, 503]) {
     const halt = await haltFor(status);
-    assert.equal(halt && halt.code, 'reconciled-publish-failed');
-    assert.equal(isTransientHalt(halt), true, `${status}: the build is run again at once`);
+    assert.equal(halt.code, 'publish-owed', `${status}: ${halt.message}`);
+    assert.equal(isTransientHalt(halt), false, `${status}: never run again`);
+    assert.equal(halt.formPublishes, 1, `${status}: published once`);
   }
   assert.equal(isTransientHalt(await haltFor(400)), false, 'a refusal a re-run cannot change is final');
-  assert.equal(isTransientHalt(await haltFor(429, { transient: false })), false, 'an explicit never-retry still wins');
+  assert.equal(isTransientHalt(await haltFor(400, { transient: false })), false, 'an explicit never-retry still wins');
 });
 
 // --- The tables the build changed, and the ones the app is proven to hold, are published before the app -----------------------------
@@ -2461,9 +2480,8 @@ test('a build that halts after the tables were published by name still owes the 
 // and what that leaves open — what THIS build saved on them, and the risk to a form the app holds there, each when it applies — and goes
 // on: it must never fail a build that passed before.
 for (const [how, answer, said] of [
-  ['refused with a 500', () => ({ status: 500, body: { error: { message: 'internal error' } } }), 'PublishXml answered HTTP 500: internal error'],
   ['refused with a 400', () => ({ status: 400, body: null }), 'PublishXml answered HTTP 400'],
-  ['lost to the network', () => { throw new Error('socket hang up'); }, 'socket hang up'],
+  ['refused with a 403', () => ({ status: 403, body: { error: { message: 'denied' } } }), 'PublishXml answered HTTP 403: denied'],
 ]) {
   test(`a PublishXml of the tables ${how}: the reconciled tables are published through the SDK, the others are warned about, and the build goes on`, async () => {
     const mock = writesChartDescriptions(rebuildOf({ forms: ['new_customer', 'new_hub'], charts: ['new_ticket', 'new_note'] }, { answer }));
@@ -2488,10 +2506,28 @@ for (const [how, answer, said] of [
   });
 }
 
+// A PublishXml of the tables answered 500, or lost, may have run: the build stops there with it owed, and sends none of those tables
+// again, through the SDK or in the final publish.
+for (const [how, answer, why] of [
+  ['answered 500', () => ({ status: 500, body: { error: { message: 'internal error' } } }), 'PublishXml answered HTTP 500'],
+  ['lost to the network', () => { throw new Error('socket hang up'); }, 'PublishXml got no usable answer'],
+]) {
+  test(`a PublishXml of the tables ${how} stops the build owed before the app, and is not sent again`, async () => {
+    const mock = writesChartDescriptions(rebuildOf({ forms: ['new_customer', 'new_hub'], charts: ['new_ticket', 'new_note'] }, { answer }));
+    const halt = await runSdkBuild(publishSpec(), { sdk: mock.sdk, apply: true, publish: true, phases: RECONCILE_PHASES, genpageCli: noPages, warn: () => {} }).then(() => null, (e) => e);
+    assert.strictEqual(halt && halt.code, 'publish-owed', halt && halt.message);
+    assert.strictEqual(halt.retry, 'never');
+    assert.ok(halt.message.includes(`was sent and ${why}`), halt.message);
+    assert.deepStrictEqual(tablePublishes(mock.calls), [['new_customer', 'new_hub', 'new_note', 'new_ticket']], 'the tables are published once');
+    assert.deepStrictEqual(publishesIn(mock.calls), [], 'nothing else is published');
+    assert.strictEqual(firstAppWrite(mock.calls), -1, 'the app is neither created, pushed nor published');
+  });
+}
+
 test('a PublishXml of the tables that is refused names the navigation\u2019s tables its write of the app adds forms of, in the label risk, even when the app holds none of them yet', async () => {
   // Hub is only in the navigation and the app holds nothing of it: the build's write of the app is about to add its Main forms, and the request that
   // would have published them first was refused, so a label saved on one is exposed exactly as it is on a form the app already holds.
-  const mock = writesChartDescriptions(rebuildOf({ forms: ['new_customer'], charts: ['new_ticket', 'new_note'] }, { answer: () => ({ status: 500, body: { error: { message: 'internal error' } } }) }));
+  const mock = writesChartDescriptions(rebuildOf({ forms: ['new_customer'], charts: ['new_ticket', 'new_note'] }, { answer: () => ({ status: 400, body: { error: { message: 'bad request' } } }) }));
   const warnings = [];
   const result = await runSdkBuild(publishSpec(), { sdk: mock.sdk, apply: true, publish: true, phases: RECONCILE_PHASES, genpageCli: noPages, warn: (w) => warnings.push(String(w)) });
   assert.strictEqual(result.ok, true);
@@ -2502,7 +2538,7 @@ test('a PublishXml of the tables that is refused names the navigation\u2019s tab
 });
 
 test('a PublishXml of the tables that is refused, and a refusal by the SDK of the reconciled tables too, stop the build before the app', async () => {
-  const mock = rebuildOf({ forms: ['new_customer'], charts: ['new_ticket'] }, { answer: () => ({ status: 500, body: null }), outcome: (type, id) => (type === 'form' ? refusedPublish(type, id) : null) });
+  const mock = rebuildOf({ forms: ['new_customer'], charts: ['new_ticket'] }, { answer: () => ({ status: 400, body: null }), outcome: (type, id) => (type === 'form' ? refusedPublish(type, id) : null) });
   const warnings = [];
   const halt = await runSdkBuild(publishSpec(), { sdk: mock.sdk, apply: true, publish: true, phases: RECONCILE_PHASES, genpageCli: noPages, warn: (w) => warnings.push(String(w)) }).then(() => null, (e) => e);
   assert.strictEqual(halt && halt.code, 'reconciled-publish-failed');
@@ -3101,8 +3137,8 @@ test('dashboards: several dashboards matching the name halt the build unless the
   spec.dashboards = [{ name: 'Ops', tiles: [{ type: 'list', view: 'Active Tickets', name: 'Recent' }] }];
   const halts = [
     ['no solution to ask', { existingDashboards: ['Ops', 'Ops'] }, /cannot say which is its own/],
-    ['none in the solution', { existingDashboards: [{ id: 'd-1', name: 'Ops' }, { id: 'd-2', name: 'Ops' }], solutionExists: true, dashboardsInSolution: [] }, /none of them is in this app's solution/],
-    ['two in the solution', { existingDashboards: [{ id: 'd-1', name: 'Ops' }, { id: 'd-2', name: 'Ops' }], solutionExists: true, dashboardsInSolution: ['d-1', 'd-2'] }, /2 of them are in this app's solution/],
+    ['none in the solution', { existingDashboards: [{ id: '00000000-0000-4000-8000-000000000021', name: 'Ops' }, { id: '00000000-0000-4000-8000-000000000022', name: 'Ops' }], solutionExists: true, dashboardsInSolution: [] }, /none of them is in this app's solution/],
+    ['two in the solution', { existingDashboards: [{ id: '00000000-0000-4000-8000-000000000021', name: 'Ops' }, { id: '00000000-0000-4000-8000-000000000022', name: 'Ops' }], solutionExists: true, dashboardsInSolution: ['00000000-0000-4000-8000-000000000021', '00000000-0000-4000-8000-000000000022'] }, /2 of them are in this app's solution/],
   ];
   for (const [what, opts, why] of halts) {
     const { sdk, calls } = mockSdk(opts);
@@ -3115,9 +3151,9 @@ test('dashboards: among several same-named dashboards the build reuses the one i
   const spec = makeSpec();
   spec.dashboards = [{ name: 'Ops', tiles: [{ type: 'list', view: 'Active Tickets', name: 'Recent' }] }];
   // The foreign one is returned FIRST, so the old "reuse existing[0]" would have adopted it.
-  const { sdk, calls } = mockSdk({ existingDashboards: [{ id: 'd-foreign', name: 'Ops' }, { id: 'd-ours', name: 'Ops' }], solutionExists: true, dashboardsInSolution: ['d-ours'] });
+  const { sdk, calls } = mockSdk({ existingDashboards: [{ id: '00000000-0000-4000-8000-000000000024', name: 'Ops' }, { id: '00000000-0000-4000-8000-000000000023', name: 'Ops' }], solutionExists: true, dashboardsInSolution: ['00000000-0000-4000-8000-000000000023'] });
   const result = await runSdkBuild(spec, { sdk, apply: true });
-  assert.strictEqual(result.created.dashboards.Ops, 'd-ours');
+  assert.strictEqual(result.created.dashboards.Ops, '00000000-0000-4000-8000-000000000023');
   assert.ok(!find(calls, 'createArtifact').some((c) => c.args[0] === 'dashboard'), 'reused, not duplicated');
 });
 
@@ -3128,10 +3164,10 @@ test('dashboards: among several same-named dashboards the build reuses the one i
 test('dashboards: a lone same-named dashboard outside the solution is reused, with a warning', async () => {
   const spec = makeSpec();
   spec.dashboards = [{ name: 'Ops', tiles: [{ type: 'list', view: 'Active Tickets', name: 'Recent' }] }];
-  const lone = [{ id: 'd-1', name: 'Ops' }];
+  const lone = [{ id: '00000000-0000-4000-8000-000000000021', name: 'Ops' }];
   for (const [what, opts, warned, failRead] of [
     ['outside the solution', { existingDashboards: lone, solutionExists: true, dashboardsInSolution: [] }, true],
-    ['in the solution', { existingDashboards: lone, solutionExists: true, dashboardsInSolution: ['d-1'] }, false],
+    ['in the solution', { existingDashboards: lone, solutionExists: true, dashboardsInSolution: ['00000000-0000-4000-8000-000000000021'] }, false],
     ['no solution to ask', { existingDashboards: lone }, false],
     ['a membership read that fails', { existingDashboards: lone, solutionExists: true, dashboardsInSolution: [] }, false, true],
   ]) {
@@ -3142,7 +3178,7 @@ test('dashboards: a lone same-named dashboard outside the solution is reused, wi
     }
     const warnings = [];
     const result = await runSdkBuild(spec, { sdk, apply: true, warn: (m) => warnings.push(m) });
-    assert.strictEqual(result.created.dashboards.Ops, 'd-1', `${what}: reused`);
+    assert.strictEqual(result.created.dashboards.Ops, '00000000-0000-4000-8000-000000000021', `${what}: reused`);
     assert.ok(!find(calls, 'createArtifact').some((c) => c.args[0] === 'dashboard'), `${what}: not duplicated`);
     assert.strictEqual(warnings.some((w) => /dashboard "Ops": the one dashboard with this name is not in this app's solution/.test(w)), warned, `${what}: ${JSON.stringify(warnings)}`);
   }
@@ -3153,8 +3189,8 @@ test('dashboards: a lone same-named dashboard outside the solution is reused, wi
 // page is re-read in full, and membership is then asked in bounded chunks.
 test('dashboards: a full lookup page is re-read in full, so the app\'s own cannot hide beyond it', async () => {
   const { findDashboardsByName, dashboardsInSolution } = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js');
-  const foreign = Array.from({ length: 10 }, (_, i) => ({ id: `d-foreign-${i}`, name: 'Ops' }));
-  const all = [...foreign, { id: 'd-ours', name: 'Ops' }];
+  const foreign = Array.from({ length: 10 }, (_, i) => ({ id: `00000000-0000-4000-8000-00000000003${i}`, name: 'Ops' }));
+  const all = [...foreign, { id: '00000000-0000-4000-8000-000000000023', name: 'Ops' }];
   const asRows = () => all.map((d) => ({ formid: d.id, name: d.name }));
   const reads = [];
   const sdkWith = (page) => ({
@@ -3176,7 +3212,7 @@ test('dashboards: a full lookup page is re-read in full, so the app\'s own canno
   const chunks = [];
   const members = await dashboardsInSolution({
     queryRecords: async (set, q) => {
-      if (set === 'solution') return [{ solutionid: 'sol-1' }];
+      if (set === 'solution') return [{ solutionid: MEMBER_SOLUTION_ID }];
       chunks.push((q.filter.match(/objectid eq /g) || []).length);
       return [ids[3], ids[27]].filter((id) => q.filter.includes(`objectid eq ${id}`)).map((objectid) => ({ objectid }));
     },
@@ -3186,11 +3222,11 @@ test('dashboards: a full lookup page is re-read in full, so the app\'s own canno
 
   const spec = makeSpec();
   spec.dashboards = [{ name: 'Ops', tiles: [{ type: 'list', view: 'Active Tickets', name: 'Recent' }] }];
-  const { sdk } = mockSdk({ existingDashboards: foreign, solutionExists: true, dashboardsInSolution: ['d-ours'] });
+  const { sdk } = mockSdk({ existingDashboards: foreign, solutionExists: true, dashboardsInSolution: ['00000000-0000-4000-8000-000000000023'] });
   const query = sdk.queryRecords;
   sdk.queryRecords = async (set, q) => (set === 'systemform' && q && q.paginate ? asRows() : query(set, q));
   const result = await runSdkBuild(spec, { sdk, apply: true });
-  assert.strictEqual(result.created.dashboards.Ops, 'd-ours', 'the build reuses its own from beyond the first page');
+  assert.strictEqual(result.created.dashboards.Ops, '00000000-0000-4000-8000-000000000023', 'the build reuses its own from beyond the first page');
 });
 
 test('dashboards: a new dashboard is still created + pushed + added to the solution', async () => {
@@ -5551,6 +5587,42 @@ const personaSpec = () => makeSpec({
   ],
 });
 
+// The security phase grants privileges, so a test of what it sends runs over the route a maker's apply takes
+// (helpers/direct-writer-route.js): the real SDK over the fake environment, admitted first, read on the wire and in the fake's rows.
+// The persona tables are made in the same run, so a first build needs no key; a rebuild grants on tables an earlier run made, so it
+// passes the keys the refusal prints for them. `state.refuse(req)` answers one request in the environment's place (null passes it on).
+const { directWriterRoute } = require('./helpers/direct-writer-route.js');
+const PERSONA_PHASES = ['solution', 'data-model', 'app-shell', 'security'];
+const PERSONA_KEYS = [
+  'grant:role:ticket%20agent@root/new_ticket/read=businessUnit,create=businessUnit,write=businessUnit',
+  'grant:role:ticket%20agent@root/new_customer/read=user',
+  'grant:role:dispatcher@root/new_ticket/read=organization,assign=organization',
+];
+const answer = (statusCode, message, code = '0x80040203') => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code, message } }) });
+function personaRoute() {
+  const state = { refuse: null, sentRoles: false };
+  const route = directWriterRoute({ transport: (request) => async (req) => {
+    if (req.method === 'POST' && /\/roles$/.test(new URL(req.url).pathname)) state.sentRoles = true;
+    return (state.refuse && state.refuse(req)) || request(req);
+  } });
+  return { ...route, state, build: (opts = {}) => route.apply(personaSpec(), { phases: PERSONA_PHASES, emit: () => {}, warn: () => {}, ...opts }) };
+}
+// The security phase's writes: from its first role write on.
+function securityWrites(sent) {
+  const i = sent.findIndex((r) => r.method !== 'GET' && /^\/roles/.test(r.path));
+  return i < 0 ? [] : sent.slice(i).filter((r) => r.method !== 'GET');
+}
+const roleIdOf = (org, name) => org.find('roles', (r) => r.name === name)[0].roleid;
+// Only the security phase adds a role to the solution, and a rebuild whose roles hold their access sends no role write to mark where that
+// phase starts, so these are looked for in the whole run.
+const roleAddsOf = (sent) => sent.filter((r) => r.method !== 'GET' && r.path === '/AddSolutionComponent' && r.body.ComponentType === 20).map((r) => r.body.ComponentId);
+const roleLinksOf = (sent) => securityWrites(sent).filter((r) => r.method === 'POST' && /\/appmoduleroles_association\/\$ref$/.test(r.path));
+const isRoleLink = (req) => req.method === 'POST' && /\/appmoduleroles_association\/\$ref$/.test(new URL(req.url).pathname);
+function dropRoleMembership(org, roleId) {
+  const rows = org.rowsOf('solutioncomponents');
+  for (const [key, row] of [...rows]) if (row.data.componenttype === 20 && row.data.objectid === roleId) rows.delete(key);
+}
+
 test('personaRoleSpecFor maps jobs + lower-cases entities + injects an organization-scoped appmodule read', () => {
   const spec = personaSpec();
   const mapped = personaRoleSpecFor(spec.personas[0]);
@@ -5573,30 +5645,36 @@ test('personaRoleSpecFor trims the persona name (canonical identity matches the 
 });
 
 test('security phase: appAccess:false DISSOCIATES the app from the role (converges away app access)', async () => {
-  const { sdk, calls } = mockSdk();
-  await runSdkBuild(personaSpec(), { sdk, apply: true });
+  const route = personaRoute();
+  const run = await route.build();
+  assert.ok(run.result, run.error && run.error.message);
   // Ticket Agent (app-access) → associate; Dispatcher (appAccess:false) → dissociate.
-  const assoc = find(calls, 'associateRecords');
-  const disassoc = find(calls, 'disassociateRecords');
-  assert.strictEqual(assoc.length, 1, 'only the app-access persona is associated');
-  assert.strictEqual(disassoc.length, 1, 'the opted-out persona is dissociated');
-  assert.strictEqual(disassoc[0].args[0], 'appmodule');
-  assert.strictEqual(disassoc[0].args[2], 'appmoduleroles_association');
+  const links = roleLinksOf(run.sent);
+  assert.strictEqual(links.length, 1, 'only the app-access persona is associated');
+  assert.match(links[0].body['@odata.id'], new RegExp(`/roles\\(${roleIdOf(route.org, 'Ticket Agent')}\\)$`));
+  const unlinks = securityWrites(run.sent).filter((r) => r.method === 'DELETE');
+  assert.strictEqual(unlinks.length, 1, 'the opted-out persona is dissociated');
+  assert.match(unlinks[0].path, new RegExp(`^/appmodules\\([^)]+\\)/appmoduleroles_association\\(${roleIdOf(route.org, 'Dispatcher')}\\)/\\$ref$`));
 });
 
 test('security phase: a role solution-membership failure FAILS the build (not silently swallowed)', async () => {
   // A role missing from the solution silently breaks export/import, so the phase must fail-closed.
-  const { sdk } = mockSdk();
-  sdk.addSolutionComponent = async (o) => { if (o.componentType === 20) throw new Error('solution add failed'); };
-  await assert.rejects(runSdkBuild(personaSpec(), { sdk, apply: true }), /solution add failed/);
+  const route = personaRoute();
+  route.state.refuse = (req) => (req.method === 'POST' && /\/AddSolutionComponent$/.test(new URL(req.url).pathname) && JSON.parse(req.body).ComponentType === 20 ? answer(400, 'solution add failed') : null);
+  const run = await route.build();
+  assert.ok(run.error, 'the build halts');
+  assert.match(run.error.message, /solution add failed/);
 });
 
 test('security phase: a REUSED role is STILL added to the solution (idempotent re-add repairs membership)', async () => {
-  const { sdk, calls } = mockSdk({ rolesExist: true });
-  await runSdkBuild(personaSpec(), { sdk, apply: true });
-  // AddSolutionComponent is idempotent server-side, so membership is re-ensured on every run (a role that
-  // missed the add on a prior run — created, add failed, then reused — is repaired here).
-  assert.strictEqual(find(calls, 'addSolutionComponent').filter((c) => c.args[0].componentType === 20).length, 2, 'both reused roles re-ensured in the solution');
+  const route = personaRoute();
+  assert.ok((await route.build()).result);
+  // Both roles missed their add (created, add failed, then reused): the rebuild repairs it, though it has no privilege to write.
+  const ids = ['Ticket Agent', 'Dispatcher'].map((n) => roleIdOf(route.org, n));
+  ids.forEach((id) => dropRoleMembership(route.org, id));
+  const run = await route.build();
+  assert.ok(run.result, run.error && run.error.message);
+  assert.deepStrictEqual(roleAddsOf(run.sent).sort(), ids.sort(), 'both reused roles re-ensured in the solution');
 });
 
 // --- rebuild writes: what a rebuild REUSES joins the solution only when the solution is not proven to hold it ------
@@ -5609,16 +5687,20 @@ test('security phase: a REUSED role is STILL added to the solution (idempotent r
 const addsOf = (calls, type) => find(calls, 'addSolutionComponent').filter((c) => c.args[0].componentType === type).map((c) => c.args[0].componentId);
 
 test('rebuild writes: a reused role the solution already holds is not added again — one it lacks still is', async () => {
-  const { sdk, calls } = mockSdk({ rolesExist: true, solutionMembers: [[20, 'role-Ticket Agent']] });
-  await runSdkBuild(personaSpec(), { sdk, apply: true });
-  assert.deepStrictEqual(addsOf(calls, 20), ['role-Dispatcher']);
+  const route = personaRoute();
+  assert.ok((await route.build()).result);
+  dropRoleMembership(route.org, roleIdOf(route.org, 'Dispatcher'));
+  const run = await route.build();
+  assert.ok(run.result, run.error && run.error.message);
+  assert.deepStrictEqual(roleAddsOf(run.sent), [roleIdOf(route.org, 'Dispatcher')]);
 });
 
 test('rebuild writes: a role the SDK just created is always added — it cannot be a member yet', async () => {
-  const { sdk, calls } = mockSdk({ solutionMembers: [[20, 'role-Ticket Agent'], [20, 'role-Dispatcher']] });
-  await runSdkBuild(personaSpec(), { sdk, apply: true });
-  assert.deepStrictEqual(addsOf(calls, 20).sort(), ['role-Dispatcher', 'role-Ticket Agent']);
-  assert.strictEqual(find(calls, 'queryRecords').filter((c) => c.args[0] === 'solutioncomponent').length, 0, 'nothing reused, so nothing read');
+  const route = personaRoute();
+  const run = await route.build();
+  assert.ok(run.result, run.error && run.error.message);
+  assert.deepStrictEqual(roleAddsOf(run.sent).sort(), ['Dispatcher', 'Ticket Agent'].map((n) => roleIdOf(route.org, n)).sort());
+  assert.strictEqual(run.sent.filter((r) => r.method === 'GET' && /^\/solutioncomponents/.test(r.path)).length, 0, 'nothing reused, so nothing read');
 });
 
 test('rebuild writes: a reused view, chart and form the solution already holds are not added again', async () => {
@@ -5709,50 +5791,67 @@ test('rebuild writes: a membership read that fails leaves every re-assert in pla
 });
 
 test('security phase: a duplicate app<->role association (realistic 400 + 0x80060891) is swallowed', async () => {
-  const { sdk, calls } = mockSdk({ associateDuplicate: true });
-  const r = await runSdkBuild(personaSpec(), { sdk, apply: true }); // must NOT throw
-  assert.ok(r.created.roles['Ticket Agent']);
-  assert.ok(find(calls, 'associateRecords').length >= 1);
+  const route = personaRoute();
+  const refused = [];
+  route.state.refuse = (req) => (route.state.sentRoles && isRoleLink(req) && refused.push(req) ? answer(400, 'A record with matching key values already exists.', '0x80060891') : null);
+  const run = await route.build(); // must NOT halt
+  assert.ok(run.result, run.error && run.error.message);
+  assert.ok(run.result.created.roles['Ticket Agent']);
+  assert.ok(refused.length >= 1, 'the association was sent, and refused');
 });
 
 test('security phase: a NON-duplicate association failure HALTS the build (not mistaken for idempotency)', async () => {
-  const { sdk } = mockSdk({ associateFail: true });
-  await assert.rejects(runSdkBuild(personaSpec(), { sdk, apply: true }), /bad request|invalid argument/);
+  const route = personaRoute();
+  route.state.refuse = (req) => (route.state.sentRoles && isRoleLink(req) ? answer(400, 'invalid argument') : null);
+  const run = await route.build();
+  assert.ok(run.error, 'the build halts');
+  assert.match(run.error.message, /bad request|invalid argument/);
 });
 
 test('security phase: authors one role per persona, adds each to the solution, associates the app for app-access personas', async () => {
-  const { sdk, calls } = mockSdk();
-  const r = await runSdkBuild(personaSpec(), { sdk, apply: true });
-  assert.strictEqual(find(calls, 'createPersonaRole').length, 2, 'one createPersonaRole per persona');
-  assert.ok(r.created.roles['Ticket Agent'] && r.created.roles['Dispatcher'], 'RoleResult captured per persona');
+  const route = personaRoute();
+  const run = await route.build();
+  assert.ok(run.result, run.error && run.error.message);
+  assert.strictEqual(securityWrites(run.sent).filter((r) => r.method === 'POST' && r.path === '/roles').length, 2, 'one role created per persona');
+  assert.ok(run.result.created.roles['Ticket Agent'] && run.result.created.roles['Dispatcher'], 'RoleResult captured per persona');
   // Each role is added to the app's solution (componentType 20 = Role).
-  assert.strictEqual(find(calls, 'addSolutionComponent').filter((c) => c.args[0].componentType === 20).length, 2);
-  // Only the app-access persona (Ticket Agent) is associated to the app module (Dispatcher opted out).
-  const assoc = find(calls, 'associateRecords');
-  assert.strictEqual(assoc.length, 1, 'only the app-access persona is linked to the app');
-  assert.strictEqual(assoc[0].args[0], 'appmodule');
-  assert.strictEqual(assoc[0].args[2].relationshipName, 'appmoduleroles_association');
-  assert.strictEqual(assoc[0].args[2].targetEntity, 'role');
+  assert.strictEqual(roleAddsOf(run.sent).length, 2);
+  // Only the app-access persona (Ticket Agent) is associated to the app module (Dispatcher opted out), through appmoduleroles_association.
+  const links = roleLinksOf(run.sent);
+  assert.strictEqual(links.length, 1, 'only the app-access persona is linked to the app');
+  assert.match(links[0].path, /^\/appmodules\([^)]+\)\/appmoduleroles_association\/\$ref$/);
+  assert.match(links[0].body['@odata.id'], /\/roles\([0-9a-f-]+\)$/);
 });
 
-test('security phase: a SEC-1 conflict (foreign same-name role) halts the build fail-closed', async () => {
-  const { sdk } = mockSdk({ roleConflict: true });
-  await assert.rejects(
-    runSdkBuild(personaSpec(), { sdk, apply: true }),
-    (e) => e.phase === 'security' && e.code === 'security-role-failed' && /could not be authored/.test(e.message)
-  );
+test('security phase: a same-name role the tooling did not make stops the build before anything is sent', async () => {
+  const route = personaRoute();
+  const other = '99999999-0000-4000-8000-000000000009';
+  route.org.seedRow('roles', { roleid: 'cccccccc-0000-4000-8000-00000000000c', name: 'Ticket Agent', description: null, _businessunitid_value: route.org.IDS.businessUnit, ismanaged: false, _createdby_value: other, _modifiedby_value: other });
+  const run = await route.build();
+  assert.ok(run.refusal, 'refused before the build ran');
+  assert.strictEqual(run.refusal.code, 'security-role-failed');
+  assert.match(run.refusal.message, /could not be authored/);
+  assert.deepStrictEqual(run.sent.filter((r) => r.method !== 'GET'), [], 'nothing was sent');
 });
 
-test('security phase: the SDK\'s refusal of a role another identity changed halts in plain words; any other answer keeps the SDK\'s', async () => {
-  const refusal = (status) => (spec) => Object.assign(new Error(`A role named '${spec.persona}' in this business unit carries the SDK marker but was last modified by another identity; refusing to modify or assign it. Check the role and its members, then delete or rename it.`), { code: 'INVALID_ARGUMENT', ...(status ? { statusCode: status } : {}) });
-  await assert.rejects(runSdkBuild(personaSpec(), { sdk: mockSdk({ roleError: refusal(0) }).sdk, apply: true }), (e) => {
-    assert.strictEqual(e.code, 'security-role-failed');
-    assert.match(e.message, /security role "Ticket Agent" could not be authored: someone else \(an administrator, say\) changed security role "Ticket Agent" after this tooling made it, so the build will not change the role or give it to anyone: check the role and who holds it, then delete or rename it, and run the build again/);
-    assert.doesNotMatch(e.message, /SDK marker|refusing/);
-    return true;
-  });
+test('security phase: a role another identity changed stops the build in plain words; any other answer keeps the SDK\'s', async () => {
+  const words = "A role named 'Ticket Agent' in this business unit carries the SDK marker but was last modified by another identity; refusing to modify or assign it. Check the role and its members, then delete or rename it.";
+  const route = personaRoute();
+  route.org.seedRow('roles', { roleid: 'cccccccc-0000-4000-8000-00000000000c', name: 'Ticket Agent', description: 'Authored by @maker-studio/cds-maker-sdk (persona/security role).', _businessunitid_value: route.org.IDS.businessUnit, ismanaged: false, _createdby_value: route.org.IDS.user, _modifiedby_value: '99999999-0000-4000-8000-000000000009' });
+  const run = await route.build();
+  assert.ok(run.refusal, 'refused before the build ran');
+  assert.strictEqual(run.refusal.code, 'security-role-failed');
+  assert.match(run.refusal.message, /security role "Ticket Agent" could not be authored: someone else \(an administrator, say\) changed security role "Ticket Agent" after this tooling made it, so the build will not change the role or give it to anyone: check the role and who holds it, then delete or rename it, and run the build again/);
+  assert.doesNotMatch(run.refusal.message, /SDK marker|refusing/);
   // A 403 that quotes the same words is not the SDK's own refusal (that one sends nothing): its message stays the SDK's.
-  await assert.rejects(runSdkBuild(personaSpec(), { sdk: mockSdk({ roleError: refusal(403) }).sdk, apply: true }), (e) => /could not be authored: A role named 'Ticket Agent' .*refusing to modify/.test(e.message));
+  const denied = personaRoute();
+  denied.state.refuse = (req) => (req.method === 'POST' && /\/roles$/.test(new URL(req.url).pathname) ? answer(403, words) : null);
+  const halted = await denied.build();
+  assert.ok(halted.error, 'the build halts');
+  // Sent and rejected by the service: reported as rejected, quoting the service's words, and never rewritten into the plain words above.
+  assert.match(halted.error.message, /Persona role 'Ticket Agent': the role create did not complete: A role named 'Ticket Agent' .*refusing to modify/);
+  assert.match(halted.error.message, /The request was sent and the service rejected it \(HTTP 403\)\. Earlier changes may remain; remaining operations were withheld; the run is incomplete\./);
+  assert.doesNotMatch(halted.error.message, /someone else \(an administrator, say\)/);
   const { roleRefusalWords } = require('../../../../../plugins/model-apps/engine/features/security/role-refusal-words.js');
   assert.match(roleRefusalWords('R', Object.assign(new Error("A role named 'R' in this business unit carries the SDK marker but was created by another identity; refusing to modify or assign it."), { code: 'INVALID_ARGUMENT' })), /^security role "R" was made by another sign-in/);
   assert.match(roleRefusalWords('R', new Error('wrapped', { cause: Object.assign(new Error('412'), { code: 'VERSION_CONFLICT', statusCode: 412 }) })), /changed on the server while the build was updating it/);
@@ -5760,10 +5859,14 @@ test('security phase: the SDK\'s refusal of a role another identity changed halt
 });
 
 test('security phase: a duplicate app<->role association on re-run is swallowed as idempotent success', async () => {
-  const { sdk, calls } = mockSdk({ associateDuplicate: true });
-  const r = await runSdkBuild(personaSpec(), { sdk, apply: true }); // must NOT throw
-  assert.ok(r.created.roles['Ticket Agent'], 'role still authored despite the duplicate-association rejection');
-  assert.ok(find(calls, 'associateRecords').length >= 1);
+  const route = personaRoute();
+  assert.ok((await route.build()).result);
+  const refused = [];
+  route.state.refuse = (req) => (isRoleLink(req) && refused.push(req) ? answer(400, 'A record with matching key values already exists.', '0x80060891') : null);
+  const run = await route.build({ authorize: PERSONA_KEYS }); // must NOT halt
+  assert.ok(run.result, run.error && run.error.message);
+  assert.ok(run.result.created.roles['Ticket Agent'], 'role still authored despite the duplicate-association rejection');
+  assert.ok(refused.length >= 1, 'the association was sent, and refused');
 });
 
 test('security phase: planFor lists one role item per persona', () => {
@@ -6262,7 +6365,12 @@ test('ai-features phase: a failing post-publish retry leaves the original verdic
     calls.push({ name: 'setAppAiFeatures', args: [appUnique, flags, opts] });
     return { applied: [], skipped: [], notPersisted: ['formFill'], unverified: [], failed: [], outcomes: [] };
   };
-  sdk.publishArtifact = async (type, id) => { calls.push({ name: 'publishArtifact', args: [type, id] }); throw new Error('publish is throttled'); };
+  // The publish throws before it sends anything (the session tells its tap so): the build goes on.
+  sdk.publishArtifact = async (type, id, options, tap) => {
+    calls.push({ name: 'publishArtifact', args: [type, id] });
+    if (tap) tap[Symbol.for('power-platform-skills.model-apps.write-recorder')](null);
+    throw new Error('publish is throttled');
+  };
   const events = [];
   const result = await runSdkBuild(spec, { sdk, apply: true, phases: ['app-shell', 'ai-features'], emit: (e) => events.push(e) });
   assert.ok(result.ok, 'the build still completes');
@@ -6270,6 +6378,13 @@ test('ai-features phase: a failing post-publish retry leaves the original verdic
     events.some((e) => e.phase === 'ai-features' && e.status === 'skip' && /NOT PERSISTED: formFill/.test(e.label)),
     'the unapplied feature is still reported'
   );
+  // A publish that throws with nothing to show it was never sent may have run: the build stops with it owed and sends it no second time.
+  const lost = mockSdk();
+  lost.sdk.setAppAiFeatures = sdk.setAppAiFeatures;
+  lost.sdk.publishArtifact = async (type, id) => { lost.calls.push({ name: 'publishArtifact', args: [type, id] }); throw new Error('publish is throttled'); };
+  const halt = await runSdkBuild(spec, { sdk: lost.sdk, apply: true, phases: ['app-shell', 'ai-features'] }).then(() => null, (e) => e);
+  assert.strictEqual(halt && halt.code, 'publish-owed', halt && halt.message);
+  assert.strictEqual(find(lost.calls, 'publishArtifact').length, 1, 'published once');
 });
 
 test('ai-features phase: RE-ISSUES the write after publish for anything that did not apply', async () => {
@@ -6328,8 +6443,8 @@ test('ai-features phase: the recovery reason names the path that actually recove
   };
   // ...but the override row IS present, so the proof recovers it.
   sdk.queryRecords = async (logical) => {
-    if (logical === 'appmodule') return [{ appmoduleid: 'app-guid' }];
-    if (logical === 'settingdefinition') return [{ settingdefinitionid: 'def-guid' }];
+    if (logical === 'appmodule') return [{ appmoduleid: APP_ID }];
+    if (logical === 'settingdefinition') return [{ settingdefinitionid: '00000000-0000-4000-8000-000000000013' }];
     // '2' is ENABLED for the form-fill family ('1' is DISABLED, '0' the platform default), so this
     // is what a successful `formFill: true` actually writes.
     if (logical === 'appsetting') return [{ value: '2' }];
@@ -6384,8 +6499,8 @@ test('ai-features phase: a feature the SDK mis-reports is RE-PROVEN against the 
   // is re-proved here against the identical oracle the verifier uses.
   const { sdk } = withAiResult({ applied: [], skipped: [], notPersisted: ['formFill'], unverified: [], failed: [], outcomes: [{ feature: 'formFill', status: 'notPersisted', reason: 'no override observed' }] });
   sdk.queryRecords = async (set) => {
-    if (set === 'appmodule') return [{ appmoduleid: 'APPID' }];
-    if (set === 'settingdefinition') return [{ settingdefinitionid: 'DEFID' }];
+    if (set === 'appmodule') return [{ appmoduleid: APP_ID }];
+    if (set === 'settingdefinition') return [{ settingdefinitionid: '00000000-0000-4000-8000-000000000013' }];
     if (set === 'appsetting') return [{ value: '2' }]; // the row IS there, holding ENABLED for this family
     return [];
   };
@@ -6400,8 +6515,8 @@ test('ai-features phase: re-proving does NOT mask a feature that genuinely did n
   // absent the warning has to survive, or the fix would reinstate the false PASS.
   const { sdk } = withAiResult({ applied: [], skipped: [], notPersisted: ['formFill'], unverified: [], failed: [], outcomes: [{ feature: 'formFill', status: 'notPersisted', reason: 'no override observed for FormFillBarUXEnabled' }] });
   sdk.queryRecords = async (set) => {
-    if (set === 'appmodule') return [{ appmoduleid: 'APPID' }];
-    if (set === 'settingdefinition') return [{ settingdefinitionid: 'DEFID' }];
+    if (set === 'appmodule') return [{ appmoduleid: APP_ID }];
+    if (set === 'settingdefinition') return [{ settingdefinitionid: '00000000-0000-4000-8000-000000000013' }];
     return []; // no override row
   };
   const events = [];
@@ -6415,8 +6530,8 @@ test('ai-features phase: re-proving does NOT mask a feature that genuinely did n
 test('ai-features phase: an override holding the WRONG value is not treated as proven', async () => {
   const { sdk } = withAiResult({ applied: [], skipped: [], notPersisted: ['formFill'], unverified: [], failed: [], outcomes: [] });
   sdk.queryRecords = async (set) => {
-    if (set === 'appmodule') return [{ appmoduleid: 'APPID' }];
-    if (set === 'settingdefinition') return [{ settingdefinitionid: 'DEFID' }];
+    if (set === 'appmodule') return [{ appmoduleid: APP_ID }];
+    if (set === 'settingdefinition') return [{ settingdefinitionid: '00000000-0000-4000-8000-000000000013' }];
     if (set === 'appsetting') return [{ value: '0' }]; // requested true -> '1'
     return [];
   };
@@ -6438,8 +6553,8 @@ const pendingResult = (features) => ({ applied: [...features], skipped: [], notP
 const inForceResult = (features) => ({ applied: [...features], skipped: [], notPersisted: [], unverified: [], failed: [], outcomes: features.map((feature) => ({ feature, status: 'applied', appOverrideExists: true })) });
 const withOverrideRow = (sdk, rows) => {
   sdk.queryRecords = async (set) => {
-    if (set === 'appmodule') return [{ appmoduleid: 'APPID' }];
-    if (set === 'settingdefinition') return [{ settingdefinitionid: 'DEFID' }];
+    if (set === 'appmodule') return [{ appmoduleid: APP_ID }];
+    if (set === 'settingdefinition') return [{ settingdefinitionid: '00000000-0000-4000-8000-000000000013' }];
     if (set === 'appsetting') return rows;
     return [];
   };
@@ -6447,8 +6562,9 @@ const withOverrideRow = (sdk, rows) => {
 
 // What the app's publish answers, in order (the last answer repeats). The SDK reports a publish that did not succeed
 // BY VALUE — `failed` and `unverifiable` RESOLVE, they do not throw — so that is what these hand back. Only the
-// app's publish is scripted: every other target publishes cleanly.
-const failedPublish = () => ({ kind: 'failed', error: new Error('PublishXml was refused') });
+// app's publish is scripted: every other target publishes cleanly. `failed` is refused by a 400, which proves nothing was applied: a
+// publish whose answer leaves that open stops the build owed instead (publish-once-build.test.js).
+const failedPublish = () => ({ kind: 'failed', error: require('./helpers/refused-publish.js').answeredPublish('PublishXml was refused') });
 const unverifiablePublish = () => ({ kind: 'unverifiable', reason: 'the published copy could not be read back' });
 const verifiedPublish = () => ({ kind: 'verified' });
 const withAppPublishes = (sdk, calls, answers) => {
@@ -6498,7 +6614,7 @@ test('ai-features phase: when the publish that should put a saved override in fo
   const r = await runSdkBuild(aiProblemSpec(), { sdk, apply: true, phases: ['app-shell', 'ai-features'], emit: (e) => events.push(e), warn: (w) => warnings.push(w) });
 
   assert.ok(aiWarnings(events).some((l) => /NOT YET PUBLISHED: formFill/.test(l)), JSON.stringify(aiWarnings(events)));
-  assert.ok(warnings.some((w) => /publish app .*FAILED: PublishXml was refused/.test(w)), `the failed publish is reported too: ${JSON.stringify(warnings)}`);
+  assert.ok(warnings.some((w) => /publish app .*FAILED: HTTP 400 from https:\/\/contoso\.crm\.dynamics\.com\/api\/data\/v9\.2\/PublishXml: PublishXml was refused/.test(w)), `the failed publish is reported too: ${JSON.stringify(warnings)}`);
   assert.strictEqual(find(calls, 'setAppAiFeatures').length, 1, 'a second write could not put it in force either');
   const af = r.created.ai.appFeatures;
   assert.ok(!af.applied.includes('formFill'), 'nothing is in force, so nothing is claimed');
@@ -6613,8 +6729,8 @@ test('ai-features phase: after the publish the override is read back, and one st
 // An override row that becomes readable on the `visibleOn`th read of it (never, when omitted); `reads.count` is how often it was read.
 const withLateOverrideRow = (sdk, reads, visibleOn = Infinity) => {
   sdk.queryRecords = async (set) => {
-    if (set === 'appmodule') return [{ appmoduleid: 'APPID' }];
-    if (set === 'settingdefinition') return [{ settingdefinitionid: 'DEFID' }];
+    if (set === 'appmodule') return [{ appmoduleid: APP_ID }];
+    if (set === 'settingdefinition') return [{ settingdefinitionid: '00000000-0000-4000-8000-000000000013' }];
     if (set === 'appsetting') { reads.count += 1; return reads.count >= visibleOn ? [{ value: '2' }] : []; }
     return [];
   };
@@ -6675,8 +6791,8 @@ for (const [what, fail, readError] of READ_FAILURES) {
     const { sdk } = withAiResults([{ applied: [], skipped: [], notPersisted: ['formFill'], unverified: [], failed: [], outcomes: [{ feature: 'formFill', status: 'notPersisted', reason: sdkSaid }] }]);
     sdk.queryRecords = async (set) => {
       fail(set);
-      if (set === 'appmodule') return [{ appmoduleid: 'APPID' }];
-      if (set === 'settingdefinition') return [{ settingdefinitionid: 'DEFID' }];
+      if (set === 'appmodule') return [{ appmoduleid: APP_ID }];
+      if (set === 'settingdefinition') return [{ settingdefinitionid: '00000000-0000-4000-8000-000000000013' }];
       return [];
     };
     const events = [];
@@ -6694,8 +6810,8 @@ test('ai-features phase: the same holds for a feature the re-issue saved but cou
   const { sdk, calls } = withAiResults([notPersistedResult(['formFill']), pendingResult(['formFill'])]);
   withAppPublishes(sdk, calls, [failedPublish]);
   sdk.queryRecords = async (set) => {
-    if (set === 'appmodule') return [{ appmoduleid: 'APPID' }];
-    if (set === 'settingdefinition') return [{ settingdefinitionid: 'DEFID' }];
+    if (set === 'appmodule') return [{ appmoduleid: APP_ID }];
+    if (set === 'settingdefinition') return [{ settingdefinitionid: '00000000-0000-4000-8000-000000000013' }];
     if (set === 'appsetting') throw new Error('429 Too Many Requests'); // the override row cannot be read
     return [];
   };
@@ -6732,39 +6848,43 @@ test('ai-features phase: with --publish, an app publish that FAILS twice leaves 
 // The SDK's ConnectionError for an app publish the customization lock refused:
 //   HTTP 429 from https://x/api/data/v9.2/PublishXml: Cannot start the requested operation [PublishXml] because there is another [EntityCustomization] running at this moment.
 const lockedPublish = () => ({ kind: 'failed', error: new (require('../../../../../plugins/model-apps/scripts/host/maker-sdk.js').ConnectionError)('https://x/api/data/v9.2/PublishXml', 429, 'Cannot start the requested operation [PublishXml] because there is another [EntityCustomization] running at this moment.', { error: { code: '0x80071151', message: 'Cannot start the requested operation [PublishXml] because there is another [EntityCustomization] running at this moment.' } }) });
-test('publish phase: an app publish the customization lock refused leaves the build incomplete and names the lock; any other refusal, or a later publish that answers, does not', async () => {
-  // It is not sent again (a lock's 429 is not proven unsent), so the runtime keeps serving the old copy: the run must not read as done.
-  for (const [label, answers, incomplete] of [['locked', [lockedPublish], true], ['refused otherwise', [failedPublish], false], ['locked, then published by the ai-features pass', [lockedPublish, verifiedPublish], false]]) {
+// A publish the customization lock refused is not proven unsent (a lock's 429 is not the service protection refusal), so it may still
+// take effect: the build stops there with it owed, names the lock, and sends it no second time - not by a later step, not by the publish
+// phase. A publish refused otherwise (a 400) proves nothing was applied and goes on as it always did.
+const LOCK_HELD = /was sent and was refused by the customization lock \(HTTP 429\), so it may still take effect; it was not sent again[\s\S]* The customization lock was held\. Check the saved changes once the other customization has ended, then publish them\./;
+const lockedOwed = async (spec, opts, calls) => {
+  const halt = await runSdkBuild(spec, { warn: () => undefined, ...opts }).then(() => null, (e) => e);
+  return { halt, owed: !!halt && halt.code === 'publish-owed' && halt.retry === 'never' && LOCK_HELD.test(halt.message), appPublishes: appPublishCalls(calls).length };
+};
+test('publish phase: an app publish the customization lock refused stops the build owed and names the lock; any other refusal does not', async () => {
+  for (const [label, answers, owed, sent] of [['locked', [lockedPublish], true, 1], ['refused otherwise', [failedPublish], false, 2], ['locked, and never sent again by a later pass', [lockedPublish, verifiedPublish], true, 1]]) {
     const { sdk, calls } = withAiResults([pendingResult(['formFill'])]);
     withOverrideRow(sdk, [{ value: '2' }]);
     withAppPublishes(sdk, calls, answers);
-    const halt = await runSdkBuild(aiProblemSpec(), { sdk, apply: true, publish: true, phases: ['app-shell', 'ai-features', 'publish'], warn: () => undefined }).then(() => null, (e) => e);
-    const locked = ((halt && halt.incomplete) || []).filter((e) => e.phase === 'publish' && /customization lock/.test(e.message));
-    assert.strictEqual(locked.length, incomplete ? 1 : 0, `${label}: ${halt && halt.message}`);
-    if (incomplete) assert.strictEqual(halt.code, 'APP_PUBLISH_LOCKED');
-    if (incomplete) assert.match(locked[0].message, /: its publish was refused \(the customization lock was held: HTTP 429 0x80071151, another \[EntityCustomization\] was running\); the change is saved .*re-run the build to publish it$/);
+    const out = await lockedOwed(aiProblemSpec(), { sdk, apply: true, publish: true, phases: ['app-shell', 'ai-features', 'publish'] }, calls);
+    assert.strictEqual(out.owed, owed, `${label}: ${out.halt && out.halt.message}`);
+    if (owed) assert.strictEqual(out.appPublishes, sent, `${label}: the app is published once`);
+    else assert.ok(!out.halt || out.halt.code !== 'publish-owed', `${label}: ${out.halt && out.halt.message}`);
   }
 });
 
-// Every publish of the app is read the same way, whichever step sent it: the lock's refusal is kept, and only an answer that shows the service took a publish
-// (submitted, verified, unverifiable) clears it. Any other answer proves nothing, so it clears nothing.
-const lockedIncomplete = async (spec, opts) => {
-  const halt = await runSdkBuild(spec, { warn: () => undefined, ...opts }).then(() => null, (e) => e);
-  return ((halt && halt.incomplete) || []).filter((e) => e.code === 'APP_PUBLISH_LOCKED' && /: its publish was refused \(the customization lock was held: HTTP 429 0x80071151/.test(e.message));
-};
-test('app publish: the lock refusal is kept from the app-shell, pages and ai-features publishes too, and is cleared only by a publish the service took', async () => {
-  for (const [label, answers, count] of [['app-shell', [lockedPublish], 1], ['app-shell, then taken', [lockedPublish, verifiedPublish], 0]]) {
+// Every publish of the app is read the same way, whichever step sent it: the lock's refusal stops the build owed, and no later step
+// publishes the app again.
+test('app publish: the lock refusal stops the app-shell, pages and ai-features publishes owed too, and no later step sends it again', async () => {
+  for (const [label, answers] of [['app-shell', [lockedPublish]], ['app-shell, then a publish phase', [lockedPublish, verifiedPublish]]]) {
     const { sdk, calls } = mockSdk({ artifactsExist: true });
     withAppPublishes(sdk, calls, answers);
     const phases = label === 'app-shell' ? appShellPhases : [...appShellPhases, 'publish'];
-    assert.strictEqual((await lockedIncomplete(makeSpec(), { sdk, apply: true, publish: phases.includes('publish'), phases })).length, count, label);
+    const out = await lockedOwed(makeSpec(), { sdk, apply: true, publish: phases.includes('publish'), phases }, calls);
+    assert.deepStrictEqual([out.owed, out.appPublishes], [true, 1], `${label}: ${out.halt && out.halt.message}`);
   }
-  for (const [label, answers, count] of [['ai-features alone', [lockedPublish], 1], ['refused otherwise, then locked by the ai-features pass', [failedPublish, lockedPublish], 1], ['locked, then answered with no publish kind', [lockedPublish, () => ({ kind: 'notRequested' })], 1]]) {
+  for (const [label, answers, sent] of [['ai-features alone', [lockedPublish], 1], ['refused otherwise, then locked by the ai-features pass', [failedPublish, lockedPublish], 2], ['locked, then answered with no publish kind', [lockedPublish, () => ({ kind: 'notRequested' })], 1]]) {
     const { sdk, calls } = withAiResults([pendingResult(['formFill'])]);
     withOverrideRow(sdk, [{ value: '2' }]);
     withAppPublishes(sdk, calls, answers);
     const phases = label === 'ai-features alone' ? ['app-shell', 'ai-features'] : ['app-shell', 'ai-features', 'publish'];
-    assert.strictEqual((await lockedIncomplete(aiProblemSpec(), { sdk, apply: true, publish: phases.includes('publish'), phases })).length, count, label);
+    const out = await lockedOwed(aiProblemSpec(), { sdk, apply: true, publish: phases.includes('publish'), phases }, calls);
+    assert.deepStrictEqual([out.owed, out.appPublishes], [true, sent], `${label}: ${out.halt && out.halt.message}`);
   }
   const spec = makeSpec();
   spec.pages = [{ name: 'Overview', codeFile: 'o.tsx', prompt: 'kpis', dataSources: ['new_customer'] }];
@@ -6774,21 +6894,22 @@ test('app publish: the lock refusal is kept from the app-shell, pages and ai-fea
     const { sdk, calls } = mockSdk();
     withAppPublishes(sdk, calls, [lockedPublish]);
     const genpageCli = { enumerateEnv: async () => ({ ok: true, ids: [], pages: [] }), upload: async () => ({ pageId: 'gp-1' }) };
-    assert.strictEqual((await lockedIncomplete(spec, { sdk, apply: true, env: 'https://x', appDir, genpageCli, phases: ['solution', 'data-model', 'app-shell', 'pages'] })).length, 1, 'pages');
+    const out = await lockedOwed(spec, { sdk, apply: true, env: 'https://x', appDir, genpageCli, phases: ['solution', 'data-model', 'app-shell', 'pages'] }, calls);
+    assert.deepStrictEqual([out.owed, out.appPublishes], [true, 1], `pages: ${out.halt && out.halt.message}`);
   } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
 });
 
-// A table publish the lock refused says so like the app's: in the publish phase it leaves the build incomplete (not a warning and exit 0), and
-// before the app is written its halt names the lock.
-test('table publish: a refusal by the customization lock names the lock, and in the publish phase leaves the build incomplete', async () => {
+// A table publish the lock refused is read like the app's: in the publish phase the build stops owed, names the lock, and publishes neither
+// that table again nor the app after it; before the app is written, a reconciled table's halt names the lock.
+test('table publish: a refusal by the customization lock names the lock, and in the publish phase stops the build owed', async () => {
   const { sdk, calls } = mockSdk();
   sdk.publishArtifact = async (type, id) => { calls.push({ name: 'publishArtifact', args: [type, id] }); return { type, id, shipped: type === 'app', publish: type === 'app' ? verifiedPublish() : lockedPublish() }; };
-  const halt = await runSdkBuild(makeSpec(), { sdk, apply: true, publish: true, warn: () => undefined }).then(() => null, (e) => e);
-  const locked = ((halt && halt.incomplete) || []).filter((e) => e.code === 'TABLE_PUBLISH_LOCKED');
-  assert.ok(locked.length > 0, halt ? halt.message : 'the build ended as done');
-  for (const e of locked) assert.match(e.message, /^table \S+: its publish was refused \(the customization lock was held: HTTP 429 0x80071151, another \[EntityCustomization\] was running\); the change is saved .*re-run the build to publish it$/);
+  const out = await lockedOwed(makeSpec(), { sdk, apply: true, publish: true }, calls);
+  assert.ok(out.owed, out.halt ? out.halt.message : 'the build ended as done');
+  const sent = find(calls, 'publishArtifact').map((c) => `${c.args[0]} ${c.args[1]}`);
+  assert.strictEqual(new Set(sent).size, sent.length, `each target is published at most once: ${sent.join(', ')}`);
   const before = require('../../../../../plugins/model-apps/scripts/host/sdk-build.js').reconciledPublishHalt([{ target: ['form', 'form-1', 'form Customer'], error: lockedPublish().error }]);
-  assert.match(before.message, /^publish form Customer FAILED before the app was written: .* \(the customization lock was held: HTTP 429 0x80071151, another \[EntityCustomization\] was running\) — the build stopped there/);
+  assert.match(before.message, /^publish form Customer FAILED before the app was written: .* \(the customization lock was held: HTTP 429 0x80071151; another customization was running\) — the build stopped there/);
 });
 
 test('ai-features phase: with --publish, an UNVERIFIABLE app publish counts as published: the override is only proved, in either direction', async () => {
@@ -7951,7 +8072,8 @@ const OTHER_PAGE_SITEMAP = '<SiteMap><Area><Group><SubArea GenPageId="00000000-0
 const UNREADABLE_HALT = 'cannot verify pages are not shared across apps — 1 app(s) had an unreadable sitemap (contoso_secondapp); one of them could share a page we are about to UPDATE. Fix or remove the unreadable app(s), then rebuild.';
 // What `more` has that `base` has not, by request, as a multiset; and asserts `base` has nothing `more` has not.
 const extraRequests = (more, base) => {
-  const key = (c) => JSON.stringify([c.name, c.args]);
+  // The navigation's id in a new app's create is drawn anew by each run.
+  const key = (c) => JSON.stringify([c.name, c.args], (name, value) => (name === 'sitemapId' ? '(drawn)' : value));
   const left = more.map(key);
   for (const k of base.map(key)) {
     const i = left.indexOf(k);
@@ -7987,11 +8109,11 @@ test('pages: another app whose sitemap read fails for a moment makes the scan ru
       SAVED_URL,
       'appmodule (all)',
       'appmodule uniquename eq \'contoso_secondapp\'',
-      'appmodulecomponent _appmoduleidunique_value eq uv-2 and componenttype eq 62',
-      'sitemap sitemapid eq sm-2',
+      `appmodulecomponent _appmoduleidunique_value eq ${otherLayerId(0)} and componenttype eq 62`,
+      `sitemap sitemapid eq ${otherSitemapId(0)}`,
       'appmodule uniquename eq \'contoso_thirdapp\'',
-      'appmodulecomponent _appmoduleidunique_value eq uv-3 and componenttype eq 62',
-      'sitemap sitemapid eq sm-3',
+      `appmodulecomponent _appmoduleidunique_value eq ${otherLayerId(1)} and componenttype eq 62`,
+      `sitemap sitemapid eq ${otherSitemapId(1)}`,
     ].sort());
   } finally { fs.rmSync(s.appDir, { recursive: true, force: true }); }
 });
@@ -8113,7 +8235,7 @@ test('a by-value publish failure reaches the warn channel through the whole buil
   const { sdk, calls } = mockSdk();
   sdk.publishArtifact = async (type, id) => {
     calls.push({ name: 'publishArtifact', args: [type, id] });
-    return { type, id, shipped: false, publish: { kind: 'failed', error: new Error('PublishXml 503') } };
+    return { type, id, shipped: false, publish: { kind: 'failed', error: require('./helpers/refused-publish.js').answeredPublish('PublishXml 400') } };
   };
   const warnings = [];
   const spec = makeSpec();
@@ -8122,7 +8244,7 @@ test('a by-value publish failure reaches the warn channel through the whole buil
   assert.ok(result.ok, 'a failed publish does not fail the build — the writes committed');
   assert.ok(calls.some((c) => c.name === 'publishArtifact'), 'the publish phase actually ran');
   assert.ok(
-    warnings.some((w) => /publish .* FAILED/.test(w) && /PublishXml 503/.test(w)),
+    warnings.some((w) => /publish .* FAILED/.test(w) && /PublishXml 400/.test(w)),
     'the failure must surface with its cause; got: ' + JSON.stringify(warnings)
   );
 });

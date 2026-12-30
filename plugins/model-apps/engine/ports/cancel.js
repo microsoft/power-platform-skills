@@ -1,18 +1,18 @@
 'use strict';
 // The `cancel` port: the invocation's cancellation, handed to work that can be cancelled.
-//   isCancelled() → boolean, synchronous;
-//   subscribe(fn) → unsubscribe, a function. Race-free: subscribing to a handle that is ALREADY cancelled calls `fn` at once,
+//   isCancelled() -> boolean, synchronous;
+//   subscribe(fn) -> unsubscribe, a function. Race-free: subscribing to a handle that is ALREADY cancelled calls `fn` at once,
 //                   before subscribe returns, so no caller can miss a cancellation that happened between its check and its
 //                   subscription. `fn` is called at most once.
-// What cancelling means for the hosts that honour it: it interrupts the socket or the body read and a sleep — not only the promise
-// that waits on them — and it stops NEW dispatches. It never stops the drain of what is in flight, a release, a staging abort,
+// What cancelling means for the hosts that honour it: it interrupts the socket or the body read and a sleep - not only the promise
+// that waits on them - and it stops NEW dispatches. It never stops the drain of what is in flight, a release, a staging abort,
 // or the recording of an outcome that is held or unknown.
 
 const { PORT_PROBLEMS, problem, portObject, takeMethod, taking, takingPort, bindMethod } = require('./shape.js');
 
 // The longest delay one JavaScript timer is armed with: setTimeout takes it as a signed 32-bit number, and a longer one fires at once
-// (Node also warns, TimeoutOverflowWarning). The waits a cancellation ends — a host's sleep, a socket's idle bound, the poll of a
-// deadline — are such timers, so a host arms a longer one as a chain of shorter ones, or clamps it. Pure data, kept here so a host's
+// (Node also warns, TimeoutOverflowWarning). The waits a cancellation ends - a host's sleep, a socket's idle bound, the poll of a
+// deadline - are such timers, so a host arms a longer one as a chain of shorter ones, or clamps it. Pure data, kept here so a host's
 // clock and http adapters (scripts/host/node/clock.js, http.js) share one value without either taking data from the other.
 // See: https://nodejs.org/api/timers.html#settimeoutcallback-delay-args
 // See: https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timers
@@ -79,7 +79,7 @@ const checkUnsubscribe = (value) => takeUnsubscribe(value).problems;
 
 /**
  * A cancellation source in plain JavaScript (no timers, no host API): `signal` is the port, `cancel()` cancels it. Every
- * subscriber is called once, in the order it subscribed; one that throws does not keep the others from being told — the errors
+ * subscriber is called once, in the order it subscribed; one that throws does not keep the others from being told - the errors
  * are thrown together, as an AggregateError, after all of them ran.
  * @returns {{ signal: { isCancelled(): boolean, subscribe(fn: () => void): () => void }, cancel(): void }}
  */

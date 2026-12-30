@@ -371,8 +371,8 @@ test('a host that hands the data fix too few ports is refused by name, before an
   const group = (name, members) => Object.fromEntries(members.map((m) => [m, spy(`${name}.${m}`)]));
   const files = group('files', ['join', 'resolve', 'basename', 'dirname', 'readText', 'readdir', 'mkdirp']);
   const clock = group('clock', ['now']);
-  const operations = group('operations', ['exists', 'mkdirNew', 'createPrivate', 'acquireLease', 'releaseLease', 'withAppBuildLease', 'applyWorkspaceOf', 'platform']);
-  for (const ports of [undefined, null, {}, { files: null, clock, operations }, { files, clock, operations: null }, { files, clock }, { files, operations }, { clock, operations }, { files: { ...files, mkdirp: undefined }, clock, operations }, { files, clock: {}, operations }, { files, clock, operations: { ...operations, platform: undefined } }]) {
+  const operations = group('operations', ['exists', 'mkdirNew', 'createPrivate', 'appendPrivate', 'readLines', 'acquireLease', 'releaseLease', 'withAppBuildLease', 'applyWorkspaceOf', 'platform']);
+  for (const ports of [undefined, null, {}, { files: null, clock, operations }, { files, clock, operations: null }, { files, clock }, { files, operations }, { clock, operations }, { files: { ...files, mkdirp: undefined }, clock, operations }, { files, clock: {}, operations }, { files, clock, operations: { ...operations, platform: undefined } }, { files, clock, operations: { ...operations, appendPrivate: undefined } }, { files, clock, operations: { ...operations, readLines: undefined } }]) {
     assert.throws(() => createDataFixRunner(ports), (err) => err.code === 'PORT_MISSING' && /createDataFixRunner/.test(err.message));
   }
   const made = createDataFixRunner({ files, clock, operations });

@@ -1,15 +1,15 @@
 'use strict';
-// Apply-snapshot envelope lifecycle — the durable, fail-closed state machine that authorizes a
+// Apply-snapshot envelope lifecycle - the durable, fail-closed state machine that authorizes a
 // `--changed-only` partial apply (changed-only design, deliverable #3, PURE core).
 //
-// WHY this exists: the /app-builder build engine is ADDITIVE, not convergent — existing chart/command/
+// WHY this exists: the /app-builder build engine is ADDITIVE, not convergent - existing chart/command/
 // dashboard defs and web-resource CONTENT are SKIPPED on rebuild (sdk-build.js), and `result.created`
 // (the artifact-id map every phase reads cross-phase) is per-invocation. So "just run the changed
 // phases" would silently bless edits that never deployed. The partial apply is therefore gated on a
-// persisted snapshot whose eligibility is a STATE MACHINE with these invariants (see design §"Eligibility
+// persisted snapshot whose eligibility is a STATE MACHINE with these invariants (see design section "Eligibility
 // state machine"):
 //   1. eligible:true is reached ONLY after a verified apply with EMPTY debt.
-//   2. Every state-changing op INVALIDATES (eligible:false) BEFORE it writes — a crash mid-apply must
+//   2. Every state-changing op INVALIDATES (eligible:false) BEFORE it writes - a crash mid-apply must
 //      never leave a stale snapshot that reads eligible.
 //   3. debt accrues on any unsupported/removal edit; eligible:true requires empty debt; debt clears ONLY
 //      by a verifier that matches the SPECIFIC debt reason (a plain full rebuild that re-skips a stale
@@ -19,14 +19,14 @@
 //   5. A teardown writes a TOMBSTONE (eligible:false + teardown-in-progress debt) BEFORE deleting anything.
 //
 // This module is PURE + I/O-free: it constructs, validates, and transitions the envelope OBJECT. The
-// atomic persistence (temp→fsync→rename), the build-wide lease, and the read-modify-write-under-CAS live
+// atomic persistence (temp->fsync->rename), the build-wide lease, and the read-modify-write-under-CAS live
 // in the build/teardown wiring (deliverable #3 part 2), so this decision logic stays fully unit-testable.
 
 // The one draw of entropy (a generation) comes from the caller's `mint` here, and from the `entropy` port through createApplySnapshot;
 // scripts/host/apply-snapshot.js binds that to Node's, so every caller keeps the API it had.
 
 // Bump this whenever the envelope SHAPE changes. parseEnvelope() rejects any other schema as UNUSABLE
-// (→ caller does a full build): silently reading an old/newer shape could mis-bind ids or eligibility.
+// (-> caller does a full build): silently reading an old/newer shape could mis-bind ids or eligibility.
 const SCHEMA = 3;
 
 const TEARDOWN_DEBT_REASON = 'teardown-in-progress';
@@ -45,7 +45,7 @@ function newGeneration(entropy) {
 }
 
 // Construct a fresh envelope for `identity` = { orgId, envUrl, appUniqueName, appId?, solutionUniqueName? }.
-// eligible starts FALSE — a snapshot only becomes eligible after a verified apply with empty debt
+// eligible starts FALSE - a snapshot only becomes eligible after a verified apply with empty debt
 // (markEligible). generation is minted here unless the caller supplies one (tests pin it for determinism).
 function makeEnvelope(identity, opts = {}, mint) {
   const id = identity || {};
@@ -66,7 +66,7 @@ function makeEnvelope(identity, opts = {}, mint) {
 }
 
 // Is `value` a structurally valid, current-schema envelope? Used by parseEnvelope and every gate; a
-// malformed envelope is treated as NO usable snapshot (fail-closed → full build).
+// malformed envelope is treated as NO usable snapshot (fail-closed -> full build).
 function isEnvelope(value) {
   return !!value && typeof value === 'object' && value.schema === SCHEMA && Array.isArray(value.debt);
 }
@@ -89,7 +89,7 @@ function serializeEnvelope(envelope) {
 
 // Identity match: does this envelope describe the SAME live target we're about to build against?
 // live = { orgId, envUrl, appUniqueName, appId? }. orgId + envUrl + appUniqueName must ALL match. appId is a
-// STRONG identity signal: if the snapshot recorded an appId, the live app MUST resolve to exactly that id —
+// STRONG identity signal: if the snapshot recorded an appId, the live app MUST resolve to exactly that id -
 // a null live appId (app deleted, or the discovery query failed) is treated as a MISMATCH, never a vacuous
 // pass (an eligible snapshot must not survive its app being deleted into a false noop).
 // A snapshot with NO recorded appId (a legacy/partial write) skips the appId check. Returns { ok, reason }.
@@ -100,7 +100,7 @@ function identityMatches(envelope, live) {
   if (!envelope.envUrl || !l.envUrl || normId(envelope.envUrl) !== normId(l.envUrl)) return { ok: false, reason: 'envUrl mismatch (different environment)' };
   if (!envelope.appUniqueName || !l.appUniqueName || normId(envelope.appUniqueName) !== normId(l.appUniqueName)) return { ok: false, reason: 'appUniqueName mismatch (different app)' };
   if (envelope.appId) {
-    if (!l.appId) return { ok: false, reason: 'app not found live (snapshot recorded an appId) — the app was deleted or is unreachable' };
+    if (!l.appId) return { ok: false, reason: 'app not found live (snapshot recorded an appId) \u2014 the app was deleted or is unreachable' };
     if (normId(envelope.appId) !== normId(l.appId)) return { ok: false, reason: 'appId mismatch (app deleted+recreated under same unique name)' };
   }
   return { ok: true, reason: 'identity matches' };
@@ -123,7 +123,7 @@ function addDebt(envelope, entry) {
 }
 
 // Clear debt entries for which `predicate(entry)` is true. The caller MUST only clear debt with a verifier
-// that matches the SPECIFIC reason — e.g. a placement re-verify may clear a placement debt but must NOT
+// that matches the SPECIFIC reason - e.g. a placement re-verify may clear a placement debt but must NOT
 // clear an event/quick-view debt. The pure module just applies the caller's
 // predicate; it deliberately offers no "clear all" shortcut. Mutates + returns env.
 function clearDebtMatching(envelope, predicate) {
@@ -145,7 +145,7 @@ function markIneligible(envelope) {
   return envelope;
 }
 
-// Promote to eligible:true — ONLY legal when debt is empty (invariant 1/3). Fail-closed: if debt remains,
+// Promote to eligible:true - ONLY legal when debt is empty (invariant 1/3). Fail-closed: if debt remains,
 // eligible stays false and { ok:false } is returned so the caller can NOT accidentally bless a snapshot
 // that still carries unresolved debt. Mutates + returns { ok, envelope, reason }.
 function markEligible(envelope) {
@@ -180,19 +180,19 @@ function bumpGeneration(envelope, generation, mint) {
 
 // Generation CAS check: is the on-disk envelope still the one we read (no concurrent build re-wrote it)?
 // The caller reads the snapshot, records its generation, does work, then before writing re-reads and calls
-// this. A mismatch means someone else won the race → the caller must abort/re-plan, never overwrite.
+// this. A mismatch means someone else won the race -> the caller must abort/re-plan, never overwrite.
 function generationMatches(diskEnvelope, expectedGeneration) {
   if (!isEnvelope(diskEnvelope)) return false;
   return !!expectedGeneration && diskEnvelope.generation === expectedGeneration;
 }
 
-// THE gate: may we take the `--changed-only` fast path against `live`? Fail-closed — returns
+// THE gate: may we take the `--changed-only` fast path against `live`? Fail-closed - returns
 // { eligible:false, reason } unless EVERY condition holds: valid schema-3 envelope, not tombstoned, identity
 // matches live, eligible flag true, empty debt, and a generation present (needed for the write-CAS).
 //
 // The tombstone is checked BEFORE identity so it is the reason reported. A teardown that found no snapshot
 // writes a fresh tombstone that carries no identity (it never asks WhoAmI), and an identity-first gate
-// called that "orgId mismatch (different Dataverse org)" — fail-closed either way, but it sent the reader
+// called that "orgId mismatch (different Dataverse org)" - fail-closed either way, but it sent the reader
 // looking for the wrong problem.
 function isFastPathEligible(envelope, live) {
   if (!isEnvelope(envelope)) return { eligible: false, reason: 'no valid snapshot (full build)' };

@@ -137,6 +137,58 @@ test('maskTokenBytes: the very bytes given when they hold no token (a Buffer, a 
   assert.equal(Buffer.from(maskTokenBytes(wide, [TOKEN])).toString(), `日本語 ${'*'.repeat(TOKEN.length)} 🧪`);
 });
 
+test('any view a stream takes - a typed array of wider elements, a DataView, at an offset - is read as the bytes it covers: a token and a shape are masked in a copy, and a view with neither is the very one', () => {
+  const plain = (text) => { const bytes = Buffer.from(text + ' '.repeat((8 - (Buffer.byteLength(text) % 8)) % 8)); const whole = new ArrayBuffer(bytes.length + 16); new Uint8Array(whole).set(bytes, 8); return { whole, length: bytes.length, bytes }; };
+  const VIEWS = [
+    (w, n) => new DataView(w, 8, n), (w, n) => new Uint8Array(w, 8, n), (w, n) => new Int8Array(w, 8, n), (w, n) => new Uint8ClampedArray(w, 8, n), (w, n) => new Uint16Array(w, 8, n / 2), (w, n) => new Int32Array(w, 8, n / 4),
+    (w, n) => new Float64Array(w, 8, n / 8), (w, n) => new BigUint64Array(w, 8, n / 8),
+  ];
+  const raw = (view) => Buffer.from(view.buffer, view.byteOffset, view.byteLength).toString('latin1');
+  const shape = 'syntheticSharedKeyValue0123';
+  for (const viewOf of VIEWS) {
+    for (const [guard, text, expected] of [
+      [(s) => guardStream(s, (chunk, options) => redaction.maskTokenBytes(chunk, [TOKEN], { edges: true, ...options })), `é rejected ${TOKEN} twice`, `é rejected ${stars(TOKEN)} twice`],
+      [redaction.guardShapes, `AccountName=x;AccountKey=${shape};S=1`, `AccountName=x;AccountKey=${stars(shape)};S=1`],
+    ]) {
+      const given = [];
+      const stream = { write(chunk) { given.push(chunk); return true; } };
+      guard(stream);
+      const hit = plain(text);
+      const view = viewOf(hit.whole, hit.length);
+      stream.write(view);
+      assert.equal(raw(given[0]).trimEnd(), Buffer.from(expected).toString('latin1'), view.constructor.name);
+      assert.ok(Buffer.isBuffer(given[0]), 'what a stream always takes');
+      assert.equal(raw(view), hit.bytes.toString('latin1'), 'the memory of the caller is not written into');
+      const clean = plain('nothing to take out of it');
+      const kept = viewOf(clean.whole, clean.length);
+      stream.write(kept);
+      assert.equal(given[1], kept);
+      // An escape cut in a view is remembered as one cut in a text is.
+      stream.write(viewOf(...((made) => [made.whole, made.length])(plain('0123456\\'))));
+      stream.write('n is a line break');
+      assert.equal(given[3], 'n is a line break');
+    }
+    const masked = redaction.maskTokenBytes(viewOf(...((made) => [made.whole, made.length])(plain(`x ${TOKEN}`))), [TOKEN]);
+    assert.equal(raw(masked).trimEnd(), `x ${stars(TOKEN)}`);
+  }
+  // A view whose memory is gone cannot be read: the notice, and never an error out of the guard.
+  const given = [];
+  const stream = { write(chunk) { given.push(chunk); return true; } };
+  guardStream(stream, (chunk) => chunk);
+  const gone = new DataView(new ArrayBuffer(8));
+  structuredClone(gone.buffer, { transfer: [gone.buffer] });
+  stream.write(gone);
+  assert.match(given[0], /^\[output withheld/);
+});
+
+test('REAL PROCESS: a Uint16Array and a DataView that hold the token reach the descriptor without it', () => {
+  const run = script(`${NOTE}
+    const bytes = Buffer.from('rejected ' + ${JSON.stringify(TOKEN)} + ' '.repeat(16)); const size = bytes.length - (bytes.length % 2);
+    const whole = new ArrayBuffer(size); new Uint8Array(whole).set(bytes.subarray(0, size));
+    for (const view of [new Uint16Array(whole), new DataView(whole)]) { try { process.stdout.write(view); } catch (error) { if (error.code !== 'ERR_INVALID_ARG_TYPE') throw error; } }`);
+  assert.equal(run.stdout.toString().replace(/ +/g, ' ').trim(), `rejected ${stars(TOKEN)} rejected ${stars(TOKEN)}`);
+});
+
 test('a guarded stream hands bytes to the write beneath it with everything else as it was — the encoding, the callback, the receiver and what write returns — and masks only where the token is', () => {
   const { maskTokenBytes } = redaction;
   const chunks = [];
@@ -671,6 +723,38 @@ test('JSON written in pieces cut anywhere — inside escapes of every kind, insi
     }
   }
 });
+// The units that finish an escape can be text of their own: after an even run of backslashes nothing says which, so what either reading finds is taken out.
+test('a token that begins right after a run of backslashes the last write ended in, with a letter an escape can begin with, is taken out, as text and as bytes, the run cut anywhere; an escape one backslash began stays whole', () => {
+  const body = 'Qx7Rk2Lm9Tz4Wb8Vd3Hs6'; // 21 characters, invented
+  const written = (token, pieces, bytes) => {
+    const chunks = [];
+    const stream = { write(chunk) { chunks.push(Buffer.isBuffer(chunk) ? chunk.toString('latin1') : chunk); return true; } };
+    guardStream(stream, (chunk, options) => (typeof chunk === 'string' ? redactTokens(chunk, [token], { edges: true, ...options }) : redaction.maskTokenBytes(chunk, [token], { edges: true, ...options })));
+    for (const piece of pieces) stream.write(bytes ? Buffer.from(piece) : piece);
+    return chunks;
+  };
+  for (const lead of ['n', 'r', 't', 'b', 'f', 'v', '/', 'u0041', 'x4a', 'u00']) for (const token of [16, 20, 21 + lead.length].map((size) => (lead + body).slice(0, size))) {
+    for (const run of [1, 2, 3, 4, 5, 6]) for (const bytes of [false, true]) {
+      const slashes = '\\'.repeat(run);
+      const cuts = [[`"a${slashes}`, `${token} is"`]];
+      for (let at = 1; at < run; at += 1) cuts.push([`"a${slashes.slice(0, at)}`, slashes.slice(at), `${token} is"`], [`"a${slashes.slice(0, at)}`, `${slashes.slice(at)}${token} is"`]);
+      // What the last backslash of an odd run needs to be an escape stays before the marker; after an even run the whole token goes.
+      const escape = run % 2 === 0 ? '' : (/^(?:u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|[nrtbfv/])/.exec(token) || [''])[0];
+      const rest = token.slice(escape.length);
+      for (const pieces of cuts) assert.equal(written(token, pieces, bytes).join(''), `"a${slashes}${escape}${bytes ? stars(rest) : MARK} is"`, JSON.stringify([token, pieces, bytes]));
+    }
+  }
+  // The end of a token whose beginning an earlier write took; and, in JSON inside JSON, the same characters as one line break with the end after it.
+  const end = 'n8Zy7Xw6Vu5Ts4Rq3Po2Nm1Lk0';
+  const long = `Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9.${end}`;
+  for (const bytes of [false, true]) {
+    const mark = bytes ? stars(end) : MARK;
+    assert.equal(written(long, ['x\\\\', `${end} y`], bytes).join(''), `x\\\\${mark} y`);
+    assert.equal(written(long, ['x\\\\', `n${end} y`], bytes).join(''), `x\\\\n${mark} y`, 'one level deeper');
+    for (const pieces of [['a\\', 'nb'], ['a\\\\', 'nb'], ['\\', '\\', 'u00', '41x'], ['C:\\\\temp\\\\', 'new\\\\', 'x41'], ['\\\\\\', '/x']]) assert.deepEqual(written(long, pieces, bytes), pieces, 'no token: as it was');
+  }
+});
+
 test('a write the stream REFUSES at once — an encoding it does not know, a chunk that is no text and no bytes, bytes it will not take — leaves the memory of the escape the last written one ended inside: the writes after it are what they would have been, JSON again, and the error is the stream\'s own; a write that returns false keeps its memory, and a callback the stream calls at once reads on from it', () => {
   const token = SPLIT_ESCAPES[0].token;
   const head = `{"error":"${'A'.repeat(24)}\\`;

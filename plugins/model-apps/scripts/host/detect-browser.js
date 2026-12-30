@@ -33,7 +33,7 @@ function detectBrowser() {
     const programFiles = process.env.PROGRAMFILES || '';
     const programFilesX86 = process.env['PROGRAMFILES(X86)'] || '';
 
-    // Edge — pre-installed on all Windows 10/11 machines
+    // Edge - pre-installed on all Windows 10/11 machines
     const edgePaths = [
       path.join(programFilesX86, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
       path.join(programFiles, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),

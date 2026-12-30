@@ -5,6 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createRowTableServer } = require('./helpers/row-table-server.js');
+const { familiesWith, ownFamilies, FAMILIES } = require('./helpers/sdk-views.js');
 const { fakeManaged, fakePublication, fakeCreates, passThroughCreates, buildPublicationQueues, unknownPushSdk } = require('./helpers/feature-ports.js');
 const { compileChartIntent, planChartReconcile, applyChartReconcile } = require('../../../../../plugins/model-apps/engine/managed/chart-reconcile.js');
 const { settledPublications } = require('../../../../../plugins/model-apps/engine/contract/declared-reconcile.js');
@@ -196,6 +197,29 @@ test('an unknown chart push carries what its facts proved, on the create and the
   assert.ok(second.result.unknown[0].message.endsWith(`(nothing written for certain; not known: chart ${CID}; the server's answer: CONNECTION_ERROR)`), second.result.unknown[0].message);
 });
 
+test('a chart edit the service answers with 412 is refused without a claim that nothing was sent; one the SDK refuses before a request keeps it', async () => {
+  // Someone else changed the chart between the read and the PATCH: the request is sent, and the service refuses it.
+  const srv = server();
+  const { patch } = srv.httpClient;
+  let sent = 0;
+  srv.httpClient.patch = async (...args) => {
+    if (!/savedqueryvisualizations\(/.test(args[0])) return patch(...args);
+    sent += 1;
+    return { status: 412, headers: {}, body: { error: { code: '0x80060882', message: 'The version of the existing record does not match the RowVersion property provided.' } } };
+  };
+  const conflict = await run(srv, declared(), { authorizedAdoption: true, managed: fakeManaged() });
+  assert.equal(sent, 1);
+  assert.deepEqual(conflict.result.refused, [{ key: 'cr_case/Cases by priority', code: 'chart-rejected', message: 'the SDK did not save the chart edit (whether a request was sent is not known)', rules: [] }]);
+  assert.deepEqual([conflict.result.saved, conflict.result.unknown, conflict.result.pendingPublish], [[], [], []]);
+
+  const invalid = Object.assign(new Error('the chart is not valid'), { code: 'VALIDATION_ERROR', issues: [{ rule: 'chart-series-invalid' }] });
+  const refused = await run(server(), declared(), { authorizedAdoption: true, managed: fakeManaged() }, undefined, (sdk) => new Proxy(sdk, { get(t, p) {
+    if (p === 'pushArtifact') return async () => { throw invalid; };
+    return typeof t[p] === 'function' ? t[p].bind(t) : t[p];
+  } }));
+  assert.deepEqual(refused.result.refused.map((r) => [r.message, r.rules]), [['the SDK refused the chart edit before anything was sent', ['chart-series-invalid']]]);
+});
+
 test('a missing chart is never created without the creation port, without the compiled artifact, or while an earlier create is unresolved', async () => {
   const empty = () => createRowTableServer({ tables: { savedqueryvisualizations: 'savedqueryvisualizationid' } });
   let srv = empty();
@@ -314,10 +338,10 @@ test('a new chart with a declared title reports the title not stored instead of 
 // The queues are drained through the real bundle's publishArtifact, so the count is PublishXml requests
 // on the wire.
 const publishXmlCount = (srv) => srv.writes.filter((w) => /PublishXml/.test(w.url)).length;
-const failingReadBack = (sdk) => new Proxy(sdk, { get(t, p) {
-  if (p === 'fetchArtifact') return async () => { throw new Error('read failed'); };
+const failingReadBack = (sdk) => new Proxy(sdk, ownFamilies({ get(t, p) {
+  if (p === 'fetchArtifact' || p === FAMILIES) { const failing = async () => { throw new Error('read failed'); }; return p === FAMILIES ? familiesWith(t, { fetchArtifact: failing }) : failing; }
   return typeof t[p] === 'function' ? t[p].bind(t) : t[p];
-} });
+} }));
 
 async function createWithQueues(spec) {
   const srv = createRowTableServer({ tables: { savedqueryvisualizations: 'savedqueryvisualizationid' } });

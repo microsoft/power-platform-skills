@@ -18,6 +18,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
+// Historical inputs, not current names: the commit before the gate entry, and the compat modules' file names as they were at that commit
+// (the facade's old name included), read from git as they were.
 const BASE_COMMIT = '41b4d59d';
 const BASE_FILES = ['sdk-v1-over-v2.js', 'push-result.js', 'push-result-reading.js'];
 const VERBS = ['get', 'post', 'patch', 'delete', 'put', 'postRaw', 'patchRaw'];

@@ -2,8 +2,7 @@
   "description": "The folder build page-changed starts in, from its route-oracle recording; helpers/old-workspaces.js.",
   "source": {
     "recording": "evals/model-apps/engine/recordings/route-oracle/build/page-changed.jsonl",
-    "sha": "a73ed287dc592de94481d792b6f67c9f0f4bea22",
-    "takenAt": "a0e20087dd908f181d5ca1a4296217b5ff39be83"
+    "workspaceSha256": "832680ec8e5f52ecf62bcdc2434c7a6a1fdd55db809cdc871e6a494ad3f52c50"
   },
   "cwd": "<run>/app",
   "files": [

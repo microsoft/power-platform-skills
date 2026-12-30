@@ -85,6 +85,10 @@ function fireAndForget(event, opts = {}) {
           : {}),
       },
     });
+    // Spawn failures and a dispatcher that exits before reading can emit errors
+    // after these try blocks return. Telemetry must not crash the caller.
+    child.on("error", () => {});
+    child.stdin?.on("error", () => {});
     try {
       child.stdin.write(JSON.stringify(event));
       child.stdin.end();

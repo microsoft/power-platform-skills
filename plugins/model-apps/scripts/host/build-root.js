@@ -2,7 +2,7 @@
 // The engine route's build root at the path the released plugin loaded it from. Its rules live in engine/build/apply-root.js, made
 // here once, when this module loads, over what the module always used on Node: build-protected-hookup.js's `createProtectedHookup`
 // and build-root-leases.js's `createRootLeases` (both over the process's one create-drivers instance), and the connection-inventory
-// refusal brand of host/connection-inventory-refusals.js — still required only when a refusal is marked or an error tested, not with
+// refusal brand of host/connection-inventory-refusals.js - still required only when a refusal is marked or an error tested, not with
 // the root, so a build whose connection inventory never fails never loads it. Each is called with no receiver, as the module did.
 // The exports are written out by name, so the shape a caller of this path reads is the one it always was.
 // Required in the order the module required them before its rules moved, so a command loads every module where it always did

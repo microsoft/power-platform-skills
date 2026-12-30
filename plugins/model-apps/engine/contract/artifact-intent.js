@@ -30,7 +30,7 @@ function rowsFromCells(cells, columns) {
     // The clamped value is written EVEN WHEN IT IS 1. Dropping the attribute there looked harmless
     // ("1 is the default"), but it recreates the omission-vs-value ambiguity one layer down:
     // reconcile reads a missing span as "no opinion" and LEAVES AN EXISTING WIDE CELL ALONE.
-    // Live-reproduced — a deployed colspan-2 cell, re-declared as `colspan: 4` in a ONE-column
+    // Live-reproduced - a deployed colspan-2 cell, re-declared as `colspan: 4` in a ONE-column
     // section, stayed at 2 across two applies instead of shrinking to the clamped 1. The author did
     // declare a span here; 1 is its effective value, not an absence.
     let out = cell;
@@ -47,7 +47,7 @@ function rowsFromCells(cells, columns) {
 
 // Widths for a tab's FormColumns when the author did not set them explicitly.
 //
-// A single column is '100%' EXACTLY — that literal is what every previously generated form carries,
+// A single column is '100%' EXACTLY - that literal is what every previously generated form carries,
 // and changing it would make each rebuild look like a width edit. Remaining columns split evenly with
 // the first absorbing the rounding remainder, so three columns are 34/33/33 rather than 99% total.
 function equalColumnWidths(n) {
@@ -64,19 +64,19 @@ function equalColumnWidths(n) {
 // attribute's display name. Precomputing classId or label here would drift from the
 // adapter's metadata-derived values and mis-render on foreign or renamed attributes.
 // Therefore classId, type, id, visible, colspan, rowspan, showLabel, and parameters
-// are ALL intentionally omitted — only fieldName (canonical identity) and isRequired
+// are ALL intentionally omitted - only fieldName (canonical identity) and isRequired
 // (explicit authored intent) are written. Shape proven by the SDK's form.workflow.test.ts.
 //
 // opts.label is accepted as an escape hatch for the rare case where a caller needs to
 // supply an explicit label override (e.g. a renamed lookup whose display name in
 // Dataverse differs from what the App Spec wants to show). Do not pass it for ordinary
-// fields — the adapter handles them.
+// fields - the adapter handles them.
 //
 // opts.readOnly / opts.hidden are the two per-control attributes the SDK's FormXml serializer
 // actually reads (measured against the vendored bundle, not inferred from its types):
-//   <cell    id="…" showlabel="…" visible="${cell.visible}" colspan="…" rowspan="…">
-//   <control id="…" classid="…" datafieldname="…" disabled="${control.isReadOnly}" isrequired="…">
-// So visibility lives on the CELL and read-only lives on the CONTROL — they are not siblings, and
+//   <cell    id="..." showlabel="..." visible="${cell.visible}" colspan="..." rowspan="...">
+//   <control id="..." classid="..." datafieldname="..." disabled="${control.isReadOnly}" isrequired="...">
+// So visibility lives on the CELL and read-only lives on the CONTROL - they are not siblings, and
 // writing either to the wrong object is silently dropped at serialize time.
 function fieldCellIntent(logical, opts) {
   opts = opts || {};
@@ -95,16 +95,16 @@ function fieldCellIntent(logical, opts) {
   // Same asymmetry, same reason: only `visible: false` is written. An explicit `true` would
   // un-hide a control someone deliberately hid outside the spec.
   if (opts.hidden) cell.visible = false;
-  // Spans are written when the author EXPRESSED one — including an explicit 1.
+  // Spans are written when the author EXPRESSED one - including an explicit 1.
   //
   // The asymmetry that matters here is OMISSION vs VALUE, not 1 vs >1. Omitting a span means the
   // spec has no opinion, and emitting the adapter default for every ordinary cell would overwrite a
-  // span a maker widened by hand on a form the spec never claimed to own that of — the same reason
+  // span a maker widened by hand on a form the spec never claimed to own that of - the same reason
   // `isReadOnly: false` is never written. But an author who WRITES `colspan: 1` is claiming it.
   //
   // Collapsing those two cases made a reset unrepresentable: changing an authored span from 2 to 1
   // compiled to "no colspan", reconcile read that as "no desired span", and the deployed cell stayed
-  // at 2 — live-reproduced across two applies. `undefined` is still omission; a number is intent.
+  // at 2 - live-reproduced across two applies. `undefined` is still omission; a number is intent.
   // Both serialize to real `colspan`/`rowspan` attributes (verified against the vendored bundle).
   if (typeof opts.colspan === 'number' && opts.colspan >= 1) cell.colspan = opts.colspan;
   if (typeof opts.rowspan === 'number' && opts.rowspan >= 1) cell.rowspan = opts.rowspan;
@@ -114,16 +114,16 @@ function fieldCellIntent(logical, opts) {
 // Column types that have NO Unified Interface form control.
 //
 // A Big Integer column placed on a form renders the literal text "Error loading control" on every
-// record — UCI has no editor registered for the type, so the control host fails at bind time. The
+// record - UCI has no editor registered for the type, so the control host fails at bind time. The
 // column itself is perfectly valid and stays readable/writable through the API; it simply cannot be
 // shown. Auto layout therefore skips these types rather than producing a visibly broken form out of
-// the box (ADO 6651696). An EXPLICIT layout still honours the author — they may be targeting a
-// custom control — but validateAppSpec emits a warning so the choice is deliberate rather than accidental.
+// the box (ADO 6651696). An EXPLICIT layout still honours the author - they may be targeting a
+// custom control - but validateAppSpec emits a warning so the choice is deliberate rather than accidental.
 const NON_FORM_RENDERABLE_TYPES = new Set(['BigInt']);
 
 // A span is `undefined` only when the author SAID NOTHING. An explicit 1 is preserved as 1: the
 // previous rule mapped every value <= 1 to undefined, which made "author asked for the default"
-// and "author said nothing" IDENTICAL — the opposite of what its comment claimed. The consequence
+// and "author said nothing" IDENTICAL - the opposite of what its comment claimed. The consequence
 // was live-reproduced: changing an authored colspan from 2 to 1 compiled to "no colspan",
 // reconcile read that as "no desired span", and the deployed cell stayed at 2 across two applies.
 function optSpan(v) {
@@ -190,7 +190,7 @@ function fieldOptionsMap(formSpec) {
 
 // Merge a form-level `fieldOptions` default with an inline field entry: the inline entry wins
 // wherever it says something. Exported so `--verify` expects the span the compiler was ASKED to
-// emit, whichever surface declared it — re-deriving the precedence there left `fieldOptions` spans
+// emit, whichever surface declared it - re-deriving the precedence there left `fieldOptions` spans
 // unverified entirely, so a span the build had to skip went unreported.
 function mergeFieldOptions(base, inline, logical) {
   if (!base) return inline || { name: logical, readOnly: false, hidden: false, after: undefined };
@@ -205,7 +205,7 @@ function mergeFieldOptions(base, inline, logical) {
   };
 }
 
-// The whole Notes SectionIntent — a pre-built section holding the timeline cell and the empty rows that
+// The whole Notes SectionIntent - a pre-built section holding the timeline cell and the empty rows that
 // cell spans (the timeline does not render without them). Appended to the first tab's single FormColumn
 // when the form/entity opts in.
 function notesSectionIntent(notesClassId) {
@@ -222,11 +222,11 @@ function notesSectionIntent(notesClassId) {
 // Reorder a flat auto-layout cell list in place so each anchored field immediately follows its
 // anchor. `positions` is { <logical>: <anchorLogical> }.
 //
-// Runs to a FIXED POINT rather than a single pass. A single pass walks `positions` in key order —
-// which is entity-column order, not dependency order — so when a field's anchor is itself relocated
+// Runs to a FIXED POINT rather than a single pass. A single pass walks `positions` in key order -
+// which is entity-column order, not dependency order - so when a field's anchor is itself relocated
 // LATER in the same walk, the earlier placement is silently invalidated. Given `y after a` and
 // `x after y`, one pass can emit `[a][y][n][x]`: x is not after y, the create order violates its own
-// anchors, and the first rebuild then "fixes" it — precisely the create/rebuild divergence this
+// anchors, and the first rebuild then "fixes" it - precisely the create/rebuild divergence this
 // function exists to prevent.
 //
 // Bounded by the number of anchors: each pass either changes nothing (done) or applies at least one
@@ -235,7 +235,7 @@ function notesSectionIntent(notesClassId) {
 // author time, so the bound is a safety net, not the normal path.
 //
 // An anchor that is absent (or that resolves to the field itself) is skipped rather than treated as
-// an error — the anchor may name a column that is not on this form.
+// an error - the anchor may name a column that is not on this form.
 function reorderCellsByAnchors(cells, positions) {
   const keys = Object.keys(positions || {});
   const indexOfField = function (logical) {
@@ -264,7 +264,7 @@ function reorderCellsByAnchors(cells, positions) {
 
 // The grid width the compiler EMITS for an authored section. This is the ONE place that rule lives:
 // the compiler lays a section out with it, and `--verify` must judge the deployed form against the
-// same value. A second derivation in the verifier drifted — it read the raw `columns`, so a section
+// same value. A second derivation in the verifier drifted - it read the raw `columns`, so a section
 // that omits it (the compiler's default is 1) or one on a QuickCreate form (capped at 1) was reported
 // as wrong even though it deployed exactly as compiled.
 //
@@ -273,8 +273,8 @@ function reorderCellsByAnchors(cells, positions) {
 //
 // Quick Create AND Quick View forms must use single-column sections. Dataverse rejects a
 // multi-column section (columns="11"/"111") on either with
-//   HTTP 400 … systemforms: Columns in a section must be set to '1'. Found '11'.
-// — measured live on a Quick View whose auto layout had gone to two columns past six fields. The
+//   HTTP 400 ... systemforms: Columns in a section must be set to '1'. Found '11'.
+// - measured live on a Quick View whose auto layout had gone to two columns past six fields. The
 // cap used to cover Quick Create only, so a field-heavy Quick View failed the build mid-run.
 const SINGLE_COLUMN_FORM_TYPES = new Set(['QuickCreate', 'QuickView']);
 function maxSectionColumns(formType) {
@@ -286,19 +286,19 @@ function sectionGridWidth(section, formType) {
 
 // Compile an App Spec form entry into the SDK's canonical desired-state intent.
 //
-// NEW topology: tabs[] → columns[] → sections[] → rows[] → cells[].
+// NEW topology: tabs[] -> columns[] -> sections[] -> rows[] -> cells[].
 // The OLD topology was tabs[].sections[] (no FormColumn layer). Each tab compiles to
-// exactly ONE FormColumn object ({sections:[…]}) that holds all the tab's sections.
+// exactly ONE FormColumn object ({sections:[...]}) that holds all the tab's sections.
 //
 // Two layout modes (ported faithfully from sdk-build.js formDef):
-//   explicit — Array.isArray(formSpec.tabs) || formSpec.layout === 'explicit'
+//   explicit - Array.isArray(formSpec.tabs) || formSpec.layout === 'explicit'
 //              Authors tabs/sections/columns verbatim from the spec.
-//   auto     — primary attribute + every scalar column (SDK_COLUMN_TYPE truthy) +
+//   auto     - primary attribute + every scalar column (SDK_COLUMN_TYPE truthy) +
 //              1:N parent lookups; laid into one "General" section.
 //
-// @param {object} spec     Full App Spec (entities[], relationships[], …)
-// @param {object} formSpec One entry from spec.forms[] (entity, name, formType, …)
-// @param {object} [opts]   { notesClassId: string } — the SDK constant for the timeline
+// @param {object} spec     Full App Spec (entities[], relationships[], ...)
+// @param {object} formSpec One entry from spec.forms[] (entity, name, formType, ...)
+// @param {object} [opts]   { notesClassId: string } - the SDK constant for the timeline
 //                          control. Passed at call time by the engine. If undefined at
 //                          compile time, notesCellIntent(undefined) is still emitted so
 //                          the notes section is present in the intent tree; the engine
@@ -310,7 +310,7 @@ function compileFormIntent(spec, formSpec, opts) {
   const entity = entityByLogical(spec, entityLogical);
   const formType = formSpec.formType || 'Main';
 
-  // The single-column cap for Quick Create and Quick View forms — the same rule `sectionGridWidth`
+  // The single-column cap for Quick Create and Quick View forms - the same rule `sectionGridWidth`
   // applies to explicit sections; the auto layout below picks its own 1-or-2 within it. (Notes are
   // gated separately below: only a Main form hosts the timeline.)
   const maxCols = maxSectionColumns(formType);
@@ -318,7 +318,7 @@ function compileFormIntent(spec, formSpec, opts) {
 
   // Compute per-field required flag. isRequired is explicit authored intent (the primary
   // field and required===true columns are required regardless of Dataverse defaults).
-  // classId and label are NOT computed here — the SDK adapter derives them from Dataverse
+  // classId and label are NOT computed here - the SDK adapter derives them from Dataverse
   // attribute metadata. Computing them here would drift from adapter-derived values.
   const requiredFor = function (logical) {
     if (entity && logical === entity.primaryAttribute.schemaName.toLowerCase()) return true;
@@ -329,7 +329,7 @@ function compileFormIntent(spec, formSpec, opts) {
   // Per-field control options come from two places; the inline entry wins (see fieldOptionsMap).
   const formOptions = fieldOptionsMap(formSpec);
   // Ordering anchors are collected here rather than written onto the cells. A cell object is pushed
-  // verbatim to the SDK via addElement, and `after` is NOT part of the SDK's cell model — it would
+  // verbatim to the SDK via addElement, and `after` is NOT part of the SDK's cell model - it would
   // either be rejected by the structural validator or silently serialized into the FormXml. The
   // engine-only `__`-prefixed keys on the returned def are never sent (createFormShell hand-picks
   // the fields it passes to createArtifact), so that is where positioning intent belongs.
@@ -338,7 +338,7 @@ function compileFormIntent(spec, formSpec, opts) {
   //
   // The cells carry the span already CLAMPED to the section the compiler laid out, which is right
   // for the create path. It is wrong for reconcile on an existing form: an AUTO layout compiles a
-  // synthetic one-column section, but reconcile deliberately KEEPS the deployed section's geometry —
+  // synthetic one-column section, but reconcile deliberately KEEPS the deployed section's geometry -
   // so applying the synthetic clamp narrowed a maker's four-column cell to 1. The raw value has to
   // survive compilation for the reconcile to re-clamp against the section it actually writes into.
   //
@@ -355,7 +355,7 @@ function compileFormIntent(spec, formSpec, opts) {
   const recordPosition = function (opt) {
     if (opt && opt.after && opt.name && opt.after !== opt.name) positions[opt.name] = opt.after;
   };
-  // Merge a form-level default with an inline override for one field — see mergeFieldOptions.
+  // Merge a form-level default with an inline override for one field - see mergeFieldOptions.
   const optionsFor = function (logical, inline) {
     return mergeFieldOptions(formOptions[logical], inline, logical);
   };
@@ -395,7 +395,7 @@ function compileFormIntent(spec, formSpec, opts) {
                 // The generated fallback name is the form's identity for this section on a REBUILD
                 // (topology reconcile matches deployed sections by name). Shared with the spec gate
                 // via `generatedSectionName` so the two cannot disagree about what an unnamed
-                // section will be called — see that helper for why the ci segment is conditional.
+                // section will be called - see that helper for why the ci segment is conditional.
                 name: s.name || generatedSectionName(ti, ci, si),
                 label: s.label || 'Details',
                 visible: s.visible !== false,
@@ -410,8 +410,8 @@ function compileFormIntent(spec, formSpec, opts) {
     });
   } else {
     // Auto layout: primary attribute + every scalar column + 1:N parent lookups.
-    // SDK_COLUMN_TYPE is truthy for scalar App Spec types (Text, Choice, Money, …).
-    // Falsy (undefined) means non-scalar (Lookup, Customer, …) — skip them; they
+    // SDK_COLUMN_TYPE is truthy for scalar App Spec types (Text, Choice, Money, ...).
+    // Falsy (undefined) means non-scalar (Lookup, Customer, ...) - skip them; they
     // come from relationships[], not columns[], and are added via lookupColumnsFor.
     const cells = [];
     const autoCell = function (logical, extra) {
@@ -428,7 +428,7 @@ function compileFormIntent(spec, formSpec, opts) {
         // Skip types UCI cannot render. Auto layout is the DEFAULT, so including one of these
         // would ship a form with a broken control to every author who never asked for the column
         // to be on a form in the first place (ADO 6651696). The column is still created and still
-        // reachable through the API — only the form placement is withheld.
+        // reachable through the API - only the form placement is withheld.
         if (NON_FORM_RENDERABLE_TYPES.has(c.type)) continue;
         cells.push(autoCell(c.schemaName.toLowerCase(), { isRequired: c.required === true }));
       }
@@ -441,7 +441,7 @@ function compileFormIntent(spec, formSpec, opts) {
     }
     // Apply `after` anchors to the CREATE order as well, not just the reconcile. Auto layout has no
     // authored order, so without this a fresh build would place the field by column order and the
-    // first rebuild would immediately move it — the same spec producing two different forms
+    // first rebuild would immediately move it - the same spec producing two different forms
     // depending on whether the form already existed.
     reorderCellsByAnchors(cells, positions);
     // 2-column when field-heavy (> 6 cells), else 1; always capped by maxCols.
@@ -470,7 +470,7 @@ function compileFormIntent(spec, formSpec, opts) {
 
   // Every form-level anchor is recorded, not just those for fields THIS layout places. The reconcile
   // resolves anchors against the DEPLOYED form, and positioning a control an explicit layout does not
-  // re-declare is precisely the `prune: false` case the anchor exists to serve — recording only
+  // re-declare is precisely the `prune: false` case the anchor exists to serve - recording only
   // placed fields made that documented (and validation-permitted) combination silently do nothing.
   // Harmless for the compile-time reorder: it already ran above, and an unplaced field is simply not
   // found in the cell list.
@@ -486,7 +486,7 @@ function compileFormIntent(spec, formSpec, opts) {
     if (!Object.prototype.hasOwnProperty.call(rawSpans, key)) recordRawSpan(formOptions[key]);
   }
 
-  // Notes section (opt-in: formSpec.notes or entity.hasNotes) — Main forms only.
+  // Notes section (opt-in: formSpec.notes or entity.hasNotes) - Main forms only.
   // Quick-create / quick-view forms don't host the activity timeline.
   // Appended to the first tab's single FormColumn so it renders below the field sections.
   const wantNotes = wantsTimeline(spec, formSpec);
@@ -501,8 +501,8 @@ function compileFormIntent(spec, formSpec, opts) {
     entityLogicalName: entityLogical,
     name: formSpec.name || (formSpec.entity + ' form'),
     formType: formType,
-    // Optional author-pinned target id: when a table has two forms of the SAME (entity, type, name) — the
-    // residual case type-scoped resolution can't disambiguate — the author sets forms[].formId to reconcile
+    // Optional author-pinned target id: when a table has two forms of the SAME (entity, type, name) - the
+    // residual case type-scoped resolution can't disambiguate - the author sets forms[].formId to reconcile
     // that exact form. Carried verbatim (validated as a GUID at resolve time). Undefined for most forms.
     formId: formSpec.formId,
     // The maker-facing "what is this form for". Carried through to createArtifact, and omitted when
@@ -515,7 +515,7 @@ function compileFormIntent(spec, formSpec, opts) {
     __notes: wantNotes,
     // Whether an authored tabs layout was ACTUALLY used, which is NOT the same as `explicit` above.
     // `explicit` is also true for `layout: 'explicit'` with no `tabs`, and in that case the compiler
-    // falls through to the AUTO branch — so reporting it as explicit would tell the engine's
+    // falls through to the AUTO branch - so reporting it as explicit would tell the engine's
     // reconcile to prune fields against a layout nobody authored. The spec gate rejects that
     // combination, but `compileFormIntent` is called directly too, so the flag states what actually
     // happened rather than what was asked for.
@@ -523,9 +523,9 @@ function compileFormIntent(spec, formSpec, opts) {
     // The section names the author declared (see `authoredSectionNames`), so the engine's reconcile
     // skips the same containers verify skips. An array, because the compiled def is plain data.
     __authoredSectionNames: [...authoredSectionNames(formSpec)],
-    // …the tab names, for the same reason (see `authoredTabNames`)…
+    // ...the tab names, for the same reason (see `authoredTabNames`)...
     __authoredTabNames: [...authoredTabNames(formSpec)],
-    // …and the subset the author NAMED, which the engine's sweep reads to word its report.
+    // ...and the subset the author NAMED, which the engine's sweep reads to word its report.
     __namedSectionNames: [...authoredSectionNames(formSpec, { named: true })],
     // Ordering anchors: { <logical>: <anchorLogical> }. Consumed by the engine's reconcile, which
     // MOVES an existing control to sit immediately after its anchor. Kept off the cells because a
@@ -536,13 +536,13 @@ function compileFormIntent(spec, formSpec, opts) {
     // Whether an EXPLICIT layout may prune deployed fields it does not list. Defaults to true (the
     // long-standing behaviour: an explicit layout is the complete desired state). `prune: false`
     // lets an author reorder or restyle a SUBSET of the fields without having to re-declare the
-    // whole form just to keep the rest — the destructive coupling reported in ADO 6651439.
+    // whole form just to keep the rest - the destructive coupling reported in ADO 6651439.
     __prune: formSpec.prune !== false,
     __primaryField: entity ? entity.primaryAttribute.schemaName.toLowerCase() : undefined
   };
 }
 
-// Dataverse control class ids for NON-field controls that nonetheless occupy a field cell — the
+// Dataverse control class ids for NON-field controls that nonetheless occupy a field cell - the
 // quick-view control even carries a bound `fieldName` (its host lookup). The field-set walk below must
 // NOT count these as bound form fields: otherwise the reconcile prune would resolve a quick-view's
 // lookup (absent from the authored field list) to the quick-view CONTROL and delete it on every
@@ -559,9 +559,9 @@ function isNonFieldControl(control) {
 }
 
 // Ordered, de-duped, lowercased list of bound-field logical names across all
-// tabs → columns → sections → rows → cells in a form intent/artifact with the NEW topology.
+// tabs -> columns -> sections -> rows -> cells in a form intent/artifact with the NEW topology.
 // Excludes controls with no fieldName (notes, subgrid) AND non-field controls that DO carry a
-// fieldName (a quick-view binds a lookup — see NON_FIELD_CONTROL_CLASS_IDS).
+// fieldName (a quick-view binds a lookup - see NON_FIELD_CONTROL_CLASS_IDS).
 // Ported from sdk-build.js formFieldLogicals but walks the inserted columns layer.
 // Used by the engine's field-set reconcile: the add/prune accounting needs the ordered list.
 function formFieldLogicals(formJson) {
@@ -574,7 +574,7 @@ function formFieldLogicals(formJson) {
           for (const c of (r.cells || [])) {
             const fn = c.control && c.control.fieldName;
             if (!fn) continue;
-            // A quick-view control carries the host lookup as fieldName — it is NOT a form field.
+            // A quick-view control carries the host lookup as fieldName - it is NOT a form field.
             if (isNonFieldControl(c.control)) continue;
             const logical = String(fn).toLowerCase();
             if (seen.has(logical)) continue;

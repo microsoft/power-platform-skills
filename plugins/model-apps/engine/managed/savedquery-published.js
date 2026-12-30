@@ -1,13 +1,13 @@
 'use strict';
 
-// savedquery-published.js — read the saved and the published layer of one view (savedquery) or chart
+// savedquery-published.js - read the saved and the published layer of one view (savedquery) or chart
 // (savedqueryvisualization) row, as the layer reader of a managed view or chart group (engine/managed/layer-readers.js).
 //
 // WHY A VIEW OR CHART IS READ AT ALL. A table publish ships the saved layer of everything on the table. A managed view or
 // chart group (a declared view or chart with `createIdentity`, host/creates-stable-build.js) owes its table's publish of
 // exactly the saved layer it proved (`publication.desiredSha256` is this reader's saved hash), and any publish of that
-// table — its own, a sibling's, or a plain publish the build routes through the managed publisher
-// (host/managed-scope-publisher.js) — puts every covered group's saved layer live. So before that publish is sent, each
+// table - its own, a sibling's, or a plain publish the build routes through the managed publisher
+// (host/managed-scope-publisher.js) - puts every covered group's saved layer live. So before that publish is sent, each
 // covered view's or chart's saved layer must be shown equal to what it owes, or to its published one (publishManagedScope:
 // "any other group a saved layer equal to its published one or to its desired hash").
 //
@@ -20,7 +20,7 @@
 // RetrieveUnpublished answers the row as last saved; a plain retrieve answers the published row.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/retrieveunpublished
 // A row that was created and never published has no published layer: the plain retrieve answers 404 with the Dataverse
-// "object does not exist" code, e.g. { "error": { "code": "0x80040217", "message": "savedquery With Id = … Does Not Exist" } }.
+// "object does not exist" code, e.g. { "error": { "code": "0x80040217", "message": "savedquery With Id = ... Does Not Exist" } }.
 // Its published layer reads as NEVER_PUBLISHED_SHA256, which equals no layer hash, so it is never shown safe.
 
 const { normalizeGuid, intentSha256 } = require('../contract/declared-reconcile.js');

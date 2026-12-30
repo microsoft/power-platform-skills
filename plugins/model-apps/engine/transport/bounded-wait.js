@@ -1,7 +1,7 @@
 'use strict';
 // A bounded wait whose own clean-up is total: waits for the engine's `promise` to settle, at most `ms` by the clock port, and
-// answers whether it did. The sleep has a cancel of its own, cancelled once the wait is over either way — a teardown step
-// (engine/support/teardown.js) — so the sleep never outlives the wait. A clock that fails (throws, rejects, answers something that
+// answers whether it did. The sleep has a cancel of its own, cancelled once the wait is over either way - a teardown step
+// (engine/support/teardown.js) - so the sleep never outlives the wait. A clock that fails (throws, rejects, answers something that
 // is not a native promise, fulfils with anything but a sleep outcome of its contract, or whose listener throws when its timer is
 // released) is reported as `<what>.clock` / `<what>.timer`, never swallowed: the wait then ends at once (the work is judged not
 // settled), and a sleep whose timer could not be released is not waited on. Whether the work settled is the engine's own record
@@ -43,7 +43,7 @@ async function boundedWait({ clock, promise, ms, report, what, code }) {
       return;
     }
     // What it fulfils with is taken by the clock port's own taker (ports/clock.js: own data `{ kind }` of the contract, read
-    // guarded), so a value whose accessors or traps throw, or that is outside the contract, is a reported failure — not a sleep.
+    // guarded), so a value whose accessors or traps throw, or that is outside the contract, is a reported failure - not a sleep.
     const fulfilled = (value) => {
       if (takeSleepOutcome(value).problems.length) failed(undefined, 'the clock answered a sleep outcome outside its contract');
       else resolve();

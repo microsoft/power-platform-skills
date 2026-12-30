@@ -22,6 +22,7 @@
 // shared client (sdk-http-client.js is a byte copy kept in sync with model-apps) for any other request.
 const { SQL_DEADLOCK_VICTIM, isSqlDeadlockVictim, createAzHttpClient } = require('../host/sdk-http-client.js');
 const { makeRequest } = require('../host/dataverse-auth.js');
+const { composedText } = require('../host/output-redaction.js');
 
 // pac's progress line for its publish step. Only a deadlock reported AFTER it is the publish's own; a 1205 during the import is not retried.
 const PUBLISH_STEP_MARKER = 'Publishing All Customizations';
@@ -77,7 +78,7 @@ function isPublishStepDeadlock(result) {
  * `dataverse` answers `post(relativePath, body)` with `{ status, headers, body }` and throws only when the transport fails (pcf-push.js
  * binds it to publishOnceClient's HTTP client).
  * Answers `{ published, retries, outcome, reason? }`: outcome is `published`, `deadlock` (every re-send lost a deadlock too), `error`
- * (another answer, not re-sent) or `indeterminate` (no answer arrived, not re-sent). `retries` is the number of re-sends: `sends()`
+ * (another answer, not re-sent) or `indeterminate` (no answer arrived, or one that says both success and an error; not re-sent). `retries` is the number of re-sends: `sends()`
  * (publishOnceClient's wire count) when given, otherwise the number of `post` calls.
  */
 async function retryPublishAll(dataverse, { sleep = wait, delays = PUBLISH_RETRY_DELAYS_MS, sends = null } = {}) {
@@ -93,7 +94,11 @@ async function retryPublishAll(dataverse, { sleep = wait, delays = PUBLISH_RETRY
       return done({ published: false, outcome: 'indeterminate', reason: errorText(err) });
     }
     if (!answer) return done({ published: false, outcome: 'indeterminate', reason: 'PublishAllXml returned no answer' });
-    if (answer.status >= 200 && answer.status < 300) return done({ published: true, outcome: 'published' });
+    if (answer.status >= 200 && answer.status < 300) {
+      // A success status over an OData error body, `HTTP 200 {"error":{...}}`, says both, so whether the publish ran is not known: not re-sent.
+      if (errorEnvelope(answer.body)) return done({ published: false, outcome: 'indeterminate', reason: answerText(answer) });
+      return done({ published: true, outcome: 'published' });
+    }
     if (!isSqlDeadlockVictim({ statusCode: answer.status, body: answer.body })) {
       return done({ published: false, outcome: 'error', reason: answerText(answer) });
     }
@@ -101,16 +106,19 @@ async function retryPublishAll(dataverse, { sleep = wait, delays = PUBLISH_RETRY
   return done({ published: false, outcome: 'deadlock' });
 }
 
+// A failure's words are read for tokens and shapes WHOLE before they are cut to 300 characters: a JWT cut before its second dot is no longer a shape.
 function errorText(err) {
-  return (err && err.message ? String(err.message) : String(err)).slice(0, 300);
+  return composedText(err && err.message ? String(err.message) : String(err)).slice(0, 300);
 }
 
 // Dataverse errors arrive as { error: { code, message } }; some surfaces capitalize the envelope as { Error: { message } }.
+const errorEnvelope = (body) => (body && typeof body === 'object' ? body.error || body.Error : undefined);
+
 function answerText(answer) {
   const body = answer.body;
-  const envelope = body && (body.error || body.Error);
+  const envelope = errorEnvelope(body);
   const message = envelope && envelope.message ? envelope.message : (typeof body === 'string' ? body : '');
-  return `HTTP ${answer.status}${message ? `: ${String(message).trim().slice(0, 300)}` : ''}`;
+  return `HTTP ${answer.status}${message ? `: ${composedText(String(message).trim()).slice(0, 300)}` : ''}`;
 }
 
 module.exports = { PUBLISH_STEP_MARKER, PUBLISH_RETRY_DELAYS_MS, isPublishStepDeadlock, isPublishAllRequest, publishOnceClient, retryPublishAll };

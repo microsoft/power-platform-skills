@@ -83,6 +83,9 @@ const STATIC_PLANTS = [
   ['require.resolve', { 'scripts/plant.js': `module.exports = () => require(require.resolve(${HOST_PARTS}));\n` }, /scripts\/plant\.js:1 .*require\.resolve/],
   ['a reload through require.cache', { 'scripts/plant.js': `module.exports = (k) => { delete require.cache[k]; };\n` }, /scripts\/plant\.js:1 .*require\.cache/],
   ['a loader internal', { 'scripts/plant.js': `const Module = require('node:module');\nmodule.exports = () => Module._load(${HOST_PARTS}, module);\n` }, /scripts\/plant\.js:2 .*_load/],
+  // The vendor build once redirected the SDK's imports with a resolve hook; it applies the SDK's own hosting steps now (hosting-steps.js),
+  // and a hook planted back in the build's folder is refused like one anywhere else.
+  ['a resolve hook in the vendor build', { 'scripts/_vendor-build/plant.js': "const Module = require('node:module');\nconst real = Module._resolveFilename;\nModule._resolveFilename = function (request, ...rest) { return real.call(this, request, ...rest); };\n" }, /scripts\/_vendor-build\/plant\.js:\d+ .*_resolveFilename/],
   ['a path built from the target\'s name', { 'scripts/plant.js': `const path = require('node:path');\nmodule.exports = () => require(path.join(__dirname, 'host', 'engine-build-host.js'));\n` }, /scripts\/plant\.js:2 .*names scripts\/host\/engine-build-host\.js/],
   ['a template naming the root', { 'scripts/plant.js': 'module.exports = (dir) => require(`${dir}/build-root.js`);\n' }, /scripts\/plant\.js:1 .*names scripts\/host\/build-root\.js/],
   ['an eager require of the host', { [ENTRY]: (text) => once(text, '#!/usr/bin/env node', "#!/usr/bin/env node\nconst eager = require('./host/engine-build-host.js');") }, /scripts\/build-model-app\.js:\d+ requires scripts\/host\/engine-build-host\.js .* outside its one sanctioned site/],

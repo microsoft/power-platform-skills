@@ -1,6 +1,6 @@
 'use strict';
 // The earlier app-spec.json in the output folder, read through the host's `sources` port instead of the live folder: ONE confined
-// capture of that one file (capturePriorSpec), and the prior-data readers readModelApp is handed over it (priorSnapshotReaders) —
+// capture of that one file (capturePriorSpec), and the prior-data readers readModelApp is handed over it (priorSnapshotReaders) -
 // the same readers specFileReaders gives the command line over the file, answering from the capture alone, so nothing is read
 // from the folder after the capture and nothing is read through a link.
 //
@@ -13,15 +13,15 @@
 // A host that answers neither the file nor a problem for it, or a shape the port contract refuses, is the host's defect and
 // throws; so does a capture the host rejects. A handle is released on every exit, the read's failure included. `stopIfCancelled`
 // (the run's: it throws once the run is cancelled) is asked before the snapshot and after each answer, so a cancel that came while
-// the host answered starts nothing more — a handle is then released and not read.
+// the host answered starts nothing more - a handle is then released and not read.
 //
 // An APPROVED ACTIVATION DIFFERENCE from the command line's readers, for an 'unsafe' spec. The command line refuses such a file for
-// its page keys (the WARNING "…could not be read (it is not a regular file with one name (link))…") but reads its authored
+// its page keys (the WARNING "...could not be read (it is not a regular file with one name (link))...") but reads its authored
 // languageCode and minimumPluginVersion floor THROUGH the link, at the pin probe before sign-in and at the late reads. These
 // readers read nothing through it: they keep no page key (the same WARNING, its reason the host's kind), pin no languageCode and
-// preserve no floor — the download goes on exactly as for an output folder with no earlier spec, an org language read included.
+// preserve no floor - the download goes on exactly as for an output folder with no earlier spec, an org language read included.
 // Instead the first point that consults the spec reports ONE structured fact, right after the page-keys warning when the app has
-// pages: { code: 'PRIOR_SPEC_UNSAFE_NOT_PRESERVED', notPreserved: ['languageCode', 'minimumPluginVersion'] } — no path, so a safe
+// pages: { code: 'PRIOR_SPEC_UNSAFE_NOT_PRESERVED', notPreserved: ['languageCode', 'minimumPluginVersion'] } - no path, so a safe
 // outcome may carry it; a command-line shim words it with the file's name. The final write's own replaceability check is not
 // changed by this: it decides, as before, whether a linked spec may be replaced at all. Negative control: an ordinary earlier spec
 // (one name, a regular file) preserves both values exactly as the command line's readers do, and reports no fact.
@@ -36,7 +36,7 @@ const PRIOR_SPEC_UNSAFE_NOT_PRESERVED = 'PRIOR_SPEC_UNSAFE_NOT_PRESERVED';
 const NOT_PRESERVED = Object.freeze(['languageCode', 'minimumPluginVersion']);
 // The CEILING on the earlier spec's bytes for a LOCAL host's run, near what the command line's own read of the file allowed. It
 // read the spec with fs.readFileSync(path, 'utf8'), which refuses a file whose byte length is at or above the longest string the
-// runtime makes — 2^29 - 24 on 64-bit V8 — so the largest it read whole is one byte less. The engine cannot ask its runtime for
+// runtime makes - 2^29 - 24 on 64-bit V8 - so the largest it read whole is one byte less. The engine cannot ask its runtime for
 // that length, so this is a ceiling, not the cutoff: a Node host computes the exact bound from its own Node and passes it tighter
 // (host/app-read-download.js PRIOR_MAX_BYTES). The hosting profile keeps the port's own bound (MAX_SOURCE_BYTES).
 const LOCAL_PRIOR_SPEC_MAX_BYTES = 2 ** 29 - 24;
@@ -114,7 +114,7 @@ function priorSnapshotReaders(capture, { decode } = {}) {
 }
 
 // What the command line's pin probe (download-model-app.js readAuthoredLanguageCode) reads before sign-in, from the capture: the
-// languageCode an ordinary earlier spec pins, or undefined — for no spec, an unreadable or malformed one, and an unsafe one alike.
+// languageCode an ordinary earlier spec pins, or undefined - for no spec, an unreadable or malformed one, and an unsafe one alike.
 // `readers` (priorSnapshotReaders over THIS capture) give it their decoded text, so the pin and the reads decode the spec once;
 // else it is decoded here, with `decode` as for the readers, for the pin alone.
 function priorPinnedLanguageCode(capture, { decode, readers } = {}) {

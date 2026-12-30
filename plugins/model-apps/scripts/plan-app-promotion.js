@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Plans promoting an app from one environment to another — PLAN ONLY. The target environment's SDK reads both
+// Plans promoting an app from one environment to another - PLAN ONLY. The target environment's SDK reads both
 // environments (GET only) and says whether the package could be promoted: ready, refused (with every refusal) or unknown.
 // There is no apply here and no fallback to a plain solution import; engine/read/promotion-plan.js explains why.
 
@@ -8,7 +8,7 @@ const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require
 const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
 const { createAzHttpClient } = require('./host/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedText } = require('./host/output-redaction.js');
 const { findingOf } = require('../engine/support/readonly-operations.js');
 const { runReadOperation } = require('./host/read-operation.js');
 const { createNodeStateFiles } = require('./host/node/state-files.js');
@@ -23,7 +23,7 @@ const VALUED = ['source-env', 'target-env', 'package', 'app', 'settings', 'requi
 
 function usageExit(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`${message ? `✗ ${message}\n` : ''}${USAGE}\n`);
+  process.stderr.write(`${message ? `\u2717 ${composedText(message)}\n` : ''}${USAGE}\n`);
   process.exit(1);
 }
 

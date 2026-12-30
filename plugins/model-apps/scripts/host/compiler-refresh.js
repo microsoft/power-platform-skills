@@ -1,7 +1,7 @@
 'use strict';
 // The Node host module of the explicit compiler refresh: its logic, and why it is a reviewed source change, is
 // engine/features/pages/compiler-refresh.js. This file keeps the API it had: `deps.typescript` may be the compiler or a function that
-// answers it, and when none is given the vendored compiler (host/typescript-compiler.js) is loaded — lazily, only when a refresh is
+// answers it, and when none is given the vendored compiler (host/typescript-compiler.js) is loaded - lazily, only when a refresh is
 // to be proposed.
 const engine = require('../../engine/features/pages/compiler-refresh.js');
 

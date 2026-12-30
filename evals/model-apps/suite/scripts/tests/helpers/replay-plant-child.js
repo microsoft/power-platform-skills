@@ -68,7 +68,7 @@ const PLANTS = {
   // guard behind the first, so the plant drops both: with only the first gone, the lost write is still sent once.
   'resend-after-lost': {
     'http-client.js': [
-      ['        if (conditional) {\n          throw markWriteAnswerLost(transportError(res, `Request failed: ${scrubText(res.error)} — this conditional', '        if (false) {\n          throw markWriteAnswerLost(transportError(res, `Request failed: ${scrubText(res.error)} — this conditional'],
+      ['        if (conditional) {\n          throw markWriteAnswerLost(transportError(res, `Request failed: ${scrubText(res.error)}', '        if (false) {\n          throw markWriteAnswerLost(transportError(res, `Request failed: ${scrubText(res.error)}'],
       ['const resendable = createOnce || writeOnce ? provedNotDispatched(res)', 'const resendable = createOnce ? provedNotDispatched(res)'],
     ],
   },

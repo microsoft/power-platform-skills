@@ -1,60 +1,115 @@
 'use strict';
-// The PREVIOUS release's vendored SDK bundle, for the tests that prove a workspace it wrote is read by this release's
-// (workspace-upgrade-*-real-bundle.test.js, and the business-rule and flow upgrade cases).
+// The vendored SDKs of EARLIER releases, for the tests that prove a workspace they wrote is read by this release's
+// (workspace-upgrade-*-real-bundle.test.js, and the business-rule and flow upgrade cases). A maker can update from any release, so the
+// list holds more than the last one: 2.30.0, the release before this, and 2.20.6, the last that shipped the retired single-file SDK.
 //
-// Where it comes from, in order: the file MODEL_APPS_PREVIOUS_BUNDLE names (CI fetches the release commit by hash and
-// extracts the bundle there: .github/workflows/model-apps-script-tests.yml), else the release commit in this checkout's
-// git history. Either way its SHA-256 must be the release's, so a wrong file or commit fails loudly instead of proving the
-// upgrade from something else. Where neither is there, the tests skip — except in CI (GITHUB_ACTIONS), where a missing
-// baseline is a failure: the proof must run there.
+// Each is read from its release commit in this checkout's git history; CI fetches the commits by their hashes
+// (.github/workflows/model-apps-script-tests.yml, step fetch-previous-sdk-bundles). Each file's SHA-256 must be the release's, so a wrong
+// commit fails loudly instead of proving the upgrade from something else. Where the history does not hold one, its tests skip - except in
+// CI (GITHUB_ACTIONS), where a missing baseline is a failure: the proof must run there.
 //
-// On the next re-vendor, point PREVIOUS_RELEASE and PREVIOUS_BUNDLE_SHA256 at the release being replaced (and the workflow's
-// fetch at the same commit: tests/run-tests.test.js holds them equal).
+// On the next re-vendor, add the release being replaced (and its commit to the workflow's fetch: tests/run-tests.test.js holds the two equal);
+// keep the others.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { fromHistory } = require('./git-history.js');
 const { makeTempDir } = require('./temp-dirs.js');
+const { createMakerSdkFactory } = require('../../../../../../plugins/model-apps/engine/transport/sdk-facade.js');
 
-const PREVIOUS_RELEASE = '5b6866cfe02c716f729728becc76f312d1204527'; // model-apps 2.20.6
-const PREVIOUS_BUNDLE_SHA256 = 'a7f59f9683114f30ed8252c1e84824bc81e282dc3b7fa2653153be2398125f3f';
-const BUNDLE_PATH = 'plugins/model-apps/scripts/vendor/cds-maker-sdk.cjs';
+const FOLDER = 'plugins/model-apps/scripts/vendor';
+const BUNDLE = 'cds-maker-sdk.cjs';
+const ADAPTERS = 'cds-maker-sdk.node.cjs';
+const RELEASES = Object.freeze({
+  // A hosted core and its Node adapters.
+  '2.30.0': Object.freeze({
+    commit: '91e5124e714a784608f0589fa61571df224e3bcb',
+    core: 'ffb551beb36d153c137d141fad90e2043f1f220c961adedd3a54c9f9f941e413',
+    adapters: '77b953eb3f5f2f87cebcc827db6bc63fcdbbe813535cbc4b6fea5922adc08bf0',
+  }),
+  // One file.
+  '2.20.6': Object.freeze({
+    commit: '5b6866cfe02c716f729728becc76f312d1204527',
+    bundle: 'a7f59f9683114f30ed8252c1e84824bc81e282dc3b7fa2653153be2398125f3f',
+  }),
+});
+const PREVIOUS_RELEASES = Object.freeze(Object.keys(RELEASES));
 const IN_CI = Boolean(process.env.GITHUB_ACTIONS);
+// What those releases' files install on the process as they load, because their SDK reads them there.
+const BROWSER_NAMES = ['window', 'self', 'navigator', 'document'];
 
-function bytesOfPrevious() {
-  const named = process.env.MODEL_APPS_PREVIOUS_BUNDLE;
-  if (named) return { bytes: fs.readFileSync(named), from: named };
+function bytesOf(release, file, sha256) {
   // `cat-file blob` gives the committed bytes as they are: no checkout filter (line ends) is applied. Null only where the history
   // does not hold the release; any other failure of git is thrown (helpers/git-history.js).
-  const bytes = fromHistory(['cat-file', 'blob', `${PREVIOUS_RELEASE}:${BUNDLE_PATH}`], { cwd: __dirname, maxBuffer: 64 * 1024 * 1024 });
-  return bytes ? { bytes, from: `git ${PREVIOUS_RELEASE}` } : null;
+  const bytes = fromHistory(['cat-file', 'blob', `${RELEASES[release].commit}:${FOLDER}/${file}`], { cwd: __dirname, maxBuffer: 64 * 1024 * 1024 });
+  if (!bytes) return null;
+  const sha = crypto.createHash('sha256').update(bytes).digest('hex');
+  if (sha !== sha256) throw new Error(`${file} of release ${release} has SHA-256 ${sha}, not the release's ${sha256}`);
+  return bytes;
 }
 
-let loaded;
-// The previous bundle as a module of its own, or null where it is not available.
-function previousBundle() {
-  if (loaded !== undefined) return loaded;
-  const found = bytesOfPrevious();
-  if (!found) return (loaded = null);
-  const sha = crypto.createHash('sha256').update(found.bytes).digest('hex');
-  if (sha !== PREVIOUS_BUNDLE_SHA256) throw new Error(`the previous release's SDK bundle from ${found.from} has SHA-256 ${sha}, not the release's ${PREVIOUS_BUNDLE_SHA256}`);
-  const file = path.join(makeTempDir('previous-bundle-'), 'cds-maker-sdk.cjs');
-  fs.writeFileSync(file, found.bytes);
-  return (loaded = require(file));
+// `load` with what the loaded files add to the process taken off again: this release's core finds no browser names there, so they must not
+// stay and change what the other half of a comparison does. The release's own SDK gets them as names of its module (withBrowserNames).
+function withoutLeftovers(load) {
+  const held = new Set(BROWSER_NAMES.filter((name) => name in globalThis));
+  try {
+    return load();
+  } finally {
+    for (const name of BROWSER_NAMES) if (!held.has(name)) delete globalThis[name];
+  }
+}
+// A module's text whose browser names are the values the process held when `browser-names.cjs` beside it was first loaded.
+const withBrowserNames = (text) => `const { ${BROWSER_NAMES.join(', ')} } = require('./browser-names.cjs');\n${text}`;
+
+// 2.30.0: the adapters install the names and then require the core by a relative name, e.g. require("./<core file>.cjs"), which is the
+// core's file in the release. They are required first, as that release's scripts did.
+function loadSplit(release, dir) {
+  const { core: coreSha, adapters: adaptersSha } = RELEASES[release];
+  const node = bytesOf(release, ADAPTERS, adaptersSha);
+  if (!node) return null;
+  const names = [...new Set([...node.toString('utf8').matchAll(/require\("\.\/([\w.-]+\.cjs)"\)/g)].map((m) => m[1]))];
+  if (names.length !== 1) throw new Error(`the Node adapters of release ${release} require ${names.length} local files, not one core`);
+  const [coreFile] = names;
+  fs.writeFileSync(path.join(dir, coreFile), withBrowserNames(bytesOf(release, coreFile, coreSha).toString('utf8')));
+  fs.writeFileSync(path.join(dir, ADAPTERS), node);
+  const adapters = require(path.join(dir, ADAPTERS));
+  const sdk = require(path.join(dir, coreFile));
+  return { ...sdk, ...adapters, createMakerSdk: createMakerSdkFactory(sdk, { parseUrl: (text) => new URL(text) }) };
+}
+// 2.20.6: one file, which installs the names itself before it reads them. It is loaded once as it is to learn them, and once with them as its own.
+function loadSingle(release, dir) {
+  const bytes = bytesOf(release, BUNDLE, RELEASES[release].bundle);
+  if (!bytes) return null;
+  fs.writeFileSync(path.join(dir, 'installs-names.cjs'), bytes);
+  fs.writeFileSync(path.join(dir, BUNDLE), withBrowserNames(bytes.toString('utf8')));
+  require(path.join(dir, 'installs-names.cjs'));
+  return require(path.join(dir, BUNDLE));
 }
 
-// The `skip` option of a test that needs the previous bundle: false where it is available, and in CI (where its absence then
-// fails the test, through requirePrevious); the reason elsewhere.
-function skipWithoutPrevious() {
-  if (previousBundle() || IN_CI) return false;
-  return `the previous release's SDK bundle is not available (no git history for ${PREVIOUS_RELEASE}; set MODEL_APPS_PREVIOUS_BUNDLE)`;
+const loaded = new Map();
+// The release's SDK in the shape its scripts loaded it, or null where it is not available.
+function previousBundle(release) {
+  if (!Object.hasOwn(RELEASES, release)) throw new Error(`no release ${release} here: ${PREVIOUS_RELEASES.join(', ')}`);
+  if (!loaded.has(release)) {
+    const dir = makeTempDir('previous-bundle-');
+    fs.writeFileSync(path.join(dir, 'browser-names.cjs'), `module.exports = { ${BROWSER_NAMES.map((name) => `${name}: globalThis.${name}`).join(', ')} };\n`);
+    loaded.set(release, withoutLeftovers(() => (RELEASES[release].bundle ? loadSingle : loadSplit)(release, dir)));
+  }
+  return loaded.get(release);
 }
 
-// The previous bundle, or a failure that says what CI must provide.
-function requirePrevious() {
-  const bundle = previousBundle();
-  if (!bundle) throw new Error(`the previous release's SDK bundle is required here: fetch ${PREVIOUS_RELEASE} and set MODEL_APPS_PREVIOUS_BUNDLE to its ${BUNDLE_PATH}`);
+// The `skip` option of a test that needs the release's SDK: false where it is available, and in CI (where its absence then fails the
+// test, through requirePrevious); the reason elsewhere.
+function skipWithoutPrevious(release) {
+  if (previousBundle(release) || IN_CI) return false;
+  return `the SDK of release ${release} is not available (no git history for ${RELEASES[release].commit})`;
+}
+
+// The release's SDK, or a failure that says what CI must provide.
+function requirePrevious(release) {
+  const bundle = previousBundle(release);
+  if (!bundle) throw new Error(`the SDK of release ${release} is required here: fetch ${RELEASES[release].commit}`);
   return bundle;
 }
 
-module.exports = { PREVIOUS_RELEASE, PREVIOUS_BUNDLE_SHA256, BUNDLE_PATH, previousBundle, skipWithoutPrevious, requirePrevious };
+module.exports = { RELEASES, PREVIOUS_RELEASES, previousBundle, skipWithoutPrevious, requirePrevious };

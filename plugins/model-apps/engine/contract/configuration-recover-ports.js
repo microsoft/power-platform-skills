@@ -2,27 +2,27 @@
 // The ports of the `configuration.recover` operation (engine/operations/configuration-recover.js), by port and method: data only, so the
 // descriptor reads them without loading the run (engine/features/configuration/configuration-recovery-run.js, whose host has exactly these
 // members; the Node host is scripts/host/configuration-recovery-node.js).
-//   environment — the platform, as the host holds it (the one port: the Node host binds an operation's methods on its environment):
-//     artifacts, bindings, plan, state, recovery — () => the configuration modules the command reads rows, plans, receipts and recovery
+//   environment - the platform, as the host holds it (the one port: the Node host binds an operation's methods on its environment):
+//     artifacts, bindings, plan, state, recovery - () => the configuration modules the command reads rows, plans, receipts and recovery
 //       decisions with (configuration-artifacts, -create-bindings, -create-plan, -create-state, -create-recovery), each member read off
 //       the module at its use;
-//     kindTable, receiptKindTable — () => the create plan's two kind tables;
+//     kindTable, receiptKindTable - () => the create plan's two kind tables;
 //     halt, readJsonArg, dataverseOrigin, migrateAppSpec, appUniqueName, withAppBuildLease, buildLockName, readOnlyHttpClient,
 //       isRestrictedSolution, guardDeclarationsOf, legacyConfigurationArtifacts, checkLegacyConfigurationPair, isLegacyCopyRefusal,
-//       hasUnsyncedEdits, disposeSdk — the host's functions of those names (the build's own: the App Spec read and migration, the app's
+//       hasUnsyncedEdits, disposeSdk - the host's functions of those names (the build's own: the App Spec read and migration, the app's
 //       build lease, the GET-only client wrapper, the legacy workspace copies' check, the SDK's unsynced-edit compare and its disposal),
 //       save guardDeclarationsOf, which is configuration-create-guard's createDeclarationsOf: renamed as a port, because a port method
 //       named create<Something> is read as a create by the create register's scan (engine/contract/create-kinds.json), and this one
 //       only lists what the App Spec declares;
-//     resolvePath, joinPath, dirname, basename — the platform's path work, each handed one producer of its arguments (`() => [...args]`),
+//     resolvePath, joinPath, dirname, basename - the platform's path work, each handed one producer of its arguments (`() => [...args]`),
 //       which it calls only once it has taken its platform's function;
-//     draftKinds — () => the SDK artifact type of the two receipt root kinds whose workspace copy a build fetches over (Custom API,
+//     draftKinds - () => the SDK artifact type of the two receipt root kinds whose workspace copy a build fetches over (Custom API,
 //       duplicate rule), read from the kind table by the host once;
-//     exists(path), readText(file), readdirRecursive(dir) — the local disk, read only (readText throws as a file read does, its `code`
+//     exists(path), readText(file), readdirRecursive(dir) - the local disk, read only (readText throws as a file read does, its `code`
 //       kept; readdirRecursive answers every entry name below dir and throws as a listing does);
-//     workspaceStorage(dir), readOnlySdk(storage, origin) — the build's workspace storage, and an SDK over it that can only compare a
+//     workspaceStorage(dir), readOnlySdk(storage, origin) - the build's workspace storage, and an SDK over it that can only compare a
 //       copy with its snapshot (every write, delete and request refused);
-//     httpClient(origin) — the default Dataverse client (its token is the host's), which the operation hands the rules as the client of a
+//     httpClient(origin) - the default Dataverse client (its token is the host's), which the operation hands the rules as the client of a
 //       caller that hands none.
 // The command sends GETs only (every client is wrapped by readOnlyHttpClient before use); what it writes is local: the receipt, a
 // quarantine pair and the build lease's lock, all through the configuration modules and withAppBuildLease. Its warnings are the

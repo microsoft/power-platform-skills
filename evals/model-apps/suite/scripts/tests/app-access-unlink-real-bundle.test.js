@@ -58,8 +58,11 @@ async function linked(harness, org) {
   return rows.length > 0;
 }
 
+// Every build after the first grants on a table an earlier run created, so it needs the maker's approval of that grant (the first one,
+// which creates the table, does not — the key is harmless there).
+const READER_GRANT = 'grant:role:ticket%20reader@root/contoso_ticket/read=user';
 async function buildOk(h, appAccess) {
-  const { result } = await h.harness.build(spec(appAccess), { sampleData: false, verify: false });
+  const { result } = await h.harness.build(spec(appAccess), { sampleData: false, verify: false, authorize: [READER_GRANT] });
   return result;
 }
 

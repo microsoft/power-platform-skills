@@ -32,10 +32,10 @@ const { scopedClient, scopeOf } = require('../../../../../plugins/model-apps/eng
 const { CONFIGURATION_WRITE } = require('../../../../../plugins/model-apps/engine/context/configuration-scope.js');
 const { openWorkflowEffect } = require('../../../../../plugins/model-apps/engine/context/workflow-effect-gate.js');
 
-// The vendored SDK is a hosted core plus Node adapters; under Node the adapters file is loaded first (it installs the
-// headless `window` the core needs at load) and the compat entry is handed the core.
+// The vendored SDK is a hosted core plus Node adapters; under Node the adapters file is loaded first (in
+// the order host/sdk-bundle.js loads them) and the compat entry is handed the core.
 const SDK_NODE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.node.cjs');
-const SDK_CORE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs');
+const SDK_CORE = require('../../../../../plugins/model-apps/scripts/vendor/cds-maker-sdk.core.cjs');
 const { ROW_A, ROW_B, deferred } = S;
 const sha256Of = (body) => crypto.createHash('sha256').update(canonicalJson(body), 'utf8').digest('hex');
 const json = (value) => ({ statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) });
@@ -181,20 +181,18 @@ const META = (entity, n) => `GET EntityDefinitions(LogicalName='${entity}') #${n
 const CONFIGURATION_EXPECTED = {
   interleaved: {
     // B (no gate) is sent again after its throttle and succeeds; A (gated) is sent once and handed its first answer.
-    trail: [META('account', 1), META('account', 2), 'POST accounts #1', 'POST accounts #2',
-      META('environmentvariabledefinition', 1), META('environmentvariabledefinition', 2), 'POST environmentvariabledefinitions #1'],
+    // The collection name of a platform table is known (engine/transport/dataverse-shim.js KNOWN_SET_NAMES), so only `account` is asked for.
+    trail: [META('account', 1), META('account', 2), 'POST accounts #1', 'POST accounts #2', 'POST environmentvariabledefinitions #1'],
     outcomes: ['status 429', 'ok'],
   },
   parallel: {
-    // Metadata reads interleave with the writes; a read keeps its retry inside the gate. The update and the query of `solution`
-    // ask its collection name together and share the one lookup in flight (the SDK's per-connection cache, since SDK commit
-    // 4e3a1001250e): one throttled send and its retry, for both.
-    trail: [META('customapi', 1), META('solution', 1), 'POST duplicaterules #1', META('customapi', 2),
-      META('solution', 2), 'POST customapis #1', `PATCH solutions(${ROW_A}) #1`, 'GET solutions #1', 'GET solutions #2'],
+    // The metadata read interleaves with the writes; a read keeps its retry inside the gate.
+    trail: [META('customapi', 1), 'POST duplicaterules #1', `PATCH solutions(${ROW_A}) #1`, 'GET solutions #1', META('customapi', 2),
+      'GET solutions #2', 'POST customapis #1'],
     outcomes: ['status 429', 'status 429', 'ok', 'status 429'],
   },
   deferred: {
-    trail: [META('connectionreference', 1), META('connectionreference', 2), 'POST connectionreferences #1'],
+    trail: ['POST connectionreferences #1'],
     outcomes: ['scheduled', 'status 429'],
   },
   outside: {
@@ -264,15 +262,15 @@ const WORKFLOW_SCENARIOS = {
     });
     return { trail: h.trail, outcomes: [r, await done.promise], marks: f.marks };
   },
-  // The client is the one layer that re-sends a deadlock victim: the metadata read before the effect's write loses a SQL deadlock on
-  // every one of the client's six attempts, the client hands the 500 back, and the SDK — its own deadlock re-send off
-  // (`deadlockResend: false`) — sends it no seventh time from a timer. So the effect's write is never sent, nor marked.
+  // The client is the one layer that re-sends a deadlock victim: the metadata read before a write inside the effect (of a table whose
+  // collection name is not known) loses a SQL deadlock on every one of the client's six attempts, the client hands the 500 back, and the
+  // SDK — its own deadlock re-send off (`deadlockResend: false`) — sends it no seventh time from a timer. So the write is never sent.
   async clientOwnsDeadlock(mode) {
     const f = S.fakeEffectStore(sha256Of);
-    const victim = (key, n) => (key === "GET EntityDefinitions(LogicalName='workflow')" && n <= CLIENT_DEADLOCK_ATTEMPTS ? DEADLOCK : null);
+    const victim = (key, n) => (key === "GET EntityDefinitions(LogicalName='new_note')" && n <= CLIENT_DEADLOCK_ATTEMPTS ? DEADLOCK : null);
     const h = harness({ workflowEffectGate: createWorkflowEffectGate({ store: f.store }), answer: victim });
     const sdk = compatSdk(h.client);
-    const outcomes = [await mode.workflow(sdk, f.effect, (op) => settle(op.updateRecord('workflow', ROW_A, f.body)))];
+    const outcomes = [await mode.workflow(sdk, f.effect, (op) => settle(op.createRecord('new_note', { new_name: 'x' })))];
     return { trail: h.trail, outcomes, marks: f.marks };
   },
   // The note of the effect's answer fails (the records port is down). Today's route passes the failure on to the operation
@@ -313,8 +311,7 @@ const ROW = (id) => `workflows(${id})`;
 const MARKS = ['dispatching effect-1', 'unconfirmed effect-1'];
 const WORKFLOW_EXPECTED = {
   interleaved: {
-    // The entity's set name is read once (a 503, then its answer): the SDK remembers it, so the later writes read no metadata.
-    trail: [META('workflow', 1), META('workflow', 2), `PATCH ${ROW(ROW_B)} #1`, `PATCH ${ROW(ROW_B)} #2`, `PATCH ${ROW(ROW_A)} #1`],
+    trail: [`PATCH ${ROW(ROW_B)} #1`, `PATCH ${ROW(ROW_B)} #2`, `PATCH ${ROW(ROW_A)} #1`],
     outcomes: ['status 429', 'ok', 'refused'],
     marks: MARKS,
   },
@@ -328,31 +325,31 @@ const WORKFLOW_EXPECTED = {
     marks: [],
   },
   secondWrite: {
-    trail: [META('workflow', 1), META('workflow', 2), `PATCH ${ROW(ROW_A)} #1`],
+    trail: [`PATCH ${ROW(ROW_A)} #1`],
     outcomes: ['status 429', 'refused'],
     marks: MARKS,
   },
   deferred: {
-    trail: [META('workflow', 1), META('workflow', 2), `PATCH ${ROW(ROW_A)} #1`],
+    trail: [`PATCH ${ROW(ROW_A)} #1`],
     outcomes: ['scheduled', 'status 429'],
     marks: MARKS,
   },
-  outside: { trail: [META('workflow', 1), META('workflow', 2), `PATCH ${ROW(ROW_A)} #1`, `PATCH ${ROW(ROW_A)} #2`], outcomes: ['ok'], marks: [] },
+  outside: { trail: [`PATCH ${ROW(ROW_A)} #1`, `PATCH ${ROW(ROW_A)} #2`], outcomes: ['ok'], marks: [] },
   markFails: {
-    trail: [META('workflow', 1), META('workflow', 2)],
+    trail: [],
     outcomes: [`error Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/${ROW(ROW_A)}: the records port is down`, 'ok'],
     marks: [],
     state: 'definitely-unsent',
   },
   noteFails: {
-    trail: [META('workflow', 1), META('workflow', 2), `PATCH ${ROW(ROW_A)} #1`],
+    trail: [`PATCH ${ROW(ROW_A)} #1`],
     outcomes: [`error Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/${ROW(ROW_A)}: the records port is down`, 'ok'],
     marks: ['dispatching effect-1'],
     state: 'dispatching',
   },
   clientOwnsDeadlock: {
     // Six client attempts and no SDK re-send; the write is not sent.
-    trail: Array.from({ length: CLIENT_DEADLOCK_ATTEMPTS }, (_, i) => META('workflow', i + 1)),
+    trail: Array.from({ length: CLIENT_DEADLOCK_ATTEMPTS }, (_, i) => META('new_note', i + 1)),
     outcomes: ['status 500'],
     marks: [],
   },
@@ -360,14 +357,14 @@ const WORKFLOW_EXPECTED = {
 
 // The one scenario where the library's view answers otherwise: it ends when its operation settles, so a write scheduled to
 // run after that is not sent (the ambient gate followed the timer and sent it; a scoped client built by hand is never
-// ended, so `explicit` still does). The workflow view refuses only the effect's write: its metadata read still goes.
+// ended, so `explicit` still does). The workflow view refuses only the effect's write.
 const ENDED = (what) => `error Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/${what} was not sent: the operation its run scope was made for has ended`;
 const VIEW_ENDED = {
   configuration: {
-    deferred: { trail: [], outcomes: ['scheduled', ENDED("EntityDefinitions(LogicalName='connectionreference')?$select=EntitySetName: a request")] },
+    deferred: { trail: [], outcomes: ['scheduled', ENDED('connectionreferences: a request')] },
   },
   workflow: {
-    deferred: { trail: [META('workflow', 1), META('workflow', 2)], outcomes: ['scheduled', ENDED(`workflows(${ROW_A}): a PATCH of a workflow`)], marks: [] },
+    deferred: { trail: [], outcomes: ['scheduled', ENDED(`workflows(${ROW_A}): a PATCH of a workflow`)], marks: [] },
   },
 };
 

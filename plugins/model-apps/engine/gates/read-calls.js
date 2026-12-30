@@ -4,26 +4,31 @@
 //
 // `readCallsOf` answers the `calls` a facade is made with (transport/read-only-session.js readOnlyFacade): each `open()` opens one
 // child scope of the gate run beneath `base` (the family's root view, or a theme read's child scope), its `readCall` facet a token
-// made for that call alone, and answers the SDK as that scope sees it — so every request of the call, on every page and every retry
+// made for that call alone, and answers the SDK as that scope sees it - so every request of the call, on every page and every retry
 // beneath one, carries the call's identity, and no other call's. The scope is opened synchronously (`withScope` runs its function at
 // once) and held open until `end(verdict)`: no promise turn is added to the caller's chain. `end` hands the verdict to the checked
 // transport and, unless the chain goes on ('open'), closes the scope at once: a request of the call after it ends is refused.
 //
 // `chainFaultOf` is what the family's page chains left when the operation's use ended: a refused follow, a call that completed with
-// a page unread, or a declared chain still holding a page. Any of them makes the run fail, however the operation answered — its
+// a page unread, or a declared chain still holding a page. Any of them makes the run fail, however the operation answered - its
 // caller may have caught the refusal and gone on with fewer rows, which is never a successful read.
 
 const { SESSION_CLOSED } = require('../transport/read-only-session.js');
 const { CONTINUATION_UNFINISHED } = require('../transport/continuation-chain.js');
 
 /**
- * @param {{ record: { gateRun: object, checked: object }, base: { withScope: Function }, made: object, makeError: Function }} parts
- * @returns {{ open(): { sdk: object, end(verdict: string): void } }}
+ * `optional` says whether this family can make a read the run can do without (`open(true)`): one whose call's token says `once`, so
+ * the gate has each of its requests sent once, whatever answers (gate-run.js `sendOnce`) - never again after a refused token, so it
+ * cannot have the run signed in anew. The transport says so (run-transport.js `optionalReads`): not where the host signs, as there the
+ * answer itself can end the run, nor in a run with a deadline, whose time a slow one would take from the reads the run needs.
+ * @param {{ record: { gateRun: object, checked: object }, base: { withScope: Function }, made: object, makeError: Function, optional?: boolean }} parts
+ * @returns {{ optional: boolean, open(once?: boolean): { sdk: object, end(verdict: string): void } }}
  */
-function readCallsOf({ record, base, made, makeError }) {
+function readCallsOf({ record, base, made, makeError, optional = false }) {
   return Object.freeze({
-    open() {
-      const token = Object.freeze(Object.create(null));
+    optional,
+    open(once = false) {
+      const token = Object.freeze(Object.assign(Object.create(null), once ? { once: true } : {}));
       let view = null;
       let release = null;
       const opened = base.withScope(record.gateRun.readCall(token), (scoped) => {

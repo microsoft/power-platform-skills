@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=recorded kind=behaviour
 
 // Unit tests for the per-eval workflow expectations that grade a run's recorded evidence
 // (lib/assertions-layer-1.js and lib/preservation-contract.js): eval 3's Preservation Constraints and

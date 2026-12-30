@@ -108,8 +108,9 @@ const portsFile = path.join(ROOT, 'engine', 'support', 'required-ports.js');
 if (fs.existsSync(path.join(ROOT, 'engine', 'features', 'app', 'genpage-backend.js'))) {
   const ports = require(portsFile);
   const real = ports.takePorts;
-  ports.takePorts = (where, given, spec) => {
-    const answer = real(where, given, spec);
+  // Every argument is passed on: a caller's fourth (the optional ports it takes) is part of what it is answered.
+  ports.takePorts = (where, given, ...rest) => {
+    const answer = real(where, given, ...rest);
     if (where === 'createGenpageBackend') taken = answer;
     return answer;
   };
@@ -162,7 +163,10 @@ async function main() {
     }
     probing = false;
   }
-  const out = { accesses, receivers: Object.fromEntries(Object.entries(receivers).map(([label, set]) => [label, [...set].sort()])), direct };
+  // `hashed`: whether the engine took the binding's optional `hash` port (null on a host whose binding does not make the backend through
+  // the engine's factory). With it the backend names its pages through the port, not the engine's own sha256 (genpage-backend.js sha256Of).
+  const hashed = taken ? Boolean(taken.hash) : null;
+  const out = { accesses, receivers: Object.fromEntries(Object.entries(receivers).map(([label, set]) => [label, [...set].sort()])), direct, hashed };
   process.stdout.write(`${JSON.stringify(out)}\n`);
 }
 

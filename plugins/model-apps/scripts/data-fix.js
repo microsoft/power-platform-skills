@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 'use strict';
 // Bulk data repair of existing rows: plan (GET-only), apply an approved plan, resume its notAttempted rows, revert.
-// host/data-fix-runner.js holds the rules; this is the command line around it. Business values — before/after, row names,
-// the filter text — go only to the private files under <app-dir>/.data-fix/<planId>/; stdout carries counts, codes,
+// host/data-fix-runner.js holds the rules; this is the command line around it. Business values - before/after, row names,
+// the filter text - go only to the private files under <app-dir>/.data-fix/<planId>/; stdout carries counts, codes,
 // digests and paths. This plugin sends no telemetry from this command.
 //
 // Exit status: 0 only when the operation made every planned change (`operation.status` repaired / reverted /
 // nothingToWrite / nothingToRevert), or for a plan or a revert review, which write nothing. Any other operation status
-// — unknown, failed, conflicted, partial, unverified, unrevertible — exits 1 with the same JSON: a repair that kept
+// - unknown, failed, conflicted, partial, unverified, unrevertible - exits 1 with the same JSON: a repair that kept
 // another maker's change or stopped part-way is not a success, and neither is a revert that left a write it cannot undo
 // (a row whose outcome is unknown, or one written without the token a revert needs), even though everything it did is
 // recorded and can be resumed or reverted.
@@ -16,12 +16,12 @@ const fs = require('node:fs');
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
 const { createAzHttpClient } = require('./host/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { makeWritesBlocking, composedText } = require('./host/output-redaction.js');
 const { findingOf } = require('../engine/support/readonly-operations.js');
 const runner = require('./host/data-fix-runner.js');
 // The engine's host is loaded when a verb runs, not for --help or a refused flag (the entry scripts' lazy-loading rule).
 const { lazyFunctions } = require('../engine/support/lazy-functions.js');
-const { runDataFixOnEngine, dataFixInput } = lazyFunctions(() => require('./host/data-fix-run.js'));
+const { runDataFixOnEngine, dataFixInput, stoppedInFlight } = lazyFunctions(() => require('./host/data-fix-run.js'));
 
 const USAGE = [
   'Usage:',
@@ -44,11 +44,11 @@ const VERBS = {
 
 function usageExit(message) {
   makeWritesBlocking(process.stdout, process.stderr);
-  process.stderr.write(`${message ? `✗ ${message}\n` : ''}${USAGE}\n`);
+  process.stderr.write(`${message ? `\u2717 ${composedText(message)}\n` : ''}${USAGE}\n`);
   process.exit(1);
 }
 
-// The request the SDK plans: a JSON file (rows mode needs one — each row's id and set), or the four filter flags.
+// The request the SDK plans: a JSON file (rows mode needs one - each row's id and set), or the four filter flags.
 function requestOf(flags) {
   if (flags.request) {
     if (flags.table || flags.filter || flags.set || flags['max-rows']) throw new runner.DataFixRunnerError('DATA_FIX_REQUEST_INVALID', '--request replaces --table, --filter, --set and --max-rows.');
@@ -111,7 +111,7 @@ async function main() {
   // A write's success is the whole operation's, not the last attempt's: an earlier unknown row, a conflict, a stop
   // part-way all exit non-zero. A plan and a revert review carry no operation status of their own to fail on.
   const ok = result.operation && !result.approvalNeeded ? runner.OPERATION_SUCCESS.includes(result.operation.status) : true;
-  emitResult(ok, { ok, verb, ...result }, { ascii: true });
+  emitResult(ok, { ok, verb, ...(ok ? {} : stoppedInFlight(result)), ...result }, { ascii: true });
 }
 
 module.exports = { requestOf };

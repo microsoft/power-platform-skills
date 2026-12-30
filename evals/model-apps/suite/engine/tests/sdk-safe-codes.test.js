@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const VENDORED = path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.v2.core.cjs');
+const VENDORED = path.join(PLUGIN_ROOT, 'scripts', 'vendor', 'cds-maker-sdk.core.cjs');
 const PINNED = path.join(PLUGIN_ROOT, 'engine', 'sdk-safe-codes.json');
 
 // The bundle's table is minified object-literal text, one entry per code, e.g.

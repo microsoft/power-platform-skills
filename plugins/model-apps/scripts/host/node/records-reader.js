@@ -1,6 +1,6 @@
 'use strict';
 // A READ-ONLY `records` port for a Node host (engine/ports/records-reader.js): the reads of ONE workspace folder on this
-// machine, and nothing else — no lease, no write, no grant, no owner service. Its first caller is the teardown preview
+// machine, and nothing else - no lease, no write, no grant, no owner service. Its first caller is the teardown preview
 // (engine/operations/app-teardown-plan.js), which reads the page-ownership receipts a build left and writes nothing anywhere.
 //
 //   const { port } = createNodeRecordReader({ root: '/abs/app/.maker-workspace', clock: createNodeClock() });
@@ -10,9 +10,9 @@
 // THE FOLDER IS LOOKED AT LAZILY. Making the port touches nothing: a host composes it before it knows whether the run will read a
 // record (an admission that refuses reads no folder). The first read or listing looks at the root:
 //   - positively missing (lstat answers ENOENT, and again when looked at a second time): no workspace was ever made, so there is no
-//     record — an empty, complete listing, or null — FOR THAT OBSERVATION only. The next call looks again;
+//     record - an empty, complete listing, or null - FOR THAT OBSERVATION only. The next call looks again;
 //   - there: it is bound, once, to the full adapter (./records.js createNodeRecords), which refuses a link or a junction and anchors
-//     the folder's identity, and every later call goes through it — a folder that is then replaced, moved or removed is refused
+//     the folder's identity, and every later call goes through it - a folder that is then replaced, moved or removed is refused
 //     (RECORDS_ROOT), never read as "no records";
 //     LIMIT: the identity is the folder's (device, inode), compared before and after each read and listing. A folder deleted and
 //     made again whose new inode is the one the volume freed is the same identity, so that replacement is not detected. A handle
@@ -20,10 +20,10 @@
 //     handle would not confine any read, and the port has no end of session at which it could be released. What a re-made folder
 //     holds is still checked record by record (a plain file, one link, the descriptor's identity, the record's own name and hash);
 //     an inode reused in that window is the one case not excluded.
-//   - denied (EACCES/EPERM, on the folder or while listing it): the port's own answer, { unreadable: 'denied' } — the engine names
+//   - denied (EACCES/EPERM, on the folder or while listing it): the port's own answer, { unreadable: 'denied' } - the engine names
 //     what it could not read and why, and Node's error (which carries this machine's path) never reaches a result;
 //   - anything else (ENOTDIR, a file where the folder should be): the call rejects. None of those is absence.
-// The full adapter is made with `unguarded: {}` — its default grants every unguarded action — and only its `read` and `list` are
+// The full adapter is made with `unguarded: {}` - its default grants every unguarded action - and only its `read` and `list` are
 // ever called; its leases and writes are unreachable from this port. Its listing classifies names by the page-ownership receipts'
 // one classifier (`receiptNames`, engine/contract/page-ownership-names.js), the same the engine's reader judges them by: a name that
 // may be a receipt under another spelling is listed (as unknown) for the engine to refuse; any other name is not listed, so it never

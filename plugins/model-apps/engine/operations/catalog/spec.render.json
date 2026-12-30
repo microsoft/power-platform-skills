@@ -17,7 +17,7 @@
   "reasons": {
     "local": {},
     "hosting": {
-      "spec.render.envUrl": "the document's app roles are read from an environment the caller names; a sandboxed engine must not call an environment a caller chooses"
+      "spec.render.envUrl": "[not-hosted] the document's app roles are read from an environment the caller names; a sandboxed engine must not call an environment a caller chooses"
     }
   }
 }

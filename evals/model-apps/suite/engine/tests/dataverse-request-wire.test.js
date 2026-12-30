@@ -18,7 +18,7 @@ const { memoryStorage } = require('./helpers/strict-sdk-realms.js');
 const VENDOR = path.join(PLUGIN_ROOT, 'scripts', 'vendor');
 const SDK_NODE_PATH = path.join(VENDOR, 'cds-maker-sdk.node.cjs');
 // Node adapters first: they install what the hosted core needs at load, then the core.
-const SDK_CORE = fs.existsSync(SDK_NODE_PATH) ? (require(SDK_NODE_PATH), require(path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs'))) : null;
+const SDK_CORE = fs.existsSync(SDK_NODE_PATH) ? (require(SDK_NODE_PATH), require(path.join(VENDOR, 'cds-maker-sdk.core.cjs'))) : null;
 const skip = SDK_CORE ? false : 'the SDK bundle is not vendored';
 
 const ORG = 'https://contoso.crm.dynamics.com';
@@ -391,7 +391,8 @@ const raw = (sdk) => sdk.dataverse;
 // The pinned trails, recorded from the raw client before the engine moved to the SDK's request call. Written only when
 // MODEL_APPS_RECORD_WIRE_PIN=1 is set (never by a test run); a test compares the current trail with it.
 const FIXTURE = path.join(__dirname, 'fixtures', 'dataverse-request-wire.json');
-const pinned = () => JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
+const { withoutLeadQuery } = require('../../scripts/tests/helpers/lead-query.js');
+const pinned = () => withoutLeadQuery(JSON.parse(fs.readFileSync(FIXTURE, 'utf8')));
 
 async function trailsOf(client) {
   return {

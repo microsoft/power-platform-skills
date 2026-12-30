@@ -123,21 +123,23 @@
       "scripts/lib/managed-create-context.defaultApprovalToken on none args 3",
       "scripts/lib/managed-restore-report.omission on none args 1"
     ],
-    "locked": [],
+    "locked": [
+      "scripts/host/entity-provision.findExistingColumns"
+    ],
     "outcomes": {
-      "createdThenUnchanged": "7597d0defdae32bf",
-      "valuesUpdatedAndCleared": "7e035d546acd9ccd",
-      "editsRefusedAndMade": "068827167945914a",
-      "adoptedNamesakes": "ddcaeae9b2ece843",
-      "optInRemoved": "9718780eb63748e5",
+      "createdThenUnchanged": "cbb061b99f4c599e",
+      "valuesUpdatedAndCleared": "1c65027f314ca524",
+      "editsRefusedAndMade": "041532475ee57a44",
+      "adoptedNamesakes": "6bdcc9242f3de45b",
+      "optInRemoved": "483310494abcc3a2",
       "noHookup": "41fa78c3c9507cc6",
       "lost@2": "03eea3430f2c9638",
-      "400@2": "6e5a0e87ccfe8f58",
+      "400@2": "f39f7a794b6894de",
       "500@2": "bdd9d3798c6dc0d3",
-      "lost@2:accept-current": "8152f1503eb0853d",
-      "lost@4:defer": "d7210ff24346a951",
-      "500@3:accept-current": "7562e49fbcb07cfa",
-      "restore": "a1c2378c5cf199ff"
+      "lost@2:accept-current": "a0976f4e56cbc740",
+      "lost@4:defer": "c53f001ec543f274",
+      "500@3:accept-current": "89125af82038b2d1",
+      "restore": "aff88f76b5a17297"
     }
   },
   "run": {
@@ -327,21 +329,23 @@
       "scripts/lib/configuration-value-entrance.classifierFor on module args 1",
       "scripts/lib/declared-configuration-io.restoreManagedConfiguration on none args 1"
     ],
-    "locked": [],
+    "locked": [
+      "scripts/host/entity-provision.findExistingColumns"
+    ],
     "outcomes": {
-      "createdThenUnchanged": "7597d0defdae32bf",
-      "valuesUpdatedAndCleared": "7e035d546acd9ccd",
-      "editsRefusedAndMade": "068827167945914a",
-      "adoptedNamesakes": "ddcaeae9b2ece843",
-      "optInRemoved": "9718780eb63748e5",
+      "createdThenUnchanged": "cbb061b99f4c599e",
+      "valuesUpdatedAndCleared": "1c65027f314ca524",
+      "editsRefusedAndMade": "041532475ee57a44",
+      "adoptedNamesakes": "6bdcc9242f3de45b",
+      "optInRemoved": "483310494abcc3a2",
       "noHookup": "41fa78c3c9507cc6",
       "lost@2": "03eea3430f2c9638",
-      "400@2": "6e5a0e87ccfe8f58",
+      "400@2": "f39f7a794b6894de",
       "500@2": "bdd9d3798c6dc0d3",
-      "lost@2:accept-current": "8152f1503eb0853d",
-      "lost@4:defer": "d7210ff24346a951",
-      "500@3:accept-current": "7562e49fbcb07cfa",
-      "restore": "a1c2378c5cf199ff"
+      "lost@2:accept-current": "a0976f4e56cbc740",
+      "lost@4:defer": "c53f001ec543f274",
+      "500@3:accept-current": "89125af82038b2d1",
+      "restore": "aff88f76b5a17297"
     }
   }
 }

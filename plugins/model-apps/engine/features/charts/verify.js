@@ -1,21 +1,21 @@
 'use strict';
 // What verify holds a deployed chart's CONTENT to (host/verify-spec.js, the charts section). The presence check finds the chart; these checks say
-// whether the chart it found is the one the spec describes: its type, the query it draws (table, group-by column, measure), and — where the build
-// owns them — its description and title. A chart that exists with the wrong type, a different grouping or an extra filter used to pass verify;
+// whether the chart it found is the one the spec describes: its type, the query it draws (table, group-by column, measure), and - where the build
+// owns them - its description and title. A chart that exists with the wrong type, a different grouping or an extra filter used to pass verify;
 // it now fails, for a legacy chart as for a declared one, because verify reports what is deployed, not what a rebuild would repair.
 //
 // The expectation is the build's own:
-//   - a declared chart (`reconcile: "declared"`): the intent engine/managed/chart-reconcile.js compileChartIntent compiles — chart type, one Choice
+//   - a declared chart (`reconcile: "declared"`): the intent engine/managed/chart-reconcile.js compileChartIntent compiles - chart type, one Choice
 //     category on the chart's table, one count/countcolumn measure of the table's primary id, and the description and title only where the spec
 //     sets them to non-blank text;
-//   - a legacy chart: what sdk-build.js chartDef sends — chart type, group-by and `measure || 'count'` of the primary id, and the description
+//   - a legacy chart: what sdk-build.js chartDef sends - chart type, group-by and `measure || 'count'` of the primary id, and the description
 //     the build reconciles (#496) where the spec sets one. Its title is not asserted: the legacy build ignores a title (validation warns), and the
 //     name chartDef puts in the presentation is not stored by the SDK's scratch presentation, which has no Title element. A legacy measure the
 //     verifier does not know as a FetchXML aggregate is not compared (unverified), never failed by the declared validator's narrower rule.
 //
 // The deployed side is the PUBLISHED row (a plain read of savedqueryvisualization answers the published layer; sdk-build.js says so where it
 // reads a description), the same row the presence check found:
-//   datadescription, as the SDK writes it (its chart adapter, scripts/vendor/cds-maker-sdk.v2.core.cjs):
+//   datadescription, as the SDK writes it (its chart adapter, scripts/vendor/cds-maker-sdk.core.cjs):
 //     <datadefinition><fetchcollection><fetch mapping="logical" aggregate="true"><entity name="new_ticket">
 //       <attribute alias="agg_0" name="new_ticketid" aggregate="count" />
 //       <attribute alias="grp_0" name="new_status" groupby="true" />
@@ -23,22 +23,22 @@
 //     <categorycollection><category alias="grp_0"><measurecollection><measure alias="agg_0" /></measurecollection></category></categorycollection>
 //     </datadefinition>
 //   presentationdescription, the chart type on the one Series item, styling around it:
-//     <Chart Palette="BrightPastel"><Series><Series ChartType="Column" ChartArea="Default" /></Series><ChartAreas>…</ChartAreas>…</Chart>
+//     <Chart Palette="BrightPastel"><Series><Series ChartType="Column" ChartArea="Default" /></Series><ChartAreas>...</ChartAreas>...</Chart>
 //
 // Both are read with the one strict XML reader (engine/codec/strict-xml.js): an XML declaration or byte order mark, either quote style, any attribute
 // order, `<a/>` or `<a></a>`, character references and white space between elements read the same; a document type declaration, a malformed
-// document, one too large or too deep is not read, and its content is UNVERIFIED — never normalized into a pass.
+// document, one too large or too deep is not read, and its content is UNVERIFIED - never normalized into a pass.
 //
 // Three outcomes per check, kept apart:
 //   - a pass: every part of the query is one this verifier models and each equals the expectation;
-//   - a FAILURE: a part the verifier models contradicts the expectation — another chart type, a second measure or series, a different group-by
+//   - a FAILURE: a part the verifier models contradicts the expectation - another chart type, a second measure or series, a different group-by
 //     column or date grouping, another aggregate (count and countcolumn are distinct), another table, a filter or a join that changes the rows
 //     the chart counts, or a declared title the fully read presentation does not have;
-//   - UNVERIFIED: something the verifier cannot give a meaning to — an element or attribute it does not model (an order, an outer join with
+//   - UNVERIFIED: something the verifier cannot give a meaning to - an element or attribute it does not model (an order, an outer join with
 //     nothing in it, a per-series chart type), an alias that names nothing, or a document it cannot read. An unknown element is never dropped
 //     to obtain a match: the platform's own additions need a measurement before they are let through.
 //
-// Styling — palette, colours, custom properties, axes, legends — is not the spec's, so it is not compared at all: the declared reconcile keeps
+// Styling - palette, colours, custom properties, axes, legends - is not the spec's, so it is not compared at all: the declared reconcile keeps
 // it byte for byte (chart-reconcile-real-bundle.test.js), which is an ownership boundary, not evidence that the platform rewrites it.
 //
 // Nothing here reads the service or writes anything: it is handed the row verify read.

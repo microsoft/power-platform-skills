@@ -232,10 +232,10 @@ test('windowsFolderIsPrivate: the folder must be the user\'s (or the administrat
   // The system's own folders, for the system: SYSTEM runs this, its SID is the user's, and a folder it owns is its own.
   const asSystem = fakeWindows({ sddl: 'D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)', sid: SYSTEM, owner: SYSTEM });
   assert.strictEqual(verdictOf(asSystem).ok, true);
-  // What cannot be read is not private — and is final: PowerShell is not asked again.
+  // What cannot be read is not private — and is final: PowerShell is not asked again. (One that was stopped for taking too long is the one exception, which windows-lookup-timeout.test.js pins.)
   for (const [what, powershell] of [
     ['PowerShell cannot be started', () => ({ status: null, stdout: '', stderr: '', error: Object.assign(new Error('spawn powershell ENOENT'), { code: 'ENOENT' }) })],
-    ['PowerShell is stopped for taking too long', () => ({ status: null, stdout: '', stderr: '', error: Object.assign(new Error('spawnSync powershell ETIMEDOUT'), { code: 'ETIMEDOUT' }) })],
+    ['PowerShell prints more than is kept', () => ({ status: null, signal: 'SIGTERM', stdout: '', stderr: '', error: Object.assign(new Error('spawnSync powershell ENOBUFS'), { code: 'ENOBUFS' }) })],
     ['PowerShell fails (a language mode that does not allow the call)', () => ({ status: 1, stdout: '', stderr: 'Cannot invoke method' })],
     ['PowerShell prints nothing', () => ({ status: 0, stdout: '', stderr: '' })],
     ['PowerShell prints a name, not a SID', () => ({ status: 0, stdout: 'DOMAIN\\user\r\n', stderr: '' })],
@@ -325,7 +325,7 @@ test('makeWindowsFolderPrivate: sets a list of the user, the system and the admi
   const verdict = makeWindowsFolderPrivate('C:\\Temp\\power-platform-skills-model-apps', { run: faked.run, saveIn: tmp, env: { Path: 'C:\\x', SystemRoot: 'C:\\Windows' } });
   assert.strictEqual(verdict.ok, true, verdict.reason);
   assert.deepStrictEqual(faked.calls.map((c) => [c.name, c.args.includes('/save') ? 'save' : c.args[1] || '']), [['whoami', '/fo'], ['icacls', '/inheritance:r'], ['icacls', 'save']], 'the user, the setting, the reading back — and nothing about the owner');
-  assert.deepStrictEqual(faked.calls[1].args, ['C:\\Temp\\power-platform-skills-model-apps', '/inheritance:r', '/grant:r', `*${USER}:(OI)(CI)F`, '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F']);
+  assert.deepStrictEqual(faked.calls[1].args, ['C:\\Temp\\power-platform-skills-model-apps', '/inheritance:r', '/grant:r', `*${USER}:(OI)(CI)F`, '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', '/L']);
   assert.ok(faked.calls.every((c) => /^C:\\Windows\\System32;/i.test(c.runDeps.env.PATH)), 'looked up with System32 first');
   assert.ok(faked.calls.every((c) => c.options.timeout > 0 && c.options.windowsHide === true));
   assert.deepStrictEqual(fs.readdirSync(tmp), [], 'the saved list is removed');
@@ -334,7 +334,7 @@ test('makeWindowsFolderPrivate: sets a list of the user, the system and the admi
   assert.strictEqual(makeWindowsFolderPrivate('C:\\Temp\\p', { run: fakeWindows({ sddl: PROTECTED(admin), sid: admin, afterSet: 'D:PAI(A;OICI;FA;;;LA)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)' }).run, saveIn: tmp }).ok, true);
   const asSystem = fakeWindows({ sddl: 'D:AI(A;OICIID;FA;;;WD)', sid: SYSTEM, afterSet: 'D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)' });
   assert.strictEqual(makeWindowsFolderPrivate('C:\\Temp\\p', { run: asSystem.run, saveIn: tmp }).ok, true);
-  assert.deepStrictEqual(asSystem.calls[1].args.slice(3), ['*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F'], 'the system is not named twice');
+  assert.deepStrictEqual(asSystem.calls[1].args.slice(3), ['*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', '/L'], 'the system is not named twice');
 });
 
 test('makeWindowsFolderPrivate: what is read back must be what was set — protected, nothing inherited, no one but the three, each a grant, and full control for the user', (t) => {
@@ -464,6 +464,52 @@ test('REAL ICACLS + POWERSHELL (Windows): a folder this user made is theirs — 
   assert.notStrictEqual(verdict.owner, sid);
   assert.match(verdict.reason, /owner/, verdict.reason);
   assert.strictEqual(fs.readdirSync(root).filter((name) => name.startsWith('power-platform-skills-acl') || name.startsWith('acl-test')).length, 0, 'no saved list is left');
+});
+
+// Whether this account may make a symbolic link to a folder (a privilege, or Developer Mode); a junction needs neither.
+function linkKinds(root) {
+  const probe = path.join(root, 'may-link');
+  try { fs.symlinkSync(root, probe, 'dir'); } catch { return ['junction']; }
+  fs.rmSync(probe);
+  return ['junction', 'dir'];
+}
+
+test('every icacls the module starts is told to stay on a link itself (/L): the one that saves a list and the one that sets it', (t) => {
+  const deps = { run: (...started) => faked.run(...started), saveIn: scratchTemp(t) };
+  const faked = fakeWindows({ sddl: `D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;${USER})` });
+  assert.strictEqual(makeWindowsFolderPrivate('C:\\Temp\\p', deps).ok, true);
+  assert.strictEqual(windowsFolderIsPrivate('C:\\Temp\\p', deps).ok, true);
+  const started = faked.calls.filter((c) => c.name === 'icacls');
+  assert.deepStrictEqual(started.map((c) => [c.args.includes('/save'), c.args[c.args.length - 1]]), [[false, '/L'], [true, '/L'], [true, '/L']]);
+});
+
+test('REAL ICACLS (Windows): with a link in the folder\'s place - a junction or a symbolic link - the folder it leads to is neither changed nor read, nor is what is in it; an ordinary folder is made private, and what is made inside takes its list, at any length of path', onlyWindows, (t) => {
+  const root = scratchTemp(t);
+  for (const kind of linkKinds(root)) {
+    const target = path.join(root, `target-${kind}`);
+    const file = path.join(target, 'kept.txt');
+    const link = path.join(root, `link-${kind}`);
+    fs.mkdirSync(target);
+    runWindows('icacls', [target, '/grant', '*S-1-1-0:(OI)(CI)M']);
+    fs.writeFileSync(file, 'x');
+    fs.symlinkSync(target, link, kind);
+    const before = [target, file].map((at) => savedList(at, root));
+    makeWindowsFolderPrivate(link);
+    assert.deepStrictEqual([target, file].map((at) => savedList(at, root)), before, `${kind}: the target and its file keep their lists`);
+    assert.doesNotMatch(windowsFolderIsPrivate(link).reason, /S-1-1-0/, `${kind}: the list that was judged is not the target's, which lets everyone write`);
+  }
+  let long = root;
+  while (long.length < 190) long = path.join(long, 'a'.repeat(40));
+  fs.mkdirSync(long, { recursive: true });
+  for (const folder of [path.join(root, 'ordinary'), path.join(long, 'b'.repeat(255 - long.length - 1))]) {
+    fs.mkdirSync(folder);
+    assert.strictEqual(makeWindowsFolderPrivate(folder).ok, true, String(folder.length));
+    fs.writeFileSync(path.join(folder, 'f'), 'x');
+    const [own, inside] = [folder, path.join(folder, 'f')].map((at) => savedList(at, root).replace(/;LA\)/g, `;${currentSid()})`));
+    assert.match(own, /^D:PAI\(/);
+    assert.deepStrictEqual(own.match(/\(.*?\)/g).sort(), ['BA', 'SY', currentSid()].map((who) => `(A;OICI;FA;;;${who})`).sort(), 'the three, and nobody else');
+    assert.deepStrictEqual(inside.match(/\(.*?\)/g).sort(), ['BA', 'SY', currentSid()].map((who) => `(A;ID;FA;;;${who})`).sort(), 'a file made inside takes them');
+  }
 });
 
 test('REAL ICACLS (Windows): a folder made in a temp folder that EVERYONE can write to is given a list of its own, which is then read back as private — and its owner is this user', onlyWindows, (t) => {

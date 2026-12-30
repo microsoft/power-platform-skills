@@ -22,7 +22,9 @@
 // A caller must be able to say why repeating its rename is safe: its temp file is its own and unique to the
 // attempt, and the target is a file the plugin owns, written under a lease or compare-and-set; see each call
 // site. A path that an actor outside the plugin can replace while the wait goes on (a maker's file, a folder
-// that is about to be deleted) must NOT use this: the wait would let a decision made before it go stale.
+// that is about to be deleted) must NOT use this unless every attempt after the first is checked to still be the
+// thing it decided on (renameWhileStill below: clearWorkspace's move aside; or a guarded fsImpl: writePageTree's moves):
+// otherwise the wait would let a decision made before it go stale.
 
 const RENAME_LOCK_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);
 
@@ -107,4 +109,67 @@ function renameWithRetry(fsImpl, from, to, opts) {
   }
 }
 
-module.exports = { renameWithRetry, setDefaultBudgetMs, setProcessWaitedMs, sleepSync, RENAME_LOCK_CODES, RENAME_RETRY_BUDGET_MS, PROCESS_WAIT_TOTAL_MS };
+// renameWithRetry for a path that another program can replace while the wait goes on. `still(p)` says whether what is at
+// `p` is still the thing the caller decided to move; one that throws answers false (fail closed: a check that cannot
+// answer must not be mistaken for a lock and waited on). Returns { moved, waited, refused, left } and never throws:
+//   * refused: the FIRST refusal met, the error the one attempt made before this wait existed would have reported (so a
+//     caller's message and code stay what they were): also when the wait ends because still() answered false, or because a
+//     later attempt failed otherwise (the thing deleted meanwhile answers ENOENT). null when the first attempt went through.
+//   * waited: whether any attempt after the first was considered. `opts.budgetMs: 0` asks for none (one attempt, as before).
+//   * After a refusal, every further attempt is made only while still(from) answers true.
+//   * The check and the rename are two steps on a PATHNAME (Node has no rename relative to an open directory handle),
+//     so something put at `from` between them is what the rename moves. A rename that went through after a refusal is
+//     therefore checked again where it landed, still(to), before the caller acts on it. When that is not the thing
+//     decided on it is put back, but only onto a path lstat finds empty, because a rename onto an existing entry is not
+//     a safe put-back. Measured on Windows 11 (NTFS and ReFS), `renameSync(folder, p)` REPLACES a file at p, and answers
+//     EPERM and moves nothing when p is a folder, empty or not. POSIX rename(2) answers ENOTDIR for a file at p, ENOTEMPTY
+//     or EEXIST for a non-empty folder, and atomically REPLACES an empty folder
+//     (https://pubs.opengroup.org/onlinepubs/9799919799/functions/rename.html); only Windows waits, though. When the
+//     path is taken, or the put-back fails, the thing is left where it was moved, whole, and `left` names that path.
+//     What remains is the window between that lstat and the put-back: a file created at `from` in it would be replaced.
+//   * `still` is asked neither before the first attempt nor after a first attempt that went through: that one attempt
+//     is the rename the caller made before this wait existed, and its outcome is reported as it always was.
+const STOPPED = new Error('the rename stopped waiting');
+function renameWhileStill(fsImpl, from, to, still, opts) {
+  let refused = null;
+  let waited = false;
+  const holds = (p) => { try { return still(p) === true; } catch { return false; } };
+  const guarded = {
+    lstatSync: (...args) => fsImpl.lstatSync(...args),
+    renameSync: (f, t) => {
+      if (refused) { waited = true; if (!holds(f)) throw STOPPED; }
+      try { fsImpl.renameSync(f, t); } catch (e) { if (!refused) refused = e; throw e; }
+    },
+  };
+  try { renameWithRetry(guarded, from, to, opts); } catch (e) { return { moved: false, waited, refused: refused || e, left: null }; }
+  if (!waited || holds(to)) return { moved: true, waited, refused, left: null };
+  let free = false;
+  try { fsImpl.lstatSync(from); } catch (e) { free = !!e && e.code === 'ENOENT'; }
+  if (free) { try { fsImpl.renameSync(to, from); return { moved: false, waited, refused, left: null }; } catch { /* left where it was moved, whole */ } }
+  return { moved: false, waited, refused, left: to };
+}
+
+// A folder's identity, `dev:ino` read without following a link, or null when `dir` is not a plain directory (a link or
+// junction put at its name) or cannot be read: a renameWhileStill caller compares it with the one it read when it took
+// the folder. bigint, so a 64-bit NTFS/ReFS file id is compared whole.
+function folderId(fsImpl, dir) {
+  try { const st = fsImpl.lstatSync(dir, { bigint: true }); return st.isDirectory() && !st.isSymbolicLink() ? `${st.dev}:${st.ino}` : null; } catch { return null; }
+}
+
+// The identity of the folder a lock was just taken in: `before`, the folderId read right before the lock file was created
+// in `dir`, when that file still holds `token` and `dir` is still that folder after the create. Otherwise null: something
+// replaced the folder while its lock was taken (a copy holds the same lock), so no later check can tell the folder locked
+// from another, and the caller must not wait on it. Still two steps by path (read, then lstat): a swap and a swap back
+// between them, with the token carried into the folder restored, is not excluded.
+function heldFolderId(fsImpl, dir, before, lockFile, token) {
+  try { return before !== null && fsImpl.readFileSync(lockFile, 'utf8') === token && folderId(fsImpl, dir) === before ? before : null; } catch { return null; }
+}
+
+// Removes `file` only while it holds `token`, read right before the unlink; any doubt (unreadable, another content, an
+// unlink that fails) leaves it. Node has no unlink by handle, so a file replaced between the read and the unlink is still
+// removed: this keeps that window to the two calls, it does not close it.
+function removeOwn(fsImpl, file, token) {
+  try { if (fsImpl.readFileSync(file, 'utf8') === token) fsImpl.unlinkSync(file); } catch { /* left: not shown to be ours */ }
+}
+
+module.exports = { renameWithRetry, renameWhileStill, folderId, heldFolderId, removeOwn, setDefaultBudgetMs, setProcessWaitedMs, sleepSync, RENAME_LOCK_CODES, RENAME_RETRY_BUDGET_MS, PROCESS_WAIT_TOTAL_MS };

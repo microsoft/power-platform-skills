@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // The TAP reporter the genpage runners and the app-builder runner share (lib/reporter.js). An assertion is pass, fail or skip, and a skip grades
 // nothing. So a fixture passes only when at least one of its assertions was graded and none failed; a fixture whose every assertion skipped — or
 // that has none — is unscored: its line carries TAP's `# SKIP` directive, it is counted on a line of its own, and it is never counted as passed.

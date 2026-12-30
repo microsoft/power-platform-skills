@@ -16,9 +16,9 @@ const { validateAppSpec } = require('../../../../../plugins/model-apps/scripts/h
 // The command-bar inventory adds two: the `appaction` entity-set lookup and one `appactions` read for up to 20 of the app's tables.
 // The field security profile report adds one: the app solution's type-70 (Field Security Profile) components. This app secures no
 // column, so it sends no `fieldpermission` read, and the solution holds no profile, so no `fieldsecurityprofiles` read either.
-// The SDK keeps a table's EntitySetName for one public call; the engine keeps it for the run, so each table's set name is read once,
-// as on the retired SDK.
-const DOWNLOAD_READS = 86;
+// No platform table's EntitySetName is read: the engine knows it (engine/transport/dataverse-shim.js KNOWN_SET_NAMES), 7 reads fewer than
+// the 86 it took when each was read once.
+const DOWNLOAD_READS = 79;
 
 const reason = { label: 'Review', state: 'Active', value: 100000042, color: '#336699' };
 const key = { schemaName: 'contoso_emailkey', displayName: 'Email Key', columns: ['contoso_email'] };

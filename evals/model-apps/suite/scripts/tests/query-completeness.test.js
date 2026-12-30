@@ -52,7 +52,7 @@ test('pagination keeps a row the server repeats on a later page; distinct ids do
   const { rows, sent } = await query([{ value: [role(1), role(2)], '@odata.nextLink': link(1) }, { value: [role(2), role(3)] }], { paginate: true });
   assert.equal(rows.length, 4, 'the SDK concatenates as served');
   assert.equal(hasMoreOf(rows), false);
-  assert.equal(sent.filter((s) => s.startsWith('GET ')).length, 3, 'entity-set lookup + two pages, GET only');
+  assert.equal(sent.filter((s) => s.startsWith('GET ')).length, 2, 'two pages, GET only: the role table\'s collection name is known');
   const d = distinctRows(rows, 'roleid');
   assert.deepEqual(d.rows.map((r) => r.roleid.slice(-1)), ['1', '2', '3']);
   assert.deepEqual(d.duplicates, [role(2).roleid]);

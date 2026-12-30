@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=entry kind=behaviour
 // scripts/run-tests.js runs every test with a stand-in `az` first on PATH (tests/helpers/az-guard.js, the same file as model-apps',
 // whose own tests cover the helper). This file checks the runner around it: the run fails with the stand-in's report when a test
 // called az, keeps Node's own failure output and exit code otherwise, and removes the stand-in's folder. The runner walks the
@@ -13,7 +13,7 @@ const { spawnSync } = require('node:child_process');
 const SCRIPTS = path.join(__dirname, '..');
 const LOADED = ['run-tests.js', 'tests/helpers/az-guard.js', 'tests/helpers/node-test-suite.js', 'tests/helpers/plugin-root.js', 'host/process-runner.js'];
 
-function runRunner(t, fixture) {
+function runRunner(t, fixture, args = []) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pcf-run-tests-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   for (const file of LOADED) {
@@ -25,7 +25,7 @@ function runRunner(t, fixture) {
   fs.mkdirSync(temp);
   const env = { ...process.env };
   for (const name of Object.keys(env)) if (/^(TEMP|TMP|TMPDIR|NODE_TEST_CONTEXT)$/i.test(name)) delete env[name];
-  const run = spawnSync(process.execPath, [path.join(root, 'scripts', 'run-tests.js')], { env: { ...env, TEMP: temp, TMP: temp, TMPDIR: temp }, encoding: 'utf8' });
+  const run = spawnSync(process.execPath, [path.join(root, 'scripts', 'run-tests.js'), ...args], { env: { ...env, TEMP: temp, TMP: temp, TMPDIR: temp }, encoding: 'utf8' });
   return { ...run, left: fs.readdirSync(temp) };
 }
 
@@ -52,4 +52,19 @@ test('with no call to az, the run keeps Node\'s own failure output and exit code
   assert.doesNotMatch(passing.stdout, /stand-in az/);
   assert.equal(passing.status, 0, passing.stdout + passing.stderr);
   assert.deepEqual(passing.left, []);
+});
+
+test('--area, --layer and --changed select this plugin\'s tests by the model-apps suite\'s selector, from a checkout', (t) => {
+  if (!fs.existsSync(path.join(SCRIPTS, '..', '..', '..', 'evals', 'model-apps', 'suite'))) {
+    t.skip('the model-apps suite is not present (installed plugin, not a repo checkout)');
+    return;
+  }
+  const list = spawnSync(process.execPath, [path.join(SCRIPTS, 'run-tests.js'), '--area', 'gates', '--list'], { encoding: 'utf8' });
+  assert.equal(list.status, 0, list.stderr);
+  assert.ok(list.stdout.split('\n').includes(path.join('scripts', 'tests', 'pcf-code-gate.test.js')), list.stdout);
+  assert.match(list.stderr, /by area=gates$/m);
+  // An installed plugin has no suite beside it: it says so rather than run everything.
+  const copied = runRunner(t, ["require('node:test')('passes', () => {});"], ['--area', 'gates']);
+  assert.equal(copied.status, 2, copied.stdout);
+  assert.match(copied.stderr, /needs a checkout of the repository/);
 });

@@ -1,14 +1,13 @@
 'use strict';
 // The test side of helpers/kill-target.js: starts one of its processes, reads what it says, and kills it the way a timeout or "End task" does.
 const { spawn, spawnSync } = require('node:child_process');
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
 const TARGET = path.join(__dirname, 'kill-target.js');
 const { systemTool } = require('./windows-system-tools.js');
-const { untilPidGone } = require('./pid-gone.js');
+const { deadPid, untilPidGone } = require('./pid-gone.js');
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // How long a test waits for one thing a process should do — a line, a file, its end. Each takes well under a second on a workstation and
 // seconds on a busy CI runner; a test that waits minutes for each of several things outlives the CI job, which is then cancelled with
@@ -58,31 +57,6 @@ function armWatchdog() {
   watchdog.unref();
 }
 armWatchdog();
-
-// A pid that no process has, and that none will be given while the test runs. It used to be the pid of a process that ran and ended just now, but
-// Windows hands a freed pid out again within seconds on a busy machine — often to the icacls or PowerShell that the code under test starts itself —
-// and the code then rightly kept what "the dead run" left, failing the test about one time in twenty under load. So the pid is one that no system
-// assigns: Linux never goes above 2^22 (PID_MAX_LIMIT, https://man7.org/linux/man-pages/man5/proc.5.html), macOS above 99999, and Windows hands out
-// small multiples of 4 (it ignores the low two bits, so pid+1 names the same process as pid — never offset a real pid). A random one in
-// [2^30, 2^31) keeps two calls apart and fits the 10 digits a workspace name holds (host/temp-workspace.js pidOfName).
-// The probes are capped: a pid that answers (or EPERM, "it exists") is skipped, but a machine where none of DEAD_PID_PROBES answers "no such
-// process" is not one this can find a free pid on, and any other error says the probe itself is broken — either ends with an error, never a loop.
-const DEAD_PID_PROBES = 64;
-function deadPid() {
-  let last = null;
-  for (let probe = 0; probe < DEAD_PID_PROBES; probe += 1) {
-    const pid = 2 ** 30 + 4 * crypto.randomInt(2 ** 28);
-    try {
-      process.kill(pid, 0);
-      last = `pid ${pid} names a running process`;
-    } catch (e) {
-      if (e && e.code === 'ESRCH') return pid;
-      if (!e || e.code !== 'EPERM') throw new Error(`deadPid: probing pid ${pid} failed unexpectedly: ${(e && (e.code || e.message)) || e}`, { cause: e });
-      last = `pid ${pid} answered EPERM`;
-    }
-  }
-  throw new Error(`deadPid: none of ${DEAD_PID_PROBES} pids in [2^30, 2^31) answered "no such process" (the last: ${last})`);
-}
 
 // What must end before a test's folder can go: the processes it started and the holds it took, per test, newest first.
 // node:test runs a test's `after` hooks in the order they were added, and a hook that throws stops the ones after it. The folder of
@@ -192,12 +166,12 @@ function startTarget(t, args, { env = {}, spawnChild = spawn } = {}) {
       });
     },
     // SIGKILL cannot be caught. On Windows `kill` is TerminateProcess whatever the signal: the process gets no word either.
-    // Resolves once the process has ended AND its pid is free again: what a test does next — a sweep, a next run — takes over what the process left only
-    // when no process has that pid, and Windows can give it to another one first (helpers/pid-gone.js).
-    async kill() {
+    // Keep the PID check for tests that use the real owner's identity. A test
+    // that pins the dead fixture only needs the actual child's exit.
+    async kill({ waitForPid = true } = {}) {
       if (!ended) child.kill('SIGKILL');
       const how = await ending();
-      await untilPidGone(child.pid);
+      if (waitForPid) await untilPidGone(child.pid);
       return how;
     },
     // A signal a program can handle, sent the way a parent or a timeout sends one — POSIX only: on Windows it is TerminateProcess, as above. Resolves with how the process ended: `{ code, signal }`.

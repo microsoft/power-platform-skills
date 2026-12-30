@@ -18,15 +18,15 @@
 //                        only when a halt is run again, which a plan does only when its caller set `opts.maxRetries` (the command line
 //                        never does: a plan's is 0);
 //   creates?, connections?  node.creates(), node.connections(env) when deps has none;
-//   emit?, journal?, throttle?, bindingGroups?, latchBindingGroups? (called on deps), changedOnlyPlan? (read only for the closing
+//   emit?, journal?, throttle?, bindingGroups?, latchBindingGroups? (called on deps), createNotConfirmed? and changedOnlyPlan? (read only for the closing
 //   refusal line), and the build's pass-through seams (sdk, provisionSdk, sendObserver, publicationSettle, workflowEffectGate,
 //   managedCreateGate, commandStateClient, provisionedLanguages, genpage, transport, typescript, managed, previewHttpClient), each
 //   handed to the runner as the apply half hands it.
 // `node` alone holds runId() (the run's id, drawn where a build draws it), random() (a retry's backoff draw) and url
-// ({ parse(text) → URL facts | null }, the parser a publish the customization lock refused is read with).
+// ({ parse(text) -> URL facts | null }, the parser a publish the customization lock refused is read with).
 // The apply half (build-model-app.js buildModelAppHeld) keeps its own copy of the attempt loop until it is folded here too.
 
-const { PHASES } = require('../support/stages.js');
+const { PHASES, STAGES } = require('../support/stages.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
 const { cliEmit, printDryRunSummary, reportCommandStatesOfHalt } = require('./build-console.js');
 const { BuildHalt } = require('../transport/halt.js');
@@ -35,10 +35,12 @@ const { RETRY, retryPolicyFor, throttleAskOf, publishLockRefusalOf, causeChain }
 const { makeThrottleBudget, waitDoesNotFit } = require('../transport/throttle-budget.js');
 const { finalOutcomesOf } = require('../support/push-facts.js');
 const { describeWithheld } = require('../support/publication-withheld-text.js');
+const { commandStateRulesOver } = require('../contract/command-state-contract.js');
 // Loaded at the first call that needs them, as the entry loaded them: a plan that never halts never loads the publication writer.
-const { commandStateMode, createCommandStatePublicationObserver } = lazyFunctions(() => require('../features/commands/command-state-run.js'));
+const { createCommandStatePublicationObserver } = lazyFunctions(() => require('../features/commands/command-state-run.js'));
 const { collectOwedPublishes, settleOwedPublishes } = lazyFunctions(() => require('./writer/publication.js'));
 const { settleOwedLengths } = lazyFunctions(() => require('../features/tables/entity-provision.js'));
+const { commandStateMode } = commandStateRulesOver({ PHASES, STAGES, halts: () => ({ BuildHalt, RETRY }) });
 
 /**
  * @param {object} spec the validated App Spec
@@ -51,7 +53,7 @@ const { settleOwedLengths } = lazyFunctions(() => require('../features/tables/en
 async function planBody(spec, opts, deps, v, node) {
   const log = deps.log || (() => undefined);
   // Non-blocking validation advisories (a PRE-EXISTING duplicate page name the build does not create, say) are narrated, not halted on.
-  for (const w of v.warnings || []) log(`⚠ ${w}`);
+  for (const w of v.warnings || []) log(`\u26a0 ${w}`);
   const counts = { ok: 0, skip: 0, error: 0 };
   const journal = deps.journal;
   // Tee the engine's progress events into the journal a caller hands in (the command line hands none to a plan).
@@ -66,11 +68,11 @@ async function planBody(spec, opts, deps, v, node) {
   // The run's id, drawn where a build draws it at its start (an apply binds its approval record to it): unused by a plan, drawn so
   // the ids drawn after it are the ones a dry run has always drawn.
   node.runId();
-  // commandStates (engine/features/commands/command-state-run.js commandStateMode): refused here, before anything is read.
+  // commandStates (engine/contract/command-state-contract.js commandStateMode, the rule features/commands/command-state-run.js makes for a build): refused here, before anything is read.
   const commandStateModeOfRun = commandStateMode(spec, { apply: !!opts.apply, publish: !!opts.publish, phases: opts.phases || PHASES, changedOnlyFast: !!(opts.changedOnly && opts.changedOnly.fastApply) });
   if (commandStateModeOfRun.mode === 'error') {
     const msg = `${commandStateModeOfRun.code}: ${commandStateModeOfRun.message}`;
-    log(`\n✗ ${msg}`);
+    log(`\n\u2717 ${msg}`);
     if (journal) journal.close({ status: 'halt', phase: 'preflight', label: 'command-state-mode', detail: commandStateModeOfRun.code });
     return { ok: false, errors: [msg] };
   }
@@ -199,16 +201,16 @@ async function planBody(spec, opts, deps, v, node) {
           if (ask.throttled) throttle.spend(delay);
           if (lock) lockWaitedMs += delay;
           const why = lock ? 'a publish was refused because another customization is running' : 'transient error';
-          if (journal) journal.record({ phase: err && err.phase, status: 'retry', label: `${why} (attempt ${retriesUsed}/${maxRetries}) — retrying in ${delay}ms`, detail: String((err && err.message) || err) });
+          if (journal) journal.record({ phase: err && err.phase, status: 'retry', label: `${why} (attempt ${retriesUsed}/${maxRetries}) \u2014 retrying in ${delay}ms`, detail: String((err && err.message) || err) });
           const askedOf = lockAsked > asked ? lock.askedMs || lockAsked : ask.askedMs || asked;
           const askNote = Math.max(asked, lockAsked) > 0 ? ` (the service asked to wait ${Math.ceil(askedOf / 1000)} s)` : '';
-          log(`\n⟳ ${why} in ${err && err.phase} — retrying (attempt ${retriesUsed}/${maxRetries}) after ${delay}ms${askNote}…`);
+          log(`\n\u27f3 ${why} in ${err && err.phase} \u2014 retrying (attempt ${retriesUsed}/${maxRetries}) after ${delay}ms${askNote}\u2026`);
           await sleep(delay);
           continue;
         }
       }
       if (lock) {
-        log(`\n✖ a publish was refused ${lockRefusals} time${lockRefusals === 1 ? '' : 's'} because another customization (a solution import or another publish) was running; the build waited ${Math.round(lockWaitedMs / 1000)} s for it. Run the same command again once that operation has finished.`);
+        log(`\n\u2716 a publish was refused ${lockRefusals} time${lockRefusals === 1 ? '' : 's'} because another customization (a solution import or another publish) was running; the build waited ${Math.round(lockWaitedMs / 1000)} s for it. Run the same command again once that operation has finished.`);
       }
       // A plan has no publish phase to have stopped before, so what an earlier attempt owes is settled without the spec's tables.
       const writesStopped = !!(err && err.stopsServiceWrites === true) || !publicationBarrier;
@@ -230,7 +232,8 @@ async function planBody(spec, opts, deps, v, node) {
     }
   }
   // #559: a dry run closes with what an apply would DO (build-console.js printDryRunSummary).
-  printDryRunSummary(r, spec, opts, () => deps.changedOnlyPlan, log);
+  const unconfirmed = Boolean(opts.nonInteractive === true && opts.allowDestructive !== true && r && r.appExists && r.appId && deps.createNotConfirmed && await deps.createNotConfirmed(r.appId));
+  printDryRunSummary(r, spec, opts, () => deps.changedOnlyPlan, log, unconfirmed);
   if (journal) journal.close({ status: r && r.dryRun ? 'dry-run' : 'done', ...counts });
   // The advisories ride on the result too, so programmatic callers see them; never over an error result's shape.
   if (r && typeof r === 'object' && (v.warnings || []).length) r.warnings = v.warnings;

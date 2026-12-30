@@ -15,6 +15,7 @@ const ROWS = ['bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-0
 function memoryPorts(log, state) {
   const texts = new Map();
   const dirs = new Set(['/']);
+  const made = new Set();
   const join = (...parts) => parts.join('/').replace(/\/+/g, '/');
   const dirname = (p) => p.slice(0, p.lastIndexOf('/')) || '/';
   const basename = (p) => p.slice(p.lastIndexOf('/') + 1);
@@ -42,11 +43,33 @@ function memoryPorts(log, state) {
       if (!dirs.has(dirname(dir))) throw new Error(`ENOENT: ${dirname(dir)}`);
       dirs.add(dir);
     },
+    // A text, or the text in parts (a data fix's result): the folder keeps the text either way.
     createPrivate: (dir, name, text) => {
       const file = join(dir, name);
-      texts.set(file, text);
+      texts.set(file, typeof text === 'string' ? text : [...text].join(''));
       log.push(`private ${file}`);
       return file;
+    },
+    // A record added to the end of a private file. The first record for a file makes it, and a file that is there already is refused
+    // (EEXIST), as the host's exclusive create refuses it; each later record is added to a file this port made.
+    appendPrivate: (file, text) => {
+      if (!made.has(file)) {
+        if (texts.has(file)) throw Object.assign(new Error(`EEXIST: ${file}`), { code: 'EEXIST' });
+        made.add(file);
+        texts.set(file, '');
+      }
+      if (!texts.has(file)) throw Object.assign(new Error(`ENOENT: ${file}`), { code: 'ENOENT' });
+      texts.set(file, texts.get(file) + text);
+      log.push(`append ${file}`);
+    },
+    // Each whole line of a file, in order, until the caller answers false; a last line with no line end is not given. True when the
+    // file ended with a whole line, false when it did not, nothing when the caller stopped the read.
+    readLines: (file, onLine) => {
+      if (!texts.has(file)) throw Object.assign(new Error(`ENOENT: ${file}`), { code: 'ENOENT' });
+      const lines = texts.get(file).split('\n');
+      const tail = lines.pop();
+      for (const line of lines) if (onLine(line) === false) return undefined;
+      return tail === '';
     },
     acquireLease: (root, options) => {
       log.push(`lease ${root} ${options.file}`);

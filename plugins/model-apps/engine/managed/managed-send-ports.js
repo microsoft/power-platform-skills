@@ -53,7 +53,7 @@ function sendWindowOf(args, store) {
 }
 
 /**
- * Commit the attempt (`commitAttempt`, the store's durable commit), end its window, then `release` its hold — in that
+ * Commit the attempt (`commitAttempt`, the store's durable commit), end its window, then `release` its hold - in that
  * order, and the window ended only after the commit succeeded. With the observer's window (or none) this is synchronous,
  * exactly as before: a throwing commit throws here, unended. With an owner's window the commit runs through the owner
  * (`commit(handle, fn)`), which ends it with `endCommitted(handle)` only after its own commit succeeded; a commit that
@@ -102,7 +102,7 @@ function sendPermitOf(publication) {
  * Under the barrier's permit (`joined` false) this is exactly as before: synchronous, and it answers nothing (the barrier
  * reads no answer). Under the producer's permit (`joined` true) the send waits on the answer (engine/context/mark-join.js:
  * undefined, or a promise of undefined, once the change is recorded): a promise is followed, so the publish is not known to
- * have passed — and the journal not known to be written — until it settles; a rejection, or an answer other than
+ * have passed - and the journal not known to be written - until it settles; a rejection, or an answer other than
  * "recorded", is a failed mark like a throw, and the engine sends nothing after it.
  */
 function dispatchMark(journal, joined, failed, sent) {

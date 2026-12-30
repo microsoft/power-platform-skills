@@ -2,7 +2,7 @@
 // The durable receipt of default configuration creates (#807): the strict parser, the fenced transitions, the approval offers, the
 // quarantine of an unreadable receipt, and the stop codes. Every test works in a temporary workspace of its own.
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { onceOwnerGone, reuseNote } = require('./helpers/pid-gone.js');
+const { pinDeadLeases } = require('./helpers/pid-gone.js');
 const { pastTransientRefusal } = require('./helpers/transient-fs.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -1104,24 +1104,23 @@ function buildLeasePid(dir) {
   assert.ok(Number.isInteger(held.pid), `the build lease names a pid: ${JSON.stringify(held)}`);
   return held.pid;
 }
-// Runs the next command in `dir` once, which takes over the build lease of `deadPid`, the quarantine process this test spawned and reaped.
-// That pid is proved free first (helpers/pid-gone.js); the command's first answer is the one asserted, and a refusal is never run again.
-// `note(answer)` is for the assertion messages: it says when the pid was given out again after it was seen free.
-async function takingOverDeadLease(deadPid, step) {
-  const answer = await onceOwnerGone(deadPid, step);
-  return { answer, note: (ranAs) => reuseNote(deadPid, ranAs) };
+function pinQuarantineLeases(dir, pid) {
+  const { files } = pinDeadLeases(dir, pid);
+  for (const lock of [buildLockName(QUARANTINE_APP), `${S.STATE_FILE}.lock`]) {
+    assert.ok(files.includes(path.join(dir, lock)), `the killed quarantine owned ${lock}`);
+  }
 }
 const quarantineAfterCrash = async (dir, input, deadPid) => {
-  const { answer: run, note } = await takingOverDeadLease(deadPid, () => runQuarantineChild({ dir, ...input }));
-  return { ...run, note: note(run.pid) };
+  pinQuarantineLeases(dir, deadPid);
+  return runQuarantineChild({ dir, ...input });
 };
 // What `crashAt` is told when no process has yet held a lease in the workspace: its quarantine process is the first, with nothing to take over.
 const FRESH = Symbol('a workspace no process has held a lease in');
 // Crashes a quarantine process in `dir` at `input`'s step, after `deadPid` (the process that crashed there before) or in a FRESH workspace,
-// and answers where it stopped and its pid, which every later run in `dir` proves free before it takes the leases over.
+// and answers where it stopped and its pid, which a later fixture replaces before taking the leases over.
 async function crashAt(dir, original, input, expected, deadPid) {
-  const run = deadPid === FRESH ? { ...(await runQuarantineChild({ dir, ...input })), note: '' } : await quarantineAfterCrash(dir, input, deadPid);
-  assert.equal(run.status, CRASH_EXIT, `the quarantine process did not stop at ${JSON.stringify(input)}: ${run.stdout}${run.stderr}${run.note}`);
+  const run = deadPid === FRESH ? await runQuarantineChild({ dir, ...input }) : await quarantineAfterCrash(dir, input, deadPid);
+  assert.equal(run.status, CRASH_EXIT, `the quarantine process did not stop at ${JSON.stringify(input)}: ${run.stdout}${run.stderr}`);
   if (expected) assert.ok(samePoint(run.out.stopped, expected), `stopped at ${describePoint(run.out.stopped)}, not ${describePoint(expected)}`);
   const where = describePoint(run.out.stopped);
   assert.ok(originalSurvives(dir, original), `${where}: the original bytes survive the crash`);
@@ -1144,9 +1143,10 @@ async function nextQuarantine(dir, quarantineId) {
 // What a person does after a crash: run the quarantine again; if it names an interrupted quarantine, finish that one by its id. `deadPid` is the
 // process that crashed (crashAt).
 async function recoverAfterCrash(dir, original, where, deadPid) {
-  const { answer: first, note } = await takingOverDeadLease(deadPid, () => nextQuarantine(dir));
+  pinQuarantineLeases(dir, deadPid);
+  const first = await nextQuarantine(dir);
   assert.ok(first.warnings.some((w) => w.startsWith(`released the build lock for '${QUARANTINE_APP}'`)),
-    `${where}: the next run took over the dead build lease: ${first.warnings.join(' | ')}${first.error ? ` (${first.error.code}: ${first.error.message})` : ''}${note()}`);
+    `${where}: the next run took over the dead build lease: ${first.warnings.join(' | ')}${first.error ? ` (${first.error.code}: ${first.error.message})` : ''}`);
   if (!first.error) {
     assert.equal(first.out.halt.code, 'configuration-create-reconciled');
     return first.out.quarantineId;
@@ -1217,7 +1217,7 @@ test('a continuation that dies at any file step is itself finished by the next l
     };
     const traced = await setUp();
     const full = await quarantineAfterCrash(traced.dir, { quarantineId: traced.id }, traced.pid);
-    assert.equal(full.out && full.out.halt, 'configuration-create-reconciled', `${last}: ${full.stdout}${full.stderr}${full.note}`);
+    assert.equal(full.out && full.out.halt, 'configuration-create-reconciled', `${last}: ${full.stdout}${full.stderr}`);
     assertQuarantined(traced.dir, traced.id, traced.original, `the uninterrupted continuation after ${last}`);
     const { trace } = full.out;
     assert.ok(trace.some((p) => p.fn === 'unlinkSync' && lastLabel(p) === `${last}-stage`), `${last}: the continuation removed the staged name`);

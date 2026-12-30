@@ -72,6 +72,18 @@ async function openLifecycle({ seed = 1, observer = {}, root: given, createMaker
   // folder reached through a link or a short name (a Windows runner's TEMP is C:\Users\RUNNER~1\…, macOS's /var is /private/var)
   // would leave them outside the <root> the trace masks. A given folder may not exist yet (the harness makes it): its parent's is taken.
   const root = realOf(given || fs.mkdtempSync(path.join(os.tmpdir(), 'schedule-replay-')));
+  // Every lifecycle replay mints the same solution and table IDs. A completed run must not
+  // supply the first-build account of the next replay set or the theme fixtures.
+  const config = path.join(root, 'config');
+  const withConfig = async (fn) => {
+    const prior = process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR;
+    process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = config;
+    try { return await fn(); }
+    finally {
+      if (prior === undefined) delete process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR;
+      else process.env.POWER_PLATFORM_SKILLS_CONFIG_DIR = prior;
+    }
+  };
   const routing = replayRouting(observer);
   let org;
   let harness;
@@ -93,7 +105,7 @@ async function openLifecycle({ seed = 1, observer = {}, root: given, createMaker
     if (step.before) step.before();
     const replay = createReplay({ root, scratch, schedule, choose, answerFor, seed: phaseSeed, label: name, eager });
     const mark = org.mark();
-    const result = await routing.within(replay, run || step.run);
+    const result = await withConfig(() => routing.within(replay, run || step.run));
     const range = { mark, end: org.mark() };
     return { ...result, phase: name, range, unexpected: org.unexpected.slice(), text: renderTrace({ ...result, events: foldRetriedRenames(result.events) }, { root, title: name }), trail: () => trailOf(org, range) };
   }

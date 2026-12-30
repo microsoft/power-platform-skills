@@ -9,11 +9,11 @@
 const { sha256Hex } = require('../../support/sha256.js');
 const { utf8ByteLength } = require('../../support/utf8.js');
 
-// The "Received …" tail Node writes for a wrong argument (its internal determineSpecificType), for the values a JSON text read can be:
-//   undefined | null                 → 'undefined' | 'null'
-//   a function                       → 'function <name>'
-//   an object                        → 'an instance of <constructor name>' (Object, Array)
-//   a symbol, number, boolean, bigint→ 'type <typeof> (<value>)', a long string cut at 25
+// The "Received ..." tail Node writes for a wrong argument (its internal determineSpecificType), for the values a JSON text read can be:
+//   undefined | null                 -> 'undefined' | 'null'
+//   a function                       -> 'function <name>'
+//   an object                        -> 'an instance of <constructor name>' (Object, Array)
+//   a symbol, number, boolean, bigint-> 'type <typeof> (<value>)', a long string cut at 25
 function received(value) {
   if (value === undefined || value === null) return ` Received ${value}`;
   if (typeof value === 'function') return ` Received function ${value.name}`;
@@ -32,7 +32,7 @@ function received(value) {
 function invalidArgType(name, expected, value) {
   const err = new TypeError(`The "${name}" argument must be ${expected}.${received(value)}`);
   Object.defineProperty(err, 'code', { value: 'ERR_INVALID_ARG_TYPE', enumerable: true, writable: true, configurable: true });
-  // Node prints such an error as 'TypeError [ERR_INVALID_ARG_TYPE]: …'; its stack's first line says the same.
+  // Node prints such an error as 'TypeError [ERR_INVALID_ARG_TYPE]: ...'; its stack's first line says the same.
   Object.defineProperty(err, 'toString', { value() { return `TypeError [ERR_INVALID_ARG_TYPE]: ${this.message}`; }, writable: true, configurable: true });
   return err;
 }

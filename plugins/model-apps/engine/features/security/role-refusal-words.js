@@ -1,7 +1,7 @@
 'use strict';
 
 // Plain words for the SDK's refusal to author a persona's security role, so a maker whose build stops on a role reads what
-// happened and what to do — not the SDK's wording, which speaks of markers and identities.
+// happened and what to do - not the SDK's wording, which speaks of markers and identities.
 //
 // The SDK reuses a same-name role only when it is the SDK's own and nobody else touched it; otherwise createPersonaRole refuses
 // before it writes anything, with an InvalidArgumentError (code INVALID_ARGUMENT, no HTTP status: no request was sent) worded:
@@ -35,4 +35,7 @@ function roleRefusalWords(roleName, err) {
   return null;
 }
 
-module.exports = { roleRefusalWords };
+// A build never makes a role `roleGrants` names, so no approval helps when that role is gone.
+const NOT_REMADE = 'If the role was deleted, restore it first or name another role: a build does not make a role that roleGrants names, and an approval cannot replace it.';
+
+module.exports = { NOT_REMADE, roleRefusalWords };

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=skills layer=unit kind=guard
 // What an agent routes on is the `description:` of each skill and agent, and the live routing eval measures
 // that with a model. These offline tests pin what the descriptions must keep doing together, so an edit
 // to one thing cannot quietly break the other:

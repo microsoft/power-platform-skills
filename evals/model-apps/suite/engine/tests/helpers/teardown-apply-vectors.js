@@ -12,6 +12,12 @@
 // `waits` is the list the caller's timer pushes each wait's milliseconds onto (a wait then settles at once).
 
 const ROWS = ['a', 'b', 'c'];
+const FLOW_IDS = Object.fromEntries(ROWS.map((label, i) => [label, '00000000-0000-4000-8000-00000000000' + (i + 1)]));
+// Keep the golden's symbolic labels, but let the flow handler validate the real wire shape before the recorder sees it.
+const flowLabel = (id) => ROWS.find((label) => FLOW_IDS[label] === id) || id;
+const callLabel = (arg) => typeof arg === 'object' && arg?.filter ? { ...arg, filter: callLabel(arg.filter) }
+  : typeof arg !== 'string' ? arg : arg.replace(/(?:workflowid eq )?00000000-0000-4000-8000-00000000000[123]$/, (match) =>
+    match.startsWith('workflowid eq ') ? 'workflowid eq ' + flowLabel(match.slice('workflowid eq '.length)) : flowLabel(match));
 const CODE_BODY = (code, message) => ({ error: { code, message } });
 
 // An answer of the platform's as the SDK throws it (its ConnectionError): code CONNECTION_ERROR, the status as `statusCode`, the parsed
@@ -72,9 +78,9 @@ function recordingSdk(failure) {
 }
 
 // The handler as deleteStep sees it (its flags and methods inherited), with the row its delete is for noted first.
-function rowAware(handler, at) {
+function rowAware(handler, at, flow) {
   const seen = Object.create(handler);
-  seen.del = (sdk, it, ctx) => { at.id = it && it.id; return handler.del(sdk, it, ctx); };
+  seen.del = (sdk, it, ctx) => { at.id = it && it.id; return handler.del(sdk, flow ? { ...it, id: FLOW_IDS[it.id] } : it, ctx); };
   return seen;
 }
 
@@ -116,8 +122,9 @@ async function stepVectors(api, handlers, waits) {
       const ctx = { warnings: [], warned: [], deferPublish: false };
       ctx.warn = (m) => ctx.warned.push(String(m));
       waits.length = 0;
-      const outcome = await run(() => api.deleteStep(sdk, rowAware(handler, at), ROWS.map(item), ctx));
-      out.push({ kind, failure: name, calls, waits: waits.slice(), ...settled(outcome, failure), warnings: ctx.warnings.map(String), warned: ctx.warned });
+      const flow = kind === 'businessProcessFlows';
+      const outcome = await run(() => api.deleteStep(sdk, rowAware(handler, at, flow), ROWS.map(item), ctx));
+      out.push({ kind, failure: name, calls: flow ? calls.map((call) => call.map(callLabel)) : calls, waits: waits.slice(), ...settled(outcome, failure), warnings: ctx.warnings.map(String), warned: ctx.warned });
     }
   }
   return out;
@@ -191,9 +198,9 @@ async function flowVectors(api, waits) {
     'lost transaction words only': { deletes: [answered(500, 'x', { error: { message: 'There is no active transaction.' } }), null], probes: [] },
     'lost transaction words, another code': { deletes: [answered(500, 'x', CODE_BODY('0x80040216', 'There is no active transaction.'))], probes: [] },
     'lost transaction on a 400': { deletes: [answered(400, 'x', CODE_BODY('0x80040251', 'There is no active transaction.'))], probes: [] },
-    'timeout, gone at third probe': { deletes: [new Error('Request timed out')], probes: [[{ workflowid: 'b' }], [{ workflowid: 'b' }], []] },
+    'timeout, gone at third probe': { deletes: [new Error('Request timed out')], probes: [[{ workflowid: FLOW_IDS.b }], [{ workflowid: FLOW_IDS.b }], []] },
     'timeout, probe fails then gone': { deletes: [new Error('socket hang up')], probes: [new Error('probe failed'), []] },
-    'timeout, never gone': { deletes: [new Error('ETIMEDOUT')], probes: Array.from({ length: 20 }, () => [{ workflowid: 'b' }]) },
+    'timeout, never gone': { deletes: [new Error('ETIMEDOUT')], probes: Array.from({ length: 20 }, () => [{ workflowid: FLOW_IDS.b }]) },
     'deactivate fails, delete ok': { deletes: [null], probes: [], update: new Error('cannot deactivate') },
   };
   const out = [];
@@ -207,8 +214,8 @@ async function flowVectors(api, waits) {
       updateRecord: async (...a) => { calls.push(['updateRecord', ...a]); if (script.update) throw script.update; },
     };
     waits.length = 0;
-    const outcome = await run(() => handler.del(sdk, { id: 'b', statecode: 1 }));
-    out.push({ script: name, calls, waits: waits.slice(), ...settled(outcome, script.deletes[script.deletes.length - 1]) });
+    const outcome = await run(() => handler.del(sdk, { id: FLOW_IDS.b, statecode: 1 }));
+    out.push({ script: name, calls: calls.map((call) => call.map(callLabel)), waits: waits.slice(), ...settled(outcome, script.deletes[script.deletes.length - 1]) });
   }
   return out;
 }

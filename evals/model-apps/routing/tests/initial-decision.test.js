@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // The routing eval grades the WHOLE trial: the first model-apps skill the agent asks for, at ANY turn. That
 // is the grade it always had, and these tests keep it exactly as strict. What was added is a separate signal,
 // the INITIAL decision — the skill the agent asked for in its first turn, or none — reported beside the

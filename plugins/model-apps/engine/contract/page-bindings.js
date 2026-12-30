@@ -1,27 +1,27 @@
 'use strict';
 // A generative page's connector and Custom API bindings: what an App Spec states of them, and how a rebuild reads what it states against a page that holds more.
 //
-// A page holds two lists in its config.json beside its data sources and its model — `connectorBindings` (each entry goes through a connection reference, found by its logical name) and `actionBindings` (each
+// A page holds two lists in its config.json beside its data sources and its model - `connectorBindings` (each entry goes through a connection reference, found by its logical name) and `actionBindings` (each
 // names a Custom API by its unique name). As a page holds them (references/connectors.md and references/custom-api.md say what each property means):
 //   { "connectorBindings": [ { "logicalName": "new_msnweather", "connectorId": "/providers/Microsoft.PowerApps/apis/shared_msnweather", "dataset": "", "operations": ["CurrentWeather"] } ],
 //     "actionBindings":    [ { "name": "new_ApproveOrder", "isFunction": false, "boundEntityLogicalName": "salesorder", "displayName": "Approve Order", "parameterKinds": { "Comment": "String" } } ] }
 //
 // THREAT MODEL. An entry can hold more than that, and anything at all in it: genpage-upload.js writes any JSON array it is given into the list, so an entry can carry a connection id of the environment it was
-// made in, a credential someone put in a connectors.json — as a property, as the NAME of a property, inside a URL's user-info, query or fragment, percent-encoded, in a map's keys — or a property a later runtime
+// made in, a credential someone put in a connectors.json - as a property, as the NAME of a property, inside a URL's user-info, query or fragment, percent-encoded, in a map's keys - or a property a later runtime
 // adds. The App Spec is what is committed, reviewed and shared, and a download's stderr and JSON result go to a terminal, a log and an agent's context. So nothing of a binding reaches any of them unless it is
 // KNOWN to be safe, and the rule fails closed:
 //   - a key is stated only when it is one of the properties the two references document (FIELDS), and a key of `parameterKinds` only when it is shaped like a request parameter's unique name and not like a token;
 //   - a value is stated only when it has a conservative shape that is positively known (SHAPES): an identifier, a GUID, a plain name or label, or a URL whose PARSED form (`new URL`) has no user-info, no query and
-//     no fragment and whose decoded path is plain names, and whose text is ALREADY that parsed form (no dot-segment the parser would remove — the text that is persisted is the text that is checked). A value
-//     that merely does not look like a credential is not enough — a credential has more forms than any list of them (a token alone in a URL's
+//     no fragment and whose decoded path is plain names, and whose text is ALREADY that parsed form (no dot-segment the parser would remove - the text that is persisted is the text that is checked). A value
+//     that merely does not look like a credential is not enough - a credential has more forms than any list of them (a token alone in a URL's
 //     user-info, `api%5Fkey=` in a query, `#access_token=` in a fragment, a bare token as a key);
 //   - a list in which ANY entry holds anything else is left out of the spec WHOLE. Nothing is projected out of it, because an entry stated without what it was found by (`logicalName`, `name`) or without a
 //     property it held would make a rebuild REPLACE the page's entry with less (mergeBindings matches entries by that identity). A list that is left out is a list a rebuild does not send, and the page keeps
 //     its own as it is: no write and no publish.
-// SINKS — every place a binding's text can go, and what goes there:
+// SINKS - every place a binding's text can go, and what goes there:
 //   app-spec.json (download-model-app.js, through hydrateSpec)  only a list every entry of which is stated whole (statableBindings);
 //   the download's stderr and JSON result (pageBindingsNote, pageBindingsReport: `pages`, `neededInTarget`, `notCarried`)  the names of the bindings of a list that is stated (identifiers, by SHAPES), and for a list
-//       left out its kind, the place of the entry and the vetted name of the property — or "an unrecognized property" — never a value and never an unrecognized key (listProblemText);
+//       left out its kind, the place of the entry and the vetted name of the property - or "an unrecognized property" - never a value and never an unrecognized key (listProblemText);
 //   validateAppSpec's errors and warnings (host/app-spec.js)  the same words (bindingProblemText);
 //   the build's warnings and halt (engine/features/pages/page-binding-targets.js, host/sdk-build.js)  binding names of a spec that passed validateAppSpec, so of the shapes above.
 // The page folder's own config.json is the page as the environment holds it, written before the spec and not by these rules: it holds everything, and the download's note says so.
@@ -38,12 +38,12 @@ const PAGE_BINDINGS = { connectorBindings: 'logicalName', actionBindings: 'name'
 
 const MAX_LIST = 1000;
 
-// A text that is shaped like a token, wherever it stands — a name, a label, a key, a path segment. A conservative shape alone would let a token through when it happens to fit one (`ghp_` + 36 letters is an
+// A text that is shaped like a token, wherever it stands - a name, a label, a key, a path segment. A conservative shape alone would let a token through when it happens to fit one (`ghp_` + 36 letters is an
 // identifier), so every shape below is also held to this:
-//   - the prefixes of the token formats that announce themselves: `ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_`/`github_pat_` (GitHub), `xoxb-`… (Slack), `sk-`/`sk_live_`/`pk_live_`/`rk_live_` (API keys),
+//   - the prefixes of the token formats that announce themselves: `ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_`/`github_pat_` (GitHub), `xoxb-`... (Slack), `sk-`/`sk_live_`/`pk_live_`/`rk_live_` (API keys),
 //     `AKIA`/`ASIA` (AWS access keys), `AIza` (Google), `ya29.` (OAuth), `eyJ` (the base64 of `{"`, which opens every JSON Web Token), an `npm_` token;
-//   - an authorization scheme followed by a credential: `Bearer …`, `Basic …`;
-//   - a run of 32 or more letters and digits that holds both — a hex digest, a key, a GUID written without its dashes. A connector's or reference's own random suffix is far shorter (`-5f6a8c`), and a
+//   - an authorization scheme followed by a credential: `Bearer ...`, `Basic ...`;
+//   - a run of 32 or more letters and digits that holds both - a hex digest, a key, a GUID written without its dashes. A connector's or reference's own random suffix is far shorter (`-5f6a8c`), and a
 //     word of 32 letters has no digit.
 // A label that is flagged leaves its list out of the spec: a false positive costs the page's list its portability, and the page keeps it.
 const TOKEN_PREFIX = /(?:^|[^A-Za-z0-9])(?:gh[pousr]_|github_pat_|xox[abposr]-|sk-|sk_(?:live|test)_|pk_(?:live|test)_|rk_(?:live|test)_|AKIA|ASIA|AIza|ya29\.|eyJ|npm_)/;
@@ -54,9 +54,9 @@ const tokenLike = (text) => TOKEN_PREFIX.test(text) || AUTH_SCHEME.test(text) ||
 //   identifier  a connection reference's logical name, a table's logical name, a Custom API's unique name, an operation id: a letter, then letters, digits, `_`, `.` and `-` (up to 128)
 //   guid        a SharePoint list id, a table id: 8-4-4-4-12 hex digits
 //   name        a SQL dataset (`server,database`), a table name (`[dbo].[Orders]`), a dataset key (`default`): letters, digits, space and `_ . , : - [ ] ( )` (up to 256), opening with a letter, a digit or `[`
-//   label       what a person reads — a display name: letters (any script), marks, digits, dashes, space and `_ . , ; : ' ( ) & + !` (up to 256). No `/`, `@`, `=`, `?`, `#`, `%` or quote, so no URL and no key=value
-//   url         a SharePoint site and the like: `new URL` parses it as http(s), with no user-info (`user@`, `user:pass@`), no query and no fragment — the raw text holds no `?`, `#` or `@` at all — a host of DNS
-//               labels, an optional port, and a path whose segments, decoded, are labels — written exactly as `new URL` gives it back (isSafeUrl)
+//   label       what a person reads - a display name: letters (any script), marks, digits, dashes, space and `_ . , ; : ' ( ) & + !` (up to 256). No `/`, `@`, `=`, `?`, `#`, `%` or quote, so no URL and no key=value
+//   url         a SharePoint site and the like: `new URL` parses it as http(s), with no user-info (`user@`, `user:pass@`), no query and no fragment - the raw text holds no `?`, `#` or `@` at all - a host of DNS
+//               labels, an optional port, and a path whose segments, decoded, are labels - written exactly as `new URL` gives it back (isSafeUrl)
 // An empty text is a value only where the reference documents one: a connector binding's `dataset` is `""` for a REST connector.
 const IDENTIFIER = /^[A-Za-z][A-Za-z0-9_.-]{0,127}$/;
 const GUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -69,9 +69,9 @@ const isName = (value) => typeof value === 'string' && NAME.test(value) && !toke
 const isLabel = (value) => typeof value === 'string' && LABEL.test(value) && !tokenLike(value);
 // The `new URL` of a WHATWG parser is what decides, not a pattern: it is what a browser and the runtime read the text as. The raw text is held to having no `?`, `#` and `@` first, because a parser that drops an
 // empty query (`https://x/?`) or reads a `@` in the path as data would hide one.
-// The text a spec KEEPS is the text that is checked. The parser NORMALIZES what it reads — it removes dot-segments (`/<x>/../`, `/%2e%2e/`, `/./`), lower-cases the scheme and the host, drops a default port —
+// The text a spec KEEPS is the text that is checked. The parser NORMALIZES what it reads - it removes dot-segments (`/<x>/../`, `/%2e%2e/`, `/./`), lower-cases the scheme and the host, drops a default port -
 // so a check of the parsed form alone would certify a text whose dropped segment it never saw: `https://contoso.example/<token>/../site` parses as `https://contoso.example/site`, and the spec would keep the
-// token. A URL is therefore a value only when the text is ALREADY canonical — `new URL(text).href` is the text itself, or the text and the `/` an origin with no path is given — so that every segment of the
+// token. A URL is therefore a value only when the text is ALREADY canonical - `new URL(text).href` is the text itself, or the text and the `/` an origin with no path is given - so that every segment of the
 // text is a segment of the parsed path, and each one is checked below.
 // See: https://url.spec.whatwg.org/#double-dot-path-segment
 // That parser is the host's, passed in as `parseUrl` (text -> URL, throwing when the text is no URL): this module runs where no `URL` global
@@ -101,14 +101,14 @@ function isSafeUrl(value, parseUrl) {
   }
   return !tokenLike(url.hostname);
 }
-// A connector's id as a binding and a reference write it — `/providers/Microsoft.PowerApps/apis/<connector name>` — or the bare name.
+// A connector's id as a binding and a reference write it - `/providers/Microsoft.PowerApps/apis/<connector name>` - or the bare name.
 const CONNECTOR_PATH = /^\/providers\/Microsoft\.PowerApps\/apis\//i;
 const isConnectorId = (value) => typeof value === 'string' && isIdentifier(value.replace(CONNECTOR_PATH, ''));
 const isDataset = (value, parseUrl) => value === '' || isName(value) || isSafeUrl(value, parseUrl);
 const isTableId = (value) => isGuid(value) || isName(value);
 const listOf = (check) => (value) => Array.isArray(value) && value.length <= MAX_LIST && value.every(check);
 const isBoolean = (value) => typeof value === 'boolean';
-// A Custom API request parameter's unique name: a letter or `_`, then letters, digits and `_` — and never a token-shaped one: a key is as free as a value.
+// A Custom API request parameter's unique name: a letter or `_`, then letters, digits and `_` - and never a token-shaped one: a key is as free as a value.
 const PARAMETER_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 function isParameterKinds(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -146,7 +146,7 @@ const put = (object, property, value) => Object.defineProperty(object, property,
 const copyOf = (value) => (Array.isArray(value) ? [...value] : (value && typeof value === 'object' ? Object.fromEntries(Object.entries(value)) : value));
 const isEntry = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-// Why `value` cannot be a page's `<kind>` in an App Spec — it is not a list, or one entry is not an object — or null when it can. validateAppSpec holds a spec to the same rule, so a download that asks before it
+// Why `value` cannot be a page's `<kind>` in an App Spec - it is not a list, or one entry is not an object - or null when it can. validateAppSpec holds a spec to the same rule, so a download that asks before it
 // writes a page's bindings into a spec never writes what the spec's own validation refuses.
 function pageBindingsProblem(kind, value) {
   if (!Array.isArray(value)) return `${kind} is present but is not an array`;
@@ -154,16 +154,16 @@ function pageBindingsProblem(kind, value) {
   return at === -1 ? null : `${kind}[${at}] is not an object`;
 }
 
-// The binding lists a spec page states, as the page backend takes them: { connectorBindings?, actionBindings? }. A list the page does not state is left out — the backend writes only what it
-// is given, so the page keeps the bindings it holds — and a list it states, `[]` too, is the page's own from then on, as its `dataSources` are.
+// The binding lists a spec page states, as the page backend takes them: { connectorBindings?, actionBindings? }. A list the page does not state is left out - the backend writes only what it
+// is given, so the page keeps the bindings it holds - and a list it states, `[]` too, is the page's own from then on, as its `dataSources` are.
 function statedPageBindings(page) {
   const out = {};
   for (const kind of Object.keys(PAGE_BINDINGS)) if (page && Array.isArray(page[kind])) out[kind] = page[kind];
   return out;
 }
 
-// What a spec states of ONE entry (an object): { stated, leftOut }. `stated` holds the properties of FIELDS whose value has its shape, copied, in the entry's own order. `leftOut` says what is not stated —
-// [{ property, why }], the vetted properties first by code-unit order, then the unrecognized ones — where `property` is the vetted name, or UNUSUAL_NAME for a key that is not one (never the key), and `why` is 'not-stated' for such a key or the shape the value
+// What a spec states of ONE entry (an object): { stated, leftOut }. `stated` holds the properties of FIELDS whose value has its shape, copied, in the entry's own order. `leftOut` says what is not stated -
+// [{ property, why }], the vetted properties first by code-unit order, then the unrecognized ones - where `property` is the vetted name, or UNUSUAL_NAME for a key that is not one (never the key), and `why` is 'not-stated' for such a key or the shape the value
 // lacks ('identifier', 'connector-id', 'dataset', 'table-ids', 'labels', 'identifiers', 'boolean', 'label', 'parameter-kinds'). It is never the value.
 // `parseUrl` is the host's URL parser (isSafeUrl).
 function statableBinding(kind, entry, parseUrl) {
@@ -179,12 +179,12 @@ function statableBinding(kind, entry, parseUrl) {
     if (holds(entry[property], parseUrl)) put(stated, property, copyOf(entry[property]));
     else leftOut.push({ property, why: shape });
   }
-  // A vetted property first, by name — its words say more (a list left out because of its identity says so) — then the unrecognized ones, which all read alike.
+  // A vetted property first, by name - its words say more (a list left out because of its identity says so) - then the unrecognized ones, which all read alike.
   leftOut.sort((a, b) => Number(a.why === 'not-stated') - Number(b.why === 'not-stated') || compareText(a.property, b.property) || compareText(a.why, b.why));
   return { stated, leftOut };
 }
 
-// What a spec states of a whole list (one `pageBindingsProblem` finds no fault with): { stated, problem }. `stated` is the list as the spec states it — every entry whole — and `problem` null; or `stated` is null
+// What a spec states of a whole list (one `pageBindingsProblem` finds no fault with): { stated, problem }. `stated` is the list as the spec states it - every entry whole - and `problem` null; or `stated` is null
 // and `problem` is { entry, property, why } for the FIRST entry that holds anything a spec does not state (statableBinding): the list is then left out of the spec whole, because a spec that stated part of
 // it would make a rebuild replace the page's entries with less (see the header). `property` is a vetted name or UNUSUAL_NAME, never the key or the value.
 function statableBindings(kind, list, parseUrl) {
@@ -209,8 +209,8 @@ const WHY_WORDS = {
   'parameter-kinds': `must map safe parameter names to the ten declared primitive kinds (${PARAMETER_KINDS.join(', ')}); lookup inputs stay in the call as structural values, with discovery-only hints kept out of this map`,
 };
 
-// The words for one property of entry `index` of a list that is not stated (statableBinding's `leftOut`, statableBindings' `problem`): the vetted property's name and the shape its value lacks, or — for a key
-// that is not one of FIELDS — that the entry holds an unrecognized property. Never the value, never the key.
+// The words for one property of entry `index` of a list that is not stated (statableBinding's `leftOut`, statableBindings' `problem`): the vetted property's name and the shape its value lacks, or - for a key
+// that is not one of FIELDS - that the entry holds an unrecognized property. Never the value, never the key.
 function bindingProblemText(kind, index, { property, why }) {
   const at = `${kind}[${index}]`;
   if (why === 'not-stated') return `${at} holds ${UNUSUAL_NAME}, which an App Spec does not state (a binding states only ${BINDING_PROPERTIES[kind].join(', ')})`;
@@ -218,7 +218,7 @@ function bindingProblemText(kind, index, { property, why }) {
 }
 
 // The list a rebuild writes for a spec that states `stated`, onto a page that holds `held`: each stated entry on the held entry of the same name (matched in order when a name is repeated; by place when neither side
-// has one), with the properties the held entry has and the spec could not state — a connection id, a credential, a property a later runtime adds — kept, and every property a spec CAN state taken from the spec,
+// has one), with the properties the held entry has and the spec could not state - a connection id, a credential, a property a later runtime adds - kept, and every property a spec CAN state taken from the spec,
 // including the removal of one it no longer states. An entry the page does not hold is as the spec states it, and a held entry the spec does not state is not in the result. The order is the spec's.
 //
 // So a spec that states the entries as the page holds them (a download writes exactly that) merges into the page's own list, and a rebuild that finds it equal writes nothing; and an edit changes what it names and

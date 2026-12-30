@@ -1,4 +1,5 @@
 'use strict';
+const odataGuid = (value) => require('../contract/odata-guid.js').odataGuid(value);
 // Charts: presence and content.
 // A family of the verify pass (verify-spec.js): its register functions add the checks to the pass's plan, in the order the
 // report lists them, and answer what later families read.
@@ -14,19 +15,19 @@ const { openBindingIn, notSettledDetail } = require('./binding-identity.js');
  */
 function registerCharts(ctx) {
   const { spec, read, opts, plan } = ctx;
-  // CHARTS — presence, then content. A chart is found, then held to what the spec says it is (engine/features/charts/verify.js chartContentChecks):
+  // CHARTS - presence, then content. A chart is found, then held to what the spec says it is (engine/features/charts/verify.js chartContentChecks):
   // its type, the query it draws (table, group-by column, measure), and the description and title the build owns. A chart that exists
   // with another type, grouping, measure or an added filter used to pass on its name alone.
   //
   // Which row is the chart: a DECLARED chart (charts[].reconcile "declared") that the managed bindings of this workspace
-  // (`opts.managedManifest`) bind is the bound row, read by its id — the build resolves it so, and a namesake made since is not it. A
+  // (`opts.managedManifest`) bind is the bound row, read by its id - the build resolves it so, and a namesake made since is not it. A
   // bound row that is gone is missing; the name is not asked in its place. A group with an attempt still pending, a stored record
   // that is not usable, or a store that cannot be read at all (openBindingIn), proves nothing about the chart: it is unverified (its
   // managed listing says why). Every other chart is found by its name on its table, as before; two charts of that name are not told
   // apart, so the chart is present but its content unverified.
   //
   // The content columns are read only for the comparison; a reader that answers without them (the eval's synthesized reader answers
-  // ids) has its charts checked for presence, and their content named unverified — a row's presence never stands in for what it holds.
+  // ids) has its charts checked for presence, and their content named unverified - a row's presence never stands in for what it holds.
   const chartGuid = (g) => String(g || '').trim().toLowerCase().replace(/^\{|\}$/g, '');
   const chartSelect = ['savedqueryvisualizationid', 'primaryentitytypecode', 'name', 'description', 'datadescription', 'presentationdescription'];
   const chartBinding = (ch) => {
@@ -38,7 +39,7 @@ function registerCharts(ctx) {
     const g = m.groups.find((x) => x && x.family === 'chart' && x.key === key);
     if (!g) return null;
     const id = chartGuid(g.root && g.root.id);
-    if (!id) return { key, open: `its managed binding (${key}) records no chart id — unverified, not proven correct` };
+    if (!id) return { key, open: `its managed binding (${key}) records no chart id \u2014 unverified, not proven correct` };
     return { key, id };
   };
   plan.each(spec.charts || [], async ({ add, unverified }, charts) => {
@@ -49,7 +50,7 @@ function registerCharts(ctx) {
     let row;
     let ambiguous = false;
     if (bound) {
-      const rows = await read.queryRecords('savedqueryvisualization', { select: chartSelect, filter: `savedqueryvisualizationid eq ${bound.id}`, top: 1 });
+      const rows = await read.queryRecords('savedqueryvisualization', { select: chartSelect, filter: `savedqueryvisualizationid eq ${odataGuid(bound.id)}`, top: 1 });
       const got = rows && rows[0];
       // Present only when the row answered IS the bound row, on the chart's table where the row says which.
       const sameTable = !got || got.primaryentitytypecode == null || String(got.primaryentitytypecode).toLowerCase() === entity;
@@ -59,7 +60,7 @@ function registerCharts(ctx) {
       }
       row = got;
     } else {
-      const rows = await read.queryRecords('savedqueryvisualization', { select: chartSelect, filter: `primaryentitytypecode eq '${entity}' and name eq '${odataLit(ch.name)}'`, top: 2 });
+      const rows = await read.queryRecords('savedqueryvisualization', { select: chartSelect, filter: `primaryentitytypecode eq '${odataLit(entity)}' and name eq '${odataLit(ch.name)}'`, top: 2 });
       const list = Array.isArray(rows) ? rows : [];
       // A row that says it is on another table is not this chart (a reader that did not apply the table filter).
       const onTable = list.filter((r) => r && (r.primaryentitytypecode == null || String(r.primaryentitytypecode).toLowerCase() === entity));

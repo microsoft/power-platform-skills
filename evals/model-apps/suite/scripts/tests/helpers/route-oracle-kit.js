@@ -60,7 +60,7 @@ function assertRecordingsWellFormed(operation, { offerless = {} } = {}) {
     assert.equal(head.recorderVersion, recorder.RECORDER_VERSION);
     assert.equal(head.operation, mod.operation);
     assert.equal(head.scenario, name);
-    assert.match(head.source.sha, /^[0-9a-f]{40}$/);
+    assert.ok(!Object.hasOwn(head.source, 'sha'), `${name}: the header carries no source revision`);
     assert.equal(head.source.entry, scenario.entry || mod.entry);
     assert.equal(head.source.level, scenario.level || 'command-line');
     if (head.source.level !== 'command-line') assert.ok(head.source.note, `${name} says why it is recorded below the command line`);

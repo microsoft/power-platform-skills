@@ -2,7 +2,7 @@
 // The real SDK bundle behind the facade (engine/transport/sdk-facade.js), over a scripted Dataverse and a workspace store with
 // injectable faults — the harness of push-result-differential.test.js.
 //
-// `today`  the vendored bundle (scripts/vendor/cds-maker-sdk.v2.core.cjs and cds-maker-sdk.node.cjs), as host/sdk-bundle.js
+// `today`  the vendored bundle (scripts/vendor/cds-maker-sdk.core.cjs and cds-maker-sdk.node.cjs), as host/sdk-bundle.js
 // runs it, loaded once per process.
 // Until 2.30.0 a newer SDK's bundle ran beside it from a folder outside the repository; that bundle is the vendored one now.
 //
@@ -21,9 +21,9 @@ const TODAY_VENDOR = path.join(PLUGIN_ROOT, 'scripts', 'vendor');
 const bundles = new Map();
 function bundleAt(dir) {
   if (!bundles.has(dir)) {
-    // The Node adapters first: they install the headless `window` the core reads while it loads.
+    // The Node adapters first, as host/sdk-bundle.js loads them (an older bundle's adapters install the headless `window` its core reads at load).
     const node = require(path.join(dir, 'cds-maker-sdk.node.cjs'));
-    const core = require(path.join(dir, 'cds-maker-sdk.v2.core.cjs'));
+    const core = require(path.join(dir, 'cds-maker-sdk.core.cjs'));
     bundles.set(dir, { dir, node, core, createMakerSdk: createMakerSdkFactory(core, { parseUrl: (text) => new URL(text) }) });
   }
   return bundles.get(dir);

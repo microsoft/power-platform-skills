@@ -272,6 +272,9 @@ test('the scan sees a raw send, read or write planted outside the guard, and a h
   const plant = (code, extra = '') => unguardedEffects(src.replace(at, `${at}\n  ${code}`) + extra, APPLY).map((f) => f.site);
   assert.deepStrictEqual(plant("await sdk.deleteRecord('savedquery', 'x');"), ['sdk.deleteRecord(…)']);
   assert.deepStrictEqual(plant("await sdk.dataverse.get('x');"), ['sdk.dataverse.get(…)']);
+  // A member read where the SDK places it (engine/support/sdk-families.js) is the same call on the SDK; the families alone are not one.
+  assert.deepStrictEqual(plant("await familiesOf(sdk).records.queryRecords('role', {});"), ['familiesOf(sdk).records.queryRecords(\u2026)']);
+  assert.deepStrictEqual(plant("if (typeof familiesOf(sdk).records.queryRecords !== 'function') return;"), []);
   // A record function the factory takes from the page-ownership records it makes over its ports.
   assert.deepStrictEqual(plant('completePageDeletions(opts.workspaceDir, spec, [], opts.env);'), ['completePageDeletions']);
   assert.deepStrictEqual(plant("await guard.handler('view').del(sdk, {});"), ['.del(…)']);

@@ -10,9 +10,10 @@
 // spec, options), each the Node entry's own binding.
 
 const { portsOnUse, HELD } = require('../support/required-ports.js');
-const { PHASES } = require('../support/stages.js');
+const { PHASES, buildValidationOptions, languageReaderOver } = require('../support/stages.js');
 const { declaredFeatureOn } = require('../contract/declared-features.js');
-const { captionSharingNoteOf } = require('../managed/form-caption-sharing.js');
+require('../managed/form-caption-sharing.js'); // loaded here for its place in the load order alone: the note it leaves on a stop is read by haltDisplay
+const { outcomeWords: { haltDisplay } } = require('../contract/reconcile-common.js');
 
 const HOST = Object.freeze({ protectedConfigurationInPlay: null, openerPorts: HELD, validateAppSpec: null, normalizeLanguageCode: null, writeBaseline: null });
 
@@ -35,34 +36,24 @@ const gatesOf = ({ spec, env, workspaceDir, opts }, protectedConfigurationInPlay
 });
 
 // The validation every build runs on load, with the profile its caller asked for. An APPLY never validates under the structural profile: that profile
-// is for reading a spec (teardown, preview), and it takes the findings an earlier release accepted — an unknown key on a view, which the build drops —
+// is for reading a spec (teardown, preview), and it takes the findings an earlier release accepted - an unknown key on a view, which the build drops -
 // as warnings, so a build under it would write the view without that part. The same gate runs before a --changed-only apply may report a success
 // without building (see main), so a spec a build refuses is never certified by a no-op.
-function validateForBuild(spec, opts) {
+function validateForBuild(spec, opts, deciding) {
   const { validateAppSpec } = take('validateAppSpec');
   if (opts.apply && opts.profile === 'structural') {
     return { ok: false, errors: ["a build that applies cannot validate under the 'structural' profile, which reads a spec to tear it down or preview it and lets findings through that a build must refuse: use 'plan' or 'deploy'"] };
   }
-  return validateAppSpec(spec, { profile: opts.profile || 'deploy' });
+  return validateAppSpec(spec, buildValidationOptions(opts, deciding));
 }
 
-function parseLanguageCode(value) {
-  const { normalizeLanguageCode } = take('normalizeLanguageCode');
-  if (value === undefined) return undefined;
-  // Shares app-spec's normalizer so the CLI flag, the App Spec field and the resolver can never
-  // disagree about which LCIDs are valid.
-  const lc = normalizeLanguageCode(value);
-  if (lc === null) {
-    throw new Error(`--language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got '${value}')`);
-  }
-  return lc;
-}
+const parseLanguageCode = languageReaderOver(take);
 
 // #3: after a clean apply, persist the applied spec so the NEXT dry-run can diff against it and show
 // what changed. Only on a real, successful, FULL apply, OR a changed-only fast apply (whose deployed
 // state matches the spec: unchanged artifacts persist idempotently and the changed pages were just
 // re-uploaded). A partial --stage data apply is NOT the whole desired state, so it must not overwrite
-// the snapshot. Gated on EFFECTIVE success (verify passed) — a build that applied but whose auto-verify
+// the snapshot. Gated on EFFECTIVE success (verify passed) - a build that applied but whose auto-verify
 // found a silent partial must NOT record its spec as the deployed baseline. Best-effort:
 // returns whether the baseline was written, and never throws.
 //
@@ -99,17 +90,23 @@ return Object.freeze({ gatePredicates, validateForBuild, parseLanguageCode, pers
 //
 // Extracted from main() so it can be tested by BEHAVIOUR. The first version of this guard was
 // covered only by a source-level test, which proved worthless: both
-// `if (false && …)` and a catch that manufactures `{ ok: true }` passed the whole file. A guard
+// `if (false && ...)` and a catch that manufactures `{ ok: true }` passed the whole file. A guard
 // whose test survives its own removal is not a guard.
 //
-// Throws on anything that is not a definite success — `{ ok: false }`, a thrown error, and a
+// Throws on anything that is not a definite success - `{ ok: false }`, a thrown error, and a
 // missing/malformed return alike. A MISSING snapshot is not one of those: invalidateSnapshot
 // reports `{ ok: true, reason: 'no snapshot to invalidate' }`, so an ordinary first build is
 // unaffected. Halting costs a retry; continuing costs a silently incomplete deployment.
-function assertSnapshotInvalidated(store, workspaceDir) {
+//
+// `fence` (optional) is handed to the store as is: `{ expectedGeneration }`, `{ expectAbsent: true }` or `{ expectObserved }` invalidates
+// only the snapshot state the caller observed (a protected changed-only apply of a spec that grants, engine/build/apply-run.js). Without it
+// the call is unchanged.
+// It is a rest parameter so the export's arity, which the apply pins record, stays two.
+function assertSnapshotInvalidated(store, workspaceDir, ...fenced) {
+  const fence = fenced[0];
   let inv;
   try {
-    inv = store.invalidateSnapshot(workspaceDir);
+    inv = fence === undefined ? store.invalidateSnapshot(workspaceDir) : store.invalidateSnapshot(workspaceDir, fence);
   } catch (e) {
     inv = { ok: false, reason: e && e.message ? e.message : String(e) };
   }
@@ -124,13 +121,13 @@ function assertSnapshotInvalidated(store, workspaceDir) {
   return inv;
 }
 
-// What an apply's result says, in the closed vocabulary of lib/telemetry/skill-completed.js — never its messages.
-//   ok                                   → success
-//   thrown build-locked/pages-locked     → locked          (another build holds the app; nothing was sent)
-//   thrown BuildHalt with a phase        → halted, haltPhase
-//   { ok: false, error }                 → auth            (the identity preflight refused; runBuildCommand)
-//   { ok: true, verify.ok: false }       → verify-failed   (applied, but the auto-verify found it incomplete)
-//   { ok: false, errors } after a step failed → deploy-failed; before any step → halted at preflight (spec checks, approvals)
+// What an apply's result says, in the closed vocabulary of lib/telemetry/skill-completed.js - never its messages.
+//   ok                                   -> success
+//   thrown build-locked/pages-locked     -> locked          (another build holds the app; nothing was sent)
+//   thrown BuildHalt with a phase        -> halted, haltPhase
+//   { ok: false, error }                 -> auth            (the identity preflight refused; runBuildCommand)
+//   { ok: true, verify.ok: false }       -> verify-failed   (applied, but the auto-verify found it incomplete)
+//   { ok: false, errors } after a step failed -> deploy-failed; before any step -> halted at preflight (spec checks, approvals)
 function completionFor(run, { ok, payload, error }) {
   const steps = run.tally.snapshot();
   const stepErrors = Object.values(steps).some((row) => row.error > 0);
@@ -156,15 +153,6 @@ function completionFor(run, { ok, payload, error }) {
   if (payload && typeof payload.error === 'string' && !Array.isArray(payload.errors)) return { outcome: 'failure', errorClass: 'auth', eventInfo: { ...eventInfo, haltPhase: 'preflight' } };
   if (stepErrors) return { outcome: 'failure', errorClass: 'deploy-failed', eventInfo };
   return { outcome: 'failure', errorClass: 'halted', eventInfo: { ...eventInfo, haltPhase: 'preflight' } };
-}
-
-// What the CLI prints for a failure: the error's message and then, for a halt that carries one, the display-only caption-sharing note
-// (engine/managed/form-caption-sharing.js; a non-enumerable property on the halt or an error it wraps). The note may quote maker form names and
-// captions, so it is never part of the message — the message is what buildModelApp's journal persists (build-log.jsonl and
-// build-status.json) — and is joined to it here, for the console only, after everything the message says.
-function haltDisplay(err) {
-  const note = captionSharingNoteOf(err);
-  return note && err instanceof Error ? new Error(`${err.message}\n${note}`) : err;
 }
 
 // The three that need no host are held under one name: the entry re-exports each by identity, and the module's own top-level exports stay

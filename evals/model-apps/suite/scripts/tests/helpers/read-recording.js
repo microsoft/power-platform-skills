@@ -13,9 +13,9 @@
 // anything else is refused) or a host object answered at once — a read-only session's `dataverse.chain()` reader — recorded by name
 // with its own calls, so the same answers can be given in a strict realm, where only text crosses.
 //
-// WHY readModelApp's exports are wrapped, not its callers: the command line takes `readModelApp` out of the module when the script
-// loads (`const { readModelApp } = require('../engine/read/model-app.js')`), so the wrapper is put in place before anything loads the
-// script; the replay controls are loaded before it (replay-determinism.js refuses otherwise). This file is required first.
+// WHY readModelApp's exports are wrapped, not its callers: the command line reads `readModelApp` off the module when its own export
+// is first taken (`lazyExport(module.exports, 'readModelApp', () => modelApp.readModelApp)`), so the wrapper is put in place before
+// anything loads the script; the replay controls are loaded before it (replay-determinism.js refuses otherwise). This file is required first.
 require('./replay-determinism.js');
 const path = require('node:path');
 const vm = require('node:vm');

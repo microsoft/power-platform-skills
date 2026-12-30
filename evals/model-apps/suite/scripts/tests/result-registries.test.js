@@ -78,9 +78,9 @@ test('the plan registries are the build\'s own phases, item states, listed opera
   // item.state = 'unknown';   item.state = t.found === null ? 'unknown' : (t.found ? 'reuse' : 'create');   — an assignment, never `===`
   const states = [...build.matchAll(/\bitem\.state\s*=(?!=)\s*([^;\n]+)/g)].flatMap((m) => literals(m[1]));
   assert.deepEqual(sorted(states), sorted(R.PLAN_ITEM_STATES));
-  // The removals are the engine's (engine/features/app/op-diff.js); a checkout may give it CRLF line ends (core.autocrlf), and the slice below ends at an LF `}`.
-  const opDiff = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'features', 'app', 'op-diff.js'), 'utf8').replace(/\r\n/g, '\n');
-  const removals = opDiff.slice(opDiff.indexOf('function exactMainFormsRemovals'));
+  // The removals are the contract's (engine/contract/form-order.js); a checkout may give it CRLF line ends (core.autocrlf), and the slice below ends at an LF `}`.
+  const formOrder = fs.readFileSync(path.join(PLUGIN_ROOT, 'engine', 'contract', 'form-order.js'), 'utf8').replace(/\r\n/g, '\n');
+  const removals = formOrder.slice(formOrder.indexOf('function exactMainFormsRemovals'));
   assert.deepEqual(sorted([...removals.slice(0, removals.indexOf('\n}\n')).matchAll(/\bkind:\s*'([a-z-]+)'/g)].map((m) => m[1])), sorted(R.PLAN_ITEM_OPS));
   const start = build.indexOf('async function planCommandStatesForDryRun');
   const body = build.slice(start, build.indexOf('\n}\n', start));

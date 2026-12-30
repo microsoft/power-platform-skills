@@ -820,13 +820,15 @@ test('protected configuration through the build command: a later phase\u2019s tr
   // The sample data's first create meets a customization lock, which the build retries whole; the second succeeds.
   const org = commandOrg({ intercept: ({ method, path: p }) => {
     if (/^\/EntityDefinitions\(LogicalName='contact'\)\/Attributes/.test(p)) return { statusCode: 200, body: { value: [] } };
+    // The row is found by its name before it is inserted (a sample row needs a key a re-run can match): no row has it yet.
+    if (method === 'GET' && /^\/contacts\?/.test(p)) return { statusCode: 200, body: { value: [] } };
     if (method !== 'POST' || !/^\/contacts\//.test(p)) return undefined;
     refused += 1;
     return refused === 1
       ? { statusCode: 400, body: { error: { code: '0x80071151', message: 'CustomizationLockException: another operation is running, try again later' } } }
       : { statusCode: 200, body: { Ids: ['11111111-2222-3333-4444-555555555555'] } };
   } });
-  const spec = protectedSpec({ entities: [{ schemaName: 'contact', displayName: 'Contact', existing: true, primaryAttribute: { schemaName: 'fullname', displayName: 'Full Name' } }], sampleData: { contact: [{ lastname: 'Probe' }] } });
+  const spec = protectedSpec({ entities: [{ schemaName: 'contact', displayName: 'Contact', existing: true, primaryAttribute: { schemaName: 'fullname', displayName: 'Full Name' } }], sampleData: { contact: [{ fullname: 'Probe', lastname: 'Probe' }] } });
   const out = await runCommand(spec, { org, argv: [...DATA, '--sample-data'] });
   assert.equal(out.thrown && out.thrown.message, undefined, out.stderr.slice(-900));
   assert.equal(out.exitCode, 0, out.stderr.slice(-900));
@@ -977,9 +979,9 @@ for (const [variant, code, change] of NOOP_BYPASS) {
 }
 
 // The fake org models the configuration endpoints only, so a whole build, which a protected --changed-only apply is, ends at the first
-// phase past them: the web-resources phase's read of the webresource table (a 404 here). Reaching it proves the apply ran whole, past
+// phase past them: the web-resources phase's read of its icon (a 404 here). Reaching it proves the apply ran whole, past
 // every configuration step, instead of the flow's no-op.
-const reachedWebResources = (r) => /EntityDefinitions\(LogicalName='webresource'\)/.test(String(r.thrown && r.thrown.message));
+const reachedWebResources = (r) => /\/webresourceset(?:\?|:)/.test(String(r.thrown && r.thrown.message));
 test('protected configuration through the build command: a changed-only apply runs the whole build, so an approved edit is applied and the rerun sends nothing', async () => {
   const spec = protectedSpec();
   const out = await runCommand(spec);
@@ -1126,13 +1128,15 @@ test('protected configuration in fresh processes: a whole-build retry keeps ever
   let refused = 0;
   const org = commandOrg({ intercept: ({ method, path: at }) => {
     if (/^\/EntityDefinitions\(LogicalName='contact'\)\/Attributes/.test(at)) return { statusCode: 200, body: { value: [] } };
+    // The row is found by its name before it is inserted (a sample row needs a key a re-run can match): no row has it yet.
+    if (method === 'GET' && /^\/contacts\?/.test(at)) return { statusCode: 200, body: { value: [] } };
     if (method !== 'POST' || !/^\/contacts\//.test(at)) return undefined;
     refused += 1;
     return refused === 1
       ? { statusCode: 400, body: { error: { code: '0x80071151', message: 'CustomizationLockException: another operation is running, try again later' } } }
       : { statusCode: 200, body: { Ids: ['11111111-2222-3333-4444-555555555555'] } };
   } });
-  const spec = protectedSpec({ entities: [{ schemaName: 'contact', displayName: 'Contact', existing: true, primaryAttribute: { schemaName: 'fullname', displayName: 'Full Name' } }], sampleData: { contact: [{ lastname: 'Probe' }] } });
+  const spec = protectedSpec({ entities: [{ schemaName: 'contact', displayName: 'Contact', existing: true, primaryAttribute: { schemaName: 'fullname', displayName: 'Full Name' } }], sampleData: { contact: [{ fullname: 'Probe', lastname: 'Probe' }] } });
   const first = await p.command(org, spec, { argv: [...DATA, '--sample-data'] });
   assert.equal(first.thrown, null, first.stderr.slice(-900));
   assert.equal(first.exitCode, 0, first.stderr.slice(-900));

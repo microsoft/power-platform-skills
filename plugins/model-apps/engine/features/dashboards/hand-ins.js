@@ -4,8 +4,8 @@
 // read or sent, and a port set backed by getters cannot hand a create one function and its publish or activation another.
 //
 // Why this is not takePorts alone: takePorts binds every function it takes to its port, and a few hand-ins must be kept as they are.
-// Before the fold the library called them as plain imports (`runManagedFeature({ … })`, `unsentCopyMessage(key, …)`), so the engine calls
-// them bare too, `this` undefined, as `(0, env.recovery.unsentCopyMessage)(key, …)`; a bound one would run with the port as `this`.
+// Before the fold the library called them as plain imports (`runManagedFeature({ ... })`, `unsentCopyMessage(key, ...)`), so the engine calls
+// them bare too, `this` undefined, as `(0, env.recovery.unsentCopyMessage)(key, ...)`; a bound one would run with the port as `this`.
 // takePorts cannot express "take this one unbound", so the ports named in `bare` are read through a facade that remembers the very value
 // each read answered, and takePorts runs over that facade: the check, its order, the reads (each port and each method once) and the
 // refusal are takePorts' own, word for word. Its answer is then kept, except that a `bare` port's functions are the remembered, unbound
