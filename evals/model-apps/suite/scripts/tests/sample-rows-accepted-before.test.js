@@ -7,8 +7,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { shapesWithVerdicts } = require('./helpers/sample-data-shapes.js');
+const { appFolder, command, settle } = require('./helpers/build-command-harness.js');
 
 const { validateAppSpec, sampleRowKeyResolved, sampleKeyNote, facts } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'app-spec.js'));
+const { lintSpec } = require(path.join(PLUGIN_ROOT, 'scripts', 'lint-app-spec.js'));
 const { validateProvisionInput } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'tables', 'provision-input.js'));
 const { refuseUnmatchableSampleRows, buildSeedGroup } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'tables', 'entity-provision.js'));
 const operation = (id) => require(path.join(PLUGIN_ROOT, 'engine', 'operations', `${id}.js`));
@@ -30,6 +32,80 @@ async function readBy(id, spec, input = {}) {
 }
 const READERS = [['app-verify'], ['app-teardown'], ['app-teardown-plan'], ['spec-render', { view: 'form' }], ['spec-render', { view: 'app' }]];
 const SHAPES = shapesWithVerdicts();
+
+test('the build plan checks sample rows for loading only when the selected phases and flag both ask for it', async () => {
+  const { spec } = SHAPES.find(({ name }) => name === 'key none (distinct), names fold, second key none');
+  for (const [selector, hasSamplePhase] of [
+    [[], true],
+    [['--stage', 'data'], true], [['--stage', 'ui'], false],
+    [['--only', 'sample-data'], true], [['--only', 'data-model'], false],
+    [['--skip', 'views'], true], [['--skip', 'sample-data'], false],
+    [['--from', 'sample-data'], true], [['--from', 'views'], false],
+    [['--to', 'sample-data'], true], [['--to', 'data-model'], false],
+    [['--changed-only'], true],
+  ]) for (const load of [false, true]) {
+    const run = command(appFolder(spec), { apply: false, argv: ['--no-live-plan', ...selector, ...(load ? ['--sample-data'] : [])] });
+    const result = await settle(run);
+    const strict = load && hasSamplePhase;
+    assert.equal(result.exitCode, strict ? 1 : 0, JSON.stringify([selector, load, result, run.cli.stderrText()]));
+    const findings = strict ? run.printed.payload.errors : run.printed.payload.warnings;
+    assert.match(findings.join('\n'), /one value to Dataverse/);
+    if (!strict) assert.match(findings.join('\n'), /Sample rows were not checked for loading\. A full build that loads these rows would stop:/);
+  }
+});
+
+test('without the sample phase only a finding that both releases refuse is an error', () => {
+  const { createApplyRules } = require(path.join(PLUGIN_ROOT, 'engine', 'build', 'apply-rules.js'));
+  const { validateForBuild } = createApplyRules({ validateAppSpec });
+  const findings = new Set();
+  let lookupRepeats = 0;
+  for (const { name, spec, accepted } of SHAPES) {
+    const strict = validateAppSpec(spec, { profile: 'deploy' });
+    const without = validateForBuild(spec, { apply: true, sampleData: false });
+    assert.equal(without.ok, accepted || strict.ok, name + ': ' + without.errors.join(' | '));
+    if (!accepted && strict.ok) {
+      assert.match(name, /^key lookup /);
+      assert.deepEqual(without.warnings, strict.warnings, name);
+      lookupRepeats += 1;
+    }
+    if (accepted) for (const error of strict.errors) {
+      assert.ok(without.warnings.includes('Sample rows were not checked for loading. A full build that loads these rows would stop: ' + error), name + ': ' + error);
+      findings.add(error.includes('in every column of the alternate key') ? 'whole key' : error.includes('one value to Dataverse') ? 'same text' : 'duplicate');
+    }
+  }
+  assert.deepEqual([...findings].sort(), ['duplicate', 'same text', 'whole key']);
+  assert.equal(lookupRepeats, 16, 'the repeated lookup keys that a loading build accepts');
+});
+
+test('no option of a build switches the sample-row check of a build that loads them off', () => {
+  const { createApplyRules } = require(path.join(PLUGIN_ROOT, 'engine', 'build', 'apply-rules.js'));
+  const { validateForBuild } = createApplyRules({ validateAppSpec });
+  const { spec } = SHAPES.find(({ name }) => name === 'key none (distinct), names fold, second key none');
+  for (const extra of [{}, { deferSampleRowKeys: true }, { sampleDataNotLoaded: true }, { sampleDataKeys: 'warn' }]) {
+    const r = validateForBuild(spec, { apply: true, sampleData: true, ...extra });
+    assert.equal(r.ok, false, JSON.stringify(extra));
+    assert.match(r.errors.join('\n'), /one value to Dataverse/);
+  }
+});
+
+const authoringRun = (id) => (spec) => operation(id).run({ input: { spec }, facts, copy: { owned: (value) => value } });
+for (const [gate, run, lint] of [
+  ['lint-app-spec', lintSpec, true],
+  ['spec.lint', authoringRun('spec-lint'), true],
+  ['spec.validate', authoringRun('spec-validate'), false],
+]) {
+  test(`${gate} accepts the released authoring shapes and warns about loading`, async () => {
+    const prefix = lint ? 'schema: ' : '';
+    for (const { name, spec, accepted, linted } of SHAPES) {
+      const strict = validateAppSpec(spec, { profile: 'deploy' });
+      const report = await run(spec);
+      assert.equal(report.ok, lint ? linted : accepted || strict.ok, gate + ': ' + name);
+      if (accepted) for (const error of strict.errors) {
+        assert.ok(report.warnings.includes(prefix + 'Sample rows were not checked for loading. A full build that loads these rows would stop: ' + error), gate + ': ' + name + ': ' + error);
+      }
+    }
+  });
+}
 
 test('teardown, its preview, verification and the drawn preview accept the sample rows 2.30.0 accepted, whatever a build says of them now', async () => {
   const accepted = SHAPES.filter((s) => s.accepted);

@@ -31,7 +31,7 @@ module.exports = {
   async run({ input, facts, copy }) {
     const profile = input.profile === undefined ? 'plan' : input.profile;
     const spec = migrateAppSpec(input.spec);
-    const validation = validateAppSpec(spec, { profile }, facts) || {};
+    const validation = validateAppSpec(spec, { profile, sampleDataNotLoaded: true }, facts) || {};
     const errors = validation.errors || [];
     // The caller owns all of the answer: a piece of the snapshot in it is put back as a copy of its own (snapshot.js `copy.owned`).
     return copy.owned({ ok: errors.length === 0, profile, errors, warnings: validation.warnings || [] });

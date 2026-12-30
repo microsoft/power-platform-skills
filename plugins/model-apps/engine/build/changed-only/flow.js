@@ -253,10 +253,10 @@ async function runChangedOnlyApply(input) {
       ? classifyChangedOnly({ spec, opts: { ...opts, workspaceDir: ws, buildLease }, deps, managed: input.managed === true, store: take('snapshotStore').snapshotStore,
         annotateContentHashes: take('annotateContentHashes').annotateContentHashes,
         decide: ({ snapshot, ...facts }) => override(decideChangedOnly({ snapshot, ...facts }), { spec, opts: { ...opts, workspaceDir: ws }, snapshot, managedCreateGate: deps.managedCreateGate }, facts.live) })
-      : runChangedOnlyApplyHeld({ spec, opts: { ...opts, workspaceDir: ws, buildLease }, deps, classified: input.classified })));
+      : runChangedOnlyApplyHeld({ spec, opts: { ...opts, workspaceDir: ws, buildLease }, deps, classified: input.classified, checkDecision: input.checkDecision })));
 }
 
-async function runChangedOnlyApplyHeld({ spec, opts, deps, classified }) {
+async function runChangedOnlyApplyHeld({ spec, opts, deps, classified, checkDecision }) {
   const { snapshotStore: store, generations, annotateContentHashes, assertConfigurationCreatesClear, clock } = take('snapshotStore', 'generations', 'annotateContentHashes', 'assertConfigurationCreatesClear', 'clock');
   const log = deps.log || (() => {});
   const ws = opts.workspaceDir;
@@ -286,8 +286,7 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps, classified }) {
     log(`\u2717 ${msg}`);
     return { ok: false, errors: [msg], changedOnly: { decision: 'full', reason: 'a teardown is running' } };
   }
-  // A classified run (a spec that grants: apply-run.js) does not read the live identity again: it decides on the one it was classified and
-  // admitted on, and stops below if anything else it decided on has moved.
+  // A classified grant run keeps the same live identity and stops if anything else it decided on moved.
   const live = classified ? classified.live : await deps.resolveLiveIdentity();
 
   // No trustworthy live identity -> we cannot safely gate a fast apply. Degrade to a normal full build and
@@ -316,6 +315,8 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps, classified }) {
   // outdate is never left eligible.
   if (!live) {
     if (classified && classificationMoved(classified, { snapshot, decision: { decision: 'full' }, annotatedSpec, store, ws })) return classificationStop(classified, log); // before the claim
+    const checked = checkDecision?.(fullApplyOpts(opts));
+    if (checked && !checked.ok) return { ok: false, errors: checked.errors };
     const genOf = (s) => (s && s.generation) || null;
     const seen = genOf(store.readSnapshot(ws));
     if (seen !== genOf(snapshot)) {
@@ -383,9 +384,12 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps, classified }) {
   if (classified && classificationMoved(classified, { snapshot, decision, annotatedSpec, store, ws })) return classificationStop(classified, log);
   log(`\u25b8 changed-only: ${decision.decision.toUpperCase()} \u2014 ${decision.reason}`);
 
+  const checked = checkDecision?.(decision.decision === 'full' ? fullApplyOpts(opts) : { ...opts, phases: ['pages'] });
+  if (checked && !checked.ok) return { ok: false, errors: checked.errors };
   if (decision.decision === 'noop') {
+    for (const warning of checked?.warnings || []) deps.warn?.(warning);
     log('\u2713 nothing to apply \u2014 the deployed app already matches the spec (per the last verified apply)');
-    return { ok: true, dryRun: false, noop: true, created: null, changedOnly: decision };
+    return { ok: true, dryRun: false, noop: true, created: null, changedOnly: decision, ...(checked?.warnings?.length ? { warnings: checked.warnings } : {}) };
   }
 
   if (decision.decision === 'fast') {

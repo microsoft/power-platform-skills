@@ -187,7 +187,7 @@ test('read-only verification takes each new finding as a warning; a repeat 2.30.
       assert.deepEqual(validateAppSpec(s, { profile: 'deploy', sampleDataKeys }).errors, keyless(finding) ? [] : [finding], `${what} sampleDataKeys=${sampleDataKeys}`);
     }
   }
-  assert.deepEqual(scriptsMatching(/sampleDataKeys\s*:\s*['"]warn['"]/), ['engine/operations/app-verify.js']);
+  assert.deepEqual(scriptsMatching(/sampleDataKeys\s*:\s*['"]warn['"]/), ['engine/operations/app-verify.js', 'engine/support/stages.js']);
 });
 
 test('a key that holds numbers and text is a warning under every profile, and the rows are written with the text they are found by', () => {

@@ -12,7 +12,7 @@
 // This runs the gates a build runs on load, plus the authoring guardrails:
 //   1. migrateAppSpec  - upgrade a legacy spec to schemaVersion 2 (mints page keys, rewrites
 //                        name-refs). Skipping it lints a shape the build never sees.
-//   2. validateAppSpec - the hard gate. Its errors are what `--apply` refuses on.
+//   2. validateAppSpec - the schema gate, without assuming the build will load sample rows.
 //   3. lintAppSpec     - advisory guardrails: errors AND warnings. NOTE: `build-model-app.js` does
 //                        NOT run this; it migrates and validates only. The `lint:` findings here
 //                        are therefore ADDITIONAL to what the builder reports, which is the point -
@@ -26,7 +26,7 @@
 // `--profile` selects validateAppSpec's strictness and DEFAULTS TO `plan`, not `deploy`. The deploy
 // profile requires every generative page to be IMPLEMENTED (`source.kind: 'tsx'` with a codeFile),
 // which a spec legitimately lacks until generate-pages runs - and that is exactly when the
-// authoring flow invokes this. `plan` relaxes only that; it does NOT relax any other rule (a
+// authoring flow invokes this. The `plan` profile relaxes the page source rule (a
 // persona job still requires `privileges[]` under every profile). Pass `--profile deploy` to gate
 // a final, deployable spec.
 //

@@ -468,6 +468,19 @@ function sampleRowKeyRoute(problem, errors, warnings, keyFindings, refusedBefore
   return keyFindings;
 }
 
+// Outside a loading build, keep an error only when both the released and current rules refuse the rows.
+function reportSampleRowKey({ entity, table, rows, problem, errors, warnings, keyFindings, notLoaded, resolved }) {
+  const refusedBefore = () => repeatsOlderKey(entity, resolved());
+  if (notLoaded && refusesSampleRows(problem)) {
+    const finding = sampleRowKeyFinding(table, entity, problem, rows);
+    if (refusedBefore()) errors.push(finding);
+    else warnings.push('Sample rows were not checked for loading. A full build that loads these rows would stop: ' + finding);
+    return;
+  }
+  const into = sampleRowKeyRoute(problem, errors, warnings, keyFindings, refusedBefore);
+  if (into) into.push(sampleRowKeyFinding(table, entity, problem, rows));
+}
+
 // Whether 2.30.0 refused these rows (resolved, each a record): its one sample-key rule, kept for the commands that read a spec whose app may be
 // deployed. It took the first single-column key every row fills, of any type and declared or not, else the primary name, and refused an
 // exact repeat in that column alone. A column was read in any case, and only null and '' left it empty; a table with no primary name was not asked.
@@ -573,4 +586,4 @@ function apartFinding(at, table, entity, problem, q) {
   return `${at}: ${pair}, so a later build cannot find ${table}'s sample rows by ${name || 'a name'}.${wrote}${keys} ${added} ${sampleRowKeyAdvice(entity, problem)}`;
 }
 
-module.exports = { sentKeyValue, textKeyColumns, sampleKeyIdentity, sampleRecordValue, filledKeyValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, statusReasonTargets, sampleRowKeyRoute, refusesSampleRows, sampleKeyAsk, repeatsOlderKey, sampleRowKeyAdvice, sampleRowKeyFinding, FOLD_WORDS };
+module.exports = { sentKeyValue, textKeyColumns, sampleKeyIdentity, sampleRecordValue, filledKeyValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, statusReasonTargets, reportSampleRowKey, refusesSampleRows, sampleKeyAsk, sampleRowKeyAdvice, sampleRowKeyFinding, FOLD_WORDS };

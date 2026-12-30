@@ -624,6 +624,7 @@
     "environment.runChangedOnlyApply": {
       "args": 1,
       "lent": {
+        "arg0.checkDecision": "lent",
         "arg0.deps.buildDeps.journal.close": "lent",
         "arg0.deps.buildDeps.journal.record": "lent",
         "arg0.deps.buildDeps.log": "lent",
@@ -724,7 +725,7 @@
       "lent": {}
     },
     "environment.validateForBuild": {
-      "args": 2,
+      "args": 3,
       "lent": {}
     },
     "environment.verifySpec": {

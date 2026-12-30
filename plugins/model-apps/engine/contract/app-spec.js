@@ -70,7 +70,7 @@ const { validateCommandStates } = require('./command-state-contract.js');
 const { validateDeclaredRule, ruleKey } = require('./rule-settlement.js');
 const { validateDeclaredBpf } = require('./bpf-settlement.js');
 const { validateFormPageEmbeds } = require('./form-page-embeds.js');
-const { sampleKeyIdentity, sampleRecordValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, sampleRowKeyRoute, repeatsOlderKey, sampleRowKeyFinding, sentKeyValue, textKeyColumns, sampleKeyAsk } = require('./sample-row-key.js');
+const { sampleKeyIdentity, sampleRecordValue, sampleRowKeyOf, sampleRowKeyOfStockPlanCopyInternal, sampleRowWrites, reportSampleRowKey, sampleRowKeyFinding, sentKeyValue, textKeyColumns, sampleKeyAsk } = require('./sample-row-key.js');
 const PRIVILEGE_SCOPES = new Set(['user', 'businessUnit', 'parentChild', 'organization']), GRANT_TABLE_RE = /^[a-z][a-z0-9_]*$/; // GRANT_TABLE_RE: a granted table's logical name, case-folded; its approval key (features/security/grant-approval.js) names it so, so it carries no key delimiter
 
 // The exact ownership marker the vendored SDK (cds-maker-sdk SecurityApi) stamps on the `description`
@@ -4419,9 +4419,9 @@ function validateSpecWith(spec, opts, facts, stockCopy) {
         // collation, a key column of mixed types, another text key's value equal only to the collation - could be added again on every re-run; a
         // release before built such specs, so the structural profile and read-only verification take them as warnings in the same words.
         const isRow = (r) => r && typeof r === 'object' && !Array.isArray(r);
-        if (ent && v.every(isRow)) {
+        if (ent && !opts.deferSampleRowKeys && v.every(isRow)) {
           const { problem } = (stockCopy ? sampleRowKeyResolvedOnce : sampleRowKeyResolved)(ent, v, spec);
-          const into = sampleRowKeyRoute(problem, errors, warnings, sampleDataKeyFindings, () => repeatsOlderKey(ent, sampleRowsResolved(ent, v, spec))); if (into) into.push(sampleRowKeyFinding(k, ent, problem, v));
+          if (problem) reportSampleRowKey({ entity: ent, table: k, rows: v, problem, errors, warnings, keyFindings: sampleDataKeyFindings, notLoaded: opts.sampleDataNotLoaded === true, resolved: () => sampleRowsResolved(ent, v, spec) });
         }
         const tokensOf = stockCopy ? choiceTokenChecker(spec, ent) : null;
         for (const rec of v) {

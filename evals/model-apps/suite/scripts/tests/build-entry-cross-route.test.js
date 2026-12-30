@@ -24,10 +24,27 @@ const createState = require('../../../../../plugins/model-apps/scripts/host/conf
 async function engineRun(t, spec, { folder, orgOf, answer, argv = RESUME_ARGV }) {
   const r = await mainRun(t, spec, { folder, orgOf, argv, answer: answer ? (req, text) => answer(req, text, 'engine') : null });
   assert.strictEqual(r.fixture.log.roots.length, 1, 'the run went through the production root');
-  return { exit: r.settled.exitCode === undefined ? 1 : r.settled.exitCode, stderr: r.run.cli.stderrText(), wire: r.route.wire };
+  return { exit: r.settled.exitCode === undefined ? 1 : r.settled.exitCode, stderr: r.run.cli.stderrText(), wire: r.route.wire, payload: r.run.printed.payload };
 }
 const ROUTES = { engine: engineRun, today: (t, spec, o) => todayRun(spec, o.inventory ? { ...o, t } : o) };
 const DIRECTIONS = [['engine', 'today'], ['today', 'engine']];
+
+test('a data-stage apply warns about rows it will not load, but refuses them before any write when asked to load them, on both routes', async (t) => {
+  const app = org.spec({ entities: [PROJECT], sampleData: { contoso_project: [{ contoso_name: 'Acme' }, { contoso_name: 'ACME' }] } });
+  for (const [name, run] of Object.entries(ROUTES)) {
+    for (const load of [false, true]) {
+      const r = await run(t, app, { folder: appFolder(app), orgOf: org.makeOrg(), argv: ['--stage', 'data', ...(load ? ['--sample-data'] : [])] });
+      assert.strictEqual(r.exit, load ? 1 : 0, name + ': ' + r.stderr);
+      assert.match((load ? r.payload.errors : r.payload.warnings).join('\n'), /one value to Dataverse/);
+      if (load) assert.ok(r.wire.every(({ method }) => method === 'GET'), name + ': no write before refusal');
+      else {
+        assert.match(r.stderr, /Sample rows were not checked for loading\. A full build that loads these rows would stop:/);
+        assert.ok(r.wire.some(({ method }) => method !== 'GET'), name + ': the data-model step ran');
+        assert.ok(!r.wire.some(({ body }) => /Acme|ACME/.test(String(body))), name + ': no sample row was sent');
+      }
+    }
+  }
+});
 const tablePublishes = (wire, table) => wire.filter((w) => /\/PublishXml$/.test(w.url) && String(w.body || '').includes(`<entity>${table}</entity>`)).length;
 
 test('a business rule left with its activation refused (412, the row unchanged) on one route is activated once on the other, the route switched: one create, no replay, nothing left behind', async (t) => {

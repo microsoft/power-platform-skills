@@ -158,7 +158,7 @@ async function runApplyCommand(input, ports) {
   let observed = null;
   if (declaresGrants(spec) && changedOnly && !engineIn.managed) {
     // An invalid spec builds nothing (it is refused below, as before), so it is neither classified nor admitted.
-    if (environment.validateForBuild(spec, opts).ok) {
+    if (environment.validateForBuild(spec, opts, Boolean(opts.sampleData)).ok) {
       // The live identity the classification decides on, read as the flow reads it (changed-only/flow.js resolveLiveIdentity) but over the
       // GET-only transport, before any client exists: the cached WhoAmI and the SDK's own app lookup, sent as the SDK sends it, e.g.
       //   appmodules?$select=appmoduleid&$filter=uniquename%20eq%20%27contoso_app%27&$top=1
@@ -190,6 +190,10 @@ async function runApplyCommand(input, ports) {
   // it: what it says the last apply did is unknown, so no decision, claim or invalidation may rest on it.
   if ((classified || observed || {}).observedState === 'unreadable') return admissionRefused({ code: 'changed-only-snapshot-unreadable', message: `${require('./grant-admission.js').GUARD_HEADLINE}\nThe changed-only snapshot file in this workspace could not be read, so this run cannot tell what the last apply changed. Delete it to re-baseline, then re-run.`, brand: input.admissionBrand });
   const admitted = changedOnly && !engineIn.managed ? !!classified && classified.decision === 'full' : admittedBuild(spec, opts.phases);
+  if (classified?.decision === 'full' && opts.sampleData) {
+    const gate = environment.validateForBuild(spec, { ...opts, phases: undefined });
+    if (!gate.ok) return { ok: false, payload: { ok: false, errors: gate.errors } };
+  }
   // Admission is loaded only for a build that grants, so one that grants nothing loads exactly the modules it always did.
   if (admitted) {
     // Through this invocation's own entry pair (engine/build/entry-pair.js admit): the decision stays in the pair's private record, and
@@ -265,14 +269,13 @@ async function runApplyCommand(input, ports) {
       // #changed-only: the flow decides fast (pages-only) vs full, gated on the persisted snapshot's eligibility + a live identity check
       // (WhoAmI orgId + app discovery). It calls the build itself (injected) and manages the snapshot lifecycle (invalidate-before-write
       // + re-bless-on-success).
-      // The flow can end in a success that never builds (a no-op over an unchanged spec), and an earlier release accepted specs that the
-      // build now refuses: validate first, as the build does, so such a spec is refused here rather than certified by a baseline written
-      // for it. Only a refusal returns; a spec that passes is validated again by the build it reaches, which narrates the warnings.
-      const gate = environment.validateForBuild(spec, opts);
+      // Check the rules common to all branches first. Only a full apply can seed rows; check that branch before it changes the snapshot.
+      const gate = environment.validateForBuild(spec, opts, Boolean(opts.sampleData));
       if (!gate.ok) r = { ok: false, errors: gate.errors };
       else r = await environment.runChangedOnlyApply({
         spec, opts,
         ...(classified ? { classified } : {}),
+        ...(opts.sampleData ? { checkDecision: (selected) => environment.validateForBuild(spec, selected) } : {}),
         deps: {
           ...deps,
           buildModelApp,
@@ -286,6 +289,10 @@ async function runApplyCommand(input, ports) {
           }), lease),
         },
       });
+      if (r.noop && gate.warnings?.length && !r.warnings) {
+        for (const warning of gate.warnings) deps.warn(warning);
+        r = { ...r, warnings: gate.warnings };
+      }
     } else {
       // Invariant: EVERY state-changing apply must invalidate the changed-only snapshot BEFORE it writes. A plain `--apply` (or
       // `--stage data --apply`) mutates the app outside the changed-only flow, so a stale eligible snapshot would otherwise describe
