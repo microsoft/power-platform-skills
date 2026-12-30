@@ -45,9 +45,52 @@ test('the runner and the stamp guard read stamps with one parser and one set of 
 
 test('with no --area, --layer or --kind there is no selection, and not one file is read: the full run is as it was', () => {
   const unread = () => assert.fail('a full run reads no test file to choose it');
-  for (const args of [[], ['--shard=2/4'], ['--with-sdk', 'sdk'], ['stray', 'words']]) {
+  for (const args of [[], ['--shard=2/4'], ['--with-sdk', 'sdk']]) {
     assert.equal(selectedRun(args, FILES, unread, shardOption(args).shard), null, args.join(' '));
   }
+});
+
+test('files given by name run alone; a name or an option that is not known is refused, never answered with the full run', () => {
+  const two = ['scripts/tests/build-root.test.js', 'scripts/tests/gates-root.test.js'];
+  assert.deepEqual(filesOf('gates-root.test.js', 'evals/model-apps/suite/scripts/tests/build-root.test.js'), two);
+  assert.deepEqual(filesOf('.\\scripts\\tests\\gates-root.test.js'), two.slice(1));
+  assert.equal(select('--list', ...two).stdout, `${two.join('\n')}\n`);
+  for (const [args, said] of [
+    [['build-root.test.js', 'nope.test.js'], 'not a test file of this suite: nope.test.js'],
+    [['build-root'], 'not a test file of this suite: build-root'],
+    [['--chnaged'], 'unknown option --chnaged'],
+    [['-h'], 'unknown option -h'],
+    [['build-root.test.js', '--with-sdk', 'sdk'], 'a selected run covers the plugin suite only'],
+    [['--yes'], '--yes runs a --changed selection'],
+  ]) {
+    const run = select(...args);
+    assert.equal(run.exit, 2, args.join(' '));
+    assert.equal(run.files, undefined, args.join(' '));
+    assert.ok(run.stderr.startsWith(said), `${args.join(' ')}: ${run.stderr}`);
+  }
+});
+
+test('a long --changed selection says why and how long, and runs only with --yes', () => {
+  const recorded = Object.keys(require('../helpers/test-durations.json').seconds);
+  const files = recorded.map((file) => `scripts/tests/${file}`);
+  const source = (file) => (files.includes(file) ? stamp('build', 'unit', 'behaviour') : TREE[file]);
+  const answer = {
+    base: '0123456789abcdef',
+    changes: ['a.js', 'b.js'],
+    picked: recorded.map((file, at) => ({ file, chain: at ? [file, 'a.js'] : [file, 'reads files of scripts, where b.js changed'] })),
+    broad: [], unreached: [], outside: [], cores: 4,
+    byChange: [['b.js', 1], ['a.js', recorded.length - 1]],
+  };
+  const run = (...args) => selectedRun(args, recorded, source, null, () => answer);
+  const asked = run('--changed');
+  assert.equal(asked.exit, 2);
+  assert.equal(asked.files, undefined);
+  assert.match(asked.stderr, /; about (\d+) of \1 recorded test minutes, about \d+ min on this machine\), nearest first$/m);
+  assert.match(asked.stderr, new RegExp(`^why: ${recorded.length - 1} reach a changed file through requires and paths, 1 read a folder that holds one$`, 'm'));
+  assert.match(asked.stderr, new RegExp(`^most picked by: a\\.js \\(${recorded.length - 1}\\), b\\.js \\(1\\)$`, 'm'));
+  assert.match(asked.stderr, /^NOT RUN: these are \d+ recorded test minutes\. Add --yes/m);
+  assert.equal(run('--changed', '--yes').files.length, recorded.length);
+  assert.equal(run('--changed', '--list').exit, 0, '--list runs nothing, so it needs no --yes');
 });
 
 test('each option selects the stamped files that carry its label, in the suite\'s order', () => {
@@ -123,7 +166,7 @@ test('--shard deals the selection into parts, which together hold every selected
 
 test('a selected run says it is not the merge gate, before the tests and again under its summary, and its exit code is the summary\'s', () => {
   const run = select('--layer', 'root');
-  assert.match(run.report, /^A selected run is not the merge gate: before a merge, run the whole suite, node scripts\/run-tests\.js with no --area, --layer, --kind or --changed\.$/m);
+  assert.match(run.report, /^A selected run is not the merge gate: before a merge, run the whole suite, node scripts\/run-tests\.js with no file, --area, --layer, --kind or --changed\.$/m);
   assert.match(run.note, /^ {2}NOTE {2}selected by layer=root: not the merge gate/);
   const passed = summarize([{ name: 'plugin node:test', ok: true }], run.note);
   assert.deepEqual(passed, { lines: ['  PASS  plugin node:test', run.note], exitCode: 0 });
@@ -184,6 +227,30 @@ test('the runner runs only the selected files, fails on a failing one exactly as
   assert.equal(teardown.status, 1, teardown.out);
   assert.match(teardown.out, / {2}FAIL {2}plugin node:test\n/);
   assert.ok(teardown.out.includes('planted failure'));
+});
+
+// Both runners refuse an option they do not know, so one a workflow passes and its runner does not take fails that job before a test runs.
+test('the runners take every option the workflows pass them', () => {
+  const dir = path.join(TESTS_ROOT, '..', '..', '..', '.github', 'workflows');
+  // `run: node scripts/run-tests.js --shard=${{ matrix.shard }}/${{ ... }} ${{ ... && '--skip-two-cell-files' || '' }}`: each option
+  // on the line is passed in some cell, so all are given at once. --shard's value is an expression, and any part stands for it.
+  const calls = fs.readdirSync(dir).filter((name) => /^(?:model-apps|pcf)/.test(name)).flatMap((name) => fs.readFileSync(path.join(dir, name), 'utf8')
+    .split(/\r?\n/).filter((line) => !line.trim().startsWith('#'))
+    .map((line) => /\bnode (?:[\w./-]*\/)?run-tests\.js\b(.*)$/.exec(line)).filter(Boolean)
+    .map(([, rest]) => ({ name, args: (rest.match(/--[a-z][\w-]*/g) || []).map((option) => (option === '--shard' ? '--shard=1/4' : option)) })));
+  for (const option of ['--shard=1/4', '--skip-two-cell-files', '--oracles']) assert.ok(calls.some((call) => call.args.includes(option)), `a workflow passes ${option}`);
+  const root = pluginTree();
+  for (const { name, args } of calls) {
+    if (name.startsWith('pcf')) {
+      const run = args.length ? select(...args) : null;
+      assert.ok(!run || run.exit !== 2, `${name}: ${args.join(' ')}: ${run && run.stderr}`);
+      continue;
+    }
+    // --oracles reads the real suite's files, so it is listed there; every other call runs the runner over the small tree.
+    const run = args.includes('--oracles') ? runnerOver(TESTS_ROOT, [...args, '--list']) : runnerOver(root, args);
+    assert.notEqual(run.status, 2, `${name}: ${args.join(' ')}: ${run.out}`);
+    assert.doesNotMatch(run.out, /unknown option|unexpected argument/, `${name}: ${args.join(' ')}`);
+  }
 });
 
 test('the runner refuses a root missing either test folder, rather than run what it found and pass', () => {
@@ -253,6 +320,20 @@ test('--changed follows a script a test starts, a fixture or golden folder, a re
   for (const [changed, picked] of Object.entries(cases)) assert.deepEqual(names(pick([changed])), picked, changed);
 });
 
+test('--changed follows a require of a path call that leaves the extension out, as a hook loads its helpers', () => {
+  const hook = `${PLUG}/scripts/hook.js`;
+  for (const source of [
+    "const ROOT = path.resolve(__dirname, '..');\nrequire(path.join(ROOT, 'scripts', 'lib', 'leaf'));\n",
+    "const HELPER = path.join(__dirname, 'lib', 'leaf');\nrequire(HELPER);\n",
+  ]) {
+    const found = pick([`${PLUG}/scripts/lib/leaf.js`], {
+      [hook]: source,
+      [inTests('hook.test.js')]: `${stamp('cli', 'unit', 'behaviour')}${REQUIRE('scripts/hook.js')};\n`,
+    });
+    assert.ok(names(found).includes('hook.test.js'), source);
+  }
+});
+
 test('a test recorded as reading files it does not name is picked on a change in a folder it reads, and on no other', () => {
   const readers = { ...KNOWN, 'scripts/tests/helper.test.js': 'references suite' };
   assert.deepEqual(names(pick([`${PLUG}/references/guide.md`], {}, { readers })), ['doc.test.js', 'guard.test.js', 'helper.test.js']);
@@ -261,6 +342,7 @@ test('a test recorded as reading files it does not name is picked on a change in
   // The record names test files that exist: a moved or removed one would silently run on every change.
   const record = require('../helpers/tree-readers.json');
   assert.deepEqual([...Object.keys(record.readers), ...Object.keys(record.byHand)].filter((file) => !fs.existsSync(path.join(TESTS_ROOT, file))), []);
+  assert.deepEqual(Object.keys(record.pcf).filter((file) => !fs.existsSync(path.join(TESTS_ROOT, '..', '..', '..', 'plugins', 'pcf', file))), []);
 });
 
 test('a test that reads what the graph does not show runs on every change until tree-readers.json says what it reads', () => {

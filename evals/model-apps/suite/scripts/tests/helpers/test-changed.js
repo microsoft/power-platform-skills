@@ -127,6 +127,7 @@ function pickByChange({ files, changed, tests, read, broadShare = BROAD_SHARE, o
   const broad = [];
   const unreached = [];
   const outside = [];
+  const byChange = [];
   const chainOf = (reach, file) => {
     const chain = [file];
     for (let at = reach.get(file).via; at; at = reach.get(at).via) chain.push(at);
@@ -150,6 +151,7 @@ function pickByChange({ files, changed, tests, read, broadShare = BROAD_SHARE, o
       broad.push({ file: change, reached: reaching.length });
     }
     for (const file of reaching) pick(file, reach.get(file).distance, chainOf(reach, file));
+    byChange.push([change, reaching.length]);
     // Read in ways no chain shows: the detected guards on a change of the product, and each recorded reader of the change's folder.
     const folder = folderOf(change, plugin);
     const unseen = (reason) => (file) => pick(file, Number.MAX_SAFE_INTEGER, [file, `${reason}, which holds ${change}`]);
@@ -158,7 +160,7 @@ function pickByChange({ files, changed, tests, read, broadShare = BROAD_SHARE, o
   }
   const order = new Map(tests.map((test, at) => [test, at]));
   const out = [...picked.values()].sort((a, b) => a.distance - b.distance || order.get(a.file) - order.get(b.file));
-  return { picked: out, broad, unreached, outside, unknown: out.filter((one) => one.chain.length > 1 && one.chain[1].startsWith('always: ')).map((one) => one.file) };
+  return { picked: out, broad, unreached, outside, byChange, unknown: out.filter((one) => one.chain.length > 1 && one.chain[1].startsWith('always: ')).map((one) => one.file) };
 }
 
 // What --changed picks, for the runner: `files` are its test files relative to `testsRoot`. The runner is model-apps' (from
