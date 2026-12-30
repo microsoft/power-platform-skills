@@ -251,7 +251,7 @@ test('the parts of a run are put together and judged only when they are one whol
   t.after(() => { for (const name of ['TEMP', 'TMP', 'TMPDIR', 'COMPARISON_ROOT']) { if (env[name] === undefined) delete process.env[name]; else process.env[name] = env[name]; } });
   process.env.COMPARISON_ROOT = path.join(root, 'r');
   const { partsProblems, assemble, judgeRun, redsOf, rejudge } = require(path.join(TOOL, 'merge.js'));
-  const { productionOf, controlOf } = require(path.join(TOOL, 'cross-version.js'));
+  const { productionOf, controlOf, besideOthers } = require(path.join(TOOL, 'cross-version.js'));
   const { authored, unlike } = require(path.join(TOOL, 'lib', 'states.js'));
   const write = (name, value) => { const at = path.join(root, name); fs.mkdirSync(path.dirname(at), { recursive: true }); fs.writeFileSync(at, typeof value === 'string' ? value : JSON.stringify(value)); return at; };
   const facts = { node: 'v', platform: 'p', tool: 't', versions: {} };
@@ -269,6 +269,16 @@ test('the parts of a run are put together and judged only when they are one whol
   assert.throws(() => judgeRun(out, hung, [], 'surface.json', 1500), /NOT COMPLETE: hung\.js did not judge in/);
 
   assert.deepEqual(['P>T built plan', 'T>P built plan', 'R>T built plan', 'relay P>T>P'].map((name) => [controlOf(name), productionOf(name)]), [['T>T built plan', 'P>P built plan'], ['P>P built plan', 'P>P built plan'], ['T>T built plan', 'R>P built plan'], ['relay P>P>P', 'relay P>T>P']], 'beside a cell stand its own version and the released one');
+  // A relay or a trip that loses a page is red, whatever another chain does: it has no twin in the released version, and is none to itself.
+  const chain = (cell, lost) => { const [W, , X] = cell.split(' ')[1].split('>'); return { cell, W, X, state: cell.split(' ')[0], command: cell.split(' ')[0], refusal: null, stopped: null, result: lost ? 'FAILS' : 'WORKS', reasons: lost ? ["T edit-two: the maker's edit was lost: the source of the page, published"] : [], outcome: { census: {}, foreign: [], did: [] } }; };
+  const chains = (...lost) => besideOthers(['relay T>T>T', 'relay P>P>P', 'relay T>P>T', 'relay R>P>T', 'relay P>T>P', 'trip P>P>P', 'trip P>T>P'].map((cell) => chain(cell, lost.includes(cell))), { READERS: {}, STATES: [] });
+  const redOf = (compared) => judge.applyReviewed(compared, [], new Set()).red.map((c) => [c.cell, Boolean(c.sameInProduction)]);
+  assert.deepEqual([redOf(chains()), redOf(chains('relay T>P>T', 'relay R>P>T')), redOf(chains('trip P>T>P'))], [[], [['relay T>P>T', false], ['relay R>P>T', false]], [['trip P>T>P', false]]]);
+  const failing = (cell) => ({ ...chain('relay T>T>T', true), cell, W: cell[0], X: cell[2], state: 's', command: 'c' });
+  const pair = (STATES) => besideOthers([failing('P>P s c'), failing('T>T s c')], { READERS: {}, STATES });
+  assert.deepEqual(pair([{ id: 's' }]).map((c) => c.sameInProduction), [undefined, true]);
+  assert.throws(() => pair([]), /^Error: T>T s c could not be judged: /, 'an error of the judge says which cell it was');
+  assert.throws(() => besideOthers([{ ...chain('relay T>P>T'), outcome: null }, chain('relay T>T>T')], { READERS: {}, STATES: [] }), /^Error: relay T>P>T could not be judged: /);
   // A page of a download is where its spec says, not beside it.
   for (const [name, text] of [['one', 'a'], ['two', 'b']]) { write(`${name}/app-spec.json`, { app: { name: 'A' }, pages: [{ name: 'P', source: { codeFile: 'pages/1/page.tsx' } }] }); write(`${name}/pages/1/page.tsx`, text); }
   write('three/app-spec.json', { app: { name: 'A' }, pages: [{ name: 'P', source: { codeFile: 'pages/1/page.tsx' } }] });

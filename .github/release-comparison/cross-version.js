@@ -76,6 +76,25 @@ async function oneRelay(v, catalogue, order, kind = 'relay') {
 /** The cell of the released version beside a cell: what a maker has today with the same state and command. A state only T wrote has none, so P's own is taken. */
 const productionOf = (name) => name.replace(/^(\w)>\w(?= )/, (all, W) => `${W === 'T' ? 'P' : W}>P`);
 
+/** Every cell beside its control, and beside the released version: the verdicts before any reviewed entry. An error names the cell it was made with. */
+function besideOthers(cells, { READERS, STATES }) {
+  const each = (list, work) => list.map((c) => { try { return work(c); } catch (error) { throw new Error(`${c.cell} could not be judged: ${error.message}`, { cause: error }); } });
+  const byName = new Map(cells.map((c) => [c.cell, c]));
+  const compared = each(cells, (c) => judge.besideControl(c, controlOf(c.cell) === c.cell ? null : byName.get(controlOf(c.cell)) || null, READERS[c.command] || {}));
+  // A red cell that production has in the same words, on a state production made too, is no loss of this version: it is said as such, never hidden.
+  // Never a crash. A state the version under test made counts for nothing here: what both versions do with a broken one is this version's doing.
+  // A relay or a round trip has no such cell: the version under test is a leg of each, so what goes wrong in one is always this version's.
+  const byCell = new Map(compared.map((c) => [c.cell, c]));
+  each(compared.filter((c) => [c.W, c.X].includes('T') && c.verdict !== 'INVALID' && c.outcome && productionOf(c.cell) !== c.cell), (c) => {
+    const twin = byCell.get(productionOf(c.cell));
+    if (!twin) return;
+    // The version under test refusing its own state too makes its control refuse: production, asked the same, is what a maker has today.
+    if (c.X === 'T') Object.assign(c, judge.besideProduction(c, twin));
+    if (c.verdict !== 'ok') Object.assign(c, { production: twin.result, sameInProduction: !c.stopped && judge.alike(c, twin, STATES.find((s) => s.id === c.state).aside) });
+  });
+  return compared;
+}
+
 /** What a recorded cell is instead of the one it is taken for, by what it holds: whose state it was, who read it, and which versions really ran. Null when it is that one. */
 function misplaced(raw, { cell, of }) {
   const [first, last] = raw.result === 'INVALID' ? of : [raw.steps[0], raw.steps[raw.steps.length - 1]].map((s) => s && s.version);
@@ -140,22 +159,7 @@ async function main(argv) {
   }
   const cells = await setup.pool(tasks.map((t) => async () => kept(t) || tick(await t.run())), jobs);
 
-  const byName = new Map(cells.map((c) => [c.cell, c]));
-  const compared = cells.map((c) => {
-    const control = controlOf(c.cell) === c.cell ? null : byName.get(controlOf(c.cell)) || null;
-    return judge.besideControl(c, control, catalogue.READERS[c.command] || {});
-  });
-  // A red cell that production has in the same words, on a state production made too, is no loss of this version: it is said as such, never hidden.
-  // Never a crash. A state the version under test made counts for nothing here: what both versions do with a broken one is this version's doing.
-  const byCell = new Map(compared.map((c) => [c.cell, c]));
-  for (const c of compared) {
-    if (![c.W, c.X].includes('T') || c.verdict === 'INVALID' || !c.outcome) continue;
-    const twin = byCell.get(productionOf(c.cell));
-    // The version under test refusing its own state too makes its control refuse: production, asked the same, is what a maker has today.
-    if (twin && c.X === 'T') Object.assign(c, judge.besideProduction(c, twin));
-    if (c.verdict === 'ok') continue;
-    if (twin) { c.production = twin.result; c.sameInProduction = !c.stopped && judge.alike(c, twin, catalogue.STATES.find((s) => s.id === c.state).aside); }
-  }
+  const compared = besideOthers(cells, catalogue);
   const verdict = judge.applyReviewed(compared, reviewed('cells').entries, new Set(compared.map((c) => c.cell)), { whole: !o.cells });
 
   for (const c of verdict.cells) setup.writeJson(fileOf(c), c);
@@ -177,4 +181,4 @@ async function main(argv) {
 }
 
 if (require.main === module) setup.run(main);
-module.exports = { oneCell, oneRelay, tasksOf, controlOf, productionOf, misplaced };
+module.exports = { oneCell, oneRelay, tasksOf, controlOf, productionOf, besideOthers, misplaced };
