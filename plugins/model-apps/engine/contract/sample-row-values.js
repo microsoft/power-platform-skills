@@ -62,9 +62,10 @@ const numberProblem = (type, what) => (value) => {
 // the service says that it expects an object or null there, so those two are let through.
 // See https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/create-entity-web-api#associate-table-rows-on-create
 const LEAVE_OUT = 'Leave the column out of the row.';
+// `navigation`: that name, in each spelling the spec declares it.
 const lookupProblem = (navigation, advice) => (value, key) => {
   const plain = ['string', 'number', 'boolean', 'bigint'].includes(typeof value);
-  if (!plain && (value === undefined || key === navigation || key !== lower(key))) return null;
+  if (!plain && (value === undefined || navigation.has(key) || key !== lower(key))) return null;
   if (value === null) return { said: 'is a lookup column, and null under this name is refused too', advice: LEAVE_OUT };
   return { said: `is a lookup column, and ${plain ? `a plain value (${typeof value === 'string' ? `'${value}'` : value})` : 'an object under this name'} does not set one`, advice: advice() };
 };
@@ -87,20 +88,32 @@ function bindAdvice(spec, rel) {
 }
 
 // The columns of a table whose values are looked at, by logical name, each with its check: the lookups relationships[] places on it, then its
-// declared columns. The primary name column is text whatever a columns[] entry of its name says.
+// declared columns. The primary name column is text. A name declared with two types is not judged: a build creates one of the two and skips the
+// other as a column that is there, and a value the service takes in that one must not stop the spec here.
 function checksOf(spec, entity) {
-  const checks = new Map();
+  const declared = new Map(); // logical name -> { types, spellings, check }, `check` made by the first declaration
+  const declare = (schemaName, type, check = () => null) => {
+    const name = lower(schemaName);
+    if (!name) return;
+    if (!declared.has(name)) declared.set(name, { types: new Set(), spellings: new Set(), check });
+    declared.get(name).types.add(type);
+    declared.get(name).spellings.add(schemaName);
+  };
   for (const r of listOf(spec.relationships)) {
-    const name = isRecord(r) && r.type === 'OneToMany' && lower(r.referencing) === lower(entity.schemaName) ? lower(r.lookup && r.lookup.schemaName) : '';
-    if (name && !checks.has(name)) checks.set(name, lookupProblem(r.lookup.schemaName, () => bindAdvice(spec, r)));
+    if (isRecord(r) && r.type === 'OneToMany' && lower(r.referencing) === lower(entity.schemaName) && r.lookup) declare(r.lookup.schemaName, 'Lookup', (spellings) => lookupProblem(spellings, () => bindAdvice(spec, r)));
   }
-  const primary = lower(entity.primaryAttribute && entity.primaryAttribute.schemaName);
+  declare(entity.primaryAttribute && entity.primaryAttribute.schemaName, 'Text');
   for (const c of listOf(entity.columns)) {
-    const name = isRecord(c) ? lower(c.schemaName) : '';
-    if (!name || name === primary || checks.has(name)) continue;
-    if (c.type === 'Lookup') checks.set(name, lookupProblem(c.schemaName, () => `Use "$parent", over a OneToMany relationship that declares this lookup, to bind a sample row, or "<navigation property>@odata.bind" for a row that is already there.`));
-    else if (c.type === 'Customer') checks.set(name, customerProblem(name));
-    else if (Object.hasOwn(NUMBER_COLUMNS, String(c.type))) checks.set(name, numberProblem(c.type, `${NUMBER_COLUMNS[c.type]} (${c.type})`));
+    if (!isRecord(c)) continue;
+    const type = c.type || 'Text';
+    if (type === 'Lookup') declare(c.schemaName, type, (spellings) => lookupProblem(spellings, () => `Use "$parent", over a OneToMany relationship that declares this lookup, to bind a sample row, or "<navigation property>@odata.bind" for a row that is already there.`));
+    else if (type === 'Customer') declare(c.schemaName, type, () => customerProblem(lower(c.schemaName)));
+    else declare(c.schemaName, type, Object.hasOwn(NUMBER_COLUMNS, String(type)) ? () => numberProblem(type, `${NUMBER_COLUMNS[type]} (${type})`) : undefined);
+  }
+  const checks = new Map();
+  for (const [name, { types, spellings, check }] of declared) {
+    const judge = types.size === 1 ? check(spellings) : null;
+    if (judge) checks.set(name, judge);
   }
   return checks;
 }

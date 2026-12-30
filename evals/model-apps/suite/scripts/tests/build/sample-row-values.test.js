@@ -104,6 +104,35 @@ test('text, or only spaces, in a number column is refused with its table, row an
   }
 });
 
+// A build creates the first of two columns of one name and skips the other, so a spec that declares two types for one name does not say which column a value goes to.
+test('a column declared with two types is not judged by either, and a build stores the value in the one it creates', { timeout: 120000 }, async () => {
+  const twice = (columns, row, rel = []) => { const s = specOf(named([row])); s.entities[1].columns = columns.map(([schemaName, type]) => ({ schemaName, displayName: 'C', type })); s.relationships.push(...rel); return s; };
+  const lookup = (schemaName) => ({ type: 'OneToMany', referenced: 'contoso_Project', referencing: 'contoso_Task', lookup: { schemaName, displayName: 'P' } });
+  const text = { contoso_note: 'hello' };
+  for (const [what, spec] of [
+    ['text, then a number', twice([['contoso_note', 'Text'], ['contoso_Note', 'Integer']], text)],
+    ['a number, then text', twice([['contoso_Note', 'Integer'], ['contoso_note', 'Text']], text)],
+    ['no type, which is text, then a number', twice([['contoso_note', undefined], ['contoso_Note', 'Money']], text)],
+    ['text, then a Customer', twice([['contoso_note', 'Text'], ['contoso_Note', 'Customer']], text)],
+    ['text, then a lookup column', twice([['contoso_note', 'Text'], ['contoso_Note', 'Lookup']], text)],
+    ['text, and the lookup of a relationship', twice([['contoso_note', 'Text']], text, [lookup('contoso_Note')])],
+    ['the primary name, and the lookup of a relationship', twice([], {}, [lookup('contoso_Name')])],
+    ['two number types', twice([['contoso_note', 'Double'], ['contoso_Note', 'Integer']], { contoso_note: '1.5' })],
+  ]) assert.deepEqual(validateAppSpec(spec, { profile: 'deploy' }).errors.filter((e) => e.startsWith('sampleData')), [], what);
+  // Declarations that agree are judged as one is.
+  for (const spec of [twice([['contoso_note', 'Integer'], ['contoso_Note', 'Integer']], text), twice([['contoso_note', 'Lookup']], text, [lookup('contoso_Note')])]) assert.equal(validateAppSpec(spec, { profile: 'deploy' }).errors.filter((e) => e.startsWith('sampleData')).length, 1);
+  // Two spellings of one lookup: which is its navigation property is not known, so null passes under each.
+  const spelled = twice([['contoso_ParentId', 'Lookup']], { contoso_parentID: null, contoso_ParentId: null }, [lookup('contoso_parentID')]);
+  assert.deepEqual(validateAppSpec(spelled, { profile: 'deploy' }).errors.filter((e) => e.startsWith('sampleData')), []);
+
+  const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
+  const { createLifecycleHarness } = require('../helpers/lifecycle-harness.js');
+  const { makeTempDir } = require('../helpers/temp-dirs.js');
+  const org = createLifecycleOrg();
+  const built = await createLifecycleHarness(org, makeTempDir('two-types-')).build(twice([['contoso_note', 'Text'], ['contoso_Note', 'Integer']], text), { verify: false });
+  assert.deepEqual([built.result.ok, org.find('contoso_tasks', () => true).map((row) => row.contoso_note)], [true, ['hello']], JSON.stringify(built.result.errors));
+});
+
 test('one finding a column names the first row and the others, in whatever case a row writes the column', () => {
   const spec = specOf(named([{ contoso_effort: 'a' }, { Contoso_Effort: 'b' }, { contoso_effort: 1 }, ...Array.from({ length: 11 }, () => ({ contoso_effort: ' ' }))]));
   assert.deepEqual(validateAppSpec(spec, { profile: 'deploy' }).errors,
