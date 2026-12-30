@@ -311,19 +311,10 @@ async function throughRoutes(cases, routes) {
   }));
   return out;
 }
-// What a run that wrote nothing leaves: no request but reads, and no record of anything built. The apply starts its workspace before it
-// validates the spec, as it does for every finding: a manifest that lists no artifact, a status of no step taken, and a log of the run's
-// start alone. The dry run and provision-entities leave no file at all.
+// What a run that wrote nothing leaves: no request but reads, and no file at all. The apply checks its spec before it opens its workspace.
 function assertWroteNothing(route, r, what) {
   assert.deepEqual([r.writes, r.requests.filter((line) => !line.startsWith('GET '))], [0, []], `${what} (${route}): a request other than a read reached the environment`);
-  if (route !== 'build apply') {
-    assert.deepEqual(r.files, {}, `${what} (${route}): files were written`);
-    return;
-  }
-  assert.deepEqual(Object.keys(r.files).sort(), ['workspace/build-log.jsonl', 'workspace/build-status.json', 'workspace/manifest.json'], `${what} (${route}): the workspace holds more than the run's start`);
-  assert.deepEqual(JSON.parse(r.files['workspace/manifest.json']).artifacts, [], `${what} (${route}): the manifest lists an artifact`);
-  assert.equal(JSON.parse(r.files['workspace/build-status.json']).steps, 0, `${what} (${route}): a step was taken`);
-  assert.deepEqual(r.files['workspace/build-log.jsonl'].split('\n').filter(Boolean).map((line) => JSON.parse(line).event), ['run-start'], `${what} (${route}): the log holds more than the run's start`);
+  assert.deepEqual(r.files, {}, `${what} (${route}): files were written`);
 }
 
 test('the dry run, the apply and provision-entities\' plan and apply refuse every repeated key, each in a process of its own, before they write anything', async () => {

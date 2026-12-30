@@ -205,6 +205,17 @@ async function runApplyCommand(input, ports) {
     opts.grantAdmission = answer.handle;
   }
   if (accountStop()) return accountStop();
+  // What the build refuses of its spec, asked before the journal is opened and the snapshot invalidated below: a refusal writes nothing, and
+  // would make the next --changed-only run build everything. The build asks the same again when it starts. An ordinary changed-only apply is
+  // checked where it is decided, below: what is asked of the spec depends on the branch it takes.
+  if (!changedOnly || engineIn.managed) {
+    const gate = environment.validateForBuild(spec, opts);
+    if (!gate.ok) {
+      // A changed-only run over protected configuration says which build it is, also when it is refused.
+      if (changedOnly) report(() => `\u25b8 changed-only: FULL \u2014 ${files.protectedConfigurationFull()}\n`);
+      return { ok: false, payload: { ok: false, errors: gate.errors, ...(changedOnly ? { changedOnly: { decision: 'full', reason: files.protectedConfigurationFull() } } : {}) } };
+    }
+  }
   const built = await environment.make(engineIn);
   // From here a host construction (a root) is made: whatever throws below, the journal's open included, reaches `net`, which ends it
   // once with the outcome; a failure to end it is recorded on the error that stopped the run, never in its place.
