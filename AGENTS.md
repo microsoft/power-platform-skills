@@ -123,7 +123,7 @@ runs standalone installer regression tests on Linux and Windows.
 Its path filter covers Code Apps, its Codex catalog, and the compatibility validators.
 
 **Every test workflow is path-filtered** — to a single plugin (`power-pages` → `plugins/power-pages/**`;
-`model-apps` → `plugins/model-apps/**` + `evals/model-apps/**` (its suite lives in `evals/model-apps/suite`) + the `shared/` sources it bundles;
+`model-apps` → `plugins/model-apps/**` + `evals/model-apps/**` (its suite lives in `evals/model-apps/suite`) + `.github/release-comparison/**` + the `shared/` sources it bundles;
 `pcf` → `plugins/pcf/**` + `evals/pcf/**` + the model-apps/shared sources it bundles), or,
 for code no plugin owns, to that code (`shared-telemetry-tests` → `shared/telemetry/**`;
 `showcase-site` → `site/**` plus every input the site reads: `marketplace.json`, plugin manifests and
@@ -132,6 +132,12 @@ This is deliberate — a PR should not spend CI on a plugin it never touched —
 *a green PR does not mean the repo is green*, only that the paths you touched are. A plugin that ships
 copies of `shared/` sources may list those sources too, so a change to one runs that plugin's drift
 test in the PR that made it rather than in the plugin's next, unrelated PR.
+
+**A release of model-apps or pcf is compared with the version makers have today.** `model-apps-release-comparison` starts on a
+pull request that changes either plugin's version (one that changes the tool runs only its controls), or by hand for any commit, and reports every difference that no reviewed list
+explains; `model-apps-script-tests` runs its short form on every change.
+[`.github/release-comparison/README.md`](.github/release-comparison/README.md) says how to read a result, explain a difference that
+is meant, and move on after a release.
 
 **A test suite with no workflow silently never runs.** When you add tests to a plugin, add or extend
 that plugin's own path-filtered workflow in the same PR; do not widen another plugin's filter to

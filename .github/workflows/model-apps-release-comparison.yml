@@ -1,0 +1,181 @@
+name: model-apps-release-comparison
+
+# The model-apps and pcf plugins beside the version makers have today, on many runners at once: .github/release-comparison (its README says how to
+# read a result). Each part records; the last job puts the parts together and judges them, and is red when one is missing.
+#
+# In full by hand for any commit, and by a pull request that changes a plugin's version, which is what a release is here, once it is no draft. A pull
+# request that changes the tool runs its controls alone, in one job.
+
+on:
+    workflow_dispatch:
+        inputs:
+            commit:
+                description: "The commit whose plugins are compared with the released version (all 40 characters)"
+                required: true
+            self-check:
+                description: "Compare the released version with itself, after a release: this is no release verdict"
+                type: boolean
+                default: false
+    pull_request:
+        types: [opened, reopened, synchronize, ready_for_review]
+        paths:
+            - "plugins/model-apps/.plugin/plugin.json"
+            - "plugins/pcf/.plugin/plugin.json"
+            - ".github/release-comparison/**"
+            - ".github/workflows/model-apps-release-comparison.yml"
+
+permissions:
+    contents: read
+
+concurrency:
+    group: model-apps-release-comparison-${{ inputs.commit || github.ref }}
+    cancel-in-progress: true
+
+env:
+    # Automation is no usage: neither plugin sends telemetry here. The tool sets both for every process it starts as well.
+    POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"
+    POWER_PLATFORM_SKILLS_TELEMETRY_PCF_OPTOUT: "1"
+    HEAD: ${{ inputs.commit || github.event.pull_request.head.sha }}
+    TOOL: .github/release-comparison
+    # The Node version the reviewed differences were recorded with.
+    NODE: "26.15.1"
+
+jobs:
+    # A minute on Linux before any Windows job: whether a version changed, and whether the released version is the one main has (baseline.js).
+    baseline:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        outputs:
+            full: ${{ steps.baseline.outputs.full }}
+        steps:
+            - name: checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ github.event.pull_request.head.sha || github.sha }}
+                  fetch-depth: 0
+                  persist-credentials: false
+
+            - name: baseline
+              id: baseline
+              shell: bash
+              env:
+                  BASE: ${{ github.event.pull_request.base.sha || 'origin/main' }}
+                  ASKED: ${{ github.event_name == 'workflow_dispatch' && '--asked' || '' }}
+              run: |
+                  git fetch --no-tags origin "$HEAD"
+                  node "$TOOL/baseline.js" --base "$BASE" --head "$HEAD" $ASKED
+
+    part:
+        name: ${{ matrix.part }}
+        needs: baseline
+        if: ${{ needs.baseline.outputs.full != 'true' || !github.event.pull_request.draft }}
+        # Windows: the reviewed differences name its programs and paths.
+        runs-on: windows-latest
+        timeout-minutes: 60
+        strategy:
+            fail-fast: false
+            matrix:
+                part: >-
+                    ${{ fromJSON(needs.baseline.outputs.full != 'true' && '["proof all"]' ||
+                    '["cross 1/12", "cross 2/12", "cross 3/12", "cross 4/12", "cross 5/12", "cross 6/12",
+                    "cross 7/12", "cross 8/12", "cross 9/12", "cross 10/12", "cross 11/12", "cross 12/12",
+                    "surface 1/8", "surface 2/8", "surface 3/8", "surface 4/8", "surface 5/8", "surface 6/8", "surface 7/8", "surface 8/8",
+                    "pcf 1/1", "controls all"]') }}
+        steps:
+            # The files as the repository holds them: with Windows line ends, a file is not the one the reviewed differences were recorded with.
+            - name: line ends
+              shell: pwsh
+              run: git config --system core.autocrlf false
+
+            - name: checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ github.event.pull_request.head.sha || github.sha }}
+                  persist-credentials: false
+
+            - name: setup-node
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: ${{ env.NODE }}
+
+            - name: prepare
+              shell: pwsh
+              run: ./.github/release-comparison/prepare.ps1
+
+            - name: run
+              shell: powershell
+              env:
+                  PART: ${{ matrix.part }}
+              run: |
+                  $kind, $part = $env:PART -split ' '
+                  & "$env:TOOL/as-user.ps1" -Kind $kind -Part $part
+                  $code = $LASTEXITCODE
+                  Get-ChildItem "$env:COMPARISON_ROOT/out" -Directory | Select-Object -First 1 | Move-Item -Destination part
+                  "PART_NAME=$kind-$(($part -split '/')[0])" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+                  exit $code
+
+            - name: upload
+              if: ${{ !cancelled() }}
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: comparison-${{ env.PART_NAME }}
+                  path: part
+                  if-no-files-found: error
+                  retention-days: 7
+
+    judge:
+        needs: [baseline, part]
+        # Also when a part failed: the judgement then says what is missing, and is red.
+        if: ${{ !cancelled() && needs.baseline.outputs.full == 'true' && needs.part.result != 'skipped' }}
+        runs-on: windows-latest
+        timeout-minutes: 30
+        steps:
+            - name: line ends
+              shell: pwsh
+              run: git config --system core.autocrlf false
+
+            - name: checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ github.event.pull_request.head.sha || github.sha }}
+                  persist-credentials: false
+
+            - name: setup-node
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: ${{ env.NODE }}
+
+            - name: prepare
+              shell: pwsh
+              run: ./.github/release-comparison/prepare.ps1
+
+            - name: download
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  pattern: comparison-*
+                  path: parts
+
+            - name: judge
+              shell: pwsh
+              env:
+                  SELF_CHECK: ${{ inputs.self-check && '--self-check' || '' }}
+              run: |
+                  $mode = @($env:SELF_CHECK | Where-Object { $_ })
+                  node "$env:TOOL/merge.js" --head $env:HEAD --parts parts --expect "cross=12,surface=8,pcf=1" @mode | Tee-Object verdict.txt
+                  $code = $LASTEXITCODE
+                  @('```', (Get-Content verdict.txt -Raw), '```') >> $env:GITHUB_STEP_SUMMARY
+                  Copy-Item "$env:COMPARISON_ROOT/out" judged -Recurse -ErrorAction Continue
+                  Move-Item verdict.txt judged
+                  exit $code
+
+            - name: upload
+              if: ${{ !cancelled() }}
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: judged
+                  path: |
+                      judged/verdict.*
+                      judged/*-merged/*.json
+                      judged/*-merged/*.txt
+                      judged/*-merged/judged.log
+                  retention-days: 7

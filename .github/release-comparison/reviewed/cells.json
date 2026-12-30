@@ -1,0 +1,5 @@
+{
+  "about": "Cells of cross-version.js that are not `ok` and are right as they are, each looked at by a person: { cell: \"<writer>><reader> <state> <command>\", verdict: \"GAP\" | \"FAIL\", says: the one refusal or failure, as cell-rows.txt of the run gives it, why }. No patterns. An entry that explains nothing any more is a red.",
+  "since": "d8d658c5bee051fd142e5655dcb1b74038d69bd6",
+  "entries": []
+}

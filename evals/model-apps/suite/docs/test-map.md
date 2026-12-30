@@ -24,7 +24,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | gates | 30 | 3 | 1 | 5 | 0 | 39 |
 | genpage | 99 | 3 | 0 | 10 | 0 | 112 |
 | hosts | 135 | 4 | 16 | 8 | 0 | 163 |
-| support | 51 | 4 | 7 | 1 | 0 | 63 |
+| support | 51 | 4 | 8 | 1 | 0 | 64 |
 | teardown | 34 | 7 | 5 | 2 | 0 | 48 |
 
 ## By area
@@ -1476,6 +1476,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/support/validate-write-safety.test.js`
   - guard
     - `scripts/tests/support/cli-differential.test.js`
+    - `scripts/tests/support/release-check.test.js`
 - recorded
   - golden
     - `engine/tests/contract-punycode-label.test.js`

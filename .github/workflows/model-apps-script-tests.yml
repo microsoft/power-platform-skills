@@ -21,6 +21,8 @@ on:
             # The eval harness lives at the repo root but is owned by this plugin, so
             # an eval-only change must still trigger the eval job below.
             - "evals/model-apps/**"
+            # The comparison with the released version uses the suite's helpers, and this workflow runs its short check.
+            - ".github/release-comparison/**"
             # The plugin ships physical copies of the shared telemetry library and the shared skill
             # workflows, and scripts/tests/architecture/telemetry-lib-copy.test.js fails when a copy drifts from its
             # source. That guard is only useful if a change to the SOURCE runs it too.
@@ -424,3 +426,43 @@ jobs:
               shell: bash
               working-directory: evals/model-apps/suite
               run: node --test scripts/tests/architecture/vendor-build-hosting-steps.test.js
+
+    # This checkout beside the released version makers have today (.github/release-comparison/short-check.js; its README says how to explain a
+    # difference that is meant). On Linux, where the full comparison does not run, so the private folders and journals are compared on a system
+    # with file modes too. On one Node version: the recordings of 20 and 22 were the same.
+    test-model-apps-release:
+        name: test-model-apps-release
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        env:
+            POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"
+        steps:
+            - name: checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  # The released version is a commit of main, and is held to main below.
+                  fetch-depth: 0
+                  persist-credentials: false
+
+            - name: setup-node
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: 22
+
+            # The record of the released version comes with the change, which must not choose what it is compared with.
+            - name: baseline
+              shell: bash
+              run: node .github/release-comparison/baseline.js --base "${{ github.event.pull_request.base.sha || github.sha }}" --head HEAD
+
+            - name: run-short-check
+              shell: bash
+              run: node .github/release-comparison/short-check.js --out "$RUNNER_TEMP/release-check"
+
+            # Every difference with its exact values, the rows that would explain them, and both recordings. Synthetic data only.
+            - name: keep-differences
+              if: failure()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: release-differences
+                  path: ${{ runner.temp }}/release-check/
+                  if-no-files-found: ignore
