@@ -6046,6 +6046,8 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
 ```
 
 - `run-tests.js` runs the full `scripts/tests/**/*.test.js` suite and prints a combined PASS/FAIL.
+  Four of CI's six system / Node cells pass `--skip-two-cell-files`: the checks of the source text (`area=architecture`)
+  answer the same everywhere, so one Windows and one Linux cell run them (`scripts/tests/helpers/two-cell-files.js`).
   The suite runs in a temporary folder of its own (TEMP, TMP and TMPDIR point into it), and the run
   FAILS when a test leaves a file or folder in it, naming what was left: a test removes everything it
   makes. `scripts/tests/helpers/temp-dirs.js` (`makeTempDir`) is the shared way — require it at the top

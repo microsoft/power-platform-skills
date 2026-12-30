@@ -102,7 +102,8 @@ jobs:
         name: test-model-apps-scripts (${{ matrix.os }}, node ${{ matrix.node }}, part ${{ matrix.shard }} of ${{ matrix.os == 'windows-latest' && 8 || 4 }})
         runs-on: ${{ matrix.os }}
         # Windows shards have hit the job limit even with measured file weights. Give Windows eight parts for headroom and
-        # keep four on Linux and macOS. The duration-weighted deal runs every file exactly once in each cell.
+        # keep four on Linux and macOS. The duration-weighted deal runs every file once in each cell
+        # that takes it (scripts/tests/helpers/two-cell-files.js).
         # A test that hangs (a child process
         # waiting on stdin, say) would otherwise hold the job for the six-hour default.
         timeout-minutes: 30
@@ -219,10 +220,12 @@ jobs:
             # it needs a Node-20-ABI `canvas` native module and the SDK source tree,
             # neither of which exists in this repo; the real-bundle contract tests in
             # scripts/tests/ cover the shipped bundle instead.
+            # The checks of the source text give the same answer in every cell, so two cells run them, one Windows and one Linux, one on
+            # each Node version, and the others leave them out (scripts/tests/helpers/two-cell-files.js).
             - name: run-model-apps-script-tests
               shell: bash
               working-directory: evals/model-apps/suite
-              run: node scripts/run-tests.js --shard=${{ matrix.shard }}/${{ matrix.os == 'windows-latest' && 8 || 4 }}
+              run: node scripts/run-tests.js --shard=${{ matrix.shard }}/${{ matrix.os == 'windows-latest' && 8 || 4 }} ${{ !((matrix.os == 'windows-latest' && matrix.node == 22) || (matrix.os == 'ubuntu-latest' && matrix.node == 20)) && '--skip-two-cell-files' || '' }}
 
             # The tests that skip on Windows (signals, file modes, uid checks) are meant for these cells, and node:test counts
             # a skipped test as a pass. posix-cells.js re-runs the files that hold them (its list is checked against every test

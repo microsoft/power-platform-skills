@@ -722,7 +722,7 @@ test('the stand-in is a /bin/sh script of mode 0755 that execs node with every a
 const WORKFLOW = path.resolve(MODEL_APPS_REPO_ROOT, '.github', 'workflows', 'model-apps-script-tests.yml');
 // The step that runs the suite: the plugin's own test command, for the part of the suite its matrix entry names, of `total`.
 const SHARD_TOTAL = "${{ matrix.os == 'windows-latest' && " + DRIFT.parts + " || 4 }}";
-const SUITE_RUN = /^ {14}run: node scripts\/run-tests\.js --shard=\$\{\{ matrix\.shard \}\}\/(\$\{\{[^\n]+\}\})[ \t]*$/m;
+const SUITE_RUN = /^ {14}run: node scripts\/run-tests\.js --shard=\$\{\{ matrix\.shard \}\}\/(\$\{\{[^}\n]+\}\})(?: \$\{\{([^}\n]+)\}\})?[ \t]*$/m;
 // The lexer-oracle job's step: the same command, for the files that read the oracle paths (tests/helpers/oracle-tests.js).
 const ORACLE_RUN = /^ {14}run: node scripts\/run-tests\.js --oracles[ \t]*$/m;
 // The one exception: the sources this plugin ships physical copies of. A change to one is NOT
@@ -1024,6 +1024,35 @@ test('every model-apps CI suite cell compares data-fix parity offline', () => {
 // One job could not run the whole suite inside its time limit on a hosted Windows runner, so each job that runs it runs one part of it
 // (run-tests.js --shard). The parts of a system / Node version cell must be 1 to N of the same N, or a file runs in no job of that cell
 // (or in two), and the POSIX re-run, which is not split, runs once a cell. The lexer-oracle job runs its few files whole, once a Node version.
+// The files run-tests.js --skip-two-cell-files leaves out (helpers/two-cell-files.js) must still run on Windows and on Linux, and on both
+// Node versions. The workflow's own condition is read as it is written, for each cell of its matrix:
+//   ${{ !((matrix.os == 'windows-latest' && matrix.node == 22) || (...)) && '--skip-two-cell-files' || '' }}
+test('the model-apps CI workflow runs the two-cell files in one Windows and one Linux cell, one on each Node version, and every other file in every cell', () => {
+  const { OPTION, LISTED, withoutTwoCellFiles } = require('../helpers/two-cell-files.js');
+  const job = workflowJob(fs.readFileSync(WORKFLOW, 'utf8'), 'test-model-apps-scripts');
+  const condition = SUITE_RUN.exec(job)[2];
+  assert.match(condition, /^[\w\s.'()&|!=-]+$/, 'the condition reads the matrix and nothing else');
+  const optionIn = Function('matrix', `"use strict"; return (${condition});`);
+  const whole = [];
+  for (const os of matrixList(job, 'os')) {
+    for (const node of matrixList(job, 'node')) {
+      const option = optionIn({ os, node: Number(node) });
+      assert.ok(option === OPTION || option === '', `${os}, node ${node}: ${option}`);
+      if (option === '') whole.push([os.split('-')[0], node]);
+    }
+  }
+  assert.deepStrictEqual(whole.map(([os]) => os).sort(), ['ubuntu', 'windows']);
+  assert.deepStrictEqual(whole.map(([, node]) => node).sort(), matrixList(job, 'node'), 'and each Node version runs them once');
+  const files = realSuite().map((file) => file.replace(/\\/g, '/'));
+  const read = (file) => fs.readFileSync(path.join(TESTS_ROOT, file), 'utf8');
+  const kept = new Set(withoutTwoCellFiles(files, read));
+  const left = files.filter((file) => !kept.has(file));
+  assert.ok(LISTED.every((file) => left.includes(file)), 'every listed file is one the suite holds');
+  const others = left.filter((file) => !LISTED.includes(file));
+  assert.ok(others.length > 50);
+  assert.deepStrictEqual(others.filter((file) => !/@test area=architecture /.test(read(file).split('\n', 1)[0])), [], 'nothing else is left out');
+});
+
 test('the model-apps CI workflow runs every test file exactly once a cell: the suite jobs run parts 1 to N of N, and the POSIX re-run once', () => {
   const wf = fs.readFileSync(WORKFLOW, 'utf8');
   const oracles = workflowJob(wf, 'test-model-apps-lexer-oracles');

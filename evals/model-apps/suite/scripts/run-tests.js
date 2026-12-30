@@ -10,6 +10,7 @@
 //
 // Usage:
 //   node scripts/run-tests.js [--shard=2/4]         # plugin suite only (or the second of its four parts)
+//   node scripts/run-tests.js --skip-two-cell-files # without the files CI runs in two cells only (tests/helpers/two-cell-files.js)
 //   node scripts/run-tests.js --area teardown [--layer root] [--kind behaviour,pin] [--list]   # stamped files only (tests/helpers/test-select.js); never the merge gate
 //   node scripts/run-tests.js --changed [<git-ref>] [--why] [--list]   # only the files that reach what changed (tests/helpers/test-changed.js); never the merge gate
 //   node scripts/run-tests.js --with-sdk <sdk-repo>
@@ -18,6 +19,7 @@
 const { runGuardedTestSuite, reportAzCalls } = require('./tests/helpers/az-guard.js');
 const { shardOption, filesOfShard } = require('./tests/helpers/test-shard.js');
 const { selectedRun, summarize } = require('./tests/helpers/test-select.js');
+const { OPTION: SKIP_TWO_CELL, withoutTwoCellFiles } = require('./tests/helpers/two-cell-files.js');
 const { PLUGIN_ROOT, findRepoRoot } = require('./tests/helpers/plugin-root.js');
 const { installPortRolesWatch, reportUnlisted } = require('./tests/helpers/port-roles-watch.js');
 const { spawnResultSync, withPathFirst } = require('../../../../plugins/model-apps/scripts/host/process-runner.js');
@@ -238,8 +240,9 @@ function main(argv, { testsRoot = path.join(__dirname, '..'), pluginRoot = PLUGI
     process.stderr.write(`${error.message}\n`);
     return 2;
   }
-  // Only the stamped files an --area, --layer or --kind asks for (tests/helpers/test-select.js); null without one, and the full run is as it was.
   const readTest = (file) => fs.readFileSync(path.join(testsRoot, file), 'utf8');
+  if (args.includes(SKIP_TWO_CELL)) all = withoutTwoCellFiles(all, readTest);
+  // Only the stamped files an --area, --layer or --kind asks for (tests/helpers/test-select.js); null without one, and the full run is as it was.
   const selected = selectedRun(args, all, readTest, shard, (ref) => changedBy(testsRoot, all, ref));
   if (selected && 'exit' in selected) { makeWritesBlocking(process.stdout, process.stderr); process.stdout.write(selected.stdout || ''); process.stderr.write(selected.stderr); return selected.exit; }
   const files = selected ? selected.files : filesOfShard(all, shard);
