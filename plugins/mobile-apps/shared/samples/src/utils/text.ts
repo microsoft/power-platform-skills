@@ -9,5 +9,9 @@ export function truncate(str: string | undefined | null, max = 40): string {
 }
 
 export function pluralize(count: number, singular: string, plural?: string): string {
-  return count === 1 ? `1 ${singular}` : `${count} ${plural ?? singular + 's'}`;
+  if (count === 1) return `1 ${singular}`;
+  if (plural) return `${count} ${plural}`;
+  if (/(?:s|x|z|ch|sh)$/i.test(singular)) return `${count} ${singular}es`;
+  if (/[^aeiou]y$/i.test(singular)) return `${count} ${singular.slice(0, -1)}ies`;
+  return `${count} ${singular}s`;
 }

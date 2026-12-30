@@ -11,7 +11,7 @@ A gesture is a shortcut. Everything it does is also a visible control, because n
 | Swipe a row left | People act on rows without opening them: approve, complete, archive, delete. One to three actions | `SwipeableRow` from `@/components`. A swipe reveals the actions and a tap runs one | The same actions as buttons on the screen the row opens |
 | Swipe sideways | A row of counts, chips, or cards | `ScrollRow`, with `itemWidth` for cards so each swipe stops on a whole card. Part of the next card shows that there is more | A `See all` link when the row is a sample of a list |
 | Long-press a row | People act on several rows at once | [Long-press](#long-press) | A `Select` button in the header |
-| Drag a sheet down | Short choices, filters, or a quick add in a `Sheet` | Tamagui `Sheet` with a `Sheet.Handle` and `dismissOnSnapToBottom` | A close button |
+| Drag a sheet down | Short choices, filters, or a quick add in a sheet | `BottomSheet` / `SelectSheet` from `@/components` (uses `react-native-reanimated` + `Gesture.Pan()` on native with a clean web fallback); legacy v2 apps use Tamagui `Sheet` with `Sheet.Handle` and `dismissOnSnapToBottom` | A close button |
 | Swipe from the left edge | Every pushed screen; the native stack provides it | Nothing. Turn it off only while unsaved work would be lost, with `gestureEnabled: false` | A back button |
 | Scroll a form | Every form | `keyboardDismissMode="on-drag"` and `keyboardShouldPersistTaps="handled"` on the scroll view | The keyboard's own Done key |
 | Tap the current tab again | Every list or long screen that is a tab | `useScrollToTop(ref)` from `expo-router`, with the list's ref | The status bar on iPhone |
@@ -27,8 +27,9 @@ Dragging rows into a new order needs a package the app does not ship. Offer `Mov
 - A swipe or a long-press never saves, sends, or deletes by itself. It reveals the choice, and a tap makes it. Deleting still asks first, or can be undone.
 - One gesture per direction. A row that swipes left does not also sit inside a row that scrolls sideways.
 - Rows are at least 56pt tall where they swipe, and every revealed action is at least 44pt wide.
-- When reduced motion is on, content fades instead of moving. A cancelled animation must not run its action: check its completion `finished` flag.
-- `PowerAppsProvider` already supplies `GestureHandlerRootView`. Do not add another or edit `app/_layout.tsx` for a gesture.
+- When reduced motion is on (`useReducedMotion()` from `react-native-reanimated`), disable translation/scale/shimmer loops and settle state immediately. A cancelled animation must not run its action: check its completion `finished` flag.
+- `PowerAppsProvider` already supplies `GestureHandlerRootView`. Do not add another in `app/_layout.tsx` or regular screens (only an independent React Native `<Modal>` window needs an inner `GestureHandlerRootView` on native, which `BottomSheet` already encapsulates).
+- **Two-layer motion architecture (v3):** Use Tamagui's Host-wired `transition="quicker"` for simple pressables (`scale="press:0.97"` — CSS on web, native spring on iOS/Android), and `react-native-reanimated` UI-thread worklets (`useSharedValue`, `useAnimatedStyle`, `withSpring`/`withTiming`/`withRepeat`, `cancelAnimation`) for gestures, bottom sheets, sliding segment indicators, progress gauges, and shimmers — guarding pan gestures with `Platform.OS !== 'web'` and never adding `react-native-reanimated/plugin` manually to `babel.config.js` (Host's `createPowerAppsBabelConfig` already includes it).
 
 ## Long-press
 

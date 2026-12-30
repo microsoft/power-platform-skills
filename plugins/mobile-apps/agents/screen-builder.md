@@ -857,7 +857,7 @@ Before finishing the screen, mentally verify:
 38. **Mobile chrome** — each safe-area edge has one owner and is painted, as the rule below describes, in every loading, error, and populated branch. Keep `BottomActionBar` and `FloatingActionButton` at their default compact padding inside tabs.
 39. **Status is always in words** — a `StatusPill`, or plain text. A look whose `list_style` is `card-with-status-stripe` adds a 4px stripe in the same status colour, so people can scan a long list. Detail screens with Fail/Error states use a compact status band or tinted summary area; avoid a huge red hero that makes the record look like an app error unless the spec explicitly asks for emergency-mode field visibility.
 40. **Input ergonomics** — Tamagui inputs use web-standard props (`inputMode`, `type`, `enterKeyHint`, `autoComplete`, `onChange`, `onKeyDown`, `readOnly`). React Native inputs keep native props. Prefer native or bounded controls over free text when the data permits.
-41. **Progress preservation** — validation errors, failed saves, and refetches never clear user-entered values. Short forms guard dirty cancel/back; long or multi-step forms autosave a local draft and show a resume/discard prompt instead of starting over.
+41. **Progress preservation** — validation errors, failed saves, and refetches never clear user-entered values. Short forms guard dirty cancel/back; long or multi-step forms use `StepIndicator` from `@/components` and `useFormDraft(key)` from `@/hooks` to autosave a local draft and show a resume/discard prompt instead of starting over.
 42. **Dynamic type and one-handed reach** — never set `allowFontScaling={false}` on readable text. Common actions stay reachable near the bottom or in native bottom chrome; top-right actions are secondary and have an accessible fallback.
 43. **Navigation/submit idempotency checks** — primary navigation uses a synchronous ref lock with focus/failure reset; submit uses `isSubmitting`/`isPending` with disabled state + label swap. Failed saves do not pop/replace.
 44. **Buttons never silently no-op.** If an action depends on required state (`record`, `id`, selected row, loaded service data), either guarantee that state exists before rendering the button, or render the button disabled with a visible reason. Do not write handlers like `if (!record) return;` on an enabled visible button.
@@ -916,9 +916,9 @@ Follow these whenever the spec touches navigation, list rows, or modals. [`mobil
 
     When you disable it, the header back button MUST remain visible — iOS users still need a back path. Never disable globally; only on the specific conflicting screen.
 
-33. **Quick actions on a row use `SwipeableRow`.** A swipe only reveals them and a tap runs one, so scrolling can never delete or approve anything. Put the same actions as buttons on the screen the row opens, for people who cannot swipe. Deleting still asks first.
-34. **Long-press is a shortcut, never the only way.** Use it for selecting several rows or a small menu, show the change of state at once, and keep a visible control that does the same.
-35. **Lists and forms put the keyboard away.** A list under a search field sets `keyboardDismissMode="on-drag"`; anything that scrolls around an input sets `keyboardShouldPersistTaps="handled"`, so the first tap works. The host already wraps the app in `GestureHandlerRootView`; never add another.
+33. **Quick actions on a row use `SwipeableRow`.** A swipe only reveals them and a tap runs one, so scrolling can never delete or approve anything. Put the same actions as buttons on the screen the row opens, for people who cannot swipe. Deleting still asks first, or offers an immediate `Undo` action via `ToastBanner`.
+34. **Long-press is a shortcut, never the only way.** Pair `useSelection()` from `@/hooks` with `SelectionBar` from `@/components` for selecting several rows (and keep a visible `Select` button that enters the same mode). Use `ListFooter` for cursor pagination footers, `StickySectionHeader` with `SectionList` for grouped queues, `PhotoViewer` for full-screen zoom on photos, and `openPhone`/`openEmail`/`openMaps`/`shareContent`/`copyToClipboard` from `@/utils` on contact/address/share controls.
+35. **Lists and forms nail native keyboard & scroll ergonomics.** A list under a search field sets `keyboardDismissMode="on-drag"`; anything that scrolls around an input sets `keyboardShouldPersistTaps="handled"`, so the first tap works. On tab-root `FlatList`/`ScrollView` screens, call `useScrollToTop(scrollRef)` from `'expo-router'` so re-tapping the active tab scrolls to top. On form inputs, set semantic `inputMode` (`'decimal'`, `'numeric'`, `'email'`, `'tel'`), chain focus across single-line fields with `returnKeyType="next"` + `onSubmitEditing`, and attach `<KeyboardDoneBar nativeID="..." />` + `inputAccessoryViewID` from `@/components` to iOS numeric/decimal pads. The host already wraps the app in `GestureHandlerRootView`; never add another.
 
 ### Native polish rules (safe-area)
 
@@ -957,7 +957,9 @@ Follow these whenever the spec touches navigation, list rows, or modals. [`mobil
 41. **Connectivity UI follows the approved specification.** Apply
     [`shared/references/connectivity-intent-ownership.md`](../shared/references/connectivity-intent-ownership.md).
     Implement connectivity diagnostics or app-owned sync UI only when the
-    approved per-screen specification names that product feature.
+    approved per-screen specification names that product feature; when it does,
+    drive `<OfflineBanner>` from `useConnectivityStatus()` in `@/hooks` rather
+    than hardcoded booleans.
 
 42. **List motion is optional, not an entrance on every visit.** App motion policy and OS reduced motion take precedence. Use layout feedback for actual insert/remove changes only when allowed; skip entrance choreography on routine loads. For an approved rare stagger, use `index < 5 ? ... : undefined`, not a capped delay on every row. Follow [shared motion guidance](${PLUGIN_ROOT}/shared/references/mobile-gesture-recipes.md#rules).
 
