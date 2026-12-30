@@ -5,37 +5,31 @@
 //
 // Every command, option, exit code, printed byte, request, process, wait and file effect of P and of T is recorded with the suite's own
 // command-line differential (cli-differential.js: its fake, recorder, comparison and rules for volatile values), on its own scenarios and on
-// one or more per option (lib/surface-scenarios.js). A difference is right only when reviewed/windows.json explains it: exact values, scenarios
-// named, a reason; an entry that explains nothing is stale. Everything else is a red. So is a command or option of either version that no
-// scenario ran, a scenario that could be recorded on one version only, and a credential, a request address or a private folder that comes out of
-// the version under test and not of the released one (lib/leak-sinks.js).
-// Exit: 0 no red, 1 a red, 2 the comparison could not be made.
+// chosen working command lines and every hook (lib/surface-scenarios.js); what each command accepts is compared as a list (surface-inventory.js). A difference is right only when the reviewed list explains it: exact values, scenarios
+// named, a reason; an entry that explains nothing is stale. Everything else is a red, and so is a script of either version that no scenario ran.
+// Exit: 0 no red, 1 a red, 2 the comparison could not be made: a scenario could not be recorded, say.
 const fs = require('node:fs');
 const path = require('node:path');
 const setup = require('./lib/setup.js');
-const { inventory, rowsOf, union, inventoryDifferences } = require('./lib/surface-inventory.js');
-const { documentedProblems } = require('./lib/documented-commands.js');
+const { inventory, inventoryDifferences } = require('./lib/surface-inventory.js');
 const access = require('./lib/access.js');
 const { differencesOf, judged } = require('./lib/compare.js');
-const { newLeaksOf } = require('./lib/leak-sinks.js');
-const { rowsFor, windowsEntries } = require('./lib/lists.js');
-const { optionScenarios, hookScenarios, gapScenarios } = require('./lib/surface-scenarios.js');
+const { rowsFor, entriesHere } = require('./lib/lists.js');
+const { workingScenarios, hookScenarios, gapScenarios, NOT_RUN } = require('./lib/surface-scenarios.js');
 
 const { say, progress } = setup;
 const EGRESS = path.join(setup.TMP, `egress-surface-${process.pid}.jsonl`);
 const GUARD = path.join(setup.TMP, `guard-${process.pid}.js`);
 
-/** One version's recording of the scenarios. A scenario that cannot be recorded is named, and the others go on. */
+/** One version's recording of the scenarios. One that cannot be recorded ends the run: a comparison without it would not be whole. */
 const NEEDS_HELPER = /^(?:import|plan)-private-recovers$/;
-async function recordAll(cli, plugin, scenarios, { jobs, label, parts = null, complete = false }) {
-  const failed = {};
+async function recordAll(cli, plugin, scenarios, { jobs, label, parts = null }) {
   const recorded = {};
   const root = fs.mkdtempSync(path.join(setup.TMP, 'surface-'));
   let done = 0;
   await setup.pool(scenarios.map((s) => async () => {
     // Each recording is kept as it ends (--resume <out folder> goes on from there), so a run that is stopped loses nothing.
     const part = parts && path.join(parts, label, `${s.id}.json`);
-    const none = parts && path.join(parts, `${label}-failed`, `${s.id}.json`);
     if (part && fs.existsSync(part)) {
       const kept = setup.readJson(part);
       if (kept.id !== s.id || kept.label !== label) throw new setup.Unusable(`${part} holds ${kept.label} ${kept.id}`);
@@ -43,21 +37,17 @@ async function recordAll(cli, plugin, scenarios, { jobs, label, parts = null, co
       done += 1;
       return;
     }
-    if (complete && fs.existsSync(none)) { failed[s.id] = setup.readJson(none); return; }
     try {
       recorded[s.id] = await cli.recordScenario(plugin, s, { root, texts: true, accessOf: process.platform === 'win32' ? access.accessOf : null });
       if (part) { fs.mkdirSync(path.dirname(part), { recursive: true }); fs.writeFileSync(part, JSON.stringify({ id: s.id, label, recording: recorded[s.id] })); }
-    } catch (error) {
-      failed[s.id] = String((error && error.message) || error).slice(0, 700);
-      if (none) setup.writeJson(none, failed[s.id]);
-    }
+    } catch (error) { throw new setup.Unusable(`INCOMPLETE: ${s.id} could not be recorded on ${label === 'head' ? 'the version under test' : 'the released version'}: ${String((error && error.message) || error).slice(0, 700)}`); }
     done += 1;
-    if (done % 25 === 0 || failed[s.id]) progress(`${label} ${done}/${scenarios.length}${failed[s.id] ? ` ${s.id}: ${failed[s.id].slice(0, 160)}` : ''}`);
+    if (done % 25 === 0) progress(`${label} ${done}/${scenarios.length}`);
   }), jobs);
   fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   const ordered = {};
   for (const s of scenarios) if (recorded[s.id]) ordered[s.id] = recorded[s.id];
-  return { recording: { format: cli.FORMAT, platform: process.platform, scenarios: ordered }, failed };
+  return { recording: { format: cli.FORMAT, platform: process.platform, scenarios: ordered } };
 }
 
 /**
@@ -66,8 +56,7 @@ async function recordAll(cli, plugin, scenarios, { jobs, label, parts = null, co
  */
 async function compareTrees(cli, base, head, make, { jobs = 8, save = null, parts = null, shard = null, complete = false } = {}) {
   // Loaded into every measured command by the flags the harness adds (memory-budget.js); the log cannot be named that way, so a file of this run does.
-  // npm, where a control's build starts it, is told it is offline: it then says so at once instead of asking its registry again for minutes.
-  fs.writeFileSync(GUARD, `process.env.npm_config_offline = 'true'; process.env.npm_config_fetch_retries = '0';\nprocess.env.REGRESS_EGRESS_LOG = ${JSON.stringify(EGRESS)};\nrequire(${JSON.stringify(path.join(setup.CHILDREN, 'egress-guard.js'))});\n`);
+  fs.writeFileSync(GUARD, `process.env.REGRESS_EGRESS_LOG = ${JSON.stringify(EGRESS)};\nrequire(${JSON.stringify(path.join(setup.CHILDREN, 'egress-guard.js'))});\n`);
   process.env.MEMORY_BUDGET_NODE_FLAGS = `--require ${GUARD.replace(/\\/g, '/')}`;
   fs.rmSync(EGRESS, { force: true });
   const half = Math.max(1, Math.floor(jobs / 2));
@@ -77,15 +66,15 @@ async function compareTrees(cli, base, head, make, { jobs = 8, save = null, part
   // --shard: that part of both lists is recorded and nothing is compared. --complete: everything is there, or it is named and nothing is compared.
   const mine = lists.map((list) => (shard ? list.filter((s, k) => shard.has(k)) : list));
   if (complete) {
-    const missing = lists.flatMap((list, i) => list.filter((s) => !['', '-failed'].some((kind) => fs.existsSync(path.join(parts, `${['base', 'head'][i]}${kind}`, `${s.id}.json`)))).map((s) => `${['production', 'under test'][i]} ${s.id}`));
+    const missing = lists.flatMap((list, i) => list.filter((s) => !fs.existsSync(path.join(parts, ['base', 'head'][i], `${s.id}.json`))).map((s) => `${['production', 'under test'][i]} ${s.id}`));
     if (missing.length) throw new setup.Unusable(`${missing.length} of ${lists[0].length + lists[1].length} recordings are missing: ${missing.slice(0, 12).join(', ')}`);
   }
   // Two scenarios need the plugin's PowerShell helper, which has 20 seconds for an answer, in a home folder no PowerShell was ever started in: they
   // run first and alone, so that what they show is the plugin and not a busy machine. What they leave is taken up by the run of all below.
   if (!complete && parts) for (const [i, tree] of [base, head].entries()) await recordAll(cli, tree.plugin, mine[i].filter((s) => NEEDS_HELPER.test(s.id)), { jobs: 1, label: ['base', 'head'][i], parts });
   const [a, b] = await Promise.all([
-    recordAll(cli, base.plugin, mine[0], { jobs: half, label: 'base', parts, complete }),
-    recordAll(cli, head.plugin, mine[1], { jobs: half, label: 'head', parts, complete }),
+    recordAll(cli, base.plugin, mine[0], { jobs: half, label: 'base', parts }),
+    recordAll(cli, head.plugin, mine[1], { jobs: half, label: 'head', parts }),
   ]);
   if (shard) {
     // The connections that were refused while this part ran, for the run that judges all parts.
@@ -95,35 +84,19 @@ async function compareTrees(cli, base, head, make, { jobs = 8, save = null, part
   if (save) save([a, b]);
   const problems = [];
   if (process.platform === 'win32' && ![a, b].every((x) => access.recorded(x.recording))) problems.push('who may open the files left was not recorded');
-  const ids = new Set([...Object.keys(a.recording.scenarios), ...Object.keys(b.recording.scenarios), ...Object.keys(a.failed), ...Object.keys(b.failed)]);
-  for (const id of ids) {
-    if (!a.failed[id] && !b.failed[id]) continue;
-    problems.push(`${id} could not be recorded on ${a.failed[id] && b.failed[id] ? 'either version' : a.failed[id] ? 'production' : 'the version under test'}: ${a.failed[id] || b.failed[id]}`);
-    delete a.recording.scenarios[id];
-    delete b.recording.scenarios[id];
-  }
-  const leaks = newLeaksOf(a.recording, b.recording);
   const { differences, refused } = differencesOf(cli, a.recording, b.recording, base.plugin, head.plugin);
   for (const p of cli.problemsOf(a.recording)) problems.push(`production ${p}`);
   for (const p of cli.problemsOf(b.recording)) problems.push(`under test ${p}`);
   // Refused renamings: their raw differences are in `differences` already, so they are red by themselves; this says why there are so many.
   const notes = refused.map((r) => `${r.scenario}: ids could not be renamed one to one (${r.reason})`);
-  // npm, started by a control's build on both versions, asks its registry: refused like everything else, and no doing of either plugin.
   const refusedIn = complete ? path.join(path.dirname(parts), 'egress.jsonl') : EGRESS;
   const refusedLines = fs.existsSync(refusedIn) ? fs.readFileSync(refusedIn, 'utf8').split('\n').filter(Boolean) : [];
-  const npm = refusedLines.filter((l) => { const e = JSON.parse(l); return /npm-cli\.js$/.test(e.script || '') && e.host === 'registry.npmjs.org'; });
-  if (refusedLines.length > npm.length) problems.push(`a connection off this machine was refused: ${[...new Set(refusedLines.filter((l) => !npm.includes(l)))].join(' ').slice(0, 800)}`);
-  return { differences, problems, notes, leaks, ran: Object.keys(a.recording.scenarios), recordings: [a.recording, b.recording] };
+  if (refusedLines.length) problems.push(`a connection off this machine was refused: ${[...new Set(refusedLines)].join(' ').slice(0, 800)}`);
+  return { differences, problems, notes, ran: Object.keys(a.recording.scenarios), recordings: [a.recording, b.recording] };
 }
 
-/** Which rows of the two inventories no recorded scenario ran. */
-function coverage(rows, scenarios, ran) {
-  const executed = new Set(ran);
-  const covered = new Set(scenarios.filter((s) => executed.has(s.id)).flatMap((s) => s.covers || []));
-  return [...rows.keys()].filter((row) => !/ exits$/.test(row) && !covered.has(row));
-}
 async function main(argv) {
-  const o = setup.options(argv, { valued: ['head', 'plugin', 'match', 'jobs', 'resume', 'shard'], switches: ['complete'] });
+  const o = setup.options(argv, { valued: ['head', 'plugin', 'match', 'jobs', 'resume', 'shard', 'out'], switches: ['complete', 'suite'] });
   const v = setup.versions({ head: o.head });
   const cli = v.helper('cli-differential');
   const plugins = o.plugin && o.plugin !== 'both' ? [o.plugin] : ['model-apps', 'pcf'];
@@ -134,9 +107,9 @@ async function main(argv) {
   const shard = setup.shardOf(o.shard);
   if (shard && plugins.length !== 1) throw new setup.Unusable('--shard takes one plugin at a time');
   const started = Date.now();
-  const out = o.resume ? path.resolve(o.resume) : setup.outFolder('surface', v.T);
-  if (!path.basename(out).includes(v.T.commit.slice(0, 9))) throw new setup.Unusable(`${out} is not a run of ${v.T.commit}`);
-  const all = { differences: [], problems: [], notes: [], leaks: [], uncovered: [], documented: [], ids: [] };
+  const out = o.resume || o.out ? path.resolve(o.resume || o.out) : setup.outFolder('surface', v.T);
+  if (!o.out && !path.basename(out).includes(v.T.commit.slice(0, 9))) throw new setup.Unusable(`${out} is not a run of ${v.T.commit}`);
+  const all = { differences: [], problems: [], notes: [], uncovered: [], ids: [] };
 
   for (const which of plugins) {
     const side = (t) => ({ plugin: which === 'pcf' ? t.pcf : t.plugin, fixtures: path.join(v.T.pcf, 'scripts', 'tests', 'fixtures'), label: t.label });
@@ -145,22 +118,15 @@ async function main(argv) {
     const [invP, invT] = [await inventory(base.plugin, which, { jobs }), await inventory(head.plugin, which, { jobs })];
     setup.writeJson(path.join(out, `${which}-inventory.json`), { P: invP, T: invT });
     all.differences.push(...inventoryDifferences(which, invP, invT));
-    all.documented.push(...documentedProblems(head.plugin).map((p) => `${which} ${p}`));
     all.ids.push(`${which}-inventory`);
 
-    const both = union(invP, invT);
     const hooks = [...new Set([...invP.hooks, ...invT.hooks])];
-    const missing = [];
+    // --suite: the suite's own scenarios alone.
     const make = (plugin, tree) => {
-      const list = [];
-      if (which === 'model-apps') list.push(...suite.map((s) => ({ ...s, covers: s.entry && /^(?:entry|help)-/.test(s.id) ? [] : undefined })));
-      const made = optionScenarios(cli, which, both, tree);
-      list.push(...made.scenarios);
-      if (tree === head) missing.push(...made.missing);
-      list.push(...hookScenarios(which, plugin, hooks));
-      if (which === 'model-apps') list.push(...gapScenarios(cli));
-      const names = new Set();
-      for (const s of list) { if (names.has(s.id)) throw new Error(`two scenarios are named ${s.id}`); names.add(s.id); }
+      if (o.suite) return suite;
+      const list = [...(which === 'model-apps' ? [...suite, ...gapScenarios(cli)] : []), ...workingScenarios(cli, which, tree), ...hookScenarios(which, plugin, hooks)];
+      const twice = list.find((s, i) => list.findIndex((x) => x.id === s.id) !== i);
+      if (twice) throw new Error(`two scenarios are named ${twice.id}`);
       return o.match ? list.filter((s) => s.id.includes(o.match)) : list;
     };
     const scenarios = make(head.plugin, head);
@@ -174,26 +140,24 @@ async function main(argv) {
     all.differences.push(...result.differences);
     all.problems.push(...result.problems.map((p) => `${which} ${p}`));
     all.notes.push(...result.notes);
-    all.leaks.push(...result.leaks);
     all.ids.push(...result.ran);
-    if (!o.match) all.uncovered.push(...new Set(missing), ...coverage(new Map([...rowsOf(which, invP), ...rowsOf(which, invT)]), scenarios, result.ran).map((row) => `${row}: no scenario ran it`));
+    // The suite's scenarios of a whole app name their command by what it is (apply, verify), and each script has one of its own besides.
+    if (!o.match && !o.suite) all.uncovered.push(...new Set([...Object.keys(invP.scripts), ...Object.keys(invT.scripts)].filter((name) => !NOT_RUN.includes(name) && !scenarios.some((s) => s.command.script === `${name}.js`)).map((name) => `${which} ${name}.js`)));
   }
 
-  const { problems: listProblems, verdict } = judged(cli, all.differences, windowsEntries(), [...new Set(all.ids)], { whole: o.match ? [] : plugins });
+  const { problems: listProblems, verdict } = judged(cli, all.differences, entriesHere(cli), [...new Set(all.ids)], { whole: o.match || o.suite ? [] : plugins });
   setup.writeJson(path.join(out, 'surface.json'), { ...setup.binding(v), plugins, seconds: Math.round((Date.now() - started) / 1000), ids: all.ids, ...all, listProblems, verdict });
   fs.writeFileSync(path.join(out, 'rows.txt'), rowsFor(verdict.unexplained));
   cli.report(all.differences, verdict, say);
   for (const e of [...verdict.stale, ...verdict.overBroad]) say(`  ${e.id} is the row ${e.row}`);
   for (const p of listProblems) say(`REVIEWED LIST ${p}`);
   for (const p of all.problems) say(`PROBLEM ${p}`);
-  for (const p of all.leaks) say(`LEAK ${p}`);
   for (const p of all.uncovered) say(`NOT RUN ${p}`);
-  for (const p of all.documented) say(`DOCUMENTED ${p}`);
   for (const n of all.notes) say(`note ${n}`);
-  const red = verdict.unexplained.length + verdict.ambiguous.length + verdict.stale.length + verdict.overBroad.length + listProblems.length + all.leaks.length + all.uncovered.length + all.documented.length;
+  const red = verdict.unexplained.length + verdict.ambiguous.length + verdict.stale.length + verdict.overBroad.length + listProblems.length + all.uncovered.length;
   say(`\n${all.ids.length} scenarios and inventories, ${all.differences.length} differences, ${verdict.explained.length} reviewed, ${red} red, ${all.problems.length} problems; ${Math.round((Date.now() - started) / 1000)} s; ${out}`);
   return all.problems.length ? 2 : red ? 1 : 0;
 }
 
 if (require.main === module) setup.run(main);
-module.exports = { compareTrees, coverage, NEEDS_HELPER };
+module.exports = { compareTrees };

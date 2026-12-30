@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const access = require('./access.js');
+const { isReason } = require('./lists.js');
 
 const versionOf = (plugin) => JSON.parse(fs.readFileSync(path.join(plugin, '.plugin', 'plugin.json'), 'utf8')).version;
 const digest = (text) => crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
@@ -45,31 +46,15 @@ function withVersionOf(recording, own, released) {
 const DRAWN_IN = ['fileOps', 'spawns'];
 const withoutDrawn = (text) => text.replace(/(?<=[.-])(?:[0-9a-f]{32}|[0-9a-f]{12}|[0-9a-f]{8})(?=\.(?:tmp|txt)(?![\w.]))|(?<=\.hold-<machine>-<pid>-)[0-9a-f]{6}(?![0-9a-f])/g, '<drawn>');
 
-/** Entries with those names taken out: entries that are one then count together, scenario by scenario. */
-function entriesWithoutDrawn(entries) {
-  const out = [];
-  const groups = new Map();
-  for (const e of entries) {
-    if (!e || !e.match || !DRAWN_IN.includes(e.match.part) || typeof e.match.subject !== 'string') { out.push(e); continue; }
-    const plain = (x) => (typeof x === 'string' ? withoutDrawn(x) : x);
-    const [subject, before, after] = [e.match.subject, e.before, e.after].map(plain);
-    const key = JSON.stringify([e.match.part, e.match.change, e.match.platform, subject, before, after]);
-    if (!groups.has(key)) groups.set(key, { e: { ...e, match: { ...e.match, subject }, before, after }, counts: new Map() });
-    const { counts } = groups.get(key);
-    for (const scenario of e.match.scenarios) counts.set(scenario, (counts.get(scenario) || 0) + e.count);
-  }
-  for (const { e, counts } of groups.values()) {
-    for (const count of new Set(counts.values())) out.push({ ...e, count, match: { ...e.match, scenarios: [...counts].filter(([, n]) => n === count).map(([scenario]) => scenario) } });
-  }
-  return out;
-}
+/** Entries with those names taken out, as the differences have them. */
+const entriesWithoutDrawn = (entries) => entries.map((e) => (e && e.match && DRAWN_IN.includes(e.match.part) && typeof e.match.subject === 'string' ? { ...e, match: { ...e.match, subject: withoutDrawn(e.match.subject) }, ...Object.fromEntries(['before', 'after'].map((k) => [k, typeof e[k] === 'string' ? withoutDrawn(e[k]) : e[k]])) } : e));
 
 /** The differences of two recordings as they are judged. */
 function differencesOf(cli, a, b, basePlugin, headPlugin) {
   withVersionOf(b, versionOf(headPlugin), versionOf(basePlugin));
   for (const s of [a, b].flatMap((r) => Object.values(r.scenarios))) for (const at of s.absent ? [] : [s, s.origins && s.origins.marked]) for (const part of DRAWN_IN) if (at && at[part]) at[part] = at[part].map(withoutDrawn);
   const { differences: raw, refused } = cli.compareRenumbered(a, b);
-  return { ...withoutVolatile(access.apart(namedRecords(raw, [a, b])), [a, b]), refused };
+  return { differences: withoutVolatile(access.apart(namedRecords(raw, [a, b]))), refused };
 }
 
 /**
@@ -90,60 +75,20 @@ function namedRecords(differences, recordings) {
   return out.map(({ record, ...d }) => d);
 }
 
-// The fields that two runs of one version fill otherwise, in the files that hold them; every other field of the file is compared.
-//   a page's dispatch stamp  {"filePath":"…","existed":true,"size":101,"mtimeMs":1798597065545.9175,"sha256":"a6f8…"}
-//   an apply snapshot        {"schema":3,…,"generation":"4b02a71a-7897-43c6-9166-bec6806dafd2",…}
-//   a telemetry event        {"time":"2026-12-30T02:19:08.262Z",…,"sessionId":"e169…","correlationId":"8bad…",…}
-const DRAWN_FIELDS = [
-  [/^(\{"filePath":.*,"mtimeMs":)[\d.]+(?=,"sha256":"[0-9a-f]{64}"\}$)/, '$1<time>'],
-  [/^(\{"schema":\d+,"orgId":.*?"generation":")[0-9a-f-]{36}(?=")/, '$1<id>'],
-  [/^(\{"time":")[\dT:.-]+Z(?=")/gm, '$1<time>'], [/(?<=^\{"time":.*"(?:sessionId|correlationId)":")[0-9a-f-]{36}(?=")/gm, '<id>'],
-];
-
 /**
- * Takes out what differs between two runs of ONE version too: the bytes of npm's compile cache and debug log (V8 cache data, times), and two
- * `az` processes started together that ended in the other order, which the recorder shows as one token line removed and the same line added:
+ * Takes out what differs between two runs of ONE version too: PowerShell's own cache, the bytes of npm's compile cache, and two `az` processes started
+ * together that ended in the other order, which the recorder shows as one token line removed and the same line added:
  *   tokens removed "az account show …" at 0  +  tokens added "az account show …" at 1
  * A file only one version makes, or a token asked for a different number of times, stays.
  */
-function withoutVolatile(differences, recordings = []) {
-  const NPM = /^(?:tmp\/node-compile-cache\/|home\/AppData\/Local\/npm-cache\/_logs\/)/;
+function withoutVolatile(differences) {
   // `az` started another number of times, or in another way: then nothing about its tokens is taken for the order two of them ended in.
   const started = new Set(differences.filter((d) => d.part === 'spawns' && /(?:^|[\\/\s"])az(?:\.cmd|\.exe)?(?=[\s"\\]|$)/i.test(`${d.subject} ${d.before} ${d.after}`)).map((d) => d.scenario));
   const left = differences.slice();
   const drop = (d) => { left.splice(left.indexOf(d), 1); };
   // PowerShell keeps a cache of its own in the home folder when it has run long enough: https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_environment_variables (PSModuleAnalysisCachePath)
-  // A line or a file with the text its digest stands for, without those fields. A digest whose text was not kept stays, and so does the difference.
-  // `solutions inspect --include-artifacts` lists views by their ids, which the fake draws: there an id, and what counts with it (a row's etag, the number of a
-  // document), is one like another, and the same members and values in another order are the same answer.
-  const drawn = (text) => text.replace(/<id \d+>/g, '<id>').replace(/(?<=digest of document |W\/\\*")\d+/g, '<n>');
-  const members = (text) => { const out = []; const walk = (x, at) => { if (x && typeof x === 'object') for (const [k, y] of Object.entries(x)) walk(y, `${at}.${Array.isArray(x) ? '' : k}`); else out.push(`${at}=${x}`); }; walk(JSON.parse(drawn(text)), ''); return JSON.stringify(out.sort()); };
-  const settled = (d, text) => { if (!d.scenario.includes('solutions-inspect-include-artifacts')) return text; try { return members(text); } catch { return drawn(text); /* no JSON */ } };
-  const texts = new Map();
-  // By both of its digests: a text is kept under that of its marked form, and a line holds that of the plain one (withVersionOf).
-  const textsOf = (id) => { if (!texts.has(id)) texts.set(id, new Map(recordings.flatMap((r) => Object.entries(((r.scenarios[id] || {}).origins || {}).texts || {})).flatMap(([key, text]) => [[key, unmarked(text)], [digest(unmarked(text)), unmarked(text)]]))); return texts.get(id); };
-  const plain = (d, value) => settled(d, String(value).replace(/(?<=^created file \d+ | data )[0-9a-f]{16}(?![0-9a-f])/, (of) => settled(d, DRAWN_FIELDS.reduce((text, [field, name]) => text.replace(field, name), textsOf(d.scenario).get(of) || of))));
-  // The commands smoke-eval starts draw a telemetry session of their own, and name its folder by it.
-  const session = (d) => (/^home\/\.power-platform-skills\/telemetry\/[\w-]+\/sessions\/[0-9a-f-]{36}(\/events\.jsonl)?$/.exec(d.subject) || [])[0];
-  for (const d of differences.filter((x) => x.part === 'files' && x.change === 'removed' && session(x))) {
-    const twin = left.find((x) => x.part === 'files' && x.change === 'added' && x.scenario === d.scenario && session(x) && x.subject.length === d.subject.length && (d.access || [])[0] === (x.access || [])[1] && plain(d, d.before) === plain(x, x.after));
-    if (twin) { drop(d); drop(twin); for (const x of left.filter((y) => y.part === 'access' && y.scenario === d.scenario && y.subject === twin.subject)) drop(x); }
-  }
-  for (const d of differences) {
-    if (d.part === 'files' && d.change === 'changed' && d.before !== d.after && plain(d, d.before) === plain(d, d.after)) drop(d);
-    if (!['fileOps', 'stdout'].includes(d.part) || d.change !== 'removed' || plain(d, d.before) === d.before) continue;
-    const twin = left.find((x) => x.part === d.part && x.change === 'added' && x.scenario === d.scenario && plain(x, x.after) === plain(d, d.before));
-    if (twin) { drop(d); drop(twin); }
-  }
-  // `check-auth --require-pac` asks pac and the service side by side and ends as soon as pac says no: whether its read is answered before that is the
-  // machine's doing, on either version. Only that read, and only answered here and not yet there.
-  const CUT = { arrived: ['200', 'no'], how: ['end', 'not ended'], status: ['200', 'null'] };
-  for (const d of differences) {
-    const m = /^(?:pcf-)?\w+-check-auth-require-pac$/.test(d.scenario) && d.part === 'requests' && d.change === 'changed' && /^GET \/api\/data\/v9\.\d\/WhoAmI (arrived|how|status)$/.exec(d.subject);
-    if (m && JSON.stringify([String(d.before), String(d.after)].sort()) === JSON.stringify([...CUT[m[1]]].sort())) drop(d);
-  }
   const POWERSHELL = /^home\/AppData\/Local\/Microsoft(?:\/Windows(?:\/PowerShell(?:\/ModuleAnalysisCache)?)?)?$/;
-  for (const d of differences) if (left.includes(d) && d.part === 'files' && ((d.change === 'changed' && NPM.test(d.subject)) || POWERSHELL.test(d.subject))) drop(d);
+  for (const d of differences.filter((x) => x.part === 'files')) if (POWERSHELL.test(d.subject) || (d.change === 'changed' && /^tmp\/node-compile-cache\//.test(d.subject))) drop(d);
   for (const d of differences) {
     if (d.part !== 'tokens' || d.change !== 'removed' || started.has(d.scenario)) continue;
     const twin = left.find((x) => x.part === 'tokens' && x.change === 'added' && x.scenario === d.scenario && x.subject === d.subject);
@@ -160,18 +105,7 @@ function withoutVolatile(differences, recordings = []) {
     mine.forEach(drop);
     for (const d of left.filter((x) => x.scenario === scenario && x.part === 'requests' && x.change === 'changed' && unnumbered(x.before) === unnumbered(x.after))) drop(d);
   }
-  // Two lines that are one line once what the RUN put into it is left out:
-  //   which folders npm could not remove, for a scanner held them, and which package it asked for first; what else it said is compared:
-  //     "npm ci failed: npm warn cleanup Failed to remove some directories [\nnpm warn cleanup   [\n…npm error code ENOTCACHED\nnpm error request to https://registry.npmjs.org/send failed…"
-  //   the folder of the version's own checkout (…\wt\P\…), which capture-fixture.js writes below;
-  //   the fake's `date` header, which --include-headers prints.
-  const own = (text) => String(text).replace(/npm warn cleanup(?:[^"\\]|\\[^n])*(?:\\n)?/g, '').replace(/(?<=npm error request to https:\/\/registry\.npmjs\.org\/)[@\w./%-]+/g, '<package>').replace(/\\wt\\[PT](?:-[0-9a-f]+)?\\/g, '\\wt\\<version>\\').replace(/"date":"[^"]*"/g, '"date":"<date>"');
-  for (const d of differences) {
-    if (!['stdout', 'fileOps'].includes(d.part) || d.change !== 'removed' || own(d.before) === d.before) continue;
-    const twin = left.find((x) => x.part === d.part && x.change === 'added' && x.scenario === d.scenario && x.at === d.at && own(x.after) === own(d.before));
-    if (twin) { drop(d); drop(twin); }
-  }
-  return { differences: left };
+  return left;
 }
 
 /**
@@ -180,7 +114,7 @@ function withoutVolatile(differences, recordings = []) {
 function judged(cli, all, entries, scenarioIds, { platform = process.platform, whole = [] } = {}) {
   const known = new Set(scenarioIds);
   const gone = (e) => (e && e.match && Array.isArray(e.match.scenarios) ? e.match.scenarios : []).filter((s) => !known.has(s) && whole.includes(/^pcf-/.test(s) ? 'pcf' : 'model-apps'));
-  const problems = [...cli.validateApproved({ entries }, { scenarioIds }).filter((p) => !/names an unknown scenario/.test(p)), ...entries.flatMap((e) => gone(e).map((s) => `${e.id} (${e.unit}) names the scenario ${s}, which did not run`))];
+  const problems = [...entries.filter((e) => !isReason(e.why)).map((e) => `${e.id} (${e.unit}) has no reason`), ...cli.validateApproved({ entries }, { scenarioIds }).filter((p) => !/names an unknown scenario/.test(p)), ...entries.flatMap((e) => gone(e).map((s) => `${e.id} (${e.unit}) names the scenario ${s}, which did not run`))];
   // An entry about more scenarios than this run made is held to those it made.
   const held = entriesWithoutDrawn(entries).filter((e) => e && e.match && Array.isArray(e.match.scenarios) && e.match.scenarios.some((s) => known.has(s))).map((e) => ({ ...e, match: { ...e.match, scenarios: e.match.scenarios.filter((s) => known.has(s)) } }));
   const verdict = cli.applyApproved(all, held, platform);

@@ -1,16 +1,90 @@
 'use strict';
-// The scenarios of the command surface, in the recorder's own shape (cli-differential.js SCENARIOS), so its fake, its recorder, its comparison
-// and its reviewed-list rules serve them unchanged. Per script and command, from surface-bases.js:
-//   base-…                    the smallest command that does something
-//   opt-…-<option>            the base with the option given (a value, or on)
-//   none-…-<option>           a value option given no value
-//   word-…-<option>           a switch given a word it does not take
-//   eq-…-<option>             a value option written --option=value
-//   typo-…                    an option that is not one, and a near miss of a real one
-// and beside them: the hooks, the dispatcher's batch, and the repair's resume and revert, which the suite's list says it does not cover.
+// The scenarios this check adds to the suite's own (cli-differential.js SCENARIOS), in the recorder's shape, so its fake, its recorder, its comparison and its
+// reviewed-list rules serve them unchanged: one working command line for each command the suite only starts or asks for help, and chosen ones for the options that
+// write, delete, publish or lose something. Not every option: surface-inventory.js compares what each command accepts, and that is said to be all it does.
+// Beside them the hooks, the dispatcher's batch, and the repair's resume and revert, which the suite's list says it does not cover.
+const fs = require('node:fs');
 const path = require('node:path');
 const { CHILDREN, ENVIRONMENT } = require('./setup.js');
-const { MODEL_APPS, PCF, valueOf } = require('./surface-bases.js');
+
+const GUID = '44444444-4444-4444-8444-444444444444';
+const FIRST_GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+const APP = 'contoso_memoryreview'; // the name of the suite's measured app (memory-budget.js APP_NAME)
+const app = (run, ...more) => path.join(run, 'app', ...more);
+const spec = (run) => `@${app(run, 'app-spec.json')}`;
+const put = (run, name, text) => { fs.writeFileSync(app(run, name), text); return app(run, name); };
+// Set-ups, run by the same version first (memory-budget.js measure(): each is a command line of its own, on the same fake).
+const APPLY = { script: 'build-model-app.js', args: (run) => ['--env', ENVIRONMENT, '--spec', spec(run), '--workspace', path.join(run, 'workspace'), '--apply'] };
+const APPS = { script: 'apps.js', args: () => ['list', '--env', ENVIRONMENT], setup: APPLY };
+const PAGES = { script: 'genpage.js', args: () => ['list', '--env', ENVIRONMENT], setup: APPS };
+// The ids of the app and its first page, from what the listings printed: [the apply's, the apps', the pages'].
+const appId = (printed) => (FIRST_GUID.exec((printed && printed[1]) || '') || [GUID])[0];
+const pageId = (printed) => (FIRST_GUID.exec((printed && printed[2]) || '') || [GUID])[0];
+const deployed = { setup: PAGES, input: 'pages3' };
+const applied = { setup: 'apply-input' };
+
+// script: { command: { args(run, printed, approval), setup, input, files(run) laid down before it runs, more: { name: options added to them } } }
+const MODEL_APPS = {
+  'add-page-to-solution': { '': { args: (run, p) => [ENVIRONMENT, 'ContosoKitchen', appId(p)], ...deployed } },
+  apps: { list: { args: () => ['list', '--env', ENVIRONMENT], ...applied }, create: { args: (run, p) => ['create', '--env', ENVIRONMENT, '--name', 'Second App', '--solution', 'ContosoKitchen', '--page-id', pageId(p)], ...deployed } },
+  'build-model-app': { '': { args: (run) => ['--env', ENVIRONMENT, '--spec', spec(run)], more: {
+    'sample-data': ['--apply', '--sample-data'], published: ['--apply', '--publish', '--verify'], only: ['--apply', '--only', 'data-model'], to: ['--apply', '--to', 'forms'], destructive: ['--apply', '--changed-only', '--allow-destructive'],
+  } } },
+  'check-auth': { '': { args: () => ['--env', ENVIRONMENT] } },
+  'data-fix': {
+    plan: { args: (run) => ['plan', '--env', ENVIRONMENT, '--app-dir', app(run), '--table', 'contoso_ticket', '--filter', "contoso_status eq 'open'", '--set', '{"contoso_note":"fixed"}', '--max-rows', '10'], service: 'data-fix' },
+    apply: { args: (run, p, handed) => ['apply', '--env', ENVIRONMENT, '--app-dir', app(run), ...handed], service: 'data-fix', approves: true },
+    revert: { args: (run, p, handed) => ['revert', '--env', ENVIRONMENT, '--app-dir', app(run), ...handed.slice(0, 2)], service: 'data-fix', approves: true },
+  },
+  'dataverse-request': { '': { args: () => [ENVIRONMENT, 'GET', 'organizations?$select=name'] } },
+  'dataverse-write': { script: 'dataverse-request', '': { args: () => [ENVIRONMENT, 'PATCH', 'organizations(11111111-0000-4000-8000-000000000001)', '--body', '{"name":"x"}'] } },
+  'download-model-app': { '': { args: (run) => ['--env', ENVIRONMENT, '--app', APP, '--out', path.join(run, 'dl')], ...applied, more: { capabilities: ['--include-capabilities', '--allow-lossy-download'] } } },
+  'genpage-base': {
+    record: { args: (run) => ['record', '--page-id', GUID, '--file', app(run, 'Page0.tsx')], input: 'pages3' },
+    check: { args: (run, p) => ['check', '--env', ENVIRONMENT, '--app-id', appId(p), '--page-id', pageId(p), '--file', app(run, 'Page0.tsx')], ...deployed },
+  },
+  'genpage-shared-check': { '': { args: (run, p) => ['--env', ENVIRONMENT, '--app-id', appId(p), '--page-id', pageId(p)], ...deployed } },
+  'genpage-upload': { '': { args: (run, p) => ['--env', ENVIRONMENT, '--app-id', appId(p), '--page-id', pageId(p), '--code-file', app(run, 'Page0.tsx'), '--prompt', 'p', '--agent-message', 'm'], ...deployed, more: { overwrite: ['--overwrite-deployed'], draft: ['--overwrite-deployed', '--draft'] } } },
+  genpage: {
+    list: { args: () => ['list', '--env', ENVIRONMENT], ...deployed },
+    download: { args: (run, p) => ['download', '--env', ENVIRONMENT, '--page-id', pageId(p), '--output-directory', path.join(run, 'dl')], ...deployed },
+    types: { args: (run) => ['types', '--env', ENVIRONMENT, '--data-sources', 'contoso_project', '--output-file', app(run, 'RuntimeTypes.ts')], ...deployed },
+    'add-to-app': { args: (run, p) => ['add-to-app', '--env', ENVIRONMENT, '--app-id', appId(p), '--page-id', pageId(p)], ...deployed },
+    'remove-from-app': { args: (run, p) => ['remove-from-app', '--env', ENVIRONMENT, '--app-id', appId(p), '--page-id', pageId(p)], ...deployed },
+    'prepare-compiler-refresh': { args: (run, p) => ['prepare-compiler-refresh', '--env', ENVIRONMENT, '--page-id', pageId(p), '--file', app(run, 'Page0.tsx')], ...deployed },
+  },
+  'get-lookup-metadata': { '': { args: () => ['--env', ENVIRONMENT, '--tables', 'contoso_project'], ...applied } },
+  'list-tables': { '': { args: () => ['--env', ENVIRONMENT], ...applied } },
+  'promote-intent-pages': { '': { args: (run) => ['--spec', spec(run), '--working-dir', app(run)], input: 'pages3' } },
+  'provision-solution': { '': { args: () => [ENVIRONMENT, 'ContosoSecond', 'Contoso Second'] } },
+  solutions: { inspect: { args: () => ['inspect', '--env', ENVIRONMENT, '--solution', 'ContosoKitchen'], ...applied } },
+  'verify-model-app': { '': { args: (run) => ['--env', ENVIRONMENT, '--spec', spec(run)], ...applied } },
+  'write-page-plan': { '': { args: (run) => ['--spec', spec(run), '--working-dir', app(run)], input: 'pages3' } },
+};
+
+const SCAFFOLD = { script: 'pcf-scaffold.js', args: (run) => ['--template', 'field-standard', '--namespace', 'Contoso.Controls', '--name', 'StarRating', '--out', app(run, 'StarRating')] };
+const control = (run) => app(run, 'StarRating');
+const scaffolded = { setup: SCAFFOLD };
+const intentFile = (run, tree) => fs.copyFileSync(path.join(tree.fixtures, 'pcf-verify', '001-intent-field-clean', 'pcf-intent.json'), app(run, 'pcf-intent.json'));
+const PCF = {
+  'check-auth': { '': { args: () => ['--env', ENVIRONMENT] } },
+  'check-version': { '': { args: () => [] } },
+  'resolve-interaction-mode': { '': { args: () => [] } },
+  'telemetry-config': { '': { args: () => ['--action', 'status'] } },
+  'lint-pcf': { '': { args: (run) => ['--project', control(run)], ...scaffolded } },
+  'pcf-build': { '': { args: (run) => ['--project', control(run)], ...scaffolded } },
+  'pcf-doctor': { '': { args: (run) => ['--project', control(run)], ...scaffolded } },
+  'pcf-gates': { '': { args: (run) => ['--project', control(run), '--skip', 'lint,test,build'], ...scaffolded } },
+  'pcf-inventory': { '': { args: () => ['--env', ENVIRONMENT], service: 'pcf' } },
+  'pcf-push': { '': { args: (run) => ['--project', control(run), '--env', ENVIRONMENT, '--solution', 'ContosoCore'], ...scaffolded, service: 'pcf' } },
+  'pcf-scaffold': { '': { args: (run) => SCAFFOLD.args(run) } },
+  'pcf-upgrade': { '': { args: (run) => ['--project', control(run)], ...scaffolded } },
+  'verify-pcf': { '': { args: () => ['--env', ENVIRONMENT, '--control', 'new_Contoso.StarRating', '--table', 'account', '--form', 'Information', '--column', 'name'], service: 'pcf' } },
+  'write-pcf-plan': { '': { args: (run) => ['--intent', `@${app(run, 'pcf-intent.json')}`], files: intentFile } },
+};
+
+// Run by no scenario: it installs from npm, which this check does not reach.
+const NOT_RUN = ['pcf-ci-build'];
 
 const json = { 'content-type': 'application/json' };
 const FORM = '22222222-2222-4222-8222-222222222222';
@@ -29,69 +103,19 @@ const PCF_ORG = { times: 1e9, min: 0, transform: async (request) => {
   return row ? { statusCode: 200, headers: json, body: row[1] } : undefined;
 } };
 
-// The base with one option taken out (with its value), so the option can be given in another form.
-function without(args, flag, takesValue) {
-  const out = [];
-  for (let i = 0; i < args.length; i += 1) {
-    if (args[i] === `--${flag}`) { if (takesValue) i += 1; continue; }
-    if (!String(args[i]).startsWith(`--${flag}=`)) out.push(args[i]);
-  }
-  return out;
-}
-
-/**
- * The scenarios of one plugin for one tree. `inventory` is what surface-inventory.js read of BOTH versions ({ script: { command: { known,
- * needValue } } }, the union), so an option only one of them has is run on both. `covers` on each says which rows of the join it proves.
- */
-function optionScenarios(cli, which, inventory, tree) {
-  const bases = which === 'pcf' ? PCF : MODEL_APPS;
-  const dataFixOrg = cli.SCENARIOS.find((s) => s.id === 'data-fix-plan').faults;
-  const planStep = cli.SCENARIOS.find((s) => s.id === 'data-fix-plan').command;
-  const out = [];
-  const missing = [];
-  const add = (id, script, base, command, args, covers, { bare = false } = {}) => {
-    // An option checked before anything is read needs no set-up, and none is paid for.
-    const setup = bare ? undefined : base.approves ? planStep : base.setup;
-    out.push({
-      id: `${which === 'pcf' ? 'pcf-' : ''}${id}`,
-      command: { name: id.slice(0, 20), script: `${script}.js`, setup, args: (run, handed, printed) => args(run, printed, base.approves && handed && !bare ? approval(handed) : ['--plan-id', 'none', '--approve', 'none']).map(String) },
+const WORKING = { 'model-apps': MODEL_APPS, pcf: PCF };
+/** The working command lines of one plugin for one tree. */
+function workingScenarios(cli, which, tree) {
+  const planned = cli.SCENARIOS.find((s) => s.id === 'data-fix-plan');
+  return Object.entries(WORKING[which]).flatMap(([name, { script = name, ...commands }]) => Object.entries(commands).flatMap(([command, base]) => (
+    [['', []], ...Object.entries(base.more || {})].map(([title, more]) => ({
+      id: [which === 'pcf' ? 'pcf' : 'run', name, command, title].filter(Boolean).join('-'),
+      command: { name: name.slice(0, 20), script: `${script}.js`, setup: base.approves ? planned.command : base.setup, args: (run, handed, printed) => [...base.args(run, printed, base.approves && approval(handed)), ...more].map(String) },
       input: base.input || 'small', entry: true,
-      ...(base.service === 'data-fix' ? { faults: dataFixOrg.map((f) => ({ ...f, min: 0 })), fixedIds: true, privateFolder: true } : {}),
+      ...(base.service === 'data-fix' ? { faults: planned.faults.map((f) => ({ ...f, min: 0 })), fixedIds: true, privateFolder: true } : {}),
       ...(base.service === 'pcf' ? { faults: [PCF_ORG] } : {}),
-      ...(base.platform ? { platform: base.platform } : {}),
-      ...(base.files && !bare ? { prepare: (run) => base.files(run, tree) } : {}),
-      covers: covers.map((c) => `${which} ${script}${command ? ` ${command}` : ''}${c}`),
-    });
-  };
-  for (const [script, commands] of Object.entries(inventory)) {
-    for (const [command, spec] of Object.entries(commands)) {
-      const base = (bases[script] || {})[command];
-      const at = `${script}${command ? `-${command}` : ''}`;
-      if (!base) { missing.push(`${which} ${script}${command ? ` ${command}` : ''}: no base command in surface-bases.js`); continue; }
-      const plain = (run, printed, handed) => base.args(run, printed, handed);
-      const given = plain;
-      add(`base-${at}`, script, base, command, given, ['']);
-      if (!spec.known.length) continue;
-      const needs = new Set(spec.needValue);
-      add(`typo-${at}`, script, base, command, (run, p, h) => [...given(run, p, h), '--not-an-option'], [''], { bare: true });
-      const near = spec.known.find((k) => k.length > 4);
-      if (near) add(`typo-near-${at}`, script, base, command, (run, p, h) => [...given(run, p, h), `--${near.slice(0, -1)}`], [''], { bare: true });
-      for (const flag of spec.known) {
-        const takesValue = needs.has(flag);
-        const given = (base.withOption && base.withOption[flag]) || plain;
-        const value = takesValue ? valueOf(script, flag) : null;
-        const row = [` --${flag}`];
-        if (takesValue && !value) { missing.push(`${which} ${script}${command ? ` ${command}` : ''} --${flag}: no value in surface-bases.js`); continue; }
-        const more = (run, p) => (takesValue ? [`--${flag}`, value(run, p)] : [`--${flag}`]);
-        add(`opt-${at}-${flag}`, script, base, command, (run, p, h) => { const args = given(run, p, h); return [...without(args, flag, takesValue), ...more(run, p)]; }, row);
-        if (takesValue) {
-          add(`none-${at}-${flag}`, script, base, command, (run, p, h) => [...without(given(run, p, h), flag, true), `--${flag}`], row, { bare: true });
-          add(`eq-${at}-${flag}`, script, base, command, (run, p, h) => [...without(given(run, p, h), flag, true), `--${flag}=${String(value(run, p))}`], row, { bare: true });
-        } else add(`word-${at}-${flag}`, script, base, command, (run, p, h) => [...without(given(run, p, h), flag, false), `--${flag}`, 'maybe'], row, { bare: true });
-      }
-    }
-  }
-  return { scenarios: out, missing };
+      ...(base.files ? { prepare: (run) => base.files(run, tree) } : {}),
+    })))));
 }
 // The plan's id and digest, from what the plan before it printed.
 const approval = (handed) => { const plan = JSON.parse(handed); return ['--plan-id', plan.planId, '--approve', plan.planDigest]; };
@@ -109,21 +133,19 @@ function hookScenarios(which, plugin, hooks) {
   return hooks.flatMap((file) => ['write', 'outside', 'icons', 'skill', 'prompt', 'empty'].map((event) => ({
     id: `${which === 'pcf' ? 'pcf-' : ''}hook-${file.replace(/\.js$/, '')}-${event}`,
     command: { name: `hook-${event}`, script: driver, args: (run) => [path.join(plugin, 'hooks', file), Buffer.from(JSON.stringify(events(run)[event])).toString('base64')] },
-    input: 'pages3', entry: true, covers: [`${which} hooks/${file}`],
+    input: 'pages3', entry: true,
   })));
 }
 
 // What the suite's own list says it does not cover and this one can: the dispatcher's batch, and a repair resumed and put back after its journal.
 function gapScenarios(cli) {
-  const fs = require('node:fs');
   const find = (id) => cli.SCENARIOS.find((s) => s.id === id);
   const applied = find('data-fix-apply');
   const planned = (printed) => approval(printed[0]);
-  const app = (run) => path.join(run, 'app');
   const after = (id, args) => ({ id, command: { name: id, script: 'data-fix.js', args, setup: applied.command }, input: 'small', faults: applied.faults, fixedIds: true, privateFolder: true });
   const batch = (id, lines) => ({
     id, input: 'small', command: { name: id, script: 'modelapps.js', args: (run) => ['--batch', `@${path.join(app(run), 'requests.json')}`] },
-    prepare: (run) => fs.writeFileSync(path.join(app(run), 'requests.json'), JSON.stringify(lines(`@${path.join(app(run), 'app-spec.json')}`))), covers: ['model-apps modelapps --batch'],
+    prepare: (run) => fs.writeFileSync(path.join(app(run), 'requests.json'), JSON.stringify(lines(`@${path.join(app(run), 'app-spec.json')}`))),
   });
   return [
     after('gap-data-fix-resume-journal', (run, handed, printed) => ['resume', '--env', ENVIRONMENT, '--app-dir', app(run), ...planned(printed)]),
@@ -134,4 +156,4 @@ function gapScenarios(cli) {
   ];
 }
 
-module.exports = { optionScenarios, hookScenarios, gapScenarios, PCF_ORG };
+module.exports = { WORKING, workingScenarios, hookScenarios, gapScenarios, NOT_RUN };

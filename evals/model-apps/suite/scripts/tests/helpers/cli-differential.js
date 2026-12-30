@@ -1247,8 +1247,6 @@ async function recordScenario(plugin, scenario, { root, texts = false, accessOf 
     traceGc: false,
     tokenGenerations: true,
     closeStdin: Boolean(scenario.entry),
-    // `platform`: what the Power Platform hosts hold (fake-power-platform.js createCloud's config), for a command that reads connections or connectors.
-    platform: scenario.platform ? require('./fake-power-platform.js').createCloud(scenario.platform) : null,
     timeoutMs: scenario.entry ? 60000 : 600000,
     // The fault preload first: the recorder's then wraps it, and lists a faulted call with how it "ended".
     nodeFlags: [...(scenario.programFaults ? ['--require', PROGRAM_FAULT_PRELOAD] : []), '--require', TAPE_PRELOAD, '--require', FS_EFFECTS_PRELOAD],

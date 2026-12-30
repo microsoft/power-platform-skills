@@ -18,7 +18,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { TOOL, readJson, reviewed } = require('./lib/lists.js');
+const { TOOL, readJson, isReason, reviewed } = require('./lib/lists.js');
 
 const JUDGES = ['build', 'build with sample data', 'build dry run', 'build dry run with sample data', 'lint-app-spec.js', 'spec.lint', 'spec.validate', 'teardown', 'verify', 'preview app', 'preview form', 'preview doc'];
 // Fewer specs than this, and the suite's generated ones were not found.
@@ -76,7 +76,7 @@ function heldTo(groups, { reasons, rows }) {
   const problems = [];
   const left = new Map();
   for (const [reason, commands, words, count, digest] of rows) {
-    if (!reasons[reason] || !String(reasons[reason].why || '').trim()) problems.push(`the row "${words.slice(0, 120)}" has no reason ${reason}`);
+    if (!isReason((reasons[reason] || {}).why)) problems.push(`the row "${words.slice(0, 120)}" has no reason ${reason}`);
     for (const command of commands) {
       const key = `${command} ${words}`;
       if (left.has(key)) problems.push(`two rows for ${key.slice(0, 160)}`);
@@ -128,17 +128,26 @@ async function specCheck({ base, head, out, say, list = reviewed('specs'), again
   const found = { count: specs.size, digest: digestOf(text), judged };
   const gaps = gapsOf(found);
   if (gaps.length) throw new Error(`INCOMPLETE: ${gaps.join('; ')}`);
-  const [accepts, refuses] = [was, is].map((side) => Object.fromEntries(Object.entries(side).map(([name, { refused }]) => [name, refused])));
-  const { explained, red, problems } = heldTo(groupsOf(accepts, refuses, specs), list);
+  // Not accepted, for the version before; and what the version under test says in its own words.
+  const taken = ({ refused, crashed }) => ({ ...refused, ...Object.fromEntries(Object.entries(crashed).map(([id, error]) => [id, [error]])) });
+  const [accepts, refuses] = [was, is].map((side) => Object.fromEntries(Object.entries(side).map(([name, x]) => [name, taken(x)])));
+  const { explained, red, problems } = heldTo(groupsOf(accepts, Object.fromEntries(JUDGES.map((name) => [name, is[name].refused])), specs), list);
+  // No row explains a crash. One the released version has too, on the same spec and in the same words, is told and is not this version's.
+  const crashes = JUDGES.map((name) => { const all = Object.entries(is[name].crashed); const own = all.filter(([id, error]) => was[name].crashed[id] !== error); return { name, own, both: all.length - own.length }; });
+  for (const { name, own } of crashes) if (own.length) problems.push(`CRASH ${name} on ${own.length} specs, for example ${own[0].join(': ')}`);
+  for (const { name, both } of crashes) if (both) say(`  crashes in both versions: ${name} on ${both} specs`);
   fs.writeFileSync(path.join(out, 'specs-rows.txt'), rowsFor(red));
+  // Every spec of every red group, by its id in specs.json.
+  fs.writeFileSync(path.join(out, 'specs-red.json'), `${JSON.stringify(red.map(({ commands, words, ids }) => ({ commands, words, ids })), null, 1)}\n`);
   for (const name of JUDGES) say(`${name}: ${specs.size - Object.keys(accepts[name]).length} of ${specs.size} specs accepted before, ${specs.size - Object.keys(refuses[name]).length} now`);
   const of = (g) => `${g.ids.length} specs, ${g.commands.join(', ')}: ${g.words}`;
   for (const g of explained) say(`  explained (${g.reason}) ${of(g)}`);
   for (const g of groupsOf(refuses, accepts, specs)) say(`  accepted now, refused before: ${of(g)}`);
   for (const g of red) say(`  REFUSED NOW ${of(g)}${g.was.length ? ` (a row says ${[...new Set(g.was)].join(' and ')}, or other specs)` : ''}\n    for example ${g.example.id}: ${g.example.error}\n    ${specs.get(g.example.id).slice(0, 1200)}`);
   for (const p of problems) say(`  REVIEWED LIST ${p}`);
+  if (red.length) say(`  every spec of each group: ${path.join(out, 'specs-red.json')}`);
   say(`specs: ${red.length} groups red, ${explained.length} explained, ${problems.length} problems of the list`);
-  return { ...found, explained: explained.length, red: red.map((g) => `${of(g)}, for example ${g.example.id}`), problems };
+  return { ...found, explained: explained.length, crashesInBoth: crashes.reduce((n, { both }) => n + both, 0), red: red.map((g) => `${of(g)}, for example ${g.example.id}`), problems };
 }
 
 const codeOf = ({ red, problems }) => (red.length || problems.length ? 1 : 0);

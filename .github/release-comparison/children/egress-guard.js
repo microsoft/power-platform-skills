@@ -31,10 +31,10 @@ ChildProcess.prototype.spawn = function guardedSpawn(options) {
   const flags = had ? had.slice(had.indexOf('=') + 1) : '';
   if (!flags.includes(SELF)) give('NODE_OPTIONS', `${flags} --require "${SELF}"`.trim());
   for (const name of CARRIED) if (process.env[name] !== undefined) give(name, process.env[name]);
-  const failed = start.call(this, { ...options, envPairs });
-  // hook-child.js waits for the telemetry log, which this process writes after the hook has ended.
-  if (process.env.REGRESS_NAME_LOGGERS && !failed && (options.args || []).some((arg) => /[\\/]emit-dispatcher\.js$/.test(arg))) fs.writeSync(Number(process.env.REGRESS_NAME_LOGGERS), `${this.pid}\n`);
-  return failed;
+  // For hook-child.js: the event a hook hands to the telemetry sender, which outlives the hook, is handed to that file instead. The sender itself has tests of its own.
+  const sender = process.env.REGRESS_EVENTS && (options.args || []).some((arg) => /[\\/]emit-dispatcher\.js$/.test(arg));
+  const copy = { args: [options.args[0], '-e', "const fs = require('node:fs'); fs.writeSync(3, fs.readFileSync(0))"], stdio: ['pipe', 'ignore', 'ignore', 3] };
+  return start.call(this, { ...options, envPairs, ...(sender ? copy : {}) });
 };
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1', '::ffff:127.0.0.1']);
 

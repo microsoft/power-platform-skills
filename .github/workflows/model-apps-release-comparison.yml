@@ -59,12 +59,10 @@ jobs:
               id: baseline
               shell: bash
               env:
-                  # A pull request on top of another one has that one's branch as its base, which no maker has.
-                  BASE: ${{ github.event.pull_request.base.ref == 'main' && github.event.pull_request.base.sha || 'origin/main' }}
                   ASKED: ${{ github.event_name == 'workflow_dispatch' && '--asked' || '' }}
               run: |
                   git fetch --no-tags origin "$HEAD"
-                  node "$TOOL/baseline.js" --base "$BASE" --head "$HEAD" $ASKED
+                  node "$TOOL/baseline.js" --base origin/main --head "$HEAD" $ASKED
 
     part:
         name: ${{ matrix.part }}
@@ -78,10 +76,7 @@ jobs:
             matrix:
                 part: >-
                     ${{ fromJSON(needs.baseline.outputs.full != 'true' && '["proof all"]' ||
-                    '["cross 1/12", "cross 2/12", "cross 3/12", "cross 4/12", "cross 5/12", "cross 6/12",
-                    "cross 7/12", "cross 8/12", "cross 9/12", "cross 10/12", "cross 11/12", "cross 12/12",
-                    "surface 1/8", "surface 2/8", "surface 3/8", "surface 4/8", "surface 5/8", "surface 6/8", "surface 7/8", "surface 8/8",
-                    "pcf 1/1", "controls all"]') }}
+                    '["cross 1/6", "cross 2/6", "cross 3/6", "cross 4/6", "cross 5/6", "cross 6/6", "surface 1/2", "surface 2/2", "pcf 1/1", "controls all"]') }}
         steps:
             # The files as the repository holds them: with Windows line ends, a file is not the one the reviewed differences were recorded with.
             - name: line ends
@@ -162,7 +157,7 @@ jobs:
                   SELF_CHECK: ${{ inputs.self-check && '--self-check' || '' }}
               run: |
                   $mode = @($env:SELF_CHECK | Where-Object { $_ })
-                  node "$env:TOOL/merge.js" --head $env:HEAD --parts parts --expect "cross=12,surface=8,pcf=1" @mode | Tee-Object verdict.txt
+                  node "$env:TOOL/merge.js" --head $env:HEAD --parts parts --expect "cross=6,surface=2,pcf=1" @mode | Tee-Object verdict.txt
                   $code = $LASTEXITCODE
                   @('```', (Get-Content verdict.txt -Raw), '```') >> $env:GITHUB_STEP_SUMMARY
                   Copy-Item "$env:COMPARISON_ROOT/out" judged -Recurse -ErrorAction Continue

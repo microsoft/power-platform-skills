@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { CHILDREN, TMP, pool } = require('./setup.js');
-const { MODEL_APPS, PCF } = require('./surface-bases.js');
+const { WORKING } = require('./surface-scenarios.js');
 
 // Never started: it would run a plugin's whole test suite.
 const NOT_AN_ENTRY = new Set(['run-tests.js']);
@@ -28,6 +28,8 @@ function probe(plugin, script, command, n) {
     child.on('error', reject);
     child.on('close', () => {
       clearTimeout(timer);
+      // Not read is not "takes no options": both versions would then agree on nothing.
+      if (child.killed) reject(new Error(`INCOMPLETE: ${script} ${command} did not say its options in two minutes`));
       const spec = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : null;
       fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
       resolve(spec);
@@ -35,9 +37,9 @@ function probe(plugin, script, command, n) {
   });
 }
 
-// The commands a script has: those surface-bases.js knows, those the version's own ledger lists, and those its source names in a table.
+// The commands a script has: those surface-scenarios.js runs, those the version's own ledger lists, and those its source names in a table.
 function commandsOf(plugin, which, name, source) {
-  const bases = Object.keys(((which === 'pcf' ? PCF : MODEL_APPS)[name]) || { '': 1 }).filter(Boolean);
+  const bases = Object.keys(WORKING[which][name] || {}).filter(Boolean);
   const ledgers = [path.join(plugin, 'docs', 'architecture', 'capability-ledger.json'), path.join(plugin, 'docs', 'capability-ledger.json')].filter((f) => fs.existsSync(f));
   const listed = ledgers.flatMap((f) => Object.keys((((JSON.parse(fs.readFileSync(f, 'utf8')).scripts || {})[`${name}.js`]) || {}).commands || {}));
   // `plan: { known: [...]` and `'spec.lint': { known: [...]`: one row of a script's own table of commands.
@@ -100,20 +102,6 @@ function rowsOf(which, inv) {
   return rows;
 }
 
-// The union of two versions, for scenarios: an option only one of them has is still run on both.
-function union(a, b) {
-  const out = {};
-  for (const inv of [a, b]) {
-    for (const [script, commands] of Object.entries(inv.scripts)) {
-      for (const [command, spec] of Object.entries(commands)) {
-        const at = ((out[script] = out[script] || {})[command] = out[script][command] || { known: [], needValue: [] });
-        for (const key of ['known', 'needValue']) for (const flag of spec[key]) if (!at[key].includes(flag)) at[key].push(flag);
-      }
-    }
-  }
-  return out;
-}
-
 /** The differences of two inventories, in the shape of the recorder's differences, so one reviewed list serves both. */
 function inventoryDifferences(which, base, head) {
   const [a, b] = [rowsOf(which, base), rowsOf(which, head)];
@@ -126,4 +114,4 @@ function inventoryDifferences(which, base, head) {
   return out;
 }
 
-module.exports = { inventory, rowsOf, union, inventoryDifferences };
+module.exports = { inventory, inventoryDifferences };

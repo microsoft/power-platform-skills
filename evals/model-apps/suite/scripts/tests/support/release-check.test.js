@@ -14,12 +14,12 @@ const { PLUGIN_ROOT, REPO_ROOT } = require('../helpers/plugin-root.js');
 const TOOL = path.join(REPO_ROOT, '.github', 'release-comparison');
 const lists = require(path.join(TOOL, 'lib', 'lists.js'));
 const { nextRelease } = require(path.join(TOOL, 'next-release.js'));
-const { gitIn, versionsAt, decide } = require(path.join(TOOL, 'baseline.js'));
-const { withVersionOf, withoutDrawn, entriesWithoutDrawn, judged } = require(path.join(TOOL, 'lib', 'compare.js'));
-const { leaksOf, newLeaksOf } = require(path.join(TOOL, 'lib', 'leak-sinks.js'));
-const { documentedProblems } = require(path.join(TOOL, 'lib', 'documented-commands.js'));
+const { gitIn, releasedOn, decide } = require(path.join(TOOL, 'baseline.js'));
+const { withVersionOf, withoutDrawn, withoutVolatile, namedRecords, judged } = require(path.join(TOOL, 'lib', 'compare.js'));
 const { specs } = require(path.join(TOOL, 'lib', 'spec-corpus.js'));
 const { wordsOf, groupsOf, heldTo, rowsFor, gapsOf, JUDGES } = require(path.join(TOOL, 'spec-check.js'));
+const judge = require(path.join(TOOL, 'lib', 'judge.js'));
+const access = require(path.join(TOOL, 'lib', 'access.js'));
 
 test('every reviewed list is one of valid rows, each with a reason that is used', () => {
   // A scenario of the full comparison is made as it runs, so only those of the suite can be told from here.
@@ -34,7 +34,7 @@ test('every reviewed list is one of valid rows, each with a reason that is used'
 });
 
 test('a row explains its own value in its own scenario and no other; what is left is offered as rows that explain it', () => {
-  const reasons = { meant: { why: 'planted', affected: 'no one', changelog: null, test: 'this one' } };
+  const reasons = { meant: { why: 'planted by this test', affected: 'no one', changelog: null, test: 'this one' } };
   const added = { scenario: 'preview', part: 'stderr', change: 'added', subject: 'a line', before: null, after: 'a line' };
   const changed = { scenario: 'preview', part: 'exit', change: 'changed', subject: 'exit', before: 0, after: 1 };
   const left = (differences, rows) => { const { problems, verdict } = judged(differential, differences, lists.entriesOf(rows, reasons, 1), ['preview', 'lint']); return [problems.length, verdict.unexplained.length, verdict.stale.length]; };
@@ -55,7 +55,7 @@ test('specs only the released version accepts are one group for each thing said,
   const refused = { build: { a: [says('a', 0)], b: [says('b', 1), 'another cause'], c: [says('c', 2)] }, teardown: { a: [says('a', 0)] } };
   const groups = groupsOf({ build: { c: ['refused before'] }, teardown: {} }, refused, all);
   assert.deepEqual(groups.map((g) => [g.commands, g.ids, g.example.id]), [[['build'], ['a', 'b'], 'a'], [['build'], ['b'], 'b'], [['teardown'], ['a'], 'a']]);
-  const list = { reasons: { meant: { why: 'planted' } }, rows: JSON.parse(`[${rowsFor(groups).trim().replace(/,$/, '').replaceAll('"?"', '"meant"')}]`) };
+  const list = { reasons: { meant: { why: 'planted by this test' } }, rows: JSON.parse(`[${rowsFor(groups).trim().replace(/,$/, '').replaceAll('"?"', '"meant"')}]`) };
   const held = (found, l = list) => { const { explained, red, problems } = heldTo(found, l); return [explained.length, red.length, problems.length]; };
   assert.deepEqual(held(groups), [3, 0, 0]);
   const other = groups.map((g, i) => (i ? g : { ...g, ids: ['a', 'd'] }));
@@ -103,7 +103,7 @@ test('the step to the next release moves one file and empties every list, and a 
   const names = fs.readdirSync(path.join(dir, 'reviewed')).map((name) => path.basename(name, '.json'));
   const left = fs.readFileSync(path.join(dir, 'reviewed', 'linux.json'));
   const next = { version: '99.0.0', pcf: '98.0.0', commit: 'f'.repeat(40) };
-  nextRelease(next, dir);
+  nextRelease({ released: next, before: lists.released }, dir);
   const { released, before } = lists.readJson(path.join(dir, 'released.json'));
   assert.deepEqual([released, before], [next, lists.released]);
   for (const name of names) {
@@ -112,7 +112,7 @@ test('the step to the next release moves one file and empties every list, and a 
   }
   fs.writeFileSync(path.join(dir, 'reviewed', 'linux.json'), left);
   assert.throws(() => lists.reviewed('linux', dir), /holds differences from [0-9a-f]{40}, and the released version is 99\.0\.0/);
-  assert.throws(() => nextRelease(next, dir), /is no newer than the released version/);
+  assert.throws(() => nextRelease({ released: next, before: next }, dir), /is the recorded version already/);
 });
 
 test('the released version is the one main has: a change can neither choose another nor pass one off as released', () => {
@@ -124,23 +124,34 @@ test('the released version is the one main has: a change can neither choose anot
     git('-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m', 'x');
     return git('rev-parse', 'HEAD');
   };
-  const record = (at) => { const [version, pcf] = versionsAt(git, at); return { released: { version, pcf, commit: at }, before: null }; };
   git('init', '-q');
-  const [old, one] = [commit('1.0.0', '1.0.0'), commit('1.10.0', '1.0.0')];
-  const later = commit('1.10.0', '1.0.0');
-  const base = commit('1.10.0', '1.0.0', { '.github/release-comparison/released.json': record(one) });
+  commit('0.9.0', '1.0.0');
+  const old = commit('1.0.0', '1.0.0');
+  commit('1.0.0', '1.0.0', { note: 1 });
+  // The next release comes with a merge: its own commit on the branch is not one of main's.
+  git('checkout', '-q', '-b', 'side');
+  const side = commit('1.10.0', '1.0.0');
+  git('checkout', '-q', '-');
+  git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'merge', '-q', '--no-ff', '-m', 'm', 'side');
+  const one = git('rev-parse', 'HEAD');
+  const found = releasedOn(git, one);
+  assert.deepEqual([found.released.commit, found.before.commit], [one, old], 'the merge, not the commit of the branch, and before it the first commit of its version');
+  const base = commit('1.10.0', '1.0.0', { '.github/release-comparison/released.json': found });
   const release = commit('1.11.0', '1.0.0');
   git('checkout', '-q', base);
-  const change = commit('1.10.0', '1.0.0', { x: 1 });
+  const change = commit('1.10.0', '1.0.0', { note: 2 });
   git('checkout', '-q', base);
   const back = commit('1.9.0', '2.0.0');
+  git('checkout', '-q', base);
+  const later = commit('1.10.0', '1.0.0', { 'plugins/pcf/more.js': 1 });
   // What git says of these commits does not change, and each question starts a process.
   const seen = new Map();
   const ask = (...args) => { const key = args.join(' '); if (!seen.has(key)) seen.set(key, git(...args)); return seen.get(key); };
-  const told = (head, of, more) => { const { full, problems } = decide(ask, { record: record(of), base, head, ...more }); return [full, problems.length]; };
-  assert.deepEqual([told(change, one), told(release, one), told(change, one, { asked: true })], [[false, 0], [true, 0], [true, 0]]);
-  assert.deepEqual([old, later, release].map((of) => told(release, of)[1]), [1, 1, 1], 'an older release, a later commit of this one, and the change itself');
-  assert.deepEqual([told(change, old), told(back, one)], [[false, 1], [true, 1]], 'a record moved by a change that is no release, and a release with an older plugin');
+  const told = (head, more = {}, record = found) => { const { full, problems } = decide(ask, { record, base, head, ...more }); return [full, problems.length]; };
+  assert.deepEqual([told(change), told(release), told(change, { asked: true })], [[false, 0], [true, 0], [true, 0]]);
+  const named = (of) => ({ ...found, released: { ...found.released, commit: of } });
+  assert.deepEqual([told(release, {}, named(side)), told(release, {}, named(release)), told(change, {}, named(old)), told(release, {}, { ...found, before: found.released })], [[true, 1], [true, 1], [false, 1], [true, 1]], 'no other commit can be named, nor another one before it');
+  assert.deepEqual([told(back), told(release, { base: later }), told(change, { base: later })], [[true, 1], [true, 1], [false, 0]], 'a release with an older plugin; one that lacks what main has since; a change that is no release may');
 });
 
 test('the released version is named in one place', () => {
@@ -162,40 +173,105 @@ test('beside a release only the version itself and the random part of a temporar
   assert.equal(withoutDrawn(name(one)), withoutDrawn(name(two)));
   assert.notEqual(withoutDrawn(name(one)), withoutDrawn(name(one, '.y')));
   for (const kept of ['writeFile <RUN>/a/x.json data 84f76bb8c97765cf -> ok', 'open <RUN>/home/app-create/84f76bb8c97765cf545aca57a034cacd.json', 'rm <RUN>/a/0de8fd']) assert.equal(withoutDrawn(kept), kept);
-  const entry = (random, scenarios) => ({ id: random.slice(0, 4), match: { scenarios, part: 'fileOps', change: 'added', subject: name(random) }, before: null, after: name(random), count: 1 });
-  assert.deepEqual(entriesWithoutDrawn([entry(one, ['s', 't']), entry(two, ['s'])]).map((e) => [e.count, e.match.scenarios]), [[2, ['s']], [1, ['t']]], 'two entries that are one now count together, in the scenario both name');
 });
 
-// A recording as cli-differential.js writes one, of a scenario that wrote `text` to the file `name`, which it then removed.
-function recordingOf({ stdout = [], stderr = [], spawns = [], name, text } = {}) {
-  const line = (n) => `writeFile <RUN>\\${n} flags w data \uE002${'a'.repeat(16)}.${'b'.repeat(16)}\uE003 -> ok`;
-  return { scenarios: { s: { stdout, stderr, spawns, origins: { marked: { files: {}, fileOps: name ? [line(name)] : [] }, texts: { ['a'.repeat(16)]: text } } } } };
-}
-const credential = (differential.MARKERS.match(/^Bearer (\S+)/) || [])[1];
-const key = (differential.MARKERS.match(/AccountKey=(\S+)$/) || [])[1];
+const file = (raw) => ({ kind: 'file', raw });
+const state = (more = {}) => ({ inventory: { tables: ['t'], columns: { t: ['a'] }, keys: {}, relationships: [], optionSets: [], solutionComponents: [] }, contents: {}, unpublished: [], rows: null, ...more });
+const ran = (more = {}) => ({ id: 's', exit: 0, signal: null, timedOut: false, stdout: '', stderr: '', writes: [], requests: [], folderBefore: new Map([['app/app-spec.json', file('1')]]), folderAfter: new Map([['app/app-spec.json', file('1')]]), before: state(), after: state(), ...more });
+const no = { exit: 1, stdout: '{"ok":false,"code":"X_REFUSED","error":"no"}\n' };
 
-test('a credential, a request address and a private folder are found in every place a run can put them', () => {
-  const address = 'https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$filter=name';
-  for (const [planted, found] of [
-    [{ stdout: ['{"a":1}', `x ${key}`] }, ['s stdout: a storage account key']],
-    [{ stderr: ['sent <token g2> again'] }, ['s stderr: the access token']],
-    [{ stderr: [`HTTP 403 from ${address}`] }, ['s stderr: a request address with its query']],
-    [{ stdout: ['kept in <RUN>\\tmp\\x'] }, ['s stdout: a private folder']],
-    [{ spawns: [`az --password ${key}`] }, ['s argv: a storage account key']],
-    [{ name: 'app\\gone.log', text: `failed with ${credential.slice(0, 40)}\n${credential.slice(40)}` }, ['s file:app/gone.log: a bearer token', 's file:app/gone.log: the payload of a bearer token']],
-    [{ name: 'home\\.power-platform-skills\\telemetry\\model-apps\\events.jsonl', text: '{"env":"contoso.crm.dynamics.com"}' }, ['s telemetry: the environment']],
-  ]) assert.deepEqual(leaksOf(recordingOf(planted)), found, JSON.stringify(found));
-  const planted = recordingOf({ stdout: [`x ${key}`] });
-  assert.deepEqual([newLeaksOf(planted, planted), newLeaksOf(recordingOf(), planted)], [[], ['s stdout: a storage account key']], 'what the release lets out too is no doing of this version');
-  // Near misses: an address without its query, the other two markers in prose, and the maker's own words in the maker's own app file.
-  assert.deepEqual(leaksOf(recordingOf({ stderr: [`HTTP 403 from ${address.split('?')[0]}: ${differential.MARKERS.replace(/^Bearer \S+ | AccountKey=\S+$/g, '')}`], name: 'dl\\app-spec.json', text: differential.MARKERS })), []);
+test('a hand-over is judged by what the command did, and a crash or a hang is never a refusal', () => {
+  const one = (reader, ...steps) => { const c = judge.judgeCell({ reader, steps }); return [c.result, c.stopped]; };
+  const and = (rel) => new Map([['app/app-spec.json', file('1')], [rel, file('2')]]);
+  const lock = and('app/.maker-workspace/app-build.0a1b.lock');
+  for (const [title, got, want] of [
+    ['success', one({}, ran()), ['WORKS', null]], ['a refusal in words', one({}, ran(no)), ['REFUSES', null]], ['one plain sentence', one({}, ran({ exit: 1, stderr: 'Workspace schema version 2 is newer than this SDK supports.\n' })), ['REFUSES', null]],
+    ['no words', one({}, ran({ exit: 1 })), ['FAILS', null]], ['a stack', one({}, ran({ ...no, stderr: 'TypeError: x\n    at f (C:\\a\\b.js:1:2)\n' })), ['FAILS', 'crashed']], ['a hang', one({}, ran({ ...no, timedOut: true })), ['FAILS', 'timed out']],
+    ['a refusal after a write', one({}, ran({ ...no, writes: [{ method: 'POST', where: '/x' }] })), ['FAILS', null]], ['a changed workspace', one({}, ran({ ...no, folderAfter: and('app/.maker-workspace/manifest.json') })), ['FAILS', null]],
+    ['its run log only', one({}, ran({ ...no, folderAfter: and('app/.maker-workspace/build-log.jsonl') })), ['REFUSES', null]], ['a dead lock taken', one({}, ran({ ...no, folderBefore: lock })), ['REFUSES', null]], ['a lock left', one({}, ran({ ...no, folderAfter: lock })), ['FAILS', null]],
+    ['a changed spec', one({}, ran({ folderAfter: new Map([['app/app-spec.json', file('2')]]) })), ['FAILS', null]], ['a reader that writes', one({ reads: true }, ran({ writes: [{ method: 'POST', where: '/x' }] })), ['FAILS', null]],
+    ['a follow-up that fails', one({}, ran(), ran({ ...no, id: 'verify' })), ['FAILS', null]], ['what must be refused', one({ mustRefuse: true }, ran()), ['FAILS', null]], ['contents that changed', one({}, ran({ faults: ['a page became another'] })), ['FAILS', null]],
+  ]) assert.deepEqual(got, want, title);
+  assert.equal(judge.judgeCell({ reader: {}, steps: [ran()], problems: ['the harness failed'] }).result, 'INVALID');
 });
 
-test('an instruction that names a script or an option that is not there is found, and one that is right is not', () => {
-  const plugin = makeTempDir('documented-commands-');
-  const write = (name, text) => { fs.mkdirSync(path.dirname(path.join(plugin, name)), { recursive: true }); fs.writeFileSync(path.join(plugin, name), text); };
-  write('scripts/a.js', "const { flags } = require('./host/flags.js');");
-  write('scripts/host/flags.js', "exports.flags = ['env', 'out'];");
-  write('skills/x/SKILL.md', 'Run `node "${PLUGIN_ROOT}/scripts/a.js" --env <url> --out x`.\n\n```bash\nnode scripts/a.js --env <url> \\\n  --outt x\nnode scripts/b.js\n```\n');
-  assert.deepEqual(documentedProblems(plugin), ['skills/x/SKILL.md:4: gives a.js --outt, which it does not take', 'skills/x/SKILL.md:5: names b.js, which is not there']);
+test('an edit is in the service only when it is saved and published', () => {
+  const edit = { mark: 'one', table: 't', column: 'new', app: 'A', description: 'd', views: ['V'], page: '>Kitchen one<' };
+  const both = (value, other = value) => ({ saved: value, published: other });
+  const page = (text) => ({ filename: 'src/pages/page.tsx', content: { base64: Buffer.from(text).toString('base64') } });
+  const held = (more = {}, unpublished = []) => ({ ...state({ unpublished }), inventory: { ...state().inventory, columns: { t: ['new'] } }, contents: Object.fromEntries(Object.entries({ 'row appmodules 1': both({ name: 'A', description: 'd' }), 'row savedqueries 2': both({ name: 'V', layoutxml: 'new' }), 'page file 3': page('<b>Kitchen one</b>'), 'page published 4': { files: [page('<b>Kitchen one</b>')] }, ...more }).map(([key, content]) => [key, { content }])) });
+  const lost = (s) => judge.judgeCell({ reader: {}, steps: [ran({ after: { ...state(), ...s } })], edits: [edit] }).reasons.length;
+  assert.equal(lost(held()), 0);
+  for (const wrong of [held({ 'row appmodules 1': both({ name: 'A', description: 'd' }, { name: 'A', description: 'before' }) }), held({ 'row savedqueries 2': both({ name: 'V', layoutxml: 'old' }, { name: 'V', layoutxml: 'new' }) }), held({ 'page file 3': page('<b>Kitchen</b>') }), held({ 'page published 4': { files: [page('<b>Kitchen</b>')] } }), held({}, ['table t']), { ...held(), inventory: { ...state().inventory, columns: {} } }]) assert.equal(lost(wrong), 1);
+});
+
+test('beside its control a cell is red for what is lost, and one reviewed entry covers one refusal and no crash', () => {
+  const works = { cell: 'P>T s c', result: 'WORKS', reasons: [], notes: [], refusal: null, stopped: null, outcome: { census: { 'table t': 1 }, foreign: [], writes: 1 } };
+  const refuses = { ...works, result: 'REFUSES', refusal: { code: 'X', text: 'no' } };
+  const than = (cell, control) => judge.besideControl(cell, control, {}).verdict;
+  assert.deepEqual([than(works, works), than(refuses, works), than(refuses, refuses), than(refuses, { ...works, result: 'FAILS' }), than({ ...works, outcome: { ...works.outcome, census: {} } }, works), than(works, { result: 'INVALID' })], ['ok', 'GAP', 'ok', 'GAP', 'FAIL', 'INVALID']);
+  assert.deepEqual([judge.besideProduction({ ...refuses, verdict: 'ok' }, works).verdict, judge.besideProduction({ ...refuses, verdict: 'ok' }, refuses).verdict], ['GAP', undefined]);
+  const gap = { ...refuses, verdict: 'GAP', differences: [] };
+  const entry = { cell: 'P>T s c', verdict: 'GAP', says: judge.saysOf(gap), why: 'looked at by a person' };
+  const red = (cell, e) => { const r = judge.applyReviewed([cell], [e], new Set(['P>T s c'])); return [r.red.length, r.problems.length]; };
+  assert.deepEqual([red(gap, entry), red({ ...gap, refusal: { code: 'Y', text: 'no' } }, entry), red({ ...gap, stopped: 'crashed' }, entry), red(gap, { ...entry, why: '?' }), red({ ...gap, verdict: 'ok' }, entry)], [[0, 0], [1, 1], [1, 1], [0, 1], [0, 1]]);
+});
+
+test('only what one version varies in by itself is left out of a comparison', () => {
+  const d = (part, change, subject, scenario = 's') => ({ scenario, part, change, subject, before: change === 'added' ? null : subject, after: change === 'removed' ? null : subject });
+  const swap = (scenario) => ['a', 'b'].flatMap((r, i) => [d('tokens', 'removed', `az ${r} -> <token g${i + 1}>`, scenario), d('tokens', 'added', `az ${r} -> <token g${2 - i}>`, scenario)]);
+  const kept = [d('files', 'added', 'tmp/node-compile-cache/x'), d('files', 'changed', 'app/x'), d('tokens', 'added', 'az c'), d('spawns', 'added', 'az.cmd', 'other'), ...swap('other')];
+  assert.deepEqual(withoutVolatile([d('files', 'changed', 'tmp/node-compile-cache/x'), ...swap('s').filter((x) => x.scenario === 'two'), ...swap('two'), d('tokens', 'removed', 'az a', 'three'), d('tokens', 'added', 'az a', 'three'), ...kept]), kept);
+  const at = (h, folder) => `write fd:<RUN>\\home\\.power-platform-skills\\model-apps\\${folder}\\${h.repeat(64)}.json data ${h.repeat(16)} -> ok`;
+  const left = (folder) => namedRecords([d('fileOps', 'removed', at('a', folder)), d('fileOps', 'added', at('b', folder))], [{ scenarios: {} }]).length;
+  assert.deepEqual(['app-create', 'first-build', 'page-create'].map(left), [0, 0, 2], 'a record is named by a drawn digest in these two folders only');
+  const folder = access.read('D:AI(A;OICI;FA;;;BA)(A;OICI;GXGR;;;BU)', 'S-1-5-9-500');
+  assert.deepEqual(['D:AI(A;ID;FA;;;BA)', 'D:AI(A;ID;FA;;;BA)(A;;FR;;;WD)', 'D:NO_ACCESS_CONTROL'].map((sddl) => access.textOf(sddl, 'S-1-5-9-500', folder)), ['as its folder', 'own [WD FR], from the folder [BA FA]', 'anyone']);
+  assert.deepEqual(['created file 666 a access as its folder', 'created file 666 a access not read'].map((text) => access.recorded({ scenarios: { s: { files: { f: text } } } })), [true, false], 'not read on both versions is no agreement');
+});
+
+test('the parts of a run are put together and judged only when they are one whole run, and what a run left can be judged again', async (t) => {
+  const root = makeTempDir('assembly-');
+  const env = { ...process.env };
+  t.after(() => { for (const name of ['TEMP', 'TMP', 'TMPDIR', 'COMPARISON_ROOT']) { if (env[name] === undefined) delete process.env[name]; else process.env[name] = env[name]; } });
+  process.env.COMPARISON_ROOT = path.join(root, 'r');
+  const { partsProblems, assemble, judgeRun, redsOf, rejudge } = require(path.join(TOOL, 'merge.js'));
+  const write = (name, value) => { const at = path.join(root, name); fs.mkdirSync(path.dirname(at), { recursive: true }); fs.writeFileSync(at, typeof value === 'string' ? value : JSON.stringify(value)); return at; };
+  const facts = { node: 'v', platform: 'p', tool: 't', versions: {} };
+  const part = (index, files) => { for (const [name, value] of Object.entries({ 'shard.json': '{}', 'model-apps-inventory.json': 'the same', ...files })) write(`part-${index}/${name}`, value); return { at: path.join(root, `part-${index}`), kind: 'surface', index, of: 2, total: 4, count: 2, account: 'user', ...facts }; };
+  const here = JSON.stringify(Object.values(facts));
+  const two = [part(1, { 'model-apps-parts/head/a.json': '1', 'egress.jsonl': 'x\n' }), part(2, { 'model-apps-parts/head/b.json': '2', 'egress.jsonl': 'y\n' })];
+  const out = path.join(root, 'out');
+  assert.deepEqual(partsProblems(two, { surface: 2 }, here), []);
+  assemble(two, out);
+  assert.deepEqual([fs.readdirSync(path.join(out, 'model-apps-parts', 'head')), fs.readFileSync(path.join(out, 'egress.jsonl'), 'utf8')], [['a.json', 'b.json'], 'x\ny\n']);
+  for (const [title, parts, said] of [['one missing', two.slice(1), /part 1 of 2 is there 0 times/], ['one twice', [...two, two[1]], /part 2 of 2 is there 2 times/], ['another tool', [two[0], { ...two[1], tool: 'u' }], /another version, tool or Node/], ['another kind', [...two, { ...two[1], kind: 'x' }], /was not expected/]]) assert.match(partsProblems(parts, { surface: 2 }, here).join(), said, title);
+  assert.throws(() => assemble([two[0], part(2, { 'model-apps-inventory.json': 'another' })], out), /read otherwise what a version accepts/);
+  assert.throws(() => assemble([two[0], part(2, { 'model-apps-parts/head/a.json': '1' })], out), /is in two parts/);
+  const hung = write('hung.js', 'setInterval(() => {}, 1000);');
+  assert.throws(() => judgeRun(out, hung, [], 'surface.json', 1500), /NOT COMPLETE: hung\.js did not judge in/);
+
+  // A judged run as its artifact holds it: one hand-over, one scenario on both versions of each plugin, and as many specs as there must be.
+  const specs = JSON.stringify(Array.from({ length: 5000 }, (x, i) => [`s${i}`, '{}']));
+  const digest = require('node:crypto').createHash('sha256').update(specs).digest('hex').slice(0, 12);
+  const said = Object.fromEntries(JUDGES.map((name) => [name, { digest, judged: 5000, refused: {}, crashed: {} }]));
+  const parts = (line) => ({ exit: 0, timedOut: false, requests: [], unmatched: 0, tokens: [], retries: [], spawns: [], waits: [], stdout: [line], stderr: [], fileOps: [], files: {}, problems: [] });
+  const recorded = (line) => ({ recording: { format: differential.FORMAT, platform: process.platform, scenarios: { preview: { ...parts(line), origins: { marked: parts(line), texts: {} } } } } });
+  const run = ({ line = 'a', head = said } = {}) => {
+    write('judged/verdict.json', { mode: 'release', versions: { T: { commit: 'c' }, P: { commit: lists.released.commit } }, expected: { cells: ['P>T s c'], controls: { cells: ['one'] }, surface: 2, pcf: 2 }, controls: { cells: { one: 'held' } } });
+    write('judged/cross-c-merged/summary.json', { cells: [{ cell: 'P>T s c', result: 'WORKS', verdict: 'ok', reasons: [], differences: [], refusal: null, stopped: null }] });
+    for (const [name, value] of [['specs', specs], ['specs-released', said], ['specs-head', head]]) write(`judged/specs-c-merged/${name}.json`, value);
+    for (const [which, name] of [['surface', 'model-apps'], ['pcf', 'pcf']]) {
+      write(`judged/${which}-c-merged/surface.json`, { plugins: [name], ids: [`${name}-inventory`, 'preview'], differences: [], uncovered: [], problems: [] });
+      write(`judged/${which}-c-merged/${name}-recordings.json`, { sides: [recorded('a'), recorded(which === 'surface' ? line : 'a')] });
+    }
+    const tree = { plugin: PLUGIN_ROOT, pcf: path.join(REPO_ROOT, 'plugins', 'pcf') };
+    return rejudge(path.join(root, 'judged'), () => ({ P: { ...tree, commit: lists.released.commit }, T: tree, helper: () => differential }));
+  };
+  assert.deepEqual([await run(), await run({ line: 'b' }), await run({ head: { ...said, verify: { ...said.verify, crashed: { s1: 'x is undefined' } } } })], [0, 1, 1], 'a good run; one more line; a crash');
+  await assert.rejects(run({ head: { ...said, verify: { ...said.verify, judged: 0 } } }), /INCOMPLETE: the judge "verify"/);
+  const good = lists.readJson(path.join(root, 'judged', 'verdict-again.json'));
+  const reds = (more) => redsOf({ ...good, specs: { ...good.specs, problems: [] }, ...more }).length > 0;
+  const cell = (...x) => ({ cells: { 'P>T s c': x } });
+  assert.deepEqual([{}, { cells: {} }, { controls: {} }, { controls: { cells: { one: 'missed' } } }, { specs: undefined }, { surface: undefined }, cell('INVALID', 'INVALID', '', null), cell('FAILS', 'FAIL', '', 'crashed'), cell('REFUSES', 'GAP', '', null), cell('REFUSES', 'GAP', 'reviewed', null)].map(reds), [false, true, true, true, true, true, true, true, true, false], 'what is not there, or did nothing, is red');
 });

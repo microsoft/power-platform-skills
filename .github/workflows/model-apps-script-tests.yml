@@ -444,17 +444,26 @@ jobs:
                   fetch-depth: 0
                   persist-credentials: false
 
+            # This workflow also starts for files this plugin only copies. They change nothing here before the copies change.
+            - name: touched
+              id: touched
+              shell: bash
+              run: git diff --quiet "$(git merge-base origin/main HEAD)" HEAD -- plugins/model-apps evals/model-apps .github/release-comparison .github/workflows/model-apps-script-tests.yml || echo "yes=true" >> "$GITHUB_OUTPUT"
+
             - name: setup-node
+              if: steps.touched.outputs.yes
               uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: 22
 
             # The record of the released version comes with the change, which must not choose what it is compared with.
             - name: baseline
+              if: steps.touched.outputs.yes
               shell: bash
-              run: node .github/release-comparison/baseline.js --base "${{ github.event.pull_request.base.sha || github.sha }}" --head HEAD
+              run: node .github/release-comparison/baseline.js --base origin/main --head HEAD
 
             - name: run-short-check
+              if: steps.touched.outputs.yes
               shell: bash
               run: node .github/release-comparison/short-check.js --out "$RUNNER_TEMP/release-check"
 

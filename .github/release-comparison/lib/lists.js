@@ -14,6 +14,8 @@ const path = require('node:path');
 
 const TOOL = path.resolve(__dirname, '..');
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+/** Whether a text says why: words, and not the "?" a row is offered with. */
+const isReason = (text) => /\p{L}{2}.*\s.*\p{L}{2}/su.test(String(text || ''));
 const releasedIn = (dir) => readJson(path.join(dir, 'released.json'));
 
 function reviewed(name, dir = TOOL) {
@@ -46,14 +48,14 @@ function rowsFor(differences) {
   return rows.map((row) => `    ${JSON.stringify(row)},\n`).join('');
 }
 
-/** What surface.js holds a run on Windows to. */
+/** What a run on Windows is held to. */
 function windowsEntries() {
   const { reasons, rows } = reviewed('windows');
   return entriesOf(rows, reasons, 90001);
 }
 
 /**
- * What short-check.js holds a run on Linux to: the suite's own list of approved changes, as far as it was written since the release, and the rows of
+ * What a run on Linux is held to, the short check: the suite's own list of approved changes, as far as it was written since the release, and the rows of
  * reviewed/linux.json. That list is only ever added to, so an entry that holds a value of an earlier release, or of Windows, is named in `supersedes`.
  */
 function linuxEntries(cli) {
@@ -63,4 +65,11 @@ function linuxEntries(cli) {
   return { entries: [...entries.filter((e) => !supersedes.includes(e.id)), ...entriesOf(rows, reasons, 9001)], problems: [...problems, ...unknown.map((id) => `reviewed/linux.json supersedes ${id}, which is not there`)] };
 }
 
-module.exports = { TOOL, readJson, reviewed, entriesOf, rowsFor, windowsEntries, linuxEntries, ...releasedIn(TOOL) };
+const entriesHere = (cli) => {
+  if (process.platform === 'win32') return windowsEntries();
+  const { entries, problems } = linuxEntries(cli);
+  if (problems.length) throw new Error(problems.join('; '));
+  return entries;
+};
+
+module.exports = { TOOL, readJson, isReason, reviewed, entriesOf, rowsFor, windowsEntries, linuxEntries, entriesHere, ...releasedIn(TOOL) };

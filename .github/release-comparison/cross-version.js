@@ -1,7 +1,7 @@
 'use strict';
 // State written by one version, opened by another.
 //
-//   node cross-version.js --head <commit> [--states built,cut-app] [--commands verify,rebuild] [--cells "P>T built verify,relay P>T>P"] [--jobs 6]
+//   node cross-version.js --head <commit> [--cells "P>T built verify,relay P>T>P,cut-app"] [--jobs 6]
 //
 // Each cell is one fresh environment and folder: version W makes a state (finished, or cut at a chosen request), then version X's first
 // command on it is run and judged (lib/judge.js). The same state made and read by X alone is the cell's control. The result of each is
@@ -12,14 +12,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const setup = require('./lib/setup.js');
 const { runChain } = require('./lib/chain.js');
-const { makeCatalogue, NOT_COVERED } = require('./lib/states.js');
+const { makeCatalogue } = require('./lib/states.js');
 const { reviewed } = require('./lib/lists.js');
 const judge = require('./lib/judge.js');
 
 const { say, progress } = setup;
 const cellName = (W, X, state, command) => `${W}>${X} ${state} ${command}`;
 /** The cell a cell is held to: the same work inside the reader's own version. */
-const controlOf = (name) => name.replace(/^(relay )?\S*>(\w)(?= |$)/, (all, relay, X) => (relay ? `relay ${X}>${X}>${X}` : `${X}>${X}`));
+const controlOf = (name) => name.replace(/^((?:relay|trip) )?\S*>(\w)(?= |$)/, (all, chain, X) => (chain ? `${chain}${X}>${X}>${X}` : `${X}>${X}`));
 
 async function oneCell(v, catalogue, { W, X, state, command }) {
   const reader = catalogue.READERS[command];
@@ -38,7 +38,7 @@ async function oneCell(v, catalogue, { W, X, state, command }) {
   try {
     chain = await runChain(v, { id: name, steps: [...writer, ...steps], seed: catalogue.seed });
   } catch (error) {
-    return { cell: name, W, X, state: state.id, command, result: 'INVALID', reasons: [`the harness failed: ${String((error && error.stack) || error).slice(0, 1500)}`], notes: [], refusal: null, changes: [], stopped: null, steps: [] };
+    return { cell: name, W, X, state: state.id, command, result: 'INVALID', reasons: [`the harness failed: ${String((error && error.stack) || error).slice(0, 1500)}`], refusal: null, changes: [], stopped: null, steps: [] };
   }
   const problems = [...chain.problems];
   chain.steps.slice(0, writer.length).forEach((s, i) => {
@@ -57,21 +57,20 @@ async function oneCell(v, catalogue, { W, X, state, command }) {
   };
 }
 
-// A relay has no single reader: every leg is judged by itself, with the edits made until then, and the last version must be able to take the whole
+// A relay or a round trip has no single reader: every leg is judged by itself, with the edits made until then, and the last version must be able to take the whole
 // app down. Its control is the same relay inside the last version.
-async function oneRelay(v, catalogue, order) {
-  const name = `relay ${order.join('>')}`;
+async function oneRelay(v, catalogue, order, kind = 'relay') {
+  const name = `${kind} ${order.join('>')}`;
   const edits = [];
-  const steps = catalogue.relay(order).map((s, i) => ({ ...s, before: async (ctx) => { if (s.before) await s.before(ctx); edits[i] = [...(ctx.edits || [])]; } }));
+  const steps = catalogue[kind](order).map((s, i) => ({ ...s, before: async (ctx) => { if (s.before) await s.before(ctx); edits[i] = [...(ctx.edits || [])]; } }));
   let chain;
   try { chain = await runChain(v, { id: name, steps, seed: catalogue.seed }); } catch (error) { chain = { problems: [`the harness failed: ${String((error && error.stack) || error).slice(0, 1500)}`], steps: [] }; }
   const shown = (chain.steps || []).map((s) => ({ id: s.id, version: s.version, argv: s.argv, exit: s.exit, stdout: s.stdout.slice(0, 20000), stderr: s.stderr.slice(-20000), writes: s.writes.length, files: judge.folderChanges(s.folderBefore, s.folderAfter) }));
-  const base = { cell: name, W: order[0], X: order[order.length - 1], state: 'relay', command: 'relay', notes: [], refusal: null, changes: [], stopped: null, steps: shown };
+  const base = { cell: name, W: order[0], X: order[order.length - 1], state: kind, command: kind, refusal: null, changes: [], stopped: null, steps: shown };
   if (chain.problems.length) return { ...base, result: 'INVALID', reasons: chain.problems };
-  const wrong = chain.steps.map((s, i) => [s, judge.judgeCell({ reader: { reads: s.id === 'verify', tearsDown: s.id === 'teardown' }, steps: [s], edits: edits[i] })]).filter(([, leg]) => leg.result !== 'WORKS');
+  const wrong = chain.steps.map((s, i) => [s, judge.judgeCell({ reader: steps[i].leg || {}, steps: [s], edits: edits[i] })]).filter(([, leg]) => leg.result !== 'WORKS');
   const reasons = wrong.flatMap(([s, leg]) => (leg.reasons.length ? leg.reasons : [leg.refusal.text]).map((r) => `${s.version} ${s.id}: ${r}`));
-  const live = chain.steps[chain.steps.length - 2].after;
-  return { ...base, result: !wrong.length ? 'WORKS' : wrong.every(([, leg]) => leg.result === 'REFUSES') ? 'REFUSES' : 'FAILS', reasons, refusal: wrong.length ? wrong[0][1].refusal : null, stopped: wrong.map(([, leg]) => leg.stopped).find(Boolean) || null, outcome: { ...judge.outcome(chain.steps), census: { ...judge.census(live), ...Object.fromEntries(Object.entries(judge.census(chain.steps[chain.steps.length - 1].after)).map(([k, n]) => [`after the teardown: ${k}`, n])) } } };
+  return { ...base, result: !wrong.length ? 'WORKS' : wrong.every(([, leg]) => leg.result === 'REFUSES') ? 'REFUSES' : 'FAILS', reasons, refusal: wrong.length ? wrong[0][1].refusal : null, stopped: wrong.map(([, leg]) => leg.stopped).find(Boolean) || null, outcome: { ...judge.outcome(chain.steps), census: Object.assign({}, ...chain.steps.slice(-2).map((s) => Object.fromEntries(Object.entries(judge.census(s.after)).map(([k, n]) => [`after ${s.id}: ${k}`, n])))) } };
 }
 
 /** What a recorded cell is instead of the one it is taken for, by what it holds: whose state it was, who read it, and which versions really ran. Null when it is that one. */
@@ -81,40 +80,34 @@ function misplaced(raw, { cell, of }) {
   return is === JSON.stringify([cell, ...of, of[0], of[1]]) ? null : is;
 }
 
-/** Every cell of these states and commands, and the relays: { cell, of: [writer, reader, state, command], run }. The controls stand first, and each only once. */
-function tasksOf(v, catalogue, { states, commands } = {}) {
-  const all = !states && !commands;
-  const cells = catalogue.STATES.filter((s) => !states || states.includes(s.id)).flatMap((state) => state.readers.filter((c) => !commands || commands.includes(c)).flatMap((command) => (
+/** Every cell, relay and round trip: { cell, of: [writer, reader, state, command], run }. The controls stand first, and each only once. */
+function tasksOf(v, catalogue) {
+  const cells = catalogue.STATES.flatMap((state) => state.readers.flatMap((command) => (
     ['P', 'T'].flatMap((X) => [...new Set([X, 'R', 'P', 'T'])].map((W) => ({ cell: cellName(W, X, state.id, command), of: [W, X, state.id, command], run: () => oneCell(v, catalogue, { W, X, state, command }) }))))));
-  const orders = all ? [...new Set(catalogue.RELAYS.map((r) => r[2]))].map((label) => [label, label, label]).concat(catalogue.RELAYS) : [];
-  return [...cells, ...orders.map((order) => ({ cell: `relay ${order.join('>')}`, of: [order[0], order[2], 'relay', 'relay'], run: () => oneRelay(v, catalogue, order) }))];
+  const chains = [['relay', catalogue.RELAYS], ['trip', catalogue.TRIPS]].flatMap(([kind, orders]) => [...new Set(orders.map((r) => r[2]))].map((label) => [label, label, label]).concat(orders).map((order) => ({ cell: `${kind} ${order.join('>')}`, of: [order[0], order[2], kind, kind], run: () => oneRelay(v, catalogue, order, kind) })));
+  return [...cells, ...chains];
 }
 
 async function main(argv) {
-  const o = setup.options(argv, { valued: ['head', 'states', 'commands', 'cells', 'jobs', 'resume', 'shard'], switches: ['complete'] });
+  const o = setup.options(argv, { valued: ['head', 'cells', 'out', 'jobs', 'resume', 'shard'], switches: ['complete'] });
   const v = setup.versions({ head: o.head });
   const catalogue = makeCatalogue(v);
-  const chosen = (given, known) => {
-    if (!given) return null;
-    const names = given.split(',');
-    const unknown = names.filter((n) => !known.includes(n));
-    if (unknown.length) throw new setup.Unusable(`unknown: ${unknown.join(', ')} (known: ${known.join(', ')})`);
-    return names;
-  };
-  const states = chosen(o.states, catalogue.STATES.map((s) => s.id));
-  const commands = chosen(o.commands, Object.keys(catalogue.READERS));
   const jobs = Number(o.jobs || 6);
-  const everything = tasksOf(v, catalogue, { states, commands });
-  // --cells: those, and what each is held to.
-  const named = o.cells && new Set(chosen(o.cells, everything.map((t) => t.cell)).flatMap((cell) => [cell, controlOf(cell)]));
+  const everything = tasksOf(v, catalogue);
+  // --cells: the cell of that name, or every one that has the text in its name, and what each is held to.
+  const named = o.cells && new Set(o.cells.split(',').flatMap((text) => {
+    const found = everything.map((t) => t.cell).filter((cell, i, all) => (all.includes(text) ? cell === text : cell.includes(text)));
+    if (!found.length) throw new setup.Unusable(`no cell is named ${text}`);
+    return found.flatMap((cell) => [cell, controlOf(cell)]);
+  }));
   const tasks = named ? everything.filter((t) => named.has(t.cell)) : everything;
   if (!tasks.length) throw new setup.Unusable('no cell is selected');
   const started = Date.now();
   progress(`${tasks.length} cells and relays, ${jobs} at a time`);
   // Written as each cell ends, so a long run can be read while it goes on; the judged cell replaces it at the end.
   // --resume <folder>: the cells an earlier run of this same version wrote are taken from there, and the rest are run into it.
-  const out = o.resume ? path.resolve(o.resume) : setup.outFolder('cross-version', v.T);
-  if (!path.basename(out).includes(v.T.commit.slice(0, 9))) throw new setup.Unusable(`${out} is not a run of ${v.T.commit}`);
+  const out = o.resume || o.out ? path.resolve(o.resume || o.out) : setup.outFolder('cross-version', v.T);
+  if (!o.out && !path.basename(out).includes(v.T.commit.slice(0, 9))) throw new setup.Unusable(`${out} is not a run of ${v.T.commit}`);
   const fileOf = (c) => path.join(out, 'cells', `${c.cell.replace(/>/g, '-').replace(/ /g, '_')}.json`);
   const kept = ({ cell, of }) => {
     const file = fileOf({ cell });
@@ -150,26 +143,32 @@ async function main(argv) {
     return judge.besideControl(c, control, catalogue.READERS[c.command] || {});
   });
   // A red cell that production has in the same words, on a state production made too, is no loss of this version: it is said as such, never hidden.
-  // A state the version under test made counts for nothing here: what both versions do with a broken one is this version's doing.
-  const words = (c) => JSON.stringify([c.result, c.reasons, c.differences, c.refusal && c.refusal.code].map((x) => judge.withoutIds(JSON.stringify(x === undefined ? null : x)).replace(/after \d+ write/g, 'after n write')));
+  // In the same words and with as many writes, and never a crash. A state the version under test made counts for nothing here: what both versions do with a broken one is this version's doing.
+  // A state may name a margin for the number of writes, and then the files that go with them are not held to each other either.
+  const alike = (a, b) => {
+    const { margin = 0 } = catalogue.STATES.find((s) => s.id === a.state);
+    const words = (c) => (margin ? judge.saysOf(c).replace(/after \d+ write\(s\)|changed the folder: [^|]*/g, '…') : judge.saysOf(c));
+    return words(a) === words(b) && Math.abs(a.outcome.writes - b.outcome.writes) <= margin;
+  };
   const byCell = new Map(compared.map((c) => [c.cell, c]));
   for (const c of compared) {
-    if (![c.W, c.X].includes('T') || c.verdict === 'INVALID' || c.state === 'relay') continue;
+    if (![c.W, c.X].includes('T') || c.verdict === 'INVALID' || !c.outcome) continue;
     const twin = byCell.get(cellName(c.W === 'T' ? 'P' : c.W, 'P', c.state, c.command));
     // The version under test refusing its own state too makes its control refuse: production, asked the same, is what a maker has today.
     if (twin && c.X === 'T') Object.assign(c, judge.besideProduction(c, twin));
     if (c.verdict === 'ok') continue;
-    if (twin) { c.production = twin.result; c.sameInProduction = words(twin) === words(c); }
+    if (twin) { c.production = twin.result; c.sameInProduction = !c.stopped && Boolean(twin.outcome) && alike(c, twin); }
   }
-  const verdict = judge.applyReviewed(compared, reviewed('cells').entries, new Set(compared.map((c) => c.cell)), { whole: !o.states && !o.commands && !o.cells });
+  const verdict = judge.applyReviewed(compared, reviewed('cells').entries, new Set(compared.map((c) => c.cell)), { whole: !o.cells });
 
   for (const c of verdict.cells) setup.writeJson(fileOf(c), c);
   setup.writeJson(path.join(out, 'summary.json'), {
-    ...setup.binding(v), seconds: Math.round((Date.now() - started) / 1000), notCovered: NOT_COVERED, problems: verdict.problems,
+    ...setup.binding(v), seconds: Math.round((Date.now() - started) / 1000), problems: verdict.problems,
     cells: verdict.cells.map(({ steps, outcome, changes, ...c }) => c),
   });
   for (const c of verdict.red) {
     say(`${c.verdict} ${c.cell}: ${c.result}${c.refusal && c.refusal.code ? ` [${c.refusal.code}]` : ''}, control ${c.against}${c.production ? `, production ${c.production}${c.sameInProduction ? ' IN THE SAME WORDS' : ''}` : ''}`);
+    say(`    all of it: ${fileOf(c)}`);
     for (const line of [...c.reasons, ...(c.verdict === 'GAP' && c.refusal ? [`it said: ${c.refusal.text}`] : []), ...c.differences].slice(0, 8)) say(`    ${String(line).replace(/\s+/g, ' ').slice(0, 300)}`);
   }
   for (const p of verdict.problems) say(`REVIEWED LIST ${p}`);
@@ -181,4 +180,4 @@ async function main(argv) {
 }
 
 if (require.main === module) setup.run(main);
-module.exports = { main, oneCell, oneRelay, tasksOf, controlOf, misplaced };
+module.exports = { oneCell, oneRelay, tasksOf, controlOf, misplaced };

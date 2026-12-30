@@ -149,21 +149,11 @@ const COMMANDS = {
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------
-// The fake service: the lifecycle org behind a loopback TLS server. A request for any other host is answered 404 and counted, or, with
-// `hooks.platform` (measure's `platform`), by a stand-in for the Power Platform hosts (helpers/fake-power-platform.js createCloud).
+// The fake service: the lifecycle org behind a loopback TLS server. A request for any other host is answered 404 and counted.
 // `hooks.observe(arrival)`, when set, is told of EVERY request that reached the service, before it is answered: one for another host and
 // one whose body never arrived whole (the client closed first: `complete: false`) included, as { method, url, host, headers, body (the
 // bytes that arrived), complete, foreign }; then `arrival.answered` is set to the status sent. A recorder reconciles these with what the
 // client says it sent.
-// What the Power Platform stand-in answers an arrival, or null for a host it has not. The fake `az` prints tokens of one form for every
-// audience (which audience was asked for is in its log), so a token it printed is taken here for the one the stand-in expects of that host;
-// a request without one is passed on as it is, and is refused as the live service refuses it.
-async function askPlatform(platform, { method, url, host, headers, body }) {
-  if (host !== platform.bapHost && host !== new URL(platform.runtimeOrigin).hostname) return null;
-  const printed = new RegExp(`^Bearer (?:${TOKEN}|${TOKEN_GENERATION_PREFIX}\\d+-[0-9a-f]+)$`).test(String(headers.authorization || ''));
-  return platform.request({ method, url: `https://${host}${url}`, headers: { Authorization: printed ? `Bearer ${platform.tokens.powerApps}` : headers.authorization }, body: body.length ? body.toString('utf8') : null });
-}
-
 async function startService(org, certificate, hooks = {}) {
   const received = { count: 0, writes: 0, foreign: [] };
   const server = https.createServer({ key: certificate.key, cert: certificate.cert }, (req, res) => {
@@ -182,12 +172,6 @@ async function startService(org, certificate, hooks = {}) {
       if (hooks.observe) hooks.observe(seen);
       if (seen.foreign) {
         received.foreign.push(`${req.method} https://${host}${req.url}`);
-        const given = hooks.platform ? await hooks.platform(seen) : null;
-        if (given) {
-          seen.answered = given.statusCode;
-          res.writeHead(given.statusCode, given.headers || {}).end(given.body);
-          return;
-        }
         seen.answered = 404;
         res.writeHead(404).end();
         return;
@@ -373,7 +357,7 @@ function measure(options) {
   return require('./temp-dirs.js').beforeTempCleanup(measureRun(options));
 }
 
-async function measureRun({ command, input, budget = 'D', plugin = PLUGIN_DIR, root, keep = false, traceGc = true, nodeFlags = [], answer = null, observe = null, prepare = null, env = {}, inspect = null, setupNodeFlags = [], setupEnv = null, tokenGenerations = false, tokenText = null, closeStdin = false, timeoutMs = 600000, platform = null, signal }) {
+async function measureRun({ command, input, budget = 'D', plugin = PLUGIN_DIR, root, keep = false, traceGc = true, nodeFlags = [], answer = null, observe = null, prepare = null, env = {}, inspect = null, setupNodeFlags = [], setupEnv = null, tokenGenerations = false, tokenText = null, closeStdin = false, timeoutMs = 600000, signal }) {
   signal?.throwIfAborted();
   // A command is a name of COMMANDS or a command of the same shape ({ script, args(run), setup? }): a recorder runs command lines
   // this list does not hold (a script's help, the dispatcher) through the same fake, folders and preload.
@@ -383,9 +367,9 @@ async function measureRun({ command, input, budget = 'D', plugin = PLUGIN_DIR, r
   // A run's folder is registered with the suite's temporary folders (helpers/temp-dirs.js) unless it is kept or given a root: a case that
   // aborts before its own removal still leaves nothing in the suite's temporary folder.
   const run = keep || root ? fs.mkdtempSync(path.join(root || os.tmpdir(), `mem-${label}-${input}-`)) : makeTempDir(`mem-${label}-${input}-`);
-  const certificate = makeTestCertificate({ dnsNames: ['contoso.crm.dynamics.com', ...(platform ? [platform.bapHost, new URL(platform.runtimeOrigin).hostname] : [])] });
-  const org = createLifecycleOrg(platform ? { powerPlatform: true } : {});
-  const hooks = { platform: platform && ((arrival) => askPlatform(platform, arrival)) };
+  const certificate = makeTestCertificate({ dnsNames: ['contoso.crm.dynamics.com'] });
+  const org = createLifecycleOrg();
+  const hooks = {};
   const service = await startService(org, certificate, hooks);
   let failed = true;
   try {

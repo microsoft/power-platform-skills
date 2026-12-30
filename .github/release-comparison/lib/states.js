@@ -41,21 +41,30 @@ function makeCatalogue(v) {
     if (kind === 'kitchen') fs.writeFileSync(path.join(ctx.app, 'KitchenPage.tsx'), life.PAGE_SOURCE);
   };
   const specFile = (ctx) => path.join(ctx.app, 'app-spec.json');
-  // An edit a maker makes to whatever spec is in the folder, authored or downloaded: a text of the app, a new column (in a declared view too),
-  // and the source of the page. `mark` tells one edit from the next.
+  // An edit a maker makes to whatever spec is in the folder, authored or downloaded: the text of the app, a new column (in a declared view too), and the source
+  // of the page. `mark` tells one edit from the next. What was asked for is kept in ctx.edits and looked for in the service (judge.js lostEdits); an edit that
+  // changes nothing would prove nothing, so it is an error of this check.
+  const editPage = (ctx, file, mark) => {
+    const was = fs.readFileSync(file, 'utf8');
+    const text = `>Kitchen ${mark}<`;
+    const now = was.replace(/>Kitchen[^<]*</, text);
+    if (now === was) throw new Error(`the ${mark} edit changes nothing in ${file}`);
+    fs.writeFileSync(file, now);
+    return text;
+  };
+  const edited = (ctx, one) => { ctx.edits = [...(ctx.edits || []), one]; };
   const edit = (mark) => (ctx) => {
     const spec = JSON.parse(fs.readFileSync(specFile(ctx), 'utf8'));
-    spec.app.description = `Edited by the ${mark} edit.`;
     const table = spec.entities.find((e) => /^contoso_(?:project|ticket)$/i.test(e.schemaName));
-    const column = `${NEW_COLUMN}_${mark}`;
-    if (!table.columns.some((c) => c.schemaName === column)) table.columns.push({ schemaName: column, displayName: `Regress ${mark}`, type: 'Text' });
-    for (const view of spec.views || []) if (view.reconcile === 'declared') view.columns.push(column);
-    for (const page of spec.pages || []) {
-      const file = path.join(ctx.app, page.source.codeFile);
-      fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('Kitchen<', `Kitchen ${mark}<`));
-    }
+    const [column, description] = [`${NEW_COLUMN}_${mark}`, `Edited by the ${mark} edit.`];
+    if (spec.app.description === description || table.columns.some((c) => c.schemaName === column)) throw new Error(`the ${mark} edit is there already`);
+    spec.app.description = description;
+    table.columns.push({ schemaName: column, displayName: `Regress ${mark}`, type: 'Text' });
+    const views = (spec.views || []).filter((view) => view.reconcile === 'declared');
+    for (const view of views) view.columns.push(column);
+    const page = (spec.pages || []).map((p) => editPage(ctx, path.join(ctx.app, p.source.codeFile), mark))[0];
     fs.writeFileSync(specFile(ctx), `${JSON.stringify(spec, null, 2)}\n`);
-    ctx.edits = [...(ctx.edits || []), { mark, column, table: table.schemaName.toLowerCase() }];
+    edited(ctx, { mark, column, table: table.schemaName.toLowerCase(), app: spec.app.name, description, views: views.map((view) => view.name), page });
   };
 
   // --- command lines ----------------------------------------------------------------------------------------------------------------
@@ -138,10 +147,11 @@ function makeCatalogue(v) {
     { id: 'managed-cut-view-unsent', kind: 'managed', writes: (W) => [build(W, 'managed', { ...first('managed'), id: 'build-cut', cut: { how: 'before', method: 'POST', path: /\/savedqueries(?:\?|$)/ } })], readers: ['rebuild-twice'] },
     { id: 'cut-table', kind: 'kitchen', writes: cutBuild({ how: 'after', method: 'POST', path: /\/EntityDefinitions(?:\?|$)/, nth: 2 }), readers: AFTER_CUT },
     { id: 'cut-table-receipt', kind: 'kitchen', writes: cutBuild({ how: 'receipt', method: 'POST', path: /\/EntityDefinitions(?:\?|$)/, nth: 1 }), readers: ['rebuild-twice'] },
-    // Three views are created side by side, so which one a cut meets first is chance: the view is named, and what a rebuild makes of it depends on it.
+    // Views are created side by side, and so are forms, so which one a cut meets first is chance: it is named, and what a rebuild makes of it depends on it.
     { id: 'cut-view', kind: 'kitchen', writes: cutBuild({ how: 'after', method: 'POST', path: /\/savedqueries(?:\?|$)/, body: /"name":"Open Tasks"/ }), readers: AFTER_CUT },
     { id: 'cut-view-projects', kind: 'kitchen', writes: cutBuild({ how: 'after', method: 'POST', path: /\/savedqueries(?:\?|$)/, body: /"name":"Open Projects"/ }), readers: ['rebuild-twice'] },
-    { id: 'cut-form', kind: 'kitchen', writes: cutBuild({ how: 'after', method: 'POST', path: /\/systemforms(?:\?|$)/ }), readers: ['rebuild-twice'] },
+    // The build that finds this form unsettled stops while others are written beside it, so how many it finishes is chance too, on every version: 21 to 25 writes were seen of the released one alone.
+    { id: 'cut-form', kind: 'kitchen', margin: 6, writes: cutBuild({ how: 'after', method: 'POST', path: /\/systemforms(?:\?|$)/, body: /"name":"Task Quick Create"/ }), readers: ['rebuild-twice'] },
     { id: 'cut-app-unsent', kind: 'kitchen', writes: cutBuild({ how: 'before', method: 'POST', path: /\/appmodules(?:\?|$)/ }), readers: ['rebuild-twice'] },
     { id: 'cut-app', kind: 'kitchen', writes: cutBuild({ how: 'after', method: 'POST', path: /\/appmodules(?:\?|$)/ }), readers: AFTER_CUT },
     { id: 'cut-app-late', kind: 'kitchen', writes: cutBuild({ how: 'late', method: 'POST', path: /\/appmodules(?:\?|$)/ }), readers: ['rebuild-twice'] },
@@ -186,7 +196,7 @@ function makeCatalogue(v) {
     'edit-page-only': {
       steps: (X, kind) => [build(X, kind, {
         id: 'edit-page', extra: ['--changed-only'], ...granted,
-        before: (ctx) => fs.writeFileSync(path.join(ctx.app, 'KitchenPage.tsx'), life.PAGE_SOURCE.replace('Kitchen<', 'Kitchen page only<')),
+        before: (ctx) => edited(ctx, { mark: 'page', page: editPage(ctx, path.join(ctx.app, 'KitchenPage.tsx'), 'page only') }),
       }), verify(X)],
     },
     'changed-only': { steps: (X, kind) => [build(X, kind, { id: 'changed-only', extra: ['--changed-only'], ...granted }), verify(X)] },
@@ -214,20 +224,23 @@ function makeCatalogue(v) {
   const RELAYS = [['R', 'P', 'T'], ['R', 'T', 'P'], ['P', 'T', 'P'], ['T', 'P', 'T']];
   const relay = (order, kind = 'kitchen') => {
     const [a, b, c] = order.map((label) => v[label]);
-    return [build(a, kind, first(kind)), build(b, kind, { id: 'edit-one', before: edit('one'), granted: true }), build(c, kind, { id: 'edit-two', before: edit('two'), granted: true }), verify(c), teardown(c)];
+    return [build(a, kind, first(kind)), build(b, kind, { id: 'edit-one', before: edit('one'), granted: true }), build(c, kind, { id: 'edit-two', before: edit('two'), granted: true }), { ...verify(c), leg: { reads: true } }, { ...teardown(c), leg: { tearsDown: true } }];
+  };
+  // A ROUND TRIP of the whole kitchen app: built by one version, downloaded, edited and rebuilt by the next, downloaded again, and opened and downloaded once more by the
+  // last. What each download holds is compared with the folder before it, word for word: the spec and every page.
+  // A download lists columns by their names, wherever the maker put them, so each is compared with the one of its name. The prompt of a page is its whole
+  // conversation, to which every upload adds, so it is no text of the maker's to compare.
+  const byName = (key, value) => (key === 'prompt' ? undefined : key === 'columns' && value.every((c) => c && c.schemaName) ? Object.fromEntries(value.map((c) => [c.schemaName, c])) : value);
+  const authored = (dir) => Object.fromEntries(fs.readdirSync(dir).filter((name) => /^app-spec\.json$|\.tsx$/.test(name)).sort().map((name) => { const text = fs.readFileSync(path.join(dir, name), 'utf8'); return [name, name.endsWith('.json') ? JSON.parse(text, byName) : text]; }));
+  const unlike = (a, b, at = '') => (a && b && typeof a === 'object' && typeof b === 'object' ? [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap((k) => unlike(a[k], b[k], `${at}/${k}`)) : JSON.stringify(a) === JSON.stringify(b) ? [] : [`${at}: ${JSON.stringify(a)} became ${JSON.stringify(b)}`.slice(0, 300)]);
+  const again = (tree, from, out) => download(tree, 'kitchen', { id: `download-${out}`, out, leg: { downloads: out }, check: (ctx) => unlike(authored(path.join(ctx.run, from)), authored(path.join(ctx.run, out))) });
+  const trip = (order) => {
+    const [a, b, c] = order.map((label) => v[label]);
+    return [build(a, 'kitchen', first('kitchen')), download(b, 'kitchen', { id: 'download-out', leg: { downloads: 'out' } }), build(b, 'kitchen', { id: 'edit-downloaded', before: (ctx) => { inFolder('out')(ctx); edit('one')(ctx); }, granted: true }),
+      again(b, 'out', 'again'), { ...verify(c, 'reopen'), before: inFolder('again'), leg: { reads: true } }, again(c, 'again', 'reopened')];
   };
 
-  return { STATES, READERS, RELAYS, relay, seed: (ctx) => life.seedForeignWork(ctx.org) };
+  return { STATES, READERS, RELAYS, relay, TRIPS: [['P', 'T', 'P']], trip, seed: (ctx) => life.seedForeignWork(ctx.org) };
 }
 
-// What these states do not make, said with the result: a gap that is not listed would read as covered.
-const NOT_COVERED = [
-  'configuration items (environment variables, connection references, Custom APIs) and their create receipts: measure() makes a fake environment without them',
-  'declared forms, dashboards, business rules and process flows left half settled (the managed states hold a declared view and chart)',
-  'two processes racing for one lease, and a lock whose owner is in another pid namespace',
-  'a cut at a rename or in the middle of a file write (only the row repair has such moments: helpers/stop-at-preload.js)',
-  'pcf-receipt.json: pcf-push writes it and no script of any version reads it back',
-  'the state that versions before R wrote (helpers/old-workspaces.js and previous-bundle.js cover older ones in the suite)',
-];
-
-module.exports = { makeCatalogue, NOT_COVERED };
+module.exports = { makeCatalogue };

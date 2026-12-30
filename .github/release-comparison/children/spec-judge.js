@@ -8,7 +8,7 @@
 //   teardown  validateAppSpec under `structural`
 //   verify    the engine's app.verify up to its first call of the environment
 //   preview   the engine's spec.render, all three views, drawn
-// Every command reads a spec through the migration first. Answers { <profile>: { digest, judged, refused: { <spec id>: [error, …] } } }.
+// Every command reads a spec through the migration first. Answers { <profile>: { digest, judged, refused: { <spec id>: [error, …] }, crashed: { <spec id>: error } } }.
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -74,17 +74,15 @@ async function sound(command, judge) {
   const out = {};
   const specs = JSON.parse(bytes);
   for (const [profile, judge] of Object.entries(PROFILES)) {
-    const refused = {};
+    const [refused, crashed] = [{}, {}];
     let judged = 0;
     await sound(profile, judge);
     for (const [id, text] of specs) {
-      let errors;
-      // A crash is a refusal too: the command ends with it.
-      try { errors = await judge(JSON.parse(text)); } catch (error) { errors = [`it crashed: ${error && error.message}`]; }
-      if (errors.length) refused[id] = [...new Set(errors.map(String))];
+      // An exception is no verdict on the spec: the command ends with it, and says nothing a maker can use.
+      try { const errors = await judge(JSON.parse(text)); if (errors.length) refused[id] = [...new Set(errors.map(String))]; } catch (error) { crashed[id] = String(error && error.message); }
       judged += 1;
     }
-    out[profile] = { digest: require('node:crypto').createHash('sha256').update(bytes).digest('hex').slice(0, 12), judged, refused };
+    out[profile] = { digest: require('node:crypto').createHash('sha256').update(bytes).digest('hex').slice(0, 12), judged, refused, crashed };
   }
   fs.writeFileSync(to, JSON.stringify(out));
   // The build command's modules can hold the process open.

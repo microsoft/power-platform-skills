@@ -304,8 +304,6 @@ const IDS = {
   basicUser: '11111111-0000-4000-8000-000000000007',
   // The SYSTEM user the platform installs the stock roles as: not the caller, so a stock role is never the caller's own.
   system: '11111111-0000-4000-8000-000000000008',
-  // The Power Platform environment the organization belongs to: the one helpers/fake-power-platform.js answers for.
-  environment: '11111111-1111-4111-8111-111111111111',
 };
 
 // What the platform itself puts into every new role, each at organization depth (mask 8), and which of them it leaves there when a
@@ -1143,13 +1141,6 @@ function createLifecycleOrg(options = {}) {
     const p = pathOf(where);
     const query = queryOf(where);
     const held = new Set([...metadata.tables.values()].filter((t) => t.IsCustomEntity === true).map((t) => t.EntitySetName));
-    // The function takes its access type as a parameter alias, and names the Power Platform environment, which the connection reads of the
-    // Power Apps service are asked for: GET RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'
-    // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/retrievecurrentorganization
-    // Answered only with `powerPlatform`: without those hosts to ask next, a command stops here, as recordings of such commands hold.
-    if (options.powerPlatform && method === 'GET' && p === '/RetrieveCurrentOrganization(AccessType=@p1)' && query['@p1'] === "Microsoft.Dynamics.CRM.EndpointAccessType'Default'" && Object.keys(query).length === 1) {
-      return json(200, { Detail: { OrganizationId: IDS.organization, EnvironmentId: IDS.environment } });
-    }
     // Refused with the message the row fallback (`records`) gives a set no table has, so an undeclared name is reported as before.
     if (!ROUTES.admits(p, held)) throw new Unmodelled(`${method} ${p}: no table has the entity set ${firstResource(p)}`);
     if (PAGE_PATH.test(p)) return pageRequest(method, where, body, headers);

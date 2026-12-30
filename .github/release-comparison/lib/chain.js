@@ -22,7 +22,7 @@ const STEP_TIMEOUT_MS = 600000;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Runs a chain. `steps` are { id, tree, script, args(ctx), before?(ctx), cut?, service?: 'data-fix',
+ * Runs a chain. `steps` are { id, tree, script, args(ctx), before?(ctx), check?(ctx) -> what is wrong now, cut?, service?: 'data-fix',
  * plugin?: 'pcf', timeoutMs? }; `args` and `before` are called when the step is about to start, with
  * ctx = { run, app, org, dataFix, steps: <the ended ones> }. Answers { steps, problems, run facts } — each step with its exit, output, requests,
  * and the environment and folder before and after it.
@@ -76,6 +76,7 @@ async function runChain(v, { id, steps, seed }) {
       id: step.id, pid: step.pid, version: step.tree.label, script: step.script, argv: step.argv, exit: ended.status, signal: ended.signal, timedOut: ended.timedOut, ms: ended.ms,
       stdout: read(`step-${n}.out`).toString('utf8'), stderr: read(`step-${n}.err`).toString('utf8'),
       requests: step.requests, writes: step.requests.filter((r) => r.write), unexpected, cut: step.cut || null, cutFired: step.cutFired,
+      faults: step.check && ended.status === 0 ? step.check(ctx) : [],
       folderBefore: step.folderBefore, folderAfter: folder(), before: step.environmentBefore, after: environment(),
     });
     // Windows reports a process another one ended as exit 1 with no signal, so what counts is that this file ended it.

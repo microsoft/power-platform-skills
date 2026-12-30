@@ -9,6 +9,8 @@
 // A refusal is not a pass by itself. Beside each cell stands its CONTROL, the same state made and read by the reader's own version: where the
 // control works and the cell refuses, the version change took something away, and the cell is a GAP. Known, reviewed cells are listed in
 // reviewed/cells.json, each with its reason; everything else that is not `ok` is red.
+const { isReason } = require('./lists.js');
+
 const GUID = /\{?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}?|(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])/gi;
 const withoutIds = (text) => String(text).replace(GUID, '<id>');
 
@@ -122,14 +124,35 @@ const crashed = (step) => {
 };
 
 /**
+ * What the service does not hold of the edits, saved and published. The text of the app, the declared views and the page are those of the last edit that made one.
+ *   row appmodules <id>    { saved: { name, description }, published: { … } }
+ *   page file <id>         { projectId, filename: "src/pages/page.tsx", content: { base64 } }     page published <project>  { files: [the same] }
+ */
+function lostEdits(state, edits) {
+  const entries = Object.entries(state.contents || {});
+  const rows = (set, name) => entries.filter(([key, x]) => key.startsWith(`row ${set} `) && (x.content.saved || {}).name === name).map(([, x]) => x.content);
+  const both = (what, held, truth) => ['saved', 'published'].filter((side) => !held.some((x) => x[side] && truth(x[side]))).map((side) => `${what}, ${side}`);
+  const out = edits.filter((e) => e.column).flatMap((e) => [
+    ...((state.inventory.columns[e.table] || []).includes(e.column) ? [] : [`the column ${e.table}.${e.column}`]),
+    ...((state.unpublished || []).some((line) => line.includes(e.table)) ? [`the table ${e.table}, published`] : []),
+  ]);
+  const text = edits.filter((e) => e.description).pop();
+  if (text) out.push(...both('the text of the app', rows('appmodules', text.app), (x) => x.description === text.description), ...text.views.flatMap((name) => both(`${text.column} in the view ${name}`, rows('savedqueries', name), (x) => String(x.layoutxml).includes(text.column))));
+  const { page } = edits.filter((e) => e.page).pop() || {};
+  const files = (at) => entries.filter(([key]) => key.startsWith(at)).flatMap(([, x]) => x.content.files || [x.content]).filter((f) => /page\.tsx$/.test(f.filename) && f.content);
+  const holds = (at) => files(at).some((f) => Buffer.from(f.content.base64, 'base64').toString('utf8').includes(page));
+  if (page) out.push(...[['page file ', 'saved'], ['page published ', 'published']].filter(([at]) => !holds(at)).map(([, side]) => `the source of the page, ${side}`));
+  return out;
+}
+
+/**
  * One cell on its own. `reader` is the READERS entry, `steps` the reader's recorded steps, `edits` the edits that must now be in the
- * environment. Answers { result, reasons, notes, refusal, changes, stopped: 'crashed', 'timed out' or null }.
+ * environment. Answers { result, reasons, refusal, changes, stopped: 'crashed', 'timed out' or null }.
  */
 function judgeCell({ reader, steps, problems = [], edits = [] }) {
-  if (problems.length) return { result: 'INVALID', reasons: problems, notes: [], refusal: null, changes: [], stopped: null };
+  if (problems.length) return { result: 'INVALID', reasons: problems, refusal: null, changes: [], stopped: null };
   const main = steps[reader.judged || 0];
   const reasons = [];
-  const notes = [];
   const last = steps[steps.length - 1];
   const mayWrite = [...DIAGNOSTICS, ...(reader.mayWrite || [])];
   const changes = folderChanges(main.folderBefore, main.folderAfter);
@@ -147,18 +170,18 @@ function judgeCell({ reader, steps, problems = [], edits = [] }) {
     if (!refusal) reasons.push(`${main.id} ended ${main.exit} without saying why`);
     if (main.writes.length) reasons.push(`${main.id} failed after ${main.writes.length} write(s), the first ${main.writes[0].method} ${withoutIds(main.writes[0].where).slice(0, 160)}`);
     if (undeclared.length) reasons.push(`${main.id} failed and changed the folder: ${undeclared.slice(0, 6).map((c) => `${c.change} ${c.rel}`).join(', ')}`);
-    return { result: reasons.length ? 'FAILS' : 'REFUSES', reasons, notes, refusal, changes, stopped };
+    return { result: reasons.length ? 'FAILS' : 'REFUSES', reasons, refusal, changes, stopped };
   }
   if (reader.mustRefuse) reasons.push(`${main.id} was accepted, and must be refused`);
   if (reader.reads) {
     if (main.writes.length) reasons.push(`${main.id} only reads, and sent ${main.writes.length} write(s): ${main.writes.slice(0, 3).map((w) => `${w.method} ${withoutIds(w.where).slice(0, 100)}`).join(', ')}`);
     if (undeclared.length) reasons.push(`${main.id} only reads, and changed the folder: ${undeclared.slice(0, 6).map((c) => `${c.change} ${c.rel}`).join(', ')}`);
   }
+  for (const s of steps) for (const fault of s.faults || []) reasons.push(`${s.id} ended well, and ${withoutIds(fault)}`);
   for (const s of steps) if (s !== main && s.exit !== 0) reasons.push(`${s.id} after it ended ${s.exit}: ${(refusalOf(s) || { text: s.stderr.slice(-300) }).text.slice(0, 300)}`);
-  if (!reader.tearsDown && !reader.reads) for (const e of edits) if (!((last.after.inventory.columns[e.table] || []).includes(e.column))) reasons.push(`the maker's ${e.mark} edit was lost: no column ${e.table}.${e.column}`);
+  if (!reader.tearsDown && !reader.reads) for (const lost of lostEdits(last.after, edits)) reasons.push(`the maker's edit was lost: ${lost}`);
   if (!reader.reads) for (const copy of copiesIn(census(last.after))) reasons.push(`it left more than one ${copy}`);
-  for (const line of last.after.unpublished) notes.push(`saved and not published: ${withoutIds(line)}`);
-  return { result: reasons.length ? 'FAILS' : 'WORKS', reasons, notes, refusal, changes: all, stopped };
+  return { result: reasons.length ? 'FAILS' : 'WORKS', reasons, refusal, changes: all, stopped };
 }
 
 /** What the environment is left as, for the comparison of a cell with its control. */
@@ -175,14 +198,13 @@ function besideControl(cell, control, reader) {
   const out = { ...cell, against: control ? control.result : 'none', differences: [] };
   if (cell.result === 'INVALID') return { ...out, verdict: 'INVALID' };
   if (control && control.result === 'INVALID') return { ...out, verdict: 'INVALID', reasons: [...cell.reasons, 'its control is INVALID, so there is nothing to hold it to'] };
-  if (cell.result === 'REFUSES') return { ...out, verdict: reader.mustRefuse || !control || control.result !== 'WORKS' ? 'ok' : 'GAP' };
+  if (cell.result === 'REFUSES') return { ...out, verdict: reader.mustRefuse || !control || control.result === 'REFUSES' ? 'ok' : 'GAP' };
   if (cell.result === 'WORKS' && control && control.result === 'WORKS') {
     // A command that only reads leaves the environment as the writer left it, and two writers cut in the same place need not leave the same.
     out.differences = reader.reads ? [] : [
       ...censusDifferences(cell.outcome.census, control.outcome.census),
       ...cell.outcome.foreign.filter((line) => !control.outcome.foreign.includes(line)),
     ];
-    if (cell.outcome.writes !== control.outcome.writes) out.notes = [...cell.notes, `${cell.outcome.writes} write(s); the control sends ${control.outcome.writes}`];
     if (out.differences.length) return { ...out, result: 'FAILS', verdict: 'FAIL', reasons: [...cell.reasons, `it ended well and left ${out.differences.length} thing(s) otherwise than its control`] };
   }
   if (cell.result === 'WORKS' && !control && cell.outcome.foreign.length) return { ...out, result: 'FAILS', verdict: 'FAIL', reasons: [...cell.reasons, ...cell.outcome.foreign] };
@@ -208,13 +230,14 @@ function applyReviewed(cells, entries, ran, { whole = false } = {}) {
   const used = new Set();
   const seen = new Set();
   for (const e of entries) {
-    if (!e.cell || !['GAP', 'FAIL'].includes(e.verdict) || !e.says || !e.why || !String(e.why).trim()) problems.push(`reviewed cell ${JSON.stringify(e).slice(0, 160)}: needs cell, verdict (GAP or FAIL), says and why`);
+    if (!e.cell || !['GAP', 'FAIL'].includes(e.verdict) || !e.says || !isReason(e.why)) problems.push(`reviewed cell ${JSON.stringify(e).slice(0, 160)}: needs cell, verdict (GAP or FAIL), says and why`);
     if (/[*?]/.test(e.cell || '')) problems.push(`reviewed cell ${e.cell}: a pattern would approve cells nobody looked at`);
     if (seen.has(e.cell)) problems.push(`reviewed cell ${e.cell} is listed twice`);
     seen.add(e.cell);
   }
   const judged = cells.map((c) => {
-    if (c.verdict === 'ok' || c.verdict === 'INVALID') return c;
+    // Nothing is right about a crash or a run that did not end, so no entry can say so.
+    if (c.verdict === 'ok' || c.verdict === 'INVALID' || c.stopped) return c;
     const entry = entries.find((e) => e.cell === c.cell && e.verdict === c.verdict && e.says === saysOf(c));
     if (!entry) return c;
     used.add(entry);
@@ -225,4 +248,4 @@ function applyReviewed(cells, entries, ran, { whole = false } = {}) {
   return { cells: judged, problems, red: judged.filter((c) => c.verdict !== 'ok' && !c.reviewed) };
 }
 
-module.exports = { judgeCell, outcome, besideControl, besideProduction, saysOf, applyReviewed, folderChanges, census, censusDifferences, foreignChanges, refusalOf, copiesIn, undeclaredOf, withoutIds, DIAGNOSTICS };
+module.exports = { judgeCell, outcome, besideControl, besideProduction, saysOf, applyReviewed, folderChanges, census, refusalOf, withoutIds };

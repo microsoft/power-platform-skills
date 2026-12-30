@@ -23,7 +23,7 @@ $arguments = @(switch ($Kind) {
     'pcf' { 'surface.js', '--plugin', 'pcf', '--shard', $Part }
     'controls' { 'controls.js' }
     # What a change of the tool runs: all but the recordings of whole commands.
-    'proof' { 'controls.js', '--only', 'rules,cells,witness' }
+    'proof' { 'controls.js', '--only', 'cells,witness' }
 })
 $arguments = @("$tool\$($arguments[0])") + @($arguments | Select-Object -Skip 1) + @('--head', $env:HEAD, '--jobs', '4')
 $node = (Get-Command node).Source

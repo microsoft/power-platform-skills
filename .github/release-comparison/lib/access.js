@@ -83,7 +83,7 @@ function apart(differences) {
   }
   return out;
 }
-/** Whether every file a recording holds says who may open it. */
-const recorded = (recording) => Object.values(recording.scenarios).every((s) => Object.values(s.files || {}).every((v) => /^removed /.test(v) || / access /.test(v)));
+/** Whether every file a recording holds says who may open it: `access not read` on both versions is no agreement. */
+const recorded = (recording) => Object.values(recording.scenarios).every((s) => Object.values(s.files || {}).every((v) => /^removed /.test(v) || / access (?!not read)/.test(v)));
 
 module.exports = { account, accessOf, read, textOf, apart, recorded };
