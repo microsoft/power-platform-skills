@@ -112,20 +112,34 @@ test('a usage refusal, a runtime refusal and a throw after admission carry the c
   }
 });
 
-test('a warning hook that throws after a dead owner\'s lock was taken over answers unknown, never nothing', async () => {
+test('a warning hook that throws after a dead owner\'s lock was taken over answers unknown, never nothing', { timeout: 30000 }, async (t) => {
   const { appDir, workspaceDir } = appFolder();
   const holder = spawn(process.execPath, ['-e', `
     const { withAppBuildLease } = require(${JSON.stringify(path.join(PLUGIN, 'scripts', 'host', 'app-operation-lease.js'))});
     withAppBuildLease({ workspaceDir: ${JSON.stringify(workspaceDir)}, appUniqueName: ${JSON.stringify(W.appUniqueName(W.defaultSpec()))}, warn: () => {} },
-      () => new Promise(() => process.stdout.write('held\\n')));
-  `], { stdio: ['ignore', 'pipe', 'inherit'], env: OPT_OUT });
-  await new Promise((resolve, reject) => {
-    holder.stdout.once('data', resolve);
-    holder.once('exit', (exit) => reject(new Error(`the lease holder exited ${exit}`)));
+      () => new Promise((resolve) => {
+        // An unresolved promise alone does not keep Node alive after stdout drains.
+        process.stdin.once('end', resolve);
+        process.stdin.resume();
+        process.stdout.write('held\\n');
+      }));
+  `], { stdio: ['pipe', 'pipe', 'inherit'], env: OPT_OUT });
+  const gone = new Promise((resolve) => holder.once('close', (code, signal) => resolve([code, signal])));
+  t.after(async () => {
+    if (holder.exitCode === null && holder.signalCode === null) holder.kill('SIGKILL');
+    await gone;
   });
-  holder.removeAllListeners('exit');
-  const gone = new Promise((resolve) => holder.once('exit', (code, signal) => resolve([code, signal])));
-  holder.kill('SIGKILL');
+  const ready = new Promise((resolve, reject) => {
+    let stdout = '';
+    holder.stdout.on('data', (chunk) => {
+      stdout += chunk;
+      if (stdout === 'held\n') resolve();
+    });
+    holder.once('error', reject);
+    gone.then(([code, signal]) => reject(new Error(`the lease holder ended before it was ready (${code}, ${signal})`)));
+  });
+  await ready;
+  assert.ok(holder.kill('SIGKILL'), 'the lease holder was still running when killed');
   assert.deepEqual(await gone, [null, 'SIGKILL']);
   assert.equal(pinDeadLeases(workspaceDir, holder.pid).files.length, 1, 'the killed holder owned the build lease');
   const told = [];
