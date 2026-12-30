@@ -356,11 +356,12 @@ function requestNotices(spec) {
   return notices;
 }
 
-/** Whether the rows of the table at `index` of sampleData, refused by the keyed rule, stop the command line too. Rows with no key do not, but a table with no primary name does. */
+/** Whether the rows of the table at `index` of sampleData, refused by the keyed rule, stop the command line too. Rows with no key do not, but a table with no primary name does, and so does a value its column cannot take. */
 function sampleRowsStop(spec, index) {
   const [table, rows] = Object.entries(spec.sampleData)[index];
   const entity = entityByLogical(spec, table);
-  return !(entity.primaryAttribute && entity.primaryAttribute.schemaName) || refusesSampleRows(sampleKey(spec, entity, rows).problem);
+  return !(entity.primaryAttribute && entity.primaryAttribute.schemaName) || refusesSampleRows(sampleKey(spec, entity, rows).problem)
+    || require('./sample-row-values.js').sampleRowValueFindings(spec, entity, rows, table).length > 0;
 }
 
 const summaryOf = (key) => {

@@ -2185,7 +2185,10 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   anything for that table and names the rows it found, rather than guessing; rename one of them in the
   environment or the spec. Seeding reads those answers through the SDK's own view of its transport
   (`withTransport`); an SDK without one is refused before any sample row is looked up or written.
-- **Lint, spec validation, and plans or builds that skip loading sample rows** warn about newer sample-row key findings.
+- **A number column takes a number.** Text (`"lots"`, `"12 pcs"`, `"n/a"`), or only spaces, in an `Integer`, `BigInt`, `Decimal`, `Double` or
+  `Money` column is refused before anything is written, naming the table, the row and the column: Dataverse would refuse the row after the
+  tables were made. Write a number without quotes, or leave the column out. Text that may be read as a number (`"12"`, `"1,000"`) is sent as you wrote it.
+- **Lint, spec validation, and plans or builds that skip loading sample rows** warn about newer sample-row key findings, and about values a column cannot take.
   The warning explains what would stop a full build that loads these rows. Only key findings that stop both a 2.30.0 build and a current loading build remain errors.
 - **A key on a column the spec does not declare**, that every row fills, is the rows' key when the column is a text one, ahead of the name: a row that a maker
   renamed is then still that row, and what binds to it still finds it. Only the environment knows the type, so a run that adds sample data reads it, with one
