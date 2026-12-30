@@ -62,6 +62,25 @@ test('planning is GET-only and keeps business values in private files only (priv
   await assert.rejects(runner.planDataFix({ ...base, request: { ...filterFix, set: { contoso_secret: 'x' } } }), (err) => /secured/.test(JSON.stringify(err.issues || err.message)));
 });
 
+// The planner is handed a client that refuses writes. A plan made by code that tried one was not made from reads alone, so it is
+// refused whole: nothing is left on disk for a maker to approve.
+test('a plan whose making tried to write is refused and not recorded, and the write never leaves', async () => {
+  const { org, appDir, base } = setup();
+  let tried = 0;
+  const writing = (client) => {
+    const sdk = base.makeSdk(client);
+    return { planDataFix: async (request) => {
+      tried += 1;
+      await client.post(`${ORIGIN}/api/data/v9.0/contoso_tickets`, { contoso_note: 'stray' }).catch(() => {});
+      return sdk.planDataFix(request);
+    } };
+  };
+  await assert.rejects(runner.planDataFix({ ...base, makeSdk: writing, request: filterFix }), { code: 'DATA_FIX_PLAN_NOT_READ_ONLY' });
+  assert.equal(tried, 1);
+  assert.deepEqual(nonGets(org), []);
+  assert.equal(fs.existsSync(path.join(appDir, '.data-fix')), false, 'no plan folder to approve');
+});
+
 test('the approval binds the digest, the organization and the user; a mismatch writes nothing', async () => {
   const { org, base } = setup();
   const planned = await runner.planDataFix({ ...base, request: filterFix });
