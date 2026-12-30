@@ -15,7 +15,6 @@
 // are drawn from authored and engine-owned values only - the rendered text is never filtered afterwards.
 
 const { R } = require('../contract/result-schema.js');
-const { UNSUPPORTED_RESULT } = require('../contract/request-policy.js');
 const { lazyFunctions } = require('../support/lazy-functions.js'); const { migrateAppSpec, validateAppSpec } = lazyFunctions(() => require('../contract/app-spec.js'));
 const { isPluginVersion } = require('../contract/app-spec-data.js'); // loaded with the engine (services.js), so not lazily
 const { renderAppPreview } = lazyFunctions(() => require('../features/app/preview.js'));
@@ -139,7 +138,6 @@ module.exports = {
     text: R.authored,
     markdown: R.authored,
     gaps: R.list(R.authored),
-    unsupported: UNSUPPORTED_RESULT,
   }),
   VIEWS,
   safeAppAccess,

@@ -35,7 +35,6 @@ const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, POLICY_ONLY_IN_PROFILE } = r
 const { lazyFunctions } = require('../support/lazy-functions.js');
 const { sampleRowKeyResolved } = lazyFunctions(() => require('./app-spec.js'));
 const { sampleRecordValue, refusesSampleRows } = require('./sample-row-key.js');
-const { R } = require('./result-schema.js');
 // The request operations the engine does NOT run: names the policy decides for a host's own writer, and that no host can call
 // through the engine. A call to one is refused OPERATION_NOT_CALLABLE (not UNKNOWN_OPERATION: the name is known, it is just not callable here),
 // describe() lists them apart (`policyOnly`), and every profile must say why each is not callable even where its cell is on
@@ -364,26 +363,6 @@ function sampleRowsStop(spec, index) {
   return !(entity.primaryAttribute && entity.primaryAttribute.schemaName) || refusesSampleRows(sampleKey(spec, entity, rows).problem);
 }
 
-// One item of the list of what a host cannot build (unsupported-items.js unsupportedIn), as an authoring operation's answer declares it.
-// `code` is the code a build is refused with; `id` the feature, the rule or, for a part of the wrong shape, what is wrong with it;
-// `path` where it is in the App Spec as it was given, and `item` the name the spec gives that entry - both the caller's own words;
-// `message` and each option's `text` the engine's fixed ones. `count` is how many places the item stands for: 1, unless there are more
-// than MAX_PLACES of one kind in one section, which one item then names together by that section, so the list is whole however large the spec is.
-const MAX_PLACES = 100;
-const UNSUPPORTED_KINDS = Object.freeze(['feature', 'rule', 'shape']);
-const UNSUPPORTED_ACTIONS = Object.freeze(['remove', 'change', 'local']);
-const SHAPE_CODES = Object.freeze(['not-an-object', 'section-malformed', 'entry-malformed', 'wrong-type', 'unencodable']);
-const UNSUPPORTED_RESULT = R.list(R.object({
-  code: R.engine(['NOT_ENABLED_IN_PROFILE', 'FEATURE_DISABLED', ...Object.values(RULE_CODES), KIND_CODE, 'SPEC_NOT_OBJECT', 'SPEC_MALFORMED']),
-  kind: R.engine(UNSUPPORTED_KINDS),
-  id: R.engine([...SPEC_FEATURES.map((f) => f.key), ...RULES, KINDS_RULE, ...SHAPE_CODES]),
-  path: R.list(R.scalar),
-  item: R.authored,
-  count: R.count,
-  message: R.authored,
-  options: R.list(R.object({ action: R.engine(UNSUPPORTED_ACTIONS), text: R.authored })),
-}));
-
 const summaryOf = (key) => {
   const feature = SPEC_FEATURES.find((f) => f.key === key);
   return feature ? feature.summary : undefined;
@@ -515,5 +494,5 @@ function decideRequest(profile, request) {
 module.exports = {
   REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, POLICY_ONLY_IN_PROFILE, policyOnlyIn, notCallableMessage, OPERATION_VARIANTS, AUTHORING_ONLY, NO_SPEC, RULES, RULE_CODES, KIND_CODE, KINDS, REFUSAL_MESSAGES, NOTICE_MESSAGES,
   MAX_SAMPLE_ROWS_PER_TABLE, decideRequest, decideOperation, decideVariants, refusalMessage, notEnabledMessage, featureDisabledMessage,
-  judgeSpec, refusesPart, sampleRowsStop, UNSUPPORTED_RESULT, UNSUPPORTED_KINDS, UNSUPPORTED_ACTIONS, MAX_PLACES, KINDS_RULE,
+  judgeSpec, refusesPart, sampleRowsStop, KINDS_RULE,
 };

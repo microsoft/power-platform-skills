@@ -1,17 +1,36 @@
 'use strict';
 // The early check: everything in an App Spec that a build under this profile would be refused for, in one list, for the answer of the
 // operations a spec is checked with while it is written (spec.validate, spec.lint, spec.render) - so its author hears it before a plan
-// or a build is made. Pure, and loaded only by an engine whose profile refuses something (create-with-profile.js): under `local` there
-// is nothing to list and nothing of this runs.
+// or a build is made. Pure. Only the public entry names this file (engine/index.js EMBEDDING), and an engine it makes loads it at the
+// first such run under a profile that refuses something: the command line, which makes its engine elsewhere, cannot load it.
 //
 // It decides nothing. The list is request-policy.js judgeSpec's own refusals - the judgement a plan or a build is refused by - with
 // WHERE each one is and WHAT the author can do added. So an item is here exactly when a build would be refused for it, a new feature
 // or rule is listed without a change to this file (with the general options below), and an empty list means the spec would be
 // admitted. Nothing is ever taken out of the spec: each option is the author's to choose.
 
-const { judgeSpec, sampleRowsStop, KINDS_RULE, MAX_PLACES, MAX_SAMPLE_ROWS_PER_TABLE } = require('./request-policy.js');
+const { judgeSpec, sampleRowsStop, KINDS_RULE, RULES, RULE_CODES, KIND_CODE, MAX_SAMPLE_ROWS_PER_TABLE } = require('./request-policy.js');
 const { ID_MEASURES, isDeclaredChart } = require('./chart-reconcile.js');
 const { SPEC_FEATURES } = require('./spec-features.js');
+const { R } = require('./result-schema.js');
+
+// The list as an answer declares it (bindings.js answerSchema). `code` is the code a build is refused with; `id` the feature, the rule or,
+// for a part of the wrong shape, what is wrong with it; `path` where it is in the App Spec as it was given, and `item` the name the spec
+// gives that entry - both the caller's own words; `message` and each option's `text` the engine's fixed ones. `count` is how many places
+// the item stands for: 1, unless there are more than MAX_PLACES of one kind in one section, which one item then names together by that
+// section, so the list is whole however large the spec is.
+const MAX_PLACES = 100;
+const SHAPE_CODES = Object.freeze(['not-an-object', 'section-malformed', 'entry-malformed', 'wrong-type', 'unencodable']);
+const UNSUPPORTED_RESULT = R.list(R.object({
+  code: R.engine(['NOT_ENABLED_IN_PROFILE', 'FEATURE_DISABLED', ...Object.values(RULE_CODES), KIND_CODE, 'SPEC_NOT_OBJECT', 'SPEC_MALFORMED']),
+  kind: R.engine(['feature', 'rule', 'shape']),
+  id: R.engine([...SPEC_FEATURES.map((f) => f.key), ...RULES, KINDS_RULE, ...SHAPE_CODES]),
+  path: R.list(R.scalar),
+  item: R.authored,
+  count: R.count,
+  message: R.authored,
+  options: R.list(R.object({ action: R.engine(['remove', 'change', 'local']), text: R.authored })),
+}));
 
 const FEATURES = new Map(SPEC_FEATURES.map((f) => [f.key, f]));
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -128,7 +147,7 @@ function nameAt(spec, path) {
 /**
  * What a build of `spec` would be refused for, whole: every feature the profile does not have on (or whose rollout flag is off), every
  * rule the spec breaks, every kind the server has not enabled, and every part whose shape the rules cannot read. Each item is
- * { code, kind, id, path, item?, count, message, options: [{ action, text }] } (request-policy.js UNSUPPORTED_RESULT).
+ * { code, kind, id, path, item?, count, message, options: [{ action, text }] } (UNSUPPORTED_RESULT).
  * @param {object} profile
  * @param {{ operation: string, spec: unknown, rollout?: Record<string, boolean>, enabledKinds?: string[] }} request the spec AS GIVEN,
  *   which is what a build's admission reads: a legacy spec is migrated only after it
@@ -162,4 +181,4 @@ function unsupportedIn(profile, request) {
   });
 }
 
-module.exports = { unsupportedIn, FEATURE_OPTIONS, RULE_ITEMS };
+module.exports = { unsupportedIn, UNSUPPORTED_RESULT, MAX_PLACES, FEATURE_OPTIONS, RULE_ITEMS };

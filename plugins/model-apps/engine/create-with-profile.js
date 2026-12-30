@@ -66,9 +66,8 @@ const { createTokenCache, tokensForCall, IDENTITY_CHANGED_MESSAGE } = require('.
 const { snapshot, copyWithoutSnapshot, readOwnedInputs, takeOwned, runFacts, handOver, requestShell } = require('./snapshot.js');
 const { createSafeProjector, fallbackWithPublication, ownData, DROPPED_WARNINGS, WITHHELD_WARNINGS } = require('./safe-envelope.js');
 const { SERVICES, readServices, serviceRefusal, describeServices } = require('./services.js');
-const { pinPorts, countedFacts, usesTokens, operationContext, resultSchema, hostedView, describedInput, inputOf } = require('./bindings.js');
+const { pinPorts, countedFacts, usesTokens, operationContext, resultSchema, answerSchema, hostedView, describedInput, inputOf } = require('./bindings.js');
 const { lazyFunctions, PREPARE } = require('./support/lazy-functions.js');
-const { unsupportedIn } = lazyFunctions(() => require('./contract/unsupported-items.js')); // loaded at the first early check, so never by an engine under `local`
 const { admitNative, openNative, withPublication, ownedSuccess, faultFailure, [PREPARE]: prepareNativeRuns } = lazyFunctions(() => require('./native-views.js')); // prepared ahead of a run by scripts/host/engine-node-core.js prepareNodeRun
 // Loaded at the first run of an engine that reads with it: a host that hands its own reading (below) loads none of it.
 const { openReading, finish, createRedactionScope } = lazyFunctions(() => require('./redaction.js'));
@@ -203,7 +202,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
   // What this profile can call: the registry less its policy-only names (request-policy.js policyOnlyIn), each as if never registered: not
   // described, refused as not callable, not a known name. Ids alone: the registry loads and checks a descriptor on the first run, description
   // or answer that asks for it, so construction, refusing an unknown name or running one operation loads no other operation's file.
-  const policyOnly = policyOnlyIn(profile.name); const checks = refusesPart(profile); // checks: an author is told what a build would be refused for; never under `local`, which refuses nothing
+  const policyOnly = policyOnlyIn(profile.name); const earlyCheck = internal && typeof internal.earlyCheck === 'function' && refusesPart(profile) ? internal.earlyCheck : null; // an author is told what a build would be refused for (index.js EMBEDDING): never on the command line, nor under `local`, which refuses nothing
   const callable = Object.freeze(OPERATION_IDS.filter((id) => !policyOnly.includes(id)));
   const projector = createSafeProjector({
     profile, capabilities: [...new Set([...CAPABILITIES, LEGACY, ...NATIVE_CAPABILITY_NAMES])], services: SERVICES,
@@ -344,7 +343,7 @@ function createEngineWithProfile(ports, profile, options, internal) {
     // The hooks are the host's, each read once. `enabledKinds` constrains what a build may create: an author reads it only for the early check, a NO_SPEC request never; it is snapshotted like the input.
     const given = hooks !== null && typeof hooks === 'object' ? hooks : {};
     const perCall = {};
-    for (const name of (AUTHORING_ONLY.includes(op.id) && !checks) || NO_SPEC.includes(op.id) ? [] : ['enabledKinds']) {
+    for (const name of (AUTHORING_ONLY.includes(op.id) && !earlyCheck) || NO_SPEC.includes(op.id) ? [] : ['enabledKinds']) {
       const value = given[name];
       if (value === undefined) continue;
       const held = snapshot(value, profile.limits);
@@ -370,7 +369,8 @@ function createEngineWithProfile(ports, profile, options, internal) {
     // The listener is not read here: the ports' method shapes are still to be checked (dispatch), and a hook that throws must not answer for a request admission refuses. What settles
     // the run is read now, once, never from the descriptor again (a pending run does not own it): `id`, the lookup key (findChecked verified the descriptor declares it); the refusal hook, under safe diagnostics only, read once BEFORE `mutates` (so a hook whose read turns `mutates` true is seen); `mutates`; `schema`, the record's.
     const refusal = full ? undefined : found.op.refusal;
-    return { op, id: opId, mutates: found.op.mutates === true, refusalHook: typeof refusal === 'function' ? refusal : null, schema: resultSchema(op, profile.name !== 'local'), input, copy: snap.copy, hooks: given, notices: decision.notices, native, grant, unsupported: checks && (op.uses || []).includes('unsupported') ? () => unsupportedIn(profile, { operation: opId, spec: input.spec, rollout, enabledKinds: perCall.enabledKinds }) : null };
+    const early = earlyCheck && (op.uses || []).includes('unsupported') ? earlyCheck() : null;
+    return { op, id: opId, mutates: found.op.mutates === true, refusalHook: typeof refusal === 'function' ? refusal : null, schema: answerSchema(resultSchema(op, profile.name !== 'local'), early), input, copy: snap.copy, hooks: given, notices: decision.notices, native, grant, unsupported: early ? () => early.unsupportedIn(profile, { operation: opId, spec: input.spec, rollout, enabledKinds: perCall.enabledKinds }) : null };
   }
 
   // Step 7 and the settlement. `evidence.published()` is what the run's staging publication is known to have done (native-views.js),

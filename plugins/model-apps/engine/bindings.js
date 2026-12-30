@@ -169,8 +169,8 @@ function operationContext(op, views) {
   // false on a local run. The general Web API answer (transport/web-api-request.js) reads it to decide what it answers.
   if (uses.includes('hosted')) context.hosted = views.hosted;
   // The early check of an authoring operation: a function that answers what in the input's spec a build would be refused for
-  // (contract/unsupported-items.js), or null where the profile refuses no part of a spec - a local run's answer has no such list.
-  if (uses.includes('unsupported')) context.unsupported = views.unsupported;
+  // (contract/unsupported-items.js). Null from an engine that makes no such check, whose runs have no such member: the command line's.
+  if (uses.includes('unsupported') && views.unsupported !== null) context.unsupported = views.unsupported;
   return Object.freeze(context);
 }
 
@@ -178,6 +178,9 @@ function operationContext(op, views) {
 // The schema a run's successful answer is assembled from: on a hosted engine the operation's hosted result schema where it declares
 // one (operations/registry.js hostedResult), else - and always on the command line - the one it always had.
 const resultSchema = (op, hosted) => (hosted && op.hostedResult !== undefined ? op.hostedResult : op.result);
+// The same with the early check's list, for a run that makes the check. The engine adds it, not the operation: a descriptor states only the
+// answer every engine gives, and loads nothing for a list the command line never answers.
+const answerSchema = (schema, early) => (early ? { ...schema, fields: { ...schema.fields, unsupported: early.UNSUPPORTED_RESULT } } : schema);
 // The `hosted` view: false on a local run, which so reads no clock for it; hosted, the host's clock as its token source keeps it,
 // read only when asked (`now`), and none when the run has no token source.
 const hostedView = (hosted, source) => (hosted ? Object.freeze({ now: source ? () => source.now() : null }) : false);
@@ -197,4 +200,4 @@ function describedInput(op, hosted) {
   return input;
 }
 
-module.exports = { USES, CONTEXT_VIEWS, pinLegacy, pinPorts, countedFacts, usesTokens, operationContext, resultSchema, hostedView, describedInput, inputOf };
+module.exports = { USES, CONTEXT_VIEWS, pinLegacy, pinPorts, countedFacts, usesTokens, operationContext, resultSchema, answerSchema, hostedView, describedInput, inputOf };

@@ -75,8 +75,9 @@ const PROFILES = require('./profiles/index.js');
 const { takeCapabilities, profileNamed } = require('./capability-object.js');
 
 // What this entry hands the internal factory beside a host's capability object (create-with-profile.js `internal`): the SDK host
-// adapter, loaded only once a native run opens. No `redaction`: an embedding host's runs are read by the engine's own rule.
-const EMBEDDING = Object.freeze({ sdkHost: (views) => require('./transport/sdk-host.js').sdkHostFunctions(views) });
+// adapter, loaded only once a native run opens, and the early check of an authoring operation, loaded only under a profile that refuses
+// part of an App Spec. The command line does not come through here, so it can load neither. No `redaction`: an embedding host's runs are read by the engine's own rule.
+const EMBEDDING = Object.freeze({ sdkHost: (views) => require('./transport/sdk-host.js').sdkHostFunctions(views), earlyCheck: () => require('./contract/unsupported-items.js') });
 
 /**
  * @param {object} host - the capability object (above); in the two-argument form, the ports

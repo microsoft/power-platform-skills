@@ -4,7 +4,6 @@
 
 const { VALIDATION_PROFILES } = require('../contract/app-spec-data.js');
 const { R } = require('../contract/result-schema.js');
-const { UNSUPPORTED_RESULT } = require('../contract/request-policy.js');
 const { lazyFunctions } = require('../support/lazy-functions.js'); const { lintReport } = lazyFunctions(() => require('../features/app/lint-report.js'));
 const { portReadsOnly } = require('../support/local-inputs.js');
 
@@ -48,7 +47,7 @@ module.exports = {
   },
   // The answer (result-schema.js): the verdict, and each line of the report as a finding of the gate that found it (SPEC_ for the
   // validator's 'schema:' lines, LINT_ for the guardrails' 'lint:' ones), never its text. The profile and the schema version are the
-  // caller's own values echoed back (lint reports a bad profile rather than refusing it), so they are authored. `unsupported` is
+  // caller's own values echoed back (lint reports a bad profile rather than refusing it), so they are authored. `unsupported`, which the engine adds, is
   // spec.validate's: what a build would be refused for, only where the profile refuses part of a spec, and no part of the verdict.
   result: R.object({
     ok: R.boolean,
@@ -56,6 +55,5 @@ module.exports = {
     schemaVersion: R.scalar,
     errors: R.findings('SPEC', 'ERROR'),
     warnings: R.findings('SPEC', 'WARNING'),
-    unsupported: UNSUPPORTED_RESULT,
   }),
 };
