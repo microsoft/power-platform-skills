@@ -101,7 +101,7 @@ async function main(argv) {
   const cli = v.helper('cli-differential');
   const plugins = o.plugin && o.plugin !== 'both' ? [o.plugin] : ['model-apps', 'pcf'];
   if (plugins.some((p) => !['model-apps', 'pcf'].includes(p))) throw new setup.Unusable('--plugin is model-apps, pcf or both');
-  const suite = [...cli.SCENARIOS];
+  const suite = cli.SCENARIOS.filter((s) => !NOT_RUN.some((name) => s.command.script === `${name}.js`));
   if (!o.complete && access.account() !== 'user') throw new setup.Unusable('run this as an ordinary user, not as the built-in Administrator (as-user.ps1)');
   const jobs = Number(o.jobs || 8);
   const shard = setup.shardOf(o.shard);

@@ -102,7 +102,7 @@ To hold a fix to the version before the released one, run `spec-check.js --head 
 ## Not covered
 
 - What no recorded scenario does, commands and options that are only listed or asked for help, and what a build refuses only after it has asked the environment.
-- Installs from npm, installation by the real hosts, macOS, and Windows' built-in Administrator.
+- Installs from npm (so not `pcf-ci-build.js` and `regenerate-verified-icons.js`), installation by the real hosts, macOS, and Windows' built-in Administrator.
 - Configuration items (environment variables, connection references, custom APIs), two processes racing for one lease, and a stop in the middle of a file write.
 - State that versions before R wrote. The suite's own tests cover some of it.
 - A pull request that changes this tool to say something else: that is for its reviewer to see.

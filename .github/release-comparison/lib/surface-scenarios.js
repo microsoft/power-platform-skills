@@ -83,8 +83,9 @@ const PCF = {
   'write-pcf-plan': { '': { args: (run) => ['--intent', `@${app(run, 'pcf-intent.json')}`], files: intentFile } },
 };
 
-// Run by no scenario: it installs from npm, which this check does not reach.
-const NOT_RUN = ['pcf-ci-build'];
+// Run by no scenario: they install from npm, which this check does not reach. The second is a maintainer's script, which no skill runs, and it ends with an uncaught
+// exception where there is no npm, on --help too.
+const NOT_RUN = ['pcf-ci-build', 'regenerate-verified-icons'];
 
 const json = { 'content-type': 'application/json' };
 const FORM = '22222222-2222-4222-8222-222222222222';
