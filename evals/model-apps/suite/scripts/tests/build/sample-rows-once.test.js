@@ -651,6 +651,33 @@ test('rows of a table that is not Standard are never sent a second time below pa
   stopped(r, org, 'an earlier attempt');
 });
 
+test('two keys have one id exactly when Dataverse was measured to take them as one value, whichever column the rows are found by', async () => {
+  const { MEASURED, KEPT_APART } = require('../helpers/measured-names.js');
+  const { keyedRows } = require('../../../../../../plugins/model-apps/engine/features/tables/keyed-sample-rows.js');
+  const rows = await keyedRows(null, { e: table('contoso_log', 'Log'), facts: new Map(), made: { id: 'contoso_logid', tableType: 'Standard', metadataId: OWN }, who: async () => ({ OrganizationId: OTHER }) });
+  const idOf = (matchOn, value) => { const body = { [matchOn]: value }; rows.giveIds({ matchOn, records: [{ body }] }); return body.contoso_logid; };
+  const [composed, apart] = KEPT_APART;
+  for (const column of ['contoso_name', 'contoso_note']) {
+    for (const [one, other, equal] of [...MEASURED, KEPT_APART, [`Caf\u00e9 ${composed} `, `CAFE ${composed}`, true], [`${composed}${apart}`, `${apart}${composed}`, false]]) {
+      assert.equal(idOf(column, one) === idOf(column, other), equal, `${column}: ${JSON.stringify(one)} and ${JSON.stringify(other)}`);
+    }
+  }
+  assert.notEqual(idOf('contoso_name', 'a'), idOf('contoso_note', 'a'), 'a value of another column is another key');
+});
+
+test('a key replaced by one Dataverse keeps apart is another row, and is added beside the first', LIMIT, async () => {
+  const { KEPT_APART: [composed, apart] } = require('../helpers/measured-names.js');
+  for (const column of ['contoso_name', 'contoso_note']) {
+    const with_ = (key) => { const s = tree(['contoso_side', 'contoso_log', under('contoso_log', TWO)], ['contoso_free', 'contoso_side', under('contoso_side', [{ [column]: key }])]);
+      if (column === 'contoso_note') s.entities[2].alternateKeys = [{ schemaName: 'contoso_freekey', displayName: 'Key', columns: ['contoso_note'] }]; return s; };
+    const org = createLifecycleOrg(), build = maker(org);
+    assert.equal((await build(with_(composed))).ok, true, column);
+    const r = await build(with_(apart));
+    assert.deepEqual([r.ok, org.find('contoso_frees', () => true).map((row) => row[column])], [true, [composed, apart]], `${column}: ${r.message}`);
+    assert.equal((await build(with_(apart))).ok, true, column);
+  }
+});
+
 test('child rows of a table whose kind cannot be read are not sent without their ids', LIMIT, async () => {
   const org = createLifecycleOrg();
   const build = maker(org);

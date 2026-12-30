@@ -16,6 +16,12 @@ const { runEnded, whyUnread, unreadHalt, answeredRefusal, refusedAsDuplicate, ta
 const lower = (name) => String(name).toLowerCase();
 const KEYED = 'model-apps/sample-rows/keyed/v1'; // the first line of the text an id is the hash of (sample-row-ids.js)
 
+// What an id takes of a key's value: two values give the same exactly when Dataverse, whose `eq` the rows are looked up with, was measured to take them as one (app-spec.js dashboardNameKey). That fold takes
+// one pair more as one, a Hangul syllable and the same one decomposed, which the service keeps apart: two rows can have them, so the syllables count here as they are written.
+// Where an environment's language tells accents apart too, two keys that differ by one alone still give one id: the second is then refused, and never added twice.
+const HANGUL = /[\uac00-\ud7a3\u1100-\u11ff\ua960-\ua97c\ud7b0-\ud7fb]/g; // syllables, and the letters they decompose into
+const keyValue = (value) => [dashboardNameKey(value), (value.match(HANGUL) || []).join('')];
+
 // What the ids take of table `e`, which this run did not make: read once a run (`facts`), null when there is no such table.
 async function factsOf(provision, e, facts, stage = 'rows') {
   const logical = lower(e.schemaName);
@@ -45,13 +51,13 @@ async function keyedRows(provision, { e, facts, made, who, entitySetFor, sayTher
   let group;
   return {
     /**
-     * Puts an id on each row of the seed group that states none. It is of the key's value alone , under the fold by which two values are one (sample-key-answers.js): the row is looked up by that value,
+     * Puts an id on each row of the seed group that states none. It is of the key's value alone (keyValue): the row is looked up by that value,
      * so another build that adds it, whatever else its spec says, is to be refused.
      */
     giveIds(given) {
       group = given;
       for (const { body } of group.records) {
-        if (!Object.keys(body).some((column) => lower(column) === lower(table.id))) body[table.id] = hashedId(KEYED, own, group.matchOn, dashboardNameKey(String(body[lower(group.matchOn)])));
+        if (!Object.keys(body).some((column) => lower(column) === lower(table.id))) body[table.id] = hashedId(KEYED, own, group.matchOn, ...keyValue(String(body[lower(group.matchOn)])));
       }
     },
     /**
