@@ -12,6 +12,9 @@ const differential = require('../helpers/cli-differential.js');
 const { PLUGIN_ROOT, REPO_ROOT } = require('../helpers/plugin-root.js');
 
 const TOOL = path.join(REPO_ROOT, '.github', 'release-comparison');
+// The tool makes its folder, and puts this process's temporary files in it, as soon as lib/setup.js is loaded, which some of the modules below do:
+// named before them, it is one of this file's own and goes with it.
+process.env.COMPARISON_ROOT = makeTempDir('release-comparison-');
 const lists = require(path.join(TOOL, 'lib', 'lists.js'));
 const { nextRelease } = require(path.join(TOOL, 'next-release.js'));
 const { gitIn, releasedOn, decide } = require(path.join(TOOL, 'baseline.js'));
@@ -245,11 +248,8 @@ test('only what one version varies in by itself is left out of a comparison', ()
   assert.deepEqual(['created file 666 a access as its folder', 'created file 666 a access not read'].map((text) => access.recorded({ scenarios: { s: { files: { f: text } } } })), [true, false], 'not read on both versions is no agreement');
 });
 
-test('the parts of a run are put together and judged only when they are one whole run, and what a run left can be judged again', async (t) => {
+test('the parts of a run are put together and judged only when they are one whole run, and what a run left can be judged again', async () => {
   const root = makeTempDir('assembly-');
-  const env = { ...process.env };
-  t.after(() => { for (const name of ['TEMP', 'TMP', 'TMPDIR', 'COMPARISON_ROOT']) { if (env[name] === undefined) delete process.env[name]; else process.env[name] = env[name]; } });
-  process.env.COMPARISON_ROOT = path.join(root, 'r');
   const { partsProblems, assemble, judgeRun, redsOf, rejudge } = require(path.join(TOOL, 'merge.js'));
   const { productionOf, controlOf, besideOthers } = require(path.join(TOOL, 'cross-version.js'));
   const { authored, unlike } = require(path.join(TOOL, 'lib', 'states.js'));
