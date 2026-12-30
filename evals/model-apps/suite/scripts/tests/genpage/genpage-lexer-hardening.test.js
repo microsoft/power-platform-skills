@@ -6,10 +6,9 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const v8 = require('node:v8');
 const path = require('node:path');
-const { Session } = require('node:inspector');
-const { pathToFileURL } = require('node:url');
 const { measureMs: measure } = require('../helpers/scaling-times.js');
 const { createBareRealm, moduleTexts } = require('../helpers/bare-commonjs.js');
+const { loadVendoredTypeScript } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'typescript-compiler.js'));
 const { blankNonCodePreservingTemplateExpressions, hasDefaultExport } = require(path.join(PLUGIN_ROOT, 'engine', 'features', 'pages', 'source-literals.js'));
 const { pageStructureProblems } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'page-structure.js'));
 const { extractNavTargets, navReferencedKeys, navMalformedRefs, navigationFrontier, resolvePageRefs, strayPageRefs } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'pageref-resolver.js'));
@@ -337,14 +336,15 @@ test('performance: malformed and dense navigation scans remain linear', () => {
 
 // A comment inside a navigation call is blank in the mask, and the property scan once looked back across the whole
 // blank run from every character of it: 2,000 / 4,000 / 8,000 / 16,000 characters took about 0.4 / 1.3 / 4.4 / 19 s.
-test('performance: a long comment inside a navigation call stays linear', async () => withNavigationWork(async (count, nav) => {
+test('performance: a long comment inside a navigation call stays linear', () => {
+  const count = pageWorkCounter();
   const call = (n) => `navigateTo({pageType:"generative",/* ${'c'.repeat(n)} */pageId:"PAGEREF_detail"});`;
   const [small, large] = [call(16000), call(64000)];
-  const low = await count(() => nav.extractNavTargets(small));
-  const high = await count(() => nav.extractNavTargets(large));
+  const low = count((nav) => nav.extractNavTargets(small)).steps;
+  const high = count((nav) => nav.extractNavTargets(large)).steps;
   assert.deepStrictEqual(extractNavTargets(call(64000)).map((t) => [t.kind, t.key]), [['pageref', 'detail']]);
-  assert.ok(high < 9 * low, `4x the comment took ${low} -> ${high} block executions`);
-}));
+  assert.ok(high < 9 * low, `4x the comment took ${low} -> ${high} steps`);
+});
 test('lexer keeps LS and PS legal inside string literals while comments still terminate on them', () => {
   assert.equal(hasDefaultExport('const s = "a\u2028b";\nexport default function Page() { return null; }\n'), true);
   assert.equal(hasDefaultExport('const s = "a\u2029b";\nexport default function Page() { return null; }\n'), true);
@@ -363,79 +363,99 @@ function nestedFamily(kind, depth) {
   throw new Error(kind);
 }
 
-// Precise block coverage counts loop bodies as well as calls, so a re-scan in
-// the same function is still work. Count only the modules under test, not the runner.
-const LEXER_URLS = new Set(['engine/features/pages/source-literals.js', 'scripts/host/page-structure.js', 'scripts/host/pageref-resolver.js']
-  .map((file) => pathToFileURL(path.join(PLUGIN_ROOT, file)).href));
-
-async function withLexerWork(run, urls = LEXER_URLS) {
-  const session = new Session();
-  session.connect();
-  const post = (method, params = {}) => new Promise((resolve, reject) => session.post(method, params, (err, value) => err ? reject(err) : resolve(value)));
-  try {
-    await post('Profiler.enable');
-    await post('Profiler.startPreciseCoverage', { callCount: true, detailed: true });
-    await run(async (scan) => {
-      await post('Profiler.takePreciseCoverage'); // reset counters before each sample
-      scan();
-      const { result } = await post('Profiler.takePreciseCoverage');
-      const work = result.filter(({ url }) => urls.has(url)).flatMap(({ functions }) => functions)
-        .reduce((sum, { ranges }) => sum + ranges.reduce((n, range) => n + range.count, 0), 0);
-      assert.ok(work > 0, 'lexer work is visible to precise coverage');
-      return work;
-    });
-  } finally {
-    session.disconnect();
-  }
-}
-
+const LEXER = 'engine/features/pages/source-literals.js';
 const NAVIGATION = 'engine/features/pages/pageref-resolver.js';
+const STRUCTURE = 'engine/features/pages/page-structure.js';
 const PAGE_VIEWS = 'engine/features/pages/typescript-views.js';
 
-function withNavigationWork(run) {
-  const texts = moduleTexts([NAVIGATION, PAGE_VIEWS]);
-  // Compile fresh after coverage starts: optimized functions from earlier tests
-  // can report only part of their block counts when coverage is enabled later.
-  return withLexerWork(async (count) => {
-    const realm = createBareRealm({ texts });
-    const engine = realm.require(NAVIGATION);
-    const options = { pageViews: realm.require(PAGE_VIEWS).createPageViews({ parserCheck: () => false }) };
-    const nav = Object.fromEntries(['extractNavTargets', 'navMalformedRefs', 'strayPageRefs', 'resolvePageRefs']
-      .map((name) => [name, (...args) => engine[name](...args, options)]));
-    // Block counts don't see how much text a native slice handles. Count the
-    // requested spans in this realm only, including slices of an already-edited page.
-    const sliceUnits = realm.run(`(run) => {
-      const slice = String.prototype.slice;
-      let units = 0;
-      String.prototype.slice = function (...args) {
-        const part = Reflect.apply(slice, this, args);
-        units += part.length;
-        return part;
-      };
-      try { run(); } finally { String.prototype.slice = slice; }
-      return units;
-    }`);
-    await run(count, nav, sliceUnits);
-  }, new Set(Object.keys(texts).map((name) => `bare:${name}`)));
+// A fresh realm can reuse V8's cached compilation: precise coverage then reports
+// function-only ranges for code that previously reported blocks. Turning off
+// optimization alone does not fix this. Count entries and loop iterations in
+// these test-only copies instead, independent of compilation and collection.
+const TICK = '++__pageWork';
+function instrumentPageWork(file, text) {
+  const ts = loadVendoredTypeScript();
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS);
+  assert.deepEqual(source.parseDiagnostics, [], file);
+  const inserts = [];
+  function visit(node) {
+    if (ts.isFunctionLike(node) && node.body) {
+      const body = node.body;
+      if (ts.isBlock(body)) {
+        // Leave any local directive prologue first.
+        const first = body.statements.find((stmt) => !ts.isExpressionStatement(stmt) || !ts.isStringLiteral(stmt.expression));
+        inserts.push([first ? first.getStart(source) : body.end - 1, `${TICK};`]);
+      } else {
+        inserts.push([body.getStart(source), `(${TICK},`], [body.end, ')']);
+      }
+    } else if (ts.isIterationStatement(node, false)) {
+      const body = node.statement;
+      if (ts.isBlock(body)) inserts.push([body.getStart(source) + 1, `${TICK};`]);
+      else inserts.push([body.getStart(source), `{${TICK};`], [body.end, '\n}']);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  for (const [at, code] of inserts.sort((a, b) => b[0] - a[0])) text = text.slice(0, at) + code + text.slice(at);
+  return text;
 }
 
-test('performance: nested template families scale through the general scanner', async () => withLexerWork(async (count) => {
+let countedTexts;
+function pageWorkCounter() {
+  if (!countedTexts) {
+    const measured = [LEXER, NAVIGATION, STRUCTURE, PAGE_VIEWS];
+    countedTexts = moduleTexts(measured);
+    for (const file of measured) countedTexts[file] = instrumentPageWork(file, countedTexts[file]);
+  }
+  const realm = createBareRealm({ texts: countedTexts, bootstrap: 'let __pageWork = 0; let __sliceUnits = 0;' });
+  const lexer = realm.require(LEXER);
+  const nav = realm.require(NAVIGATION);
+  const structure = realm.require(STRUCTURE);
+  const { createPageViews } = realm.require(PAGE_VIEWS);
+  // Count a slice by its length, not as one tick: the old rewrite sliced almost
+  // an entire page at every call. The wrapper stays in this realm only.
+  realm.run(`{
+    const slice = String.prototype.slice;
+    String.prototype.slice = function (...args) {
+      const part = Reflect.apply(slice, this, args);
+      __sliceUnits += part.length;
+      return part;
+    };
+  }`);
+  const reset = realm.run('() => { __pageWork = __sliceUnits = 0; }');
+  const counts = realm.run('() => [__pageWork, __sliceUnits]');
+  return (scan) => {
+    // Each sample starts with an empty one-page cache, but a composite operation
+    // can reuse it just as the host's sequential navigation checks do.
+    const options = { pageViews: createPageViews({ parserCheck: () => false }) };
+    const api = { mask: lexer.blankNonCodePreservingTemplateExpressions };
+    for (const name of ['extractNavTargets', 'navMalformedRefs', 'strayPageRefs', 'resolvePageRefs']) api[name] = (...args) => nav[name](...args, options);
+    api.structure = (code) => structure.pageStructureProblems(code, options);
+    reset();
+    const result = scan(api);
+    const [steps, sliced] = counts();
+    assert.ok(steps > 0, 'the instrumented page code ran');
+    return { steps, sliced, result };
+  };
+}
+
+test('performance: nested template families scale through the general scanner', () => {
+  const count = pageWorkCounter();
   for (const kind of ['digit', 'ident', 'text', 'call', 'jsx', 'arrow-object', 'object-braces']) {
     const small = nestedFamily(kind, 250);
     const large = nestedFamily(kind, 1000);
     for (const [name, scan, expected] of [
-      ['template-preserving mask', (code) => blankNonCodePreservingTemplateExpressions(code).length, large.length],
-      ['nav extraction', extractNavTargets, []],
-      ['structure gate', pageStructureProblems, []],
+      ['template-preserving mask', (api, code) => api.mask(code).length, large.length],
+      ['nav extraction', (api, code) => [...api.extractNavTargets(code)], []],
+      ['structure gate', (api, code) => [...api.structure(code)], []],
     ]) {
-      const low = await count(() => scan(small));
-      let result;
-      const high = await count(() => { result = scan(large); });
+      const low = count((api) => scan(api, small)).steps;
+      const { steps: high, result } = count((api) => scan(api, large));
       assert.deepStrictEqual(result, expected, `${kind}: ${name}`);
-      assert.ok(high < 9 * low, `${kind}: ${name}, 4x nesting took ${low} -> ${high} block executions`);
+      assert.ok(high < 9 * low, `${kind}: ${name}, 4x nesting took ${low} -> ${high} steps`);
     }
   }
-}));
+});
 
 // Ordinary pages hold MANY shallow templates rather than one deep one, and a fix for depth must not tax
 // them: an earlier attempt re-walked every template seen so far for each `${…}` body, and a 154 KB page
@@ -447,18 +467,19 @@ function shallowPage(lines) {
     + '\nexport default function Page() { return <div className={`x ${v0}`}>{s0}</div>; }\n';
 }
 
-test('performance: many shallow templates stay linear', async () => withLexerWork(async (count) => {
-  const all = (code) => {
-    blankNonCodePreservingTemplateExpressions(code);
-    extractNavTargets(code);
-    pageStructureProblems(code);
+test('performance: many shallow templates stay linear', () => {
+  const count = pageWorkCounter();
+  const all = (api, code) => {
+    api.mask(code);
+    api.extractNavTargets(code);
+    api.structure(code);
   };
   const small = shallowPage(1000);
   const large = shallowPage(4000);
-  const low = await count(() => all(small));
-  const high = await count(() => all(large));
-  assert.ok(high < 9 * low, `4x the source took ${(high / low).toFixed(1)}x the work (${low} -> ${high} block executions)`);
-}));
+  const low = count((api) => all(api, small)).steps;
+  const high = count((api) => all(api, large)).steps;
+  assert.ok(high < 9 * low, `4x the source took ${(high / low).toFixed(1)}x the work (${low} -> ${high} steps)`);
+});
 
 // Page source is untrusted, so its nesting may not decide whether the lexer finishes: the lexer keeps
 // its frames on the heap, and a template nested 50,000 deep is read like any other.
@@ -559,28 +580,25 @@ test('execution oracle: a rewrite changes only the calls JavaScript makes with a
   }
 });
 
-test('performance: resolving a page with thousands of calls is linear', async () => withNavigationWork(async (count, nav, sliceUnits) => {
+test('performance: resolving a page with thousands of calls is linear', () => {
+  const count = pageWorkCounter();
   const call = 'navigateTo({pageType:"generative",pageId:"PAGEREF_detail"});';
   const page = (calls) => 'export default ()=>null;' + call.repeat(calls);
   const keyToId = new Map([['detail', '11111111-2222-4333-8444-555555555555']]);
   const resolve = (code) => resolvePageRefs(new Map([['x', { code }]]), keyToId);
   const small = page(2048);
   const large = page(8192);
-  async function work(code) {
-    let sliced;
-    const blocks = await count(() => { sliced = sliceUnits(() => nav.resolvePageRefs(new Map([['x', { code }]]), keyToId)); });
-    return { blocks, sliced };
-  }
-  const low = await work(small);
-  const high = await work(large);
-  assert.ok(high.blocks < 7 * low.blocks, `4x the calls took ${low.blocks} -> ${high.blocks} block executions`);
+  const work = (code) => count((nav) => nav.resolvePageRefs(new Map([['x', { code }]]), keyToId));
+  const low = work(small);
+  const high = work(large);
+  assert.ok(high.steps < 7 * low.steps, `4x the calls took ${low.steps} -> ${high.steps} steps`);
   // The old right-to-left rewrite sliced the prefix and suffix of the whole
   // page per call. The surrounding JS loop counts alone cannot see that work.
   assert.ok(high.sliced < 7 * low.sliced, `4x the calls sliced ${low.sliced} -> ${high.sliced} code units`);
   const { deployment, unresolved, residual } = resolve(large);
   assert.deepStrictEqual([unresolved, residual], [[], []]);
   assert.strictEqual(deployment.get('x'), large.replace(/"PAGEREF_detail"/g, '"11111111-2222-4333-8444-555555555555"'));
-}));
+});
 
 // A call nested in another's data is the shape of a wizard or a chain of deep links. Each call used to copy and scan
 // its whole nested object, once per key, so doubling the depth quadrupled the time: depth 512 took about 0.7 s and
@@ -595,13 +613,16 @@ function nestedNavigation(depth, kind) {
   throw new Error(kind);
 }
 
-test('performance: nested navigation objects scale linearly with depth', async () => withNavigationWork(async (count, nav) => {
+test('performance: nested navigation objects scale linearly with depth', () => {
+  const count = pageWorkCounter();
   for (const kind of ['valid', 'valid, pageId last', 'balanced but malformed', 'pageId expression']) {
     const small = nestedNavigation(256, kind);
     const large = nestedNavigation(2048, kind);
-    const low = await count(() => nav.extractNavTargets(small));
-    const high = await count(() => nav.extractNavTargets(large));
-    assert.ok(high < 20 * low, `${kind}: 8x the depth took ${low} -> ${high} block executions`);
+    const scan = (code) => count((nav) => nav.extractNavTargets(code)).steps;
+    const low = scan(small);
+    const high = scan(large);
+    assert.ok(high < 20 * low, `${kind}: 8x the depth took ${low} -> ${high} steps`);
+    assert.equal(scan(small), low, `${kind}: the small count is exact after the large run`);
   }
   // The result is the same at any depth: every call is a target (the malformed family has one real call at the bottom).
   const targets = extractNavTargets(nestedNavigation(512, 'valid'));
@@ -613,7 +634,7 @@ test('performance: nested navigation objects scale linearly with depth', async (
   const source = nestedNavigation(512, 'valid, pageId last');
   const resolved = resolvePageRefs(new Map([['x', { code: source }]]), new Map([['detail', 'gp']])).deployment.get('x');
   assert.strictEqual(resolved, source.replace(/"PAGEREF_detail"/g, '"gp"'));
-}));
+});
 
 // Every level of this chain is a malformed value holding the token of every level below it: n values, n tokens, and each value's
 // tokens a range of the one sorted list. Copying each value's tokens would grow as n²/2 (n = 8,192: 33.5 million entries, 256 MiB) and
@@ -634,7 +655,7 @@ function retainedValues(value, seen = new Set()) {
   return count;
 }
 
-test('performance: nested malformed values hold two indexes each, not copies of their tokens', async () => {
+test('performance: nested malformed values hold two indexes each, not copies of their tokens', () => {
   // Correct first, at a size where every value can be checked against its own text.
   const small = nestedMalformed(48);
   const found = extractNavTargets(small);
@@ -653,13 +674,12 @@ test('performance: nested malformed values hold two indexes each, not copies of 
   assert.ok(retainedValues(big) <= 16 * n, `${retainedValues(big)} values kept alive by ${n} targets`);
   assert.ok(big.every((target) => Object.values(target).every((value) => !Array.isArray(value))), 'no target keeps a list');
 
-  await withNavigationWork(async (count, nav) => {
-    const diagnose = (code) => { nav.extractNavTargets(code); nav.navMalformedRefs(code); nav.strayPageRefs(code); };
-    const [smallCode, largeCode] = [nestedMalformed(512), nestedMalformed(4096)];
-    const low = await count(() => diagnose(smallCode));
-    const high = await count(() => diagnose(largeCode));
-    assert.ok(high < 20 * low, `8x the depth took ${low} -> ${high} block executions`);
-  });
+  const count = pageWorkCounter();
+  const diagnose = (nav, code) => { nav.extractNavTargets(code); nav.navMalformedRefs(code); nav.strayPageRefs(code); };
+  const [smallCode, largeCode] = [nestedMalformed(512), nestedMalformed(4096)];
+  const low = count((nav) => diagnose(nav, smallCode)).steps;
+  const high = count((nav) => diagnose(nav, largeCode)).steps;
+  assert.ok(high < 20 * low, `8x the depth took ${low} -> ${high} steps`);
 
   // What the result keeps alive, measured by the engine: copying each value's tokens would keep about 64 MiB alive at n = 4,096. Skipped where
   // the collector cannot be asked for (it needs --expose-gc, which this enables at run time).
