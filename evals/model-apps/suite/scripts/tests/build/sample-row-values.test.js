@@ -261,39 +261,46 @@ test('a bind whose name is not in the case the spec declares is said wherever a 
   assert.deepEqual([warned(bound(bindOf('contoso_buyerid_account'), [BUYER, { ...BUYER, schemaName: 'contoso_buyerid', type: 'Text' }])), warned(bound(bindOf('ownerid')))], [[], []]);
 });
 
-test('a run stops before its first write at a bind Dataverse has no name for, and goes on at one it has although the spec writes the column otherwise', { timeout: 120000 }, async () => {
+test('a bind in another case than the spec writes the column stops no build: its row may never be sent, and the column may have that name', { timeout: 120000 }, async () => {
   const { createLifecycleOrg } = require('../helpers/fake-lifecycle-org.js');
   const { createLifecycleHarness } = require('../helpers/lifecycle-harness.js');
   const { makeTempDir } = require('../helpers/temp-dirs.js');
   const world = () => {
-    const org = createLifecycleOrg(), sent = [];
+    const org = createLifecycleOrg(), inserted = [];
     const harness = createLifecycleHarness({ ...org, request: async (req) => {
-      sent.push(`${req.method} ${decodeURIComponent(req.url).replace(/^.*\/v9\.\d/, '')}`);
+      if (/\/contoso_tasks\/Microsoft\.Dynamics\.CRM\.CreateMultiple$/.test(req.url)) inserted.push(...JSON.parse(req.body).Targets);
+      // Metadata that lags says nothing of the columns' names, by an empty list or by a 404.
+      if (/\/ManyToOneRelationships\?.*ReferencingEntityNavigationPropertyName&/.test(decodeURIComponent(req.url))) return inserted.lagging = { statusCode: 404, body: '{}' };
       return org.request(req);
     } }, makeTempDir('bind-names-'));
-    const build = async (spec) => { sent.length = 0; try { const { result } = await harness.build(spec, { verify: false }); return { ok: result.ok, code: ((result.errors || [])[0] || {}).code, said: JSON.stringify(result.errors) }; } catch (e) { return { ok: false, code: e.code, said: e.message }; } };
-    // The names the platform gave a table's lookups; the fake gives the lower-cased one, or none.
-    const called = (names) => { for (const r of org.metadata.relationships.values()) if (names[r.ReferencingAttribute]) r.ReferencingEntityNavigationPropertyName = names[r.ReferencingAttribute] + (r.ReferencingAttribute === 'contoso_buyerid' ? `_${r.ReferencedEntity}` : ''); };
-    return { org, sent, build, called };
+    const build = async (spec) => { inserted.length = 0; const { result } = await harness.build(spec, { verify: false }); assert.equal(result.ok, true, JSON.stringify(result.errors)); return inserted.map((row) => row.contoso_name || row.contoso_note); };
+    return { org, build, inserted };
   };
-  const reads = (sent) => sent.filter((l) => l.includes('/ManyToOneRelationships?')).length;
-  const writes = (sent) => sent.filter((l) => !l.startsWith('GET')).length;
-  for (const [written, right] of MISCASED) {
-    const { org, sent, build, called } = world();
-    const first = await build(bound(bindOf(written)));
-    assert.deepEqual([first.ok, first.code, writes(sent), reads(sent)], [false, 'SAMPLE_DATA_BIND_UNKNOWN', 0, 1], first.said);
-    assert.ok(first.said.includes(`'${written}@odata.bind' names no column of contoso_Task`) && first.said.includes(`Write '${right}@odata.bind'`) && first.said.includes('Nothing was written.'), first.said);
-    // The right name asks nothing.
-    const built = await build(bound(bindOf(right)));
-    assert.deepEqual([built.ok, reads(sent), org.find('contoso_tasks', () => true).length], [true, 0, 1], built.said);
-    // Made by an earlier build under the other spelling: that is its name, whatever the spec writes now.
-    called({ contoso_buyerid: written.toLowerCase().startsWith('contoso_buyerid') ? written.slice(0, 'contoso_buyerid'.length) : 'contoso_BuyerId', contoso_projectid: 'contoso_projectid' });
-    const again = await build(bound(bindOf(written)));
-    assert.deepEqual([again.ok, reads(sent)], [written !== 'contoso_BuyerId_Contact', 1], `${written}: ${again.said}`);
+  const warns = (spec) => assert.equal(validateAppSpec(spec, { profile: 'deploy' }).warnings.filter((w) => w.includes('is not how the App Spec writes that column')).length, 1);
+  const rows = (...tasks) => { const spec = specOf(tasks); spec.entities[1].columns.push(BUYER); return spec; };
+  for (const [written] of MISCASED) {
+    const bind = bindOf(written);
+    // On a row that is there already, alone and beside a new one: it is not sent.
+    const { build, inserted } = world();
+    await build(rows({ contoso_name: 'T0' }));
+    const there = rows({ contoso_name: 'T0', ...bind }), beside = rows({ contoso_name: 'T0', ...bind }, { contoso_name: 'T1' });
+    warns(there); warns(beside);
+    assert.deepEqual([await build(there), await build(beside)], [[], ['T1']], written);
+    // On rows without a key in a table that has rows: they are left out.
+    const left = world();
+    await left.build(rows({ contoso_note: 'n0' }));
+    assert.deepEqual(await left.build(rows({ contoso_note: 'n0', ...bind })), [], written);
+    // On a new row, whose column an earlier build made: it is sent as it is written, and no name is asked for.
+    assert.deepEqual(await build(rows({ contoso_name: 'T2', ...bind })), ['T2'], written);
+    assert.ok(`${written}@odata.bind` in inserted[0] && inserted.lagging === undefined, written);
   }
-  // A read that does not say lets the row through, as before.
-  const { build } = world();
-  assert.equal((await build(bound({}))).ok, true);
+});
+
+test('a run whose insert Dataverse refuses for the name of a bind has said the right one', async () => {
+  const run = command(appFolder(bound(bindOf('contoso_buyerid_account'))), { argv: ['--sample-data'], engine: () => { throw new Error("sample-data failed: An undeclared property 'contoso_buyerid_account' which only has property annotations in the payload"); } });
+  assert.match(String((await settle(run)).thrown), /An undeclared property/);
+  const said = run.cli.stderrText();
+  assert.ok(said.includes("Write 'contoso_BuyerId_account@odata.bind'") && run.calls.includes('engine'), said);
 });
 
 test('the command refuses the rows before it opens the workspace; without --sample-data it builds as it did', async () => {

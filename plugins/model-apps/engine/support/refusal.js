@@ -30,7 +30,7 @@ const FAILURE_CODES = Object.freeze([
   'managed-form-unsettled', 'managed-not-settled', 'managed-publication-unconfirmed', 'metadata-not-ready',
   'workflow-state-path-unavailable', 'workspace-copy-unsent-edits',
   // a build halt made with a literal code (transport/halt.js)
-  'APP_MAIN_FORMS_EXACT_UNAUTHORIZED', 'ARTIFACT_CREATE_OUTCOME_UNKNOWN', 'SAMPLE_DATA_BIND_UNKNOWN', 'SAMPLE_DATA_KEY_REPEATED', 'SAMPLE_DATA_PARENT_NOT_ADDED',
+  'APP_MAIN_FORMS_EXACT_UNAUTHORIZED', 'ARTIFACT_CREATE_OUTCOME_UNKNOWN', 'SAMPLE_DATA_KEY_REPEATED', 'SAMPLE_DATA_PARENT_NOT_ADDED',
   'SAMPLE_DATA_STATE_UNREAD', 'already-exists', 'alt-key-name-length-not-set', 'app-copy-unpushed-edits', 'app-header-unpublished',
   'app-name-taken', 'bpf-role-grant-failed', 'bpf-role-unresolved', 'bpf-unique-name-conflict', 'configuration-intent-invalid',
   'configuration-prerequisite-not-applied', 'form-page-embeds-incomplete', 'grant-view-unavailable', 'language-not-provisioned',

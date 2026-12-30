@@ -3319,7 +3319,7 @@ async function provisionSampleData(options) {
   const { entities, statusReasonValues } = dataModel;
 
   const createdIds = {}; // logical -> ids (accumulator across entities for parent-bind resolution)
-  refuseUnmatchableSampleRows(given); const asking = prior === null ? require('./sample-bind-names.js').refuseUnknownBinds(provision, given, 'rows') : null; if (asking) await asking; // else the caller's look before its first write did
+  refuseUnmatchableSampleRows(given);
   // The data model gives a table its MetadataId only from the acknowledged answer of its own create.
   const madeHere = (logical) => (createdTables instanceof Set && createdTables.has(logical))
     || Object.values(entities).some((t) => t && t.metadataId && t.logicalName === logical);

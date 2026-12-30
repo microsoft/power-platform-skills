@@ -126,28 +126,26 @@ function checksOf(spec, entity) {
 
 const BIND = '@odata.bind';
 /**
- * The binds a table's rows write themselves whose name is, but for the case of its letters, that of a lookup or Customer column the spec places on the table: [{ row, name, column, right }], one a name,
- * `column` the logical name and `right` the names in the case the spec declares. A build that makes the column gives it that name; one that is there already keeps its own, which only the environment
- * knows (features/tables/sample-bind-names.js).
+ * The binds a table's rows write themselves whose name is, but for the case of its letters, that of a lookup or Customer column the spec places on the table: [{ row, name, right }], one a name,
+ * `right` the names in the case the spec declares. A build that makes the column gives it that name; one that is there already keeps its own, which the spec does not say.
  */
 function miscasedBinds(spec, entity, rows) {
   const written = new Map();
   listOf(rows).forEach((row, i) => { if (isRecord(row)) for (const key of Object.keys(row)) if (key.endsWith(BIND) && !written.has(key)) written.set(key, i); });
   if (!written.size) return [];
-  const names = new Map(); // a name in lower case -> { column, right }
+  const names = new Map(); // a name in lower case -> the right ones
   const related = new Set(listOf(spec.relationships).filter((r) => isRecord(r) && r.type === 'OneToMany' && r.lookup && lower(r.referencing) === lower(entity.schemaName)).map((r) => lower(r.lookup.schemaName)));
   for (const [column, facts] of declaredOf(spec, entity)) {
     const type = oneType(facts);
     const ends = type === 'Customer' ? ['_account', '_contact'] : type === 'Lookup' && related.has(column) ? [''] : [];
-    for (const end of ends) names.set(column + end, { column, right: [...facts.spellings].map((s) => s + end) });
+    for (const end of ends) names.set(column + end, [...facts.spellings].map((s) => s + end));
   }
   return [...written].flatMap(([key, row]) => {
     const name = key.slice(0, -BIND.length);
-    const known = names.get(lower(name));
-    return known && !known.right.includes(name) ? [{ row, name, ...known }] : [];
+    const right = names.get(lower(name));
+    return right && !right.includes(name) ? [{ row, name, right }] : [];
   });
 }
-const writeBind = (right) => `Write ${right.map((name) => `'${name}${BIND}'`).join(' or ')}`;
 
 const MAX_ROWS_NAMED = 10;
 const alsoIn = (rows) => (!rows.length ? '' : ` The same goes for row${rows.length === 1 ? '' : 's'} ${rows.slice(0, MAX_ROWS_NAMED).join(', ')}${rows.length > MAX_ROWS_NAMED ? ` and ${rows.length - MAX_ROWS_NAMED} more` : ''}.`);
@@ -187,9 +185,9 @@ function sampleRowValueFindings(spec, entity, rows, table = Object.keys(spec.sam
 // it judges the spec without adding them, and nothing where the spec is only read to verify, preview or tear down what is deployed.
 function reportSampleRowValues({ spec, entity, table, rows, errors, warnings, refuse, notLoaded }) {
   if (!refuse && !notLoaded) return;
-  // Said and not refused: a column an earlier build made in another case has that name, and the row is right. A run that adds the rows asks the environment.
+  // Said and not refused: a column an earlier build made in another case has that name, and the row is right; and a row that is there already, or left out, is not sent at all.
   for (const { row, name, right } of miscasedBinds(spec, entity, rows)) {
-    warnings.push(`sampleData['${table}'][${row}]: '${name}${BIND}' is not how the App Spec writes that column. Dataverse tells these names apart by case, and refuses a row with one it does not have. ${writeBind(right)}, unless the column was made in the other case before.`);
+    warnings.push(`sampleData['${table}'][${row}]: '${name}${BIND}' is not how the App Spec writes that column. Dataverse tells these names apart by case, and refuses a row with one it does not have. Write ${right.map((r) => `'${r}${BIND}'`).join(' or ')}, unless the column was made in the other case before.`);
   }
   for (const finding of sampleRowValueFindings(spec, entity, rows, table)) {
     if (notLoaded) warnings.push(NOT_LOADED + finding);
@@ -197,4 +195,4 @@ function reportSampleRowValues({ spec, entity, table, rows, errors, warnings, re
   }
 }
 
-module.exports = { sampleRowValueFindings, reportSampleRowValues, miscasedBinds, writeBind };
+module.exports = { sampleRowValueFindings, reportSampleRowValues, miscasedBinds };

@@ -201,9 +201,8 @@ function assembleResult(spec, dataModel, sampleResult) {
   };
 }
 
-/** Whether a run of `document` adds sample rows without a key, with one on an undeclared column, or with a bind in another case than the spec's, which the environment's checkSampleRows decides on before the first write. */
-const checksSampleRows = (document, sampleData) => Boolean(sampleData && document.sampleData && sampleKeyTables(document).some((t) => t.ask || (t.problem && t.problem.kind === 'unkeyed')
-  || require('../../contract/sample-row-values.js').miscasedBinds(document, t.e, t.records).length));
+/** Whether a run of `document` adds sample rows without a key, or with one on an undeclared column, which the environment's checkSampleRows decides on before the first write. */
+const checksSampleRows = (document, sampleData) => Boolean(sampleData && document.sampleData && sampleKeyTables(document).some((t) => t.ask || (t.problem && t.problem.kind === 'unkeyed')));
 
 /**
  * The run over the operation's ports, each method read once here (takePorts).

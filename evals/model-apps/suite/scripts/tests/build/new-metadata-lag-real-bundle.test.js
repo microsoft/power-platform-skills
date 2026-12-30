@@ -286,7 +286,7 @@ test('any other refusal of the sample rows is final, and none of them is written
     if (before) finished(await w.run(null, { sampleData: false }));
     const run = await w.run({ when: INSERTS.task, how, times: Infinity });
     assert.equal(run.halt && run.halt.phase, 'sample-data', `${what}: ${run.halt && run.halt.message}`);
-    assert.deepEqual([run.posts(INSERTS.task).length, run.waits, w.rows('contoso_tasks', 'contoso_title')], [what.endsWith('bound so by the row') ? 0 : 1, [], []], what); // 0: stopped before the first write (sample-bind-names.js)
+    assert.deepEqual([run.posts(INSERTS.task).length, run.waits, w.rows('contoso_tasks', 'contoso_title')], [1, [], []], what);
     assert.doesNotMatch(run.halt.message, /has not caught up/, what);
   }
 });
