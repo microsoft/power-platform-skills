@@ -2208,7 +2208,7 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   themselves. A run that adds sample data (a build, or the page flow's table provisioning) adds them only where
   none can be there already: to a table that run creates, or one that a read of its rows, right before its own first row is added,
   shows is empty. It says that later builds
-  cannot match them. These rows get ids that every run of the spec works out alike, the first one's the same for every spec, so when two runs add rows to one table at once, or an
+  cannot match them, or, when every row states its own id, that later builds do not look for them by it. These rows get ids that every run of the spec works out alike, the first one's the same for every spec, so when two runs add rows to one table at once, or an
   insert that looked lost arrives late, Dataverse takes one run's rows and refuses the other's. That run then reads the ids in the table: when
   every one of its rows is there, they count as added, whatever was edited in them since (when the spec states all of their ids itself they count too, but no row still to be added is bound to them, since such ids do not show whose rows they are: the run stops, and running it again after the other one is right), child rows bind to them and the run goes on; when
   not (another spec's rows, some since deleted, a table with a single sample row, whose id does not say which spec it is from, or the table could not be read again),
@@ -2224,6 +2224,8 @@ set a custom status with `statusReason`. All are topologically inserted and boun
   things stop the run: a table whose rows, or whether they are this spec's, cannot be read for another reason (`SAMPLE_DATA_STATE_UNREAD`, before any sample row of that table is added; run it again), and rows
   to add that bind through `$parent` to a row that is left out and not known by its id (`SAMPLE_DATA_PARENT_NOT_ADDED`, naming both tables, before
   anything is written).
+  When an insert of such rows got no answer (`SAMPLE_DATA_OUTCOME_UNKNOWN`), **run the same command again first**: it adds the rows if the table is still empty, and, when all are there, leaves them and adds
+  the rows below them as just said. Remove rows only if that run stops because of them, or leaves out rows you need.
   A child table whose rows have a key and are all there already is left as it is, with a warning, so an unchanged
   rebuild finishes; give a **parent** table's rows a key to add more child rows later, unless this version or a later one added them, and at least one row but the first does not state its own id.
 - **`$parents`** is the array form of `$parent` — each entry binds one lookup, so a junction/intersect

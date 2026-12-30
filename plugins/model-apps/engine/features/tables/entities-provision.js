@@ -13,6 +13,7 @@ const { validateProvisionInput } = require('./provision-input.js');
 const { makeRunner, relationshipsInCreateOrder } = require('./entity-provision.js');
 const { sampleKeyTables, unkeyedSampleTables } = require('../../support/lazy-functions.js').lazyFunctions(() => require('./unkeyed-sample-rows.js'));
 const { quickCreateEnabledFor, askedPrimaryNameLength, keyWaitsForNameLength, sampleKeyNote } = require('../../contract/app-spec.js');
+const { statesOwnIds } = require('../../contract/sample-row-key.js');
 
 // Count the total steps in the plan for makeRunner's [n/total] narration.
 function computeTotal(input, opts) {
@@ -101,7 +102,7 @@ function buildPlan(input, opts) {
     // A key on a column the document does not declare is said first: the run reads its type, and what it finds decides how the rows are found.
     const tables = sampleKeyTables(input);
     const unkeyed = new Set(unkeyedSampleTables(input, tables).map((t) => t.table));
-    const notes = new Map(tables.map((t) => [t.table, sampleKeyNote(t.e, t.records, input) || (unkeyed.has(t.table) ? ' (no key: added only while the table is empty)' : '')]));
+    const notes = new Map(tables.map((t) => [t.table, sampleKeyNote(t.e, t.records, input) || (unkeyed.has(t.table) ? ` (${statesOwnIds(t.e, t.records) ? 'not found by the ids they state' : 'no key'}: added only while the table is empty)` : '')]));
     for (const [entityKey, records] of Object.entries(input.sampleData)) {
       if (Array.isArray(records) && records.length > 0) {
         plan.push(`${records.length} record(s) -> ${entityKey}${notes.get(entityKey) || ''}`);

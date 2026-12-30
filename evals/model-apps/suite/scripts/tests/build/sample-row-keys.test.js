@@ -63,6 +63,12 @@ const unkeyed = (row, { blank = false, unusable = false, miscased = null } = {})
   + `${miscased ? ` It writes the column as '${miscased}': a row's columns are read by their logical name, exactly, so write it ${miscased.toLowerCase()}.` : ''}`
   + `${unusable ? ' A multi-column alternate key, or one on a lookup or non-text column, cannot be used to find a sample row.' : ''} `
   + 'Give every row a unique contoso_name, or declare a single-column alternate key on a text column and give every row a unique value in it.';
+test('a row with no key that states its own id is said to have one, which no later build looks for', () => {
+  const said = (...ids) => validateAppSpec(spec(ids.map((id) => ({ contoso_count: 1, ...(id ? { Contoso_TicketId: id } : {}) })))).warnings.filter((w) => w.startsWith(AT(0)));
+  const id = (n) => `0000000${n}-0000-4000-8000-000000000001`;
+  assert.deepEqual(said(id(1), id(2)), [unkeyed(0).replace('cannot match this row', 'does not look for this row, nor for the id it states')]);
+  assert.deepEqual(said(id(1), null), [unkeyed(0)], 'only one of them');
+});
 // The fold the same-text findings name: the environment's collation cannot be read, so the default one's is assumed.
 const FOLD = "Dataverse's default collation ignores case and accents, and trailing spaces";
 const sameText = (row, column, value, other, otherRow = 0) => `${AT(row)}: ${column} value ${value} and row ${otherRow}'s ${other} are one value to Dataverse (${FOLD}); `

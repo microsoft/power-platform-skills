@@ -85,7 +85,7 @@ const { readBackLostTable, lostTableStopNote, uncertainCreate, sendChangeSet, se
 const { countingWrites, foldedKeyAnswers, keyFoldOf, sampleSeedingView, selfReferenceWaves } = require('./sample-key-answers.js'); // the SDK's lookup of the rows, read under the key's fold
 const { lazyFunctions, lazyExport, PREPARE } = require('../../support/lazy-functions.js'); const { familiesOf, [PREPARE]: loadFamilies } = lazyFunctions(() => require('../../support/sdk-families.js')); // the SDK's members where the SDK places them
 const { refusesSampleRows } = require('../../contract/sample-row-key.js'); const { sampleRowValueFindings } = lazyFunctions(() => require('../../contract/sample-row-values.js'));
-const { sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, sampleRowsDecider, sampleRowIds, decideRefused, identityReader, proofOf, unkeyedRowsWarning, readInPartWarning, leftOutNote } = lazyFunctions(() => require('./unkeyed-sample-rows.js')); // which tables' rows without a key are added
+const { sampleKeyTables, unkeyedSampleTables, sampleKeyTypes, withSampleKeyTypes, sampleRowsDecider, sampleRowIds, decideRefused, identityReader, proofOf, unkeyedRowsWarning, readInPartWarning, leftOutNote, keylessRerun } = lazyFunctions(() => require('./unkeyed-sample-rows.js')); // which tables' rows without a key are added
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
 // (requiredValueProblem, host/app-spec.js) - it refuses the rest instead of having them read as None here.
 const REQUIRED = (c) => (c.required === true ? 'ApplicationRequired' : c.required === 'recommended' ? 'Recommended' : 'None');
@@ -3368,7 +3368,7 @@ async function provisionSampleData(options) {
     if (keyless && (keyless.state === 'left' || keyless.state === 'there')) { runner.skip('sample-data', `${records.length} record(s) -> ${e.schemaName} (${leftOutNote(keyless)})`); continue; }
     writes = 0; bulkSends = 0; keyFold = null;
     const { seeder, live } = view;
-    let rowIds = null, left = null; // the rows' own ids, until the first insert is answered; and what becomes of the table when a row with one of them was there already
+    let rowIds = null, sentIds = null, left = null; // the rows' own ids, until the first insert is answered; and what becomes of the table when a row with one of them was there already
     await runner.run('sample-data', `${records.length} record(s) -> ${e.schemaName}`, async () => {
       const group = buildSeedGroup({ spec, e, records, statusReasonValues });
       keyFold = keyFoldOf(group, Object.keys(spec.sampleData).find((k) => k.toLowerCase() === e.schemaName.toLowerCase()) || e.schemaName);
@@ -3383,8 +3383,8 @@ async function provisionSampleData(options) {
 
       // One bulk insert of the rows at `indexes` (their primary names are the maker's words should its answer be lost); the view's count of inserts says whether a failure came after one left.
       // A lookup the view refused (two rows a sample row could be) fails the SDK's call: the step stops on the view's own refusal.
-      inserting = { table: e.schemaName, decided: deciding && deciding.decided }; late = null; const { insert } = sampleInsertStep(seeder, { late: (error, written) => late && late.stop(error, written), table: e.schemaName, matchOn: group.matchOn, rowNames: records.map((r) => r && r[e.primaryAttribute.schemaName]), bulkSends: () => (live ? bulkSends : null), heard: () => (live ? heard : null), keyOf: (i) => keyFold.keys[i], seeded, ids: () => createdIds[e.schemaName.toLowerCase()] });
-      rowIds = keyless && live ? await sampleRowIds({ logical, records: group.records, first: waves[0][0], table: keyless.table || madeTable(logical), who, digestOf: proof.digestOf }) : null;
+      inserting = { table: e.schemaName, decided: deciding && deciding.decided }; late = null; const { insert } = sampleInsertStep(seeder, { late: (error, written) => late && late.stop(error, written), table: e.schemaName, matchOn: group.matchOn, rowNames: records.map((r) => r && r[e.primaryAttribute.schemaName]), bulkSends: () => (live ? bulkSends : null), heard: () => (live ? heard : null), keyOf: (i) => keyFold.keys[i], seeded, ids: () => createdIds[e.schemaName.toLowerCase()], ...(keyless ? { rerun: () => keylessRerun(spec, e, records, sentIds) } : {}) });
+      rowIds = sentIds = keyless && live ? await sampleRowIds({ logical, records: group.records, first: waves[0][0], table: keyless.table || madeTable(logical), who, digestOf: proof.digestOf }) : null;
       const seed = async (...args) => {
         heard = { ids: null, found: new Map() }; if (keyFold) keyFold.found = heard.found;
         const made = await insert(...args).catch(async (err) => {
