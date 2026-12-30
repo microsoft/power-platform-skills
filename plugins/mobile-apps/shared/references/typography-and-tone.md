@@ -4,24 +4,37 @@
 
 ---
 
-## Built-In Host Font Presets (Preferred — Zero Installs, Zero `_layout.tsx` Edits)
+## Cross-Platform Font Presets (Preferred — App-Owned `@expo-google-fonts/*` + Host Font Engine)
 
-When `@microsoft/power-apps-native-host` includes `./fonts/*` subpaths, import a single tree-shakeable SIL OFL preset in `tamagui.config.ts` and pass `fontPreset` to `createPowerAppsTamaguiConfig()`. `PowerAppsProvider` discovers and loads the preset's static `.ttf` weights automatically via `expo-font`, and Metro bundles only the chosen preset (~110–350 KB):
+`@microsoft/power-apps-native-host` ships a cross-platform font engine (`createPowerAppsFontPreset`, `createPowerAppsFont`, and automatic `PowerAppsProvider` font loading) with **zero bundled third-party font binaries**. Each app installs only the pure-JS `@expo-google-fonts/<family>` package(s) it chooses (zero native code, zero Dev Player fingerprint drift, and `react-native-legal` automatically displays the exact SIL OFL 1.1 license in the app's native Third-Party Licenses screen):
 
-| Subpath | Pairing | Best for |
-| --- | --- | --- |
-| `@microsoft/power-apps-native-host/fonts/default` | `Inter` (0 KB extra) | General business / enterprise SaaS |
-| `@microsoft/power-apps-native-host/fonts/editorial` | `Lora` headings + `Inter` body | Hospitality, dining, wellness, concierge, reading |
-| `@microsoft/power-apps-native-host/fonts/luxury` | `Playfair Display` headings + `Inter` body | Boutique retail, luxury booking, private clienteling |
-| `@microsoft/power-apps-native-host/fonts/friendly` | `Nunito` headings + `Inter` body | Healthcare, coaching, education, community |
-| `@microsoft/power-apps-native-host/fonts/geometric` | `DM Sans` headings & body | E-commerce, fintech, modern consumer apps |
-| `@microsoft/power-apps-native-host/fonts/expressive` | `Space Grotesk` headings + `JetBrains Mono` codes | Live events, sports, creative studios |
-| `@microsoft/power-apps-native-host/fonts/industrial` | `Inter` + `JetBrains Mono` codes | Field inspections, dispatch, warehouse, IoT |
-| `@microsoft/power-apps-native-host/fonts/data` | `IBM Plex Sans` + `IBM Plex Mono` | Clinical, aviation, finance ops, dense schedules |
+| Preset | Package(s) (pure JS + `.ttf`) | Pairing | Best for |
+| --- | --- | --- | --- |
+| `default` | *(none — 0 KB)* | `Inter` | General business / enterprise SaaS |
+| `editorial` | `@expo-google-fonts/lora` | `Lora` headings + `Inter` body | Hospitality, dining, wellness, concierge, reading |
+| `luxury` | `@expo-google-fonts/playfair-display` | `Playfair Display` headings + `Inter` body | Boutique retail, luxury booking, private clienteling |
+| `friendly` | `@expo-google-fonts/nunito` | `Nunito` headings + `Inter` body | Healthcare, coaching, education, community |
+| `geometric` | `@expo-google-fonts/dm-sans` | `DM Sans` headings & body | E-commerce, fintech, modern consumer apps |
+| `expressive` | `@expo-google-fonts/space-grotesk`, `@expo-google-fonts/jetbrains-mono` | `Space Grotesk` headings + `JetBrains Mono` codes | Live events, sports, creative studios |
+| `industrial` | `@expo-google-fonts/jetbrains-mono` | `Inter` + `JetBrains Mono` codes | Field inspections, dispatch, warehouse, IoT |
+| `data` | `@expo-google-fonts/ibm-plex-sans`, `@expo-google-fonts/ibm-plex-mono` | `IBM Plex Sans` + `IBM Plex Mono` | Clinical, aviation, finance ops, dense schedules |
+
+After approval, install the chosen pure-JS package (`npm install @expo-google-fonts/lora`) and wire `tamagui.config.ts` (zero edits to `app/_layout.tsx` needed — `PowerAppsProvider` loads native weights via `expo-font` and registers true weight-aware `@font-face` rules on web automatically):
 
 ```ts
 // tamagui.config.ts (inside CUSTOMIZATION START..END)
-import { fontPreset } from '@microsoft/power-apps-native-host/fonts/editorial';
+import { Lora_600SemiBold, Lora_700Bold } from '@expo-google-fonts/lora';
+import {
+  createPowerAppsFontPreset,
+  createPowerAppsTamaguiConfig,
+  withPowerAppsSemanticAliases,
+} from '@microsoft/power-apps-native-host/config/tamaguiConfig';
+
+const fontPreset = createPowerAppsFontPreset({
+  id: 'editorial',
+  label: 'Editorial (Lora + Inter)',
+  heading: { family: 'Lora', weights: { 600: Lora_600SemiBold, 700: Lora_700Bold } },
+});
 
 const customConfig = {
   fontPreset,
@@ -29,9 +42,9 @@ const customConfig = {
 };
 ```
 
-`apply-look.js` wires the matching host preset automatically (or accepts `--font-preset <id>`) whenever the installed host ships `./fonts/*`, and omits it cleanly on older hosts. Shared components in `@/components` (`ScreenHeader`, `Hero`, `SectionHeader`, `ModalHeader`, `BottomSheet`, `MediaCard`, `EmptyState`, `ErrorState`) already use `fontFamily="heading"`; use `className="font-heading"` for screen-specific display titles and `className="font-mono"` for operational codes, order numbers, bays, and IDs.
+`apply-look.js` wires `createPowerAppsFontPreset(...)` automatically (or accepts `--font-preset <id>`) whenever the installed host exports `createPowerAppsFontPreset` and the recipe's `@expo-google-fonts/*` package(s) are installed; when the font package is not yet installed, `apply-look.js` leaves the app cleanly on `Inter` and reports `recommendedFontPackages` in its JSON output. Shared components in `@/components` (`ScreenHeader`, `Hero`, `SectionHeader`, `ModalHeader`, `BottomSheet`, `MediaCard`, `EmptyState`, `ErrorState`) already use `fontFamily="heading"`; use `className="font-heading"` for screen display titles and `className="font-mono"` for operational codes, order numbers, bays, and IDs.
 
-For a custom corporate `.ttf` or another Google Font (`@expo-google-fonts/*`, pure JS + `.ttf`, zero native rebuild), build the Tamagui font with `createPowerAppsFont({ family, role, face })` from `@microsoft/power-apps-native-host/config/tamaguiConfig` and pass the static asset map to `<PowerAppsProvider fonts={...}>` (or follow the manual catalog below on older hosts).
+Any other Google Font (`@expo-google-fonts/<name>`) or customer-supplied corporate `.ttf` (`{ 700: require('./assets/fonts/Brand-Bold.ttf') }`) works through the exact same `createPowerAppsFontPreset(...)` API.
 
 ---
 

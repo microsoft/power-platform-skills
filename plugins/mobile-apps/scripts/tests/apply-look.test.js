@@ -216,27 +216,42 @@ test('CLI rejects invalid arguments cleanly with exit code 1', (t) => {
   }
 });
 
-test('wires host fontPreset when installed host ships ./fonts/* and omits it cleanly on older hosts', (t) => {
+test('wires createPowerAppsFontPreset when host engine and @expo-google-fonts/* packages are installed, and degrades cleanly otherwise', (t) => {
   const root = makeApp(t);
 
-  // Older host (no fonts/ directory): showcase applies cleanly with no fontPreset import.
-  const withoutHostFonts = applyLook({ workingDir: root, direction: 'showcase' });
-  assert.equal(withoutHostFonts.status, 'ok');
-  assert.equal(withoutHostFonts.fontPreset, undefined);
-  assert.doesNotMatch(fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8'), /\/fonts\//);
+  // Older host (no createPowerAppsFontPreset): showcase applies cleanly with no fontPreset or recommendation.
+  const olderHost = applyLook({ workingDir: root, direction: 'showcase' });
+  assert.equal(olderHost.status, 'ok');
+  assert.equal(olderHost.fontPreset, undefined);
+  assert.equal(olderHost.recommendedFontPackages, undefined);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8'), /createPowerAppsFontPreset/);
 
-  // Updated host with bundled subpath presets: showcase automatically wires `editorial`.
-  const hostFontsDir = path.join(root, 'node_modules', '@microsoft', 'power-apps-native-host', 'fonts');
-  fs.mkdirSync(hostFontsDir, { recursive: true });
-  for (const name of ['editorial', 'luxury', 'industrial', 'friendly']) {
-    fs.writeFileSync(path.join(hostFontsDir, `${name}.mjs`), 'export const fontPreset = {};\n');
+  // Updated host with font engine, but @expo-google-fonts/lora not installed yet: stays valid on Inter
+  // and surfaces `recommendedFontPackages` so the caller can offer the pure-JS install.
+  const hostConfigFile = path.join(root, 'node_modules', '@microsoft', 'power-apps-native-host', 'lib', 'commonjs', 'config', 'tamaguiConfig.js');
+  fs.mkdirSync(path.dirname(hostConfigFile), { recursive: true });
+  fs.writeFileSync(hostConfigFile, 'exports.createPowerAppsFontPreset = () => ({});\n');
+
+  const missingPkg = applyLook({ workingDir: root, direction: 'showcase' });
+  assert.equal(missingPkg.status, 'ok');
+  assert.equal(missingPkg.fontPreset, undefined);
+  assert.deepEqual(missingPkg.recommendedFontPackages, ['@expo-google-fonts/lora']);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8'), /@expo-google-fonts\/lora/);
+
+  // Once @expo-google-fonts/lora and playfair-display are installed, apply-look wires createPowerAppsFontPreset.
+  for (const pkg of ['lora', 'playfair-display']) {
+    const dir = path.join(root, 'node_modules', '@expo-google-fonts', pkg);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: `@expo-google-fonts/${pkg}`, version: '0.4.0' }));
   }
 
   const withEditorial = applyLook({ workingDir: root, direction: 'showcase' });
   assert.equal(withEditorial.status, 'ok');
   assert.equal(withEditorial.fontPreset, 'editorial');
+  assert.equal(withEditorial.recommendedFontPackages, undefined);
   const editorialCfg = fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8');
-  assert.match(editorialCfg, /import \{ fontPreset \} from '@microsoft\/power-apps-native-host\/fonts\/editorial';/);
+  assert.match(editorialCfg, /import \{ Lora_600SemiBold, Lora_700Bold \} from '@expo-google-fonts\/lora';/);
+  assert.match(editorialCfg, /createPowerAppsFontPreset\(\{/);
   assert.match(editorialCfg, /\bfontPreset,/);
 
   // Explicit --font-preset override replaces the managed preset cleanly.
@@ -245,12 +260,14 @@ test('wires host fontPreset when installed host ships ./fonts/* and omits it cle
   assert.equal(withLuxury.fontPreset, 'luxury');
   assert.match(
     fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8'),
-    /from '@microsoft\/power-apps-native-host\/fonts\/luxury'/,
+    /from '@expo-google-fonts\/playfair-display'/,
   );
 
-  // Switching to default removes the fontPreset import cleanly.
+  // Switching back to default cleanly removes both the font imports and createPowerAppsFontPreset.
   const backToDefault = applyLook({ workingDir: root, direction: 'saas' });
   assert.equal(backToDefault.status, 'ok');
   assert.equal(backToDefault.fontPreset, undefined);
-  assert.doesNotMatch(fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8'), /\/fonts\//);
+  const defaultCfg = fs.readFileSync(path.join(root, 'tamagui.config.ts'), 'utf8');
+  assert.doesNotMatch(defaultCfg, /@expo-google-fonts\//);
+  assert.doesNotMatch(defaultCfg, /createPowerAppsFontPreset/);
 });

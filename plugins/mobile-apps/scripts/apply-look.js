@@ -37,19 +37,87 @@ const COLOR_KEYS = [
 const MARKER = '// Written by apply-look.js';
 const HEX = /^#[0-9a-f]{6}$/i;
 
-// Curated host font presets published under `@microsoft/power-apps-native-host/fonts/<preset>`.
-// Only wired into `tamagui.config.ts` when the installed host actually ships that subpath, so
-// older host releases stay 100% compatible without broken imports.
-const VALID_FONT_PRESETS = new Set([
-  'default',
-  'editorial',
-  'luxury',
-  'friendly',
-  'geometric',
-  'expressive',
-  'industrial',
-  'data',
-]);
+// Curated Google Fonts recipes mapped to pure-JS `@expo-google-fonts/*` packages (Option A1).
+// Zero third-party font binaries ship in `@microsoft/power-apps-native-host`; each app installs
+// only the package(s) it uses so `react-native-legal` surfaces exact OFL-1.1 notices automatically.
+const FONT_PRESET_RECIPES = {
+  default: null,
+  editorial: {
+    id: 'editorial',
+    label: 'Editorial (Lora + Inter)',
+    packages: ['@expo-google-fonts/lora'],
+    imports: ["import { Lora_600SemiBold, Lora_700Bold } from '@expo-google-fonts/lora';"],
+    roles: {
+      heading: { family: 'Lora', weights: { 600: 'Lora_600SemiBold', 700: 'Lora_700Bold' } },
+    },
+  },
+  luxury: {
+    id: 'luxury',
+    label: 'Luxury (Playfair Display + Inter)',
+    packages: ['@expo-google-fonts/playfair-display'],
+    imports: ["import { PlayfairDisplay_600SemiBold, PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display';"],
+    roles: {
+      heading: { family: 'PlayfairDisplay', weights: { 600: 'PlayfairDisplay_600SemiBold', 700: 'PlayfairDisplay_700Bold' } },
+    },
+  },
+  friendly: {
+    id: 'friendly',
+    label: 'Friendly (Nunito + Inter)',
+    packages: ['@expo-google-fonts/nunito'],
+    imports: ["import { Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold } from '@expo-google-fonts/nunito';"],
+    roles: {
+      heading: { family: 'Nunito', weights: { 600: 'Nunito_600SemiBold', 700: 'Nunito_700Bold', 800: 'Nunito_800ExtraBold' } },
+    },
+  },
+  geometric: {
+    id: 'geometric',
+    label: 'Geometric (DM Sans)',
+    packages: ['@expo-google-fonts/dm-sans'],
+    imports: ["import { DMSans_400Regular, DMSans_500Medium, DMSans_700Bold } from '@expo-google-fonts/dm-sans';"],
+    roles: {
+      heading: { family: 'DMSans', weights: { 400: 'DMSans_400Regular', 500: 'DMSans_500Medium', 700: 'DMSans_700Bold' } },
+      body: { family: 'DMSans', weights: { 400: 'DMSans_400Regular', 500: 'DMSans_500Medium', 700: 'DMSans_700Bold' } },
+    },
+  },
+  expressive: {
+    id: 'expressive',
+    label: 'Expressive (Space Grotesk + JetBrains Mono)',
+    packages: ['@expo-google-fonts/space-grotesk', '@expo-google-fonts/jetbrains-mono'],
+    imports: [
+      "import { SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';",
+      "import { JetBrainsMono_500Medium, JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';",
+    ],
+    roles: {
+      heading: { family: 'SpaceGrotesk', weights: { 600: 'SpaceGrotesk_600SemiBold', 700: 'SpaceGrotesk_700Bold' } },
+      mono: { family: 'JetBrainsMono', weights: { 500: 'JetBrainsMono_500Medium', 700: 'JetBrainsMono_700Bold' } },
+    },
+  },
+  industrial: {
+    id: 'industrial',
+    label: 'Industrial Ops (Inter + JetBrains Mono)',
+    packages: ['@expo-google-fonts/jetbrains-mono'],
+    imports: ["import { JetBrainsMono_500Medium, JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';"],
+    roles: {
+      mono: { family: 'JetBrainsMono', weights: { 500: 'JetBrainsMono_500Medium', 700: 'JetBrainsMono_700Bold' } },
+    },
+  },
+  data: {
+    id: 'data',
+    label: 'Data & Ops (IBM Plex Sans + Mono)',
+    packages: ['@expo-google-fonts/ibm-plex-sans', '@expo-google-fonts/ibm-plex-mono'],
+    imports: [
+      "import { IBMPlexSans_400Regular, IBMPlexSans_600SemiBold, IBMPlexSans_700Bold } from '@expo-google-fonts/ibm-plex-sans';",
+      "import { IBMPlexMono_500Medium, IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono';",
+    ],
+    roles: {
+      heading: { family: 'IBMPlexSans', weights: { 400: 'IBMPlexSans_400Regular', 600: 'IBMPlexSans_600SemiBold', 700: 'IBMPlexSans_700Bold' } },
+      body: { family: 'IBMPlexSans', weights: { 400: 'IBMPlexSans_400Regular', 600: 'IBMPlexSans_600SemiBold', 700: 'IBMPlexSans_700Bold' } },
+      mono: { family: 'IBMPlexMono', weights: { 500: 'IBMPlexMono_500Medium', 600: 'IBMPlexMono_600SemiBold' } },
+    },
+  },
+};
+
+const VALID_FONT_PRESETS = new Set(Object.keys(FONT_PRESET_RECIPES));
 
 const DIRECTION_FONT_PRESETS = {
   saas: 'default',
@@ -60,17 +128,30 @@ const DIRECTION_FONT_PRESETS = {
   inspection: 'industrial',
 };
 
-function resolveHostFontPreset(root, requestedPreset) {
-  if (!requestedPreset || requestedPreset === 'default') return null;
-  const hostEntry = path.join(
-    root,
-    'node_modules',
-    '@microsoft',
-    'power-apps-native-host',
-    'fonts',
-    `${requestedPreset}.mjs`,
+function hostSupportsFontPresetEngine(root) {
+  const hostRoot = path.join(root, 'node_modules', '@microsoft', 'power-apps-native-host');
+  for (const rel of ['lib/commonjs/config/tamaguiConfig.js', 'lib/module/config/tamaguiConfig.js']) {
+    const file = path.join(hostRoot, rel);
+    if (fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('createPowerAppsFontPreset')) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function resolveInstalledFontPreset(root, requestedPreset) {
+  const recipe = requestedPreset ? FONT_PRESET_RECIPES[requestedPreset] : null;
+  if (!recipe) return { applied: null, recommendedPackages: [] };
+  if (!hostSupportsFontPresetEngine(root)) {
+    return { applied: null, recommendedPackages: [] };
+  }
+  const missing = recipe.packages.filter(
+    (pkg) => !fs.existsSync(path.join(root, 'node_modules', ...pkg.split('/'), 'package.json')),
   );
-  return fs.existsSync(hostEntry) ? requestedPreset : null;
+  if (missing.length > 0) {
+    return { applied: null, recommendedPackages: missing };
+  }
+  return { applied: recipe.id, recommendedPackages: [] };
 }
 
 const toLf = (text) => text.replace(/\r\n/g, '\n');
@@ -317,12 +398,30 @@ function replaceable(file) {
 
 const REGION = /\/\/ CUSTOMIZATION START[^\n]*\n([\s\S]*?)\/\/ CUSTOMIZATION END/;
 
+function formatFontPresetBlock(presetId) {
+  const recipe = presetId ? FONT_PRESET_RECIPES[presetId] : null;
+  if (!recipe) return '';
+  const roleLines = Object.entries(recipe.roles).map(([role, spec]) => {
+    const weights = Object.entries(spec.weights)
+      .map(([w, sym]) => `${w}: ${sym}`)
+      .join(', ');
+    return `  ${role}: { family: '${spec.family}', weights: { ${weights} } },`;
+  });
+  return `const fontPreset = createPowerAppsFontPreset({
+  id: '${recipe.id}',
+  label: '${recipe.label}',
+${roleLines.join('\n')}
+});
+
+`;
+}
+
 function buildThemeRegion(fontPreset) {
-  const fontImport = fontPreset
-    ? `import { fontPreset } from '@microsoft/power-apps-native-host/fonts/${fontPreset}';\n`
-    : '';
-  const fontProp = fontPreset ? '  fontPreset,\n' : '';
-  return `${fontImport}import { tokens as brandTokens } from './brand/tokens';
+  const recipe = fontPreset ? FONT_PRESET_RECIPES[fontPreset] : null;
+  const fontImports = recipe ? `${recipe.imports.join('\n')}\n` : '';
+  const fontBlock = formatFontPresetBlock(fontPreset);
+  const fontProp = recipe ? '  fontPreset,\n' : '';
+  return `${fontImports}import { tokens as brandTokens } from './brand/tokens';
 import { darkTokens } from './brand/tokens.dark';
 
 export const appLightTheme = withPowerAppsSemanticAliases(
@@ -335,7 +434,7 @@ export const appDarkTheme = withPowerAppsSemanticAliases(
   darkTokens.color,
 );
 
-const customConfig = {
+${fontBlock}const customConfig = {
 ${fontProp}  themes: {
     ...defaultConfig.themes,
     light: appLightTheme,
@@ -350,18 +449,50 @@ function isManagedThemeRegion(region) {
   if (!/from '\.\/brand\/tokens'/.test(region) || !/darkTokens\.color/.test(region) || !/export const appDarkTheme/.test(region)) {
     return false;
   }
-  const match = /from '@microsoft\/power-apps-native-host\/fonts\/([a-z-]+)'/.exec(region);
-  const existingPreset = match ? match[1] : null;
+  const match = /\bid:\s*'([a-z-]+)'/.exec(region);
+  const existingPreset = match && FONT_PRESET_RECIPES[match[1]] ? match[1] : null;
   return region === buildThemeRegion(existingPreset);
 }
 
-/** The app's theme config with both palettes (and supported host font preset) wired in, or null when the app has its own. */
+const HOST_IMPORT_WITH_FONT_ENGINE = `import { defaultConfig } from '@tamagui/config/v5';
+import {
+  createPowerAppsFontPreset,
+  createPowerAppsTamaguiConfig,
+  withPowerAppsSemanticAliases,
+} from '@microsoft/power-apps-native-host/config/tamaguiConfig';
+`;
+
+const HOST_IMPORT_WITHOUT_FONT_ENGINE = `import { defaultConfig } from '@tamagui/config/v5';
+import {
+  createPowerAppsTamaguiConfig,
+  withPowerAppsSemanticAliases,
+} from '@microsoft/power-apps-native-host/config/tamaguiConfig';
+`;
+
+function syncHostFontImport(source, needsFontEngine) {
+  if (needsFontEngine) {
+    if (source.includes(HOST_IMPORT_WITHOUT_FONT_ENGINE)) {
+      return source.replace(HOST_IMPORT_WITHOUT_FONT_ENGINE, HOST_IMPORT_WITH_FONT_ENGINE);
+    }
+    return source;
+  }
+  if (source.includes(HOST_IMPORT_WITH_FONT_ENGINE)) {
+    return source.replace(HOST_IMPORT_WITH_FONT_ENGINE, HOST_IMPORT_WITHOUT_FONT_ENGINE);
+  }
+  return source;
+}
+
+/** The app's theme config with both palettes (and installed font preset) wired in, or null when the app has its own. */
 function wireThemeConfig(source, fontPreset = null) {
   const region = REGION.exec(source)?.[1];
   if (region === undefined) return null;
   const nextRegion = buildThemeRegion(fontPreset);
+  const needsFontEngine = Boolean(fontPreset && FONT_PRESET_RECIPES[fontPreset]);
   if (isManagedThemeRegion(region)) {
-    return region === nextRegion ? source : source.replace(region, () => nextRegion);
+    const updatedImports = syncHostFontImport(source, needsFontEngine);
+    return region === nextRegion && updatedImports === source
+      ? source
+      : updatedImports.replace(region, () => nextRegion);
   }
   if (/from '\.\/brand\/tokens'/.test(region) && /darkTokens\.color/.test(region) && /export const appDarkTheme/.test(region)) {
     return source;
@@ -370,12 +501,7 @@ function wireThemeConfig(source, fontPreset = null) {
   const factory = "import { createPowerAppsTamaguiConfig } from '@microsoft/power-apps-native-host/config/tamaguiConfig';\n";
   if (!source.includes(factory)) return null;
   return source
-    .replace(factory, `import { defaultConfig } from '@tamagui/config/v5';
-import {
-  createPowerAppsTamaguiConfig,
-  withPowerAppsSemanticAliases,
-} from '@microsoft/power-apps-native-host/config/tamaguiConfig';
-`)
+    .replace(factory, needsFontEngine ? HOST_IMPORT_WITH_FONT_ENGINE : HOST_IMPORT_WITHOUT_FONT_ENGINE)
     // A function, because `$` in a replacement string has its own meaning.
     .replace(region, () => nextRegion);
 }
@@ -454,7 +580,7 @@ function applyLook({ workingDir, direction, primary, fontPreset, replace = false
   }
 
   const desiredFontPreset = fontPreset || (direction ? DIRECTION_FONT_PRESETS[direction] || 'default' : null);
-  const appliedFontPreset = resolveHostFontPreset(root, desiredFontPreset);
+  const { applied: appliedFontPreset, recommendedPackages: recommendedFontPackages } = resolveInstalledFontPreset(root, desiredFontPreset);
 
   const writes = new Map();
   const adjusted = {};
@@ -512,6 +638,7 @@ function applyLook({ workingDir, direction, primary, fontPreset, replace = false
     status: 'ok',
     direction,
     ...(appliedFontPreset ? { fontPreset: appliedFontPreset } : {}),
+    ...(recommendedFontPackages.length > 0 ? { recommendedFontPackages } : {}),
     changedFiles,
     ...(primary ? { adjusted } : {}),
     problems: [],
